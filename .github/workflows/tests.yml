@@ -50,4 +50,4 @@ jobs:
         run: bash .github/checks/blank_lines.sh
       - name: Inline scripts
         if: ${{ !cancelled() }}
-        run: python .github/checks/inline_scripts.py
+        run: ruby .github/checks/inline_scripts.rb
