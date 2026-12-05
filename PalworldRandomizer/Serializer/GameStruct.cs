@@ -55,6 +55,12 @@ public class GameStruct {
     public GameStruct(IEnumerable<KeyValuePair<string, object?>> properties) =>
         Properties = properties.ToDictionary(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Adds each asset property to <see cref="Properties"/> under its name, converted to a plain value. Names and enums
+    /// become strings, with None as <see langword="null"/> and enums without their type prefix. Structs holding
+    /// properties become <see cref="GameStruct"/>s, other structs are kept as they are, arrays become enumerables and
+    /// object references become the object's name. Any other property type throws.
+    /// </summary>
     private void LoadFromAssetProperties(List<FPropertyTag> properties) {
         foreach (var property in properties) {
             Properties.Add(property.Name.Text, PropertyTagToValue(property.Tag));
@@ -296,7 +302,7 @@ public class GameStruct {
         get => (int)Properties["MinLevel"]!;
         set => Properties["MinLevel"] = value;
     }
-    /// <summary>Minimum level of a character spawn.</summary>
+    /// <summary>Maximum level of a character spawn.</summary>
     public int MaxLevel {
         get => (int)Properties["MaxLevel"]!;
         set => Properties["MaxLevel"] = value;

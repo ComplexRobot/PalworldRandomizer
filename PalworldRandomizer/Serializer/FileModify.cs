@@ -12,7 +12,15 @@ using PalworldRandomizer.Window;
 
 namespace PalworldRandomizer.Serializer;
 
+/// <summary>
+/// Converts spawn areas to and from CSV files and PalSchema mod files, and builds cage and egg areas from game data.
+/// </summary>
 public static partial class FileModify {
+    /// <summary>
+    /// Compares two areas for sorting. Modified areas come first. Among the rest, egg areas go after the others, then
+    /// cage areas, then squad human boss areas, then mono human boss areas, each rule applying only when the earlier
+    /// ones tie. Remaining ties are ordered by <see cref="AreaData.Filename"/>.
+    /// </summary>
     public static int AreaSortFunc(AreaData x, AreaData y) {
         if (x.Modified != y.Modified) {
             return (y.Modified ? 1 : 0) - (x.Modified ? 1 : 0);
@@ -37,6 +45,11 @@ public static partial class FileModify {
         return string.Compare(x.Filename, y.Filename);
     }
 
+    /// <summary>
+    /// Groups captured-cage rows into one cage area per <see cref="GameStruct.FieldName"/>, keyed by its simple name
+    /// ("Cage:" plus the field name). Each row becomes a spawn group of one Pal whose weight is the row's float weight
+    /// times ten, rounded. An area's level range comes from the first row of its field.
+    /// </summary>
     public static Dictionary<string, AreaData> ReadCageData(IEnumerable<GameStruct> cagePalDataList) {
         Dictionary<string, AreaData> cageList = [];
         foreach (var cagePalData in cagePalDataList) {
@@ -63,6 +76,10 @@ public static partial class FileModify {
         return cageList;
     }
 
+    /// <summary>
+    /// Creates an egg area named <paramref name="filename"/> from an egg spawner's data, at level 1, with the spawner's
+    /// respawn time and a lottery cooldown of 180.
+    /// </summary>
     public static AreaData ReadEggData(string filename, GameStruct spawner) =>
         new([], filename) {
             AreaType = AreaType.Egg,
@@ -73,6 +90,10 @@ public static partial class FileModify {
             EggLotteryCooldown = 180
         };
 
+    /// <summary>
+    /// Shows a save dialog and, unless it is cancelled, writes <paramref name="areaList"/> to the chosen file as UTF-8
+    /// CSV.
+    /// </summary>
     public static void SaveCSV(List<AreaData> areaList) {
         SaveFileDialog saveDialog = new()
         {
@@ -85,9 +106,15 @@ public static partial class FileModify {
         }
     }
 
+    /// <summary>
+    /// Builds CSV text for the areas: a header row, then one row per character spawn with its area's simple name and
+    /// its group index. Weight and night-only are filled in only on the first row of each group. An area with no groups
+    /// gets one row holding only its name.
+    /// </summary>
     public static string GenerateCSV(List<AreaData> areaList) {
         StringBuilder stringBuilder = new();
-        stringBuilder.AppendLine("Area Name,Group Index,Weight,Night Only,Character Name,Is Boss,Min. Level,Max. Level,Min. Count,Max. Count");
+        stringBuilder.AppendLine(
+            "Area Name,Group Index,Weight,Night Only,Character Name,Is Boss,Min. Level,Max. Level,Min. Count,Max. Count");
         foreach (AreaData area in areaList) {
             string areaName = area.SimpleName;
             if (area.SpawnEntries.Count == 0) {
@@ -101,7 +128,8 @@ public static partial class FileModify {
                 SpawnEntry entry = area.SpawnEntries[i];
                 for (int j = 0; j < entry.SpawnList.Count; ++j) {
                     SpawnData spawnData = entry.SpawnList[j];
-                    stringBuilder.AppendJoin(',', [areaName, i, (j == 0 ? entry.Weight : ""), (j == 0 ? entry.NightOnly : ""), spawnData.SimpleName, spawnData.IsBoss,
+                    stringBuilder.AppendJoin(',', [areaName, i, (j == 0 ? entry.Weight : ""),
+                            (j == 0 ? entry.NightOnly : ""), spawnData.SimpleName, spawnData.IsBoss,
                             spawnData.MinLevel, spawnData.MaxLevel, spawnData.MinCount, spawnData.MaxCount]);
                     stringBuilder.AppendLine();
                 }
@@ -111,6 +139,14 @@ public static partial class FileModify {
         return stringBuilder.ToString();
     }
 
+    /// <summary>
+    /// Shows an open dialog for a CSV file, calls <see cref="Randomize.SaveBackup"/>, and replaces the spawn page's
+    /// area list with the areas read by <see cref="ConvertCSV"/>.
+    /// </summary>
+    /// <returns>
+    /// <see langword="null"/> on success, "Cancel" if no file was chosen, or the error message if the file could not be
+    /// converted. An error reading the file is rethrown instead.
+    /// </returns>
     public static string? LoadCSV() {
         OpenFileDialog openDialog = new()
         {
@@ -136,6 +172,13 @@ public static partial class FileModify {
         return null;
     }
 
+    /// <summary>
+    /// Reads a CSV file in the format of <see cref="GenerateCSV"/>, skipping its header row, and returns a copy of all
+    /// game areas in which each area named in the file has its spawn groups replaced by the file's rows. Groups left
+    /// without spawns are then removed from every area, areas that differ from the game data are marked modified, and
+    /// the list is sorted with <see cref="AreaSortFunc"/>. An error reading the file is rethrown with its source set to
+    /// "FileIO".
+    /// </summary>
     public static List<AreaData> ConvertCSV(string filename) {
         string[] fileLines = [];
         try {
@@ -145,7 +188,8 @@ public static partial class FileModify {
             ExceptionDispatchInfo.Capture(e).Throw();
         }
 
-        List<string[]> csvData = [.. fileLines.Select(x => x.Split(',').Select(x => x.Trim()).ToArray())/*.Where(x => x.Length > 1)*/];
+        List<string[]> csvData =
+            [.. fileLines.Select(x => x.Split(',').Select(x => x.Trim()).ToArray())/*.Where(x => x.Length > 1)*/];
         var areaDict = Data.AreaDataCopy().ToDictionary(x => x.SimpleName, x => x);
         HashSet<string> addedNames = [];
         foreach (string[] list in csvData) {
@@ -197,11 +241,20 @@ public static partial class FileModify {
         return areaList;
     }
 
+    /// <summary>
+    /// One JSON file to write into a PalSchema ZIP archive.
+    /// </summary>
     public class PalSchemaJson {
+        /// <summary>Path of the file inside the archive's CustomPalSpawns folder.</summary>
         public string FilePath { get; set; } = string.Empty;
+        /// <summary>JSON text written as the file's content.</summary>
         public string JsonData { get; set; } = string.Empty;
     }
 
+    /// <summary>
+    /// Shows a save dialog and, unless it is cancelled, writes the files from <see cref="GeneratePalSchema"/> into a
+    /// new ZIP archive under a CustomPalSpawns folder, as UTF-8.
+    /// </summary>
     public static void SavePalSchema(List<AreaData> areaList) {
         SaveFileDialog saveDialog = new()
         {
@@ -437,6 +490,14 @@ public static partial class FileModify {
 
         return schemas;
     }
+    /// <summary>
+    /// Shows an open dialog for a PalSchema ZIP or JSON file and applies it to a copy of the game areas. Areas that
+    /// differ from the game data are marked modified and the list is sorted with <see cref="AreaSortFunc"/>. Then
+    /// <see cref="Randomize.SaveBackup"/> is called and the list replaces the spawn page's area list.
+    /// </summary>
+    /// <returns>
+    /// <see langword="null"/> on success, "Cancel" if no file was chosen, or the message of any error.
+    /// </returns>
     public static string? LoadPalSchema() {
         OpenFileDialog openDialog = new()
         {
@@ -470,6 +531,10 @@ public static partial class FileModify {
         return null;
     }
 
+    /// <summary>
+    /// Applies every entry of a PalSchema ZIP archive whose name ends in .json to the areas with
+    /// <see cref="ConvertPalSchemaJSON"/>.
+    /// </summary>
     public static void ConvertPalSchemaZIP(List<AreaData> areaList, string filename) {
         using ZipArchive zipArchive = ZipFile.OpenRead(filename);
         foreach (ZipArchiveEntry entry in zipArchive.Entries) {
@@ -489,7 +554,12 @@ public static partial class FileModify {
     /// <summary>JSON serializer with a custom <see cref="GameStruct"/> converter.</summary>
     public static JsonSerializer JsonSerializer { get; } = JsonSerializer.CreateDefault(JsonSerializerSettings);
 
-    [GeneratedRegex("^(/Game/Pal/Blueprint/(?<folder>.+?)/(?<package>[^./]+)\\.)?(?<class>[^./]+?)_C$", RegexOptions.ExplicitCapture)]
+    /// <summary>
+    /// Matches a PalSchema blueprint key: a class name ending in "_C", optionally preceded by a "/Game/Pal/Blueprint/"
+    /// path and package. Captures the groups "folder", "package" and "class", the class name without its "_C" suffix.
+    /// </summary>
+    [GeneratedRegex("^(/Game/Pal/Blueprint/(?<folder>.+?)/(?<package>[^./]+)\\.)?(?<class>[^./]+?)_C$",
+        RegexOptions.ExplicitCapture)]
     private static partial Regex schemaPathRegex();
 
     /// <summary>
