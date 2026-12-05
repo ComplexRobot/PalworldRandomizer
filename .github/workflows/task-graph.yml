@@ -19,3 +19,4 @@ jobs:
             -   uses: ComplexRobot/issue-grapher@v1
                 with:
                     token: ${{ steps.app-token.outputs.token }}
+                    config: '{"discussion": {"history": true}}'
