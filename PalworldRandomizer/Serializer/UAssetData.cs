@@ -51,8 +51,10 @@ public static partial class UAssetData {
     /// Matches the archive paths of the weapon icon textures that <see cref="Initialize"/> saves as PNG files.
     /// </summary>
     [GeneratedRegex(
-        @"^Pal/Content/Others/InventoryItemIcon/Texture/T_itemicon_Weapon_(AssaultRifle_Default1|HandGun_Default|PumpActionShotgun|Launcher_Default|Bat|FragGrenade"
-        + @"|FlameThrower_Default|GatlingGun|BowGun|LaserRifle|GuidedMissileLauncher|GrenadeLauncher|Katana)\.uasset$",
+        @"^Pal/Content/Others/InventoryItemIcon/Texture/T_itemicon_Weapon_"
+            + @"(AssaultRifle_Default1|HandGun_Default|PumpActionShotgun|Launcher_Default|Bat|FragGrenade"
+            + @"|FlameThrower_Default|GatlingGun|BowGun|LaserRifle"
+            + @"|GuidedMissileLauncher|GrenadeLauncher|Katana)\.uasset$",
         RegexOptions.ExplicitCapture)]
     private static partial Regex WeaponIconRegex();
 
@@ -270,7 +272,8 @@ public static partial class UAssetData {
                 }
 
                 Console.Write(
-                    $"(({propertyData.PropertyType.Text})FindProp(properties, \"{propertyData.Name.Text}\").Tag!).Value");
+                    $"(({propertyData.PropertyType.Text})"
+                        + $"FindProp(properties, \"{propertyData.Name.Text}\").Tag!).Value");
                 switch (propertyData.PropertyType.Text) {
                     case "NameProperty":
                         Console.WriteLine($");");

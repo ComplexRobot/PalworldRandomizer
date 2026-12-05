@@ -114,7 +114,8 @@ public static partial class FileModify {
     public static string GenerateCSV(List<AreaData> areaList) {
         StringBuilder stringBuilder = new();
         stringBuilder.AppendLine(
-            "Area Name,Group Index,Weight,Night Only,Character Name,Is Boss,Min. Level,Max. Level,Min. Count,Max. Count");
+            "Area Name,Group Index,Weight,Night Only,"
+                + "Character Name,Is Boss,Min. Level,Max. Level,Min. Count,Max. Count");
         foreach (AreaData area in areaList) {
             string areaName = area.SimpleName;
             if (area.SpawnEntries.Count == 0) {

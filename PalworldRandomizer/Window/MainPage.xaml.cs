@@ -670,7 +670,8 @@ public partial class MainPage : Grid {
             testImage.Source = new BitmapImage(new Uri(Data.PalIcon[Randomize.GetRandomPal()], UriKind.Absolute));
             Version assemblyVersion = Assembly.GetExecutingAssembly().GetName().Version!;
             version.Text =
-                $"v{assemblyVersion.Major}.{assemblyVersion.Minor}{(assemblyVersion.Build != 0 ? $".{assemblyVersion.Build}" : "")}";
+                $"v{assemblyVersion.Major}.{assemblyVersion.Minor}"
+                    + $"{(assemblyVersion.Build != 0 ? $".{assemblyVersion.Build}" : "")}";
             weightCustomMode.SelectedItem = GroupWeightMode.WeightMinimum;
             overflowFixMode.SelectedItem = OverflowFixMode.Dynamic;
             levelScaleMode.SelectedItem = LevelScaleMode.BothLevels;

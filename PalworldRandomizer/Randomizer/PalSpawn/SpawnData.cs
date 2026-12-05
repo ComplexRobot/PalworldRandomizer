@@ -73,7 +73,10 @@ public partial class SpawnData : INotifyPropertyChanged {
     /// <c>Oilrig</c>, <c>Otomo</c> or <c>Tower</c>; <see cref="ResolvedName"/> shows both.
     /// </summary>
     [GeneratedRegex(
-        "^(?<prefix>(RAID|PREDATOR|SUMMON|Quest(_[^_]+)?)_)?.+?(_(?<suffix>([0-9]+(_.+)?|MAX|Oilrig|Otomo|Hand_(Left|Right)|Head|Tower|Quest(_(Friend|Enemy))?|BossRush)(_[0-9]+)?))?$",
+        "^(?<prefix>(RAID|PREDATOR|SUMMON|Quest(_[^_]+)?)_)?"
+            + ".+?"
+            + "(_(?<suffix>([0-9]+(_.+)?|MAX|Oilrig|Otomo|Hand_(Left|Right)"
+            + "|Head|Tower|Quest(_(Friend|Enemy))?|BossRush)(_[0-9]+)?))?$",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex nameSuffixRegex();
 
