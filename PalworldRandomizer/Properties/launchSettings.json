@@ -1,10 +1,10 @@
 {
-  "profiles": {
-    "Palworld Randomizer": {
-      "commandName": "Project",
-      "commandLineArgs": "> out.txt",
-      "workingDirectory": "$(SolutionDir)",
-      "hotReloadEnabled": false
+    "profiles": {
+        "Palworld Randomizer": {
+            "commandName": "Project",
+            "commandLineArgs": "> out.txt",
+            "workingDirectory": "$(SolutionDir)",
+            "hotReloadEnabled": false
+        }
     }
-  }
 }
