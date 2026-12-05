@@ -22,22 +22,11 @@ jobs:
           fetch-depth: 2
       - name: List the tracked files
         shell: bash
-        run: |
-          set -euo pipefail
-          tmp=$(cygpath -u "$RUNNER_TEMP")
-          git -c core.quotepath=off ls-files > "$tmp/files.txt"
-          echo "$(wc -l < "$tmp/files.txt") tracked files:"
-          cat "$tmp/files.txt"
+        run: bash .github/checks/list_files.sh
       - name: Build
         if: ${{ !cancelled() }}
         shell: bash
-        run: |
-          set -euo pipefail
-          tmp=$(cygpath -u "$RUNNER_TEMP")
-          dotnet --list-sdks
-          echo "SDK in use:"
-          dotnet --version
-          dotnet build PalworldRandomizer.slnx -tl:off -v:minimal 2>&1 | tee "$tmp/build.log"
+        run: bash .github/checks/build.sh
       - name: Warnings
         if: ${{ !cancelled() }}
         shell: bash
@@ -45,32 +34,7 @@ jobs:
       - name: Format
         if: ${{ !cancelled() }}
         shell: bash
-        run: |
-          # Fails on any whitespace formatting difference, and when the tool checked no file or its file
-          # count cannot be read: a workspace that fails to load can leave nothing to check. At
-          # diagnostic verbosity the tool ends with "Formatted <changed> of <checked> files."
-          set -euo pipefail
-          tmp=$(cygpath -u "$RUNNER_TEMP")
-          status=0
-          dotnet format whitespace PalworldRandomizer.slnx --verify-no-changes --verbosity diagnostic \
-            > "$tmp/format.log" 2>&1 || status=$?
-          cat "$tmp/format.log"
-          checked=$(tr -d '\r' < "$tmp/format.log" \
-            | sed -nE 's/^[[:space:]]*Formatted [0-9]+ of ([0-9]+) files\.[[:space:]]*$/\1/p')
-          echo "Files checked, as the tool reports them: ${checked:-no count found}"
-          if [ "$status" -ne 0 ]; then
-            echo "::error::dotnet format whitespace --verify-no-changes exited $status."
-            exit 1
-          fi
-          if ! [[ "$checked" =~ ^[0-9]+$ ]]; then
-            echo "::error::No single 'Formatted N of M files.' line in the dotnet format output."
-            exit 1
-          fi
-          if [ "$checked" -eq 0 ]; then
-            echo "::error::dotnet format checked 0 files."
-            exit 1
-          fi
-          echo "dotnet format whitespace --verify-no-changes exited 0 after checking $checked files."
+        run: bash .github/checks/format.sh
       - name: Line length
         if: ${{ !cancelled() }}
         shell: bash
@@ -86,20 +50,4 @@ jobs:
       - name: Documentation comments
         if: ${{ !cancelled() }}
         shell: bash
-        run: |
-          # Every type and every member of a type in every tracked C# file has a /// documentation
-          # comment with a <summary> that has text, or an <inheritdoc/>, whatever its visibility. A
-          # partial type needs one on at least one of its parts. Local functions, lambdas, accessors,
-          # parameters and namespaces need none. Prints each type or member without one as
-          # "file(line): kind name" and the number checked; fails when any is missing, when a file has
-          # a syntax error, or when nothing was checked. The tool is built on the runner against the
-          # SDK's own Roslyn assemblies and parses the files with the DEBUG symbol defined, as the
-          # Debug build compiles them, so code in an #else branch of #if DEBUG is not checked.
-          set -euo pipefail
-          tmp=$(cygpath -u "$RUNNER_TEMP")
-          work="$tmp/doc-comments"
-          mkdir -p "$work/tool"
-          cp global.json .github/checks/doc-comments/DocComments.csproj .github/checks/doc-comments/Program.cs \
-            "$work/tool/"
-          dotnet build "$work/tool/DocComments.csproj" -c Release -v:quiet -nologo -tl:off -o "$work/bin"
-          dotnet "$work/bin/DocComments.dll" "$tmp/files.txt"
+        run: bash .github/checks/doc_comments.sh
