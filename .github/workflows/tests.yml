@@ -44,10 +44,10 @@ jobs:
         run: python .github/checks/file_types.py
       - name: Documentation comments
         if: ${{ !cancelled() }}
-        run: bash .github/checks/doc_comments.sh
+        run: bash .github/checks/csharp_rules.sh doc-comments
       - name: Blank lines before blocks
         if: ${{ !cancelled() }}
-        run: bash .github/checks/blank_lines.sh
+        run: bash .github/checks/csharp_rules.sh blank-lines
       - name: Inline scripts
         if: ${{ !cancelled() }}
         run: ruby .github/checks/inline_scripts.rb
