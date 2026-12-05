@@ -269,7 +269,8 @@ public static partial class Data {
 
     /// <summary>
     /// Matches a character key. The <c>name</c> group holds the key without a <c>Quest_</c> prefix and without a
-    /// numeric, <c>_Flower</c>, <c>_MAX</c> or <c>_Oilrig</c> suffix; that is the key looked up in the icon table.
+    /// numeric, <c>_Flower</c>, <c>_MAX</c> or <c>_Oilrig</c> suffix. The icon table lookup uses that key, without
+    /// the part up to and including its first <c>_</c> for a boss or summon pal.
     /// </summary>
     [GeneratedRegex("^(Quest(_[^_]+)?_)?(?<name>.+?)(_[0-9]+(_.+)?|_Flower|_MAX|_Oilrig)?$",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]

@@ -430,7 +430,10 @@ public partial class PalSpawnPage : Grid {
             spawnList.Insert(index + 1, spawnData);
         });
 
-    /// <summary>Pal last cut or copied. The Pal paste commands insert copies of it.</summary>
+    /// <summary>
+    /// Pal last cut or copied. Paste (Replace) puts a copy of it in place of a Pal; Paste (Before) and Paste (After)
+    /// insert one.
+    /// </summary>
     public SpawnData? PalClipboard { get; private set; }
 
     /// <summary>
@@ -489,7 +492,10 @@ public partial class PalSpawnPage : Grid {
             spawnList.Add(new() { Name = "RowName" });
         }, true);
 
-    /// <summary>Spawn group last cut or copied. The group paste commands insert copies of it.</summary>
+    /// <summary>
+    /// Spawn group last cut or copied. Paste (Replace) puts a copy of it in place of a group; Paste (Before) and Paste
+    /// (After) insert one.
+    /// </summary>
     public SpawnEntry? ListClipboard { get; private set; }
 
     /// <summary>Removes the spawn group from the selected area and keeps it in <see cref="ListClipboard"/>.</summary>

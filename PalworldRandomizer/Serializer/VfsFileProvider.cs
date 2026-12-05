@@ -33,7 +33,7 @@ public class VfsFileProvider()
     private readonly List<Task> _fileSaveTasks = [];
 
     /// <summary>
-    /// Does nothing: this override replaces the base class's initialization with an empty body.
+    /// Does nothing: implements the abstract base method with an empty body.
     /// </summary>
     public override void Initialize() { }
 

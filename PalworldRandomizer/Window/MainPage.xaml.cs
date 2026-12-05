@@ -50,7 +50,8 @@ public static class GroupWeightMode {
 /// <summary>
 /// Names of the ways an area's spawn weights are scaled down when their sum is larger than <see cref="int.MaxValue"/>.
 /// Each value is an item of the Int Overflow Fix combo box and can be stored in <see cref="FormData.OverflowFixMode"/>.
-/// Areas without night-only groups always scale all entries.
+/// Areas whose type's night-only setting is off, and areas that had their vanilla groups added (Add To Vanilla),
+/// always scale all entries.
 /// </summary>
 public static class OverflowFixMode {
     /// <summary>Scales every entry of the area by the same factor.</summary>
@@ -150,8 +151,9 @@ public class FormData(MainPage window) {
     /// </summary>
     public bool RandomizeAllArea { get; set; } = window.randomizeAllArea.IsChecked == true;
     /// <summary>
-    /// Randomizes the solo spawn areas, non-boss areas with a single species (Solo Spawns), even when their area type
-    /// is turned off. A solo area that is also a global spawn area still needs <see cref="RandomizeAllArea"/>.
+    /// Randomizes the solo spawn areas, non-boss areas with a single spawn group or a single species (Solo Spawns),
+    /// even when their area type is turned off. A solo area that is also a global spawn area still needs
+    /// <see cref="RandomizeAllArea"/>.
     /// </summary>
     public bool RandomizeSingleSpawns { get; set; } = window.randomizeSingleSpawns.IsChecked == true;
     /// <summary>
@@ -251,8 +253,9 @@ public class FormData(MainPage window) {
     /// </summary>
     public bool MultiBoss { get; set; } = window.multiBoss.IsChecked == true;
     /// <summary>
-    /// Limits each area to the species of its vanilla groups (Restrict To Vanilla). Has no effect with
-    /// <see cref="MethodGlobalSwap"/>.
+    /// Limits each area to the species of its vanilla groups (Restrict To Vanilla), and keeps Bosses Everywhere out of
+    /// non-egg areas whose vanilla groups are all humans. With <see cref="MethodGlobalSwap"/> only the second part
+    /// applies.
     /// </summary>
     public bool VanillaRestrict { get; set; } = window.vanillaRestrict.IsChecked == true;
     /// <summary>Smallest number of humans in a human boss squad, clamped to 1 to 3 (Human Bosses: Total).</summary>
@@ -403,8 +406,9 @@ public class FormData(MainPage window) {
     /// <summary>Highest rarity allowed in cages (Max Cage Rarity).</summary>
     public int MaxCageRarity { get; set; } = int.Parse(window.maxCageRarity.Text);
     /// <summary>
-    /// Rescales the rarity-based weights of each area to a fixed total, day and night-only groups separately (Convert
-    /// Weights To Percentages). Used only with <see cref="WeightTypeCustom"/>.
+    /// Gives the groups of each area with more than one group fixed shares of a total by weight band, day and
+    /// night-only groups separately (Convert Weights To Percentages): groups with weights below 5, 10, 16 and 31 and
+    /// the rest get about 1, 5, 10, 25 and 59 percent. Used only with <see cref="WeightTypeCustom"/>.
     /// </summary>
     public bool WeightAdjustProbability { get; set; } = window.weightAdjustProbability.IsChecked == true;
     /// <summary>
@@ -1087,14 +1091,14 @@ public partial class MainPage : Grid {
     private void NonNegIntSize9_Pasting(object sender, DataObjectPastingEventArgs e)
         => SharedWindow.NonNegIntSize9_Pasting(sender, e);
     /// <summary>
-    /// Rejects typed text unless the box text stays empty or a non-negative decimal number of up to 5 characters. See
-    /// <see cref="SharedWindow.NonNegDecSize5_PreviewTextInput"/>.
+    /// Rejects typed text unless the box text stays empty or a non-negative number of up to 5 digits and at most 6
+    /// characters (5 if it ends in the point). See <see cref="SharedWindow.NonNegDecSize5_PreviewTextInput"/>.
     /// </summary>
     private void NonNegDecSize5_PreviewTextInput(object sender, TextCompositionEventArgs e)
         => SharedWindow.NonNegDecSize5_PreviewTextInput(sender, e);
     /// <summary>
-    /// Cancels a paste unless the box text stays empty or a non-negative decimal number of up to 5 characters. See
-    /// <see cref="SharedWindow.NonNegDecSize5_Pasting"/>.
+    /// Cancels a paste unless the box text stays empty or a non-negative number of up to 5 digits and at most 6
+    /// characters (5 if it ends in the point). See <see cref="SharedWindow.NonNegDecSize5_Pasting"/>.
     /// </summary>
     private void NonNegDecSize5_Pasting(object sender, DataObjectPastingEventArgs e)
         => SharedWindow.NonNegDecSize5_Pasting(sender, e);

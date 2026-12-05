@@ -14,12 +14,14 @@ namespace PalworldRandomizer.Randomizer;
 
 /// <summary>
 /// Generates randomized spawn areas from the options in a <see cref="FormData"/>, keeps the result in
-/// <see cref="GeneratedAreaList"/>, and saves and restores CSV backups of that list.
+/// <see cref="GeneratedAreaList"/>, saves CSV backups of the pal spawn page's area list and restores the newest one
+/// into <see cref="GeneratedAreaList"/>.
 /// </summary>
 public static partial class Randomize {
     /// <summary>
-    /// The spawn areas shown on the pal spawn page: the vanilla copy from <see cref="Initialize"/>, the result of the
-    /// last generation, or the list loaded by <see cref="RestoreBackup"/>.
+    /// The area list given to the pal spawn page when it is created and after each generation: the vanilla copy from
+    /// <see cref="Initialize"/>, the result of the last generation, or the list loaded by <see cref="RestoreBackup"/>.
+    /// Revert and opening a CSV or pal schema change the page's list, not this one.
     /// </summary>
     public static List<AreaData> GeneratedAreaList { get; private set; } = [];
     /// <summary>

@@ -28,8 +28,8 @@ public class ConfigData {
     /// </summary>
     public string GameVersion { get; set; } = "0.0.0.0";
     /// <summary>
-    /// Version of the bundled asset files last written to the app data folder. When it is lower than the app's asset
-    /// version and <see cref="AutoReplaceOldFiles"/> is set, the files are rewritten at startup.
+    /// The app's asset version, stored at every startup. When the stored value is lower than the app's asset version
+    /// and <see cref="AutoReplaceOldFiles"/> is set, the files are rewritten at startup.
     /// </summary>
     public float AssetVersion { get; set; } = 0;
     /// <summary>
@@ -46,8 +46,10 @@ public class ConfigData {
     /// </summary>
     public bool OutputLog { get; set; } = false;
     /// <summary>
-    /// Whether spawn list backups are written to the <c>Backups</c> folder as CSV and the newest backup or log CSV is
-    /// loaded at startup.
+    /// Copied to <see cref="Randomizer.Randomize.AutoSaveRestoreBackups"/> once the main page has waited for the game
+    /// data load. That value decides whether spawn list backups are written to the <c>Backups</c> folder as CSV and
+    /// whether <see cref="Randomizer.Randomize.RestoreBackup"/> loads the newest backup or log CSV. The game data load
+    /// calls <see cref="Randomizer.Randomize.RestoreBackup"/>, so the startup restore can run before the copy.
     /// </summary>
     public bool AutoSaveRestoreBackups { get; set; } = true;
     /// <summary>
@@ -171,7 +173,7 @@ internal static partial class SharedWindow {
     /// <summary>
     /// Input manager hook run after each input event. After any key press in the focused text box, raises
     /// PreviewTextInput with empty text on it and clears the text box when a handler marks that event handled, that is,
-    /// when the current text fails the box's validation.
+    /// when the text with the current selection removed fails the box's validation.
     /// </summary>
     public static void PostNotifyInput(object sender, NotifyInputEventArgs e) {
         if (e.StagingItem.Input is KeyEventArgs keyEventArgs && keyEventArgs.RoutedEvent.Name == "KeyDown"

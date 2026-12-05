@@ -191,7 +191,8 @@ public class GameStruct {
 
     /// <summary>
     /// Dictionary containing all defined properties.<br/>
-    /// Values can be <see cref="GameStruct"/>, primitives, List (for arrays) or <see langword="null"/>.
+    /// Values can be <see cref="GameStruct"/>, primitives, an enumerable for arrays (the list properties turn it into a
+    /// <see cref="List{T}"/> of <see cref="GameStruct"/> on first get) or <see langword="null"/>.
     /// </summary>
     public Dictionary<string, object?> Properties { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>
@@ -269,7 +270,7 @@ public class GameStruct {
         get => (GameStruct)Properties["PalEggData"]!;
         set => Properties["PalEggData"] = value;
     }
-    /// <summary>List of { PalEggData, WeightF }.</summary>
+    /// <summary>List of { PalEggData, Weight }.</summary>
     public List<GameStruct> SpawnPalEggLotteryDataArray {
         get => Properties["SpawnPalEggLotteryDataArray"]! switch {
             IEnumerable<object?> e => SpawnPalEggLotteryDataArray = [.. e.Select(y => (GameStruct)y!)],

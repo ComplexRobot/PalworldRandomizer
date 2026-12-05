@@ -225,7 +225,7 @@ public static partial class UAssetData {
     public static string ImportsPath(string path = "") => AppDataPath(@"Imports" + PathSeparator(path));
 
 #if DEBUG
-    // Example: PrintClassDefinition("CharacterData", "DT_PalMonsterParameter.uasset");
+    // Example: PrintClassDefinition("CharacterData", "DT_PalMonsterParameter.uasset", fileProvider);
     /// <summary>
     /// Writes to the console the C# source of a <see cref="StructData"/> class with one property for each name, enum,
     /// string, bool, int and float property of the first row of a data table. Struct properties are skipped; any
