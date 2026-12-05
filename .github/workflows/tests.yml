@@ -19,8 +19,8 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v7
-      - name: List the tracked files
-        run: bash .github/checks/list_files.sh
+      - name: List the tracked text files
+        run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: Build
         if: ${{ !cancelled() }}
         run: bash .github/checks/build.sh

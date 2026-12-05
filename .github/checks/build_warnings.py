@@ -1,16 +1,12 @@
-# Fails on any build warning whose code starts with anything but NU or IL, anywhere in the
-# solution. Also prints the count per code of every such warning. Fails as well on any
-# warning line the pattern below cannot read (a warning without a code, an upper case
-# WARNING, any other form MSBuild reads as a warning), and when the log has fewer warning
-# lines than the count in MSBuild's own "N Warning(s)" summary line.
-import collections
+# Fails on any build warning whose code starts with anything but NU or IL. Fails as well on any
+# warning line the pattern below cannot read (a warning without a code, an upper case WARNING,
+# any other form MSBuild reads as a warning), and when the log has fewer warning lines than the
+# count in MSBuild's own "N Warning(s)" summary line.
 import os
 import re
 import sys
 
-temp = os.environ["RUNNER_TEMP"]
-workspace = os.environ["GITHUB_WORKSPACE"].replace("\\", "/").rstrip("/").lower() + "/"
-with open(os.path.join(temp, "build.log"), encoding="utf-8", errors="replace") as log_file:
+with open(os.path.join(os.environ["RUNNER_TEMP"], "build.log"), encoding="utf-8", errors="replace") as log_file:
     log = [line.rstrip("\r\n") for line in log_file]
 
 pattern = re.compile(
@@ -29,20 +25,14 @@ for line in lines:
     if not match:
         unread.append(line)
         continue
-    path = match["file"].replace("\\", "/")
-    if path.lower().startswith(workspace):
-        path = path[len(workspace):]
-    position = match["position"] or ""
-    key = (path.lower(), position, match["code"].upper())
-    locations.setdefault(key, f"{path}({position}): warning {match['code']}: {match['text']}")
+    path = match["file"].removeprefix(os.environ["GITHUB_WORKSPACE"] + os.sep)
+    key = (path, match["position"] or "", match["code"])
+    locations.setdefault(key, f"{path}({key[1]}): warning {match['code']}: {match['text']}")
 
 outside = {key: text for key, text in locations.items() if not key[2].startswith(("NU", "IL"))}
 print(f"MSBuild summary: {', '.join(f'{count} Warning(s)' for count in summaries) or 'none found'}.")
 print(f"{len(lines)} warning lines in the build log, {len(unread)} the warning pattern cannot read.")
 print(f"{len(locations)} warning locations in the build, {len(outside)} with a code outside NU and IL.")
-print("Remaining warnings outside NU and IL in the whole solution, count per code:")
-for code, count in collections.Counter(key[2] for key in outside).most_common():
-    print(f"    {code} {count}")
 
 failed = False
 if len(summaries) != 1:
@@ -56,12 +46,11 @@ if unread:
     for line in unread:
         print(line)
     failed = True
-failing = [text for key, text in sorted(outside.items())]
-if failing:
-    print(f"::error::{len(failing)} warnings outside NU and IL in the whole build")
-    for text in failing:
-        print(text)
+if outside:
+    print(f"::error::{len(outside)} warnings outside NU and IL")
+    for key in sorted(outside):
+        print(outside[key])
     failed = True
 if failed:
     sys.exit(1)
-print("Every warning line was read, and no warning is outside NU and IL in the whole build.")
+print("Every warning line was read, and no warning is outside NU and IL.")

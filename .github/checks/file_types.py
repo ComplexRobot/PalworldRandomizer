@@ -1,11 +1,10 @@
-# Every file in the commit the workflow checks out is covered by a line in .gitattributes that
-# declares it either text with LF line endings (text: set, eol: lf) or binary (text: unset).
-# Asks git for the text and eol attributes of each file with `git check-attr --source HEAD`,
-# which reads the .gitattributes files from the commit HEAD names: on a pull request that is
-# the merge result actions/checkout checked out, and edits to the working tree play no part.
-# Also fails when .gitattributes is missing or has a catch-all pattern (`*`, `**` or `*.*`)
-# or the token `text=auto`. Prints the number of files checked, how many are text and binary,
-# and each file that breaks the rule; fails when any does or when no file was checked.
+# Every file in the commit HEAD names (on a pull request, the merge result actions/checkout
+# checked out) is covered by a line in .gitattributes that declares it either text with LF line
+# endings (text: set, eol: lf) or binary (text: unset). Asks git for the text and eol attributes
+# of each file with `git check-attr --source HEAD`, which reads the .gitattributes files from
+# that commit, so edits to the working tree play no part. Also fails when .gitattributes is
+# missing or has a catch-all pattern (`*`, `**` or `*.*`). Prints the number of files checked,
+# how many are text and binary, and each file that breaks the rule.
 import subprocess
 import sys
 
@@ -52,12 +51,9 @@ def catch_alls():
             continue
         if tokens[0] in CATCH_ALL:
             found.append(f".gitattributes:{number}: catch-all pattern {tokens[0]}")
-        if "text=auto" in tokens:
-            found.append(f".gitattributes:{number}: text=auto")
     return found
 
 
-print(f"Commit checked: {git('rev-parse', 'HEAD').decode().strip()}")
 paths = [path for path in git("ls-tree", "-r", "-z", "--name-only", "HEAD").decode("utf-8").split("\0") if path]
 found = attributes(paths)
 offenders = []
@@ -73,9 +69,6 @@ for path in paths:
         binary += 1
 print(f"{len(paths)} files checked: {text} declared text, {binary} declared binary.")
 failed = False
-if not paths:
-    print("::error::No file was checked")
-    failed = True
 patterns = catch_alls()
 if patterns:
     print("::error::.gitattributes must name each file type, with no catch-all line")

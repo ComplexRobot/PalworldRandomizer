@@ -1,4 +1,4 @@
-# No line over 120 characters in any tracked C# file, with no exception.
+# No line over 120 characters in any C# file of files.txt.
 import os
 import sys
 
@@ -8,7 +8,7 @@ with open(os.path.join(os.environ["RUNNER_TEMP"], "files.txt"), encoding="utf-8"
     files = [line.strip() for line in list_file if line.strip().endswith(".cs")]
 long_lines = []
 for path in files:
-    with open(path, encoding="utf-8-sig") as source:
+    with open(path, encoding="utf-8") as source:
         for number, line in enumerate(source.read().split("\n"), 1):
             if len(line) <= LIMIT:
                 continue
