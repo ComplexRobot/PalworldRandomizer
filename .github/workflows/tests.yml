@@ -20,8 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The merge commit and its two parents: Line endings compares the merge commit with its
-          # first parent, the tip of the base branch.
+          # The merge commit and its two parents: Line endings and byte order mark compares the
+          # merge commit with its first parent, the tip of the base branch.
           fetch-depth: 2
       - name: List the tracked files
         run: bash .github/checks/list_files.sh
@@ -40,7 +40,7 @@ jobs:
       - name: Indentation
         if: ${{ !cancelled() }}
         run: python .github/checks/indentation.py
-      - name: Line endings
+      - name: Line endings and byte order mark
         if: ${{ !cancelled() }}
         run: python .github/checks/line_endings.py
       - name: Documentation comments

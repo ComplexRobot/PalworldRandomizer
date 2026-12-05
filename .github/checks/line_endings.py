@@ -1,10 +1,13 @@
-# Every file this pull request changes that also exists at the base keeps its line-ending
-# kind (CRLF, LF or mixed) and its UTF-8 byte order mark. New and deleted files pass, binary
-# files are skipped. The base is the first parent of the merge commit the workflow checks
-# out; fails when HEAD is not a merge commit. Reads the committed blobs, so the runner's
-# checkout conversion plays no part.
+# Two rules, checked on the merge commit the workflow checks out. Every file this pull request
+# changes that also exists at the base keeps its line-ending kind (CRLF, LF or mixed); new and
+# deleted files pass. No text file in the merge result starts with a UTF-8 byte order mark,
+# whether the pull request changed it or not. Binary files are skipped by both rules. The base is
+# the first parent of the merge commit; fails when HEAD is not a merge commit. Reads the
+# committed blobs, so the runner's checkout conversion plays no part.
 import subprocess
 import sys
+
+BYTE_ORDER_MARK = b"\xef\xbb\xbf"
 
 
 def git(*arguments):
@@ -22,20 +25,23 @@ def blobs(revision):
     return entries
 
 
+def is_binary(data):
+    return b"\0" in data[:8000]
+
+
 def describe(name):
     data = git("cat-file", "blob", name)
-    bom = "BOM" if data.startswith(b"\xef\xbb\xbf") else "no BOM"
-    if b"\0" in data[:8000]:
-        return "binary", bom
+    if is_binary(data):
+        return "binary"
     crlf = data.count(b"\r\n")
     lf = data.count(b"\n") - crlf
     if crlf and lf:
-        return "mixed", bom
+        return "mixed"
     if crlf:
-        return "CRLF", bom
+        return "CRLF"
     if lf:
-        return "LF", bom
-    return "none", bom
+        return "LF"
+    return "none"
 
 
 parents = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD^2"], capture_output=True)
@@ -56,17 +62,35 @@ binary = 0
 for path in changed:
     before = describe(base[path])
     after = describe(head[path])
-    print(f"{path}: {before[0]}, {before[1]} -> {after[0]}, {after[1]}")
-    if "binary" in (before[0], after[0]):
+    print(f"{path}: {before} -> {after}")
+    if "binary" in (before, after):
         binary += 1
         continue
-    if before[0] != "none" and before[0] != after[0]:
-        problems.append(f"{path}: line endings {before[0]} at the base, {after[0]} in the merge result")
-    if before[1] != after[1]:
-        problems.append(f"{path}: {before[1]} at the base, {after[1]} in the merge result")
+    if before != "none" and before != after:
+        problems.append(f"{path}: line endings {before} at the base, {after} in the merge result")
 print(f"{len(base)} files at the base, {len(changed)} of them changed, {binary} of those binary and skipped.")
+marked = []
+checked = 0
+for path in sorted(head):
+    data = git("cat-file", "blob", head[path])
+    if is_binary(data):
+        continue
+    checked += 1
+    if data.startswith(BYTE_ORDER_MARK):
+        marked.append(f"{path}: byte order mark")
+print(f"{checked} text files in the merge result checked for a byte order mark, {len(marked)} have one.")
+failed = False
 if problems:
-    print(f"::error::{len(problems)} line-ending or byte order mark changes")
+    print(f"::error::{len(problems)} line-ending changes")
     print("\n".join(problems))
+    failed = True
+if checked == 0:
+    print("::error::No text file was checked for a byte order mark")
+    failed = True
+if marked:
+    print(f"::error::{len(marked)} files start with a byte order mark")
+    print("\n".join(marked))
+    failed = True
+if failed:
     sys.exit(1)
-print("Every changed file keeps its line endings and its byte order mark.")
+print("Every changed file keeps its line endings, and no file starts with a byte order mark.")
