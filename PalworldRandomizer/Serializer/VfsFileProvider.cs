@@ -13,19 +13,36 @@ using CUE4Parse_Conversion.Textures;
 
 namespace PalworldRandomizer.Serializer;
 
+/// <summary>
+/// File provider for the game's UE 5.1 archives and for loose files on disk, with case-insensitive paths. Texture
+/// files it saves as PNG are written in the background; <see cref="DisposeAsync"/> waits for those writes.
+/// </summary>
 public class VfsFileProvider()
     : AbstractVfsFileProvider(new VersionContainer(EGame.GAME_UE5_1), StringComparer.OrdinalIgnoreCase),
     IAsyncDisposable {
     /// <summary><see langword="true"/> if a game version change was detected during initial load.</summary>
     public bool GameVersionUpdated { get; set; } = false;
 
+    /// <summary>
+    /// PNG paths <see cref="SaveTexturePng"/> has already handled, so each file is saved at most once.
+    /// </summary>
     private readonly HashSet<string> _savedImagePaths = [];
+    /// <summary>
+    /// PNG writes started by <see cref="SaveTexturePng"/>. <see cref="DisposeAsync"/> waits for them.
+    /// </summary>
     private readonly List<Task> _fileSaveTasks = [];
 
+    /// <summary>
+    /// Does nothing: this override replaces the base class's initialization with an empty body.
+    /// </summary>
     public override void Initialize() { }
 
+    /// <summary>
+    /// Adds a file on disk to the provider's files, under <paramref name="mountPoint"/>.
+    /// </summary>
     public void AddFile(string file, string mountPoint) {
-        OsGameFile gameFile = new(new(Path.GetDirectoryName(file)!), new(file), mountPoint, new VersionContainer(EGame.GAME_UE5_1));
+        OsGameFile gameFile = new(new(Path.GetDirectoryName(file)!), new(file), mountPoint,
+            new VersionContainer(EGame.GAME_UE5_1));
         Files.AddFiles(new Dictionary<string, GameFile> { { gameFile.Path, gameFile } });
     }
 
@@ -76,6 +93,9 @@ public class VfsFileProvider()
     /// </summary>
     public async ValueTask DisposeAsync() => await Task.WhenAll(_fileSaveTasks);
 
+    /// <summary>
+    /// Loads the package at <paramref name="path"/> and returns its exports. Throws when the package cannot be loaded.
+    /// </summary>
     public IEnumerable<UObject> LoadAsset(string path) {
         if (TryLoadPackage(path, out IPackage? package)) {
             return package.GetExports();
@@ -84,6 +104,10 @@ public class VfsFileProvider()
         throw new Exception($"Failed to load package '{path}'.");
     }
 
+    /// <summary>
+    /// Returns the rows of the data table at <paramref name="path"/>, keyed by row name. Throws when the asset's first
+    /// export is not a data table.
+    /// </summary>
     public Dictionary<FName, FStructFallback> LoadDataTable(string path) {
         if (LoadAsset(path).First() is UDataTable dataTable) {
             return dataTable.RowMap;
@@ -131,6 +155,10 @@ public class VfsFileProvider()
             StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Returns the full path on disk of a file added with <see cref="AddFile"/>. Throws when the file at
+    /// <paramref name="path"/> is not a file on disk.
+    /// </summary>
     public string GetOsFileName(string path) {
         if (this[path] is OsGameFile gameFile) {
             return gameFile.ActualFile.FullName;

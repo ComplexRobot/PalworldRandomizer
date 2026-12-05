@@ -10,13 +10,29 @@ using PalworldRandomizer.Window;
 
 namespace PalworldRandomizer;
 
+/// <summary>
+/// The application. Checks the installation folder at startup, loads the game data, opens the windows, and logs and
+/// shows unhandled exceptions.
+/// </summary>
 public partial class App : Application {
+    /// <summary>
+    /// <see langword="true"/> once the installation folder check has passed. From then on, closing the settings window
+    /// hides it instead of shutting the app down.
+    /// </summary>
     public static bool InstallationFolderVerified { get; private set; } = false;
 
-    private void Application_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs eventArgs) {
+    /// <summary>
+    /// Handles exceptions left unhandled on the UI thread. Logs the exception, shows its message in an error box
+    /// (the inner exception's message for a <see cref="TargetInvocationException"/>), and marks it handled so the app
+    /// keeps running.
+    /// </summary>
+    private void Application_DispatcherUnhandledException(object sender,
+        DispatcherUnhandledExceptionEventArgs eventArgs) {
         LogException(eventArgs.Exception);
         try {
-            Exception exception = eventArgs.Exception is TargetInvocationException invocationException ? invocationException.InnerException ?? eventArgs.Exception : eventArgs.Exception;
+            Exception exception = eventArgs.Exception is TargetInvocationException invocationException
+                ? invocationException.InnerException ?? eventArgs.Exception
+                : eventArgs.Exception;
 #if DEBUG
             string message = exception.ToString();
             Console.WriteLine(message[..message.TakeWhile(x => x != '\n').Count()]);
@@ -29,24 +45,42 @@ public partial class App : Application {
         eventArgs.Handled = true;
     }
 
+    /// <summary>
+    /// Appends the current time and <paramref name="e"/> to error-log.txt in the app data folder. Errors while
+    /// writing are ignored.
+    /// </summary>
     public static void LogException(Exception e) {
         try { File.AppendAllText(UAssetData.AppDataPath("error-log.txt"), $"{DateTime.Now}\n{e}\n\n\n"); } catch { }
     }
 
-    private void Application_Startup(object sender, StartupEventArgs e) => Dispatcher.BeginInvoke(DispatcherPriority.Send, () => {
-        SettingsPage settingsPage = new();
-        AppWindow settingsWindow = new(() => settingsPage) { Title = "Settings", Topmost = true, Width = 800, Height = 200 };
-        settingsWindow.Closing += (sender, e) => {
-            if (InstallationFolderVerified) {
-                settingsWindow.HideClean();
-                e.Cancel = true;
-            } else {
-                Shutdown();
-            }
-        };
-        VerifyInstallationFolder(settingsWindow);
-    });
+    /// <summary>
+    /// Handles the startup event. Creates the settings window, which shuts the app down when it is closed before the
+    /// installation folder check has passed, and runs that check.
+    /// </summary>
+    private void Application_Startup(object sender, StartupEventArgs e)
+        => Dispatcher.BeginInvoke(DispatcherPriority.Send, () => {
+            SettingsPage settingsPage = new();
+            AppWindow settingsWindow = new(() => settingsPage) {
+                Title = "Settings",
+                Topmost = true,
+                Width = 800,
+                Height = 200
+            };
+            settingsWindow.Closing += (sender, e) => {
+                if (InstallationFolderVerified) {
+                    settingsWindow.HideClean();
+                    e.Cancel = true;
+                } else {
+                    Shutdown();
+                }
+            };
+            VerifyInstallationFolder(settingsWindow);
+        });
 
+    /// <summary>
+    /// Runs the installation folder check unless it has already passed. When it passes, hides the settings window and
+    /// starts loading the game data.
+    /// </summary>
     public void VerifyInstallationFolder(AppWindow settingsWindow) {
         if (!InstallationFolderVerified && UAssetData.VerifyInstallationFolder(settingsWindow)) {
             InstallationFolderVerified = true;
@@ -55,6 +89,11 @@ public partial class App : Application {
         }
     }
 
+    /// <summary>
+    /// Queues the game data loading and the creation of the pal spawn editor window on the dispatcher at background
+    /// priority, opens the main window, and hooks the shared input handlers. An exception while loading is rethrown
+    /// on the dispatcher, where <see cref="Application_DispatcherUnhandledException"/> reports it.
+    /// </summary>
     private void Initialize() {
         DispatcherOperation dataOperation = Dispatcher.BeginInvoke(DispatcherPriority.Background, async () =>
         {
@@ -79,7 +118,11 @@ public partial class App : Application {
             }
         });
         Dispatcher.BeginInvoke(DispatcherPriority.Send, () => {
-            MainWindow = new AppWindow(() => new MainPage(dataOperation)) { Title = "Palworld Randomizer", Width = 1280, Height = 800 };
+            MainWindow = new AppWindow(() => new MainPage(dataOperation)) {
+                Title = "Palworld Randomizer",
+                Width = 1280,
+                Height = 800
+            };
             MainWindow.Closed += (sender, e) => Shutdown();
             ((AppWindow)MainWindow).ShowClean();
         });
@@ -87,6 +130,10 @@ public partial class App : Application {
         InputManager.Current.PostNotifyInput += SharedWindow.PostNotifyInput;
     }
 
+    /// <summary>
+    /// Handles the exit event. Saves the spawn backup and, when the main page exists, stores its options in the config
+    /// and saves or deletes the auto-restore template. Exceptions are logged.
+    /// </summary>
     private void Application_Exit(object sender, ExitEventArgs e) {
         try {
             Randomize.SaveBackup();
@@ -100,7 +147,8 @@ public partial class App : Application {
             SharedWindow.SaveConfig(config);
             if (config.AutoRestoreTemplate) {
                 MainPage.Instance.ValidateFormData();
-                MainPage.SaveTemplate(new FormData(MainPage.Instance), UAssetData.AppDataPath(MainPage.AUTO_TEMPLATE_FILENAME));
+                MainPage.SaveTemplate(new FormData(MainPage.Instance),
+                    UAssetData.AppDataPath(MainPage.AUTO_TEMPLATE_FILENAME));
             } else {
                 File.Delete(UAssetData.AppDataPath(MainPage.AUTO_TEMPLATE_FILENAME));
             }
