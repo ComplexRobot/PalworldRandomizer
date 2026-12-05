@@ -48,3 +48,6 @@ jobs:
       - name: Blank lines before blocks
         if: ${{ !cancelled() }}
         run: bash .github/checks/blank_lines.sh
+      - name: Inline scripts
+        if: ${{ !cancelled() }}
+        run: python .github/checks/inline_scripts.py
