@@ -1,0 +1,17 @@
+name: Tests
+on:
+  pull_request:
+jobs:
+  merge-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ComplexRobot/merge-checker@v1
+  build:
+    needs: merge-check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: dotnet build
