@@ -47,10 +47,10 @@ file_header_template = unset
 # Remove unnecessary using directives
 dotnet_diagnostic.IDE0005.severity = warning
 
-# Missing XML comment for publicly visible type or member
+# Do not declare visible instance fields
 dotnet_diagnostic.CA1051.severity = warning
 
-# Do not declare visible instance fields
+# Missing XML comment for publicly visible type or member
 dotnet_diagnostic.CS1591.severity = warning
 
 # Non-constant fields should not be visible
