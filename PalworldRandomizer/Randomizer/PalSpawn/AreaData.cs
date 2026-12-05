@@ -116,6 +116,7 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     /// </summary>
     public void Insert(int index, SpawnEntry spawnEntry) {
         SpawnEntries.Insert(index, spawnEntry);
+
         if (EntriesToShow >= index) {
             _virtualEntries.Insert(index, spawnEntry);
         }
@@ -126,6 +127,7 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     /// </summary>
     public void RemoveAt(int index) {
         SpawnEntries.RemoveAt(index);
+
         if (EntriesToShow > index) {
             _virtualEntries.RemoveAt(index);
         }

@@ -360,6 +360,7 @@ public static partial class Data {
             { "SakurajimaBoss", "Saya" },
             { "VikingBoss", "Bjorn" },
         };
+
         foreach ((string key, var value) in PalData) {
             if (value.IsPal) {
                 bool isTowerBoss = key.StartsWith("GYM_", StringComparison.OrdinalIgnoreCase);
@@ -398,6 +399,7 @@ public static partial class Data {
 
                 PalName.Add(key,
                     (nameString == "en_text" ? (isBoss ? key[(key.IndexOf('_') + 1)..] : key) : nameString).Trim());
+
                 if (value.ZukanIndex > 0 && !isSummon && !isOilrig && !isQuest && !isTower
                     && key != "WorldTreeDragon") {
                     PalList.Add(key);
@@ -442,6 +444,7 @@ public static partial class Data {
                 }
 
                 PalIconCheck((isBoss || isSummon) && !key.EndsWith("_Otomo"));
+
                 if (FlyingPalNameRegex().IsMatch(key)) {
                     FlyingNames.Add(key);
                 }
@@ -558,6 +561,7 @@ public static partial class Data {
             float nightAverageLevel = 0;
             float nightLevelRange = 0;
             float nightWeightSum = 0;
+
             foreach (SpawnEntry spawnEntry in spawnEntries) {
                 if (spawnEntry.SpawnList[0].Name == "RowName") {
                     continue;
@@ -652,6 +656,7 @@ public static partial class Data {
             new GameStruct(fileProvider, "Pal/Content/Pal/DataTable/Character/DT_CapturedCagePal.uasset")
             .DataTable.Values);
         FirstCage = cageData.Values.Min(x => x.Filename)!;
+
         foreach (var keyPair in cageData) {
             AreaData.Add(keyPair.Key, keyPair.Value);
         }
@@ -659,6 +664,7 @@ public static partial class Data {
         var eggSpawnerList = fileProvider.Files.Keys.Where(x => PalEggSpawnSheetsRegex().IsMatch(x)).Order();
 
         FirstEgg = Path.GetFileName(eggSpawnerList.First());
+
         foreach (string path in eggSpawnerList) {
             string filename = Path.GetFileName(path);
 
@@ -681,11 +687,13 @@ public static partial class Data {
         foreach (AreaData area in areaList) {
             List<SpawnEntry> baseEntries = AreaData[area.IsCage ? $"Cage:{area.Filename}" : area.Filename].SpawnEntries;
             List<SpawnEntry> newEntries = area.SpawnEntries;
+
             if (baseEntries.Count != newEntries.Count
                 || ((Func<bool>)(() => {
                     for (int i = 0; i < baseEntries.Count; ++i) {
                         List<SpawnData> baseList = baseEntries[i].SpawnList;
                         List<SpawnData> newList = newEntries[i].SpawnList;
+
                         if (baseList.Count != newList.Count || baseEntries[i].Weight != newEntries[i].Weight
                             || baseEntries[i].NightOnly != newEntries[i].NightOnly) {
                             return true;

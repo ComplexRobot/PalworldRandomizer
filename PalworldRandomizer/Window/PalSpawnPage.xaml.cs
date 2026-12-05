@@ -41,6 +41,7 @@ public partial class PalSpawnPage : Grid {
     /// </summary>
     private void UpdateSourceFocusedElement() {
         IInputElement focusedElement = FocusManager.GetFocusedElement(GetWindow());
+
         if (focusedElement is TextBox textBox) {
             textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
         }
@@ -52,6 +53,7 @@ public partial class PalSpawnPage : Grid {
     /// </summary>
     public void SavePalSchema() {
         List<AreaData> modifiedAreas = ((List<AreaData>)areaList.ItemsSource).FindAll(x => x.Modified);
+
         if (modifiedAreas.Count == 0) {
             MessageBox.Show(GetWindow(), "Error: No spawn group changes detected.", "Failed To Save PalSchema",
                 MessageBoxButton.OK, MessageBoxImage.Error);
@@ -75,6 +77,7 @@ public partial class PalSpawnPage : Grid {
     /// </summary>
     private void LoadPalSchema_Click(object sender, RoutedEventArgs e) {
         string? status = FileModify.LoadPalSchema();
+
         if (status == null) {
             MessageBox.Show(GetWindow(), "Successfully loaded PalSchema.", "PalSchema Loaded",
                 MessageBoxButton.OK, MessageBoxImage.None);
@@ -112,6 +115,7 @@ public partial class PalSpawnPage : Grid {
     /// </summary>
     private void LoadCsv_Click(object sender, RoutedEventArgs e) {
         string? status = FileModify.LoadCSV();
+
         if (status == null) {
             MessageBox.Show(GetWindow(), "Successfully loaded CSV file.", "CSV Loaded",
                 MessageBoxButton.OK, MessageBoxImage.None);
@@ -165,8 +169,10 @@ public partial class PalSpawnPage : Grid {
     private void Window_Rendering(object? sender, EventArgs e) {
         if (loadingEntries) {
             var area = (AreaData) areaList.SelectedItem;
+
             if (area != null && area.EntriesToShow < area.Count) {
                 int countToAdd = 0;
+
                 while (addedSpawns < SpawnLoadSpeed * spawnAddLoops && area.EntriesToShow + countToAdd < area.Count) {
                     addedSpawns += area.SpawnEntries[area.EntriesToShow + countToAdd++].SpawnList.Count;
                 }
@@ -204,6 +210,7 @@ public partial class PalSpawnPage : Grid {
         comboBox.Visibility = Visibility.Visible;
         bool templateApplied = comboBox.ApplyTemplate();
         var newTextBox = (TextBox) comboBox.Template.FindName("PART_EditableTextBox", comboBox);
+
         if (templateApplied) {
             newTextBox.LostFocus += (sender, e) => {
                 comboBox.Visibility = Visibility.Collapsed;
@@ -234,6 +241,7 @@ public partial class PalSpawnPage : Grid {
     private void ComboBox_DropDownClosed(object sender, EventArgs e) {
         var comboBox = (ComboBox) sender;
         var newTextBox = (TextBox) comboBox.Template.FindName("PART_EditableTextBox", comboBox);
+
         if (newTextBox?.IsFocused == true) {
             FocusManager.SetFocusedElement(GetWindow(), null);
             Keyboard.ClearFocus();
@@ -279,6 +287,7 @@ public partial class PalSpawnPage : Grid {
         List<SpawnData> spawnList = spawnListFunc(sender);
         var areaData = (AreaData) areaList.SelectedItem;
         T valueData = valueFunc(spawnList, areaData, index);
+
         if (condition == null || condition(index, valueData, spawnList, areaData)) {
             action(index, valueData, spawnList, areaData);
             completionAction(index, valueData, spawnList, areaData);

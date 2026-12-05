@@ -52,6 +52,7 @@ public static partial class FileModify {
     /// </summary>
     public static Dictionary<string, AreaData> ReadCageData(IEnumerable<GameStruct> cagePalDataList) {
         Dictionary<string, AreaData> cageList = [];
+
         foreach (var cagePalData in cagePalDataList) {
             if (!cageList.TryGetValue($"Cage:{cagePalData.FieldName}", out AreaData? areaData)) {
                 areaData = new([], cagePalData.FieldName!) {
@@ -101,6 +102,7 @@ public static partial class FileModify {
             DefaultExt = ".csv",
             Filter = "Comma-separated values|*.csv|All files|*.*"
         };
+
         if (saveDialog.ShowDialog() == true) {
             File.WriteAllText(saveDialog.FileName, GenerateCSV(areaList), Encoding.UTF8);
         }
@@ -116,8 +118,10 @@ public static partial class FileModify {
         stringBuilder.AppendLine(
             "Area Name,Group Index,Weight,Night Only,"
                 + "Character Name,Is Boss,Min. Level,Max. Level,Min. Count,Max. Count");
+
         foreach (AreaData area in areaList) {
             string areaName = area.SimpleName;
+
             if (area.SpawnEntries.Count == 0) {
                 stringBuilder.Append(areaName);
                 stringBuilder.Append(',', 9);
@@ -127,6 +131,7 @@ public static partial class FileModify {
 
             for (int i = 0; i < area.SpawnEntries.Count; ++i) {
                 SpawnEntry entry = area.SpawnEntries[i];
+
                 for (int j = 0; j < entry.SpawnList.Count; ++j) {
                     SpawnData spawnData = entry.SpawnList[j];
                     stringBuilder.AppendJoin(',', [areaName, i, (j == 0 ? entry.Weight : ""),
@@ -154,6 +159,7 @@ public static partial class FileModify {
             DefaultExt = ".csv",
             Filter = "Comma-separated values|*.csv|All files|*.*"
         };
+
         if (openDialog.ShowDialog() == true && openDialog.FileName != string.Empty) {
             try {
                 Randomize.SaveBackup();
@@ -182,6 +188,7 @@ public static partial class FileModify {
     /// </summary>
     public static List<AreaData> ConvertCSV(string filename) {
         string[] fileLines = [];
+
         try {
             fileLines = File.ReadAllLines(filename, Encoding.UTF8)[1..];
         } catch (Exception e) {
@@ -193,8 +200,10 @@ public static partial class FileModify {
             [.. fileLines.Select(x => x.Split(',').Select(x => x.Trim()).ToArray())/*.Where(x => x.Length > 1)*/];
         var areaDict = Data.AreaDataCopy().ToDictionary(x => x.SimpleName, x => x);
         HashSet<string> addedNames = [];
+
         foreach (string[] list in csvData) {
             AreaData area = areaDict[list[0]];
+
             if (addedNames.Add(list[0])) {
                 area.SpawnEntries = [];
             }
@@ -204,11 +213,13 @@ public static partial class FileModify {
             }
 
             int spawnIndex = int.Parse(list[1]);
+
             while (area.SpawnEntries.Count < spawnIndex + 1) {
                 area.SpawnEntries.Add(new());
             }
 
             SpawnEntry spawnEntry = area.SpawnEntries[spawnIndex];
+
             if (list[2].Length != 0) {
                 spawnEntry.Weight = int.Parse(list[2]);
             }
@@ -269,6 +280,7 @@ public static partial class FileModify {
 
             using FileStream fileStream = File.Create(saveDialog.FileName);
             using ZipArchive zipArchive = new(fileStream, ZipArchiveMode.Create);
+
             foreach (PalSchemaJson schema in schemaList) {
                 using Stream entryStream = zipArchive.CreateEntry($"CustomPalSpawns/" + schema.FilePath).Open();
                 using StreamWriter streamWriter = new(entryStream, Encoding.UTF8);
@@ -422,6 +434,7 @@ public static partial class FileModify {
             cageSchema["DT_CapturedCagePal"].Add("*", null);
 
             int i = 0;
+
             foreach (var area in originalCageList) {
                 foreach (var entry in area.SpawnEntries) {
                     cageSchema["DT_CapturedCagePal"].Add($"{++i}",
@@ -538,6 +551,7 @@ public static partial class FileModify {
     /// </summary>
     public static void ConvertPalSchemaZIP(List<AreaData> areaList, string filename) {
         using ZipArchive zipArchive = ZipFile.OpenRead(filename);
+
         foreach (ZipArchiveEntry entry in zipArchive.Entries) {
             if (!string.Equals(Path.GetExtension(entry.Name), ".json", StringComparison.OrdinalIgnoreCase)) {
                 continue;
@@ -584,6 +598,7 @@ public static partial class FileModify {
                 }
 
                 var cageDictionary = areaList.Where(x => x.IsCage).ToDictionary(x => x.Filename, x => x);
+
                 foreach (var (_, area) in cageDictionary) {
                     area.SpawnEntries.Clear();
                 }

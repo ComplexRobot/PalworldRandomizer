@@ -19,11 +19,13 @@ List<string> errors = [];
 Dictionary<string, (string Location, string Kind, bool Documented)> partialTypes = [];
 Dictionary<string, int> kinds = [];
 int checkedCount = 0;
+
 foreach (string file in files) {
     SyntaxTree tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file), options, file);
     errors.AddRange(tree.GetDiagnostics()
         .Where(item => item.Severity == DiagnosticSeverity.Error)
         .Select(item => item.ToString()));
+
     foreach (MemberDeclarationSyntax member in
         tree.GetRoot().DescendantNodes().OfType<MemberDeclarationSyntax>()) {
         if (member is BaseNamespaceDeclarationSyntax or GlobalStatementSyntax) {
@@ -37,9 +39,11 @@ foreach (string file in files) {
         int line = tree.GetLineSpan(start.Span).StartLinePosition.Line + 1;
         string location = $"{file}({line}): {kind} {name}";
         bool documented = Documented(member);
+
         if (member is TypeDeclarationSyntax type && type.Modifiers.Any(SyntaxKind.PartialKeyword)) {
             string key = string.Join(".", member.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
                 .Reverse().Select(space => space.Name.ToString()).Append(name));
+
             if (partialTypes.TryGetValue(key, out var known)) {
                 partialTypes[key] = known with { Documented = known.Documented || documented };
             } else {
@@ -48,36 +52,44 @@ foreach (string file in files) {
             continue;
         }
         Count(kind);
+
         if (!documented) {
             missing.Add(location);
         }
     }
 }
+
 foreach ((string Location, string Kind, bool Documented) type in partialTypes.Values) {
     Count(type.Kind);
+
     if (!type.Documented) {
         missing.Add(type.Location + " (no part has a comment)");
     }
 }
 Console.WriteLine($"{checkedCount} types and members checked in {files.Length} C# files, by kind:");
+
 foreach (KeyValuePair<string, int> entry in kinds.OrderByDescending(entry => entry.Value)) {
     Console.WriteLine($"    {entry.Key} {entry.Value}");
 }
 int status = 0;
+
 if (errors.Count > 0) {
     Console.WriteLine($"::error::{errors.Count} syntax errors, so the check cannot be trusted");
     errors.ForEach(Console.WriteLine);
     status = 1;
 }
+
 if (checkedCount == 0) {
     Console.WriteLine("::error::No type or member was checked");
     status = 1;
 }
+
 if (missing.Count > 0) {
     Console.WriteLine($"::error::{missing.Count} types or members without a /// documentation comment");
     missing.ForEach(Console.WriteLine);
     status = 1;
 }
+
 if (status == 0) {
     Console.WriteLine("Every type and member has a /// documentation comment.");
 }

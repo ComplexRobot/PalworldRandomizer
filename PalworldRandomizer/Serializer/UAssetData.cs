@@ -78,6 +78,7 @@ public static partial class UAssetData {
     /// <returns><see langword="true"/> when Pal-Windows.pak exists in the installation folder.</returns>
     public static bool VerifyInstallationFolder(AppWindow settingsWindow) {
         appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
         if (!appDataPath.EndsWith('\\')) {
             appDataPath += '\\';
         }
@@ -87,6 +88,7 @@ public static partial class UAssetData {
         ConfigData config = SharedWindow.GetConfig();
         SettingsPage.Instance.installationFolderTextbox.Text = InstallationDirectory = config.InstallationDirectory;
         ArchivePath = InstallationDirectory + @"\Pal\Content\Paks\Pal-Windows.pak";
+
         if (!File.Exists(ArchivePath)) {
             settingsWindow.ShowClean();
             return false;
@@ -108,8 +110,10 @@ public static partial class UAssetData {
         config.AssetVersion = ASSET_VERSION;
         XmlDocument xmlDoc = new();
         xmlDoc.LoadXml(Resource.Resource_resx);
+
         foreach (XmlNode resource in xmlDoc.DocumentElement!.SelectNodes("data")!.Cast<XmlNode>()) {
             string name = resource.Attributes!["name"]!.InnerText;
+
             if (name == "Resource.resx") {
                 continue;
             }
@@ -117,6 +121,7 @@ public static partial class UAssetData {
             string filename = AppDataPath(resource.SelectSingleNode("value")!.InnerText[
                 ..resource.SelectSingleNode("value")!.InnerText.IndexOf(';')]);
             Directory.CreateDirectory(Path.GetDirectoryName(filename)!);
+
             if (replaceAssets || !File.Exists(filename)) {
                 File.WriteAllBytes(filename, (byte[])Resource.ResourceManager.GetObject(name)!);
             }
@@ -133,6 +138,7 @@ public static partial class UAssetData {
         fileProvider.Initialize();
         fileProvider.Mount();
         string gameVersion = GameVersion;
+
         if (fileProvider.TrySaveAsset("Pal/Config/DefaultGame.ini", out byte[]? gameIni)) {
             IniData iniData = new IniDataParser(new() { AllowDuplicateKeys = true })
                 .Parse(Encoding.ASCII.GetString(gameIni));
@@ -238,9 +244,11 @@ public static partial class UAssetData {
         Console.WriteLine("// Auto-generated with function PrintClassDefinition");
         Console.WriteLine($"public class {name}(List<FPropertyTag> properties) : StructData\n{{");
         Dictionary<FName, FStructFallback> rowMap = fileProvider.LoadDataTable(path);
+
         foreach (FStructFallback structData in rowMap.Values) {
             for (int i = 0; i < structData.Properties.Count; ++i) {
                 FPropertyTag propertyData = structData.Properties[i];
+
                 switch (propertyData.PropertyType.Text) {
                     case "NameProperty":
                     case "EnumProperty":
@@ -264,6 +272,7 @@ public static partial class UAssetData {
                 }
 
                 Console.Write($" {propertyData.Name.Text} {{ get; set; }} = ");
+
                 switch (propertyData.PropertyType.Text) {
                     case "NameProperty":
                     case "EnumProperty":
@@ -274,6 +283,7 @@ public static partial class UAssetData {
                 Console.Write(
                     $"(({propertyData.PropertyType.Text})"
                         + $"FindProp(properties, \"{propertyData.Name.Text}\").Tag!).Value");
+
                 switch (propertyData.PropertyType.Text) {
                     case "NameProperty":
                         Console.WriteLine($");");

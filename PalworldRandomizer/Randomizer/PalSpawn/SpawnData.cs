@@ -97,6 +97,7 @@ public partial class SpawnData : INotifyPropertyChanged {
                 }
 
                 Match match = nameSuffixRegex().Match(Name);
+
                 if (match.Groups["prefix"].Value.Length != 0 || match.Groups["suffix"].Value.Length != 0) {
                     return $"{Data.PalName[Name]} ({CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
                     (
@@ -124,6 +125,7 @@ public partial class SpawnData : INotifyPropertyChanged {
             bool wasBoss = IsBoss;
             Name = Data.SimpleName[value];
             IsBoss = (IsBoss || wasBoss) && IsPal;
+
             if (IsBoss != wasBoss) {
                 NotifyPropertyChanged(nameof(IsBoss));
             }

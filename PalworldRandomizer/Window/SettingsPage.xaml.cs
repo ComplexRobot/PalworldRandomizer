@@ -26,6 +26,7 @@ public partial class SettingsPage : Grid {
         {
             InitialDirectory = UAssetData.InstallationDirectory
         };
+
         if (openDialog.ShowDialog() == true && openDialog.FolderName != string.Empty) {
             installationFolderTextbox.Text = UAssetData.InstallationDirectory = openDialog.FolderName;
             ConfigData config = SharedWindow.GetConfig();

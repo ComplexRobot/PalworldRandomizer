@@ -46,3 +46,6 @@ jobs:
       - name: Documentation comments
         if: ${{ !cancelled() }}
         run: bash .github/checks/doc_comments.sh
+      - name: Blank lines before blocks
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/blank_lines.sh

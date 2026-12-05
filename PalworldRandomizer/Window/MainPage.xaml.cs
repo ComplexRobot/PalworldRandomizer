@@ -579,6 +579,7 @@ public class FormData(MainPage window) {
                     ?.GetValue(window), (bool)fieldInfo.GetValue(this)!);
             } else if (fieldInfo.PropertyType.IsArray) {
                 var array = (Array) fieldInfo.GetValue(this)!;
+
                 for (int i = 0; i < array.Length; ++i) {
                     AssignText(window.GetType().GetField($"{fieldInfo.Name}{i}",
                             BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.IgnoreCase)
@@ -684,6 +685,7 @@ public partial class MainPage : Grid {
             outputLog.IsChecked = config.OutputLog;
             Randomize.AutoSaveRestoreBackups = config.AutoSaveRestoreBackups;
             Randomize.AutoSaveGenerationData = config.AutoSaveGenerationData;
+
             if (config.AutoRestoreTemplate) {
                 LoadTemplate(UAssetData.AppDataPath(AUTO_TEMPLATE_FILENAME))?.RestoreToWindow(this);
             }
@@ -808,6 +810,7 @@ public partial class MainPage : Grid {
         ValidateNumericText(eggRespawnHours, 0, 3);
         ValidateNumericText(eggRespawnMinutes, 0, 0);
         ValidateNumericText(eggRespawnSeconds, 0, 0);
+
         if (!GroupWeightModes.Contains(weightCustomMode.Text)) {
             weightCustomMode.SelectedItem = GroupWeightMode.WeightMinimum;
         }
@@ -823,6 +826,7 @@ public partial class MainPage : Grid {
         static void ValidateNumericText<T>(TextBox textBox, T minValue, T? defaultValue = null, T? maxValue = null)
             where T : struct, INumber<T> {
             defaultValue ??= minValue;
+
             try {
                 if (textBox.Text.Length == 0) {
                     textBox.Text = $"{defaultValue}";
@@ -860,8 +864,10 @@ public partial class MainPage : Grid {
         generateButton.IsEnabled = false;
         savePalSchema.IsEnabled = false;
         int seed = 0;
+
         if (methodNone.IsChecked != true) {
             seed = new Random().Next(1000000000);
+
             if (randomSeedLocked.IsChecked != true) {
                 randomSeed.Text = $"{seed}";
             }
@@ -908,9 +914,11 @@ public partial class MainPage : Grid {
             DefaultExt = ".json",
             Filter = "JavaScript Object Notation|*.json|All files|*.*"
         };
+
         if (saveDialog.ShowDialog() == true) {
             ValidateFormData();
             string? message = SaveTemplate(new FormData(this)/* { RandomSeedLocked = true }*/, saveDialog.FileName);
+
             if (message != null) {
                 MessageBox.Show(GetWindow(), message, "Failed to Save Template", MessageBoxButton.OK,
                     MessageBoxImage.Error);
@@ -927,9 +935,11 @@ public partial class MainPage : Grid {
             DefaultExt = ".json",
             Filter = "JavaScript Object Notation|*.json|All files|*.*"
         };
+
         if (openDialog.ShowDialog() == true && openDialog.FileName != string.Empty) {
             ValidateFormData();
             FormData? formData = LoadTemplate(openDialog.FileName);
+
             if (formData != null) {
                 formData.RestoreToWindow(this);
                 ValidateFormData();

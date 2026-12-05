@@ -72,8 +72,10 @@ internal static partial class SharedWindow {
     /// </summary>
     public static ConfigData GetConfig() {
         string configFilePath = UAssetData.AppDataPath(GLOBAL_GONFIG_FILENAME);
+
         if (File.Exists(configFilePath)) {
             ConfigData? config = JsonConvert.DeserializeObject<ConfigData>(File.ReadAllText(configFilePath));
+
             if (config != null) {
                 return config;
             }
@@ -113,6 +115,7 @@ internal static partial class SharedWindow {
     /// </summary>
     public static void EnableDarkMode(System.Windows.Window window) {
         IntPtr windowHandle = new WindowInteropHelper(window).Handle;
+
         if (DwmSetWindowAttribute(windowHandle, 19, [1], 4) != 0) {
             DwmSetWindowAttribute(windowHandle, 20, [1], 4);
         }
@@ -125,6 +128,7 @@ internal static partial class SharedWindow {
     /// </summary>
     public static void TextBox_PreviewTextInput(Regex regex, object sender, TextCompositionEventArgs e) {
         var textBox = (TextBox) sender;
+
         if (e.Text == "\r") {
             Keyboard.ClearFocus();
             textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
@@ -146,6 +150,7 @@ internal static partial class SharedWindow {
 
         string paste = (string) e.DataObject.GetData(typeof(string));
         var textBox = (TextBox) sender;
+
         if (!regex.IsMatch(textBox.Text[..textBox.SelectionStart] + paste
             + textBox.Text[(textBox.SelectionStart + textBox.SelectionLength)..])) {
             e.CancelCommand();
@@ -183,6 +188,7 @@ internal static partial class SharedWindow {
                 RoutedEvent = TextCompositionManager.PreviewTextInputEvent
             };
             textBox.RaiseEvent(eventArgs);
+
             if (eventArgs.Handled) {
                 textBox.Text = "";
             }
@@ -380,8 +386,10 @@ public class MathConverter : IMultiValueConverter, IValueConverter {
         static bool IsNumber(object value) => value is sbyte or byte or short or ushort or int or uint or long or ulong
             or float or double or decimal;
         string stringToParse = (string) parameter;
+
         for (int i = 0; i < values.Length; ++i) {
             string stringValue;
+
             if (IsNumber(values[i])) {
                 stringValue = $"{values[i]}";
             } else if (values[i] == null || values[i] == DependencyProperty.UnsetValue) {

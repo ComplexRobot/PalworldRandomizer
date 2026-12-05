@@ -29,6 +29,7 @@ public partial class App : Application {
     private void Application_DispatcherUnhandledException(object sender,
         DispatcherUnhandledExceptionEventArgs eventArgs) {
         LogException(eventArgs.Exception);
+
         try {
             Exception exception = eventArgs.Exception is TargetInvocationException invocationException
                 ? invocationException.InnerException ?? eventArgs.Exception
@@ -137,6 +138,7 @@ public partial class App : Application {
     private void Application_Exit(object sender, ExitEventArgs e) {
         try {
             Randomize.SaveBackup();
+
             if (MainPage.Instance == null) {
                 return;
             }
@@ -145,6 +147,7 @@ public partial class App : Application {
             config.AutoRestoreTemplate = MainPage.Instance.autoSaveTemplate.IsChecked == true;
             config.OutputLog = MainPage.Instance.outputLog.IsChecked == true;
             SharedWindow.SaveConfig(config);
+
             if (config.AutoRestoreTemplate) {
                 MainPage.Instance.ValidateFormData();
                 MainPage.SaveTemplate(new FormData(MainPage.Instance),
