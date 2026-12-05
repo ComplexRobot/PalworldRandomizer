@@ -1,22 +1,22 @@
 name: Task graph
 on:
-    issues:
-        types: [opened, edited, deleted, transferred, closed, reopened, labeled, unlabeled]
-    workflow_dispatch:
+  issues:
+    types: [opened, edited, deleted, transferred, closed, reopened, labeled, unlabeled]
+  workflow_dispatch:
 concurrency:
-    group: task-graph
-    cancel-in-progress: true
+  group: task-graph
+  cancel-in-progress: true
 jobs:
-    graph:
-        runs-on: ubuntu-latest
-        timeout-minutes: 5
-        steps:
-            -   id: app-token
-                uses: actions/create-github-app-token@v3
-                with:
-                    client-id: ${{ vars.APP_CLIENT_ID }}
-                    private-key: ${{ secrets.APP_PRIVATE_KEY }}
-            -   uses: ComplexRobot/issue-grapher@v1
-                with:
-                    token: ${{ steps.app-token.outputs.token }}
-                    config: '{"discussion": {"history": true}}'
+  graph:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      - uses: ComplexRobot/issue-grapher@v1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config: '{"discussion": {"history": true}}'
