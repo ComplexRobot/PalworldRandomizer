@@ -12,6 +12,9 @@ jobs:
   build:
     needs: merge-check
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     env:
       PYTHONUTF8: "1"
     steps:
@@ -21,33 +24,25 @@ jobs:
           # first parent, the tip of the base branch.
           fetch-depth: 2
       - name: List the tracked files
-        shell: bash
         run: bash .github/checks/list_files.sh
       - name: Build
         if: ${{ !cancelled() }}
-        shell: bash
         run: bash .github/checks/build.sh
       - name: Warnings
         if: ${{ !cancelled() }}
-        shell: bash
         run: python .github/checks/build_warnings.py
       - name: Format
         if: ${{ !cancelled() }}
-        shell: bash
         run: bash .github/checks/format.sh
       - name: Line length
         if: ${{ !cancelled() }}
-        shell: bash
         run: python .github/checks/line_length.py
       - name: Indentation
         if: ${{ !cancelled() }}
-        shell: bash
         run: python .github/checks/indentation.py
       - name: Line endings
         if: ${{ !cancelled() }}
-        shell: bash
         run: python .github/checks/line_endings.py
       - name: Documentation comments
         if: ${{ !cancelled() }}
-        shell: bash
         run: bash .github/checks/doc_comments.sh
