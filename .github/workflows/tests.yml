@@ -18,9 +18,6 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      # Git for Windows checks text files out with CRLF by default; this keeps them as committed.
-      - name: Turn off line-ending conversion
-        run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
       - name: List the tracked files
         run: bash .github/checks/list_files.sh
@@ -42,6 +39,9 @@ jobs:
       - name: Line endings and byte order mark
         if: ${{ !cancelled() }}
         run: python .github/checks/line_endings.py
+      - name: File types
+        if: ${{ !cancelled() }}
+        run: python .github/checks/file_types.py
       - name: Documentation comments
         if: ${{ !cancelled() }}
         run: bash .github/checks/doc_comments.sh

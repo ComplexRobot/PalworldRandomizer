@@ -1,0 +1,92 @@
+# Every file in the commit the workflow checks out is covered by a line in .gitattributes that
+# declares it either text with LF line endings (text: set, eol: lf) or binary (text: unset).
+# Asks git for the text and eol attributes of each file with `git check-attr --source HEAD`,
+# which reads the .gitattributes files from the commit HEAD names: on a pull request that is
+# the merge result actions/checkout checked out, and edits to the working tree play no part.
+# Also fails when .gitattributes is missing or has a catch-all pattern (`*`, `**` or `*.*`)
+# or the token `text=auto`. Prints the number of files checked, how many are text and binary,
+# and each file that breaks the rule; fails when any does or when no file was checked.
+import subprocess
+import sys
+
+CATCH_ALL = {"*", "**", "*.*"}
+
+
+def git(*arguments, data=None):
+    return subprocess.run(["git", *arguments], input=data, capture_output=True, check=True).stdout
+
+
+def attributes(paths):
+    output = git("check-attr", "--source", "HEAD", "-z", "--stdin", "text", "eol", data="\0".join(paths).encode())
+    fields = output.decode("utf-8").split("\0")
+    found = {path: {} for path in paths}
+    for index in range(0, len(fields) - 2, 3):
+        path, name, value = fields[index:index + 3]
+        found[path][name] = value
+    return found
+
+
+def problem(found):
+    text = found["text"]
+    eol = found["eol"]
+    if text == "unset":
+        return None
+    if text == "set":
+        return None if eol == "lf" else f"declared text without eol=lf (eol: {eol})"
+    if text == "unspecified":
+        return "no line in .gitattributes covers this file"
+    if text == "auto":
+        return "declared text=auto, not text eol=lf or binary"
+    return f"text attribute has the value {text}"
+
+
+def catch_alls():
+    try:
+        lines = git("show", "HEAD:.gitattributes").decode("utf-8").split("\n")
+    except subprocess.CalledProcessError:
+        return [".gitattributes: missing"]
+    found = []
+    for number, line in enumerate(lines, 1):
+        tokens = line.split()
+        if not tokens or tokens[0].startswith("#"):
+            continue
+        if tokens[0] in CATCH_ALL:
+            found.append(f".gitattributes:{number}: catch-all pattern {tokens[0]}")
+        if "text=auto" in tokens:
+            found.append(f".gitattributes:{number}: text=auto")
+    return found
+
+
+print(f"Commit checked: {git('rev-parse', 'HEAD').decode().strip()}")
+paths = [path for path in git("ls-tree", "-r", "-z", "--name-only", "HEAD").decode("utf-8").split("\0") if path]
+found = attributes(paths)
+offenders = []
+text = 0
+binary = 0
+for path in paths:
+    wrong = problem(found[path])
+    if wrong:
+        offenders.append(f"{path}: {wrong}")
+    elif found[path]["text"] == "set":
+        text += 1
+    else:
+        binary += 1
+print(f"{len(paths)} files checked: {text} declared text, {binary} declared binary.")
+failed = False
+if not paths:
+    print("::error::No file was checked")
+    failed = True
+patterns = catch_alls()
+if patterns:
+    print("::error::.gitattributes must name each file type, with no catch-all line")
+    print("\n".join(patterns))
+    failed = True
+if offenders:
+    print(f"::error::{len(offenders)} files are not declared text eol=lf or binary")
+    print("\n".join(offenders))
+    print("Add a line for that file type to .gitattributes: `*.ext text eol=lf` or `*.ext binary`, "
+        "or the exact name for a file without an extension.")
+    failed = True
+if failed:
+    sys.exit(1)
+print("Every file is declared text eol=lf or binary by its own line in .gitattributes.")

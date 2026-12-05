@@ -1,0 +1,20 @@
+*.cs text eol=lf
+*.csproj text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.props text eol=lf
+*.pubxml text eol=lf
+*.py text eol=lf
+*.resx text eol=lf
+*.sh text eol=lf
+*.slnx text eol=lf
+*.xaml text eol=lf
+*.yml text eol=lf
+.editorconfig text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+LICENSE text eol=lf
+*.dll binary
+*.ico binary
+*.png binary
+*.usmap binary
