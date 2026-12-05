@@ -18,11 +18,10 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
+      # Git for Windows checks text files out with CRLF by default; this keeps them as committed.
+      - name: Turn off line-ending conversion
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
-        with:
-          # The merge commit and its two parents: Line endings and byte order mark compares the
-          # merge commit with its first parent, the tip of the base branch.
-          fetch-depth: 2
       - name: List the tracked files
         run: bash .github/checks/list_files.sh
       - name: Build

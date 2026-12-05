@@ -1,9 +1,10 @@
-# Two rules, checked on the merge commit the workflow checks out. Every file this pull request
-# changes that also exists at the base keeps its line-ending kind (CRLF, LF or mixed); new and
-# deleted files pass. No text file in the merge result starts with a UTF-8 byte order mark,
-# whether the pull request changed it or not. Binary files are skipped by both rules. The base is
-# the first parent of the merge commit; fails when HEAD is not a merge commit. Reads the
-# committed blobs, so the runner's checkout conversion plays no part.
+# Two rules, checked on every text file in the commit the workflow checks out, new files
+# included. No file holds a carriage return, whether in CRLF line endings, in a file that mixes
+# CRLF and LF, or alone. No file starts with a UTF-8 byte order mark. Binary files (a NUL byte
+# in the first 8000 bytes) are skipped. Prints the number of text files checked and each file
+# that breaks a rule, with the number of its lines (split at LF) that hold a carriage return;
+# fails when any file breaks a rule or when no text file was checked. Reads the committed
+# blobs, so the runner's checkout conversion plays no part.
 import subprocess
 import sys
 
@@ -29,46 +30,23 @@ def is_binary(data):
     return b"\0" in data[:8000]
 
 
-def describe(name):
-    data = git("cat-file", "blob", name)
-    if is_binary(data):
-        return "binary"
+def carriage_returns(data):
     crlf = data.count(b"\r\n")
+    lone = data.count(b"\r") - crlf
     lf = data.count(b"\n") - crlf
-    if crlf and lf:
-        return "mixed"
-    if crlf:
-        return "CRLF"
-    if lf:
-        return "LF"
-    return "none"
+    if lone:
+        kind = "CR"
+    elif lf:
+        kind = "mixed line endings"
+    else:
+        kind = "CRLF line endings"
+    lines = sum(1 for line in data.split(b"\n") if b"\r" in line)
+    return f"{kind} ({lines} lines)"
 
 
-parents = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD^2"], capture_output=True)
-if parents.returncode != 0:
-    print("::error::HEAD is not a merge commit, so the base of this pull request cannot be found")
-    sys.exit(1)
-base_commit = git("rev-parse", "HEAD^1").decode().strip()
-print(f"Base branch tip: {base_commit}")
-print(f"Merge result:    {git('rev-parse', 'HEAD').decode().strip()}")
-base = blobs(base_commit)
+print(f"Commit checked: {git('rev-parse', 'HEAD').decode().strip()}")
 head = blobs("HEAD")
-if not base or not head:
-    print(f"::error::{len(base)} files at the base and {len(head)} in the merge result")
-    sys.exit(1)
-changed = sorted(path for path in base if path in head and base[path] != head[path])
-problems = []
-binary = 0
-for path in changed:
-    before = describe(base[path])
-    after = describe(head[path])
-    print(f"{path}: {before} -> {after}")
-    if "binary" in (before, after):
-        binary += 1
-        continue
-    if before != "none" and before != after:
-        problems.append(f"{path}: line endings {before} at the base, {after} in the merge result")
-print(f"{len(base)} files at the base, {len(changed)} of them changed, {binary} of those binary and skipped.")
+returns = []
 marked = []
 checked = 0
 for path in sorted(head):
@@ -76,16 +54,18 @@ for path in sorted(head):
     if is_binary(data):
         continue
     checked += 1
+    if b"\r" in data:
+        returns.append(f"{path}: {carriage_returns(data)}")
     if data.startswith(BYTE_ORDER_MARK):
         marked.append(f"{path}: byte order mark")
-print(f"{checked} text files in the merge result checked for a byte order mark, {len(marked)} have one.")
+print(f"{checked} text files checked of {len(head)} files.")
 failed = False
-if problems:
-    print(f"::error::{len(problems)} line-ending changes")
-    print("\n".join(problems))
-    failed = True
 if checked == 0:
-    print("::error::No text file was checked for a byte order mark")
+    print("::error::No text file was checked")
+    failed = True
+if returns:
+    print(f"::error::{len(returns)} files hold a carriage return")
+    print("\n".join(returns))
     failed = True
 if marked:
     print(f"::error::{len(marked)} files start with a byte order mark")
@@ -93,4 +73,4 @@ if marked:
     failed = True
 if failed:
     sys.exit(1)
-print("Every changed file keeps its line endings, and no file starts with a byte order mark.")
+print("No text file holds a carriage return or starts with a byte order mark.")

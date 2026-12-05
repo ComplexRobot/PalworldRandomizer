@@ -4,6 +4,7 @@ root = true
 # All files
 [*]
 charset = utf-8
+end_of_line = lf
 
 # C# files
 [*.cs]
@@ -15,7 +16,6 @@ indent_style = space
 indent_size = 4
 
 # New line preferences
-end_of_line = crlf
 insert_final_newline = false
 
 # Character set
