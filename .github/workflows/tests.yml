@@ -16,6 +16,10 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The merge commit and its two parents: Line endings compares the merge commit with its
+          # first parent, the tip of the base branch.
+          fetch-depth: 2
       - name: List the tracked files
         shell: bash
         run: |
@@ -194,3 +198,271 @@ jobs:
               print("\n".join(problems))
               sys.exit(1)
           print("No tab, and every indentation is a multiple of four spaces.")
+      - name: Line endings
+        if: ${{ !cancelled() }}
+        shell: python
+        run: |
+          # Every file this pull request changes that also exists at the base keeps its line-ending
+          # kind (CRLF, LF or mixed) and its UTF-8 byte order mark. New and deleted files pass, binary
+          # files are skipped. The base is the first parent of the merge commit the workflow checks
+          # out; fails when HEAD is not a merge commit. Reads the committed blobs, so the runner's
+          # checkout conversion plays no part.
+          import subprocess
+          import sys
+
+
+          def git(*arguments):
+              return subprocess.run(["git", *arguments], capture_output=True, check=True).stdout
+
+
+          def blobs(revision):
+              entries = {}
+              for record in git("ls-tree", "-r", "-z", revision).split(b"\0"):
+                  if record:
+                      meta, path = record.split(b"\t", 1)
+                      _, kind, name = meta.split()
+                      if kind == b"blob":
+                          entries[path.decode("utf-8")] = name.decode()
+              return entries
+
+
+          def describe(name):
+              data = git("cat-file", "blob", name)
+              bom = "BOM" if data.startswith(b"\xef\xbb\xbf") else "no BOM"
+              if b"\0" in data[:8000]:
+                  return "binary", bom
+              crlf = data.count(b"\r\n")
+              lf = data.count(b"\n") - crlf
+              if crlf and lf:
+                  return "mixed", bom
+              if crlf:
+                  return "CRLF", bom
+              if lf:
+                  return "LF", bom
+              return "none", bom
+
+
+          parents = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD^2"], capture_output=True)
+          if parents.returncode != 0:
+              print("::error::HEAD is not a merge commit, so the base of this pull request cannot be found")
+              sys.exit(1)
+          base_commit = git("rev-parse", "HEAD^1").decode().strip()
+          print(f"Base branch tip: {base_commit}")
+          print(f"Merge result:    {git('rev-parse', 'HEAD').decode().strip()}")
+          base = blobs(base_commit)
+          head = blobs("HEAD")
+          if not base or not head:
+              print(f"::error::{len(base)} files at the base and {len(head)} in the merge result")
+              sys.exit(1)
+          changed = sorted(path for path in base if path in head and base[path] != head[path])
+          problems = []
+          binary = 0
+          for path in changed:
+              before = describe(base[path])
+              after = describe(head[path])
+              print(f"{path}: {before[0]}, {before[1]} -> {after[0]}, {after[1]}")
+              if "binary" in (before[0], after[0]):
+                  binary += 1
+                  continue
+              if before[0] != "none" and before[0] != after[0]:
+                  problems.append(f"{path}: line endings {before[0]} at the base, {after[0]} in the merge result")
+              if before[1] != after[1]:
+                  problems.append(f"{path}: {before[1]} at the base, {after[1]} in the merge result")
+          print(f"{len(base)} files at the base, {len(changed)} of them changed, {binary} of those binary and skipped.")
+          if problems:
+              print(f"::error::{len(problems)} line-ending or byte order mark changes")
+              print("\n".join(problems))
+              sys.exit(1)
+          print("Every changed file keeps its line endings and its byte order mark.")
+      - name: Documentation comments
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          # Every type and every member of a type in every tracked C# file has a /// documentation
+          # comment with a <summary> that has text, or an <inheritdoc/>, whatever its visibility. A
+          # partial type needs one on at least one of its parts. Local functions, lambdas, accessors,
+          # parameters and namespaces need none. Prints each type or member without one as
+          # "file(line): kind name" and the number checked; fails when any is missing, when a file has
+          # a syntax error, or when nothing was checked. The tool is built on the runner against the
+          # SDK's own Roslyn assemblies and parses the files with the DEBUG symbol defined, as the
+          # Debug build compiles them, so code in an #else branch of #if DEBUG is not checked.
+          set -euo pipefail
+          tmp=$(cygpath -u "$RUNNER_TEMP")
+          work="$tmp/doc-comments"
+          mkdir -p "$work/tool"
+          cp global.json "$work/tool/"
+          cat > "$work/tool/DocComments.csproj" <<'EOF'
+          <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                  <OutputType>Exe</OutputType>
+                  <TargetFramework>net10.0</TargetFramework>
+                  <ImplicitUsings>enable</ImplicitUsings>
+                  <Nullable>enable</Nullable>
+              </PropertyGroup>
+              <ItemGroup>
+                  <Reference Include="Microsoft.CodeAnalysis">
+                      <HintPath>$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll</HintPath>
+                  </Reference>
+                  <Reference Include="Microsoft.CodeAnalysis.CSharp">
+                      <HintPath>$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+                  </Reference>
+              </ItemGroup>
+          </Project>
+          EOF
+          cat > "$work/tool/Program.cs" <<'EOF'
+          using Microsoft.CodeAnalysis;
+          using Microsoft.CodeAnalysis.CSharp;
+          using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+          // Usage: DocComments <file list>
+          // Checks every .cs file named in the list, one path per line. Every type and every member of a
+          // type needs a /// comment with a <summary> that has text, or an <inheritdoc/>, whatever its
+          // visibility. A partial type needs one on at least one of its parts. The files are parsed with
+          // DEBUG defined, as the Debug build compiles them.
+          CSharpParseOptions options = CSharpParseOptions.Default
+              .WithPreprocessorSymbols("DEBUG")
+              .WithDocumentationMode(DocumentationMode.Parse);
+          string[] files = File.ReadAllLines(args[0])
+              .Select(line => line.Trim())
+              .Where(line => line.EndsWith(".cs", StringComparison.Ordinal))
+              .ToArray();
+          List<string> missing = [];
+          List<string> errors = [];
+          Dictionary<string, (string Location, string Kind, bool Documented)> partialTypes = [];
+          Dictionary<string, int> kinds = [];
+          int checkedCount = 0;
+          foreach (string file in files) {
+              SyntaxTree tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file), options, file);
+              errors.AddRange(tree.GetDiagnostics()
+                  .Where(item => item.Severity == DiagnosticSeverity.Error)
+                  .Select(item => item.ToString()));
+              foreach (MemberDeclarationSyntax member in
+                  tree.GetRoot().DescendantNodes().OfType<MemberDeclarationSyntax>()) {
+                  if (member is BaseNamespaceDeclarationSyntax or GlobalStatementSyntax) {
+                      continue;
+                  }
+                  string kind = Kind(member);
+                  string name = string.Join(".", member.Ancestors().OfType<BaseTypeDeclarationSyntax>()
+                      .Reverse().Select(TypeName).Append(Name(member)));
+                  SyntaxNodeOrToken start = member.ChildNodesAndTokens()
+                      .First(part => !part.IsKind(SyntaxKind.AttributeList));
+                  int line = tree.GetLineSpan(start.Span).StartLinePosition.Line + 1;
+                  string location = $"{file}({line}): {kind} {name}";
+                  bool documented = Documented(member);
+                  if (member is TypeDeclarationSyntax type && type.Modifiers.Any(SyntaxKind.PartialKeyword)) {
+                      string key = string.Join(".", member.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
+                          .Reverse().Select(space => space.Name.ToString()).Append(name));
+                      if (partialTypes.TryGetValue(key, out var known)) {
+                          partialTypes[key] = known with { Documented = known.Documented || documented };
+                      } else {
+                          partialTypes[key] = (location, kind, documented);
+                      }
+                      continue;
+                  }
+                  Count(kind);
+                  if (!documented) {
+                      missing.Add(location);
+                  }
+              }
+          }
+          foreach ((string Location, string Kind, bool Documented) type in partialTypes.Values) {
+              Count(type.Kind);
+              if (!type.Documented) {
+                  missing.Add(type.Location + " (no part has a comment)");
+              }
+          }
+          Console.WriteLine($"{checkedCount} types and members checked in {files.Length} C# files, by kind:");
+          foreach (KeyValuePair<string, int> entry in kinds.OrderByDescending(entry => entry.Value)) {
+              Console.WriteLine($"    {entry.Key} {entry.Value}");
+          }
+          int status = 0;
+          if (errors.Count > 0) {
+              Console.WriteLine($"::error::{errors.Count} syntax errors, so the check cannot be trusted");
+              errors.ForEach(Console.WriteLine);
+              status = 1;
+          }
+          if (checkedCount == 0) {
+              Console.WriteLine("::error::No type or member was checked");
+              status = 1;
+          }
+          if (missing.Count > 0) {
+              Console.WriteLine($"::error::{missing.Count} types or members without a /// documentation comment");
+              missing.ForEach(Console.WriteLine);
+              status = 1;
+          }
+          if (status == 0) {
+              Console.WriteLine("Every type and member has a /// documentation comment.");
+          }
+          return status;
+
+          void Count(string kind) {
+              kinds[kind] = kinds.GetValueOrDefault(kind) + 1;
+              checkedCount++;
+          }
+
+          // True when a /// comment before the member has a <summary> with text, or an <inheritdoc>.
+          static bool Documented(MemberDeclarationSyntax member) => member.GetLeadingTrivia()
+              .Where(trivia => trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia))
+              .Select(trivia => (DocumentationCommentTriviaSyntax)trivia.GetStructure()!)
+              .SelectMany(comment => comment.Content)
+              .Any(node => node switch {
+                  XmlElementSyntax element => element.StartTag.Name.LocalName.Text switch {
+                      "summary" => !string.IsNullOrWhiteSpace(
+                          string.Concat(element.Content.Select(part => part.ToString())).Replace("///", "")),
+                      "inheritdoc" => true,
+                      _ => false,
+                  },
+                  XmlEmptyElementSyntax empty => empty.Name.LocalName.Text == "inheritdoc",
+                  _ => false,
+              });
+
+          static string Kind(MemberDeclarationSyntax member) => member switch {
+              ClassDeclarationSyntax => "class",
+              StructDeclarationSyntax => "struct",
+              RecordDeclarationSyntax record =>
+                  record.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword) ? "record struct" : "record",
+              InterfaceDeclarationSyntax => "interface",
+              EnumDeclarationSyntax => "enum",
+              EnumMemberDeclarationSyntax => "enum member",
+              DelegateDeclarationSyntax => "delegate",
+              FieldDeclarationSyntax field => field.Modifiers.Any(SyntaxKind.ConstKeyword) ? "constant" : "field",
+              EventFieldDeclarationSyntax or EventDeclarationSyntax => "event",
+              PropertyDeclarationSyntax => "property",
+              IndexerDeclarationSyntax => "indexer",
+              ConstructorDeclarationSyntax constructor =>
+                  constructor.Modifiers.Any(SyntaxKind.StaticKeyword) ? "static constructor" : "constructor",
+              DestructorDeclarationSyntax => "finalizer",
+              MethodDeclarationSyntax => "method",
+              OperatorDeclarationSyntax => "operator",
+              ConversionOperatorDeclarationSyntax => "conversion operator",
+              _ => member.Kind().ToString(),
+          };
+
+          static string TypeName(BaseTypeDeclarationSyntax type) =>
+              type is TypeDeclarationSyntax { TypeParameterList: { } list }
+                  ? $"{type.Identifier.Text}<{string.Join(",", list.Parameters.Select(item => item.Identifier.Text))}>"
+                  : type.Identifier.Text;
+
+          static string Parameters(BaseParameterListSyntax list) =>
+              string.Join(", ", list.Parameters.Select(item => item.Type?.ToString() ?? item.ToString()));
+
+          static string Name(MemberDeclarationSyntax member) => member switch {
+              BaseTypeDeclarationSyntax type => TypeName(type),
+              EnumMemberDeclarationSyntax item => item.Identifier.Text,
+              DelegateDeclarationSyntax item => item.Identifier.Text,
+              BaseFieldDeclarationSyntax item =>
+                  string.Join(", ", item.Declaration.Variables.Select(variable => variable.Identifier.Text)),
+              PropertyDeclarationSyntax item => item.Identifier.Text,
+              EventDeclarationSyntax item => item.Identifier.Text,
+              IndexerDeclarationSyntax item => $"this[{Parameters(item.ParameterList)}]",
+              ConstructorDeclarationSyntax item => $"{item.Identifier.Text}({Parameters(item.ParameterList)})",
+              DestructorDeclarationSyntax item => $"~{item.Identifier.Text}()",
+              MethodDeclarationSyntax item => $"{item.Identifier.Text}({Parameters(item.ParameterList)})",
+              OperatorDeclarationSyntax item => $"operator {item.OperatorToken.Text}({Parameters(item.ParameterList)})",
+              ConversionOperatorDeclarationSyntax item =>
+                  $"{item.ImplicitOrExplicitKeyword.Text} operator {item.Type}({Parameters(item.ParameterList)})",
+              _ => member.ToString().Split('\n')[0].Trim(),
+          };
+          EOF
+          dotnet build "$work/tool/DocComments.csproj" -c Release -v:quiet -nologo -tl:off -o "$work/bin"
+          dotnet "$work/bin/DocComments.dll" "$tmp/files.txt"

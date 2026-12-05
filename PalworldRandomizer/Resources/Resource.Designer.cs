@@ -25,10 +25,19 @@ namespace PalworldRandomizer.Resources {
     [global::System.Runtime.CompilerServices.CompilerGeneratedAttribute()]
     internal class Resource {
         
+        /// <summary>
+        ///   The resource manager for this class's resources, created by the ResourceManager property on first use.
+        /// </summary>
         private static global::System.Resources.ResourceManager resourceMan;
         
+        /// <summary>
+        ///   The culture set through Culture and passed to every lookup; null means the current UI culture.
+        /// </summary>
         private static global::System.Globalization.CultureInfo resourceCulture;
         
+        /// <summary>
+        ///   Creates an instance. Every member is static, so the app never creates one.
+        /// </summary>
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance",
             "CA1811:AvoidUncalledPrivateCode")]
         internal Resource() {
