@@ -13,7 +13,6 @@ using Microsoft.Win32;
 using Newtonsoft.Json;
 using PalworldRandomizer.Randomizer;
 using PalworldRandomizer.Serializer;
-using SevenZip.Compression.LZ;
 
 namespace PalworldRandomizer.Window;
 

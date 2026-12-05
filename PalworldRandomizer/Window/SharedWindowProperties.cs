@@ -14,14 +14,14 @@ using PalworldRandomizer.Serializer;
 namespace PalworldRandomizer.Window;
 
 public class ConfigData {
-    public string InstallationDirectory = @"C:\Program Files (x86)\Steam\steamapps\common\Palworld";
-    public string GameVersion = "0.0.0.0";
-    public float AssetVersion = 0;
-    public bool AutoReplaceOldFiles = true;
-    public bool AutoRestoreTemplate = true;
-    public bool OutputLog = false;
-    public bool AutoSaveRestoreBackups = true;
-    public bool AutoSaveGenerationData = true;
+    public string InstallationDirectory { get; set; } = @"C:\Program Files (x86)\Steam\steamapps\common\Palworld";
+    public string GameVersion { get; set; } = "0.0.0.0";
+    public float AssetVersion { get; set; } = 0;
+    public bool AutoReplaceOldFiles { get; set; } = true;
+    public bool AutoRestoreTemplate { get; set; } = true;
+    public bool OutputLog { get; set; } = false;
+    public bool AutoSaveRestoreBackups { get; set; } = true;
+    public bool AutoSaveGenerationData { get; set; } = true;
 }
 
 internal static partial class SharedWindow {

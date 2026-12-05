@@ -164,7 +164,7 @@ public partial class PalSpawnPage : Grid {
     }
 
     // TODO: Change to object-oriented design? Very unreadable with this functional design
-    private bool CollectionAction<T>(object sender, EventArgs e,
+    private bool CollectionAction<T>(object sender,
         Func<object, List<SpawnData>> spawnListFunc,
         Func<List<SpawnData>, AreaData, int, T> valueFunc,
         Action<int, T, List<SpawnData>, AreaData> completionAction,
@@ -187,7 +187,7 @@ public partial class PalSpawnPage : Grid {
         Func<int, SpawnData, List<SpawnData>, bool>? condition,
         Action<int, SpawnData, List<SpawnData>> action, bool refresh = true) {
         ItemsControl itemsControl = GetPalItemsControl(sender);
-        return CollectionAction(sender, e, (sender) => (List<SpawnData>)itemsControl.ItemsSource,
+        return CollectionAction(sender, (sender) => (List<SpawnData>)itemsControl.ItemsSource,
             (spawnList, areaData, index) => spawnList[index],
             (index, spawnData, spawnList, areaData) => {
                 if (refresh) {
@@ -213,7 +213,7 @@ public partial class PalSpawnPage : Grid {
         Func<int, SpawnEntry, List<SpawnData>, AreaData, bool>? condition,
         Action<int, SpawnEntry, List<SpawnData>, AreaData> action, bool refresh = false, bool changed = true) {
         ItemsControl itemsControl = GetGroupPalItemsControl(sender);
-        return CollectionAction(sender, e, (sender) => (List<SpawnData>)itemsControl.ItemsSource,
+        return CollectionAction(sender, (sender) => (List<SpawnData>)itemsControl.ItemsSource,
             (spawnList, areaData, index) => areaData.SpawnEntries[index],
             (index, spawnEntry, spawnList, areaData) => {
                 if (refresh) {
@@ -231,7 +231,7 @@ public partial class PalSpawnPage : Grid {
 
     private bool GroupToolBarAction(object sender, EventArgs e,
         Func<AreaData, bool>? condition,
-        Action<AreaData> action) => CollectionAction(sender, e, (sender) => null!,
+        Action<AreaData> action) => CollectionAction(sender, (sender) => null!,
             (Func<List<SpawnData>, AreaData, int, SpawnEntry>)((spawnList, areaData, index) => null!),
             (index, spawnEntry, spawnList, areaData) => AreaProperty_SourceUpdated(sender, e),
             (index, spawnEntry, spawnList, areaData) => condition == null || condition(areaData),

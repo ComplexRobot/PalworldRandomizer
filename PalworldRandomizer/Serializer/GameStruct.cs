@@ -2,7 +2,6 @@ using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Engine;
 using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Assets.Objects.Properties;
-using CUE4Parse.UE4.Objects.Core.Math;
 using CUE4Parse.Utils;
 using PalworldRandomizer.Randomizer.PalSpawn;
 
