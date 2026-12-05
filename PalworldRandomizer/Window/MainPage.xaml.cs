@@ -17,8 +17,7 @@ using SevenZip.Compression.LZ;
 
 namespace PalworldRandomizer.Window;
 
-public static class GroupWeightMode
-{
+public static class GroupWeightMode {
     public static readonly string WeightSum = "Weight Sum";
     public static readonly string WeightAverage = "Weight Average";
     public static readonly string RarityAverageRounded = "Rarity Average (Rounded)";
@@ -30,15 +29,13 @@ public static class GroupWeightMode
     public static readonly string WeightMaximum = "Weight Maximum";
 }
 
-public static class OverflowFixMode
-{
+public static class OverflowFixMode {
     public static readonly string ScaleAll = "Scale All";
     public static readonly string ScaleNightOnly = "Scale Night-Only";
     public static readonly string Dynamic = "Dynamic (Multi-Pass)";
 }
 
-public static class LevelScaleMode
-{
+public static class LevelScaleMode {
     public static readonly string Average = "Average Level";
     public static readonly string BothLevels = "Full";
     public static readonly string MaxLevel = "Max. Level";
@@ -48,8 +45,7 @@ public static class LevelScaleMode
     public static readonly string Random = "Random";
 }
 
-public class FormData(MainPage window)
-{
+public class FormData(MainPage window) {
     public FormData() : this(MainPage.Instance) { }
 
     public int RandomSeed { get; set; } = int.Parse(window.randomSeed.Text);
@@ -124,8 +120,7 @@ public class FormData(MainPage window)
     public bool WeightTypeCustom { get; set; } = window.weightTypeCustom.IsChecked == true;
     public int WeightUniformMin { get; set; } = int.Parse(window.weightUniformMin.Text);
     public int WeightUniformMax { get; set; } = int.Parse(window.weightUniformMax.Text);
-    public int[] WeightCustom { get; set; } = ((Func<int[]>) (() =>
-    {
+    public int[] WeightCustom { get; set; } = ((Func<int[]>)(() => {
         int[] weightCustom = new int[21];
         weightCustom[1] = int.Parse(window.weightCustom1.Text);
         weightCustom[2] = int.Parse(window.weightCustom2.Text);
@@ -209,82 +204,64 @@ public class FormData(MainPage window)
     public float EggRespawnTime() =>
         Math.Max(0, EggRespawnHours) * 60 + Math.Max(0, EggRespawnMinutes) + Math.Max(0, EggRespawnSeconds) / 60.0f;
 
-    public void RestoreToWindow(MainPage window)
-    {
-        foreach (var fieldInfo in GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            if (fieldInfo.PropertyType == typeof(bool))
-            {
+    public void RestoreToWindow(MainPage window) {
+        foreach (var fieldInfo in GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)) {
+            if (fieldInfo.PropertyType == typeof(bool)) {
                 AssignIsChecked(window.GetType().GetField(fieldInfo.Name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.IgnoreCase)
-                    ?.GetValue(window), (bool) fieldInfo.GetValue(this)!);
-            }
-            else if (fieldInfo.PropertyType.IsArray)
-            {
-                Array array = (Array) fieldInfo.GetValue(this)!;
-                for (int i = 0; i < array.Length; ++i)
-                {
+                    ?.GetValue(window), (bool)fieldInfo.GetValue(this)!);
+            } else if (fieldInfo.PropertyType.IsArray) {
+                var array = (Array) fieldInfo.GetValue(this)!;
+                for (int i = 0; i < array.Length; ++i) {
                     AssignText(window.GetType().GetField($"{fieldInfo.Name}{i}", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.IgnoreCase)
                         ?.GetValue(window), array.GetValue(i));
                 }
-            }
-            else
-            {
+            } else {
                 AssignText(window.GetType().GetField(fieldInfo.Name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.IgnoreCase)
                     ?.GetValue(window), fieldInfo.GetValue(this));
             }
-            void AssignIsChecked(object? control, bool value)
-            {
-                if (control != null && (value || control is not RadioButton))
-                {
-                    ((ToggleButton) control).IsChecked = value;
+
+            void AssignIsChecked(object? control, bool value) {
+                if (control != null && (value || control is not RadioButton)) {
+                    ((ToggleButton)control).IsChecked = value;
                 }
             }
-            void AssignText(object? control, object? value)
-            {
-                if (control != null)
-                {
-                    if (control is TextBox textBox)
-                    {
+
+            void AssignText(object? control, object? value) {
+                if (control != null) {
+                    if (control is TextBox textBox) {
                         textBox.Text = $"{value}";
-                    }
-                    else if (control is ComboBox comboBox)
-                    {
+                    } else if (control is ComboBox comboBox) {
                         comboBox.Text = $"{value}";
-                    }
-                    else
-                    {
+                    } else {
                         throw new Exception("Unknown control type being restored from template.");
                     }
                 }
             }
         }
+
         window.ValidateFormData();
     }
 }
 
 // Needed because the default json writer always adds a decimal point with a trailing zero otherwise
-public class JsonWriterDecimal : JsonConverter<decimal>
-{
+public class JsonWriterDecimal : JsonConverter<decimal> {
     public override decimal ReadJson(JsonReader reader, Type objectType, decimal existingValue, bool hasExistingValue, JsonSerializer serializer) => throw new NotImplementedException();
     public override void WriteJson(JsonWriter writer, decimal value, JsonSerializer serializer) => writer.WriteRawValue(value.ToString());
 }
 
-public partial class MainPage : Grid
-{
+public partial class MainPage : Grid {
     public static readonly string AUTO_TEMPLATE_FILENAME = @"Config\AutoSavedTemplate.json";
     public static MainPage Instance { get; private set; } = null!;
     public static readonly string[] GroupWeightModes = [.. typeof(GroupWeightMode).GetFields(BindingFlags.Public | BindingFlags.Static).Select(x => (string) x.GetValue(null)!)];
     public static readonly string[] OverflowFixModes = [.. typeof(OverflowFixMode).GetFields(BindingFlags.Public | BindingFlags.Static).Select(x => (string) x.GetValue(null)!)];
     public static readonly string[] LevelScaleModes = [.. typeof(LevelScaleMode).GetFields(BindingFlags.Public | BindingFlags.Static).Select(x => (string) x.GetValue(null)!)];
-    public MainPage(DispatcherOperation dataOperation)
-    {
+    public MainPage(DispatcherOperation dataOperation) {
         Instance = this;
         InitializeComponent();
         form.Visibility = Visibility.Collapsed;
         testImage.Visibility = Visibility.Collapsed;
         statusBar.Text = "⌛ Initializing...";
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
-        {
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => {
             dataOperation.Wait();
             testImage.Source = new BitmapImage(new Uri(Data.PalIcon[Randomize.GetRandomPal()], UriKind.Absolute));
             Version assemblyVersion = Assembly.GetExecutingAssembly().GetName().Version!;
@@ -297,43 +274,38 @@ public partial class MainPage : Grid
             outputLog.IsChecked = config.OutputLog;
             Randomize.AutoSaveRestoreBackups = config.AutoSaveRestoreBackups;
             Randomize.AutoSaveGenerationData = config.AutoSaveGenerationData;
-            if (config.AutoRestoreTemplate)
-            {
+            if (config.AutoRestoreTemplate) {
                 LoadTemplate(UAssetData.AppDataPath(AUTO_TEMPLATE_FILENAME))?.RestoreToWindow(this);
             }
+
             testImage.Visibility = Visibility.Visible;
             form.Visibility = Visibility.Visible;
             statusBar.Text = "";
         });
     }
 
-    public AppWindow GetWindow() => (AppWindow) Parent;
+    public AppWindow GetWindow() => (AppWindow)Parent;
 
-    public static FormData? LoadTemplate(string templatePath)
-    {
-        if (File.Exists(templatePath))
-        {
+    public static FormData? LoadTemplate(string templatePath) {
+        if (File.Exists(templatePath)) {
             return JsonConvert.DeserializeObject<FormData>(File.ReadAllText(templatePath));
         }
+
         return null;
     }
 
-    public static string? SaveTemplate(FormData formData, string templatePath)
-    {
-        try
-        {
-            File.WriteAllText(templatePath, JsonConvert.SerializeObject(formData, Formatting.Indented, new JsonSerializerSettings{ Converters = [new JsonWriterDecimal()] }));
-        }
-        catch (Exception e)
-        {
+    public static string? SaveTemplate(FormData formData, string templatePath) {
+        try {
+            File.WriteAllText(templatePath, JsonConvert.SerializeObject(formData, Formatting.Indented, new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
+        } catch (Exception e) {
             App.LogException(e);
             return e.Message;
         }
+
         return null;
     }
 
-    public void ValidateFormData(int seed = 0)
-    {
+    public void ValidateFormData(int seed = 0) {
         ValidateNumericText(predatorChance, 0, 30, 100);
         ValidateNumericText(randomSeed, 0, seed);
         ValidateNumericText(groupMin, 1);
@@ -411,190 +383,134 @@ public partial class MainPage : Grid
         ValidateNumericText(eggRespawnHours, 0, 3);
         ValidateNumericText(eggRespawnMinutes, 0, 0);
         ValidateNumericText(eggRespawnSeconds, 0, 0);
-        if (!GroupWeightModes.Contains(weightCustomMode.Text))
-        {
+        if (!GroupWeightModes.Contains(weightCustomMode.Text)) {
             weightCustomMode.SelectedItem = GroupWeightMode.WeightMinimum;
         }
-        if (!OverflowFixModes.Contains(overflowFixMode.Text))
-        {
+
+        if (!OverflowFixModes.Contains(overflowFixMode.Text)) {
             overflowFixMode.SelectedItem = OverflowFixMode.Dynamic;
         }
-        if (!LevelScaleModes.Contains(levelScaleMode.Text))
-        {
+
+        if (!LevelScaleModes.Contains(levelScaleMode.Text)) {
             levelScaleMode.SelectedItem = LevelScaleMode.BothLevels;
         }
-        static void ValidateNumericText<T>(TextBox textBox, T minValue, T? defaultValue = null, T? maxValue = null) where T : struct, INumber<T>
-        {
+
+        static void ValidateNumericText<T>(TextBox textBox, T minValue, T? defaultValue = null, T? maxValue = null) where T : struct, INumber<T> {
             defaultValue ??= minValue;
-            try
-            {
-                if (textBox.Text.Length == 0)
-                {
+            try {
+                if (textBox.Text.Length == 0) {
                     textBox.Text = $"{defaultValue}";
-                }
-                else if (T.Parse(textBox.Text, null) < minValue)
-                {
+                } else if (T.Parse(textBox.Text, null) < minValue) {
                     textBox.Text = $"{minValue}";
-                }
-                else if (maxValue != null && T.Parse(textBox.Text, null) > maxValue)
-                {
+                } else if (maxValue != null && T.Parse(textBox.Text, null) > maxValue) {
                     textBox.Text = $"{maxValue}";
                 }
-            }
-            catch // FormatException, OverflowException
-            {
+            } catch // FormatException, OverflowException
+              {
                 textBox.Text = $"{defaultValue}";
             }
         }
     }
 
-    private void InfoButton_Click(object sender, RoutedEventArgs e)
-    {
-        Process.Start(new ProcessStartInfo("explorer.exe", ["https://www.nexusmods.com/palworld/mods/1706"]) { CreateNoWindow = true });
-    }
+    private void InfoButton_Click(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo("explorer.exe", ["https://www.nexusmods.com/palworld/mods/1706"]) { CreateNoWindow = true });
 
     private bool generating = false;
-    private void Randomize_Click(object sender, RoutedEventArgs e)
-    {
-        if (generating)
-        {
+    private void Randomize_Click(object sender, RoutedEventArgs e) {
+        if (generating) {
             return;
         }
+
         statusBar.Text = "⏱️ Generating...";
         generating = true;
         generateButton.IsEnabled = false;
         savePalSchema.IsEnabled = false;
         int seed = 0;
-        if (methodNone.IsChecked != true)
-        {
+        if (methodNone.IsChecked != true) {
             seed = new Random().Next(1000000000);
-            if (randomSeedLocked.IsChecked != true)
-            {
+            if (randomSeedLocked.IsChecked != true) {
                 randomSeed.Text = $"{seed}";
             }
         }
+
         ValidateFormData(seed);
         progressBar.Visibility = Visibility.Visible;
         progressBar.Value = 0;
-        new Thread(formData =>
-        {
-            try
-            {
+        new Thread(formData => {
+            try {
                 Randomize.GeneratePalSpawns((FormData)formData!);
-                
-            }
-            catch (Exception e)
-            {
+
+            } catch (Exception e) {
                 Dispatcher.BeginInvoke(() => ExceptionDispatchInfo.Capture(e).Throw());
             }
+
             Dispatcher.Invoke(() => statusBar.Text = "✔️ Generation complete.");
             generating = false;
-            Dispatcher.Invoke(() =>
-            {
+            Dispatcher.Invoke(() => {
                 generateButton.IsEnabled = true;
                 savePalSchema.IsEnabled = true;
             });
         }).Start(new FormData(this));
     }
 
-    private void SavePalSchema_Click(object sender, RoutedEventArgs e)
-    {
-        PalSpawnPage.Instance.SavePalSchema();
-    }
+    private void SavePalSchema_Click(object sender, RoutedEventArgs e) => PalSpawnPage.Instance.SavePalSchema();
 
-    private void ViewSpawns_Click(object sender, RoutedEventArgs e)
-    {
+    private void ViewSpawns_Click(object sender, RoutedEventArgs e) {
         PalSpawnPage.Instance.GetWindow().ShowClean();
         PalSpawnPage.Instance.GetWindow().Focus();
     }
 
-    private void SaveTemplate_Click(object sender, RoutedEventArgs e)
-    {
+    private void SaveTemplate_Click(object sender, RoutedEventArgs e) {
         SaveFileDialog saveDialog = new()
         {
             FileName = $"Pal-Spawn-Randomizer-Template-{DateTime.Now:MM-dd-yy-HH-mm-ss}",
             DefaultExt = ".json",
             Filter = "JavaScript Object Notation|*.json|All files|*.*"
         };
-        if (saveDialog.ShowDialog() == true)
-        {
+        if (saveDialog.ShowDialog() == true) {
             ValidateFormData();
             string? message = SaveTemplate(new FormData(this)/* { RandomSeedLocked = true }*/, saveDialog.FileName);
-            if (message != null)
-            {
+            if (message != null) {
                 MessageBox.Show(GetWindow(), message, "Failed to Save Template", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }
 
-    private void LoadTemplate_Click(object sender, RoutedEventArgs e)
-    {
+    private void LoadTemplate_Click(object sender, RoutedEventArgs e) {
         OpenFileDialog openDialog = new()
         {
             DefaultExt = ".json",
             Filter = "JavaScript Object Notation|*.json|All files|*.*"
         };
-        if (openDialog.ShowDialog() == true && openDialog.FileName != string.Empty)
-        {
+        if (openDialog.ShowDialog() == true && openDialog.FileName != string.Empty) {
             ValidateFormData();
             FormData? formData = LoadTemplate(openDialog.FileName);
-            if (formData != null)
-            {
+            if (formData != null) {
                 formData.RestoreToWindow(this);
                 ValidateFormData();
                 MessageBox.Show(GetWindow(), "Successfully applied template.", "Template Applied", MessageBoxButton.OK, MessageBoxImage.None);
-            }
-            else
-            {
+            } else {
                 MessageBox.Show(GetWindow(), "Failed to apply template!", "Apply Template Failed", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }
 
-    private void SpawnListSize_GotFocus(object sender, RoutedEventArgs e)
-    {
-        methodCustomSize.IsChecked = true;
-    }
+    private void SpawnListSize_GotFocus(object sender, RoutedEventArgs e) => methodCustomSize.IsChecked = true;
 
-    private void WeightTypeUniform_GotFocus(object sender, RoutedEventArgs e)
-    {
-        weightTypeUniform.IsChecked = true;
-    }
+    private void WeightTypeUniform_GotFocus(object sender, RoutedEventArgs e) => weightTypeUniform.IsChecked = true;
 
-    private void RarityMinLevel_GotFocus(object sender, RoutedEventArgs e)
-    {
-        rarityLevelBoost.IsChecked = true;
-    }
+    private void RarityMinLevel_GotFocus(object sender, RoutedEventArgs e) => rarityLevelBoost.IsChecked = true;
 
-    private void WeightTypeCustom_Unchecked(object sender, RoutedEventArgs e)
-    {
-        weightCustomAdvanced.IsChecked = false;
-    }
+    private void WeightTypeCustom_Unchecked(object sender, RoutedEventArgs e) => weightCustomAdvanced.IsChecked = false;
 
-    private void WeightCustomAdvanced_Checked(object sender, RoutedEventArgs e)
-    {
-        weightTypeCustom.IsChecked = true;
-    }
+    private void WeightCustomAdvanced_Checked(object sender, RoutedEventArgs e) => weightTypeCustom.IsChecked = true;
 
-    private void VanillaPlusChance_GotFocus(object sender, RoutedEventArgs e)
-    {
-        vanillaPlus.IsChecked = true;
-    }
+    private void VanillaPlusChance_GotFocus(object sender, RoutedEventArgs e) => vanillaPlus.IsChecked = true;
 
-    private void BossesEverywhereChance_GotFocus(object sender, RoutedEventArgs e)
-    {
-        bossesEverywhere.IsChecked = true;
-    }
+    private void BossesEverywhereChance_GotFocus(object sender, RoutedEventArgs e) => bossesEverywhere.IsChecked = true;
 
-    private void BossesEverywhereDungeonsChance_GotFocus(object sender, RoutedEventArgs e)
-    {
-        bossesEverywhereDungeons.IsChecked = true;
-    }
+    private void BossesEverywhereDungeonsChance_GotFocus(object sender, RoutedEventArgs e) => bossesEverywhereDungeons.IsChecked = true;
 
-    private void BossEggsChance_GotFocus(object sender, RoutedEventArgs e)
-    {
-        bossEggs.IsChecked = true;
-    }
+    private void BossEggsChance_GotFocus(object sender, RoutedEventArgs e) => bossEggs.IsChecked = true;
 
     private void PositiveIntSize2_PreviewTextInput(object sender, TextCompositionEventArgs e) => SharedWindow.PositiveIntSize2_PreviewTextInput(sender, e);
     private void PositiveIntSize2_Pasting(object sender, DataObjectPastingEventArgs e) => SharedWindow.PositiveIntSize2_Pasting(sender, e);

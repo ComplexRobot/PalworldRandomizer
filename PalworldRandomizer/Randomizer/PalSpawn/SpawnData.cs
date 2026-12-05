@@ -14,8 +14,7 @@ public partial class SpawnData : INotifyPropertyChanged {
     public int MaxCount { get; set; } = 1;
     public event PropertyChangedEventHandler? PropertyChanged;
     public void NotifyPropertyChanged(string name) => PropertyChanged?.Invoke(this, new(name));
-    public void Print(StringBuilder stringBuilder)
-    {
+    public void Print(StringBuilder stringBuilder) {
         object[] nameAppend = IsPal ? [(IsBoss ? " {BOSS}" : "")] : [" (", Name, ")"];
         object[] levelStrings = MinLevel == MaxLevel ? [MinLevel] : [MinLevel, "-", MaxLevel];
         object[] countStrings = MinCount == MaxCount ? [MinCount] : [MinCount, "-", MaxCount];
@@ -31,16 +30,14 @@ public partial class SpawnData : INotifyPropertyChanged {
         MinCount = MinCount,
         MaxCount = MaxCount
     };
-    public SpawnData(string characterName, int minSize, int maxSize)
-    {
+    public SpawnData(string characterName, int minSize, int maxSize) {
         Name = characterName;
         MinCount = minSize;
         MaxCount = maxSize;
         MaxLevel = 4;
     }
 
-    public SpawnData(string characterName)
-    {
+    public SpawnData(string characterName) {
         Name = characterName;
         MaxLevel = 4;
     }
@@ -48,13 +45,10 @@ public partial class SpawnData : INotifyPropertyChanged {
     [GeneratedRegex("^(?<prefix>(RAID|PREDATOR|SUMMON|Quest(_[^_]+)?)_)?.+?(_(?<suffix>([0-9]+(_.+)?|MAX|Oilrig|Otomo|Hand_(Left|Right)|Head|Tower|Quest(_(Friend|Enemy))?|BossRush)(_[0-9]+)?))?$",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex nameSuffixRegex();
-        
-    public string ResolvedName
-    {
-        get
-        {
-            if (Data.PalData[Name].IsPal)
-            {
+
+    public string ResolvedName {
+        get {
+            if (Data.PalData[Name].IsPal) {
                 if (Name.EndsWith("_Flower")) {
                     return $"{Data.PalName[Name]}🌺";
                 }
@@ -64,48 +58,49 @@ public partial class SpawnData : INotifyPropertyChanged {
                 }
 
                 Match match = nameSuffixRegex().Match(Name);
-                if (match.Groups["prefix"].Value.Length != 0 || match.Groups["suffix"].Value.Length != 0)
-                {
+                if (match.Groups["prefix"].Value.Length != 0 || match.Groups["suffix"].Value.Length != 0) {
                     return $"{Data.PalName[Name]} ({CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
                     (
                         match.Groups["prefix"].Value + match.Groups["suffix"].Value
                     ).Trim('_').Replace('_', ' ').ToLower()).Replace(' ', '-')})";
                 }
             }
+
             return Data.PalName[Name];
         }
     }
-    public string SimpleName
-    {
+    public string SimpleName {
         get => IsPal ? ResolvedName : Name;
-        set
-        {
-            if (value == null)
+        set {
+            if (value == null) {
                 return;
+            }
+
             bool wasBoss = IsBoss;
             Name = Data.SimpleName[value];
             IsBoss = (IsBoss || wasBoss) && IsPal;
-            if (IsBoss != wasBoss)
+            if (IsBoss != wasBoss) {
                 NotifyPropertyChanged(nameof(IsBoss));
+            }
+
             NotifyPropertyChanged(nameof(BossChangeable));
         }
     }
-    public bool IsBoss
-    {
+    public bool IsBoss {
         get => Data.PalData[Name].IsBoss;
-        set
-        {
-            if (!Data.PalData[Name].IsPal)
+        set {
+            if (!Data.PalData[Name].IsPal) {
                 return;
-            if (value != IsBoss)
-            {
-                if (value)
-                {
-                    if (Data.BossName.TryGetValue(Name, out var name))
+            }
+
+            if (value != IsBoss) {
+                if (value) {
+                    if (Data.BossName.TryGetValue(Name, out string? name)) {
                         Name = name;
-                }
-                else if (Data.PalData.ContainsKey(Name[(Name.IndexOf('_') + 1)..]))
+                    }
+                } else if (Data.PalData.ContainsKey(Name[(Name.IndexOf('_') + 1)..])) {
                     Name = Name[(Name.IndexOf('_') + 1)..];
+                }
             }
         }
     }

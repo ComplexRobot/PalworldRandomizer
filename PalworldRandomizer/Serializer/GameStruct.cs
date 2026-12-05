@@ -30,7 +30,7 @@ public class GameStruct {
             DataTable = dataTable.RowMap.ToDictionary(x => x.Key.Text,
                 x => new GameStruct(x.Value.Properties),
                 StringComparer.OrdinalIgnoreCase);
-        // Blueprint
+            // Blueprint
         } else {
             var mainProperties = exports.FirstOrDefault(x => x.Class!.Name.Text.EndsWith("_C")
                 && x.Name.StartsWith("Default__"))!.Properties;
@@ -39,7 +39,7 @@ public class GameStruct {
 
             var components = exports.Where(x => x.Name.StartsWith("BP_") && x.Name.EndsWith("_GEN_VARIABLE"));
 
-            foreach(var component in components) {
+            foreach (var component in components) {
                 Properties.Add(component.Name[..^"_GEN_VARIABLE".Length], new GameStruct(component.Properties));
             }
         }
@@ -166,7 +166,7 @@ public class GameStruct {
                 BP_NPCSpawnPointComponent1,
                 BP_NPCSpawnPointComponent2,
             ])
-        .Select(x => 
+        .Select(x =>
             new SpawnEntry {
                 SpawnList = [..
                     ((IEnumerable<GameStruct>)[

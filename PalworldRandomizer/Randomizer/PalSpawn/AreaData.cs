@@ -77,60 +77,45 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
         SpawnEntries = SpawnEntries.ConvertAll(entry => entry.Clone()),
     };
 
-    public int EntriesToShow
-    {
+    public int EntriesToShow {
         get => _virtualEntries.Count;
-        set
-        {
-            if (value == 0)
-            {
+        set {
+            if (value == 0) {
                 _virtualEntries.Clear();
-            }
-            else if (value > _virtualEntries.Count)
-            {
+            } else if (value > _virtualEntries.Count) {
                 foreach (SpawnEntry entry in CollectionsMarshal.AsSpan(SpawnEntries)
-                    .Slice(_virtualEntries.Count, Math.Min(value - _virtualEntries.Count, SpawnEntries.Count - _virtualEntries.Count)))
-                {
+                    .Slice(_virtualEntries.Count, Math.Min(value - _virtualEntries.Count, SpawnEntries.Count - _virtualEntries.Count))) {
                     _virtualEntries.Add(entry);
                 }
-            }
-            else if (value < _virtualEntries.Count)
-            {
-                while (_virtualEntries.Count > value)
-                {
+            } else if (value < _virtualEntries.Count) {
+                while (_virtualEntries.Count > value) {
                     _virtualEntries.RemoveAt(_virtualEntries.Count - 1);
                 }
             }
         }
     }
-    public void Insert(int index, SpawnEntry spawnEntry)
-    {
+    public void Insert(int index, SpawnEntry spawnEntry) {
         SpawnEntries.Insert(index, spawnEntry);
-        if (EntriesToShow >= index)
-        {
+        if (EntriesToShow >= index) {
             _virtualEntries.Insert(index, spawnEntry);
         }
     }
-    public void RemoveAt(int index)
-    {
+    public void RemoveAt(int index) {
         SpawnEntries.RemoveAt(index);
-        if (EntriesToShow > index)
-        {
+        if (EntriesToShow > index) {
             _virtualEntries.RemoveAt(index);
         }
     }
-    public void Clear()
-    {
+    public void Clear() {
         SpawnEntries.Clear();
         _virtualEntries.Clear();
     }
-    public int VirtualCapacity
-    {
+    public int VirtualCapacity {
         get => _virtualEntries.List.Capacity;
-        set
-        {
-            if (VirtualCapacity < value)
+        set {
+            if (VirtualCapacity < value) {
                 _virtualEntries.List.Capacity = value;
+            }
         }
     }
     public int Count => SpawnEntries.Count;
@@ -168,5 +153,5 @@ public enum AreaType {
 }
 
 public class ObservableList<T> : ObservableCollection<T> {
-    public List<T> List => (List<T>) Items;
+    public List<T> List => (List<T>)Items;
 }

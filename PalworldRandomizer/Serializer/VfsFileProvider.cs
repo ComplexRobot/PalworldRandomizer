@@ -24,8 +24,7 @@ public class VfsFileProvider()
 
     public override void Initialize() { }
 
-    public void AddFile(string file, string mountPoint)
-    {
+    public void AddFile(string file, string mountPoint) {
         OsGameFile gameFile = new(new(Path.GetDirectoryName(file)!), new(file), mountPoint, new VersionContainer(EGame.GAME_UE5_1));
         Files.AddFiles(new Dictionary<string, GameFile> { { gameFile.Path, gameFile } });
     }
@@ -77,21 +76,19 @@ public class VfsFileProvider()
     /// </summary>
     public async ValueTask DisposeAsync() => await Task.WhenAll(_fileSaveTasks);
 
-    public IEnumerable<UObject> LoadAsset(string path)
-    {
-        if (TryLoadPackage(path, out IPackage? package))
-        {
+    public IEnumerable<UObject> LoadAsset(string path) {
+        if (TryLoadPackage(path, out IPackage? package)) {
             return package.GetExports();
         }
+
         throw new Exception($"Failed to load package '{path}'.");
     }
 
-    public Dictionary<FName, FStructFallback> LoadDataTable(string path)
-    {
-        if (LoadAsset(path).First() is UDataTable dataTable)
-        {
+    public Dictionary<FName, FStructFallback> LoadDataTable(string path) {
+        if (LoadAsset(path).First() is UDataTable dataTable) {
             return dataTable.RowMap;
         }
+
         throw new Exception($"'{path}' is not a data table.");
     }
 
@@ -134,12 +131,11 @@ public class VfsFileProvider()
             StringComparer.OrdinalIgnoreCase);
     }
 
-    public string GetOsFileName(string path)
-    {
-        if (this[path] is OsGameFile gameFile)
-        {
+    public string GetOsFileName(string path) {
+        if (this[path] is OsGameFile gameFile) {
             return gameFile.ActualFile.FullName;
         }
+
         throw new Exception($"'{path}' is not located in the user's file system.");
     }
 }

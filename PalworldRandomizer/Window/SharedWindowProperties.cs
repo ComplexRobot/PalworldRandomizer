@@ -1,5 +1,3 @@
-using Newtonsoft.Json;
-using PalworldRandomizer.Serializer;
 using System.Data;
 using System.Globalization;
 using System.IO;
@@ -10,11 +8,12 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
+using Newtonsoft.Json;
+using PalworldRandomizer.Serializer;
 
 namespace PalworldRandomizer.Window;
 
-public class ConfigData
-{
+public class ConfigData {
     public string InstallationDirectory = @"C:\Program Files (x86)\Steam\steamapps\common\Palworld";
     public string GameVersion = "0.0.0.0";
     public float AssetVersion = 0;
@@ -25,33 +24,26 @@ public class ConfigData
     public bool AutoSaveGenerationData = true;
 }
 
-internal static partial class SharedWindow
-{
+internal static partial class SharedWindow {
     public const string GLOBAL_GONFIG_FILENAME = @"Config\GlobalConfig.json";
 
-    public static ConfigData GetConfig()
-    {
+    public static ConfigData GetConfig() {
         string configFilePath = UAssetData.AppDataPath(GLOBAL_GONFIG_FILENAME);
-        if (File.Exists(configFilePath))
-        {
+        if (File.Exists(configFilePath)) {
             ConfigData? config = JsonConvert.DeserializeObject<ConfigData>(File.ReadAllText(configFilePath));
-            if (config != null)
-            {
+            if (config != null) {
                 return config;
             }
         }
+
         return new();
     }
 
-    public static void SaveConfig(ConfigData config)
-    {
-        try
-        {
+    public static void SaveConfig(ConfigData config) {
+        try {
             Directory.CreateDirectory(UAssetData.AppDataPath("Config"));
             File.WriteAllText(UAssetData.AppDataPath(GLOBAL_GONFIG_FILENAME), JsonConvert.SerializeObject(config, Formatting.Indented));
-        }
-        catch (Exception exception)
-        {
+        } catch (Exception exception) {
             App.LogException(exception);
         }
     }
@@ -61,44 +53,39 @@ internal static partial class SharedWindow
     [LibraryImport("user32.dll")]
     private static partial int SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
-    public static void EnableDarkMode(System.Windows.Window window)
-    {
+    public static void EnableDarkMode(System.Windows.Window window) {
         IntPtr windowHandle = new WindowInteropHelper(window).Handle;
-        if (DwmSetWindowAttribute(windowHandle, 19, [1], 4) != 0)
-        {
+        if (DwmSetWindowAttribute(windowHandle, 19, [1], 4) != 0) {
             DwmSetWindowAttribute(windowHandle, 20, [1], 4);
         }
     }
 
-    public static void TextBox_PreviewTextInput(Regex regex, object sender, TextCompositionEventArgs e)
-    {
-        TextBox textBox = (TextBox) sender;
-        if (e.Text == "\r")
-        {
+    public static void TextBox_PreviewTextInput(Regex regex, object sender, TextCompositionEventArgs e) {
+        var textBox = (TextBox) sender;
+        if (e.Text == "\r") {
             Keyboard.ClearFocus();
             textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
         }
+
         e.Handled = !regex.IsMatch(textBox.Text[..textBox.SelectionStart] + e.Text + textBox.Text[(textBox.SelectionStart + textBox.SelectionLength)..]);
     }
 
-    public static void TextBox_Pasting(Regex regex, object sender, DataObjectPastingEventArgs e)
-    {
-        if (!e.DataObject.GetDataPresent(typeof(string)))
-        {
+    public static void TextBox_Pasting(Regex regex, object sender, DataObjectPastingEventArgs e) {
+        if (!e.DataObject.GetDataPresent(typeof(string))) {
             e.CancelCommand();
             return;
         }
+
         string paste = (string) e.DataObject.GetData(typeof(string));
-        TextBox textBox = (TextBox) sender;
-        if (!regex.IsMatch(textBox.Text[..textBox.SelectionStart] + paste + textBox.Text[(textBox.SelectionStart + textBox.SelectionLength)..]))
+        var textBox = (TextBox) sender;
+        if (!regex.IsMatch(textBox.Text[..textBox.SelectionStart] + paste + textBox.Text[(textBox.SelectionStart + textBox.SelectionLength)..])) {
             e.CancelCommand();
+        }
     }
 
-    public static void PreNotifyInput(object sender, NotifyInputEventArgs e)
-    {
+    public static void PreNotifyInput(object sender, NotifyInputEventArgs e) {
         if (e.StagingItem.Input is KeyEventArgs keyEventArgs && keyEventArgs.Key == Key.Space && keyEventArgs.RoutedEvent.Name == "KeyDown"
-            && Keyboard.FocusedElement is TextBox textBox)
-        {
+            && Keyboard.FocusedElement is TextBox textBox) {
             TextCompositionEventArgs eventArgs = new(keyEventArgs.Device, new(e.InputManager, textBox, " "))
             {
                 RoutedEvent = TextCompositionManager.PreviewTextInputEvent
@@ -108,17 +95,14 @@ internal static partial class SharedWindow
         }
     }
 
-    public static void PostNotifyInput(object sender, NotifyInputEventArgs e)
-    {
-        if (e.StagingItem.Input is KeyEventArgs keyEventArgs && keyEventArgs.RoutedEvent.Name == "KeyDown" && Keyboard.FocusedElement is TextBox textBox)
-        {
+    public static void PostNotifyInput(object sender, NotifyInputEventArgs e) {
+        if (e.StagingItem.Input is KeyEventArgs keyEventArgs && keyEventArgs.RoutedEvent.Name == "KeyDown" && Keyboard.FocusedElement is TextBox textBox) {
             TextCompositionEventArgs eventArgs = new(keyEventArgs.Device, new(e.InputManager, textBox, ""))
             {
                 RoutedEvent = TextCompositionManager.PreviewTextInputEvent
             };
             textBox.RaiseEvent(eventArgs);
-            if (eventArgs.Handled)
-            {
+            if (eventArgs.Handled) {
                 textBox.Text = "";
             }
         }
@@ -185,30 +169,24 @@ internal static partial class SharedWindow
     public static void NonNegDecSize5_Pasting(object sender, DataObjectPastingEventArgs e) => TextBox_Pasting(NonNegDecSize5Regex(), sender, e);
 }
 
-public class MathConverter : IMultiValueConverter, IValueConverter
-{
-    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
-    {
-        static bool IsNumber(object value) => value is sbyte || value is byte || value is short || value is ushort || value is int || value is uint || value is long || value is ulong
-            || value is float || value is double || value is decimal;
+public class MathConverter : IMultiValueConverter, IValueConverter {
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) {
+        static bool IsNumber(object value) => value is sbyte or byte or short or ushort or int or uint or long or ulong
+            or float or double or decimal;
         string stringToParse = (string) parameter;
-        for (int i = 0; i < values.Length; ++i)
-        {
+        for (int i = 0; i < values.Length; ++i) {
             string stringValue;
-            if (IsNumber(values[i]))
-            {
+            if (IsNumber(values[i])) {
                 stringValue = $"{values[i]}";
-            }
-            else if (values[i] == null || values[i] == DependencyProperty.UnsetValue)
-            {
+            } else if (values[i] == null || values[i] == DependencyProperty.UnsetValue) {
                 stringValue = "0";
-            }
-            else
-            {
+            } else {
                 stringValue = "1";
             }
+
             stringToParse = new Regex($"(?:\\[{i}\\]|\\{{{i}\\}})").Replace(stringToParse, stringValue);
         }
+
         return new DataTable().Compute(stringToParse, null);
     }
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => Convert([value], targetType, parameter, culture);

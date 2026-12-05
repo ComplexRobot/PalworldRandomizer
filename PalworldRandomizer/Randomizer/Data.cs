@@ -7,8 +7,7 @@ using PalworldRandomizer.Serializer;
 
 namespace PalworldRandomizer.Randomizer;
 
-public static partial class Data
-{
+public static partial class Data {
     /// <summary>Dictionary of data for all characters.</summary>
     public static Dictionary<string, CharacterData> PalData { get; private set; } = [];
     /// <summary>Dictionary of internal name to English text name.</summary>
@@ -273,16 +272,14 @@ public static partial class Data
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex FlyingPalNameRegex();
 
-    public static void Initialize(VfsFileProvider fileProvider)
-    {
+    public static void Initialize(VfsFileProvider fileProvider) {
         var palDataAsset = fileProvider.LoadDataTable("Pal/Content/Pal/DataTable/Character/DT_PalMonsterParameter.uasset");
         var humanDataAsset = fileProvider.LoadDataTable("Pal/Content/Pal/DataTable/Character/DT_PalHumanParameter.uasset");
 
         PalData = ((IEnumerable<KeyValuePair<string, CharacterData>>)
             [.. CreateReferencePairs(palDataAsset), .. CreateReferencePairs(humanDataAsset)]).ToDictionary(StringComparer.OrdinalIgnoreCase);
 
-        PalData["RowName"] = new CharacterData(palDataAsset.First().Value.Properties)
-        {
+        PalData["RowName"] = new CharacterData(palDataAsset.First().Value.Properties) {
             IsPal = true,
             ZukanIndex = -1,
             OverrideNameTextID = null,
@@ -332,10 +329,8 @@ public static partial class Data
             { "SakurajimaBoss", "Saya" },
             { "VikingBoss", "Bjorn" },
         };
-        foreach ((string key, var value) in PalData)
-        {
-            if (value.IsPal)
-            {
+        foreach ((string key, var value) in PalData) {
+            if (value.IsPal) {
                 bool isTowerBoss = key.StartsWith("GYM_", StringComparison.OrdinalIgnoreCase);
                 bool isRaidBoss = key.StartsWith("RAID_", StringComparison.OrdinalIgnoreCase);
                 bool isPredator = key.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase);
@@ -357,68 +352,47 @@ public static partial class Data
                     nameString = "en_text";
                 }
 
-                if (nameString is "-" or "Unidentified Pal")
-                {
+                if (nameString is "-" or "Unidentified Pal") {
                     nameString = "en_text";
                 }
-                while (nameString.Contains("  "))
-                {
+
+                while (nameString.Contains("  ")) {
                     nameString = nameString.Replace("  ", " ");
                 }
+
                 PalName.Add(key, (nameString == "en_text" ? (isBoss ? key[(key.IndexOf('_') + 1)..] : key) : nameString).Trim());
                 if (value.ZukanIndex > 0 && !isSummon && !isOilrig && !isQuest && !isTower
-                    && key != "WorldTreeDragon")
-                {
+                    && key != "WorldTreeDragon") {
                     PalList.Add(key);
-                }
-                else if (!isRaidBoss && key.Contains("Yakushima"))
-                {
-                    if (isBoss)
-                    {
+                } else if (!isRaidBoss && key.Contains("Yakushima")) {
+                    if (isBoss) {
                         TerrariaMonstersBosses.Add(key);
-                    }
-                    else
-                    {
+                    } else {
                         TerrariaMonsters.Add(key);
                     }
-                }
-                else if (key.EndsWith("_Otomo", StringComparison.OrdinalIgnoreCase) && !isBoss)
-                {
+                } else if (key.EndsWith("_Otomo", StringComparison.OrdinalIgnoreCase) && !isBoss) {
                     TowerNonBossNames.Add(key);
                 } else if (isPolice) {
                     PolicePalNames.Add(key);
                 }
 
-                if (!isBoss || isTowerBoss || isRaidBoss || isPredator)
-                {
+                if (!isBoss || isTowerBoss || isRaidBoss || isPredator) {
                     if (!isQuest) {
-                        if (!isBoss && key is not "WorldTreeDragon" and not "KingWhale")
-                        {
-                            try
-                            {
+                        if (!isBoss && key is not "WorldTreeDragon" and not "KingWhale") {
+                            try {
                                 BossName.Add(key, PalData.Keys.First(k => k.Equals($"BOSS_{key}", StringComparison.OrdinalIgnoreCase)));
+                            } catch {
                             }
-                            catch
-                            {
-                            }
-                        }
-                        else if (isTowerBoss)
-                        {
+                        } else if (isTowerBoss) {
                             // TODO: Change to regex
-                            if (!key.EndsWith("_2") && !key.EndsWith("_2_Avatar") && !key.EndsWith("_2_Servant") && !key.EndsWith("_Otomo"))
-                            {
+                            if (!key.EndsWith("_2") && !key.EndsWith("_2_Avatar") && !key.EndsWith("_2_Servant") && !key.EndsWith("_Otomo")) {
                                 TowerBossNames.Add(key);
                             }
-                        }
-                        else if (isPredator)
-                        {
+                        } else if (isPredator) {
                             PredatorNames.Add(key);
-                        }
-                        else
-                        {
+                        } else {
                             // Moon Lord and True Eye of Cthulhu do not work
-                            if (!key.EndsWith("_2") && !key.StartsWith("RAID_YakushimaBoss002") && key != "RAID_YakushimaBoss001_Green")
-                            {
+                            if (!key.EndsWith("_2") && !key.StartsWith("RAID_YakushimaBoss002") && key != "RAID_YakushimaBoss001_Green") {
                                 RaidBossNames.Add(key);
                             }
                         }
@@ -426,33 +400,25 @@ public static partial class Data
 
                     SimpleName.Add(new SpawnData(key).SimpleName, key);
                 }
+
                 PalIconCheck((isBoss || isSummon) && !key.EndsWith("_Otomo"));
-                if (FlyingPalNameRegex().IsMatch(key))
-                {
+                if (FlyingPalNameRegex().IsMatch(key)) {
                     FlyingNames.Add(key);
                 }
-            }
-            else
-            {
+            } else {
                 SimpleName.Add(key, key);
 
-                if (value.OverrideNameTextID is string textId && humanNames.TryGetValue(textId, out string? name) && name is not null)
-                {
+                if (value.OverrideNameTextID is string textId && humanNames.TryGetValue(textId, out string? name) && name is not null) {
                     PalName.Add(key, name.Trim());
-                }
-                else
-                {
-                    if (humanNameFixes.TryGetValue(key, out string? nameFix))
-                    {
+                } else {
+                    if (humanNameFixes.TryGetValue(key, out string? nameFix)) {
                         PalName.Add(key, nameFix);
-                    }
-                    else
-                    {
+                    } else {
                         PalName.Add(key, "-");
                     }
                 }
-                if (key.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase))
-                {
+
+                if (key.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
                     HumanBossNames.Add(key);
 
                     if (bossNPCIcons.TryGetValue(key, out string? foundPath) && foundPath != null) {
@@ -461,29 +427,24 @@ public static partial class Data
                             fileProvider.GameVersionUpdated);
                         PalIcon.Add(key, resourcePath);
                     }
-                }
-                else
-                {
+                } else {
                     PalIconCheck();
                 }
-                if (!PalIcon.ContainsKey(key))
-                {
-                    if (PalData[key].Weapon != null && weapons.TryGetValue(PalData[key].Weapon!, out string? weaponName))
-                    {
+
+                if (!PalIcon.ContainsKey(key)) {
+                    if (PalData[key].Weapon != null && weapons.TryGetValue(PalData[key].Weapon!, out string? weaponName)) {
                         PalIcon.Add(key, weaponName);
-                    }
-                    else
-                    {
+                    } else {
                         PalIcon.Add(key, commonHumanIconPath);
                     }
                 }
-                if (key.EndsWith("Boss"))
-                {
+
+                if (key.EndsWith("Boss")) {
                     TowerHumanNames.Add(key);
                 }
             }
-            void PalIconCheck(bool skipPrefix = false)
-            {
+
+            void PalIconCheck(bool skipPrefix = false) {
                 string resourceKey = resourceKeyRegex().Match(key).Groups[1].Value;
                 resourceKey = skipPrefix ? resourceKey[(resourceKey.IndexOf('_') + 1)..] : resourceKey;
 
@@ -510,6 +471,7 @@ public static partial class Data
                 }
             }
         }
+
         PalName["RowName"] = "<None>";
         SimpleName["<None>"] = "RowName";
         SimpleName.Remove("RowName");
@@ -525,8 +487,7 @@ public static partial class Data
 
         List<AreaData> palAreas = [];
 
-        foreach (string? path in spawnerList)
-        {
+        foreach (string? path in spawnerList) {
             if (path is null) {
                 continue;
             }
@@ -553,47 +514,38 @@ public static partial class Data
             float nightAverageLevel = 0;
             float nightLevelRange = 0;
             float nightWeightSum = 0;
-            foreach (SpawnEntry spawnEntry in spawnEntries)
-            {
-                if (spawnEntry.SpawnList[0].Name == "RowName")
-                {
+            foreach (SpawnEntry spawnEntry in spawnEntries) {
+                if (spawnEntry.SpawnList[0].Name == "RowName") {
                     continue;
                 }
-                if (spawnEntry.SpawnList.Count == 1 && !spawnEntry.SpawnList[0].IsBoss)
-                {
-                    if (!SoloEntries.TryGetValue(spawnEntry.SpawnList[0].Name, out List<SpawnEntry>? value))
-                    {
+
+                if (spawnEntry.SpawnList.Count == 1 && !spawnEntry.SpawnList[0].IsBoss) {
+                    if (!SoloEntries.TryGetValue(spawnEntry.SpawnList[0].Name, out List<SpawnEntry>? value)) {
                         value = [];
                         SoloEntries.Add(spawnEntry.SpawnList[0].Name, value);
                     }
+
                     value.Add(spawnEntry);
-                }
-                else if (spawnEntry.SpawnList[0].IsBoss)
-                {
-                    if (!spawnEntry.SpawnList[0].Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (!BossEntries.TryGetValue(spawnEntry.SpawnList[0].Name, out List<SpawnEntry>? value))
-                        {
+                } else if (spawnEntry.SpawnList[0].IsBoss) {
+                    if (!spawnEntry.SpawnList[0].Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
+                        if (!BossEntries.TryGetValue(spawnEntry.SpawnList[0].Name, out List<SpawnEntry>? value)) {
                             value = [];
                             BossEntries.Add(spawnEntry.SpawnList[0].Name, value);
                         }
+
                         value.Add(spawnEntry);
                     }
-                }
-                else
-                {
+                } else {
                     GroupEntries.Add(spawnEntry);
                 }
-                if (spawnEntry.NightOnly)
-                {
-                    nightAverageLevel += (float) (spawnEntry.SpawnList[0].MinLevel + spawnEntry.SpawnList[0].MaxLevel) * spawnEntry.Weight / 2.0f;
-                    nightLevelRange += (float) (spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel) * spawnEntry.Weight;
+
+                if (spawnEntry.NightOnly) {
+                    nightAverageLevel += (float)(spawnEntry.SpawnList[0].MinLevel + spawnEntry.SpawnList[0].MaxLevel) * spawnEntry.Weight / 2.0f;
+                    nightLevelRange += (float)(spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel) * spawnEntry.Weight;
                     nightWeightSum += spawnEntry.Weight;
-                }
-                else
-                {
-                    averageLevel += (float) (spawnEntry.SpawnList[0].MinLevel + spawnEntry.SpawnList[0].MaxLevel) * spawnEntry.Weight / 2.0f;
-                    levelRange += (float) (spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel) * spawnEntry.Weight;
+                } else {
+                    averageLevel += (float)(spawnEntry.SpawnList[0].MinLevel + spawnEntry.SpawnList[0].MaxLevel) * spawnEntry.Weight / 2.0f;
+                    levelRange += (float)(spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel) * spawnEntry.Weight;
                     weightSum += spawnEntry.Weight;
                 }
             }
@@ -650,16 +602,14 @@ public static partial class Data
             new GameStruct(fileProvider, "Pal/Content/Pal/DataTable/Character/DT_CapturedCagePal.uasset")
             .DataTable.Values);
         FirstCage = cageData.Values.Min(x => x.Filename)!;
-        foreach (var keyPair in cageData)
-        {
+        foreach (var keyPair in cageData) {
             AreaData.Add(keyPair.Key, keyPair.Value);
         }
 
         var eggSpawnerList = fileProvider.Files.Keys.Where(x => PalEggSpawnSheetsRegex().IsMatch(x)).Order();
 
         FirstEgg = Path.GetFileName(eggSpawnerList.First());
-        foreach (string path in eggSpawnerList)
-        {
+        foreach (string path in eggSpawnerList) {
             string filename = Path.GetFileName(path);
 
             var spawnData = new GameStruct(fileProvider, path);
@@ -667,54 +617,42 @@ public static partial class Data
             AreaData.Add(filename, FileModify.ReadEggData(filename, spawnData));
         }
     }
-    public static List<AreaData> AreaDataCopy()
-    {
-        return [.. AreaData.Values.Select(area => area.Clone())];
-    }
-    public static void AreaForEachIfDiff(List<AreaData> areaList, Action<AreaData>? func, Action<AreaData>? elseFunc = null)
-    {
-        foreach (AreaData area in areaList)
-        {
+    public static List<AreaData> AreaDataCopy() => [.. AreaData.Values.Select(area => area.Clone())];
+    public static void AreaForEachIfDiff(List<AreaData> areaList, Action<AreaData>? func, Action<AreaData>? elseFunc = null) {
+        foreach (AreaData area in areaList) {
             List<SpawnEntry> baseEntries = AreaData[area.IsCage ? $"Cage:{area.Filename}" : area.Filename].SpawnEntries;
             List<SpawnEntry> newEntries = area.SpawnEntries;
             if (baseEntries.Count != newEntries.Count
-                || ((Func<bool>) (() =>
-                {
-                    for (int i = 0; i < baseEntries.Count; ++i)
-                    {
+                || ((Func<bool>)(() => {
+                    for (int i = 0; i < baseEntries.Count; ++i) {
                         List<SpawnData> baseList = baseEntries[i].SpawnList;
                         List<SpawnData> newList = newEntries[i].SpawnList;
-                        if (baseList.Count != newList.Count || baseEntries[i].Weight != newEntries[i].Weight || baseEntries[i].NightOnly != newEntries[i].NightOnly)
-                        {
+                        if (baseList.Count != newList.Count || baseEntries[i].Weight != newEntries[i].Weight || baseEntries[i].NightOnly != newEntries[i].NightOnly) {
                             return true;
                         }
-                        if (((Func<bool>) (() =>
-                        {
-                            for (int j = 0; j < baseList.Count; ++j)
-                            {
+
+                        if (((Func<bool>)(() => {
+                            for (int j = 0; j < baseList.Count; ++j) {
                                 if (!string.Equals(baseList[j].Name, newList[j].Name, StringComparison.OrdinalIgnoreCase)
                                     || baseList[j].IsPal != newList[j].IsPal
                                     || baseList[j].MinLevel != newList[j].MinLevel
                                     || baseList[j].MaxLevel != newList[j].MaxLevel
                                     || baseList[j].MinCount != newList[j].MinCount
-                                    || baseList[j].MaxCount != newList[j].MaxCount)
-                                {
+                                    || baseList[j].MaxCount != newList[j].MaxCount) {
                                     return true;
                                 }
                             }
+
                             return false;
-                        }))())
-                        {
+                        }))()) {
                             return true;
                         }
                     }
+
                     return false;
-                }))())
-            {
+                }))()) {
                 func?.Invoke(area);
-            }
-            else
-            {
+            } else {
                 elseFunc?.Invoke(area);
             }
         }

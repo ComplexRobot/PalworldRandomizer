@@ -15,8 +15,7 @@ using PalworldRandomizer.Window;
 
 namespace PalworldRandomizer.Serializer;
 
-public static partial class UAssetData
-{
+public static partial class UAssetData {
     public const float ASSET_VERSION = 11;
     public static string InstallationDirectory { set; get; } = @"C:\Program Files (x86)\Steam\steamapps\common\Palworld";
     public static string ArchivePath { set; get; } = @"C:\Program Files (x86)\Steam\steamapps\common\Palworld\Pal\Content\Paks\Pal-Windows.pak";
@@ -33,23 +32,22 @@ public static partial class UAssetData
     [GeneratedRegex(@"^Pal/Content/Pal/(Blueprint|DataTable)/.+?\.uasset$", RegexOptions.ExplicitCapture)]
     private static partial Regex TestBlueprintRegex();
 
-    public static bool VerifyInstallationFolder(AppWindow settingsWindow)
-    {
+    public static bool VerifyInstallationFolder(AppWindow settingsWindow) {
         appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (!appDataPath.EndsWith('\\'))
-        {
+        if (!appDataPath.EndsWith('\\')) {
             appDataPath += '\\';
         }
+
         appDataPath += @"Palworld-Randomizer\";
         Directory.CreateDirectory(appDataPath);
         ConfigData config = SharedWindow.GetConfig();
         SettingsPage.Instance.installationFolderTextbox.Text = InstallationDirectory = config.InstallationDirectory;
         ArchivePath = InstallationDirectory + @"\Pal\Content\Paks\Pal-Windows.pak";
-        if (!File.Exists(ArchivePath))
-        {
+        if (!File.Exists(ArchivePath)) {
             settingsWindow.ShowClean();
             return false;
         }
+
         return true;
     }
 
@@ -66,18 +64,19 @@ public static partial class UAssetData
         config.AssetVersion = ASSET_VERSION;
         XmlDocument xmlDoc = new();
         xmlDoc.LoadXml(Resource.Resource_resx);
-        foreach (XmlNode resource in xmlDoc.DocumentElement!.SelectNodes("data")!)
-        {
+        foreach (XmlNode resource in xmlDoc.DocumentElement!.SelectNodes("data")!.Cast<XmlNode>()) {
             string name = resource.Attributes!["name"]!.InnerText;
-            if (name == "Resource.resx")
+            if (name == "Resource.resx") {
                 continue;
+            }
+
             string filename = AppDataPath(resource.SelectSingleNode("value")!.InnerText[..resource.SelectSingleNode("value")!.InnerText.IndexOf(';')]);
             Directory.CreateDirectory(Path.GetDirectoryName(filename)!);
-            if (replaceAssets || !File.Exists(filename))
-            {
-                File.WriteAllBytes(filename, (byte[]) Resource.ResourceManager.GetObject(name)!);
+            if (replaceAssets || !File.Exists(filename)) {
+                File.WriteAllBytes(filename, (byte[])Resource.ResourceManager.GetObject(name)!);
             }
         }
+
         OodleHelper.Initialize(AppDataPath("oo2core_9_win64.dll"));
         ZlibHelper.Initialize(AppDataPath("zlib-ng2.dll"));
 
@@ -87,11 +86,11 @@ public static partial class UAssetData
         fileProvider.Initialize();
         fileProvider.Mount();
         string gameVersion = GameVersion;
-        if (fileProvider.TrySaveAsset("Pal/Config/DefaultGame.ini", out byte[]? gameIni))
-        {
+        if (fileProvider.TrySaveAsset("Pal/Config/DefaultGame.ini", out byte[]? gameIni)) {
             IniData iniData = new IniDataParser(new() { AllowDuplicateKeys = true }).Parse(Encoding.ASCII.GetString(gameIni));
             gameVersion = iniData["/Script/EngineSettings.GeneralProjectSettings"]["ProjectVersion"];
         }
+
         bool gameUpdated = fileProvider.GameVersionUpdated = gameVersion != GameVersion;
         config.GameVersion = GameVersion = gameVersion;
 
@@ -121,7 +120,7 @@ public static partial class UAssetData
         //foreach ((string found, _) in palEggSpawnsReferenced) {
         //    Console.WriteLine(found);
         //}
-        
+
         SharedWindow.SaveConfig(config);
         return fileProvider;
     }
@@ -141,82 +140,78 @@ public static partial class UAssetData
 
 #if DEBUG
     // Example: PrintClassDefinition("CharacterData", "DT_PalMonsterParameter.uasset");
-    public static void PrintClassDefinition(string name, string path, VfsFileProvider fileProvider)
-    {
+    public static void PrintClassDefinition(string name, string path, VfsFileProvider fileProvider) {
         Console.WriteLine("// Auto-generated with function PrintClassDefinition");
         Console.WriteLine($"public class {name}(List<FPropertyTag> properties) : StructData\n{{");
         Dictionary<FName, FStructFallback> rowMap = fileProvider.LoadDataTable(path);
-        foreach (FStructFallback structData in rowMap.Values)
-        {
-            for (int i = 0; i < structData.Properties.Count; ++i)
-            {
+        foreach (FStructFallback structData in rowMap.Values) {
+            for (int i = 0; i < structData.Properties.Count; ++i) {
                 FPropertyTag propertyData = structData.Properties[i];
-                switch (propertyData.PropertyType.Text)
-                {
-                case "NameProperty":
-                case "EnumProperty":
-                case "StrProperty":
-                    Console.Write($"    public string?");
-                    break;
-                case "BoolProperty":
-                    Console.Write("    public bool");
-                    break;
-                case "IntProperty":
-                    Console.Write("    public int");
-                    break;
-                case "FloatProperty":
-                    Console.Write("    public float");
-                    break;
-                // Skipping structs
-                case "StructProperty":
-                    continue;
-                default:
-                    throw new Exception($"Unknown data type '{propertyData.PropertyType.Text}'.");
+                switch (propertyData.PropertyType.Text) {
+                    case "NameProperty":
+                    case "EnumProperty":
+                    case "StrProperty":
+                        Console.Write($"    public string?");
+                        break;
+                    case "BoolProperty":
+                        Console.Write("    public bool");
+                        break;
+                    case "IntProperty":
+                        Console.Write("    public int");
+                        break;
+                    case "FloatProperty":
+                        Console.Write("    public float");
+                        break;
+                    // Skipping structs
+                    case "StructProperty":
+                        continue;
+                    default:
+                        throw new Exception($"Unknown data type '{propertyData.PropertyType.Text}'.");
                 }
+
                 Console.Write($" {propertyData.Name.Text} {{ get; set; }} = ");
-                switch (propertyData.PropertyType.Text)
-                {
-                case "NameProperty":
-                case "EnumProperty":
-                    Console.Write($"NullCheck(");
-                    break;
+                switch (propertyData.PropertyType.Text) {
+                    case "NameProperty":
+                    case "EnumProperty":
+                        Console.Write($"NullCheck(");
+                        break;
                 }
+
                 Console.Write($"(({propertyData.PropertyType.Text})FindProp(properties, \"{propertyData.Name.Text}\").Tag!).Value");
-                switch (propertyData.PropertyType.Text)
-                {
-                case "NameProperty":
-                    Console.WriteLine($");");
-                    break;
-                case "EnumProperty":
-                    Console.WriteLine($")?.SubstringAfterLast(':');");
-                    break;
-                case "StrProperty":
-                case "BoolProperty":
-                case "IntProperty":
-                case "FloatProperty":
-                    Console.WriteLine($";");
-                    break;
-                default:
-                    throw new Exception($"Unknown data type '{propertyData.PropertyType.Text}'.");
+                switch (propertyData.PropertyType.Text) {
+                    case "NameProperty":
+                        Console.WriteLine($");");
+                        break;
+                    case "EnumProperty":
+                        Console.WriteLine($")?.SubstringAfterLast(':');");
+                        break;
+                    case "StrProperty":
+                    case "BoolProperty":
+                    case "IntProperty":
+                    case "FloatProperty":
+                        Console.WriteLine($";");
+                        break;
+                    default:
+                        throw new Exception($"Unknown data type '{propertyData.PropertyType.Text}'.");
                 }
             }
+
             break;
         }
+
         Console.WriteLine("}");
     }
 #endif
 }
 
-public abstract class StructData
-{
+public abstract class StructData {
     protected static FPropertyTag FindProp(List<FPropertyTag> properties, string name) => properties.Find(p => string.Equals(p.Name.Text, name, StringComparison.OrdinalIgnoreCase))!;
 
     protected static string? NullCheck(FName fName) => fName.IsNone ? null : fName.Text;
 }
 
 // Auto-generated with function PrintClassDefinition
-public class CharacterData(List<FPropertyTag> properties) : StructData
-{
+public class CharacterData(List<FPropertyTag> properties) : StructData {
     public string? OverrideNameTextID { get; set; } = NullCheck(((NameProperty)FindProp(properties, "OverrideNameTextID").Tag!).Value);
     public string? NamePrefixID { get; set; } = NullCheck(((NameProperty)FindProp(properties, "NamePrefixID").Tag!).Value);
     public string? OverridePartnerSkillNameTextID { get; set; } = NullCheck(((NameProperty)FindProp(properties, "OverridePartnerSkillNameTextID").Tag!).Value);

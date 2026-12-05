@@ -14,20 +14,15 @@ public class SpawnEntry {
         NightOnly = NightOnly,
         SpawnList = SpawnList.ConvertAll(spawnData => spawnData.Clone())
     };
-    public void Print(StringBuilder stringBuilder)
-    {
+    public void Print(StringBuilder stringBuilder) {
         PrintInfo(stringBuilder);
         PrintEntries(stringBuilder);
     }
-    public void PrintInfo(StringBuilder stringBuilder)
-    {
+    public void PrintInfo(StringBuilder stringBuilder) {
         stringBuilder.AppendJoin(null, ["Weight: ", Weight, (NightOnly ? " (Night)" : "")]);
         stringBuilder.AppendLine();
     }
-    public void PrintEntries(StringBuilder stringBuilder)
-    {
-        SpawnList.ForEach(spawnData => spawnData.Print(stringBuilder));
-    }
+    public void PrintEntries(StringBuilder stringBuilder) => SpawnList.ForEach(spawnData => spawnData.Print(stringBuilder));
 
     public override string? ToString() => string.Join(",", SpawnList);
 }

@@ -12,16 +12,19 @@ using PalworldRandomizer.Window;
 
 namespace PalworldRandomizer.Serializer;
 
-public static partial class FileModify
-{
-    public static int AreaSortFunc(AreaData x, AreaData y)
-    {
-        if (x.Modified != y.Modified)
-            return (y.Modified? 1 : 0) - (x.Modified? 1 : 0);
-        if (x.IsEgg != y.IsEgg)
-            return (x.IsEgg? 1 : 0) - (y.IsEgg? 1 : 0);
-        if (x.IsCage != y.IsCage)
-            return (x.IsCage? 1 : 0) - (y.IsCage? 1 : 0);
+public static partial class FileModify {
+    public static int AreaSortFunc(AreaData x, AreaData y) {
+        if (x.Modified != y.Modified) {
+            return (y.Modified ? 1 : 0) - (x.Modified ? 1 : 0);
+        }
+
+        if (x.IsEgg != y.IsEgg) {
+            return (x.IsEgg ? 1 : 0) - (y.IsEgg ? 1 : 0);
+        }
+
+        if (x.IsCage != y.IsCage) {
+            return (x.IsCage ? 1 : 0) - (y.IsCage ? 1 : 0);
+        }
 
         if (x.IsHumanBossSquad != y.IsHumanBossSquad) {
             return (x.IsHumanBossSquad ? 1 : 0) - (y.IsHumanBossSquad ? 1 : 0);
@@ -34,23 +37,19 @@ public static partial class FileModify
         return string.Compare(x.Filename, y.Filename);
     }
 
-    public static Dictionary<string, AreaData> ReadCageData(IEnumerable<GameStruct> cagePalDataList)
-    {
+    public static Dictionary<string, AreaData> ReadCageData(IEnumerable<GameStruct> cagePalDataList) {
         Dictionary<string, AreaData> cageList = [];
-        foreach (var cagePalData in cagePalDataList)
-        {
-            if (!cageList.TryGetValue($"Cage:{cagePalData.FieldName}", out AreaData? areaData))
-            {
-                areaData = new([], cagePalData.FieldName!)
-                {
+        foreach (var cagePalData in cagePalDataList) {
+            if (!cageList.TryGetValue($"Cage:{cagePalData.FieldName}", out AreaData? areaData)) {
+                areaData = new([], cagePalData.FieldName!) {
                     AreaType = AreaType.Cage,
                     MinLevel = cagePalData.MinLevel,
                     MaxLevel = cagePalData.MaxLevel
                 };
                 cageList.Add(areaData.SimpleName, areaData);
             }
-            areaData.SpawnEntries.Add(new()
-            {
+
+            areaData.SpawnEntries.Add(new() {
                 Weight = Convert.ToInt32(cagePalData.Weight_F * 10),
                 SpawnList = [new()
                 {
@@ -60,52 +59,47 @@ public static partial class FileModify
                 }]
             });
         }
+
         return cageList;
     }
 
     public static AreaData ReadEggData(string filename, GameStruct spawner) =>
         new([], filename) {
-        AreaType = AreaType.Egg,
-        MinLevel = 1,
-        MaxLevel = 1,
-        SpawnEntries = [.. spawner.PalEggsToSpawnEntries()],
-        EggRespawnTime = spawner.RespawnTimeMinutesObtained,
-        EggLotteryCooldown = 180
-    };
+            AreaType = AreaType.Egg,
+            MinLevel = 1,
+            MaxLevel = 1,
+            SpawnEntries = [.. spawner.PalEggsToSpawnEntries()],
+            EggRespawnTime = spawner.RespawnTimeMinutesObtained,
+            EggLotteryCooldown = 180
+        };
 
-    public static void SaveCSV(List<AreaData> areaList)
-    {
+    public static void SaveCSV(List<AreaData> areaList) {
         SaveFileDialog saveDialog = new()
         {
             FileName = $"PalworldSpawns-{DateTime.Now:MM-dd-yy-HH-mm-ss}",
             DefaultExt = ".csv",
             Filter = "Comma-separated values|*.csv|All files|*.*"
         };
-        if (saveDialog.ShowDialog() == true)
-        {
+        if (saveDialog.ShowDialog() == true) {
             File.WriteAllText(saveDialog.FileName, GenerateCSV(areaList), Encoding.UTF8);
         }
     }
 
-    public static string GenerateCSV(List<AreaData> areaList)
-    {
+    public static string GenerateCSV(List<AreaData> areaList) {
         StringBuilder stringBuilder = new();
         stringBuilder.AppendLine("Area Name,Group Index,Weight,Night Only,Character Name,Is Boss,Min. Level,Max. Level,Min. Count,Max. Count");
-        foreach (AreaData area in areaList)
-        {
+        foreach (AreaData area in areaList) {
             string areaName = area.SimpleName;
-            if (area.SpawnEntries.Count == 0)
-            {
+            if (area.SpawnEntries.Count == 0) {
                 stringBuilder.Append(areaName);
                 stringBuilder.Append(',', 9);
                 stringBuilder.AppendLine();
                 continue;
             }
-            for (int i = 0; i < area.SpawnEntries.Count; ++i)
-            {
+
+            for (int i = 0; i < area.SpawnEntries.Count; ++i) {
                 SpawnEntry entry = area.SpawnEntries[i];
-                for (int j = 0; j < entry.SpawnList.Count; ++j)
-                {
+                for (int j = 0; j < entry.SpawnList.Count; ++j) {
                     SpawnData spawnData = entry.SpawnList[j];
                     stringBuilder.AppendJoin(',', [areaName, i, (j == 0 ? entry.Weight : ""), (j == 0 ? entry.NightOnly : ""), spawnData.SimpleName, spawnData.IsBoss,
                             spawnData.MinLevel, spawnData.MaxLevel, spawnData.MinCount, spawnData.MaxCount]);
@@ -113,93 +107,89 @@ public static partial class FileModify
                 }
             }
         }
+
         return stringBuilder.ToString();
     }
 
-    public static string? LoadCSV()
-    {
+    public static string? LoadCSV() {
         OpenFileDialog openDialog = new()
         {
             DefaultExt = ".csv",
             Filter = "Comma-separated values|*.csv|All files|*.*"
         };
-        if (openDialog.ShowDialog() == true && openDialog.FileName != string.Empty)
-        {
-            try
-            {
+        if (openDialog.ShowDialog() == true && openDialog.FileName != string.Empty) {
+            try {
                 Randomize.SaveBackup();
                 PalSpawnPage.Instance.areaList.ItemsSource = ConvertCSV(openDialog.FileName);
                 Randomize.AreaListChanged = true;
-            }
-            catch (Exception e)
-            {
-                if (e.Source == "FileIO")
-                {
+            } catch (Exception e) {
+                if (e.Source == "FileIO") {
                     ExceptionDispatchInfo.Capture(e).Throw();
                 }
+
                 return e.Message;
             }
-        }
-        else
+        } else {
             return "Cancel";
+        }
+
         return null;
     }
 
-    public static List<AreaData> ConvertCSV(string filename)
-    {
+    public static List<AreaData> ConvertCSV(string filename) {
         string[] fileLines = [];
-        try
-        {
+        try {
             fileLines = File.ReadAllLines(filename, Encoding.UTF8)[1..];
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             e.Source = "FileIO";
             ExceptionDispatchInfo.Capture(e).Throw();
         }
+
         List<string[]> csvData = [.. fileLines.Select(x => x.Split(',').Select(x => x.Trim()).ToArray())/*.Where(x => x.Length > 1)*/];
-        Dictionary<string, AreaData> areaDict = Data.AreaDataCopy().ToDictionary(x => x.SimpleName, x => x);
+        var areaDict = Data.AreaDataCopy().ToDictionary(x => x.SimpleName, x => x);
         HashSet<string> addedNames = [];
-        foreach (string[] list in csvData)
-        {
+        foreach (string[] list in csvData) {
             AreaData area = areaDict[list[0]];
-            if (addedNames.Add(list[0]))
-            {
+            if (addedNames.Add(list[0])) {
                 area.SpawnEntries = [];
             }
-            if (list[1].Length == 0)
+
+            if (list[1].Length == 0) {
                 continue;
+            }
+
             int spawnIndex = int.Parse(list[1]);
-            while (area.SpawnEntries.Count < spawnIndex + 1)
-            {
+            while (area.SpawnEntries.Count < spawnIndex + 1) {
                 area.SpawnEntries.Add(new());
             }
+
             SpawnEntry spawnEntry = area.SpawnEntries[spawnIndex];
-            if (list[2].Length != 0)
+            if (list[2].Length != 0) {
                 spawnEntry.Weight = int.Parse(list[2]);
-            if (list[3].Length != 0)
+            }
+
+            if (list[3].Length != 0) {
                 spawnEntry.NightOnly = bool.Parse(list[3]);
-            if (!Data.SimpleName.TryGetValue(list[4], out string? palName))
-            {
-                if (Data.PalData.ContainsKey(list[4]))
-                {
+            }
+
+            if (!Data.SimpleName.TryGetValue(list[4], out string? palName)) {
+                if (Data.PalData.ContainsKey(list[4])) {
                     palName = list[4];
-                }
-                else
-                {
+                } else {
                     throw new Exception($"Unknown Character Name: \"{list[4]}\"");
                 }
             }
-            spawnEntry.SpawnList.Add(new()
-            {
+
+            spawnEntry.SpawnList.Add(new() {
                 Name = palName,
                 IsBoss = bool.Parse(list[5]),
-                MinLevel = (int) uint.Parse(list[6]),
-                MaxLevel = (int) uint.Parse(list[7]),
-                MinCount = (int) uint.Parse(list[8]),
-                MaxCount = (int) uint.Parse(list[9])
+                MinLevel = (int)uint.Parse(list[6]),
+                MaxLevel = (int)uint.Parse(list[7]),
+                MinCount = (int)uint.Parse(list[8]),
+                MaxCount = (int)uint.Parse(list[9])
             });
         }
+
         List<AreaData> areaList = [.. areaDict.Values];
         areaList.ForEach(area => area.SpawnEntries.RemoveAll(entry => entry.SpawnList.Count == 0));
         Data.AreaForEachIfDiff(areaList, area => area.Modified = true);
@@ -207,14 +197,12 @@ public static partial class FileModify
         return areaList;
     }
 
-    public class PalSchemaJson
-    {
+    public class PalSchemaJson {
         public string FilePath { get; set; } = string.Empty;
         public string JsonData { get; set; } = string.Empty;
     }
 
-    public static void SavePalSchema(List<AreaData> areaList)
-    {
+    public static void SavePalSchema(List<AreaData> areaList) {
         SaveFileDialog saveDialog = new()
         {
             FileName = $"PalworldSpawns-PalSchema-{DateTime.Now:MM-dd-yy-HH-mm-ss}",
@@ -222,14 +210,12 @@ public static partial class FileModify
             Filter = "ZIP Archive|*.zip"
         };
 
-        if (saveDialog.ShowDialog() == true)
-        {
+        if (saveDialog.ShowDialog() == true) {
             List<PalSchemaJson> schemaList = GeneratePalSchema(areaList);
 
             using FileStream fileStream = File.Create(saveDialog.FileName);
             using ZipArchive zipArchive = new(fileStream, ZipArchiveMode.Create);
-            foreach (PalSchemaJson schema in schemaList)
-            {
+            foreach (PalSchemaJson schema in schemaList) {
                 using Stream entryStream = zipArchive.CreateEntry($"CustomPalSpawns/" + schema.FilePath).Open();
                 using StreamWriter streamWriter = new(entryStream, Encoding.UTF8);
                 streamWriter.Write(schema.JsonData);
@@ -451,29 +437,23 @@ public static partial class FileModify
 
         return schemas;
     }
-    public static string? LoadPalSchema()
-    {
+    public static string? LoadPalSchema() {
         OpenFileDialog openDialog = new()
         {
             DefaultExt = ".zip",
             Filter = "Zip Archive|*.zip|JSON file|*.json|All files|*.*"
         };
 
-        if (openDialog.ShowDialog() != true || openDialog.FileName.Length == 0)
-        {
+        if (openDialog.ShowDialog() != true || openDialog.FileName.Length == 0) {
             return "Cancel";
         }
 
-        try
-        {
+        try {
             List<AreaData> areaList = Data.AreaDataCopy();
 
-            if (string.Equals(Path.GetExtension(openDialog.FileName), ".zip", StringComparison.OrdinalIgnoreCase))
-            {
+            if (string.Equals(Path.GetExtension(openDialog.FileName), ".zip", StringComparison.OrdinalIgnoreCase)) {
                 ConvertPalSchemaZIP(areaList, openDialog.FileName);
-            }
-            else
-            {
+            } else {
                 ConvertPalSchemaJSON(areaList, File.ReadAllText(openDialog.FileName, Encoding.UTF8));
             }
 
@@ -483,22 +463,17 @@ public static partial class FileModify
             Randomize.SaveBackup();
             PalSpawnPage.Instance.areaList.ItemsSource = areaList;
             Randomize.AreaListChanged = true;
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             return e.Message;
         }
 
         return null;
     }
 
-    public static void ConvertPalSchemaZIP(List<AreaData> areaList, string filename)
-    {
+    public static void ConvertPalSchemaZIP(List<AreaData> areaList, string filename) {
         using ZipArchive zipArchive = ZipFile.OpenRead(filename);
-        foreach (ZipArchiveEntry entry in zipArchive.Entries)
-        {
-            if (!string.Equals(Path.GetExtension(entry.Name), ".json", StringComparison.OrdinalIgnoreCase))
-            {
+        foreach (ZipArchiveEntry entry in zipArchive.Entries) {
+            if (!string.Equals(Path.GetExtension(entry.Name), ".json", StringComparison.OrdinalIgnoreCase)) {
                 continue;
             }
 
