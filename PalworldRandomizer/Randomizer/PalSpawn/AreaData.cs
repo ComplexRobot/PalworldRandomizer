@@ -4,7 +4,17 @@ using System.Runtime.InteropServices;
 
 namespace PalworldRandomizer.Randomizer.PalSpawn;
 
+/// <summary>
+/// A spawn table: the spawn entries of one pal spawner, human boss spawner, cage or egg spawner, with their average
+/// levels and flags that describe the kind of area.
+/// </summary>
+/// <param name="spawnEntries">The initial <see cref="SpawnEntries"/>.</param>
+/// <param name="name">The initial <see cref="Filename"/>.</param>
 public class AreaData(List<SpawnEntry> spawnEntries, string name) {
+    /// <summary>
+    /// All spawn entries of the area. <see cref="SpawnEntriesView"/> holds the first <see cref="EntriesToShow"/> of
+    /// them.
+    /// </summary>
     public List<SpawnEntry> SpawnEntries { get; set; } = spawnEntries;
     /// <summary>The filename used for the area. (Usually BP_&lt;...&gt;.uasset)</summary>
     public string Filename { get; set; } = name;
@@ -55,6 +65,7 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     /// <summary>Unknown.</summary>
     public float EggLotteryCooldown { get; set; } = 0;
 
+    /// <summary>The entries exposed by <see cref="SpawnEntriesView"/>.</summary>
     private readonly ObservableList<SpawnEntry> _virtualEntries = [];
 
     /// <summary>
@@ -77,6 +88,10 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
         SpawnEntries = SpawnEntries.ConvertAll(entry => entry.Clone()),
     };
 
+    /// <summary>
+    /// The number of entries in <see cref="SpawnEntriesView"/>. Setting a larger value appends the next entries of
+    /// <see cref="SpawnEntries"/>, up to its count; setting a smaller value removes entries from the end of the view.
+    /// </summary>
     public int EntriesToShow {
         get => _virtualEntries.Count;
         set {
@@ -84,7 +99,8 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
                 _virtualEntries.Clear();
             } else if (value > _virtualEntries.Count) {
                 foreach (SpawnEntry entry in CollectionsMarshal.AsSpan(SpawnEntries)
-                    .Slice(_virtualEntries.Count, Math.Min(value - _virtualEntries.Count, SpawnEntries.Count - _virtualEntries.Count))) {
+                    .Slice(_virtualEntries.Count,
+                        Math.Min(value - _virtualEntries.Count, SpawnEntries.Count - _virtualEntries.Count))) {
                     _virtualEntries.Add(entry);
                 }
             } else if (value < _virtualEntries.Count) {
@@ -94,22 +110,35 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
             }
         }
     }
+    /// <summary>
+    /// Inserts <paramref name="spawnEntry"/> into <see cref="SpawnEntries"/> at <paramref name="index"/>, and into
+    /// <see cref="SpawnEntriesView"/> when <paramref name="index"/> is not greater than <see cref="EntriesToShow"/>.
+    /// </summary>
     public void Insert(int index, SpawnEntry spawnEntry) {
         SpawnEntries.Insert(index, spawnEntry);
         if (EntriesToShow >= index) {
             _virtualEntries.Insert(index, spawnEntry);
         }
     }
+    /// <summary>
+    /// Removes the entry at <paramref name="index"/> from <see cref="SpawnEntries"/>, and from
+    /// <see cref="SpawnEntriesView"/> when <paramref name="index"/> is less than <see cref="EntriesToShow"/>.
+    /// </summary>
     public void RemoveAt(int index) {
         SpawnEntries.RemoveAt(index);
         if (EntriesToShow > index) {
             _virtualEntries.RemoveAt(index);
         }
     }
+    /// <summary>Removes every entry from <see cref="SpawnEntries"/> and <see cref="SpawnEntriesView"/>.</summary>
     public void Clear() {
         SpawnEntries.Clear();
         _virtualEntries.Clear();
     }
+    /// <summary>
+    /// The capacity of the list behind <see cref="SpawnEntriesView"/>. Setting a value below the current capacity
+    /// does nothing.
+    /// </summary>
     public int VirtualCapacity {
         get => _virtualEntries.List.Capacity;
         set {
@@ -118,9 +147,15 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
             }
         }
     }
+    /// <summary>The number of entries in <see cref="SpawnEntries"/>.</summary>
     public int Count => SpawnEntries.Count;
+    /// <summary>
+    /// Observable collection of the first <see cref="EntriesToShow"/> entries of <see cref="SpawnEntries"/>.
+    /// </summary>
     public ObservableCollection<SpawnEntry> SpawnEntriesView => _virtualEntries;
+    /// <summary><see cref="SimpleName"/>, followed by <c>*</c> when the area is <see cref="Modified"/>.</summary>
     public string Name => SimpleName + (Modified ? "*" : "");
+    /// <summary><see cref="Filename"/> without its extension.</summary>
     public string FileNameWithoutExtension => Path.GetFileNameWithoutExtension(Filename);
     /// <summary>Filename simplified for the UI.</summary>
     public string SimpleName => AreaType switch {
@@ -131,6 +166,7 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
         AreaType.HumanBossSquad => $"BossSquad:{FileNameWithoutExtension["BP_SquadNPCSpawnerBossBase_".Length..]}",
         var x => throw new Exception($"Unhandled area type '{x}'"),
     };
+    /// <inheritdoc/>
     public override string ToString() => Name;
 }
 
@@ -152,6 +188,8 @@ public enum AreaType {
     HumanBossSquad,
 }
 
+/// <summary>An <see cref="ObservableCollection{T}"/> that exposes its backing list.</summary>
 public class ObservableList<T> : ObservableCollection<T> {
+    /// <summary>The backing list. Changes made through it raise no change notifications.</summary>
     public List<T> List => (List<T>)Items;
 }

@@ -7,6 +7,10 @@ using PalworldRandomizer.Serializer;
 
 namespace PalworldRandomizer.Randomizer;
 
+/// <summary>
+/// Game data read from the game files by <see cref="Initialize(VfsFileProvider)"/>: character data, names, icons and
+/// the vanilla spawn tables, held in static collections.
+/// </summary>
 public static partial class Data {
     /// <summary>Dictionary of data for all characters.</summary>
     public static Dictionary<string, CharacterData> PalData { get; private set; } = [];
@@ -37,9 +41,11 @@ public static partial class Data {
     /// <summary>List of PIDF Rider pals.</summary>
     public static List<string> PolicePalNames { get; private set; } = [];
     /// <summary>List of vanilla spawn groups with only one character.</summary>
-    public static Dictionary<string, List<SpawnEntry>> SoloEntries { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    public static Dictionary<string, List<SpawnEntry>> SoloEntries { get; private set; }
+        = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>List of vanilla boss spawn groups.</summary>
-    public static Dictionary<string, List<SpawnEntry>> BossEntries { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    public static Dictionary<string, List<SpawnEntry>> BossEntries { get; private set; }
+        = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>List of vanilla spawn groups with more than one character.</summary>
     public static List<SpawnEntry> GroupEntries { get; private set; } = [];
     /// <summary>Dictionary of filenames to spawn tables.</summary>
@@ -261,23 +267,41 @@ public static partial class Data {
         "MobuVillager",
     ];
 
-    [GeneratedRegex("^(Quest(_[^_]+)?_)?(?<name>.+?)(_[0-9]+(_.+)?|_Flower|_MAX|_Oilrig)?$", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    /// <summary>
+    /// Matches a character key. The <c>name</c> group holds the key without a <c>Quest_</c> prefix and without a
+    /// numeric, <c>_Flower</c>, <c>_MAX</c> or <c>_Oilrig</c> suffix; that is the key looked up in the icon table.
+    /// </summary>
+    [GeneratedRegex("^(Quest(_[^_]+)?_)?(?<name>.+?)(_[0-9]+(_.+)?|_Flower|_MAX|_Oilrig)?$",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex resourceKeyRegex();
 
+    /// <summary>Matches the asset path of an egg spawner (<c>bp_palmapobjectspawner_palegg_*.uasset</c>).</summary>
     [GeneratedRegex(@"^Pal/Content/Pal/Blueprint/MapObject/Spawner/bp_palmapobjectspawner_palegg_.+?\.uasset$")]
     private static partial Regex PalEggSpawnSheetsRegex();
 
+    /// <summary>
+    /// Matches the character names of the flying species, with an optional prefix and an optional suffix of one
+    /// <c>_</c> part.
+    /// </summary>
     [GeneratedRegex("^(.+?_)?(HawkBird|Eagle|BirdDragon|ThunderBird|RedArmorBird|HadesBird|Suzaku|Horus|"
         + "YakushimaMonster002|YakushimaMonster003|YakushimaBoss001|GhostDragon|BlueSkyDragon)(_[^_]+)?$",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex FlyingPalNameRegex();
 
+    /// <summary>
+    /// Reads the character tables, names, icons and every vanilla spawn table (pal spawners, human boss spawners,
+    /// cages and egg spawners) from the game files and fills the collections of this class. Icon textures are saved
+    /// as PNG files when the file is missing or the game version changed.
+    /// </summary>
     public static void Initialize(VfsFileProvider fileProvider) {
-        var palDataAsset = fileProvider.LoadDataTable("Pal/Content/Pal/DataTable/Character/DT_PalMonsterParameter.uasset");
-        var humanDataAsset = fileProvider.LoadDataTable("Pal/Content/Pal/DataTable/Character/DT_PalHumanParameter.uasset");
+        var palDataAsset = fileProvider.LoadDataTable(
+            "Pal/Content/Pal/DataTable/Character/DT_PalMonsterParameter.uasset");
+        var humanDataAsset = fileProvider.LoadDataTable(
+            "Pal/Content/Pal/DataTable/Character/DT_PalHumanParameter.uasset");
 
         PalData = ((IEnumerable<KeyValuePair<string, CharacterData>>)
-            [.. CreateReferencePairs(palDataAsset), .. CreateReferencePairs(humanDataAsset)]).ToDictionary(StringComparer.OrdinalIgnoreCase);
+            [.. CreateReferencePairs(palDataAsset), .. CreateReferencePairs(humanDataAsset)])
+            .ToDictionary(StringComparer.OrdinalIgnoreCase);
 
         PalData["RowName"] = new CharacterData(palDataAsset.First().Value.Properties) {
             IsPal = true,
@@ -286,13 +310,19 @@ public static partial class Data {
             IsBoss = false
         };
 
-        static IEnumerable<KeyValuePair<string, CharacterData>> CreateReferencePairs(Dictionary<FName, FStructFallback> rowMap) =>
-            rowMap.Select(keyValuePair => new KeyValuePair<string, CharacterData>($"{keyValuePair.Key.Text}", new(keyValuePair.Value.Properties)));
+        static IEnumerable<KeyValuePair<string, CharacterData>> CreateReferencePairs(
+            Dictionary<FName, FStructFallback> rowMap) =>
+            rowMap.Select(keyValuePair => new KeyValuePair<string, CharacterData>(
+                $"{keyValuePair.Key.Text}", new(keyValuePair.Value.Properties)));
 
-        var palNames = fileProvider.LoadDataTableText("Pal/Content/L10N/en/Pal/DataTable/Text/DT_PalNameText_Common.uasset");
-        var humanNames = fileProvider.LoadDataTableText("Pal/Content/L10N/en/Pal/DataTable/Text/DT_HumanNameText_Common.uasset");
-        var bossNPCIcons = fileProvider.LoadDataTableSoftObject("Pal/Content/Pal/DataTable/Character/DT_PalBossNPCIcon.uasset");
-        var palIcons = fileProvider.LoadDataTableSoftObject("Pal/Content/Pal/DataTable/Character/DT_PalCharacterIconDataTable.uasset");
+        var palNames = fileProvider.LoadDataTableText(
+            "Pal/Content/L10N/en/Pal/DataTable/Text/DT_PalNameText_Common.uasset");
+        var humanNames = fileProvider.LoadDataTableText(
+            "Pal/Content/L10N/en/Pal/DataTable/Text/DT_HumanNameText_Common.uasset");
+        var bossNPCIcons = fileProvider.LoadDataTableSoftObject(
+            "Pal/Content/Pal/DataTable/Character/DT_PalBossNPCIcon.uasset");
+        var palIcons = fileProvider.LoadDataTableSoftObject(
+            "Pal/Content/Pal/DataTable/Character/DT_PalCharacterIconDataTable.uasset");
 
         string unknownIconPath = fileProvider.SaveTexturePng(
             "Pal/Content/Pal/Texture/UI/Main_Menu/T_icon_unknown.uasset", UAssetData.PalIconPath(),
@@ -334,19 +364,24 @@ public static partial class Data {
                 bool isTowerBoss = key.StartsWith("GYM_", StringComparison.OrdinalIgnoreCase);
                 bool isRaidBoss = key.StartsWith("RAID_", StringComparison.OrdinalIgnoreCase);
                 bool isPredator = key.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase);
-                bool isBoss = key.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase) || isTowerBoss || isRaidBoss || isPredator;
+                bool isBoss = key.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)
+                    || isTowerBoss || isRaidBoss || isPredator;
                 bool isSummon = key.StartsWith("SUMMON_", StringComparison.OrdinalIgnoreCase);
                 bool isOilrig = key.EndsWith("_Oilrig", StringComparison.OrdinalIgnoreCase);
-                bool isQuest = key.StartsWith("Quest_", StringComparison.OrdinalIgnoreCase) || key.EndsWith("_Quest", StringComparison.OrdinalIgnoreCase)
-                        || key.EndsWith("_Quest_Friend", StringComparison.OrdinalIgnoreCase) || key.EndsWith("_Quest_Enemy", StringComparison.OrdinalIgnoreCase);
+                bool isQuest = key.StartsWith("Quest_", StringComparison.OrdinalIgnoreCase)
+                    || key.EndsWith("_Quest", StringComparison.OrdinalIgnoreCase)
+                    || key.EndsWith("_Quest_Friend", StringComparison.OrdinalIgnoreCase)
+                    || key.EndsWith("_Quest_Enemy", StringComparison.OrdinalIgnoreCase);
                 bool isTower = key.EndsWith("_Tower", StringComparison.OrdinalIgnoreCase);
                 bool isPolice = key.StartsWith("POLICE_", StringComparison.OrdinalIgnoreCase);
 
                 string nameString;
 
-                if (value.OverrideNameTextID is string textId && palNames.TryGetValue(textId, out string? name) && name is not null) {
+                if (value.OverrideNameTextID is string textId && palNames.TryGetValue(textId, out string? name)
+                    && name is not null) {
                     nameString = name;
-                } else if (palNames.TryGetValue($"PAL_NAME_{key}", out string? nameFallback) && nameFallback is not null) {
+                } else if (palNames.TryGetValue($"PAL_NAME_{key}", out string? nameFallback)
+                    && nameFallback is not null) {
                     nameString = nameFallback;
                 } else {
                     nameString = "en_text";
@@ -360,7 +395,8 @@ public static partial class Data {
                     nameString = nameString.Replace("  ", " ");
                 }
 
-                PalName.Add(key, (nameString == "en_text" ? (isBoss ? key[(key.IndexOf('_') + 1)..] : key) : nameString).Trim());
+                PalName.Add(key,
+                    (nameString == "en_text" ? (isBoss ? key[(key.IndexOf('_') + 1)..] : key) : nameString).Trim());
                 if (value.ZukanIndex > 0 && !isSummon && !isOilrig && !isQuest && !isTower
                     && key != "WorldTreeDragon") {
                     PalList.Add(key);
@@ -380,19 +416,22 @@ public static partial class Data {
                     if (!isQuest) {
                         if (!isBoss && key is not "WorldTreeDragon" and not "KingWhale") {
                             try {
-                                BossName.Add(key, PalData.Keys.First(k => k.Equals($"BOSS_{key}", StringComparison.OrdinalIgnoreCase)));
+                                BossName.Add(key, PalData.Keys.First(
+                                    k => k.Equals($"BOSS_{key}", StringComparison.OrdinalIgnoreCase)));
                             } catch {
                             }
                         } else if (isTowerBoss) {
                             // TODO: Change to regex
-                            if (!key.EndsWith("_2") && !key.EndsWith("_2_Avatar") && !key.EndsWith("_2_Servant") && !key.EndsWith("_Otomo")) {
+                            if (!key.EndsWith("_2") && !key.EndsWith("_2_Avatar") && !key.EndsWith("_2_Servant")
+                                && !key.EndsWith("_Otomo")) {
                                 TowerBossNames.Add(key);
                             }
                         } else if (isPredator) {
                             PredatorNames.Add(key);
                         } else {
                             // Moon Lord and True Eye of Cthulhu do not work
-                            if (!key.EndsWith("_2") && !key.StartsWith("RAID_YakushimaBoss002") && key != "RAID_YakushimaBoss001_Green") {
+                            if (!key.EndsWith("_2") && !key.StartsWith("RAID_YakushimaBoss002")
+                                && key != "RAID_YakushimaBoss001_Green") {
                                 RaidBossNames.Add(key);
                             }
                         }
@@ -408,7 +447,8 @@ public static partial class Data {
             } else {
                 SimpleName.Add(key, key);
 
-                if (value.OverrideNameTextID is string textId && humanNames.TryGetValue(textId, out string? name) && name is not null) {
+                if (value.OverrideNameTextID is string textId && humanNames.TryGetValue(textId, out string? name)
+                    && name is not null) {
                     PalName.Add(key, name.Trim());
                 } else {
                     if (humanNameFixes.TryGetValue(key, out string? nameFix)) {
@@ -432,7 +472,8 @@ public static partial class Data {
                 }
 
                 if (!PalIcon.ContainsKey(key)) {
-                    if (PalData[key].Weapon != null && weapons.TryGetValue(PalData[key].Weapon!, out string? weaponName)) {
+                    if (PalData[key].Weapon != null
+                        && weapons.TryGetValue(PalData[key].Weapon!, out string? weaponName)) {
                         PalIcon.Add(key, weaponName);
                     } else {
                         PalIcon.Add(key, commonHumanIconPath);
@@ -479,8 +520,10 @@ public static partial class Data {
         SimpleNameValues.Sort();
 
         var spawnerList = ((IEnumerable<string?>)
-            [.. fileProvider.LoadDataTableSoftObject("Pal/Content/Pal/DataTable/Spawner/DT_PalSpawnerPlacement.uasset").Values,
-            .. fileProvider.LoadDataTableSoftObject("Pal/Content/Pal/DataTable/Dungeon/DT_DungeonEnemySpawnDataTable.uasset").Values])
+            [.. fileProvider.LoadDataTableSoftObject(
+                "Pal/Content/Pal/DataTable/Spawner/DT_PalSpawnerPlacement.uasset").Values,
+            .. fileProvider.LoadDataTableSoftObject(
+                "Pal/Content/Pal/DataTable/Dungeon/DT_DungeonEnemySpawnDataTable.uasset").Values])
             .Distinct()
             .Select(value => value is string path ? VfsFileProvider.SoftPathToHardPath(path) : null)
             .Order();
@@ -540,12 +583,16 @@ public static partial class Data {
                 }
 
                 if (spawnEntry.NightOnly) {
-                    nightAverageLevel += (float)(spawnEntry.SpawnList[0].MinLevel + spawnEntry.SpawnList[0].MaxLevel) * spawnEntry.Weight / 2.0f;
-                    nightLevelRange += (float)(spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel) * spawnEntry.Weight;
+                    nightAverageLevel += (float)(spawnEntry.SpawnList[0].MinLevel + spawnEntry.SpawnList[0].MaxLevel)
+                        * spawnEntry.Weight / 2.0f;
+                    nightLevelRange += (float)(spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel)
+                        * spawnEntry.Weight;
                     nightWeightSum += spawnEntry.Weight;
                 } else {
-                    averageLevel += (float)(spawnEntry.SpawnList[0].MinLevel + spawnEntry.SpawnList[0].MaxLevel) * spawnEntry.Weight / 2.0f;
-                    levelRange += (float)(spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel) * spawnEntry.Weight;
+                    averageLevel += (float)(spawnEntry.SpawnList[0].MinLevel + spawnEntry.SpawnList[0].MaxLevel)
+                        * spawnEntry.Weight / 2.0f;
+                    levelRange += (float)(spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel)
+                        * spawnEntry.Weight;
                     weightSum += spawnEntry.Weight;
                 }
             }
@@ -564,8 +611,10 @@ public static partial class Data {
             area.MaxLevel = Convert.ToInt32(averageLevel / weightSum + levelRange / 2.0f / weightSum);
 
             if (nightWeightSum != 0) {
-                area.MinLevelNight = Convert.ToInt32(nightAverageLevel / nightWeightSum - nightLevelRange / 2.0f / nightWeightSum);
-                area.MaxLevelNight = Convert.ToInt32(nightAverageLevel / nightWeightSum + nightLevelRange / 2.0f / nightWeightSum);
+                area.MinLevelNight = Convert.ToInt32(nightAverageLevel / nightWeightSum
+                    - nightLevelRange / 2.0f / nightWeightSum);
+                area.MaxLevelNight = Convert.ToInt32(nightAverageLevel / nightWeightSum
+                    + nightLevelRange / 2.0f / nightWeightSum);
             }
 
             area.IsBoss = area.SpawnEntries[0].SpawnList[0].IsBoss;
@@ -617,8 +666,17 @@ public static partial class Data {
             AreaData.Add(filename, FileModify.ReadEggData(filename, spawnData));
         }
     }
+    /// <summary>Returns a deep copy of every area in <see cref="AreaData"/>.</summary>
     public static List<AreaData> AreaDataCopy() => [.. AreaData.Values.Select(area => area.Clone())];
-    public static void AreaForEachIfDiff(List<AreaData> areaList, Action<AreaData>? func, Action<AreaData>? elseFunc = null) {
+    /// <summary>
+    /// Compares each area of <paramref name="areaList"/> with the vanilla area of the same key in
+    /// <see cref="AreaData"/> (the filename, with a <c>Cage:</c> prefix for a cage) and calls <paramref name="func"/>
+    /// for each area that differs and <paramref name="elseFunc"/> for each that does not. An area differs when it has
+    /// a different number of entries, when an entry differs in weight, night-only flag or number of spawns, or when a
+    /// spawn differs in name (ignoring case), pal flag, level range or count range.
+    /// </summary>
+    public static void AreaForEachIfDiff(List<AreaData> areaList, Action<AreaData>? func,
+        Action<AreaData>? elseFunc = null) {
         foreach (AreaData area in areaList) {
             List<SpawnEntry> baseEntries = AreaData[area.IsCage ? $"Cage:{area.Filename}" : area.Filename].SpawnEntries;
             List<SpawnEntry> newEntries = area.SpawnEntries;
@@ -627,13 +685,15 @@ public static partial class Data {
                     for (int i = 0; i < baseEntries.Count; ++i) {
                         List<SpawnData> baseList = baseEntries[i].SpawnList;
                         List<SpawnData> newList = newEntries[i].SpawnList;
-                        if (baseList.Count != newList.Count || baseEntries[i].Weight != newEntries[i].Weight || baseEntries[i].NightOnly != newEntries[i].NightOnly) {
+                        if (baseList.Count != newList.Count || baseEntries[i].Weight != newEntries[i].Weight
+                            || baseEntries[i].NightOnly != newEntries[i].NightOnly) {
                             return true;
                         }
 
                         if (((Func<bool>)(() => {
                             for (int j = 0; j < baseList.Count; ++j) {
-                                if (!string.Equals(baseList[j].Name, newList[j].Name, StringComparison.OrdinalIgnoreCase)
+                                if (!string.Equals(baseList[j].Name, newList[j].Name,
+                                        StringComparison.OrdinalIgnoreCase)
                                     || baseList[j].IsPal != newList[j].IsPal
                                     || baseList[j].MinLevel != newList[j].MinLevel
                                     || baseList[j].MaxLevel != newList[j].MaxLevel
