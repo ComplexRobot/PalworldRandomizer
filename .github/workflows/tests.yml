@@ -47,6 +47,8 @@ jobs:
             run: bash .github/checks/csharp_rules.sh blank-lines
           - name: Inline scripts
             run: ruby .github/checks/inline_scripts.rb
+          - name: Trial YAML probe
+            run: python .github/checks/trial_yaml_probe.py
     steps:
       - uses: actions/checkout@v7
       - name: List the tracked text files
