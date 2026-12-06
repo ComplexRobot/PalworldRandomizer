@@ -5,7 +5,6 @@
 *.props text eol=lf
 *.pubxml text eol=lf
 *.py text eol=lf
-*.rb text eol=lf
 *.resx text eol=lf
 *.sh text eol=lf
 *.slnx text eol=lf
