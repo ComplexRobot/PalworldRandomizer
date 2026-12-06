@@ -1,31 +1,28 @@
-# Fails on any whitespace formatting difference in the C# files of the solution, and in those of
-# the check tools under .github/checks, which are in no solution. dotnet format adds a final
-# newline after a top-level statement and its final newline rule removes it again, so the tools'
-# files fail --verify-no-changes whatever they hold; they are formatted in place instead, must
-# show no git diff, and are restored after. Also fails when a run checked no file or its file
-# count cannot be read: a workspace that fails to load can leave nothing to check. At diagnostic
-# verbosity the tool ends with "Formatted <changed> of <checked> files."
+# Fails on any whitespace formatting difference in the tracked C# files. dotnet format formats the
+# repo folder in place without loading the solution, and the files must then show no git diff:
+# --verify-no-changes never passes on a file with top-level statements, whose final newline one
+# rule adds and another removes. Also fails when the file count in the tool's last line
+# ("Formatted <changed> of <checked> files.") is missing or below the number of tracked C# files.
+# Restores the files after.
 set -euo pipefail
 failed=0
-format() {
-    local output status=0 checked
-    output=$(dotnet format whitespace "$@" --verbosity diagnostic 2>&1) || status=$?
-    echo "$output"
-    checked=$(sed -nE 's/^[[:space:]]*Formatted [0-9]+ of ([0-9]+) files\.[[:space:]]*$/\1/p' <<< "$output")
-    if [ "$status" -ne 0 ]; then
-        echo "::error::dotnet format whitespace $* exited $status."
-        failed=1
-    fi
-    if ! [[ "$checked" =~ ^[1-9][0-9]*$ ]]; then
-        echo "::error::No single 'Formatted N of M files.' line with M above 0 from dotnet format whitespace $*."
-        failed=1
-    fi
-}
-format PalworldRandomizer.slnx --verify-no-changes
-format .github/checks --folder
-if ! git diff --exit-code -- .github/checks; then
-    echo "::error::dotnet format changed the C# files under .github/checks."
+status=0
+output=$(dotnet format whitespace . --folder --verbosity diagnostic 2>&1) || status=$?
+echo "$output"
+checked=$(sed -nE 's/^[[:space:]]*Formatted [0-9]+ of ([0-9]+) files\.[[:space:]]*$/\1/p' <<< "$output")
+tracked=$(git ls-files '*.cs' | wc -l)
+echo "$tracked tracked C# files."
+if [ "$status" -ne 0 ]; then
+    echo "::error::dotnet format whitespace exited $status."
     failed=1
 fi
-git checkout -- .github/checks
+if ! [[ "$checked" =~ ^[0-9]+$ ]] || [ "$checked" -eq 0 ] || [ "$checked" -lt "$tracked" ]; then
+    echo "::error::No single 'Formatted N of M files.' line with M above 0 and at least $tracked."
+    failed=1
+fi
+if ! git diff --exit-code -- '*.cs'; then
+    echo "::error::dotnet format changed the tracked C# files above."
+    failed=1
+fi
+git checkout -- '*.cs'
 exit "$failed"

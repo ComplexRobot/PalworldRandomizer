@@ -25,7 +25,7 @@ jobs:
         run: python .github/checks/build_warnings.py
   check:
     needs: merge-check
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
