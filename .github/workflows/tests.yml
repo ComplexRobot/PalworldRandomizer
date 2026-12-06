@@ -1,6 +1,11 @@
 name: Tests
 on:
   pull_request:
+defaults:
+  run:
+    shell: bash
+env:
+  PYTHONUTF8: "1"
 jobs:
   merge-check:
     runs-on: ubuntu-latest
@@ -12,42 +17,39 @@ jobs:
   build:
     needs: merge-check
     runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
-    env:
-      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: bash .github/checks/build.sh
+      - name: Warnings
+        run: python .github/checks/build_warnings.py
+  check:
+    needs: merge-check
+    runs-on: windows-latest
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Format
+            run: bash .github/checks/format.sh
+          - name: Line length
+            run: python .github/checks/line_length.py
+          - name: Indentation
+            run: python .github/checks/indentation.py
+          - name: Line endings and byte order mark
+            run: python .github/checks/line_endings.py
+          - name: File types
+            run: python .github/checks/file_types.py
+          - name: Documentation comments
+            run: bash .github/checks/csharp_rules.sh doc-comments
+          - name: Blank lines before blocks
+            run: bash .github/checks/csharp_rules.sh blank-lines
+          - name: Inline scripts
+            run: ruby .github/checks/inline_scripts.rb
     steps:
       - uses: actions/checkout@v7
       - name: List the tracked text files
         run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
-      - name: Build
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/build.sh
-      - name: Warnings
-        if: ${{ !cancelled() }}
-        run: python .github/checks/build_warnings.py
-      - name: Format
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/format.sh
-      - name: Line length
-        if: ${{ !cancelled() }}
-        run: python .github/checks/line_length.py
-      - name: Indentation
-        if: ${{ !cancelled() }}
-        run: python .github/checks/indentation.py
-      - name: Line endings and byte order mark
-        if: ${{ !cancelled() }}
-        run: python .github/checks/line_endings.py
-      - name: File types
-        if: ${{ !cancelled() }}
-        run: python .github/checks/file_types.py
-      - name: Documentation comments
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/csharp_rules.sh doc-comments
-      - name: Blank lines before blocks
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/csharp_rules.sh blank-lines
-      - name: Inline scripts
-        if: ${{ !cancelled() }}
-        run: ruby .github/checks/inline_scripts.rb
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
