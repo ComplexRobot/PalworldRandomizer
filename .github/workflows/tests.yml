@@ -15,7 +15,6 @@ jobs:
           fetch-depth: 0
       - uses: ComplexRobot/merge-checker@v1
   build:
-    needs: merge-check
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -24,7 +23,6 @@ jobs:
       - name: Warnings
         run: python .github/checks/build_warnings.py
   check:
-    needs: merge-check
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}
     strategy:
