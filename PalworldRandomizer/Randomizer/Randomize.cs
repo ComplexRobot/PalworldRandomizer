@@ -2341,9 +2341,9 @@ public static partial class Randomize {
             if (AutoSaveGenerationData) {
                 string date = $"{DateTime.Now:MM-dd-yy-HH-mm-ss}";
                 Directory.CreateDirectory(UAssetData.AppDataPath("Log"));
-                File.WriteAllText(UAssetData.AppDataPath($"Log\\{date}.csv"),
+                File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.csv")),
                     FileModify.GenerateCSV(areaList), Encoding.UTF8);
-                File.WriteAllText(UAssetData.AppDataPath($"Log\\{date}.json"),
+                File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.json")),
                     JsonConvert.SerializeObject(formData, Formatting.Indented,
                         new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
             }
@@ -2381,7 +2381,8 @@ public static partial class Randomize {
                 if (AutoSaveRestoreBackups) {
                     var areaList = (List<AreaData>) PalSpawnPage.Instance.areaList.ItemsSource;
                     Directory.CreateDirectory(UAssetData.AppDataPath("Backups"));
-                    File.WriteAllText(UAssetData.AppDataPath($"Backups\\{DateTime.Now:MM-dd-yy-HH-mm-ss}.csv"),
+                    File.WriteAllText(UAssetData.AppDataPath(
+                        Path.Combine("Backups", $"{DateTime.Now:MM-dd-yy-HH-mm-ss}.csv")),
                         FileModify.GenerateCSV(areaList), Encoding.UTF8);
                 }
             }

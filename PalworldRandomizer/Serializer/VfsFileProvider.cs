@@ -65,7 +65,7 @@ public class VfsFileProvider()
     public string SaveTexturePng(string path, string saveFolder, bool forceOverwrite) {
         var gameFile = this[path];
 
-        string filename = saveFolder + '\\' + gameFile.NameWithoutExtension + ".png";
+        string filename = Path.Combine(saveFolder, gameFile.NameWithoutExtension + ".png");
 
         // Prevent saving the same file multiple times
         if (!_savedImagePaths.Add(filename)) {

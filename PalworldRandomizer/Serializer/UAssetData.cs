@@ -42,10 +42,11 @@ public static partial class UAssetData {
     /// </summary>
     public static string GameVersion { set; get; } = "0.0.0.0";
     /// <summary>
-    /// The app data folder, %LOCALAPPDATA%\Palworld-Randomizer\ with a trailing backslash. Set by
-    /// <see cref="VerifyInstallationFolder"/>; null before that.
+    /// The app data folder, Palworld-Randomizer inside the local application data folder, with no trailing
+    /// separator. Set when the class loads, so it is never null.
     /// </summary>
-    private static string? appDataPath;
+    private static readonly string appDataPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Palworld-Randomizer");
 
     /// <summary>
     /// Matches the archive paths of the weapon icon textures that <see cref="Initialize"/> saves as PNG files.
@@ -77,17 +78,10 @@ public static partial class UAssetData {
     /// </summary>
     /// <returns><see langword="true"/> when Pal-Windows.pak exists in the installation folder.</returns>
     public static bool VerifyInstallationFolder(AppWindow settingsWindow) {
-        appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-
-        if (!appDataPath.EndsWith('\\')) {
-            appDataPath += '\\';
-        }
-
-        appDataPath += @"Palworld-Randomizer\";
         Directory.CreateDirectory(appDataPath);
         ConfigData config = SharedWindow.GetConfig();
         SettingsPage.Instance.installationFolderTextbox.Text = InstallationDirectory = config.InstallationDirectory;
-        ArchivePath = InstallationDirectory + @"\Pal\Content\Paks\Pal-Windows.pak";
+        ArchivePath = Path.Combine(InstallationDirectory, "Pal", "Content", "Paks", "Pal-Windows.pak");
 
         if (!File.Exists(ArchivePath)) {
             settingsWindow.ShowClean();
@@ -105,7 +99,7 @@ public static partial class UAssetData {
         ConfigData config = SharedWindow.GetConfig();
         SettingsPage.Instance.installationFolderTextbox.Text = InstallationDirectory = config.InstallationDirectory;
         GameVersion = config.GameVersion;
-        ArchivePath = InstallationDirectory + @"\Pal\Content\Paks\Pal-Windows.pak";
+        ArchivePath = Path.Combine(InstallationDirectory, "Pal", "Content", "Paks", "Pal-Windows.pak");
         bool replaceAssets = config.AssetVersion < ASSET_VERSION && config.AutoReplaceOldFiles;
         config.AssetVersion = ASSET_VERSION;
         XmlDocument xmlDoc = new();
@@ -119,7 +113,8 @@ public static partial class UAssetData {
             }
 
             string filename = AppDataPath(resource.SelectSingleNode("value")!.InnerText[
-                ..resource.SelectSingleNode("value")!.InnerText.IndexOf(';')]);
+                ..resource.SelectSingleNode("value")!.InnerText.IndexOf(';')]
+                .Replace('\\', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(filename)!);
 
             if (replaceAssets || !File.Exists(filename)) {
@@ -182,16 +177,12 @@ public static partial class UAssetData {
     /// <summary>
     /// Returns <paramref name="path"/> appended to the app data folder, or the folder itself when no path is given.
     /// </summary>
-    public static string AppDataPath(string path = null!) => appDataPath + path;
-    /// <summary>
-    /// Returns <paramref name="path"/> with a backslash in front, or null when it is empty.
-    /// </summary>
-    public static string? PathSeparator(string path) => path.Length > 0 ? '\\' + path : null;
+    public static string AppDataPath(string path = "") => Path.Combine(appDataPath, path);
     /// <summary>
     /// Returns <paramref name="path"/> inside the Assets folder of the app data folder, or the folder itself when no
     /// path is given.
     /// </summary>
-    public static string AssetsPath(string path = "") => AppDataPath(@"Assets" + PathSeparator(path));
+    public static string AssetsPath(string path = "") => AppDataPath(Path.Combine("Assets", path));
     //public static string PalSpawnerPath(string path = "") => AssetsPath(@"PalSpawner" + PathSeparator(path));
     /// <summary>
     /// Returns the same path as <see cref="AssetsPath"/>: the spawner files sit directly in the Assets folder.
@@ -200,35 +191,35 @@ public static partial class UAssetData {
     /// <summary>
     /// Returns <paramref name="path"/> inside the Assets\PalEgg folder, or the folder itself when no path is given.
     /// </summary>
-    public static string PalEggPath(string path = "") => AssetsPath(@"PalEgg" + PathSeparator(path));
+    public static string PalEggPath(string path = "") => AssetsPath(Path.Combine("PalEgg", path));
     /// <summary>
     /// Returns <paramref name="path"/> inside the Data folder of the app data folder, or the folder itself when no
     /// path is given.
     /// </summary>
-    public static string DataPath(string path = "") => AppDataPath(@"Data" + PathSeparator(path));
+    public static string DataPath(string path = "") => AppDataPath(Path.Combine("Data", path));
     /// <summary>
     /// Returns <paramref name="path"/> inside the Images folder of the app data folder, or the folder itself when no
     /// path is given.
     /// </summary>
-    public static string ImagesPath(string path = "") => AppDataPath(@"Images" + PathSeparator(path));
+    public static string ImagesPath(string path = "") => AppDataPath(Path.Combine("Images", path));
     /// <summary>
     /// Returns <paramref name="path"/> inside the Images\PalIcon folder, or the folder itself when no path is given.
     /// </summary>
-    public static string PalIconPath(string path = "") => ImagesPath(@"PalIcon" + PathSeparator(path));
+    public static string PalIconPath(string path = "") => ImagesPath(Path.Combine("PalIcon", path));
     /// <summary>
     /// Returns <paramref name="path"/> inside the Images\NPC folder, or the folder itself when no path is given.
     /// </summary>
-    public static string NpcIconPath(string path = "") => ImagesPath(@"NPC" + PathSeparator(path));
+    public static string NpcIconPath(string path = "") => ImagesPath(Path.Combine("NPC", path));
     /// <summary>
     /// Returns <paramref name="path"/> inside the Images\InventoryItemIcon folder, where the weapon icons go, or the
     /// folder itself when no path is given.
     /// </summary>
-    public static string WeaponIconPath(string path = "") => ImagesPath(@"InventoryItemIcon" + PathSeparator(path));
+    public static string WeaponIconPath(string path = "") => ImagesPath(Path.Combine("InventoryItemIcon", path));
     /// <summary>
     /// Returns <paramref name="path"/> inside the Imports folder of the app data folder, or the folder itself when no
     /// path is given.
     /// </summary>
-    public static string ImportsPath(string path = "") => AppDataPath(@"Imports" + PathSeparator(path));
+    public static string ImportsPath(string path = "") => AppDataPath(Path.Combine("Imports", path));
 
 #if DEBUG
     // Example: PrintClassDefinition("CharacterData", "DT_PalMonsterParameter.uasset", fileProvider);
