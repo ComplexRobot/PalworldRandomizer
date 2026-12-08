@@ -9,6 +9,7 @@ using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Assets.Objects.Properties;
 using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse.UE4.Versions;
+using CUE4Parse_Conversion.Options;
 using CUE4Parse_Conversion.Textures;
 
 namespace PalworldRandomizer.Serializer;
@@ -31,6 +32,11 @@ public class VfsFileProvider()
     /// PNG writes started by <see cref="SaveTexturePng"/>. <see cref="DisposeAsync"/> waits for them.
     /// </summary>
     private readonly List<Task> _fileSaveTasks = [];
+    /// <summary>
+    /// Options <see cref="SaveTexturePng"/> decodes and encodes textures with. They select PNG and write HDR
+    /// textures as PNG too.
+    /// </summary>
+    private static readonly ExportOptions _pngExportOptions = new(exportHdrTexturesAsHdr: false);
 
     /// <summary>
     /// Does nothing: implements the abstract base method with an empty body.
@@ -77,7 +83,7 @@ public class VfsFileProvider()
                 if (export is UTexture texture) {
                     _fileSaveTasks.Add(Task.Run(() =>
                         File.WriteAllBytes(filename,
-                            [.. texture.Decode()!.Encode(ETextureFormat.Png, false, out _)])));
+                            [.. texture.Decode(_pngExportOptions)!.Encode(_pngExportOptions, out _)])));
                     return filename;
                 }
             }
