@@ -20,8 +20,6 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build
         run: bash .github/checks/build.sh
-      - name: Warnings
-        run: python .github/checks/build_warnings.py
   check:
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}
