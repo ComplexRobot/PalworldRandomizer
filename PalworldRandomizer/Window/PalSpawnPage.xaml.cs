@@ -1,7 +1,9 @@
+using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Microsoft.Win32;
 using PalworldRandomizer.Randomizer;
 using PalworldRandomizer.Randomizer.PalSpawn;
 using PalworldRandomizer.Serializer;
@@ -48,8 +50,8 @@ public partial class PalSpawnPage : Grid {
     }
 
     /// <summary>
-    /// Saves the areas marked as modified with <see cref="FileModify.SavePalSchema"/>. Shows an error box instead when
-    /// no area is marked.
+    /// Shows a save dialog and, unless it is cancelled, saves the areas marked as modified to the chosen file with
+    /// <see cref="FileModify.SavePalSchema"/>. Shows an error box instead when no area is marked.
     /// </summary>
     public void SavePalSchema() {
         List<AreaData> modifiedAreas = ((List<AreaData>)areaList.ItemsSource).FindAll(x => x.Modified);
@@ -60,8 +62,20 @@ public partial class PalSpawnPage : Grid {
             return;
         }
 
-        FileModify.SavePalSchema(modifiedAreas, MainPage.Instance.ReadFormData());
+        SaveFileDialog saveDialog = new()
+        {
+            FileName = $"PalworldSpawns-PalSchema-{DateTime.Now:MM-dd-yy-HH-mm-ss}",
+            DefaultExt = ".zip",
+            Filter = "ZIP Archive|*.zip"
+        };
+
+        if (saveDialog.ShowDialog() == true) {
+            FileModify.SavePalSchema(modifiedAreas, MainPage.Instance.ReadFormData(), saveDialog.FileName);
+        }
     }
+
+    /// <summary>Backs up the area list with <see cref="Randomize.SaveBackup"/>.</summary>
+    public void SaveBackup() => Randomize.SaveBackup((List<AreaData>)areaList.ItemsSource);
 
     /// <summary>
     /// Save PalSchema menu item: pushes the focused text box to its source, then calls <see cref="SavePalSchema"/>.
@@ -72,11 +86,11 @@ public partial class PalSpawnPage : Grid {
     }
 
     /// <summary>
-    /// Load PalSchema menu item: loads a PalSchema with <see cref="FileModify.LoadPalSchema"/> and reports success or
-    /// the error. A cancelled load shows nothing.
+    /// Load PalSchema menu item: loads a PalSchema with <see cref="LoadPalSchema"/> and reports success or the error.
+    /// A cancelled load shows nothing.
     /// </summary>
     private void LoadPalSchema_Click(object sender, RoutedEventArgs e) {
-        string? status = FileModify.LoadPalSchema();
+        string? status = LoadPalSchema();
 
         if (status == null) {
             MessageBox.Show(GetWindow(), "Successfully loaded PalSchema.", "PalSchema Loaded",
@@ -88,6 +102,36 @@ public partial class PalSpawnPage : Grid {
     }
 
     /// <summary>
+    /// Shows an open dialog for a PalSchema ZIP or JSON file, reads it with <see cref="FileModify.LoadPalSchema"/>,
+    /// calls <see cref="SaveBackup"/>, and replaces the area list with the areas read.
+    /// </summary>
+    /// <returns>
+    /// <see langword="null"/> on success, "Cancel" if no file was chosen, or the message of any error.
+    /// </returns>
+    private string? LoadPalSchema() {
+        OpenFileDialog openDialog = new()
+        {
+            DefaultExt = ".zip",
+            Filter = "Zip Archive|*.zip|JSON file|*.json|All files|*.*"
+        };
+
+        if (openDialog.ShowDialog() != true || openDialog.FileName.Length == 0) {
+            return "Cancel";
+        }
+
+        try {
+            List<AreaData> loadedAreas = FileModify.LoadPalSchema(openDialog.FileName);
+            SaveBackup();
+            areaList.ItemsSource = loadedAreas;
+            Randomize.AreaListChanged = true;
+        } catch (Exception e) {
+            return e.Message;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Revert menu item: after confirmation, backs up the current spawns, replaces the area list with a fresh copy of
     /// the vanilla areas and marks the area list changed.
     /// </summary>
@@ -95,26 +139,70 @@ public partial class PalSpawnPage : Grid {
         if (MessageBox.Show(GetWindow(), "Are you sure you want to revert back to vanilla spawns?", "Revert All Spawns",
             MessageBoxButton.OKCancel, MessageBoxImage.Warning)
             == MessageBoxResult.OK) {
-            Randomize.SaveBackup();
+            SaveBackup();
             areaList.ItemsSource = Data.AreaDataCopy();
             Randomize.AreaListChanged = true;
         }
     }
 
     /// <summary>
-    /// Save CSV menu item: pushes the focused text box to its source and saves all areas to a CSV file.
+    /// Save CSV menu item: pushes the focused text box to its source, shows a save dialog and, unless it is cancelled,
+    /// saves all areas to the chosen file with <see cref="FileModify.SaveCSV"/>.
     /// </summary>
     private void SaveCsv_Click(object sender, RoutedEventArgs e) {
         UpdateSourceFocusedElement();
-        FileModify.SaveCSV((List<AreaData>)areaList.ItemsSource);
+        SaveFileDialog saveDialog = new()
+        {
+            FileName = $"PalworldSpawns-{DateTime.Now:MM-dd-yy-HH-mm-ss}",
+            DefaultExt = ".csv",
+            Filter = "Comma-separated values|*.csv|All files|*.*"
+        };
+
+        if (saveDialog.ShowDialog() == true) {
+            FileModify.SaveCSV((List<AreaData>)areaList.ItemsSource, saveDialog.FileName);
+        }
     }
 
     /// <summary>
-    /// Load CSV menu item: loads the areas from a CSV file with <see cref="FileModify.LoadCSV"/> and reports success or
-    /// the error. A cancelled load shows nothing.
+    /// Shows an open dialog for a CSV file, calls <see cref="SaveBackup"/>, and replaces the area list with the areas
+    /// read by <see cref="FileModify.ConvertCSV"/>.
+    /// </summary>
+    /// <returns>
+    /// <see langword="null"/> on success, "Cancel" if no file was chosen, or the error message if the file could not be
+    /// converted. An error reading the file is rethrown instead.
+    /// </returns>
+    private string? LoadCSV() {
+        OpenFileDialog openDialog = new()
+        {
+            DefaultExt = ".csv",
+            Filter = "Comma-separated values|*.csv|All files|*.*"
+        };
+
+        if (openDialog.ShowDialog() == true && openDialog.FileName != string.Empty) {
+            try {
+                SaveBackup();
+                areaList.ItemsSource = FileModify.ConvertCSV(openDialog.FileName);
+                Randomize.AreaListChanged = true;
+            } catch (Exception e) {
+                if (e.Source == "FileIO") {
+                    ExceptionDispatchInfo.Capture(e).Throw();
+                }
+
+                return e.Message;
+            }
+        } else {
+            return "Cancel";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Load CSV menu item: loads the areas from a CSV file with <see cref="LoadCSV"/> and reports success or the
+    /// error. A cancelled load shows nothing.
     /// </summary>
     private void LoadCsv_Click(object sender, RoutedEventArgs e) {
-        string? status = FileModify.LoadCSV();
+        string? status = LoadCSV();
 
         if (status == null) {
             MessageBox.Show(GetWindow(), "Successfully loaded CSV file.", "CSV Loaded",

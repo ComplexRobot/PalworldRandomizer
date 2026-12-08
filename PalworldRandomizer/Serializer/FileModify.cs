@@ -3,12 +3,10 @@ using System.IO.Compression;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.RegularExpressions;
-using Microsoft.Win32;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using PalworldRandomizer.Randomizer;
 using PalworldRandomizer.Randomizer.PalSpawn;
-using PalworldRandomizer.Window;
 
 namespace PalworldRandomizer.Serializer;
 
@@ -92,21 +90,12 @@ public static partial class FileModify {
         };
 
     /// <summary>
-    /// Shows a save dialog and, unless it is cancelled, writes <paramref name="areaList"/> to the chosen file as UTF-8
-    /// CSV.
+    /// Writes <paramref name="areaList"/> to <paramref name="filename"/> as UTF-8 CSV.
     /// </summary>
-    public static void SaveCSV(List<AreaData> areaList) {
-        SaveFileDialog saveDialog = new()
-        {
-            FileName = $"PalworldSpawns-{DateTime.Now:MM-dd-yy-HH-mm-ss}",
-            DefaultExt = ".csv",
-            Filter = "Comma-separated values|*.csv|All files|*.*"
-        };
-
-        if (saveDialog.ShowDialog() == true) {
-            File.WriteAllText(saveDialog.FileName, GenerateCSV(areaList), Encoding.UTF8);
-        }
-    }
+    /// <param name="areaList">The areas to write.</param>
+    /// <param name="filename">Path of the CSV file.</param>
+    public static void SaveCSV(List<AreaData> areaList, string filename)
+        => File.WriteAllText(filename, GenerateCSV(areaList), Encoding.UTF8);
 
     /// <summary>
     /// Builds CSV text for the areas: a header row, then one row per character spawn with its area's simple name and
@@ -143,40 +132,6 @@ public static partial class FileModify {
         }
 
         return stringBuilder.ToString();
-    }
-
-    /// <summary>
-    /// Shows an open dialog for a CSV file, calls <see cref="Randomize.SaveBackup"/>, and replaces the spawn page's
-    /// area list with the areas read by <see cref="ConvertCSV"/>.
-    /// </summary>
-    /// <returns>
-    /// <see langword="null"/> on success, "Cancel" if no file was chosen, or the error message if the file could not be
-    /// converted. An error reading the file is rethrown instead.
-    /// </returns>
-    public static string? LoadCSV() {
-        OpenFileDialog openDialog = new()
-        {
-            DefaultExt = ".csv",
-            Filter = "Comma-separated values|*.csv|All files|*.*"
-        };
-
-        if (openDialog.ShowDialog() == true && openDialog.FileName != string.Empty) {
-            try {
-                Randomize.SaveBackup();
-                PalSpawnPage.Instance.areaList.ItemsSource = ConvertCSV(openDialog.FileName);
-                Randomize.AreaListChanged = true;
-            } catch (Exception e) {
-                if (e.Source == "FileIO") {
-                    ExceptionDispatchInfo.Capture(e).Throw();
-                }
-
-                return e.Message;
-            }
-        } else {
-            return "Cancel";
-        }
-
-        return null;
     }
 
     /// <summary>
@@ -264,30 +219,22 @@ public static partial class FileModify {
     }
 
     /// <summary>
-    /// Shows a save dialog and, unless it is cancelled, writes the files from <see cref="GeneratePalSchema"/> into a
-    /// new ZIP archive under a CustomPalSpawns folder, as UTF-8.
+    /// Writes the files from <see cref="GeneratePalSchema"/> into a new ZIP archive at <paramref name="filename"/>
+    /// under a CustomPalSpawns folder, as UTF-8.
     /// </summary>
     /// <param name="areaList">List of areas to create a PalSchema from.</param>
     /// <param name="formData">The randomizer settings the PalSchema files take their options from.</param>
-    public static void SavePalSchema(List<AreaData> areaList, FormData formData) {
-        SaveFileDialog saveDialog = new()
-        {
-            FileName = $"PalworldSpawns-PalSchema-{DateTime.Now:MM-dd-yy-HH-mm-ss}",
-            DefaultExt = ".zip",
-            Filter = "ZIP Archive|*.zip"
-        };
+    /// <param name="filename">Path of the ZIP archive.</param>
+    public static void SavePalSchema(List<AreaData> areaList, FormData formData, string filename) {
+        List<PalSchemaJson> schemaList = GeneratePalSchema(areaList, formData);
 
-        if (saveDialog.ShowDialog() == true) {
-            List<PalSchemaJson> schemaList = GeneratePalSchema(areaList, formData);
+        using FileStream fileStream = File.Create(filename);
+        using ZipArchive zipArchive = new(fileStream, ZipArchiveMode.Create);
 
-            using FileStream fileStream = File.Create(saveDialog.FileName);
-            using ZipArchive zipArchive = new(fileStream, ZipArchiveMode.Create);
-
-            foreach (PalSchemaJson schema in schemaList) {
-                using Stream entryStream = zipArchive.CreateEntry($"CustomPalSpawns/" + schema.FilePath).Open();
-                using StreamWriter streamWriter = new(entryStream, Encoding.UTF8);
-                streamWriter.Write(schema.JsonData);
-            }
+        foreach (PalSchemaJson schema in schemaList) {
+            using Stream entryStream = zipArchive.CreateEntry($"CustomPalSpawns/" + schema.FilePath).Open();
+            using StreamWriter streamWriter = new(entryStream, Encoding.UTF8);
+            streamWriter.Write(schema.JsonData);
         }
     }
 
@@ -507,44 +454,23 @@ public static partial class FileModify {
         return schemas;
     }
     /// <summary>
-    /// Shows an open dialog for a PalSchema ZIP or JSON file and applies it to a copy of the game areas. Areas that
-    /// differ from the game data are marked modified and the list is sorted with <see cref="AreaSortFunc"/>. Then
-    /// <see cref="Randomize.SaveBackup"/> is called and the list replaces the spawn page's area list.
+    /// Applies a PalSchema ZIP or JSON file to a copy of the game areas. Areas that differ from the game data are
+    /// marked modified and the list is sorted with <see cref="AreaSortFunc"/>.
     /// </summary>
-    /// <returns>
-    /// <see langword="null"/> on success, "Cancel" if no file was chosen, or the message of any error.
-    /// </returns>
-    public static string? LoadPalSchema() {
-        OpenFileDialog openDialog = new()
-        {
-            DefaultExt = ".zip",
-            Filter = "Zip Archive|*.zip|JSON file|*.json|All files|*.*"
-        };
+    /// <param name="filename">Path of the PalSchema ZIP or JSON file.</param>
+    /// <returns>The game areas with the PalSchema applied.</returns>
+    public static List<AreaData> LoadPalSchema(string filename) {
+        List<AreaData> areaList = Data.AreaDataCopy();
 
-        if (openDialog.ShowDialog() != true || openDialog.FileName.Length == 0) {
-            return "Cancel";
+        if (string.Equals(Path.GetExtension(filename), ".zip", StringComparison.OrdinalIgnoreCase)) {
+            ConvertPalSchemaZIP(areaList, filename);
+        } else {
+            ConvertPalSchemaJSON(areaList, File.ReadAllText(filename, Encoding.UTF8));
         }
 
-        try {
-            List<AreaData> areaList = Data.AreaDataCopy();
-
-            if (string.Equals(Path.GetExtension(openDialog.FileName), ".zip", StringComparison.OrdinalIgnoreCase)) {
-                ConvertPalSchemaZIP(areaList, openDialog.FileName);
-            } else {
-                ConvertPalSchemaJSON(areaList, File.ReadAllText(openDialog.FileName, Encoding.UTF8));
-            }
-
-            Data.AreaForEachIfDiff(areaList, x => x.Modified = true);
-            areaList.Sort(AreaSortFunc);
-
-            Randomize.SaveBackup();
-            PalSpawnPage.Instance.areaList.ItemsSource = areaList;
-            Randomize.AreaListChanged = true;
-        } catch (Exception e) {
-            return e.Message;
-        }
-
-        return null;
+        Data.AreaForEachIfDiff(areaList, x => x.Modified = true);
+        areaList.Sort(AreaSortFunc);
+        return areaList;
     }
 
     /// <summary>

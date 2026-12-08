@@ -28,7 +28,7 @@ public partial class App : Application {
     /// </summary>
     private void Application_DispatcherUnhandledException(object sender,
         DispatcherUnhandledExceptionEventArgs eventArgs) {
-        LogException(eventArgs.Exception);
+        UAssetData.LogException(eventArgs.Exception);
 
         try {
             Exception exception = eventArgs.Exception is TargetInvocationException invocationException
@@ -40,18 +40,10 @@ public partial class App : Application {
 #endif
             MessageBox.Show(exception.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
         } catch (Exception e) {
-            LogException(e);
+            UAssetData.LogException(e);
         }
 
         eventArgs.Handled = true;
-    }
-
-    /// <summary>
-    /// Appends the current time and <paramref name="e"/> to error-log.txt in the app data folder. Errors while
-    /// writing are ignored.
-    /// </summary>
-    public static void LogException(Exception e) {
-        try { File.AppendAllText(UAssetData.AppDataPath("error-log.txt"), $"{DateTime.Now}\n{e}\n\n\n"); } catch { }
     }
 
     /// <summary>
@@ -79,27 +71,43 @@ public partial class App : Application {
         });
 
     /// <summary>
-    /// Runs the installation folder check unless it has already passed. When it passes, hides the settings window and
-    /// starts loading the game data.
+    /// Runs the installation folder check unless it has already passed: loads the installation folder from the config
+    /// into the settings page and checks it. When it passes, hides the settings window and starts loading the game
+    /// data. When it fails, shows <paramref name="settingsWindow"/>.
     /// </summary>
     public void VerifyInstallationFolder(AppWindow settingsWindow) {
-        if (!InstallationFolderVerified && UAssetData.VerifyInstallationFolder(settingsWindow)) {
+        if (InstallationFolderVerified) {
+            return;
+        }
+
+        string installationDirectory = SharedWindow.GetConfig().InstallationDirectory;
+        SettingsPage.Instance.installationFolderTextbox.Text = installationDirectory;
+
+        if (UAssetData.VerifyInstallationFolder(installationDirectory)) {
             InstallationFolderVerified = true;
             ((AppWindow)SettingsPage.Instance.Parent)?.HideClean();
             Initialize();
+        } else {
+            settingsWindow.ShowClean();
         }
     }
 
     /// <summary>
     /// Queues the game data loading and the creation of the pal spawn editor window on the dispatcher at background
-    /// priority, opens the main window, and hooks the shared input handlers. An exception while loading is rethrown
+    /// priority, opens the main window, and hooks the shared input handlers. The loading stores the asset and game
+    /// versions in the config once the resource and icon files are written. An exception while loading is rethrown
     /// on the dispatcher, where <see cref="Application_DispatcherUnhandledException"/> reports it.
     /// </summary>
     private void Initialize() {
         DispatcherOperation dataOperation = Dispatcher.BeginInvoke(DispatcherPriority.Background, async () =>
         {
             try {
-                await using var fileProvider = await UAssetData.Initialize();
+                ConfigData config = SharedWindow.GetConfig();
+                await using var fileProvider = await UAssetData.Initialize(config.GameVersion, config.AssetVersion,
+                    config.AutoReplaceOldFiles);
+                config.AssetVersion = UAssetData.ASSET_VERSION;
+                config.GameVersion = UAssetData.GameVersion;
+                SharedWindow.SaveConfig(config);
                 Data.Initialize(fileProvider);
                 Randomize.Initialize();
 
@@ -132,12 +140,12 @@ public partial class App : Application {
     }
 
     /// <summary>
-    /// Handles the exit event. Saves the spawn backup and, when the main page exists, stores its options in the config
-    /// and saves or deletes the auto-restore template. Exceptions are logged.
+    /// Handles the exit event. Saves the spawn backup when the spawn editor exists and, when the main page exists,
+    /// stores its options in the config and saves or deletes the auto-restore template. Exceptions are logged.
     /// </summary>
     private void Application_Exit(object sender, ExitEventArgs e) {
         try {
-            Randomize.SaveBackup();
+            PalSpawnPage.Instance?.SaveBackup();
 
             if (MainPage.Instance == null) {
                 return;
@@ -156,7 +164,7 @@ public partial class App : Application {
                 File.Delete(UAssetData.AppDataPath(MainPage.AUTO_TEMPLATE_FILENAME));
             }
         } catch (Exception exception) {
-            LogException(exception);
+            UAssetData.LogException(exception);
         }
     }
 }

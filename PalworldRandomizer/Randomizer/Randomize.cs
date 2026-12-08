@@ -2,20 +2,17 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Windows;
 using CUE4Parse.Utils;
 using Newtonsoft.Json;
 using PalworldRandomizer.Randomizer.PalSpawn;
 using PalworldRandomizer.Serializer;
-using PalworldRandomizer.Window;
-using Stfu.Linq;
 
 namespace PalworldRandomizer.Randomizer;
 
 /// <summary>
 /// Generates randomized spawn areas from the options in a <see cref="FormData"/>, keeps the result in
-/// <see cref="GeneratedAreaList"/>, saves CSV backups of the pal spawn page's area list and restores the newest one
-/// into <see cref="GeneratedAreaList"/>.
+/// <see cref="GeneratedAreaList"/>, saves CSV backups of an area list and restores the newest one into
+/// <see cref="GeneratedAreaList"/>.
 /// </summary>
 public static partial class Randomize {
     /// <summary>
@@ -60,20 +57,9 @@ public static partial class Randomize {
     private static int maxAddLevel = 6;
 
     /// <summary>
-    /// Whether the area list changed since the last backup. Setting it to <see langword="true"/> disables the main
-    /// page's <c>savePalSchema</c> button; <see cref="SaveBackup"/> clears it.
+    /// Whether the area list changed since the last backup. <see cref="SaveBackup"/> clears it.
     /// </summary>
-    public static bool AreaListChanged {
-        get;
-
-        set {
-            field = value;
-
-            if (value) {
-                MainPage.Instance.savePalSchema.IsEnabled = false;
-            }
-        }
-    } = false;
+    public static bool AreaListChanged { get; set; } = false;
     /// <summary>
     /// Whether <see cref="SaveBackup"/> writes CSV backups of the area list and <see cref="RestoreBackup"/> loads the
     /// newest one.
@@ -428,17 +414,14 @@ public static partial class Randomize {
     private static partial Regex questNameRegex();
 
     /// <summary>
-    /// Saves a backup, then randomizes the spawn areas the form selects using the lists from
-    /// <see cref="GenerateSpawnLists"/> and the form's seed, and applies the level, count and weight options. Marks
-    /// changed areas as modified, stores the result in <see cref="GeneratedAreaList"/> and shows it on the pal spawn
-    /// page. Also writes the optional output log and, if <see cref="AutoSaveGenerationData"/> is set, the generation
-    /// data.
+    /// Randomizes the spawn areas the form selects using the lists from <see cref="GenerateSpawnLists"/> and the
+    /// form's seed, and applies the level, count and weight options. Marks changed areas as modified and stores the
+    /// result in <see cref="GeneratedAreaList"/>. Also writes the output log when <paramref name="outputLog"/> is set
+    /// and, if <see cref="AutoSaveGenerationData"/> is set, the generation data.
     /// </summary>
     /// <param name="formData">The randomizer options.</param>
-    private static void RandomizeAndSaveAssets(FormData formData) {
-        SaveBackup();
-        bool outputLog = false;
-        MainPage.Instance.Dispatcher.Invoke(() => outputLog = MainPage.Instance.outputLog.IsChecked == true);
+    /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
+    private static void RandomizeAndSaveAssets(FormData formData, bool outputLog) {
         StringBuilder outputLogBuilder = outputLog ? new($"Random Seed: {formData.RandomSeed}\n\n") : null!;
         double predatorChance = Math.Clamp(formData.PredatorChance, 0, 100) / 100.0;
         int minGroup = Math.Max(1, formData.GroupMin);
@@ -636,8 +619,6 @@ public static partial class Randomize {
         });
         bool equalizeAreaRarity = formData.EqualizeAreaRarity && !formData.MethodNone && !formData.MethodFull
             && !formData.MethodGlobalSwap && !formData.VanillaRestrict;
-        int progress = 0;
-        int progressTotal = subList.Count;
 
         (int palsAdded, int pals8UpAdded) = (0, 0);
         (int bossesAdded, int bosses8UpAdded) = (0, 0);
@@ -845,9 +826,6 @@ public static partial class Randomize {
         }
 
         foreach (AreaData area in subList) {
-            ++progress;
-            MainPage.Instance.Dispatcher.BeginInvoke(() =>
-                MainPage.Instance.progressBar.Value = Math.Ceiling(100.0 * progress / progressTotal));
             bool nightOnly = NightOnly(area);
             float LevelMultiplier(SpawnData spawnData)
                 => LevelMultiplierEx(spawnData, area.IsInDungeon, area.IsCage, area.IsEgg);
@@ -2317,10 +2295,8 @@ public static partial class Randomize {
             }
         }
 
-        MainPage.Instance.Dispatcher.Invoke(() => MainPage.Instance.progressBar.Visibility = Visibility.Collapsed);
         areaList.Sort(FileModify.AreaSortFunc);
         GeneratedAreaList = areaList;
-        PalSpawnPage.Instance.Dispatcher.Invoke(() => PalSpawnPage.Instance.areaList.ItemsSource = GeneratedAreaList);
 
         if (outputLog) {
             outputLogBuilder.AppendJoin(' ', [totalSpeciesCount, "Total Entries"]);
@@ -2330,10 +2306,8 @@ public static partial class Randomize {
 
             try {
                 File.WriteAllText("Palworld-Randomizer-Log.txt", outputLogBuilder.ToString());
-            } catch (Exception e) {
-                MainPage.Instance.Dispatcher.Invoke(() =>
-                    MessageBox.Show(MainPage.Instance.GetWindow(), "Error: Failed to write output log.\n\n" + e.Message,
-                        "Output Log Failed", MessageBoxButton.OK, MessageBoxImage.Error));
+            } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                UAssetData.LogException(exception);
             }
         }
 
@@ -2348,19 +2322,20 @@ public static partial class Randomize {
                         new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
             }
         } catch (Exception exception) {
-            App.LogException(exception);
+            UAssetData.LogException(exception);
         }
     }
 
     /// <summary>
-    /// Runs a full generation: <see cref="GenerateSpawnLists"/>, then <see cref="RandomizeAndSaveAssets"/>, then sets
-    /// the main page's status text to the creating message.
+    /// Runs a full generation: <see cref="GenerateSpawnLists"/>, then <see cref="RandomizeAndSaveAssets"/>.
     /// </summary>
     /// <param name="formData">The randomizer options.</param>
-    public static void GeneratePalSpawns(FormData formData) {
+    /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
+    /// <returns>The generated areas, also stored in <see cref="GeneratedAreaList"/>.</returns>
+    public static List<AreaData> GeneratePalSpawns(FormData formData, bool outputLog) {
         GenerateSpawnLists(formData);
-        RandomizeAndSaveAssets(formData);
-        MainPage.Instance.Dispatcher.Invoke(() => MainPage.Instance.statusBar.Text = "💾 Creating...");
+        RandomizeAndSaveAssets(formData, outputLog);
+        return GeneratedAreaList;
     }
     /// <summary>
     /// Returns a random name from the pal list and the Terraria monsters, using an unseeded <see cref="Random"/>.
@@ -2370,16 +2345,16 @@ public static partial class Randomize {
 
     /// <summary>
     /// If <see cref="AreaListChanged"/> is set, clears it and, when <see cref="AutoSaveRestoreBackups"/> is on, writes
-    /// the pal spawn page's area list as a timestamped CSV to the app data <c>Backups</c> folder. Exceptions are
-    /// logged, not thrown.
+    /// <paramref name="areaList"/> as a timestamped CSV to the app data <c>Backups</c> folder. Exceptions are logged,
+    /// not thrown.
     /// </summary>
-    public static void SaveBackup() {
+    /// <param name="areaList">The areas to back up.</param>
+    public static void SaveBackup(List<AreaData> areaList) {
         try {
             if (AreaListChanged) {
                 AreaListChanged = false;
 
                 if (AutoSaveRestoreBackups) {
-                    var areaList = (List<AreaData>) PalSpawnPage.Instance.areaList.ItemsSource;
                     Directory.CreateDirectory(UAssetData.AppDataPath("Backups"));
                     File.WriteAllText(UAssetData.AppDataPath(
                         Path.Combine("Backups", $"{DateTime.Now:MM-dd-yy-HH-mm-ss}.csv")),
@@ -2387,7 +2362,7 @@ public static partial class Randomize {
                 }
             }
         } catch (Exception exception) {
-            App.LogException(exception);
+            UAssetData.LogException(exception);
         }
     }
 
@@ -2410,7 +2385,7 @@ public static partial class Randomize {
                 }
             }
         } catch (Exception exception) {
-            App.LogException(exception);
+            UAssetData.LogException(exception);
         }
     }
 }

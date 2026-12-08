@@ -94,7 +94,7 @@ internal static partial class SharedWindow {
             File.WriteAllText(UAssetData.AppDataPath(GLOBAL_GONFIG_FILENAME),
                 JsonConvert.SerializeObject(config, Formatting.Indented));
         } catch (Exception exception) {
-            App.LogException(exception);
+            UAssetData.LogException(exception);
         }
     }
 

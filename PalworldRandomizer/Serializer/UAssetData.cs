@@ -11,7 +11,6 @@ using CUE4Parse.Utils;
 using IniParser.Model;
 using IniParser.Parser;
 using PalworldRandomizer.Resources;
-using PalworldRandomizer.Window;
 
 namespace PalworldRandomizer.Serializer;
 
@@ -21,24 +20,25 @@ namespace PalworldRandomizer.Serializer;
 /// </summary>
 public static partial class UAssetData {
     /// <summary>
-    /// Version of the extracted resource files. <see cref="Initialize"/> overwrites them when the config holds a
-    /// lower asset version and automatic replacement of old files is on.
+    /// Version of the extracted resource files. <see cref="Initialize"/> overwrites them when it is given a lower saved
+    /// asset version and automatic replacement of old files is on.
     /// </summary>
     public const float ASSET_VERSION = 11;
     /// <summary>
-    /// Palworld installation folder, set from the config. Starts as the default Steam location.
+    /// Palworld installation folder, set by <see cref="VerifyInstallationFolder"/>. Starts as the default Steam
+    /// location.
     /// </summary>
     public static string InstallationDirectory { set; get; }
         = @"C:\Program Files (x86)\Steam\steamapps\common\Palworld";
     /// <summary>
-    /// Path of Pal-Windows.pak. <see cref="VerifyInstallationFolder"/> and <see cref="Initialize"/> rebuild it from
+    /// Path of Pal-Windows.pak. <see cref="VerifyInstallationFolder"/> rebuilds it from
     /// <see cref="InstallationDirectory"/>.
     /// </summary>
     public static string ArchivePath { set; get; }
         = @"C:\Program Files (x86)\Steam\steamapps\common\Palworld\Pal\Content\Paks\Pal-Windows.pak";
     /// <summary>
-    /// Game version. <see cref="Initialize"/> loads it from the config, then replaces it with the project version in
-    /// the archive's DefaultGame.ini when that file is found.
+    /// Game version. <see cref="Initialize"/> sets it to the saved game version it is given, then replaces it with the
+    /// project version in the archive's DefaultGame.ini when that file is found.
     /// </summary>
     public static string GameVersion { set; get; } = "0.0.0.0";
     /// <summary>
@@ -73,35 +73,32 @@ public static partial class UAssetData {
     private static partial Regex TestBlueprintRegex();
 
     /// <summary>
-    /// Creates the app data folder, loads the installation folder from the config into the settings page, and checks
-    /// that Pal-Windows.pak exists in it. Shows <paramref name="settingsWindow"/> when it does not.
+    /// Creates the app data folder, sets <see cref="InstallationDirectory"/> to
+    /// <paramref name="installationDirectory"/>, and checks that Pal-Windows.pak exists in it.
     /// </summary>
+    /// <param name="installationDirectory">The Palworld installation folder to check.</param>
     /// <returns><see langword="true"/> when Pal-Windows.pak exists in the installation folder.</returns>
-    public static bool VerifyInstallationFolder(AppWindow settingsWindow) {
+    public static bool VerifyInstallationFolder(string installationDirectory) {
         Directory.CreateDirectory(appDataPath);
-        ConfigData config = SharedWindow.GetConfig();
-        SettingsPage.Instance.installationFolderTextbox.Text = InstallationDirectory = config.InstallationDirectory;
+        InstallationDirectory = installationDirectory;
         ArchivePath = Path.Combine(InstallationDirectory, "Pal", "Content", "Paks", "Pal-Windows.pak");
-
-        if (!File.Exists(ArchivePath)) {
-            settingsWindow.ShowClean();
-            return false;
-        }
-
-        return true;
+        return File.Exists(ArchivePath);
     }
 
     /// <summary>
     /// Updates and copies resources from the Pal-Windows.pak and Resource.resx to the user's system.
     /// </summary>
+    /// <param name="savedGameVersion">The game version saved by the last run.</param>
+    /// <param name="savedAssetVersion">The asset version of the resource files extracted by an earlier run.</param>
+    /// <param name="autoReplaceOldFiles">
+    /// Whether to overwrite the extracted resource files when <paramref name="savedAssetVersion"/> is lower than
+    /// <see cref="ASSET_VERSION"/>.
+    /// </param>
     /// <returns>A <see cref="VfsFileProvider"/> with files created from Pal-Windows.pak.</returns>
-    public static async Task<VfsFileProvider> Initialize() {
-        ConfigData config = SharedWindow.GetConfig();
-        SettingsPage.Instance.installationFolderTextbox.Text = InstallationDirectory = config.InstallationDirectory;
-        GameVersion = config.GameVersion;
-        ArchivePath = Path.Combine(InstallationDirectory, "Pal", "Content", "Paks", "Pal-Windows.pak");
-        bool replaceAssets = config.AssetVersion < ASSET_VERSION && config.AutoReplaceOldFiles;
-        config.AssetVersion = ASSET_VERSION;
+    public static async Task<VfsFileProvider> Initialize(string savedGameVersion, float savedAssetVersion,
+        bool autoReplaceOldFiles) {
+        GameVersion = savedGameVersion;
+        bool replaceAssets = savedAssetVersion < ASSET_VERSION && autoReplaceOldFiles;
         XmlDocument xmlDoc = new();
         xmlDoc.LoadXml(Resource.Resource_resx);
 
@@ -141,7 +138,7 @@ public static partial class UAssetData {
         }
 
         bool gameUpdated = fileProvider.GameVersionUpdated = gameVersion != GameVersion;
-        config.GameVersion = GameVersion = gameVersion;
+        GameVersion = gameVersion;
 
         Directory.CreateDirectory(PalIconPath());
         Directory.CreateDirectory(PalIconPath("Human"));
@@ -170,8 +167,15 @@ public static partial class UAssetData {
         //    Console.WriteLine(found);
         //}
 
-        SharedWindow.SaveConfig(config);
         return fileProvider;
+    }
+
+    /// <summary>
+    /// Appends the current time and <paramref name="e"/> to error-log.txt in the app data folder. Errors while
+    /// writing are ignored.
+    /// </summary>
+    public static void LogException(Exception e) {
+        try { File.AppendAllText(UAssetData.AppDataPath("error-log.txt"), $"{DateTime.Now}\n{e}\n\n\n"); } catch { }
     }
 
     /// <summary>

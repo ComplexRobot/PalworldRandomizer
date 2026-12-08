@@ -12,6 +12,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Newtonsoft.Json;
 using PalworldRandomizer.Randomizer;
+using PalworldRandomizer.Randomizer.PalSpawn;
 using PalworldRandomizer.Serializer;
 
 namespace PalworldRandomizer.Window;
@@ -203,7 +204,7 @@ public partial class MainPage : Grid {
             File.WriteAllText(templatePath, JsonConvert.SerializeObject(formData, Formatting.Indented,
                 new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
         } catch (Exception e) {
-            App.LogException(e);
+            UAssetData.LogException(e);
             return e.Message;
         }
 
@@ -334,15 +335,17 @@ public partial class MainPage : Grid {
     /// <summary>True while a generation thread runs; <see cref="Randomize_Click"/> ignores clicks meanwhile.</summary>
     private bool generating = false;
     /// <summary>
-    /// Starts a generation run on a new thread. Unless No Randomization is selected, it picks a new seed and
-    /// writes it to the seed box when the seed is not locked. It validates the form, disables the Generate and
-    /// save buttons and shows the progress bar. An exception in the thread is rethrown on the UI thread.
+    /// Backs up the spawn editor's area list, then starts a generation run on a new thread. Unless No Randomization is
+    /// selected, it picks a new seed and writes it to the seed box when the seed is not locked. It validates the form
+    /// and disables the Generate and save buttons. The thread hands the generated areas to the spawn editor. An
+    /// exception in the thread is rethrown on the UI thread.
     /// </summary>
     private void Randomize_Click(object sender, RoutedEventArgs e) {
         if (generating) {
             return;
         }
 
+        PalSpawnPage.Instance.SaveBackup();
         statusBar.Text = "⏱️ Generating...";
         generating = true;
         generateButton.IsEnabled = false;
@@ -358,12 +361,12 @@ public partial class MainPage : Grid {
         }
 
         ValidateFormData(seed);
-        progressBar.Visibility = Visibility.Visible;
-        progressBar.Value = 0;
-        new Thread(formData => {
+        FormData formData = ReadFormData();
+        bool writeOutputLog = outputLog.IsChecked == true;
+        new Thread(() => {
             try {
-                Randomize.GeneratePalSpawns((FormData)formData!);
-
+                List<AreaData> generatedAreas = Randomize.GeneratePalSpawns(formData, writeOutputLog);
+                Dispatcher.Invoke(() => PalSpawnPage.Instance.areaList.ItemsSource = generatedAreas);
             } catch (Exception e) {
                 Dispatcher.BeginInvoke(() => ExceptionDispatchInfo.Capture(e).Throw());
             }
@@ -374,7 +377,7 @@ public partial class MainPage : Grid {
                 generateButton.IsEnabled = true;
                 savePalSchema.IsEnabled = true;
             });
-        }).Start(ReadFormData());
+        }).Start();
     }
 
     /// <summary>
