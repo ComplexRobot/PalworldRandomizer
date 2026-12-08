@@ -4,7 +4,7 @@
 - Run no tests locally. The checks run on the pull request from `.github/workflows/tests.yml`; each check's script is in `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
 - Do not land your own pull request or ask the owner. A separate landing agent lands it once the run is green.
 - Reference an issue as `Part of #N.`, with no closing keyword.
-- Before writing code, read `STYLE.md` and `PRINCIPLES.md`.
+- Before writing code, read `CODING_STANDARDS.md`.
 - A comment states only what the code does. Read the code before writing it.
 - Never loosen or exempt a check to get a green run.
 - Never force push or amend a pushed commit. Fix with a new commit on the same branch.
