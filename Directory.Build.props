@@ -7,8 +7,6 @@
         <ProduceReferenceAssembly>False</ProduceReferenceAssembly>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
-        <IsAotCompatible>true</IsAotCompatible>
-        <IsTrimmable>true</IsTrimmable>
         <OutputPath>$(MSBuildThisFileDirectory)\.build\$(Configuration)</OutputPath>
         <BaseIntermediateOutputPath>$(OutputPath)\obj</BaseIntermediateOutputPath>
         <IntermediateOutputPath>$(BaseIntermediateOutputPath)</IntermediateOutputPath>
