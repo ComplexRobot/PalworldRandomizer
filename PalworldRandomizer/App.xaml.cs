@@ -150,7 +150,7 @@ public partial class App : Application {
 
             if (config.AutoRestoreTemplate) {
                 MainPage.Instance.ValidateFormData();
-                MainPage.SaveTemplate(new FormData(MainPage.Instance),
+                MainPage.SaveTemplate(MainPage.Instance.ReadFormData(),
                     UAssetData.AppDataPath(MainPage.AUTO_TEMPLATE_FILENAME));
             } else {
                 File.Delete(UAssetData.AppDataPath(MainPage.AUTO_TEMPLATE_FILENAME));

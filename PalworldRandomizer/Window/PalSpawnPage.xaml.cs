@@ -60,7 +60,7 @@ public partial class PalSpawnPage : Grid {
             return;
         }
 
-        FileModify.SavePalSchema(modifiedAreas);
+        FileModify.SavePalSchema(modifiedAreas, MainPage.Instance.ReadFormData());
     }
 
     /// <summary>

@@ -267,7 +267,9 @@ public static partial class FileModify {
     /// Shows a save dialog and, unless it is cancelled, writes the files from <see cref="GeneratePalSchema"/> into a
     /// new ZIP archive under a CustomPalSpawns folder, as UTF-8.
     /// </summary>
-    public static void SavePalSchema(List<AreaData> areaList) {
+    /// <param name="areaList">List of areas to create a PalSchema from.</param>
+    /// <param name="formData">The randomizer settings the PalSchema files take their options from.</param>
+    public static void SavePalSchema(List<AreaData> areaList, FormData formData) {
         SaveFileDialog saveDialog = new()
         {
             FileName = $"PalworldSpawns-PalSchema-{DateTime.Now:MM-dd-yy-HH-mm-ss}",
@@ -276,7 +278,7 @@ public static partial class FileModify {
         };
 
         if (saveDialog.ShowDialog() == true) {
-            List<PalSchemaJson> schemaList = GeneratePalSchema(areaList);
+            List<PalSchemaJson> schemaList = GeneratePalSchema(areaList, formData);
 
             using FileStream fileStream = File.Create(saveDialog.FileName);
             using ZipArchive zipArchive = new(fileStream, ZipArchiveMode.Create);
@@ -293,12 +295,12 @@ public static partial class FileModify {
     /// Creates a list of <see cref="PalSchemaJson"/> containing spawn data.
     /// </summary>
     /// <param name="areaList">List of areas to create a PalSchema from.</param>
-    public static List<PalSchemaJson> GeneratePalSchema(List<AreaData> areaList) {
+    /// <param name="formData">The randomizer settings the PalSchema files take their options from.</param>
+    public static List<PalSchemaJson> GeneratePalSchema(List<AreaData> areaList, FormData formData) {
         Dictionary<string, GameStruct> palSpawnSchema = [];
         Dictionary<string, GameStruct> humanBossSchema = [];
         Dictionary<string, GameStruct> eggSchema = [];
 
-        var formData = new FormData();
         float eggRespawnTime = formData.EggRespawnTime();
 
         foreach (var area in areaList.Where(x => !x.IsCage)) {
