@@ -13,7 +13,7 @@
 
 - Don't repeat yourself (DRY). Each rule, value and piece of logic is written in one place and used from there. Code that only looks alike and would change for different reasons is not a repeat.
 - You aren't gonna need it (YAGNI). Write only what the current task needs: no option, parameter, guard or abstraction for a case that doesn't exist yet.
-- Single responsibility. A class has one reason to change. Code that changes for the same reason sits together, and code that changes for different reasons sits apart.
+- Single-responsibility principle (SRP). A class has one reason to change. Code that changes for the same reason sits together, and code that changes for different reasons sits apart.
 - Cohesion. Every member of a class serves that class's one purpose. A member that doesn't moves to the class it belongs to.
 - Loose coupling. A class uses other classes through their public members and keeps its own fields and working details private, so that one class can change without edits in the others.
 - A file holds one main class. A small helper type that only that class uses may stay in its file. Split a class when it has taken on a second responsibility.
