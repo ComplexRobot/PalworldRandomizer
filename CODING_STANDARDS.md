@@ -11,7 +11,7 @@
 - **Line endings:** Line endings are LF. No byte order mark.
 - **Indentation:** Indent with four spaces, two in workflow files.
 - **Collections:** In C#, use LINQ for work on collections. Write a loop only where LINQ cannot express the work.
-- **Names:** Name a type, member or variable for what it is or does, and use one name for one concept everywhere. No abbreviations, and no single letters except loop counters. When a change alters what it does, rename it.
+- **Names:** Name a type, member or variable for what it is or does, and use one name for one concept everywhere. No abbreviations, and no single letters except loop counters, lambda parameters and pattern variables. When a change alters what it does, rename it.
 
 ## Scope
 
