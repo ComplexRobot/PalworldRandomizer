@@ -5,10 +5,6 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using CUE4Parse.Compression;
 using CUE4Parse.MappingsProvider.Usmap;
-#if DEBUG
-using CUE4Parse.UE4.Assets.Objects;
-using CUE4Parse.UE4.Objects.UObject;
-#endif
 using IniParser.Model;
 using IniParser.Parser;
 
@@ -25,22 +21,11 @@ public static partial class UAssetData {
     /// </summary>
     public const float ASSET_VERSION = 11;
     /// <summary>
-    /// Palworld installation folder, set by <see cref="VerifyInstallationFolder"/>. Starts as the default Steam
-    /// location.
+    /// Returns the path of Pal-Windows.pak inside <paramref name="installationDirectory"/>.
     /// </summary>
-    public static string InstallationDirectory { set; get; }
-        = @"C:\Program Files (x86)\Steam\steamapps\common\Palworld";
-    /// <summary>
-    /// Path of Pal-Windows.pak. <see cref="VerifyInstallationFolder"/> rebuilds it from
-    /// <see cref="InstallationDirectory"/>.
-    /// </summary>
-    public static string ArchivePath { set; get; }
-        = @"C:\Program Files (x86)\Steam\steamapps\common\Palworld\Pal\Content\Paks\Pal-Windows.pak";
-    /// <summary>
-    /// Game version. <see cref="Initialize"/> sets it to the saved game version it is given, then replaces it with the
-    /// project version in the archive's DefaultGame.ini when that file is found.
-    /// </summary>
-    public static string GameVersion { set; get; } = "0.0.0.0";
+    /// <param name="installationDirectory">The Palworld installation folder.</param>
+    public static string ArchivePath(string installationDirectory) =>
+        Path.Combine(installationDirectory, "Pal", "Content", "Paks", "Pal-Windows.pak");
     /// <summary>
     /// The app data folder, Palworld-Randomizer inside the local application data folder, with no trailing
     /// separator. Set when the class loads, so it is never null.
@@ -60,34 +45,33 @@ public static partial class UAssetData {
     private static partial Regex WeaponIconRegex();
 
     /// <summary>
-    /// Matches the text "skyisland". Only the commented-out asset search in <see cref="Initialize"/> uses it.
+    /// Matches the text "skyisland". Only the commented-out asset search in <see cref="SaveWeaponIcons"/> uses it.
     /// </summary>
     [GeneratedRegex("skyisland")]
     private static partial Regex TestRegex();
 
     /// <summary>
     /// Matches .uasset paths under Pal/Content/Pal/Blueprint and Pal/Content/Pal/DataTable. Only the commented-out
-    /// asset search in <see cref="Initialize"/> uses it.
+    /// asset search in <see cref="SaveWeaponIcons"/> uses it.
     /// </summary>
     [GeneratedRegex(@"^Pal/Content/Pal/(Blueprint|DataTable)/.+?\.uasset$", RegexOptions.ExplicitCapture)]
     private static partial Regex TestBlueprintRegex();
 
     /// <summary>
-    /// Creates the app data folder, sets <see cref="InstallationDirectory"/> to
-    /// <paramref name="installationDirectory"/>, and checks that Pal-Windows.pak exists in it.
+    /// Creates the app data folder and checks that Pal-Windows.pak exists at the path that
+    /// <see cref="ArchivePath(string)"/> returns for <paramref name="installationDirectory"/>.
     /// </summary>
     /// <param name="installationDirectory">The Palworld installation folder to check.</param>
     /// <returns><see langword="true"/> when Pal-Windows.pak exists in the installation folder.</returns>
     public static bool VerifyInstallationFolder(string installationDirectory) {
         Directory.CreateDirectory(appDataPath);
-        InstallationDirectory = installationDirectory;
-        ArchivePath = Path.Combine(InstallationDirectory, "Pal", "Content", "Paks", "Pal-Windows.pak");
-        return File.Exists(ArchivePath);
+        return File.Exists(ArchivePath(installationDirectory));
     }
 
     /// <summary>
     /// Updates and copies resources from the Pal-Windows.pak and Resource.resx to the user's system.
     /// </summary>
+    /// <param name="archivePath">Path of the Pal-Windows.pak to mount.</param>
     /// <param name="savedGameVersion">The game version saved by the last run.</param>
     /// <param name="savedAssetVersion">The asset version of the resource files extracted by an earlier run.</param>
     /// <param name="autoReplaceOldFiles">
@@ -95,10 +79,42 @@ public static partial class UAssetData {
     /// <see cref="ASSET_VERSION"/>.
     /// </param>
     /// <returns>A <see cref="VfsFileProvider"/> with files created from Pal-Windows.pak.</returns>
-    public static async Task<VfsFileProvider> Initialize(string savedGameVersion, float savedAssetVersion,
-        bool autoReplaceOldFiles) {
-        GameVersion = savedGameVersion;
+    public static async Task<VfsFileProvider> Initialize(string archivePath, string savedGameVersion,
+        float savedAssetVersion, bool autoReplaceOldFiles) {
         bool replaceAssets = savedAssetVersion < ASSET_VERSION && autoReplaceOldFiles;
+        ExtractResources(replaceAssets);
+
+        OodleHelper.Initialize(AppDataPath("oo2core_9_win64.dll"));
+        ZlibHelper.Initialize(AppDataPath("zlib-ng2.dll"));
+
+        await using VfsFileProvider fileProvider = new() {
+            MappingsContainer = new FileUsmapTypeMappingsProvider(AppDataPath("Mappings.usmap"))
+        };
+
+        fileProvider.RegisterVfs(archivePath);
+        fileProvider.Initialize();
+        fileProvider.Mount();
+        string gameVersion = ReadGameVersion(fileProvider, savedGameVersion);
+
+        bool gameUpdated = fileProvider.GameVersionUpdated = gameVersion != savedGameVersion;
+        fileProvider.GameVersion = gameVersion;
+
+        SaveWeaponIcons(fileProvider, gameUpdated);
+
+        //foreach ((string found, _) in palEggSpawnsReferenced) {
+        //    Console.WriteLine(found);
+        //}
+
+        return fileProvider;
+    }
+
+    /// <summary>
+    /// Writes each file listed in the embedded Resource.resx, except Resource.resx itself, to its path in the app data
+    /// folder, creating its folder. An existing file is overwritten only when <paramref name="replaceAssets"/> is
+    /// <see langword="true"/>.
+    /// </summary>
+    /// <param name="replaceAssets">Whether to overwrite files that already exist.</param>
+    private static void ExtractResources(bool replaceAssets) {
         XmlDocument xmlDoc = new();
         ResourceManager resources = new("PalworldRandomizer.Resources.Resource", typeof(UAssetData).Assembly);
         xmlDoc.LoadXml(resources.GetString("Resource.resx")!);
@@ -119,18 +135,16 @@ public static partial class UAssetData {
                 File.WriteAllBytes(filename, (byte[])resources.GetObject(name)!);
             }
         }
+    }
 
-        OodleHelper.Initialize(AppDataPath("oo2core_9_win64.dll"));
-        ZlibHelper.Initialize(AppDataPath("zlib-ng2.dll"));
-
-        await using VfsFileProvider fileProvider = new() {
-            MappingsContainer = new FileUsmapTypeMappingsProvider(AppDataPath("Mappings.usmap"))
-        };
-
-        fileProvider.RegisterVfs(ArchivePath);
-        fileProvider.Initialize();
-        fileProvider.Mount();
-        string gameVersion = GameVersion;
+    /// <summary>
+    /// Returns the project version in the archive's DefaultGame.ini, or <paramref name="savedGameVersion"/> when
+    /// <paramref name="fileProvider"/> cannot read that file.
+    /// </summary>
+    /// <param name="fileProvider">Provider with the archive mounted.</param>
+    /// <param name="savedGameVersion">The game version saved by the last run.</param>
+    private static string ReadGameVersion(VfsFileProvider fileProvider, string savedGameVersion) {
+        string gameVersion = savedGameVersion;
 
         if (fileProvider.TrySaveAsset("Pal/Config/DefaultGame.ini", out byte[]? gameIni)) {
             IniData iniData = new IniDataParser(new() { AllowDuplicateKeys = true })
@@ -138,9 +152,16 @@ public static partial class UAssetData {
             gameVersion = iniData["/Script/EngineSettings.GeneralProjectSettings"]["ProjectVersion"];
         }
 
-        bool gameUpdated = fileProvider.GameVersionUpdated = gameVersion != GameVersion;
-        GameVersion = gameVersion;
+        return gameVersion;
+    }
 
+    /// <summary>
+    /// Creates the icon folders and saves each weapon icon texture in <paramref name="fileProvider"/> as a PNG file in
+    /// the weapon icon folder.
+    /// </summary>
+    /// <param name="fileProvider">Provider with the archive mounted.</param>
+    /// <param name="gameUpdated">Whether to overwrite PNG files that already exist.</param>
+    private static void SaveWeaponIcons(VfsFileProvider fileProvider, bool gameUpdated) {
         Directory.CreateDirectory(PalIconPath());
         Directory.CreateDirectory(PalIconPath("Human"));
         Directory.CreateDirectory(NpcIconPath());
@@ -163,12 +184,6 @@ public static partial class UAssetData {
             //}
 
         });
-
-        //foreach ((string found, _) in palEggSpawnsReferenced) {
-        //    Console.WriteLine(found);
-        //}
-
-        return fileProvider;
     }
 
     /// <summary>
@@ -232,83 +247,4 @@ public static partial class UAssetData {
     /// path is given.
     /// </summary>
     public static string ImportsPath(string path = "") => AppDataPath(Path.Combine("Imports", path));
-
-#if DEBUG
-    // Example: PrintClassDefinition("CharacterData", "DT_PalMonsterParameter.uasset", fileProvider);
-    /// <summary>
-    /// Writes to the console the C# source of a <see cref="StructData"/> class with one property for each name, enum,
-    /// string, bool, int and float property of the first row of a data table. Struct properties are skipped; any
-    /// other property type throws. <see cref="CharacterData"/> was generated this way.
-    /// </summary>
-    /// <param name="name">Name of the class to generate.</param>
-    /// <param name="path">Path of the data table asset.</param>
-    /// <param name="fileProvider">Provider that loads the data table.</param>
-    public static void PrintClassDefinition(string name, string path, VfsFileProvider fileProvider) {
-        Console.WriteLine("// Auto-generated with function PrintClassDefinition");
-        Console.WriteLine($"public class {name}(List<FPropertyTag> properties) : StructData\n{{");
-        Dictionary<FName, FStructFallback> rowMap = fileProvider.LoadDataTable(path);
-
-        foreach (FStructFallback structData in rowMap.Values) {
-            for (int i = 0; i < structData.Properties.Count; ++i) {
-                FPropertyTag propertyData = structData.Properties[i];
-
-                switch (propertyData.PropertyType.Text) {
-                    case "NameProperty":
-                    case "EnumProperty":
-                    case "StrProperty":
-                        Console.Write($"    public string?");
-                        break;
-                    case "BoolProperty":
-                        Console.Write("    public bool");
-                        break;
-                    case "IntProperty":
-                        Console.Write("    public int");
-                        break;
-                    case "FloatProperty":
-                        Console.Write("    public float");
-                        break;
-                    // Skipping structs
-                    case "StructProperty":
-                        continue;
-                    default:
-                        throw new Exception($"Unknown data type '{propertyData.PropertyType.Text}'.");
-                }
-
-                Console.Write($" {propertyData.Name.Text} {{ get; set; }} = ");
-
-                switch (propertyData.PropertyType.Text) {
-                    case "NameProperty":
-                    case "EnumProperty":
-                        Console.Write($"NullCheck(");
-                        break;
-                }
-
-                Console.Write(
-                    $"(({propertyData.PropertyType.Text})"
-                        + $"FindProp(properties, \"{propertyData.Name.Text}\").Tag!).Value");
-
-                switch (propertyData.PropertyType.Text) {
-                    case "NameProperty":
-                        Console.WriteLine($");");
-                        break;
-                    case "EnumProperty":
-                        Console.WriteLine($")?.SubstringAfterLast(':');");
-                        break;
-                    case "StrProperty":
-                    case "BoolProperty":
-                    case "IntProperty":
-                    case "FloatProperty":
-                        Console.WriteLine($";");
-                        break;
-                    default:
-                        throw new Exception($"Unknown data type '{propertyData.PropertyType.Text}'.");
-                }
-            }
-
-            break;
-        }
-
-        Console.WriteLine("}");
-    }
-#endif
 }

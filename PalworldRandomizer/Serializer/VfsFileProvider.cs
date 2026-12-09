@@ -24,6 +24,12 @@ public class VfsFileProvider()
     public bool GameVersionUpdated { get; set; } = false;
 
     /// <summary>
+    /// Game version found during the initial load: the project version in the archive's DefaultGame.ini, or the saved
+    /// game version when that file cannot be read. Starts empty.
+    /// </summary>
+    public string GameVersion { get; set; } = "";
+
+    /// <summary>
     /// PNG paths <see cref="SaveTexturePng"/> has already handled, so each file is saved at most once.
     /// </summary>
     private readonly HashSet<string> _savedImagePaths = [];
