@@ -13,7 +13,11 @@ namespace PalworldRandomizer.Randomizer;
 /// Generates randomized spawn areas from the options in a <see cref="FormData"/> and returns them, saves CSV backups
 /// of an area list and reads the newest backup back.
 /// </summary>
-public static partial class Randomize {
+/// <param name="formData">The randomizer options.</param>
+/// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
+/// <param name="autoSaveGenerationData">Whether to write the area list as CSV and the form options as JSON to the
+/// app data <c>Log</c> folder.</param>
+public sealed partial class Randomize(FormData formData, bool outputLog, bool autoSaveGenerationData) {
     /// <summary>
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
@@ -48,6 +52,86 @@ public static partial class Randomize {
     /// <see cref="GenerateSpawnLists"/>.
     /// </summary>
     private static int maxAddLevel = 6;
+    /// <summary>
+    /// The text of the output log, which starts with the random seed. Set only when <c>outputLog</c> is set.
+    /// </summary>
+    private StringBuilder _outputLogBuilder = null!;
+    /// <summary>
+    /// The number of spawn group members written to the output log, summed over all areas.
+    /// </summary>
+    private int _totalSpeciesCount;
+    /// <summary>
+    /// With global swap, maps the first species name of a vanilla spawn group to the group that replaces it in every
+    /// area.
+    /// </summary>
+    private Dictionary<string, SpawnEntry> _swapMap = null!;
+    /// <summary>
+    /// The non-boss and human spawn groups that draws for non-boss areas refill from. The vanilla, cage and egg
+    /// filters replace it per area.
+    /// </summary>
+    private List<SpawnEntry> _basicSpawnsOriginal = null!;
+    /// <summary>
+    /// The boss spawn groups that draws for boss areas refill from. The vanilla and egg filters replace it per area.
+    /// </summary>
+    private List<SpawnEntry> _bossSpawnsOriginal = null!;
+    /// <summary>
+    /// The non-boss spawn groups not drawn yet. A draw removes its group, and an empty list is refilled from
+    /// <see cref="_basicSpawnsOriginal"/>.
+    /// </summary>
+    private List<SpawnEntry> _basicSpawnsCurrent = null!;
+    /// <summary>
+    /// The boss spawn groups not drawn yet. A draw removes its group, and an empty list is refilled from
+    /// <see cref="_bossSpawnsOriginal"/>.
+    /// </summary>
+    private List<SpawnEntry> _bossSpawnsCurrent = null!;
+    /// <summary>
+    /// The non-boss spawn groups as filtered before the first area. The vanilla, cage and egg filters start from a
+    /// copy of it.
+    /// </summary>
+    private List<SpawnEntry> _basicSpawnsOriginalBackup = null!;
+    /// <summary>
+    /// The boss spawn groups as filtered before the first area. The vanilla and egg filters start from a copy of it.
+    /// </summary>
+    private List<SpawnEntry> _bossSpawnsOriginalBackup = null!;
+    /// <summary>
+    /// Every species name the form's spawn options allow, with the quest and invader variants of those names. With no
+    /// randomization, the spawns of other species are removed from the areas.
+    /// </summary>
+    private HashSet<string> _allowedNames = null!;
+    /// <summary>
+    /// The random number generator seeded with the form's seed, from which every draw of the run comes.
+    /// </summary>
+    private Random _random = null!;
+    /// <summary>
+    /// A copy of all areas, which the run changes, sorts and returns.
+    /// </summary>
+    private List<AreaData> _areaList = null!;
+    /// <summary>
+    /// The areas the form selects for randomization, plus a copy with a leading <c>~</c> of each area that gets
+    /// bosses everywhere, sorted in the order they are randomized.
+    /// </summary>
+    private List<AreaData> _subList = null!;
+    /// <summary>
+    /// Whether the spawn groups are spread over the areas of each kind by rarity after all areas are drawn. Levels
+    /// and weights are then processed after that step instead of per area.
+    /// </summary>
+    private bool _equalizeAreaRarity;
+    /// <summary>
+    /// The number of non-boss species below rarity 8 that random groups received, for the 8-up sanity check.
+    /// </summary>
+    private int _palsAdded;
+    /// <summary>
+    /// The number of non-boss species of rarity 8 or more that random groups received, for the 8-up sanity check.
+    /// </summary>
+    private int _pals8UpAdded;
+    /// <summary>
+    /// The number of boss species below rarity 8 that random groups received, for the 8-up sanity check.
+    /// </summary>
+    private int _bossesAdded;
+    /// <summary>
+    /// The number of boss species of rarity 8 or more that random groups received, for the 8-up sanity check.
+    /// </summary>
+    private int _bosses8UpAdded;
 
     /// <summary>
     /// Refills <see cref="basicSpawns"/>, <see cref="bossSpawns"/> and <see cref="humanSpawns"/> with the spawn groups
@@ -390,18 +474,13 @@ public static partial class Randomize {
     /// <summary>
     /// Randomizes the spawn areas the form selects using the lists from <see cref="GenerateSpawnLists"/> and the
     /// form's seed, and applies the level, count and weight options. Marks changed areas as modified and returns the
-    /// sorted area list. Also writes the output log when <paramref name="outputLog"/> is set and, if
-    /// <paramref name="autoSaveGenerationData"/> is set, the generation data.
+    /// sorted area list. Also writes the output log when <c>outputLog</c> is set and, if
+    /// <c>autoSaveGenerationData</c> is set, the generation data.
     /// </summary>
-    /// <param name="formData">The randomizer options.</param>
-    /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
-    /// <param name="autoSaveGenerationData">Whether to write the area list as CSV and the form options as JSON to the
-    /// app data <c>Log</c> folder.</param>
     /// <returns>A copy of all areas with the selected ones randomized, sorted with
     /// <see cref="AreaData.AreaSortFunc"/>.</returns>
-    private static List<AreaData> RandomizeAndSaveAssets(FormData formData, bool outputLog,
-        bool autoSaveGenerationData) {
-        StringBuilder outputLogBuilder = outputLog ? new($"Random Seed: {formData.RandomSeed}\n\n") : null!;
+    private List<AreaData> RandomizeAndSaveAssets() {
+        _outputLogBuilder = outputLog ? new($"Random Seed: {formData.RandomSeed}\n\n") : null!;
         double predatorChance = Math.Clamp(formData.PredatorChance, 0, 100) / 100.0;
         int minGroup = Math.Max(1, formData.GroupMin);
         int maxGroup = Math.Max(minGroup, formData.GroupMax);
@@ -447,15 +526,15 @@ public static partial class Randomize {
         int countClampFirstBossMin = Math.Max(0, formData.CountClampFirstBossMin);
         int countClampFirstBossMax = Math.Max(Math.Max(1, countClampFirstBossMin), formData.CountClampFirstBossMax);
         float eggRespawnTime = formData.EggRespawnTime();
-        int totalSpeciesCount = 0;
+        _totalSpeciesCount = 0;
 
-        Dictionary<string, SpawnEntry> swapMap = [];
-        List<SpawnEntry> basicSpawnsOriginal = [.. basicSpawns.Values, .. humanSpawns];
-        List<SpawnEntry> bossSpawnsOriginal = [.. bossSpawns.Values];
+        _swapMap = [];
+        _basicSpawnsOriginal = [.. basicSpawns.Values, .. humanSpawns];
+        _bossSpawnsOriginal = [.. bossSpawns.Values];
 
         if (!formData.MethodNone) {
             if (formData.WeightTypeCustom) {
-                FilterSpawns(basicSpawnsOriginal, bossSpawnsOriginal,
+                FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
                     spawnEntry => spawnEntry.SpawnList.RemoveAll(spawnData => {
                         if (!Data.PalData[spawnData.Name].IsPal) {
                             return false;
@@ -468,31 +547,32 @@ public static partial class Randomize {
             }
 
             if (formData.Rarity9UpBossOnly) {
-                FilterSpawns(basicSpawnsOriginal, bossSpawnsOriginal,
+                FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
                     spawnEntry => spawnEntry.SpawnList.RemoveAll(x => !Data.IsBoss(x) && Rarity8Up(x, 9)));
             }
 
             void FilterSpawns(List<SpawnEntry> basicOrig, List<SpawnEntry> bossOrig, Action<SpawnEntry> filterAction) {
-                basicSpawnsOriginal = basicSpawnsOriginal.ConvertAll(x => x.Clone());
-                bossSpawnsOriginal = bossSpawnsOriginal.ConvertAll(x => x.Clone());
+                _basicSpawnsOriginal = _basicSpawnsOriginal.ConvertAll(x => x.Clone());
+                _bossSpawnsOriginal = _bossSpawnsOriginal.ConvertAll(x => x.Clone());
 
-                foreach (SpawnEntry spawnEntry in (IEnumerable<SpawnEntry>)[.. basicSpawnsOriginal,
-                    .. bossSpawnsOriginal]) {
+                foreach (SpawnEntry spawnEntry in (IEnumerable<SpawnEntry>)[.. _basicSpawnsOriginal,
+                    .. _bossSpawnsOriginal]) {
                     filterAction(spawnEntry);
                 }
 
-                if (basicSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0) != 0 && basicSpawnsOriginal.Count == 0) {
-                    basicSpawnsOriginal = basicOrig;
+                if (_basicSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0) != 0
+                    && _basicSpawnsOriginal.Count == 0) {
+                    _basicSpawnsOriginal = basicOrig;
                 }
 
-                if (bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !Data.IsBoss(x.SpawnList[0])) != 0
-                    && bossSpawnsOriginal.Count == 0) {
-                    bossSpawnsOriginal = bossOrig;
+                if (_bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !Data.IsBoss(x.SpawnList[0])) != 0
+                    && _bossSpawnsOriginal.Count == 0) {
+                    _bossSpawnsOriginal = bossOrig;
                 }
             }
 
             if (formData.ForceAddLevel && formData.GroupVanilla) {
-                foreach (SpawnEntry spawnEntry in bossSpawnsOriginal) {
+                foreach (SpawnEntry spawnEntry in _bossSpawnsOriginal) {
                     if (spawnEntry.SpawnList.Exists(x => !Data.IsBoss(x))) {
                         foreach (SpawnData spawnData in spawnEntry.SpawnList) {
                             if (Data.IsBoss(spawnData)) {
@@ -508,27 +588,27 @@ public static partial class Randomize {
             }
         }
 
-        List<SpawnEntry> basicSpawnsCurrent = [.. basicSpawnsOriginal];
-        List<SpawnEntry> bossSpawnsCurrent = [.. bossSpawnsOriginal];
-        List<SpawnEntry> basicSpawnsOriginalBackup = [.. basicSpawnsOriginal];
-        List<SpawnEntry> bossSpawnsOriginalBackup = [.. bossSpawnsOriginal];
-        HashSet<string> allowedNames = [.. GetAllowedNames(formData)];
+        _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
+        _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
+        _basicSpawnsOriginalBackup = [.. _basicSpawnsOriginal];
+        _bossSpawnsOriginalBackup = [.. _bossSpawnsOriginal];
+        _allowedNames = [.. GetAllowedNames(formData)];
 
         foreach (string name in Data.PalData.Keys) {
             Match questNameMatch = questNameRegex().Match(name);
 
             if (questNameMatch.Groups["prefix"].Value.Length != 0
-                    && allowedNames.Contains(questNameMatch.Groups["name"].Value)
+                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value)
                 || name.EndsWith("_Invader", StringComparison.OrdinalIgnoreCase)
-                    && allowedNames.Contains(questNameMatch.Groups["name"].Value[..^"_Invader".Length])
+                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value[..^"_Invader".Length])
                 ) {
-                allowedNames.Add(name);
+                _allowedNames.Add(name);
             }
         }
 
-        Random random = new(formData.RandomSeed);
-        List<AreaData> areaList = Data.AreaDataCopy();
-        List<AreaData> subList = areaList.FindAll(area =>
+        _random = new(formData.RandomSeed);
+        _areaList = Data.AreaDataCopy();
+        _subList = _areaList.FindAll(area =>
             (
                 (formData.RandomizeField || !area.IsField)
                 && (formData.RandomizeDungeons || !area.IsDungeon)
@@ -548,7 +628,7 @@ public static partial class Randomize {
             && !area.IsHumanBoss);
 
         if (!formData.MethodNone) {
-            List<AreaData> addedBosses = subList.FindAll(area => !area.IsBoss && !area.IsCage
+            List<AreaData> addedBosses = _subList.FindAll(area => !area.IsBoss && !area.IsCage
                 && BossesEverywhere(area)).ConvertAll(x => x.Clone());
 
             foreach (AreaData area in addedBosses) {
@@ -556,10 +636,10 @@ public static partial class Randomize {
                 area.Filename = $"~{area.Filename}";
             }
 
-            subList.AddRange(addedBosses);
+            _subList.AddRange(addedBosses);
         }
 
-        subList.Sort((x, y) => {
+        _subList.Sort((x, y) => {
             if (x.IsEgg != y.IsEgg) {
                 return (x.IsEgg ? 1 : 0) - (y.IsEgg ? 1 : 0);
             }
@@ -596,11 +676,11 @@ public static partial class Randomize {
 
             return string.Compare(x.Filename, y.Filename);
         });
-        bool equalizeAreaRarity = formData.EqualizeAreaRarity && !formData.MethodNone && !formData.MethodFull
+        _equalizeAreaRarity = formData.EqualizeAreaRarity && !formData.MethodNone && !formData.MethodFull
             && !formData.MethodGlobalSwap && !formData.VanillaRestrict;
 
-        (int palsAdded, int pals8UpAdded) = (0, 0);
-        (int bossesAdded, int bosses8UpAdded) = (0, 0);
+        (_palsAdded, _pals8UpAdded) = (0, 0);
+        (_bossesAdded, _bosses8UpAdded) = (0, 0);
 
         bool ShouldAdd8UpPal(List<SpawnEntry> original, int groupSize, bool isBoss) {
             if (formData.Rarity8UpSolo || !formData.Rarity8UpSanity || groupSize == 1) {
@@ -610,8 +690,8 @@ public static partial class Randomize {
             int pals8UpCount = original.Count(x => Rarity8Up(x.SpawnList[0]));
 
             return isBoss
-                ? (bosses8UpAdded + 1) * original.Count <= (bossesAdded + groupSize) * pals8UpCount
-                : (pals8UpAdded + 1) * original.Count <= (palsAdded + groupSize) * pals8UpCount;
+                ? (_bosses8UpAdded + 1) * original.Count <= (_bossesAdded + groupSize) * pals8UpCount
+                : (_pals8UpAdded + 1) * original.Count <= (_palsAdded + groupSize) * pals8UpCount;
         }
 
         bool NightOnly(AreaData area, bool condition = true) => (formData.NightOnly == condition && area.IsField)
@@ -804,7 +884,7 @@ public static partial class Randomize {
             }
         }
 
-        foreach (AreaData area in subList) {
+        foreach (AreaData area in _subList) {
             bool nightOnly = NightOnly(area);
             float LevelMultiplier(SpawnData spawnData)
                 => LevelMultiplierEx(spawnData, area.IsInDungeon, area.IsCage, area.IsEgg);
@@ -865,11 +945,12 @@ public static partial class Randomize {
                 long weightSum = 0;
 
                 if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
-                    List<SpawnEntry> bossBackupClone = bossSpawnsOriginalBackup.ConvertAll(x => x.Clone());
-                    basicSpawnsOriginal = FilterSpawnList(basicSpawnsOriginalBackup.ConvertAll(x => x.Clone()), false);
-                    bossSpawnsOriginal = FilterSpawnList(bossBackupClone, true);
-                    basicSpawnsCurrent = [.. basicSpawnsOriginal];
-                    bossSpawnsCurrent = [.. bossSpawnsOriginal];
+                    List<SpawnEntry> bossBackupClone = _bossSpawnsOriginalBackup.ConvertAll(x => x.Clone());
+                    _basicSpawnsOriginal =
+                        FilterSpawnList(_basicSpawnsOriginalBackup.ConvertAll(x => x.Clone()), false);
+                    _bossSpawnsOriginal = FilterSpawnList(bossBackupClone, true);
+                    _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
+                    _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
                     List<SpawnEntry> FilterSpawnList(List<SpawnEntry> spawnList, bool bossList) {
                         spawnList.ForEach(x => x.SpawnList.RemoveAll(y => !vanillaNames.Contains(y.Name)));
                         spawnList.RemoveAll(x => x.SpawnList.Count == 0
@@ -881,39 +962,41 @@ public static partial class Randomize {
                 if (area.IsCage
                     && (area.Filename == Data.FirstCage || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
                     if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
-                        basicSpawnsOriginal = basicSpawnsOriginal
+                        _basicSpawnsOriginal = _basicSpawnsOriginal
                             .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= maxCageRarity);
                     } else {
-                        basicSpawnsOriginal = basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
+                        _basicSpawnsOriginal = _basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
                             .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= maxCageRarity);
                     }
 
                     if (!formData.AllowCagedHumans) {
-                        basicSpawnsOriginal = basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+                        _basicSpawnsOriginal =
+                            _basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
                     }
 
-                    basicSpawnsCurrent = [.. basicSpawnsOriginal];
+                    _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
                 }
 
                 if (area.IsEgg
                     && (area.Filename == Data.FirstEgg || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
                     if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
-                        basicSpawnsOriginal = basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
-                        bossSpawnsOriginal = bossSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+                        _basicSpawnsOriginal =
+                            _basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+                        _bossSpawnsOriginal = _bossSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
                     } else {
-                        basicSpawnsOriginal = basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
+                        _basicSpawnsOriginal = _basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
                             .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
-                        bossSpawnsOriginal = bossSpawnsOriginalBackup.ConvertAll(x => x.Clone())
+                        _bossSpawnsOriginal = _bossSpawnsOriginalBackup.ConvertAll(x => x.Clone())
                             .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
                     }
 
-                    basicSpawnsCurrent = [.. basicSpawnsOriginal];
-                    bossSpawnsCurrent = [.. bossSpawnsOriginal];
+                    _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
+                    _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
                 }
 
                 if (area.IsEgg && area.Filename == Data.FirstEgg) {
-                    bossSpawnsOriginal =
-                        bossSpawnsOriginal.FindAll(x => x.SpawnList[0].Name != "GYM_WorldTreeDragon");
+                    _bossSpawnsOriginal =
+                        _bossSpawnsOriginal.FindAll(x => x.SpawnList[0].Name != "GYM_WorldTreeDragon");
                 }
 
                 if (BossesEverywhere(area) && !area.IsBoss && BossesEverywhereChance(area) == 1 && !area.IsCage) {
@@ -924,31 +1007,32 @@ public static partial class Randomize {
                 if (formData.MethodFull) {
                     // area.filename check for first boss area to reset the lists when changing from non-boss to bosses
                     if (!area.IsFieldBoss || formData.FieldBossExtended || area.Filename == Data.FirstBoss) {
-                        basicSpawnsCurrent = [.. basicSpawnsOriginal];
-                        bossSpawnsCurrent = [.. bossSpawnsOriginal];
+                        _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
+                        _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
                     }
 
                     int speciesCount = 0;
                     int maxSpecies = area.IsFieldBoss && !formData.FieldBossExtended
                         ? 1
-                        : (area.IsBoss ? bossSpawnsOriginal : basicSpawnsOriginal).Sum(entry => entry.SpawnList.Count);
+                        : (area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal)
+                            .Sum(entry => entry.SpawnList.Count);
 
                     if (formData.GroupVanilla) {
-                        List<SpawnEntry> spawns = area.IsBoss ? bossSpawnsCurrent : basicSpawnsCurrent;
-                        List<SpawnEntry> original = area.IsBoss ? bossSpawnsOriginal : basicSpawnsOriginal;
+                        List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
+                        List<SpawnEntry> original = area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal;
 
                         while (speciesCount < maxSpecies) {
                             if (spawns.Count == 0) {
                                 spawns.AddRange(original);
                             }
 
-                            int spawnIndex = random.Next(0, spawns.Count);
+                            int spawnIndex = _random.Next(0, spawns.Count);
                             AddEntry(spawns[spawnIndex]);
                             speciesCount += spawns[spawnIndex].SpawnList.Count;
                             spawns.RemoveAt(spawnIndex);
                         }
                     } else if (formData.GroupRandom) {
-                        palsAdded = pals8UpAdded = bossesAdded = bosses8UpAdded = 0;
+                        _palsAdded = _pals8UpAdded = _bossesAdded = _bosses8UpAdded = 0;
 
                         if (area.IsBoss && !formData.MultiBoss) {
                             while (speciesCount < maxSpecies) {
@@ -996,40 +1080,41 @@ public static partial class Randomize {
                             SpawnEntry spawnEntry = spawnEntriesOriginal[i];
 
                             if ((area.IsEgg || area.IsCage && !formData.AllowCagedHumans)
-                                && swapMap.TryGetValue(spawnEntry.SpawnList[0].Name, out SpawnEntry? value)
+                                && _swapMap.TryGetValue(spawnEntry.SpawnList[0].Name, out SpawnEntry? value)
                                 && !Data.PalData[value.SpawnList[0].Name].IsPal) {
-                                swapMap.Remove(spawnEntry.SpawnList[0].Name);
+                                _swapMap.Remove(spawnEntry.SpawnList[0].Name);
                             }
 
-                            if (!swapMap.ContainsKey(spawnEntry.SpawnList[0].Name)) {
+                            if (!_swapMap.ContainsKey(spawnEntry.SpawnList[0].Name)) {
                                 if (formData.GroupVanilla) {
-                                    List<SpawnEntry> spawns = area.IsBoss ? bossSpawnsCurrent : basicSpawnsCurrent;
-                                    List<SpawnEntry> original = area.IsBoss ? bossSpawnsOriginal : basicSpawnsOriginal;
+                                    List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
+                                    List<SpawnEntry> original = area.IsBoss
+                                        ? _bossSpawnsOriginal : _basicSpawnsOriginal;
 
                                     if (spawns.Count == 0) {
                                         spawns.AddRange(original);
                                     }
 
-                                    int spawnIndex = random.Next(0, spawns.Count);
+                                    int spawnIndex = _random.Next(0, spawns.Count);
                                     SpawnEntry newValue = spawns[spawnIndex];
                                     spawns.RemoveAt(spawnIndex);
-                                    swapMap.Add(spawnEntry.SpawnList[0].Name, newValue);
+                                    _swapMap.Add(spawnEntry.SpawnList[0].Name, newValue);
                                 } else if (formData.GroupRandom) {
-                                    swapMap.Add(spawnEntry.SpawnList[0].Name, GetRandomGroup());
+                                    _swapMap.Add(spawnEntry.SpawnList[0].Name, GetRandomGroup());
                                 }
                             }
 
-                            AddEntry(swapMap[spawnEntry.SpawnList[0].Name]);
+                            AddEntry(_swapMap[spawnEntry.SpawnList[0].Name]);
                         } else {
                             if (formData.GroupVanilla) {
-                                List<SpawnEntry> spawns = area.IsBoss ? bossSpawnsCurrent : basicSpawnsCurrent;
-                                List<SpawnEntry> original = area.IsBoss ? bossSpawnsOriginal : basicSpawnsOriginal;
+                                List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
+                                List<SpawnEntry> original = area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal;
 
                                 if (spawns.Count == 0) {
                                     spawns.AddRange(original);
                                 }
 
-                                int spawnIndex = random.Next(0, spawns.Count);
+                                int spawnIndex = _random.Next(0, spawns.Count);
                                 AddEntry(spawns[spawnIndex]);
                                 spawns.RemoveAt(spawnIndex);
                             } else if (formData.GroupRandom) {
@@ -1039,14 +1124,14 @@ public static partial class Randomize {
                     }
                 }
 
-                if (!equalizeAreaRarity) {
+                if (!_equalizeAreaRarity) {
                     PostProcessArea(area, weightSum, nightOnly);
                 }
 
                 void AddEntry(SpawnEntry value) {
                     SpawnEntry spawnEntry = new()
                     {
-                        Weight = formData.WeightTypeUniform ? random.Next(weightUniformMin, weightUniformMax + 1) : 10,
+                        Weight = formData.WeightTypeUniform ? _random.Next(weightUniformMin, weightUniformMax + 1) : 10,
                         SpawnList = value.SpawnList.ConvertAll(spawnData =>
                             new SpawnData(spawnData.Name, area.IsCage || area.IsEgg ? 1 : spawnData.MinCount,
                                 area.IsCage || area.IsEgg ? 1 : spawnData.MaxCount)
@@ -1133,7 +1218,7 @@ public static partial class Randomize {
                     spawnEntry.Weight = Math.Max(1, spawnEntry.Weight);
                     weightSum += spawnEntry.Weight;
 
-                    if (!equalizeAreaRarity) {
+                    if (!_equalizeAreaRarity) {
                         GenerateLevels(spawnEntry, area, LevelMultiplier);
                     }
 
@@ -1221,7 +1306,7 @@ public static partial class Randomize {
                         }
 
                         var spawnsUsedList = spawnsUsed.ToList();
-                        var nextElement = spawnsUsedList[random.Next(spawnsUsedList.Count)];
+                        var nextElement = spawnsUsedList[_random.Next(spawnsUsedList.Count)];
                         string name = nextElement.Value;
                         spawns.RemoveAt(nextElement.Key);
 
@@ -1246,19 +1331,19 @@ public static partial class Randomize {
                         }
                     }
 
-                    List<SpawnEntry> spawns = basicSpawnsCurrent;
-                    List<SpawnEntry> original = basicSpawnsOriginal;
+                    List<SpawnEntry> spawns = _basicSpawnsCurrent;
+                    List<SpawnEntry> original = _basicSpawnsOriginal;
 
                     if (area.IsBoss) {
-                        Rarity8UpSanityCheck(bossSpawnsCurrent, bossSpawnsOriginal,
+                        Rarity8UpSanityCheck(_bossSpawnsCurrent, _bossSpawnsOriginal,
                             formData.MultiBoss ? maxGroupBoss : 1, true);
 
                         if (formData.MultiBoss) {
-                            spawns = bossSpawnsCurrent;
-                            original = bossSpawnsOriginal;
+                            spawns = _bossSpawnsCurrent;
+                            original = _bossSpawnsOriginal;
                         }
                     } else {
-                        Rarity8UpSanityCheck(basicSpawnsCurrent, basicSpawnsOriginal, maxGroup, false);
+                        Rarity8UpSanityCheck(_basicSpawnsCurrent, _basicSpawnsOriginal, maxGroup, false);
                     }
 
                     if (area.IsCage || area.IsEgg) {
@@ -1267,8 +1352,8 @@ public static partial class Randomize {
 
                     if (original.Count != 0 && !(formData.Rarity8UpSolo && Rarity8Up(spawnEntry.SpawnList[0]))) {
                         int groupSize = area.IsBoss
-                            ? random.Next(minGroupBoss, maxGroupBoss + 1)
-                            : random.Next(minGroup, maxGroup + 1);
+                            ? _random.Next(minGroupBoss, maxGroupBoss + 1)
+                            : _random.Next(minGroup, maxGroup + 1);
 
                         if (nightOnly || !formData.MixHumanAndPal || formData.Rarity8UpSolo
                             || formData.Rarity8UpSanity || formData.SeparateAggroHumans || formData.SeparateFlying
@@ -1391,15 +1476,15 @@ public static partial class Randomize {
                     foreach (var spawnData in spawnEntry.SpawnList) {
                         if (Rarity8Up(spawnData)) {
                             if (Data.IsBoss(spawnData)) {
-                                ++bosses8UpAdded;
+                                ++_bosses8UpAdded;
                             } else {
-                                ++pals8UpAdded;
+                                ++_pals8UpAdded;
                             }
                         } else {
                             if (Data.IsBoss(spawnData)) {
-                                ++bossesAdded;
+                                ++_bossesAdded;
                             } else {
-                                ++palsAdded;
+                                ++_palsAdded;
                             }
                         }
                     }
@@ -1417,7 +1502,7 @@ public static partial class Randomize {
             int changes = 0;
 
             foreach (SpawnEntry spawnEntry in spawnEntries) {
-                changes += spawnEntry.SpawnList.RemoveAll(spawnData => !allowedNames.Contains(spawnData.Name)
+                changes += spawnEntry.SpawnList.RemoveAll(spawnData => !_allowedNames.Contains(spawnData.Name)
                     && formData.MethodNone);
             }
 
@@ -1489,12 +1574,12 @@ public static partial class Randomize {
 
         void WriteAreaAsset(AreaData area, bool saveData = true) {
             if (outputLog) {
-                outputLogBuilder.AppendLine(area.SimpleName);
+                _outputLogBuilder.AppendLine(area.SimpleName);
                 area.SpawnEntries.ForEach(entry => {
-                    Print(entry, outputLogBuilder);
-                    totalSpeciesCount += entry.SpawnList.Count;
+                    Print(entry, _outputLogBuilder);
+                    _totalSpeciesCount += entry.SpawnList.Count;
                 });
-                outputLogBuilder.AppendLine();
+                _outputLogBuilder.AppendLine();
             }
 
             if (saveData) {
@@ -1502,7 +1587,7 @@ public static partial class Randomize {
             }
         }
 
-        if (equalizeAreaRarity) {
+        if (_equalizeAreaRarity) {
             List<AreaData> fieldList = [];
             List<AreaData> dungeonList = [];
             List<AreaData> fieldBossList = [];
@@ -1513,7 +1598,7 @@ public static partial class Randomize {
             List<AreaData> eggList = [];
             List<AreaData> eggBossList = [];
 
-            foreach (AreaData area in subList) {
+            foreach (AreaData area in _subList) {
                 if (area.IsCage) {
                     cageList.Add(area);
                 } else if (area.IsEgg) {
@@ -1633,7 +1718,7 @@ public static partial class Randomize {
                     }
 
                     int[] indices = [.. Enumerable.Range(0, uniqueGroupCounts.Count)];
-                    random.Shuffle(indices);
+                    _random.Shuffle(indices);
                     int groupIndex = 0;
 
                     foreach (KeyValuePair<string, int> keyPair in uniqueGroupCounts) {
@@ -1671,7 +1756,7 @@ public static partial class Randomize {
 
                 while (nightSum < nocturnalSpawns.Count) {
                     int[] indices = [.. Enumerable.Range(0, nightCounts.Count)];
-                    random.Shuffle(indices);
+                    _random.Shuffle(indices);
 
                     for (int i = 0; i < indices.Length && nightSum < nocturnalSpawns.Count; ++i) {
                         if (nightCounts[indices[i]] < editList[indices[i]].SpawnEntries.Count) {
@@ -1683,7 +1768,7 @@ public static partial class Randomize {
 
                 while (nightSum > nocturnalSpawns.Count) {
                     int[] indices = [.. Enumerable.Range(0, nightCounts.Count)];
-                    random.Shuffle(indices);
+                    _random.Shuffle(indices);
 
                     for (int i = 0; i < indices.Length && nightSum > nocturnalSpawns.Count; ++i) {
                         if (nightCounts[indices[i]] > 0) {
@@ -1784,7 +1869,7 @@ public static partial class Randomize {
                 }
             }
 
-            foreach (AreaData area in subList) {
+            foreach (AreaData area in _subList) {
                 foreach (SpawnEntry spawnEntry in area.SpawnEntries) {
                     GenerateLevels(spawnEntry, area,
                         x => LevelMultiplierEx(x, area.IsInDungeon, area.IsCage, area.IsEgg));
@@ -2003,13 +2088,13 @@ public static partial class Randomize {
 
                     for (int i = 0; i < newSpawns.Count; ++i) {
                         if (newSpawns[i].Weight != currentWeight) {
-                            random.Shuffle(CollectionsMarshal.AsSpan(newSpawns)[lastIndex..i]);
+                            _random.Shuffle(CollectionsMarshal.AsSpan(newSpawns)[lastIndex..i]);
                             currentWeight = newSpawns[i].Weight;
                             lastIndex = i;
                         }
                     }
 
-                    random.Shuffle(CollectionsMarshal.AsSpan(newSpawns)[lastIndex..]);
+                    _random.Shuffle(CollectionsMarshal.AsSpan(newSpawns)[lastIndex..]);
                     // The simplest way to do a stable sort?
                     MemoryExtensions.Sort([.. vanSpawns.Select((x, i) => new KeyValuePair<SpawnEntry, int>(x, i))],
                         CollectionsMarshal.AsSpan(vanSpawns), (x, y) => {
@@ -2118,8 +2203,9 @@ public static partial class Randomize {
         }
 
         if (!formData.MethodNone) {
-            foreach (AreaData area in subList.FindAll(area => !area.IsBoss && !area.IsCage && BossesEverywhere(area))) {
-                AreaData addedBosses = subList.Find(x => x.Filename == $"~{area.Filename}")!;
+            foreach (AreaData area in _subList.FindAll(area => !area.IsBoss && !area.IsCage
+                && BossesEverywhere(area))) {
+                AreaData addedBosses = _subList.Find(x => x.Filename == $"~{area.Filename}")!;
 
                 if (BossesEverywhereChance(area) == 1) {
                     area.SpawnEntries = addedBosses.SpawnEntries;
@@ -2175,12 +2261,12 @@ public static partial class Randomize {
                 List<string> humanNames = [.. humanNamesOriginal];
                 List<string> humanBossNames = [.. Data.HumanBossNames];
 
-                foreach (var area in areaList.Where(x => x.IsHumanBoss)) {
+                foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
                     area.SpawnEntries[0].SpawnList[0].Name = RandomHumanBossName();
 
                     if (area.IsHumanBossSquad) {
-                        int count = random.Next(minHumanBoss, maxHumanBoss + 1);
-                        int bossCount = random.Next(minHumanBossBoss, maxHumanBossBoss + 1);
+                        int count = _random.Next(minHumanBoss, maxHumanBoss + 1);
+                        int bossCount = _random.Next(minHumanBossBoss, maxHumanBossBoss + 1);
                         (int namesAdded, int bossNamesAdded) = (1, 1);
 
                         while (namesAdded < count) {
@@ -2209,18 +2295,18 @@ public static partial class Randomize {
                 int maxHumanBossPalBoss = Math.Clamp(formData.HumanBossPalBossMax, minHumanBossPalBoss,
                     maxHumanBossPal);
 
-                var palNamesOriginal = basicSpawnsOriginal.SelectMany(x => x.SpawnList.Where(y => Data.IsPal(y))
+                var palNamesOriginal = _basicSpawnsOriginal.SelectMany(x => x.SpawnList.Where(y => Data.IsPal(y))
                     .Select(z => z.Name)).Distinct();
-                var palBossNamesOriginal = bossSpawnsOriginal.SelectMany(x => x.SpawnList
+                var palBossNamesOriginal = _bossSpawnsOriginal.SelectMany(x => x.SpawnList
                     .Where(y => Data.IsBoss(y) && Data.IsPal(y))
                     .Select(z => z.Name)).Distinct();
                 List<string> palNames = [.. palNamesOriginal];
                 List<string> palBossNames = [.. palBossNamesOriginal];
 
-                foreach (var area in areaList.Where(x => x.IsHumanBoss)) {
-                    int count = random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPal),
+                foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
+                    int count = _random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPal),
                         Math.Min(area.SpawnEntries.Count, maxHumanBossPal) + 1);
-                    int bossCount = random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPalBoss),
+                    int bossCount = _random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPalBoss),
                         Math.Min(area.SpawnEntries.Count, maxHumanBossPalBoss) + 1);
                     (int namesAdded, int bossNamesAdded) = (0, 0);
 
@@ -2245,7 +2331,7 @@ public static partial class Randomize {
             }
 
             if (formData.RandomizeHumanBosses || formData.RandomizeHumanBossesPals) {
-                foreach (var area in areaList.Where(x => x.IsHumanBoss)) {
+                foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
                     foreach (var entry in area.SpawnEntries) {
                         int level = entry.SpawnList[0].MinLevel;
 
@@ -2260,7 +2346,7 @@ public static partial class Randomize {
             }
 
             string RandomName(List<string> names, IEnumerable<string> original) {
-                int index = random.Next(names.Count);
+                int index = _random.Next(names.Count);
                 string name = names[index];
                 names.RemoveAt(index);
 
@@ -2272,16 +2358,16 @@ public static partial class Randomize {
             }
         }
 
-        areaList.Sort(AreaData.AreaSortFunc);
+        _areaList.Sort(AreaData.AreaSortFunc);
 
         if (outputLog) {
-            outputLogBuilder.AppendJoin(' ', [totalSpeciesCount, "Total Entries"]);
-            outputLogBuilder.AppendLine("\n");
-            outputLogBuilder.AppendLine(JsonConvert.SerializeObject(formData, Formatting.Indented,
+            _outputLogBuilder.AppendJoin(' ', [_totalSpeciesCount, "Total Entries"]);
+            _outputLogBuilder.AppendLine("\n");
+            _outputLogBuilder.AppendLine(JsonConvert.SerializeObject(formData, Formatting.Indented,
                 new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
 
             try {
-                File.WriteAllText("Palworld-Randomizer-Log.txt", outputLogBuilder.ToString());
+                File.WriteAllText("Palworld-Randomizer-Log.txt", _outputLogBuilder.ToString());
             } catch (IOException exception) {
                 UAssetData.LogException(exception);
             } catch (UnauthorizedAccessException exception) {
@@ -2294,7 +2380,7 @@ public static partial class Randomize {
                 string date = $"{DateTime.Now:MM-dd-yy-HH-mm-ss}";
                 Directory.CreateDirectory(UAssetData.AppDataPath("Log"));
                 File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.csv")),
-                    FileModify.GenerateCSV(areaList), Encoding.UTF8);
+                    FileModify.GenerateCSV(_areaList), Encoding.UTF8);
                 File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.json")),
                     JsonConvert.SerializeObject(formData, Formatting.Indented,
                         new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
@@ -2305,7 +2391,7 @@ public static partial class Randomize {
             UAssetData.LogException(exception);
         }
 
-        return areaList;
+        return _areaList;
     }
 
     /// <summary>
@@ -2319,7 +2405,7 @@ public static partial class Randomize {
     public static List<AreaData> GeneratePalSpawns(FormData formData, bool outputLog,
         bool autoSaveGenerationData = true) {
         GenerateSpawnLists(formData);
-        return RandomizeAndSaveAssets(formData, outputLog, autoSaveGenerationData);
+        return new Randomize(formData, outputLog, autoSaveGenerationData).RandomizeAndSaveAssets();
     }
     /// <summary>
     /// Returns a random name from the pal list and the Terraria monsters, using an unseeded <see cref="Random"/>.
