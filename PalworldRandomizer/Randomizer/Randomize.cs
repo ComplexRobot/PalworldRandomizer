@@ -226,7 +226,7 @@ public static partial class Randomize {
             for (int i = 0; i < groupEntriesCopy.Count; ++i) {
                 SpawnEntry spawnEntry = groupEntriesCopy[i];
 
-                if (!spawnEntry.SpawnList[0].IsPal &&
+                if (!Data.IsPal(spawnEntry.SpawnList[0]) &&
                     ((formData.SpawnHumans && Data.HumanNames.Contains(spawnEntry.SpawnList[0].Name))
                     || (formData.SpawnPolice && Data.PoliceNames.Contains(spawnEntry.SpawnList[0].Name)))
                     ) {
@@ -490,7 +490,7 @@ public static partial class Randomize {
 
             if (formData.Rarity9UpBossOnly) {
                 FilterSpawns(basicSpawnsOriginal, bossSpawnsOriginal,
-                    spawnEntry => spawnEntry.SpawnList.RemoveAll(x => !x.IsBoss && Rarity8Up(x, 9)));
+                    spawnEntry => spawnEntry.SpawnList.RemoveAll(x => !Data.IsBoss(x) && Rarity8Up(x, 9)));
             }
 
             void FilterSpawns(List<SpawnEntry> basicOrig, List<SpawnEntry> bossOrig, Action<SpawnEntry> filterAction) {
@@ -506,7 +506,7 @@ public static partial class Randomize {
                     basicSpawnsOriginal = basicOrig;
                 }
 
-                if (bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !x.SpawnList[0].IsBoss) != 0
+                if (bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !Data.IsBoss(x.SpawnList[0])) != 0
                     && bossSpawnsOriginal.Count == 0) {
                     bossSpawnsOriginal = bossOrig;
                 }
@@ -514,9 +514,9 @@ public static partial class Randomize {
 
             if (formData.ForceAddLevel && formData.GroupVanilla) {
                 foreach (SpawnEntry spawnEntry in bossSpawnsOriginal) {
-                    if (spawnEntry.SpawnList.Exists(x => !x.IsBoss)) {
+                    if (spawnEntry.SpawnList.Exists(x => !Data.IsBoss(x))) {
                         foreach (SpawnData spawnData in spawnEntry.SpawnList) {
-                            if (spawnData.IsBoss) {
+                            if (Data.IsBoss(spawnData)) {
                                 spawnData.MinLevel = minBossLevel;
                                 spawnData.MaxLevel = maxBossLevel;
                             } else {
@@ -649,13 +649,13 @@ public static partial class Randomize {
             : (area.IsInDungeon ? bossesEverywhereDungeonsChance : bossesEverywhereChance);
         int Rarity(SpawnData spawnData) {
             if (!Data.PalData[spawnData.Name].IsPal) {
-                return spawnData.IsBoss ? humanBossRarity : humanRarity;
+                return Data.IsBoss(spawnData) ? humanBossRarity : humanRarity;
             }
 
-            if (!spawnData.IsBoss || !spawnData.Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
+            if (!Data.IsBoss(spawnData) || !spawnData.Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
                 int rarity = Data.PalData[spawnData.Name].Rarity;
 
-                if (spawnData.IsBoss) {
+                if (Data.IsBoss(spawnData)) {
                     int baseRarity = Data.PalData[spawnData.Name[(spawnData.Name.IndexOf('_') + 1)..]].Rarity;
                     return Math.Max(baseRarity, rarity);
                 }
@@ -689,10 +689,10 @@ public static partial class Randomize {
             }
 
             if (isDungeon) {
-                return spawnData.IsBoss ? dungeonBossLevel : dungeonLevel;
+                return Data.IsBoss(spawnData) ? dungeonBossLevel : dungeonLevel;
             }
 
-            return spawnData.IsBoss ? fieldBossLevel : fieldLevel;
+            return Data.IsBoss(spawnData) ? fieldBossLevel : fieldLevel;
         }
 
         float CountMultiplierEx(SpawnData spawnData, bool isDungeon, bool isCage) {
@@ -705,10 +705,10 @@ public static partial class Randomize {
             }
 
             if (isDungeon) {
-                return spawnData.IsBoss ? dungeonBossCount : dungeonCount;
+                return Data.IsBoss(spawnData) ? dungeonBossCount : dungeonCount;
             }
 
-            return spawnData.IsBoss ? fieldBossCount : fieldCount;
+            return Data.IsBoss(spawnData) ? fieldBossCount : fieldCount;
         }
 
         void GenerateLevels(SpawnEntry spawnEntry, AreaData area, Func<SpawnData, float> LevelMultiplier) {
@@ -746,7 +746,7 @@ public static partial class Randomize {
             bool rarityCheck = true) {
             int forcedMinimum = 1;
 
-            if (formData.RarityLevelBoost && rarityCheck && spawnData.IsPal) {
+            if (formData.RarityLevelBoost && rarityCheck && Data.IsPal(spawnData)) {
                 int rarity = Rarity(spawnData);
 
                 if ((rarity == 6 || rarity == 7)
@@ -852,7 +852,7 @@ public static partial class Randomize {
                 }
             }
 
-            float WeightScale(SpawnData spawnData) => spawnData.IsPal
+            float WeightScale(SpawnData spawnData) => Data.IsPal(spawnData)
                 ? 1
                 : (Data.PalData[spawnData.Name].AIResponse == "Kill_All" ? humanWeightAggro : humanWeight);
 
@@ -894,7 +894,7 @@ public static partial class Randomize {
                     List<SpawnEntry> FilterSpawnList(List<SpawnEntry> spawnList, bool bossList) {
                         spawnList.ForEach(x => x.SpawnList.RemoveAll(y => !vanillaNames.Contains(y.Name)));
                         spawnList.RemoveAll(x => x.SpawnList.Count == 0
-                            || (bossList && !x.SpawnList.Exists(y => y.IsBoss)));
+                            || (bossList && !x.SpawnList.Exists(y => Data.IsBoss(y))));
                         return spawnList;
                     }
                 }
@@ -994,7 +994,7 @@ public static partial class Randomize {
                         spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => x.SpawnList[0].Name != "RowName");
 
                         if (area.IsEgg) {
-                            spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => !x.SpawnList[0].IsBoss);
+                            spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => !Data.IsBoss(x.SpawnList[0]));
                         }
 
                         if (BossesEverywhere(area) && area.Filename.StartsWith('~')) {
@@ -1088,7 +1088,7 @@ public static partial class Randomize {
                         var spawnList = spawnEntry.SpawnList;
 
                         if (formData.WeightPrioritizeBoss) {
-                            var bossList = spawnList.Where(x => x.IsBoss);
+                            var bossList = spawnList.Where(Data.IsBoss);
 
                             if (bossList.Any()) {
                                 spawnList = [.. bossList];
@@ -1164,12 +1164,12 @@ public static partial class Randomize {
 
                     if (formData.GroupRandom) {
                         spawnEntry.SpawnList.Sort((x, y) => {
-                            if (x.IsBoss != y.IsBoss) {
-                                return (y.IsBoss ? 1 : 0) - (x.IsBoss ? 1 : 0);
+                            if (Data.IsBoss(x) != Data.IsBoss(y)) {
+                                return (Data.IsBoss(y) ? 1 : 0) - (Data.IsBoss(x) ? 1 : 0);
                             }
 
-                            if (x.IsPal != y.IsPal) {
-                                return (y.IsPal ? 1 : 0) - (x.IsPal ? 1 : 0);
+                            if (Data.IsPal(x) != Data.IsPal(y)) {
+                                return (Data.IsPal(y) ? 1 : 0) - (Data.IsPal(x) ? 1 : 0);
                             }
 
                             return Rarity(y) - Rarity(x);
@@ -1185,10 +1185,10 @@ public static partial class Randomize {
                         }
 
                         float countMultiplier = CountMultiplier(spawnData);
-                        int min = spawnData.IsBoss ? countClampBossMin : countClampMin;
-                        int max = spawnData.IsBoss ? countClampBossMax : countClampMax;
-                        int firstMin = spawnData.IsBoss ? countClampFirstBossMin : countClampFirstMin;
-                        int firstMax = spawnData.IsBoss ? countClampFirstBossMax : countClampFirstMax;
+                        int min = Data.IsBoss(spawnData) ? countClampBossMin : countClampMin;
+                        int max = Data.IsBoss(spawnData) ? countClampBossMax : countClampMax;
+                        int firstMin = Data.IsBoss(spawnData) ? countClampFirstBossMin : countClampFirstMin;
+                        int firstMax = Data.IsBoss(spawnData) ? countClampFirstBossMax : countClampFirstMax;
 
                         if (formData.MinOneCountSolo && spawnEntry.SpawnList.Count == 1) {
                             firstMin = Math.Max(1, firstMin);
@@ -1317,18 +1317,18 @@ public static partial class Randomize {
                             }
 
                             void SeparateAggroHumanFilter() {
-                                if (!spawnEntry.SpawnList[^1].IsPal
+                                if (!Data.IsPal(spawnEntry.SpawnList[^1])
                                     && Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse != "Kill_All") {
                                     FilterGroupsByCondition(entry =>
                                         Data.PalData[entry.SpawnList[0].Name].AIResponse != "Kill_All"
                                         && Data.PalData[entry.SpawnList[0].Name].AIResponse != "Warlike"
                                         && Data.PalData[entry.SpawnList[0].Name].AIResponse != "Boss"
-                                        && !entry.SpawnList[0].IsBoss);
+                                        && !Data.IsBoss(entry.SpawnList[0]));
                                     separateAggroHumansApplied = true;
                                 } else if (Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Kill_All"
                                           || Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Warlike"
                                           || Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Boss"
-                                          || spawnEntry.SpawnList[^1].IsBoss) {
+                                          || Data.IsBoss(spawnEntry.SpawnList[^1])) {
                                     FilterGroupsByCondition(entry =>
                                         Data.PalData[entry.SpawnList[0].Name].IsPal
                                         || Data.PalData[entry.SpawnList[0].Name].AIResponse == "Kill_All");
@@ -1411,13 +1411,13 @@ public static partial class Randomize {
 
                     foreach (var spawnData in spawnEntry.SpawnList) {
                         if (Rarity8Up(spawnData)) {
-                            if (spawnData.IsBoss) {
+                            if (Data.IsBoss(spawnData)) {
                                 ++bosses8UpAdded;
                             } else {
                                 ++pals8UpAdded;
                             }
                         } else {
-                            if (spawnData.IsBoss) {
+                            if (Data.IsBoss(spawnData)) {
                                 ++bossesAdded;
                             } else {
                                 ++palsAdded;
@@ -1470,7 +1470,7 @@ public static partial class Randomize {
                     float range = spawnData.MaxLevel - spawnData.MinLevel;
                     float average;
 
-                    if (formData.ForceAddLevel && area.IsBoss && i > 0 && !spawnData.IsBoss) {
+                    if (formData.ForceAddLevel && area.IsBoss && i > 0 && !Data.IsBoss(spawnData)) {
                         average = firstAverage * formData.BossAddLevel / 100;
                     } else {
                         average = (spawnData.MaxLevel + spawnData.MinLevel) / 2.0f;
@@ -1480,10 +1480,10 @@ public static partial class Randomize {
                         average, range, false);
                     float countMultiplier = CountMultiplierEx(spawnData, area.IsInDungeon, area.IsCage || area.IsEgg);
 
-                    int min = spawnData.IsBoss ? countClampBossMin : countClampMin;
-                    int max = spawnData.IsBoss ? countClampBossMax : countClampMax;
-                    int firstMin = spawnData.IsBoss ? countClampFirstBossMin : countClampFirstMin;
-                    int firstMax = spawnData.IsBoss ? countClampFirstBossMax : countClampFirstMax;
+                    int min = Data.IsBoss(spawnData) ? countClampBossMin : countClampMin;
+                    int max = Data.IsBoss(spawnData) ? countClampBossMax : countClampMax;
+                    int firstMin = Data.IsBoss(spawnData) ? countClampFirstBossMin : countClampFirstMin;
+                    int firstMax = Data.IsBoss(spawnData) ? countClampFirstBossMax : countClampFirstMax;
 
                     if (i == 0) {
                         firstAverage = average;
@@ -1512,7 +1512,7 @@ public static partial class Randomize {
             if (outputLog) {
                 outputLogBuilder.AppendLine(area.SimpleName);
                 area.SpawnEntries.ForEach(entry => {
-                    entry.Print(outputLogBuilder);
+                    Print(entry, outputLogBuilder);
                     totalSpeciesCount += entry.SpawnList.Count;
                 });
                 outputLogBuilder.AppendLine();
@@ -1669,8 +1669,8 @@ public static partial class Randomize {
                     string UniqueKey(SpawnEntry spawnEntry) {
                         List<SpawnData> spawnList = spawnEntry.SpawnList;
 
-                        if (spawnList.Exists(x => x.IsBoss)) {
-                            spawnList = spawnList.FindAll(x => x.IsBoss);
+                        if (spawnList.Exists(Data.IsBoss)) {
+                            spawnList = spawnList.FindAll(Data.IsBoss);
                         }
 
                         string[] names = [.. spawnList.ConvertAll(x => x.Name)];
@@ -1964,11 +1964,11 @@ public static partial class Randomize {
                     return y.Weight - x.Weight;
                 }
 
-                if (x.SpawnList[0].IsPal != y.SpawnList[0].IsPal) {
-                    return (y.SpawnList[0].IsPal ? 1 : 0) - (x.SpawnList[0].IsPal ? 1 : 0);
+                if (Data.IsPal(x.SpawnList[0]) != Data.IsPal(y.SpawnList[0])) {
+                    return (Data.IsPal(y.SpawnList[0]) ? 1 : 0) - (Data.IsPal(x.SpawnList[0]) ? 1 : 0);
                 }
 
-                if (x.SpawnList[0].IsPal) {
+                if (Data.IsPal(x.SpawnList[0])) {
                     bool bossX = x.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
                     bool bossY = y.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
 
@@ -2230,10 +2230,10 @@ public static partial class Randomize {
                 int maxHumanBossPalBoss = Math.Clamp(formData.HumanBossPalBossMax, minHumanBossPalBoss,
                     maxHumanBossPal);
 
-                var palNamesOriginal = basicSpawnsOriginal.SelectMany(x => x.SpawnList.Where(y => y.IsPal)
+                var palNamesOriginal = basicSpawnsOriginal.SelectMany(x => x.SpawnList.Where(y => Data.IsPal(y))
                     .Select(z => z.Name)).Distinct();
                 var palBossNamesOriginal = bossSpawnsOriginal.SelectMany(x => x.SpawnList
-                    .Where(y => y.IsBoss && y.IsPal)
+                    .Where(y => Data.IsBoss(y) && Data.IsPal(y))
                     .Select(z => z.Name)).Distinct();
                 List<string> palNames = [.. palNamesOriginal];
                 List<string> palBossNames = [.. palBossNamesOriginal];
@@ -2397,4 +2397,45 @@ public static partial class Randomize {
             UAssetData.LogException(exception);
         }
     }
+
+    /// <summary>
+    /// Appends one line describing <paramref name="spawnData"/> to <paramref name="stringBuilder"/>:
+    /// <see cref="Data.ResolvedName(SpawnData)"/>, a boss tag for a pal boss or the internal name for a human, the
+    /// level range and the count range.
+    /// </summary>
+    private static void Print(SpawnData spawnData, StringBuilder stringBuilder) {
+        object[] nameAppend = Data.IsPal(spawnData) ? [(Data.IsBoss(spawnData) ? " {BOSS}" : "")]
+            : [" (", spawnData.Name, ")"];
+        object[] levelStrings = spawnData.MinLevel == spawnData.MaxLevel ? [spawnData.MinLevel]
+            : [spawnData.MinLevel, "-", spawnData.MaxLevel];
+        object[] countStrings = spawnData.MinCount == spawnData.MaxCount ? [spawnData.MinCount]
+            : [spawnData.MinCount, "-", spawnData.MaxCount];
+        stringBuilder.AppendJoin(null,
+            ["  ", Data.ResolvedName(spawnData), .. nameAppend, " <> Lv. ", .. levelStrings, ", Count: ",
+                .. countStrings]);
+        stringBuilder.AppendLine();
+    }
+    /// <summary>
+    /// Appends the weight line (<see cref="PrintInfo(SpawnEntry, StringBuilder)"/>) and one line per spawn
+    /// (<see cref="PrintEntries(SpawnEntry, StringBuilder)"/>) of <paramref name="spawnEntry"/> to
+    /// <paramref name="stringBuilder"/>.
+    /// </summary>
+    private static void Print(SpawnEntry spawnEntry, StringBuilder stringBuilder) {
+        PrintInfo(spawnEntry, stringBuilder);
+        PrintEntries(spawnEntry, stringBuilder);
+    }
+    /// <summary>
+    /// Appends a line with the weight of <paramref name="spawnEntry"/>, followed by <c>(Night)</c> for a night-only
+    /// group, to <paramref name="stringBuilder"/>.
+    /// </summary>
+    private static void PrintInfo(SpawnEntry spawnEntry, StringBuilder stringBuilder) {
+        stringBuilder.AppendJoin(null, ["Weight: ", spawnEntry.Weight, (spawnEntry.NightOnly ? " (Night)" : "")]);
+        stringBuilder.AppendLine();
+    }
+    /// <summary>
+    /// Appends one line per spawn in <see cref="SpawnEntry.SpawnList"/> of <paramref name="spawnEntry"/> to
+    /// <paramref name="stringBuilder"/>.
+    /// </summary>
+    private static void PrintEntries(SpawnEntry spawnEntry, StringBuilder stringBuilder)
+        => spawnEntry.SpawnList.ForEach(spawnData => Print(spawnData, stringBuilder));
 }

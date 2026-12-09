@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace PalworldRandomizer.Randomizer.PalSpawn;
 
 /// <summary>
@@ -18,28 +16,4 @@ public class SpawnEntry {
         NightOnly = NightOnly,
         SpawnList = SpawnList.ConvertAll(spawnData => spawnData.Clone())
     };
-    /// <summary>
-    /// Appends the weight line (<see cref="PrintInfo"/>) and one line per spawn (<see cref="PrintEntries"/>) to
-    /// <paramref name="stringBuilder"/>.
-    /// </summary>
-    public void Print(StringBuilder stringBuilder) {
-        PrintInfo(stringBuilder);
-        PrintEntries(stringBuilder);
-    }
-    /// <summary>
-    /// Appends a line with the weight, followed by <c>(Night)</c> for a night-only group, to
-    /// <paramref name="stringBuilder"/>.
-    /// </summary>
-    public void PrintInfo(StringBuilder stringBuilder) {
-        stringBuilder.AppendJoin(null, ["Weight: ", Weight, (NightOnly ? " (Night)" : "")]);
-        stringBuilder.AppendLine();
-    }
-    /// <summary>
-    /// Appends one line per spawn in <see cref="SpawnList"/> to <paramref name="stringBuilder"/>.
-    /// </summary>
-    public void PrintEntries(StringBuilder stringBuilder)
-        => SpawnList.ForEach(spawnData => spawnData.Print(stringBuilder));
-
-    /// <inheritdoc/>
-    public override string? ToString() => string.Join(",", SpawnList);
 }

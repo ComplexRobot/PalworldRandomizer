@@ -48,7 +48,7 @@ public static partial class FileModify {
                 for (int j = 0; j < entry.SpawnList.Count; ++j) {
                     SpawnData spawnData = entry.SpawnList[j];
                     stringBuilder.AppendJoin(',', [areaName, i, (j == 0 ? entry.Weight : ""),
-                            (j == 0 ? entry.NightOnly : ""), spawnData.SimpleName, spawnData.IsBoss,
+                            (j == 0 ? entry.NightOnly : ""), Data.SimpleNameOf(spawnData), Data.IsBoss(spawnData),
                             spawnData.MinLevel, spawnData.MaxLevel, spawnData.MinCount, spawnData.MaxCount]);
                     stringBuilder.AppendLine();
                 }
@@ -108,8 +108,7 @@ public static partial class FileModify {
             }
 
             spawnEntry.SpawnList.Add(new() {
-                Name = palName,
-                IsBoss = bool.Parse(list[5]),
+                Name = Data.NameForBossFlag(palName, bool.Parse(list[5])),
                 MinLevel = (int)uint.Parse(list[6]),
                 MaxLevel = (int)uint.Parse(list[7]),
                 MinCount = (int)uint.Parse(list[8]),
@@ -194,7 +193,7 @@ public static partial class FileModify {
                             spawnEntry.PalList = [.. entry.SpawnList.Select(spawn => {
                                 var spawnData = new GameStruct();
 
-                                if (spawn.IsPal) {
+                                if (Data.IsPal(spawn)) {
                                     spawnData.PalId = new() { Key = PalNameNoneCheck(spawn.Name) };
                                 } else {
                                     spawnData.NPCID = new() { Key = spawn.Name };

@@ -88,6 +88,8 @@ jobs:
             run: bash .github/checks/csharp_rules.sh one-type-per-file
           - name: Catch types
             run: bash .github/checks/csharp_rules.sh catch-types
+          - name: Type cycles
+            run: bash .github/checks/csharp_rules.sh type-cycles
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
     steps:

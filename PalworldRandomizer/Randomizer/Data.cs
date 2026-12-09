@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 using CUE4Parse.UE4.Assets.Objects;
@@ -439,7 +440,7 @@ public static partial class Data {
                         }
                     }
 
-                    SimpleName.Add(new SpawnData(key).SimpleName, key);
+                    SimpleName.Add(Data.SimpleNameOf(new SpawnData(key)), key);
                 }
 
                 PalIconCheck((isBoss || isSummon) && !key.EndsWith("_Otomo"));
@@ -566,14 +567,14 @@ public static partial class Data {
                     continue;
                 }
 
-                if (spawnEntry.SpawnList.Count == 1 && !spawnEntry.SpawnList[0].IsBoss) {
+                if (spawnEntry.SpawnList.Count == 1 && !Data.IsBoss(spawnEntry.SpawnList[0])) {
                     if (!SoloEntries.TryGetValue(spawnEntry.SpawnList[0].Name, out List<SpawnEntry>? value)) {
                         value = [];
                         SoloEntries.Add(spawnEntry.SpawnList[0].Name, value);
                     }
 
                     value.Add(spawnEntry);
-                } else if (spawnEntry.SpawnList[0].IsBoss) {
+                } else if (Data.IsBoss(spawnEntry.SpawnList[0])) {
                     if (!spawnEntry.SpawnList[0].Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
                         if (!BossEntries.TryGetValue(spawnEntry.SpawnList[0].Name, out List<SpawnEntry>? value)) {
                             value = [];
@@ -621,7 +622,7 @@ public static partial class Data {
                     + nightLevelRange / 2.0f / nightWeightSum);
             }
 
-            area.IsBoss = area.SpawnEntries[0].SpawnList[0].IsBoss;
+            area.IsBoss = Data.IsBoss(area.SpawnEntries[0].SpawnList[0]);
             area.AreaType = filename switch {
                 var x when x.StartsWith("BP_PalSpawner_", StringComparison.OrdinalIgnoreCase) => AreaType.Pal,
                 var x when x.StartsWith("BP_MonoNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
@@ -749,7 +750,7 @@ public static partial class Data {
                             for (int j = 0; j < baseList.Count; ++j) {
                                 if (!string.Equals(baseList[j].Name, newList[j].Name,
                                         StringComparison.OrdinalIgnoreCase)
-                                    || baseList[j].IsPal != newList[j].IsPal
+                                    || Data.IsPal(baseList[j]) != Data.IsPal(newList[j])
                                     || baseList[j].MinLevel != newList[j].MinLevel
                                     || baseList[j].MaxLevel != newList[j].MaxLevel
                                     || baseList[j].MinCount != newList[j].MinCount
@@ -771,5 +772,86 @@ public static partial class Data {
                 elseFunc?.Invoke(area);
             }
         }
+    }
+
+    /// <summary>
+    /// <see langword="true"/> if the character of <paramref name="spawnData"/> is a pal, <see langword="false"/> if it
+    /// is a human, as recorded in <see cref="Data.PalData"/>.
+    /// </summary>
+    public static bool IsPal(SpawnData spawnData) => Data.PalData[spawnData.Name].IsPal;
+
+    /// <summary>
+    /// Matches a character name. The <c>prefix</c> group holds a <c>RAID_</c>, <c>PREDATOR_</c>, <c>SUMMON_</c> or
+    /// <c>Quest_</c> prefix and the <c>suffix</c> group a variant suffix such as a number, <c>MAX</c>,
+    /// <c>Oilrig</c>, <c>Otomo</c> or <c>Tower</c>; <see cref="ResolvedName(SpawnData)"/> shows both.
+    /// </summary>
+    [GeneratedRegex(
+        "^(?<prefix>(RAID|PREDATOR|SUMMON|Quest(_[^_]+)?)_)?"
+            + ".+?"
+            + "(_(?<suffix>([0-9]+(_.+)?|MAX|Oilrig|Otomo|Hand_(Left|Right)"
+            + "|Head|Tower|Quest(_(Friend|Enemy))?|BossRush)(_[0-9]+)?))?$",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    private static partial Regex nameSuffixRegex();
+
+    /// <summary>
+    /// The English display name of <paramref name="spawnData"/> from <see cref="Data.PalName"/>. For a pal it adds a
+    /// flower to a <c>_Flower</c> variant, the base pal's name to a <c>POLICE_</c> variant, or else the name's prefix
+    /// and suffix in parentheses, in title case with hyphens between the words.
+    /// </summary>
+    public static string ResolvedName(SpawnData spawnData) {
+        if (Data.PalData[spawnData.Name].IsPal) {
+            if (spawnData.Name.EndsWith("_Flower")) {
+                return $"{Data.PalName[spawnData.Name]}🌺";
+            }
+
+            if (spawnData.Name.StartsWith("POLICE_", StringComparison.OrdinalIgnoreCase)) {
+                return $"{Data.PalName[spawnData.Name]} ({Data.PalName[spawnData.Name["POLICE_".Length..]]})";
+            }
+
+            Match match = nameSuffixRegex().Match(spawnData.Name);
+
+            if (match.Groups["prefix"].Value.Length != 0 || match.Groups["suffix"].Value.Length != 0) {
+                return $"{Data.PalName[spawnData.Name]} ({CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
+                (
+                    match.Groups["prefix"].Value + match.Groups["suffix"].Value
+                ).Trim('_').Replace('_', ' ').ToLower()).Replace(' ', '-')})";
+            }
+        }
+
+        return Data.PalName[spawnData.Name];
+    }
+    /// <summary>
+    /// The name of <paramref name="spawnData"/> shown in the spawn editor: <see cref="ResolvedName(SpawnData)"/> for a
+    /// pal, <see cref="SpawnData.Name"/> for a human.
+    /// </summary>
+    public static string SimpleNameOf(SpawnData spawnData)
+        => Data.IsPal(spawnData) ? Data.ResolvedName(spawnData) : spawnData.Name;
+    /// <summary>
+    /// Whether the character of <paramref name="spawnData"/> is a boss variant, as recorded in
+    /// <see cref="Data.PalData"/>.
+    /// </summary>
+    public static bool IsBoss(SpawnData spawnData) => Data.PalData[spawnData.Name].IsBoss;
+    /// <summary>
+    /// Returns the character name for <paramref name="name"/> with the boss flag <paramref name="isBoss"/>. For a pal
+    /// whose boss flag differs from <paramref name="isBoss"/> that is the boss name from <see cref="Data.BossName"/>,
+    /// or the name after the first <c>_</c>, if that character exists. In every other case it returns
+    /// <paramref name="name"/>.
+    /// </summary>
+    public static string NameForBossFlag(string name, bool isBoss) {
+        if (!Data.PalData[name].IsPal) {
+            return name;
+        }
+
+        if (isBoss != Data.PalData[name].IsBoss) {
+            if (isBoss) {
+                if (Data.BossName.TryGetValue(name, out string? bossName)) {
+                    return bossName;
+                }
+            } else if (Data.PalData.ContainsKey(name[(name.IndexOf('_') + 1)..])) {
+                return name[(name.IndexOf('_') + 1)..];
+            }
+        }
+
+        return name;
     }
 }
