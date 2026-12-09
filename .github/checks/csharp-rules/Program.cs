@@ -3,10 +3,11 @@ using Microsoft.CodeAnalysis.CSharp;
 using Items = System.Collections.Generic.IEnumerable<(string Location, bool Ok)>;
 
 // Usage: CSharpRules <rule> <file list> [projects folder], where the rule is blank-lines, doc-comments, logic-ui,
-// method-length, nesting, static-state, one-type-per-file or single-letter-names.
+// method-length, nesting, static-state, catch-types, type-cycles, one-type-per-file or single-letter-names.
 // Checks every .cs file named in the list, one path per line, with the rule named by the first argument. A syntax
-// rule parses the files with DEBUG defined, as the Debug build compiles them. A compilation rule (logic-ui) needs the
-// projects folder that csharp_projects.sh wrote, and judges the files in the compilations of those projects. Prints
+// rule parses the files with DEBUG defined, as the Debug build compiles them. A compilation rule (logic-ui,
+// catch-types, type-cycles) needs the projects folder that csharp_projects.sh wrote, and judges the files in the
+// compilations of those projects. Prints
 // each failure as "file(line): ..." and exits 1 when there is one, when a file has a syntax or compile error or when
 // nothing was checked. Exits 2 on an unknown rule or a missing argument.
 Dictionary<string, (string What, string Problem, Func<SyntaxTree, Items>? Syntax, Func<Projects, Items>? Compiled)>
@@ -21,6 +22,9 @@ Dictionary<string, (string What, string Problem, Func<SyntaxTree, Items>? Syntax
         ["nesting"] = ("statements", "deeper than three levels", Nesting.Check, null),
         ["static-state"] = ("static and constant fields and static properties", "that can be assigned",
             StaticState.Check, null),
+        ["catch-types"] = ("catch clauses", "without a type, of type System.Exception or with an empty block",
+            null, CatchTypes.Check),
+        ["type-cycles"] = ("types", "in a cycle of references", null, TypeCycles.Check),
         ["one-type-per-file"] = ("files", "with more than one top-level type", OneTypePerFile.Check, null),
         ["single-letter-names"] = ("declared names", "of a single letter outside the exemptions",
             SingleLetterNames.Check, null),
