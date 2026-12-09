@@ -17,6 +17,36 @@ using Microsoft.CodeAnalysis.Text;
 internal sealed class Projects(
     IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles, IReadOnlyList<string> problems) {
     /// <summary>
+    /// The property that holds the path of a project's output assembly.
+    /// </summary>
+    private const string TargetPathProperty = "TargetPath";
+
+    /// <summary>
+    /// The item type of the C# files a project compiles.
+    /// </summary>
+    private const string CompileItem = "Compile";
+
+    /// <summary>
+    /// The item type of the assemblies a project references, with reference assemblies where they exist.
+    /// </summary>
+    private const string ReferenceItem = "ReferencePathWithRefAssemblies";
+
+    /// <summary>
+    /// The item type of the files a project hands to its source generators.
+    /// </summary>
+    private const string AdditionalFilesItem = "AdditionalFiles";
+
+    /// <summary>
+    /// The metadata of an item that holds its full path.
+    /// </summary>
+    private const string FullPathMetadata = "FullPath";
+
+    /// <summary>
+    /// The metadata of an AdditionalFiles item that names the item group it came from.
+    /// </summary>
+    private const string SourceItemGroupMetadata = "SourceItemGroup";
+
+    /// <summary>
     /// The errors of the compilations and of the source generators, the tracked C# files that are not in exactly one
     /// project, the project files without a Compile item and the references that are missing. Any of them makes the
     /// compilations unfit to judge the files.
@@ -35,13 +65,11 @@ internal sealed class Projects(
         foreach (JsonElement project in InReferenceOrder(ReadProjectFiles(folder, problems))) {
             CSharpCompilation compilation =
                 RunGenerators(project, Compile(project, tracked, byTarget, problems), problems);
-            byTarget[Property(project, "TargetPath")] = compilation;
+            byTarget[Property(project, TargetPathProperty)] = compilation;
             compilations.Add(compilation);
         }
 
-        problems.AddRange(compilations.SelectMany(compilation => compilation.GetDiagnostics())
-            .Where(item => item.Severity == DiagnosticSeverity.Error)
-            .Select(item => item.ToString()));
+        problems.AddRange(Errors(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
         problems.AddRange(NotInOneProject(files, compilations));
         return new(compilations, files.ToHashSet(), problems);
     }
@@ -67,12 +95,11 @@ internal sealed class Projects(
             problems.Add($"{folder}: no project file of csharp_projects.sh");
         }
 
-        List<(string Path, JsonElement Project)> read = paths
-            .Select(path => (path, JsonDocument.Parse(File.ReadAllText(path)).RootElement))
-            .ToList();
-        problems.AddRange(read.Where(file => !Items(file.Project, "Compile").Any())
-            .Select(file => $"{file.Path}: no Compile item"));
-        return read.Where(file => Items(file.Project, "Compile").Any()).Select(file => file.Project).ToList();
+        ILookup<bool, (string Path, JsonElement Project)> byCompile = paths
+            .Select(path => (Path: path, Project: JsonDocument.Parse(File.ReadAllText(path)).RootElement))
+            .ToLookup(file => Items(file.Project, CompileItem).Any());
+        problems.AddRange(byCompile[false].Select(file => $"{file.Path}: no {CompileItem} item"));
+        return byCompile[true].Select(file => file.Project).ToList();
     }
 
     /// <summary>
@@ -83,9 +110,9 @@ internal sealed class Projects(
         List<JsonElement> ordered = [];
 
         while (pending.Count > 0) {
-            HashSet<string> waiting = pending.Select(project => Property(project, "TargetPath")).ToHashSet();
-            int next = pending.FindIndex(project => !Items(project, "ReferencePathWithRefAssemblies")
-                .Any(reference => reference != Property(project, "TargetPath") && waiting.Contains(reference)));
+            HashSet<string> waiting = pending.Select(project => Property(project, TargetPathProperty)).ToHashSet();
+            int next = pending.FindIndex(project => !Items(project, ReferenceItem)
+                .Any(reference => reference != Property(project, TargetPathProperty) && waiting.Contains(reference)));
             ordered.Add(pending[next]);
             pending.RemoveAt(next);
         }
@@ -100,12 +127,12 @@ internal sealed class Projects(
     private static CSharpCompilation Compile(JsonElement project, IReadOnlyDictionary<string, string> tracked,
         IReadOnlyDictionary<string, CSharpCompilation> byTarget, List<string> problems) {
         CSharpParseOptions options = ParseOptions(project);
-        List<SyntaxTree> trees = Items(project, "Compile")
+        List<SyntaxTree> trees = Items(project, CompileItem)
             .Select(path => CSharpSyntaxTree.ParseText(
                 SourceText.From(File.ReadAllText(path)), options, tracked.GetValueOrDefault(path, path)))
             .ToList();
-        List<string> references = Items(project, "ReferencePathWithRefAssemblies").ToList();
-        string name = Path.GetFileNameWithoutExtension(Property(project, "TargetPath"));
+        List<string> references = Items(project, ReferenceItem).ToList();
+        string name = Path.GetFileNameWithoutExtension(Property(project, TargetPathProperty));
         problems.AddRange(references.Where(path => !byTarget.ContainsKey(path) && !File.Exists(path))
             .Select(path => $"{name}: the reference {path} is missing"));
         IEnumerable<MetadataReference> metadata = references
@@ -143,18 +170,24 @@ internal sealed class Projects(
         List<ISourceGenerator> generators = Items(project, "Analyzer")
             .SelectMany(path => new AnalyzerFileReference(path, loader).GetGenerators(LanguageNames.CSharp))
             .ToList();
-        Dictionary<string, string> itemGroups = ItemElements(project, "AdditionalFiles")
-            .ToDictionary(item => item.GetProperty("FullPath").GetString()!,
-                item => item.TryGetProperty("SourceItemGroup", out JsonElement group) ? group.GetString()! : "");
+        Dictionary<string, string> itemGroups = ItemElements(project, AdditionalFilesItem)
+            .ToDictionary(ItemPath,
+                item => item.TryGetProperty(SourceItemGroupMetadata, out JsonElement group) ? group.GetString()! : "");
         string configPath = Property(project, "GeneratedMSBuildEditorConfigFile");
         OptionsProvider provider = new(File.Exists(configPath) ? File.ReadAllText(configPath) : "", itemGroups);
         IEnumerable<AdditionalText> additionalFiles = itemGroups.Keys.Select(path => new AdditionalFile(path));
         CSharpGeneratorDriver.Create(generators, additionalFiles, ParseOptions(project), provider)
             .RunGeneratorsAndUpdateCompilation(compilation, out Compilation updated, out var diagnostics);
-        problems.AddRange(diagnostics.Where(item => item.Severity == DiagnosticSeverity.Error)
-            .Select(item => item.ToString()));
+        problems.AddRange(Errors(diagnostics));
         return (CSharpCompilation)updated;
     }
+
+    /// <summary>
+    /// The text of each diagnostic that is an error.
+    /// </summary>
+    private static IEnumerable<string> Errors(IEnumerable<Diagnostic> diagnostics) => diagnostics
+        .Where(item => item.Severity == DiagnosticSeverity.Error)
+        .Select(item => item.ToString());
 
     /// <summary>
     /// A line for each file of the list that is in no project or in more than one.
@@ -177,7 +210,12 @@ internal sealed class Projects(
     /// The full paths of the project's items of one type.
     /// </summary>
     private static IEnumerable<string> Items(JsonElement project, string type) =>
-        ItemElements(project, type).Select(item => item.GetProperty("FullPath").GetString()!);
+        ItemElements(project, type).Select(ItemPath);
+
+    /// <summary>
+    /// The full path of an item.
+    /// </summary>
+    private static string ItemPath(JsonElement item) => item.GetProperty(FullPathMetadata).GetString()!;
 
     /// <summary>
     /// The project's items of one type with their metadata, none when the JSON file lists none.
@@ -232,7 +270,7 @@ internal sealed class Projects(
         /// <inheritdoc/>
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Options(
             itemGroups.TryGetValue(textFile.Path, out string? group) && group.Length > 0
-                ? new() { ["build_metadata.AdditionalFiles.SourceItemGroup"] = group }
+                ? new() { [$"build_metadata.{AdditionalFilesItem}.{SourceItemGroupMetadata}"] = group }
                 : []);
 
         /// <summary>

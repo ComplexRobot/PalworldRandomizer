@@ -12,6 +12,21 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// </summary>
 internal static class SingleLetterNames {
     /// <summary>
+    /// The kind of a declared type or delegate.
+    /// </summary>
+    private const string DeclaredType = "type";
+
+    /// <summary>
+    /// The kind of a variable that a query clause declares.
+    /// </summary>
+    private const string RangeVariable = "range variable";
+
+    /// <summary>
+    /// The kind of a named element of a tuple type or a tuple literal.
+    /// </summary>
+    private const string TupleElement = "tuple element";
+
+    /// <summary>
     /// Yields each declared name of the tree, with its file, line, kind and text, and whether it is longer than one
     /// character, is _ or is exempt.
     /// </summary>
@@ -19,8 +34,7 @@ internal static class SingleLetterNames {
         .Select(Declared)
         .Where(declared => declared.Name.ValueText.Length > 0)
         .Select(declared => (
-            $"{tree.FilePath}({tree.GetLineSpan(declared.Name.Span).StartLinePosition.Line + 1}): "
-                + $"{declared.Kind} {declared.Name.ValueText}",
+            $"{Lines.Location(tree, declared.Name.Span)}: {declared.Kind} {declared.Name.ValueText}",
             declared.Exempt || declared.Name.ValueText.Length != 1 || declared.Name.ValueText == "_"));
 
     /// <summary>
@@ -28,8 +42,8 @@ internal static class SingleLetterNames {
     /// empty name.
     /// </summary>
     private static (SyntaxToken Name, string Kind, bool Exempt) Declared(SyntaxNode node) => node switch {
-        BaseTypeDeclarationSyntax item => (item.Identifier, "type", false),
-        DelegateDeclarationSyntax item => (item.Identifier, "type", false),
+        BaseTypeDeclarationSyntax item => (item.Identifier, DeclaredType, false),
+        DelegateDeclarationSyntax item => (item.Identifier, DeclaredType, false),
         MethodDeclarationSyntax item => (item.Identifier, "method", false),
         LocalFunctionStatementSyntax item => (item.Identifier, "local function", false),
         PropertyDeclarationSyntax item => (item.Identifier, "property", false),
@@ -44,17 +58,17 @@ internal static class SingleLetterNames {
         ForEachStatementSyntax item => (item.Identifier, "foreach variable", false),
         CatchDeclarationSyntax item => (item.Identifier, "catch variable", false),
         LabeledStatementSyntax item => (item.Identifier, "label", false),
-        FromClauseSyntax item => (item.Identifier, "range variable", false),
-        LetClauseSyntax item => (item.Identifier, "range variable", false),
-        JoinClauseSyntax item => (item.Identifier, "range variable", false),
-        JoinIntoClauseSyntax item => (item.Identifier, "range variable", false),
-        QueryContinuationSyntax item => (item.Identifier, "range variable", false),
-        TupleElementSyntax item => (item.Identifier, "tuple element", false),
+        FromClauseSyntax item => (item.Identifier, RangeVariable, false),
+        LetClauseSyntax item => (item.Identifier, RangeVariable, false),
+        JoinClauseSyntax item => (item.Identifier, RangeVariable, false),
+        JoinIntoClauseSyntax item => (item.Identifier, RangeVariable, false),
+        QueryContinuationSyntax item => (item.Identifier, RangeVariable, false),
+        TupleElementSyntax item => (item.Identifier, TupleElement, false),
         UsingDirectiveSyntax { Alias: not null } item => (item.Alias.Name.Identifier, "alias", false),
         AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null } item =>
             (item.NameEquals.Name.Identifier, "anonymous type member", false),
         ArgumentSyntax { NameColon: not null, Parent: TupleExpressionSyntax } item =>
-            (item.NameColon.Name.Identifier, "tuple element", false),
+            (item.NameColon.Name.Identifier, TupleElement, false),
         IdentifierNameSyntax item when item.Ancestors().SkipWhile(parent => parent is NameSyntax).FirstOrDefault()
             is BaseNamespaceDeclarationSyntax => (item.Identifier, "namespace", false),
         _ => (default, "", true),

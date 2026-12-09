@@ -34,8 +34,7 @@ internal static class StaticState {
     /// A static property with the file and line of its name and its name, and whether it has no set or init accessor.
     /// </summary>
     private static (string Location, bool Ok) Property(SyntaxTree tree, PropertyDeclarationSyntax property) => (
-        $"{tree.FilePath}({tree.GetLineSpan(property.Identifier.Span).StartLinePosition.Line + 1}): "
-            + $"static property {property.Identifier.Text}",
+        $"{Lines.Location(tree, property.Identifier.Span)}: static property {property.Identifier.Text}",
         property.AccessorList == null || !property.AccessorList.Accessors.Any(accessor =>
             accessor.IsKind(SyntaxKind.SetAccessorDeclaration) || accessor.IsKind(SyntaxKind.InitAccessorDeclaration)));
 }
