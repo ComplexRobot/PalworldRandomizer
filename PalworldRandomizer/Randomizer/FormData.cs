@@ -27,10 +27,7 @@ public class FormData {
     public bool RandomizeFieldBosses { get; set; }
     /// <summary>Value of the hidden Predators check box. The randomizer does not read it.</summary>
     public bool RandomizePredators { get; set; }
-    /// <summary>
-    /// Predator spawn rate in percent, from a hidden box. The randomizer clamps it to 0 to 100 but does not use the
-    /// result.
-    /// </summary>
+    /// <summary>Predator spawn rate in percent, from a hidden box. The randomizer does not read it.</summary>
     public int PredatorChance { get; set; }
     /// <summary>Randomizes the Pals in cages (Cages).</summary>
     public bool RandomizeCages { get; set; }

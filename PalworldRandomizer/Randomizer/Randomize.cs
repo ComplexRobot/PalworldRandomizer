@@ -132,6 +132,205 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// The number of boss species of rarity 8 or more that random groups received, for the 8-up sanity check.
     /// </summary>
     private int _bosses8UpAdded;
+    /// <summary>
+    /// The smallest size of a random group in a non-boss area: the form's group minimum, at least 1.
+    /// </summary>
+    private int _minGroup;
+    /// <summary>
+    /// The largest size of a random group in a non-boss area: the form's group maximum, at least
+    /// <see cref="_minGroup"/>.
+    /// </summary>
+    private int _maxGroup;
+    /// <summary>
+    /// The smallest size of a random group in a boss area: the form's boss group minimum, at least 1.
+    /// </summary>
+    private int _minGroupBoss;
+    /// <summary>
+    /// The largest size of a random group in a boss area: the form's boss group maximum, at least
+    /// <see cref="_minGroupBoss"/>.
+    /// </summary>
+    private int _maxGroupBoss;
+    /// <summary>
+    /// The number of groups each randomized area gets with a custom groups count: the form's spawn list size, at
+    /// least 1.
+    /// </summary>
+    private int _spawnListSize;
+    /// <summary>
+    /// The share of an area's spawn weight that the randomized groups get when the vanilla groups are added to the
+    /// area: the form's percentage clamped to 1 to 99, as a fraction.
+    /// </summary>
+    private double _vanillaPlusChance;
+    /// <summary>
+    /// The level multiplier for non-boss spawns in overworld areas: the form's percentage as a fraction, at least 0.
+    /// </summary>
+    private float _fieldLevel;
+    /// <summary>
+    /// The level multiplier for non-boss spawns in dungeon areas: the form's percentage as a fraction, at least 0.
+    /// </summary>
+    private float _dungeonLevel;
+    /// <summary>
+    /// The level multiplier for bosses in overworld areas: the form's percentage as a fraction, at least 0.
+    /// </summary>
+    private float _fieldBossLevel;
+    /// <summary>
+    /// The level multiplier for bosses in dungeon areas: the form's percentage as a fraction, at least 0.
+    /// </summary>
+    private float _dungeonBossLevel;
+    /// <summary>
+    /// The level multiplier for spawns whose name starts with <c>PREDATOR_</c>: the form's percentage as a fraction,
+    /// at least 0.
+    /// </summary>
+    private float _predatorLevel;
+    /// <summary>
+    /// The level multiplier for caged spawns: the form's percentage as a fraction, at least 0.
+    /// </summary>
+    private float _cageLevel;
+    /// <summary>
+    /// The highest level a spawn gets: the form's level cap, at least 1, when the cap is on, and 80 otherwise.
+    /// </summary>
+    private int _levelCap;
+    /// <summary>
+    /// The lowest level with the random level scale mode: the form's value clamped to 1 to
+    /// <see cref="_levelCap"/>.
+    /// </summary>
+    private int _randomLevelMin;
+    /// <summary>
+    /// The highest level with the random level scale mode: the form's value clamped to
+    /// <see cref="_randomLevelMin"/> to <see cref="_levelCap"/>.
+    /// </summary>
+    private int _randomLevelMax;
+    /// <summary>
+    /// The minimum level of Pals of rarity 6 or 7 when rare Pals get a minimum level: the form's value clamped to 1
+    /// to <see cref="_levelCap"/>.
+    /// </summary>
+    private int _rarity67MinLevel;
+    /// <summary>
+    /// The minimum level of Pals of rarity 8 or more when rare Pals get a minimum level: the form's value clamped to
+    /// 1 to <see cref="_levelCap"/>.
+    /// </summary>
+    private int _rarity8UpMinLevel;
+    /// <summary>
+    /// The share of the spawn weight of an overworld area that the added boss groups get: the form's percentage
+    /// clamped to 1 to 100, as a fraction.
+    /// </summary>
+    private double _bossesEverywhereChance;
+    /// <summary>
+    /// The share of the spawn weight of a dungeon area that the added boss groups get: the form's percentage
+    /// clamped to 1 to 100, as a fraction.
+    /// </summary>
+    private double _bossesEverywhereDungeonsChance;
+    /// <summary>
+    /// The share of the spawn weight of an egg that the added boss groups get: the form's percentage clamped to 1 to
+    /// 100, as a fraction.
+    /// </summary>
+    private double _bossEggsChance;
+    /// <summary>
+    /// The lowest random group weight with random weights: the form's value, at least 1.
+    /// </summary>
+    private int _weightUniformMin;
+    /// <summary>
+    /// The highest random group weight with random weights: the form's value, at least
+    /// <see cref="_weightUniformMin"/>.
+    /// </summary>
+    private int _weightUniformMax;
+    /// <summary>
+    /// The rarity given to humans that are not bosses: the form's value clamped to 1 to 20.
+    /// </summary>
+    private int _humanRarity;
+    /// <summary>
+    /// The rarity given to human bosses: the form's value clamped to 1 to 20.
+    /// </summary>
+    private int _humanBossRarity;
+    /// <summary>
+    /// The highest rarity of the first member of a group that cages allow: the form's value clamped to 1 to 20.
+    /// </summary>
+    private int _maxCageRarity;
+    /// <summary>
+    /// The weight multiplier for humans whose AI response is not <c>Kill_All</c>: the form's percentage as a
+    /// fraction, at least 0.
+    /// </summary>
+    private float _humanWeight;
+    /// <summary>
+    /// The weight multiplier for humans whose AI response is <c>Kill_All</c>: the form's percentage as a fraction,
+    /// at least 0.
+    /// </summary>
+    private float _humanWeightAggro;
+    /// <summary>
+    /// The weight multiplier for night-only groups: the form's value, at least 0.
+    /// </summary>
+    private double _weightNightOnly;
+    /// <summary>
+    /// The lowest count of each member of a new group before the count multiplier: the form's value, at least 0.
+    /// </summary>
+    private int _baseCountMin;
+    /// <summary>
+    /// The highest count of each member of a new group before the count multiplier: the form's value, at least 1
+    /// and at least <see cref="_baseCountMin"/>.
+    /// </summary>
+    private int _baseCountMax;
+    /// <summary>
+    /// The count multiplier for non-boss spawns in overworld areas: the form's percentage as a fraction, at least 0.
+    /// </summary>
+    private float _fieldCount;
+    /// <summary>
+    /// The count multiplier for non-boss spawns in dungeon areas: the form's percentage as a fraction, at least 0.
+    /// </summary>
+    private float _dungeonCount;
+    /// <summary>
+    /// The count multiplier for bosses in overworld areas: the form's percentage as a fraction, at least 0.
+    /// </summary>
+    private float _fieldBossCount;
+    /// <summary>
+    /// The count multiplier for bosses in dungeon areas: the form's percentage as a fraction, at least 0.
+    /// </summary>
+    private float _dungeonBossCount;
+    /// <summary>
+    /// The count multiplier for spawns whose name starts with <c>PREDATOR_</c>: the form's percentage as a fraction,
+    /// at least 0.
+    /// </summary>
+    private float _predatorCount;
+    /// <summary>
+    /// The lowest count of a non-boss member after the count multiplier, for every member but the first: the form's
+    /// value, at least 0.
+    /// </summary>
+    private int _countClampMin;
+    /// <summary>
+    /// The highest count of a non-boss member after the count multiplier, for every member but the first: the
+    /// form's value, at least 1 and at least <see cref="_countClampMin"/>.
+    /// </summary>
+    private int _countClampMax;
+    /// <summary>
+    /// The lowest count of the first member of a group when it is not a boss: the form's value, at least 0.
+    /// </summary>
+    private int _countClampFirstMin;
+    /// <summary>
+    /// The highest count of the first member of a group when it is not a boss: the form's value, at least 1 and at
+    /// least <see cref="_countClampFirstMin"/>.
+    /// </summary>
+    private int _countClampFirstMax;
+    /// <summary>
+    /// The lowest count of a boss member after the count multiplier, for every member but the first: the form's
+    /// value, at least 0.
+    /// </summary>
+    private int _countClampBossMin;
+    /// <summary>
+    /// The highest count of a boss member after the count multiplier, for every member but the first: the form's
+    /// value, at least 1 and at least <see cref="_countClampBossMin"/>.
+    /// </summary>
+    private int _countClampBossMax;
+    /// <summary>
+    /// The lowest count of the first member of a group when it is a boss: the form's value, at least 0.
+    /// </summary>
+    private int _countClampFirstBossMin;
+    /// <summary>
+    /// The highest count of the first member of a group when it is a boss: the form's value, at least 1 and at least
+    /// <see cref="_countClampFirstBossMin"/>.
+    /// </summary>
+    private int _countClampFirstBossMax;
+    /// <summary>
+    /// The respawn time in minutes that eggs get: the form's egg respawn time.
+    /// </summary>
+    private float _eggRespawnTime;
 
     /// <summary>
     /// Refills <see cref="basicSpawns"/>, <see cref="bossSpawns"/> and <see cref="humanSpawns"/> with the spawn groups
@@ -471,6 +670,57 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     private static partial Regex questNameRegex();
 
     /// <summary>
+    /// Sets the option fields from the values of <c>formData</c>, each limited to its allowed range. A field whose
+    /// range depends on another field is set after that field.
+    /// </summary>
+    private void ReadOptions() {
+        _minGroup = Math.Max(1, formData.GroupMin);
+        _maxGroup = Math.Max(_minGroup, formData.GroupMax);
+        _minGroupBoss = Math.Max(1, formData.GroupMinBoss);
+        _maxGroupBoss = Math.Max(_minGroupBoss, formData.GroupMaxBoss);
+        _spawnListSize = Math.Max(1, formData.SpawnListSize);
+        _vanillaPlusChance = Math.Clamp(formData.VanillaPlusChance, 1, 99) / 100.0;
+        _fieldLevel = Math.Max(0, formData.FieldLevel) / 100.0f;
+        _dungeonLevel = Math.Max(0, formData.DungeonLevel) / 100.0f;
+        _fieldBossLevel = Math.Max(0, formData.FieldBossLevel) / 100.0f;
+        _dungeonBossLevel = Math.Max(0, formData.DungeonBossLevel) / 100.0f;
+        _predatorLevel = Math.Max(0, formData.PredatorLevel) / 100.0f;
+        _cageLevel = Math.Max(0, formData.CageLevel) / 100.0f;
+        _levelCap = formData.EnableLevelCap ? Math.Max(1, formData.LevelCap) : 80;
+        _randomLevelMin = Math.Clamp(formData.RandomLevelMin, 1, _levelCap);
+        _randomLevelMax = Math.Clamp(formData.RandomLevelMax, _randomLevelMin, _levelCap);
+        _rarity67MinLevel = Math.Clamp(formData.Rarity67MinLevel, 1, _levelCap);
+        _rarity8UpMinLevel = Math.Clamp(formData.Rarity8UpMinLevel, 1, _levelCap);
+        _bossesEverywhereChance = Math.Clamp(formData.BossesEverywhereChance, 1, 100) / 100.0;
+        _bossesEverywhereDungeonsChance = Math.Clamp(formData.BossesEverywhereDungeonsChance, 1, 100) / 100.0;
+        _bossEggsChance = Math.Clamp(formData.BossEggsChance, 1, 100) / 100.0;
+        _weightUniformMin = Math.Max(1, formData.WeightUniformMin);
+        _weightUniformMax = Math.Max(_weightUniformMin, formData.WeightUniformMax);
+        _humanRarity = Math.Clamp(formData.HumanRarity, 1, 20);
+        _humanBossRarity = Math.Clamp(formData.HumanBossRarity, 1, 20);
+        _maxCageRarity = Math.Clamp(formData.MaxCageRarity, 1, 20);
+        _humanWeight = Math.Max(0, formData.HumanWeight) / 100.0f;
+        _humanWeightAggro = Math.Max(0, formData.HumanWeightAggro) / 100.0f;
+        _weightNightOnly = Math.Max(0, Convert.ToDouble(formData.WeightNightOnly));
+        _baseCountMin = Math.Max(0, formData.BaseCountMin);
+        _baseCountMax = Math.Max(Math.Max(1, _baseCountMin), formData.BaseCountMax);
+        _fieldCount = Math.Max(0, formData.FieldCount) / 100.0f;
+        _dungeonCount = Math.Max(0, formData.DungeonCount) / 100.0f;
+        _fieldBossCount = Math.Max(0, formData.FieldBossCount) / 100.0f;
+        _dungeonBossCount = Math.Max(0, formData.DungeonBossCount) / 100.0f;
+        _predatorCount = Math.Max(0, formData.PredatorCount) / 100.0f;
+        _countClampMin = Math.Max(0, formData.CountClampMin);
+        _countClampMax = Math.Max(Math.Max(1, _countClampMin), formData.CountClampMax);
+        _countClampFirstMin = Math.Max(0, formData.CountClampFirstMin);
+        _countClampFirstMax = Math.Max(Math.Max(1, _countClampFirstMin), formData.CountClampFirstMax);
+        _countClampBossMin = Math.Max(0, formData.CountClampBossMin);
+        _countClampBossMax = Math.Max(Math.Max(1, _countClampBossMin), formData.CountClampBossMax);
+        _countClampFirstBossMin = Math.Max(0, formData.CountClampFirstBossMin);
+        _countClampFirstBossMax = Math.Max(Math.Max(1, _countClampFirstBossMin), formData.CountClampFirstBossMax);
+        _eggRespawnTime = formData.EggRespawnTime();
+    }
+
+    /// <summary>
     /// Randomizes the spawn areas the form selects using the lists from <see cref="GenerateSpawnLists"/> and the
     /// form's seed, and applies the level, count and weight options. Marks changed areas as modified and returns the
     /// sorted area list. Also writes the output log when <c>outputLog</c> is set and, if
@@ -480,51 +730,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// <see cref="AreaData.AreaSortFunc"/>.</returns>
     private List<AreaData> RandomizeAndSaveAssets() {
         _outputLogBuilder = outputLog ? new($"Random Seed: {formData.RandomSeed}\n\n") : null!;
-        double predatorChance = Math.Clamp(formData.PredatorChance, 0, 100) / 100.0;
-        int minGroup = Math.Max(1, formData.GroupMin);
-        int maxGroup = Math.Max(minGroup, formData.GroupMax);
-        int minGroupBoss = Math.Max(1, formData.GroupMinBoss);
-        int maxGroupBoss = Math.Max(minGroupBoss, formData.GroupMaxBoss);
-        int spawnListSize = Math.Max(1, formData.SpawnListSize);
-        double vanillaPlusChance = Math.Clamp(formData.VanillaPlusChance, 1, 99) / 100.0;
-        float fieldLevel = Math.Max(0, formData.FieldLevel) / 100.0f;
-        float dungeonLevel = Math.Max(0, formData.DungeonLevel) / 100.0f;
-        float fieldBossLevel = Math.Max(0, formData.FieldBossLevel) / 100.0f;
-        float dungeonBossLevel = Math.Max(0, formData.DungeonBossLevel) / 100.0f;
-        float predatorLevel = Math.Max(0, formData.PredatorLevel) / 100.0f;
-        float cageLevel = Math.Max(0, formData.CageLevel) / 100.0f;
-        int levelCap = formData.EnableLevelCap ? Math.Max(1, formData.LevelCap) : 80;
-        int randomLevelMin = Math.Clamp(formData.RandomLevelMin, 1, levelCap);
-        int randomLevelMax = Math.Clamp(formData.RandomLevelMax, randomLevelMin, levelCap);
-        int rarity67MinLevel = Math.Clamp(formData.Rarity67MinLevel, 1, levelCap);
-        int rarity8UpMinLevel = Math.Clamp(formData.Rarity8UpMinLevel, 1, levelCap);
-        double bossesEverywhereChance = Math.Clamp(formData.BossesEverywhereChance, 1, 100) / 100.0;
-        double bossesEverywhereDungeonsChance = Math.Clamp(formData.BossesEverywhereDungeonsChance, 1, 100) / 100.0;
-        double bossEggsChance = Math.Clamp(formData.BossEggsChance, 1, 100) / 100.0;
-        int weightUniformMin = Math.Max(1, formData.WeightUniformMin);
-        int weightUniformMax = Math.Max(weightUniformMin, formData.WeightUniformMax);
-        int humanRarity = Math.Clamp(formData.HumanRarity, 1, 20);
-        int humanBossRarity = Math.Clamp(formData.HumanBossRarity, 1, 20);
-        int maxCageRarity = Math.Clamp(formData.MaxCageRarity, 1, 20);
-        float humanWeight = Math.Max(0, formData.HumanWeight) / 100.0f;
-        float humanWeightAggro = Math.Max(0, formData.HumanWeightAggro) / 100.0f;
-        double weightNightOnly = Math.Max(0, Convert.ToDouble(formData.WeightNightOnly));
-        int baseCountMin = Math.Max(0, formData.BaseCountMin);
-        int baseCountMax = Math.Max(Math.Max(1, baseCountMin), formData.BaseCountMax);
-        float fieldCount = Math.Max(0, formData.FieldCount) / 100.0f;
-        float dungeonCount = Math.Max(0, formData.DungeonCount) / 100.0f;
-        float fieldBossCount = Math.Max(0, formData.FieldBossCount) / 100.0f;
-        float dungeonBossCount = Math.Max(0, formData.DungeonBossCount) / 100.0f;
-        float predatorCount = Math.Max(0, formData.PredatorCount) / 100.0f;
-        int countClampMin = Math.Max(0, formData.CountClampMin);
-        int countClampMax = Math.Max(Math.Max(1, countClampMin), formData.CountClampMax);
-        int countClampFirstMin = Math.Max(0, formData.CountClampFirstMin);
-        int countClampFirstMax = Math.Max(Math.Max(1, countClampFirstMin), formData.CountClampFirstMax);
-        int countClampBossMin = Math.Max(0, formData.CountClampBossMin);
-        int countClampBossMax = Math.Max(Math.Max(1, countClampBossMin), formData.CountClampBossMax);
-        int countClampFirstBossMin = Math.Max(0, formData.CountClampFirstBossMin);
-        int countClampFirstBossMax = Math.Max(Math.Max(1, countClampFirstBossMin), formData.CountClampFirstBossMax);
-        float eggRespawnTime = formData.EggRespawnTime();
+        ReadOptions();
         _totalSpeciesCount = 0;
 
         _swapMap = [];
@@ -703,11 +909,11 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             && (!formData.VanillaRestrict || area.IsEgg || area.IsCage || !area.IsOnlyHumans);
 
         double BossesEverywhereChance(AreaData area) => area.IsEgg
-            ? bossEggsChance
-            : (area.IsInDungeon ? bossesEverywhereDungeonsChance : bossesEverywhereChance);
+            ? _bossEggsChance
+            : (area.IsInDungeon ? _bossesEverywhereDungeonsChance : _bossesEverywhereChance);
         int Rarity(SpawnData spawnData) {
             if (!Data.PalData[spawnData.Name].IsPal) {
-                return Data.IsBoss(spawnData) ? humanBossRarity : humanRarity;
+                return Data.IsBoss(spawnData) ? _humanBossRarity : _humanRarity;
             }
 
             if (!Data.IsBoss(spawnData) || !spawnData.Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
@@ -739,18 +945,18 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             }
 
             if (isCage) {
-                return cageLevel;
+                return _cageLevel;
             }
 
             if (spawnData.Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
-                return predatorLevel;
+                return _predatorLevel;
             }
 
             if (isDungeon) {
-                return Data.IsBoss(spawnData) ? dungeonBossLevel : dungeonLevel;
+                return Data.IsBoss(spawnData) ? _dungeonBossLevel : _dungeonLevel;
             }
 
-            return Data.IsBoss(spawnData) ? fieldBossLevel : fieldLevel;
+            return Data.IsBoss(spawnData) ? _fieldBossLevel : _fieldLevel;
         }
 
         float CountMultiplierEx(SpawnData spawnData, bool isDungeon, bool isCage) {
@@ -759,14 +965,14 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             }
 
             if (spawnData.Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
-                return predatorCount;
+                return _predatorCount;
             }
 
             if (isDungeon) {
-                return Data.IsBoss(spawnData) ? dungeonBossCount : dungeonCount;
+                return Data.IsBoss(spawnData) ? _dungeonBossCount : _dungeonCount;
             }
 
-            return Data.IsBoss(spawnData) ? fieldBossCount : fieldCount;
+            return Data.IsBoss(spawnData) ? _fieldBossCount : _fieldCount;
         }
 
         void GenerateLevels(SpawnEntry spawnEntry, AreaData area, Func<SpawnData, float> LevelMultiplier) {
@@ -809,39 +1015,39 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                 if ((rarity == 6 || rarity == 7)
                     && !spawnData.Name.EndsWith("NightFox", StringComparison.OrdinalIgnoreCase)) {
-                    forcedMinimum = rarity67MinLevel;
+                    forcedMinimum = _rarity67MinLevel;
                 } else if (rarity >= 8
                     && !spawnData.Name.EndsWith("PlantSlime_Flower", StringComparison.OrdinalIgnoreCase)) {
-                    forcedMinimum = rarity8UpMinLevel;
+                    forcedMinimum = _rarity8UpMinLevel;
                 }
             }
 
             if (formData.LevelScaleMode == LevelScaleMode.Random) {
-                spawnData.MinLevel = Math.Max(randomLevelMin, forcedMinimum);
-                spawnData.MaxLevel = Math.Clamp(randomLevelMax, spawnData.MinLevel, levelCap);
+                spawnData.MinLevel = Math.Max(_randomLevelMin, forcedMinimum);
+                spawnData.MaxLevel = Math.Clamp(_randomLevelMax, spawnData.MinLevel, _levelCap);
             } else {
-                int minLevel = Math.Clamp(Convert.ToInt32(average - range / 2.0f), 1, levelCap);
-                int maxLevel = Math.Clamp(Convert.ToInt32(average + range / 2.0f), minLevel, levelCap);
+                int minLevel = Math.Clamp(Convert.ToInt32(average - range / 2.0f), 1, _levelCap);
+                int maxLevel = Math.Clamp(Convert.ToInt32(average + range / 2.0f), minLevel, _levelCap);
 
                 if (formData.LevelScaleMode == LevelScaleMode.MaxLevel) {
                     spawnData.MinLevel = Math.Max(minLevel, forcedMinimum);
                     spawnData.MaxLevel =
-                        Math.Clamp(Convert.ToInt32(maxLevel * multiplier), spawnData.MinLevel, levelCap);
+                        Math.Clamp(Convert.ToInt32(maxLevel * multiplier), spawnData.MinLevel, _levelCap);
                 } else if (formData.LevelScaleMode == LevelScaleMode.MinLevel) {
                     spawnData.MaxLevel = Math.Max(maxLevel, forcedMinimum);
                     spawnData.MinLevel =
                         Math.Clamp(Convert.ToInt32(minLevel * multiplier), forcedMinimum, spawnData.MaxLevel);
                 } else if (formData.LevelScaleMode == LevelScaleMode.BothLevels) {
-                    spawnData.MinLevel = Math.Clamp(Convert.ToInt32(minLevel * multiplier), forcedMinimum, levelCap);
+                    spawnData.MinLevel = Math.Clamp(Convert.ToInt32(minLevel * multiplier), forcedMinimum, _levelCap);
                     spawnData.MaxLevel =
-                        Math.Clamp(Convert.ToInt32(maxLevel * multiplier), spawnData.MinLevel, levelCap);
+                        Math.Clamp(Convert.ToInt32(maxLevel * multiplier), spawnData.MinLevel, _levelCap);
                 } else {
-                    float newAverage = Math.Clamp(average * multiplier, 1, levelCap);
+                    float newAverage = Math.Clamp(average * multiplier, 1, _levelCap);
 
                     if (formData.LevelScaleMode == LevelScaleMode.Average) {
-                        spawnData.MinLevel = Math.Clamp(Convert.ToInt32(newAverage - range / 2.0f), 1, levelCap);
+                        spawnData.MinLevel = Math.Clamp(Convert.ToInt32(newAverage - range / 2.0f), 1, _levelCap);
                         spawnData.MaxLevel =
-                            Math.Clamp(Convert.ToInt32(newAverage + range / 2.0f), spawnData.MinLevel, levelCap);
+                            Math.Clamp(Convert.ToInt32(newAverage + range / 2.0f), spawnData.MinLevel, _levelCap);
                     } else if (formData.LevelScaleMode == LevelScaleMode.LockExtreme) {
                         if (newAverage > average) {
                             spawnData.MinLevel = minLevel;
@@ -851,27 +1057,27 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                             ExtendToAverageMin(newAverage);
                         }
                     } else if (formData.LevelScaleMode == LevelScaleMode.MaxRange) {
-                        if (newAverage < (levelCap + 1) / 2.0f) {
+                        if (newAverage < (_levelCap + 1) / 2.0f) {
                             spawnData.MinLevel = 1;
                             ExtendToAverageMax(newAverage);
                         } else {
-                            spawnData.MaxLevel = levelCap;
+                            spawnData.MaxLevel = _levelCap;
                             ExtendToAverageMin(newAverage);
                         }
                     }
 
-                    if ((spawnData.MinLevel == 1 || spawnData.MaxLevel == levelCap)
+                    if ((spawnData.MinLevel == 1 || spawnData.MaxLevel == _levelCap)
                         && Math.Abs((spawnData.MinLevel + spawnData.MaxLevel) / 2.0f - newAverage) > 0.49f) {
                         if (spawnData.MinLevel == 1) {
                             ExtendToAverageMax(newAverage);
-                        } else if (spawnData.MaxLevel == levelCap) {
+                        } else if (spawnData.MaxLevel == _levelCap) {
                             ExtendToAverageMin(newAverage);
                         }
                     }
 
                     if (forcedMinimum != 1) {
                         spawnData.MinLevel = Math.Max(spawnData.MinLevel, forcedMinimum);
-                        spawnData.MaxLevel = Math.Clamp(spawnData.MaxLevel, spawnData.MinLevel, levelCap);
+                        spawnData.MaxLevel = Math.Clamp(spawnData.MaxLevel, spawnData.MinLevel, _levelCap);
                     }
                 }
 
@@ -879,7 +1085,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                     Math.Clamp(Convert.ToInt32(2 * avg - spawnData.MaxLevel), 1, spawnData.MaxLevel);
 
                 void ExtendToAverageMax(float avg) => spawnData.MaxLevel =
-                    Math.Clamp(Convert.ToInt32(2 * avg - spawnData.MinLevel), spawnData.MinLevel, levelCap);
+                    Math.Clamp(Convert.ToInt32(2 * avg - spawnData.MinLevel), spawnData.MinLevel, _levelCap);
             }
         }
 
@@ -912,7 +1118,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
             float WeightScale(SpawnData spawnData) => Data.IsPal(spawnData)
                 ? 1
-                : (Data.PalData[spawnData.Name].AIResponse == "Kill_All" ? humanWeightAggro : humanWeight);
+                : (Data.PalData[spawnData.Name].AIResponse == "Kill_All" ? _humanWeightAggro : _humanWeight);
 
             // NOT No Randomization
             if (!formData.MethodNone) {
@@ -921,7 +1127,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                 area.SpawnEntries = spawnEntries;
 
                 if (area.IsEgg) {
-                    area.EggRespawnTime = eggRespawnTime;
+                    area.EggRespawnTime = _eggRespawnTime;
                 }
 
                 if (BossesEverywhere(area) && !area.IsBoss && BossesEverywhereChance(area) == 1 && !area.IsCage
@@ -962,10 +1168,10 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                     && (area.Filename == Data.FirstCage || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
                     if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
                         _basicSpawnsOriginal = _basicSpawnsOriginal
-                            .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= maxCageRarity);
+                            .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= _maxCageRarity);
                     } else {
                         _basicSpawnsOriginal = _basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
-                            .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= maxCageRarity);
+                            .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= _maxCageRarity);
                     }
 
                     if (!formData.AllowCagedHumans) {
@@ -1072,7 +1278,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                     int entryCount = area.IsFieldBoss && !formData.FieldBossExtended
                         ? 1
-                        : (formData.MethodCustomSize ? spawnListSize : spawnEntriesOriginal.Count);
+                        : (formData.MethodCustomSize ? _spawnListSize : spawnEntriesOriginal.Count);
 
                     for (int i = 0; i < entryCount; ++i) {
                         if (formData.MethodGlobalSwap) {
@@ -1130,7 +1336,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                 void AddEntry(SpawnEntry value) {
                     SpawnEntry spawnEntry = new()
                     {
-                        Weight = formData.WeightTypeUniform ? _random.Next(weightUniformMin, weightUniformMax + 1) : 10,
+                        Weight = formData.WeightTypeUniform
+                            ? _random.Next(_weightUniformMin, _weightUniformMax + 1) : 10,
                         SpawnList = value.SpawnList.ConvertAll(spawnData =>
                             new SpawnData(spawnData.Name, area.IsCage || area.IsEgg ? 1 : spawnData.MinCount,
                                 area.IsCage || area.IsEgg ? 1 : spawnData.MaxCount)
@@ -1204,7 +1411,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                         if ((!formData.WeightTypeCustom || !formData.WeightAdjustProbability) && !formData.VanillaPlus
                             && (!BossesEverywhere(area) || area.IsBoss)) {
-                            weight = Convert.ToInt64(weight * weightNightOnly);
+                            weight = Convert.ToInt64(weight * _weightNightOnly);
                         }
                     }
 
@@ -1243,15 +1450,15 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                         SpawnData spawnData = spawnEntry.SpawnList[i];
 
                         if (!formData.GroupVanilla) {
-                            spawnData.MinCount = baseCountMin;
-                            spawnData.MaxCount = baseCountMax;
+                            spawnData.MinCount = _baseCountMin;
+                            spawnData.MaxCount = _baseCountMax;
                         }
 
                         float countMultiplier = CountMultiplier(spawnData);
-                        int min = Data.IsBoss(spawnData) ? countClampBossMin : countClampMin;
-                        int max = Data.IsBoss(spawnData) ? countClampBossMax : countClampMax;
-                        int firstMin = Data.IsBoss(spawnData) ? countClampFirstBossMin : countClampFirstMin;
-                        int firstMax = Data.IsBoss(spawnData) ? countClampFirstBossMax : countClampFirstMax;
+                        int min = Data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
+                        int max = Data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
+                        int firstMin = Data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
+                        int firstMax = Data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
 
                         if (formData.MinOneCountSolo && spawnEntry.SpawnList.Count == 1) {
                             firstMin = Math.Max(1, firstMin);
@@ -1335,14 +1542,14 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                     if (area.IsBoss) {
                         Rarity8UpSanityCheck(_bossSpawnsCurrent, _bossSpawnsOriginal,
-                            formData.MultiBoss ? maxGroupBoss : 1, true);
+                            formData.MultiBoss ? _maxGroupBoss : 1, true);
 
                         if (formData.MultiBoss) {
                             spawns = _bossSpawnsCurrent;
                             original = _bossSpawnsOriginal;
                         }
                     } else {
-                        Rarity8UpSanityCheck(_basicSpawnsCurrent, _basicSpawnsOriginal, maxGroup, false);
+                        Rarity8UpSanityCheck(_basicSpawnsCurrent, _basicSpawnsOriginal, _maxGroup, false);
                     }
 
                     if (area.IsCage || area.IsEgg) {
@@ -1351,8 +1558,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                     if (original.Count != 0 && !(formData.Rarity8UpSolo && Rarity8Up(spawnEntry.SpawnList[0]))) {
                         int groupSize = area.IsBoss
-                            ? _random.Next(minGroupBoss, maxGroupBoss + 1)
-                            : _random.Next(minGroup, maxGroup + 1);
+                            ? _random.Next(_minGroupBoss, _maxGroupBoss + 1)
+                            : _random.Next(_minGroup, _maxGroup + 1);
 
                         if (nightOnly || !formData.MixHumanAndPal || formData.Rarity8UpSolo
                             || formData.Rarity8UpSanity || formData.SeparateAggroHumans || formData.SeparateFlying
@@ -1507,9 +1714,9 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
             changes += spawnEntries.RemoveAll(entry => entry.SpawnList.Count == 0);
 
-            if (area.IsEgg && area.EggRespawnTime != eggRespawnTime) {
+            if (area.IsEgg && area.EggRespawnTime != _eggRespawnTime) {
                 ++changes;
-                area.EggRespawnTime = eggRespawnTime;
+                area.EggRespawnTime = _eggRespawnTime;
             }
 
             foreach (SpawnEntry spawnEntry in spawnEntries) {
@@ -1543,10 +1750,10 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                         average, range, false);
                     float countMultiplier = CountMultiplierEx(spawnData, area.IsInDungeon, area.IsCage || area.IsEgg);
 
-                    int min = Data.IsBoss(spawnData) ? countClampBossMin : countClampMin;
-                    int max = Data.IsBoss(spawnData) ? countClampBossMax : countClampMax;
-                    int firstMin = Data.IsBoss(spawnData) ? countClampFirstBossMin : countClampFirstMin;
-                    int firstMax = Data.IsBoss(spawnData) ? countClampFirstBossMax : countClampFirstMax;
+                    int min = Data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
+                    int max = Data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
+                    int firstMin = Data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
+                    int firstMax = Data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
 
                     if (i == 0) {
                         firstAverage = average;
@@ -1901,7 +2108,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                     long totalSum = Math.Max(300L * spawnEntries.Count, 100);
                     WeightsToPercents(diurnalEntries, totalSum);
                     WeightsToPercents(nocturnalEntries,
-                        Convert.ToInt32(totalSum * (formData.VanillaPlus ? 1.0 : weightNightOnly)));
+                        Convert.ToInt32(totalSum * (formData.VanillaPlus ? 1.0 : _weightNightOnly)));
                     weightSum = spawnEntries.Sum(x => (long)x.Weight);
                 }
 
@@ -1986,21 +2193,22 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                             }
 
                             weightSum = spawnEntries.Sum(x => (long)x.Weight);
-                            SelectiveScale(weightSum, vanillaWeightSum, vanillaSpawns, spawnEntries, vanillaPlusChance);
+                            SelectiveScale(weightSum, vanillaWeightSum, vanillaSpawns, spawnEntries,
+                                _vanillaPlusChance);
                         } else {
-                            SelectiveScale(weightSum, vanillaNightSum, vanillaSpawns, spawnEntries, vanillaPlusChance);
+                            SelectiveScale(weightSum, vanillaNightSum, vanillaSpawns, spawnEntries, _vanillaPlusChance);
                         }
                     } else {
                         SelectiveScale(weightSum - nightSum, vanillaWeightSum, vanillaSpawns,
-                            spawnEntries.FindAll(x => !x.NightOnly), vanillaPlusChance);
+                            spawnEntries.FindAll(x => !x.NightOnly), _vanillaPlusChance);
                         rescaleNight = true;
                     }
                 } else {
                     if (vanillaNightSum != 0 && vanillaNightSum != vanillaWeightSum) {
                         SelectiveScale(weightSum, vanillaWeightSum - vanillaNightSum, vanillaSpawns,
-                            spawnEntries, vanillaPlusChance);
+                            spawnEntries, _vanillaPlusChance);
                     } else {
-                        SelectiveScale(weightSum, vanillaWeightSum, vanillaSpawns, spawnEntries, vanillaPlusChance);
+                        SelectiveScale(weightSum, vanillaWeightSum, vanillaSpawns, spawnEntries, _vanillaPlusChance);
                     }
                 }
 
@@ -2010,7 +2218,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                     List<SpawnEntry> newDaySpawns = spawnEntries.FindAll(x => !x.NightOnly);
                     List<SpawnEntry> newNightSpawns = spawnEntries.FindAll(x => x.NightOnly);
                     SelectiveScale(newNightSpawns.Sum(x => (long)x.Weight), newDaySpawns.Sum(x => (long)x.Weight),
-                        newDaySpawns, newNightSpawns, vanillaPlusChance);
+                        newDaySpawns, newNightSpawns, _vanillaPlusChance);
                 }
 
                 weightSum = spawnEntries.Sum(x => (long)x.Weight);
@@ -2234,7 +2442,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                     if (nocturnalSpawns.Count != 0 && diurnalSpawns.Count != 0 && !formData.VanillaPlus) {
                         SelectiveScale(nocturnalSpawns.Sum(x => (long)x.Weight), diurnalSpawns.Sum(x => (long)x.Weight),
-                            diurnalSpawns, nocturnalSpawns, (double)weightNightOnly / (weightNightOnly + 1));
+                            diurnalSpawns, nocturnalSpawns, (double)_weightNightOnly / (_weightNightOnly + 1));
                     }
 
                     if (addedNocturnalSpawns.Count != 0) {
