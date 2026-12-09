@@ -1864,257 +1864,6 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             }
         }
 
-        void PostProcessArea(AreaData area, long weightSum, bool nightOnly) {
-            List<SpawnEntry> spawnEntries = area.SpawnEntries;
-
-            // Convert To Percentage
-            if (formData.WeightTypeCustom && formData.WeightAdjustProbability) {
-                List<SpawnEntry> diurnalEntries = [];
-                List<SpawnEntry> nocturnalEntries = [];
-
-                foreach (SpawnEntry spawnEntry in spawnEntries) {
-                    if (spawnEntry.NightOnly) {
-                        nocturnalEntries.Add(spawnEntry);
-                    } else {
-                        diurnalEntries.Add(spawnEntry);
-                    }
-                }
-
-                diurnalEntries.Sort((x, y) => x.Weight - y.Weight);
-                nocturnalEntries.Sort((x, y) => x.Weight - y.Weight);
-
-                if (spawnEntries.Count > 1) {
-                    long totalSum = Math.Max(300L * spawnEntries.Count, 100);
-                    WeightsToPercents(diurnalEntries, totalSum);
-                    WeightsToPercents(nocturnalEntries,
-                        Convert.ToInt32(totalSum * (formData.VanillaPlus ? 1.0 : _weightNightOnly)));
-                    weightSum = spawnEntries.Sum(x => (long)x.Weight);
-                }
-
-                void WeightsToPercents(List<SpawnEntry> entries, long totalSum) {
-                    if (entries.Count == 0) {
-                        return;
-                    }
-
-                    int[] breakpoints = [ 1, 5, 10, 25, 59 ];
-                    int[] minWeights = [ 5, 10, 16, 31, int.MaxValue ];
-                    int skippedPercent = 0;
-
-                    for (int i = 0; i < breakpoints.Length - 1; ++i) {
-                        int endIndex = entries.FindIndex(x => x.Weight >= minWeights[i]);
-
-                        if (endIndex is -1 or 0) {
-                            skippedPercent += breakpoints[i];
-                        }
-                    }
-
-                    if (entries[^1].Weight < breakpoints[^1]) {
-                        totalSum = Convert.ToInt32(totalSum * 100.0
-                            / (100 - skippedPercent - breakpoints[^1] + entries[^1].Weight));
-                    }
-
-                    for (int i = 0; i < breakpoints.Length; ++i) {
-                        int percent = breakpoints[i];
-                        int endIndex = entries.FindIndex(x => x.Weight >= minWeights[i]);
-
-                        if (endIndex is -1 or 0) {
-                            if (i == breakpoints.Length - 1) {
-                                endIndex = entries.Count;
-                            } else {
-                                continue;
-                            }
-                        }
-
-                        if (i == breakpoints.Length - 1) {
-                            if (entries[^1].Weight < breakpoints[^1]) {
-                                percent = entries[^1].Weight;
-                            } else {
-                                percent += skippedPercent;
-                            }
-                        }
-
-                        List<SpawnEntry> adjustedEntries = entries[..endIndex];
-                        entries = entries[endIndex..];
-                        double scale = percent / 100.0 * totalSum / adjustedEntries.Sum(x => (long) x.Weight);
-                        adjustedEntries.ForEach(x => x.Weight = Math.Max(1, Convert.ToInt32(x.Weight * scale)));
-                    }
-                }
-            }
-            // Add To Vanilla
-            List<SpawnEntry> vanillaSpawns = [];
-
-            if (formData.VanillaPlus && (!area.Filename.StartsWith('~') || BossesEverywhereChance(area) == 1)) {
-                vanillaSpawns = Data.AreaData[area.Filename.StartsWith('~')
-                    ? area.Filename[1..]
-                    : $"{(area.IsCage ? "Cage:" : "")}{area.Filename}"]
-                    .SpawnEntries.ConvertAll(entry => entry.Clone());
-
-                if (formData.VanillaPlusFilter) {
-                    FilterVanillaSpawns(vanillaSpawns, area);
-                }
-
-                long vanillaWeightSum = vanillaSpawns.Sum(x => (long) x.Weight);
-                long vanillaNightSum = vanillaSpawns.FindAll(x => x.NightOnly).Sum(x => (long) x.Weight);
-                List<SpawnEntry> nightSpawns = spawnEntries.FindAll(x => x.NightOnly);
-                long nightSum = nightSpawns.Sum(x => (long) x.Weight);
-                bool rescaleNight = false;
-
-                if (nightSpawns.Count != 0) {
-                    if (vanillaNightSum != 0) {
-                        if (nightSum != weightSum && vanillaNightSum != vanillaWeightSum) {
-                            double nightRatio = (double) vanillaNightSum / (vanillaWeightSum - vanillaNightSum);
-                            double nightScale = nightRatio / ((double) nightSum / (weightSum - nightSum));
-
-                            if (nightScale >= 1) {
-                                MultiplyWeights(nightSpawns, nightScale);
-                            } else {
-                                MultiplyWeights(spawnEntries.FindAll(x => !x.NightOnly), 1 / nightScale);
-                            }
-
-                            weightSum = spawnEntries.Sum(x => (long)x.Weight);
-                            SelectiveScale(weightSum, vanillaWeightSum, vanillaSpawns, spawnEntries,
-                                _vanillaPlusChance);
-                        } else {
-                            SelectiveScale(weightSum, vanillaNightSum, vanillaSpawns, spawnEntries, _vanillaPlusChance);
-                        }
-                    } else {
-                        SelectiveScale(weightSum - nightSum, vanillaWeightSum, vanillaSpawns,
-                            spawnEntries.FindAll(x => !x.NightOnly), _vanillaPlusChance);
-                        rescaleNight = true;
-                    }
-                } else {
-                    if (vanillaNightSum != 0 && vanillaNightSum != vanillaWeightSum) {
-                        SelectiveScale(weightSum, vanillaWeightSum - vanillaNightSum, vanillaSpawns,
-                            spawnEntries, _vanillaPlusChance);
-                    } else {
-                        SelectiveScale(weightSum, vanillaWeightSum, vanillaSpawns, spawnEntries, _vanillaPlusChance);
-                    }
-                }
-
-                spawnEntries.InsertRange(0, vanillaSpawns);
-
-                if (rescaleNight) {
-                    List<SpawnEntry> newDaySpawns = spawnEntries.FindAll(x => !x.NightOnly);
-                    List<SpawnEntry> newNightSpawns = spawnEntries.FindAll(x => x.NightOnly);
-                    SelectiveScale(newNightSpawns.Sum(x => (long)x.Weight), newDaySpawns.Sum(x => (long)x.Weight),
-                        newDaySpawns, newNightSpawns, _vanillaPlusChance);
-                }
-
-                weightSum = spawnEntries.Sum(x => (long)x.Weight);
-                nightOnly = false;
-            }
-
-            IntOverflowFix(spawnEntries, weightSum, nightOnly);
-            CollectionsMarshal.AsSpan(spawnEntries)[vanillaSpawns.Count..].Sort((x, y) => {
-                if (x.NightOnly != y.NightOnly) {
-                    return (x.NightOnly ? 1 : 0) - (y.NightOnly ? 1 : 0);
-                }
-
-                if (x.Weight != y.Weight) {
-                    return y.Weight - x.Weight;
-                }
-
-                if (Data.IsPal(x.SpawnList[0]) != Data.IsPal(y.SpawnList[0])) {
-                    return (Data.IsPal(y.SpawnList[0]) ? 1 : 0) - (Data.IsPal(x.SpawnList[0]) ? 1 : 0);
-                }
-
-                if (Data.IsPal(x.SpawnList[0])) {
-                    bool bossX = x.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
-                    bool bossY = y.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
-
-                    if (bossX != bossY) {
-                        return (bossY ? 1 : 0) - (bossX ? 1 : 0);
-                    }
-
-                    string baseNameX = x.SpawnList[0].BaseName;
-                    string baseNameY = y.SpawnList[0].BaseName;
-
-                    if (Data.PalData[baseNameX].ZukanIndex != Data.PalData[baseNameY].ZukanIndex) {
-                        bool negativeX = Data.PalData[baseNameX].ZukanIndex < 0;
-                        bool negativeY = Data.PalData[baseNameY].ZukanIndex < 0;
-
-                        if (negativeX != negativeY) {
-                            return (negativeX ? 1 : 0) - (negativeY ? 1 : 0);
-                        }
-
-                        return Data.PalData[baseNameX].ZukanIndex - Data.PalData[baseNameY].ZukanIndex;
-                    }
-
-                    if (Data.PalData[baseNameX].ZukanIndexSuffix != Data.PalData[baseNameY].ZukanIndexSuffix) {
-                        return string.Compare(Data.PalData[baseNameX].ZukanIndexSuffix,
-                            Data.PalData[baseNameY].ZukanIndexSuffix);
-                    }
-                }
-
-                return string.Compare(x.SpawnList[0].Name, y.SpawnList[0].Name);
-            });
-
-            if (formData.VanillaMerge && !area.IsCage && !area.IsEgg) {
-                List<SpawnEntry> mergedVanillaSpawns =
-                    Data.AreaData[area.Filename.StartsWith('~') ? area.Filename[1..] : area.Filename]
-                    .SpawnEntries.ConvertAll(x => x.Clone());
-
-                if (formData.VanillaMergeFilter) {
-                    FilterVanillaSpawns(mergedVanillaSpawns, area);
-                }
-
-                List<SpawnEntry> vanillaSpawnsDay = mergedVanillaSpawns.FindAll(x => !x.NightOnly && x.Weight != 0);
-                List<SpawnEntry> vanillaSpawnsNight = mergedVanillaSpawns.FindAll(x => x.NightOnly && x.Weight != 0);
-                List<SpawnEntry> spawnsDay = spawnEntries[vanillaSpawns.Count..].FindAll(x => !x.NightOnly);
-                List<SpawnEntry> spawnsNight = spawnEntries[vanillaSpawns.Count..].FindAll(x => x.NightOnly);
-                MergeGroups(vanillaSpawnsDay, spawnsDay);
-                MergeGroups(vanillaSpawnsNight, spawnsNight);
-                void MergeGroups(List<SpawnEntry> vanSpawns, List<SpawnEntry> newSpawns) {
-                    if (vanSpawns.Count == 0 || newSpawns.Count == 0) {
-                        return;
-                    }
-
-                    int currentWeight = newSpawns[0].Weight;
-                    int lastIndex = 0;
-
-                    for (int i = 0; i < newSpawns.Count; ++i) {
-                        if (newSpawns[i].Weight != currentWeight) {
-                            _random.Shuffle(CollectionsMarshal.AsSpan(newSpawns)[lastIndex..i]);
-                            currentWeight = newSpawns[i].Weight;
-                            lastIndex = i;
-                        }
-                    }
-
-                    _random.Shuffle(CollectionsMarshal.AsSpan(newSpawns)[lastIndex..]);
-                    // The simplest way to do a stable sort?
-                    MemoryExtensions.Sort([.. vanSpawns.Select((x, i) => new KeyValuePair<SpawnEntry, int>(x, i))],
-                        CollectionsMarshal.AsSpan(vanSpawns), (x, y) => {
-                            if (x.Key.Weight != y.Key.Weight) {
-                                return y.Key.Weight - x.Key.Weight;
-                            }
-
-                            return x.Value - y.Value;
-                        });
-                    int vanSum = vanSpawns.Sum(x => x.Weight);
-                    int newSum = newSpawns.Sum(x => x.Weight);
-                    int vanCount = vanSpawns[0].Weight;
-                    int newCount = 0;
-                    int index = 0;
-
-                    foreach (SpawnEntry entry in newSpawns) {
-                        entry.SpawnList.InsertRange(0, vanSpawns[index].SpawnList.ConvertAll(x => x.Clone()));
-                        newCount += entry.Weight;
-
-                        if (index + 1 < vanSpawns.Count
-                            && newCount >= Convert.ToInt32((double)vanCount / vanSum * newSum)) {
-                            ++index;
-                            vanCount += vanSpawns[index].Weight;
-                        }
-                    }
-                }
-            }
-
-            if (!area.Filename.StartsWith('~')
-                && (formData.MethodNone || !BossesEverywhere(area) || area.IsBoss || area.IsCage)) {
-                WriteAreaAsset(area);
-            }
-        }
-
         if (!formData.MethodNone) {
             foreach (AreaData area in _subList.FindAll(area => !area.IsBoss && !area.IsCage
                 && BossesEverywhere(area))) {
@@ -2763,6 +2512,362 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
         if (saveData) {
             area.Modified = true;
+        }
+    }
+
+    /// <summary>
+    /// Finishes the entries of <paramref name="area"/>. With the form's custom weights and its adjust probability
+    /// option, turns the weights into percentages with <see cref="AdjustProbabilities"/>. With the form's vanilla
+    /// plus option, for an area that is no added boss area or whose bosses everywhere chance is 1, puts the vanilla
+    /// entries in front with <see cref="InsertVanillaSpawns"/>. Then fixes an overflow of
+    /// <paramref name="weightSum"/> with <see cref="IntOverflowFix"/>, sorts the generated entries with
+    /// <see cref="SortGeneratedEntries"/>, and with the form's vanilla merge option, outside cages and eggs, merges
+    /// vanilla groups into them with <see cref="MergeVanillaSpawns"/>. Last, writes the area with
+    /// <see cref="WriteAreaAsset"/>, except an added boss area and, outside the form's no randomization method, an
+    /// area with bosses everywhere that is no boss area and no cage.
+    /// </summary>
+    private void PostProcessArea(AreaData area, long weightSum, bool nightOnly) {
+        List<SpawnEntry> spawnEntries = area.SpawnEntries;
+
+        // Convert To Percentage
+        if (formData.WeightTypeCustom && formData.WeightAdjustProbability) {
+            AdjustProbabilities(spawnEntries, ref weightSum);
+        }
+        // Add To Vanilla
+        List<SpawnEntry> vanillaSpawns = [];
+
+        if (formData.VanillaPlus && (!area.Filename.StartsWith('~') || BossesEverywhereChance(area) == 1)) {
+            vanillaSpawns = InsertVanillaSpawns(area, spawnEntries, ref weightSum, ref nightOnly);
+        }
+
+        IntOverflowFix(spawnEntries, weightSum, nightOnly);
+        SortGeneratedEntries(spawnEntries, vanillaSpawns);
+
+        if (formData.VanillaMerge && !area.IsCage && !area.IsEgg) {
+            MergeVanillaSpawns(area, spawnEntries, vanillaSpawns);
+        }
+
+        if (!area.Filename.StartsWith('~')
+            && (formData.MethodNone || !BossesEverywhere(area) || area.IsBoss || area.IsCage)) {
+            WriteAreaAsset(area);
+        }
+    }
+
+    /// <summary>
+    /// Splits <paramref name="spawnEntries"/> into a day and a night list and sorts each by weight, ascending.
+    /// With more than one entry, scales each list into percentage tiers with <see cref="WeightsToPercents"/>. The
+    /// day total is 300 per entry and at least 100. The night total is that times the form's night-only weight, or
+    /// the same total with the form's vanilla plus option. Then stores the new sum of all weights in
+    /// <paramref name="weightSum"/>.
+    /// </summary>
+    private void AdjustProbabilities(List<SpawnEntry> spawnEntries, ref long weightSum) {
+        List<SpawnEntry> diurnalEntries = [];
+        List<SpawnEntry> nocturnalEntries = [];
+
+        foreach (SpawnEntry spawnEntry in spawnEntries) {
+            if (spawnEntry.NightOnly) {
+                nocturnalEntries.Add(spawnEntry);
+            } else {
+                diurnalEntries.Add(spawnEntry);
+            }
+        }
+
+        diurnalEntries.Sort((x, y) => x.Weight - y.Weight);
+        nocturnalEntries.Sort((x, y) => x.Weight - y.Weight);
+
+        if (spawnEntries.Count > 1) {
+            long totalSum = Math.Max(300L * spawnEntries.Count, 100);
+            WeightsToPercents(diurnalEntries, totalSum);
+            WeightsToPercents(nocturnalEntries,
+                Convert.ToInt32(totalSum * (formData.VanillaPlus ? 1.0 : _weightNightOnly)));
+            weightSum = spawnEntries.Sum(x => (long)x.Weight);
+        }
+    }
+
+    /// <summary>
+    /// Splits <paramref name="entries"/>, sorted by weight, into tiers at the minimum weights 5, 10, 16 and 31,
+    /// and scales the tiers to 1, 5, 10 and 25 percent of <paramref name="totalSum"/> and the rest to 59 percent.
+    /// A tier with no entry below its minimum weight, or none at or above it, is skipped, and its percentage goes to
+    /// the last tier. When the largest weight is under 59, the last tier gets that weight as its percentage instead,
+    /// and the total is multiplied by 100 over the sum of the percentages the tiers get. Each weight stays at least
+    /// 1. Does nothing for an empty list.
+    /// </summary>
+    private void WeightsToPercents(List<SpawnEntry> entries, long totalSum) {
+        if (entries.Count == 0) {
+            return;
+        }
+
+        int[] breakpoints = [ 1, 5, 10, 25, 59 ];
+        int[] minWeights = [ 5, 10, 16, 31, int.MaxValue ];
+        int skippedPercent = 0;
+
+        for (int i = 0; i < breakpoints.Length - 1; ++i) {
+            int endIndex = entries.FindIndex(x => x.Weight >= minWeights[i]);
+
+            if (endIndex is -1 or 0) {
+                skippedPercent += breakpoints[i];
+            }
+        }
+
+        if (entries[^1].Weight < breakpoints[^1]) {
+            totalSum = Convert.ToInt32(totalSum * 100.0
+                / (100 - skippedPercent - breakpoints[^1] + entries[^1].Weight));
+        }
+
+        for (int i = 0; i < breakpoints.Length; ++i) {
+            int percent = breakpoints[i];
+            int endIndex = entries.FindIndex(x => x.Weight >= minWeights[i]);
+
+            if (endIndex is -1 or 0) {
+                if (i == breakpoints.Length - 1) {
+                    endIndex = entries.Count;
+                } else {
+                    continue;
+                }
+            }
+
+            if (i == breakpoints.Length - 1) {
+                if (entries[^1].Weight < breakpoints[^1]) {
+                    percent = entries[^1].Weight;
+                } else {
+                    percent += skippedPercent;
+                }
+            }
+
+            List<SpawnEntry> adjustedEntries = entries[..endIndex];
+            entries = entries[endIndex..];
+            double scale = percent / 100.0 * totalSum / adjustedEntries.Sum(x => (long) x.Weight);
+            adjustedEntries.ForEach(x => x.Weight = Math.Max(1, Convert.ToInt32(x.Weight * scale)));
+        }
+    }
+
+    /// <summary>
+    /// Clones the vanilla entries of <paramref name="area"/>, or of its base area for an added boss area, and
+    /// filters them with <see cref="FilterVanillaSpawns"/> under the form's vanilla plus filter option. Scales
+    /// the weights with <see cref="ScaleAroundVanilla"/> and puts the vanilla entries in front of
+    /// <paramref name="spawnEntries"/>. When that scaled only the day entries, scales the night entries with
+    /// <see cref="SelectiveScale"/> to the form's vanilla plus chance of all weights. Stores the new sum of all
+    /// weights in <paramref name="weightSum"/> and sets <paramref name="nightOnly"/> to false.
+    /// </summary>
+    /// <returns>The vanilla entries that now stand in front.</returns>
+    private List<SpawnEntry> InsertVanillaSpawns(AreaData area, List<SpawnEntry> spawnEntries, ref long weightSum,
+        ref bool nightOnly) {
+        List<SpawnEntry> vanillaSpawns = Data.AreaData[area.Filename.StartsWith('~')
+            ? area.Filename[1..]
+            : $"{(area.IsCage ? "Cage:" : "")}{area.Filename}"]
+            .SpawnEntries.ConvertAll(entry => entry.Clone());
+
+        if (formData.VanillaPlusFilter) {
+            FilterVanillaSpawns(vanillaSpawns, area);
+        }
+
+        long vanillaWeightSum = vanillaSpawns.Sum(x => (long) x.Weight);
+        long vanillaNightSum = vanillaSpawns.FindAll(x => x.NightOnly).Sum(x => (long) x.Weight);
+        List<SpawnEntry> nightSpawns = spawnEntries.FindAll(x => x.NightOnly);
+        long nightSum = nightSpawns.Sum(x => (long) x.Weight);
+        bool rescaleNight = ScaleAroundVanilla(spawnEntries, vanillaSpawns, nightSpawns, ref weightSum,
+            vanillaWeightSum, vanillaNightSum, nightSum);
+
+        spawnEntries.InsertRange(0, vanillaSpawns);
+
+        if (rescaleNight) {
+            List<SpawnEntry> newDaySpawns = spawnEntries.FindAll(x => !x.NightOnly);
+            List<SpawnEntry> newNightSpawns = spawnEntries.FindAll(x => x.NightOnly);
+            SelectiveScale(newNightSpawns.Sum(x => (long)x.Weight), newDaySpawns.Sum(x => (long)x.Weight),
+                newDaySpawns, newNightSpawns, _vanillaPlusChance);
+        }
+
+        weightSum = spawnEntries.Sum(x => (long)x.Weight);
+        nightOnly = false;
+        return vanillaSpawns;
+    }
+
+    /// <summary>
+    /// Scales weights with <see cref="SelectiveScale"/> so that <paramref name="spawnEntries"/> make up the
+    /// form's vanilla plus chance against <paramref name="vanillaSpawns"/>. When both lists have night entries and
+    /// neither is all night, this goes through <see cref="MatchVanillaNightRatio"/>. When both have night entries
+    /// and one is all night, it counts only the vanilla night weights. When only the generated entries have night
+    /// entries, it scales only their day entries. When only the vanilla entries have night entries and are not all
+    /// night, it counts only the vanilla day weights.
+    /// </summary>
+    /// <returns>True when only the day entries were scaled and the night entries still need it.</returns>
+    private bool ScaleAroundVanilla(List<SpawnEntry> spawnEntries, List<SpawnEntry> vanillaSpawns,
+        List<SpawnEntry> nightSpawns, ref long weightSum, long vanillaWeightSum, long vanillaNightSum,
+        long nightSum) {
+        bool rescaleNight = false;
+
+        if (nightSpawns.Count != 0) {
+            if (vanillaNightSum != 0) {
+                if (nightSum != weightSum && vanillaNightSum != vanillaWeightSum) {
+                    MatchVanillaNightRatio(spawnEntries, vanillaSpawns, nightSpawns, ref weightSum, vanillaWeightSum,
+                        vanillaNightSum, nightSum);
+                } else {
+                    SelectiveScale(weightSum, vanillaNightSum, vanillaSpawns, spawnEntries, _vanillaPlusChance);
+                }
+            } else {
+                SelectiveScale(weightSum - nightSum, vanillaWeightSum, vanillaSpawns,
+                    spawnEntries.FindAll(x => !x.NightOnly), _vanillaPlusChance);
+                rescaleNight = true;
+            }
+        } else {
+            if (vanillaNightSum != 0 && vanillaNightSum != vanillaWeightSum) {
+                SelectiveScale(weightSum, vanillaWeightSum - vanillaNightSum, vanillaSpawns,
+                    spawnEntries, _vanillaPlusChance);
+            } else {
+                SelectiveScale(weightSum, vanillaWeightSum, vanillaSpawns, spawnEntries, _vanillaPlusChance);
+            }
+        }
+
+        return rescaleNight;
+    }
+
+    /// <summary>
+    /// Multiplies the weights of <paramref name="nightSpawns"/> up, or the day weights of
+    /// <paramref name="spawnEntries"/> up, so that the night to day ratio of <paramref name="spawnEntries"/>
+    /// matches that of the vanilla weights. Stores the new sum of all weights in <paramref name="weightSum"/>, then
+    /// scales with <see cref="SelectiveScale"/> so that <paramref name="spawnEntries"/> make up the form's
+    /// vanilla plus chance against <paramref name="vanillaSpawns"/>.
+    /// </summary>
+    private void MatchVanillaNightRatio(List<SpawnEntry> spawnEntries, List<SpawnEntry> vanillaSpawns,
+        List<SpawnEntry> nightSpawns, ref long weightSum, long vanillaWeightSum, long vanillaNightSum,
+        long nightSum) {
+        double nightRatio = (double) vanillaNightSum / (vanillaWeightSum - vanillaNightSum);
+        double nightScale = nightRatio / ((double) nightSum / (weightSum - nightSum));
+
+        if (nightScale >= 1) {
+            MultiplyWeights(nightSpawns, nightScale);
+        } else {
+            MultiplyWeights(spawnEntries.FindAll(x => !x.NightOnly), 1 / nightScale);
+        }
+
+        weightSum = spawnEntries.Sum(x => (long)x.Weight);
+        SelectiveScale(weightSum, vanillaWeightSum, vanillaSpawns, spawnEntries,
+            _vanillaPlusChance);
+    }
+
+    /// <summary>
+    /// Sorts the entries of <paramref name="spawnEntries"/> that follow the count of
+    /// <paramref name="vanillaSpawns"/>, by their first species: day before night, then by weight, descending,
+    /// pals before others, for pals a <c>BOSS_</c> name first, then by paldeck number with negative numbers last,
+    /// then by paldeck suffix, and last by name.
+    /// </summary>
+    private void SortGeneratedEntries(List<SpawnEntry> spawnEntries, List<SpawnEntry> vanillaSpawns) =>
+        CollectionsMarshal.AsSpan(spawnEntries)[vanillaSpawns.Count..].Sort((x, y) => {
+            if (x.NightOnly != y.NightOnly) {
+                return (x.NightOnly ? 1 : 0) - (y.NightOnly ? 1 : 0);
+            }
+
+            if (x.Weight != y.Weight) {
+                return y.Weight - x.Weight;
+            }
+
+            if (Data.IsPal(x.SpawnList[0]) != Data.IsPal(y.SpawnList[0])) {
+                return (Data.IsPal(y.SpawnList[0]) ? 1 : 0) - (Data.IsPal(x.SpawnList[0]) ? 1 : 0);
+            }
+
+            if (Data.IsPal(x.SpawnList[0])) {
+                bool bossX = x.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
+                bool bossY = y.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
+
+                if (bossX != bossY) {
+                    return (bossY ? 1 : 0) - (bossX ? 1 : 0);
+                }
+
+                string baseNameX = x.SpawnList[0].BaseName;
+                string baseNameY = y.SpawnList[0].BaseName;
+
+                if (Data.PalData[baseNameX].ZukanIndex != Data.PalData[baseNameY].ZukanIndex) {
+                    bool negativeX = Data.PalData[baseNameX].ZukanIndex < 0;
+                    bool negativeY = Data.PalData[baseNameY].ZukanIndex < 0;
+
+                    if (negativeX != negativeY) {
+                        return (negativeX ? 1 : 0) - (negativeY ? 1 : 0);
+                    }
+
+                    return Data.PalData[baseNameX].ZukanIndex - Data.PalData[baseNameY].ZukanIndex;
+                }
+
+                if (Data.PalData[baseNameX].ZukanIndexSuffix != Data.PalData[baseNameY].ZukanIndexSuffix) {
+                    return string.Compare(Data.PalData[baseNameX].ZukanIndexSuffix,
+                        Data.PalData[baseNameY].ZukanIndexSuffix);
+                }
+            }
+
+            return string.Compare(x.SpawnList[0].Name, y.SpawnList[0].Name);
+        });
+
+    /// <summary>
+    /// Clones the vanilla entries of <paramref name="area"/>, or of its base area for an added boss area, and
+    /// filters them with <see cref="FilterVanillaSpawns"/> under the form's vanilla merge filter option. Then
+    /// merges their day entries into the day entries of <paramref name="spawnEntries"/> that follow the count of
+    /// <paramref name="vanillaSpawns"/>, and the night entries likewise, with <see cref="MergeGroups"/>.
+    /// Vanilla entries with weight 0 are left out.
+    /// </summary>
+    private void MergeVanillaSpawns(AreaData area, List<SpawnEntry> spawnEntries, List<SpawnEntry> vanillaSpawns) {
+        List<SpawnEntry> mergedVanillaSpawns =
+            Data.AreaData[area.Filename.StartsWith('~') ? area.Filename[1..] : area.Filename]
+            .SpawnEntries.ConvertAll(x => x.Clone());
+
+        if (formData.VanillaMergeFilter) {
+            FilterVanillaSpawns(mergedVanillaSpawns, area);
+        }
+
+        List<SpawnEntry> vanillaSpawnsDay = mergedVanillaSpawns.FindAll(x => !x.NightOnly && x.Weight != 0);
+        List<SpawnEntry> vanillaSpawnsNight = mergedVanillaSpawns.FindAll(x => x.NightOnly && x.Weight != 0);
+        List<SpawnEntry> spawnsDay = spawnEntries[vanillaSpawns.Count..].FindAll(x => !x.NightOnly);
+        List<SpawnEntry> spawnsNight = spawnEntries[vanillaSpawns.Count..].FindAll(x => x.NightOnly);
+        MergeGroups(vanillaSpawnsDay, spawnsDay);
+        MergeGroups(vanillaSpawnsNight, spawnsNight);
+    }
+
+    /// <summary>
+    /// Shuffles each run of equal weights in <paramref name="newSpawns"/> and sorts
+    /// <paramref name="vanSpawns"/> by weight, descending, keeping the order of equal weights. Then puts clones of
+    /// the species of a vanilla entry in front of the species of each new entry, in order. It moves on to the next
+    /// vanilla entry once the new weights so far reach the share of all new weights that the vanilla weights so far
+    /// have of all vanilla weights. Does nothing when either list is empty.
+    /// </summary>
+    private void MergeGroups(List<SpawnEntry> vanSpawns, List<SpawnEntry> newSpawns) {
+        if (vanSpawns.Count == 0 || newSpawns.Count == 0) {
+            return;
+        }
+
+        int currentWeight = newSpawns[0].Weight;
+        int lastIndex = 0;
+
+        for (int i = 0; i < newSpawns.Count; ++i) {
+            if (newSpawns[i].Weight != currentWeight) {
+                _random.Shuffle(CollectionsMarshal.AsSpan(newSpawns)[lastIndex..i]);
+                currentWeight = newSpawns[i].Weight;
+                lastIndex = i;
+            }
+        }
+
+        _random.Shuffle(CollectionsMarshal.AsSpan(newSpawns)[lastIndex..]);
+        // The simplest way to do a stable sort?
+        MemoryExtensions.Sort([.. vanSpawns.Select((x, i) => new KeyValuePair<SpawnEntry, int>(x, i))],
+            CollectionsMarshal.AsSpan(vanSpawns), (x, y) => {
+                if (x.Key.Weight != y.Key.Weight) {
+                    return y.Key.Weight - x.Key.Weight;
+                }
+
+                return x.Value - y.Value;
+            });
+        int vanSum = vanSpawns.Sum(x => x.Weight);
+        int newSum = newSpawns.Sum(x => x.Weight);
+        int vanCount = vanSpawns[0].Weight;
+        int newCount = 0;
+        int index = 0;
+
+        foreach (SpawnEntry entry in newSpawns) {
+            entry.SpawnList.InsertRange(0, vanSpawns[index].SpawnList.ConvertAll(x => x.Clone()));
+            newCount += entry.Weight;
+
+            if (index + 1 < vanSpawns.Count
+                && newCount >= Convert.ToInt32((double)vanCount / vanSum * newSum)) {
+                ++index;
+                vanCount += vanSpawns[index].Weight;
+            }
         }
     }
 
