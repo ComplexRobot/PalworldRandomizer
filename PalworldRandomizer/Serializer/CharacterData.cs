@@ -4,7 +4,6 @@ using CUE4Parse.Utils;
 
 namespace PalworldRandomizer.Serializer;
 
-// Auto-generated with function PrintClassDefinition
 /// <summary>
 /// One row of the DT_PalMonsterParameter or DT_PalHumanParameter data table. Each property is read from the column of
 /// the same name when the object is built. Name columns that hold None become null, and enum values lose their enum

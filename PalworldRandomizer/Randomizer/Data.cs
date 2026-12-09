@@ -537,9 +537,10 @@ public partial class Data {
 
     /// <summary>
     /// For a pal that is not a boss, other than <c>WorldTreeDragon</c> and <c>KingWhale</c>, records the key of its
-    /// <c>BOSS_</c> variant in <see cref="BossName"/> when one exists. Otherwise adds a tower boss to
-    /// <see cref="TowerBossNames"/>, a predator to <see cref="PredatorNames"/> and any other boss to
-    /// <see cref="RaidBossNames"/>, each without the variants that its condition leaves out.
+    /// <c>BOSS_</c> variant in <see cref="BossName"/> when one exists. Every other key, a boss or
+    /// <c>WorldTreeDragon</c> or <c>KingWhale</c>, goes to <see cref="TowerBossNames"/> when it is a tower boss, else
+    /// to <see cref="PredatorNames"/> when it is a predator, else to <see cref="RaidBossNames"/>, each without the
+    /// variants that its condition leaves out.
     /// </summary>
     private void AddToBossTables(string key, bool isBoss, bool isTowerBoss, bool isPredator) {
         if (!isBoss && key is not "WorldTreeDragon" and not "KingWhale") {
@@ -740,9 +741,9 @@ public partial class Data {
 
     /// <summary>
     /// Adds <paramref name="spawnEntry"/> to <see cref="SoloEntries"/> under its character's name when it spawns one
-    /// character that is not a boss, to <see cref="BossEntries"/> under that name when its first character is a boss
-    /// whose name does not start with <c>PREDATOR_</c>, and to <see cref="GroupEntries"/> when its first character is
-    /// not a boss.
+    /// character that is not a boss. Any other entry goes to <see cref="BossEntries"/> under its first character's name
+    /// when that character is a boss whose name does not start with <c>PREDATOR_</c>, and to
+    /// <see cref="GroupEntries"/> when that character is not a boss.
     /// </summary>
     private void AddToEntryTables(SpawnEntry spawnEntry) {
         if (spawnEntry.SpawnList.Count == 1 && !IsBoss(spawnEntry.SpawnList[0])) {

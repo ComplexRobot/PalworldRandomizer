@@ -62,8 +62,9 @@ public sealed partial class Randomize(Data data, FormData formData, bool outputL
     /// </summary>
     private int _totalSpeciesCount;
     /// <summary>
-    /// With global swap, maps the first species name of a vanilla spawn group to the group that replaces it in every
-    /// area.
+    /// With global swap, maps the first species name of a vanilla spawn group to the group that replaces it. The group
+    /// is drawn where the name first comes up and kept for later areas, but an egg, or a cage when caged humans are not
+    /// allowed, replaces a stored group whose first species is no pal with a new draw.
     /// </summary>
     private Dictionary<string, SpawnEntry> _swapMap = null!;
     /// <summary>
@@ -118,19 +119,23 @@ public sealed partial class Randomize(Data data, FormData formData, bool outputL
     /// </summary>
     private bool _equalizeAreaRarity;
     /// <summary>
-    /// The number of non-boss species below rarity 8 that random groups received, for the 8-up sanity check.
+    /// The number of non-boss species that do not pass <see cref="Rarity8Up"/> that random groups received, for the
+    /// 8-up sanity check.
     /// </summary>
     private int _palsAdded;
     /// <summary>
-    /// The number of non-boss species of rarity 8 or more that random groups received, for the 8-up sanity check.
+    /// The number of non-boss species that pass <see cref="Rarity8Up"/> that random groups received, for the 8-up
+    /// sanity check.
     /// </summary>
     private int _pals8UpAdded;
     /// <summary>
-    /// The number of boss species below rarity 8 that random groups received, for the 8-up sanity check.
+    /// The number of boss species that do not pass <see cref="Rarity8Up"/> that random groups received, for the 8-up
+    /// sanity check.
     /// </summary>
     private int _bossesAdded;
     /// <summary>
-    /// The number of boss species of rarity 8 or more that random groups received, for the 8-up sanity check.
+    /// The number of boss species that pass <see cref="Rarity8Up"/> that random groups received, for the 8-up
+    /// sanity check.
     /// </summary>
     private int _bosses8UpAdded;
     /// <summary>
@@ -1098,9 +1103,9 @@ public sealed partial class Randomize(Data data, FormData formData, bool outputL
 
     /// <summary>
     /// Returns true when the form's rarity 8 or more check is on, its rarity 8 or more solo option is off,
-    /// <paramref name="groupSize"/> is not 1, and the count of rarity 8 or more species added so far, plus one, times
-    /// the count of <paramref name="original"/> is at most the count of other species added so far, plus the group
-    /// size, times the count of entries of <paramref name="original"/> whose first species passes
+    /// <paramref name="groupSize"/> is not 1, and the count of species added so far that pass <see cref="Rarity8Up"/>,
+    /// plus one, times the count of <paramref name="original"/> is at most the count of other species added so far,
+    /// plus the group size, times the count of entries of <paramref name="original"/> whose first species passes
     /// <see cref="Rarity8Up"/>. Uses the boss counters when <paramref name="isBoss"/> is set.
     /// </summary>
     private bool ShouldAdd8UpPal(List<SpawnEntry> original, int groupSize, bool isBoss) {
@@ -2866,10 +2871,11 @@ public sealed partial class Randomize(Data data, FormData formData, bool outputL
     /// <summary>
     /// Splits <paramref name="entries"/>, sorted by weight, into tiers at the minimum weights 5, 10, 16 and 31,
     /// and scales the tiers to 1, 5, 10 and 25 percent of <paramref name="totalSum"/> and the rest to 59 percent.
-    /// A tier with no entry below its minimum weight, or none at or above it, is skipped, and its percentage goes to
-    /// the last tier. When the largest weight is under 59, the last tier gets that weight as its percentage instead,
-    /// and the total is multiplied by 100 over the sum of the percentages the tiers get. Each weight stays at least
-    /// 1. Does nothing for an empty list.
+    /// A tier is skipped when the whole list has no weight below its minimum or none at or above it, and its percentage
+    /// goes to the last tier. A tier is also skipped when the tiers before it took every weight below its minimum, and
+    /// its percentage is lost. When the largest weight is under 59, the last tier gets that weight as its percentage
+    /// instead, and the total is first multiplied by 100 over 100 less the percentages of the tiers skipped on the
+    /// whole list, less 59, plus that weight. Each weight stays at least 1. Does nothing for an empty list.
     /// </summary>
     private void WeightsToPercents(List<SpawnEntry> entries, long totalSum) {
         if (entries.Count == 0) {
@@ -2924,7 +2930,7 @@ public sealed partial class Randomize(Data data, FormData formData, bool outputL
     /// Clones the vanilla entries of <paramref name="area"/>, or of its base area for an added boss area, and
     /// filters them with <see cref="FilterVanillaSpawns"/> under the form's vanilla plus filter option. Scales
     /// the weights with <see cref="ScaleAroundVanilla"/> and puts the vanilla entries in front of
-    /// <paramref name="spawnEntries"/>. When that scaled only the day entries, scales the night entries with
+    /// <paramref name="spawnEntries"/>. When that fitted only the day entries, fits the night entries with
     /// <see cref="SelectiveScale"/> to the form's vanilla plus chance of all weights. Stores the new sum of all
     /// weights in <paramref name="weightSum"/> and sets <paramref name="nightOnly"/> to false.
     /// </summary>
@@ -2966,10 +2972,11 @@ public sealed partial class Randomize(Data data, FormData formData, bool outputL
     /// form's vanilla plus chance against <paramref name="vanillaSpawns"/>. When both lists have night entries and
     /// neither is all night, this goes through <see cref="MatchVanillaNightRatio"/>. When both have night entries
     /// and one is all night, it counts only the vanilla night weights. When only the generated entries have night
-    /// entries, it scales only their day entries. When only the vanilla entries have night entries and are not all
-    /// night, it counts only the vanilla day weights.
+    /// entries, it fits only their day entries against the vanilla entries, so either the vanilla weights or those day
+    /// weights are multiplied. When only the vanilla entries have night entries and are not all night, it counts only
+    /// the vanilla day weights.
     /// </summary>
-    /// <returns>True when only the day entries were scaled and the night entries still need it.</returns>
+    /// <returns>True when only the day entries were fitted and the night entries still need it.</returns>
     private bool ScaleAroundVanilla(List<SpawnEntry> spawnEntries, List<SpawnEntry> vanillaSpawns,
         List<SpawnEntry> nightSpawns, ref long weightSum, long vanillaWeightSum, long vanillaNightSum,
         long nightSum) {
