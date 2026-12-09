@@ -15,14 +15,14 @@ internal static class CatchTypes {
     /// <summary>
     /// Yields each catch clause of the tracked files, with its file, line and problems, and whether it has none.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(Projects projects) => projects.TrackedTrees()
+    public static IEnumerable<Verdict> Check(Projects projects) => projects.TrackedTrees()
         .SelectMany(file => file.Tree.GetRoot().DescendantNodes().OfType<CatchClauseSyntax>()
             .Select(clause => Judge(file.Model, clause)));
 
     /// <summary>
     /// The failure line of a catch clause, which names its problems, and whether it has none.
     /// </summary>
-    private static (string Location, bool Ok) Judge(SemanticModel model, CatchClauseSyntax clause) {
+    private static Verdict Judge(SemanticModel model, CatchClauseSyntax clause) {
         List<string> problems = Problems(model, clause).ToList();
         return ($"{Lines.Location(clause)}: catch clause that {string.Join(" and ", problems)}", problems.Count == 0);
     }

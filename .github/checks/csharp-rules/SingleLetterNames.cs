@@ -30,7 +30,7 @@ internal static class SingleLetterNames {
     /// Yields each declared name of the tree, with its file, line, kind and text, and whether it is longer than one
     /// character, is _ or is exempt.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
+    public static IEnumerable<Verdict> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
         .Select(Declared)
         .Where(declared => declared.Name.ValueText.Length > 0)
         .Select(declared => (
@@ -44,11 +44,11 @@ internal static class SingleLetterNames {
     private static (SyntaxToken Name, string Kind, bool Exempt) Declared(SyntaxNode node) => node switch {
         BaseTypeDeclarationSyntax item => (item.Identifier, DeclaredType, false),
         DelegateDeclarationSyntax item => (item.Identifier, DeclaredType, false),
-        MethodDeclarationSyntax item => (item.Identifier, "method", false),
-        LocalFunctionStatementSyntax item => (item.Identifier, "local function", false),
-        PropertyDeclarationSyntax item => (item.Identifier, "property", false),
-        EventDeclarationSyntax item => (item.Identifier, "event", false),
-        EnumMemberDeclarationSyntax item => (item.Identifier, "enum member", false),
+        MethodDeclarationSyntax item => (item.Identifier, DeclarationKinds.Method, false),
+        LocalFunctionStatementSyntax item => (item.Identifier, DeclarationKinds.LocalFunction, false),
+        PropertyDeclarationSyntax item => (item.Identifier, DeclarationKinds.Property, false),
+        EventDeclarationSyntax item => (item.Identifier, DeclarationKinds.Event, false),
+        EnumMemberDeclarationSyntax item => (item.Identifier, DeclarationKinds.EnumMember, false),
         VariableDeclaratorSyntax item => (item.Identifier, "variable", item.Parent?.Parent is ForStatementSyntax),
         ParameterSyntax item => (item.Identifier, "parameter",
             item.Parent is SimpleLambdaExpressionSyntax || item.Parent?.Parent is ParenthesizedLambdaExpressionSyntax),

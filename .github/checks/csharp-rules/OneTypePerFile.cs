@@ -10,7 +10,7 @@ internal static class OneTypePerFile {
     /// Yields the file, with the line of its second top-level type and the number of its top-level types, and whether
     /// it holds one at most.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(SyntaxTree tree) {
+    public static IEnumerable<Verdict> Check(SyntaxTree tree) {
         List<SyntaxNode> types = tree.GetRoot()
             .DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
             .Where(node => node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)

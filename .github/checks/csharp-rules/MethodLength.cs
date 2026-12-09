@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 /// <summary>
 /// The rule method-length. Every method, constructor, accessor, local function and property or indexer with an
@@ -24,7 +24,7 @@ internal static class MethodLength {
     /// Yields each judged member of the tree, with its file, first line, kind, name and number of lines, and whether it
     /// has 60 lines at most.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
+    public static IEnumerable<Verdict> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
         .Select(node => (Node: node, Name: Name(node)))
         .Where(member => member.Name != null)
         .Select(member => Judge(tree, member.Node, member.Name!));
@@ -32,23 +32,24 @@ internal static class MethodLength {
     /// <summary>
     /// The failure line of a judged member and whether it has 60 lines at most.
     /// </summary>
-    private static (string Location, bool Ok) Judge(SyntaxTree tree, SyntaxNode member, string name) {
-        SyntaxNodeOrToken start = member.ChildNodesAndTokens().First(part => !part.IsKind(SyntaxKind.AttributeList));
-        int first = Lines.Line(tree, start.Span);
+    private static Verdict Judge(SyntaxTree tree, SyntaxNode member, string name) {
+        TextSpan start = Lines.DeclarationStart(member);
+        int first = Lines.Line(tree, start);
         int last = tree.GetLineSpan(member.GetLastToken().Span).EndLinePosition.Line + 1;
         int length = last - first + 1;
-        return ($"{Lines.Location(tree, start.Span)}: {name} is {length} lines", length <= MaximumLines);
+        return ($"{Lines.Location(tree, start)}: {name} is {length} lines", length <= MaximumLines);
     }
 
     /// <summary>
     /// The kind and name of a member the rule judges, or null for any other node.
     /// </summary>
     private static string? Name(SyntaxNode node) => node switch {
-        MethodDeclarationSyntax item => $"method {item.Identifier.Text}",
-        ConstructorDeclarationSyntax item => $"constructor {item.Identifier.Text}",
+        MethodDeclarationSyntax item => $"{DeclarationKinds.Method} {item.Identifier.Text}",
+        ConstructorDeclarationSyntax item => $"{DeclarationKinds.Constructor} {item.Identifier.Text}",
         AccessorDeclarationSyntax item => $"{item.Keyword.Text} accessor of {Owner(item)}",
-        LocalFunctionStatementSyntax item => $"local function {item.Identifier.Text}",
-        PropertyDeclarationSyntax { ExpressionBody: not null } item => $"property {item.Identifier.Text}",
+        LocalFunctionStatementSyntax item => $"{DeclarationKinds.LocalFunction} {item.Identifier.Text}",
+        PropertyDeclarationSyntax { ExpressionBody: not null } item =>
+            $"{DeclarationKinds.Property} {item.Identifier.Text}",
         IndexerDeclarationSyntax { ExpressionBody: not null } => Indexer,
         _ => null,
     };

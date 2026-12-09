@@ -13,7 +13,7 @@ internal static class BlankLines {
     /// Yields each statement of the tree that opens a scoped block, with its file, line and keyword, and whether it has
     /// the empty line it needs.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(SyntaxTree tree) {
+    public static IEnumerable<Verdict> Check(SyntaxTree tree) {
         string[] lines = tree.GetText().Lines.Select(line => line.ToString()).ToArray();
 
         foreach (StatementSyntax statement in tree.GetRoot().DescendantNodes().OfType<StatementSyntax>()) {
@@ -34,7 +34,7 @@ internal static class BlankLines {
             bool required = !IsFirst(statement)
                 && lines[line].Length - lines[line].TrimStart().Length == start.StartLinePosition.Character
                 && top > 0;
-            yield return ($"{tree.FilePath}({line + 1}): {kind}", !required || lines[top - 1].Trim().Length == 0);
+            yield return ($"{Lines.Location(statement)}: {kind}", !required || lines[top - 1].Trim().Length == 0);
         }
     }
 

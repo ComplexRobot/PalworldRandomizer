@@ -19,7 +19,7 @@ internal static class Nesting {
     /// Yields each statement of the tree that is not a block, with its file, line and level, and whether its level is
     /// three at most.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
+    public static IEnumerable<Verdict> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
         .OfType<StatementSyntax>()
         .Where(statement => statement is not BlockSyntax)
         .Select(statement => (Statement: statement, Level: Level(ChainStart(statement))))

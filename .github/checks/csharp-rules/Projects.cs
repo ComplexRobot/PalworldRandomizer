@@ -1,3 +1,4 @@
+global using TrackedTree = (Microsoft.CodeAnalysis.SyntaxTree Tree, Microsoft.CodeAnalysis.SemanticModel Model);
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
@@ -77,7 +78,7 @@ internal sealed class Projects(
     /// <summary>
     /// Each tracked file with the semantic model of the compilation it is in.
     /// </summary>
-    public IEnumerable<(SyntaxTree Tree, SemanticModel Model)> TrackedTrees() => compilations
+    public IEnumerable<TrackedTree> TrackedTrees() => compilations
         .SelectMany(compilation => compilation.SyntaxTrees
             .Where(tree => trackedFiles.Contains(tree.FilePath))
             .Select(tree => (tree, compilation.GetSemanticModel(tree))));
@@ -129,14 +130,13 @@ internal sealed class Projects(
         CSharpParseOptions options = ParseOptions(project);
         List<SyntaxTree> trees = Items(project, CompileItem)
             .Select(path => CSharpSyntaxTree.ParseText(
-                SourceText.From(File.ReadAllText(path)), options, tracked.GetValueOrDefault(path, path)))
+                ReadText(path), options, tracked.GetValueOrDefault(path, path)))
             .ToList();
-        List<string> references = Items(project, ReferenceItem).ToList();
+        ILookup<bool, string> references = Items(project, ReferenceItem)
+            .ToLookup(path => byTarget.ContainsKey(path) || File.Exists(path));
         string name = Path.GetFileNameWithoutExtension(Property(project, TargetPathProperty));
-        problems.AddRange(references.Where(path => !byTarget.ContainsKey(path) && !File.Exists(path))
-            .Select(path => $"{name}: the reference {path} is missing"));
-        IEnumerable<MetadataReference> metadata = references
-            .Where(path => byTarget.ContainsKey(path) || File.Exists(path))
+        problems.AddRange(references[false].Select(path => $"{name}: the reference {path} is missing"));
+        IEnumerable<MetadataReference> metadata = references[true]
             .Select(path => byTarget.TryGetValue(path, out CSharpCompilation? other)
                 ? other.ToMetadataReference()
                 : (MetadataReference)MetadataReference.CreateFromFile(path));
@@ -185,7 +185,7 @@ internal sealed class Projects(
     /// <summary>
     /// The text of each diagnostic that is an error.
     /// </summary>
-    private static IEnumerable<string> Errors(IEnumerable<Diagnostic> diagnostics) => diagnostics
+    public static IEnumerable<string> Errors(IEnumerable<Diagnostic> diagnostics) => diagnostics
         .Where(item => item.Severity == DiagnosticSeverity.Error)
         .Select(item => item.ToString());
 
@@ -211,6 +211,11 @@ internal sealed class Projects(
     /// </summary>
     private static IEnumerable<string> Items(JsonElement project, string type) =>
         ItemElements(project, type).Select(ItemPath);
+
+    /// <summary>
+    /// The text of a file on disk.
+    /// </summary>
+    private static SourceText ReadText(string path) => SourceText.From(File.ReadAllText(path));
 
     /// <summary>
     /// The full path of an item.
@@ -244,8 +249,7 @@ internal sealed class Projects(
         public override string Path => path;
 
         /// <inheritdoc/>
-        public override SourceText GetText(CancellationToken cancellationToken = default) =>
-            SourceText.From(File.ReadAllText(path));
+        public override SourceText GetText(CancellationToken cancellationToken = default) => ReadText(path);
     }
 
     /// <summary>

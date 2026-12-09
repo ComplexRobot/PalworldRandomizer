@@ -9,9 +9,14 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// </summary>
 internal static class DocComments {
     /// <summary>
+    /// The name of the element that takes the documentation of the member it overrides or implements.
+    /// </summary>
+    private const string InheritDoc = "inheritdoc";
+
+    /// <summary>
     /// Yields each type and member of the tree, with its file, line, kind and name, and whether it has the comment.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(SyntaxTree tree) {
+    public static IEnumerable<Verdict> Check(SyntaxTree tree) {
         foreach (MemberDeclarationSyntax member in tree.GetRoot().DescendantNodes().OfType<MemberDeclarationSyntax>()) {
             if (member is BaseNamespaceDeclarationSyntax or GlobalStatementSyntax) {
                 continue;
@@ -19,10 +24,8 @@ internal static class DocComments {
 
             string name = string.Join(".", member.Ancestors().OfType<BaseTypeDeclarationSyntax>()
                 .Reverse().Select(TypeName).Append(Name(member)));
-            SyntaxNodeOrToken start = member.ChildNodesAndTokens()
-                .First(part => !part.IsKind(SyntaxKind.AttributeList));
-            int line = tree.GetLineSpan(start.Span).StartLinePosition.Line + 1;
-            yield return ($"{tree.FilePath}({line}): {Kind(member)} {name}", Documented(member));
+            string location = Lines.Location(tree, Lines.DeclarationStart(member));
+            yield return ($"{location}: {Kind(member)} {name}", Documented(member));
         }
     }
 
@@ -37,10 +40,10 @@ internal static class DocComments {
             XmlElementSyntax element => element.StartTag.Name.LocalName.Text switch {
                 "summary" => !string.IsNullOrWhiteSpace(
                     string.Concat(element.Content.Select(part => part.ToString())).Replace("///", "")),
-                "inheritdoc" => true,
+                InheritDoc => true,
                 _ => false,
             },
-            XmlEmptyElementSyntax empty => empty.Name.LocalName.Text == "inheritdoc",
+            XmlEmptyElementSyntax empty => empty.Name.LocalName.Text == InheritDoc,
             _ => false,
         });
 
@@ -50,12 +53,12 @@ internal static class DocComments {
     private static string Kind(MemberDeclarationSyntax member) => member switch {
         TypeDeclarationSyntax type => type.Keyword.Text,
         EnumDeclarationSyntax => "enum",
-        EnumMemberDeclarationSyntax => "enum member",
+        EnumMemberDeclarationSyntax => DeclarationKinds.EnumMember,
         FieldDeclarationSyntax field => field.Modifiers.Any(SyntaxKind.ConstKeyword) ? "constant" : "field",
-        EventFieldDeclarationSyntax => "event",
-        PropertyDeclarationSyntax => "property",
-        ConstructorDeclarationSyntax => "constructor",
-        MethodDeclarationSyntax => "method",
+        EventFieldDeclarationSyntax => DeclarationKinds.Event,
+        PropertyDeclarationSyntax => DeclarationKinds.Property,
+        ConstructorDeclarationSyntax => DeclarationKinds.Constructor,
+        MethodDeclarationSyntax => DeclarationKinds.Method,
         _ => member.Kind().ToString(),
     };
 
@@ -68,10 +71,10 @@ internal static class DocComments {
             : type.Identifier.Text;
 
     /// <summary>
-    /// The parameter types of a parameter list, separated by commas.
+    /// The name followed by the parameter types of the parameter list, separated by commas, in parentheses.
     /// </summary>
-    private static string Parameters(BaseParameterListSyntax list) =>
-        string.Join(", ", list.Parameters.Select(item => item.Type?.ToString() ?? item.ToString()));
+    private static string Signature(SyntaxToken name, BaseParameterListSyntax list) =>
+        $"{name.Text}({string.Join(", ", list.Parameters.Select(item => item.Type?.ToString() ?? item.ToString()))})";
 
     /// <summary>
     /// The name of a member, with the parameter types of a constructor or method. The member kinds the tracked files
@@ -83,8 +86,8 @@ internal static class DocComments {
         BaseFieldDeclarationSyntax item =>
             string.Join(", ", item.Declaration.Variables.Select(variable => variable.Identifier.Text)),
         PropertyDeclarationSyntax item => item.Identifier.Text,
-        ConstructorDeclarationSyntax item => $"{item.Identifier.Text}({Parameters(item.ParameterList)})",
-        MethodDeclarationSyntax item => $"{item.Identifier.Text}({Parameters(item.ParameterList)})",
-        _ => member.ToString().Split('\n')[0].Trim(),
+        ConstructorDeclarationSyntax item => Signature(item.Identifier, item.ParameterList),
+        MethodDeclarationSyntax item => Signature(item.Identifier, item.ParameterList),
+        _ => Lines.FirstLine(member),
     };
 }

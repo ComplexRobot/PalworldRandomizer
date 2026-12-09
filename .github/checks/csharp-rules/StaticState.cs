@@ -12,7 +12,7 @@ internal static class StaticState {
     /// Yields each static or const field and each static property of the tree, with its file, line, kind and name, and
     /// whether nothing can assign it.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
+    public static IEnumerable<Verdict> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
         .SelectMany(node => node switch {
             FieldDeclarationSyntax field when field.Modifiers.Any(SyntaxKind.StaticKeyword)
                 || field.Modifiers.Any(SyntaxKind.ConstKeyword) => Fields(field),
@@ -25,7 +25,7 @@ internal static class StaticState {
     /// Each variable of a static or const field declaration, with its file, line and name, and whether the field is
     /// const or readonly.
     /// </summary>
-    private static IEnumerable<(string Location, bool Ok)> Fields(FieldDeclarationSyntax field) =>
+    private static IEnumerable<Verdict> Fields(FieldDeclarationSyntax field) =>
         field.Declaration.Variables.Select(variable => (
             $"{Lines.Location(variable)}: static field {variable.Identifier.Text}",
             field.Modifiers.Any(SyntaxKind.ConstKeyword) || field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword)));
@@ -33,7 +33,7 @@ internal static class StaticState {
     /// <summary>
     /// A static property with the file and line of its name and its name, and whether it has no set or init accessor.
     /// </summary>
-    private static (string Location, bool Ok) Property(SyntaxTree tree, PropertyDeclarationSyntax property) => (
+    private static Verdict Property(SyntaxTree tree, PropertyDeclarationSyntax property) => (
         $"{Lines.Location(tree, property.Identifier.Span)}: static property {property.Identifier.Text}",
         property.AccessorList == null || !property.AccessorList.Accessors.Any(accessor =>
             accessor.IsKind(SyntaxKind.SetAccessorDeclaration) || accessor.IsKind(SyntaxKind.InitAccessorDeclaration)));

@@ -17,8 +17,8 @@ internal static class TypeCycles {
     /// Yields each outermost type declared in a tracked file, with its file, line, name and the types of its group, and
     /// whether it is in no group of two or more types. Prints how many references between two different types it read.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(Projects projects) {
-        List<(SyntaxTree Tree, SemanticModel Model)> files = projects.TrackedTrees().ToList();
+    public static IEnumerable<Verdict> Check(Projects projects) {
+        List<TrackedTree> files = projects.TrackedTrees().ToList();
         HashSet<string> trackedPaths = files.Select(file => file.Tree.FilePath).ToHashSet();
         Dictionary<string, string> types = files
             .SelectMany(file => Declared(file.Tree, file.Model, trackedPaths))
@@ -39,7 +39,7 @@ internal static class TypeCycles {
     /// <summary>
     /// The failure line of a type, which lists its group, and whether the group holds the type alone.
     /// </summary>
-    private static (string Location, bool Ok) Judge(string type, string location,
+    private static Verdict Judge(string type, string location,
         IReadOnlyDictionary<string, HashSet<string>> reached) {
         List<string> group = reached.Keys
             .Where(other => other == type || (reached[type].Contains(other) && reached[other].Contains(type)))
@@ -79,14 +79,9 @@ internal static class TypeCycles {
     /// method of a positional pattern and a user-defined operator.
     /// </summary>
     private static IEnumerable<ISymbol?> Referred(SemanticModel model, SyntaxNode node) {
-        TypeInfo type = node is ExpressionSyntax ? model.GetTypeInfo(node) : default;
-        return [Resolved(model.GetSymbolInfo(node)), type.Type, type.ConvertedType, .. Called(model, node)];
+        IEnumerable<ITypeSymbol?> types = node is ExpressionSyntax expression ? Symbols.Types(model, expression) : [];
+        return [Symbols.Resolved(model.GetSymbolInfo(node)), .. types, .. Called(model, node)];
     }
-
-    /// <summary>
-    /// The symbol that the compiler picked, or its first candidate when it could not pick one.
-    /// </summary>
-    private static ISymbol? Resolved(SymbolInfo info) => info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
 
     /// <summary>
     /// The methods and properties that the compiler calls for the node where the source does not name them: Deconstruct
@@ -102,7 +97,8 @@ internal static class TypeCycles {
         QueryClauseSyntax clause => Queried(model.GetQueryClauseInfo(clause)),
         AwaitExpressionSyntax awaited => Awaited(model.GetAwaitExpressionInfo(awaited)),
         InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.CollectionInitializerExpression) =>
-            initializer.Expressions.Select(element => Resolved(model.GetCollectionInitializerSymbolInfo(element))),
+            initializer.Expressions
+                .Select(element => Symbols.Resolved(model.GetCollectionInitializerSymbolInfo(element))),
         ElementAccessExpressionSyntax or ListPatternSyntax => Indexed(model.GetOperation(node)),
         _ => [],
     };
@@ -126,7 +122,7 @@ internal static class TypeCycles {
     /// The Cast method of a range variable with a type and the operator method of a query clause.
     /// </summary>
     private static IEnumerable<ISymbol?> Queried(QueryClauseInfo info) =>
-        [Resolved(info.CastInfo), Resolved(info.OperationInfo)];
+        [Symbols.Resolved(info.CastInfo), Symbols.Resolved(info.OperationInfo)];
 
     /// <summary>
     /// The GetAwaiter method, the IsCompleted property and the GetResult method that an await calls.

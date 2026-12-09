@@ -29,16 +29,16 @@ internal static class LogicUi {
     /// to Avalonia, and yields one more failing item when there are none, since then the compiler resolved nothing in
     /// Avalonia and a pass outside would mean nothing.
     /// </summary>
-    public static IEnumerable<(string Location, bool Ok)> Check(Projects projects) {
-        List<(SyntaxTree Tree, SemanticModel Model)> files = projects.TrackedTrees().ToList();
+    public static IEnumerable<Verdict> Check(Projects projects) {
+        List<TrackedTree> files = projects.TrackedTrees().ToList();
         int viewUses = files.Where(file => IsViewLayer(file.Tree))
             .Sum(file => Judged(file.Tree).Count(node => UsesAvalonia(file.Model, node)));
         Console.WriteLine($"{viewUses} Avalonia uses inside the allowed places.");
-        IEnumerable<(string Location, bool Ok)> items = files.Where(file => !IsViewLayer(file.Tree))
+        IEnumerable<Verdict> verdicts = files.Where(file => !IsViewLayer(file.Tree))
             .SelectMany(file => Judged(file.Tree)
                 .Select(node => (Describe(node), !UsesAvalonia(file.Model, node))))
             .ToList();
-        return viewUses > 0 ? items : items.Append(
+        return viewUses > 0 ? verdicts : verdicts.Append(
             ("0 Avalonia uses inside the allowed places, so the compiler resolved nothing in Avalonia", false));
     }
 
@@ -58,16 +58,14 @@ internal static class LogicUi {
     /// The node's file and line and the first line of its text, as a failure line prints them.
     /// </summary>
     private static string Describe(ExpressionSyntax node) =>
-        $"{Lines.Location(node)}: {node.ToString().Split('\n')[0].Trim()}";
+        $"{Lines.Location(node)}: {Lines.FirstLine(node)}";
 
     /// <summary>
     /// True when the symbol a name resolves to, or the type or converted type of an expression, is in Avalonia.
     /// </summary>
     private static bool UsesAvalonia(SemanticModel model, ExpressionSyntax node) {
-        SymbolInfo symbol = node is SimpleNameSyntax ? model.GetSymbolInfo(node) : default;
-        TypeInfo type = model.GetTypeInfo(node);
-        ISymbol?[] resolved =
-            [symbol.Symbol ?? symbol.CandidateSymbols.FirstOrDefault(), type.Type, type.ConvertedType];
+        ISymbol? symbol = node is SimpleNameSyntax ? Symbols.Resolved(model.GetSymbolInfo(node)) : null;
+        ISymbol?[] resolved = [symbol, .. Symbols.Types(model, node)];
         return resolved.Any(InAvalonia);
     }
 
@@ -79,8 +77,7 @@ internal static class LogicUi {
         null => false,
         IArrayTypeSymbol array => InAvalonia(array.ElementType),
         INamedTypeSymbol named when named.TypeArguments.Any(InAvalonia) => true,
-        INamespaceSymbol space => OutermostNamespace(space) == Avalonia,
-        _ => OutermostNamespace(symbol.ContainingNamespace) == Avalonia,
+        _ => OutermostNamespace(symbol as INamespaceSymbol ?? symbol.ContainingNamespace) == Avalonia,
     };
 
     /// <summary>
