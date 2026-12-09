@@ -10,17 +10,10 @@ using PalworldRandomizer.Serializer;
 namespace PalworldRandomizer.Randomizer;
 
 /// <summary>
-/// Generates randomized spawn areas from the options in a <see cref="FormData"/>, keeps the result in
-/// <see cref="GeneratedAreaList"/>, saves CSV backups of an area list and restores the newest one into
-/// <see cref="GeneratedAreaList"/>.
+/// Generates randomized spawn areas from the options in a <see cref="FormData"/> and returns them, saves CSV backups
+/// of an area list and reads the newest backup back.
 /// </summary>
 public static partial class Randomize {
-    /// <summary>
-    /// The area list given to the pal spawn page when it is created and after each generation: the vanilla copy from
-    /// <see cref="Initialize"/>, the result of the last generation, or the list loaded by <see cref="RestoreBackup"/>.
-    /// Revert and opening a CSV or pal schema change the page's list, not this one.
-    /// </summary>
-    public static List<AreaData> GeneratedAreaList { get; private set; } = [];
     /// <summary>
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
@@ -56,25 +49,6 @@ public static partial class Randomize {
     /// </summary>
     private static int maxAddLevel = 6;
 
-    /// <summary>
-    /// Whether the area list changed since the last backup. <see cref="SaveBackup"/> clears it.
-    /// </summary>
-    public static bool AreaListChanged { get; set; } = false;
-    /// <summary>
-    /// Whether <see cref="SaveBackup"/> writes CSV backups of the area list and <see cref="RestoreBackup"/> loads the
-    /// newest one.
-    /// </summary>
-    public static bool AutoSaveRestoreBackups { get; set; } = true;
-    /// <summary>
-    /// Whether each generation writes its area list as CSV and its form options as JSON to the app data <c>Log</c>
-    /// folder.
-    /// </summary>
-    public static bool AutoSaveGenerationData { get; set; } = true;
-
-    /// <summary>
-    /// Sets <see cref="GeneratedAreaList"/> to a copy of the vanilla area data.
-    /// </summary>
-    public static void Initialize() => GeneratedAreaList = Data.AreaDataCopy();
     /// <summary>
     /// Refills <see cref="basicSpawns"/>, <see cref="bossSpawns"/> and <see cref="humanSpawns"/> with the spawn groups
     /// the form allows, and sets the boss and add level fields. With vanilla grouping, groups and counts are taken from
@@ -415,13 +389,18 @@ public static partial class Randomize {
 
     /// <summary>
     /// Randomizes the spawn areas the form selects using the lists from <see cref="GenerateSpawnLists"/> and the
-    /// form's seed, and applies the level, count and weight options. Marks changed areas as modified and stores the
-    /// result in <see cref="GeneratedAreaList"/>. Also writes the output log when <paramref name="outputLog"/> is set
-    /// and, if <see cref="AutoSaveGenerationData"/> is set, the generation data.
+    /// form's seed, and applies the level, count and weight options. Marks changed areas as modified and returns the
+    /// sorted area list. Also writes the output log when <paramref name="outputLog"/> is set and, if
+    /// <paramref name="autoSaveGenerationData"/> is set, the generation data.
     /// </summary>
     /// <param name="formData">The randomizer options.</param>
     /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
-    private static void RandomizeAndSaveAssets(FormData formData, bool outputLog) {
+    /// <param name="autoSaveGenerationData">Whether to write the area list as CSV and the form options as JSON to the
+    /// app data <c>Log</c> folder.</param>
+    /// <returns>A copy of all areas with the selected ones randomized, sorted with
+    /// <see cref="AreaData.AreaSortFunc"/>.</returns>
+    private static List<AreaData> RandomizeAndSaveAssets(FormData formData, bool outputLog,
+        bool autoSaveGenerationData) {
         StringBuilder outputLogBuilder = outputLog ? new($"Random Seed: {formData.RandomSeed}\n\n") : null!;
         double predatorChance = Math.Clamp(formData.PredatorChance, 0, 100) / 100.0;
         int minGroup = Math.Max(1, formData.GroupMin);
@@ -2294,7 +2273,6 @@ public static partial class Randomize {
         }
 
         areaList.Sort(AreaData.AreaSortFunc);
-        GeneratedAreaList = areaList;
 
         if (outputLog) {
             outputLogBuilder.AppendJoin(' ', [totalSpeciesCount, "Total Entries"]);
@@ -2312,7 +2290,7 @@ public static partial class Randomize {
         }
 
         try {
-            if (AutoSaveGenerationData) {
+            if (autoSaveGenerationData) {
                 string date = $"{DateTime.Now:MM-dd-yy-HH-mm-ss}";
                 Directory.CreateDirectory(UAssetData.AppDataPath("Log"));
                 File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.csv")),
@@ -2326,6 +2304,8 @@ public static partial class Randomize {
         } catch (UnauthorizedAccessException exception) {
             UAssetData.LogException(exception);
         }
+
+        return areaList;
     }
 
     /// <summary>
@@ -2333,11 +2313,13 @@ public static partial class Randomize {
     /// </summary>
     /// <param name="formData">The randomizer options.</param>
     /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
-    /// <returns>The generated areas, also stored in <see cref="GeneratedAreaList"/>.</returns>
-    public static List<AreaData> GeneratePalSpawns(FormData formData, bool outputLog) {
+    /// <param name="autoSaveGenerationData">Whether to write the area list as CSV and the form options as JSON to the
+    /// app data <c>Log</c> folder.</param>
+    /// <returns>The generated areas.</returns>
+    public static List<AreaData> GeneratePalSpawns(FormData formData, bool outputLog,
+        bool autoSaveGenerationData = true) {
         GenerateSpawnLists(formData);
-        RandomizeAndSaveAssets(formData, outputLog);
-        return GeneratedAreaList;
+        return RandomizeAndSaveAssets(formData, outputLog, autoSaveGenerationData);
     }
     /// <summary>
     /// Returns a random name from the pal list and the Terraria monsters, using an unseeded <see cref="Random"/>.
@@ -2346,22 +2328,18 @@ public static partial class Randomize {
         new Random().Next(Data.PalList.Count + Data.TerrariaMonsters.Count)];
 
     /// <summary>
-    /// If <see cref="AreaListChanged"/> is set, clears it and, when <see cref="AutoSaveRestoreBackups"/> is on, writes
-    /// <paramref name="areaList"/> as a timestamped CSV to the app data <c>Backups</c> folder. A file error is logged,
-    /// not thrown.
+    /// When <paramref name="autoSaveRestoreBackups"/> is set, writes <paramref name="areaList"/> as a timestamped CSV
+    /// to the app data <c>Backups</c> folder. A file error is logged, not thrown.
     /// </summary>
     /// <param name="areaList">The areas to back up.</param>
-    public static void SaveBackup(List<AreaData> areaList) {
+    /// <param name="autoSaveRestoreBackups">Whether to write the backup.</param>
+    public static void SaveBackup(List<AreaData> areaList, bool autoSaveRestoreBackups = true) {
         try {
-            if (AreaListChanged) {
-                AreaListChanged = false;
-
-                if (AutoSaveRestoreBackups) {
-                    Directory.CreateDirectory(UAssetData.AppDataPath("Backups"));
-                    File.WriteAllText(UAssetData.AppDataPath(
-                        Path.Combine("Backups", $"{DateTime.Now:MM-dd-yy-HH-mm-ss}.csv")),
-                        FileModify.GenerateCSV(areaList), Encoding.UTF8);
-                }
+            if (autoSaveRestoreBackups) {
+                Directory.CreateDirectory(UAssetData.AppDataPath("Backups"));
+                File.WriteAllText(UAssetData.AppDataPath(
+                    Path.Combine("Backups", $"{DateTime.Now:MM-dd-yy-HH-mm-ss}.csv")),
+                    FileModify.GenerateCSV(areaList), Encoding.UTF8);
             }
         } catch (IOException exception) {
             UAssetData.LogException(exception);
@@ -2371,13 +2349,17 @@ public static partial class Randomize {
     }
 
     /// <summary>
-    /// When <see cref="AutoSaveRestoreBackups"/> is on, loads the most recently written CSV from the app data
-    /// <c>Backups</c> and <c>Log</c> folders into <see cref="GeneratedAreaList"/>. A file error and an unknown
-    /// character name are logged, not thrown.
+    /// When <paramref name="autoSaveRestoreBackups"/> is set, loads the most recently written CSV from the app data
+    /// <c>Backups</c> and <c>Log</c> folders. A file error and an unknown character name are logged, not thrown.
     /// </summary>
-    public static void RestoreBackup() {
+    /// <param name="areaList">The current areas, returned when no backup is loaded.</param>
+    /// <param name="autoSaveRestoreBackups">Whether to load a backup.</param>
+    /// <returns>The areas read from the newest CSV, or <paramref name="areaList"/> when
+    /// <paramref name="autoSaveRestoreBackups"/> is not set, no CSV exists or reading it failed with a logged
+    /// error.</returns>
+    public static List<AreaData> RestoreBackup(List<AreaData> areaList, bool autoSaveRestoreBackups = true) {
         try {
-            if (AutoSaveRestoreBackups) {
+            if (autoSaveRestoreBackups) {
                 DirectoryInfo backupDir = new(UAssetData.AppDataPath("Backups"));
                 DirectoryInfo logDir = new(UAssetData.AppDataPath("Log"));
                 string? backupPath = ((IEnumerable<FileInfo>) [
@@ -2386,7 +2368,7 @@ public static partial class Randomize {
                     .MaxBy(x => x.LastWriteTime)?.FullName;
 
                 if (backupPath != null) {
-                    GeneratedAreaList = FileModify.ConvertCSV(backupPath);
+                    return FileModify.ConvertCSV(backupPath);
                 }
             }
         } catch (IOException exception) {
@@ -2396,6 +2378,8 @@ public static partial class Randomize {
         } catch (UnknownCharacterNameException exception) {
             UAssetData.LogException(exception);
         }
+
+        return areaList;
     }
 
     /// <summary>
