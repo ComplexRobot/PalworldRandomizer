@@ -1109,14 +1109,14 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                         if (area.IsBoss && !formData.MultiBoss) {
                             while (speciesCount < maxSpecies) {
-                                AddEntry(GetRandomGroup());
+                                AddEntry(GetRandomGroup(area, nightOnly));
                                 ++speciesCount;
                             }
                         } else {
                             HashSet<string> speciesAdded = [];
 
                             while (speciesCount < maxSpecies) {
-                                SpawnEntry spawnEntry = GetRandomGroup();
+                                SpawnEntry spawnEntry = GetRandomGroup(area, nightOnly);
                                 AddEntry(spawnEntry);
                                 spawnEntry.SpawnList.ForEach(entry =>
                                     speciesCount += speciesAdded.Add(entry.Name) ? 1 : 0);
@@ -1173,7 +1173,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                                     spawns.RemoveAt(spawnIndex);
                                     _swapMap.Add(spawnEntry.SpawnList[0].Name, newValue);
                                 } else if (formData.GroupRandom) {
-                                    _swapMap.Add(spawnEntry.SpawnList[0].Name, GetRandomGroup());
+                                    _swapMap.Add(spawnEntry.SpawnList[0].Name, GetRandomGroup(area, nightOnly));
                                 }
                             }
 
@@ -1191,7 +1191,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                                 AddEntry(spawns[spawnIndex]);
                                 spawns.RemoveAt(spawnIndex);
                             } else if (formData.GroupRandom) {
-                                AddEntry(GetRandomGroup());
+                                AddEntry(GetRandomGroup(area, nightOnly));
                             }
                         }
                     }
@@ -1344,226 +1344,6 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                                 Math.Clamp(Convert.ToInt32(spawnData.MaxCount * countMultiplier), min, max);
                         }
                     }
-                }
-                // Generate a random group. Not used with Vanilla-Based mode
-                SpawnEntry GetRandomGroup() {
-                    SpawnData NextSpecies(List<SpawnEntry> spawns, List<SpawnEntry> original,
-                        List<SpawnData>? currentSpawns = null) {
-                        IEnumerable<KeyValuePair<int, string>> IndexedSpawns() =>
-                            spawns.Select((x, i) => new KeyValuePair<int, string>(i, x.SpawnList[0].Name));
-
-                        var indexedSpawns = IndexedSpawns();
-
-                        IEnumerable<KeyValuePair<int, string>> SpawnsUsed() =>
-                            currentSpawns != null
-                            ? indexedSpawns.Where(entry =>
-                                !currentSpawns.Exists(spawnData => entry.Value == spawnData.Name))
-                            : indexedSpawns;
-
-                        var spawnsUsed = SpawnsUsed();
-
-                        if (!spawnsUsed.Any()) {
-                            if (currentSpawns != null && !original.Exists(entry =>
-                                !currentSpawns.Exists(spawnData => entry.SpawnList[0].Name == spawnData.Name))) {
-                                currentSpawns = null;
-
-                                if (!indexedSpawns.Any()) {
-                                    spawns.AddRange(original);
-                                }
-                            } else {
-                                spawns.Clear();
-                                spawns.AddRange(original);
-                            }
-
-                            indexedSpawns = IndexedSpawns();
-                            spawnsUsed = SpawnsUsed();
-                        }
-
-                        var spawnsUsedList = spawnsUsed.ToList();
-                        var nextElement = spawnsUsedList[_random.Next(spawnsUsedList.Count)];
-                        string name = nextElement.Value;
-                        spawns.RemoveAt(nextElement.Key);
-
-                        return new(name);
-                    }
-
-                    List<SpawnEntry> FilterRarity8Up(List<SpawnEntry> spawns) =>
-                        spawns.FindAll(x => Rarity8Up(x.SpawnList[0]));
-
-                    SpawnEntry spawnEntry = new();
-
-                    void Rarity8UpSanityCheck(List<SpawnEntry> spawns, List<SpawnEntry> original, int maxGroup,
-                        bool isBoss) {
-                        if (!area.IsCage && !area.IsEgg && ShouldAdd8UpPal(original, maxGroup, isBoss)) {
-                            var filteredSpawns = FilterRarity8Up(spawns);
-                            var filteredOriginal = FilterRarity8Up(original);
-
-                            spawnEntry.SpawnList.Add(NextSpecies(filteredSpawns, filteredOriginal));
-                            spawns.Remove(spawns.Find(x => x.SpawnList[0].Name == spawnEntry.SpawnList[0].Name)!);
-                        } else {
-                            spawnEntry.SpawnList.Add(NextSpecies(spawns, original));
-                        }
-                    }
-
-                    List<SpawnEntry> spawns = _basicSpawnsCurrent;
-                    List<SpawnEntry> original = _basicSpawnsOriginal;
-
-                    if (area.IsBoss) {
-                        Rarity8UpSanityCheck(_bossSpawnsCurrent, _bossSpawnsOriginal,
-                            formData.MultiBoss ? _maxGroupBoss : 1, true);
-
-                        if (formData.MultiBoss) {
-                            spawns = _bossSpawnsCurrent;
-                            original = _bossSpawnsOriginal;
-                        }
-                    } else {
-                        Rarity8UpSanityCheck(_basicSpawnsCurrent, _basicSpawnsOriginal, _maxGroup, false);
-                    }
-
-                    if (area.IsCage || area.IsEgg) {
-                        return spawnEntry;
-                    }
-
-                    if (original.Count != 0 && !(formData.Rarity8UpSolo && Rarity8Up(spawnEntry.SpawnList[0]))) {
-                        int groupSize = area.IsBoss
-                            ? _random.Next(_minGroupBoss, _maxGroupBoss + 1)
-                            : _random.Next(_minGroup, _maxGroup + 1);
-
-                        if (nightOnly || !formData.MixHumanAndPal || formData.Rarity8UpSolo
-                            || formData.Rarity8UpSanity || formData.SeparateAggroHumans || formData.SeparateFlying
-                            ) {
-                            List<SpawnEntry> spawnsUsed = [.. spawns];
-                            List<SpawnEntry> originalsUsed = [.. original];
-
-                            if (nightOnly) {
-                                SeparateGroupsByCondition(entry => Data.PalData[entry.SpawnList[0].Name].Nocturnal
-                                    && Data.PalData[entry.SpawnList[0].Name].IsPal);
-                            }
-
-                            if (!formData.MixHumanAndPal) {
-                                SeparateGroupsByCondition(entry => Data.PalData[entry.SpawnList[0].Name].IsPal);
-                            }
-
-                            if (formData.SeparateFlying) {
-                                SeparateGroupsByCondition(entry => Data.FlyingNames.Contains(entry.SpawnList[0].Name));
-                            }
-
-                            bool separateAggroHumansApplied = false;
-
-                            if (formData.SeparateAggroHumans) {
-                                SeparateAggroHumanFilter();
-                            }
-
-                            void SeparateAggroHumanFilter() {
-                                if (!Data.IsPal(spawnEntry.SpawnList[^1])
-                                    && Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse != "Kill_All") {
-                                    FilterGroupsByCondition(entry =>
-                                        Data.PalData[entry.SpawnList[0].Name].AIResponse != "Kill_All"
-                                        && Data.PalData[entry.SpawnList[0].Name].AIResponse != "Warlike"
-                                        && Data.PalData[entry.SpawnList[0].Name].AIResponse != "Boss"
-                                        && !Data.IsBoss(entry.SpawnList[0]));
-                                    separateAggroHumansApplied = true;
-                                } else if (Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Kill_All"
-                                          || Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Warlike"
-                                          || Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Boss"
-                                          || Data.IsBoss(spawnEntry.SpawnList[^1])) {
-                                    FilterGroupsByCondition(entry =>
-                                        Data.PalData[entry.SpawnList[0].Name].IsPal
-                                        || Data.PalData[entry.SpawnList[0].Name].AIResponse == "Kill_All");
-                                    separateAggroHumansApplied = true;
-                                }
-                            }
-
-                            bool rarity8UpFilterApplied = false;
-
-                            void Rarity8UpFilter() {
-                                if (Rarity8Up(spawnEntry.SpawnList[^1])) {
-                                    FilterGroupsByCondition(entry => !entry.SpawnList.Exists(x => Rarity8Up(x)));
-                                    rarity8UpFilterApplied = true;
-                                }
-                            }
-
-                            if (formData.Rarity8UpSolo) {
-                                FilterGroupsByCondition(entry => !entry.SpawnList.Exists(x => Rarity8Up(x)));
-                                rarity8UpFilterApplied = true;
-                            } else if (formData.Rarity8UpSanity) {
-                                Rarity8UpFilter();
-                            }
-
-                            void FilterGroupsByCondition(Func<SpawnEntry, bool> condition) {
-                                spawnsUsed = spawnsUsed.FindAll(entry => condition(entry));
-                                originalsUsed = originalsUsed.FindAll(entry => condition(entry));
-                            }
-
-                            void SeparateGroupsByCondition(Func<SpawnEntry, bool> condition) {
-                                if (condition(spawnEntry)) {
-                                    FilterGroupsByCondition(condition);
-                                } else {
-                                    FilterGroupsByCondition(entry => !condition(entry));
-                                }
-                            }
-
-                            if (originalsUsed.Count != 0) {
-                                while (spawnEntry.SpawnList.Count < groupSize) {
-                                    spawnEntry.SpawnList.Add(NextSpecies(spawnsUsed, originalsUsed,
-                                        spawnEntry.SpawnList));
-
-                                    if (formData.SeparateAggroHumans && !separateAggroHumansApplied) {
-                                        SeparateAggroHumanFilter();
-                                    }
-
-                                    if (formData.Rarity8UpSanity && !rarity8UpFilterApplied) {
-                                        Rarity8UpFilter();
-                                    }
-                                }
-
-                                if (spawns.Count == 0) {
-                                    spawns.AddRange(original);
-                                }
-
-                                if (!formData.Rarity8UpSolo && formData.Rarity8UpSanity
-                                    && !spawnEntry.SpawnList[1..].All(x =>
-                                        spawns.Exists(y => y.SpawnList[0].Name == x.Name))) {
-                                    spawns.AddRange(original.Where(x => !Rarity8Up(x.SpawnList[0])
-                                        && !spawns.Exists(y => y.SpawnList[0].Name == x.SpawnList[0].Name)));
-                                }
-
-                                spawns.RemoveAll(entry => spawnEntry.SpawnList[1..]
-                                    .Exists(spawnData => entry.SpawnList[0].Name == spawnData.Name));
-                            }
-                        } else {
-                            while (spawnEntry.SpawnList.Count < groupSize) {
-                                spawnEntry.SpawnList.Add(NextSpecies(spawns, original, spawnEntry.SpawnList));
-                            }
-                        }
-                    }
-
-                    if (area.IsBoss && spawnEntry.SpawnList.Count > 1 && !formData.MultiBoss) {
-                        spawnEntry.SpawnList[0].MinLevel = minBossLevel;
-                        spawnEntry.SpawnList[0].MaxLevel = maxBossLevel;
-                        spawnEntry.SpawnList[1..].ForEach(spawnData => {
-                            spawnData.MinLevel = minAddLevel;
-                            spawnData.MaxLevel = maxAddLevel;
-                        });
-                    }
-
-                    foreach (var spawnData in spawnEntry.SpawnList) {
-                        if (Rarity8Up(spawnData)) {
-                            if (Data.IsBoss(spawnData)) {
-                                ++_bosses8UpAdded;
-                            } else {
-                                ++_pals8UpAdded;
-                            }
-                        } else {
-                            if (Data.IsBoss(spawnData)) {
-                                ++_bossesAdded;
-                            } else {
-                                ++_palsAdded;
-                            }
-                        }
-                    }
-
-                    return spawnEntry;
                 }
             }
             // No Randomization
@@ -2396,6 +2176,331 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// Returns <paramref name="name"/> without its <c>Quest_</c> or <c>Quest_X_</c> prefix.
     /// </summary>
     private string StripQuestPrefix(string name) => questNameRegex().Match(name).Groups["name"].Value;
+
+    /// <summary>
+    /// Draws a random group for <paramref name="area"/>. The run calls it only with the form's random group option.
+    /// <see cref="Rarity8UpSanityCheck"/> adds the first species from the boss lists in a boss area, else from the
+    /// basic lists. A cage or an egg gets only that species. Otherwise the group draws from the boss lists in a boss
+    /// area with the form's multi-boss option, else from the basic lists. When their original list is not empty,
+    /// unless the form's rarity 8 or more solo option is on and the first species passes <see cref="Rarity8Up"/>,
+    /// draws a group size from the form's boss group range in a boss area, else from its group range, and fills the
+    /// group to that size: with <see cref="AddFilteredSpecies"/> when <paramref name="nightOnly"/> is set, the form
+    /// does not mix humans and pals, or it has a rarity 8 or more, separate aggressive humans or separate flying
+    /// option on, else with <see cref="NextSpecies"/>. Outside a cage or an egg it ends with
+    /// <see cref="SetBossLevelsAndCounters"/>. Returns the group.
+    /// </summary>
+    private SpawnEntry GetRandomGroup(AreaData area, bool nightOnly) {
+        SpawnEntry spawnEntry = new();
+
+        List<SpawnEntry> spawns = _basicSpawnsCurrent;
+        List<SpawnEntry> original = _basicSpawnsOriginal;
+
+        if (area.IsBoss) {
+            Rarity8UpSanityCheck(_bossSpawnsCurrent, _bossSpawnsOriginal,
+                formData.MultiBoss ? _maxGroupBoss : 1, true, area, spawnEntry);
+
+            if (formData.MultiBoss) {
+                spawns = _bossSpawnsCurrent;
+                original = _bossSpawnsOriginal;
+            }
+        } else {
+            Rarity8UpSanityCheck(_basicSpawnsCurrent, _basicSpawnsOriginal, _maxGroup, false, area, spawnEntry);
+        }
+
+        if (area.IsCage || area.IsEgg) {
+            return spawnEntry;
+        }
+
+        if (original.Count != 0 && !(formData.Rarity8UpSolo && Rarity8Up(spawnEntry.SpawnList[0]))) {
+            int groupSize = area.IsBoss
+                ? _random.Next(_minGroupBoss, _maxGroupBoss + 1)
+                : _random.Next(_minGroup, _maxGroup + 1);
+
+            if (nightOnly || !formData.MixHumanAndPal || formData.Rarity8UpSolo
+                || formData.Rarity8UpSanity || formData.SeparateAggroHumans || formData.SeparateFlying
+                ) {
+                AddFilteredSpecies(spawnEntry, spawns, original, groupSize, nightOnly);
+            } else {
+                while (spawnEntry.SpawnList.Count < groupSize) {
+                    spawnEntry.SpawnList.Add(NextSpecies(spawns, original, spawnEntry.SpawnList));
+                }
+            }
+        }
+
+        SetBossLevelsAndCounters(spawnEntry, area);
+
+        return spawnEntry;
+    }
+
+    /// <summary>
+    /// Draws one species from <paramref name="spawns"/> with the random source and removes its entry. Draws among
+    /// the entries whose first species has a name that no species of <paramref name="currentSpawns"/> has, or among
+    /// all entries when it is null. When there is none, refills <paramref name="spawns"/> from
+    /// <paramref name="original"/>: if <paramref name="currentSpawns"/> is set and holds the name of the first
+    /// species of every entry of <paramref name="original"/>, it stops leaving out those names and refills
+    /// <paramref name="spawns"/> only when it is empty, else it empties <paramref name="spawns"/> and refills it.
+    /// Returns a new species with the name of the first species of the drawn entry.
+    /// </summary>
+    private SpawnData NextSpecies(List<SpawnEntry> spawns, List<SpawnEntry> original,
+        List<SpawnData>? currentSpawns = null) {
+        IEnumerable<KeyValuePair<int, string>> IndexedSpawns() =>
+            spawns.Select((x, i) => new KeyValuePair<int, string>(i, x.SpawnList[0].Name));
+
+        var indexedSpawns = IndexedSpawns();
+
+        IEnumerable<KeyValuePair<int, string>> SpawnsUsed() =>
+            currentSpawns != null
+            ? indexedSpawns.Where(entry =>
+                !currentSpawns.Exists(spawnData => entry.Value == spawnData.Name))
+            : indexedSpawns;
+
+        var spawnsUsed = SpawnsUsed();
+
+        if (!spawnsUsed.Any()) {
+            if (currentSpawns != null && !original.Exists(entry =>
+                !currentSpawns.Exists(spawnData => entry.SpawnList[0].Name == spawnData.Name))) {
+                currentSpawns = null;
+
+                if (!indexedSpawns.Any()) {
+                    spawns.AddRange(original);
+                }
+            } else {
+                spawns.Clear();
+                spawns.AddRange(original);
+            }
+
+            indexedSpawns = IndexedSpawns();
+            spawnsUsed = SpawnsUsed();
+        }
+
+        var spawnsUsedList = spawnsUsed.ToList();
+        var nextElement = spawnsUsedList[_random.Next(spawnsUsedList.Count)];
+        string name = nextElement.Value;
+        spawns.RemoveAt(nextElement.Key);
+
+        return new(name);
+    }
+
+    /// <summary>
+    /// Returns the entries of <paramref name="spawns"/> whose first species passes <see cref="Rarity8Up"/>.
+    /// </summary>
+    private List<SpawnEntry> FilterRarity8Up(List<SpawnEntry> spawns) =>
+        spawns.FindAll(x => Rarity8Up(x.SpawnList[0]));
+
+    /// <summary>
+    /// Adds the first species to <paramref name="spawnEntry"/>. When <paramref name="area"/> is no cage and no egg
+    /// and <see cref="ShouldAdd8UpPal"/> holds for <paramref name="original"/>, <paramref name="maxGroup"/> and
+    /// <paramref name="isBoss"/>, draws it with <see cref="NextSpecies"/> from the entries of
+    /// <paramref name="spawns"/> and <paramref name="original"/> that <see cref="FilterRarity8Up"/> returns, and
+    /// removes from <paramref name="spawns"/> the first entry whose first species has the drawn name. Else draws it
+    /// with <see cref="NextSpecies"/> from <paramref name="spawns"/> and <paramref name="original"/>.
+    /// </summary>
+    private void Rarity8UpSanityCheck(List<SpawnEntry> spawns, List<SpawnEntry> original, int maxGroup,
+        bool isBoss, AreaData area, SpawnEntry spawnEntry) {
+        if (!area.IsCage && !area.IsEgg && ShouldAdd8UpPal(original, maxGroup, isBoss)) {
+            var filteredSpawns = FilterRarity8Up(spawns);
+            var filteredOriginal = FilterRarity8Up(original);
+
+            spawnEntry.SpawnList.Add(NextSpecies(filteredSpawns, filteredOriginal));
+            spawns.Remove(spawns.Find(x => x.SpawnList[0].Name == spawnEntry.SpawnList[0].Name)!);
+        } else {
+            spawnEntry.SpawnList.Add(NextSpecies(spawns, original));
+        }
+    }
+
+    /// <summary>
+    /// Fills <paramref name="spawnEntry"/> to <paramref name="groupSize"/> species from filtered copies of
+    /// <paramref name="spawns"/> and <paramref name="original"/>. Filters the copies with
+    /// <see cref="ApplyBaseFilters"/>, then with <see cref="SeparateAggroHumanFilter"/> under the form's separate
+    /// aggressive humans option. Under its rarity 8 or more solo option it keeps the entries without a species that
+    /// passes <see cref="Rarity8Up"/>, else under its rarity 8 or more check it applies
+    /// <see cref="Rarity8UpFilter"/>. Nothing more happens when the filtered copy of <paramref name="original"/> is
+    /// empty. Otherwise it draws each species with <see cref="NextSpecies"/>, and after each draw applies each of the
+    /// two filters again, under its option, while it has not applied yet. Then it refills an empty
+    /// <paramref name="spawns"/> from <paramref name="original"/>. Under the form's rarity 8 or more check without
+    /// its solo option, when a species after the first has no entry in <paramref name="spawns"/> with its name first,
+    /// it adds the entries of <paramref name="original"/> whose first species does not pass
+    /// <see cref="Rarity8Up"/> and has no entry there yet. Last, it removes from <paramref name="spawns"/> each entry
+    /// whose first species has the name of a species after the first of the group.
+    /// </summary>
+    private void AddFilteredSpecies(SpawnEntry spawnEntry, List<SpawnEntry> spawns, List<SpawnEntry> original,
+        int groupSize, bool nightOnly) {
+        List<SpawnEntry> spawnsUsed = [.. spawns];
+        List<SpawnEntry> originalsUsed = [.. original];
+
+        ApplyBaseFilters(spawnEntry, nightOnly, ref spawnsUsed, ref originalsUsed);
+
+        bool separateAggroHumansApplied = false;
+
+        if (formData.SeparateAggroHumans) {
+            SeparateAggroHumanFilter(spawnEntry, ref separateAggroHumansApplied, ref spawnsUsed, ref originalsUsed);
+        }
+
+        bool rarity8UpFilterApplied = false;
+
+        if (formData.Rarity8UpSolo) {
+            FilterGroupsByCondition(entry => !entry.SpawnList.Exists(x => Rarity8Up(x)),
+                ref spawnsUsed, ref originalsUsed);
+            rarity8UpFilterApplied = true;
+        } else if (formData.Rarity8UpSanity) {
+            Rarity8UpFilter(spawnEntry, ref rarity8UpFilterApplied, ref spawnsUsed, ref originalsUsed);
+        }
+
+        if (originalsUsed.Count != 0) {
+            while (spawnEntry.SpawnList.Count < groupSize) {
+                spawnEntry.SpawnList.Add(NextSpecies(spawnsUsed, originalsUsed,
+                    spawnEntry.SpawnList));
+
+                if (formData.SeparateAggroHumans && !separateAggroHumansApplied) {
+                    SeparateAggroHumanFilter(spawnEntry, ref separateAggroHumansApplied, ref spawnsUsed,
+                        ref originalsUsed);
+                }
+
+                if (formData.Rarity8UpSanity && !rarity8UpFilterApplied) {
+                    Rarity8UpFilter(spawnEntry, ref rarity8UpFilterApplied, ref spawnsUsed, ref originalsUsed);
+                }
+            }
+
+            if (spawns.Count == 0) {
+                spawns.AddRange(original);
+            }
+
+            if (!formData.Rarity8UpSolo && formData.Rarity8UpSanity
+                && !spawnEntry.SpawnList[1..].All(x =>
+                    spawns.Exists(y => y.SpawnList[0].Name == x.Name))) {
+                spawns.AddRange(original.Where(x => !Rarity8Up(x.SpawnList[0])
+                    && !spawns.Exists(y => y.SpawnList[0].Name == x.SpawnList[0].Name)));
+            }
+
+            spawns.RemoveAll(entry => spawnEntry.SpawnList[1..]
+                .Exists(spawnData => entry.SpawnList[0].Name == spawnData.Name));
+        }
+    }
+
+    /// <summary>
+    /// Filters <paramref name="spawnsUsed"/> and <paramref name="originalsUsed"/> with
+    /// <see cref="SeparateGroupsByCondition"/>: by whether the first species is a nocturnal pal when
+    /// <paramref name="nightOnly"/> is set, by whether it is a pal when the form does not mix humans and pals, and by
+    /// whether its name is a flying name under the form's separate flying option.
+    /// </summary>
+    private void ApplyBaseFilters(SpawnEntry spawnEntry, bool nightOnly, ref List<SpawnEntry> spawnsUsed,
+        ref List<SpawnEntry> originalsUsed) {
+        if (nightOnly) {
+            SeparateGroupsByCondition(entry => Data.PalData[entry.SpawnList[0].Name].Nocturnal
+                && Data.PalData[entry.SpawnList[0].Name].IsPal, spawnEntry, ref spawnsUsed, ref originalsUsed);
+        }
+
+        if (!formData.MixHumanAndPal) {
+            SeparateGroupsByCondition(entry => Data.PalData[entry.SpawnList[0].Name].IsPal,
+                spawnEntry, ref spawnsUsed, ref originalsUsed);
+        }
+
+        if (formData.SeparateFlying) {
+            SeparateGroupsByCondition(entry => Data.FlyingNames.Contains(entry.SpawnList[0].Name),
+                spawnEntry, ref spawnsUsed, ref originalsUsed);
+        }
+    }
+
+    /// <summary>
+    /// Filters <paramref name="spawnsUsed"/> and <paramref name="originalsUsed"/> by the last species of
+    /// <paramref name="spawnEntry"/>. When it is no pal and its AI response is not <c>Kill_All</c>, keeps the entries
+    /// whose first species is no boss and has none of the AI responses <c>Kill_All</c>, <c>Warlike</c> and
+    /// <c>Boss</c>. Otherwise, when it has one of those three AI responses or is a boss, keeps the entries whose first
+    /// species is a pal or has the AI response <c>Kill_All</c>. Sets <paramref name="separateAggroHumansApplied"/>
+    /// when it filtered.
+    /// </summary>
+    private void SeparateAggroHumanFilter(SpawnEntry spawnEntry, ref bool separateAggroHumansApplied,
+        ref List<SpawnEntry> spawnsUsed, ref List<SpawnEntry> originalsUsed) {
+        if (!Data.IsPal(spawnEntry.SpawnList[^1])
+            && Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse != "Kill_All") {
+            FilterGroupsByCondition(entry =>
+                Data.PalData[entry.SpawnList[0].Name].AIResponse != "Kill_All"
+                && Data.PalData[entry.SpawnList[0].Name].AIResponse != "Warlike"
+                && Data.PalData[entry.SpawnList[0].Name].AIResponse != "Boss"
+                && !Data.IsBoss(entry.SpawnList[0]), ref spawnsUsed, ref originalsUsed);
+            separateAggroHumansApplied = true;
+        } else if (Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Kill_All"
+                  || Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Warlike"
+                  || Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Boss"
+                  || Data.IsBoss(spawnEntry.SpawnList[^1])) {
+            FilterGroupsByCondition(entry =>
+                Data.PalData[entry.SpawnList[0].Name].IsPal
+                || Data.PalData[entry.SpawnList[0].Name].AIResponse == "Kill_All", ref spawnsUsed, ref originalsUsed);
+            separateAggroHumansApplied = true;
+        }
+    }
+
+    /// <summary>
+    /// When the last species of <paramref name="spawnEntry"/> passes <see cref="Rarity8Up"/>, keeps the entries of
+    /// <paramref name="spawnsUsed"/> and <paramref name="originalsUsed"/> without a species that passes it and sets
+    /// <paramref name="rarity8UpFilterApplied"/>.
+    /// </summary>
+    private void Rarity8UpFilter(SpawnEntry spawnEntry, ref bool rarity8UpFilterApplied,
+        ref List<SpawnEntry> spawnsUsed, ref List<SpawnEntry> originalsUsed) {
+        if (Rarity8Up(spawnEntry.SpawnList[^1])) {
+            FilterGroupsByCondition(entry => !entry.SpawnList.Exists(x => Rarity8Up(x)),
+                ref spawnsUsed, ref originalsUsed);
+            rarity8UpFilterApplied = true;
+        }
+    }
+
+    /// <summary>
+    /// Replaces <paramref name="spawnsUsed"/> and <paramref name="originalsUsed"/> with new lists of their entries
+    /// that meet <paramref name="condition"/>.
+    /// </summary>
+    private void FilterGroupsByCondition(Func<SpawnEntry, bool> condition, ref List<SpawnEntry> spawnsUsed,
+        ref List<SpawnEntry> originalsUsed) {
+        spawnsUsed = spawnsUsed.FindAll(entry => condition(entry));
+        originalsUsed = originalsUsed.FindAll(entry => condition(entry));
+    }
+
+    /// <summary>
+    /// With <see cref="FilterGroupsByCondition"/>, keeps the entries of <paramref name="spawnsUsed"/> and
+    /// <paramref name="originalsUsed"/> that meet <paramref name="condition"/> when <paramref name="spawnEntry"/>
+    /// meets it, else those that do not.
+    /// </summary>
+    private void SeparateGroupsByCondition(Func<SpawnEntry, bool> condition, SpawnEntry spawnEntry,
+        ref List<SpawnEntry> spawnsUsed, ref List<SpawnEntry> originalsUsed) {
+        if (condition(spawnEntry)) {
+            FilterGroupsByCondition(condition, ref spawnsUsed, ref originalsUsed);
+        } else {
+            FilterGroupsByCondition(entry => !condition(entry), ref spawnsUsed, ref originalsUsed);
+        }
+    }
+
+    /// <summary>
+    /// When <paramref name="area"/> is a boss area, the form's multi-boss option is off and
+    /// <paramref name="spawnEntry"/> has more than one species, sets the levels of its first species to the boss
+    /// level range and those of the others to the add level range. Then adds one per species of the entry to the
+    /// run's count of bosses that pass <see cref="Rarity8Up"/>, of other species that pass it, of other bosses or
+    /// of other species.
+    /// </summary>
+    private void SetBossLevelsAndCounters(SpawnEntry spawnEntry, AreaData area) {
+        if (area.IsBoss && spawnEntry.SpawnList.Count > 1 && !formData.MultiBoss) {
+            spawnEntry.SpawnList[0].MinLevel = minBossLevel;
+            spawnEntry.SpawnList[0].MaxLevel = maxBossLevel;
+            spawnEntry.SpawnList[1..].ForEach(spawnData => {
+                spawnData.MinLevel = minAddLevel;
+                spawnData.MaxLevel = maxAddLevel;
+            });
+        }
+
+        foreach (var spawnData in spawnEntry.SpawnList) {
+            if (Rarity8Up(spawnData)) {
+                if (Data.IsBoss(spawnData)) {
+                    ++_bosses8UpAdded;
+                } else {
+                    ++_pals8UpAdded;
+                }
+            } else {
+                if (Data.IsBoss(spawnData)) {
+                    ++_bossesAdded;
+                } else {
+                    ++_palsAdded;
+                }
+            }
+        }
+    }
 
     /// <summary>
     /// Fits the entries <paramref name="spawnEntries"/> of <paramref name="area"/> to the form's options. With the
