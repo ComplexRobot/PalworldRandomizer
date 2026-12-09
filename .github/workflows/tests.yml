@@ -20,6 +20,45 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build
         run: bash .github/checks/build.sh
+  desktop-start:
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Desktop start on Windows
+            os: windows-latest
+            profile: Windows
+            run: bash .github/checks/desktop_start.sh Windows
+          - name: Desktop start on Linux
+            os: ubuntu-latest
+            profile: Linux
+            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
+          - name: Desktop start on macOS
+            os: macos-latest
+            profile: macOS
+            run: DOTNET_ROOT="$HOME/.dotnet" bash .github/checks/desktop_start.sh macOS
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xwininfo
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes x11-utils
+      - name: Publish
+        run: dotnet publish PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj -p:PublishProfile=${{ matrix.profile }}
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+  browser-start:
+    runs-on: ubuntu-latest
+    name: Browser start in Chromium
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the WebAssembly build tools
+        run: dotnet workload install wasm-tools
+      - name: Publish
+        run: dotnet publish PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -c Release
+      - name: Browser start in Chromium
+        run: bash .github/checks/browser_start.sh
   check:
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}
