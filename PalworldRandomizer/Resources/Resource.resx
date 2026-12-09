@@ -22,7 +22,8 @@
         <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
                 <value>[base64 mime encoded serialized .NET Framework object]</value>
         </data>
-        <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <data name="Icon1" type="System.Drawing.Icon, System.Drawing"
+                mimetype="application/x-microsoft.net.object.bytearray.base64">
                 <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
                 <comment>This is a comment</comment>
         </data>
@@ -59,7 +60,8 @@
                         : using a System.ComponentModel.TypeConverter
                         : and then encoded with base64 encoding.
         -->
-    <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+        xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
         <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
         <xsd:element name="root" msdata:IsDataSet="true">
             <xsd:complexType>
@@ -112,34 +114,45 @@
         <value>2.0</value>
     </resheader>
     <resheader name="reader">
-        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </resheader>
     <resheader name="writer">
-        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </resheader>
-    <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+    <assembly alias="System.Windows.Forms"
+        name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
     <data name="Mappings" type="System.Resources.ResXFileRef, System.Windows.Forms">
-        <value>Mappings.usmap;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+        <value>Mappings.usmap;System.Byte[], mscorlib,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </data>
     <data name="oo2core_9_win64" type="System.Resources.ResXFileRef, System.Windows.Forms">
-        <value>oo2core_9_win64.dll;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+        <value>oo2core_9_win64.dll;System.Byte[], mscorlib,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </data>
     <data name="Resource.resx" type="System.Resources.ResXFileRef, System.Windows.Forms">
-        <value>Resource.resx;System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
+        <value>Resource.resx;System.String, mscorlib,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
     </data>
     <data name="T_BeardedDragon_icon_normal" type="System.Resources.ResXFileRef, System.Windows.Forms">
-        <value>Images\PalIcon\T_BeardedDragon_icon_normal.png;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+        <value>Images\PalIcon\T_BeardedDragon_icon_normal.png;System.Byte[], mscorlib,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </data>
     <data name="T_BlackFurDragon_icon_normal" type="System.Resources.ResXFileRef, System.Windows.Forms">
-        <value>Images\PalIcon\T_BlackFurDragon_icon_normal.png;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+        <value>Images\PalIcon\T_BlackFurDragon_icon_normal.png;System.Byte[], mscorlib,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </data>
     <data name="T_DarkMutant_icon_normal" type="System.Resources.ResXFileRef, System.Windows.Forms">
-        <value>Images\PalIcon\T_DarkMutant_icon_normal.png;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+        <value>Images\PalIcon\T_DarkMutant_icon_normal.png;System.Byte[], mscorlib,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </data>
     <data name="T_ElecLion_icon_normal" type="System.Resources.ResXFileRef, System.Windows.Forms">
-        <value>Images\PalIcon\T_ElecLion_icon_normal.png;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+        <value>Images\PalIcon\T_ElecLion_icon_normal.png;System.Byte[], mscorlib,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </data>
     <data name="zlib_ng2" type="System.Resources.ResXFileRef, System.Windows.Forms">
-        <value>zlib-ng2.dll;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+        <value>zlib-ng2.dll;System.Byte[], mscorlib,
+            Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </data>
 </root>

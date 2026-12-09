@@ -1,11 +1,11 @@
-# No line over 120 characters in any C# or AXAML file of files.txt.
+# No line over 120 characters in any file of files.txt, the tracked files .gitattributes declares text.
 import os
 import sys
 
 LIMIT = 120
 
 with open(os.path.join(os.environ["RUNNER_TEMP"], "files.txt"), encoding="utf-8") as list_file:
-    files = [line.strip() for line in list_file if line.strip().endswith((".cs", ".axaml"))]
+    files = [line.strip() for line in list_file]
 long_lines = []
 for path in files:
     with open(path, encoding="utf-8") as source:
@@ -13,9 +13,9 @@ for path in files:
             if len(line) <= LIMIT:
                 continue
             long_lines.append(f"{path}:{number}: {len(line)} characters: {line.strip()}")
-print(f"{len(files)} C# and AXAML files checked.")
+print(f"{len(files)} text files checked.")
 if long_lines:
-    print(f"::error::{len(long_lines)} C# and AXAML lines over {LIMIT} characters")
+    print(f"::error::{len(long_lines)} lines over {LIMIT} characters in text files")
     print("\n".join(long_lines))
     sys.exit(1)
-print(f"No C# or AXAML line over {LIMIT} characters.")
+print(f"No line over {LIMIT} characters in any text file.")

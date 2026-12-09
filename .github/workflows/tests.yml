@@ -45,7 +45,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes x11-utils
       - name: Publish
-        run: dotnet publish PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj -p:PublishProfile=${{ matrix.profile }}
+        run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
   browser-start:
