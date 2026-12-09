@@ -1572,95 +1572,6 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             }
         }
 
-        bool FilterVanillaSpawns(List<SpawnEntry> spawnEntries, AreaData area) {
-            int changes = 0;
-
-            foreach (SpawnEntry spawnEntry in spawnEntries) {
-                changes += spawnEntry.SpawnList.RemoveAll(spawnData => !_allowedNames.Contains(spawnData.Name)
-                    && formData.MethodNone);
-            }
-
-            changes += spawnEntries.RemoveAll(entry => entry.SpawnList.Count == 0);
-
-            if (area.IsEgg && area.EggRespawnTime != _eggRespawnTime) {
-                ++changes;
-                area.EggRespawnTime = _eggRespawnTime;
-            }
-
-            foreach (SpawnEntry spawnEntry in spawnEntries) {
-                if (NightOnly(area, false)) {
-                    changes += spawnEntry.NightOnly == true ? 1 : 0;
-                    spawnEntry.NightOnly = false;
-                }
-
-                if (spawnEntry.SpawnList[0].Name == "RowName") {
-                    continue;
-                }
-
-                float firstAverage = 0;
-
-                for (int i = 0; i < spawnEntry.SpawnList.Count; ++i) {
-                    SpawnData spawnData = spawnEntry.SpawnList[i];
-                    int originalMin = spawnData.MinLevel;
-                    int originalMax = spawnData.MaxLevel;
-                    int originalCountMin = spawnData.MinCount;
-                    int originalCountMax = spawnData.MaxCount;
-                    float range = spawnData.MaxLevel - spawnData.MinLevel;
-                    float average;
-
-                    if (formData.ForceAddLevel && area.IsBoss && i > 0 && !Data.IsBoss(spawnData)) {
-                        average = firstAverage * formData.BossAddLevel / 100;
-                    } else {
-                        average = (spawnData.MaxLevel + spawnData.MinLevel) / 2.0f;
-                    }
-
-                    ApplyLevelRange(spawnData, LevelMultiplierEx(spawnData, area.IsInDungeon, area.IsCage, area.IsEgg),
-                        average, range, false);
-                    float countMultiplier = CountMultiplierEx(spawnData, area.IsInDungeon, area.IsCage || area.IsEgg);
-
-                    int min = Data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
-                    int max = Data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
-                    int firstMin = Data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
-                    int firstMax = Data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
-
-                    if (i == 0) {
-                        firstAverage = average;
-                        spawnData.MinCount =
-                            Math.Clamp(Convert.ToInt32(spawnData.MinCount * countMultiplier), firstMin, firstMax);
-                        spawnData.MaxCount =
-                            Math.Clamp(Convert.ToInt32(spawnData.MaxCount * countMultiplier), firstMin, firstMax);
-                    } else {
-                        spawnData.MinCount =
-                            Math.Clamp(Convert.ToInt32(spawnData.MinCount * countMultiplier), min, max);
-                        spawnData.MaxCount =
-                            Math.Clamp(Convert.ToInt32(spawnData.MaxCount * countMultiplier), min, max);
-                    }
-
-                    changes += (spawnData.MinLevel != originalMin ? 1 : 0)
-                        + (spawnData.MaxLevel != originalMax ? 1 : 0)
-                        + (spawnData.MinCount != originalCountMin ? 1 : 0)
-                        + (spawnData.MaxCount != originalCountMax ? 1 : 0);
-                }
-            }
-
-            return changes != 0;
-        }
-
-        void WriteAreaAsset(AreaData area, bool saveData = true) {
-            if (outputLog) {
-                _outputLogBuilder.AppendLine(area.SimpleName);
-                area.SpawnEntries.ForEach(entry => {
-                    Print(entry, _outputLogBuilder);
-                    _totalSpeciesCount += entry.SpawnList.Count;
-                });
-                _outputLogBuilder.AppendLine();
-            }
-
-            if (saveData) {
-                area.Modified = true;
-            }
-        }
-
         if (_equalizeAreaRarity) {
             List<AreaData> fieldList = [];
             List<AreaData> dungeonList = [];
@@ -2203,79 +2114,6 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                 WriteAreaAsset(area);
             }
         }
-        // Multiply weights so that one list of spawns fits an exact percentage of the total weight sum of both lists -
-        // minimizes rounding error by only scaling up
-        void SelectiveScale(long fittedSum, long oppositeFittedSum, List<SpawnEntry> oppositeFittedSpawns,
-            List<SpawnEntry> fittedSpawns, double percentageToFit) {
-            double oppositeFittedScale = fittedSum * (1 - percentageToFit) / (oppositeFittedSum * percentageToFit);
-
-            if (oppositeFittedScale >= 1) {
-                MultiplyWeights(oppositeFittedSpawns, oppositeFittedScale);
-            } else {
-                MultiplyWeights(fittedSpawns, 1 / oppositeFittedScale);
-            }
-        }
-
-        void MultiplyWeights(List<SpawnEntry> entries, double scale) {
-            foreach (SpawnEntry spawnEntry in entries) {
-                try {
-                    spawnEntry.Weight = Convert.ToInt32(spawnEntry.Weight * scale);
-                } catch (OverflowException) {
-                    spawnEntry.Weight = int.MaxValue;
-                }
-            }
-        }
-
-        void IntOverflowFix(List<SpawnEntry> spawnEntries, long weightSum, bool nightOnly) {
-            if (weightSum > int.MaxValue) {
-                void ScaleWeights(List<SpawnEntry> entries, long sum, int maxValue) {
-                    double startSum = sum - entries.Count;
-                    double endSum = maxValue - entries.Count * 1.5;
-                    double scale = endSum / startSum;
-                    entries.ForEach(spawnEntry =>
-                        spawnEntry.Weight = Convert.ToInt32((spawnEntry.Weight - 1) * scale) + 1);
-                }
-
-                if (formData.OverflowFixMode == OverflowFixMode.ScaleAll || !nightOnly) {
-                    ScaleWeights(spawnEntries, weightSum, int.MaxValue);
-                } else {
-                    long diurnalSum = 0;
-                    long nocturnalSum = 0;
-                    int diurnalMin = int.MaxValue;
-                    List<SpawnEntry> diurnalEntries = [];
-                    List<SpawnEntry> nocturnalEntries = [];
-
-                    foreach (SpawnEntry spawnEntry in spawnEntries) {
-                        if (spawnEntry.NightOnly) {
-                            nocturnalSum += spawnEntry.Weight;
-                            nocturnalEntries.Add(spawnEntry);
-                        } else {
-                            diurnalSum += spawnEntry.Weight;
-                            diurnalMin = Math.Min(diurnalMin, spawnEntry.Weight);
-                            diurnalEntries.Add(spawnEntry);
-                        }
-                    }
-
-                    if (formData.OverflowFixMode == OverflowFixMode.Dynamic && diurnalMin > 1) {
-                        diurnalSum = 0;
-
-                        foreach (SpawnEntry spawnEntry in diurnalEntries) {
-                            spawnEntry.Weight = Math.Max(1, Convert.ToInt32(spawnEntry.Weight / (double)diurnalMin));
-                            diurnalSum += spawnEntry.Weight;
-                        }
-                    }
-
-                    if (diurnalSum + nocturnalSum > int.MaxValue) {
-                        if (formData.OverflowFixMode == OverflowFixMode.ScaleNightOnly
-                            && int.MaxValue - diurnalSum > nocturnalEntries.Count * 1.5) {
-                            ScaleWeights(nocturnalEntries, nocturnalSum, Convert.ToInt32(int.MaxValue - diurnalSum));
-                        } else {
-                            ScaleWeights(spawnEntries, nocturnalSum + diurnalSum, int.MaxValue);
-                        }
-                    }
-                }
-            }
-        }
 
         if (!formData.MethodNone) {
             foreach (AreaData area in _subList.FindAll(area => !area.IsBoss && !area.IsCage
@@ -2809,6 +2647,228 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// Returns <paramref name="name"/> without its <c>Quest_</c> or <c>Quest_X_</c> prefix.
     /// </summary>
     private string StripQuestPrefix(string name) => questNameRegex().Match(name).Groups["name"].Value;
+
+    /// <summary>
+    /// Fits the entries <paramref name="spawnEntries"/> of <paramref name="area"/> to the form's options. With the
+    /// form's no randomization method, removes every species whose name is not allowed. Removes every entry left
+    /// without species, sets the egg respawn time of an egg area to the form's, and clears the night-only flag of
+    /// each entry when the form's night-only option for the area is off. Then applies
+    /// <see cref="ApplyVanillaLevelsAndCounts"/> to each species of every entry whose first species is not
+    /// <c>RowName</c>.
+    /// </summary>
+    /// <returns>True when a species, an entry, the egg respawn time, a night-only flag, a level or a count
+    /// changed.</returns>
+    private bool FilterVanillaSpawns(List<SpawnEntry> spawnEntries, AreaData area) {
+        int changes = 0;
+
+        foreach (SpawnEntry spawnEntry in spawnEntries) {
+            changes += spawnEntry.SpawnList.RemoveAll(spawnData => !_allowedNames.Contains(spawnData.Name)
+                && formData.MethodNone);
+        }
+
+        changes += spawnEntries.RemoveAll(entry => entry.SpawnList.Count == 0);
+
+        if (area.IsEgg && area.EggRespawnTime != _eggRespawnTime) {
+            ++changes;
+            area.EggRespawnTime = _eggRespawnTime;
+        }
+
+        foreach (SpawnEntry spawnEntry in spawnEntries) {
+            if (NightOnly(area, false)) {
+                changes += spawnEntry.NightOnly == true ? 1 : 0;
+                spawnEntry.NightOnly = false;
+            }
+
+            if (spawnEntry.SpawnList[0].Name == "RowName") {
+                continue;
+            }
+
+            float firstAverage = 0;
+
+            for (int i = 0; i < spawnEntry.SpawnList.Count; ++i) {
+                ApplyVanillaLevelsAndCounts(spawnEntry, area, i, ref firstAverage, ref changes);
+            }
+        }
+
+        return changes != 0;
+    }
+
+    /// <summary>
+    /// Scales the levels and counts of the species at <paramref name="spawnIndex"/> in
+    /// <paramref name="spawnEntry"/> for the kind of <paramref name="area"/>. The levels go through
+    /// <see cref="ApplyLevelRange"/> around their own average, or, for a species that is no boss after the first one
+    /// in a boss area with the form's forced add level, around <paramref name="firstAverage"/> times the form's boss
+    /// add level percentage. Multiplies the counts and clamps them to the form's count limits for a first or a later
+    /// species. Stores the average of the first species in <paramref name="firstAverage"/>, and adds one to
+    /// <paramref name="changes"/> for every level or count that changed.
+    /// </summary>
+    private void ApplyVanillaLevelsAndCounts(SpawnEntry spawnEntry, AreaData area, int spawnIndex,
+        ref float firstAverage, ref int changes) {
+        SpawnData spawnData = spawnEntry.SpawnList[spawnIndex];
+        int originalMin = spawnData.MinLevel;
+        int originalMax = spawnData.MaxLevel;
+        int originalCountMin = spawnData.MinCount;
+        int originalCountMax = spawnData.MaxCount;
+        float range = spawnData.MaxLevel - spawnData.MinLevel;
+        float average;
+
+        if (formData.ForceAddLevel && area.IsBoss && spawnIndex > 0 && !Data.IsBoss(spawnData)) {
+            average = firstAverage * formData.BossAddLevel / 100;
+        } else {
+            average = (spawnData.MaxLevel + spawnData.MinLevel) / 2.0f;
+        }
+
+        ApplyLevelRange(spawnData, LevelMultiplierEx(spawnData, area.IsInDungeon, area.IsCage, area.IsEgg),
+            average, range, false);
+        float countMultiplier = CountMultiplierEx(spawnData, area.IsInDungeon, area.IsCage || area.IsEgg);
+
+        int min = Data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
+        int max = Data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
+        int firstMin = Data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
+        int firstMax = Data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
+
+        if (spawnIndex == 0) {
+            firstAverage = average;
+            spawnData.MinCount =
+                Math.Clamp(Convert.ToInt32(spawnData.MinCount * countMultiplier), firstMin, firstMax);
+            spawnData.MaxCount =
+                Math.Clamp(Convert.ToInt32(spawnData.MaxCount * countMultiplier), firstMin, firstMax);
+        } else {
+            spawnData.MinCount =
+                Math.Clamp(Convert.ToInt32(spawnData.MinCount * countMultiplier), min, max);
+            spawnData.MaxCount =
+                Math.Clamp(Convert.ToInt32(spawnData.MaxCount * countMultiplier), min, max);
+        }
+
+        changes += (spawnData.MinLevel != originalMin ? 1 : 0)
+            + (spawnData.MaxLevel != originalMax ? 1 : 0)
+            + (spawnData.MinCount != originalCountMin ? 1 : 0)
+            + (spawnData.MaxCount != originalCountMax ? 1 : 0);
+    }
+
+    /// <summary>
+    /// With <c>outputLog</c> set, appends the simple name of <paramref name="area"/>, each of its entries and an
+    /// empty line to the output log, and adds the species count of each entry to the total species count. With
+    /// <paramref name="saveData"/> set, marks <paramref name="area"/> as modified.
+    /// </summary>
+    private void WriteAreaAsset(AreaData area, bool saveData = true) {
+        if (outputLog) {
+            _outputLogBuilder.AppendLine(area.SimpleName);
+            area.SpawnEntries.ForEach(entry => {
+                Print(entry, _outputLogBuilder);
+                _totalSpeciesCount += entry.SpawnList.Count;
+            });
+            _outputLogBuilder.AppendLine();
+        }
+
+        if (saveData) {
+            area.Modified = true;
+        }
+    }
+
+    /// <summary>
+    /// Multiplies weights so that the weights of <paramref name="fittedSpawns"/>, which sum to
+    /// <paramref name="fittedSum"/>, make up <paramref name="percentageToFit"/> of the total of both lists, against
+    /// <paramref name="oppositeFittedSpawns"/>, which sum to <paramref name="oppositeFittedSum"/>. Only scales up:
+    /// the weights of <paramref name="oppositeFittedSpawns"/> when their scale is at least 1, else those of
+    /// <paramref name="fittedSpawns"/> by the inverse, which keeps the rounding error small.
+    /// </summary>
+    private void SelectiveScale(long fittedSum, long oppositeFittedSum, List<SpawnEntry> oppositeFittedSpawns,
+        List<SpawnEntry> fittedSpawns, double percentageToFit) {
+        double oppositeFittedScale = fittedSum * (1 - percentageToFit) / (oppositeFittedSum * percentageToFit);
+
+        if (oppositeFittedScale >= 1) {
+            MultiplyWeights(oppositeFittedSpawns, oppositeFittedScale);
+        } else {
+            MultiplyWeights(fittedSpawns, 1 / oppositeFittedScale);
+        }
+    }
+
+    /// <summary>
+    /// Multiplies the weight of each entry of <paramref name="entries"/> by <paramref name="scale"/>, rounded. A
+    /// weight that does not fit an <c>int</c> becomes <see cref="int.MaxValue"/>.
+    /// </summary>
+    private void MultiplyWeights(List<SpawnEntry> entries, double scale) {
+        foreach (SpawnEntry spawnEntry in entries) {
+            try {
+                spawnEntry.Weight = Convert.ToInt32(spawnEntry.Weight * scale);
+            } catch (OverflowException) {
+                spawnEntry.Weight = int.MaxValue;
+            }
+        }
+    }
+
+    /// <summary>
+    /// When <paramref name="weightSum"/> is over <see cref="int.MaxValue"/>, scales the weights of
+    /// <paramref name="spawnEntries"/> down to fit: all of them with <see cref="ScaleWeights"/> when the form's
+    /// overflow fix mode is ScaleAll or <paramref name="nightOnly"/> is false, else with
+    /// <see cref="ScaleDayAndNight"/>.
+    /// </summary>
+    private void IntOverflowFix(List<SpawnEntry> spawnEntries, long weightSum, bool nightOnly) {
+        if (weightSum > int.MaxValue) {
+            if (formData.OverflowFixMode == OverflowFixMode.ScaleAll || !nightOnly) {
+                ScaleWeights(spawnEntries, weightSum, int.MaxValue);
+            } else {
+                ScaleDayAndNight(spawnEntries);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Scales the part above 1 of each weight of <paramref name="entries"/>, so that <paramref name="sum"/> less one
+    /// per entry becomes <paramref name="maxValue"/> less one and a half per entry.
+    /// </summary>
+    private void ScaleWeights(List<SpawnEntry> entries, long sum, int maxValue) {
+        double startSum = sum - entries.Count;
+        double endSum = maxValue - entries.Count * 1.5;
+        double scale = endSum / startSum;
+        entries.ForEach(spawnEntry =>
+            spawnEntry.Weight = Convert.ToInt32((spawnEntry.Weight - 1) * scale) + 1);
+    }
+
+    /// <summary>
+    /// Scales the weights of <paramref name="spawnEntries"/> down by day and night. In the form's Dynamic overflow
+    /// fix mode, when the smallest day weight is over 1, divides each day weight by it, at least 1. When the day and
+    /// night weights still sum to more than <see cref="int.MaxValue"/>, scales with <see cref="ScaleWeights"/> only
+    /// the night entries into the room the day weights leave, in the ScaleNightOnly mode with more than one and a
+    /// half per night entry left, else all entries.
+    /// </summary>
+    private void ScaleDayAndNight(List<SpawnEntry> spawnEntries) {
+        long diurnalSum = 0;
+        long nocturnalSum = 0;
+        int diurnalMin = int.MaxValue;
+        List<SpawnEntry> diurnalEntries = [];
+        List<SpawnEntry> nocturnalEntries = [];
+
+        foreach (SpawnEntry spawnEntry in spawnEntries) {
+            if (spawnEntry.NightOnly) {
+                nocturnalSum += spawnEntry.Weight;
+                nocturnalEntries.Add(spawnEntry);
+            } else {
+                diurnalSum += spawnEntry.Weight;
+                diurnalMin = Math.Min(diurnalMin, spawnEntry.Weight);
+                diurnalEntries.Add(spawnEntry);
+            }
+        }
+
+        if (formData.OverflowFixMode == OverflowFixMode.Dynamic && diurnalMin > 1) {
+            diurnalSum = 0;
+
+            foreach (SpawnEntry spawnEntry in diurnalEntries) {
+                spawnEntry.Weight = Math.Max(1, Convert.ToInt32(spawnEntry.Weight / (double)diurnalMin));
+                diurnalSum += spawnEntry.Weight;
+            }
+        }
+
+        if (diurnalSum + nocturnalSum > int.MaxValue) {
+            if (formData.OverflowFixMode == OverflowFixMode.ScaleNightOnly
+                && int.MaxValue - diurnalSum > nocturnalEntries.Count * 1.5) {
+                ScaleWeights(nocturnalEntries, nocturnalSum, Convert.ToInt32(int.MaxValue - diurnalSum));
+            } else {
+                ScaleWeights(spawnEntries, nocturnalSum + diurnalSum, int.MaxValue);
+            }
+        }
+    }
 
     /// <summary>
     /// Runs a full generation: <see cref="GenerateSpawnLists"/>, then <see cref="RandomizeAndSaveAssets"/>.
