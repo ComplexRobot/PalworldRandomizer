@@ -22,36 +22,36 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private static Dictionary<string, SpawnEntry> basicSpawns = [];
+    private Dictionary<string, SpawnEntry> basicSpawns = [];
     /// <summary>
     /// Boss spawn groups that randomization can draw from, keyed by boss name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private static Dictionary<string, SpawnEntry> bossSpawns = [];
+    private Dictionary<string, SpawnEntry> bossSpawns = [];
     /// <summary>
     /// Human spawn groups (humans, police, guards, traders, villagers and other enabled kinds) that randomization can
     /// draw from. Filled by <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private static List<SpawnEntry> humanSpawns = [];
+    private List<SpawnEntry> humanSpawns = [];
     /// <summary>
     /// Minimum level given to the boss of a boss group that has adds. <see cref="GenerateSpawnLists"/> sets it to 99,
     /// so the add levels act as a percentage of the boss level when levels are generated.
     /// </summary>
-    private static int minBossLevel = 4;
+    private int minBossLevel = 4;
     /// <summary>
     /// Maximum level given to the boss of a boss group that has adds. <see cref="GenerateSpawnLists"/> sets it to 101.
     /// </summary>
-    private static int maxBossLevel = 8;
+    private int maxBossLevel = 8;
     /// <summary>
     /// Minimum level given to the adds of a boss group: the form's boss add level minus 1, at least 0. Set by
     /// <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private static int minAddLevel = 2;
+    private int minAddLevel = 2;
     /// <summary>
     /// Maximum level given to the adds of a boss group: the form's boss add level plus 1, at least 2. Set by
     /// <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private static int maxAddLevel = 6;
+    private int maxAddLevel = 6;
     /// <summary>
     /// The text of the output log, which starts with the random seed. Set only when <c>outputLog</c> is set.
     /// </summary>
@@ -138,8 +138,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// the form allows, and sets the boss and add level fields. With vanilla grouping, groups and counts are taken from
     /// the vanilla spawn data; with random grouping, each allowed species gets a single-species group.
     /// </summary>
-    /// <param name="formData">The randomizer options.</param>
-    private static void GenerateSpawnLists(FormData formData) {
+    private void GenerateSpawnLists() {
         minBossLevel = 100 - 1;
         maxBossLevel = 100 + 1;
         minAddLevel = Math.Max(1, formData.BossAddLevel) - 1;
@@ -329,7 +328,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                 }
             }
 
-            static void AddSimpleHumanSpawns(IEnumerable<string> names) =>
+            void AddSimpleHumanSpawns(IEnumerable<string> names) =>
                 humanSpawns.AddRange(names
                     .Where(name => !humanSpawns.Exists(x => x.SpawnList.Exists(y => y.Name == name)))
                     .Select(name =>
@@ -2404,8 +2403,9 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// <returns>The generated areas.</returns>
     public static List<AreaData> GeneratePalSpawns(FormData formData, bool outputLog,
         bool autoSaveGenerationData = true) {
-        GenerateSpawnLists(formData);
-        return new Randomize(formData, outputLog, autoSaveGenerationData).RandomizeAndSaveAssets();
+        Randomize run = new(formData, outputLog, autoSaveGenerationData);
+        run.GenerateSpawnLists();
+        return run.RandomizeAndSaveAssets();
     }
     /// <summary>
     /// Returns a random name from the pal list and the Terraria monsters, using an unseeded <see cref="Random"/>.
