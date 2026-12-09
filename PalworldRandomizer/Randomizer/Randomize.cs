@@ -855,191 +855,29 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         if (!formData.MethodNone) {
             foreach (AreaData area in _subList.FindAll(area => !area.IsBoss && !area.IsCage
                 && BossesEverywhere(area))) {
-                AreaData addedBosses = _subList.Find(x => x.Filename == $"~{area.Filename}")!;
-
-                if (BossesEverywhereChance(area) == 1) {
-                    area.SpawnEntries = addedBosses.SpawnEntries;
-                } else {
-                    List<SpawnEntry> diurnalSpawns = area.SpawnEntries.FindAll(x => !x.NightOnly);
-                    List<SpawnEntry> nocturnalSpawns = area.SpawnEntries.FindAll(x => x.NightOnly);
-                    List<SpawnEntry> addedDiurnalSpawns = addedBosses.SpawnEntries.FindAll(x => !x.NightOnly);
-                    List<SpawnEntry> addedNocturnalSpawns = addedBosses.SpawnEntries.FindAll(x => x.NightOnly);
-
-                    if (addedDiurnalSpawns.Count != 0) {
-                        if (diurnalSpawns.Count != 0) {
-                            SelectiveScale(addedDiurnalSpawns.Sum(x => (long)x.Weight),
-                                diurnalSpawns.Sum(x => (long)x.Weight),
-                                formData.VanillaPlus ? area.SpawnEntries : diurnalSpawns, addedDiurnalSpawns,
-                                BossesEverywhereChance(area));
-                        } else {
-                            List<SpawnEntry> nullSpawn =
-                                [new() { Weight = 1, SpawnList = [new("RowName") { MaxLevel = 1 }] }];
-                            SelectiveScale(addedDiurnalSpawns.Sum(x => (long)x.Weight), 1, nullSpawn,
-                                addedDiurnalSpawns, BossesEverywhereChance(area));
-                            addedDiurnalSpawns.Add(nullSpawn[0]);
-                        }
-
-                        area.SpawnEntries.AddRange(addedDiurnalSpawns);
-                        diurnalSpawns.AddRange(addedDiurnalSpawns);
-                    }
-
-                    if (nocturnalSpawns.Count != 0 && diurnalSpawns.Count != 0 && !formData.VanillaPlus) {
-                        SelectiveScale(nocturnalSpawns.Sum(x => (long)x.Weight), diurnalSpawns.Sum(x => (long)x.Weight),
-                            diurnalSpawns, nocturnalSpawns, (double)_weightNightOnly / (_weightNightOnly + 1));
-                    }
-
-                    if (addedNocturnalSpawns.Count != 0) {
-                        SelectiveScale(addedNocturnalSpawns.Sum(x => (long)x.Weight),
-                            area.SpawnEntries.Sum(x => (long)x.Weight),
-                            area.SpawnEntries, addedNocturnalSpawns, BossesEverywhereChance(area));
-                        area.SpawnEntries.AddRange(addedNocturnalSpawns);
-                    }
-
-                    IntOverflowFix(area.SpawnEntries, area.SpawnEntries.Sum(x => (long)x.Weight), NightOnly(area));
-                }
-
-                WriteAreaAsset(area);
+                MergeBossesEverywhere(area);
             }
 
             if (formData.RandomizeHumanBosses) {
-                int minHumanBoss = Math.Clamp(formData.HumanBossMin, 1, 3);
-                int maxHumanBoss = Math.Clamp(formData.HumanBossMax, minHumanBoss, 3);
-                int minHumanBossBoss = Math.Clamp(formData.HumanBossBossMin, 1, maxHumanBoss);
-                int maxHumanBossBoss = Math.Clamp(formData.HumanBossBossMax, minHumanBossBoss, maxHumanBoss);
-
-                var humanNamesOriginal = humanSpawns.SelectMany(x => x.SpawnList.Select(y => y.Name)).Distinct();
-                List<string> humanNames = [.. humanNamesOriginal];
-                List<string> humanBossNames = [.. Data.HumanBossNames];
-
-                foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
-                    area.SpawnEntries[0].SpawnList[0].Name = RandomHumanBossName();
-
-                    if (area.IsHumanBossSquad) {
-                        int count = _random.Next(minHumanBoss, maxHumanBoss + 1);
-                        int bossCount = _random.Next(minHumanBossBoss, maxHumanBossBoss + 1);
-                        (int namesAdded, int bossNamesAdded) = (1, 1);
-
-                        while (namesAdded < count) {
-                            if (bossNamesAdded < bossCount) {
-                                area.SpawnEntries[namesAdded].SpawnList[0].Name = RandomHumanBossName();
-                                ++bossNamesAdded;
-                            } else {
-                                area.SpawnEntries[namesAdded].SpawnList[0].Name = RandomHumanName();
-                            }
-
-                            ++namesAdded;
-                        }
-
-                        area.SpawnEntries = area.SpawnEntries[..count];
-                    }
-                }
-
-                string RandomHumanName() => RandomName(humanNames, humanNamesOriginal);
-                string RandomHumanBossName() => RandomName(humanBossNames, Data.HumanBossNames);
+                RandomizeHumanBossNames();
             }
 
             if (formData.RandomizeHumanBossesPals) {
-                int minHumanBossPal = Math.Clamp(formData.HumanBossPalMin, 0, 3);
-                int maxHumanBossPal = Math.Clamp(formData.HumanBossPalMax, minHumanBossPal, 3);
-                int minHumanBossPalBoss = Math.Clamp(formData.HumanBossPalBossMin, 0, maxHumanBossPal);
-                int maxHumanBossPalBoss = Math.Clamp(formData.HumanBossPalBossMax, minHumanBossPalBoss,
-                    maxHumanBossPal);
-
-                var palNamesOriginal = _basicSpawnsOriginal.SelectMany(x => x.SpawnList.Where(y => Data.IsPal(y))
-                    .Select(z => z.Name)).Distinct();
-                var palBossNamesOriginal = _bossSpawnsOriginal.SelectMany(x => x.SpawnList
-                    .Where(y => Data.IsBoss(y) && Data.IsPal(y))
-                    .Select(z => z.Name)).Distinct();
-                List<string> palNames = [.. palNamesOriginal];
-                List<string> palBossNames = [.. palBossNamesOriginal];
-
-                foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
-                    int count = _random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPal),
-                        Math.Min(area.SpawnEntries.Count, maxHumanBossPal) + 1);
-                    int bossCount = _random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPalBoss),
-                        Math.Min(area.SpawnEntries.Count, maxHumanBossPalBoss) + 1);
-                    (int namesAdded, int bossNamesAdded) = (0, 0);
-
-                    foreach (var entry in area.SpawnEntries) {
-                        entry.SpawnList = entry.SpawnList[..1];
-                    }
-
-                    while (namesAdded < count) {
-                        if (bossNamesAdded < bossCount) {
-                            area.SpawnEntries[namesAdded].SpawnList.Add(new() { Name = RandomPalBossName() });
-                            ++bossNamesAdded;
-                        } else {
-                            area.SpawnEntries[namesAdded].SpawnList.Add(new() { Name = RandomPalName() });
-                        }
-
-                        ++namesAdded;
-                    }
-                }
-
-                string RandomPalName() => RandomName(palNames, palNamesOriginal);
-                string RandomPalBossName() => RandomName(palBossNames, palBossNamesOriginal);
+                RandomizeHumanBossPals();
             }
 
             if (formData.RandomizeHumanBosses || formData.RandomizeHumanBossesPals) {
-                foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
-                    foreach (var entry in area.SpawnEntries) {
-                        int level = entry.SpawnList[0].MinLevel;
-
-                        foreach (var spawnData in entry.SpawnList) {
-                            ApplyLevelRange(spawnData, LevelMultiplierEx(spawnData, false, false, false), level, 0,
-                                false);
-                        }
-                    }
-
-                    WriteAreaAsset(area);
-                }
-            }
-
-            string RandomName(List<string> names, IEnumerable<string> original) {
-                int index = _random.Next(names.Count);
-                string name = names[index];
-                names.RemoveAt(index);
-
-                if (names.Count == 0) {
-                    names.AddRange(original);
-                }
-
-                return name;
+                ApplyHumanBossLevels();
             }
         }
 
         _areaList.Sort(AreaData.AreaSortFunc);
 
         if (outputLog) {
-            _outputLogBuilder.AppendJoin(' ', [_totalSpeciesCount, "Total Entries"]);
-            _outputLogBuilder.AppendLine("\n");
-            _outputLogBuilder.AppendLine(JsonConvert.SerializeObject(formData, Formatting.Indented,
-                new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
-
-            try {
-                File.WriteAllText("Palworld-Randomizer-Log.txt", _outputLogBuilder.ToString());
-            } catch (IOException exception) {
-                UAssetData.LogException(exception);
-            } catch (UnauthorizedAccessException exception) {
-                UAssetData.LogException(exception);
-            }
+            WriteOutputLog();
         }
 
-        try {
-            if (autoSaveGenerationData) {
-                string date = $"{DateTime.Now:MM-dd-yy-HH-mm-ss}";
-                Directory.CreateDirectory(UAssetData.AppDataPath("Log"));
-                File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.csv")),
-                    FileModify.GenerateCSV(_areaList), Encoding.UTF8);
-                File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.json")),
-                    JsonConvert.SerializeObject(formData, Formatting.Indented,
-                        new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
-            }
-        } catch (IOException exception) {
-            UAssetData.LogException(exception);
-        } catch (UnauthorizedAccessException exception) {
-            UAssetData.LogException(exception);
-        }
+        SaveGenerationData();
 
         return _areaList;
     }
@@ -3412,6 +3250,264 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             } else {
                 ScaleWeights(spawnEntries, nocturnalSum + diurnalSum, int.MaxValue);
             }
+        }
+    }
+
+    /// <summary>
+    /// Merges into <paramref name="area"/> the boss area of <see cref="_subList"/> whose file name is that of
+    /// <paramref name="area"/> with a <c>~</c> in front, then writes the area with <see cref="WriteAreaAsset"/>. At a
+    /// <see cref="BossesEverywhereChance"/> of 1 the area takes the boss area's entries. Otherwise the boss area's day
+    /// entries are scaled with <see cref="SelectiveScale"/> to that chance against the area's day entries, or against
+    /// all its entries with the form's vanilla plus option, and added. When the area has no day entries, they are
+    /// scaled against a placeholder entry of weight 1, which is added with them. Without vanilla plus, when the area
+    /// has night and day entries, its night entries are scaled against the day entries to the share that
+    /// <see cref="_weightNightOnly"/> sets. The boss area's night entries are scaled to the chance against all the
+    /// area's entries and added, and <see cref="IntOverflowFix"/> runs on the area's entries.
+    /// </summary>
+    private void MergeBossesEverywhere(AreaData area) {
+        AreaData addedBosses = _subList.Find(x => x.Filename == $"~{area.Filename}")!;
+
+        if (BossesEverywhereChance(area) == 1) {
+            area.SpawnEntries = addedBosses.SpawnEntries;
+        } else {
+            List<SpawnEntry> diurnalSpawns = area.SpawnEntries.FindAll(x => !x.NightOnly);
+            List<SpawnEntry> nocturnalSpawns = area.SpawnEntries.FindAll(x => x.NightOnly);
+            List<SpawnEntry> addedDiurnalSpawns = addedBosses.SpawnEntries.FindAll(x => !x.NightOnly);
+            List<SpawnEntry> addedNocturnalSpawns = addedBosses.SpawnEntries.FindAll(x => x.NightOnly);
+
+            if (addedDiurnalSpawns.Count != 0) {
+                if (diurnalSpawns.Count != 0) {
+                    SelectiveScale(addedDiurnalSpawns.Sum(x => (long)x.Weight),
+                        diurnalSpawns.Sum(x => (long)x.Weight),
+                        formData.VanillaPlus ? area.SpawnEntries : diurnalSpawns, addedDiurnalSpawns,
+                        BossesEverywhereChance(area));
+                } else {
+                    List<SpawnEntry> nullSpawn =
+                        [new() { Weight = 1, SpawnList = [new("RowName") { MaxLevel = 1 }] }];
+                    SelectiveScale(addedDiurnalSpawns.Sum(x => (long)x.Weight), 1, nullSpawn,
+                        addedDiurnalSpawns, BossesEverywhereChance(area));
+                    addedDiurnalSpawns.Add(nullSpawn[0]);
+                }
+
+                area.SpawnEntries.AddRange(addedDiurnalSpawns);
+                diurnalSpawns.AddRange(addedDiurnalSpawns);
+            }
+
+            if (nocturnalSpawns.Count != 0 && diurnalSpawns.Count != 0 && !formData.VanillaPlus) {
+                SelectiveScale(nocturnalSpawns.Sum(x => (long)x.Weight), diurnalSpawns.Sum(x => (long)x.Weight),
+                    diurnalSpawns, nocturnalSpawns, (double)_weightNightOnly / (_weightNightOnly + 1));
+            }
+
+            if (addedNocturnalSpawns.Count != 0) {
+                SelectiveScale(addedNocturnalSpawns.Sum(x => (long)x.Weight),
+                    area.SpawnEntries.Sum(x => (long)x.Weight),
+                    area.SpawnEntries, addedNocturnalSpawns, BossesEverywhereChance(area));
+                area.SpawnEntries.AddRange(addedNocturnalSpawns);
+            }
+
+            IntOverflowFix(area.SpawnEntries, area.SpawnEntries.Sum(x => (long)x.Weight), NightOnly(area));
+        }
+
+        WriteAreaAsset(area);
+    }
+
+    /// <summary>
+    /// Gives each human boss area of <see cref="_areaList"/> new human names. The first species of its first entry
+    /// gets a name from <see cref="RandomHumanBossName"/>. In a squad, <see cref="RandomizeSquadNames"/> names the
+    /// other members, with the member counts clamped from the form's human boss minimum and maximum and the boss
+    /// counts from its human boss boss minimum and maximum. The human names are the distinct species names of
+    /// <see cref="humanSpawns"/>, and the boss names those of <see cref="Data.HumanBossNames"/>.
+    /// </summary>
+    private void RandomizeHumanBossNames() {
+        int minHumanBoss = Math.Clamp(formData.HumanBossMin, 1, 3);
+        int maxHumanBoss = Math.Clamp(formData.HumanBossMax, minHumanBoss, 3);
+        int minHumanBossBoss = Math.Clamp(formData.HumanBossBossMin, 1, maxHumanBoss);
+        int maxHumanBossBoss = Math.Clamp(formData.HumanBossBossMax, minHumanBossBoss, maxHumanBoss);
+
+        var humanNamesOriginal = humanSpawns.SelectMany(x => x.SpawnList.Select(y => y.Name)).Distinct();
+        List<string> humanNames = [.. humanNamesOriginal];
+        List<string> humanBossNames = [.. Data.HumanBossNames];
+
+        foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
+            area.SpawnEntries[0].SpawnList[0].Name = RandomHumanBossName(humanBossNames);
+
+            if (area.IsHumanBossSquad) {
+                RandomizeSquadNames(area, minHumanBoss, maxHumanBoss, minHumanBossBoss, maxHumanBossBoss, humanNames,
+                    humanNamesOriginal, humanBossNames);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Draws from <see cref="_random"/> a member count from <paramref name="minHumanBoss"/> to
+    /// <paramref name="maxHumanBoss"/>, then a boss count from <paramref name="minHumanBossBoss"/> to
+    /// <paramref name="maxHumanBossBoss"/>. The first entry of <paramref name="area"/> counts as one member and one
+    /// boss. Each following entry up to the member count gets a name for its first species, from
+    /// <see cref="RandomHumanBossName"/> until the boss count is reached and from <see cref="RandomHumanName"/> after
+    /// it. Then <paramref name="area"/> keeps only the first member count of entries.
+    /// </summary>
+    private void RandomizeSquadNames(AreaData area, int minHumanBoss, int maxHumanBoss, int minHumanBossBoss,
+        int maxHumanBossBoss, List<string> humanNames, IEnumerable<string> humanNamesOriginal,
+        List<string> humanBossNames) {
+        int count = _random.Next(minHumanBoss, maxHumanBoss + 1);
+        int bossCount = _random.Next(minHumanBossBoss, maxHumanBossBoss + 1);
+        (int namesAdded, int bossNamesAdded) = (1, 1);
+
+        while (namesAdded < count) {
+            if (bossNamesAdded < bossCount) {
+                area.SpawnEntries[namesAdded].SpawnList[0].Name = RandomHumanBossName(humanBossNames);
+                ++bossNamesAdded;
+            } else {
+                area.SpawnEntries[namesAdded].SpawnList[0].Name = RandomHumanName(humanNames, humanNamesOriginal);
+            }
+
+            ++namesAdded;
+        }
+
+        area.SpawnEntries = area.SpawnEntries[..count];
+    }
+
+    /// <summary>
+    /// Returns a name drawn with <see cref="RandomName"/> from <paramref name="humanNames"/>, which is refilled from
+    /// <paramref name="humanNamesOriginal"/> when it runs empty.
+    /// </summary>
+    private string RandomHumanName(List<string> humanNames, IEnumerable<string> humanNamesOriginal) =>
+        RandomName(humanNames, humanNamesOriginal);
+
+    /// <summary>
+    /// Returns a name drawn with <see cref="RandomName"/> from <paramref name="humanBossNames"/>, which is refilled
+    /// from <see cref="Data.HumanBossNames"/> when it runs empty.
+    /// </summary>
+    private string RandomHumanBossName(List<string> humanBossNames) =>
+        RandomName(humanBossNames, Data.HumanBossNames);
+
+    /// <summary>
+    /// Gives the human bosses of each human boss area of <see cref="_areaList"/> new pals. For each area it draws from
+    /// <see cref="_random"/> a pal count within the form's human boss pal minimum and maximum, then a boss pal count
+    /// within its human boss pal boss minimum and maximum, each at most the area's entry count. Each entry keeps only
+    /// its first species. Then each entry up to the pal count gets one pal added: a boss pal until the boss pal count
+    /// is reached, a pal after it. The names are drawn with <see cref="RandomName"/> from the pals of
+    /// <see cref="_basicSpawnsOriginal"/> and from the boss pals of <see cref="_bossSpawnsOriginal"/>.
+    /// </summary>
+    private void RandomizeHumanBossPals() {
+        int minHumanBossPal = Math.Clamp(formData.HumanBossPalMin, 0, 3);
+        int maxHumanBossPal = Math.Clamp(formData.HumanBossPalMax, minHumanBossPal, 3);
+        int minHumanBossPalBoss = Math.Clamp(formData.HumanBossPalBossMin, 0, maxHumanBossPal);
+        int maxHumanBossPalBoss = Math.Clamp(formData.HumanBossPalBossMax, minHumanBossPalBoss,
+            maxHumanBossPal);
+
+        var palNamesOriginal = _basicSpawnsOriginal.SelectMany(x => x.SpawnList.Where(y => Data.IsPal(y))
+            .Select(z => z.Name)).Distinct();
+        var palBossNamesOriginal = _bossSpawnsOriginal.SelectMany(x => x.SpawnList
+            .Where(y => Data.IsBoss(y) && Data.IsPal(y))
+            .Select(z => z.Name)).Distinct();
+        List<string> palNames = [.. palNamesOriginal];
+        List<string> palBossNames = [.. palBossNamesOriginal];
+
+        foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
+            int count = _random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPal),
+                Math.Min(area.SpawnEntries.Count, maxHumanBossPal) + 1);
+            int bossCount = _random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPalBoss),
+                Math.Min(area.SpawnEntries.Count, maxHumanBossPalBoss) + 1);
+            (int namesAdded, int bossNamesAdded) = (0, 0);
+
+            foreach (var entry in area.SpawnEntries) {
+                entry.SpawnList = entry.SpawnList[..1];
+            }
+
+            while (namesAdded < count) {
+                if (bossNamesAdded < bossCount) {
+                    area.SpawnEntries[namesAdded].SpawnList.Add(new() { Name = RandomPalBossName() });
+                    ++bossNamesAdded;
+                } else {
+                    area.SpawnEntries[namesAdded].SpawnList.Add(new() { Name = RandomPalName() });
+                }
+
+                ++namesAdded;
+            }
+        }
+
+        string RandomPalName() => RandomName(palNames, palNamesOriginal);
+        string RandomPalBossName() => RandomName(palBossNames, palBossNamesOriginal);
+    }
+
+    /// <summary>
+    /// For each human boss area of <see cref="_areaList"/>, sets the levels of every species of each entry with
+    /// <see cref="ApplyLevelRange"/>: the <see cref="LevelMultiplierEx"/> of an area outside a dungeon, cage and egg,
+    /// the minimum level that the entry's first species had before as the average, a range of 0 and no rarity check.
+    /// Then writes the area with <see cref="WriteAreaAsset"/>.
+    /// </summary>
+    private void ApplyHumanBossLevels() {
+        foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
+            foreach (var entry in area.SpawnEntries) {
+                int level = entry.SpawnList[0].MinLevel;
+
+                foreach (var spawnData in entry.SpawnList) {
+                    ApplyLevelRange(spawnData, LevelMultiplierEx(spawnData, false, false, false), level, 0,
+                        false);
+                }
+            }
+
+            WriteAreaAsset(area);
+        }
+    }
+
+    /// <summary>
+    /// Draws an index from <see cref="_random"/>, removes the name at that index from <paramref name="names"/> and
+    /// returns it. When <paramref name="names"/> is then empty, refills it from <paramref name="original"/>.
+    /// </summary>
+    private string RandomName(List<string> names, IEnumerable<string> original) {
+        int index = _random.Next(names.Count);
+        string name = names[index];
+        names.RemoveAt(index);
+
+        if (names.Count == 0) {
+            names.AddRange(original);
+        }
+
+        return name;
+    }
+
+    /// <summary>
+    /// Appends the total species count with the words <c>Total Entries</c>, an empty line and the form's options as
+    /// indented JSON to the output log, and writes the log to <c>Palworld-Randomizer-Log.txt</c>. A file error is
+    /// logged, not thrown.
+    /// </summary>
+    private void WriteOutputLog() {
+        _outputLogBuilder.AppendJoin(' ', [_totalSpeciesCount, "Total Entries"]);
+        _outputLogBuilder.AppendLine("\n");
+        _outputLogBuilder.AppendLine(JsonConvert.SerializeObject(formData, Formatting.Indented,
+            new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
+
+        try {
+            File.WriteAllText("Palworld-Randomizer-Log.txt", _outputLogBuilder.ToString());
+        } catch (IOException exception) {
+            UAssetData.LogException(exception);
+        } catch (UnauthorizedAccessException exception) {
+            UAssetData.LogException(exception);
+        }
+    }
+
+    /// <summary>
+    /// When <c>autoSaveGenerationData</c> is set, writes <see cref="_areaList"/> as CSV and the form's options as
+    /// indented JSON to the app data <c>Log</c> folder, in two files named by the current date and time. A file error
+    /// is logged, not thrown.
+    /// </summary>
+    private void SaveGenerationData() {
+        try {
+            if (autoSaveGenerationData) {
+                string date = $"{DateTime.Now:MM-dd-yy-HH-mm-ss}";
+                Directory.CreateDirectory(UAssetData.AppDataPath("Log"));
+                File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.csv")),
+                    FileModify.GenerateCSV(_areaList), Encoding.UTF8);
+                File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.json")),
+                    JsonConvert.SerializeObject(formData, Formatting.Indented,
+                        new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
+            }
+        } catch (IOException exception) {
+            UAssetData.LogException(exception);
+        } catch (UnauthorizedAccessException exception) {
+            UAssetData.LogException(exception);
         }
     }
 

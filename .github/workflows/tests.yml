@@ -90,6 +90,10 @@ jobs:
             run: bash .github/checks/csharp_rules.sh catch-types
           - name: Type cycles
             run: bash .github/checks/csharp_rules.sh type-cycles
+          - name: Method length
+            run: bash .github/checks/csharp_rules.sh method-length
+          - name: Nesting
+            run: bash .github/checks/csharp_rules.sh nesting
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
     steps:
