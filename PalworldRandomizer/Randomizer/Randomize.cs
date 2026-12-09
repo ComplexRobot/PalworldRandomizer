@@ -1005,72 +1005,11 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                     continue;
                 }
 
-                HashSet<string> vanillaNames = [.. spawnEntriesOriginal.FindAll(x => x.Weight != 0)
-                    .ConvertAll(x => x.SpawnList.ConvertAll(y => StripQuestPrefix(y.Name)))
-                    .SelectMany(x => x).Distinct()];
-
-                if (BossesEverywhere(area) && area.Filename.StartsWith('~')) {
-                    vanillaNames.UnionWith(vanillaNames.ToList()
-                        .FindAll(x => Data.PalData[x].IsPal && !Data.PalData[x].IsBoss)
-                        .ConvertAll(x => Data.BossName.TryGetValue(x, out string? bossName) ? bossName : x));
-                }
+                HashSet<string> vanillaNames = VanillaNames(area, spawnEntriesOriginal);
 
                 long weightSum = 0;
 
-                if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
-                    List<SpawnEntry> bossBackupClone = _bossSpawnsOriginalBackup.ConvertAll(x => x.Clone());
-                    _basicSpawnsOriginal =
-                        FilterSpawnList(_basicSpawnsOriginalBackup.ConvertAll(x => x.Clone()), false);
-                    _bossSpawnsOriginal = FilterSpawnList(bossBackupClone, true);
-                    _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
-                    _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
-                    List<SpawnEntry> FilterSpawnList(List<SpawnEntry> spawnList, bool bossList) {
-                        spawnList.ForEach(x => x.SpawnList.RemoveAll(y => !vanillaNames.Contains(y.Name)));
-                        spawnList.RemoveAll(x => x.SpawnList.Count == 0
-                            || (bossList && !x.SpawnList.Exists(y => Data.IsBoss(y))));
-                        return spawnList;
-                    }
-                }
-
-                if (area.IsCage
-                    && (area.Filename == Data.FirstCage || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
-                    if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
-                        _basicSpawnsOriginal = _basicSpawnsOriginal
-                            .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= _maxCageRarity);
-                    } else {
-                        _basicSpawnsOriginal = _basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
-                            .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= _maxCageRarity);
-                    }
-
-                    if (!formData.AllowCagedHumans) {
-                        _basicSpawnsOriginal =
-                            _basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
-                    }
-
-                    _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
-                }
-
-                if (area.IsEgg
-                    && (area.Filename == Data.FirstEgg || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
-                    if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
-                        _basicSpawnsOriginal =
-                            _basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
-                        _bossSpawnsOriginal = _bossSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
-                    } else {
-                        _basicSpawnsOriginal = _basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
-                            .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
-                        _bossSpawnsOriginal = _bossSpawnsOriginalBackup.ConvertAll(x => x.Clone())
-                            .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
-                    }
-
-                    _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
-                    _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
-                }
-
-                if (area.IsEgg && area.Filename == Data.FirstEgg) {
-                    _bossSpawnsOriginal =
-                        _bossSpawnsOriginal.FindAll(x => x.SpawnList[0].Name != "GYM_WorldTreeDragon");
-                }
+                ResetPools(area, vanillaNames);
 
                 if (BossesEverywhere(area) && !area.IsBoss && BossesEverywhereChance(area) == 1 && !area.IsCage) {
                     continue;
@@ -1078,71 +1017,12 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                 // All Species Everywhere
                 if (formData.MethodFull) {
-                    // area.filename check for first boss area to reset the lists when changing from non-boss to bosses
-                    if (!area.IsFieldBoss || formData.FieldBossExtended || area.Filename == Data.FirstBoss) {
-                        _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
-                        _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
-                    }
-
-                    int speciesCount = 0;
-                    int maxSpecies = area.IsFieldBoss && !formData.FieldBossExtended
-                        ? 1
-                        : (area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal)
-                            .Sum(entry => entry.SpawnList.Count);
-
-                    if (formData.GroupVanilla) {
-                        List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
-                        List<SpawnEntry> original = area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal;
-
-                        while (speciesCount < maxSpecies) {
-                            if (spawns.Count == 0) {
-                                spawns.AddRange(original);
-                            }
-
-                            int spawnIndex = _random.Next(0, spawns.Count);
-                            AddEntry(spawns[spawnIndex], area, nightOnly, spawnEntries, ref weightSum);
-                            speciesCount += spawns[spawnIndex].SpawnList.Count;
-                            spawns.RemoveAt(spawnIndex);
-                        }
-                    } else if (formData.GroupRandom) {
-                        _palsAdded = _pals8UpAdded = _bossesAdded = _bosses8UpAdded = 0;
-
-                        if (area.IsBoss && !formData.MultiBoss) {
-                            while (speciesCount < maxSpecies) {
-                                AddEntry(GetRandomGroup(area, nightOnly), area, nightOnly, spawnEntries,
-                                    ref weightSum);
-                                ++speciesCount;
-                            }
-                        } else {
-                            HashSet<string> speciesAdded = [];
-
-                            while (speciesCount < maxSpecies) {
-                                SpawnEntry spawnEntry = GetRandomGroup(area, nightOnly);
-                                AddEntry(spawnEntry, area, nightOnly, spawnEntries, ref weightSum);
-                                spawnEntry.SpawnList.ForEach(entry =>
-                                    speciesCount += speciesAdded.Add(entry.Name) ? 1 : 0);
-                            }
-                        }
-                    }
+                    AddAllSpecies(area, nightOnly, spawnEntries, ref weightSum);
                 }
                 // NOT All Species Everywhere
                 else {
                     if (formData.MethodGlobalSwap) {
-                        spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => x.SpawnList[0].Name != "RowName");
-
-                        if (area.IsEgg) {
-                            spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => !Data.IsBoss(x.SpawnList[0]));
-                        }
-
-                        if (BossesEverywhere(area) && area.Filename.StartsWith('~')) {
-                            spawnEntriesOriginal = spawnEntriesOriginal
-                                .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal
-                                    && Data.BossName.ContainsKey(x.SpawnList[0].Name))
-                                .ConvertAll(x => {
-                                    x.SpawnList[0].Name = Data.BossName[x.SpawnList[0].Name];
-                                    return x;
-                                });
-                        }
+                        spawnEntriesOriginal = GlobalSwapEntries(area, spawnEntriesOriginal);
                     }
 
                     int entryCount = area.IsFieldBoss && !formData.FieldBossExtended
@@ -1153,49 +1033,9 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                         if (formData.MethodGlobalSwap) {
                             SpawnEntry spawnEntry = spawnEntriesOriginal[i];
 
-                            if ((area.IsEgg || area.IsCage && !formData.AllowCagedHumans)
-                                && _swapMap.TryGetValue(spawnEntry.SpawnList[0].Name, out SpawnEntry? value)
-                                && !Data.PalData[value.SpawnList[0].Name].IsPal) {
-                                _swapMap.Remove(spawnEntry.SpawnList[0].Name);
-                            }
-
-                            if (!_swapMap.ContainsKey(spawnEntry.SpawnList[0].Name)) {
-                                if (formData.GroupVanilla) {
-                                    List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
-                                    List<SpawnEntry> original = area.IsBoss
-                                        ? _bossSpawnsOriginal : _basicSpawnsOriginal;
-
-                                    if (spawns.Count == 0) {
-                                        spawns.AddRange(original);
-                                    }
-
-                                    int spawnIndex = _random.Next(0, spawns.Count);
-                                    SpawnEntry newValue = spawns[spawnIndex];
-                                    spawns.RemoveAt(spawnIndex);
-                                    _swapMap.Add(spawnEntry.SpawnList[0].Name, newValue);
-                                } else if (formData.GroupRandom) {
-                                    _swapMap.Add(spawnEntry.SpawnList[0].Name, GetRandomGroup(area, nightOnly));
-                                }
-                            }
-
-                            AddEntry(_swapMap[spawnEntry.SpawnList[0].Name], area, nightOnly, spawnEntries,
-                                ref weightSum);
+                            AddSwappedEntry(spawnEntry, area, nightOnly, spawnEntries, ref weightSum);
                         } else {
-                            if (formData.GroupVanilla) {
-                                List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
-                                List<SpawnEntry> original = area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal;
-
-                                if (spawns.Count == 0) {
-                                    spawns.AddRange(original);
-                                }
-
-                                int spawnIndex = _random.Next(0, spawns.Count);
-                                AddEntry(spawns[spawnIndex], area, nightOnly, spawnEntries, ref weightSum);
-                                spawns.RemoveAt(spawnIndex);
-                            } else if (formData.GroupRandom) {
-                                AddEntry(GetRandomGroup(area, nightOnly), area, nightOnly, spawnEntries,
-                                    ref weightSum);
-                            }
+                            AddDrawnEntry(area, nightOnly, spawnEntries, ref weightSum);
                         }
                     }
                 }
@@ -2034,6 +1874,245 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// Returns <paramref name="name"/> without its <c>Quest_</c> or <c>Quest_X_</c> prefix.
     /// </summary>
     private string StripQuestPrefix(string name) => questNameRegex().Match(name).Groups["name"].Value;
+
+    /// <summary>
+    /// Returns the names, without their quest prefix, of the species in the entries of
+    /// <paramref name="spawnEntriesOriginal"/> whose weight is not 0. In an area that bosses everywhere added, whose
+    /// file name starts with <c>~</c>, the set also gets the boss name of each pal in it that is no boss and has one.
+    /// </summary>
+    private HashSet<string> VanillaNames(AreaData area, List<SpawnEntry> spawnEntriesOriginal) {
+        HashSet<string> vanillaNames = [.. spawnEntriesOriginal.FindAll(x => x.Weight != 0)
+            .ConvertAll(x => x.SpawnList.ConvertAll(y => StripQuestPrefix(y.Name)))
+            .SelectMany(x => x).Distinct()];
+
+        if (BossesEverywhere(area) && area.Filename.StartsWith('~')) {
+            vanillaNames.UnionWith(vanillaNames.ToList()
+                .FindAll(x => Data.PalData[x].IsPal && !Data.PalData[x].IsBoss)
+                .ConvertAll(x => Data.BossName.TryGetValue(x, out string? bossName) ? bossName : x));
+        }
+
+        return vanillaNames;
+    }
+
+    /// <summary>
+    /// Sets the four pools for <paramref name="area"/>. Under the vanilla restriction without global swap the
+    /// original pools become copies of the backups that <see cref="FilterSpawnList"/> cuts to
+    /// <paramref name="vanillaNames"/>, and the current pools are copied from them. In the first cage, or in any cage
+    /// under that restriction, the original basic pool keeps the entries whose first species has a rarity of at most
+    /// the form's cage rarity limit, taken from the restricted pool or from a copy of the backup, and only those whose
+    /// first species is a pal unless caged humans are allowed. The current basic pool is copied from it. In the first
+    /// egg, or in any egg under that restriction, both original pools keep the entries whose first species is a pal,
+    /// taken the same way, and both current pools are copied from them. In the first egg the original boss pool
+    /// loses the entries whose first species is <c>GYM_WorldTreeDragon</c>.
+    /// </summary>
+    private void ResetPools(AreaData area, HashSet<string> vanillaNames) {
+        if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
+            List<SpawnEntry> bossBackupClone = _bossSpawnsOriginalBackup.ConvertAll(x => x.Clone());
+            _basicSpawnsOriginal =
+                FilterSpawnList(_basicSpawnsOriginalBackup.ConvertAll(x => x.Clone()), false, vanillaNames);
+            _bossSpawnsOriginal = FilterSpawnList(bossBackupClone, true, vanillaNames);
+            _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
+            _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
+        }
+
+        if (area.IsCage
+            && (area.Filename == Data.FirstCage || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
+            if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
+                _basicSpawnsOriginal = _basicSpawnsOriginal
+                    .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= _maxCageRarity);
+            } else {
+                _basicSpawnsOriginal = _basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
+                    .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= _maxCageRarity);
+            }
+
+            if (!formData.AllowCagedHumans) {
+                _basicSpawnsOriginal =
+                    _basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+            }
+
+            _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
+        }
+
+        if (area.IsEgg
+            && (area.Filename == Data.FirstEgg || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
+            if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
+                _basicSpawnsOriginal =
+                    _basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+                _bossSpawnsOriginal = _bossSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+            } else {
+                _basicSpawnsOriginal = _basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
+                    .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+                _bossSpawnsOriginal = _bossSpawnsOriginalBackup.ConvertAll(x => x.Clone())
+                    .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+            }
+
+            _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
+            _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
+        }
+
+        if (area.IsEgg && area.Filename == Data.FirstEgg) {
+            _bossSpawnsOriginal =
+                _bossSpawnsOriginal.FindAll(x => x.SpawnList[0].Name != "GYM_WorldTreeDragon");
+        }
+    }
+
+    /// <summary>
+    /// Removes from each entry of <paramref name="spawnList"/> the species whose name is not in
+    /// <paramref name="vanillaNames"/>. Then removes the entries left without species and, when
+    /// <paramref name="bossList"/> is set, the entries without a boss. Returns <paramref name="spawnList"/>.
+    /// </summary>
+    private List<SpawnEntry> FilterSpawnList(List<SpawnEntry> spawnList, bool bossList, HashSet<string> vanillaNames) {
+        spawnList.ForEach(x => x.SpawnList.RemoveAll(y => !vanillaNames.Contains(y.Name)));
+        spawnList.RemoveAll(x => x.SpawnList.Count == 0
+            || (bossList && !x.SpawnList.Exists(y => Data.IsBoss(y))));
+        return spawnList;
+    }
+
+    /// <summary>
+    /// Fills <paramref name="spawnEntries"/> for the all species method through <see cref="AddEntry"/>. The current
+    /// pools are copied from the original pools, except in a field boss area without the extended field boss option
+    /// that is not the first boss area. A field boss area without that option gets 1 species, any other area as many
+    /// as the original boss or basic pool holds. Under vanilla grouping each entry is drawn from the current pool,
+    /// refilled from the original pool when empty, counts its species and leaves the pool. Under random grouping the
+    /// four 8-up counters are set to 0 and each entry is a group from <see cref="GetRandomGroup"/>. In a boss area
+    /// without the multi-boss option each group counts 1, otherwise each species name counts once.
+    /// </summary>
+    private void AddAllSpecies(AreaData area, bool nightOnly, List<SpawnEntry> spawnEntries, ref long weightSum) {
+        // area.filename check for first boss area to reset the lists when changing from non-boss to bosses
+        if (!area.IsFieldBoss || formData.FieldBossExtended || area.Filename == Data.FirstBoss) {
+            _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
+            _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
+        }
+
+        int speciesCount = 0;
+        int maxSpecies = area.IsFieldBoss && !formData.FieldBossExtended
+            ? 1
+            : (area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal)
+                .Sum(entry => entry.SpawnList.Count);
+
+        if (formData.GroupVanilla) {
+            List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
+            List<SpawnEntry> original = area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal;
+
+            while (speciesCount < maxSpecies) {
+                if (spawns.Count == 0) {
+                    spawns.AddRange(original);
+                }
+
+                int spawnIndex = _random.Next(0, spawns.Count);
+                AddEntry(spawns[spawnIndex], area, nightOnly, spawnEntries, ref weightSum);
+                speciesCount += spawns[spawnIndex].SpawnList.Count;
+                spawns.RemoveAt(spawnIndex);
+            }
+        } else if (formData.GroupRandom) {
+            _palsAdded = _pals8UpAdded = _bossesAdded = _bosses8UpAdded = 0;
+
+            if (area.IsBoss && !formData.MultiBoss) {
+                while (speciesCount < maxSpecies) {
+                    AddEntry(GetRandomGroup(area, nightOnly), area, nightOnly, spawnEntries,
+                        ref weightSum);
+                    ++speciesCount;
+                }
+            } else {
+                HashSet<string> speciesAdded = [];
+
+                while (speciesCount < maxSpecies) {
+                    SpawnEntry spawnEntry = GetRandomGroup(area, nightOnly);
+                    AddEntry(spawnEntry, area, nightOnly, spawnEntries, ref weightSum);
+                    spawnEntry.SpawnList.ForEach(entry =>
+                        speciesCount += speciesAdded.Add(entry.Name) ? 1 : 0);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns the entries of <paramref name="spawnEntriesOriginal"/> that global swap replaces: those whose first
+    /// species is not <c>RowName</c>, in an egg only those whose first species is no boss, and in an area that bosses
+    /// everywhere added, whose file name starts with <c>~</c>, only those whose first species is a pal with a boss
+    /// name. Their first species then gets that boss name.
+    /// </summary>
+    private List<SpawnEntry> GlobalSwapEntries(AreaData area, List<SpawnEntry> spawnEntriesOriginal) {
+        spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => x.SpawnList[0].Name != "RowName");
+
+        if (area.IsEgg) {
+            spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => !Data.IsBoss(x.SpawnList[0]));
+        }
+
+        if (BossesEverywhere(area) && area.Filename.StartsWith('~')) {
+            spawnEntriesOriginal = spawnEntriesOriginal
+                .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal
+                    && Data.BossName.ContainsKey(x.SpawnList[0].Name))
+                .ConvertAll(x => {
+                    x.SpawnList[0].Name = Data.BossName[x.SpawnList[0].Name];
+                    return x;
+                });
+        }
+
+        return spawnEntriesOriginal;
+    }
+
+    /// <summary>
+    /// Adds the global swap replacement of the first species of <paramref name="spawnEntry"/> to
+    /// <paramref name="spawnEntries"/> through <see cref="AddEntry"/>. In an egg, or in a cage when caged humans are
+    /// not allowed, a stored replacement whose first species is no pal is dropped first. A species without a
+    /// replacement gets one: under vanilla grouping an entry drawn from the current pool, refilled from the original
+    /// pool when empty, which then leaves the pool, and under random grouping a group from
+    /// <see cref="GetRandomGroup"/>.
+    /// </summary>
+    private void AddSwappedEntry(SpawnEntry spawnEntry, AreaData area, bool nightOnly, List<SpawnEntry> spawnEntries,
+        ref long weightSum) {
+        if ((area.IsEgg || area.IsCage && !formData.AllowCagedHumans)
+            && _swapMap.TryGetValue(spawnEntry.SpawnList[0].Name, out SpawnEntry? value)
+            && !Data.PalData[value.SpawnList[0].Name].IsPal) {
+            _swapMap.Remove(spawnEntry.SpawnList[0].Name);
+        }
+
+        if (!_swapMap.ContainsKey(spawnEntry.SpawnList[0].Name)) {
+            if (formData.GroupVanilla) {
+                List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
+                List<SpawnEntry> original = area.IsBoss
+                    ? _bossSpawnsOriginal : _basicSpawnsOriginal;
+
+                if (spawns.Count == 0) {
+                    spawns.AddRange(original);
+                }
+
+                int spawnIndex = _random.Next(0, spawns.Count);
+                SpawnEntry newValue = spawns[spawnIndex];
+                spawns.RemoveAt(spawnIndex);
+                _swapMap.Add(spawnEntry.SpawnList[0].Name, newValue);
+            } else if (formData.GroupRandom) {
+                _swapMap.Add(spawnEntry.SpawnList[0].Name, GetRandomGroup(area, nightOnly));
+            }
+        }
+
+        AddEntry(_swapMap[spawnEntry.SpawnList[0].Name], area, nightOnly, spawnEntries,
+            ref weightSum);
+    }
+
+    /// <summary>
+    /// Adds one entry to <paramref name="spawnEntries"/> through <see cref="AddEntry"/>. Under vanilla grouping it is
+    /// drawn from the current boss or basic pool of <paramref name="area"/>, refilled from the original pool when
+    /// empty, and then leaves the pool. Under random grouping it is a group from <see cref="GetRandomGroup"/>.
+    /// </summary>
+    private void AddDrawnEntry(AreaData area, bool nightOnly, List<SpawnEntry> spawnEntries, ref long weightSum) {
+        if (formData.GroupVanilla) {
+            List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
+            List<SpawnEntry> original = area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal;
+
+            if (spawns.Count == 0) {
+                spawns.AddRange(original);
+            }
+
+            int spawnIndex = _random.Next(0, spawns.Count);
+            AddEntry(spawns[spawnIndex], area, nightOnly, spawnEntries, ref weightSum);
+            spawns.RemoveAt(spawnIndex);
+        } else if (formData.GroupRandom) {
+            AddEntry(GetRandomGroup(area, nightOnly), area, nightOnly, spawnEntries,
+                ref weightSum);
+        }
+    }
 
     /// <summary>
     /// Adds a new entry with the species of <paramref name="value"/> to <paramref name="spawnEntries"/> through
