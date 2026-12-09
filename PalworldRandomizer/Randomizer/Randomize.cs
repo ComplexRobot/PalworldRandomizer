@@ -963,10 +963,10 @@ public static partial class Randomize {
                                 spawns.AddRange(original);
                             }
 
-                            int i = random.Next(0, spawns.Count);
-                            AddEntry(spawns[i]);
-                            speciesCount += spawns[i].SpawnList.Count;
-                            spawns.RemoveAt(i);
+                            int spawnIndex = random.Next(0, spawns.Count);
+                            AddEntry(spawns[spawnIndex]);
+                            speciesCount += spawns[spawnIndex].SpawnList.Count;
+                            spawns.RemoveAt(spawnIndex);
                         }
                     } else if (formData.GroupRandom) {
                         palsAdded = pals8UpAdded = bossesAdded = bosses8UpAdded = 0;
@@ -1031,9 +1031,9 @@ public static partial class Randomize {
                                         spawns.AddRange(original);
                                     }
 
-                                    int j = random.Next(0, spawns.Count);
-                                    SpawnEntry newValue = spawns[j];
-                                    spawns.RemoveAt(j);
+                                    int spawnIndex = random.Next(0, spawns.Count);
+                                    SpawnEntry newValue = spawns[spawnIndex];
+                                    spawns.RemoveAt(spawnIndex);
                                     swapMap.Add(spawnEntry.SpawnList[0].Name, newValue);
                                 } else if (formData.GroupRandom) {
                                     swapMap.Add(spawnEntry.SpawnList[0].Name, GetRandomGroup());
@@ -1050,9 +1050,9 @@ public static partial class Randomize {
                                     spawns.AddRange(original);
                                 }
 
-                                int j = random.Next(0, spawns.Count);
-                                AddEntry(spawns[j]);
-                                spawns.RemoveAt(j);
+                                int spawnIndex = random.Next(0, spawns.Count);
+                                AddEntry(spawns[spawnIndex]);
+                                spawns.RemoveAt(spawnIndex);
                             } else if (formData.GroupRandom) {
                                 AddEntry(GetRandomGroup());
                             }
@@ -1656,10 +1656,10 @@ public static partial class Randomize {
 
                     int[] indices = [.. Enumerable.Range(0, uniqueGroupCounts.Count)];
                     random.Shuffle(indices);
-                    int i = 0;
+                    int groupIndex = 0;
 
                     foreach (KeyValuePair<string, int> keyPair in uniqueGroupCounts) {
-                        uniqueGroupCounts[keyPair.Key] = indices[i++];
+                        uniqueGroupCounts[keyPair.Key] = indices[groupIndex++];
                     }
 
                     foreach (List<SpawnEntry> spawnList in duplicateLists) {

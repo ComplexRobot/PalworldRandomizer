@@ -19,28 +19,28 @@ public static partial class FileModify {
     /// cage areas, then squad human boss areas, then mono human boss areas, each rule applying only when the earlier
     /// ones tie. Remaining ties are ordered by <see cref="AreaData.Filename"/>.
     /// </summary>
-    public static int AreaSortFunc(AreaData x, AreaData y) {
-        if (x.Modified != y.Modified) {
-            return (y.Modified ? 1 : 0) - (x.Modified ? 1 : 0);
+    public static int AreaSortFunc(AreaData first, AreaData second) {
+        if (first.Modified != second.Modified) {
+            return (second.Modified ? 1 : 0) - (first.Modified ? 1 : 0);
         }
 
-        if (x.IsEgg != y.IsEgg) {
-            return (x.IsEgg ? 1 : 0) - (y.IsEgg ? 1 : 0);
+        if (first.IsEgg != second.IsEgg) {
+            return (first.IsEgg ? 1 : 0) - (second.IsEgg ? 1 : 0);
         }
 
-        if (x.IsCage != y.IsCage) {
-            return (x.IsCage ? 1 : 0) - (y.IsCage ? 1 : 0);
+        if (first.IsCage != second.IsCage) {
+            return (first.IsCage ? 1 : 0) - (second.IsCage ? 1 : 0);
         }
 
-        if (x.IsHumanBossSquad != y.IsHumanBossSquad) {
-            return (x.IsHumanBossSquad ? 1 : 0) - (y.IsHumanBossSquad ? 1 : 0);
+        if (first.IsHumanBossSquad != second.IsHumanBossSquad) {
+            return (first.IsHumanBossSquad ? 1 : 0) - (second.IsHumanBossSquad ? 1 : 0);
         }
 
-        if (x.IsHumanBossMono != y.IsHumanBossMono) {
-            return (x.IsHumanBossMono ? 1 : 0) - (y.IsHumanBossMono ? 1 : 0);
+        if (first.IsHumanBossMono != second.IsHumanBossMono) {
+            return (first.IsHumanBossMono ? 1 : 0) - (second.IsHumanBossMono ? 1 : 0);
         }
 
-        return string.Compare(x.Filename, y.Filename);
+        return string.Compare(first.Filename, second.Filename);
     }
 
     /// <summary>
@@ -146,9 +146,9 @@ public static partial class FileModify {
 
         try {
             fileLines = File.ReadAllLines(filename, Encoding.UTF8)[1..];
-        } catch (Exception e) {
-            e.Source = "FileIO";
-            ExceptionDispatchInfo.Capture(e).Throw();
+        } catch (Exception exception) {
+            exception.Source = "FileIO";
+            ExceptionDispatchInfo.Capture(exception).Throw();
         }
 
         List<string[]> csvData =
@@ -382,11 +382,11 @@ public static partial class FileModify {
 
             cageSchema["DT_CapturedCagePal"].Add("*", null);
 
-            int i = 0;
+            int cageIndex = 0;
 
             foreach (var area in originalCageList) {
                 foreach (var entry in area.SpawnEntries) {
-                    cageSchema["DT_CapturedCagePal"].Add($"{++i}",
+                    cageSchema["DT_CapturedCagePal"].Add($"{++cageIndex}",
                         new GameStruct {
                             FieldName = area.Filename,
                             PalId_S = entry.SpawnList[0].Name,

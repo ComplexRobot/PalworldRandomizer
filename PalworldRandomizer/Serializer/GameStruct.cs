@@ -150,8 +150,10 @@ public class GameStruct {
     public IEnumerable<SpawnEntry> HumanBossMonoToSpawnEntries() => [new SpawnEntry {
         SpawnList = [..
             ((IEnumerable<GameStruct>)[
-                .. (IEnumerable<GameStruct>)(PropertyExists(nameof(HumanName), out GameStruct n) ? [n] : []),
-                .. (IEnumerable<GameStruct>)(PropertyExists(nameof(OtomoName), out GameStruct o) ? [o] : []),
+                .. (IEnumerable<GameStruct>)(PropertyExists(nameof(HumanName), out GameStruct humanName)
+                    ? [humanName] : []),
+                .. (IEnumerable<GameStruct>)(PropertyExists(nameof(OtomoName), out GameStruct otomoName)
+                    ? [otomoName] : []),
             ])
             .Where(x => x.Key is not null and not "None")
             .Select(x => new SpawnData {
@@ -175,8 +177,10 @@ public class GameStruct {
             new SpawnEntry {
                 SpawnList = [..
                     ((IEnumerable<GameStruct>)[
-                        .. (IEnumerable<GameStruct>)(x.PropertyExists(nameof(NPCName), out GameStruct n) ? [n] : []),
-                        .. (IEnumerable<GameStruct>)(x.PropertyExists(nameof(OtomoName), out GameStruct o) ? [o] : []),
+                        .. (IEnumerable<GameStruct>)(x.PropertyExists(nameof(NPCName), out GameStruct npcName)
+                            ? [npcName] : []),
+                        .. (IEnumerable<GameStruct>)(x.PropertyExists(nameof(OtomoName), out GameStruct otomoName)
+                            ? [otomoName] : []),
                     ])
                     .Where(y => y.Key is not null and not "None")
                     .Select(z => new SpawnData {
