@@ -2,7 +2,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Items = System.Collections.Generic.IEnumerable<(string Location, bool Ok)>;
 
-// Usage: CSharpRules <blank-lines, doc-comments or logic-ui> <file list> [projects folder]
+// Usage: CSharpRules <rule> <file list> [projects folder], where the rule is blank-lines, doc-comments, logic-ui,
+// method-length, nesting, static-state, one-type-per-file or single-letter-names.
 // Checks every .cs file named in the list, one path per line, with the rule named by the first argument. A syntax
 // rule parses the files with DEBUG defined, as the Debug build compiles them. A compilation rule (logic-ui) needs the
 // projects folder that csharp_projects.sh wrote, and judges the files in the compilations of those projects. Prints
@@ -15,6 +16,14 @@ Dictionary<string, (string What, string Problem, Func<SyntaxTree, Items>? Syntax
         ["doc-comments"] = ("types and members", "without a /// documentation comment", DocComments.Check, null),
         ["logic-ui"] = ("names and expressions outside the view layer", "that resolve to Avalonia",
             null, LogicUi.Check),
+        ["method-length"] = ("methods, constructors, accessors and local functions", "longer than 60 lines",
+            MethodLength.Check, null),
+        ["nesting"] = ("statements", "deeper than three levels", Nesting.Check, null),
+        ["static-state"] = ("static and constant fields and static properties", "that can be assigned",
+            StaticState.Check, null),
+        ["one-type-per-file"] = ("files", "with more than one top-level type", OneTypePerFile.Check, null),
+        ["single-letter-names"] = ("declared names", "of a single letter outside the exemptions",
+            SingleLetterNames.Check, null),
     };
 string? wrongCall = args switch {
     [] => "Missing argument: the rule",

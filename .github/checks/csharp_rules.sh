@@ -1,4 +1,5 @@
-# Usage: bash .github/checks/csharp_rules.sh <blank-lines, doc-comments or logic-ui>
+# Usage: bash .github/checks/csharp_rules.sh <rule>, where the rule is blank-lines, doc-comments, logic-ui,
+# method-length, nesting, static-state, one-type-per-file or single-letter-names.
 # Runs that rule of the csharp-rules tool on the tracked C# files. The tool is built outside the repo, so the
 # repo's Directory.Build.props stays out of its build, with global.json beside it to pin the SDK whose Roslyn
 # assemblies it references. A compilation rule (logic-ui) first runs csharp_projects.sh and passes the folder that
