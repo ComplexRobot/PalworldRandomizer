@@ -11,72 +11,81 @@ public class JsonConverterGameStruct : JsonConverter {
     /// <see cref="GameStruct.Properties">Properties</see>.
     /// </summary>
     public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue,
-        JsonSerializer serializer) {
-        return ReadValue();
+        JsonSerializer serializer) => ReadValue(reader);
 
-        object? ReadValue() {
-            while (reader.TokenType is JsonToken.None or JsonToken.Comment) {
-                if (!reader.Read()) {
-                    throw new Exception("Unexpected end when reading object.");
-                }
+    /// <summary>
+    /// Reads past comments and an unread start, then reads the value at the reader's token: a
+    /// <see cref="GameStruct"/> for an object, a lazy sequence for an array, an <see cref="int"/> for an integer,
+    /// a <see cref="float"/> for a float, and the token's own value for the other value tokens.
+    /// </summary>
+    private static object? ReadValue(JsonReader reader) {
+        while (reader.TokenType is JsonToken.None or JsonToken.Comment) {
+            if (!reader.Read()) {
+                throw new Exception("Unexpected end when reading object.");
             }
-
-            return reader.TokenType switch {
-                JsonToken.StartObject => ReadObject(),
-                JsonToken.StartArray => ReadList(),
-                JsonToken.Integer => Convert.ToInt32(reader.Value),
-                JsonToken.Float => Convert.ToSingle(reader.Value),
-                JsonToken.String or JsonToken.Boolean or JsonToken.Undefined
-                    or JsonToken.Null or JsonToken.Date or JsonToken.Bytes => reader.Value,
-                var x => throw new Exception($"Unexpected token when converting object: '{x}'"),
-            };
         }
 
-        object ReadObject() {
-            var gameStruct = new GameStruct();
+        return reader.TokenType switch {
+            JsonToken.StartObject => ReadObject(reader),
+            JsonToken.StartArray => ReadList(reader),
+            JsonToken.Integer => Convert.ToInt32(reader.Value),
+            JsonToken.Float => Convert.ToSingle(reader.Value),
+            JsonToken.String or JsonToken.Boolean or JsonToken.Undefined
+                or JsonToken.Null or JsonToken.Date or JsonToken.Bytes => reader.Value,
+            var x => throw new Exception($"Unexpected token when converting object: '{x}'"),
+        };
+    }
 
-            while (reader.Read()) {
-                switch (reader.TokenType) {
-                    case JsonToken.PropertyName:
-                        string propertyName = (string)reader.Value!;
+    /// <summary>
+    /// Reads the properties of a json object into a new <see cref="GameStruct"/>, skipping comments.
+    /// </summary>
+    private static object ReadObject(JsonReader reader) {
+        var gameStruct = new GameStruct();
 
-                        if (!reader.Read()) {
-                            throw new Exception("Unexpected end when reading object.");
-                        }
+        while (reader.Read()) {
+            switch (reader.TokenType) {
+                case JsonToken.PropertyName:
+                    string propertyName = (string)reader.Value!;
 
-                        gameStruct.Properties.Add(propertyName, ReadValue());
-                        break;
+                    if (!reader.Read()) {
+                        throw new Exception("Unexpected end when reading object.");
+                    }
 
-                    case JsonToken.Comment:
-                        break;
+                    gameStruct.Properties.Add(propertyName, ReadValue(reader));
+                    break;
 
-                    case JsonToken.EndObject:
-                        return gameStruct;
-                }
+                case JsonToken.Comment:
+                    break;
+
+                case JsonToken.EndObject:
+                    return gameStruct;
             }
-
-            throw new Exception("Unexpected end when reading object.");
         }
 
-        object ReadList() {
-            List<object?> list = [];
+        throw new Exception("Unexpected end when reading object.");
+    }
 
-            while (reader.Read()) {
-                switch (reader.TokenType) {
-                    case JsonToken.Comment:
-                        break;
+    /// <summary>
+    /// Reads the values of a json array into a list and returns them as a lazy sequence, skipping comments.
+    /// </summary>
+    private static object ReadList(JsonReader reader) {
+        List<object?> list = [];
 
-                    default:
-                        list.Add(ReadValue());
-                        break;
+        while (reader.Read()) {
+            switch (reader.TokenType) {
+                case JsonToken.Comment:
+                    break;
 
-                    case JsonToken.EndArray:
-                        return list.Select(x => x);
-                }
+                default:
+                    list.Add(ReadValue(reader));
+                    break;
+
+                case JsonToken.EndArray:
+                    return list.Select(x => x);
             }
-
-            throw new Exception("Unexpected end when reading object.");
         }
+
+        throw new Exception("Unexpected end when reading object.");
     }
 
     /// <summary>
