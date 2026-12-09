@@ -992,295 +992,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         }
 
         if (_equalizeAreaRarity) {
-            List<AreaData> fieldList = [];
-            List<AreaData> dungeonList = [];
-            List<AreaData> fieldBossList = [];
-            List<AreaData> dungeonBossList = [];
-            List<AreaData> fieldBossNoctSplitList = [];
-            List<AreaData> dungeonBossNoctSplitList = [];
-            List<AreaData> cageList = [];
-            List<AreaData> eggList = [];
-            List<AreaData> eggBossList = [];
-
-            foreach (AreaData area in _subList) {
-                if (area.IsCage) {
-                    cageList.Add(area);
-                } else if (area.IsEgg) {
-                    if (area.IsBoss) {
-                        eggBossList.Add(area);
-                    } else {
-                        eggList.Add(area);
-                    }
-                } else if (area.IsBoss) {
-                    // Fix Bosses Everywhere mixing together lists with nocturnal separation and ones without
-                    if (NightOnly(area)) {
-                        if (area.IsInDungeon) {
-                            dungeonBossNoctSplitList.Add(area);
-                        } else {
-                            fieldBossNoctSplitList.Add(area);
-                        }
-                    } else {
-                        if (area.IsInDungeon) {
-                            dungeonBossList.Add(area);
-                        } else {
-                            fieldBossList.Add(area);
-                        }
-                    }
-                } else {
-                    if (area.IsInDungeon) {
-                        dungeonList.Add(area);
-                    } else {
-                        fieldList.Add(area);
-                    }
-                }
-            }
-
-            EqualizeSpawns(fieldList);
-            EqualizeSpawns(dungeonList);
-            EqualizeSpawns(fieldBossList);
-            EqualizeSpawns(dungeonBossList);
-            EqualizeSpawns(fieldBossNoctSplitList);
-            EqualizeSpawns(dungeonBossNoctSplitList);
-            EqualizeSpawns(cageList);
-            EqualizeSpawns(eggList);
-            EqualizeSpawns(eggBossList);
-            void EqualizeSpawns(List<AreaData> editList) {
-                if (editList.Count == 0) {
-                    return;
-                }
-
-                List<SpawnEntry> diurnalSpawns = [];
-                List<SpawnEntry> nocturnalSpawns = [];
-                long[] rarityCountsDay = new long[21];
-                long[] rarityCountsNight = new long[21];
-                long raritySumDay = 0;
-                long raritySumNight = 0;
-                long rarityCountDay = 0;
-                long rarityCountNight = 0;
-                long groupCountDay = 0;
-                long groupCountNight = 0;
-                int maxEntries = 0;
-
-                foreach (AreaData area in editList) {
-                    maxEntries = Math.Max(maxEntries, area.SpawnEntries.Count);
-
-                    foreach (SpawnEntry spawnEntry in area.SpawnEntries) {
-                        long raritySum = spawnEntry.SpawnList.Sum(x => (long) Rarity(x));
-
-                        if (spawnEntry.NightOnly) {
-                            nocturnalSpawns.Add(spawnEntry);
-                            raritySumNight += raritySum;
-                            rarityCountNight += spawnEntry.SpawnList.Count;
-                            spawnEntry.SpawnList.ForEach(x => ++rarityCountsNight[Rarity(x)]);
-                            ++groupCountNight;
-                        } else {
-                            diurnalSpawns.Add(spawnEntry);
-                            raritySumDay += raritySum;
-                            rarityCountDay += spawnEntry.SpawnList.Count;
-                            spawnEntry.SpawnList.ForEach(x => ++rarityCountsDay[Rarity(x)]);
-                            ++groupCountDay;
-                        }
-                    }
-                }
-
-                if (maxEntries < 2) {
-                    return;
-                }
-
-                double rarityAverageDay = (double) raritySumDay / rarityCountDay;
-                double rarityAverageNight = (double) raritySumNight / rarityCountNight;
-                double[] rarityAveragesDay = new double[21];
-                double[] rarityAveragesNight = new double[21];
-
-                for (int i = 0; i < 21; ++i) {
-                    rarityAveragesDay[i] = (double)rarityCountsDay[i] / rarityCountDay;
-                    rarityAveragesNight[i] = (double)rarityCountsNight[i] / rarityCountNight;
-                }
-
-                double groupSizeDay = (double) rarityCountDay / groupCountDay;
-                double groupSizeNight = (double) rarityCountNight / groupCountNight;
-                double nightRatio = diurnalSpawns.Count == 0 ? 1 : (double) nocturnalSpawns.Count / diurnalSpawns.Count;
-                diurnalSpawns = DuplicatesSplitShuffle(diurnalSpawns);
-                nocturnalSpawns = DuplicatesSplitShuffle(nocturnalSpawns);
-                List<SpawnEntry> DuplicatesSplitShuffle(List<SpawnEntry> spawns) {
-                    Dictionary<string, int> uniqueGroupCounts = [];
-                    List<List<SpawnEntry>> duplicateLists = [];
-
-                    foreach (SpawnEntry spawnEntry in spawns) {
-                        string key = UniqueKey(spawnEntry);
-                        int count = 1;
-
-                        if (!uniqueGroupCounts.TryAdd(key, 1)) {
-                            count = ++uniqueGroupCounts[key];
-                        }
-
-                        while (duplicateLists.Count < count) {
-                            duplicateLists.Add([]);
-                        }
-
-                        duplicateLists[count - 1].Add(spawnEntry);
-                    }
-
-                    int[] indices = [.. Enumerable.Range(0, uniqueGroupCounts.Count)];
-                    _random.Shuffle(indices);
-                    int groupIndex = 0;
-
-                    foreach (KeyValuePair<string, int> keyPair in uniqueGroupCounts) {
-                        uniqueGroupCounts[keyPair.Key] = indices[groupIndex++];
-                    }
-
-                    foreach (List<SpawnEntry> spawnList in duplicateLists) {
-                        spawnList.Sort((x, y) => uniqueGroupCounts[UniqueKey(x)] - uniqueGroupCounts[UniqueKey(y)]);
-                    }
-
-                    return [.. duplicateLists.SelectMany(x => x)];
-                    string UniqueKey(SpawnEntry spawnEntry) {
-                        List<SpawnData> spawnList = spawnEntry.SpawnList;
-
-                        if (spawnList.Exists(Data.IsBoss)) {
-                            spawnList = spawnList.FindAll(Data.IsBoss);
-                        }
-
-                        string[] names = [.. spawnList.ConvertAll(x => x.Name)];
-                        Array.Sort(names, string.Compare);
-                        return string.Join(",", names);
-                    }
-                }
-
-                List<List<SpawnEntry>> spawnListsDay = [];
-                List<List<SpawnEntry>> spawnListsNight = [];
-                List<int> nightCounts = [];
-                int nightSum = 0;
-
-                foreach (AreaData area in editList) {
-                    int countNight = Convert.ToInt32(area.SpawnEntries.Count * nightRatio);
-                    nightSum += countNight;
-                    nightCounts.Add(countNight);
-                }
-
-                while (nightSum < nocturnalSpawns.Count) {
-                    int[] indices = [.. Enumerable.Range(0, nightCounts.Count)];
-                    _random.Shuffle(indices);
-
-                    for (int i = 0; i < indices.Length && nightSum < nocturnalSpawns.Count; ++i) {
-                        if (nightCounts[indices[i]] < editList[indices[i]].SpawnEntries.Count) {
-                            ++nightCounts[indices[i]];
-                            ++nightSum;
-                        }
-                    }
-                }
-
-                while (nightSum > nocturnalSpawns.Count) {
-                    int[] indices = [.. Enumerable.Range(0, nightCounts.Count)];
-                    _random.Shuffle(indices);
-
-                    for (int i = 0; i < indices.Length && nightSum > nocturnalSpawns.Count; ++i) {
-                        if (nightCounts[indices[i]] > 0) {
-                            --nightCounts[indices[i]];
-                            --nightSum;
-                        }
-                    }
-                }
-
-                for (int i = 0; i < editList.Count; ++i) {
-                    AreaData area = editList[i];
-                    int countNight = nightCounts[i];
-                    int countDay = area.SpawnEntries.Count - countNight;
-                    spawnListsDay.Add(FitToRarityCounts(diurnalSpawns, countDay, rarityAveragesDay, groupSizeDay));
-                    spawnListsNight.Add(FitToRarityCounts(nocturnalSpawns, countNight, rarityAveragesNight,
-                        groupSizeNight));
-                    List<SpawnEntry> FitToRarityCounts(List<SpawnEntry> spawns, int count, double[] rarityAverages,
-                        double groupSize) {
-                        if (count == 0) {
-                            return [];
-                        }
-
-                        List<SpawnEntry> spawnList = [];
-                        long[] rarityCounts = new long[21];
-
-                        for (int i = 0; i < spawns.Count;) {
-                            if (!spawns[i].SpawnList.Exists(spawnData => {
-                                int rarity = Rarity(spawnData);
-                                return rarityCounts[rarity] >= rarityAverages[rarity] * groupSize * count;
-                            })) {
-                                foreach (SpawnData spawnData in spawns[i].SpawnList) {
-                                    ++rarityCounts[Rarity(spawnData)];
-                                }
-
-                                spawnList.Add(spawns[i]);
-                                spawns.RemoveAt(i);
-
-                                if (spawnList.Count >= count) {
-                                    break;
-                                }
-                            } else {
-                                ++i;
-                            }
-                        }
-
-                        return spawnList;
-                    }
-                }
-
-                for (int i = 0; i < editList.Count; ++i) {
-                    AreaData area = editList[i];
-                    int countNight = nightCounts[i];
-                    int countDay = area.SpawnEntries.Count - countNight;
-                    area.SpawnEntries = [
-                        .. FitToRarityAverage(spawnListsDay[i], diurnalSpawns, countDay, rarityAverageDay),
-                        .. FitToRarityAverage(spawnListsNight[i], nocturnalSpawns, countNight, rarityAverageNight)];
-                    List<SpawnEntry> FitToRarityAverage(List<SpawnEntry> spawnList, List<SpawnEntry> spawns,
-                        int count, double rarityAverage) {
-                        long raritySum = 0;
-                        long rarityCount = 0;
-
-                        foreach (SpawnEntry spawnEntry in spawnList) {
-                            raritySum += spawnEntry.SpawnList.Sum(x => (long)Rarity(x));
-                            rarityCount += spawnEntry.SpawnList.Count;
-                        }
-
-                        while (spawnList.Count < count) {
-                            int minIndex = -1;
-                            int maxIndex = -1;
-                            double minValue = double.MaxValue;
-                            double maxValue = double.MinValue;
-
-                            for (int i = 0; i < spawns.Count; ++i) {
-                                SpawnEntry spawnEntry = spawns[i];
-                                double average = (double) (raritySum + spawnEntry.SpawnList.Sum(x => (long) Rarity(x)))
-                                    / (rarityCount + spawnEntry.SpawnList.Count);
-
-                                if (average < minValue) {
-                                    minValue = average;
-                                    minIndex = i;
-                                }
-
-                                if (average <= rarityAverage && average > maxValue) {
-                                    maxValue = average;
-                                    maxIndex = i;
-                                }
-                            }
-
-                            int addIndex = maxIndex != -1 ? maxIndex : minIndex;
-                            spawnList.Add(spawns[addIndex]);
-                            raritySum += spawns[addIndex].SpawnList.Sum(x => (long)Rarity(x));
-                            rarityCount += spawns[addIndex].SpawnList.Count;
-                            spawns.RemoveAt(addIndex);
-                        }
-
-                        return spawnList;
-                    }
-                }
-            }
-
-            foreach (AreaData area in _subList) {
-                foreach (SpawnEntry spawnEntry in area.SpawnEntries) {
-                    GenerateLevels(spawnEntry, area,
-                        x => LevelMultiplierEx(x, area.IsInDungeon, area.IsCage, area.IsEgg));
-                }
-
-                PostProcessArea(area, area.SpawnEntries.Sum(x => (long)x.Weight), NightOnly(area));
-            }
+            EqualizeAreas();
+            FinishEqualizedAreas();
         }
 
         if (!formData.MethodNone) {
@@ -2793,6 +2506,383 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
         if (saveData) {
             area.Modified = true;
+        }
+    }
+
+    /// <summary>
+    /// Puts each area of the run into one of nine lists: cages, eggs, boss eggs, the other boss areas through
+    /// <see cref="AddBossArea"/>, and the other areas by whether they are in a dungeon. Then equalizes the rarity in
+    /// each list with <see cref="EqualizeSpawns"/>, in the order field, dungeon, field boss, dungeon boss, night only
+    /// field boss, night only dungeon boss, cage, egg and boss egg.
+    /// </summary>
+    private void EqualizeAreas() {
+        List<AreaData> fieldList = [];
+        List<AreaData> dungeonList = [];
+        List<AreaData> fieldBossList = [];
+        List<AreaData> dungeonBossList = [];
+        List<AreaData> fieldBossNoctSplitList = [];
+        List<AreaData> dungeonBossNoctSplitList = [];
+        List<AreaData> cageList = [];
+        List<AreaData> eggList = [];
+        List<AreaData> eggBossList = [];
+
+        foreach (AreaData area in _subList) {
+            if (area.IsCage) {
+                cageList.Add(area);
+            } else if (area.IsEgg) {
+                if (area.IsBoss) {
+                    eggBossList.Add(area);
+                } else {
+                    eggList.Add(area);
+                }
+            } else if (area.IsBoss) {
+                AddBossArea(area, fieldBossList, dungeonBossList, fieldBossNoctSplitList, dungeonBossNoctSplitList);
+            } else {
+                if (area.IsInDungeon) {
+                    dungeonList.Add(area);
+                } else {
+                    fieldList.Add(area);
+                }
+            }
+        }
+
+        EqualizeSpawns(fieldList);
+        EqualizeSpawns(dungeonList);
+        EqualizeSpawns(fieldBossList);
+        EqualizeSpawns(dungeonBossList);
+        EqualizeSpawns(fieldBossNoctSplitList);
+        EqualizeSpawns(dungeonBossNoctSplitList);
+        EqualizeSpawns(cageList);
+        EqualizeSpawns(eggList);
+        EqualizeSpawns(eggBossList);
+    }
+
+    /// <summary>
+    /// Adds <paramref name="area"/> to <paramref name="dungeonBossNoctSplitList"/> or
+    /// <paramref name="fieldBossNoctSplitList"/> when <see cref="NightOnly"/> of the area is true, else to
+    /// <paramref name="dungeonBossList"/> or <paramref name="fieldBossList"/>. The dungeon list gets the area when it
+    /// is in a dungeon.
+    /// </summary>
+    private void AddBossArea(AreaData area, List<AreaData> fieldBossList, List<AreaData> dungeonBossList,
+        List<AreaData> fieldBossNoctSplitList, List<AreaData> dungeonBossNoctSplitList) {
+        // Fix Bosses Everywhere mixing together lists with nocturnal separation and ones without
+        if (NightOnly(area)) {
+            if (area.IsInDungeon) {
+                dungeonBossNoctSplitList.Add(area);
+            } else {
+                fieldBossNoctSplitList.Add(area);
+            }
+        } else {
+            if (area.IsInDungeon) {
+                dungeonBossList.Add(area);
+            } else {
+                fieldBossList.Add(area);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Equalizes the rarity of the areas of <paramref name="editList"/>. Returns at once when the list is empty. Puts
+    /// the entries of all its areas into a day list and a night list by their night only flag, and for each of the
+    /// two counts the species of each rarity from 0 to 20, the rarity sum, the species and the entries. Returns when
+    /// no area has more than one entry. Otherwise computes for day and night the average rarity, the share of each
+    /// rarity among the species and the average species count per entry, and the ratio of night to day entries, 1
+    /// when there are no day entries, and hands them to <see cref="DistributeEqualized"/>.
+    /// </summary>
+    private void EqualizeSpawns(List<AreaData> editList) {
+        if (editList.Count == 0) {
+            return;
+        }
+
+        List<SpawnEntry> diurnalSpawns = [];
+        List<SpawnEntry> nocturnalSpawns = [];
+        long[] rarityCountsDay = new long[21];
+        long[] rarityCountsNight = new long[21];
+        long raritySumDay = 0;
+        long raritySumNight = 0;
+        long rarityCountDay = 0;
+        long rarityCountNight = 0;
+        long groupCountDay = 0;
+        long groupCountNight = 0;
+        int maxEntries = 0;
+
+        foreach (AreaData area in editList) {
+            maxEntries = Math.Max(maxEntries, area.SpawnEntries.Count);
+
+            foreach (SpawnEntry spawnEntry in area.SpawnEntries) {
+                long raritySum = spawnEntry.SpawnList.Sum(x => (long) Rarity(x));
+
+                if (spawnEntry.NightOnly) {
+                    nocturnalSpawns.Add(spawnEntry);
+                    raritySumNight += raritySum;
+                    rarityCountNight += spawnEntry.SpawnList.Count;
+                    spawnEntry.SpawnList.ForEach(x => ++rarityCountsNight[Rarity(x)]);
+                    ++groupCountNight;
+                } else {
+                    diurnalSpawns.Add(spawnEntry);
+                    raritySumDay += raritySum;
+                    rarityCountDay += spawnEntry.SpawnList.Count;
+                    spawnEntry.SpawnList.ForEach(x => ++rarityCountsDay[Rarity(x)]);
+                    ++groupCountDay;
+                }
+            }
+        }
+
+        if (maxEntries < 2) {
+            return;
+        }
+
+        double rarityAverageDay = (double) raritySumDay / rarityCountDay;
+        double rarityAverageNight = (double) raritySumNight / rarityCountNight;
+        double[] rarityAveragesDay = new double[21];
+        double[] rarityAveragesNight = new double[21];
+
+        for (int i = 0; i < 21; ++i) {
+            rarityAveragesDay[i] = (double)rarityCountsDay[i] / rarityCountDay;
+            rarityAveragesNight[i] = (double)rarityCountsNight[i] / rarityCountNight;
+        }
+
+        double groupSizeDay = (double) rarityCountDay / groupCountDay;
+        double groupSizeNight = (double) rarityCountNight / groupCountNight;
+        double nightRatio = diurnalSpawns.Count == 0 ? 1 : (double) nocturnalSpawns.Count / diurnalSpawns.Count;
+        DistributeEqualized(editList, diurnalSpawns, nocturnalSpawns, rarityAverageDay, rarityAverageNight,
+            rarityAveragesDay, rarityAveragesNight, groupSizeDay, groupSizeNight, nightRatio);
+    }
+
+    /// <summary>
+    /// Reorders <paramref name="diurnalSpawns"/> and <paramref name="nocturnalSpawns"/> with
+    /// <see cref="DuplicatesSplitShuffle"/>, day first, and takes the night entry count of each area of
+    /// <paramref name="editList"/> from <see cref="NightCounts"/>. The rest of an area's entry count is its day
+    /// count. For each area in turn, takes day and night entries with <see cref="FitToRarityCounts"/>. Then, for each
+    /// area in turn, fills both lists up to their counts with <see cref="FitToRarityAverage"/> and sets the day
+    /// entries followed by the night entries as the area's entries.
+    /// </summary>
+    private void DistributeEqualized(List<AreaData> editList, List<SpawnEntry> diurnalSpawns,
+        List<SpawnEntry> nocturnalSpawns, double rarityAverageDay, double rarityAverageNight,
+        double[] rarityAveragesDay, double[] rarityAveragesNight, double groupSizeDay, double groupSizeNight,
+        double nightRatio) {
+        diurnalSpawns = DuplicatesSplitShuffle(diurnalSpawns);
+        nocturnalSpawns = DuplicatesSplitShuffle(nocturnalSpawns);
+
+        List<List<SpawnEntry>> spawnListsDay = [];
+        List<List<SpawnEntry>> spawnListsNight = [];
+        List<int> nightCounts = NightCounts(editList, nightRatio, nocturnalSpawns);
+
+        for (int i = 0; i < editList.Count; ++i) {
+            AreaData area = editList[i];
+            int countNight = nightCounts[i];
+            int countDay = area.SpawnEntries.Count - countNight;
+            spawnListsDay.Add(FitToRarityCounts(diurnalSpawns, countDay, rarityAveragesDay, groupSizeDay));
+            spawnListsNight.Add(FitToRarityCounts(nocturnalSpawns, countNight, rarityAveragesNight,
+                groupSizeNight));
+        }
+
+        for (int i = 0; i < editList.Count; ++i) {
+            AreaData area = editList[i];
+            int countNight = nightCounts[i];
+            int countDay = area.SpawnEntries.Count - countNight;
+            area.SpawnEntries = [
+                .. FitToRarityAverage(spawnListsDay[i], diurnalSpawns, countDay, rarityAverageDay),
+                .. FitToRarityAverage(spawnListsNight[i], nocturnalSpawns, countNight, rarityAverageNight)];
+        }
+    }
+
+    /// <summary>
+    /// Returns the entries of <paramref name="spawns"/> in a new order. The local <c>UniqueKey</c> of an entry is the
+    /// names of its boss species, or of all its species when it has no boss, sorted and joined with commas. The
+    /// first entry with a key goes into a first list, the second into a second list, and so on. Each key, in the
+    /// order its dictionary lists them, gets the next place from one shuffle with the run's random source. Each list
+    /// is sorted by those places, and the lists follow each other in the result.
+    /// </summary>
+    private List<SpawnEntry> DuplicatesSplitShuffle(List<SpawnEntry> spawns) {
+        Dictionary<string, int> uniqueGroupCounts = [];
+        List<List<SpawnEntry>> duplicateLists = [];
+
+        foreach (SpawnEntry spawnEntry in spawns) {
+            string key = UniqueKey(spawnEntry);
+            int count = 1;
+
+            if (!uniqueGroupCounts.TryAdd(key, 1)) {
+                count = ++uniqueGroupCounts[key];
+            }
+
+            while (duplicateLists.Count < count) {
+                duplicateLists.Add([]);
+            }
+
+            duplicateLists[count - 1].Add(spawnEntry);
+        }
+
+        int[] indices = [.. Enumerable.Range(0, uniqueGroupCounts.Count)];
+        _random.Shuffle(indices);
+        int groupIndex = 0;
+
+        foreach (KeyValuePair<string, int> keyPair in uniqueGroupCounts) {
+            uniqueGroupCounts[keyPair.Key] = indices[groupIndex++];
+        }
+
+        foreach (List<SpawnEntry> spawnList in duplicateLists) {
+            spawnList.Sort((x, y) => uniqueGroupCounts[UniqueKey(x)] - uniqueGroupCounts[UniqueKey(y)]);
+        }
+
+        return [.. duplicateLists.SelectMany(x => x)];
+        static string UniqueKey(SpawnEntry spawnEntry) {
+            List<SpawnData> spawnList = spawnEntry.SpawnList;
+
+            if (spawnList.Exists(Data.IsBoss)) {
+                spawnList = spawnList.FindAll(Data.IsBoss);
+            }
+
+            string[] names = [.. spawnList.ConvertAll(x => x.Name)];
+            Array.Sort(names, string.Compare);
+            return string.Join(",", names);
+        }
+    }
+
+    /// <summary>
+    /// Returns the night entry count of each area of <paramref name="editList"/>: its entry count times
+    /// <paramref name="nightRatio"/>, rounded to the nearest whole number, a half to the even one. While the sum of
+    /// the counts is below the count of <paramref name="nocturnalSpawns"/>, it shuffles the areas with the run's
+    /// random source and adds one to each area in that order whose count is below its entry count, until the sums
+    /// match. While the sum is above, it does the same and takes one from each area whose count is above 0.
+    /// </summary>
+    private List<int> NightCounts(List<AreaData> editList, double nightRatio, List<SpawnEntry> nocturnalSpawns) {
+        List<int> nightCounts = [];
+        int nightSum = 0;
+
+        foreach (AreaData area in editList) {
+            int countNight = Convert.ToInt32(area.SpawnEntries.Count * nightRatio);
+            nightSum += countNight;
+            nightCounts.Add(countNight);
+        }
+
+        while (nightSum < nocturnalSpawns.Count) {
+            int[] indices = [.. Enumerable.Range(0, nightCounts.Count)];
+            _random.Shuffle(indices);
+
+            for (int i = 0; i < indices.Length && nightSum < nocturnalSpawns.Count; ++i) {
+                if (nightCounts[indices[i]] < editList[indices[i]].SpawnEntries.Count) {
+                    ++nightCounts[indices[i]];
+                    ++nightSum;
+                }
+            }
+        }
+
+        while (nightSum > nocturnalSpawns.Count) {
+            int[] indices = [.. Enumerable.Range(0, nightCounts.Count)];
+            _random.Shuffle(indices);
+
+            for (int i = 0; i < indices.Length && nightSum > nocturnalSpawns.Count; ++i) {
+                if (nightCounts[indices[i]] > 0) {
+                    --nightCounts[indices[i]];
+                    --nightSum;
+                }
+            }
+        }
+
+        return nightCounts;
+    }
+
+    /// <summary>
+    /// Returns an empty list when <paramref name="count"/> is 0. Otherwise goes through <paramref name="spawns"/> in
+    /// order and moves an entry into the returned list when no species of it has a rarity whose count among the
+    /// species moved so far has reached its share in <paramref name="rarityAverages"/> times
+    /// <paramref name="groupSize"/> times <paramref name="count"/>. Stops when the list holds
+    /// <paramref name="count"/> entries.
+    /// </summary>
+    private List<SpawnEntry> FitToRarityCounts(List<SpawnEntry> spawns, int count, double[] rarityAverages,
+        double groupSize) {
+        if (count == 0) {
+            return [];
+        }
+
+        List<SpawnEntry> spawnList = [];
+        long[] rarityCounts = new long[21];
+
+        for (int i = 0; i < spawns.Count;) {
+            if (!spawns[i].SpawnList.Exists(spawnData => {
+                int rarity = Rarity(spawnData);
+                return rarityCounts[rarity] >= rarityAverages[rarity] * groupSize * count;
+            })) {
+                foreach (SpawnData spawnData in spawns[i].SpawnList) {
+                    ++rarityCounts[Rarity(spawnData)];
+                }
+
+                spawnList.Add(spawns[i]);
+                spawns.RemoveAt(i);
+
+                if (spawnList.Count >= count) {
+                    break;
+                }
+            } else {
+                ++i;
+            }
+        }
+
+        return spawnList;
+    }
+
+    /// <summary>
+    /// Moves entries from <paramref name="spawns"/> into <paramref name="spawnList"/> until it holds
+    /// <paramref name="count"/> entries, and returns it. Each step takes the first entry that gives the list's
+    /// species the highest average rarity not above <paramref name="rarityAverage"/>, or, when every entry gives
+    /// more, the first entry that gives the lowest average.
+    /// </summary>
+    private List<SpawnEntry> FitToRarityAverage(List<SpawnEntry> spawnList, List<SpawnEntry> spawns,
+        int count, double rarityAverage) {
+        long raritySum = 0;
+        long rarityCount = 0;
+
+        foreach (SpawnEntry spawnEntry in spawnList) {
+            raritySum += spawnEntry.SpawnList.Sum(x => (long)Rarity(x));
+            rarityCount += spawnEntry.SpawnList.Count;
+        }
+
+        while (spawnList.Count < count) {
+            int minIndex = -1;
+            int maxIndex = -1;
+            double minValue = double.MaxValue;
+            double maxValue = double.MinValue;
+
+            for (int i = 0; i < spawns.Count; ++i) {
+                SpawnEntry spawnEntry = spawns[i];
+                double average = (double) (raritySum + spawnEntry.SpawnList.Sum(x => (long) Rarity(x)))
+                    / (rarityCount + spawnEntry.SpawnList.Count);
+
+                if (average < minValue) {
+                    minValue = average;
+                    minIndex = i;
+                }
+
+                if (average <= rarityAverage && average > maxValue) {
+                    maxValue = average;
+                    maxIndex = i;
+                }
+            }
+
+            int addIndex = maxIndex != -1 ? maxIndex : minIndex;
+            spawnList.Add(spawns[addIndex]);
+            raritySum += spawns[addIndex].SpawnList.Sum(x => (long)Rarity(x));
+            rarityCount += spawns[addIndex].SpawnList.Count;
+            spawns.RemoveAt(addIndex);
+        }
+
+        return spawnList;
+    }
+
+    /// <summary>
+    /// For each area of the run, generates the levels of each of its entries with <see cref="GenerateLevels"/> and
+    /// the level multiplier of the area's kind, then finishes the area with <see cref="PostProcessArea"/>, passing the
+    /// sum of its entry weights and <see cref="NightOnly"/> of the area.
+    /// </summary>
+    private void FinishEqualizedAreas() {
+        foreach (AreaData area in _subList) {
+            foreach (SpawnEntry spawnEntry in area.SpawnEntries) {
+                GenerateLevels(spawnEntry, area,
+                    x => LevelMultiplierEx(x, area.IsInDungeon, area.IsCage, area.IsEgg));
+            }
+
+            PostProcessArea(area, area.SpawnEntries.Sum(x => (long)x.Weight), NightOnly(area));
         }
     }
 
