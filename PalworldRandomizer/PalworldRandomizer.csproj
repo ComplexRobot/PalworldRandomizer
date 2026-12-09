@@ -1,40 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <Version>2.16.2</Version>
-        <TargetFrameworks Condition=" '$(PublishProfile)' == '' ">net10.0-windows;net10.0</TargetFrameworks>
-        <TargetFramework Condition=" '$(PublishProfile)' != '' ">net10.0-windows</TargetFramework>
-        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <TargetFramework>net10.0</TargetFramework>
         <NoWarn>NU1701</NoWarn>
     </PropertyGroup>
 
-    <PropertyGroup Condition=" '$(TargetFramework)' == 'net10.0-windows' ">
-        <UseWPF>True</UseWPF>
-        <StartupObject>PalworldRandomizer.App</StartupObject>
-        <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
-    </PropertyGroup>
-
-    <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
-        <OutputType>Exe</OutputType>
-    </PropertyGroup>
-
-    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
-        <OutputType>WinExe</OutputType>
-        <DebugType>embedded</DebugType>
-    </PropertyGroup>
-
-    <PropertyGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
-        <OutputType>Library</OutputType>
-        <OutputPath>$(OutputPath)\net10.0</OutputPath>
-        <IntermediateOutputPath>$(IntermediateOutputPath)\net10.0</IntermediateOutputPath>
-    </PropertyGroup>
-
     <ItemGroup>
-        <PackageReference Include="CUE4Parse" Version="1.2.2.202607" />
-        <PackageReference Include="CUE4Parse-Conversion" Version="1.2.2.202607" />
-        <PackageReference Include="ini-parser" Version="3.4.0" />
-        <PackageReference Include="Newtonsoft.Json" Version="13.0.5-beta1" />
-        <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+        <PackageReference Include="Avalonia" />
+        <PackageReference Include="Avalonia.Fonts.Inter" />
+        <PackageReference Include="Avalonia.Themes.Fluent" />
+        <PackageReference Include="CUE4Parse" />
+        <PackageReference Include="CUE4Parse-Conversion" />
+        <PackageReference Include="ini-parser" />
+        <PackageReference Include="Newtonsoft.Json" />
+        <PackageReference Include="ZstdSharp.Port" />
         <EmbeddedResource Update="Resources\Resource.resx">
             <Generator>ResXFileCodeGenerator</Generator>
             <LastGenOutput>Resource.Designer.cs</LastGenOutput>
@@ -44,16 +23,7 @@
             <AutoGen>True</AutoGen>
             <DependentUpon>Resource.resx</DependentUpon>
         </Compile>
-    </ItemGroup>
-
-    <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0-windows' ">
-        <PackageReference Include="Emoji.Wpf" Version="0.3.4" />
-        <Resource Include="Resources\icon.ico" />
-        <Resource Include="Resources\Images\**" />
-    </ItemGroup>
-
-    <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
-        <Compile Remove="Window\**;App.xaml.cs" />
+        <AvaloniaResource Include="Resources\icon.ico" />
         <Using Remove="System.IO" />
     </ItemGroup>
 

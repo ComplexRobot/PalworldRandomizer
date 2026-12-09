@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0-browser</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Browser</PublishDir>
+        <PublishTrimmed>false</PublishTrimmed>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <InvariantTimezone>true</InvariantTimezone>
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+        <WasmEmitSourceMap>false</WasmEmitSourceMap>
+        <WasmNativeDebugSymbols>false</WasmNativeDebugSymbols>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Browser" />
+        <ProjectReference Include="..\PalworldRandomizer\PalworldRandomizer.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,5 @@
+<!-- The main view, empty for now. The desktop window holds it, and the browser shows it on its own. -->
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="PalworldRandomizer.Views.MainView" />

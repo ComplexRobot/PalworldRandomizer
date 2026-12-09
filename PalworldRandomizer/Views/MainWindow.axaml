@@ -1,0 +1,10 @@
+<!-- The desktop window, which holds the main view. -->
+<Window
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:PalworldRandomizer.Views"
+    x:Class="PalworldRandomizer.Views.MainWindow"
+    Icon="/Resources/icon.ico"
+    Title="Palworld Randomizer">
+    <views:MainView />
+</Window>

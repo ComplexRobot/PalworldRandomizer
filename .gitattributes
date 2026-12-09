@@ -1,6 +1,11 @@
+*.axaml text eol=lf
 *.cs text eol=lf
+*.css text eol=lf
 *.csproj text eol=lf
+*.html text eol=lf
+*.js text eol=lf
 *.json text eol=lf
+*.manifest text eol=lf
 *.md text eol=lf
 *.props text eol=lf
 *.pubxml text eol=lf

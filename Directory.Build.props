@@ -1,5 +1,7 @@
 <Project>
     <PropertyGroup>
+        <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
+        <Version>2.16.2</Version>
         <Nullable>enable</Nullable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <LangVersion>latest</LangVersion>
@@ -9,10 +11,14 @@
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
         <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
-        <OutputPath>$(MSBuildThisFileDirectory)\.build\$(Configuration)</OutputPath>
+        <OutputPath>$(MSBuildThisFileDirectory)\.build\$(Configuration)\$(MSBuildProjectName)</OutputPath>
         <BaseIntermediateOutputPath>$(OutputPath)\obj</BaseIntermediateOutputPath>
         <IntermediateOutputPath>$(BaseIntermediateOutputPath)</IntermediateOutputPath>
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
         <PathMap>$(MSBuildThisFileDirectory)=.</PathMap>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+        <DebugType>embedded</DebugType>
     </PropertyGroup>
 </Project>

@@ -1,0 +1,11 @@
+<!-- The application: its theme, and the main window it opens from App.axaml.cs. -->
+<Application
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="PalworldRandomizer.App"
+    RequestedThemeVariant="Default">
+    <!-- The "Default" theme variant follows the system's light or dark setting. -->
+    <Application.Styles>
+        <FluentTheme />
+    </Application.Styles>
+</Application>
