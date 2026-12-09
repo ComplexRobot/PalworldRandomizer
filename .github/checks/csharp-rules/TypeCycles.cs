@@ -1,13 +1,16 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 /// <summary>
 /// The rule type-cycles. No type declared in a tracked file is in a cycle of references: a group of two or more types
-/// that all reach each other. A reference is a name that resolves to a type declared in a tracked file, or to a member
-/// of one, and the type or converted type of an expression, with arrays, pointers and type arguments unwrapped. It
-/// belongs to the nearest type declaration around it, or to the type of the top-level statements. A nested type counts
-/// as its outermost type on both ends, a type that refers to itself is no cycle, and a cref in a /// comment is no
-/// reference.
+/// that all reach each other. The type of the top-level statements is judged too. A reference is a name or other node
+/// that resolves to a type declared in a tracked file, or to a member of one, the type or converted type of an
+/// expression, with arrays, pointers and type arguments unwrapped, and a method or property that the compiler calls
+/// where the source does not name it. It belongs to the nearest type declaration around it, or to the type of the
+/// top-level statements. A nested type counts as its outermost type on both ends, a type that refers to itself is no
+/// cycle, and a cref in a /// comment is no reference.
 /// </summary>
 internal static class TypeCycles {
     /// <summary>
@@ -46,13 +49,13 @@ internal static class TypeCycles {
     }
 
     /// <summary>
-    /// The outermost type of each type declaration of the tree, by name, with the file and line of the declaration.
+    /// The outermost type that each type declaration or top-level statement of the tree belongs to, by name, with the
+    /// file and line of the declaration or statement.
     /// </summary>
     private static IEnumerable<(string Name, string Location)> Declared(SyntaxTree tree, SemanticModel model,
         IReadOnlySet<string> trackedPaths) => tree.GetRoot().DescendantNodes()
-        .Where(node => node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
-        .Select(declaration => (Name: Name(model.GetDeclaredSymbol(declaration), trackedPaths),
-            Location: Lines.Location(declaration)))
+        .Where(IsHolder)
+        .Select(holder => (Name: Name(Held(model, holder), trackedPaths), Location: Lines.Location(holder)))
         .Where(type => type.Name != null)
         .Select(type => (type.Name!, type.Location));
 
@@ -70,30 +73,96 @@ internal static class TypeCycles {
         .Select(reference => (reference.From!, reference.To));
 
     /// <summary>
-    /// The symbol a name resolves to and the type and converted type of an expression.
+    /// The symbol the node resolves to, the type and converted type of an expression, and the methods and properties
+    /// that the compiler calls for the node without their names in the source. The symbol of a node that is no name
+    /// covers the Select or GroupBy method of a select or group clause, the method of an ordering, the Deconstruct
+    /// method of a positional pattern and a user-defined operator.
     /// </summary>
     private static IEnumerable<ISymbol?> Referred(SemanticModel model, SyntaxNode node) {
-        SymbolInfo symbol = node is SimpleNameSyntax ? model.GetSymbolInfo(node) : default;
         TypeInfo type = node is ExpressionSyntax ? model.GetTypeInfo(node) : default;
-        return [symbol.Symbol ?? symbol.CandidateSymbols.FirstOrDefault(), type.Type, type.ConvertedType];
+        return [Resolved(model.GetSymbolInfo(node)), type.Type, type.ConvertedType, .. Called(model, node)];
     }
+
+    /// <summary>
+    /// The symbol that the compiler picked, or its first candidate when it could not pick one.
+    /// </summary>
+    private static ISymbol? Resolved(SymbolInfo info) => info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
+
+    /// <summary>
+    /// The methods and properties that the compiler calls for the node where the source does not name them: Deconstruct
+    /// for a deconstruction, the operators of a query clause, the enumerator members of a foreach, Add for each element
+    /// of a collection initializer, the awaiter members of an await, and Length or Count and the indexer or Slice for
+    /// an index from the end, a range or a list pattern.
+    /// </summary>
+    private static IEnumerable<ISymbol?> Called(SemanticModel model, SyntaxNode node) => node switch {
+        AssignmentExpressionSyntax assignment => Deconstructed(model.GetDeconstructionInfo(assignment)),
+        ForEachVariableStatementSyntax loop =>
+            Deconstructed(model.GetDeconstructionInfo(loop)).Concat(Enumerated(model, loop)),
+        CommonForEachStatementSyntax loop => Enumerated(model, loop),
+        QueryClauseSyntax clause => Queried(model.GetQueryClauseInfo(clause)),
+        AwaitExpressionSyntax awaited => Awaited(model.GetAwaitExpressionInfo(awaited)),
+        InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.CollectionInitializerExpression) =>
+            initializer.Expressions.Select(element => Resolved(model.GetCollectionInitializerSymbolInfo(element))),
+        ElementAccessExpressionSyntax or ListPatternSyntax => Indexed(model.GetOperation(node)),
+        _ => [],
+    };
+
+    /// <summary>
+    /// The Deconstruct methods of a deconstruction and of the deconstructions nested in it.
+    /// </summary>
+    private static IEnumerable<ISymbol?> Deconstructed(DeconstructionInfo info) =>
+        info.Nested.SelectMany(Deconstructed).Prepend(info.Method);
+
+    /// <summary>
+    /// The GetEnumerator or GetAsyncEnumerator method, the MoveNext method, the Current property and the Dispose
+    /// method that a foreach calls.
+    /// </summary>
+    private static IEnumerable<ISymbol?> Enumerated(SemanticModel model, CommonForEachStatementSyntax loop) {
+        ForEachStatementInfo info = model.GetForEachStatementInfo(loop);
+        return [info.GetEnumeratorMethod, info.MoveNextMethod, info.CurrentProperty, info.DisposeMethod];
+    }
+
+    /// <summary>
+    /// The Cast method of a range variable with a type and the operator method of a query clause.
+    /// </summary>
+    private static IEnumerable<ISymbol?> Queried(QueryClauseInfo info) =>
+        [Resolved(info.CastInfo), Resolved(info.OperationInfo)];
+
+    /// <summary>
+    /// The GetAwaiter method, the IsCompleted property and the GetResult method that an await calls.
+    /// </summary>
+    private static IEnumerable<ISymbol?> Awaited(AwaitExpressionInfo info) =>
+        [info.GetAwaiterMethod, info.IsCompletedProperty, info.GetResultMethod];
+
+    /// <summary>
+    /// The Length or Count property and the indexer or Slice method behind an index from the end, a range or a list
+    /// pattern.
+    /// </summary>
+    private static IEnumerable<ISymbol?> Indexed(IOperation? operation) => operation switch {
+        IImplicitIndexerReferenceOperation index => [index.LengthSymbol, index.IndexerSymbol],
+        IListPatternOperation list => [list.LengthSymbol, list.IndexerSymbol],
+        _ => [],
+    };
 
     /// <summary>
     /// The name of the outermost type that holds the node: the nearest type declaration around it, or the type of the
     /// top-level statements. Null when that type is not declared in a tracked file.
     /// </summary>
-    private static string? From(SemanticModel model, SyntaxNode node, IReadOnlySet<string> trackedPaths) {
-        SyntaxNode? declaration = node.Ancestors()
-            .FirstOrDefault(ancestor => ancestor is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
-        ISymbol? holder = declaration == null
-            ? model.GetEnclosingSymbol(node.SpanStart) switch {
-                INamedTypeSymbol type => type,
-                ISymbol other => other.ContainingType,
-                null => null,
-            }
-            : model.GetDeclaredSymbol(declaration);
-        return Name(holder, trackedPaths);
-    }
+    private static string? From(SemanticModel model, SyntaxNode node, IReadOnlySet<string> trackedPaths) =>
+        Name(node.Ancestors().Where(IsHolder).Select(holder => Held(model, holder)).FirstOrDefault(), trackedPaths);
+
+    /// <summary>
+    /// Whether the node is a type declaration or a top-level statement, the two kinds of node that belong to a type.
+    /// </summary>
+    private static bool IsHolder(SyntaxNode node) =>
+        node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax or GlobalStatementSyntax;
+
+    /// <summary>
+    /// The type that a type declaration declares, or the type of the top-level statements for a top-level statement.
+    /// </summary>
+    private static ISymbol? Held(SemanticModel model, SyntaxNode holder) => holder is GlobalStatementSyntax
+        ? model.GetEnclosingSymbol(holder.SpanStart)?.ContainingType
+        : model.GetDeclaredSymbol(holder);
 
     /// <summary>
     /// The names of the outermost types declared in tracked files that a symbol refers to: the type itself, the
