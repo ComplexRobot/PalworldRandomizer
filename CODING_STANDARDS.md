@@ -36,7 +36,7 @@
 - **Loose coupling:** A class uses other classes through their public methods and keeps its own fields and working
     details private. It does not set another class's data or reach through one object to get at another. Two classes
     never depend on each other in both directions.
-- **Files:** A file holds one main class. A small helper type that only that class uses may stay in its file. Split a
+- **Files:** A file holds one top-level type. A small helper type that only that type uses is nested in it. Split a
     class when it has taken on a second responsibility.
 - **Interfaces:** A class that reads or writes files, shows something to the user, holds shared state or is used from
     another area is reached through an interface and handed in; nothing creates or looks it up itself. Classes that only
