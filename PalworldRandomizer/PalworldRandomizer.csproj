@@ -14,15 +14,6 @@
         <PackageReference Include="ini-parser" />
         <PackageReference Include="Newtonsoft.Json" />
         <PackageReference Include="ZstdSharp.Port" />
-        <EmbeddedResource Update="Resources\Resource.resx">
-            <Generator>ResXFileCodeGenerator</Generator>
-            <LastGenOutput>Resource.Designer.cs</LastGenOutput>
-        </EmbeddedResource>
-        <Compile Update="Resources\Resource.Designer.cs">
-            <DesignTime>True</DesignTime>
-            <AutoGen>True</AutoGen>
-            <DependentUpon>Resource.resx</DependentUpon>
-        </Compile>
         <AvaloniaResource Include="Resources\icon.ico" />
         <Using Remove="System.IO" />
     </ItemGroup>

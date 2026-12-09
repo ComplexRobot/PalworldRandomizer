@@ -1,4 +1,5 @@
 using System.IO;
+using System.Resources;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -10,7 +11,6 @@ using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse.Utils;
 using IniParser.Model;
 using IniParser.Parser;
-using PalworldRandomizer.Resources;
 
 namespace PalworldRandomizer.Serializer;
 
@@ -100,7 +100,8 @@ public static partial class UAssetData {
         GameVersion = savedGameVersion;
         bool replaceAssets = savedAssetVersion < ASSET_VERSION && autoReplaceOldFiles;
         XmlDocument xmlDoc = new();
-        xmlDoc.LoadXml(Resource.Resource_resx);
+        ResourceManager resources = new("PalworldRandomizer.Resources.Resource", typeof(UAssetData).Assembly);
+        xmlDoc.LoadXml(resources.GetString("Resource.resx")!);
 
         foreach (XmlNode resource in xmlDoc.DocumentElement!.SelectNodes("data")!.Cast<XmlNode>()) {
             string name = resource.Attributes!["name"]!.InnerText;
@@ -115,7 +116,7 @@ public static partial class UAssetData {
             Directory.CreateDirectory(Path.GetDirectoryName(filename)!);
 
             if (replaceAssets || !File.Exists(filename)) {
-                File.WriteAllBytes(filename, (byte[])Resource.ResourceManager.GetObject(name)!);
+                File.WriteAllBytes(filename, (byte[])resources.GetObject(name)!);
             }
         }
 
