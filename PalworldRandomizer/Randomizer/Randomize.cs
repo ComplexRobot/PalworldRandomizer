@@ -988,66 +988,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         (_bossesAdded, _bosses8UpAdded) = (0, 0);
 
         foreach (AreaData area in _subList) {
-            bool nightOnly = NightOnly(area);
-
-            // NOT No Randomization
-            if (!formData.MethodNone) {
-                List<SpawnEntry> spawnEntries = [];
-                List<SpawnEntry> spawnEntriesOriginal = area.SpawnEntries;
-                area.SpawnEntries = spawnEntries;
-
-                if (area.IsEgg) {
-                    area.EggRespawnTime = _eggRespawnTime;
-                }
-
-                if (BossesEverywhere(area) && !area.IsBoss && BossesEverywhereChance(area) == 1 && !area.IsCage
-                    && (!area.IsEgg || area.Filename != Data.FirstEgg)) {
-                    continue;
-                }
-
-                HashSet<string> vanillaNames = VanillaNames(area, spawnEntriesOriginal);
-
-                long weightSum = 0;
-
-                ResetPools(area, vanillaNames);
-
-                if (BossesEverywhere(area) && !area.IsBoss && BossesEverywhereChance(area) == 1 && !area.IsCage) {
-                    continue;
-                }
-
-                // All Species Everywhere
-                if (formData.MethodFull) {
-                    AddAllSpecies(area, nightOnly, spawnEntries, ref weightSum);
-                }
-                // NOT All Species Everywhere
-                else {
-                    if (formData.MethodGlobalSwap) {
-                        spawnEntriesOriginal = GlobalSwapEntries(area, spawnEntriesOriginal);
-                    }
-
-                    int entryCount = area.IsFieldBoss && !formData.FieldBossExtended
-                        ? 1
-                        : (formData.MethodCustomSize ? _spawnListSize : spawnEntriesOriginal.Count);
-
-                    for (int i = 0; i < entryCount; ++i) {
-                        if (formData.MethodGlobalSwap) {
-                            SpawnEntry spawnEntry = spawnEntriesOriginal[i];
-
-                            AddSwappedEntry(spawnEntry, area, nightOnly, spawnEntries, ref weightSum);
-                        } else {
-                            AddDrawnEntry(area, nightOnly, spawnEntries, ref weightSum);
-                        }
-                    }
-                }
-
-                if (!_equalizeAreaRarity) {
-                    PostProcessArea(area, weightSum, nightOnly);
-                }
-            }
-            // No Randomization
-            else {
-                WriteAreaAsset(area, FilterVanillaSpawns(area.SpawnEntries, area));
-            }
+            GenerateArea(area);
         }
 
         if (_equalizeAreaRarity) {
@@ -1825,6 +1766,25 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         Math.Clamp(Convert.ToInt32(2 * avg - spawnData.MinLevel), spawnData.MinLevel, _levelCap);
 
     /// <summary>
+    /// Generates the entries of <paramref name="area"/>. Outside the form's no randomization method it randomizes the
+    /// area with <see cref="RandomizeArea"/>, passing <see cref="NightOnly"/> of the area.
+    /// Under that method it fits the entries of the area with <see cref="FilterVanillaSpawns"/> and writes the area
+    /// with <see cref="WriteAreaAsset"/>, which marks it as modified when the fit changed anything.
+    /// </summary>
+    private void GenerateArea(AreaData area) {
+        bool nightOnly = NightOnly(area);
+
+        // NOT No Randomization
+        if (!formData.MethodNone) {
+            RandomizeArea(area, nightOnly);
+        }
+        // No Randomization
+        else {
+            WriteAreaAsset(area, FilterVanillaSpawns(area.SpawnEntries, area));
+        }
+    }
+
+    /// <summary>
     /// Returns <see cref="LevelMultiplierEx"/> of <paramref name="spawnData"/> for the kind of
     /// <paramref name="area"/>.
     /// </summary>
@@ -1869,6 +1829,53 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     private float WeightScale(SpawnData spawnData) => Data.IsPal(spawnData)
         ? 1
         : (Data.PalData[spawnData.Name].AIResponse == "Kill_All" ? _humanWeightAggro : _humanWeight);
+
+    /// <summary>
+    /// Randomizes the entries of <paramref name="area"/>. The area gets a new empty entry list and, in an egg, the
+    /// form's egg respawn time. An area that gets bosses everywhere at a chance of 1 and is no boss area and no cage
+    /// ends there, unless it is the first egg. Otherwise it takes the <see cref="VanillaNames"/> of the old entries
+    /// and resets the pools with <see cref="ResetPools"/>, and the first egg ends there when it meets the same test.
+    /// The new list is filled with <see cref="AddAllSpecies"/> under the all species method, else with
+    /// <see cref="AddReplacedEntries"/>, and the area is finished with <see cref="PostProcessArea"/> unless the run
+    /// equalizes the rarity of areas.
+    /// </summary>
+    private void RandomizeArea(AreaData area, bool nightOnly) {
+        List<SpawnEntry> spawnEntries = [];
+        List<SpawnEntry> spawnEntriesOriginal = area.SpawnEntries;
+        area.SpawnEntries = spawnEntries;
+
+        if (area.IsEgg) {
+            area.EggRespawnTime = _eggRespawnTime;
+        }
+
+        if (BossesEverywhere(area) && !area.IsBoss && BossesEverywhereChance(area) == 1 && !area.IsCage
+            && (!area.IsEgg || area.Filename != Data.FirstEgg)) {
+            return;
+        }
+
+        HashSet<string> vanillaNames = VanillaNames(area, spawnEntriesOriginal);
+
+        long weightSum = 0;
+
+        ResetPools(area, vanillaNames);
+
+        if (BossesEverywhere(area) && !area.IsBoss && BossesEverywhereChance(area) == 1 && !area.IsCage) {
+            return;
+        }
+
+        // All Species Everywhere
+        if (formData.MethodFull) {
+            AddAllSpecies(area, nightOnly, spawnEntries, ref weightSum);
+        }
+        // NOT All Species Everywhere
+        else {
+            AddReplacedEntries(area, nightOnly, spawnEntries, spawnEntriesOriginal, ref weightSum);
+        }
+
+        if (!_equalizeAreaRarity) {
+            PostProcessArea(area, weightSum, nightOnly);
+        }
+    }
 
     /// <summary>
     /// Returns <paramref name="name"/> without its <c>Quest_</c> or <c>Quest_X_</c> prefix.
@@ -2022,6 +2029,36 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                     spawnEntry.SpawnList.ForEach(entry =>
                         speciesCount += speciesAdded.Add(entry.Name) ? 1 : 0);
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fills <paramref name="spawnEntries"/> for every randomization method other than all species. Under global swap
+    /// <paramref name="spawnEntriesOriginal"/> is first replaced by what <see cref="GlobalSwapEntries"/> returns. The
+    /// number of entries to add is 1 in a field boss area without the extended field boss option, else the form's
+    /// spawn list size, at least 1, under the custom size method, else the count of
+    /// <paramref name="spawnEntriesOriginal"/> at that point. For each, under global swap
+    /// <see cref="AddSwappedEntry"/> adds the replacement of the entry of <paramref name="spawnEntriesOriginal"/> at
+    /// that position, otherwise <see cref="AddDrawnEntry"/> adds an entry.
+    /// </summary>
+    private void AddReplacedEntries(AreaData area, bool nightOnly, List<SpawnEntry> spawnEntries,
+        List<SpawnEntry> spawnEntriesOriginal, ref long weightSum) {
+        if (formData.MethodGlobalSwap) {
+            spawnEntriesOriginal = GlobalSwapEntries(area, spawnEntriesOriginal);
+        }
+
+        int entryCount = area.IsFieldBoss && !formData.FieldBossExtended
+            ? 1
+            : (formData.MethodCustomSize ? _spawnListSize : spawnEntriesOriginal.Count);
+
+        for (int i = 0; i < entryCount; ++i) {
+            if (formData.MethodGlobalSwap) {
+                SpawnEntry spawnEntry = spawnEntriesOriginal[i];
+
+                AddSwappedEntry(spawnEntry, area, nightOnly, spawnEntries, ref weightSum);
+            } else {
+                AddDrawnEntry(area, nightOnly, spawnEntries, ref weightSum);
             }
         }
     }
