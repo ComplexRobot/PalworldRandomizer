@@ -1147,8 +1147,7 @@ public static partial class Randomize {
 
                     try {
                         spawnEntry.Weight = Convert.ToInt32(weight);
-                    } catch // OverflowException
-                      {
+                    } catch (OverflowException) {
                         spawnEntry.Weight = int.MaxValue;
                     }
 
@@ -2082,8 +2081,7 @@ public static partial class Randomize {
             foreach (SpawnEntry spawnEntry in entries) {
                 try {
                     spawnEntry.Weight = Convert.ToInt32(spawnEntry.Weight * scale);
-                } catch // OverflowException
-                  {
+                } catch (OverflowException) {
                     spawnEntry.Weight = int.MaxValue;
                 }
             }
@@ -2306,7 +2304,9 @@ public static partial class Randomize {
 
             try {
                 File.WriteAllText("Palworld-Randomizer-Log.txt", outputLogBuilder.ToString());
-            } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            } catch (IOException exception) {
+                UAssetData.LogException(exception);
+            } catch (UnauthorizedAccessException exception) {
                 UAssetData.LogException(exception);
             }
         }
@@ -2321,7 +2321,9 @@ public static partial class Randomize {
                     JsonConvert.SerializeObject(formData, Formatting.Indented,
                         new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
             }
-        } catch (Exception exception) {
+        } catch (IOException exception) {
+            UAssetData.LogException(exception);
+        } catch (UnauthorizedAccessException exception) {
             UAssetData.LogException(exception);
         }
     }
@@ -2345,7 +2347,7 @@ public static partial class Randomize {
 
     /// <summary>
     /// If <see cref="AreaListChanged"/> is set, clears it and, when <see cref="AutoSaveRestoreBackups"/> is on, writes
-    /// <paramref name="areaList"/> as a timestamped CSV to the app data <c>Backups</c> folder. Exceptions are logged,
+    /// <paramref name="areaList"/> as a timestamped CSV to the app data <c>Backups</c> folder. A file error is logged,
     /// not thrown.
     /// </summary>
     /// <param name="areaList">The areas to back up.</param>
@@ -2361,14 +2363,17 @@ public static partial class Randomize {
                         FileModify.GenerateCSV(areaList), Encoding.UTF8);
                 }
             }
-        } catch (Exception exception) {
+        } catch (IOException exception) {
+            UAssetData.LogException(exception);
+        } catch (UnauthorizedAccessException exception) {
             UAssetData.LogException(exception);
         }
     }
 
     /// <summary>
     /// When <see cref="AutoSaveRestoreBackups"/> is on, loads the most recently written CSV from the app data
-    /// <c>Backups</c> and <c>Log</c> folders into <see cref="GeneratedAreaList"/>. Exceptions are logged, not thrown.
+    /// <c>Backups</c> and <c>Log</c> folders into <see cref="GeneratedAreaList"/>. A file error and an unknown
+    /// character name are logged, not thrown.
     /// </summary>
     public static void RestoreBackup() {
         try {
@@ -2384,7 +2389,11 @@ public static partial class Randomize {
                     GeneratedAreaList = FileModify.ConvertCSV(backupPath);
                 }
             }
-        } catch (Exception exception) {
+        } catch (IOException exception) {
+            UAssetData.LogException(exception);
+        } catch (UnauthorizedAccessException exception) {
+            UAssetData.LogException(exception);
+        } catch (UnknownCharacterNameException exception) {
             UAssetData.LogException(exception);
         }
     }

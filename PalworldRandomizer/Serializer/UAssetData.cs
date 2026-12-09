@@ -172,14 +172,18 @@ public static partial class UAssetData {
     }
 
     /// <summary>
-    /// Appends the current time and <paramref name="exception"/> to error-log.txt in the app data folder. Errors while
-    /// writing are ignored.
+    /// Appends the current time and <paramref name="exception"/> to error-log.txt in the app data folder. A file error
+    /// while writing goes to standard error.
     /// </summary>
     public static void LogException(Exception exception) {
         try {
             File.AppendAllText(UAssetData.AppDataPath("error-log.txt"),
                 $"{DateTime.Now}\n{exception}\n\n\n");
-        } catch { }
+        } catch (IOException writeFailure) {
+            Console.Error.WriteLine(writeFailure.Message);
+        } catch (UnauthorizedAccessException writeFailure) {
+            Console.Error.WriteLine(writeFailure.Message);
+        }
     }
 
     /// <summary>

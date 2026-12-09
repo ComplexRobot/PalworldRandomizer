@@ -1,6 +1,5 @@
 using System.IO;
 using System.IO.Compression;
-using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
@@ -138,18 +137,10 @@ public static partial class FileModify {
     /// Reads a CSV file in the format of <see cref="GenerateCSV"/>, skipping its header row, and returns a copy of all
     /// game areas in which each area named in the file has its spawn groups replaced by the file's rows. Groups left
     /// without spawns are then removed from every area, areas that differ from the game data are marked modified, and
-    /// the list is sorted with <see cref="AreaSortFunc"/>. An error reading the file is rethrown with its source set to
-    /// "FileIO".
+    /// the list is sorted with <see cref="AreaSortFunc"/>.
     /// </summary>
     public static List<AreaData> ConvertCSV(string filename) {
-        string[] fileLines = [];
-
-        try {
-            fileLines = File.ReadAllLines(filename, Encoding.UTF8)[1..];
-        } catch (Exception exception) {
-            exception.Source = "FileIO";
-            ExceptionDispatchInfo.Capture(exception).Throw();
-        }
+        string[] fileLines = File.ReadAllLines(filename, Encoding.UTF8)[1..];
 
         List<string[]> csvData =
             [.. fileLines.Select(x => x.Split(',').Select(x => x.Trim()).ToArray())/*.Where(x => x.Length > 1)*/];
@@ -187,7 +178,7 @@ public static partial class FileModify {
                 if (Data.PalData.ContainsKey(list[4])) {
                     palName = list[4];
                 } else {
-                    throw new Exception($"Unknown Character Name: \"{list[4]}\"");
+                    throw new UnknownCharacterNameException(list[4]);
                 }
             }
 

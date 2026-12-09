@@ -418,10 +418,9 @@ public static partial class Data {
                 if (!isBoss || isTowerBoss || isRaidBoss || isPredator) {
                     if (!isQuest) {
                         if (!isBoss && key is not "WorldTreeDragon" and not "KingWhale") {
-                            try {
-                                BossName.Add(key, PalData.Keys.First(
-                                    k => k.Equals($"BOSS_{key}", StringComparison.OrdinalIgnoreCase)));
-                            } catch {
+                            if (PalData.Keys.FirstOrDefault(
+                                k => k.Equals($"BOSS_{key}", StringComparison.OrdinalIgnoreCase)) is string bossKey) {
+                                BossName.Add(key, bossKey);
                             }
                         } else if (isTowerBoss) {
                             // TODO: Change to regex
