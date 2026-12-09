@@ -167,98 +167,14 @@ public static partial class FileModify {
 
         foreach (var area in areaList.Where(x => !x.IsCage)) {
             if (area.IsEgg) {
-                eggSchema.Add($"{area.FileNameWithoutExtension}_C",
-                    new GameStruct {
-                        SpawnPalEggLotteryDataArray = [.. area.SpawnEntries.Select(entry =>
-                            new GameStruct {
-                                PalEggData = new() { PalMonsterId = new() { Key = entry.SpawnList[0].Name } },
-                                Weight_F = entry.Weight / 40.0f,
-                            }
-                        )],
-                        RespawnTimeMinutesObtained = eggRespawnTime,
-                    }
-                );
+                AddEggSchema(area, eggRespawnTime, eggSchema);
             } else if (area.IsPal) {
-                palSpawnSchema.Add($"{area.FileNameWithoutExtension}_C",
-                    new GameStruct {
-                        SpawnGroupList = [.. area.SpawnEntries.Select(entry => {
-                            var spawnEntry = new GameStruct {
-                                Weight = entry.Weight,
-                            };
-
-                            if (entry.NightOnly) {
-                                spawnEntry.OnlyTime = "Night";
-                            }
-
-                            spawnEntry.PalList = [.. entry.SpawnList.Select(spawn => {
-                                var spawnData = new GameStruct();
-
-                                if (Data.IsPal(spawn)) {
-                                    spawnData.PalId = new() { Key = PalNameNoneCheck(spawn.Name) };
-                                } else {
-                                    spawnData.NPCID = new() { Key = spawn.Name };
-                                }
-
-                                spawnData.Level = spawn.MinLevel;
-                                spawnData.Level_Max = spawn.MaxLevel;
-                                spawnData.Num = spawn.MinCount;
-                                spawnData.Num_Max = spawn.MaxCount;
-
-                                return spawnData;
-                            })];
-
-                            return spawnEntry;
-                        })]
-                    }
-                );
+                AddPalSpawnSchema(area, palSpawnSchema);
             } else if (area.IsHumanBossMono) {
-                var gameStruct = new GameStruct() {
-                    HumanName = new() { Key = "None" },
-                    OtomoName = new() { Key = "None" },
-                };
-
-                if (area.SpawnEntries.Count > 0) {
-                    if (area.SpawnEntries[0].SpawnList.Count > 0) {
-                        gameStruct.HumanName.Key = PalNameNoneCheck(area.SpawnEntries[0].SpawnList[0].Name);
-                        gameStruct.Level = area.SpawnEntries[0].SpawnList[0].MinLevel;
-                    }
-
-                    if (area.SpawnEntries[0].SpawnList.Count > 1) {
-                        gameStruct.OtomoName.Key = PalNameNoneCheck(area.SpawnEntries[0].SpawnList[1].Name);
-                    }
-                }
-
-                humanBossSchema.Add($"{area.FileNameWithoutExtension}_C", gameStruct);
+                AddHumanBossMonoSchema(area, humanBossSchema);
             } else if (area.IsHumanBossSquad) {
-                var gameStruct = new GameStruct() {
-                    BP_NPCSpawnPointComponent = new() { NPCName = new() { Key = "None" } },
-                    BP_NPCSpawnPointComponent1 = new() { NPCName = new() { Key = "None" } },
-                    BP_NPCSpawnPointComponent2 = new() { NPCName = new() { Key = "None" } },
-                };
-
-                GameStruct[] components = [
-                    gameStruct.BP_NPCSpawnPointComponent,
-                    gameStruct.BP_NPCSpawnPointComponent1,
-                    gameStruct.BP_NPCSpawnPointComponent2,
-                ];
-
-                for (int i = 0; i < area.SpawnEntries.Count && i < 3; ++i) {
-                    if (area.SpawnEntries[i].SpawnList.Count > 0) {
-                        components[i].NPCName.Key = PalNameNoneCheck(area.SpawnEntries[i].SpawnList[0].Name);
-
-                        if (area.SpawnEntries[i].SpawnList.Count > 1) {
-                            components[i].OtomoName =
-                                new() { Key = PalNameNoneCheck(area.SpawnEntries[i].SpawnList[1].Name) };
-                        }
-
-                        components[i].OverrideLevel = area.SpawnEntries[i].SpawnList[0].MinLevel;
-                    }
-                }
-
-                humanBossSchema.Add($"{area.FileNameWithoutExtension}_C", gameStruct);
+                AddHumanBossSquadSchema(area, humanBossSchema);
             }
-
-            static string PalNameNoneCheck(string name) => name is "RowName" ? "None" : name;
         }
 
         List<PalSchemaJson> schemas = [];
@@ -284,6 +200,137 @@ public static partial class FileModify {
             });
         }
 
+        AddCageSchemas(areaList, schemas);
+        AddDamageCapSchemas(areaList, formData, schemas);
+
+        return schemas;
+    }
+
+    /// <summary>
+    /// Adds to <paramref name="eggSchema"/> the egg spawner of <paramref name="area"/>, keyed by its class name, with
+    /// one lottery entry per spawn group and the respawn time <paramref name="eggRespawnTime"/>.
+    /// </summary>
+    private static void AddEggSchema(AreaData area, float eggRespawnTime, Dictionary<string, GameStruct> eggSchema)
+        => eggSchema.Add($"{area.FileNameWithoutExtension}_C",
+            new GameStruct {
+                SpawnPalEggLotteryDataArray = [.. area.SpawnEntries.Select(entry =>
+                    new GameStruct {
+                        PalEggData = new() { PalMonsterId = new() { Key = entry.SpawnList[0].Name } },
+                        Weight_F = entry.Weight / 40.0f,
+                    }
+                )],
+                RespawnTimeMinutesObtained = eggRespawnTime,
+            }
+        );
+
+    /// <summary>
+    /// Adds to <paramref name="palSpawnSchema"/> the pal spawner of <paramref name="area"/>, keyed by its class name,
+    /// with one spawn group per entry: its weight, a night-only time when set, and each spawn's character, levels and
+    /// counts.
+    /// </summary>
+    private static void AddPalSpawnSchema(AreaData area, Dictionary<string, GameStruct> palSpawnSchema)
+        => palSpawnSchema.Add($"{area.FileNameWithoutExtension}_C",
+            new GameStruct {
+                SpawnGroupList = [.. area.SpawnEntries.Select(entry => {
+                    var spawnEntry = new GameStruct {
+                        Weight = entry.Weight,
+                    };
+
+                    if (entry.NightOnly) {
+                        spawnEntry.OnlyTime = "Night";
+                    }
+
+                    spawnEntry.PalList = [.. entry.SpawnList.Select(spawn => {
+                        var spawnData = new GameStruct();
+
+                        if (Data.IsPal(spawn)) {
+                            spawnData.PalId = new() { Key = PalNameNoneCheck(spawn.Name) };
+                        } else {
+                            spawnData.NPCID = new() { Key = spawn.Name };
+                        }
+
+                        spawnData.Level = spawn.MinLevel;
+                        spawnData.Level_Max = spawn.MaxLevel;
+                        spawnData.Num = spawn.MinCount;
+                        spawnData.Num_Max = spawn.MaxCount;
+
+                        return spawnData;
+                    })];
+
+                    return spawnEntry;
+                })]
+            }
+        );
+
+    /// <summary>
+    /// Adds to <paramref name="humanBossSchema"/> the single human boss spawner of <paramref name="area"/>, keyed by
+    /// its class name. The human and its partner pal are the first two spawns of the first group, and the level is
+    /// the first spawn's minimum level. A name with no spawn stays "None".
+    /// </summary>
+    private static void AddHumanBossMonoSchema(AreaData area, Dictionary<string, GameStruct> humanBossSchema) {
+        var gameStruct = new GameStruct() {
+            HumanName = new() { Key = "None" },
+            OtomoName = new() { Key = "None" },
+        };
+
+        if (area.SpawnEntries.Count > 0) {
+            if (area.SpawnEntries[0].SpawnList.Count > 0) {
+                gameStruct.HumanName.Key = PalNameNoneCheck(area.SpawnEntries[0].SpawnList[0].Name);
+                gameStruct.Level = area.SpawnEntries[0].SpawnList[0].MinLevel;
+            }
+
+            if (area.SpawnEntries[0].SpawnList.Count > 1) {
+                gameStruct.OtomoName.Key = PalNameNoneCheck(area.SpawnEntries[0].SpawnList[1].Name);
+            }
+        }
+
+        humanBossSchema.Add($"{area.FileNameWithoutExtension}_C", gameStruct);
+    }
+
+    /// <summary>
+    /// Adds to <paramref name="humanBossSchema"/> the human boss squad spawner of <paramref name="area"/>, keyed by its
+    /// class name. Each of the first three spawn groups fills one spawn point: the human and partner pal from its first
+    /// two spawns and the level from the first spawn's minimum level. A point whose group has no spawn keeps the human
+    /// name "None".
+    /// </summary>
+    private static void AddHumanBossSquadSchema(AreaData area, Dictionary<string, GameStruct> humanBossSchema) {
+        var gameStruct = new GameStruct() {
+            BP_NPCSpawnPointComponent = new() { NPCName = new() { Key = "None" } },
+            BP_NPCSpawnPointComponent1 = new() { NPCName = new() { Key = "None" } },
+            BP_NPCSpawnPointComponent2 = new() { NPCName = new() { Key = "None" } },
+        };
+
+        GameStruct[] components = [
+            gameStruct.BP_NPCSpawnPointComponent,
+            gameStruct.BP_NPCSpawnPointComponent1,
+            gameStruct.BP_NPCSpawnPointComponent2,
+        ];
+
+        for (int i = 0; i < area.SpawnEntries.Count && i < 3; ++i) {
+            if (area.SpawnEntries[i].SpawnList.Count > 0) {
+                components[i].NPCName.Key = PalNameNoneCheck(area.SpawnEntries[i].SpawnList[0].Name);
+
+                if (area.SpawnEntries[i].SpawnList.Count > 1) {
+                    components[i].OtomoName =
+                        new() { Key = PalNameNoneCheck(area.SpawnEntries[i].SpawnList[1].Name) };
+                }
+
+                components[i].OverrideLevel = area.SpawnEntries[i].SpawnList[0].MinLevel;
+            }
+        }
+
+        humanBossSchema.Add($"{area.FileNameWithoutExtension}_C", gameStruct);
+    }
+
+    /// <summary>Returns "None" for the name "RowName" and any other name unchanged.</summary>
+    private static string PalNameNoneCheck(string name) => name is "RowName" ? "None" : name;
+
+    /// <summary>
+    /// When <paramref name="areaList"/> holds cages, adds to <paramref name="schemas"/> a raw/Cages.json file for the
+    /// captured cage table: a "*" row set to null, then one numbered row per spawn group of every game cage, where a
+    /// cage in the list gives its own spawn groups.
+    /// </summary>
+    private static void AddCageSchemas(List<AreaData> areaList, List<PalSchemaJson> schemas) {
         IEnumerable<AreaData> cages = areaList.Where(x => x.IsCage);
 
         if (cages.Any()) {
@@ -318,7 +365,14 @@ public static partial class FileModify {
                 JsonData = JsonConvert.SerializeObject(cageSchema, Formatting.Indented, JsonSerializerSettings),
             });
         }
+    }
 
+    /// <summary>
+    /// Adds to <paramref name="schemas"/> a raw/DamageMultiplierCaps.json file that caps the enemy damage rate of each
+    /// character in <paramref name="areaList"/> whose rate is above the cap of its kind in <paramref name="formData"/>:
+    /// human, human boss, predator or raid. Adds no file when no character is above its cap.
+    /// </summary>
+    private static void AddDamageCapSchemas(List<AreaData> areaList, FormData formData, List<PalSchemaJson> schemas) {
         // Damage Multiplier Caps
         decimal humanDamageCap = Math.Max(0, formData.HumanDamageCap);
         decimal humanBossDamageCap = Math.Max(0, formData.HumanBossDamageCap);
@@ -347,17 +401,8 @@ public static partial class FileModify {
 
         Dictionary<string, Dictionary<string, Dictionary<string, decimal>>> damageCapSchemas = [];
 
-        void AddDamageCaps(string dataTableName, Dictionary<string, decimal> damageCaps) {
-            if (damageCaps.Count > 0) {
-                damageCapSchemas.Add(dataTableName, damageCaps.ToDictionary(
-                    x => x.Key,
-                    x => new Dictionary<string, decimal> { { "EnemyInflictDamageRate", x.Value } }
-                ));
-            }
-        }
-
-        AddDamageCaps("DT_PalHumanParameter", humanDamageCaps);
-        AddDamageCaps("DT_PalMonsterParameter", palDamageCaps);
+        AddDamageCaps("DT_PalHumanParameter", humanDamageCaps, damageCapSchemas);
+        AddDamageCaps("DT_PalMonsterParameter", palDamageCaps, damageCapSchemas);
 
         if (damageCapSchemas.Count > 0) {
             schemas.Add(new() {
@@ -365,9 +410,22 @@ public static partial class FileModify {
                 JsonData = JsonConvert.SerializeObject(damageCapSchemas, Formatting.Indented),
             });
         }
-
-        return schemas;
     }
+
+    /// <summary>
+    /// When <paramref name="damageCaps"/> is not empty, adds to <paramref name="damageCapSchemas"/> the data table
+    /// <paramref name="dataTableName"/> with one row per character that sets its EnemyInflictDamageRate to its cap.
+    /// </summary>
+    private static void AddDamageCaps(string dataTableName, Dictionary<string, decimal> damageCaps,
+        Dictionary<string, Dictionary<string, Dictionary<string, decimal>>> damageCapSchemas) {
+        if (damageCaps.Count > 0) {
+            damageCapSchemas.Add(dataTableName, damageCaps.ToDictionary(
+                x => x.Key,
+                x => new Dictionary<string, decimal> { { "EnemyInflictDamageRate", x.Value } }
+            ));
+        }
+    }
+
     /// <summary>
     /// Applies a PalSchema ZIP or JSON file to a copy of the game areas. Areas that differ from the game data are
     /// marked modified and the list is sorted with <see cref="AreaData.AreaSortFunc"/>.
@@ -434,66 +492,85 @@ public static partial class FileModify {
 
         foreach (var (key, value) in areaDict) {
             if (key == "DT_CapturedCagePal") {
-                var dataTable = value.ToObject<Dictionary<string, GameStruct>>(JsonSerializer);
-
-                if (dataTable == null) {
-                    continue;
-                }
-
-                var cageDictionary = areaList.Where(x => x.IsCage).ToDictionary(x => x.Filename, x => x);
-
-                foreach (var (_, area) in cageDictionary) {
-                    area.SpawnEntries.Clear();
-                }
-
-                foreach (var (_, entry) in dataTable) {
-                    if (entry == null) {
-                        continue;
-                    }
-
-                    cageDictionary[entry.FieldName].SpawnEntries.Add(new SpawnEntry {
-                        Weight = Convert.ToInt32(entry.Weight_F * 10),
-                        SpawnList = [
-                            new SpawnData {
-                                Name = entry.PalId_S,
-                                MinLevel = entry.MinLevel,
-                                MaxLevel = entry.MaxLevel
-                            }
-                        ]
-                    });
-                }
+                ApplyCageTable(areaList, value);
             } else {
-                Match regexMatch = schemaPathRegex().Match(key);
-
-                if (!regexMatch.Success) {
-                    continue;
-                }
-
-                var area = areaList.Find(x => x.FileNameWithoutExtension.Equals(regexMatch.Groups["class"].Value,
-                    StringComparison.OrdinalIgnoreCase));
-
-                if (area == null) {
-                    continue;
-                }
-
-                var spawner = value.ToObject<GameStruct>(JsonSerializer);
-
-                if (spawner == null) {
-                    continue;
-                }
-
-                area.SpawnEntries = regexMatch.Groups["class"].Value switch {
-                    var x when x.StartsWith("BP_PalSpawner_Sheets_", StringComparison.OrdinalIgnoreCase) =>
-                        [.. spawner.PalSpawnsToSpawnEntries()],
-                    var x when x.StartsWith("bp_palmapobjectspawner_", StringComparison.OrdinalIgnoreCase) =>
-                        [.. spawner.PalEggsToSpawnEntries()],
-                    var x when x.StartsWith("BP_MonoNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
-                        [.. spawner.HumanBossMonoToSpawnEntries()],
-                    var x when x.StartsWith("BP_SquadNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
-                        [.. spawner.HumanBossSquadToSpawnEntries()],
-                    var x => throw new Exception($"Unidentified spawn type '{x}'"),
-                };
+                ApplyBlueprint(areaList, key, value);
             }
         }
+    }
+
+    /// <summary>
+    /// Replaces the spawn groups of every cage in <paramref name="areaList"/> with the rows of the captured cage table
+    /// <paramref name="value"/>, one group per row, added to the cage the row's field name names. Does nothing when the
+    /// table reads as null.
+    /// </summary>
+    private static void ApplyCageTable(List<AreaData> areaList, JObject value) {
+        var dataTable = value.ToObject<Dictionary<string, GameStruct>>(JsonSerializer);
+
+        if (dataTable == null) {
+            return;
+        }
+
+        var cageDictionary = areaList.Where(x => x.IsCage).ToDictionary(x => x.Filename, x => x);
+
+        foreach (var (_, area) in cageDictionary) {
+            area.SpawnEntries.Clear();
+        }
+
+        foreach (var (_, entry) in dataTable) {
+            if (entry == null) {
+                continue;
+            }
+
+            cageDictionary[entry.FieldName].SpawnEntries.Add(new SpawnEntry {
+                Weight = Convert.ToInt32(entry.Weight_F * 10),
+                SpawnList = [
+                    new SpawnData {
+                        Name = entry.PalId_S,
+                        MinLevel = entry.MinLevel,
+                        MaxLevel = entry.MaxLevel
+                    }
+                ]
+            });
+        }
+    }
+
+    /// <summary>
+    /// Replaces the spawn groups of the area in <paramref name="areaList"/> whose file name matches the class of the
+    /// blueprint key <paramref name="key"/> with the spawner <paramref name="value"/>, read by the spawner kind the
+    /// class name starts with. Does nothing when the key does not match, no area has that name or the spawner reads as
+    /// null. Throws for a class name of no known spawner kind.
+    /// </summary>
+    private static void ApplyBlueprint(List<AreaData> areaList, string key, JObject value) {
+        Match regexMatch = schemaPathRegex().Match(key);
+
+        if (!regexMatch.Success) {
+            return;
+        }
+
+        var area = areaList.Find(x => x.FileNameWithoutExtension.Equals(regexMatch.Groups["class"].Value,
+            StringComparison.OrdinalIgnoreCase));
+
+        if (area == null) {
+            return;
+        }
+
+        var spawner = value.ToObject<GameStruct>(JsonSerializer);
+
+        if (spawner == null) {
+            return;
+        }
+
+        area.SpawnEntries = regexMatch.Groups["class"].Value switch {
+            var x when x.StartsWith("BP_PalSpawner_Sheets_", StringComparison.OrdinalIgnoreCase) =>
+                [.. spawner.PalSpawnsToSpawnEntries()],
+            var x when x.StartsWith("bp_palmapobjectspawner_", StringComparison.OrdinalIgnoreCase) =>
+                [.. spawner.PalEggsToSpawnEntries()],
+            var x when x.StartsWith("BP_MonoNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
+                [.. spawner.HumanBossMonoToSpawnEntries()],
+            var x when x.StartsWith("BP_SquadNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
+                [.. spawner.HumanBossSquadToSpawnEntries()],
+            var x => throw new Exception($"Unidentified spawn type '{x}'"),
+        };
     }
 }
