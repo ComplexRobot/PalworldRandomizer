@@ -2293,7 +2293,7 @@ public static partial class Randomize {
             }
         }
 
-        areaList.Sort(FileModify.AreaSortFunc);
+        areaList.Sort(AreaData.AreaSortFunc);
         GeneratedAreaList = areaList;
 
         if (outputLog) {

@@ -10,84 +10,9 @@ using PalworldRandomizer.Randomizer.PalSpawn;
 namespace PalworldRandomizer.Serializer;
 
 /// <summary>
-/// Converts spawn areas to and from CSV files and PalSchema mod files, and builds cage and egg areas from game data.
+/// Converts spawn areas to and from CSV files and PalSchema mod files.
 /// </summary>
 public static partial class FileModify {
-    /// <summary>
-    /// Compares two areas for sorting. Modified areas come first. Among the rest, egg areas go after the others, then
-    /// cage areas, then squad human boss areas, then mono human boss areas, each rule applying only when the earlier
-    /// ones tie. Remaining ties are ordered by <see cref="AreaData.Filename"/>.
-    /// </summary>
-    public static int AreaSortFunc(AreaData first, AreaData second) {
-        if (first.Modified != second.Modified) {
-            return (second.Modified ? 1 : 0) - (first.Modified ? 1 : 0);
-        }
-
-        if (first.IsEgg != second.IsEgg) {
-            return (first.IsEgg ? 1 : 0) - (second.IsEgg ? 1 : 0);
-        }
-
-        if (first.IsCage != second.IsCage) {
-            return (first.IsCage ? 1 : 0) - (second.IsCage ? 1 : 0);
-        }
-
-        if (first.IsHumanBossSquad != second.IsHumanBossSquad) {
-            return (first.IsHumanBossSquad ? 1 : 0) - (second.IsHumanBossSquad ? 1 : 0);
-        }
-
-        if (first.IsHumanBossMono != second.IsHumanBossMono) {
-            return (first.IsHumanBossMono ? 1 : 0) - (second.IsHumanBossMono ? 1 : 0);
-        }
-
-        return string.Compare(first.Filename, second.Filename);
-    }
-
-    /// <summary>
-    /// Groups captured-cage rows into one cage area per <see cref="GameStruct.FieldName"/>, keyed by its simple name
-    /// ("Cage:" plus the field name). Each row becomes a spawn group of one Pal whose weight is the row's float weight
-    /// times ten, rounded. An area's level range comes from the first row of its field.
-    /// </summary>
-    public static Dictionary<string, AreaData> ReadCageData(IEnumerable<GameStruct> cagePalDataList) {
-        Dictionary<string, AreaData> cageList = [];
-
-        foreach (var cagePalData in cagePalDataList) {
-            if (!cageList.TryGetValue($"Cage:{cagePalData.FieldName}", out AreaData? areaData)) {
-                areaData = new([], cagePalData.FieldName!) {
-                    AreaType = AreaType.Cage,
-                    MinLevel = cagePalData.MinLevel,
-                    MaxLevel = cagePalData.MaxLevel
-                };
-                cageList.Add(areaData.SimpleName, areaData);
-            }
-
-            areaData.SpawnEntries.Add(new() {
-                Weight = Convert.ToInt32(cagePalData.Weight_F * 10),
-                SpawnList = [new()
-                {
-                    Name = cagePalData.PalId_S,
-                    MinLevel = cagePalData.MinLevel,
-                    MaxLevel = cagePalData.MaxLevel
-                }]
-            });
-        }
-
-        return cageList;
-    }
-
-    /// <summary>
-    /// Creates an egg area named <paramref name="filename"/> from an egg spawner's data, at level 1, with the spawner's
-    /// respawn time and a lottery cooldown of 180.
-    /// </summary>
-    public static AreaData ReadEggData(string filename, GameStruct spawner) =>
-        new([], filename) {
-            AreaType = AreaType.Egg,
-            MinLevel = 1,
-            MaxLevel = 1,
-            SpawnEntries = [.. spawner.PalEggsToSpawnEntries()],
-            EggRespawnTime = spawner.RespawnTimeMinutesObtained,
-            EggLotteryCooldown = 180
-        };
-
     /// <summary>
     /// Writes <paramref name="areaList"/> to <paramref name="filename"/> as UTF-8 CSV.
     /// </summary>
@@ -137,7 +62,7 @@ public static partial class FileModify {
     /// Reads a CSV file in the format of <see cref="GenerateCSV"/>, skipping its header row, and returns a copy of all
     /// game areas in which each area named in the file has its spawn groups replaced by the file's rows. Groups left
     /// without spawns are then removed from every area, areas that differ from the game data are marked modified, and
-    /// the list is sorted with <see cref="AreaSortFunc"/>.
+    /// the list is sorted with <see cref="AreaData.AreaSortFunc"/>.
     /// </summary>
     public static List<AreaData> ConvertCSV(string filename) {
         string[] fileLines = File.ReadAllLines(filename, Encoding.UTF8)[1..];
@@ -195,7 +120,7 @@ public static partial class FileModify {
         List<AreaData> areaList = [.. areaDict.Values];
         areaList.ForEach(area => area.SpawnEntries.RemoveAll(entry => entry.SpawnList.Count == 0));
         Data.AreaForEachIfDiff(areaList, area => area.Modified = true);
-        areaList.Sort(AreaSortFunc);
+        areaList.Sort(AreaData.AreaSortFunc);
         return areaList;
     }
 
@@ -446,7 +371,7 @@ public static partial class FileModify {
     }
     /// <summary>
     /// Applies a PalSchema ZIP or JSON file to a copy of the game areas. Areas that differ from the game data are
-    /// marked modified and the list is sorted with <see cref="AreaSortFunc"/>.
+    /// marked modified and the list is sorted with <see cref="AreaData.AreaSortFunc"/>.
     /// </summary>
     /// <param name="filename">Path of the PalSchema ZIP or JSON file.</param>
     /// <returns>The game areas with the PalSchema applied.</returns>
@@ -460,7 +385,7 @@ public static partial class FileModify {
         }
 
         Data.AreaForEachIfDiff(areaList, x => x.Modified = true);
-        areaList.Sort(AreaSortFunc);
+        areaList.Sort(AreaData.AreaSortFunc);
         return areaList;
     }
 

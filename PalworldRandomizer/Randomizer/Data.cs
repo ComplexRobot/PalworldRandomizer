@@ -642,7 +642,7 @@ public static partial class Data {
                 .Count() == 1);
         }
 
-        palAreas.Sort(FileModify.AreaSortFunc);
+        palAreas.Sort(PalSpawn.AreaData.AreaSortFunc);
         AreaData = palAreas.ToDictionary(x => x.Filename, x => x);
 
         string firstAreaName = "BP_PalSpawner_Sheets_green_A.uasset";
@@ -651,7 +651,7 @@ public static partial class Data {
 
         FirstBoss = AreaData.Values.Where(x => x.IsBoss).Min(x => x.Filename)!;
 
-        var cageData = FileModify.ReadCageData(
+        var cageData = ReadCageData(
             new GameStruct(fileProvider, "Pal/Content/Pal/DataTable/Character/DT_CapturedCagePal.uasset")
             .DataTable.Values);
         FirstCage = cageData.Values.Min(x => x.Filename)!;
@@ -669,9 +669,56 @@ public static partial class Data {
 
             var spawnData = new GameStruct(fileProvider, path);
 
-            AreaData.Add(filename, FileModify.ReadEggData(filename, spawnData));
+            AreaData.Add(filename, ReadEggData(filename, spawnData));
         }
     }
+
+    /// <summary>
+    /// Groups captured-cage rows into one cage area per <see cref="GameStruct.FieldName"/>, keyed by its simple name
+    /// ("Cage:" plus the field name). Each row becomes a spawn group of one Pal whose weight is the row's float weight
+    /// times ten, rounded. An area's level range comes from the first row of its field.
+    /// </summary>
+    private static Dictionary<string, AreaData> ReadCageData(IEnumerable<GameStruct> cagePalDataList) {
+        Dictionary<string, AreaData> cageList = [];
+
+        foreach (var cagePalData in cagePalDataList) {
+            if (!cageList.TryGetValue($"Cage:{cagePalData.FieldName}", out AreaData? areaData)) {
+                areaData = new([], cagePalData.FieldName!) {
+                    AreaType = AreaType.Cage,
+                    MinLevel = cagePalData.MinLevel,
+                    MaxLevel = cagePalData.MaxLevel
+                };
+                cageList.Add(areaData.SimpleName, areaData);
+            }
+
+            areaData.SpawnEntries.Add(new() {
+                Weight = Convert.ToInt32(cagePalData.Weight_F * 10),
+                SpawnList = [new()
+                {
+                    Name = cagePalData.PalId_S,
+                    MinLevel = cagePalData.MinLevel,
+                    MaxLevel = cagePalData.MaxLevel
+                }]
+            });
+        }
+
+        return cageList;
+    }
+
+    /// <summary>
+    /// Creates an egg area named <paramref name="filename"/> from an egg spawner's data, at level 1, with the spawner's
+    /// respawn time and a lottery cooldown of 180.
+    /// </summary>
+    private static AreaData ReadEggData(string filename, GameStruct spawner) =>
+        new([], filename) {
+            AreaType = AreaType.Egg,
+            MinLevel = 1,
+            MaxLevel = 1,
+            SpawnEntries = [.. spawner.PalEggsToSpawnEntries()],
+            EggRespawnTime = spawner.RespawnTimeMinutesObtained,
+            EggLotteryCooldown = 180
+        };
+
     /// <summary>Returns a deep copy of every area in <see cref="AreaData"/>.</summary>
     public static List<AreaData> AreaDataCopy() => [.. AreaData.Values.Select(area => area.Clone())];
     /// <summary>

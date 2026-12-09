@@ -171,6 +171,35 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     /// <inheritdoc/>
     public override string ToString() => Name;
 
+    /// <summary>
+    /// Compares two areas for sorting. Modified areas come first. Among the rest, egg areas go after the others, then
+    /// cage areas, then squad human boss areas, then mono human boss areas, each rule applying only when the earlier
+    /// ones tie. Remaining ties are ordered by <see cref="AreaData.Filename"/>.
+    /// </summary>
+    public static int AreaSortFunc(AreaData first, AreaData second) {
+        if (first.Modified != second.Modified) {
+            return (second.Modified ? 1 : 0) - (first.Modified ? 1 : 0);
+        }
+
+        if (first.IsEgg != second.IsEgg) {
+            return (first.IsEgg ? 1 : 0) - (second.IsEgg ? 1 : 0);
+        }
+
+        if (first.IsCage != second.IsCage) {
+            return (first.IsCage ? 1 : 0) - (second.IsCage ? 1 : 0);
+        }
+
+        if (first.IsHumanBossSquad != second.IsHumanBossSquad) {
+            return (first.IsHumanBossSquad ? 1 : 0) - (second.IsHumanBossSquad ? 1 : 0);
+        }
+
+        if (first.IsHumanBossMono != second.IsHumanBossMono) {
+            return (first.IsHumanBossMono ? 1 : 0) - (second.IsHumanBossMono ? 1 : 0);
+        }
+
+        return string.Compare(first.Filename, second.Filename);
+    }
+
     /// <summary>An <see cref="ObservableCollection{T}"/> that exposes its backing list.</summary>
     public class ObservableList<T> : ObservableCollection<T> {
         /// <summary>The backing list. Changes made through it raise no change notifications.</summary>
