@@ -356,264 +356,364 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                 bool isTerraria = key.Contains("Yakushima");
                 bool spawnBasicPal = formData.SpawnPals && !isTerraria || formData.SpawnTerraria && isTerraria;
 
-                if (spawnBasicPal) {
-                    SpawnEntry basicEntry = new();
-                    basicSpawns.Add(key, basicEntry);
+                AddBasicEntry(key, spawnBasicPal);
 
-                    if (Data.SoloEntries.TryGetValue(key, out List<SpawnEntry>? soloValue)) {
-                        SpawnData spawnData = new() { Name = key };
-                        basicEntry.SpawnList.Add(spawnData);
-                        int minCount = 1;
-                        int maxCount = 1;
-
-                        foreach (SpawnEntry spawnEntry in soloValue) {
-                            minCount = Math.Max(minCount, spawnEntry.SpawnList[0].MinCount);
-                            maxCount = Math.Max(maxCount, spawnEntry.SpawnList[0].MaxCount);
-                        }
-
-                        spawnData.MinCount = minCount;
-                        spawnData.MaxCount = maxCount;
-                    } else if (Data.GroupEntries.Exists(entry =>
-                        entry.SpawnList.Exists(spawnData => spawnData.Name == key))) {
-                        foreach (SpawnEntry spawnEntry in Data.GroupEntries) {
-                            int palCount = 0;
-
-                            if (spawnEntry.SpawnList[0].Name == key) {
-                                int currentCount = 0;
-
-                                foreach (SpawnData currentData in spawnEntry.SpawnList) {
-                                    currentCount += currentData.MinCount + currentData.MaxCount;
-                                }
-
-                                if (currentCount > palCount) {
-                                    basicEntry.SpawnList = spawnEntry.SpawnList; // shallow copy
-                                    palCount = currentCount;
-                                }
-                            }
-                        }
-                    } else {
-                        SpawnData spawnData = new() { Name = key };
-                        basicEntry.SpawnList.Add(spawnData);
-
-                        if (key.Contains('_')) {
-                            string baseName = key[..key.IndexOf('_')];
-
-                            if (Data.SoloEntries.TryGetValue(baseName, out List<SpawnEntry>? soloValue2)) {
-                                spawnData.MinCount = soloValue2[0].SpawnList[0].MinCount;
-                                spawnData.MaxCount = soloValue2[0].SpawnList[0].MaxCount;
-                            }
-                        }
-                    }
-                }
-
-                if (formData.SpawnAlphas && !isTerraria || formData.SpawnTerrariaBosses && isTerraria) {
-                    // TODO: Make this dynamic
-                    // Skip Necromus since it is included with Paladius
-                    // + Celesdir is included with Celesdir Noct
-                    if (key is "BlackCentaur" or "WhiteDeer") {
-                        continue;
-                    }
-
-                    // Problem here if there are ever vanilla bosses with no non-boss counterpart
-                    if (Data.BossName.TryGetValue(key, out string? bossKey)) {
-                        SpawnEntry bossEntry = new();
-                        bossSpawns.Add(bossKey, bossEntry);
-
-                        if (Data.BossEntries.TryGetValue(bossKey, out List<SpawnEntry>? value)) {
-                            bossEntry.SpawnList.AddRange(value
-                                .MaxBy(spawnEntry => spawnEntry.SpawnList.Sum(x => x.MinCount + x.MaxCount))!
-                                .SpawnList.ConvertAll(x => x.Clone()));
-                        } else {
-                            SpawnData bossData = new() { Name = bossKey };
-                            bossEntry.SpawnList.Add(bossData);
-
-                            if (bossKey["BOSS_".Length..].Contains('_')) {
-                                SpawnEntry baseEntry = bossSpawns[bossKey[..bossKey.LastIndexOf('_')]];
-
-                                if (baseEntry.SpawnList.Count > 1) {
-                                    bossEntry.SpawnList.Add(new() {
-                                        Name = key,
-                                        MinLevel = baseEntry.SpawnList[1].MinLevel,
-                                        MaxLevel = baseEntry.SpawnList[1].MaxLevel,
-                                        MinCount = baseEntry.SpawnList[1].MinCount,
-                                        MaxCount = baseEntry.SpawnList[1].MaxCount
-                                    });
-                                    bossData.MinLevel = baseEntry.SpawnList[0].MinLevel;
-                                    bossData.MaxLevel = baseEntry.SpawnList[0].MaxLevel;
-                                }
-                            }
-                        }
-
-                        if (bossEntry.SpawnList.Count == 1 && spawnBasicPal
-                            && (basicSpawns[key].SpawnList[0].MaxCount > 1 || Data.PalData[key].Rarity < 6)) {
-                            bossEntry.SpawnList.Add(new() {
-                                Name = key,
-                                MinCount = Math.Max(2, basicSpawns[key].SpawnList[0].MinCount),
-                                MaxCount = Math.Max(2, basicSpawns[key].SpawnList[0].MaxCount),
-                                MinLevel = minAddLevel,
-                                MaxLevel = maxAddLevel
-                            });
-                            bossEntry.SpawnList[0].MinLevel = minBossLevel;
-                            bossEntry.SpawnList[0].MaxLevel = maxBossLevel;
-                        }
-                    }
-                }
+                AddBossEntry(key, isTerraria, spawnBasicPal);
             }
 
-            foreach (KeyValuePair<string, List<SpawnEntry>> keyPair in Data.SoloEntries) {
-                if (!Data.PalData[keyPair.Key].IsPal &&
-                    ((formData.SpawnHumans && Data.HumanNames.Contains(keyPair.Key))
-                    || (formData.SpawnPolice && Data.PoliceNames.Contains(keyPair.Key)))
-                    ) {
-                    SpawnData spawnData = new() { Name = keyPair.Key };
-                    humanSpawns.Add(new() { SpawnList = [spawnData] });
-                    int minCount = 1;
-                    int maxCount = 1;
+            AddSoloHumans();
 
-                    foreach (SpawnEntry spawnEntry in keyPair.Value) {
-                        spawnData.MinCount = Math.Max(minCount, spawnEntry.SpawnList[0].MinCount);
-                        spawnData.MaxCount = Math.Max(maxCount, spawnEntry.SpawnList[0].MaxCount);
-                    }
-                }
-            }
+            AddGroupedHumans();
 
-            List<SpawnEntry> groupEntriesCopy = [.. Data.GroupEntries];
-
-            for (int i = 0; i < groupEntriesCopy.Count; ++i) {
-                SpawnEntry spawnEntry = groupEntriesCopy[i];
-
-                if (!Data.IsPal(spawnEntry.SpawnList[0]) &&
-                    ((formData.SpawnHumans && Data.HumanNames.Contains(spawnEntry.SpawnList[0].Name))
-                    || (formData.SpawnPolice && Data.PoliceNames.Contains(spawnEntry.SpawnList[0].Name)))
-                    ) {
-                    humanSpawns.Add(spawnEntry); // shallow copy
-                    int humanCount = 0;
-
-                    foreach (SpawnData spawnData in spawnEntry.SpawnList) {
-                        humanCount += spawnData.MinCount + spawnData.MaxCount;
-                    }
-
-                    for (int j = i + 1; j < groupEntriesCopy.Count;) {
-                        SpawnEntry spawnEntry2 = groupEntriesCopy[j];
-
-                        if (spawnEntry2.SpawnList.Count != spawnEntry.SpawnList.Count) {
-                            ++j;
-                            continue;
-                        }
-
-                        int currentCount = 0;
-
-                        if (((Func<bool>)(() => {
-                            for (int k = 0; k < spawnEntry.SpawnList.Count; ++k) {
-                                if (spawnEntry.SpawnList[k].Name != spawnEntry2.SpawnList[k].Name) {
-                                    return false;
-                                }
-
-                                currentCount += spawnEntry2.SpawnList[k].MinCount + spawnEntry2.SpawnList[k].MaxCount;
-                            }
-
-                            return true;
-                        }))()) {
-                            if (currentCount > humanCount) {
-                                humanSpawns[^1] = spawnEntry2; // shallow copy
-                                humanCount = currentCount;
-                            }
-
-                            groupEntriesCopy.RemoveAt(j);
-                        } else {
-                            ++j;
-                        }
-                    }
-                }
-            }
-
-            void AddSimpleHumanSpawns(IEnumerable<string> names) =>
-                humanSpawns.AddRange(names
-                    .Where(name => !humanSpawns.Exists(x => x.SpawnList.Exists(y => y.Name == name)))
-                    .Select(name =>
-                    Data.PalData[name].Weapon switch {
-                        "FlameThrower" or "RocketLauncher" or "MissileLauncher" or "GrenadeLauncher"
-                            => new SpawnEntry { SpawnList = [new(name, 1, 2)] },
-                        string n when n is "GatlingGun" || name.Contains("Fat")
-                            => new SpawnEntry { SpawnList = [new(name)] },
-                        _ => new SpawnEntry { SpawnList = [new(name, 2, 3)] },
-                    }
-                ));
-
-            if (formData.SpawnPolice) {
-                AddSimpleHumanSpawns(Data.PoliceNames);
-            }
-
-            if (formData.SpawnGuards) {
-                AddSimpleHumanSpawns(Data.GuardNames);
-            }
-
-            if (formData.SpawnHumans) {
-                AddSimpleHumanSpawns(Data.HumanNames);
-            }
-
-            if (formData.SpawnTraders) {
-                humanSpawns.AddRange(Data.TraderNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-            }
-
-            if (formData.SpawnPalTraders) {
-                humanSpawns.AddRange(Data.PalTraderNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-            }
-
-            if (formData.SpawnSpecial) {
-                humanSpawns.AddRange(Data.SpecialNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-            }
-
-            if (formData.SpawnTowerHumans) {
-                humanSpawns.AddRange(Data.TowerHumanNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-            }
-
-            if (formData.SpawnPolicePals) {
-                Data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name, 1, 3)] }));
-            }
-
-            if (formData.SpawnVillagers) {
-                humanSpawns.AddRange(Data.VillagerNames
-                    .Select(name => new SpawnEntry { SpawnList = [new(name, 1, 3)] }));
-            }
+            AddVanillaAdditions();
         } else if (formData.GroupRandom) {
-            if (formData.SpawnPals) {
-                Data.PalList.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
-            }
-
-            if (formData.SpawnAlphas) {
-                Data.PalList.FindAll(Data.BossName.ContainsKey).ConvertAll(name => Data.BossName[name])
-                    .ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-            }
-
-            if (formData.SpawnTerraria) {
-                Data.TerrariaMonsters.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
-            }
-
-            if (formData.SpawnTerrariaBosses) {
-                Data.TerrariaMonstersBosses.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-            }
-
-            humanSpawns.AddRange(((IEnumerable<string>)
-            [
-                .. formData.SpawnHumans ? Data.HumanNames : [],
-                .. formData.SpawnPolice ? Data.PoliceNames : [],
-                .. formData.SpawnGuards ? Data.GuardNames : [],
-                .. formData.SpawnTraders ? Data.TraderNames : [],
-                .. formData.SpawnPalTraders ? Data.PalTraderNames : [],
-                .. formData.SpawnSpecial ? Data.SpecialNames : [],
-                .. formData.SpawnTowerHumans ? Data.TowerHumanNames : [],
-            ]).Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-
-            if (formData.SpawnPolicePals) {
-                Data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
-            }
-
-            if (formData.SpawnVillagers) {
-                humanSpawns.AddRange(Data.VillagerNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-            }
+            AddRandomAdditions();
         }
 
+        AddSpecialAdditions();
+    }
+
+    /// <summary>
+    /// When <paramref name="spawnBasicPal"/> is set, adds the basic entry of <paramref name="key"/> to
+    /// <see cref="basicSpawns"/>. Its counts come from the species' vanilla solo entries, else from its vanilla groups,
+    /// else from the solo entries of the base name before the first <c>_</c> of the key.
+    /// </summary>
+    private void AddBasicEntry(string key, bool spawnBasicPal) {
+        if (spawnBasicPal) {
+            SpawnEntry basicEntry = new();
+            basicSpawns.Add(key, basicEntry);
+
+            if (Data.SoloEntries.TryGetValue(key, out List<SpawnEntry>? soloValue)) {
+                SpawnData spawnData = new() { Name = key };
+                basicEntry.SpawnList.Add(spawnData);
+                int minCount = 1;
+                int maxCount = 1;
+
+                foreach (SpawnEntry spawnEntry in soloValue) {
+                    minCount = Math.Max(minCount, spawnEntry.SpawnList[0].MinCount);
+                    maxCount = Math.Max(maxCount, spawnEntry.SpawnList[0].MaxCount);
+                }
+
+                spawnData.MinCount = minCount;
+                spawnData.MaxCount = maxCount;
+            } else if (Data.GroupEntries.Exists(entry =>
+                entry.SpawnList.Exists(spawnData => spawnData.Name == key))) {
+                FindGroupCounts(key, basicEntry);
+            } else {
+                SpawnData spawnData = new() { Name = key };
+                basicEntry.SpawnList.Add(spawnData);
+
+                CopyBaseNameCounts(key, spawnData);
+            }
+        }
+    }
+
+    /// <summary>
+    /// For each vanilla group led by <paramref name="key"/> whose summed counts are above zero, sets the spawn list of
+    /// <paramref name="basicEntry"/> to that group's spawn list, shared and not copied. The last such group stays.
+    /// </summary>
+    private void FindGroupCounts(string key, SpawnEntry basicEntry) {
+        foreach (SpawnEntry spawnEntry in Data.GroupEntries) {
+            int palCount = 0;
+
+            if (spawnEntry.SpawnList[0].Name == key) {
+                int currentCount = 0;
+
+                foreach (SpawnData currentData in spawnEntry.SpawnList) {
+                    currentCount += currentData.MinCount + currentData.MaxCount;
+                }
+
+                if (currentCount > palCount) {
+                    basicEntry.SpawnList = spawnEntry.SpawnList; // shallow copy
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// When <paramref name="key"/> holds a <c>_</c>, copies the counts of the first vanilla solo entry of the name
+    /// before it into <paramref name="spawnData"/>, if there is one.
+    /// </summary>
+    private void CopyBaseNameCounts(string key, SpawnData spawnData) {
+        if (key.Contains('_')) {
+            string baseName = key[..key.IndexOf('_')];
+
+            if (Data.SoloEntries.TryGetValue(baseName, out List<SpawnEntry>? soloValue2)) {
+                spawnData.MinCount = soloValue2[0].SpawnList[0].MinCount;
+                spawnData.MaxCount = soloValue2[0].SpawnList[0].MaxCount;
+            }
+        }
+    }
+
+    /// <summary>
+    /// When the form allows the alpha of <paramref name="key"/>, adds the boss entry of its boss name to
+    /// <see cref="bossSpawns"/>, built from the vanilla boss groups, else from the boss of the base name. A boss entry
+    /// still without adds gets adds of <paramref name="key"/> at the add levels and its boss the boss levels, when the
+    /// basic entry of <paramref name="key"/> was added and spawns more than one or the species' rarity is below 6.
+    /// Skips <c>BlackCentaur</c> and <c>WhiteDeer</c>.
+    /// </summary>
+    private void AddBossEntry(string key, bool isTerraria, bool spawnBasicPal) {
+        if (formData.SpawnAlphas && !isTerraria || formData.SpawnTerrariaBosses && isTerraria) {
+            // TODO: Make this dynamic
+            // Skip Necromus since it is included with Paladius
+            // + Celesdir is included with Celesdir Noct
+            if (key is "BlackCentaur" or "WhiteDeer") {
+                return;
+            }
+
+            // Problem here if there are ever vanilla bosses with no non-boss counterpart
+            if (Data.BossName.TryGetValue(key, out string? bossKey)) {
+                SpawnEntry bossEntry = new();
+                bossSpawns.Add(bossKey, bossEntry);
+
+                if (Data.BossEntries.TryGetValue(bossKey, out List<SpawnEntry>? value)) {
+                    bossEntry.SpawnList.AddRange(value
+                        .MaxBy(spawnEntry => spawnEntry.SpawnList.Sum(x => x.MinCount + x.MaxCount))!
+                        .SpawnList.ConvertAll(x => x.Clone()));
+                } else {
+                    SpawnData bossData = new() { Name = bossKey };
+                    bossEntry.SpawnList.Add(bossData);
+
+                    AddBossFromBase(key, bossKey, bossEntry, bossData);
+                }
+
+                if (bossEntry.SpawnList.Count == 1 && spawnBasicPal
+                    && (basicSpawns[key].SpawnList[0].MaxCount > 1 || Data.PalData[key].Rarity < 6)) {
+                    bossEntry.SpawnList.Add(new() {
+                        Name = key,
+                        MinCount = Math.Max(2, basicSpawns[key].SpawnList[0].MinCount),
+                        MaxCount = Math.Max(2, basicSpawns[key].SpawnList[0].MaxCount),
+                        MinLevel = minAddLevel,
+                        MaxLevel = maxAddLevel
+                    });
+                    bossEntry.SpawnList[0].MinLevel = minBossLevel;
+                    bossEntry.SpawnList[0].MaxLevel = maxBossLevel;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// When <paramref name="bossKey"/> holds a <c>_</c> after its <c>BOSS_</c> prefix and the boss entry of the name
+    /// before its last <c>_</c> has adds, gives <paramref name="bossEntry"/> adds of <paramref name="key"/> with that
+    /// entry's add levels and counts, and gives <paramref name="bossData"/> that entry's boss levels.
+    /// </summary>
+    private void AddBossFromBase(string key, string bossKey, SpawnEntry bossEntry, SpawnData bossData) {
+        if (bossKey["BOSS_".Length..].Contains('_')) {
+            SpawnEntry baseEntry = bossSpawns[bossKey[..bossKey.LastIndexOf('_')]];
+
+            if (baseEntry.SpawnList.Count > 1) {
+                bossEntry.SpawnList.Add(new() {
+                    Name = key,
+                    MinLevel = baseEntry.SpawnList[1].MinLevel,
+                    MaxLevel = baseEntry.SpawnList[1].MaxLevel,
+                    MinCount = baseEntry.SpawnList[1].MinCount,
+                    MaxCount = baseEntry.SpawnList[1].MaxCount
+                });
+                bossData.MinLevel = baseEntry.SpawnList[0].MinLevel;
+                bossData.MaxLevel = baseEntry.SpawnList[0].MaxLevel;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds to <see cref="humanSpawns"/> a single-member group for each human or police species with vanilla solo
+    /// entries that the form allows, with the counts of its last solo entry, each at least 1.
+    /// </summary>
+    private void AddSoloHumans() {
+        foreach (KeyValuePair<string, List<SpawnEntry>> keyPair in Data.SoloEntries) {
+            if (!Data.PalData[keyPair.Key].IsPal &&
+                ((formData.SpawnHumans && Data.HumanNames.Contains(keyPair.Key))
+                || (formData.SpawnPolice && Data.PoliceNames.Contains(keyPair.Key)))
+                ) {
+                SpawnData spawnData = new() { Name = keyPair.Key };
+                humanSpawns.Add(new() { SpawnList = [spawnData] });
+                int minCount = 1;
+                int maxCount = 1;
+
+                foreach (SpawnEntry spawnEntry in keyPair.Value) {
+                    spawnData.MinCount = Math.Max(minCount, spawnEntry.SpawnList[0].MinCount);
+                    spawnData.MaxCount = Math.Max(maxCount, spawnEntry.SpawnList[0].MaxCount);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds to <see cref="humanSpawns"/> each vanilla group led by a human or police species that the form allows,
+    /// shared and not copied, and drops each later group with the same member names, keeping the one with the highest
+    /// summed counts.
+    /// </summary>
+    private void AddGroupedHumans() {
+        List<SpawnEntry> groupEntriesCopy = [.. Data.GroupEntries];
+
+        for (int i = 0; i < groupEntriesCopy.Count; ++i) {
+            SpawnEntry spawnEntry = groupEntriesCopy[i];
+
+            if (!Data.IsPal(spawnEntry.SpawnList[0]) &&
+                ((formData.SpawnHumans && Data.HumanNames.Contains(spawnEntry.SpawnList[0].Name))
+                || (formData.SpawnPolice && Data.PoliceNames.Contains(spawnEntry.SpawnList[0].Name)))
+                ) {
+                humanSpawns.Add(spawnEntry); // shallow copy
+                int humanCount = 0;
+
+                foreach (SpawnData spawnData in spawnEntry.SpawnList) {
+                    humanCount += spawnData.MinCount + spawnData.MaxCount;
+                }
+
+                MergeDuplicateGroups(groupEntriesCopy, spawnEntry, i, humanCount);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes from <paramref name="groupEntriesCopy"/>, after <paramref name="entryIndex"/>, each group with the same
+    /// member names in the same order as <paramref name="spawnEntry"/>. When such a group's summed counts are above
+    /// <paramref name="humanCount"/>, it replaces the last group of <see cref="humanSpawns"/>, shared and not copied.
+    /// </summary>
+    private void MergeDuplicateGroups(List<SpawnEntry> groupEntriesCopy, SpawnEntry spawnEntry, int entryIndex,
+        int humanCount) {
+        for (int j = entryIndex + 1; j < groupEntriesCopy.Count;) {
+            SpawnEntry spawnEntry2 = groupEntriesCopy[j];
+
+            if (spawnEntry2.SpawnList.Count != spawnEntry.SpawnList.Count) {
+                ++j;
+                continue;
+            }
+
+            int currentCount = 0;
+
+            if (((Func<bool>)(() => {
+                for (int k = 0; k < spawnEntry.SpawnList.Count; ++k) {
+                    if (spawnEntry.SpawnList[k].Name != spawnEntry2.SpawnList[k].Name) {
+                        return false;
+                    }
+
+                    currentCount += spawnEntry2.SpawnList[k].MinCount + spawnEntry2.SpawnList[k].MaxCount;
+                }
+
+                return true;
+            }))()) {
+                if (currentCount > humanCount) {
+                    humanSpawns[^1] = spawnEntry2; // shallow copy
+                    humanCount = currentCount;
+                }
+
+                groupEntriesCopy.RemoveAt(j);
+            } else {
+                ++j;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds to <see cref="humanSpawns"/> a single-member group for each of <paramref name="names"/> that no group there
+    /// holds yet, with counts that depend on the species' weapon.
+    /// </summary>
+    private void AddSimpleHumanSpawns(IEnumerable<string> names) =>
+        humanSpawns.AddRange(names
+            .Where(name => !humanSpawns.Exists(x => x.SpawnList.Exists(y => y.Name == name)))
+            .Select(name =>
+            Data.PalData[name].Weapon switch {
+                "FlameThrower" or "RocketLauncher" or "MissileLauncher" or "GrenadeLauncher"
+                    => new SpawnEntry { SpawnList = [new(name, 1, 2)] },
+                string n when n is "GatlingGun" || name.Contains("Fat")
+                    => new SpawnEntry { SpawnList = [new(name)] },
+                _ => new SpawnEntry { SpawnList = [new(name, 2, 3)] },
+            }
+        ));
+
+    /// <summary>
+    /// With vanilla grouping, adds a group for each police, guard and human species the form allows that no group in
+    /// <see cref="humanSpawns"/> holds yet, and the trader, pal trader, special, tower human, police pal and villager
+    /// groups the form allows.
+    /// </summary>
+    private void AddVanillaAdditions() {
+        if (formData.SpawnPolice) {
+            AddSimpleHumanSpawns(Data.PoliceNames);
+        }
+
+        if (formData.SpawnGuards) {
+            AddSimpleHumanSpawns(Data.GuardNames);
+        }
+
+        if (formData.SpawnHumans) {
+            AddSimpleHumanSpawns(Data.HumanNames);
+        }
+
+        if (formData.SpawnTraders) {
+            humanSpawns.AddRange(Data.TraderNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+        }
+
+        if (formData.SpawnPalTraders) {
+            humanSpawns.AddRange(Data.PalTraderNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+        }
+
+        if (formData.SpawnSpecial) {
+            humanSpawns.AddRange(Data.SpecialNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+        }
+
+        if (formData.SpawnTowerHumans) {
+            humanSpawns.AddRange(Data.TowerHumanNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+        }
+
+        if (formData.SpawnPolicePals) {
+            Data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name, 1, 3)] }));
+        }
+
+        if (formData.SpawnVillagers) {
+            humanSpawns.AddRange(Data.VillagerNames
+                .Select(name => new SpawnEntry { SpawnList = [new(name, 1, 3)] }));
+        }
+    }
+
+    /// <summary>
+    /// With random grouping, adds a single-member group for each pal, alpha, Terraria monster, Terraria boss, human,
+    /// police, guard, trader, pal trader, special, tower human, police pal and villager species the form allows.
+    /// </summary>
+    private void AddRandomAdditions() {
+        if (formData.SpawnPals) {
+            Data.PalList.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+        }
+
+        if (formData.SpawnAlphas) {
+            Data.PalList.FindAll(Data.BossName.ContainsKey).ConvertAll(name => Data.BossName[name])
+                .ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+        }
+
+        if (formData.SpawnTerraria) {
+            Data.TerrariaMonsters.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+        }
+
+        if (formData.SpawnTerrariaBosses) {
+            Data.TerrariaMonstersBosses.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+        }
+
+        humanSpawns.AddRange(((IEnumerable<string>)
+        [
+            .. formData.SpawnHumans ? Data.HumanNames : [],
+            .. formData.SpawnPolice ? Data.PoliceNames : [],
+            .. formData.SpawnGuards ? Data.GuardNames : [],
+            .. formData.SpawnTraders ? Data.TraderNames : [],
+            .. formData.SpawnPalTraders ? Data.PalTraderNames : [],
+            .. formData.SpawnSpecial ? Data.SpecialNames : [],
+            .. formData.SpawnTowerHumans ? Data.TowerHumanNames : [],
+        ]).Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+
+        if (formData.SpawnPolicePals) {
+            Data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+        }
+
+        if (formData.SpawnVillagers) {
+            humanSpawns.AddRange(Data.VillagerNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+        }
+    }
+
+    /// <summary>
+    /// Adds a single-member group for each tower boss, tower non-boss, raid boss, predator, human boss and useless
+    /// human that the form allows, with either grouping.
+    /// </summary>
+    private void AddSpecialAdditions() {
         if (formData.SpawnTowerBosses) {
             Data.TowerBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
             Data.TowerNonBossNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
