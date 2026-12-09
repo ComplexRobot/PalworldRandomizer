@@ -833,156 +833,12 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         ReadOptions();
         _totalSpeciesCount = 0;
 
-        _swapMap = [];
-        _basicSpawnsOriginal = [.. basicSpawns.Values, .. humanSpawns];
-        _bossSpawnsOriginal = [.. bossSpawns.Values];
-
-        if (!formData.MethodNone) {
-            if (formData.WeightTypeCustom) {
-                FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
-                    spawnEntry => spawnEntry.SpawnList.RemoveAll(spawnData => {
-                        if (!Data.PalData[spawnData.Name].IsPal) {
-                            return false;
-                        }
-
-                        int rarity = Math.Clamp(Rarity(spawnData), 1, 20);
-                        return !(rarity > 10 && rarity < 20) && formData.WeightCustom[rarity] == 0;
-                    }));
-                formData.WeightCustom = [.. formData.WeightCustom.Select(x => Math.Max(1, x))];
-            }
-
-            if (formData.Rarity9UpBossOnly) {
-                FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
-                    spawnEntry => spawnEntry.SpawnList.RemoveAll(x => !Data.IsBoss(x) && Rarity8Up(x, 9)));
-            }
-
-            void FilterSpawns(List<SpawnEntry> basicOrig, List<SpawnEntry> bossOrig, Action<SpawnEntry> filterAction) {
-                _basicSpawnsOriginal = _basicSpawnsOriginal.ConvertAll(x => x.Clone());
-                _bossSpawnsOriginal = _bossSpawnsOriginal.ConvertAll(x => x.Clone());
-
-                foreach (SpawnEntry spawnEntry in (IEnumerable<SpawnEntry>)[.. _basicSpawnsOriginal,
-                    .. _bossSpawnsOriginal]) {
-                    filterAction(spawnEntry);
-                }
-
-                if (_basicSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0) != 0
-                    && _basicSpawnsOriginal.Count == 0) {
-                    _basicSpawnsOriginal = basicOrig;
-                }
-
-                if (_bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !Data.IsBoss(x.SpawnList[0])) != 0
-                    && _bossSpawnsOriginal.Count == 0) {
-                    _bossSpawnsOriginal = bossOrig;
-                }
-            }
-
-            if (formData.ForceAddLevel && formData.GroupVanilla) {
-                foreach (SpawnEntry spawnEntry in _bossSpawnsOriginal) {
-                    if (spawnEntry.SpawnList.Exists(x => !Data.IsBoss(x))) {
-                        foreach (SpawnData spawnData in spawnEntry.SpawnList) {
-                            if (Data.IsBoss(spawnData)) {
-                                spawnData.MinLevel = minBossLevel;
-                                spawnData.MaxLevel = maxBossLevel;
-                            } else {
-                                spawnData.MinLevel = minAddLevel;
-                                spawnData.MaxLevel = maxAddLevel;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
-        _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
-        _basicSpawnsOriginalBackup = [.. _basicSpawnsOriginal];
-        _bossSpawnsOriginalBackup = [.. _bossSpawnsOriginal];
-        _allowedNames = [.. GetAllowedNames(formData)];
-
-        foreach (string name in Data.PalData.Keys) {
-            Match questNameMatch = questNameRegex().Match(name);
-
-            if (questNameMatch.Groups["prefix"].Value.Length != 0
-                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value)
-                || name.EndsWith("_Invader", StringComparison.OrdinalIgnoreCase)
-                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value[..^"_Invader".Length])
-                ) {
-                _allowedNames.Add(name);
-            }
-        }
+        PreparePools();
 
         _random = new(formData.RandomSeed);
-        _areaList = Data.AreaDataCopy();
-        _subList = _areaList.FindAll(area =>
-            (
-                (formData.RandomizeField || !area.IsField)
-                && (formData.RandomizeDungeons || !area.IsDungeon)
-                && (formData.RandomizeDungeonBosses || !area.IsDungeonBoss)
-                && (formData.RandomizeFieldBosses || !area.IsFieldBoss)
-                && (formData.RandomizeCages || !area.IsCage)
-                && (formData.RandomizeEggs || !area.IsEgg)
-                && (formData.RandomizeAllArea || !area.IsAllArea)
-                && (formData.RandomizeSingleSpawns || !area.IsSingleSpawn)
-                // Make global spawn setting take priority
-                || (formData.RandomizeAllArea || !area.IsAllArea)
-                &&
-                    (formData.RandomizeAllArea && area.IsAllArea
-                    || formData.RandomizeSingleSpawns && area.IsSingleSpawn)
-            )
-            && (!formData.StartSheepBall || area.Filename != "BP_PalSpawner_Sheets_green_A_SheepBall.uasset")
-            && !area.IsHumanBoss);
+        SelectAreas();
 
-        if (!formData.MethodNone) {
-            List<AreaData> addedBosses = _subList.FindAll(area => !area.IsBoss && !area.IsCage
-                && BossesEverywhere(area)).ConvertAll(x => x.Clone());
-
-            foreach (AreaData area in addedBosses) {
-                area.IsBoss = true;
-                area.Filename = $"~{area.Filename}";
-            }
-
-            _subList.AddRange(addedBosses);
-        }
-
-        _subList.Sort((x, y) => {
-            if (x.IsEgg != y.IsEgg) {
-                return (x.IsEgg ? 1 : 0) - (y.IsEgg ? 1 : 0);
-            }
-
-            if (x.IsCage != y.IsCage) {
-                return (x.IsCage ? 1 : 0) - (y.IsCage ? 1 : 0);
-            }
-
-            bool bossesEverywhereX = x.Filename.StartsWith('~');
-            bool bossesEverywhereY = y.Filename.StartsWith('~');
-
-            if (bossesEverywhereX != bossesEverywhereY) {
-                return (bossesEverywhereX ? 1 : 0) - (bossesEverywhereY ? 1 : 0);
-            }
-
-            if (x.IsBoss != y.IsBoss) {
-                return (x.IsBoss ? 1 : 0) - (y.IsBoss ? 1 : 0);
-            }
-
-            if (x.IsInDungeon != y.IsInDungeon) {
-                return (x.IsInDungeon ? 1 : 0) - (y.IsInDungeon ? 1 : 0);
-            }
-
-            if (x.IsAllArea != y.IsAllArea) {
-                return (y.IsAllArea ? 1 : 0) - (x.IsAllArea ? 1 : 0);
-            }
-
-            bool nightOnlyX = NightOnly(x);
-            bool nightOnlyY = NightOnly(y);
-
-            if (nightOnlyX != nightOnlyY) {
-                return (nightOnlyX ? 1 : 0) - (nightOnlyY ? 1 : 0);
-            }
-
-            return string.Compare(x.Filename, y.Filename);
-        });
-        _equalizeAreaRarity = formData.EqualizeAreaRarity && !formData.MethodNone && !formData.MethodFull
-            && !formData.MethodGlobalSwap && !formData.VanillaRestrict;
+        SortAreas();
 
         (_palsAdded, _pals8UpAdded) = (0, 0);
         (_bossesAdded, _bosses8UpAdded) = (0, 0);
@@ -1186,6 +1042,219 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         }
 
         return _areaList;
+    }
+
+    /// <summary>
+    /// Prepares the pools before the first area. <see cref="_swapMap"/> starts empty, the original basic pool holds
+    /// the basic and human spawn groups, and the original boss pool the boss spawn groups. Unless the form's method is
+    /// no randomization, it applies <see cref="ApplyCustomWeightFilter"/>, then, when
+    /// <see cref="FormData.Rarity9UpBossOnly"/> is on, removes with <see cref="FilterSpawns"/> each species that is no
+    /// boss and passes <see cref="Rarity8Up"/> with 9, and then applies <see cref="ForceAddLevels"/>. The current
+    /// pools and the backups become copies of the original pools. <see cref="_allowedNames"/> gets the names of
+    /// <see cref="GetAllowedNames"/>, plus each species name with a quest prefix whose rest is allowed, and each
+    /// species name ending in <c>_Invader</c> whose rest without its quest prefix and that ending is allowed.
+    /// </summary>
+    private void PreparePools() {
+        _swapMap = [];
+        _basicSpawnsOriginal = [.. basicSpawns.Values, .. humanSpawns];
+        _bossSpawnsOriginal = [.. bossSpawns.Values];
+
+        if (!formData.MethodNone) {
+            ApplyCustomWeightFilter();
+
+            if (formData.Rarity9UpBossOnly) {
+                FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
+                    spawnEntry => spawnEntry.SpawnList.RemoveAll(x => !Data.IsBoss(x) && Rarity8Up(x, 9)));
+            }
+
+            ForceAddLevels();
+        }
+
+        _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
+        _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
+        _basicSpawnsOriginalBackup = [.. _basicSpawnsOriginal];
+        _bossSpawnsOriginalBackup = [.. _bossSpawnsOriginal];
+        _allowedNames = [.. GetAllowedNames(formData)];
+
+        foreach (string name in Data.PalData.Keys) {
+            Match questNameMatch = questNameRegex().Match(name);
+
+            if (questNameMatch.Groups["prefix"].Value.Length != 0
+                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value)
+                || name.EndsWith("_Invader", StringComparison.OrdinalIgnoreCase)
+                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value[..^"_Invader".Length])
+                ) {
+                _allowedNames.Add(name);
+            }
+        }
+    }
+
+    /// <summary>
+    /// When <see cref="FormData.WeightTypeCustom"/> is on, removes with <see cref="FilterSpawns"/> each pal whose
+    /// <see cref="Rarity"/>, clamped to 1 to 20, is not between 11 and 19 and has the weight 0 in
+    /// <see cref="FormData.WeightCustom"/>. Then replaces those weights with a copy in which each is at least 1.
+    /// </summary>
+    private void ApplyCustomWeightFilter() {
+        if (formData.WeightTypeCustom) {
+            FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
+                spawnEntry => spawnEntry.SpawnList.RemoveAll(spawnData => {
+                    if (!Data.PalData[spawnData.Name].IsPal) {
+                        return false;
+                    }
+
+                    int rarity = Math.Clamp(Rarity(spawnData), 1, 20);
+                    return !(rarity > 10 && rarity < 20) && formData.WeightCustom[rarity] == 0;
+                }));
+            formData.WeightCustom = [.. formData.WeightCustom.Select(x => Math.Max(1, x))];
+        }
+    }
+
+    /// <summary>
+    /// Replaces both original pools with clones of their groups and applies <paramref name="filterAction"/> to each
+    /// group, those of the basic pool first. Then removes from the basic pool the groups left without species, and
+    /// from the boss pool also the groups whose first species is no boss. A pool that this removal empties is set to
+    /// <paramref name="basicOrig"/> or <paramref name="bossOrig"/>.
+    /// </summary>
+    private void FilterSpawns(List<SpawnEntry> basicOrig, List<SpawnEntry> bossOrig, Action<SpawnEntry> filterAction) {
+        _basicSpawnsOriginal = _basicSpawnsOriginal.ConvertAll(x => x.Clone());
+        _bossSpawnsOriginal = _bossSpawnsOriginal.ConvertAll(x => x.Clone());
+
+        foreach (SpawnEntry spawnEntry in (IEnumerable<SpawnEntry>)[.. _basicSpawnsOriginal,
+            .. _bossSpawnsOriginal]) {
+            filterAction(spawnEntry);
+        }
+
+        if (_basicSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0) != 0
+            && _basicSpawnsOriginal.Count == 0) {
+            _basicSpawnsOriginal = basicOrig;
+        }
+
+        if (_bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !Data.IsBoss(x.SpawnList[0])) != 0
+            && _bossSpawnsOriginal.Count == 0) {
+            _bossSpawnsOriginal = bossOrig;
+        }
+    }
+
+    /// <summary>
+    /// When <see cref="FormData.ForceAddLevel"/> and <see cref="FormData.GroupVanilla"/> are both on, sets the levels
+    /// of each group of the original boss pool with <see cref="ForceEntryLevels"/>.
+    /// </summary>
+    private void ForceAddLevels() {
+        if (formData.ForceAddLevel && formData.GroupVanilla) {
+            foreach (SpawnEntry spawnEntry in _bossSpawnsOriginal) {
+                ForceEntryLevels(spawnEntry);
+            }
+        }
+    }
+
+    /// <summary>
+    /// When <paramref name="spawnEntry"/> holds a species that is no boss, sets the levels of each boss in it to
+    /// <see cref="minBossLevel"/> and <see cref="maxBossLevel"/>, and of each other species to
+    /// <see cref="minAddLevel"/> and <see cref="maxAddLevel"/>.
+    /// </summary>
+    private void ForceEntryLevels(SpawnEntry spawnEntry) {
+        if (spawnEntry.SpawnList.Exists(x => !Data.IsBoss(x))) {
+            foreach (SpawnData spawnData in spawnEntry.SpawnList) {
+                if (Data.IsBoss(spawnData)) {
+                    spawnData.MinLevel = minBossLevel;
+                    spawnData.MaxLevel = maxBossLevel;
+                } else {
+                    spawnData.MinLevel = minAddLevel;
+                    spawnData.MaxLevel = maxAddLevel;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sets <see cref="_areaList"/> to a copy of all areas and <see cref="_subList"/> to those of them whose kind
+    /// the form selects for randomization. An all-area area is selected by the form's all-area option alone, and
+    /// another single spawn area by its single spawn option alone. Human boss areas are never selected, and the sheep
+    /// ball spawner is not when the form's start sheep ball option is on. Unless the form's method is no
+    /// randomization, <see cref="_subList"/> then gets a clone of each selected area that is no boss and no cage and
+    /// passes <see cref="BossesEverywhere"/>, marked as a boss area and with a <c>~</c> in front of its file name.
+    /// </summary>
+    private void SelectAreas() {
+        _areaList = Data.AreaDataCopy();
+        _subList = _areaList.FindAll(area =>
+            (
+                (formData.RandomizeField || !area.IsField)
+                && (formData.RandomizeDungeons || !area.IsDungeon)
+                && (formData.RandomizeDungeonBosses || !area.IsDungeonBoss)
+                && (formData.RandomizeFieldBosses || !area.IsFieldBoss)
+                && (formData.RandomizeCages || !area.IsCage)
+                && (formData.RandomizeEggs || !area.IsEgg)
+                && (formData.RandomizeAllArea || !area.IsAllArea)
+                && (formData.RandomizeSingleSpawns || !area.IsSingleSpawn)
+                // Make global spawn setting take priority
+                || (formData.RandomizeAllArea || !area.IsAllArea)
+                &&
+                    (formData.RandomizeAllArea && area.IsAllArea
+                    || formData.RandomizeSingleSpawns && area.IsSingleSpawn)
+            )
+            && (!formData.StartSheepBall || area.Filename != "BP_PalSpawner_Sheets_green_A_SheepBall.uasset")
+            && !area.IsHumanBoss);
+
+        if (!formData.MethodNone) {
+            List<AreaData> addedBosses = _subList.FindAll(area => !area.IsBoss && !area.IsCage
+                && BossesEverywhere(area)).ConvertAll(x => x.Clone());
+
+            foreach (AreaData area in addedBosses) {
+                area.IsBoss = true;
+                area.Filename = $"~{area.Filename}";
+            }
+
+            _subList.AddRange(addedBosses);
+        }
+    }
+
+    /// <summary>
+    /// Sorts <see cref="_subList"/> into the order the areas are randomized: areas that are no egg first, then those
+    /// that are no cage, then those without a <c>~</c> in front of the file name, then those that are no boss area,
+    /// then those outside dungeons, then all-area areas, then those that are not <see cref="NightOnly"/>, and the rest
+    /// by file name. Then sets <see cref="_equalizeAreaRarity"/> to the form's option to equalize area rarity, unless
+    /// the form's method is no randomization, all species or global swap, or its vanilla restriction is on.
+    /// </summary>
+    private void SortAreas() {
+        _subList.Sort((x, y) => {
+            if (x.IsEgg != y.IsEgg) {
+                return (x.IsEgg ? 1 : 0) - (y.IsEgg ? 1 : 0);
+            }
+
+            if (x.IsCage != y.IsCage) {
+                return (x.IsCage ? 1 : 0) - (y.IsCage ? 1 : 0);
+            }
+
+            bool bossesEverywhereX = x.Filename.StartsWith('~');
+            bool bossesEverywhereY = y.Filename.StartsWith('~');
+
+            if (bossesEverywhereX != bossesEverywhereY) {
+                return (bossesEverywhereX ? 1 : 0) - (bossesEverywhereY ? 1 : 0);
+            }
+
+            if (x.IsBoss != y.IsBoss) {
+                return (x.IsBoss ? 1 : 0) - (y.IsBoss ? 1 : 0);
+            }
+
+            if (x.IsInDungeon != y.IsInDungeon) {
+                return (x.IsInDungeon ? 1 : 0) - (y.IsInDungeon ? 1 : 0);
+            }
+
+            if (x.IsAllArea != y.IsAllArea) {
+                return (y.IsAllArea ? 1 : 0) - (x.IsAllArea ? 1 : 0);
+            }
+
+            bool nightOnlyX = NightOnly(x);
+            bool nightOnlyY = NightOnly(y);
+
+            if (nightOnlyX != nightOnlyY) {
+                return (nightOnlyX ? 1 : 0) - (nightOnlyY ? 1 : 0);
+            }
+
+            return string.Compare(x.Filename, y.Filename);
+        });
+        _equalizeAreaRarity = formData.EqualizeAreaRarity && !formData.MethodNone && !formData.MethodFull
+            && !formData.MethodGlobalSwap && !formData.VanillaRestrict;
     }
 
     /// <summary>
