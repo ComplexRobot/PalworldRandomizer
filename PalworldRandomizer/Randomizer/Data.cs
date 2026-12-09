@@ -9,60 +9,60 @@ using PalworldRandomizer.Serializer;
 namespace PalworldRandomizer.Randomizer;
 
 /// <summary>
-/// Game data read from the game files by <see cref="Initialize(VfsFileProvider)"/>: character data, names, icons and
-/// the vanilla spawn tables, held in static collections.
+/// Game data read from the game files by <see cref="Load(VfsFileProvider)"/>: character data, names, icons and the
+/// vanilla spawn tables, held in the collections of the object it returns.
 /// </summary>
-public static partial class Data {
+public partial class Data {
     /// <summary>Dictionary of data for all characters.</summary>
-    public static Dictionary<string, CharacterData> PalData { get; private set; } = [];
+    public Dictionary<string, CharacterData> PalData { get; private set; } = [];
     /// <summary>Dictionary of internal name to English text name.</summary>
-    public static Dictionary<string, string> PalName { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> PalName { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Dictionary of internal name to name used in the spawn editor UI.</summary>
-    public static Dictionary<string, string> SimpleName { get; private set; } = [];
+    public Dictionary<string, string> SimpleName { get; private set; } = [];
     /// <summary>List of possible keys used in the spawn editor UI.</summary>
-    public static List<string> SimpleNameValues { get; private set; } = [];
+    public List<string> SimpleNameValues { get; private set; } = [];
     /// <summary>Dictionary of icon file paths.</summary>
-    public static Dictionary<string, string> PalIcon { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> PalIcon { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>List of valid non-boss pals.</summary>
-    public static List<string> PalList { get; private set; } = [];
+    public List<string> PalList { get; private set; } = [];
     /// <summary>Dictionary of non-boss to boss names.</summary>
-    public static Dictionary<string, string> BossName { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> BossName { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>List of valid tower boss names.</summary>
-    public static List<string> TowerBossNames { get; private set; } = [];
+    public List<string> TowerBossNames { get; private set; } = [];
     /// <summary>List of special non-boss tower boss variants.</summary>
-    public static List<string> TowerNonBossNames { get; private set; } = [];
+    public List<string> TowerNonBossNames { get; private set; } = [];
     /// <summary>List of valid raid boss names.</summary>
-    public static List<string> RaidBossNames { get; private set; } = [];
+    public List<string> RaidBossNames { get; private set; } = [];
     /// <summary>List of valid predator boss names.</summary>
-    public static List<string> PredatorNames { get; private set; } = [];
+    public List<string> PredatorNames { get; private set; } = [];
     /// <summary>List of valid human boss names.</summary>
-    public static List<string> HumanBossNames { get; private set; } = [];
+    public List<string> HumanBossNames { get; private set; } = [];
     /// <summary>Set of flying pal names.</summary>
-    public static HashSet<string> FlyingNames { get; private set; } = [];
+    public HashSet<string> FlyingNames { get; private set; } = [];
     /// <summary>List of PIDF Rider pals.</summary>
-    public static List<string> PolicePalNames { get; private set; } = [];
+    public List<string> PolicePalNames { get; private set; } = [];
     /// <summary>List of vanilla spawn groups with only one character.</summary>
-    public static Dictionary<string, List<SpawnEntry>> SoloEntries { get; private set; }
+    public Dictionary<string, List<SpawnEntry>> SoloEntries { get; private set; }
         = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>List of vanilla boss spawn groups.</summary>
-    public static Dictionary<string, List<SpawnEntry>> BossEntries { get; private set; }
+    public Dictionary<string, List<SpawnEntry>> BossEntries { get; private set; }
         = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>List of vanilla spawn groups with more than one character.</summary>
-    public static List<SpawnEntry> GroupEntries { get; private set; } = [];
+    public List<SpawnEntry> GroupEntries { get; private set; } = [];
     /// <summary>Dictionary of filenames to spawn tables.</summary>
-    public static Dictionary<string, AreaData> AreaData { get; private set; } = [];
+    public Dictionary<string, AreaData> AreaData { get; private set; } = [];
     /// <summary>List of valid Terraria monsters.</summary>
-    public static List<string> TerrariaMonsters { get; private set; } = [];
+    public List<string> TerrariaMonsters { get; private set; } = [];
     /// <summary>List of valid Terraria boss monsters.</summary>
-    public static List<string> TerrariaMonstersBosses { get; private set; } = [];
+    public List<string> TerrariaMonstersBosses { get; private set; } = [];
     /// <summary>List of (non-boss) humans from the tower boss fights.</summary>
-    public static List<string> TowerHumanNames { get; private set; } = [];
+    public List<string> TowerHumanNames { get; private set; } = [];
     /// <summary>Filename of the first cage spawn in the spawn tables.</summary>
-    public static string FirstCage { get; private set; } = null!;
+    public string FirstCage { get; private set; } = null!;
     /// <summary>Filename of the first egg spawn in the spawn tables.</summary>
-    public static string FirstEgg { get; private set; } = null!;
+    public string FirstEgg { get; private set; } = null!;
     /// <summary>Filename of the first boss spawn table.</summary>
-    public static string FirstBoss { get; private set; } = null!;
+    public string FirstBoss { get; private set; } = null!;
     /// <summary>Aggressive human names.</summary>
     public static string[] HumanNames { get; } = [
         "Believer_Bat",
@@ -290,31 +290,36 @@ public static partial class Data {
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex FlyingPalNameRegex();
 
+    /// <summary>Creates game data with empty collections, for <see cref="Load(VfsFileProvider)"/> to fill.</summary>
+    private Data() { }
+
     /// <summary>
-    /// Reads the character tables, names, icons and every vanilla spawn table (pal spawners, human boss spawners,
-    /// cages and egg spawners) from the game files and fills the collections of this class. Icon textures are saved
-    /// as PNG files when the file is missing or the game version changed.
+    /// Creates a <see cref="Data"/>, reads the character tables, names, icons and every vanilla spawn table (pal
+    /// spawners, human boss spawners, cages and egg spawners) from the game files into its collections and returns
+    /// it. Icon textures are saved as PNG files when the file is missing or the game version changed.
     /// </summary>
-    public static void Initialize(VfsFileProvider fileProvider) {
-        ReadCharacters(fileProvider);
+    public static Data Load(VfsFileProvider fileProvider) {
+        Data data = new();
+
+        data.ReadCharacters(fileProvider);
 
         ReadNameTables(fileProvider, out var palNames, out var humanNames, out var bossNPCIcons, out var palIcons,
             out string unknownIconPath, out string commonHumanIconPath, out var weapons, out var humanNameFixes);
 
-        foreach ((string key, var value) in PalData) {
+        foreach ((string key, var value) in data.PalData) {
             if (value.IsPal) {
-                ClassifyPal(key, value, fileProvider, palNames, palIcons, unknownIconPath);
+                data.ClassifyPal(key, value, fileProvider, palNames, palIcons, unknownIconPath);
             } else {
-                ClassifyHuman(key, value, fileProvider, humanNames, humanNameFixes, bossNPCIcons, palIcons,
+                data.ClassifyHuman(key, value, fileProvider, humanNames, humanNameFixes, bossNPCIcons, palIcons,
                     unknownIconPath, weapons, commonHumanIconPath);
             }
         }
 
-        PalName["RowName"] = "<None>";
-        SimpleName["<None>"] = "RowName";
-        SimpleName.Remove("RowName");
-        SimpleNameValues = [.. SimpleName.Keys];
-        SimpleNameValues.Sort();
+        data.PalName["RowName"] = "<None>";
+        data.SimpleName["<None>"] = "RowName";
+        data.SimpleName.Remove("RowName");
+        data.SimpleNameValues = [.. data.SimpleName.Keys];
+        data.SimpleNameValues.Sort();
 
         var spawnerList = ((IEnumerable<string?>)
             [.. fileProvider.LoadDataTableSoftObject(
@@ -328,21 +333,23 @@ public static partial class Data {
         List<AreaData> palAreas = [];
 
         foreach (string? path in spawnerList) {
-            ReadSpawner(path, fileProvider, palAreas);
+            data.ReadSpawner(path, fileProvider, palAreas);
         }
 
         palAreas.Sort(PalSpawn.AreaData.AreaSortFunc);
-        AreaData = palAreas.ToDictionary(x => x.Filename, x => x);
+        data.AreaData = palAreas.ToDictionary(x => x.Filename, x => x);
 
         string firstAreaName = "BP_PalSpawner_Sheets_green_A.uasset";
-        AreaData[firstAreaName].MinLevel = AreaData[firstAreaName].SpawnEntries[0].SpawnList[0].MinLevel;
-        AreaData[firstAreaName].MaxLevel = AreaData[firstAreaName].SpawnEntries[0].SpawnList[0].MaxLevel;
+        data.AreaData[firstAreaName].MinLevel = data.AreaData[firstAreaName].SpawnEntries[0].SpawnList[0].MinLevel;
+        data.AreaData[firstAreaName].MaxLevel = data.AreaData[firstAreaName].SpawnEntries[0].SpawnList[0].MaxLevel;
 
-        FirstBoss = AreaData.Values.Where(x => x.IsBoss).Min(x => x.Filename)!;
+        data.FirstBoss = data.AreaData.Values.Where(x => x.IsBoss).Min(x => x.Filename)!;
 
-        ReadCages(fileProvider);
+        data.ReadCages(fileProvider);
 
-        ReadEggs(fileProvider);
+        data.ReadEggs(fileProvider);
+
+        return data;
     }
 
     /// <summary>
@@ -350,7 +357,7 @@ public static partial class Data {
     /// and adds a <c>RowName</c> entry built from the first pal row: a pal with a Zukan index of -1, no name text ID
     /// and no boss flag.
     /// </summary>
-    private static void ReadCharacters(VfsFileProvider fileProvider) {
+    private void ReadCharacters(VfsFileProvider fileProvider) {
         var palDataAsset = fileProvider.LoadDataTable(
             "Pal/Content/Pal/DataTable/Character/DT_PalMonsterParameter.uasset");
         var humanDataAsset = fileProvider.LoadDataTable(
@@ -437,7 +444,7 @@ public static partial class Data {
     /// the pal, Terraria, tower, police, boss and flying lists that fit it, adds its simple name unless it is a plain
     /// boss, and adds its icon.
     /// </summary>
-    private static void ClassifyPal(string key, CharacterData value, VfsFileProvider fileProvider,
+    private void ClassifyPal(string key, CharacterData value, VfsFileProvider fileProvider,
         Dictionary<string, string?> palNames, Dictionary<string, string?> palIcons, string unknownIconPath) {
         bool isTowerBoss = key.StartsWith("GYM_", StringComparison.OrdinalIgnoreCase);
         bool isRaidBoss = key.StartsWith("RAID_", StringComparison.OrdinalIgnoreCase);
@@ -486,7 +493,7 @@ public static partial class Data {
     /// single and trimmed. A missing name, <c>-</c> or <c>Unidentified Pal</c> gives the key, for a boss without the
     /// part up to its first <c>_</c>.
     /// </summary>
-    private static void PalDisplayName(string key, CharacterData value, bool isBoss,
+    private void PalDisplayName(string key, CharacterData value, bool isBoss,
         Dictionary<string, string?> palNames) {
         string nameString;
 
@@ -517,14 +524,14 @@ public static partial class Data {
     /// tables by <see cref="AddToBossTables"/> unless it is a quest pal, and adds its simple name to
     /// <see cref="SimpleName"/>.
     /// </summary>
-    private static void AddBossNames(string key, bool isBoss, bool isTowerBoss, bool isRaidBoss, bool isPredator,
+    private void AddBossNames(string key, bool isBoss, bool isTowerBoss, bool isRaidBoss, bool isPredator,
         bool isQuest) {
         if (!isBoss || isTowerBoss || isRaidBoss || isPredator) {
             if (!isQuest) {
                 AddToBossTables(key, isBoss, isTowerBoss, isPredator);
             }
 
-            SimpleName.Add(Data.SimpleNameOf(new SpawnData(key)), key);
+            SimpleName.Add(SimpleNameOf(new SpawnData(key)), key);
         }
     }
 
@@ -534,7 +541,7 @@ public static partial class Data {
     /// <see cref="TowerBossNames"/>, a predator to <see cref="PredatorNames"/> and any other boss to
     /// <see cref="RaidBossNames"/>, each without the variants that its condition leaves out.
     /// </summary>
-    private static void AddToBossTables(string key, bool isBoss, bool isTowerBoss, bool isPredator) {
+    private void AddToBossTables(string key, bool isBoss, bool isTowerBoss, bool isPredator) {
         if (!isBoss && key is not "WorldTreeDragon" and not "KingWhale") {
             if (PalData.Keys.FirstOrDefault(
                 k => k.Equals($"BOSS_{key}", StringComparison.OrdinalIgnoreCase)) is string bossKey) {
@@ -564,7 +571,7 @@ public static partial class Data {
     /// an icon its weapon's icon or the common human icon, and adds a name that ends in <c>Boss</c> to
     /// <see cref="TowerHumanNames"/>.
     /// </summary>
-    private static void ClassifyHuman(string key, CharacterData value, VfsFileProvider fileProvider,
+    private void ClassifyHuman(string key, CharacterData value, VfsFileProvider fileProvider,
         Dictionary<string, string?> humanNames, Dictionary<string, string> humanNameFixes,
         Dictionary<string, string?> bossNPCIcons, Dictionary<string, string?> palIcons, string unknownIconPath,
         Dictionary<string, string> weapons, string commonHumanIconPath) {
@@ -615,7 +622,7 @@ public static partial class Data {
     /// otherwise an icon file saved before is used, or the unknown icon. A pal with no icon in the table gets the
     /// unknown icon, and a human gets none.
     /// </summary>
-    private static void PalIconCheck(string key, CharacterData value, VfsFileProvider fileProvider,
+    private void PalIconCheck(string key, CharacterData value, VfsFileProvider fileProvider,
         Dictionary<string, string?> palIcons, string unknownIconPath, bool skipPrefix = false) {
         string resourceKey = resourceKeyRegex().Match(key).Groups[1].Value;
         resourceKey = skipPrefix ? resourceKey[(resourceKey.IndexOf('_') + 1)..] : resourceKey;
@@ -647,7 +654,7 @@ public static partial class Data {
     /// Reads the spawn entries of the spawner asset at <paramref name="path"/> when it is a pal spawner or a human
     /// boss spawner, and adds its area by <see cref="AddArea"/>. Does nothing for a null path or another asset.
     /// </summary>
-    private static void ReadSpawner(string? path, VfsFileProvider fileProvider, List<AreaData> palAreas) {
+    private void ReadSpawner(string? path, VfsFileProvider fileProvider, List<AreaData> palAreas) {
         if (path is null) {
             return;
         }
@@ -678,7 +685,7 @@ public static partial class Data {
     /// when the day entries weigh nothing, and its night level range is that of the night entries when they weigh
     /// something. Then sets the area's flags.
     /// </summary>
-    private static void AddArea(string filename, IEnumerable<SpawnEntry> spawnEntries, List<AreaData> palAreas) {
+    private void AddArea(string filename, IEnumerable<SpawnEntry> spawnEntries, List<AreaData> palAreas) {
         float averageLevel = 0;
         float levelRange = 0;
         float weightSum = 0;
@@ -737,15 +744,15 @@ public static partial class Data {
     /// whose name does not start with <c>PREDATOR_</c>, and to <see cref="GroupEntries"/> when its first character is
     /// not a boss.
     /// </summary>
-    private static void AddToEntryTables(SpawnEntry spawnEntry) {
-        if (spawnEntry.SpawnList.Count == 1 && !Data.IsBoss(spawnEntry.SpawnList[0])) {
+    private void AddToEntryTables(SpawnEntry spawnEntry) {
+        if (spawnEntry.SpawnList.Count == 1 && !IsBoss(spawnEntry.SpawnList[0])) {
             if (!SoloEntries.TryGetValue(spawnEntry.SpawnList[0].Name, out List<SpawnEntry>? value)) {
                 value = [];
                 SoloEntries.Add(spawnEntry.SpawnList[0].Name, value);
             }
 
             value.Add(spawnEntry);
-        } else if (Data.IsBoss(spawnEntry.SpawnList[0])) {
+        } else if (IsBoss(spawnEntry.SpawnList[0])) {
             if (!spawnEntry.SpawnList[0].Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
                 if (!BossEntries.TryGetValue(spawnEntry.SpawnList[0].Name, out List<SpawnEntry>? value)) {
                     value = [];
@@ -764,8 +771,8 @@ public static partial class Data {
     /// <paramref name="filename"/>, its dungeon and all-area flags from words in <paramref name="filename"/>, and its
     /// only-humans and single-spawn flags from its entries. Throws for a spawner name of no known type.
     /// </summary>
-    private static void SetAreaFlags(AreaData area, string filename) {
-        area.IsBoss = Data.IsBoss(area.SpawnEntries[0].SpawnList[0]);
+    private void SetAreaFlags(AreaData area, string filename) {
+        area.IsBoss = IsBoss(area.SpawnEntries[0].SpawnList[0]);
         area.AreaType = filename switch {
             var x when x.StartsWith("BP_PalSpawner_", StringComparison.OrdinalIgnoreCase) => AreaType.Pal,
             var x when x.StartsWith("BP_MonoNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
@@ -790,7 +797,7 @@ public static partial class Data {
     /// Reads the captured-cage table, sets <see cref="FirstCage"/> to the lowest cage filename and adds the cage areas
     /// to <see cref="AreaData"/>.
     /// </summary>
-    private static void ReadCages(VfsFileProvider fileProvider) {
+    private void ReadCages(VfsFileProvider fileProvider) {
         var cageData = ReadCageData(
             new GameStruct(fileProvider, "Pal/Content/Pal/DataTable/Character/DT_CapturedCagePal.uasset")
             .DataTable.Values);
@@ -805,7 +812,7 @@ public static partial class Data {
     /// Sets <see cref="FirstEgg"/> to the filename of the first egg spawner asset in path order, and adds an egg area
     /// for each egg spawner asset to <see cref="AreaData"/> in that order.
     /// </summary>
-    private static void ReadEggs(VfsFileProvider fileProvider) {
+    private void ReadEggs(VfsFileProvider fileProvider) {
         var eggSpawnerList = fileProvider.Files.Keys.Where(x => PalEggSpawnSheetsRegex().IsMatch(x)).Order();
 
         FirstEgg = Path.GetFileName(eggSpawnerList.First());
@@ -866,7 +873,7 @@ public static partial class Data {
         };
 
     /// <summary>Returns a deep copy of every area in <see cref="AreaData"/>.</summary>
-    public static List<AreaData> AreaDataCopy() => [.. AreaData.Values.Select(area => area.Clone())];
+    public List<AreaData> AreaDataCopy() => [.. AreaData.Values.Select(area => area.Clone())];
     /// <summary>
     /// Compares each area of <paramref name="areaList"/> with the vanilla area of the same key in
     /// <see cref="AreaData"/> (the filename, with a <c>Cage:</c> prefix for a cage) and calls <paramref name="func"/>
@@ -874,7 +881,7 @@ public static partial class Data {
     /// a different number of entries, when an entry differs in weight, night-only flag or number of spawns, or when a
     /// spawn differs in name (ignoring case), pal flag, level range or count range.
     /// </summary>
-    public static void AreaForEachIfDiff(List<AreaData> areaList, Action<AreaData>? func,
+    public void AreaForEachIfDiff(List<AreaData> areaList, Action<AreaData>? func,
         Action<AreaData>? elseFunc = null) {
         foreach (AreaData area in areaList) {
             List<SpawnEntry> baseEntries = AreaData[area.IsCage ? $"Cage:{area.Filename}" : area.Filename].SpawnEntries;
@@ -894,7 +901,7 @@ public static partial class Data {
     /// in <paramref name="baseEntries"/> in its number of spawns, weight or night-only flag, or in a spawn by
     /// <see cref="SpawnListsDiffer"/>. Compares as many entries as <paramref name="baseEntries"/> holds.
     /// </summary>
-    private static bool EntriesDiffer(List<SpawnEntry> baseEntries, List<SpawnEntry> newEntries) {
+    private bool EntriesDiffer(List<SpawnEntry> baseEntries, List<SpawnEntry> newEntries) {
         for (int i = 0; i < baseEntries.Count; ++i) {
             List<SpawnData> baseList = baseEntries[i].SpawnList;
             List<SpawnData> newList = newEntries[i].SpawnList;
@@ -917,11 +924,11 @@ public static partial class Data {
     /// <paramref name="baseList"/> in name (ignoring case), pal flag, level range or count range. Compares as many
     /// spawns as <paramref name="baseList"/> holds.
     /// </summary>
-    private static bool SpawnListsDiffer(List<SpawnData> baseList, List<SpawnData> newList) {
+    private bool SpawnListsDiffer(List<SpawnData> baseList, List<SpawnData> newList) {
         for (int j = 0; j < baseList.Count; ++j) {
             if (!string.Equals(baseList[j].Name, newList[j].Name,
                     StringComparison.OrdinalIgnoreCase)
-                || Data.IsPal(baseList[j]) != Data.IsPal(newList[j])
+                || IsPal(baseList[j]) != IsPal(newList[j])
                 || baseList[j].MinLevel != newList[j].MinLevel
                 || baseList[j].MaxLevel != newList[j].MaxLevel
                 || baseList[j].MinCount != newList[j].MinCount
@@ -937,7 +944,7 @@ public static partial class Data {
     /// <see langword="true"/> if the character of <paramref name="spawnData"/> is a pal, <see langword="false"/> if it
     /// is a human, as recorded in <see cref="Data.PalData"/>.
     /// </summary>
-    public static bool IsPal(SpawnData spawnData) => Data.PalData[spawnData.Name].IsPal;
+    public bool IsPal(SpawnData spawnData) => PalData[spawnData.Name].IsPal;
 
     /// <summary>
     /// Matches a character name. The <c>prefix</c> group holds a <c>RAID_</c>, <c>PREDATOR_</c>, <c>SUMMON_</c> or
@@ -957,56 +964,56 @@ public static partial class Data {
     /// flower to a <c>_Flower</c> variant, the base pal's name to a <c>POLICE_</c> variant, or else the name's prefix
     /// and suffix in parentheses, in title case with hyphens between the words.
     /// </summary>
-    public static string ResolvedName(SpawnData spawnData) {
-        if (Data.PalData[spawnData.Name].IsPal) {
+    public string ResolvedName(SpawnData spawnData) {
+        if (PalData[spawnData.Name].IsPal) {
             if (spawnData.Name.EndsWith("_Flower")) {
-                return $"{Data.PalName[spawnData.Name]}🌺";
+                return $"{PalName[spawnData.Name]}🌺";
             }
 
             if (spawnData.Name.StartsWith("POLICE_", StringComparison.OrdinalIgnoreCase)) {
-                return $"{Data.PalName[spawnData.Name]} ({Data.PalName[spawnData.Name["POLICE_".Length..]]})";
+                return $"{PalName[spawnData.Name]} ({PalName[spawnData.Name["POLICE_".Length..]]})";
             }
 
             Match match = nameSuffixRegex().Match(spawnData.Name);
 
             if (match.Groups["prefix"].Value.Length != 0 || match.Groups["suffix"].Value.Length != 0) {
-                return $"{Data.PalName[spawnData.Name]} ({CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
+                return $"{PalName[spawnData.Name]} ({CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
                 (
                     match.Groups["prefix"].Value + match.Groups["suffix"].Value
                 ).Trim('_').Replace('_', ' ').ToLower()).Replace(' ', '-')})";
             }
         }
 
-        return Data.PalName[spawnData.Name];
+        return PalName[spawnData.Name];
     }
     /// <summary>
     /// The name of <paramref name="spawnData"/> shown in the spawn editor: <see cref="ResolvedName(SpawnData)"/> for a
     /// pal, <see cref="SpawnData.Name"/> for a human.
     /// </summary>
-    public static string SimpleNameOf(SpawnData spawnData)
-        => Data.IsPal(spawnData) ? Data.ResolvedName(spawnData) : spawnData.Name;
+    public string SimpleNameOf(SpawnData spawnData)
+        => IsPal(spawnData) ? ResolvedName(spawnData) : spawnData.Name;
     /// <summary>
     /// Whether the character of <paramref name="spawnData"/> is a boss variant, as recorded in
     /// <see cref="Data.PalData"/>.
     /// </summary>
-    public static bool IsBoss(SpawnData spawnData) => Data.PalData[spawnData.Name].IsBoss;
+    public bool IsBoss(SpawnData spawnData) => PalData[spawnData.Name].IsBoss;
     /// <summary>
     /// Returns the character name for <paramref name="name"/> with the boss flag <paramref name="isBoss"/>. For a pal
     /// whose boss flag differs from <paramref name="isBoss"/> that is the boss name from <see cref="Data.BossName"/>,
     /// or the name after the first <c>_</c>, if that character exists. In every other case it returns
     /// <paramref name="name"/>.
     /// </summary>
-    public static string NameForBossFlag(string name, bool isBoss) {
-        if (!Data.PalData[name].IsPal) {
+    public string NameForBossFlag(string name, bool isBoss) {
+        if (!PalData[name].IsPal) {
             return name;
         }
 
-        if (isBoss != Data.PalData[name].IsBoss) {
+        if (isBoss != PalData[name].IsBoss) {
             if (isBoss) {
-                if (Data.BossName.TryGetValue(name, out string? bossName)) {
+                if (BossName.TryGetValue(name, out string? bossName)) {
                     return bossName;
                 }
-            } else if (Data.PalData.ContainsKey(name[(name.IndexOf('_') + 1)..])) {
+            } else if (PalData.ContainsKey(name[(name.IndexOf('_') + 1)..])) {
                 return name[(name.IndexOf('_') + 1)..];
             }
         }

@@ -94,6 +94,8 @@ jobs:
             run: bash .github/checks/csharp_rules.sh method-length
           - name: Nesting
             run: bash .github/checks/csharp_rules.sh nesting
+          - name: Static state
+            run: bash .github/checks/csharp_rules.sh static-state
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
     steps:
@@ -102,12 +104,3 @@ jobs:
         run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
-  report:
-    runs-on: ubuntu-latest
-    name: Remaining violations (report only)
-    steps:
-      - uses: actions/checkout@v7
-      - name: List the tracked text files
-        run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
-      - name: Remaining violations
-        run: bash .github/checks/remaining_violations.sh

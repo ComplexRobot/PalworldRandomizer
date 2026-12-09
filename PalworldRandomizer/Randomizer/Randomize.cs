@@ -13,11 +13,12 @@ namespace PalworldRandomizer.Randomizer;
 /// Generates randomized spawn areas from the options in a <see cref="FormData"/> and returns them, saves CSV backups
 /// of an area list and reads the newest backup back.
 /// </summary>
+/// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
 /// <param name="formData">The randomizer options.</param>
 /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
 /// <param name="autoSaveGenerationData">Whether to write the area list as CSV and the form options as JSON to the
 /// app data <c>Log</c> folder.</param>
-public sealed partial class Randomize(FormData formData, bool outputLog, bool autoSaveGenerationData) {
+public sealed partial class Randomize(Data data, FormData formData, bool outputLog, bool autoSaveGenerationData) {
     /// <summary>
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
@@ -348,8 +349,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
         if (formData.GroupVanilla) {
             IEnumerable<string> palList = [
-                .. formData.SpawnPals || formData.SpawnAlphas ? Data.PalList : [],
-                .. formData.SpawnTerraria || formData.SpawnTerrariaBosses ? Data.TerrariaMonsters : []
+                .. formData.SpawnPals || formData.SpawnAlphas ? data.PalList : [],
+                .. formData.SpawnTerraria || formData.SpawnTerrariaBosses ? data.TerrariaMonsters : []
             ];
 
             foreach (string key in palList) {
@@ -383,7 +384,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             SpawnEntry basicEntry = new();
             basicSpawns.Add(key, basicEntry);
 
-            if (Data.SoloEntries.TryGetValue(key, out List<SpawnEntry>? soloValue)) {
+            if (data.SoloEntries.TryGetValue(key, out List<SpawnEntry>? soloValue)) {
                 SpawnData spawnData = new() { Name = key };
                 basicEntry.SpawnList.Add(spawnData);
                 int minCount = 1;
@@ -396,7 +397,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                 spawnData.MinCount = minCount;
                 spawnData.MaxCount = maxCount;
-            } else if (Data.GroupEntries.Exists(entry =>
+            } else if (data.GroupEntries.Exists(entry =>
                 entry.SpawnList.Exists(spawnData => spawnData.Name == key))) {
                 FindGroupCounts(key, basicEntry);
             } else {
@@ -413,7 +414,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// <paramref name="basicEntry"/> to that group's spawn list, shared and not copied. The last such group stays.
     /// </summary>
     private void FindGroupCounts(string key, SpawnEntry basicEntry) {
-        foreach (SpawnEntry spawnEntry in Data.GroupEntries) {
+        foreach (SpawnEntry spawnEntry in data.GroupEntries) {
             int palCount = 0;
 
             if (spawnEntry.SpawnList[0].Name == key) {
@@ -438,7 +439,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         if (key.Contains('_')) {
             string baseName = key[..key.IndexOf('_')];
 
-            if (Data.SoloEntries.TryGetValue(baseName, out List<SpawnEntry>? soloValue2)) {
+            if (data.SoloEntries.TryGetValue(baseName, out List<SpawnEntry>? soloValue2)) {
                 spawnData.MinCount = soloValue2[0].SpawnList[0].MinCount;
                 spawnData.MaxCount = soloValue2[0].SpawnList[0].MaxCount;
             }
@@ -462,11 +463,11 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             }
 
             // Problem here if there are ever vanilla bosses with no non-boss counterpart
-            if (Data.BossName.TryGetValue(key, out string? bossKey)) {
+            if (data.BossName.TryGetValue(key, out string? bossKey)) {
                 SpawnEntry bossEntry = new();
                 bossSpawns.Add(bossKey, bossEntry);
 
-                if (Data.BossEntries.TryGetValue(bossKey, out List<SpawnEntry>? value)) {
+                if (data.BossEntries.TryGetValue(bossKey, out List<SpawnEntry>? value)) {
                     bossEntry.SpawnList.AddRange(value
                         .MaxBy(spawnEntry => spawnEntry.SpawnList.Sum(x => x.MinCount + x.MaxCount))!
                         .SpawnList.ConvertAll(x => x.Clone()));
@@ -478,7 +479,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                 }
 
                 if (bossEntry.SpawnList.Count == 1 && spawnBasicPal
-                    && (basicSpawns[key].SpawnList[0].MaxCount > 1 || Data.PalData[key].Rarity < 6)) {
+                    && (basicSpawns[key].SpawnList[0].MaxCount > 1 || data.PalData[key].Rarity < 6)) {
                     bossEntry.SpawnList.Add(new() {
                         Name = key,
                         MinCount = Math.Max(2, basicSpawns[key].SpawnList[0].MinCount),
@@ -521,8 +522,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// entries that the form allows, with the counts of its last solo entry, each at least 1.
     /// </summary>
     private void AddSoloHumans() {
-        foreach (KeyValuePair<string, List<SpawnEntry>> keyPair in Data.SoloEntries) {
-            if (!Data.PalData[keyPair.Key].IsPal &&
+        foreach (KeyValuePair<string, List<SpawnEntry>> keyPair in data.SoloEntries) {
+            if (!data.PalData[keyPair.Key].IsPal &&
                 ((formData.SpawnHumans && Data.HumanNames.Contains(keyPair.Key))
                 || (formData.SpawnPolice && Data.PoliceNames.Contains(keyPair.Key)))
                 ) {
@@ -545,12 +546,12 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// summed counts.
     /// </summary>
     private void AddGroupedHumans() {
-        List<SpawnEntry> groupEntriesCopy = [.. Data.GroupEntries];
+        List<SpawnEntry> groupEntriesCopy = [.. data.GroupEntries];
 
         for (int i = 0; i < groupEntriesCopy.Count; ++i) {
             SpawnEntry spawnEntry = groupEntriesCopy[i];
 
-            if (!Data.IsPal(spawnEntry.SpawnList[0]) &&
+            if (!data.IsPal(spawnEntry.SpawnList[0]) &&
                 ((formData.SpawnHumans && Data.HumanNames.Contains(spawnEntry.SpawnList[0].Name))
                 || (formData.SpawnPolice && Data.PoliceNames.Contains(spawnEntry.SpawnList[0].Name)))
                 ) {
@@ -614,7 +615,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         humanSpawns.AddRange(names
             .Where(name => !humanSpawns.Exists(x => x.SpawnList.Exists(y => y.Name == name)))
             .Select(name =>
-            Data.PalData[name].Weapon switch {
+            data.PalData[name].Weapon switch {
                 "FlameThrower" or "RocketLauncher" or "MissileLauncher" or "GrenadeLauncher"
                     => new SpawnEntry { SpawnList = [new(name, 1, 2)] },
                 string n when n is "GatlingGun" || name.Contains("Fat")
@@ -654,11 +655,11 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         }
 
         if (formData.SpawnTowerHumans) {
-            humanSpawns.AddRange(Data.TowerHumanNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            humanSpawns.AddRange(data.TowerHumanNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
 
         if (formData.SpawnPolicePals) {
-            Data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name, 1, 3)] }));
+            data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name, 1, 3)] }));
         }
 
         if (formData.SpawnVillagers) {
@@ -673,20 +674,20 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// </summary>
     private void AddRandomAdditions() {
         if (formData.SpawnPals) {
-            Data.PalList.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.PalList.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (formData.SpawnAlphas) {
-            Data.PalList.FindAll(Data.BossName.ContainsKey).ConvertAll(name => Data.BossName[name])
+            data.PalList.FindAll(data.BossName.ContainsKey).ConvertAll(name => data.BossName[name])
                 .ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (formData.SpawnTerraria) {
-            Data.TerrariaMonsters.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.TerrariaMonsters.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (formData.SpawnTerrariaBosses) {
-            Data.TerrariaMonstersBosses.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.TerrariaMonstersBosses.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         humanSpawns.AddRange(((IEnumerable<string>)
@@ -697,11 +698,11 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             .. formData.SpawnTraders ? Data.TraderNames : [],
             .. formData.SpawnPalTraders ? Data.PalTraderNames : [],
             .. formData.SpawnSpecial ? Data.SpecialNames : [],
-            .. formData.SpawnTowerHumans ? Data.TowerHumanNames : [],
+            .. formData.SpawnTowerHumans ? data.TowerHumanNames : [],
         ]).Select(name => new SpawnEntry { SpawnList = [new(name)] }));
 
         if (formData.SpawnPolicePals) {
-            Data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (formData.SpawnVillagers) {
@@ -715,20 +716,20 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// </summary>
     private void AddSpecialAdditions() {
         if (formData.SpawnTowerBosses) {
-            Data.TowerBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-            Data.TowerNonBossNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.TowerBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.TowerNonBossNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (formData.SpawnRaidBosses) {
-            Data.RaidBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.RaidBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (formData.SpawnPredators) {
-            Data.PredatorNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.PredatorNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (formData.SpawnHumanBosses) {
-            Data.HumanBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.HumanBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (formData.SpawnUselessHumans) {
@@ -738,25 +739,25 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// <summary>
     /// Returns every species name the form's spawn options allow, plus the placeholder name <c>RowName</c>.
     /// </summary>
-    private static ICollection<string> GetAllowedNames(FormData formData) => [
-        .. formData.SpawnPals ? Data.PalList : [],
+    private ICollection<string> GetAllowedNames(FormData formData) => [
+        .. formData.SpawnPals ? data.PalList : [],
         .. formData.SpawnAlphas
-            ? Data.PalList.FindAll(Data.BossName.ContainsKey).ConvertAll(name => Data.BossName[name])
+            ? data.PalList.FindAll(data.BossName.ContainsKey).ConvertAll(name => data.BossName[name])
             : [],
-        .. formData.SpawnTowerBosses ? Data.TowerBossNames : [],
-        .. formData.SpawnRaidBosses ? Data.RaidBossNames : [],
-        .. formData.SpawnPredators ? Data.PredatorNames : [],
-        .. formData.SpawnHumanBosses ? Data.HumanBossNames : [],
+        .. formData.SpawnTowerBosses ? data.TowerBossNames : [],
+        .. formData.SpawnRaidBosses ? data.RaidBossNames : [],
+        .. formData.SpawnPredators ? data.PredatorNames : [],
+        .. formData.SpawnHumanBosses ? data.HumanBossNames : [],
         .. formData.SpawnHumans ? Data.HumanNames : [],
         .. formData.SpawnPolice ? Data.PoliceNames : [],
         .. formData.SpawnGuards ? Data.GuardNames : [],
         .. formData.SpawnTraders ? Data.TraderNames : [],
         .. formData.SpawnPalTraders ? Data.PalTraderNames : [],
         .. formData.SpawnSpecial ? Data.SpecialNames : [],
-        .. formData.SpawnTerraria ? Data.TerrariaMonsters : [],
-        .. formData.SpawnTerrariaBosses ? Data.TerrariaMonstersBosses : [],
-        .. formData.SpawnTowerHumans ? Data.TowerHumanNames : [],
-        .. formData.SpawnPolicePals ? Data.PolicePalNames : [],
+        .. formData.SpawnTerraria ? data.TerrariaMonsters : [],
+        .. formData.SpawnTerrariaBosses ? data.TerrariaMonstersBosses : [],
+        .. formData.SpawnTowerHumans ? data.TowerHumanNames : [],
+        .. formData.SpawnPolicePals ? data.PolicePalNames : [],
         .. formData.SpawnUselessHumans ? Data.UselessHumanNames : [],
         .. formData.SpawnVillagers ? Data.VillagerNames : [],
         "RowName"
@@ -902,7 +903,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
             if (formData.Rarity9UpBossOnly) {
                 FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
-                    spawnEntry => spawnEntry.SpawnList.RemoveAll(x => !Data.IsBoss(x) && Rarity8Up(x, 9)));
+                    spawnEntry => spawnEntry.SpawnList.RemoveAll(x => !data.IsBoss(x) && Rarity8Up(x, 9)));
             }
 
             ForceAddLevels();
@@ -914,7 +915,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         _bossSpawnsOriginalBackup = [.. _bossSpawnsOriginal];
         _allowedNames = [.. GetAllowedNames(formData)];
 
-        foreach (string name in Data.PalData.Keys) {
+        foreach (string name in data.PalData.Keys) {
             Match questNameMatch = questNameRegex().Match(name);
 
             if (questNameMatch.Groups["prefix"].Value.Length != 0
@@ -936,7 +937,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         if (formData.WeightTypeCustom) {
             FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
                 spawnEntry => spawnEntry.SpawnList.RemoveAll(spawnData => {
-                    if (!Data.PalData[spawnData.Name].IsPal) {
+                    if (!data.PalData[spawnData.Name].IsPal) {
                         return false;
                     }
 
@@ -967,7 +968,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             _basicSpawnsOriginal = basicOrig;
         }
 
-        if (_bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !Data.IsBoss(x.SpawnList[0])) != 0
+        if (_bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !data.IsBoss(x.SpawnList[0])) != 0
             && _bossSpawnsOriginal.Count == 0) {
             _bossSpawnsOriginal = bossOrig;
         }
@@ -991,9 +992,9 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// <see cref="minAddLevel"/> and <see cref="maxAddLevel"/>.
     /// </summary>
     private void ForceEntryLevels(SpawnEntry spawnEntry) {
-        if (spawnEntry.SpawnList.Exists(x => !Data.IsBoss(x))) {
+        if (spawnEntry.SpawnList.Exists(x => !data.IsBoss(x))) {
             foreach (SpawnData spawnData in spawnEntry.SpawnList) {
-                if (Data.IsBoss(spawnData)) {
+                if (data.IsBoss(spawnData)) {
                     spawnData.MinLevel = minBossLevel;
                     spawnData.MaxLevel = maxBossLevel;
                 } else {
@@ -1013,7 +1014,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// passes <see cref="BossesEverywhere"/>, marked as a boss area and with a <c>~</c> in front of its file name.
     /// </summary>
     private void SelectAreas() {
-        _areaList = Data.AreaDataCopy();
+        _areaList = data.AreaDataCopy();
         _subList = _areaList.FindAll(area =>
             (
                 (formData.RandomizeField || !area.IsField)
@@ -1146,24 +1147,24 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// Any other species has its own rarity.
     /// </summary>
     private int Rarity(SpawnData spawnData) {
-        if (!Data.PalData[spawnData.Name].IsPal) {
-            return Data.IsBoss(spawnData) ? _humanBossRarity : _humanRarity;
+        if (!data.PalData[spawnData.Name].IsPal) {
+            return data.IsBoss(spawnData) ? _humanBossRarity : _humanRarity;
         }
 
-        if (!Data.IsBoss(spawnData) || !spawnData.Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
-            int rarity = Data.PalData[spawnData.Name].Rarity;
+        if (!data.IsBoss(spawnData) || !spawnData.Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
+            int rarity = data.PalData[spawnData.Name].Rarity;
 
-            if (Data.IsBoss(spawnData)) {
-                int baseRarity = Data.PalData[spawnData.Name[(spawnData.Name.IndexOf('_') + 1)..]].Rarity;
+            if (data.IsBoss(spawnData)) {
+                int baseRarity = data.PalData[spawnData.Name[(spawnData.Name.IndexOf('_') + 1)..]].Rarity;
                 return Math.Max(baseRarity, rarity);
             }
 
             return rarity;
         }
 
-        return Data.PalData.TryGetValue(spawnData.Name["BOSS_".Length..], out var data)
-            ? data.Rarity
-            : Data.PalData[spawnData.Name].Rarity;
+        return data.PalData.TryGetValue(spawnData.Name["BOSS_".Length..], out var baseData)
+            ? baseData.Rarity
+            : data.PalData[spawnData.Name].Rarity;
     }
 
     /// <summary>
@@ -1171,8 +1172,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// <paramref name="customHumanRarity"/> is not set: then the rarity from the game data.
     /// </summary>
     private int RarityEx(SpawnData spawnData, bool customHumanRarity = true) =>
-        !Data.PalData[spawnData.Name].IsPal && !customHumanRarity
-            ? Data.PalData[spawnData.Name].Rarity
+        !data.PalData[spawnData.Name].IsPal && !customHumanRarity
+            ? data.PalData[spawnData.Name].Rarity
             : Rarity(spawnData);
 
     /// <summary>
@@ -1201,10 +1202,10 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         }
 
         if (isDungeon) {
-            return Data.IsBoss(spawnData) ? _dungeonBossLevel : _dungeonLevel;
+            return data.IsBoss(spawnData) ? _dungeonBossLevel : _dungeonLevel;
         }
 
-        return Data.IsBoss(spawnData) ? _fieldBossLevel : _fieldLevel;
+        return data.IsBoss(spawnData) ? _fieldBossLevel : _fieldLevel;
     }
 
     /// <summary>
@@ -1221,10 +1222,10 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         }
 
         if (isDungeon) {
-            return Data.IsBoss(spawnData) ? _dungeonBossCount : _dungeonCount;
+            return data.IsBoss(spawnData) ? _dungeonBossCount : _dungeonCount;
         }
 
-        return Data.IsBoss(spawnData) ? _fieldBossCount : _fieldCount;
+        return data.IsBoss(spawnData) ? _fieldBossCount : _fieldCount;
     }
 
     /// <summary>
@@ -1276,7 +1277,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         bool rarityCheck = true) {
         int forcedMinimum = 1;
 
-        if (formData.RarityLevelBoost && rarityCheck && Data.IsPal(spawnData)) {
+        if (formData.RarityLevelBoost && rarityCheck && data.IsPal(spawnData)) {
             int rarity = Rarity(spawnData);
 
             if ((rarity == 6 || rarity == 7)
@@ -1446,9 +1447,9 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// Returns 1 for a pal, else the form's human weight, or its weight for aggressive humans when the species' AI
     /// response is <c>Kill_All</c>.
     /// </summary>
-    private float WeightScale(SpawnData spawnData) => Data.IsPal(spawnData)
+    private float WeightScale(SpawnData spawnData) => data.IsPal(spawnData)
         ? 1
-        : (Data.PalData[spawnData.Name].AIResponse == "Kill_All" ? _humanWeightAggro : _humanWeight);
+        : (data.PalData[spawnData.Name].AIResponse == "Kill_All" ? _humanWeightAggro : _humanWeight);
 
     /// <summary>
     /// Randomizes the entries of <paramref name="area"/>. The area gets a new empty entry list and, in an egg, the
@@ -1469,7 +1470,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         }
 
         if (BossesEverywhere(area) && !area.IsBoss && BossesEverywhereChance(area) == 1 && !area.IsCage
-            && (!area.IsEgg || area.Filename != Data.FirstEgg)) {
+            && (!area.IsEgg || area.Filename != data.FirstEgg)) {
             return;
         }
 
@@ -1514,8 +1515,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
         if (BossesEverywhere(area) && area.Filename.StartsWith('~')) {
             vanillaNames.UnionWith(vanillaNames.ToList()
-                .FindAll(x => Data.PalData[x].IsPal && !Data.PalData[x].IsBoss)
-                .ConvertAll(x => Data.BossName.TryGetValue(x, out string? bossName) ? bossName : x));
+                .FindAll(x => data.PalData[x].IsPal && !data.PalData[x].IsBoss)
+                .ConvertAll(x => data.BossName.TryGetValue(x, out string? bossName) ? bossName : x));
         }
 
         return vanillaNames;
@@ -1543,7 +1544,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         }
 
         if (area.IsCage
-            && (area.Filename == Data.FirstCage || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
+            && (area.Filename == data.FirstCage || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
             if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
                 _basicSpawnsOriginal = _basicSpawnsOriginal
                     .FindAll(x => RarityEx(x.SpawnList[0], formData.WeightTypeCustom) <= _maxCageRarity);
@@ -1554,30 +1555,30 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
             if (!formData.AllowCagedHumans) {
                 _basicSpawnsOriginal =
-                    _basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+                    _basicSpawnsOriginal.FindAll(x => data.PalData[x.SpawnList[0].Name].IsPal);
             }
 
             _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
         }
 
         if (area.IsEgg
-            && (area.Filename == Data.FirstEgg || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
+            && (area.Filename == data.FirstEgg || (formData.VanillaRestrict && !formData.MethodGlobalSwap))) {
             if (formData.VanillaRestrict && !formData.MethodGlobalSwap) {
                 _basicSpawnsOriginal =
-                    _basicSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
-                _bossSpawnsOriginal = _bossSpawnsOriginal.FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+                    _basicSpawnsOriginal.FindAll(x => data.PalData[x.SpawnList[0].Name].IsPal);
+                _bossSpawnsOriginal = _bossSpawnsOriginal.FindAll(x => data.PalData[x.SpawnList[0].Name].IsPal);
             } else {
                 _basicSpawnsOriginal = _basicSpawnsOriginalBackup.ConvertAll(x => x.Clone())
-                    .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+                    .FindAll(x => data.PalData[x.SpawnList[0].Name].IsPal);
                 _bossSpawnsOriginal = _bossSpawnsOriginalBackup.ConvertAll(x => x.Clone())
-                    .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal);
+                    .FindAll(x => data.PalData[x.SpawnList[0].Name].IsPal);
             }
 
             _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
             _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
         }
 
-        if (area.IsEgg && area.Filename == Data.FirstEgg) {
+        if (area.IsEgg && area.Filename == data.FirstEgg) {
             _bossSpawnsOriginal =
                 _bossSpawnsOriginal.FindAll(x => x.SpawnList[0].Name != "GYM_WorldTreeDragon");
         }
@@ -1591,7 +1592,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     private List<SpawnEntry> FilterSpawnList(List<SpawnEntry> spawnList, bool bossList, HashSet<string> vanillaNames) {
         spawnList.ForEach(x => x.SpawnList.RemoveAll(y => !vanillaNames.Contains(y.Name)));
         spawnList.RemoveAll(x => x.SpawnList.Count == 0
-            || (bossList && !x.SpawnList.Exists(y => Data.IsBoss(y))));
+            || (bossList && !x.SpawnList.Exists(y => data.IsBoss(y))));
         return spawnList;
     }
 
@@ -1606,7 +1607,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// </summary>
     private void AddAllSpecies(AreaData area, bool nightOnly, List<SpawnEntry> spawnEntries, ref long weightSum) {
         // area.filename check for first boss area to reset the lists when changing from non-boss to bosses
-        if (!area.IsFieldBoss || formData.FieldBossExtended || area.Filename == Data.FirstBoss) {
+        if (!area.IsFieldBoss || formData.FieldBossExtended || area.Filename == data.FirstBoss) {
             _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
             _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
         }
@@ -1693,15 +1694,15 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => x.SpawnList[0].Name != "RowName");
 
         if (area.IsEgg) {
-            spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => !Data.IsBoss(x.SpawnList[0]));
+            spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => !data.IsBoss(x.SpawnList[0]));
         }
 
         if (BossesEverywhere(area) && area.Filename.StartsWith('~')) {
             spawnEntriesOriginal = spawnEntriesOriginal
-                .FindAll(x => Data.PalData[x.SpawnList[0].Name].IsPal
-                    && Data.BossName.ContainsKey(x.SpawnList[0].Name))
+                .FindAll(x => data.PalData[x.SpawnList[0].Name].IsPal
+                    && data.BossName.ContainsKey(x.SpawnList[0].Name))
                 .ConvertAll(x => {
-                    x.SpawnList[0].Name = Data.BossName[x.SpawnList[0].Name];
+                    x.SpawnList[0].Name = data.BossName[x.SpawnList[0].Name];
                     return x;
                 });
         }
@@ -1721,7 +1722,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         ref long weightSum) {
         if ((area.IsEgg || area.IsCage && !formData.AllowCagedHumans)
             && _swapMap.TryGetValue(spawnEntry.SpawnList[0].Name, out SpawnEntry? value)
-            && !Data.PalData[value.SpawnList[0].Name].IsPal) {
+            && !data.PalData[value.SpawnList[0].Name].IsPal) {
             _swapMap.Remove(spawnEntry.SpawnList[0].Name);
         }
 
@@ -1855,7 +1856,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         var spawnList = spawnEntry.SpawnList;
 
         if (formData.WeightPrioritizeBoss) {
-            var bossList = spawnList.Where(Data.IsBoss);
+            var bossList = spawnList.Where(data.IsBoss);
 
             if (bossList.Any()) {
                 spawnList = [.. bossList];
@@ -1907,8 +1908,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// is on, or <paramref name="area"/> gets bosses everywhere and is no boss area.
     /// </summary>
     private void ApplyNightOnly(SpawnEntry spawnEntry, AreaData area, bool nightOnly, ref long weight) {
-        if (Data.PalData[spawnEntry.SpawnList[0].Name].Nocturnal
-            && Data.PalData[spawnEntry.SpawnList[0].Name].IsPal && nightOnly) {
+        if (data.PalData[spawnEntry.SpawnList[0].Name].Nocturnal
+            && data.PalData[spawnEntry.SpawnList[0].Name].IsPal && nightOnly) {
             spawnEntry.NightOnly = true;
 
             if ((!formData.WeightTypeCustom || !formData.WeightAdjustProbability) && !formData.VanillaPlus
@@ -1929,12 +1930,12 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     private void SortAndCountSpawns(SpawnEntry spawnEntry, AreaData area) {
         if (formData.GroupRandom) {
             spawnEntry.SpawnList.Sort((x, y) => {
-                if (Data.IsBoss(x) != Data.IsBoss(y)) {
-                    return (Data.IsBoss(y) ? 1 : 0) - (Data.IsBoss(x) ? 1 : 0);
+                if (data.IsBoss(x) != data.IsBoss(y)) {
+                    return (data.IsBoss(y) ? 1 : 0) - (data.IsBoss(x) ? 1 : 0);
                 }
 
-                if (Data.IsPal(x) != Data.IsPal(y)) {
-                    return (Data.IsPal(y) ? 1 : 0) - (Data.IsPal(x) ? 1 : 0);
+                if (data.IsPal(x) != data.IsPal(y)) {
+                    return (data.IsPal(y) ? 1 : 0) - (data.IsPal(x) ? 1 : 0);
                 }
 
                 return Rarity(y) - Rarity(x);
@@ -1950,10 +1951,10 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             }
 
             float countMultiplier = CountMultiplier(spawnData, area);
-            int min = Data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
-            int max = Data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
-            int firstMin = Data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
-            int firstMax = Data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
+            int min = data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
+            int max = data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
+            int firstMin = data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
+            int firstMax = data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
 
             if (formData.MinOneCountSolo && spawnEntry.SpawnList.Count == 1) {
                 firstMin = Math.Max(1, firstMin);
@@ -2182,17 +2183,17 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     private void ApplyBaseFilters(SpawnEntry spawnEntry, bool nightOnly, ref List<SpawnEntry> spawnsUsed,
         ref List<SpawnEntry> originalsUsed) {
         if (nightOnly) {
-            SeparateGroupsByCondition(entry => Data.PalData[entry.SpawnList[0].Name].Nocturnal
-                && Data.PalData[entry.SpawnList[0].Name].IsPal, spawnEntry, ref spawnsUsed, ref originalsUsed);
+            SeparateGroupsByCondition(entry => data.PalData[entry.SpawnList[0].Name].Nocturnal
+                && data.PalData[entry.SpawnList[0].Name].IsPal, spawnEntry, ref spawnsUsed, ref originalsUsed);
         }
 
         if (!formData.MixHumanAndPal) {
-            SeparateGroupsByCondition(entry => Data.PalData[entry.SpawnList[0].Name].IsPal,
+            SeparateGroupsByCondition(entry => data.PalData[entry.SpawnList[0].Name].IsPal,
                 spawnEntry, ref spawnsUsed, ref originalsUsed);
         }
 
         if (formData.SeparateFlying) {
-            SeparateGroupsByCondition(entry => Data.FlyingNames.Contains(entry.SpawnList[0].Name),
+            SeparateGroupsByCondition(entry => data.FlyingNames.Contains(entry.SpawnList[0].Name),
                 spawnEntry, ref spawnsUsed, ref originalsUsed);
         }
     }
@@ -2207,21 +2208,21 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// </summary>
     private void SeparateAggroHumanFilter(SpawnEntry spawnEntry, ref bool separateAggroHumansApplied,
         ref List<SpawnEntry> spawnsUsed, ref List<SpawnEntry> originalsUsed) {
-        if (!Data.IsPal(spawnEntry.SpawnList[^1])
-            && Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse != "Kill_All") {
+        if (!data.IsPal(spawnEntry.SpawnList[^1])
+            && data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse != "Kill_All") {
             FilterGroupsByCondition(entry =>
-                Data.PalData[entry.SpawnList[0].Name].AIResponse != "Kill_All"
-                && Data.PalData[entry.SpawnList[0].Name].AIResponse != "Warlike"
-                && Data.PalData[entry.SpawnList[0].Name].AIResponse != "Boss"
-                && !Data.IsBoss(entry.SpawnList[0]), ref spawnsUsed, ref originalsUsed);
+                data.PalData[entry.SpawnList[0].Name].AIResponse != "Kill_All"
+                && data.PalData[entry.SpawnList[0].Name].AIResponse != "Warlike"
+                && data.PalData[entry.SpawnList[0].Name].AIResponse != "Boss"
+                && !data.IsBoss(entry.SpawnList[0]), ref spawnsUsed, ref originalsUsed);
             separateAggroHumansApplied = true;
-        } else if (Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Kill_All"
-                  || Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Warlike"
-                  || Data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Boss"
-                  || Data.IsBoss(spawnEntry.SpawnList[^1])) {
+        } else if (data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Kill_All"
+                  || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Warlike"
+                  || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Boss"
+                  || data.IsBoss(spawnEntry.SpawnList[^1])) {
             FilterGroupsByCondition(entry =>
-                Data.PalData[entry.SpawnList[0].Name].IsPal
-                || Data.PalData[entry.SpawnList[0].Name].AIResponse == "Kill_All", ref spawnsUsed, ref originalsUsed);
+                data.PalData[entry.SpawnList[0].Name].IsPal
+                || data.PalData[entry.SpawnList[0].Name].AIResponse == "Kill_All", ref spawnsUsed, ref originalsUsed);
             separateAggroHumansApplied = true;
         }
     }
@@ -2283,13 +2284,13 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
         foreach (var spawnData in spawnEntry.SpawnList) {
             if (Rarity8Up(spawnData)) {
-                if (Data.IsBoss(spawnData)) {
+                if (data.IsBoss(spawnData)) {
                     ++_bosses8UpAdded;
                 } else {
                     ++_pals8UpAdded;
                 }
             } else {
-                if (Data.IsBoss(spawnData)) {
+                if (data.IsBoss(spawnData)) {
                     ++_bossesAdded;
                 } else {
                     ++_palsAdded;
@@ -2362,7 +2363,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         float range = spawnData.MaxLevel - spawnData.MinLevel;
         float average;
 
-        if (formData.ForceAddLevel && area.IsBoss && spawnIndex > 0 && !Data.IsBoss(spawnData)) {
+        if (formData.ForceAddLevel && area.IsBoss && spawnIndex > 0 && !data.IsBoss(spawnData)) {
             average = firstAverage * formData.BossAddLevel / 100;
         } else {
             average = (spawnData.MaxLevel + spawnData.MinLevel) / 2.0f;
@@ -2372,10 +2373,10 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
             average, range, false);
         float countMultiplier = CountMultiplierEx(spawnData, area.IsInDungeon, area.IsCage || area.IsEgg);
 
-        int min = Data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
-        int max = Data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
-        int firstMin = Data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
-        int firstMax = Data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
+        int min = data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
+        int max = data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
+        int firstMin = data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
+        int firstMax = data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
 
         if (spawnIndex == 0) {
             firstAverage = average;
@@ -2633,11 +2634,11 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         }
 
         return [.. duplicateLists.SelectMany(x => x)];
-        static string UniqueKey(SpawnEntry spawnEntry) {
+        string UniqueKey(SpawnEntry spawnEntry) {
             List<SpawnData> spawnList = spawnEntry.SpawnList;
 
-            if (spawnList.Exists(Data.IsBoss)) {
-                spawnList = spawnList.FindAll(Data.IsBoss);
+            if (spawnList.Exists(data.IsBoss)) {
+                spawnList = spawnList.FindAll(data.IsBoss);
             }
 
             string[] names = [.. spawnList.ConvertAll(x => x.Name)];
@@ -2930,7 +2931,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// <returns>The vanilla entries that now stand in front.</returns>
     private List<SpawnEntry> InsertVanillaSpawns(AreaData area, List<SpawnEntry> spawnEntries, ref long weightSum,
         ref bool nightOnly) {
-        List<SpawnEntry> vanillaSpawns = Data.AreaData[area.Filename.StartsWith('~')
+        List<SpawnEntry> vanillaSpawns = data.AreaData[area.Filename.StartsWith('~')
             ? area.Filename[1..]
             : $"{(area.IsCage ? "Cage:" : "")}{area.Filename}"]
             .SpawnEntries.ConvertAll(entry => entry.Clone());
@@ -3039,11 +3040,11 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                 return y.Weight - x.Weight;
             }
 
-            if (Data.IsPal(x.SpawnList[0]) != Data.IsPal(y.SpawnList[0])) {
-                return (Data.IsPal(y.SpawnList[0]) ? 1 : 0) - (Data.IsPal(x.SpawnList[0]) ? 1 : 0);
+            if (data.IsPal(x.SpawnList[0]) != data.IsPal(y.SpawnList[0])) {
+                return (data.IsPal(y.SpawnList[0]) ? 1 : 0) - (data.IsPal(x.SpawnList[0]) ? 1 : 0);
             }
 
-            if (Data.IsPal(x.SpawnList[0])) {
+            if (data.IsPal(x.SpawnList[0])) {
                 bool bossX = x.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
                 bool bossY = y.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
 
@@ -3054,20 +3055,20 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                 string baseNameX = x.SpawnList[0].BaseName;
                 string baseNameY = y.SpawnList[0].BaseName;
 
-                if (Data.PalData[baseNameX].ZukanIndex != Data.PalData[baseNameY].ZukanIndex) {
-                    bool negativeX = Data.PalData[baseNameX].ZukanIndex < 0;
-                    bool negativeY = Data.PalData[baseNameY].ZukanIndex < 0;
+                if (data.PalData[baseNameX].ZukanIndex != data.PalData[baseNameY].ZukanIndex) {
+                    bool negativeX = data.PalData[baseNameX].ZukanIndex < 0;
+                    bool negativeY = data.PalData[baseNameY].ZukanIndex < 0;
 
                     if (negativeX != negativeY) {
                         return (negativeX ? 1 : 0) - (negativeY ? 1 : 0);
                     }
 
-                    return Data.PalData[baseNameX].ZukanIndex - Data.PalData[baseNameY].ZukanIndex;
+                    return data.PalData[baseNameX].ZukanIndex - data.PalData[baseNameY].ZukanIndex;
                 }
 
-                if (Data.PalData[baseNameX].ZukanIndexSuffix != Data.PalData[baseNameY].ZukanIndexSuffix) {
-                    return string.Compare(Data.PalData[baseNameX].ZukanIndexSuffix,
-                        Data.PalData[baseNameY].ZukanIndexSuffix);
+                if (data.PalData[baseNameX].ZukanIndexSuffix != data.PalData[baseNameY].ZukanIndexSuffix) {
+                    return string.Compare(data.PalData[baseNameX].ZukanIndexSuffix,
+                        data.PalData[baseNameY].ZukanIndexSuffix);
                 }
             }
 
@@ -3083,7 +3084,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// </summary>
     private void MergeVanillaSpawns(AreaData area, List<SpawnEntry> spawnEntries, List<SpawnEntry> vanillaSpawns) {
         List<SpawnEntry> mergedVanillaSpawns =
-            Data.AreaData[area.Filename.StartsWith('~') ? area.Filename[1..] : area.Filename]
+            data.AreaData[area.Filename.StartsWith('~') ? area.Filename[1..] : area.Filename]
             .SpawnEntries.ConvertAll(x => x.Clone());
 
         if (formData.VanillaMergeFilter) {
@@ -3326,7 +3327,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
         var humanNamesOriginal = humanSpawns.SelectMany(x => x.SpawnList.Select(y => y.Name)).Distinct();
         List<string> humanNames = [.. humanNamesOriginal];
-        List<string> humanBossNames = [.. Data.HumanBossNames];
+        List<string> humanBossNames = [.. data.HumanBossNames];
 
         foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
             area.SpawnEntries[0].SpawnList[0].Name = RandomHumanBossName(humanBossNames);
@@ -3379,7 +3380,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// from <see cref="Data.HumanBossNames"/> when it runs empty.
     /// </summary>
     private string RandomHumanBossName(List<string> humanBossNames) =>
-        RandomName(humanBossNames, Data.HumanBossNames);
+        RandomName(humanBossNames, data.HumanBossNames);
 
     /// <summary>
     /// Gives the human bosses of each human boss area of <see cref="_areaList"/> new pals. For each area it draws from
@@ -3396,10 +3397,10 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         int maxHumanBossPalBoss = Math.Clamp(formData.HumanBossPalBossMax, minHumanBossPalBoss,
             maxHumanBossPal);
 
-        var palNamesOriginal = _basicSpawnsOriginal.SelectMany(x => x.SpawnList.Where(y => Data.IsPal(y))
+        var palNamesOriginal = _basicSpawnsOriginal.SelectMany(x => x.SpawnList.Where(y => data.IsPal(y))
             .Select(z => z.Name)).Distinct();
         var palBossNamesOriginal = _bossSpawnsOriginal.SelectMany(x => x.SpawnList
-            .Where(y => Data.IsBoss(y) && Data.IsPal(y))
+            .Where(y => data.IsBoss(y) && data.IsPal(y))
             .Select(z => z.Name)).Distinct();
         List<string> palNames = [.. palNamesOriginal];
         List<string> palBossNames = [.. palBossNamesOriginal];
@@ -3499,7 +3500,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                 string date = $"{DateTime.Now:MM-dd-yy-HH-mm-ss}";
                 Directory.CreateDirectory(UAssetData.AppDataPath("Log"));
                 File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.csv")),
-                    FileModify.GenerateCSV(_areaList), Encoding.UTF8);
+                    FileModify.GenerateCSV(data, _areaList), Encoding.UTF8);
                 File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.json")),
                     JsonConvert.SerializeObject(formData, Formatting.Indented,
                         new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
@@ -3514,36 +3515,38 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// <summary>
     /// Runs a full generation: <see cref="GenerateSpawnLists"/>, then <see cref="RandomizeAndSaveAssets"/>.
     /// </summary>
+    /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="formData">The randomizer options.</param>
     /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
     /// <param name="autoSaveGenerationData">Whether to write the area list as CSV and the form options as JSON to the
     /// app data <c>Log</c> folder.</param>
     /// <returns>The generated areas.</returns>
-    public static List<AreaData> GeneratePalSpawns(FormData formData, bool outputLog,
+    public static List<AreaData> GeneratePalSpawns(Data data, FormData formData, bool outputLog,
         bool autoSaveGenerationData = true) {
-        Randomize run = new(formData, outputLog, autoSaveGenerationData);
+        Randomize run = new(data, formData, outputLog, autoSaveGenerationData);
         run.GenerateSpawnLists();
         return run.RandomizeAndSaveAssets();
     }
     /// <summary>
     /// Returns a random name from the pal list and the Terraria monsters, using an unseeded <see cref="Random"/>.
     /// </summary>
-    public static string GetRandomPal() => ((string[])[.. Data.PalList, .. Data.TerrariaMonsters])[
-        new Random().Next(Data.PalList.Count + Data.TerrariaMonsters.Count)];
+    public static string GetRandomPal(Data data) => ((string[])[.. data.PalList, .. data.TerrariaMonsters])[
+        new Random().Next(data.PalList.Count + data.TerrariaMonsters.Count)];
 
     /// <summary>
     /// When <paramref name="autoSaveRestoreBackups"/> is set, writes <paramref name="areaList"/> as a timestamped CSV
     /// to the app data <c>Backups</c> folder. A file error is logged, not thrown.
     /// </summary>
+    /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">The areas to back up.</param>
     /// <param name="autoSaveRestoreBackups">Whether to write the backup.</param>
-    public static void SaveBackup(List<AreaData> areaList, bool autoSaveRestoreBackups = true) {
+    public static void SaveBackup(Data data, List<AreaData> areaList, bool autoSaveRestoreBackups = true) {
         try {
             if (autoSaveRestoreBackups) {
                 Directory.CreateDirectory(UAssetData.AppDataPath("Backups"));
                 File.WriteAllText(UAssetData.AppDataPath(
                     Path.Combine("Backups", $"{DateTime.Now:MM-dd-yy-HH-mm-ss}.csv")),
-                    FileModify.GenerateCSV(areaList), Encoding.UTF8);
+                    FileModify.GenerateCSV(data, areaList), Encoding.UTF8);
             }
         } catch (IOException exception) {
             UAssetData.LogException(exception);
@@ -3556,12 +3559,13 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// When <paramref name="autoSaveRestoreBackups"/> is set, loads the most recently written CSV from the app data
     /// <c>Backups</c> and <c>Log</c> folders. A file error and an unknown character name are logged, not thrown.
     /// </summary>
+    /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">The current areas, returned when no backup is loaded.</param>
     /// <param name="autoSaveRestoreBackups">Whether to load a backup.</param>
     /// <returns>The areas read from the newest CSV, or <paramref name="areaList"/> when
     /// <paramref name="autoSaveRestoreBackups"/> is not set, no CSV exists or reading it failed with a logged
     /// error.</returns>
-    public static List<AreaData> RestoreBackup(List<AreaData> areaList, bool autoSaveRestoreBackups = true) {
+    public static List<AreaData> RestoreBackup(Data data, List<AreaData> areaList, bool autoSaveRestoreBackups = true) {
         try {
             if (autoSaveRestoreBackups) {
                 DirectoryInfo backupDir = new(UAssetData.AppDataPath("Backups"));
@@ -3572,7 +3576,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                     .MaxBy(x => x.LastWriteTime)?.FullName;
 
                 if (backupPath != null) {
-                    return FileModify.ConvertCSV(backupPath);
+                    return FileModify.ConvertCSV(data, backupPath);
                 }
             }
         } catch (IOException exception) {
@@ -3591,15 +3595,15 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// <see cref="Data.ResolvedName(SpawnData)"/>, a boss tag for a pal boss or the internal name for a human, the
     /// level range and the count range.
     /// </summary>
-    private static void Print(SpawnData spawnData, StringBuilder stringBuilder) {
-        object[] nameAppend = Data.IsPal(spawnData) ? [(Data.IsBoss(spawnData) ? " {BOSS}" : "")]
+    private void Print(SpawnData spawnData, StringBuilder stringBuilder) {
+        object[] nameAppend = data.IsPal(spawnData) ? [(data.IsBoss(spawnData) ? " {BOSS}" : "")]
             : [" (", spawnData.Name, ")"];
         object[] levelStrings = spawnData.MinLevel == spawnData.MaxLevel ? [spawnData.MinLevel]
             : [spawnData.MinLevel, "-", spawnData.MaxLevel];
         object[] countStrings = spawnData.MinCount == spawnData.MaxCount ? [spawnData.MinCount]
             : [spawnData.MinCount, "-", spawnData.MaxCount];
         stringBuilder.AppendJoin(null,
-            ["  ", Data.ResolvedName(spawnData), .. nameAppend, " <> Lv. ", .. levelStrings, ", Count: ",
+            ["  ", data.ResolvedName(spawnData), .. nameAppend, " <> Lv. ", .. levelStrings, ", Count: ",
                 .. countStrings]);
         stringBuilder.AppendLine();
     }
@@ -3608,7 +3612,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// (<see cref="PrintEntries(SpawnEntry, StringBuilder)"/>) of <paramref name="spawnEntry"/> to
     /// <paramref name="stringBuilder"/>.
     /// </summary>
-    private static void Print(SpawnEntry spawnEntry, StringBuilder stringBuilder) {
+    private void Print(SpawnEntry spawnEntry, StringBuilder stringBuilder) {
         PrintInfo(spawnEntry, stringBuilder);
         PrintEntries(spawnEntry, stringBuilder);
     }
@@ -3624,6 +3628,6 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// Appends one line per spawn in <see cref="SpawnEntry.SpawnList"/> of <paramref name="spawnEntry"/> to
     /// <paramref name="stringBuilder"/>.
     /// </summary>
-    private static void PrintEntries(SpawnEntry spawnEntry, StringBuilder stringBuilder)
+    private void PrintEntries(SpawnEntry spawnEntry, StringBuilder stringBuilder)
         => spawnEntry.SpawnList.ForEach(spawnData => Print(spawnData, stringBuilder));
 }

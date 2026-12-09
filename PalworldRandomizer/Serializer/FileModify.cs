@@ -16,17 +16,18 @@ public static partial class FileModify {
     /// <summary>
     /// Writes <paramref name="areaList"/> to <paramref name="filename"/> as UTF-8 CSV.
     /// </summary>
+    /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">The areas to write.</param>
     /// <param name="filename">Path of the CSV file.</param>
-    public static void SaveCSV(List<AreaData> areaList, string filename)
-        => File.WriteAllText(filename, GenerateCSV(areaList), Encoding.UTF8);
+    public static void SaveCSV(Data data, List<AreaData> areaList, string filename)
+        => File.WriteAllText(filename, GenerateCSV(data, areaList), Encoding.UTF8);
 
     /// <summary>
     /// Builds CSV text for the areas: a header row, then one row per character spawn with its area's simple name and
     /// its group index. Weight and night-only are filled in only on the first row of each group. An area with no groups
     /// gets one row holding only its name.
     /// </summary>
-    public static string GenerateCSV(List<AreaData> areaList) {
+    public static string GenerateCSV(Data data, List<AreaData> areaList) {
         StringBuilder stringBuilder = new();
         stringBuilder.AppendLine(
             "Area Name,Group Index,Weight,Night Only,"
@@ -48,7 +49,7 @@ public static partial class FileModify {
                 for (int j = 0; j < entry.SpawnList.Count; ++j) {
                     SpawnData spawnData = entry.SpawnList[j];
                     stringBuilder.AppendJoin(',', [areaName, i, (j == 0 ? entry.Weight : ""),
-                            (j == 0 ? entry.NightOnly : ""), Data.SimpleNameOf(spawnData), Data.IsBoss(spawnData),
+                            (j == 0 ? entry.NightOnly : ""), data.SimpleNameOf(spawnData), data.IsBoss(spawnData),
                             spawnData.MinLevel, spawnData.MaxLevel, spawnData.MinCount, spawnData.MaxCount]);
                     stringBuilder.AppendLine();
                 }
@@ -64,12 +65,12 @@ public static partial class FileModify {
     /// without spawns are then removed from every area, areas that differ from the game data are marked modified, and
     /// the list is sorted with <see cref="AreaData.AreaSortFunc"/>.
     /// </summary>
-    public static List<AreaData> ConvertCSV(string filename) {
+    public static List<AreaData> ConvertCSV(Data data, string filename) {
         string[] fileLines = File.ReadAllLines(filename, Encoding.UTF8)[1..];
 
         List<string[]> csvData =
             [.. fileLines.Select(x => x.Split(',').Select(x => x.Trim()).ToArray())/*.Where(x => x.Length > 1)*/];
-        var areaDict = Data.AreaDataCopy().ToDictionary(x => x.SimpleName, x => x);
+        var areaDict = data.AreaDataCopy().ToDictionary(x => x.SimpleName, x => x);
         HashSet<string> addedNames = [];
 
         foreach (string[] list in csvData) {
@@ -99,8 +100,8 @@ public static partial class FileModify {
                 spawnEntry.NightOnly = bool.Parse(list[3]);
             }
 
-            if (!Data.SimpleName.TryGetValue(list[4], out string? palName)) {
-                if (Data.PalData.ContainsKey(list[4])) {
+            if (!data.SimpleName.TryGetValue(list[4], out string? palName)) {
+                if (data.PalData.ContainsKey(list[4])) {
                     palName = list[4];
                 } else {
                     throw new UnknownCharacterNameException(list[4]);
@@ -108,7 +109,7 @@ public static partial class FileModify {
             }
 
             spawnEntry.SpawnList.Add(new() {
-                Name = Data.NameForBossFlag(palName, bool.Parse(list[5])),
+                Name = data.NameForBossFlag(palName, bool.Parse(list[5])),
                 MinLevel = (int)uint.Parse(list[6]),
                 MaxLevel = (int)uint.Parse(list[7]),
                 MinCount = (int)uint.Parse(list[8]),
@@ -118,7 +119,7 @@ public static partial class FileModify {
 
         List<AreaData> areaList = [.. areaDict.Values];
         areaList.ForEach(area => area.SpawnEntries.RemoveAll(entry => entry.SpawnList.Count == 0));
-        Data.AreaForEachIfDiff(areaList, area => area.Modified = true);
+        data.AreaForEachIfDiff(areaList, area => area.Modified = true);
         areaList.Sort(AreaData.AreaSortFunc);
         return areaList;
     }
@@ -137,11 +138,12 @@ public static partial class FileModify {
     /// Writes the files from <see cref="GeneratePalSchema"/> into a new ZIP archive at <paramref name="filename"/>
     /// under a CustomPalSpawns folder, as UTF-8.
     /// </summary>
+    /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">List of areas to create a PalSchema from.</param>
     /// <param name="formData">The randomizer settings the PalSchema files take their options from.</param>
     /// <param name="filename">Path of the ZIP archive.</param>
-    public static void SavePalSchema(List<AreaData> areaList, FormData formData, string filename) {
-        List<PalSchemaJson> schemaList = GeneratePalSchema(areaList, formData);
+    public static void SavePalSchema(Data data, List<AreaData> areaList, FormData formData, string filename) {
+        List<PalSchemaJson> schemaList = GeneratePalSchema(data, areaList, formData);
 
         using FileStream fileStream = File.Create(filename);
         using ZipArchive zipArchive = new(fileStream, ZipArchiveMode.Create);
@@ -156,9 +158,10 @@ public static partial class FileModify {
     /// <summary>
     /// Creates a list of <see cref="PalSchemaJson"/> containing spawn data.
     /// </summary>
+    /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">List of areas to create a PalSchema from.</param>
     /// <param name="formData">The randomizer settings the PalSchema files take their options from.</param>
-    public static List<PalSchemaJson> GeneratePalSchema(List<AreaData> areaList, FormData formData) {
+    public static List<PalSchemaJson> GeneratePalSchema(Data data, List<AreaData> areaList, FormData formData) {
         Dictionary<string, GameStruct> palSpawnSchema = [];
         Dictionary<string, GameStruct> humanBossSchema = [];
         Dictionary<string, GameStruct> eggSchema = [];
@@ -169,7 +172,7 @@ public static partial class FileModify {
             if (area.IsEgg) {
                 AddEggSchema(area, eggRespawnTime, eggSchema);
             } else if (area.IsPal) {
-                AddPalSpawnSchema(area, palSpawnSchema);
+                AddPalSpawnSchema(data, area, palSpawnSchema);
             } else if (area.IsHumanBossMono) {
                 AddHumanBossMonoSchema(area, humanBossSchema);
             } else if (area.IsHumanBossSquad) {
@@ -200,8 +203,8 @@ public static partial class FileModify {
             });
         }
 
-        AddCageSchemas(areaList, schemas);
-        AddDamageCapSchemas(areaList, formData, schemas);
+        AddCageSchemas(data, areaList, schemas);
+        AddDamageCapSchemas(data, areaList, formData, schemas);
 
         return schemas;
     }
@@ -228,7 +231,7 @@ public static partial class FileModify {
     /// with one spawn group per entry: its weight, a night-only time when set, and each spawn's character, levels and
     /// counts.
     /// </summary>
-    private static void AddPalSpawnSchema(AreaData area, Dictionary<string, GameStruct> palSpawnSchema)
+    private static void AddPalSpawnSchema(Data data, AreaData area, Dictionary<string, GameStruct> palSpawnSchema)
         => palSpawnSchema.Add($"{area.FileNameWithoutExtension}_C",
             new GameStruct {
                 SpawnGroupList = [.. area.SpawnEntries.Select(entry => {
@@ -243,7 +246,7 @@ public static partial class FileModify {
                     spawnEntry.PalList = [.. entry.SpawnList.Select(spawn => {
                         var spawnData = new GameStruct();
 
-                        if (Data.IsPal(spawn)) {
+                        if (data.IsPal(spawn)) {
                             spawnData.PalId = new() { Key = PalNameNoneCheck(spawn.Name) };
                         } else {
                             spawnData.NPCID = new() { Key = spawn.Name };
@@ -330,12 +333,12 @@ public static partial class FileModify {
     /// captured cage table: a "*" row set to null, then one numbered row per spawn group of every game cage, where a
     /// cage in the list gives its own spawn groups.
     /// </summary>
-    private static void AddCageSchemas(List<AreaData> areaList, List<PalSchemaJson> schemas) {
+    private static void AddCageSchemas(Data data, List<AreaData> areaList, List<PalSchemaJson> schemas) {
         IEnumerable<AreaData> cages = areaList.Where(x => x.IsCage);
 
         if (cages.Any()) {
             Dictionary<string, Dictionary<string, GameStruct?>> cageSchema = new() { ["DT_CapturedCagePal"] = [] };
-            var originalCageList = Data.AreaDataCopy().Where(x => x.IsCage);
+            var originalCageList = data.AreaDataCopy().Where(x => x.IsCage);
 
             // Save the changed cages - unmodified cages remain vanilla
             foreach (var area in cages) {
@@ -372,7 +375,8 @@ public static partial class FileModify {
     /// character in <paramref name="areaList"/> whose rate is above the cap of its kind in <paramref name="formData"/>:
     /// human, human boss, predator or raid. Adds no file when no character is above its cap.
     /// </summary>
-    private static void AddDamageCapSchemas(List<AreaData> areaList, FormData formData, List<PalSchemaJson> schemas) {
+    private static void AddDamageCapSchemas(Data data, List<AreaData> areaList, FormData formData,
+        List<PalSchemaJson> schemas) {
         // Damage Multiplier Caps
         decimal humanDamageCap = Math.Max(0, formData.HumanDamageCap);
         decimal humanBossDamageCap = Math.Max(0, formData.HumanBossDamageCap);
@@ -382,7 +386,7 @@ public static partial class FileModify {
         Dictionary<string, decimal> humanDamageCaps = [];
         Dictionary<string, decimal> palDamageCaps = [];
         var usedNames = areaList.SelectMany(x => x.SpawnEntries.SelectMany(y => y.SpawnList.Select(z => z.Name)))
-            .Distinct().ToDictionary(x => x, x => Data.PalData[x]);
+            .Distinct().ToDictionary(x => x, x => data.PalData[x]);
 
         foreach (var (name, characterData) in usedNames) {
             decimal cap = characterData switch {
@@ -430,10 +434,11 @@ public static partial class FileModify {
     /// Applies a PalSchema ZIP or JSON file to a copy of the game areas. Areas that differ from the game data are
     /// marked modified and the list is sorted with <see cref="AreaData.AreaSortFunc"/>.
     /// </summary>
+    /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="filename">Path of the PalSchema ZIP or JSON file.</param>
     /// <returns>The game areas with the PalSchema applied.</returns>
-    public static List<AreaData> LoadPalSchema(string filename) {
-        List<AreaData> areaList = Data.AreaDataCopy();
+    public static List<AreaData> LoadPalSchema(Data data, string filename) {
+        List<AreaData> areaList = data.AreaDataCopy();
 
         if (string.Equals(Path.GetExtension(filename), ".zip", StringComparison.OrdinalIgnoreCase)) {
             ConvertPalSchemaZIP(areaList, filename);
@@ -441,7 +446,7 @@ public static partial class FileModify {
             ConvertPalSchemaJSON(areaList, File.ReadAllText(filename, Encoding.UTF8));
         }
 
-        Data.AreaForEachIfDiff(areaList, x => x.Modified = true);
+        data.AreaForEachIfDiff(areaList, x => x.Modified = true);
         areaList.Sort(AreaData.AreaSortFunc);
         return areaList;
     }
