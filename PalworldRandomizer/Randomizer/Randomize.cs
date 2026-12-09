@@ -1100,7 +1100,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                             }
 
                             int spawnIndex = _random.Next(0, spawns.Count);
-                            AddEntry(spawns[spawnIndex]);
+                            AddEntry(spawns[spawnIndex], area, nightOnly, spawnEntries, ref weightSum);
                             speciesCount += spawns[spawnIndex].SpawnList.Count;
                             spawns.RemoveAt(spawnIndex);
                         }
@@ -1109,7 +1109,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                         if (area.IsBoss && !formData.MultiBoss) {
                             while (speciesCount < maxSpecies) {
-                                AddEntry(GetRandomGroup(area, nightOnly));
+                                AddEntry(GetRandomGroup(area, nightOnly), area, nightOnly, spawnEntries,
+                                    ref weightSum);
                                 ++speciesCount;
                             }
                         } else {
@@ -1117,7 +1118,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                             while (speciesCount < maxSpecies) {
                                 SpawnEntry spawnEntry = GetRandomGroup(area, nightOnly);
-                                AddEntry(spawnEntry);
+                                AddEntry(spawnEntry, area, nightOnly, spawnEntries, ref weightSum);
                                 spawnEntry.SpawnList.ForEach(entry =>
                                     speciesCount += speciesAdded.Add(entry.Name) ? 1 : 0);
                             }
@@ -1177,7 +1178,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                                 }
                             }
 
-                            AddEntry(_swapMap[spawnEntry.SpawnList[0].Name]);
+                            AddEntry(_swapMap[spawnEntry.SpawnList[0].Name], area, nightOnly, spawnEntries,
+                                ref weightSum);
                         } else {
                             if (formData.GroupVanilla) {
                                 List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
@@ -1188,10 +1190,11 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                                 }
 
                                 int spawnIndex = _random.Next(0, spawns.Count);
-                                AddEntry(spawns[spawnIndex]);
+                                AddEntry(spawns[spawnIndex], area, nightOnly, spawnEntries, ref weightSum);
                                 spawns.RemoveAt(spawnIndex);
                             } else if (formData.GroupRandom) {
-                                AddEntry(GetRandomGroup(area, nightOnly));
+                                AddEntry(GetRandomGroup(area, nightOnly), area, nightOnly, spawnEntries,
+                                    ref weightSum);
                             }
                         }
                     }
@@ -1199,151 +1202,6 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
                 if (!_equalizeAreaRarity) {
                     PostProcessArea(area, weightSum, nightOnly);
-                }
-
-                void AddEntry(SpawnEntry value) {
-                    SpawnEntry spawnEntry = new()
-                    {
-                        Weight = formData.WeightTypeUniform
-                            ? _random.Next(_weightUniformMin, _weightUniformMax + 1) : 10,
-                        SpawnList = value.SpawnList.ConvertAll(spawnData =>
-                            new SpawnData(spawnData.Name, area.IsCage || area.IsEgg ? 1 : spawnData.MinCount,
-                                area.IsCage || area.IsEgg ? 1 : spawnData.MaxCount)
-                            {
-                                MinLevel = spawnData.MinLevel,
-                                MaxLevel = spawnData.MaxLevel
-                            })
-                    };
-
-                    if ((area.IsCage || area.IsEgg) && spawnEntry.SpawnList.Count > 1) {
-                        spawnEntry.SpawnList.RemoveRange(1, spawnEntry.SpawnList.Count - 1);
-                    }
-
-                    spawnEntries.Add(spawnEntry);
-                    long weight = spawnEntry.Weight;
-
-                    if (formData.WeightTypeCustom) {
-                        var spawnList = spawnEntry.SpawnList;
-
-                        if (formData.WeightPrioritizeBoss) {
-                            var bossList = spawnList.Where(Data.IsBoss);
-
-                            if (bossList.Any()) {
-                                spawnList = [.. bossList];
-                            }
-                        }
-
-                        float averageRarity = spawnList.Sum(Rarity) / (float)spawnList.Count;
-
-                        weight = formData.WeightCustomMode switch {
-                            string x when x == GroupWeightMode.WeightSum =>
-                                spawnList.Sum(spawnData =>
-                                    Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))),
-                            string x when x == GroupWeightMode.WeightAverage =>
-                                Convert.ToInt64(spawnList.Sum(spawnData => Convert.ToInt64(
-                                    CustomWeight(Rarity(spawnData), false, WeightScale(spawnData))))
-                                    / (float)spawnList.Count),
-                            string x when x == GroupWeightMode.WeightMinimum =>
-                                spawnList.Min(spawnData =>
-                                    Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))),
-                            string x when x == GroupWeightMode.WeightMaximum =>
-                                spawnList.Max(spawnData =>
-                                    Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))),
-                            string x when x == GroupWeightMode.RarityMinimum =>
-                                spawnList.MinBy(Rarity) is SpawnData spawnData
-                                ? Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))
-                                : throw new Exception("Group Weight Mode: 'Rarity Minimum' failed."),
-                            string x when x == GroupWeightMode.RarityMaximum =>
-                                spawnList.MaxBy(Rarity) is SpawnData spawnData
-                                ? Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))
-                                : throw new Exception("Group Weight Mode: 'Rarity Maximum' failed."),
-                            string x when x == GroupWeightMode.RarityAverageRounded => Convert.ToInt64(CustomWeight(
-                                spawnList.Sum(Rarity) / (float)spawnList.Count, false,
-                                spawnList.Sum(WeightScale) / spawnList.Count)),
-                            string x when x == GroupWeightMode.RarityAverageBlend => Convert.ToInt64(CustomWeight(
-                                spawnList.Sum(Rarity) / (float)spawnList.Count, true,
-                                spawnList.Sum(WeightScale) / spawnList.Count)),
-                            string x when x == GroupWeightMode.RarityAverageBlend10To20 =>
-                                Convert.ToInt64(CustomWeight(averageRarity, averageRarity >= 10,
-                                spawnList.Sum(WeightScale) / spawnList.Count)),
-                            _ => throw new Exception($"Unsupported Group Weight Mode '{formData.WeightCustomMode}'"),
-                        };
-                    } else {
-                        weight = Convert.ToInt64(weight * spawnEntry.SpawnList.Sum(WeightScale)
-                            / spawnEntry.SpawnList.Count);
-                    }
-
-                    if (Data.PalData[spawnEntry.SpawnList[0].Name].Nocturnal
-                        && Data.PalData[spawnEntry.SpawnList[0].Name].IsPal && nightOnly) {
-                        spawnEntry.NightOnly = true;
-
-                        if ((!formData.WeightTypeCustom || !formData.WeightAdjustProbability) && !formData.VanillaPlus
-                            && (!BossesEverywhere(area) || area.IsBoss)) {
-                            weight = Convert.ToInt64(weight * _weightNightOnly);
-                        }
-                    }
-
-                    try {
-                        spawnEntry.Weight = Convert.ToInt32(weight);
-                    } catch (OverflowException) {
-                        spawnEntry.Weight = int.MaxValue;
-                    }
-
-                    spawnEntry.Weight = Math.Max(1, spawnEntry.Weight);
-                    weightSum += spawnEntry.Weight;
-
-                    if (!_equalizeAreaRarity) {
-                        GenerateLevels(spawnEntry, area, spawnData => LevelMultiplier(spawnData, area));
-                    }
-
-                    if (area.IsCage || area.IsEgg) {
-                        return;
-                    }
-
-                    if (formData.GroupRandom) {
-                        spawnEntry.SpawnList.Sort((x, y) => {
-                            if (Data.IsBoss(x) != Data.IsBoss(y)) {
-                                return (Data.IsBoss(y) ? 1 : 0) - (Data.IsBoss(x) ? 1 : 0);
-                            }
-
-                            if (Data.IsPal(x) != Data.IsPal(y)) {
-                                return (Data.IsPal(y) ? 1 : 0) - (Data.IsPal(x) ? 1 : 0);
-                            }
-
-                            return Rarity(y) - Rarity(x);
-                        });
-                    }
-
-                    for (int i = 0; i < spawnEntry.SpawnList.Count; ++i) {
-                        SpawnData spawnData = spawnEntry.SpawnList[i];
-
-                        if (!formData.GroupVanilla) {
-                            spawnData.MinCount = _baseCountMin;
-                            spawnData.MaxCount = _baseCountMax;
-                        }
-
-                        float countMultiplier = CountMultiplier(spawnData, area);
-                        int min = Data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
-                        int max = Data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
-                        int firstMin = Data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
-                        int firstMax = Data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
-
-                        if (formData.MinOneCountSolo && spawnEntry.SpawnList.Count == 1) {
-                            firstMin = Math.Max(1, firstMin);
-                        }
-
-                        if (i == 0) {
-                            spawnData.MinCount =
-                                Math.Clamp(Convert.ToInt32(spawnData.MinCount * countMultiplier), firstMin, firstMax);
-                            spawnData.MaxCount =
-                                Math.Clamp(Convert.ToInt32(spawnData.MaxCount * countMultiplier), firstMin, firstMax);
-                        } else {
-                            spawnData.MinCount =
-                                Math.Clamp(Convert.ToInt32(spawnData.MinCount * countMultiplier), min, max);
-                            spawnData.MaxCount =
-                                Math.Clamp(Convert.ToInt32(spawnData.MaxCount * countMultiplier), min, max);
-                        }
-                    }
                 }
             }
             // No Randomization
@@ -2176,6 +2034,208 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
     /// Returns <paramref name="name"/> without its <c>Quest_</c> or <c>Quest_X_</c> prefix.
     /// </summary>
     private string StripQuestPrefix(string name) => questNameRegex().Match(name).Groups["name"].Value;
+
+    /// <summary>
+    /// Adds a new entry with the species of <paramref name="value"/> to <paramref name="spawnEntries"/> through
+    /// <see cref="CreateEntry"/>. Its weight comes from <see cref="CustomEntryWeight"/> under the form's custom
+    /// weight option, else it is its start weight times the average <see cref="WeightScale"/> of its species.
+    /// <see cref="ApplyNightOnly"/> may mark the entry night-only and scale that weight. The entry keeps the weight,
+    /// or <see cref="int.MaxValue"/> when it does not fit an <see cref="int"/>, and at least 1, and the weight is
+    /// added to <paramref name="weightSum"/>. Generates the levels with <see cref="LevelMultiplier"/> unless the
+    /// run equalizes the rarity of areas. Outside a cage or an egg it ends with <see cref="SortAndCountSpawns"/>.
+    /// </summary>
+    private void AddEntry(SpawnEntry value, AreaData area, bool nightOnly, List<SpawnEntry> spawnEntries,
+        ref long weightSum) {
+        SpawnEntry spawnEntry = CreateEntry(value, area, spawnEntries);
+        long weight = spawnEntry.Weight;
+
+        if (formData.WeightTypeCustom) {
+            weight = CustomEntryWeight(spawnEntry);
+        } else {
+            weight = Convert.ToInt64(weight * spawnEntry.SpawnList.Sum(WeightScale)
+                / spawnEntry.SpawnList.Count);
+        }
+
+        ApplyNightOnly(spawnEntry, area, nightOnly, ref weight);
+
+        try {
+            spawnEntry.Weight = Convert.ToInt32(weight);
+        } catch (OverflowException) {
+            spawnEntry.Weight = int.MaxValue;
+        }
+
+        spawnEntry.Weight = Math.Max(1, spawnEntry.Weight);
+        weightSum += spawnEntry.Weight;
+
+        if (!_equalizeAreaRarity) {
+            GenerateLevels(spawnEntry, area, spawnData => LevelMultiplier(spawnData, area));
+        }
+
+        if (area.IsCage || area.IsEgg) {
+            return;
+        }
+
+        SortAndCountSpawns(spawnEntry, area);
+    }
+
+    /// <summary>
+    /// Returns a new entry with copies of the species of <paramref name="value"/> and their levels. Its weight is
+    /// drawn from the form's uniform weight range under the uniform weight option, else it is 10. In a cage or an
+    /// egg of <paramref name="area"/> each count is 1 and only the first species stays. Adds the entry to
+    /// <paramref name="spawnEntries"/>.
+    /// </summary>
+    private SpawnEntry CreateEntry(SpawnEntry value, AreaData area, List<SpawnEntry> spawnEntries) {
+        SpawnEntry spawnEntry = new()
+        {
+            Weight = formData.WeightTypeUniform
+                ? _random.Next(_weightUniformMin, _weightUniformMax + 1) : 10,
+            SpawnList = value.SpawnList.ConvertAll(spawnData =>
+                new SpawnData(spawnData.Name, area.IsCage || area.IsEgg ? 1 : spawnData.MinCount,
+                    area.IsCage || area.IsEgg ? 1 : spawnData.MaxCount)
+                {
+                    MinLevel = spawnData.MinLevel,
+                    MaxLevel = spawnData.MaxLevel
+                })
+        };
+
+        if ((area.IsCage || area.IsEgg) && spawnEntry.SpawnList.Count > 1) {
+            spawnEntry.SpawnList.RemoveRange(1, spawnEntry.SpawnList.Count - 1);
+        }
+
+        spawnEntries.Add(spawnEntry);
+        return spawnEntry;
+    }
+
+    /// <summary>
+    /// Returns the weight of <paramref name="spawnEntry"/> by the form's group weight mode, from the custom weights
+    /// of its species, or of its bosses alone under the form's prioritize boss option when it has any. The weight of
+    /// one species is <see cref="CustomWeight"/> of its <see cref="Rarity"/> times its <see cref="WeightScale"/>.
+    /// The modes take the sum, the average, the minimum or the maximum of these weights, the weight of the species
+    /// with the lowest or the highest rarity, or the weight of the average rarity and the average scale, rounded,
+    /// blended, or blended only from rarity 10 on. Throws for a mode it does not know, and when the lowest or the
+    /// highest rarity mode finds no species.
+    /// </summary>
+    private long CustomEntryWeight(SpawnEntry spawnEntry) {
+        var spawnList = spawnEntry.SpawnList;
+
+        if (formData.WeightPrioritizeBoss) {
+            var bossList = spawnList.Where(Data.IsBoss);
+
+            if (bossList.Any()) {
+                spawnList = [.. bossList];
+            }
+        }
+
+        float averageRarity = spawnList.Sum(Rarity) / (float)spawnList.Count;
+
+        long weight = formData.WeightCustomMode switch {
+            string x when x == GroupWeightMode.WeightSum =>
+                spawnList.Sum(spawnData =>
+                    Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))),
+            string x when x == GroupWeightMode.WeightAverage =>
+                Convert.ToInt64(spawnList.Sum(spawnData => Convert.ToInt64(
+                    CustomWeight(Rarity(spawnData), false, WeightScale(spawnData))))
+                    / (float)spawnList.Count),
+            string x when x == GroupWeightMode.WeightMinimum =>
+                spawnList.Min(spawnData =>
+                    Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))),
+            string x when x == GroupWeightMode.WeightMaximum =>
+                spawnList.Max(spawnData =>
+                    Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))),
+            string x when x == GroupWeightMode.RarityMinimum =>
+                spawnList.MinBy(Rarity) is SpawnData spawnData
+                ? Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))
+                : throw new Exception("Group Weight Mode: 'Rarity Minimum' failed."),
+            string x when x == GroupWeightMode.RarityMaximum =>
+                spawnList.MaxBy(Rarity) is SpawnData spawnData
+                ? Convert.ToInt64(CustomWeight(Rarity(spawnData), false, WeightScale(spawnData)))
+                : throw new Exception("Group Weight Mode: 'Rarity Maximum' failed."),
+            string x when x == GroupWeightMode.RarityAverageRounded => Convert.ToInt64(CustomWeight(
+                spawnList.Sum(Rarity) / (float)spawnList.Count, false,
+                spawnList.Sum(WeightScale) / spawnList.Count)),
+            string x when x == GroupWeightMode.RarityAverageBlend => Convert.ToInt64(CustomWeight(
+                spawnList.Sum(Rarity) / (float)spawnList.Count, true,
+                spawnList.Sum(WeightScale) / spawnList.Count)),
+            string x when x == GroupWeightMode.RarityAverageBlend10To20 =>
+                Convert.ToInt64(CustomWeight(averageRarity, averageRarity >= 10,
+                spawnList.Sum(WeightScale) / spawnList.Count)),
+            _ => throw new Exception($"Unsupported Group Weight Mode '{formData.WeightCustomMode}'"),
+        };
+        return weight;
+    }
+
+    /// <summary>
+    /// Marks <paramref name="spawnEntry"/> night-only when <paramref name="nightOnly"/> is set and its first species
+    /// is a nocturnal pal. A marked entry also has <paramref name="weight"/> multiplied by the form's night-only
+    /// weight, unless the form's custom weight and adjust probability options are both on, its vanilla plus option
+    /// is on, or <paramref name="area"/> gets bosses everywhere and is no boss area.
+    /// </summary>
+    private void ApplyNightOnly(SpawnEntry spawnEntry, AreaData area, bool nightOnly, ref long weight) {
+        if (Data.PalData[spawnEntry.SpawnList[0].Name].Nocturnal
+            && Data.PalData[spawnEntry.SpawnList[0].Name].IsPal && nightOnly) {
+            spawnEntry.NightOnly = true;
+
+            if ((!formData.WeightTypeCustom || !formData.WeightAdjustProbability) && !formData.VanillaPlus
+                && (!BossesEverywhere(area) || area.IsBoss)) {
+                weight = Convert.ToInt64(weight * _weightNightOnly);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Under the form's random group option, sorts the species of <paramref name="spawnEntry"/> with bosses first,
+    /// then pals, then by falling <see cref="Rarity"/>. Then sets the counts of each species: the form's base count
+    /// range unless the vanilla group option is on, times <see cref="CountMultiplier"/> for
+    /// <paramref name="area"/>, clamped to the form's range for the first species or for the others, each with its
+    /// own range for bosses. Under the form's minimum one count solo option, the first minimum of an entry with one
+    /// species is at least 1.
+    /// </summary>
+    private void SortAndCountSpawns(SpawnEntry spawnEntry, AreaData area) {
+        if (formData.GroupRandom) {
+            spawnEntry.SpawnList.Sort((x, y) => {
+                if (Data.IsBoss(x) != Data.IsBoss(y)) {
+                    return (Data.IsBoss(y) ? 1 : 0) - (Data.IsBoss(x) ? 1 : 0);
+                }
+
+                if (Data.IsPal(x) != Data.IsPal(y)) {
+                    return (Data.IsPal(y) ? 1 : 0) - (Data.IsPal(x) ? 1 : 0);
+                }
+
+                return Rarity(y) - Rarity(x);
+            });
+        }
+
+        for (int i = 0; i < spawnEntry.SpawnList.Count; ++i) {
+            SpawnData spawnData = spawnEntry.SpawnList[i];
+
+            if (!formData.GroupVanilla) {
+                spawnData.MinCount = _baseCountMin;
+                spawnData.MaxCount = _baseCountMax;
+            }
+
+            float countMultiplier = CountMultiplier(spawnData, area);
+            int min = Data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
+            int max = Data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
+            int firstMin = Data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
+            int firstMax = Data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
+
+            if (formData.MinOneCountSolo && spawnEntry.SpawnList.Count == 1) {
+                firstMin = Math.Max(1, firstMin);
+            }
+
+            if (i == 0) {
+                spawnData.MinCount =
+                    Math.Clamp(Convert.ToInt32(spawnData.MinCount * countMultiplier), firstMin, firstMax);
+                spawnData.MaxCount =
+                    Math.Clamp(Convert.ToInt32(spawnData.MaxCount * countMultiplier), firstMin, firstMax);
+            } else {
+                spawnData.MinCount =
+                    Math.Clamp(Convert.ToInt32(spawnData.MinCount * countMultiplier), min, max);
+                spawnData.MaxCount =
+                    Math.Clamp(Convert.ToInt32(spawnData.MaxCount * countMultiplier), min, max);
+            }
+        }
+    }
 
     /// <summary>
     /// Draws a random group for <paramref name="area"/>. The run calls it only with the form's random group option.
