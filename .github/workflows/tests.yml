@@ -84,6 +84,8 @@ jobs:
             run: bash .github/checks/csharp_rules.sh logic-ui
           - name: Single-letter names
             run: bash .github/checks/csharp_rules.sh single-letter-names
+          - name: One type per file
+            run: bash .github/checks/csharp_rules.sh one-type-per-file
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
     steps:

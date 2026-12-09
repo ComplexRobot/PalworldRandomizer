@@ -170,28 +170,10 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     };
     /// <inheritdoc/>
     public override string ToString() => Name;
-}
 
-/// <summary>
-/// The spawn type of the area.
-/// </summary>
-public enum AreaType {
-    /// <summary>Unknown type.</summary>
-    Undefined,
-    /// <summary>Pal spawner.</summary>
-    Pal,
-    /// <summary>Cage in an enemy camp.</summary>
-    Cage,
-    /// <summary>Overworld egg spawner.</summary>
-    Egg,
-    /// <summary>Overworld human boss spawn with solo human and optionally a pal.</summary>
-    HumanBossMono,
-    /// <summary>Overworld human boss spawn with 3 humans (boss + 2 adds).</summary>
-    HumanBossSquad,
-}
-
-/// <summary>An <see cref="ObservableCollection{T}"/> that exposes its backing list.</summary>
-public class ObservableList<T> : ObservableCollection<T> {
-    /// <summary>The backing list. Changes made through it raise no change notifications.</summary>
-    public List<T> List => (List<T>)Items;
+    /// <summary>An <see cref="ObservableCollection{T}"/> that exposes its backing list.</summary>
+    public class ObservableList<T> : ObservableCollection<T> {
+        /// <summary>The backing list. Changes made through it raise no change notifications.</summary>
+        public List<T> List => (List<T>)Items;
+    }
 }
