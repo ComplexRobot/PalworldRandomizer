@@ -987,238 +987,8 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
         (_palsAdded, _pals8UpAdded) = (0, 0);
         (_bossesAdded, _bosses8UpAdded) = (0, 0);
 
-        bool ShouldAdd8UpPal(List<SpawnEntry> original, int groupSize, bool isBoss) {
-            if (formData.Rarity8UpSolo || !formData.Rarity8UpSanity || groupSize == 1) {
-                return false;
-            }
-
-            int pals8UpCount = original.Count(x => Rarity8Up(x.SpawnList[0]));
-
-            return isBoss
-                ? (_bosses8UpAdded + 1) * original.Count <= (_bossesAdded + groupSize) * pals8UpCount
-                : (_pals8UpAdded + 1) * original.Count <= (_palsAdded + groupSize) * pals8UpCount;
-        }
-
-        bool NightOnly(AreaData area, bool condition = true) => (formData.NightOnly == condition && area.IsField)
-                || (formData.NightOnlyDungeons == condition && area.IsDungeon)
-                || (formData.NightOnlyDungeonBosses == condition && area.IsDungeonBoss)
-                || (formData.NightOnlyBosses == condition && area.IsFieldBoss);
-
-        bool BossesEverywhere(AreaData area) => (area.IsEgg ? formData.BossEggs
-            : (area.IsInDungeon ? formData.BossesEverywhereDungeons : formData.BossesEverywhere))
-            && (!formData.VanillaRestrict || area.IsEgg || area.IsCage || !area.IsOnlyHumans);
-
-        double BossesEverywhereChance(AreaData area) => area.IsEgg
-            ? _bossEggsChance
-            : (area.IsInDungeon ? _bossesEverywhereDungeonsChance : _bossesEverywhereChance);
-        int Rarity(SpawnData spawnData) {
-            if (!Data.PalData[spawnData.Name].IsPal) {
-                return Data.IsBoss(spawnData) ? _humanBossRarity : _humanRarity;
-            }
-
-            if (!Data.IsBoss(spawnData) || !spawnData.Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
-                int rarity = Data.PalData[spawnData.Name].Rarity;
-
-                if (Data.IsBoss(spawnData)) {
-                    int baseRarity = Data.PalData[spawnData.Name[(spawnData.Name.IndexOf('_') + 1)..]].Rarity;
-                    return Math.Max(baseRarity, rarity);
-                }
-
-                return rarity;
-            }
-
-            return Data.PalData.TryGetValue(spawnData.Name["BOSS_".Length..], out var data)
-                ? data.Rarity
-                : Data.PalData[spawnData.Name].Rarity;
-        }
-
-        int RarityEx(SpawnData spawnData, bool customHumanRarity = true) =>
-            !Data.PalData[spawnData.Name].IsPal && !customHumanRarity
-                ? Data.PalData[spawnData.Name].Rarity
-                : Rarity(spawnData);
-        bool Rarity8Up(SpawnData spawnData, int min = 8) => Rarity(spawnData) >= min
-            && !spawnData.Name.EndsWith("PlantSlime_Flower", StringComparison.OrdinalIgnoreCase);
-
-        float LevelMultiplierEx(SpawnData spawnData, bool isDungeon, bool isCage, bool isEgg) {
-            if (isEgg) {
-                return 1;
-            }
-
-            if (isCage) {
-                return _cageLevel;
-            }
-
-            if (spawnData.Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
-                return _predatorLevel;
-            }
-
-            if (isDungeon) {
-                return Data.IsBoss(spawnData) ? _dungeonBossLevel : _dungeonLevel;
-            }
-
-            return Data.IsBoss(spawnData) ? _fieldBossLevel : _fieldLevel;
-        }
-
-        float CountMultiplierEx(SpawnData spawnData, bool isDungeon, bool isCage) {
-            if (isCage) {
-                return 1;
-            }
-
-            if (spawnData.Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
-                return _predatorCount;
-            }
-
-            if (isDungeon) {
-                return Data.IsBoss(spawnData) ? _dungeonBossCount : _dungeonCount;
-            }
-
-            return Data.IsBoss(spawnData) ? _fieldBossCount : _fieldCount;
-        }
-
-        void GenerateLevels(SpawnEntry spawnEntry, AreaData area, Func<SpawnData, float> LevelMultiplier) {
-            int minLevel, maxLevel;
-
-            if (spawnEntry.NightOnly && area.MinLevelNight != 0) {
-                minLevel = area.MinLevelNight;
-                maxLevel = area.MaxLevelNight;
-            } else {
-                minLevel = area.MinLevel;
-                maxLevel = area.MaxLevel;
-            }
-
-            float range = maxLevel - minLevel;
-            float average = (maxLevel + minLevel) / 2.0f;
-
-            if (spawnEntry.SpawnList.Count > 1) {
-                float firstRange = spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel;
-                float firstAverage = (spawnEntry.SpawnList[0].MaxLevel + spawnEntry.SpawnList[0].MinLevel) / 2.0f;
-
-                for (int i = 1; i < spawnEntry.SpawnList.Count; ++i) {
-                    float currentRange = spawnEntry.SpawnList[i].MaxLevel - spawnEntry.SpawnList[i].MinLevel;
-                    float currentAverage = (spawnEntry.SpawnList[i].MaxLevel + spawnEntry.SpawnList[i].MinLevel) / 2.0f;
-                    float newRange = (firstRange == 0 ? currentRange : range * currentRange / firstRange);
-                    ApplyLevelRange(spawnEntry.SpawnList[i], LevelMultiplier(spawnEntry.SpawnList[i]),
-                        average * currentAverage / firstAverage, newRange, !area.IsCage && !area.IsEgg);
-                }
-            }
-
-            ApplyLevelRange(spawnEntry.SpawnList[0], LevelMultiplier(spawnEntry.SpawnList[0]), average, range,
-                !area.IsCage && !area.IsEgg);
-        }
-
-        void ApplyLevelRange(SpawnData spawnData, float multiplier, float average, float range,
-            bool rarityCheck = true) {
-            int forcedMinimum = 1;
-
-            if (formData.RarityLevelBoost && rarityCheck && Data.IsPal(spawnData)) {
-                int rarity = Rarity(spawnData);
-
-                if ((rarity == 6 || rarity == 7)
-                    && !spawnData.Name.EndsWith("NightFox", StringComparison.OrdinalIgnoreCase)) {
-                    forcedMinimum = _rarity67MinLevel;
-                } else if (rarity >= 8
-                    && !spawnData.Name.EndsWith("PlantSlime_Flower", StringComparison.OrdinalIgnoreCase)) {
-                    forcedMinimum = _rarity8UpMinLevel;
-                }
-            }
-
-            if (formData.LevelScaleMode == LevelScaleMode.Random) {
-                spawnData.MinLevel = Math.Max(_randomLevelMin, forcedMinimum);
-                spawnData.MaxLevel = Math.Clamp(_randomLevelMax, spawnData.MinLevel, _levelCap);
-            } else {
-                int minLevel = Math.Clamp(Convert.ToInt32(average - range / 2.0f), 1, _levelCap);
-                int maxLevel = Math.Clamp(Convert.ToInt32(average + range / 2.0f), minLevel, _levelCap);
-
-                if (formData.LevelScaleMode == LevelScaleMode.MaxLevel) {
-                    spawnData.MinLevel = Math.Max(minLevel, forcedMinimum);
-                    spawnData.MaxLevel =
-                        Math.Clamp(Convert.ToInt32(maxLevel * multiplier), spawnData.MinLevel, _levelCap);
-                } else if (formData.LevelScaleMode == LevelScaleMode.MinLevel) {
-                    spawnData.MaxLevel = Math.Max(maxLevel, forcedMinimum);
-                    spawnData.MinLevel =
-                        Math.Clamp(Convert.ToInt32(minLevel * multiplier), forcedMinimum, spawnData.MaxLevel);
-                } else if (formData.LevelScaleMode == LevelScaleMode.BothLevels) {
-                    spawnData.MinLevel = Math.Clamp(Convert.ToInt32(minLevel * multiplier), forcedMinimum, _levelCap);
-                    spawnData.MaxLevel =
-                        Math.Clamp(Convert.ToInt32(maxLevel * multiplier), spawnData.MinLevel, _levelCap);
-                } else {
-                    float newAverage = Math.Clamp(average * multiplier, 1, _levelCap);
-
-                    if (formData.LevelScaleMode == LevelScaleMode.Average) {
-                        spawnData.MinLevel = Math.Clamp(Convert.ToInt32(newAverage - range / 2.0f), 1, _levelCap);
-                        spawnData.MaxLevel =
-                            Math.Clamp(Convert.ToInt32(newAverage + range / 2.0f), spawnData.MinLevel, _levelCap);
-                    } else if (formData.LevelScaleMode == LevelScaleMode.LockExtreme) {
-                        if (newAverage > average) {
-                            spawnData.MinLevel = minLevel;
-                            ExtendToAverageMax(newAverage);
-                        } else {
-                            spawnData.MaxLevel = maxLevel;
-                            ExtendToAverageMin(newAverage);
-                        }
-                    } else if (formData.LevelScaleMode == LevelScaleMode.MaxRange) {
-                        if (newAverage < (_levelCap + 1) / 2.0f) {
-                            spawnData.MinLevel = 1;
-                            ExtendToAverageMax(newAverage);
-                        } else {
-                            spawnData.MaxLevel = _levelCap;
-                            ExtendToAverageMin(newAverage);
-                        }
-                    }
-
-                    if ((spawnData.MinLevel == 1 || spawnData.MaxLevel == _levelCap)
-                        && Math.Abs((spawnData.MinLevel + spawnData.MaxLevel) / 2.0f - newAverage) > 0.49f) {
-                        if (spawnData.MinLevel == 1) {
-                            ExtendToAverageMax(newAverage);
-                        } else if (spawnData.MaxLevel == _levelCap) {
-                            ExtendToAverageMin(newAverage);
-                        }
-                    }
-
-                    if (forcedMinimum != 1) {
-                        spawnData.MinLevel = Math.Max(spawnData.MinLevel, forcedMinimum);
-                        spawnData.MaxLevel = Math.Clamp(spawnData.MaxLevel, spawnData.MinLevel, _levelCap);
-                    }
-                }
-
-                void ExtendToAverageMin(float avg) => spawnData.MinLevel =
-                    Math.Clamp(Convert.ToInt32(2 * avg - spawnData.MaxLevel), 1, spawnData.MaxLevel);
-
-                void ExtendToAverageMax(float avg) => spawnData.MaxLevel =
-                    Math.Clamp(Convert.ToInt32(2 * avg - spawnData.MinLevel), spawnData.MinLevel, _levelCap);
-            }
-        }
-
         foreach (AreaData area in _subList) {
             bool nightOnly = NightOnly(area);
-            float LevelMultiplier(SpawnData spawnData)
-                => LevelMultiplierEx(spawnData, area.IsInDungeon, area.IsCage, area.IsEgg);
-
-            float CountMultiplier(SpawnData spawnData)
-                => CountMultiplierEx(spawnData, area.IsInDungeon, area.IsCage || area.IsEgg);
-
-            float CustomWeight(float rarity, bool lerp, float scale) {
-                if (lerp) {
-                    if (rarity < 10) {
-                        return float.Lerp(formData.WeightCustom[(int)rarity], formData.WeightCustom[(int)rarity + 1],
-                            Math.Max(0, rarity - float.Truncate(rarity))) * scale;
-                    } else {
-                        return float.Lerp(formData.WeightCustom[10], formData.WeightCustom[20],
-                            (Math.Min(rarity, 20) - 10) / 10) * scale;
-                    }
-                } else {
-                    if (rarity < 10) {
-                        return formData.WeightCustom[Convert.ToInt32(rarity)] * scale;
-                    } else {
-                        return formData.WeightCustom[Convert.ToInt32((Math.Min(rarity, 20) - 10) / 10) * 10 + 10]
-                            * scale;
-                    }
-                }
-            }
-
-            float WeightScale(SpawnData spawnData) => Data.IsPal(spawnData)
-                ? 1
-                : (Data.PalData[spawnData.Name].AIResponse == "Kill_All" ? _humanWeightAggro : _humanWeight);
 
             // NOT No Randomization
             if (!formData.MethodNone) {
@@ -1234,8 +1004,6 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                     && (!area.IsEgg || area.Filename != Data.FirstEgg)) {
                     continue;
                 }
-
-                string StripQuestPrefix(string name) => questNameRegex().Match(name).Groups["name"].Value;
 
                 HashSet<string> vanillaNames = [.. spawnEntriesOriginal.FindAll(x => x.Weight != 0)
                     .ConvertAll(x => x.SpawnList.ConvertAll(y => StripQuestPrefix(y.Name)))
@@ -1525,7 +1293,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                     weightSum += spawnEntry.Weight;
 
                     if (!_equalizeAreaRarity) {
-                        GenerateLevels(spawnEntry, area, LevelMultiplier);
+                        GenerateLevels(spawnEntry, area, spawnData => LevelMultiplier(spawnData, area));
                     }
 
                     if (area.IsCage || area.IsEgg) {
@@ -1554,7 +1322,7 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
                             spawnData.MaxCount = _baseCountMax;
                         }
 
-                        float countMultiplier = CountMultiplier(spawnData);
+                        float countMultiplier = CountMultiplier(spawnData, area);
                         int min = Data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
                         int max = Data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
                         int firstMin = Data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
@@ -2700,6 +2468,347 @@ public sealed partial class Randomize(FormData formData, bool outputLog, bool au
 
         return _areaList;
     }
+
+    /// <summary>
+    /// Returns true when the form's rarity 8 or more check is on, its rarity 8 or more solo option is off,
+    /// <paramref name="groupSize"/> is not 1, and the count of rarity 8 or more species added so far, plus one, times
+    /// the count of <paramref name="original"/> is at most the count of other species added so far, plus the group
+    /// size, times the count of entries of <paramref name="original"/> whose first species passes
+    /// <see cref="Rarity8Up"/>. Uses the boss counters when <paramref name="isBoss"/> is set.
+    /// </summary>
+    private bool ShouldAdd8UpPal(List<SpawnEntry> original, int groupSize, bool isBoss) {
+        if (formData.Rarity8UpSolo || !formData.Rarity8UpSanity || groupSize == 1) {
+            return false;
+        }
+
+        int pals8UpCount = original.Count(x => Rarity8Up(x.SpawnList[0]));
+
+        return isBoss
+            ? (_bosses8UpAdded + 1) * original.Count <= (_bossesAdded + groupSize) * pals8UpCount
+            : (_pals8UpAdded + 1) * original.Count <= (_palsAdded + groupSize) * pals8UpCount;
+    }
+
+    /// <summary>
+    /// Returns whether the form's night-only option for the kind of <paramref name="area"/> (field, dungeon,
+    /// dungeon boss or field boss) equals <paramref name="condition"/>.
+    /// </summary>
+    private bool NightOnly(AreaData area, bool condition = true) => (formData.NightOnly == condition && area.IsField)
+            || (formData.NightOnlyDungeons == condition && area.IsDungeon)
+            || (formData.NightOnlyDungeonBosses == condition && area.IsDungeonBoss)
+            || (formData.NightOnlyBosses == condition && area.IsFieldBoss);
+
+    /// <summary>
+    /// Returns whether the form puts bosses in <paramref name="area"/>: its boss egg option for an egg, its dungeon
+    /// option for an area in a dungeon, else its field option. With the vanilla restriction on, only for an egg, a
+    /// cage or an area that does not hold only humans.
+    /// </summary>
+    private bool BossesEverywhere(AreaData area) => (area.IsEgg ? formData.BossEggs
+        : (area.IsInDungeon ? formData.BossesEverywhereDungeons : formData.BossesEverywhere))
+        && (!formData.VanillaRestrict || area.IsEgg || area.IsCage || !area.IsOnlyHumans);
+
+    /// <summary>
+    /// Returns the form's chance of bosses everywhere for an egg, an area in a dungeon or another area.
+    /// </summary>
+    private double BossesEverywhereChance(AreaData area) => area.IsEgg
+        ? _bossEggsChance
+        : (area.IsInDungeon ? _bossesEverywhereDungeonsChance : _bossesEverywhereChance);
+
+    /// <summary>
+    /// Returns the rarity of <paramref name="spawnData"/>: the form's human or human boss rarity for a human. For a
+    /// boss whose name does not start with <c>BOSS_</c>, the higher of its own rarity and that of the name after the
+    /// first <c>_</c>. For a name with <c>BOSS_</c>, the rarity of the name without it if that is known, else its own.
+    /// Any other species has its own rarity.
+    /// </summary>
+    private int Rarity(SpawnData spawnData) {
+        if (!Data.PalData[spawnData.Name].IsPal) {
+            return Data.IsBoss(spawnData) ? _humanBossRarity : _humanRarity;
+        }
+
+        if (!Data.IsBoss(spawnData) || !spawnData.Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
+            int rarity = Data.PalData[spawnData.Name].Rarity;
+
+            if (Data.IsBoss(spawnData)) {
+                int baseRarity = Data.PalData[spawnData.Name[(spawnData.Name.IndexOf('_') + 1)..]].Rarity;
+                return Math.Max(baseRarity, rarity);
+            }
+
+            return rarity;
+        }
+
+        return Data.PalData.TryGetValue(spawnData.Name["BOSS_".Length..], out var data)
+            ? data.Rarity
+            : Data.PalData[spawnData.Name].Rarity;
+    }
+
+    /// <summary>
+    /// Returns <see cref="Rarity"/> of <paramref name="spawnData"/>, except for a human when
+    /// <paramref name="customHumanRarity"/> is not set: then the rarity from the game data.
+    /// </summary>
+    private int RarityEx(SpawnData spawnData, bool customHumanRarity = true) =>
+        !Data.PalData[spawnData.Name].IsPal && !customHumanRarity
+            ? Data.PalData[spawnData.Name].Rarity
+            : Rarity(spawnData);
+
+    /// <summary>
+    /// Returns whether <see cref="Rarity"/> of <paramref name="spawnData"/> is at least <paramref name="min"/>.
+    /// A name that ends in <c>PlantSlime_Flower</c> never is.
+    /// </summary>
+    private bool Rarity8Up(SpawnData spawnData, int min = 8) => Rarity(spawnData) >= min
+        && !spawnData.Name.EndsWith("PlantSlime_Flower", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Returns the form's level multiplier for <paramref name="spawnData"/>: 1 in an egg, the cage level in a cage,
+    /// the predator level for a <c>PREDATOR_</c> name, else the dungeon or field level of a boss or of another
+    /// species.
+    /// </summary>
+    private float LevelMultiplierEx(SpawnData spawnData, bool isDungeon, bool isCage, bool isEgg) {
+        if (isEgg) {
+            return 1;
+        }
+
+        if (isCage) {
+            return _cageLevel;
+        }
+
+        if (spawnData.Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
+            return _predatorLevel;
+        }
+
+        if (isDungeon) {
+            return Data.IsBoss(spawnData) ? _dungeonBossLevel : _dungeonLevel;
+        }
+
+        return Data.IsBoss(spawnData) ? _fieldBossLevel : _fieldLevel;
+    }
+
+    /// <summary>
+    /// Returns the form's count multiplier for <paramref name="spawnData"/>: 1 in a cage, the predator count for a
+    /// <c>PREDATOR_</c> name, else the dungeon or field count of a boss or of another species.
+    /// </summary>
+    private float CountMultiplierEx(SpawnData spawnData, bool isDungeon, bool isCage) {
+        if (isCage) {
+            return 1;
+        }
+
+        if (spawnData.Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
+            return _predatorCount;
+        }
+
+        if (isDungeon) {
+            return Data.IsBoss(spawnData) ? _dungeonBossCount : _dungeonCount;
+        }
+
+        return Data.IsBoss(spawnData) ? _fieldBossCount : _fieldCount;
+    }
+
+    /// <summary>
+    /// Sets the levels of each species of <paramref name="spawnEntry"/> from the level range of
+    /// <paramref name="area"/>, its night range when the entry is night-only and the area has one. The first species
+    /// gets that range. Each other species gets it scaled by the ratio of its own range and average to those of the
+    /// first, or keeps its own range when the first has none. <paramref name="LevelMultiplier"/> gives each
+    /// species' multiplier, and the rarity boost applies outside cages and eggs.
+    /// </summary>
+    private void GenerateLevels(SpawnEntry spawnEntry, AreaData area, Func<SpawnData, float> LevelMultiplier) {
+        int minLevel, maxLevel;
+
+        if (spawnEntry.NightOnly && area.MinLevelNight != 0) {
+            minLevel = area.MinLevelNight;
+            maxLevel = area.MaxLevelNight;
+        } else {
+            minLevel = area.MinLevel;
+            maxLevel = area.MaxLevel;
+        }
+
+        float range = maxLevel - minLevel;
+        float average = (maxLevel + minLevel) / 2.0f;
+
+        if (spawnEntry.SpawnList.Count > 1) {
+            float firstRange = spawnEntry.SpawnList[0].MaxLevel - spawnEntry.SpawnList[0].MinLevel;
+            float firstAverage = (spawnEntry.SpawnList[0].MaxLevel + spawnEntry.SpawnList[0].MinLevel) / 2.0f;
+
+            for (int i = 1; i < spawnEntry.SpawnList.Count; ++i) {
+                float currentRange = spawnEntry.SpawnList[i].MaxLevel - spawnEntry.SpawnList[i].MinLevel;
+                float currentAverage = (spawnEntry.SpawnList[i].MaxLevel + spawnEntry.SpawnList[i].MinLevel) / 2.0f;
+                float newRange = (firstRange == 0 ? currentRange : range * currentRange / firstRange);
+                ApplyLevelRange(spawnEntry.SpawnList[i], LevelMultiplier(spawnEntry.SpawnList[i]),
+                    average * currentAverage / firstAverage, newRange, !area.IsCage && !area.IsEgg);
+            }
+        }
+
+        ApplyLevelRange(spawnEntry.SpawnList[0], LevelMultiplier(spawnEntry.SpawnList[0]), average, range,
+            !area.IsCage && !area.IsEgg);
+    }
+
+    /// <summary>
+    /// Sets the levels of <paramref name="spawnData"/> from <paramref name="average"/>,
+    /// <paramref name="range"/> and <paramref name="multiplier"/> with the form's level scale mode, or to the form's
+    /// random level range in the random mode. With <paramref name="rarityCheck"/> and the form's rarity level boost
+    /// set, a pal of rarity 6 or 7 (not <c>NightFox</c>) gets at least the rarity 6 and 7 minimum level, and one of
+    /// rarity 8 or more (not <c>PlantSlime_Flower</c>) the rarity 8 and up minimum level.
+    /// </summary>
+    private void ApplyLevelRange(SpawnData spawnData, float multiplier, float average, float range,
+        bool rarityCheck = true) {
+        int forcedMinimum = 1;
+
+        if (formData.RarityLevelBoost && rarityCheck && Data.IsPal(spawnData)) {
+            int rarity = Rarity(spawnData);
+
+            if ((rarity == 6 || rarity == 7)
+                && !spawnData.Name.EndsWith("NightFox", StringComparison.OrdinalIgnoreCase)) {
+                forcedMinimum = _rarity67MinLevel;
+            } else if (rarity >= 8
+                && !spawnData.Name.EndsWith("PlantSlime_Flower", StringComparison.OrdinalIgnoreCase)) {
+                forcedMinimum = _rarity8UpMinLevel;
+            }
+        }
+
+        if (formData.LevelScaleMode == LevelScaleMode.Random) {
+            spawnData.MinLevel = Math.Max(_randomLevelMin, forcedMinimum);
+            spawnData.MaxLevel = Math.Clamp(_randomLevelMax, spawnData.MinLevel, _levelCap);
+        } else {
+            ScaleLevelRange(spawnData, multiplier, average, range, forcedMinimum);
+        }
+    }
+
+    /// <summary>
+    /// Sets the levels of <paramref name="spawnData"/> for every level scale mode but the random one. The range
+    /// <paramref name="range"/> around <paramref name="average"/>, within 1 and the level cap, gets
+    /// <paramref name="multiplier"/> on its maximum, its minimum or both, or is moved to a new average. The minimum
+    /// level is at least <paramref name="forcedMinimum"/>.
+    /// </summary>
+    private void ScaleLevelRange(SpawnData spawnData, float multiplier, float average, float range, int forcedMinimum) {
+        int minLevel = Math.Clamp(Convert.ToInt32(average - range / 2.0f), 1, _levelCap);
+        int maxLevel = Math.Clamp(Convert.ToInt32(average + range / 2.0f), minLevel, _levelCap);
+
+        if (formData.LevelScaleMode == LevelScaleMode.MaxLevel) {
+            spawnData.MinLevel = Math.Max(minLevel, forcedMinimum);
+            spawnData.MaxLevel =
+                Math.Clamp(Convert.ToInt32(maxLevel * multiplier), spawnData.MinLevel, _levelCap);
+        } else if (formData.LevelScaleMode == LevelScaleMode.MinLevel) {
+            spawnData.MaxLevel = Math.Max(maxLevel, forcedMinimum);
+            spawnData.MinLevel =
+                Math.Clamp(Convert.ToInt32(minLevel * multiplier), forcedMinimum, spawnData.MaxLevel);
+        } else if (formData.LevelScaleMode == LevelScaleMode.BothLevels) {
+            spawnData.MinLevel = Math.Clamp(Convert.ToInt32(minLevel * multiplier), forcedMinimum, _levelCap);
+            spawnData.MaxLevel =
+                Math.Clamp(Convert.ToInt32(maxLevel * multiplier), spawnData.MinLevel, _levelCap);
+        } else {
+            ScaleLevelsToAverage(spawnData, multiplier, average, range, forcedMinimum, minLevel, maxLevel);
+        }
+    }
+
+    /// <summary>
+    /// Sets the levels of <paramref name="spawnData"/> around <paramref name="average"/> times
+    /// <paramref name="multiplier"/> for the level scale modes Average, LockExtreme and MaxRange. When a level is 1
+    /// or the level cap and the average of the two levels is more than 0.49 away from the new average, moves the
+    /// other level so that the two average the new average. A <paramref name="forcedMinimum"/> other than 1 raises
+    /// the minimum level to it.
+    /// </summary>
+    private void ScaleLevelsToAverage(SpawnData spawnData, float multiplier, float average, float range,
+        int forcedMinimum, int minLevel, int maxLevel) {
+        float newAverage = Math.Clamp(average * multiplier, 1, _levelCap);
+
+        if (formData.LevelScaleMode == LevelScaleMode.Average) {
+            spawnData.MinLevel = Math.Clamp(Convert.ToInt32(newAverage - range / 2.0f), 1, _levelCap);
+            spawnData.MaxLevel =
+                Math.Clamp(Convert.ToInt32(newAverage + range / 2.0f), spawnData.MinLevel, _levelCap);
+        } else if (formData.LevelScaleMode == LevelScaleMode.LockExtreme) {
+            if (newAverage > average) {
+                spawnData.MinLevel = minLevel;
+                ExtendToAverageMax(newAverage, spawnData);
+            } else {
+                spawnData.MaxLevel = maxLevel;
+                ExtendToAverageMin(newAverage, spawnData);
+            }
+        } else if (formData.LevelScaleMode == LevelScaleMode.MaxRange) {
+            if (newAverage < (_levelCap + 1) / 2.0f) {
+                spawnData.MinLevel = 1;
+                ExtendToAverageMax(newAverage, spawnData);
+            } else {
+                spawnData.MaxLevel = _levelCap;
+                ExtendToAverageMin(newAverage, spawnData);
+            }
+        }
+
+        if ((spawnData.MinLevel == 1 || spawnData.MaxLevel == _levelCap)
+            && Math.Abs((spawnData.MinLevel + spawnData.MaxLevel) / 2.0f - newAverage) > 0.49f) {
+            if (spawnData.MinLevel == 1) {
+                ExtendToAverageMax(newAverage, spawnData);
+            } else if (spawnData.MaxLevel == _levelCap) {
+                ExtendToAverageMin(newAverage, spawnData);
+            }
+        }
+
+        if (forcedMinimum != 1) {
+            spawnData.MinLevel = Math.Max(spawnData.MinLevel, forcedMinimum);
+            spawnData.MaxLevel = Math.Clamp(spawnData.MaxLevel, spawnData.MinLevel, _levelCap);
+        }
+    }
+
+    /// <summary>
+    /// Sets the minimum level of <paramref name="spawnData"/> so that its two levels average
+    /// <paramref name="avg"/>, within 1 and its maximum level.
+    /// </summary>
+    private void ExtendToAverageMin(float avg, SpawnData spawnData) => spawnData.MinLevel =
+        Math.Clamp(Convert.ToInt32(2 * avg - spawnData.MaxLevel), 1, spawnData.MaxLevel);
+
+    /// <summary>
+    /// Sets the maximum level of <paramref name="spawnData"/> so that its two levels average
+    /// <paramref name="avg"/>, within its minimum level and the level cap.
+    /// </summary>
+    private void ExtendToAverageMax(float avg, SpawnData spawnData) => spawnData.MaxLevel =
+        Math.Clamp(Convert.ToInt32(2 * avg - spawnData.MinLevel), spawnData.MinLevel, _levelCap);
+
+    /// <summary>
+    /// Returns <see cref="LevelMultiplierEx"/> of <paramref name="spawnData"/> for the kind of
+    /// <paramref name="area"/>.
+    /// </summary>
+    private float LevelMultiplier(SpawnData spawnData, AreaData area)
+        => LevelMultiplierEx(spawnData, area.IsInDungeon, area.IsCage, area.IsEgg);
+
+    /// <summary>
+    /// Returns <see cref="CountMultiplierEx"/> of <paramref name="spawnData"/> for the kind of
+    /// <paramref name="area"/>, an egg counted as a cage.
+    /// </summary>
+    private float CountMultiplier(SpawnData spawnData, AreaData area)
+        => CountMultiplierEx(spawnData, area.IsInDungeon, area.IsCage || area.IsEgg);
+
+    /// <summary>
+    /// Returns the form's custom weight for <paramref name="rarity"/> times <paramref name="scale"/>. With
+    /// <paramref name="lerp"/>, blends the weights of the two whole rarities around it below 10, and the weights of
+    /// 10 and 20 from 10 on. Without it, takes the weight of the rounded rarity below 10, and of 10 or 20 from 10 on.
+    /// </summary>
+    private float CustomWeight(float rarity, bool lerp, float scale) {
+        if (lerp) {
+            if (rarity < 10) {
+                return float.Lerp(formData.WeightCustom[(int)rarity], formData.WeightCustom[(int)rarity + 1],
+                    Math.Max(0, rarity - float.Truncate(rarity))) * scale;
+            } else {
+                return float.Lerp(formData.WeightCustom[10], formData.WeightCustom[20],
+                    (Math.Min(rarity, 20) - 10) / 10) * scale;
+            }
+        } else {
+            if (rarity < 10) {
+                return formData.WeightCustom[Convert.ToInt32(rarity)] * scale;
+            } else {
+                return formData.WeightCustom[Convert.ToInt32((Math.Min(rarity, 20) - 10) / 10) * 10 + 10]
+                    * scale;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns 1 for a pal, else the form's human weight, or its weight for aggressive humans when the species' AI
+    /// response is <c>Kill_All</c>.
+    /// </summary>
+    private float WeightScale(SpawnData spawnData) => Data.IsPal(spawnData)
+        ? 1
+        : (Data.PalData[spawnData.Name].AIResponse == "Kill_All" ? _humanWeightAggro : _humanWeight);
+
+    /// <summary>
+    /// Returns <paramref name="name"/> without its <c>Quest_</c> or <c>Quest_X_</c> prefix.
+    /// </summary>
+    private string StripQuestPrefix(string name) => questNameRegex().Match(name).Groups["name"].Value;
 
     /// <summary>
     /// Runs a full generation: <see cref="GenerateSpawnLists"/>, then <see cref="RandomizeAndSaveAssets"/>.
