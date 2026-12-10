@@ -17,6 +17,7 @@
         <PackageReference Include="ZstdSharp.Port" />
         <AvaloniaResource Include="Resources\icon.ico" />
         <EmbeddedResource Include="Metadata\Locales\*.yml" />
+        <EmbeddedResource Include="Metadata\Settings.yaml" />
         <Using Remove="System.IO" />
     </ItemGroup>
 

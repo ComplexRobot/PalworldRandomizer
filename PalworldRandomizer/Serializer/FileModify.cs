@@ -140,10 +140,10 @@ public static partial class FileModify {
     /// </summary>
     /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">List of areas to create a PalSchema from.</param>
-    /// <param name="formData">The randomizer settings the PalSchema files take their options from.</param>
+    /// <param name="settings">The randomizer settings the PalSchema files take their options from.</param>
     /// <param name="filename">Path of the ZIP archive.</param>
-    public static void SavePalSchema(Data data, List<AreaData> areaList, FormData formData, string filename) {
-        List<PalSchemaJson> schemaList = GeneratePalSchema(data, areaList, formData);
+    public static void SavePalSchema(Data data, List<AreaData> areaList, SettingValues settings, string filename) {
+        List<PalSchemaJson> schemaList = GeneratePalSchema(data, areaList, settings);
 
         using FileStream fileStream = File.Create(filename);
         using ZipArchive zipArchive = new(fileStream, ZipArchiveMode.Create);
@@ -160,13 +160,13 @@ public static partial class FileModify {
     /// </summary>
     /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">List of areas to create a PalSchema from.</param>
-    /// <param name="formData">The randomizer settings the PalSchema files take their options from.</param>
-    public static List<PalSchemaJson> GeneratePalSchema(Data data, List<AreaData> areaList, FormData formData) {
+    /// <param name="settings">The randomizer settings the PalSchema files take their options from.</param>
+    public static List<PalSchemaJson> GeneratePalSchema(Data data, List<AreaData> areaList, SettingValues settings) {
         Dictionary<string, GameStruct> palSpawnSchema = [];
         Dictionary<string, GameStruct> humanBossSchema = [];
         Dictionary<string, GameStruct> eggSchema = [];
 
-        float eggRespawnTime = formData.EggRespawnTime();
+        float eggRespawnTime = settings.EggRespawnTime();
 
         foreach (var area in areaList.Where(x => !x.IsCage)) {
             if (area.IsEgg) {
@@ -204,7 +204,7 @@ public static partial class FileModify {
         }
 
         AddCageSchemas(data, areaList, schemas);
-        AddDamageCapSchemas(data, areaList, formData, schemas);
+        AddDamageCapSchemas(data, areaList, settings, schemas);
 
         return schemas;
     }
@@ -372,16 +372,16 @@ public static partial class FileModify {
 
     /// <summary>
     /// Adds to <paramref name="schemas"/> a raw/DamageMultiplierCaps.json file that caps the enemy damage rate of each
-    /// character in <paramref name="areaList"/> whose rate is above the cap of its kind in <paramref name="formData"/>:
+    /// character in <paramref name="areaList"/> whose rate is above the cap of its kind in <paramref name="settings"/>:
     /// human, human boss, predator or raid. Adds no file when no character is above its cap.
     /// </summary>
-    private static void AddDamageCapSchemas(Data data, List<AreaData> areaList, FormData formData,
+    private static void AddDamageCapSchemas(Data data, List<AreaData> areaList, SettingValues settings,
         List<PalSchemaJson> schemas) {
         // Damage Multiplier Caps
-        decimal humanDamageCap = Math.Max(0, formData.HumanDamageCap);
-        decimal humanBossDamageCap = Math.Max(0, formData.HumanBossDamageCap);
-        decimal predatorDamageCap = Math.Max(0, formData.PredatorDamageCap);
-        decimal raidDamageCap = Math.Max(0, formData.RaidDamageCap);
+        decimal humanDamageCap = Math.Max(0, settings.Decimal(SettingNames.HumanDamageCap));
+        decimal humanBossDamageCap = Math.Max(0, settings.Decimal(SettingNames.HumanBossDamageCap));
+        decimal predatorDamageCap = Math.Max(0, settings.Decimal(SettingNames.PredatorDamageCap));
+        decimal raidDamageCap = Math.Max(0, settings.Decimal(SettingNames.RaidDamageCap));
 
         Dictionary<string, decimal> humanDamageCaps = [];
         Dictionary<string, decimal> palDamageCaps = [];

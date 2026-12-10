@@ -1,0 +1,933 @@
+# The settings of the Pal spawn randomizer, one entry per setting. The randomizer reads a value by its name.
+-   name: RandomSeed
+    label: "Random Seed:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 999999999
+    category: "Randomize"
+-   name: RandomSeedLocked
+    label: "Lock Seed"
+    description: ""
+    type: bool
+    default: false
+    category: "Randomize"
+-   name: RandomizeField
+    label: "Overworld Pals"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeDungeons
+    label: "Dungeon Pals"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeDungeonBosses
+    label: "Dungeon Bosses"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeFieldBosses
+    label: "Overworld Bosses"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeCages
+    label: "Cages"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeEggs
+    label: "Overworld Eggs"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeAllArea
+    label: "Global Spawns"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeSingleSpawns
+    label: "Solo Spawns"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeHumanBosses
+    label: "Human Bosses"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeHumanBossesPals
+    label: "Human Boss Pals"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: EqualizeAreaRarity
+    label: "Equalize Global Rarity"
+    description: ""
+    type: bool
+    default: true
+    category: "Probability"
+-   name: MethodFull
+    label: "All Species Everywhere"
+    description: ""
+    type: bool
+    default: true
+    group: randomizationMethod
+    category: "Area Group Type"
+-   name: MethodCustomSize
+    label: "Custom Groups Count (Per Area):"
+    description: ""
+    type: bool
+    default: false
+    group: randomizationMethod
+    category: "Area Group Type"
+-   name: SpawnListSize
+    label: "Custom Groups Count (Per Area):"
+    description: ""
+    type: int
+    default: 50
+    min: 1
+    max: 999
+    category: "Area Group Type"
+-   name: MethodLocalSwap
+    label: "Match Vanilla Groups Count (Per Area)"
+    description: ""
+    type: bool
+    default: false
+    group: randomizationMethod
+    category: "Area Group Type"
+-   name: MethodGlobalSwap
+    label: "Global Species Swap"
+    description: ""
+    type: bool
+    default: false
+    group: randomizationMethod
+    category: "Area Group Type"
+-   name: MethodNone
+    label: "No Randomization"
+    description: ""
+    type: bool
+    default: false
+    group: randomizationMethod
+    category: "Area Group Type"
+-   name: VanillaPlus
+    label: "Add To Vanilla With Probability:"
+    description: ""
+    type: bool
+    default: false
+    category: "Area Group Type"
+-   name: VanillaPlusChance
+    label: "Add To Vanilla With Probability:"
+    description: ""
+    type: int
+    default: 50
+    min: 1
+    max: 99
+    category: "Area Group Type"
+-   name: VanillaMerge
+    label: "Merge Vanilla"
+    description: ""
+    type: bool
+    default: false
+    category: "Area Group Type"
+-   name: VanillaPlusFilter
+    label: "Filter Vanilla Before Adding"
+    description: ""
+    type: bool
+    default: true
+    category: "Area Group Type"
+-   name: VanillaMergeFilter
+    label: "Filter Vanilla Before Merging"
+    description: ""
+    type: bool
+    default: true
+    category: "Area Group Type"
+-   name: GroupVanilla
+    label: "Vanilla-Based"
+    description: ""
+    type: bool
+    default: false
+    group: groupType
+    category: "Spawn Group Settings"
+-   name: GroupRandom
+    label: "Randomized"
+    description: ""
+    type: bool
+    default: true
+    group: groupType
+    category: "Spawn Group Settings"
+-   name: FieldBossExtended
+    label: "Multiple Overworld Boss Spawns"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: GroupMin
+    label: "Randomized Group Size:"
+    description: ""
+    type: int
+    default: 1
+    min: 1
+    max: 99
+    category: "Spawn Group Settings"
+-   name: GroupMax
+    label: "Randomized Group Size:"
+    description: ""
+    type: int
+    default: 3
+    min: 1
+    max: 99
+    category: "Spawn Group Settings"
+-   name: GroupMinBoss
+    label: "Bosses:"
+    description: ""
+    type: int
+    default: 3
+    min: 1
+    max: 99
+    category: "Spawn Group Settings"
+-   name: GroupMaxBoss
+    label: "Bosses:"
+    description: ""
+    type: int
+    default: 3
+    min: 1
+    max: 99
+    category: "Spawn Group Settings"
+-   name: MultiBoss
+    label: "Boss Groups Are All Bosses"
+    description: ""
+    type: bool
+    default: false
+    category: "Spawn Group Settings"
+-   name: VanillaRestrict
+    label: "Restrict To Vanilla"
+    description: ""
+    type: bool
+    default: false
+    category: "Spawn Group Settings"
+-   name: HumanBossMin
+    label: "Total:"
+    description: ""
+    type: int
+    default: 3
+    min: 1
+    max: 3
+    category: "Spawn Group Settings"
+-   name: HumanBossMax
+    label: "Total:"
+    description: ""
+    type: int
+    default: 3
+    min: 1
+    max: 3
+    category: "Spawn Group Settings"
+-   name: HumanBossBossMin
+    label: "Bosses:"
+    description: ""
+    type: int
+    default: 1
+    min: 1
+    max: 99
+    category: "Spawn Group Settings"
+-   name: HumanBossBossMax
+    label: "Bosses:"
+    description: ""
+    type: int
+    default: 1
+    min: 1
+    max: 99
+    category: "Spawn Group Settings"
+-   name: HumanBossPalMin
+    label: "Pal Total:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 3
+    category: "Spawn Group Settings"
+-   name: HumanBossPalMax
+    label: "Pal Total:"
+    description: ""
+    type: int
+    default: 3
+    min: 0
+    max: 3
+    category: "Spawn Group Settings"
+-   name: HumanBossPalBossMin
+    label: "Pal Bosses:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 99
+    category: "Spawn Group Settings"
+-   name: HumanBossPalBossMax
+    label: "Pal Bosses:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 99
+    category: "Spawn Group Settings"
+-   name: RarityLevelBoost
+    label: "Minimum Level For Rare Pals:"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: Rarity67MinLevel
+    label: "6-7:"
+    description: ""
+    type: int
+    default: 18
+    min: 1
+    max: 999
+    category: "Spawn Group Settings"
+-   name: Rarity8UpMinLevel
+    label: "8+:"
+    description: ""
+    type: int
+    default: 30
+    min: 1
+    max: 999
+    category: "Spawn Group Settings"
+-   name: Rarity9UpBossOnly
+    label: "Rare (9+) Pals Are Boss-Only"
+    description: ""
+    type: bool
+    default: false
+    category: "Spawn Group Settings"
+-   name: Rarity8UpSolo
+    label: "Rare (8+) Pals Always Solo"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: Rarity8UpSanity
+    label: "Rare (8+) Pals Sanity"
+    description: ""
+    type: bool
+    default: false
+    category: "Spawn Group Settings"
+-   name: MixHumanAndPal
+    label: "Allow Mixed Pal/Human Groups"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: SeparateAggroHumans
+    label: "Non-Aggro Human Sanity"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: BossesEverywhere
+    label: "Bosses Everywhere:"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: BossesEverywhereChance
+    label: "Bosses Everywhere:"
+    description: ""
+    type: int
+    default: 5
+    min: 1
+    max: 100
+    category: "Spawn Group Settings"
+-   name: BossesEverywhereDungeons
+    label: "Bosses Everywhere (Dungeons):"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: BossesEverywhereDungeonsChance
+    label: "Bosses Everywhere (Dungeons):"
+    description: ""
+    type: int
+    default: 5
+    min: 1
+    max: 100
+    category: "Spawn Group Settings"
+-   name: BossEggs
+    label: "Boss Eggs:"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: BossEggsChance
+    label: "Boss Eggs:"
+    description: ""
+    type: int
+    default: 5
+    min: 1
+    max: 100
+    category: "Spawn Group Settings"
+-   name: SeparateFlying
+    label: "Flying Pal Sanity"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: AllowCagedHumans
+    label: "Allow Caged Humans"
+    description: ""
+    type: bool
+    default: false
+    category: "Spawn Group Settings"
+-   name: StartSheepBall
+    label: "Lamball At Start"
+    description: ""
+    type: bool
+    default: true
+    category: "Spawn Group Settings"
+-   name: MinOneCountSolo
+    label: "Min 1 Count Solo Pals"
+    description: ""
+    type: bool
+    default: false
+    category: "Spawn Group Settings"
+-   name: HumanDamageCap
+    label: "Humans:"
+    description: ""
+    type: decimal
+    default: 1
+    min: 0
+    max: 99999
+    category: "Spawn Group Settings"
+-   name: HumanBossDamageCap
+    label: "Human Bosses:"
+    description: ""
+    type: decimal
+    default: 2
+    min: 0
+    max: 99999
+    category: "Spawn Group Settings"
+-   name: PredatorDamageCap
+    label: "Predators:"
+    description: ""
+    type: decimal
+    default: 2
+    min: 0
+    max: 99999
+    category: "Spawn Group Settings"
+-   name: RaidDamageCap
+    label: "Raid Bosses:"
+    description: ""
+    type: decimal
+    default: 9999
+    min: 0
+    max: 99999
+    category: "Spawn Group Settings"
+-   name: WeightTypeUniform
+    label: "Random Weight Range:"
+    description: ""
+    type: bool
+    default: false
+    group: weightType
+    category: "Probability"
+-   name: WeightTypeCustom
+    label: "Rarity-Based Weights:"
+    description: ""
+    type: bool
+    default: true
+    group: weightType
+    category: "Probability"
+-   name: WeightUniformMin
+    label: "Random Weight Range:"
+    description: ""
+    type: int
+    default: 10
+    min: 1
+    max: 9999
+    category: "Probability"
+-   name: WeightUniformMax
+    label: "Random Weight Range:"
+    description: ""
+    type: int
+    default: 10
+    min: 1
+    max: 9999
+    category: "Probability"
+-   name: WeightCustom
+    label: "Rarity-Based Weights:"
+    description: ""
+    type: int list
+    default: [0, 60, 60, 60, 25, 25, 10, 10, 5, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+    min: 0
+    max: 9999
+    category: "Probability"
+-   name: WeightCustomMode
+    label: "Group Weight Mode:"
+    description: ""
+    type: choice
+    default: "Weight Minimum"
+    values:
+        - "Weight Sum"
+        - "Weight Average"
+        - "Rarity Average (Rounded)"
+        - "Rarity Average (Blend Fractions)"
+        - "Rarity Average (Blend 10 to 20)"
+        - "Rarity Minimum"
+        - "Rarity Maximum"
+        - "Weight Minimum"
+        - "Weight Maximum"
+    category: "Probability"
+-   name: HumanRarity
+    label: "Human Rarity:"
+    description: ""
+    type: int
+    default: 4
+    min: 1
+    max: 20
+    category: "Probability"
+-   name: HumanBossRarity
+    label: "Human Boss:"
+    description: ""
+    type: int
+    default: 5
+    min: 1
+    max: 20
+    category: "Probability"
+-   name: MaxCageRarity
+    label: "Max Cage Rarity:"
+    description: ""
+    type: int
+    default: 9
+    min: 1
+    max: 20
+    category: "Spawn Group Settings"
+-   name: WeightAdjustProbability
+    label: "Convert Weights To Percentages"
+    description: ""
+    type: bool
+    default: true
+    category: "Probability"
+-   name: WeightPrioritizeBoss
+    label: "Prioritize Boss Rarity"
+    description: ""
+    type: bool
+    default: true
+    category: "Probability"
+-   name: HumanWeight
+    label: "Human Weight:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 99999
+    category: "Probability"
+-   name: HumanWeightAggro
+    label: "Aggro Human Weight:"
+    description: ""
+    type: int
+    default: 25
+    min: 0
+    max: 99999
+    category: "Probability"
+-   name: WeightNightOnly
+    label: "Night-Only Weight Multiplier:"
+    description: ""
+    type: decimal
+    default: 1000
+    min: 0
+    max: 99999
+    category: "Probability"
+-   name: OverflowFixMode
+    label: "Int Overflow Fix:"
+    description: ""
+    type: choice
+    default: "Dynamic (Multi-Pass)"
+    values:
+        - "Scale All"
+        - "Scale Night-Only"
+        - "Dynamic (Multi-Pass)"
+    category: "Probability"
+-   name: SpawnPals
+    label: "Pals"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnHumans
+    label: "Humans (Aggressive)"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnPolice
+    label: "Police"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnGuards
+    label: "Guards"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnTraders
+    label: "Item Merchants"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnPalTraders
+    label: "Pal Merchants"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnTowerBosses
+    label: "Tower Bosses"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnAlphas
+    label: "Normal Bosses"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnRaidBosses
+    label: "Raid Bosses"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnPredators
+    label: "Predators"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnHumanBosses
+    label: "Human Bosses"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnSpecial
+    label: "Dr. Brawn"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnTerraria
+    label: "Terraria Monsters"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnTerrariaBosses
+    label: "Terraria Bosses"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnTowerHumans
+    label: "Tower Humans"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnPolicePals
+    label: "Police Pals"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnUselessHumans
+    label: "Extra Humans"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: SpawnVillagers
+    label: "Villagers"
+    description: ""
+    type: bool
+    default: true
+    category: "Possible Pal Spawns"
+-   name: FieldLevel
+    label: "Overworld:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 9999
+    category: "Level Adjustment"
+-   name: DungeonLevel
+    label: "Dungeon:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 9999
+    category: "Level Adjustment"
+-   name: FieldBossLevel
+    label: "Overworld Boss:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 9999
+    category: "Level Adjustment"
+-   name: DungeonBossLevel
+    label: "Dungeon Boss:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 9999
+    category: "Level Adjustment"
+-   name: PredatorLevel
+    label: "Predator:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 9999
+    category: "Level Adjustment"
+-   name: CageLevel
+    label: "Cage:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 9999
+    category: "Level Adjustment"
+-   name: EnableLevelCap
+    label: "Level Cap:"
+    description: ""
+    type: bool
+    default: false
+    category: "Level Adjustment"
+-   name: LevelCap
+    label: "Level Cap:"
+    description: ""
+    type: int
+    default: 80
+    min: 1
+    max: 999
+    category: "Level Adjustment"
+-   name: BossAddLevel
+    label: "w/Boss Level Scale:"
+    description: ""
+    type: int
+    default: 85
+    min: 0
+    max: 9999
+    category: "Level Adjustment"
+-   name: ForceAddLevel
+    label: "Enforce Vanilla w/Boss Levels"
+    description: ""
+    type: bool
+    default: false
+    category: "Level Adjustment"
+-   name: LevelScaleMode
+    label: "Scale Mode:"
+    description: ""
+    type: choice
+    default: "Full"
+    values:
+        - "Average Level"
+        - "Full"
+        - "Max. Level"
+        - "Extend Min./Max."
+        - "Maximize Range"
+        - "Min. Level"
+        - "Random"
+    category: "Level Adjustment"
+-   name: RandomLevelMin
+    label: "Level Range:"
+    description: ""
+    type: int
+    default: 1
+    min: 1
+    max: 999
+    category: "Level Adjustment"
+-   name: RandomLevelMax
+    label: "Level Range:"
+    description: ""
+    type: int
+    default: 65
+    min: 1
+    max: 999
+    category: "Level Adjustment"
+-   name: BaseCountMin
+    label: "Base Count:"
+    description: ""
+    type: int
+    default: 1
+    min: 0
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: BaseCountMax
+    label: "Base Count:"
+    description: ""
+    type: int
+    default: 1
+    min: 1
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: FieldCount
+    label: "Overworld:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 999
+    category: "Individual Count Multiplier"
+-   name: DungeonCount
+    label: "Dungeon:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 999
+    category: "Individual Count Multiplier"
+-   name: FieldBossCount
+    label: "Overworld Boss:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 999
+    category: "Individual Count Multiplier"
+-   name: DungeonBossCount
+    label: "Dungeon Boss:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 999
+    category: "Individual Count Multiplier"
+-   name: PredatorCount
+    label: "Predator:"
+    description: ""
+    type: int
+    default: 100
+    min: 0
+    max: 999
+    category: "Individual Count Multiplier"
+-   name: CountClampMin
+    label: "Count Min/Max:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: CountClampMax
+    label: "Count Min/Max:"
+    description: ""
+    type: int
+    default: 5
+    min: 1
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: CountClampFirstMin
+    label: "First Pal Min/Max:"
+    description: ""
+    type: int
+    default: 1
+    min: 0
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: CountClampFirstMax
+    label: "First Pal Min/Max:"
+    description: ""
+    type: int
+    default: 5
+    min: 1
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: CountClampBossMin
+    label: "Boss Min/Max:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: CountClampBossMax
+    label: "Boss Min/Max:"
+    description: ""
+    type: int
+    default: 5
+    min: 1
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: CountClampFirstBossMin
+    label: "First Boss Min/Max:"
+    description: ""
+    type: int
+    default: 1
+    min: 0
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: CountClampFirstBossMax
+    label: "First Boss Min/Max:"
+    description: ""
+    type: int
+    default: 5
+    min: 1
+    max: 99
+    category: "Individual Count Multiplier"
+-   name: NightOnly
+    label: "Nocturnal Pals Are Night-Only (Overworld)"
+    description: ""
+    type: bool
+    default: true
+-   name: NightOnlyDungeons
+    label: "Nocturnal Pals Are Night-Only (Dungeons)"
+    description: ""
+    type: bool
+    default: false
+-   name: NightOnlyDungeonBosses
+    label: "Nocturnal Pals Are Night-Only (Dungeon Bosses)"
+    description: ""
+    type: bool
+    default: false
+-   name: NightOnlyBosses
+    label: "Nocturnal Pals Are Night-Only (Overworld Bosses)"
+    description: ""
+    type: bool
+    default: false
+-   name: EggRespawnHours
+    label: "Egg Respawn Time:"
+    description: ""
+    type: int
+    default: 3
+    min: 0
+    max: 99
+-   name: EggRespawnMinutes
+    label: "Egg Respawn Time:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 99
+-   name: EggRespawnSeconds
+    label: "Egg Respawn Time:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 99

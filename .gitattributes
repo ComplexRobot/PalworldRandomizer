@@ -14,6 +14,7 @@
 *.sh text eol=lf
 *.slnx text eol=lf
 *.xaml text eol=lf
+*.yaml text eol=lf
 *.yml text eol=lf
 .editorconfig text eol=lf
 .gitattributes text eol=lf
