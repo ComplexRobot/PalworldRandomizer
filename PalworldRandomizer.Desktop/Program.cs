@@ -9,11 +9,6 @@ namespace PalworldRandomizer.Desktop;
 /// </summary>
 internal sealed class Program {
     /// <summary>
-    /// The folder below the app data folder that holds the settings files.
-    /// </summary>
-    private const string ConfigFolder = "Config";
-
-    /// <summary>
     /// Builds the <see cref="App"/> and runs it until its last window closes.
     /// </summary>
     /// <param name="args">The command line arguments.</param>
@@ -27,7 +22,7 @@ internal sealed class Program {
     /// <returns>The configured app builder.</returns>
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure(() => new App {
-            Storage = new FileSettingsStorage(UAssetData.AppDataPath(ConfigFolder)),
+            Storage = new FileSettingsStorage(UAssetData.AppDataPath(ISettingsStorage.FolderName)),
             LogError = UAssetData.LogException
         })
         .UsePlatformDetect()

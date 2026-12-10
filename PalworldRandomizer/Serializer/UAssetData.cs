@@ -193,13 +193,18 @@ public static partial class UAssetData {
     public static void LogException(Exception exception) {
         try {
             File.AppendAllText(UAssetData.AppDataPath("error-log.txt"),
-                $"{DateTime.Now}\n{exception}\n\n\n");
+                ErrorLogEntry(DateTime.Now.ToString(), exception));
         } catch (IOException writeFailure) {
             Console.Error.WriteLine(writeFailure.Message);
         } catch (UnauthorizedAccessException writeFailure) {
             Console.Error.WriteLine(writeFailure.Message);
         }
     }
+
+    /// <summary>
+    /// The text of one error log entry: <paramref name="time"/>, then <paramref name="exception"/>, then empty lines.
+    /// </summary>
+    public static string ErrorLogEntry(string time, Exception exception) => $"{time}\n{exception}\n\n\n";
 
     /// <summary>
     /// Returns <paramref name="path"/> appended to the app data folder, or the folder itself when no path is given.
