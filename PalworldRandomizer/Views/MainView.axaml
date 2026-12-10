@@ -7,12 +7,12 @@
     <UserControl.DataTemplates>
         <!-- A toast: its title and text, and the X that closes it. -->
         <DataTemplate DataType="notifications:ToastMessage">
-            <Border Background="Transparent" PointerPressed="OnToastBodyPressed">
+            <Border Margin="0,-4,0,0" Padding="0,4,0,0" Background="Transparent" PointerPressed="OnToastBodyPressed">
                 <DockPanel Margin="12,8,8,12">
                     <Button
                         DockPanel.Dock="Right"
                         VerticalAlignment="Top"
-                        Content="✕"
+                        Content="×"
                         NotificationCard.CloseOnClick="True" />
                     <StackPanel Spacing="4">
                         <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
