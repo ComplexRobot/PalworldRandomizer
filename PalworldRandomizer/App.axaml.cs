@@ -62,6 +62,7 @@ public partial class App : Application {
         DefaultMenuInteractionHandler.MenuShowDelay = TimeSpan.Zero;
         Dispatcher.UIThread.UnhandledException += (_, error) => {
             Report(error.Exception);
+            ForgetDispatcherMark(error.Exception);
             error.Handled = true;
         };
         TaskScheduler.UnobservedTaskException += (_, error) => error.Exception.InnerExceptions
@@ -87,6 +88,14 @@ public partial class App : Application {
         LogError(exception);
         toasts.Show(new(InterfaceTexts["UnhandledErrorTitle"], exception.Message, true));
     }
+
+    /// <summary>
+    /// Removes the key of type <see cref="object"/> that Avalonia's dispatcher adds to the data of an exception it
+    /// catches, so the dispatcher catches a later throw of the same <paramref name="exception"/> again.
+    /// </summary>
+    private static void ForgetDispatcherMark(Exception exception) => exception.Data.Keys.Cast<object>()
+        .Where(key => key.GetType() == typeof(object)).ToList()
+        .ForEach(exception.Data.Remove);
 
     /// <summary>
     /// Shows an important toast that says the settings file <paramref name="name"/> could not be read.
