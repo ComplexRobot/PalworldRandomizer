@@ -1,5 +1,26 @@
-<!-- The main view, empty for now. The desktop window holds it, and the browser shows it on its own. -->
+<!-- The main view: for now only the toasts, at the top right. The desktop window holds it, the browser shows it. -->
 <UserControl
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    x:Class="PalworldRandomizer.Views.MainView" />
+    xmlns:notifications="using:PalworldRandomizer.Notifications"
+    x:Class="PalworldRandomizer.Views.MainView">
+    <UserControl.DataTemplates>
+        <!-- A toast: its title and text, and the X that closes it. -->
+        <DataTemplate DataType="notifications:ToastMessage">
+            <Border Background="Transparent" PointerPressed="OnToastBodyPressed">
+                <DockPanel Margin="12,8,8,12">
+                    <Button
+                        DockPanel.Dock="Right"
+                        VerticalAlignment="Top"
+                        Content="✕"
+                        NotificationCard.CloseOnClick="True" />
+                    <StackPanel Spacing="4">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <WindowNotificationManager Name="ToastHost" Position="TopRight" MaxItems="10" />
+</UserControl>

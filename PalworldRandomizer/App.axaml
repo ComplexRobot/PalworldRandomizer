@@ -7,5 +7,9 @@
     <!-- The "Default" theme variant follows the system's light or dark setting. -->
     <Application.Styles>
         <FluentTheme />
+        <!-- Every hover pop-up opens without delay. -->
+        <Style Selector=":is(Control)">
+            <Setter Property="ToolTip.ShowDelay" Value="0" />
+        </Style>
     </Application.Styles>
 </Application>

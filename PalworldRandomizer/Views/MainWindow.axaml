@@ -5,6 +5,4 @@
     xmlns:views="using:PalworldRandomizer.Views"
     x:Class="PalworldRandomizer.Views.MainWindow"
     Icon="/Resources/icon.ico"
-    Title="Palworld Randomizer">
-    <views:MainView />
-</Window>
+    Title="{views:Text WindowTitle}" />
