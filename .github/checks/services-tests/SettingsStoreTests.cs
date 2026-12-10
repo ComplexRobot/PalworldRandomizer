@@ -24,21 +24,29 @@ public sealed class SettingsStoreTests {
         """;
 
     /// <summary>
-    /// The folder of the running test.
+    /// The folder in the temporary folder that holds the settings folder of the running test.
+    /// </summary>
+    private string testFolder = "";
+
+    /// <summary>
+    /// The settings folder of the running test.
     /// </summary>
     private string folder = "";
 
     /// <summary>
-    /// Makes an empty folder path for the test. The storage creates the folder.
+    /// Picks new paths for the folders of the test without creating them. The storage creates them.
     /// </summary>
     [SetUp]
-    public void MakeFolder() => folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName(), "Config");
+    public void PickFolderPaths() {
+        testFolder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        folder = Path.Combine(testFolder, "Config");
+    }
 
     /// <summary>
-    /// Deletes the folder of the test.
+    /// Deletes the folder of the test with the settings folder in it.
     /// </summary>
     [TearDown]
-    public void DeleteFolder() => Directory.Delete(folder, true);
+    public void DeleteFolder() => Directory.Delete(testFolder, true);
 
     /// <summary>
     /// A store on the folder of the test.
@@ -62,6 +70,20 @@ public sealed class SettingsStoreTests {
         Store().Load<SetupSettings>(SetupSettings.FileName).Language = "de";
         Assert.That(File.Exists(Path.Combine(folder, SetupSettings.FileName)), Is.True);
         Assert.That(Store().Load<SetupSettings>(SetupSettings.FileName).Language, Is.EqualTo("de"));
+    }
+
+    /// <summary>
+    /// A file that is empty or holds <c>null</c> gives the defaults and is reported once by its name.
+    /// </summary>
+    [TestCase("")]
+    [TestCase("null")]
+    public void FileWithoutSettingsIsUnreadable(string text) {
+        SettingsStore store = Store();
+        List<string> unreadable = [];
+        store.Unreadable += (_, name) => unreadable.Add(name);
+        File.WriteAllText(Path.Combine(folder, SetupSettings.FileName), text);
+        Assert.That(store.Load<SetupSettings>(SetupSettings.FileName).Language, Is.EqualTo("en"));
+        Assert.That(unreadable, Is.EqualTo((string[])[SetupSettings.FileName]));
     }
 
     /// <summary>

@@ -24,12 +24,13 @@ public sealed class SettingsStore(ISettingsStorage storage) {
     }
 
     /// <summary>
-    /// The settings that <paramref name="text"/> holds. When it is not valid JSON, raises <see cref="Unreadable"/>
-    /// with <paramref name="name"/> and returns the defaults.
+    /// The settings that <paramref name="text"/> holds. When it is not valid JSON, is empty or holds <c>null</c>,
+    /// raises <see cref="Unreadable"/> with <paramref name="name"/> and returns the defaults.
     /// </summary>
     private TArea Parse<TArea>(string name, string text) where TArea : class, new() {
         try {
-            return JsonConvert.DeserializeObject<TArea>(text) ?? new();
+            return JsonConvert.DeserializeObject<TArea>(text)
+                ?? throw new JsonSerializationException($"{name} holds no settings.");
         } catch (JsonException) {
             Unreadable?.Invoke(this, name);
             return new();
