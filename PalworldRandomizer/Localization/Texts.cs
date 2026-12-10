@@ -14,6 +14,12 @@ public sealed class Texts : ITexts {
     private const string English = "en";
 
     /// <summary>
+    /// The property name of the indexer, sent in the change notice. Avalonia refreshes a binding to an indexer only
+    /// for a notice under this name.
+    /// </summary>
+    private const string IndexerName = "Item";
+
+    /// <summary>
     /// The texts by key, by language code.
     /// </summary>
     private readonly Dictionary<string, Dictionary<string, string>> languages;
@@ -31,7 +37,7 @@ public sealed class Texts : ITexts {
         this.settings = settings;
         languages = files.ToDictionary(file => file.Key,
             file => YamlSerializer.Deserialize<Dictionary<string, string>>(file.Value)!);
-        settings.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new("Item"));
+        settings.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new(IndexerName));
     }
 
     /// <inheritdoc/>
