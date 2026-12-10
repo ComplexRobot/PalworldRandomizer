@@ -59,6 +59,13 @@ jobs:
         run: dotnet publish PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -c Release
       - name: Browser start in Chromium
         run: bash .github/checks/browser_start.sh
+  services-tests:
+    runs-on: ubuntu-latest
+    name: Services tests
+    steps:
+      - uses: actions/checkout@v7
+      - name: Services tests
+        run: dotnet test .github/checks/services-tests/ServicesTests.csproj
   check:
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}

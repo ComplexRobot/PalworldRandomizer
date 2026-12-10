@@ -1,0 +1,16 @@
+namespace PalworldRandomizer.Settings;
+
+/// <summary>
+/// The place the settings files are kept: a folder on desktop, the browser's storage in the browser.
+/// </summary>
+public interface ISettingsStorage {
+    /// <summary>
+    /// The text of the settings file <paramref name="name"/>, or null when it was never written.
+    /// </summary>
+    string? Read(string name);
+
+    /// <summary>
+    /// Replaces the text of the settings file <paramref name="name"/>.
+    /// </summary>
+    void Write(string name, string text);
+}
