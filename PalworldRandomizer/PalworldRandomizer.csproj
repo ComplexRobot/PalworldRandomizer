@@ -13,8 +13,10 @@
         <PackageReference Include="CUE4Parse-Conversion" />
         <PackageReference Include="ini-parser" />
         <PackageReference Include="Newtonsoft.Json" />
+        <PackageReference Include="SharpYaml" />
         <PackageReference Include="ZstdSharp.Port" />
         <AvaloniaResource Include="Resources\icon.ico" />
+        <EmbeddedResource Include="Metadata\Locales\*.yml" />
         <Using Remove="System.IO" />
     </ItemGroup>
 
