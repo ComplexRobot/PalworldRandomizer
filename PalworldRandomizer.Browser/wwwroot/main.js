@@ -46,6 +46,7 @@ const { dotnet } = await import("./_framework/dotnet.js");
 const dotnetRuntime = await dotnet
     .withDiagnosticTracing(false)
     .withApplicationArgumentsFromQuery()
+    .withConfig({ pthreadPoolInitialSize: 16 })
     .create();
 
 const config = dotnetRuntime.getConfig();

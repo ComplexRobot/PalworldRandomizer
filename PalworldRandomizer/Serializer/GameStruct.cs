@@ -202,7 +202,7 @@ public class GameStruct {
     /// Values can be <see cref="GameStruct"/>, primitives, an enumerable for arrays (the list properties turn it into a
     /// <see cref="List{T}"/> of <see cref="GameStruct"/> on first get) or <see langword="null"/>.
     /// </summary>
-    public Dictionary<string, object?> Properties { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, object?> Properties { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>
     /// Dictionary containing all objects of a data table.
     /// </summary>

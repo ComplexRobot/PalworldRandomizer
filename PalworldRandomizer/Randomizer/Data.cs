@@ -17,17 +17,17 @@ public class Data {
     /// <summary>Dictionary of data for all characters.</summary>
     public Dictionary<string, CharacterData> PalData { get; private set; } = [];
     /// <summary>Dictionary of internal name to English text name.</summary>
-    public Dictionary<string, string> PalName { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> PalName { get; private set; } = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>Dictionary of internal name to name used in the spawn editor UI.</summary>
     public Dictionary<string, string> SimpleName { get; private set; } = [];
     /// <summary>List of possible keys used in the spawn editor UI.</summary>
     public List<string> SimpleNameValues { get; private set; } = [];
     /// <summary>Dictionary of icon file paths.</summary>
-    public Dictionary<string, string> PalIcon { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> PalIcon { get; private set; } = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>List of valid non-boss pals.</summary>
     public List<string> PalList { get; private set; } = [];
     /// <summary>Dictionary of non-boss to boss names.</summary>
-    public Dictionary<string, string> BossName { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> BossName { get; private set; } = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>List of valid tower boss names.</summary>
     public List<string> TowerBossNames { get; private set; } = [];
     /// <summary>List of special non-boss tower boss variants.</summary>
@@ -44,10 +44,10 @@ public class Data {
     public List<string> PolicePalNames { get; private set; } = [];
     /// <summary>List of vanilla spawn groups with only one character.</summary>
     public Dictionary<string, List<SpawnEntry>> SoloEntries { get; private set; }
-        = new(StringComparer.OrdinalIgnoreCase);
+        = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>List of vanilla boss spawn groups.</summary>
     public Dictionary<string, List<SpawnEntry>> BossEntries { get; private set; }
-        = new(StringComparer.OrdinalIgnoreCase);
+        = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>List of vanilla spawn groups with more than one character.</summary>
     public List<SpawnEntry> GroupEntries { get; private set; } = [];
     /// <summary>Dictionary of filenames to spawn tables.</summary>
