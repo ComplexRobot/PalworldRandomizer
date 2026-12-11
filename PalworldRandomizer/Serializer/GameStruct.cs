@@ -3,6 +3,7 @@ using CUE4Parse.UE4.Assets.Exports.Engine;
 using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Assets.Objects.Properties;
 using CUE4Parse.Utils;
+using PalworldRandomizer.PalworldDefinitions;
 using PalworldRandomizer.Randomizer.PalSpawn;
 
 namespace PalworldRandomizer.Serializer;
@@ -31,15 +32,17 @@ public class GameStruct {
                 StringComparer.OrdinalIgnoreCase);
             // Blueprint
         } else {
-            var mainProperties = exports.FirstOrDefault(x => x.Class!.Name.Text.EndsWith("_C")
-                && x.Name.StartsWith("Default__"))!.Properties;
+            var mainProperties = exports.FirstOrDefault(x => x.Class!.Name.Text.EndsWith(UnrealNames.ClassSuffix)
+                && x.Name.StartsWith(UnrealNames.DefaultObjectPrefix))!.Properties;
 
             LoadFromAssetProperties(mainProperties);
 
-            var components = exports.Where(x => x.Name.StartsWith("BP_") && x.Name.EndsWith("_GEN_VARIABLE"));
+            var components = exports.Where(x => x.Name.StartsWith(UnrealNames.BlueprintPrefix)
+                && x.Name.EndsWith(UnrealNames.GeneratedVariableSuffix));
 
             foreach (var component in components) {
-                Properties.Add(component.Name[..^"_GEN_VARIABLE".Length], new GameStruct(component.Properties));
+                Properties.Add(component.Name[..^UnrealNames.GeneratedVariableSuffix.Length],
+                    new GameStruct(component.Properties));
             }
         }
     }
@@ -108,15 +111,15 @@ public class GameStruct {
     public IEnumerable<SpawnEntry> PalSpawnsToSpawnEntries() => SpawnGroupList.Select(entry =>
         new SpawnEntry {
             Weight = entry.Weight,
-            NightOnly = entry.PropertyExists(nameof(OnlyTime), out string onlyTime)
+            NightOnly = entry.PropertyExists(SpawnerProperties.OnlyTime, out string onlyTime)
                 && onlyTime is "Night" or "EPalOneDayTimeType::Night",
             SpawnList = [.. entry.PalList.Select(spawn => {
                     string characterId =
-                        (!spawn.PropertyExists(nameof(PalId), out GameStruct palId) || palId.Key == "None" ? null
-                            : palId.Key)
-                        ?? (!spawn.PropertyExists(nameof(NPCID), out GameStruct npcId) || npcId.Key == "None" ? null
-                            : npcId.Key)
-                        ?? "RowName";
+                        (!spawn.PropertyExists(SpawnerProperties.PalId, out GameStruct palId)
+                            || palId.Key == UnrealNames.None ? null : palId.Key)
+                        ?? (!spawn.PropertyExists(SpawnerProperties.NPCID, out GameStruct npcId)
+                            || npcId.Key == UnrealNames.None ? null : npcId.Key)
+                        ?? UnrealNames.RowName;
 
                     return new SpawnData {
                         Name = characterId,
@@ -150,12 +153,12 @@ public class GameStruct {
     public IEnumerable<SpawnEntry> HumanBossMonoToSpawnEntries() => [new SpawnEntry {
         SpawnList = [..
             ((IEnumerable<GameStruct>)[
-                .. (IEnumerable<GameStruct>)(PropertyExists(nameof(HumanName), out GameStruct humanName)
+                .. (IEnumerable<GameStruct>)(PropertyExists(SpawnerProperties.HumanName, out GameStruct humanName)
                     ? [humanName] : []),
-                .. (IEnumerable<GameStruct>)(PropertyExists(nameof(OtomoName), out GameStruct otomoName)
+                .. (IEnumerable<GameStruct>)(PropertyExists(SpawnerProperties.OtomoName, out GameStruct otomoName)
                     ? [otomoName] : []),
             ])
-            .Where(x => x.Key is not null and not "None")
+            .Where(x => x.Key is not null and not UnrealNames.None)
             .Select(x => new SpawnData {
                 Name = x.Key!,
                 MinLevel = Level,
@@ -177,12 +180,13 @@ public class GameStruct {
             new SpawnEntry {
                 SpawnList = [..
                     ((IEnumerable<GameStruct>)[
-                        .. (IEnumerable<GameStruct>)(x.PropertyExists(nameof(NPCName), out GameStruct npcName)
+                        .. (IEnumerable<GameStruct>)(x.PropertyExists(SpawnerProperties.NPCName, out GameStruct npcName)
                             ? [npcName] : []),
-                        .. (IEnumerable<GameStruct>)(x.PropertyExists(nameof(OtomoName), out GameStruct otomoName)
-                            ? [otomoName] : []),
+                        .. (IEnumerable<GameStruct>)(
+                            x.PropertyExists(SpawnerProperties.OtomoName, out GameStruct otomoName)
+                                ? [otomoName] : []),
                     ])
-                    .Where(y => y.Key is not null and not "None")
+                    .Where(y => y.Key is not null and not UnrealNames.None)
                     .Select(z => new SpawnData {
                         Name = z.Key!,
                         MinLevel = x.OverrideLevel,
@@ -205,146 +209,146 @@ public class GameStruct {
     public Dictionary<string, GameStruct> DataTable { get; set; } = null!;
     /// <summary>A Character ID.</summary>
     public string? Key {
-        get => (string?)Properties["Key"];
-        set => Properties["Key"] = value;
+        get => (string?)Properties[SpawnerProperties.Key];
+        set => Properties[SpawnerProperties.Key] = value;
     }
     /// <summary>Properties: { Key }<br/>Character ID of a pal.</summary>
     public GameStruct PalId {
-        get => (GameStruct)Properties["PalId"]!;
-        set => Properties["PalId"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.PalId]!;
+        set => Properties[SpawnerProperties.PalId] = value;
     }
     /// <summary>Properties: { Key }<br/>Character ID of a human.</summary>
     public GameStruct NPCID {
-        get => (GameStruct)Properties["NPCID"]!;
-        set => Properties["NPCID"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.NPCID]!;
+        set => Properties[SpawnerProperties.NPCID] = value;
     }
     /// <summary>Minimum level of a character spawn.</summary>
     public int Level {
-        get => (int)Properties["Level"]!;
-        set => Properties["Level"] = value;
+        get => (int)Properties[SpawnerProperties.Level]!;
+        set => Properties[SpawnerProperties.Level] = value;
     }
     /// <summary>Maximum level of a character spawn.</summary>
     public int Level_Max {
-        get => (int)Properties["Level_Max"]!;
-        set => Properties["Level_Max"] = value;
+        get => (int)Properties[SpawnerProperties.Level_Max]!;
+        set => Properties[SpawnerProperties.Level_Max] = value;
     }
     /// <summary>Minimum count of a character spawn.</summary>
     public int Num {
-        get => (int)Properties["Num"]!;
-        set => Properties["Num"] = value;
+        get => (int)Properties[SpawnerProperties.Num]!;
+        set => Properties[SpawnerProperties.Num] = value;
     }
     /// <summary>Maximum count of a character spawn.</summary>
     public int Num_Max {
-        get => (int)Properties["Num_Max"]!;
-        set => Properties["Num_Max"] = value;
+        get => (int)Properties[SpawnerProperties.Num_Max]!;
+        set => Properties[SpawnerProperties.Num_Max] = value;
     }
     /// <summary>Weight of a spawn group.</summary>
     public int Weight {
-        get => (int)Properties["Weight"]!;
-        set => Properties["Weight"] = value;
+        get => (int)Properties[SpawnerProperties.Weight]!;
+        set => Properties[SpawnerProperties.Weight] = value;
     }
     /// <summary>Time of day restriction (enum).</summary>
     public string OnlyTime {
-        get => (string)Properties["OnlyTime"]!;
-        set => Properties["OnlyTime"] = value;
+        get => (string)Properties[SpawnerProperties.OnlyTime]!;
+        set => Properties[SpawnerProperties.OnlyTime] = value;
     }
     /// <summary>List of { PalId, NPCID, Level, Level_Max, Num, Num_Max }.</summary>
     public List<GameStruct> PalList {
-        get => Properties["PalList"]! switch {
+        get => Properties[SpawnerProperties.PalList]! switch {
             IEnumerable<object?> e => PalList = [.. e.Select(y => (GameStruct)y!)],
             var x => (List<GameStruct>)x,
         };
-        set => Properties["PalList"] = value;
+        set => Properties[SpawnerProperties.PalList] = value;
     }
     /// <summary>List of { Weight, OnlyTime, PalList }.</summary>
     public List<GameStruct> SpawnGroupList {
-        get => Properties["SpawnGroupList"]! switch {
+        get => Properties[SpawnerProperties.SpawnGroupList]! switch {
             IEnumerable<object?> e => SpawnGroupList = [.. e.Select(y => (GameStruct)y!)],
             var x => (List<GameStruct>)x,
         };
-        set => Properties["SpawnGroupList"] = value;
+        set => Properties[SpawnerProperties.SpawnGroupList] = value;
     }
     /// <summary>Properties: { Key }<br/>Character ID of a pal.</summary>
     public GameStruct PalMonsterId {
-        get => (GameStruct)Properties["PalMonsterId"]!;
-        set => Properties["PalMonsterId"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.PalMonsterId]!;
+        set => Properties[SpawnerProperties.PalMonsterId] = value;
     }
     /// <summary>Properties: { PalMonsterId }<br/>Character ID of a pal.</summary>
     public GameStruct PalEggData {
-        get => (GameStruct)Properties["PalEggData"]!;
-        set => Properties["PalEggData"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.PalEggData]!;
+        set => Properties[SpawnerProperties.PalEggData] = value;
     }
     /// <summary>List of { PalEggData, Weight }.</summary>
     public List<GameStruct> SpawnPalEggLotteryDataArray {
-        get => Properties["SpawnPalEggLotteryDataArray"]! switch {
+        get => Properties[SpawnerProperties.SpawnPalEggLotteryDataArray]! switch {
             IEnumerable<object?> e => SpawnPalEggLotteryDataArray = [.. e.Select(y => (GameStruct)y!)],
             var x => (List<GameStruct>)x,
         };
-        set => Properties["SpawnPalEggLotteryDataArray"] = value;
+        set => Properties[SpawnerProperties.SpawnPalEggLotteryDataArray] = value;
     }
     /// <summary>Respawn time for eggs.</summary>
     public float RespawnTimeMinutesObtained {
-        get => (float)Properties["RespawnTimeMinutesObtained"]!;
-        set => Properties["RespawnTimeMinutesObtained"] = value;
+        get => (float)Properties[SpawnerProperties.RespawnTimeMinutesObtained]!;
+        set => Properties[SpawnerProperties.RespawnTimeMinutesObtained] = value;
     }
     /// <summary>Name of spawn area type.</summary>
     public string FieldName {
-        get => (string)Properties["FieldName"]!;
-        set => Properties["FieldName"] = value;
+        get => (string)Properties[SpawnerProperties.FieldName]!;
+        set => Properties[SpawnerProperties.FieldName] = value;
     }
     /// <summary>Character ID of a pal (string).</summary>
     public string PalId_S {
-        get => (string)Properties["PalId"]!;
-        set => Properties["PalId"] = value;
+        get => (string)Properties[SpawnerProperties.PalId]!;
+        set => Properties[SpawnerProperties.PalId] = value;
     }
     /// <summary>Weight of a character spawn (float).</summary>
     public float Weight_F {
-        get => (float)Properties["Weight"]!;
-        set => Properties["Weight"] = value;
+        get => (float)Properties[SpawnerProperties.Weight]!;
+        set => Properties[SpawnerProperties.Weight] = value;
     }
     /// <summary>Minimum level of a character spawn.</summary>
     public int MinLevel {
-        get => (int)Properties["MinLevel"]!;
-        set => Properties["MinLevel"] = value;
+        get => (int)Properties[SpawnerProperties.MinLevel]!;
+        set => Properties[SpawnerProperties.MinLevel] = value;
     }
     /// <summary>Maximum level of a character spawn.</summary>
     public int MaxLevel {
-        get => (int)Properties["MaxLevel"]!;
-        set => Properties["MaxLevel"] = value;
+        get => (int)Properties[SpawnerProperties.MaxLevel]!;
+        set => Properties[SpawnerProperties.MaxLevel] = value;
     }
     /// <summary>Properties: { Key }<br/>Character ID of a human.</summary>
     public GameStruct HumanName {
-        get => (GameStruct)Properties["HumanName"]!;
-        set => Properties["HumanName"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.HumanName]!;
+        set => Properties[SpawnerProperties.HumanName] = value;
     }
     /// <summary>Properties: { Key }<br/>Character ID of a pal.</summary>
     public GameStruct OtomoName {
-        get => (GameStruct)Properties["OtomoName"]!;
-        set => Properties["OtomoName"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.OtomoName]!;
+        set => Properties[SpawnerProperties.OtomoName] = value;
     }
     /// <summary>Main spawn component for human boss groups.</summary>
     public GameStruct BP_NPCSpawnPointComponent {
-        get => (GameStruct)Properties["BP_NPCSpawnPointComponent"]!;
-        set => Properties["BP_NPCSpawnPointComponent"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.BP_NPCSpawnPointComponent]!;
+        set => Properties[SpawnerProperties.BP_NPCSpawnPointComponent] = value;
     }
     /// <summary>Extra spawn component for human boss groups.</summary>
     public GameStruct BP_NPCSpawnPointComponent1 {
-        get => (GameStruct)Properties["BP_NPCSpawnPointComponent1"]!;
-        set => Properties["BP_NPCSpawnPointComponent1"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.BP_NPCSpawnPointComponent1]!;
+        set => Properties[SpawnerProperties.BP_NPCSpawnPointComponent1] = value;
     }
     /// <summary>Extra spawn component for human boss groups.</summary>
     public GameStruct BP_NPCSpawnPointComponent2 {
-        get => (GameStruct)Properties["BP_NPCSpawnPointComponent2"]!;
-        set => Properties["BP_NPCSpawnPointComponent2"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.BP_NPCSpawnPointComponent2]!;
+        set => Properties[SpawnerProperties.BP_NPCSpawnPointComponent2] = value;
     }
     /// <summary>Properties: { Key }<br/>Character ID.</summary>
     public GameStruct NPCName {
-        get => (GameStruct)Properties["NPCName"]!;
-        set => Properties["NPCName"] = value;
+        get => (GameStruct)Properties[SpawnerProperties.NPCName]!;
+        set => Properties[SpawnerProperties.NPCName] = value;
     }
     /// <summary>Level of a character spawn.</summary>
     public int OverrideLevel {
-        get => (int)Properties["OverrideLevel"]!;
-        set => Properties["OverrideLevel"] = value;
+        get => (int)Properties[SpawnerProperties.OverrideLevel]!;
+        set => Properties[SpawnerProperties.OverrideLevel] = value;
     }
 }
