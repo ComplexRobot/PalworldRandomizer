@@ -5,7 +5,8 @@ using PalworldRandomizer.Serializer;
 namespace ServicesTests;
 
 /// <summary>
-/// Tests of the game file loader, its stream archive and its check of the character tables, on synthetic inputs.
+/// Tests of the game file loader, its stream archive and source and its check of the character tables, on synthetic
+/// inputs.
 /// </summary>
 public sealed class GameFileLoaderTests {
     /// <summary>The number of bytes of a random archive.</summary>
@@ -69,10 +70,46 @@ public sealed class GameFileLoaderTests {
     public async Task ConcurrentReadsGetTheirBytes() {
         byte[] bytes = RandomBytes(ArchiveLength);
         using StreamArchive archive = new(new MemoryStream(bytes));
-        int[] mismatches = await Task.WhenAll(Enumerable.Range(0, ReaderCount)
-            .Select(reader => Task.Factory.StartNew(() => CountMismatches(archive, bytes, reader),
-                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+        int[] mismatches = await ReadAtOnce(reader => CountMismatches(archive, bytes, reader));
         Assert.That(mismatches, Is.All.EqualTo(0));
+    }
+
+    /// <summary>
+    /// Four threads that read one memory stream at once, each through an archive of its own of one stream source, each
+    /// get the bytes at their offsets.
+    /// </summary>
+    [Test]
+    public async Task ConcurrentArchivesOfOneSourceGetTheirBytes() {
+        byte[] bytes = RandomBytes(ArchiveLength);
+        using StreamSource source = new(new MemoryStream(bytes));
+        int[] mismatches = await ReadAtOnce(reader => CountMismatches(source, bytes, reader));
+        Assert.That(mismatches, Is.All.EqualTo(0));
+    }
+
+    /// <summary>
+    /// Disposing an archive of a stream source leaves the source open: another archive of it, and one made after the
+    /// disposal, still get the bytes at their offsets.
+    /// </summary>
+    [Test]
+    public void DisposingAnArchiveLeavesItsSourceOpen() {
+        byte[] bytes = RandomBytes(ArchiveLength);
+        using StreamSource source = new(new MemoryStream(bytes));
+        StreamArchive disposed = new(source);
+        using StreamArchive kept = new(source);
+        disposed.Dispose();
+        using StreamArchive later = new(source);
+        Assert.That(ReadMatches(kept, bytes, OffsetStride), Is.True);
+        Assert.That(ReadMatches(later, bytes, OffsetStride), Is.True);
+    }
+
+    /// <summary>
+    /// Disposing a stream source disposes its stream.
+    /// </summary>
+    [Test]
+    public void DisposingASourceDisposesItsStream() {
+        MemoryStream stream = new(RandomBytes(MappingsLength));
+        new StreamSource(stream).Dispose();
+        Assert.That(stream.CanRead, Is.False);
     }
 
     /// <summary>
@@ -103,6 +140,25 @@ public sealed class GameFileLoaderTests {
     /// A stream archive over <paramref name="length"/> random bytes.
     /// </summary>
     private static StreamArchive RandomArchive(int length) => new(new MemoryStream(RandomBytes(length)));
+
+    /// <summary>
+    /// Runs <paramref name="countMismatches"/> for each of <see cref="ReaderCount"/> readers at once, each on a thread
+    /// of its own, and returns the counts in the order of the readers.
+    /// </summary>
+    private static Task<int[]> ReadAtOnce(Func<int, int> countMismatches) =>
+        Task.WhenAll(Enumerable.Range(0, ReaderCount)
+            .Select(reader => Task.Factory.StartNew(() => countMismatches(reader),
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+    /// <summary>
+    /// Makes <see cref="ReadsPerReader"/> reads through an archive of its own of <paramref name="source"/> for the
+    /// thread numbered <paramref name="reader"/>, disposes the archive and returns how many reads did not get the
+    /// bytes of <paramref name="bytes"/> at their offset.
+    /// </summary>
+    private static int CountMismatches(StreamSource source, byte[] bytes, int reader) {
+        using StreamArchive archive = new(source);
+        return CountMismatches(archive, bytes, reader);
+    }
 
     /// <summary>
     /// Makes <see cref="ReadsPerReader"/> reads of <paramref name="archive"/> for the thread numbered

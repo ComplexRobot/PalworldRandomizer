@@ -4,15 +4,22 @@ using OffiUtils;
 namespace PalworldRandomizer.Serializer;
 
 /// <summary>
-/// Lets CUE4Parse read <paramref name="stream"/> by offset from any thread. The stream must take a seek and then an
-/// asynchronous read, as the stream of a file picked in the browser does. One seek and its read run at a time, and a
-/// read blocks its thread until it is done, so it belongs on a background thread. Disposing the archive disposes
-/// <paramref name="stream"/>.
+/// Lets CUE4Parse read a <see cref="StreamSource"/> by offset from any thread, at a position of its own. A read blocks
+/// its thread until it is done, so it belongs on a background thread.
 /// </summary>
-/// <param name="stream">The stream to read.</param>
-public sealed class StreamArchive(Stream stream) : RandomAccessStream {
-    /// <summary>Held from the seek of a read until the read has its bytes.</summary>
-    private readonly Lock readLock = new();
+/// <param name="source">The source to read. Disposing the archive leaves it open.</param>
+public sealed class StreamArchive(StreamSource source) : RandomAccessStream {
+    /// <summary>True when the archive made its source itself, and disposing the archive disposes the source.</summary>
+    private readonly bool ownsSource;
+
+    /// <summary>
+    /// An archive that reads <paramref name="stream"/> through a <see cref="StreamSource"/> of its own. Disposing the
+    /// archive disposes <paramref name="stream"/>.
+    /// </summary>
+    /// <param name="stream">
+    /// The stream to read. It must take a seek and then an asynchronous read, as <see cref="StreamSource"/> says.
+    /// </param>
+    public StreamArchive(Stream stream) : this(new StreamSource(stream)) => ownsSource = true;
 
     /// <inheritdoc/>
     public override bool CanRead => true;
@@ -24,29 +31,18 @@ public sealed class StreamArchive(Stream stream) : RandomAccessStream {
     public override bool CanWrite => false;
 
     /// <inheritdoc/>
-    public override long Length => stream.Length;
+    public override long Length => source.Length;
 
     /// <inheritdoc/>
     public override long Position { get; set; }
 
     /// <summary>
     /// Reads <paramref name="count"/> bytes that start at <paramref name="position"/> into <paramref name="buffer"/>
-    /// at <paramref name="offset"/> and returns how many it read. It reads fewer only at the end of the stream.
+    /// at <paramref name="offset"/> through the source and returns how many it read. It reads fewer only at the end of
+    /// the stream.
     /// </summary>
-    public override int ReadAt(long position, byte[] buffer, int offset, int count) {
-        lock (readLock) {
-            stream.Seek(position, SeekOrigin.Begin);
-            int total = 0;
-            int read;
-
-            do {
-                read = stream.ReadAsync(buffer, offset + total, count - total).GetAwaiter().GetResult();
-                total += read;
-            } while (read != 0 && total < count);
-
-            return total;
-        }
-    }
+    public override int ReadAt(long position, byte[] buffer, int offset, int count) =>
+        source.ReadAt(position, buffer, offset, count);
 
     /// <summary>
     /// Runs <see cref="ReadAt(long, byte[], int, int)"/> on a thread of the thread pool.
@@ -90,11 +86,11 @@ public sealed class StreamArchive(Stream stream) : RandomAccessStream {
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
     /// <summary>
-    /// Disposes the wrapped stream when <paramref name="disposing"/> is true.
+    /// Disposes the source when <paramref name="disposing"/> is true and the archive made the source itself.
     /// </summary>
     protected override void Dispose(bool disposing) {
-        if (disposing) {
-            stream.Dispose();
+        if (disposing && ownsSource) {
+            source.Dispose();
         }
 
         base.Dispose(disposing);
