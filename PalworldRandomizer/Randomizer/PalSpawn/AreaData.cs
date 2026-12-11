@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Runtime.InteropServices;
+using PalworldRandomizer.PalworldDefinitions;
 
 namespace PalworldRandomizer.Randomizer.PalSpawn;
 
@@ -162,10 +163,12 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     /// <summary>Filename simplified for the UI.</summary>
     public string SimpleName => AreaType switch {
         AreaType.Cage => $"Cage:{Filename}",
-        AreaType.Egg => FileNameWithoutExtension["bp_palmapobjectspawner_".Length..],
-        AreaType.Pal => FileNameWithoutExtension["BP_PalSpawner_Sheets_".Length..],
-        AreaType.HumanBossMono => $"BossMono:{FileNameWithoutExtension["BP_MonoNPCSpawnerBossBase_".Length..]}",
-        AreaType.HumanBossSquad => $"BossSquad:{FileNameWithoutExtension["BP_SquadNPCSpawnerBossBase_".Length..]}",
+        AreaType.Egg => FileNameWithoutExtension[NameAffixes.EggSpawnerPrefix.Length..],
+        AreaType.Pal => FileNameWithoutExtension[NameAffixes.PalSpawnerSheetsPrefix.Length..],
+        AreaType.HumanBossMono =>
+            $"BossMono:{FileNameWithoutExtension[NameAffixes.MonoHumanBossSpawnerPrefix.Length..]}",
+        AreaType.HumanBossSquad =>
+            $"BossSquad:{FileNameWithoutExtension[NameAffixes.SquadHumanBossSpawnerPrefix.Length..]}",
         var x => throw new Exception($"Unhandled area type '{x}'"),
     };
     /// <inheritdoc/>

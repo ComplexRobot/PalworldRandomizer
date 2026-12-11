@@ -1,0 +1,50 @@
+using System.Text.RegularExpressions;
+
+namespace PalworldRandomizer.PalworldDefinitions;
+
+/// <summary>
+/// Regular expressions over the game's character names and asset paths.
+/// </summary>
+public static partial class NamePatterns {
+    /// <summary>
+    /// Matches a character key. The <c>name</c> group holds the key without a <c>Quest_</c> prefix and without a
+    /// numeric, <c>_Flower</c>, <c>_MAX</c> or <c>_Oilrig</c> suffix. The icon table lookup uses that key, without
+    /// the part up to and including its first <c>_</c> for a boss or summon pal.
+    /// </summary>
+    [GeneratedRegex("^(Quest(_[^_]+)?_)?(?<name>.+?)(_[0-9]+(_.+)?|_Flower|_MAX|_Oilrig)?$",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    public static partial Regex ResourceKeyRegex();
+
+    /// <summary>Matches the asset path of an egg spawner (<c>bp_palmapobjectspawner_palegg_*.uasset</c>).</summary>
+    [GeneratedRegex(@"^Pal/Content/Pal/Blueprint/MapObject/Spawner/bp_palmapobjectspawner_palegg_.+?\.uasset$")]
+    public static partial Regex EggSpawnerRegex();
+
+    /// <summary>
+    /// Matches the character names of the flying species, with an optional prefix and an optional suffix of one
+    /// <c>_</c> part.
+    /// </summary>
+    [GeneratedRegex("^(.+?_)?(HawkBird|Eagle|BirdDragon|ThunderBird|RedArmorBird|HadesBird|Suzaku|Horus|"
+        + "YakushimaMonster002|YakushimaMonster003|YakushimaBoss001|GhostDragon|BlueSkyDragon)(_[^_]+)?$",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    public static partial Regex FlyingPalNameRegex();
+
+    /// <summary>
+    /// Matches a character name. The <c>prefix</c> group holds a <c>RAID_</c>, <c>PREDATOR_</c>, <c>SUMMON_</c> or
+    /// <c>Quest_</c> prefix and the <c>suffix</c> group a variant suffix such as a number, <c>MAX</c>,
+    /// <c>Oilrig</c>, <c>Otomo</c> or <c>Tower</c>.
+    /// </summary>
+    [GeneratedRegex(
+        "^(?<prefix>(RAID|PREDATOR|SUMMON|Quest(_[^_]+)?)_)?"
+            + ".+?"
+            + "(_(?<suffix>([0-9]+(_.+)?|MAX|Oilrig|Otomo|Hand_(Left|Right)"
+            + "|Head|Tower|Quest(_(Friend|Enemy))?|BossRush)(_[0-9]+)?))?$",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    public static partial Regex NameSuffixRegex();
+
+    /// <summary>
+    /// Matches a character name. Group 3 holds the name without a <c>BOSS_</c>, <c>GYM_</c>, <c>RAID_</c>,
+    /// <c>PREDATOR_</c> or <c>SUMMON_</c> prefix and without a numeric, <c>_MAX</c> or <c>_Oilrig</c> suffix.
+    /// </summary>
+    [GeneratedRegex("^((BOSS|GYM|RAID|PREDATOR|SUMMON)_)?(.+?)(_([0-9]+(_.+)?|MAX|Oilrig))?$", RegexOptions.IgnoreCase)]
+    public static partial Regex BaseNameRegex();
+}

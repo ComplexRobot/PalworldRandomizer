@@ -13,7 +13,7 @@ namespace PalworldRandomizer.Randomizer;
 /// Game data read from the game files by <see cref="Load(VfsFileProvider)"/>: character data, names, icons and the
 /// vanilla spawn tables, held in the collections of the object it returns.
 /// </summary>
-public partial class Data {
+public class Data {
     /// <summary>Dictionary of data for all characters.</summary>
     public Dictionary<string, CharacterData> PalData { get; private set; } = [];
     /// <summary>Dictionary of internal name to English text name.</summary>
@@ -64,232 +64,6 @@ public partial class Data {
     public string FirstEgg { get; private set; } = null!;
     /// <summary>Filename of the first boss spawn table.</summary>
     public string FirstBoss { get; private set; } = null!;
-    /// <summary>Aggressive human names.</summary>
-    public static string[] HumanNames { get; } = [
-        "Believer_Bat",
-        "Believer_CrossBow",
-        "Believer_Fat_Cane",
-        "Believer_Fat_GatlingGun",
-        "FireCult_FlameThrower",
-        "FireCult_Rifle",
-        "FireCult_GrenadeLauncher",
-        "FireCult_RocketLauncher",
-        "FireCult_MissileLauncher",
-        "Hunter_Bat",
-        "Hunter_Fat_GatlingGun",
-        "Hunter_FlameThrower",
-        "Hunter_Grenade",
-        "Hunter_Handgun",
-        "Hunter_Rifle",
-        "Hunter_RocketLauncher",
-        "Hunter_Shotgun",
-        "Hunter_MissileLauncher",
-        "Hunter_GrenadeLauncher",
-        "Hunter_LaserRifle",
-        "Hunter_Katana",
-        "Male_Scientist01_LaserRifle",
-        "Scientist_FlameThrower",
-        "Scientist_GrenadeLauncher",
-        "Scientist_MissileLauncher",
-        "Male_Soldier01_EnemyGroup",
-        "Male_Soldier02_EnemyGroup",
-        "Male_Soldier02_Invader",
-        "Female_Soldier03_Invader",
-        "Female_Soldier04_Invader",
-        "Male_Ninja01",
-        "Male_NinjaElite01",
-        "Ninja_Grenade",
-        "NinjaElite_Grenade",
-        "Ninja_Bowgun",
-        "NinjaElite_Bowgun",
-        "Viking",
-        "Viking_Elite",
-        "Viking_Melee",
-        "Viking_GrenadeLauncher",
-        "Viking_RocketLauncher",
-        "Police_Invader_Katana",
-        "Police_Invader_LaserRifle",
-        "Police_Invader_GrenadeLauncher",
-        "Police_Invader_FlameThrower",
-        "Police_Invader_RocketLauncher",
-        "Police_Invader_MissileLauncher",
-        "Police_Invader_CrossBow",
-        "Police_Invader_Handgun",
-        "Police_Invader_Shotgun",
-        "Police_Invader_Rifle",
-        "Female_Kunoichi01",
-        "Female_SurveyGirl04",
-    ];
-    /// <summary>Regular police (PIDF) names.</summary>
-    public static string[] PoliceNames { get; } = [
-        "Police_Handgun",
-        "Police_Rifle",
-        "Police_Shotgun",
-        "Police_BowGun",
-    ];
-    /// <summary>Guard names.</summary>
-    public static string[] GuardNames { get; } = [
-        "Guard_Rifle",
-        "Guard_Shotgun",
-        "Male_DarkTrader01",
-        "Male_DarkTrader02",
-        "Yamishima_guide5",
-        "Escort_PalTamer01",
-        "Escort_Warrior01",
-        "Reward_BossDefeat",
-        "Reward_Paldex",
-        "Reward_Paldex_v02",
-        "Reward_PalCaptureCount",
-        "Reward_PalCaptureCount_v02",
-        "Reward_Food",
-    ];
-    /// <summary>Names of item merchants.</summary>
-    public static string[] TraderNames { get; } = [
-        "SalesPerson",
-        "SalesPerson_Desert",
-        "SalesPerson_Desert2",
-        "SalesPerson_Volcano",
-        "SalesPerson_Volcano2",
-        "SalesPerson_Wander",
-        "CaravanLeader01",
-        "CaravanLeader02",
-        "CaravanLeader03",
-        "Male_Trader01_v04",
-        "Male_Trader01_v05",
-        "Male_Trader01_v06",
-        "Male_Trader01_v07",
-        "Male_Trader01_v08",
-        "Male_Trader01_v09",
-        "Male_Trader01_v10",
-        "Male_Trader01_v11",
-        "Male_Trader01_v12",
-        "Male_Trader01_v13",
-        "Male_Trader01_v14",
-        "Male_Trader01_v15",
-        "Male_Trader01_v16",
-        "Male_Trader01_v17",
-        "Male_Trader01_v18",
-        "Male_Trader01_v19",
-        "Male_Trader01_v20",
-        "Male_Trader01_v21",
-        "Male_Trader01_v22",
-        "Male_Trader01_v23",
-        "Male_Trader01_v24",
-        "Male_Trader01_v25",
-        "NPC_Dungeon_Shop",
-    ];
-    /// <summary>Names of Pal merchants.</summary>
-    public static string[] PalTraderNames { get; } = [
-        "PalDealer",
-        "PalDealer_Desert",
-        "PalDealer_Volcano",
-        "RandomEventShop",
-    ];
-    /// <summary>Names of humans with unique effects.</summary>
-    public static string[] SpecialNames { get; } = [
-        "PalPassive_Doctor",
-        //"Visitor_Recruiter", // broken
-    ];
-    /// <summary>Names of various humans that don't do anything special.</summary>
-    public static string[] UselessHumanNames { get; } = [
-        "Male_Kigurumi01_v01",
-        "Male_Police_old",
-        "Female_Presenter01",
-        "Visitor_Hunter_Rifle",
-        "Female_Nomad01_v01",
-        "Female_Nomad01_v02",
-        "Female_Nomad01_v03",
-        "Female_Nomad01_v04",
-        "Female_Nomad01_v05",
-        "Female_Farmer01_v01",
-        "Female_Farmer01_v02",
-        "Female_Farmer01_v03",
-        "Female_Farmer01_v04",
-        "Female_Farmer01_v05",
-        "Female_Ranger01_v01",
-        "Female_Ranger01_v02",
-        "Female_Ranger01_v03",
-        "Female_Ranger01_v04",
-        "Female_Ranger01_v05",
-        "Male_Scholar01_v01",
-        "Male_Scholar01_v02",
-        "Male_Scholar01_v03",
-        "Male_Scholar01_v04",
-        "Male_Scholar01_v05",
-        "Male_Breeder01_v01",
-        "Male_Breeder01_v02",
-        "Male_Breeder01_v03",
-        "Male_Breeder01_v04",
-        "Male_Breeder01_v05",
-        "Female_SurveyGirl01",
-        "Female_SurveyGirl02",
-        "Female_SurveyGirl03",
-        "Female_SurveyWoman01",
-        "Female_SurveyWoman02",
-        "Male_SurveyMan01",
-        "Male_SurveyMan02",
-        "Male_SurveyMan03",
-        "Male_StrongOldMan01",
-        "Male_StrongOldMan02",
-        "Help01",
-        "Help02",
-        "Help03",
-        "Help04",
-        "Female_Soldier01",
-        "Female_Soldier02",
-        "Female_Soldier03",
-        "Female_Soldier04",
-        "Male_Soldier01",
-        "Male_Soldier02",
-        "Male_Soldier03",
-        "Male_Soldier04",
-    ];
-    /// <summary>Names of generic villager NPCs.</summary>
-    public static string[] VillagerNames { get; } = [
-        "Female_DesertPeople02",
-        "Male_DesertPeople01",
-        "Female_DTairikuPeople01_v01",
-        "Male_DTairikuPeople01_v01",
-        "Female_People02",
-        "Male_People02",
-        "Female_People03",
-        "Male_People03",
-        "Female_SakurajimaPeople01",
-        "Male_SakurajimaPeople01",
-        "Female_SnowPeople01",
-        "Male_SnowPeople01",
-        "Female_SorajimaPeople01",
-        "Male_SorajimaPeople01",
-        "Female_TenrakuPeople01",
-        "Male_TenrakuPeople01",
-        "Female_WorldTreePeople01",
-        "Male_WorldTreePeople01",
-        "MobuCitizen",
-        "MobuCitizen_Male",
-        "MobuVillager",
-    ];
-
-    /// <summary>
-    /// Matches a character key. The <c>name</c> group holds the key without a <c>Quest_</c> prefix and without a
-    /// numeric, <c>_Flower</c>, <c>_MAX</c> or <c>_Oilrig</c> suffix. The icon table lookup uses that key, without
-    /// the part up to and including its first <c>_</c> for a boss or summon pal.
-    /// </summary>
-    [GeneratedRegex("^(Quest(_[^_]+)?_)?(?<name>.+?)(_[0-9]+(_.+)?|_Flower|_MAX|_Oilrig)?$",
-        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
-    private static partial Regex resourceKeyRegex();
-
-    /// <summary>Matches the asset path of an egg spawner (<c>bp_palmapobjectspawner_palegg_*.uasset</c>).</summary>
-    [GeneratedRegex(@"^Pal/Content/Pal/Blueprint/MapObject/Spawner/bp_palmapobjectspawner_palegg_.+?\.uasset$")]
-    private static partial Regex PalEggSpawnSheetsRegex();
-
-    /// <summary>
-    /// Matches the character names of the flying species, with an optional prefix and an optional suffix of one
-    /// <c>_</c> part.
-    /// </summary>
-    [GeneratedRegex("^(.+?_)?(HawkBird|Eagle|BirdDragon|ThunderBird|RedArmorBird|HadesBird|Suzaku|Horus|"
-        + "YakushimaMonster002|YakushimaMonster003|YakushimaBoss001|GhostDragon|BlueSkyDragon)(_[^_]+)?$",
-        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
-    private static partial Regex FlyingPalNameRegex();
 
     /// <summary>Creates game data with empty collections, for <see cref="Load(VfsFileProvider)"/> to fill.</summary>
     private Data() { }
@@ -305,28 +79,26 @@ public partial class Data {
         data.ReadCharacters(fileProvider);
 
         ReadNameTables(fileProvider, out var palNames, out var humanNames, out var bossNPCIcons, out var palIcons,
-            out string unknownIconPath, out string commonHumanIconPath, out var weapons, out var humanNameFixes);
+            out string unknownIconPath, out string commonHumanIconPath, out var weapons);
 
         foreach ((string key, var value) in data.PalData) {
             if (value.IsPal) {
                 data.ClassifyPal(key, value, fileProvider, palNames, palIcons, unknownIconPath);
             } else {
-                data.ClassifyHuman(key, value, fileProvider, humanNames, humanNameFixes, bossNPCIcons, palIcons,
-                    unknownIconPath, weapons, commonHumanIconPath);
+                data.ClassifyHuman(key, value, fileProvider, humanNames, bossNPCIcons, palIcons, unknownIconPath,
+                    weapons, commonHumanIconPath);
             }
         }
 
-        data.PalName["RowName"] = "<None>";
-        data.SimpleName["<None>"] = "RowName";
-        data.SimpleName.Remove("RowName");
+        data.PalName[UnrealNames.RowName] = "<None>";
+        data.SimpleName["<None>"] = UnrealNames.RowName;
+        data.SimpleName.Remove(UnrealNames.RowName);
         data.SimpleNameValues = [.. data.SimpleName.Keys];
         data.SimpleNameValues.Sort();
 
         var spawnerList = ((IEnumerable<string?>)
-            [.. fileProvider.LoadDataTableSoftObject(
-                "Pal/Content/Pal/DataTable/Spawner/DT_PalSpawnerPlacement.uasset").Values,
-            .. fileProvider.LoadDataTableSoftObject(
-                "Pal/Content/Pal/DataTable/Dungeon/DT_DungeonEnemySpawnDataTable.uasset").Values])
+            [.. fileProvider.LoadDataTableSoftObject(AssetPaths.SpawnerPlacementTable).Values,
+            .. fileProvider.LoadDataTableSoftObject(AssetPaths.DungeonSpawnerTable).Values])
             .Distinct()
             .Select(value => value is string path ? VfsFileProvider.SoftPathToHardPath(path) : null)
             .Order();
@@ -340,7 +112,7 @@ public partial class Data {
         palAreas.Sort(PalSpawn.AreaData.AreaSortFunc);
         data.AreaData = palAreas.ToDictionary(x => x.Filename, x => x);
 
-        string firstAreaName = "BP_PalSpawner_Sheets_green_A.uasset";
+        string firstAreaName = AssetPaths.FirstFieldSpawner;
         data.AreaData[firstAreaName].MinLevel = data.AreaData[firstAreaName].SpawnEntries[0].SpawnList[0].MinLevel;
         data.AreaData[firstAreaName].MaxLevel = data.AreaData[firstAreaName].SpawnEntries[0].SpawnList[0].MaxLevel;
 
@@ -366,7 +138,7 @@ public partial class Data {
             [.. CreateReferencePairs(palDataAsset), .. CreateReferencePairs(humanDataAsset)])
             .ToDictionary(StringComparer.OrdinalIgnoreCase);
 
-        PalData["RowName"] = new CharacterData(palDataAsset.First().Value.Properties) {
+        PalData[UnrealNames.RowName] = new CharacterData(palDataAsset.First().Value.Properties) {
             IsPal = true,
             ZukanIndex = -1,
             OverrideNameTextID = null,
@@ -385,57 +157,24 @@ public partial class Data {
 
     /// <summary>
     /// Reads the English pal and human name tables and the boss NPC and character icon tables, saves the unknown icon
-    /// and the common human icon as PNG files, and sets up the weapon icon path of each weapon type and the names of
-    /// six human bosses.
+    /// and the common human icon as PNG files, and sets up the weapon icon path of each weapon type.
     /// </summary>
     private static void ReadNameTables(VfsFileProvider fileProvider, out Dictionary<string, string?> palNames,
         out Dictionary<string, string?> humanNames, out Dictionary<string, string?> bossNPCIcons,
         out Dictionary<string, string?> palIcons, out string unknownIconPath, out string commonHumanIconPath,
-        out Dictionary<string, string> weapons, out Dictionary<string, string> humanNameFixes) {
-        palNames = fileProvider.LoadDataTableText(
-            "Pal/Content/L10N/en/Pal/DataTable/Text/DT_PalNameText_Common.uasset");
-        humanNames = fileProvider.LoadDataTableText(
-            "Pal/Content/L10N/en/Pal/DataTable/Text/DT_HumanNameText_Common.uasset");
-        bossNPCIcons = fileProvider.LoadDataTableSoftObject(
-            "Pal/Content/Pal/DataTable/Character/DT_PalBossNPCIcon.uasset");
-        palIcons = fileProvider.LoadDataTableSoftObject(
-            "Pal/Content/Pal/DataTable/Character/DT_PalCharacterIconDataTable.uasset");
+        out Dictionary<string, string> weapons) {
+        palNames = fileProvider.LoadDataTableText(AssetPaths.PalNameTextTable);
+        humanNames = fileProvider.LoadDataTableText(AssetPaths.HumanNameTextTable);
+        bossNPCIcons = fileProvider.LoadDataTableSoftObject(AssetPaths.BossNpcIconTable);
+        palIcons = fileProvider.LoadDataTableSoftObject(AssetPaths.CharacterIconTable);
 
-        unknownIconPath = fileProvider.SaveTexturePng(
-            "Pal/Content/Pal/Texture/UI/Main_Menu/T_icon_unknown.uasset", UAssetData.PalIconPath(),
+        unknownIconPath = fileProvider.SaveTexturePng(AssetPaths.UnknownIcon, UAssetData.PalIconPath(),
             fileProvider.GameVersionUpdated);
 
-        commonHumanIconPath = fileProvider.SaveTexturePng(
-            "Pal/Content/Pal/Texture/PalIcon/Normal/T_CommonHuman_icon_normal.uasset", UAssetData.PalIconPath("Human"),
+        commonHumanIconPath = fileProvider.SaveTexturePng(AssetPaths.CommonHumanIcon, UAssetData.PalIconPath("Human"),
             fileProvider.GameVersionUpdated);
 
-        weapons = new Dictionary<string, string> {
-            { "AssaultRifle", UAssetData.WeaponIconPath("T_itemicon_Weapon_AssaultRifle_Default1.png") },
-            { "Handgun", UAssetData.WeaponIconPath("T_itemicon_Weapon_HandGun_Default.png") },
-            { "Shotgun", UAssetData.WeaponIconPath("T_itemicon_Weapon_PumpActionShotgun.png") },
-            { "RocketLauncher", UAssetData.WeaponIconPath("T_itemicon_Weapon_Launcher_Default.png") },
-            { "MeleeWeapon", UAssetData.WeaponIconPath("T_itemicon_Weapon_Bat.png") },
-            { "ThrowObject", UAssetData.WeaponIconPath("T_itemicon_Weapon_FragGrenade.png") },
-            { "FlameThrower", UAssetData.WeaponIconPath("T_itemicon_Weapon_FlameThrower_Default.png") },
-            { "GatlingGun", UAssetData.WeaponIconPath("T_itemicon_Weapon_GatlingGun.png") },
-            { "BowGun", UAssetData.WeaponIconPath("T_itemicon_Weapon_BowGun.png") },
-            { "LaserRifle", UAssetData.WeaponIconPath("T_itemicon_Weapon_LaserRifle.png") },
-            { "MissileLauncher", UAssetData.WeaponIconPath("T_itemicon_Weapon_GuidedMissileLauncher.png") },
-            { "GrenadeLauncher", UAssetData.WeaponIconPath("T_itemicon_Weapon_GrenadeLauncher.png") },
-            { "Katana", UAssetData.WeaponIconPath("T_itemicon_Weapon_Katana.png") },
-            { "GiantClub", UAssetData.WeaponIconPath("T_itemicon_Weapon_Bat.png") },
-        };
-
-        humanNameFixes = new()
-        {
-            //{ "GrassBoss", "Zoe" },
-            { "ForestBoss", "Lily" },
-            { "ElectricBoss", "Axel" },
-            { "DesertBoss", "Marcus" },
-            { "SnowBoss", "Victor" },
-            { "SakurajimaBoss", "Saya" },
-            { "VikingBoss", "Bjorn" },
-        };
+        weapons = AssetPaths.WeaponIcons.ToDictionary(pair => pair.Key, pair => UAssetData.WeaponIconPath(pair.Value));
     }
 
     /// <summary>
@@ -445,32 +184,32 @@ public partial class Data {
     /// </summary>
     private void ClassifyPal(string key, CharacterData value, VfsFileProvider fileProvider,
         Dictionary<string, string?> palNames, Dictionary<string, string?> palIcons, string unknownIconPath) {
-        bool isTowerBoss = key.StartsWith("GYM_", StringComparison.OrdinalIgnoreCase);
-        bool isRaidBoss = key.StartsWith("RAID_", StringComparison.OrdinalIgnoreCase);
-        bool isPredator = key.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase);
-        bool isBoss = key.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)
+        bool isTowerBoss = key.StartsWith(NameAffixes.TowerBossPrefix, StringComparison.OrdinalIgnoreCase);
+        bool isRaidBoss = key.StartsWith(NameAffixes.RaidBossPrefix, StringComparison.OrdinalIgnoreCase);
+        bool isPredator = key.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase);
+        bool isBoss = key.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)
             || isTowerBoss || isRaidBoss || isPredator;
-        bool isSummon = key.StartsWith("SUMMON_", StringComparison.OrdinalIgnoreCase);
-        bool isOilrig = key.EndsWith("_Oilrig", StringComparison.OrdinalIgnoreCase);
-        bool isQuest = key.StartsWith("Quest_", StringComparison.OrdinalIgnoreCase)
-            || key.EndsWith("_Quest", StringComparison.OrdinalIgnoreCase)
-            || key.EndsWith("_Quest_Friend", StringComparison.OrdinalIgnoreCase)
-            || key.EndsWith("_Quest_Enemy", StringComparison.OrdinalIgnoreCase);
-        bool isTower = key.EndsWith("_Tower", StringComparison.OrdinalIgnoreCase);
-        bool isPolice = key.StartsWith("POLICE_", StringComparison.OrdinalIgnoreCase);
+        bool isSummon = key.StartsWith(NameAffixes.SummonPrefix, StringComparison.OrdinalIgnoreCase);
+        bool isOilrig = key.EndsWith(NameAffixes.OilrigSuffix, StringComparison.OrdinalIgnoreCase);
+        bool isQuest = key.StartsWith(NameAffixes.QuestPrefix, StringComparison.OrdinalIgnoreCase)
+            || key.EndsWith(NameAffixes.QuestSuffix, StringComparison.OrdinalIgnoreCase)
+            || key.EndsWith(NameAffixes.QuestFriendSuffix, StringComparison.OrdinalIgnoreCase)
+            || key.EndsWith(NameAffixes.QuestEnemySuffix, StringComparison.OrdinalIgnoreCase);
+        bool isTower = key.EndsWith(NameAffixes.TowerSuffix, StringComparison.OrdinalIgnoreCase);
+        bool isPolice = key.StartsWith(NameAffixes.PolicePrefix, StringComparison.OrdinalIgnoreCase);
 
         PalDisplayName(key, value, isBoss, palNames);
 
         if (value.ZukanIndex > 0 && !isSummon && !isOilrig && !isQuest && !isTower
-            && key != "WorldTreeDragon") {
+            && key != CharacterNames.WorldTreeDragon) {
             PalList.Add(key);
-        } else if (!isRaidBoss && key.Contains("Yakushima")) {
+        } else if (!isRaidBoss && key.Contains(CharacterNames.TerrariaWord)) {
             if (isBoss) {
                 TerrariaMonstersBosses.Add(key);
             } else {
                 TerrariaMonsters.Add(key);
             }
-        } else if (key.EndsWith("_Otomo", StringComparison.OrdinalIgnoreCase) && !isBoss) {
+        } else if (key.EndsWith(NameAffixes.OtomoSuffix, StringComparison.OrdinalIgnoreCase) && !isBoss) {
             TowerNonBossNames.Add(key);
         } else if (isPolice) {
             PolicePalNames.Add(key);
@@ -479,9 +218,9 @@ public partial class Data {
         AddBossNames(key, isBoss, isTowerBoss, isRaidBoss, isPredator, isQuest);
 
         PalIconCheck(key, value, fileProvider, palIcons, unknownIconPath,
-            (isBoss || isSummon) && !key.EndsWith("_Otomo"));
+            (isBoss || isSummon) && !key.EndsWith(NameAffixes.OtomoSuffix));
 
-        if (FlyingPalNameRegex().IsMatch(key)) {
+        if (NamePatterns.FlyingPalNameRegex().IsMatch(key)) {
             FlyingNames.Add(key);
         }
     }
@@ -499,15 +238,15 @@ public partial class Data {
         if (value.OverrideNameTextID is string textId && palNames.TryGetValue(textId, out string? name)
             && name is not null) {
             nameString = name;
-        } else if (palNames.TryGetValue($"PAL_NAME_{key}", out string? nameFallback)
+        } else if (palNames.TryGetValue($"{NameAffixes.PalNameTextPrefix}{key}", out string? nameFallback)
             && nameFallback is not null) {
             nameString = nameFallback;
         } else {
-            nameString = "en_text";
+            nameString = UnrealNames.PlaceholderText;
         }
 
         if (nameString is "-" or "Unidentified Pal") {
-            nameString = "en_text";
+            nameString = UnrealNames.PlaceholderText;
         }
 
         while (nameString.Contains("  ")) {
@@ -515,7 +254,8 @@ public partial class Data {
         }
 
         PalName.Add(key,
-            (nameString == "en_text" ? (isBoss ? key[(key.IndexOf('_') + 1)..] : key) : nameString).Trim());
+            (nameString == UnrealNames.PlaceholderText ? (isBoss ? key[(key.IndexOf('_') + 1)..] : key) : nameString)
+                .Trim());
     }
 
     /// <summary>
@@ -542,23 +282,24 @@ public partial class Data {
     /// variants that its condition leaves out.
     /// </summary>
     private void AddToBossTables(string key, bool isBoss, bool isTowerBoss, bool isPredator) {
-        if (!isBoss && key is not "WorldTreeDragon" and not "KingWhale") {
+        if (!isBoss && key is not CharacterNames.WorldTreeDragon and not CharacterNames.KingWhale) {
             if (PalData.Keys.FirstOrDefault(
-                k => k.Equals($"BOSS_{key}", StringComparison.OrdinalIgnoreCase)) is string bossKey) {
+                k => k.Equals($"{NameAffixes.BossPrefix}{key}", StringComparison.OrdinalIgnoreCase))
+                is string bossKey) {
                 BossName.Add(key, bossKey);
             }
         } else if (isTowerBoss) {
             // TODO: Change to regex
-            if (!key.EndsWith("_2") && !key.EndsWith("_2_Avatar") && !key.EndsWith("_2_Servant")
-                && !key.EndsWith("_Otomo")) {
+            if (!key.EndsWith(NameAffixes.SecondVariantSuffix) && !key.EndsWith(NameAffixes.SecondVariantAvatarSuffix)
+                && !key.EndsWith(NameAffixes.SecondVariantServantSuffix) && !key.EndsWith(NameAffixes.OtomoSuffix)) {
                 TowerBossNames.Add(key);
             }
         } else if (isPredator) {
             PredatorNames.Add(key);
         } else {
             // Moon Lord and True Eye of Cthulhu do not work
-            if (!key.EndsWith("_2") && !key.StartsWith("RAID_YakushimaBoss002")
-                && key != "RAID_YakushimaBoss001_Green") {
+            if (!key.EndsWith(NameAffixes.SecondVariantSuffix) && !key.StartsWith(CharacterNames.BrokenRaidBossPrefix)
+                && key != CharacterNames.BrokenRaidBoss) {
                 RaidBossNames.Add(key);
             }
         }
@@ -566,29 +307,29 @@ public partial class Data {
 
     /// <summary>
     /// Sorts the human <paramref name="key"/>: adds its simple name and its display name (its name text, a fixed name
-    /// from <paramref name="humanNameFixes"/> or <c>-</c>), adds a <c>BOSS_</c> human to <see cref="HumanBossNames"/>
-    /// with its NPC icon and gives any other human its icon by <see cref="PalIconCheck"/>, gives a human still without
-    /// an icon its weapon's icon or the common human icon, and adds a name that ends in <c>Boss</c> to
-    /// <see cref="TowerHumanNames"/>.
+    /// from <see cref="CharacterNames.HumanNameFixes"/> or <c>-</c>), adds a <c>BOSS_</c> human to
+    /// <see cref="HumanBossNames"/> with its NPC icon and gives any other human its icon by <see cref="PalIconCheck"/>,
+    /// gives a human still without an icon its weapon's icon or the common human icon, and adds a name that ends in
+    /// <c>Boss</c> to <see cref="TowerHumanNames"/>.
     /// </summary>
     private void ClassifyHuman(string key, CharacterData value, VfsFileProvider fileProvider,
-        Dictionary<string, string?> humanNames, Dictionary<string, string> humanNameFixes,
-        Dictionary<string, string?> bossNPCIcons, Dictionary<string, string?> palIcons, string unknownIconPath,
-        Dictionary<string, string> weapons, string commonHumanIconPath) {
+        Dictionary<string, string?> humanNames, Dictionary<string, string?> bossNPCIcons,
+        Dictionary<string, string?> palIcons, string unknownIconPath, Dictionary<string, string> weapons,
+        string commonHumanIconPath) {
         SimpleName.Add(key, key);
 
         if (value.OverrideNameTextID is string textId && humanNames.TryGetValue(textId, out string? name)
             && name is not null) {
             PalName.Add(key, name.Trim());
         } else {
-            if (humanNameFixes.TryGetValue(key, out string? nameFix)) {
+            if (CharacterNames.HumanNameFixes.TryGetValue(key, out string? nameFix)) {
                 PalName.Add(key, nameFix);
             } else {
                 PalName.Add(key, "-");
             }
         }
 
-        if (key.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
+        if (key.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)) {
             HumanBossNames.Add(key);
 
             if (bossNPCIcons.TryGetValue(key, out string? foundPath) && foundPath != null) {
@@ -610,7 +351,7 @@ public partial class Data {
             }
         }
 
-        if (key.EndsWith("Boss")) {
+        if (key.EndsWith(NameAffixes.TowerHumanSuffix)) {
             TowerHumanNames.Add(key);
         }
     }
@@ -624,11 +365,11 @@ public partial class Data {
     /// </summary>
     private void PalIconCheck(string key, CharacterData value, VfsFileProvider fileProvider,
         Dictionary<string, string?> palIcons, string unknownIconPath, bool skipPrefix = false) {
-        string resourceKey = resourceKeyRegex().Match(key).Groups[1].Value;
+        string resourceKey = NamePatterns.ResourceKeyRegex().Match(key).Groups[1].Value;
         resourceKey = skipPrefix ? resourceKey[(resourceKey.IndexOf('_') + 1)..] : resourceKey;
 
         if (palIcons.TryGetValue(resourceKey, out string? foundPath) && foundPath != null
-            && foundPath != "/Game/Pal/Texture/PalIcon/Normal/T_dummy_icon.T_dummy_icon") {
+            && foundPath != AssetPaths.DummyIcon) {
             string hardPath = VfsFileProvider.SoftPathToHardPath(foundPath);
 
             if (fileProvider.Files.ContainsKey(hardPath)) {
@@ -656,11 +397,11 @@ public partial class Data {
         string filename = Path.GetFileName(path);
 
         var spawnEntries = filename switch {
-            var x when x.StartsWith("BP_PalSpawner_", StringComparison.OrdinalIgnoreCase) =>
+            var x when x.StartsWith(NameAffixes.PalSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
                 new GameStruct(fileProvider, path).PalSpawnsToSpawnEntries(),
-            var x when x.StartsWith("BP_MonoNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
+            var x when x.StartsWith(NameAffixes.MonoHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
                 new GameStruct(fileProvider, path).HumanBossMonoToSpawnEntries(),
-            var x when x.StartsWith("BP_SquadNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
+            var x when x.StartsWith(NameAffixes.SquadHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
                 new GameStruct(fileProvider, path).HumanBossSquadToSpawnEntries(),
             _ => null,
         };
@@ -688,7 +429,7 @@ public partial class Data {
         float nightWeightSum = 0;
 
         foreach (SpawnEntry spawnEntry in spawnEntries) {
-            if (spawnEntry.SpawnList[0].Name == "RowName") {
+            if (spawnEntry.SpawnList[0].Name == UnrealNames.RowName) {
                 continue;
             }
 
@@ -747,7 +488,8 @@ public partial class Data {
 
             value.Add(spawnEntry);
         } else if (IsBoss(spawnEntry.SpawnList[0])) {
-            if (!spawnEntry.SpawnList[0].Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
+            if (!spawnEntry.SpawnList[0].Name.StartsWith(NameAffixes.PredatorPrefix,
+                StringComparison.OrdinalIgnoreCase)) {
                 if (!BossEntries.TryGetValue(spawnEntry.SpawnList[0].Name, out List<SpawnEntry>? value)) {
                     value = [];
                     BossEntries.Add(spawnEntry.SpawnList[0].Name, value);
@@ -768,21 +510,21 @@ public partial class Data {
     private void SetAreaFlags(AreaData area, string filename) {
         area.IsBoss = IsBoss(area.SpawnEntries[0].SpawnList[0]);
         area.AreaType = filename switch {
-            var x when x.StartsWith("BP_PalSpawner_", StringComparison.OrdinalIgnoreCase) => AreaType.Pal,
-            var x when x.StartsWith("BP_MonoNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
+            var x when x.StartsWith(NameAffixes.PalSpawnerPrefix, StringComparison.OrdinalIgnoreCase) => AreaType.Pal,
+            var x when x.StartsWith(NameAffixes.MonoHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
                 AreaType.HumanBossMono,
-            var x when x.StartsWith("BP_SquadNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
+            var x when x.StartsWith(NameAffixes.SquadHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
                 AreaType.HumanBossSquad,
             var x => throw new Exception($"Unknown spawner type: '{x}'"),
         };
-        area.IsInDungeon = filename.Contains("dungeon", StringComparison.OrdinalIgnoreCase);
-        area.IsAllArea = filename.Contains("allarea", StringComparison.OrdinalIgnoreCase);
+        area.IsInDungeon = filename.Contains(NameAffixes.DungeonSpawnerWord, StringComparison.OrdinalIgnoreCase);
+        area.IsAllArea = filename.Contains(NameAffixes.AllAreaSpawnerWord, StringComparison.OrdinalIgnoreCase);
         area.IsOnlyHumans = !area.SpawnEntries
-            .Exists(x => x.SpawnList.Exists(y => PalData[y.Name].IsPal && y.Name != "RowName"));
+            .Exists(x => x.SpawnList.Exists(y => PalData[y.Name].IsPal && y.Name != UnrealNames.RowName));
         area.IsSingleSpawn = !area.IsBoss
-            && (area.SpawnEntries.Count(x => x.SpawnList[0].Name != "RowName") == 1
+            && (area.SpawnEntries.Count(x => x.SpawnList[0].Name != UnrealNames.RowName) == 1
             || area.SpawnEntries
-            .SelectMany(x => x.SpawnList.Select(y => y.Name).Where(z => z != "RowName"))
+            .SelectMany(x => x.SpawnList.Select(y => y.Name).Where(z => z != UnrealNames.RowName))
             .Distinct()
             .Count() == 1);
     }
@@ -793,8 +535,7 @@ public partial class Data {
     /// </summary>
     private void ReadCages(VfsFileProvider fileProvider) {
         var cageData = ReadCageData(
-            new GameStruct(fileProvider, "Pal/Content/Pal/DataTable/Character/DT_CapturedCagePal.uasset")
-            .DataTable.Values);
+            new GameStruct(fileProvider, AssetPaths.CapturedCageTable).DataTable.Values);
         FirstCage = cageData.Values.Min(x => x.Filename)!;
 
         foreach (var keyPair in cageData) {
@@ -807,7 +548,7 @@ public partial class Data {
     /// for each egg spawner asset to <see cref="AreaData"/> in that order.
     /// </summary>
     private void ReadEggs(VfsFileProvider fileProvider) {
-        var eggSpawnerList = fileProvider.Files.Keys.Where(x => PalEggSpawnSheetsRegex().IsMatch(x)).Order();
+        var eggSpawnerList = fileProvider.Files.Keys.Where(x => NamePatterns.EggSpawnerRegex().IsMatch(x)).Order();
 
         FirstEgg = Path.GetFileName(eggSpawnerList.First());
 
@@ -941,34 +682,21 @@ public partial class Data {
     public bool IsPal(SpawnData spawnData) => PalData[spawnData.Name].IsPal;
 
     /// <summary>
-    /// Matches a character name. The <c>prefix</c> group holds a <c>RAID_</c>, <c>PREDATOR_</c>, <c>SUMMON_</c> or
-    /// <c>Quest_</c> prefix and the <c>suffix</c> group a variant suffix such as a number, <c>MAX</c>,
-    /// <c>Oilrig</c>, <c>Otomo</c> or <c>Tower</c>; <see cref="ResolvedName(SpawnData)"/> shows both.
-    /// </summary>
-    [GeneratedRegex(
-        "^(?<prefix>(RAID|PREDATOR|SUMMON|Quest(_[^_]+)?)_)?"
-            + ".+?"
-            + "(_(?<suffix>([0-9]+(_.+)?|MAX|Oilrig|Otomo|Hand_(Left|Right)"
-            + "|Head|Tower|Quest(_(Friend|Enemy))?|BossRush)(_[0-9]+)?))?$",
-        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
-    private static partial Regex nameSuffixRegex();
-
-    /// <summary>
     /// The English display name of <paramref name="spawnData"/> from <see cref="Data.PalName"/>. For a pal it adds a
     /// flower to a <c>_Flower</c> variant, the base pal's name to a <c>POLICE_</c> variant, or else the name's prefix
     /// and suffix in parentheses, in title case with hyphens between the words.
     /// </summary>
     public string ResolvedName(SpawnData spawnData) {
         if (PalData[spawnData.Name].IsPal) {
-            if (spawnData.Name.EndsWith("_Flower")) {
+            if (spawnData.Name.EndsWith(NameAffixes.FlowerSuffix)) {
                 return $"{PalName[spawnData.Name]}🌺";
             }
 
-            if (spawnData.Name.StartsWith("POLICE_", StringComparison.OrdinalIgnoreCase)) {
-                return $"{PalName[spawnData.Name]} ({PalName[spawnData.Name["POLICE_".Length..]]})";
+            if (spawnData.Name.StartsWith(NameAffixes.PolicePrefix, StringComparison.OrdinalIgnoreCase)) {
+                return $"{PalName[spawnData.Name]} ({PalName[spawnData.Name[NameAffixes.PolicePrefix.Length..]]})";
             }
 
-            Match match = nameSuffixRegex().Match(spawnData.Name);
+            Match match = NamePatterns.NameSuffixRegex().Match(spawnData.Name);
 
             if (match.Groups["prefix"].Value.Length != 0 || match.Groups["suffix"].Value.Length != 0) {
                 return $"{PalName[spawnData.Name]} ({CultureInfo.InvariantCulture.TextInfo.ToTitleCase(

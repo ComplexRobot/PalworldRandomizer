@@ -112,7 +112,7 @@ public class GameStruct {
         new SpawnEntry {
             Weight = entry.Weight,
             NightOnly = entry.PropertyExists(SpawnerProperties.OnlyTime, out string onlyTime)
-                && onlyTime is "Night" or "EPalOneDayTimeType::Night",
+                && onlyTime is CharacterNames.Night or CharacterNames.QualifiedNight,
             SpawnList = [.. entry.PalList.Select(spawn => {
                     string characterId =
                         (!spawn.PropertyExists(SpawnerProperties.PalId, out GameStruct palId)

@@ -1,10 +1,10 @@
 using System.ComponentModel;
-using System.Text.RegularExpressions;
+using PalworldRandomizer.PalworldDefinitions;
 
 namespace PalworldRandomizer.Randomizer.PalSpawn;
 
 /// <summary>One character in a spawn group: its internal name and its level and count ranges.</summary>
-public partial class SpawnData : INotifyPropertyChanged {
+public class SpawnData : INotifyPropertyChanged {
     /// <summary>The internal character name, a key of <see cref="Data.PalData"/>.</summary>
     public string Name { get; set; } = string.Empty;
     /// <summary>The lowest level the character spawns at.</summary>
@@ -49,17 +49,10 @@ public partial class SpawnData : INotifyPropertyChanged {
     }
 
     /// <summary>
-    /// Matches a character name. Group 3 holds the name without a <c>BOSS_</c>, <c>GYM_</c>, <c>RAID_</c>,
-    /// <c>PREDATOR_</c> or <c>SUMMON_</c> prefix and without a numeric, <c>_MAX</c> or <c>_Oilrig</c> suffix.
-    /// </summary>
-    [GeneratedRegex("^((BOSS|GYM|RAID|PREDATOR|SUMMON)_)?(.+?)(_([0-9]+(_.+)?|MAX|Oilrig))?$", RegexOptions.IgnoreCase)]
-    private static partial Regex baseNameRegex();
-
-    /// <summary>
     /// <see cref="Name"/> without a <c>BOSS_</c>, <c>GYM_</c>, <c>RAID_</c>, <c>PREDATOR_</c> or <c>SUMMON_</c> prefix
     /// and without a numeric, <c>_MAX</c> or <c>_Oilrig</c> suffix. A name ending in <c>_Otomo</c> is returned whole.
     /// </summary>
-    public string BaseName => Name.EndsWith("_Otomo", StringComparison.OrdinalIgnoreCase)
+    public string BaseName => Name.EndsWith(NameAffixes.OtomoSuffix, StringComparison.OrdinalIgnoreCase)
         ? Name
-        : baseNameRegex().Match(Name).Groups[3].Value;
+        : NamePatterns.BaseNameRegex().Match(Name).Groups[3].Value;
 }

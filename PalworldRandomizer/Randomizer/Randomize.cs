@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using CUE4Parse.Utils;
 using Newtonsoft.Json;
+using PalworldRandomizer.PalworldDefinitions;
 using PalworldRandomizer.Randomizer.PalSpawn;
 using PalworldRandomizer.Serializer;
 
@@ -532,8 +533,8 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
     private void AddSoloHumans() {
         foreach (KeyValuePair<string, List<SpawnEntry>> keyPair in data.SoloEntries) {
             if (!data.PalData[keyPair.Key].IsPal &&
-                ((settings.Bool(SettingNames.SpawnHumans) && Data.HumanNames.Contains(keyPair.Key))
-                || (settings.Bool(SettingNames.SpawnPolice) && Data.PoliceNames.Contains(keyPair.Key)))
+                ((settings.Bool(SettingNames.SpawnHumans) && CharacterNames.Humans.Contains(keyPair.Key))
+                || (settings.Bool(SettingNames.SpawnPolice) && CharacterNames.Police.Contains(keyPair.Key)))
                 ) {
                 SpawnData spawnData = new() { Name = keyPair.Key };
                 humanSpawns.Add(new() { SpawnList = [spawnData] });
@@ -560,8 +561,10 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             SpawnEntry spawnEntry = groupEntriesCopy[i];
 
             if (!data.IsPal(spawnEntry.SpawnList[0]) &&
-                ((settings.Bool(SettingNames.SpawnHumans) && Data.HumanNames.Contains(spawnEntry.SpawnList[0].Name))
-                || (settings.Bool(SettingNames.SpawnPolice) && Data.PoliceNames.Contains(spawnEntry.SpawnList[0].Name)))
+                ((settings.Bool(SettingNames.SpawnHumans)
+                    && CharacterNames.Humans.Contains(spawnEntry.SpawnList[0].Name))
+                || (settings.Bool(SettingNames.SpawnPolice)
+                    && CharacterNames.Police.Contains(spawnEntry.SpawnList[0].Name)))
                 ) {
                 humanSpawns.Add(spawnEntry); // shallow copy
                 int humanCount = 0;
@@ -639,27 +642,28 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
     /// </summary>
     private void AddVanillaAdditions() {
         if (settings.Bool(SettingNames.SpawnPolice)) {
-            AddSimpleHumanSpawns(Data.PoliceNames);
+            AddSimpleHumanSpawns(CharacterNames.Police);
         }
 
         if (settings.Bool(SettingNames.SpawnGuards)) {
-            AddSimpleHumanSpawns(Data.GuardNames);
+            AddSimpleHumanSpawns(CharacterNames.Guards);
         }
 
         if (settings.Bool(SettingNames.SpawnHumans)) {
-            AddSimpleHumanSpawns(Data.HumanNames);
+            AddSimpleHumanSpawns(CharacterNames.Humans);
         }
 
         if (settings.Bool(SettingNames.SpawnTraders)) {
-            humanSpawns.AddRange(Data.TraderNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            humanSpawns.AddRange(CharacterNames.Traders.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnPalTraders)) {
-            humanSpawns.AddRange(Data.PalTraderNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            humanSpawns.AddRange(CharacterNames.PalTraders.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnSpecial)) {
-            humanSpawns.AddRange(Data.SpecialNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            humanSpawns.AddRange(CharacterNames.SpecialHumans
+                .Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnTowerHumans)) {
@@ -671,7 +675,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
         }
 
         if (settings.Bool(SettingNames.SpawnVillagers)) {
-            humanSpawns.AddRange(Data.VillagerNames
+            humanSpawns.AddRange(CharacterNames.Villagers
                 .Select(name => new SpawnEntry { SpawnList = [new(name, 1, 3)] }));
         }
     }
@@ -700,12 +704,12 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
 
         humanSpawns.AddRange(((IEnumerable<string>)
         [
-            .. settings.Bool(SettingNames.SpawnHumans) ? Data.HumanNames : [],
-            .. settings.Bool(SettingNames.SpawnPolice) ? Data.PoliceNames : [],
-            .. settings.Bool(SettingNames.SpawnGuards) ? Data.GuardNames : [],
-            .. settings.Bool(SettingNames.SpawnTraders) ? Data.TraderNames : [],
-            .. settings.Bool(SettingNames.SpawnPalTraders) ? Data.PalTraderNames : [],
-            .. settings.Bool(SettingNames.SpawnSpecial) ? Data.SpecialNames : [],
+            .. settings.Bool(SettingNames.SpawnHumans) ? CharacterNames.Humans : [],
+            .. settings.Bool(SettingNames.SpawnPolice) ? CharacterNames.Police : [],
+            .. settings.Bool(SettingNames.SpawnGuards) ? CharacterNames.Guards : [],
+            .. settings.Bool(SettingNames.SpawnTraders) ? CharacterNames.Traders : [],
+            .. settings.Bool(SettingNames.SpawnPalTraders) ? CharacterNames.PalTraders : [],
+            .. settings.Bool(SettingNames.SpawnSpecial) ? CharacterNames.SpecialHumans : [],
             .. settings.Bool(SettingNames.SpawnTowerHumans) ? data.TowerHumanNames : [],
         ]).Select(name => new SpawnEntry { SpawnList = [new(name)] }));
 
@@ -714,7 +718,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
         }
 
         if (settings.Bool(SettingNames.SpawnVillagers)) {
-            humanSpawns.AddRange(Data.VillagerNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            humanSpawns.AddRange(CharacterNames.Villagers.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
     }
 
@@ -741,7 +745,8 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
         }
 
         if (settings.Bool(SettingNames.SpawnUselessHumans)) {
-            humanSpawns.AddRange(Data.UselessHumanNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            humanSpawns.AddRange(CharacterNames.UselessHumans
+                .Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
     }
     /// <summary>
@@ -756,18 +761,18 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
         .. settings.Bool(SettingNames.SpawnRaidBosses) ? data.RaidBossNames : [],
         .. settings.Bool(SettingNames.SpawnPredators) ? data.PredatorNames : [],
         .. settings.Bool(SettingNames.SpawnHumanBosses) ? data.HumanBossNames : [],
-        .. settings.Bool(SettingNames.SpawnHumans) ? Data.HumanNames : [],
-        .. settings.Bool(SettingNames.SpawnPolice) ? Data.PoliceNames : [],
-        .. settings.Bool(SettingNames.SpawnGuards) ? Data.GuardNames : [],
-        .. settings.Bool(SettingNames.SpawnTraders) ? Data.TraderNames : [],
-        .. settings.Bool(SettingNames.SpawnPalTraders) ? Data.PalTraderNames : [],
-        .. settings.Bool(SettingNames.SpawnSpecial) ? Data.SpecialNames : [],
+        .. settings.Bool(SettingNames.SpawnHumans) ? CharacterNames.Humans : [],
+        .. settings.Bool(SettingNames.SpawnPolice) ? CharacterNames.Police : [],
+        .. settings.Bool(SettingNames.SpawnGuards) ? CharacterNames.Guards : [],
+        .. settings.Bool(SettingNames.SpawnTraders) ? CharacterNames.Traders : [],
+        .. settings.Bool(SettingNames.SpawnPalTraders) ? CharacterNames.PalTraders : [],
+        .. settings.Bool(SettingNames.SpawnSpecial) ? CharacterNames.SpecialHumans : [],
         .. settings.Bool(SettingNames.SpawnTerraria) ? data.TerrariaMonsters : [],
         .. settings.Bool(SettingNames.SpawnTerrariaBosses) ? data.TerrariaMonstersBosses : [],
         .. settings.Bool(SettingNames.SpawnTowerHumans) ? data.TowerHumanNames : [],
         .. settings.Bool(SettingNames.SpawnPolicePals) ? data.PolicePalNames : [],
-        .. settings.Bool(SettingNames.SpawnUselessHumans) ? Data.UselessHumanNames : [],
-        .. settings.Bool(SettingNames.SpawnVillagers) ? Data.VillagerNames : [],
+        .. settings.Bool(SettingNames.SpawnUselessHumans) ? CharacterNames.UselessHumans : [],
+        .. settings.Bool(SettingNames.SpawnVillagers) ? CharacterNames.Villagers : [],
         "RowName"
     ];
 
