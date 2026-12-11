@@ -5,6 +5,8 @@
         <OutputType>Exe</OutputType>
         <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Browser</PublishDir>
         <PublishTrimmed>false</PublishTrimmed>
+        <WasmEnableThreads>true</WasmEnableThreads>
+        <EmccExtraLDFlags>$(EmccExtraLDFlags) -Wl,--wrap=SystemNative_TryGetUInt32OSThreadId</EmccExtraLDFlags>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
@@ -18,6 +20,7 @@
     <ItemGroup>
         <PackageReference Include="Avalonia.Browser" />
         <ProjectReference Include="..\PalworldRandomizer\PalworldRandomizer.csproj" />
+        <NativeFileReference Include="workaround.c" />
     </ItemGroup>
 
 </Project>
