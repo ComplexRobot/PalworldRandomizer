@@ -11,9 +11,13 @@ namespace PalworldRandomizer.Browser;
 /// </summary>
 internal sealed partial class Program {
     /// <summary>
-    /// Builds the <see cref="App"/> and starts it in the page element with the id <c>out</c>.
+    /// Imports the module of the <see cref="BrowserIconStore"/>, then builds the <see cref="App"/> and starts it in the
+    /// page element with the id <c>out</c>.
     /// </summary>
-    private static Task Main(string[] _) => BuildAvaloniaApp().StartBrowserAppAsync("out");
+    private static async Task Main(string[] _) {
+        await BrowserIconStore.ImportAsync();
+        await BuildAvaloniaApp().StartBrowserAppAsync("out");
+    }
 
     /// <summary>
     /// Configures the <see cref="App"/> for the browser, with its settings and its error log in the browser's
