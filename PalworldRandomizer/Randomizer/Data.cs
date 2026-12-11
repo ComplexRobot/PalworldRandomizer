@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Objects.UObject;
+using PalworldRandomizer.PalworldDefinitions;
 using PalworldRandomizer.Randomizer.PalSpawn;
 using PalworldRandomizer.Serializer;
 
@@ -358,10 +359,8 @@ public partial class Data {
     /// and no boss flag.
     /// </summary>
     private void ReadCharacters(VfsFileProvider fileProvider) {
-        var palDataAsset = fileProvider.LoadDataTable(
-            "Pal/Content/Pal/DataTable/Character/DT_PalMonsterParameter.uasset");
-        var humanDataAsset = fileProvider.LoadDataTable(
-            "Pal/Content/Pal/DataTable/Character/DT_PalHumanParameter.uasset");
+        var palDataAsset = fileProvider.LoadDataTable(GameArchive.MonsterTable);
+        var humanDataAsset = fileProvider.LoadDataTable(GameArchive.HumanTable);
 
         PalData = ((IEnumerable<KeyValuePair<string, CharacterData>>)
             [.. CreateReferencePairs(palDataAsset), .. CreateReferencePairs(humanDataAsset)])
@@ -620,8 +619,8 @@ public partial class Data {
     /// Adds the icon of <paramref name="key"/> to <see cref="PalIcon"/>. The icon is looked up in
     /// <paramref name="palIcons"/> by the key's resource name, without the part up to its first <c>_</c> when
     /// <paramref name="skipPrefix"/> is set. A found icon is saved as a PNG file when the game files hold it, and
-    /// otherwise an icon file saved before is used, or the unknown icon. A pal with no icon in the table gets the
-    /// unknown icon, and a human gets none.
+    /// otherwise the unknown icon is used. A pal with no icon in the table gets the unknown icon, and a human gets
+    /// none.
     /// </summary>
     private void PalIconCheck(string key, CharacterData value, VfsFileProvider fileProvider,
         Dictionary<string, string?> palIcons, string unknownIconPath, bool skipPrefix = false) {
@@ -638,13 +637,7 @@ public partial class Data {
                     fileProvider.GameVersionUpdated);
                 PalIcon.Add(key, resourcePath);
             } else {
-                string resourcePath = UAssetData.PalIconPath(Path.GetFileName(hardPath));
-
-                if (File.Exists(resourcePath)) {
-                    PalIcon.Add(key, resourcePath);
-                } else {
-                    PalIcon.Add(key, unknownIconPath);
-                }
+                PalIcon.Add(key, unknownIconPath);
             }
         } else if (value.IsPal) {
             PalIcon.Add(key, unknownIconPath);

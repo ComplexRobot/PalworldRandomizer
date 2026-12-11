@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using CUE4Parse.FileProvider.Objects;
 using CUE4Parse.FileProvider.Vfs;
 using CUE4Parse.UE4.Assets;
@@ -9,33 +10,33 @@ using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Assets.Objects.Properties;
 using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse.UE4.Versions;
+using IniParser.Model;
+using IniParser.Parser;
+using PalworldRandomizer.PalworldDefinitions;
 
 namespace PalworldRandomizer.Serializer;
 
 /// <summary>
-/// File provider for the game's UE 5.1 archives and for loose files on disk, with case-insensitive paths. Texture
-/// files it saves as PNG are written in the background; <see cref="DisposeAsync"/> waits for those writes.
+/// File provider for the game's archive and for loose files on disk, with case-insensitive paths. Texture files it
+/// saves as PNG go to <paramref name="icons"/>.
 /// </summary>
-public class VfsFileProvider()
-    : AbstractVfsFileProvider(new VersionContainer(EGame.GAME_UE5_1), StringComparer.OrdinalIgnoreCase),
-    IAsyncDisposable {
-    /// <summary><see langword="true"/> if a game version change was detected during initial load.</summary>
-    public bool GameVersionUpdated { get; set; } = false;
-
+/// <param name="icons">The store that the PNG files of the textures go to.</param>
+public class VfsFileProvider(IIconStore icons)
+    : AbstractVfsFileProvider(new VersionContainer(GameArchive.EngineVersion), StringComparer.OrdinalIgnoreCase) {
     /// <summary>
-    /// Game version found during the initial load: the project version in the archive's DefaultGame.ini, or the saved
-    /// game version when that file cannot be read. Starts empty.
+    /// <see langword="true"/> when <see cref="ReadGameVersion"/> found a version other than the saved one.
     /// </summary>
-    public string GameVersion { get; set; } = "";
+    public bool GameVersionUpdated { get; private set; }
 
     /// <summary>
-    /// PNG paths <see cref="SaveTexturePng"/> has already handled, so each file is saved at most once.
+    /// The project version in the archive's DefaultGame.ini, read by <see cref="ReadGameVersion"/>. Starts empty.
+    /// </summary>
+    public string GameVersion { get; private set; } = "";
+
+    /// <summary>
+    /// Icon names <see cref="SaveTexturePng"/> has already handled, so each icon is saved at most once.
     /// </summary>
     private readonly HashSet<string> _savedImagePaths = [];
-    /// <summary>
-    /// PNG writes started by <see cref="SaveTexturePng"/>. <see cref="DisposeAsync"/> waits for them.
-    /// </summary>
-    private readonly List<Task> _fileSaveTasks = [];
 
     /// <summary>
     /// Does nothing: implements the abstract base method with an empty body.
@@ -47,7 +48,7 @@ public class VfsFileProvider()
     /// </summary>
     public void AddFile(string file, string mountPoint) {
         OsGameFile gameFile = new(new(Path.GetDirectoryName(file)!), new(file), mountPoint,
-            new VersionContainer(EGame.GAME_UE5_1));
+            new VersionContainer(GameArchive.EngineVersion));
         Files.AddFiles(new Dictionary<string, GameFile> { { gameFile.Path, gameFile } });
     }
 
@@ -56,67 +57,75 @@ public class VfsFileProvider()
     /// I.e., '/Game/...' -> 'Pal/Content/...uasset'
     /// </summary>
     public static string SoftPathToHardPath(string path) =>
-        $"Pal/Content{path["/Game".Length..path.LastIndexOf('.')]}.uasset";
+        $"{GameArchive.ContentRoot}{path[GameArchive.SoftPathRoot.Length..path.LastIndexOf('.')]}.uasset";
 
     /// <summary>
-    /// Save a uasset file containing texture data to the user's disk as a .png.
+    /// Reads the project version in the archive's DefaultGame.ini into <see cref="GameVersion"/> and sets
+    /// <see cref="GameVersionUpdated"/> when it differs from <paramref name="savedGameVersion"/>. Throws
+    /// <see cref="InvalidDataException"/> when the archive lacks the ini file, its section or its key.
     /// </summary>
-    /// <param name="path">Path to the uasset data.</param>
-    /// <param name="saveFolder">Folder on the disk to save the file.</param>
-    /// <param name="forceOverwrite">
-    /// If <see langword="true"/>, force the file to be overwritten instead of skipping it when it already exists.
-    /// </param>
-    /// <returns>The path of the saved .png file.</returns>
-    public string SaveTexturePng(string path, string saveFolder, bool forceOverwrite) {
-        var gameFile = this[path];
-
-        string filename = Path.Combine(saveFolder, gameFile.NameWithoutExtension + ".png");
-
-        // Prevent saving the same file multiple times
-        if (!_savedImagePaths.Add(filename)) {
-            return filename;
+    /// <param name="savedGameVersion">The game version saved by the last run.</param>
+    public void ReadGameVersion(string savedGameVersion) {
+        if (!TrySaveAsset(GameArchive.ConfigPath, out byte[]? gameIni)) {
+            throw new InvalidDataException($"The archive has no '{GameArchive.ConfigPath}'.");
         }
 
-        if ((forceOverwrite || !File.Exists(filename)) && TryLoadPackage(gameFile, out var package)) {
-            foreach (var export in package.GetExports()) {
-                if (export is UTexture texture) {
-                    _fileSaveTasks.Add(Task.Run(() => File.WriteAllBytes(filename, TexturePng.Encode(texture))));
-                    return filename;
-                }
-            }
-
-            throw new Exception($"'{path}' does not contain texture data.");
-        }
-
-        return filename;
+        IniData iniData = new IniDataParser(new() { AllowDuplicateKeys = true })
+            .Parse(Encoding.ASCII.GetString(gameIni));
+        KeyDataCollection section = iniData[GameArchive.ProjectSettingsSection]
+            ?? throw new InvalidDataException(
+                $"'{GameArchive.ConfigPath}' has no section '{GameArchive.ProjectSettingsSection}'.");
+        GameVersion = section[GameArchive.ProjectVersionKey]
+            ?? throw new InvalidDataException(
+                $"'{GameArchive.ConfigPath}' has no key '{GameArchive.ProjectVersionKey}'.");
+        GameVersionUpdated = GameVersion != savedGameVersion;
     }
 
     /// <summary>
-    /// Waits for any pending asynchronous file save tasks to complete.
+    /// Saves a uasset file containing texture data as a PNG file in the icon store, on the calling thread. An icon the
+    /// store holds is skipped unless <paramref name="forceOverwrite"/> is set. Throws
+    /// <see cref="InvalidDataException"/> when the package cannot be loaded or holds no texture.
     /// </summary>
-    public async ValueTask DisposeAsync() => await Task.WhenAll(_fileSaveTasks);
+    /// <param name="path">Path to the uasset data.</param>
+    /// <param name="saveFolder">Folder below the images folder that the icon goes to.</param>
+    /// <param name="forceOverwrite">
+    /// If <see langword="true"/>, force the icon to be overwritten instead of skipping it when it already exists.
+    /// </param>
+    /// <returns>The name of the icon in the icon store.</returns>
+    public string SaveTexturePng(string path, string saveFolder, bool forceOverwrite) {
+        string name = Path.Combine(saveFolder, this[path].NameWithoutExtension + ".png");
+
+        if (_savedImagePaths.Add(name) && (forceOverwrite || !icons.Exists(name))) {
+            UTexture texture = LoadAsset(path).OfType<UTexture>().FirstOrDefault()
+                ?? throw new InvalidDataException($"'{path}' does not contain texture data.");
+            icons.Write(name, TexturePng.Encode(texture));
+        }
+
+        return name;
+    }
 
     /// <summary>
-    /// Loads the package at <paramref name="path"/> and returns its exports. Throws when the package cannot be loaded.
+    /// Loads the package at <paramref name="path"/> and returns its exports. Throws
+    /// <see cref="InvalidDataException"/> when the package cannot be loaded.
     /// </summary>
     public IEnumerable<UObject> LoadAsset(string path) {
         if (TryLoadPackage(path, out IPackage? package)) {
             return package.GetExports();
         }
 
-        throw new Exception($"Failed to load package '{path}'.");
+        throw new InvalidDataException($"Failed to load package '{path}'.");
     }
 
     /// <summary>
-    /// Returns the rows of the data table at <paramref name="path"/>, keyed by row name. Throws when the asset's first
-    /// export is not a data table.
+    /// Returns the rows of the data table at <paramref name="path"/>, keyed by row name. Throws
+    /// <see cref="InvalidDataException"/> when the asset has no first export or that export is not a data table.
     /// </summary>
     public Dictionary<FName, FStructFallback> LoadDataTable(string path) {
-        if (LoadAsset(path).First() is UDataTable dataTable) {
+        if (LoadAsset(path).FirstOrDefault() is UDataTable dataTable) {
             return dataTable.RowMap;
         }
 
-        throw new Exception($"'{path}' is not a data table.");
+        throw new InvalidDataException($"'{path}' is not a data table.");
     }
 
     /// <summary>
@@ -124,17 +133,18 @@ public class VfsFileProvider()
     /// i.e., name to asset path mappings.
     /// </summary>
     public Dictionary<string, string?> LoadDataTableSoftObject(string path) {
-        if (LoadAsset(path).First() is not UDataTable dataTable) {
-            throw new Exception($"'{path}' is not a data table.");
+        if (LoadAsset(path).FirstOrDefault() is not UDataTable dataTable) {
+            throw new InvalidDataException($"'{path}' is not a data table.");
         }
 
-        if (!dataTable.RowMap.First().Value.Properties.Exists(x => x.PropertyType.Text == "SoftObjectProperty")) {
-            throw new Exception($"'{path}' is not a SoftObject data table.");
+        if (!dataTable.RowMap.First().Value.Properties
+            .Exists(x => x.PropertyType.Text == GameArchive.SoftObjectValueType)) {
+            throw new InvalidDataException($"'{path}' is not a SoftObject data table.");
         }
 
         return dataTable.RowMap.ToDictionary(kvp => kvp.Key.Text,
             kvp => NoneCheck(((SoftObjectProperty)kvp.Value.Properties
-                .First(x => x.PropertyType.Text == "SoftObjectProperty")
+                .First(x => x.PropertyType.Text == GameArchive.SoftObjectValueType)
                 .Tag!).Value.AssetPathName),
             StringComparer.OrdinalIgnoreCase);
 
@@ -145,12 +155,12 @@ public class VfsFileProvider()
     /// Loads a data table asset containing text data.
     /// </summary>
     public Dictionary<string, string?> LoadDataTableText(string path) {
-        if (LoadAsset(path).First() is not UDataTable dataTable) {
-            throw new Exception($"'{path}' is not a data table.");
+        if (LoadAsset(path).FirstOrDefault() is not UDataTable dataTable) {
+            throw new InvalidDataException($"'{path}' is not a data table.");
         }
 
-        if (dataTable.RowMap.First().Value.Properties[0].PropertyType.Text != "TextProperty") {
-            throw new Exception($"'{path}' is not a Text data table.");
+        if (dataTable.RowMap.First().Value.Properties[0].PropertyType.Text != GameArchive.TextValueType) {
+            throw new InvalidDataException($"'{path}' is not a Text data table.");
         }
 
         return dataTable.RowMap.ToDictionary(kvp => kvp.Key.Text,

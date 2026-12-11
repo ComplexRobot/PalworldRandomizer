@@ -1,0 +1,182 @@
+using NUnit.Framework;
+using PalworldRandomizer.PalworldDefinitions;
+using PalworldRandomizer.Serializer;
+
+namespace ServicesTests;
+
+/// <summary>
+/// Tests of the game file loader, its stream archive and its check of the character tables, on synthetic inputs.
+/// </summary>
+public sealed class GameFileLoaderTests {
+    /// <summary>The number of bytes of a random archive.</summary>
+    private const int ArchiveLength = 1024 * 1024;
+
+    /// <summary>The number of bytes of a random mapping file.</summary>
+    private const int MappingsLength = 5000;
+
+    /// <summary>The seed of the random bytes, so that every run gets the same bytes.</summary>
+    private const int Seed = 14;
+
+    /// <summary>The game version passed to <see cref="GameFileLoader.Open"/>.</summary>
+    private const string SavedGameVersion = "0.0.0.0";
+
+    /// <summary>The number of threads that read the stream archive at once.</summary>
+    private const int ReaderCount = 4;
+
+    /// <summary>The number of reads each thread makes.</summary>
+    private const int ReadsPerReader = 2000;
+
+    /// <summary>The number of bytes of each read.</summary>
+    private const int ReadLength = 4096;
+
+    /// <summary>
+    /// The distance in bytes between the offsets of two reads in a row, a prime so that the offsets spread over the
+    /// archive.
+    /// </summary>
+    private const int OffsetStride = 4099;
+
+    /// <summary>
+    /// Random bytes in both inputs make each file unreadable.
+    /// </summary>
+    [Test]
+    public void RandomBytesAreUnreadable() {
+        using StreamArchive archive = RandomArchive(ArchiveLength);
+        using StreamArchive mappings = RandomArchive(MappingsLength);
+        Assert.That(() => Loader().Open(archive, mappings, SavedGameVersion),
+            Throws.TypeOf<GameFileException>()
+                .With.Property(nameof(GameFileException.Archive)).EqualTo(GameFileState.Unreadable)
+                .And.Property(nameof(GameFileException.Mappings)).EqualTo(GameFileState.Unreadable));
+    }
+
+    /// <summary>
+    /// A mapping file longer than the limit is unreadable, and nothing of it is read.
+    /// </summary>
+    [Test]
+    public void OversizedMappingFileIsNotRead() {
+        using StreamArchive archive = RandomArchive(ArchiveLength);
+        OversizedStream oversized = new();
+        using StreamArchive mappings = new(oversized);
+        Assert.That(() => Loader().Open(archive, mappings, SavedGameVersion),
+            Throws.TypeOf<GameFileException>()
+                .With.Property(nameof(GameFileException.Mappings)).EqualTo(GameFileState.Unreadable));
+        Assert.That(oversized.Reads, Is.Zero);
+    }
+
+    /// <summary>
+    /// Four threads that read one memory stream through a stream archive at once each get the bytes at their offsets.
+    /// </summary>
+    [Test]
+    public async Task ConcurrentReadsGetTheirBytes() {
+        byte[] bytes = RandomBytes(ArchiveLength);
+        using StreamArchive archive = new(new MemoryStream(bytes));
+        int[] mismatches = await Task.WhenAll(Enumerable.Range(0, ReaderCount)
+            .Select(reader => Task.Factory.StartNew(() => CountMismatches(archive, bytes, reader),
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+        Assert.That(mismatches, Is.All.EqualTo(0));
+    }
+
+    /// <summary>
+    /// A character built from an empty row throws <see cref="KeyNotFoundException"/> that names the column it reads
+    /// first.
+    /// </summary>
+    [Test]
+    public void EmptyRowNamesTheMissingColumn() =>
+        Assert.That(() => new CharacterData([]),
+            Throws.TypeOf<KeyNotFoundException>().With.Message.Contains(CharacterColumns.OverrideNameTextID));
+
+    /// <summary>
+    /// A loader whose icon store is a folder in the temporary folder that nothing creates.
+    /// </summary>
+    private static GameFileLoader Loader() =>
+        new(new FileIconStore(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())));
+
+    /// <summary>
+    /// <paramref name="length"/> random bytes from <see cref="Seed"/>.
+    /// </summary>
+    private static byte[] RandomBytes(int length) {
+        byte[] bytes = new byte[length];
+        new Random(Seed).NextBytes(bytes);
+        return bytes;
+    }
+
+    /// <summary>
+    /// A stream archive over <paramref name="length"/> random bytes.
+    /// </summary>
+    private static StreamArchive RandomArchive(int length) => new(new MemoryStream(RandomBytes(length)));
+
+    /// <summary>
+    /// Makes <see cref="ReadsPerReader"/> reads of <paramref name="archive"/> for the thread numbered
+    /// <paramref name="reader"/> and returns how many did not get the bytes of <paramref name="bytes"/> at their
+    /// offset.
+    /// </summary>
+    private static int CountMismatches(StreamArchive archive, byte[] bytes, int reader) =>
+        Enumerable.Range(0, ReadsPerReader)
+            .Select(read => (reader + read * ReaderCount) * OffsetStride % (bytes.Length - ReadLength))
+            .Count(offset => !ReadMatches(archive, bytes, offset));
+
+    /// <summary>
+    /// True when a read of <see cref="ReadLength"/> bytes at <paramref name="offset"/> of <paramref name="archive"/>
+    /// gets the same bytes as <paramref name="bytes"/> holds there.
+    /// </summary>
+    private static bool ReadMatches(StreamArchive archive, byte[] bytes, int offset) {
+        byte[] buffer = new byte[ReadLength];
+        int read = archive.ReadAt(offset, buffer, 0, ReadLength);
+        return read == ReadLength && buffer.AsSpan().SequenceEqual(bytes.AsSpan(offset, ReadLength));
+    }
+
+    /// <summary>
+    /// A stream that reports a length one byte above <see cref="GameFileLoader.MappingsLimit"/> and holds no bytes.
+    /// It counts every seek and read made of it.
+    /// </summary>
+    private sealed class OversizedStream : Stream {
+        /// <summary>The number of seeks and reads made of the stream.</summary>
+        public int Reads { get; private set; }
+
+        /// <inheritdoc/>
+        public override bool CanRead => true;
+
+        /// <inheritdoc/>
+        public override bool CanSeek => true;
+
+        /// <inheritdoc/>
+        public override bool CanWrite => false;
+
+        /// <inheritdoc/>
+        public override long Length => GameFileLoader.MappingsLimit + 1;
+
+        /// <inheritdoc/>
+        public override long Position { get; set; }
+
+        /// <summary>
+        /// Does nothing: the stream is never written.
+        /// </summary>
+        public override void Flush() { }
+
+        /// <summary>
+        /// Counts the read and returns 0 bytes.
+        /// </summary>
+        public override int Read(byte[] buffer, int offset, int count) {
+            Reads++;
+            return 0;
+        }
+
+        /// <summary>
+        /// Counts the seek and moves the position to <paramref name="offset"/>.
+        /// </summary>
+        public override long Seek(long offset, SeekOrigin origin) {
+            Reads++;
+            Position = offset;
+            return Position;
+        }
+
+        /// <summary>
+        /// Throws <see cref="NotSupportedException"/>: the stream is read-only.
+        /// </summary>
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        /// <summary>
+        /// Throws <see cref="NotSupportedException"/>: the stream is read-only.
+        /// </summary>
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+}
