@@ -18,4 +18,6 @@ public static class UnrealNames {
     public const string GeneratedVariableSuffix = "_GEN_VARIABLE";
     /// <summary>The placeholder text that a text table holds in place of a translated text.</summary>
     public const string PlaceholderText = "en_text";
+    /// <summary>The file extension of an Unreal package.</summary>
+    public const string PackageExtension = ".uasset";
 }

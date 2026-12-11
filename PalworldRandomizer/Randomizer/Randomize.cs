@@ -19,7 +19,7 @@ namespace PalworldRandomizer.Randomizer;
 /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
 /// <param name="autoSaveGenerationData">Whether to write the area list as CSV and the form options as JSON to the
 /// app data <c>Log</c> folder.</param>
-public sealed partial class Randomize(Data data, SettingValues settings, bool outputLog, bool autoSaveGenerationData) {
+public sealed class Randomize(Data data, SettingValues settings, bool outputLog, bool autoSaveGenerationData) {
     /// <summary>
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
@@ -361,7 +361,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             ];
 
             foreach (string key in palList) {
-                bool isTerraria = key.Contains("Yakushima");
+                bool isTerraria = key.Contains(CharacterNames.TerrariaWord);
                 bool spawnBasicPal = settings.Bool(SettingNames.SpawnPals) && !isTerraria
                     || settings.Bool(SettingNames.SpawnTerraria) && isTerraria;
 
@@ -467,7 +467,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             // TODO: Make this dynamic
             // Skip Necromus since it is included with Paladius
             // + Celesdir is included with Celesdir Noct
-            if (key is "BlackCentaur" or "WhiteDeer") {
+            if (key is CharacterNames.BlackCentaur or CharacterNames.WhiteDeer) {
                 return;
             }
 
@@ -509,7 +509,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
     /// entry's add levels and counts, and gives <paramref name="bossData"/> that entry's boss levels.
     /// </summary>
     private void AddBossFromBase(string key, string bossKey, SpawnEntry bossEntry, SpawnData bossData) {
-        if (bossKey["BOSS_".Length..].Contains('_')) {
+        if (bossKey[NameAffixes.BossPrefix.Length..].Contains('_')) {
             SpawnEntry baseEntry = bossSpawns[bossKey[..bossKey.LastIndexOf('_')]];
 
             if (baseEntry.SpawnList.Count > 1) {
@@ -627,9 +627,10 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             .Where(name => !humanSpawns.Exists(x => x.SpawnList.Exists(y => y.Name == name)))
             .Select(name =>
             data.PalData[name].Weapon switch {
-                "FlameThrower" or "RocketLauncher" or "MissileLauncher" or "GrenadeLauncher"
+                CharacterNames.FlameThrowerWeapon or CharacterNames.RocketLauncherWeapon
+                    or CharacterNames.MissileLauncherWeapon or CharacterNames.GrenadeLauncherWeapon
                     => new SpawnEntry { SpawnList = [new(name, 1, 2)] },
-                string n when n is "GatlingGun" || name.Contains("Fat")
+                string n when n is CharacterNames.GatlingGunWeapon || name.Contains(CharacterNames.HeavyHumanWord)
                     => new SpawnEntry { SpawnList = [new(name)] },
                 _ => new SpawnEntry { SpawnList = [new(name, 2, 3)] },
             }
@@ -773,15 +774,8 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
         .. settings.Bool(SettingNames.SpawnPolicePals) ? data.PolicePalNames : [],
         .. settings.Bool(SettingNames.SpawnUselessHumans) ? CharacterNames.UselessHumans : [],
         .. settings.Bool(SettingNames.SpawnVillagers) ? CharacterNames.Villagers : [],
-        "RowName"
+        UnrealNames.RowName
     ];
-
-    /// <summary>
-    /// Matches a species name and splits it into an optional <c>Quest_</c> or <c>Quest_X_</c> prefix (group
-    /// <c>prefix</c>) and the rest (group <c>name</c>). Case-insensitive.
-    /// </summary>
-    [GeneratedRegex("^(?<prefix>Quest(_[^_]+)?_)?(?<name>.+)$", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
-    private static partial Regex questNameRegex();
 
     /// <summary>
     /// Sets the option fields from the values of <c>settings</c>, each limited to its allowed range. A field whose
@@ -932,12 +926,12 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
         _allowedNames = [.. GetAllowedNames(settings)];
 
         foreach (string name in data.PalData.Keys) {
-            Match questNameMatch = questNameRegex().Match(name);
+            Match questNameMatch = NamePatterns.QuestNameRegex().Match(name);
 
             if (questNameMatch.Groups["prefix"].Value.Length != 0
                     && _allowedNames.Contains(questNameMatch.Groups["name"].Value)
-                || name.EndsWith("_Invader", StringComparison.OrdinalIgnoreCase)
-                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value[..^"_Invader".Length])
+                || name.EndsWith(NameAffixes.InvaderSuffix, StringComparison.OrdinalIgnoreCase)
+                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value[..^NameAffixes.InvaderSuffix.Length])
                 ) {
                 _allowedNames.Add(name);
             }
@@ -1049,7 +1043,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
                     || settings.Bool(SettingNames.RandomizeSingleSpawns) && area.IsSingleSpawn)
             )
             && (!settings.Bool(SettingNames.StartSheepBall)
-                || area.Filename != "BP_PalSpawner_Sheets_green_A_SheepBall.uasset")
+                || area.Filename != AssetPaths.SheepBallSpawner)
             && !area.IsHumanBoss);
 
         if (!settings.Bool(SettingNames.MethodNone)) {
@@ -1173,7 +1167,8 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             return data.IsBoss(spawnData) ? _humanBossRarity : _humanRarity;
         }
 
-        if (!data.IsBoss(spawnData) || !spawnData.Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase)) {
+        if (!data.IsBoss(spawnData)
+            || !spawnData.Name.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)) {
             int rarity = data.PalData[spawnData.Name].Rarity;
 
             if (data.IsBoss(spawnData)) {
@@ -1184,7 +1179,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             return rarity;
         }
 
-        return data.PalData.TryGetValue(spawnData.Name["BOSS_".Length..], out var baseData)
+        return data.PalData.TryGetValue(spawnData.Name[NameAffixes.BossPrefix.Length..], out var baseData)
             ? baseData.Rarity
             : data.PalData[spawnData.Name].Rarity;
     }
@@ -1203,7 +1198,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
     /// A name that ends in <c>PlantSlime_Flower</c> never is.
     /// </summary>
     private bool Rarity8Up(SpawnData spawnData, int min = 8) => Rarity(spawnData) >= min
-        && !spawnData.Name.EndsWith("PlantSlime_Flower", StringComparison.OrdinalIgnoreCase);
+        && !spawnData.Name.EndsWith(CharacterNames.FlowerPlantSlime, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Returns the form's level multiplier for <paramref name="spawnData"/>: 1 in an egg, the cage level in a cage,
@@ -1219,7 +1214,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             return _cageLevel;
         }
 
-        if (spawnData.Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
+        if (spawnData.Name.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase)) {
             return _predatorLevel;
         }
 
@@ -1239,7 +1234,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             return 1;
         }
 
-        if (spawnData.Name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase)) {
+        if (spawnData.Name.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase)) {
             return _predatorCount;
         }
 
@@ -1303,10 +1298,10 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             int rarity = Rarity(spawnData);
 
             if ((rarity == 6 || rarity == 7)
-                && !spawnData.Name.EndsWith("NightFox", StringComparison.OrdinalIgnoreCase)) {
+                && !spawnData.Name.EndsWith(CharacterNames.NightFox, StringComparison.OrdinalIgnoreCase)) {
                 forcedMinimum = _rarity67MinLevel;
             } else if (rarity >= 8
-                && !spawnData.Name.EndsWith("PlantSlime_Flower", StringComparison.OrdinalIgnoreCase)) {
+                && !spawnData.Name.EndsWith(CharacterNames.FlowerPlantSlime, StringComparison.OrdinalIgnoreCase)) {
                 forcedMinimum = _rarity8UpMinLevel;
             }
         }
@@ -1474,7 +1469,9 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
     /// </summary>
     private float WeightScale(SpawnData spawnData) => data.IsPal(spawnData)
         ? 1
-        : (data.PalData[spawnData.Name].AIResponse == "Kill_All" ? _humanWeightAggro : _humanWeight);
+        : (data.PalData[spawnData.Name].AIResponse == CharacterNames.KillAllResponse
+            ? _humanWeightAggro
+            : _humanWeight);
 
     /// <summary>
     /// Randomizes the entries of <paramref name="area"/>. The area gets a new empty entry list and, in an egg, the
@@ -1526,7 +1523,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
     /// <summary>
     /// Returns <paramref name="name"/> without its <c>Quest_</c> or <c>Quest_X_</c> prefix.
     /// </summary>
-    private string StripQuestPrefix(string name) => questNameRegex().Match(name).Groups["name"].Value;
+    private string StripQuestPrefix(string name) => NamePatterns.QuestNameRegex().Match(name).Groups["name"].Value;
 
     /// <summary>
     /// Returns the names, without their quest prefix, of the species in the entries of
@@ -1607,7 +1604,8 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
 
         if (area.IsEgg && area.Filename == data.FirstEgg) {
             _bossSpawnsOriginal =
-                _bossSpawnsOriginal.FindAll(x => x.SpawnList[0].Name != "GYM_WorldTreeDragon");
+                _bossSpawnsOriginal.FindAll(x =>
+                    x.SpawnList[0].Name != NameAffixes.TowerBossPrefix + CharacterNames.WorldTreeDragon);
         }
     }
 
@@ -1718,7 +1716,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
     /// name. Their first species then gets that boss name.
     /// </summary>
     private List<SpawnEntry> GlobalSwapEntries(AreaData area, List<SpawnEntry> spawnEntriesOriginal) {
-        spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => x.SpawnList[0].Name != "RowName");
+        spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => x.SpawnList[0].Name != UnrealNames.RowName);
 
         if (area.IsEgg) {
             spawnEntriesOriginal = spawnEntriesOriginal.FindAll(x => !data.IsBoss(x.SpawnList[0]));
@@ -2239,20 +2237,21 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
     private void SeparateAggroHumanFilter(SpawnEntry spawnEntry, ref bool separateAggroHumansApplied,
         ref List<SpawnEntry> spawnsUsed, ref List<SpawnEntry> originalsUsed) {
         if (!data.IsPal(spawnEntry.SpawnList[^1])
-            && data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse != "Kill_All") {
+            && data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse != CharacterNames.KillAllResponse) {
             FilterGroupsByCondition(entry =>
-                data.PalData[entry.SpawnList[0].Name].AIResponse != "Kill_All"
-                && data.PalData[entry.SpawnList[0].Name].AIResponse != "Warlike"
-                && data.PalData[entry.SpawnList[0].Name].AIResponse != "Boss"
+                data.PalData[entry.SpawnList[0].Name].AIResponse != CharacterNames.KillAllResponse
+                && data.PalData[entry.SpawnList[0].Name].AIResponse != CharacterNames.WarlikeResponse
+                && data.PalData[entry.SpawnList[0].Name].AIResponse != CharacterNames.BossResponse
                 && !data.IsBoss(entry.SpawnList[0]), ref spawnsUsed, ref originalsUsed);
             separateAggroHumansApplied = true;
-        } else if (data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Kill_All"
-                  || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Warlike"
-                  || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == "Boss"
+        } else if (data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == CharacterNames.KillAllResponse
+                  || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == CharacterNames.WarlikeResponse
+                  || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == CharacterNames.BossResponse
                   || data.IsBoss(spawnEntry.SpawnList[^1])) {
             FilterGroupsByCondition(entry =>
                 data.PalData[entry.SpawnList[0].Name].IsPal
-                || data.PalData[entry.SpawnList[0].Name].AIResponse == "Kill_All", ref spawnsUsed, ref originalsUsed);
+                || data.PalData[entry.SpawnList[0].Name].AIResponse == CharacterNames.KillAllResponse,
+                ref spawnsUsed, ref originalsUsed);
             separateAggroHumansApplied = true;
         }
     }
@@ -2360,7 +2359,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
                 spawnEntry.NightOnly = false;
             }
 
-            if (spawnEntry.SpawnList[0].Name == "RowName") {
+            if (spawnEntry.SpawnList[0].Name == UnrealNames.RowName) {
                 continue;
             }
 
@@ -3078,8 +3077,8 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
             }
 
             if (data.IsPal(x.SpawnList[0])) {
-                bool bossX = x.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
-                bool bossY = y.SpawnList[0].Name.StartsWith("BOSS_", StringComparison.OrdinalIgnoreCase);
+                bool bossX = x.SpawnList[0].Name.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase);
+                bool bossY = y.SpawnList[0].Name.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase);
 
                 if (bossX != bossY) {
                     return (bossY ? 1 : 0) - (bossX ? 1 : 0);
@@ -3317,7 +3316,7 @@ public sealed partial class Randomize(Data data, SettingValues settings, bool ou
                         BossesEverywhereChance(area));
                 } else {
                     List<SpawnEntry> nullSpawn =
-                        [new() { Weight = 1, SpawnList = [new("RowName") { MaxLevel = 1 }] }];
+                        [new() { Weight = 1, SpawnList = [new(UnrealNames.RowName) { MaxLevel = 1 }] }];
                     SelectiveScale(addedDiurnalSpawns.Sum(x => (long)x.Weight), 1, nullSpawn,
                         addedDiurnalSpawns, BossesEverywhereChance(area));
                     addedDiurnalSpawns.Add(nullSpawn[0]);

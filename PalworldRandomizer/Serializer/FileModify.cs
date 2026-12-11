@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using PalworldRandomizer.PalworldDefinitions;
 using PalworldRandomizer.Randomizer;
 using PalworldRandomizer.Randomizer.PalSpawn;
 
@@ -12,7 +13,7 @@ namespace PalworldRandomizer.Serializer;
 /// <summary>
 /// Converts spawn areas to and from CSV files and PalSchema mod files.
 /// </summary>
-public static partial class FileModify {
+public static class FileModify {
     /// <summary>
     /// Writes <paramref name="areaList"/> to <paramref name="filename"/> as UTF-8 CSV.
     /// </summary>
@@ -214,7 +215,7 @@ public static partial class FileModify {
     /// one lottery entry per spawn group and the respawn time <paramref name="eggRespawnTime"/>.
     /// </summary>
     private static void AddEggSchema(AreaData area, float eggRespawnTime, Dictionary<string, GameStruct> eggSchema)
-        => eggSchema.Add($"{area.FileNameWithoutExtension}_C",
+        => eggSchema.Add($"{area.FileNameWithoutExtension}{UnrealNames.ClassSuffix}",
             new GameStruct {
                 SpawnPalEggLotteryDataArray = [.. area.SpawnEntries.Select(entry =>
                     new GameStruct {
@@ -232,7 +233,7 @@ public static partial class FileModify {
     /// counts.
     /// </summary>
     private static void AddPalSpawnSchema(Data data, AreaData area, Dictionary<string, GameStruct> palSpawnSchema)
-        => palSpawnSchema.Add($"{area.FileNameWithoutExtension}_C",
+        => palSpawnSchema.Add($"{area.FileNameWithoutExtension}{UnrealNames.ClassSuffix}",
             new GameStruct {
                 SpawnGroupList = [.. area.SpawnEntries.Select(entry => {
                     var spawnEntry = new GameStruct {
@@ -240,7 +241,7 @@ public static partial class FileModify {
                     };
 
                     if (entry.NightOnly) {
-                        spawnEntry.OnlyTime = "Night";
+                        spawnEntry.OnlyTime = CharacterNames.Night;
                     }
 
                     spawnEntry.PalList = [.. entry.SpawnList.Select(spawn => {
@@ -272,8 +273,8 @@ public static partial class FileModify {
     /// </summary>
     private static void AddHumanBossMonoSchema(AreaData area, Dictionary<string, GameStruct> humanBossSchema) {
         var gameStruct = new GameStruct() {
-            HumanName = new() { Key = "None" },
-            OtomoName = new() { Key = "None" },
+            HumanName = new() { Key = UnrealNames.None },
+            OtomoName = new() { Key = UnrealNames.None },
         };
 
         if (area.SpawnEntries.Count > 0) {
@@ -287,7 +288,7 @@ public static partial class FileModify {
             }
         }
 
-        humanBossSchema.Add($"{area.FileNameWithoutExtension}_C", gameStruct);
+        humanBossSchema.Add($"{area.FileNameWithoutExtension}{UnrealNames.ClassSuffix}", gameStruct);
     }
 
     /// <summary>
@@ -298,9 +299,9 @@ public static partial class FileModify {
     /// </summary>
     private static void AddHumanBossSquadSchema(AreaData area, Dictionary<string, GameStruct> humanBossSchema) {
         var gameStruct = new GameStruct() {
-            BP_NPCSpawnPointComponent = new() { NPCName = new() { Key = "None" } },
-            BP_NPCSpawnPointComponent1 = new() { NPCName = new() { Key = "None" } },
-            BP_NPCSpawnPointComponent2 = new() { NPCName = new() { Key = "None" } },
+            BP_NPCSpawnPointComponent = new() { NPCName = new() { Key = UnrealNames.None } },
+            BP_NPCSpawnPointComponent1 = new() { NPCName = new() { Key = UnrealNames.None } },
+            BP_NPCSpawnPointComponent2 = new() { NPCName = new() { Key = UnrealNames.None } },
         };
 
         GameStruct[] components = [
@@ -322,11 +323,11 @@ public static partial class FileModify {
             }
         }
 
-        humanBossSchema.Add($"{area.FileNameWithoutExtension}_C", gameStruct);
+        humanBossSchema.Add($"{area.FileNameWithoutExtension}{UnrealNames.ClassSuffix}", gameStruct);
     }
 
     /// <summary>Returns "None" for the name "RowName" and any other name unchanged.</summary>
-    private static string PalNameNoneCheck(string name) => name is "RowName" ? "None" : name;
+    private static string PalNameNoneCheck(string name) => name is UnrealNames.RowName ? UnrealNames.None : name;
 
     /// <summary>
     /// When <paramref name="areaList"/> holds cages, adds to <paramref name="schemas"/> a raw/Cages.json file for the
@@ -337,7 +338,8 @@ public static partial class FileModify {
         IEnumerable<AreaData> cages = areaList.Where(x => x.IsCage);
 
         if (cages.Any()) {
-            Dictionary<string, Dictionary<string, GameStruct?>> cageSchema = new() { ["DT_CapturedCagePal"] = [] };
+            Dictionary<string, Dictionary<string, GameStruct?>> cageSchema =
+                new() { [AssetPaths.CapturedCageTableName] = [] };
             var originalCageList = data.AreaDataCopy().Where(x => x.IsCage);
 
             // Save the changed cages - unmodified cages remain vanilla
@@ -345,13 +347,13 @@ public static partial class FileModify {
                 originalCageList.First(x => x.SimpleName == area.SimpleName).SpawnEntries = area.SpawnEntries;
             }
 
-            cageSchema["DT_CapturedCagePal"].Add("*", null);
+            cageSchema[AssetPaths.CapturedCageTableName].Add("*", null);
 
             int cageIndex = 0;
 
             foreach (var area in originalCageList) {
                 foreach (var entry in area.SpawnEntries) {
-                    cageSchema["DT_CapturedCagePal"].Add($"{++cageIndex}",
+                    cageSchema[AssetPaths.CapturedCageTableName].Add($"{++cageIndex}",
                         new GameStruct {
                             FieldName = area.Filename,
                             PalId_S = entry.SpawnList[0].Name,
@@ -392,9 +394,10 @@ public static partial class FileModify {
             decimal cap = characterData switch {
                 { IsPal: false, IsBoss: false } => humanDamageCap,
                 { IsPal: false, IsBoss: true } => humanBossDamageCap,
-                { IsPal: true} when name.StartsWith("PREDATOR_", StringComparison.OrdinalIgnoreCase) =>
+                { IsPal: true} when name.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase) =>
                     predatorDamageCap,
-                { IsPal: true} when name.StartsWith("RAID_", StringComparison.OrdinalIgnoreCase) => raidDamageCap,
+                { IsPal: true} when name.StartsWith(NameAffixes.RaidBossPrefix, StringComparison.OrdinalIgnoreCase) =>
+                    raidDamageCap,
                 _ => decimal.MaxValue,
             };
 
@@ -405,8 +408,8 @@ public static partial class FileModify {
 
         Dictionary<string, Dictionary<string, Dictionary<string, decimal>>> damageCapSchemas = [];
 
-        AddDamageCaps("DT_PalHumanParameter", humanDamageCaps, damageCapSchemas);
-        AddDamageCaps("DT_PalMonsterParameter", palDamageCaps, damageCapSchemas);
+        AddDamageCaps(AssetPaths.HumanTableName, humanDamageCaps, damageCapSchemas);
+        AddDamageCaps(AssetPaths.MonsterTableName, palDamageCaps, damageCapSchemas);
 
         if (damageCapSchemas.Count > 0) {
             schemas.Add(new() {
@@ -425,7 +428,7 @@ public static partial class FileModify {
         if (damageCaps.Count > 0) {
             damageCapSchemas.Add(dataTableName, damageCaps.ToDictionary(
                 x => x.Key,
-                x => new Dictionary<string, decimal> { { "EnemyInflictDamageRate", x.Value } }
+                x => new Dictionary<string, decimal> { { CharacterColumns.EnemyInflictDamageRate, x.Value } }
             ));
         }
     }
@@ -476,14 +479,6 @@ public static partial class FileModify {
     public static JsonSerializer JsonSerializer { get; } = JsonSerializer.CreateDefault(JsonSerializerSettings);
 
     /// <summary>
-    /// Matches a PalSchema blueprint key: a class name ending in "_C", optionally preceded by a "/Game/Pal/Blueprint/"
-    /// path and package. Captures the groups "folder", "package" and "class", the class name without its "_C" suffix.
-    /// </summary>
-    [GeneratedRegex("^(/Game/Pal/Blueprint/(?<folder>.+?)/(?<package>[^./]+)\\.)?(?<class>[^./]+?)_C$",
-        RegexOptions.ExplicitCapture)]
-    private static partial Regex schemaPathRegex();
-
-    /// <summary>
     /// Replaces the data in the area list with that of a PalSchema json file.
     /// </summary>
     /// <param name="areaList">List of areas to mutate.</param>
@@ -496,7 +491,7 @@ public static partial class FileModify {
         }
 
         foreach (var (key, value) in areaDict) {
-            if (key == "DT_CapturedCagePal") {
+            if (key == AssetPaths.CapturedCageTableName) {
                 ApplyCageTable(areaList, value);
             } else {
                 ApplyBlueprint(areaList, key, value);
@@ -547,7 +542,7 @@ public static partial class FileModify {
     /// null. Throws for a class name of no known spawner kind.
     /// </summary>
     private static void ApplyBlueprint(List<AreaData> areaList, string key, JObject value) {
-        Match regexMatch = schemaPathRegex().Match(key);
+        Match regexMatch = NamePatterns.SchemaPathRegex().Match(key);
 
         if (!regexMatch.Success) {
             return;
@@ -567,13 +562,13 @@ public static partial class FileModify {
         }
 
         area.SpawnEntries = regexMatch.Groups["class"].Value switch {
-            var x when x.StartsWith("BP_PalSpawner_Sheets_", StringComparison.OrdinalIgnoreCase) =>
+            var x when x.StartsWith(NameAffixes.PalSpawnerSheetsPrefix, StringComparison.OrdinalIgnoreCase) =>
                 [.. spawner.PalSpawnsToSpawnEntries()],
-            var x when x.StartsWith("bp_palmapobjectspawner_", StringComparison.OrdinalIgnoreCase) =>
+            var x when x.StartsWith(NameAffixes.EggSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
                 [.. spawner.PalEggsToSpawnEntries()],
-            var x when x.StartsWith("BP_MonoNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
+            var x when x.StartsWith(NameAffixes.MonoHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
                 [.. spawner.HumanBossMonoToSpawnEntries()],
-            var x when x.StartsWith("BP_SquadNPCSpawnerBossBase_", StringComparison.OrdinalIgnoreCase) =>
+            var x when x.StartsWith(NameAffixes.SquadHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
                 [.. spawner.HumanBossSquadToSpawnEntries()],
             var x => throw new Exception($"Unidentified spawn type '{x}'"),
         };

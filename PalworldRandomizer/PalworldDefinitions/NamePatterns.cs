@@ -47,4 +47,19 @@ public static partial class NamePatterns {
     /// </summary>
     [GeneratedRegex("^((BOSS|GYM|RAID|PREDATOR|SUMMON)_)?(.+?)(_([0-9]+(_.+)?|MAX|Oilrig))?$", RegexOptions.IgnoreCase)]
     public static partial Regex BaseNameRegex();
+
+    /// <summary>
+    /// Matches a species name and splits it into an optional <c>Quest_</c> or <c>Quest_X_</c> prefix (group
+    /// <c>prefix</c>) and the rest (group <c>name</c>). Case-insensitive.
+    /// </summary>
+    [GeneratedRegex("^(?<prefix>Quest(_[^_]+)?_)?(?<name>.+)$", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    public static partial Regex QuestNameRegex();
+
+    /// <summary>
+    /// Matches a PalSchema blueprint key: a class name ending in "_C", optionally preceded by a "/Game/Pal/Blueprint/"
+    /// path and package. Captures the groups "folder", "package" and "class", the class name without its "_C" suffix.
+    /// </summary>
+    [GeneratedRegex("^(/Game/Pal/Blueprint/(?<folder>.+?)/(?<package>[^./]+)\\.)?(?<class>[^./]+?)_C$",
+        RegexOptions.ExplicitCapture)]
+    public static partial Regex SchemaPathRegex();
 }

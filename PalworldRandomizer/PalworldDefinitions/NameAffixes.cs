@@ -43,6 +43,8 @@ public static class NameAffixes {
     public const string SecondVariantServantSuffix = "_2_Servant";
     /// <summary>The suffix of the name of a human from the tower boss fights.</summary>
     public const string TowerHumanSuffix = "Boss";
+    /// <summary>The suffix of the name of an invader.</summary>
+    public const string InvaderSuffix = "_Invader";
 
     /// <summary>The prefix of the file name of a pal spawner.</summary>
     public const string PalSpawnerPrefix = "BP_PalSpawner_";

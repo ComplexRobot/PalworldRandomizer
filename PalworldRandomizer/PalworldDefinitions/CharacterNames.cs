@@ -233,6 +233,34 @@ public static class CharacterNames {
     public const string BrokenRaidBossPrefix = "RAID_YakushimaBoss002";
     /// <summary>The name of a raid boss that does not work.</summary>
     public const string BrokenRaidBoss = "RAID_YakushimaBoss001_Green";
+    /// <summary>The name of the pal <c>BlackCentaur</c> (Necromus).</summary>
+    public const string BlackCentaur = "BlackCentaur";
+    /// <summary>The name of the pal <c>WhiteDeer</c> (Celesdir).</summary>
+    public const string WhiteDeer = "WhiteDeer";
+    /// <summary>The name of the pal <c>NightFox</c>.</summary>
+    public const string NightFox = "NightFox";
+    /// <summary>The name of the flower variant of the pal <c>PlantSlime</c>.</summary>
+    public const string FlowerPlantSlime = "PlantSlime_Flower";
+    /// <summary>The word that the names of the heavy humans contain.</summary>
+    public const string HeavyHumanWord = "Fat";
+
+    /// <summary>The value of the character table's <c>Weapon</c> column for a flamethrower.</summary>
+    public const string FlameThrowerWeapon = "FlameThrower";
+    /// <summary>The value of the character table's <c>Weapon</c> column for a rocket launcher.</summary>
+    public const string RocketLauncherWeapon = "RocketLauncher";
+    /// <summary>The value of the character table's <c>Weapon</c> column for a missile launcher.</summary>
+    public const string MissileLauncherWeapon = "MissileLauncher";
+    /// <summary>The value of the character table's <c>Weapon</c> column for a grenade launcher.</summary>
+    public const string GrenadeLauncherWeapon = "GrenadeLauncher";
+    /// <summary>The value of the character table's <c>Weapon</c> column for a gatling gun.</summary>
+    public const string GatlingGunWeapon = "GatlingGun";
+
+    /// <summary>The value <c>Kill_All</c> of the character table's <c>AIResponse</c> column.</summary>
+    public const string KillAllResponse = "Kill_All";
+    /// <summary>The value <c>Warlike</c> of the character table's <c>AIResponse</c> column.</summary>
+    public const string WarlikeResponse = "Warlike";
+    /// <summary>The value <c>Boss</c> of the character table's <c>AIResponse</c> column.</summary>
+    public const string BossResponse = "Boss";
 
     /// <summary>The value of a spawn group's <c>OnlyTime</c> that limits it to the night.</summary>
     public const string Night = "Night";

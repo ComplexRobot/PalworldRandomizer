@@ -57,7 +57,8 @@ public class VfsFileProvider(IIconStore icons)
     /// I.e., '/Game/...' -> 'Pal/Content/...uasset'
     /// </summary>
     public static string SoftPathToHardPath(string path) =>
-        $"{GameArchive.ContentRoot}{path[GameArchive.SoftPathRoot.Length..path.LastIndexOf('.')]}.uasset";
+        $"{GameArchive.ContentRoot}{path[GameArchive.SoftPathRoot.Length..path.LastIndexOf('.')]}"
+            + UnrealNames.PackageExtension;
 
     /// <summary>
     /// Reads the project version in the archive's DefaultGame.ini into <see cref="GameVersion"/> and sets
