@@ -6,14 +6,15 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="AssetRipper.TextureDecoder" />
         <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Fonts.Inter" />
         <PackageReference Include="Avalonia.Themes.Fluent" />
         <PackageReference Include="CUE4Parse" />
-        <PackageReference Include="CUE4Parse-Conversion" />
         <PackageReference Include="ini-parser" />
         <PackageReference Include="Newtonsoft.Json" />
         <PackageReference Include="SharpYaml" />
+        <PackageReference Include="SkiaSharp" />
         <PackageReference Include="ZstdSharp.Port" />
         <AvaloniaResource Include="Resources\icon.ico" />
         <EmbeddedResource Include="Metadata\Locales\*.yml" />

@@ -4,19 +4,20 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageVersion Include="AssetRipper.TextureDecoder" Version="2.7.0" />
         <PackageVersion Include="Avalonia" Version="11.3.23" />
         <PackageVersion Include="Avalonia.Browser" Version="11.3.23" />
         <PackageVersion Include="Avalonia.Desktop" Version="11.3.23" />
         <PackageVersion Include="Avalonia.Fonts.Inter" Version="11.3.23" />
         <PackageVersion Include="Avalonia.Themes.Fluent" Version="11.3.23" />
         <PackageVersion Include="CUE4Parse" Version="1.2.2.202607" />
-        <PackageVersion Include="CUE4Parse-Conversion" Version="1.2.2.202607" />
         <PackageVersion Include="ini-parser" Version="3.4.0" />
         <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageVersion Include="Newtonsoft.Json" Version="13.0.5-beta1" />
         <PackageVersion Include="NUnit" Version="4.4.0" />
         <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
         <PackageVersion Include="SharpYaml" Version="3.18.0" />
+        <PackageVersion Include="SkiaSharp" Version="2.88.9" />
         <PackageVersion Include="ZstdSharp.Port" Version="0.8.8" />
     </ItemGroup>
 </Project>

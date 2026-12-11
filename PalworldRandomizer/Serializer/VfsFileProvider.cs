@@ -9,7 +9,6 @@ using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Assets.Objects.Properties;
 using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse.UE4.Versions;
-using CUE4Parse_Conversion.Textures;
 
 namespace PalworldRandomizer.Serializer;
 
@@ -81,9 +80,7 @@ public class VfsFileProvider()
         if ((forceOverwrite || !File.Exists(filename)) && TryLoadPackage(gameFile, out var package)) {
             foreach (var export in package.GetExports()) {
                 if (export is UTexture texture) {
-                    _fileSaveTasks.Add(Task.Run(() =>
-                        File.WriteAllBytes(filename,
-                            [.. texture.Decode()!.Encode(ETextureFormat.Png, false, out _)])));
+                    _fileSaveTasks.Add(Task.Run(() => File.WriteAllBytes(filename, TexturePng.Encode(texture))));
                     return filename;
                 }
             }
