@@ -19,6 +19,9 @@
         <PackageReference Include="SkiaSharp" />
         <PackageReference Include="ZstdSharp.Port" />
         <AvaloniaResource Include="Resources\icon.ico" />
+        <AvaloniaResource Include="Resources\Flags\*.png" />
+        <AvaloniaResource Include="Resources\Flags\LICENSE.txt" />
+        <EmbeddedResource Include="Metadata\Languages.yml" />
         <EmbeddedResource Include="Metadata\Locales\*.yml" />
         <EmbeddedResource Include="Metadata\Settings.yaml" />
         <Using Remove="System.IO" />

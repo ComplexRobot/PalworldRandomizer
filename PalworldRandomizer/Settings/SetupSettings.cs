@@ -10,7 +10,12 @@ public sealed class SetupSettings : SettingsArea {
     public const string FileName = "Setup.json";
 
     /// <summary>
-    /// The code of the selected language, which is the name of its file in <c>Metadata/Locales</c>.
+    /// The code of English, the language selected until the user chooses another.
     /// </summary>
-    public string Language { get; set => Set(ref field, value); } = "en";
+    public const string English = "en";
+
+    /// <summary>
+    /// The code of the selected language, as <c>Metadata/Languages.yml</c> lists it.
+    /// </summary>
+    public string Language { get; set => Set(ref field, value); } = English;
 }

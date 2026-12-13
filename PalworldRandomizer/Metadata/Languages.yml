@@ -1,0 +1,19 @@
+# The languages of the language selector in the order it lists them: the code, the country of the flag and
+# the name in the language itself, copied from Unicode CLDR 49 by a command.
+- {code: en, country: US, name: "English"}
+- {code: es-ES, country: ES, name: "Español (España)"}
+- {code: fr, country: FR, name: "Français"}
+- {code: de, country: DE, name: "Deutsch"}
+- {code: pt-BR, country: BR, name: "Português (Brasil)"}
+- {code: it, country: IT, name: "Italiano"}
+- {code: nl, country: NL, name: "Nederlands"}
+- {code: ru, country: RU, name: "Русский"}
+- {code: pl, country: PL, name: "Polski"}
+- {code: zh-Hans, country: CN, name: "简体中文"}
+- {code: zh-Hant, country: TW, name: "繁體中文"}
+- {code: ja, country: JP, name: "日本語"}
+- {code: ko, country: KR, name: "한국어"}
+- {code: id, country: ID, name: "Indonesia"}
+- {code: th, country: TH, name: "ไทย"}
+- {code: tr, country: TR, name: "Türkçe"}
+- {code: vi, country: VN, name: "Tiếng Việt"}

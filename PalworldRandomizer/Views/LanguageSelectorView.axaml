@@ -1,0 +1,74 @@
+<!--
+    The language selector: a button with the flag of the current language and a chevron. A click opens the list of
+    the languages under it, one row per language with its flag and its name, and a check mark on the current one.
+    The list scrolls when its rows do not all fit.
+-->
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="using:FluentIcons.Avalonia"
+    xmlns:localization="using:PalworldRandomizer.Localization"
+    xmlns:viewModels="using:PalworldRandomizer.ViewModels"
+    xmlns:views="using:PalworldRandomizer.Views"
+    x:Class="PalworldRandomizer.Views.LanguageSelectorView"
+    x:DataType="viewModels:ILanguageSelectorViewModel">
+    <UserControl.Resources>
+        <!-- Turns a country code into its flag picture. -->
+        <views:FlagConverter x:Key="Flag" />
+        <!-- Tells whether all bound values are the same object. -->
+        <views:SameObjectConverter x:Key="Same" />
+    </UserControl.Resources>
+    <Button Name="LanguageButton" Padding="8,4">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+            <Image
+                Name="CurrentFlag"
+                Width="21"
+                Height="15"
+                Source="{Binding CurrentChoice.CountryCode, Converter={StaticResource Flag}}" />
+            <icons:SymbolIcon Name="Chevron" Symbol="ChevronDown" FontSize="12" />
+        </StackPanel>
+        <Button.Flyout>
+            <!-- The theme's flyout holds its content in a scroll viewer that shows a scroll bar only when needed. -->
+            <Flyout Placement="BottomEdgeAlignedRight">
+                <ItemsControl Name="ChoiceList" ItemsSource="{Binding Choices}">
+                    <ItemsControl.ItemTemplate>
+                        <!-- One row: a check mark on the current language, the flag and the name. -->
+                        <!-- A click on the row chooses its language. -->
+                        <DataTemplate x:DataType="localization:LanguageChoice">
+                            <Button
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="OnChoiceClick">
+                                <Grid ColumnDefinitions="20,Auto,*" ColumnSpacing="8">
+                                    <!-- Holds the selector, so that the check mark can read its current choice. -->
+                                    <Panel
+                                        Grid.Column="0"
+                                        x:DataType="viewModels:ILanguageSelectorViewModel"
+                                        DataContext="{Binding $parent[ItemsControl].DataContext}">
+                                        <!-- Shows while the current choice is the row's own choice. -->
+                                        <icons:SymbolIcon Symbol="Checkmark" FontSize="16">
+                                            <icons:SymbolIcon.IsVisible>
+                                                <MultiBinding Converter="{StaticResource Same}">
+                                                    <Binding Path="CurrentChoice" />
+                                                    <Binding Path="$parent[Button].DataContext" />
+                                                </MultiBinding>
+                                            </icons:SymbolIcon.IsVisible>
+                                        </icons:SymbolIcon>
+                                    </Panel>
+                                    <Image
+                                        Grid.Column="1"
+                                        Width="21"
+                                        Height="15"
+                                        Source="{Binding CountryCode, Converter={StaticResource Flag}}" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Name}" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</UserControl>

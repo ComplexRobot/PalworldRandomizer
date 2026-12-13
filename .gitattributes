@@ -13,6 +13,7 @@
 *.resx text eol=lf
 *.sh text eol=lf
 *.slnx text eol=lf
+*.txt text eol=lf
 *.xaml text eol=lf
 *.yaml text eol=lf
 *.yml text eol=lf
