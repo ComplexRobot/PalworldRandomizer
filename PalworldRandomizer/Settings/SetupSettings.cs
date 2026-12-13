@@ -10,7 +10,8 @@ public sealed class SetupSettings : SettingsArea {
     public const string FileName = "Setup.json";
 
     /// <summary>
-    /// The code of English, the language selected until the user chooses another.
+    /// The code of English, the language selected until the user chooses another and the one whose texts stand in
+    /// for those another language lacks.
     /// </summary>
     public const string English = "en";
 

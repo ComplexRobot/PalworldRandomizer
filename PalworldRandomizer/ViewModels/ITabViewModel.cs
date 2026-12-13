@@ -4,9 +4,9 @@ using FluentIcons.Common;
 namespace PalworldRandomizer.ViewModels;
 
 /// <summary>
-/// One tab of the strip and the page it shows.
+/// One tab of the strip and the page it shows. Disposing the tab disposes its page.
 /// </summary>
-public interface ITabViewModel : INotifyPropertyChanged {
+public interface ITabViewModel : INotifyPropertyChanged, IDisposable {
     /// <summary>
     /// The page the tab shows, which a choice on the New Tab page swaps.
     /// </summary>

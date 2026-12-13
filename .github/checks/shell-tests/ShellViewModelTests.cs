@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using NUnit.Framework;
+using PalworldRandomizer.Localization;
 using PalworldRandomizer.Settings;
 using PalworldRandomizer.ViewModels;
 
@@ -182,6 +184,74 @@ public sealed class ShellViewModelTests {
     }
 
     /// <summary>
+    /// Restoring an Undo item whose time has passed, as a click in the moment it goes can, does nothing.
+    /// </summary>
+    [Test]
+    public void RestoringAnExpiredUndoItemDoesNothing() {
+        TestShell test = ShellWithTabs(2);
+        List<ITabViewModel> tabs = Tabs(test.Shell);
+        test.Shell.CloseTabCommand.Execute(tabs[0]);
+        var closedTab = (IClosedTabViewModel)test.Shell.Entries[0];
+        test.Clock.Advance(UndoItemLifetime);
+        Assert.That(() => test.Shell.RestoreTabCommand.Execute(closedTab), Throws.Nothing);
+        Assert.That(test.Shell.Entries, Is.EqualTo((object[])[tabs[1]]));
+        Assert.That(test.Shell.SelectedTab, Is.SameAs(tabs[1]));
+    }
+
+    /// <summary>
+    /// Closing or moving a tab that is no longer among the entries does nothing.
+    /// </summary>
+    [Test]
+    public void ClosingOrMovingATabThatIsGoneDoesNothing() {
+        TestShell test = ShellWithTabs(2);
+        List<ITabViewModel> tabs = Tabs(test.Shell);
+        test.Shell.CloseTabCommand.Execute(tabs[0]);
+        var closedTab = (IClosedTabViewModel)test.Shell.Entries[0];
+        Assert.That(() => test.Shell.CloseTabCommand.Execute(tabs[0]), Throws.Nothing);
+        Assert.That(() => test.Shell.MoveTab(tabs[0], 1), Throws.Nothing);
+        Assert.That(test.Shell.Entries, Is.EqualTo((object[])[closedTab, tabs[1]]));
+        Assert.That(test.Shell.SelectedTab, Is.SameAs(tabs[1]));
+    }
+
+    /// <summary>
+    /// A New Tab page that a chosen page replaced and the page of a tab whose Undo item went stop listening to the
+    /// texts, and a closed tab keeps listening while its Undo item is there.
+    /// </summary>
+    [Test]
+    public void PagesTheShellDropsStopListeningToTheTexts() {
+        ListenerCountingTexts texts = new();
+        var test = TestShell.Create(texts, ShellTestData.Version, BuildKind.Desktop);
+        int listenersAtStart = texts.ListenerCount;
+        Choose(test.Shell.SelectedTab, AppPage.SpawnEditor);
+        Assert.That(texts.ListenerCount, Is.EqualTo(listenersAtStart));
+        test.Shell.NewTabCommand.Execute(null);
+        test.Shell.CloseSelectedTabCommand.Execute(null);
+        Assert.That(texts.ListenerCount, Is.EqualTo(listenersAtStart + 1));
+        test.Clock.Advance(UndoItemLifetime);
+        Assert.That(texts.ListenerCount, Is.EqualTo(listenersAtStart));
+    }
+
+    /// <summary>
+    /// A tab restored from its Undo item still reports the change of its title when the language changes, also after
+    /// the time of its Undo item has passed.
+    /// </summary>
+    [Test]
+    public void RestoredTabStillFollowsTheLanguage() {
+        SetupSettings settings = new();
+        var test = TestShell.Create(ShellTestData.WithGerman(settings), ShellTestData.Version, BuildKind.Desktop);
+        test.Shell.NewTabCommand.Execute(null);
+        List<ITabViewModel> tabs = Tabs(test.Shell);
+        test.Shell.CloseTabCommand.Execute(tabs[0]);
+        test.Shell.RestoreTabCommand.Execute((IClosedTabViewModel)test.Shell.Entries[0]);
+        test.Clock.Advance(UndoItemLifetime);
+        List<string?> changes = [];
+        tabs[0].PropertyChanged += (_, change) => changes.Add(change.PropertyName);
+        settings.Language = ShellTestData.German;
+        Assert.That(tabs[0].Title, Is.EqualTo("Neuer Tab"));
+        Assert.That(changes, Does.Contain(nameof(ITabViewModel.Title)));
+    }
+
+    /// <summary>
     /// The gear adds a Settings tab after the last entry once, and then selects the first tab that shows Settings,
     /// however it came to show it.
     /// </summary>
@@ -284,5 +354,35 @@ public sealed class ShellViewModelTests {
         settings.Language = ShellTestData.German;
         Assert.That(shell.BuildKindText, Is.EqualTo("Arbeitsplatz"));
         Assert.That(changes, Does.Contain(nameof(ShellViewModel.BuildKindText)));
+    }
+
+    /// <summary>
+    /// The app's own texts in English, counting the handlers that listen to their change notice.
+    /// </summary>
+    private sealed class ListenerCountingTexts : ITexts {
+        /// <summary>
+        /// The texts that the lookups and the handlers go to.
+        /// </summary>
+        private readonly Texts texts = ShellTestData.English();
+
+        /// <inheritdoc/>
+        public event PropertyChangedEventHandler? PropertyChanged {
+            add {
+                texts.PropertyChanged += value;
+                ListenerCount++;
+            }
+            remove {
+                texts.PropertyChanged -= value;
+                ListenerCount--;
+            }
+        }
+
+        /// <summary>
+        /// The number of handlers that listen to the change notice now.
+        /// </summary>
+        public int ListenerCount { get; private set; }
+
+        /// <inheritdoc/>
+        public string this[string key] => texts[key];
     }
 }

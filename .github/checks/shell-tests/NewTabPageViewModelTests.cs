@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentIcons.Common;
 using NUnit.Framework;
 using PalworldRandomizer.Settings;
@@ -57,6 +58,23 @@ public sealed class NewTabPageViewModelTests {
         Assert.That(page.NoPageMatches, Is.False);
         page.SearchText = "";
         Assert.That(page.MatchingPages, Has.Count.EqualTo(AppPage.All.Count));
+    }
+
+    /// <summary>
+    /// The search ignores case the same way under every system culture, so that a capital I still matches a small i
+    /// under the Turkish culture, whose rules pair the capital I with the dotless i.
+    /// </summary>
+    [Test]
+    public void SearchIgnoresCaseUnderTheTurkishCulture() {
+        CultureInfo systemCulture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new("tr-TR");
+
+        try {
+            NewTabPageViewModel page = new(ShellTestData.English()) { SearchText = "EDITOR" };
+            Assert.That(Names(page), Is.EqualTo((List<string>)["Pal Spawn Editor"]));
+        } finally {
+            CultureInfo.CurrentCulture = systemCulture;
+        }
     }
 
     /// <summary>

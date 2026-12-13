@@ -100,7 +100,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     public ILanguageSelectorViewModel LanguageSelector { get; }
 
     /// <inheritdoc/>
-    public void MoveTab(ITabViewModel tab, int index) => entries.Move(entries.IndexOf(tab), index);
+    public void MoveTab(ITabViewModel tab, int index) {
+        int currentIndex = entries.IndexOf(tab);
+
+        if (currentIndex >= 0) {
+            entries.Move(currentIndex, index);
+        }
+    }
 
     /// <summary>
     /// Adds a tab with a New Tab page after the last entry and selects it.
@@ -110,12 +116,18 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
 
     /// <summary>
     /// Puts an Undo item in the place of <paramref name="tab"/>. When the tab was selected, selects the next tab to
-    /// the right, else the one to the left, else a new tab with a New Tab page right after the Undo item.
+    /// the right, else the one to the left, else a new tab with a New Tab page right after the Undo item. Does nothing
+    /// when the tab is no longer among the entries.
     /// </summary>
     [RelayCommand]
     private void CloseTab(ITabViewModel tab) {
-        bool wasSelected = tab == SelectedTab;
         int index = entries.IndexOf(tab);
+
+        if (index < 0) {
+            return;
+        }
+
+        bool wasSelected = tab == SelectedTab;
         ClosedTabViewModel closedTab = new(tab);
         entries[index] = closedTab;
         closedTabs.Add(closedTab);
@@ -135,13 +147,18 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     private void CloseSelectedTab() => CloseTab(SelectedTab);
 
     /// <summary>
-    /// Puts the tab of <paramref name="closedTab"/> in the Undo item's place and selects it.
+    /// Puts the tab of <paramref name="closedTab"/> in the Undo item's place and selects it. Does nothing when the
+    /// Undo item is no longer among the entries.
     /// </summary>
     [RelayCommand]
     private void RestoreTab(IClosedTabViewModel closedTab) {
-        entries[entries.IndexOf(closedTab)] = closedTab.ClosedTab;
-        closedTabs.Remove(closedTab);
-        SelectedTab = closedTab.ClosedTab;
+        int index = entries.IndexOf(closedTab);
+
+        if (index >= 0) {
+            entries[index] = closedTab.ClosedTab;
+            closedTabs.Remove(closedTab);
+            SelectedTab = closedTab.ClosedTab;
+        }
     }
 
     /// <summary>
@@ -214,7 +231,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     }
 
     /// <summary>
-    /// A new tab with a New Tab page, whose page a choice on that page replaces.
+    /// A new tab with a New Tab page, whose page a choice on that page replaces. The tab disposes the replaced page.
     /// </summary>
     private TabViewModel NewTabPageTab() {
         NewTabPageViewModel page = new(texts);
@@ -229,12 +246,15 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     private TitlePageViewModel Page(AppPage appPage) => new(texts, appPage);
 
     /// <summary>
-    /// Takes <paramref name="closedTab"/> out of the strip once its time has passed on the clock, unless its tab was
-    /// restored before.
+    /// Takes <paramref name="closedTab"/> out of the strip once its time has passed on the clock and disposes its tab,
+    /// unless its tab was restored before.
     /// </summary>
     private async Task RemoveWhenExpired(IClosedTabViewModel closedTab) {
         await Task.Delay(UndoItemLifetime, timeProvider);
-        entries.Remove(closedTab);
-        closedTabs.Remove(closedTab);
+
+        if (entries.Remove(closedTab)) {
+            closedTabs.Remove(closedTab);
+            closedTab.ClosedTab.Dispose();
+        }
     }
 }

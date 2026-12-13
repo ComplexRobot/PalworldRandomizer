@@ -4,9 +4,9 @@ using FluentIcons.Common;
 namespace PalworldRandomizer.ViewModels;
 
 /// <summary>
-/// One page that a tab shows.
+/// One page that a tab shows. Disposing the page stops it listening to the texts.
 /// </summary>
-public interface IPageViewModel : INotifyPropertyChanged {
+public interface IPageViewModel : INotifyPropertyChanged, IDisposable {
     /// <summary>
     /// The page's name in the current language.
     /// </summary>

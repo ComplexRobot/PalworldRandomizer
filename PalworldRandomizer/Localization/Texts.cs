@@ -9,11 +9,6 @@ namespace PalworldRandomizer.Localization;
 /// </summary>
 public sealed class Texts : ITexts {
     /// <summary>
-    /// The code of the language every other language falls back to.
-    /// </summary>
-    private const string English = "en";
-
-    /// <summary>
     /// The property name of the indexer, sent in the change notice. Avalonia refreshes a binding to an indexer only
     /// for a notice under this name.
     /// </summary>
@@ -44,6 +39,6 @@ public sealed class Texts : ITexts {
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <inheritdoc/>
-    public string this[string key] =>
-        languages.GetValueOrDefault(settings.Language)?.GetValueOrDefault(key) ?? languages[English][key];
+    public string this[string key] => languages.GetValueOrDefault(settings.Language)?.GetValueOrDefault(key)
+        ?? languages[SetupSettings.English][key];
 }

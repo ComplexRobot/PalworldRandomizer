@@ -64,13 +64,15 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
     }
 
     /// <summary>
-    /// Makes <paramref name="entry"/> current. Throws when the history does not hold it.
+    /// Makes <paramref name="entry"/> current. Does nothing when the history no longer holds it.
     /// </summary>
     [RelayCommand]
     private void GoTo(HistoryEntry entry) {
         int index = entries.IndexOf(entry);
-        ArgumentOutOfRangeException.ThrowIfNegative(index, nameof(entry));
-        MoveTo(index);
+
+        if (index >= 0) {
+            MoveTo(index);
+        }
     }
 
     /// <summary>

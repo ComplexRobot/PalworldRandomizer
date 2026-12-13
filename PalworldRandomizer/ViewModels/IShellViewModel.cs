@@ -26,7 +26,8 @@ public interface IShellViewModel : INotifyPropertyChanged {
     IRelayCommand NewTabCommand { get; }
 
     /// <summary>
-    /// Closes the tab given and leaves its Undo item in its place.
+    /// Closes the tab given and leaves its Undo item in its place, and does nothing when the tab is no longer among
+    /// the entries.
     /// </summary>
     IRelayCommand<ITabViewModel> CloseTabCommand { get; }
 
@@ -36,7 +37,8 @@ public interface IShellViewModel : INotifyPropertyChanged {
     IRelayCommand CloseSelectedTabCommand { get; }
 
     /// <summary>
-    /// Puts the tab of the Undo item given back in the item's place and selects it.
+    /// Puts the tab of the Undo item given back in the item's place and selects it, and does nothing when the item
+    /// is no longer among the entries.
     /// </summary>
     IRelayCommand<IClosedTabViewModel> RestoreTabCommand { get; }
 
@@ -82,7 +84,8 @@ public interface IShellViewModel : INotifyPropertyChanged {
     ILanguageSelectorViewModel LanguageSelector { get; }
 
     /// <summary>
-    /// Moves <paramref name="tab"/> among the entries so that it becomes the entry at <paramref name="index"/>.
+    /// Moves <paramref name="tab"/> among the entries so that it becomes the entry at <paramref name="index"/>, and
+    /// does nothing when the tab is no longer among the entries.
     /// </summary>
     void MoveTab(ITabViewModel tab, int index);
 }

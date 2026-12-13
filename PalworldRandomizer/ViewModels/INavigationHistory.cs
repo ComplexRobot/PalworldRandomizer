@@ -48,7 +48,7 @@ public interface INavigationHistory : INotifyPropertyChanged {
     IRelayCommand GoForwardCommand { get; }
 
     /// <summary>
-    /// Makes the entry given current.
+    /// Makes the entry given current, and does nothing when the history no longer holds it.
     /// </summary>
     IRelayCommand<HistoryEntry> GoToCommand { get; }
 

@@ -118,4 +118,17 @@ public sealed class NavigationHistoryTests {
         Assert.That(history.EntriesAhead, Is.Empty);
         Assert.That(history.CanGoForward, Is.False);
     }
+
+    /// <summary>
+    /// Going to an entry that the history has dropped leaves the current entry as it is.
+    /// </summary>
+    [Test]
+    public void GoingToADroppedEntryDoesNothing() {
+        NavigationHistory history = ThreeEntries();
+        HistoryEntry other = new("Other");
+        history.GoToCommand.Execute(first);
+        history.Add(other);
+        Assert.That(() => history.GoToCommand.Execute(third), Throws.Nothing);
+        Assert.That(history.Current, Is.SameAs(other));
+    }
 }

@@ -5,7 +5,8 @@ using FluentIcons.Common;
 namespace PalworldRandomizer.ViewModels;
 
 /// <summary>
-/// One tab of the strip. Its title and symbol follow its page, and its title follows the language.
+/// One tab of the strip. Its title and symbol follow its page, and its title follows the language. The tab owns its
+/// page: it disposes a page it replaces, and its own disposal disposes the page it shows.
 /// </summary>
 public sealed class TabViewModel : ObservableObject, ITabViewModel {
     /// <summary>
@@ -21,11 +22,14 @@ public sealed class TabViewModel : ObservableObject, ITabViewModel {
         page.PropertyChanged += ForwardTitleChange;
     }
 
-    /// <inheritdoc cref="ITabViewModel.Page"/>
+    /// <summary>
+    /// The page the tab shows. Setting it disposes the page it replaces.
+    /// </summary>
     public IPageViewModel Page {
         get => page;
         set {
             page.PropertyChanged -= ForwardTitleChange;
+            page.Dispose();
             page = value;
             page.PropertyChanged += ForwardTitleChange;
             OnPropertyChanged();
@@ -39,6 +43,11 @@ public sealed class TabViewModel : ObservableObject, ITabViewModel {
 
     /// <inheritdoc/>
     public Symbol Symbol => page.Symbol;
+
+    /// <summary>
+    /// Disposes the page the tab shows.
+    /// </summary>
+    public void Dispose() => page.Dispose();
 
     /// <summary>
     /// Reports a change of the title when the page reports a change of its own.

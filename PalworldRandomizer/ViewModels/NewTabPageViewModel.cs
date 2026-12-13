@@ -30,7 +30,7 @@ public sealed partial class NewTabPageViewModel(ITexts texts)
     /// <inheritdoc/>
     public IReadOnlyList<PageChoice> MatchingPages => [.. AppPage.All
         .Select(Choice)
-        .Where(choice => choice.Name.Contains(SearchText, StringComparison.CurrentCultureIgnoreCase))];
+        .Where(choice => choice.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase))];
 
     /// <inheritdoc/>
     public bool NoPageMatches => MatchingPages.Count == 0;
