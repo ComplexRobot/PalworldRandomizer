@@ -65,14 +65,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Services tests
-        run: dotnet test .github/checks/services-tests/ServicesTests.csproj
+        run: dotnet test .github/checks/services-tests/ServicesTests.csproj -- RunConfiguration.TreatNoTestsAsError=true
   shell-tests:
     runs-on: ubuntu-latest
     name: Shell tests
     steps:
       - uses: actions/checkout@v7
       - name: Shell tests
-        run: dotnet test .github/checks/shell-tests/ShellTests.csproj
+        run: dotnet test .github/checks/shell-tests/ShellTests.csproj -- RunConfiguration.TreatNoTestsAsError=true
   check:
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}
