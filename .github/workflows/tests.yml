@@ -96,6 +96,7 @@ jobs:
             run: bash .github/checks/csharp_rules.sh blank-lines
           - name: Logic and user interface
             run: bash .github/checks/csharp_rules.sh logic-ui
+            webassembly: true
           - name: Single-letter names
             run: bash .github/checks/csharp_rules.sh single-letter-names
           - name: One type per file
@@ -114,6 +115,9 @@ jobs:
             run: python .github/checks/inline_scripts.py
     steps:
       - uses: actions/checkout@v7
+      - name: Install the WebAssembly build tools
+        if: matrix.webassembly
+        run: dotnet workload install wasm-tools --skip-manifest-update
       - name: List the tracked text files
         run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}

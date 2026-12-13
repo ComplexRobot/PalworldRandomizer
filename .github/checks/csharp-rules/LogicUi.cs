@@ -7,7 +7,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// expression in it resolves to a namespace, type or member in the Avalonia namespace or one below it, a using
 /// directive included. A test folder fails unless its code cannot ship with the app: it lies below .github/checks/,
 /// no project with another folder names a file in it as an item, no project outside the test folders references the
-/// output of a project in it, and it holds a tracked C# file.
+/// output of a project in it, and it holds a tracked C# file. The items and references are judged on the lists of the
+/// projects in Debug and on the lists of the projects as the workflows publish them.
 /// </summary>
 internal static class LogicUi {
     /// <summary>
@@ -42,7 +43,8 @@ internal static class LogicUi {
     /// file, line and text, and whether it resolves to nothing in Avalonia. Prints how many names and expressions
     /// inside the view layer resolve to Avalonia, and yields one more failing item when there are none, since then the
     /// compiler resolved nothing in Avalonia and a pass outside would mean nothing. Prints how many files it left out
-    /// of each test folder, and yields one failing item for each condition a test folder breaks.
+    /// of each test folder and on how many lists it judged them, and yields one failing item for each condition a
+    /// test folder breaks, and one more when there is no list of a project as the workflows publish it.
     /// </summary>
     public static IEnumerable<Verdict> Check(Projects projects) {
         List<TrackedTree> files = projects.TrackedTrees().ToList();
@@ -53,11 +55,17 @@ internal static class LogicUi {
             folder => files.Count(file => LiesIn(file.Tree, folder)));
         leftOut.Select(entry => $"{entry.Value} files of the test folder {entry.Key} left out.").ToList()
             .ForEach(Console.WriteLine);
+        List<ProjectDescription> lists = [.. projects.Descriptions, .. projects.PublishDescriptions];
+        Console.WriteLine($"The test folders judged on {projects.Descriptions.Count} Debug lists and "
+            + $"{projects.PublishDescriptions.Count} publish lists.");
         IEnumerable<Verdict> verdicts = files.Where(file => !IsViewLayer(file.Tree) && !IsTestFile(file.Tree))
             .SelectMany(file => Judged(file.Tree)
                 .Select(node => (Describe(node), !UsesAvalonia(file.Model, node))))
-            .Concat(leftOut.SelectMany(entry => BrokenConditions(entry.Key, entry.Value, projects.Descriptions))
+            .Concat(leftOut.SelectMany(entry => BrokenConditions(entry.Key, entry.Value, lists))
                 .Select(failure => (failure, false)))
+            .Concat(projects.PublishDescriptions.Count > 0
+                ? []
+                : [("No publish list, so the test folders were judged on the Debug lists alone", false)])
             .ToList();
         return viewUses > 0 ? verdicts : verdicts.Append(
             ("0 Avalonia uses inside the allowed places, so the compiler resolved nothing in Avalonia", false));
@@ -105,8 +113,8 @@ internal static class LogicUi {
     private static IEnumerable<string> NamedAsItems(string folder, IReadOnlyList<ProjectDescription> projects) =>
         projects.Where(project => !FullPathIsFolder(project.Folder, folder))
             .SelectMany(project => project.Items.Where(item => FullPathLiesIn(item, folder))
-                .Select(item => $"{Relative(project.Folder)}: names {Relative(item)}, a file of the test folder "
-                    + $"{folder}, as an item"))
+                .Select(item => $"{Relative(project.Folder)} in {project.Configuration}: names {Relative(item)}, "
+                    + $"a file of the test folder {folder}, as an item"))
             .Distinct();
 
     /// <summary>
@@ -119,8 +127,8 @@ internal static class LogicUi {
             .ToHashSet();
         return projects.Where(project => !TestFolders.Any(testFolder => FullPathLiesIn(project.Folder, testFolder)))
             .SelectMany(project => project.Items.Where(outputs.Contains)
-                .Select(output => $"{Relative(project.Folder)}: references {Relative(output)}, the output of a "
-                    + $"project in the test folder {folder}"))
+                .Select(output => $"{Relative(project.Folder)} in {project.Configuration}: references "
+                    + $"{Relative(output)}, the output of a project in the test folder {folder}"))
             .Distinct();
     }
 

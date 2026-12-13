@@ -1,6 +1,6 @@
 global using TrackedTree = (Microsoft.CodeAnalysis.SyntaxTree Tree, Microsoft.CodeAnalysis.SemanticModel Model);
 global using ProjectDescription =
-    (string Folder, string Output, System.Collections.Generic.IReadOnlyList<string> Items);
+    (string Folder, string Output, string Configuration, System.Collections.Generic.IReadOnlyList<string> Items);
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
@@ -12,14 +12,20 @@ using Microsoft.CodeAnalysis.Text;
 /// <summary>
 /// The projects that csharp_projects.sh described, one JSON file each, compiled with their source generators and
 /// without a build. A tracked file keeps the path of the file list as its tree's path, so the failure lines name it as
-/// the syntax rules do. A reference to the output of another of the projects is that project's compilation.
+/// the syntax rules do. A reference to the output of another of the projects is that project's compilation. The
+/// projects that csharp_projects.sh described in its publish folder are only read, not compiled.
 /// </summary>
 /// <param name="compilations">The compilations, each after the compilations it references.</param>
 /// <param name="trackedFiles">The paths of the file list.</param>
 /// <param name="problems">What makes the compilations unfit to judge the files.</param>
-/// <param name="descriptions">Each project's folder, output path and the full paths of all its items.</param>
+/// <param name="descriptions">
+/// Each project's folder, output path, configuration with its publish profile if any and the full paths of all its
+/// items.
+/// </param>
+/// <param name="publishDescriptions">The same for each project as the workflows publish it.</param>
 internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles,
-    IReadOnlyList<string> problems, IReadOnlyList<ProjectDescription> descriptions) {
+    IReadOnlyList<string> problems, IReadOnlyList<ProjectDescription> descriptions,
+    IReadOnlyList<ProjectDescription> publishDescriptions) {
     /// <summary>
     /// The property that holds the path of a project's output assembly.
     /// </summary>
@@ -58,15 +64,22 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     public IReadOnlyList<string> Problems { get; } = problems;
 
     /// <summary>
-    /// Each project as csharp_projects.sh described it: its folder, the path of its output assembly and the full
-    /// paths of its items of every type the script asked for.
+    /// Each project as csharp_projects.sh described it: its folder, the path of its output assembly, the configuration
+    /// MSBuild listed it under and the full paths of its items of every type the script asked for.
     /// </summary>
     public IReadOnlyList<ProjectDescription> Descriptions { get; } = descriptions;
 
     /// <summary>
-    /// Reads the JSON files in the folder and compiles each project after the projects it references.
+    /// The same as <see cref="Descriptions"/> for each project as csharp_projects.sh described it in its publish
+    /// folder, in Release and with each publish profile. None when the tool got no publish folder.
     /// </summary>
-    public static Projects Load(string folder, IReadOnlyCollection<string> files) {
+    public IReadOnlyList<ProjectDescription> PublishDescriptions { get; } = publishDescriptions;
+
+    /// <summary>
+    /// Reads the JSON files in the folder and compiles each project after the projects it references. Reads the JSON
+    /// files in the publish folder, when there is one, without compiling them.
+    /// </summary>
+    public static Projects Load(string folder, IReadOnlyCollection<string> files, string? publishFolder) {
         Dictionary<string, string> tracked = files.ToDictionary(Path.GetFullPath, file => file);
         List<string> problems = [];
         Dictionary<string, CSharpCompilation> byTarget = [];
@@ -82,15 +95,22 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
 
         problems.AddRange(Errors(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
         problems.AddRange(NotInOneProject(files, compilations));
-        return new(compilations, files.ToHashSet(), problems, projects.Select(Describe).ToList());
+        List<JsonElement> published = publishFolder == null ? [] : ReadProjectFiles(publishFolder, problems);
+        return new(compilations, files.ToHashSet(), problems, projects.Select(Describe).ToList(),
+            published.Select(Describe).ToList());
     }
 
     /// <summary>
-    /// The project's folder, the path of its output assembly and the full paths of its items of every type.
+    /// The project's folder, the path of its output assembly, its configuration followed by the name of the publish
+    /// profile it imported from its own folder if any, and the full paths of its items of every type.
     /// </summary>
     private static ProjectDescription Describe(JsonElement project) => (
         Property(project, "MSBuildProjectDirectory"),
         Property(project, TargetPathProperty),
+        Property(project, "WebPublishProfileFile") is { Length: > 0 } profile
+            ? $"{Property(project, "Configuration")} with the publish profile "
+                + Path.GetFileNameWithoutExtension(profile)
+            : Property(project, "Configuration"),
         project.GetProperty("Items").EnumerateObject()
             .SelectMany(type => type.Value.EnumerateArray())
             .Select(ItemPath)
