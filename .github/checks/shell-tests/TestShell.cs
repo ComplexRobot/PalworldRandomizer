@@ -20,10 +20,14 @@ public sealed class TestShell(ShellViewModel shell, FakeTimeProvider clock) {
 
     /// <summary>
     /// A shell in the language of <paramref name="texts"/> that shows <paramref name="version"/> and the word for
-    /// <paramref name="buildKind"/>, on a fake clock of its own.
+    /// <paramref name="buildKind"/>, on a fake clock of its own. It holds <paramref name="languageSelector"/>, or
+    /// without one a selector of the app's languages on settings of its own.
     /// </summary>
-    public static TestShell Create(ITexts texts, string version, BuildKind buildKind) {
+    public static TestShell Create(ITexts texts, string version, BuildKind buildKind,
+        ILanguageSelectorViewModel? languageSelector = null) {
         FakeTimeProvider clock = new();
-        return new(new(texts, clock, version, buildKind), clock);
+        ILanguageSelectorViewModel selector =
+            languageSelector ?? new LanguageSelectorViewModel(new(), new LanguageList());
+        return new(new(texts, selector, clock, version, buildKind), clock);
     }
 }

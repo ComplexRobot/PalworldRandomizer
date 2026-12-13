@@ -4,6 +4,7 @@ using Avalonia.Controls.Notifications;
 using Avalonia.Input;
 using Avalonia.Threading;
 using PalworldRandomizer.Notifications;
+using PalworldRandomizer.ViewModels;
 
 namespace PalworldRandomizer.Views;
 
@@ -29,7 +30,8 @@ public partial class MainView : UserControl {
     public MainView() => InitializeComponent();
 
     /// <summary>
-    /// The content that only the desktop window gives, shown at the right end of the top row. None in the browser.
+    /// The content that only the desktop window gives, shown at the right end of the tab strip's first row. None in
+    /// the browser.
     /// </summary>
     public object? WindowControls {
         get => GetValue(WindowControlsProperty);
@@ -37,13 +39,19 @@ public partial class MainView : UserControl {
     }
 
     /// <summary>
-    /// The room to keep free for the window buttons: its left and right sides at the two ends of the top row. None in
-    /// the browser.
+    /// The room to keep free for the window buttons: its left and right sides at the two ends of the tab strip. None
+    /// in the browser.
     /// </summary>
     public Thickness WindowButtonsRoom {
         get => GetValue(WindowButtonsRoomProperty);
         set => SetValue(WindowButtonsRoomProperty, value);
     }
+
+    /// <summary>
+    /// The handler that turns the shell's keys and the mouse's back and forward buttons into commands, made for the
+    /// first shell that becomes the data context.
+    /// </summary>
+    private ShellInputHandler? InputHandler { get; set; }
 
     /// <summary>
     /// Shows each toast that <paramref name="toasts"/> raises and closes each one whose time is up.
@@ -58,4 +66,15 @@ public partial class MainView : UserControl {
     /// Keeps a click on a toast's body from closing it, so that only its X closes it.
     /// </summary>
     private void OnToastBodyPressed(object? sender, PointerPressedEventArgs pressed) => pressed.Handled = true;
+
+    /// <summary>
+    /// Takes the shell's keys and mouse buttons for the first shell that becomes the data context.
+    /// </summary>
+    protected override void OnDataContextChanged(EventArgs change) {
+        base.OnDataContextChanged(change);
+
+        if (InputHandler == null && DataContext is IShellViewModel shell) {
+            InputHandler = new(this, shell);
+        }
+    }
 }

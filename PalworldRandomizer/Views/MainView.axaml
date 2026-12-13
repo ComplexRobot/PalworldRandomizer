@@ -1,14 +1,18 @@
 <!--
-    The main view. The desktop window holds it, the browser shows it. Its top row keeps the room for the window buttons
-    free at both ends and shows the controls that only the desktop window gives at its right end. Below that are the
-    toasts, at the top right.
+    The main view. The desktop window holds it, the browser shows it. At the top is the tab strip, with the app icon
+    before the first tab and the language selector, the gear and the desktop window's controls at the right end of its
+    first row, and the title row under it. Below that are the selected tab's page, with the back and forward buttons
+    above it and the toasts over its top right, and the status bar.
 -->
 <UserControl
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="using:FluentIcons.Avalonia"
     xmlns:notifications="using:PalworldRandomizer.Notifications"
+    xmlns:viewModels="using:PalworldRandomizer.ViewModels"
     xmlns:views="using:PalworldRandomizer.Views"
-    x:Class="PalworldRandomizer.Views.MainView">
+    x:Class="PalworldRandomizer.Views.MainView"
+    x:DataType="viewModels:IShellViewModel">
     <UserControl.DataTemplates>
         <!-- A toast: its title and text, and the X that closes it. -->
         <DataTemplate DataType="notifications:ToastMessage">
@@ -28,12 +32,59 @@
         </DataTemplate>
     </UserControl.DataTemplates>
     <DockPanel>
-        <!-- The top row: the desktop window's controls at its right end, inside the room for the window buttons. -->
-        <ContentControl
+        <!-- The tab strip, which keeps the room for the window buttons free at both ends. -->
+        <views:TabStripView
+            Name="TabStrip"
             DockPanel.Dock="Top"
-            HorizontalAlignment="Right"
-            Margin="{Binding $parent[views:MainView].WindowButtonsRoom}"
-            Content="{Binding $parent[views:MainView].WindowControls}" />
-        <WindowNotificationManager Name="ToastHost" Position="TopRight" MaxItems="10" />
+            Padding="{Binding $parent[views:MainView].WindowButtonsRoom}">
+            <views:TabStripView.LeadingContent>
+                <!-- The app icon, drawn from the icon file at the size of a tab's symbol. -->
+                <Image
+                    Name="AppIcon"
+                    Width="20"
+                    Height="20"
+                    Margin="10,0,6,0"
+                    RenderOptions.BitmapInterpolationMode="HighQuality"
+                    Source="/Resources/icon.ico" />
+            </views:TabStripView.LeadingContent>
+            <views:TabStripView.TrailingContent>
+                <!-- The language selector, the gear and the controls that only the desktop window gives. -->
+                <StackPanel Orientation="Horizontal" Spacing="2" Margin="8,0,4,0">
+                    <views:LanguageSelectorView VerticalAlignment="Center" DataContext="{Binding LanguageSelector}" />
+                    <Button
+                        Name="Gear"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        Command="{Binding OpenSettingsCommand}">
+                        <icons:SymbolIcon Symbol="Settings" FontSize="16" />
+                    </Button>
+                    <ContentControl
+                        VerticalAlignment="Center"
+                        Content="{Binding $parent[views:MainView].WindowControls}" />
+                </StackPanel>
+            </views:TabStripView.TrailingContent>
+        </views:TabStripView>
+        <!-- The title row, under the last row of tabs. -->
+        <views:TitleRowView Name="TitleRow" DockPanel.Dock="Top" />
+        <!-- The status bar along the bottom, which holds nothing yet. -->
+        <Border
+            Name="StatusBar"
+            DockPanel.Dock="Bottom"
+            Height="24"
+            Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+        <Panel>
+            <DockPanel>
+                <!-- The back and forward buttons of the selected tab's page, at the top of the page area. -->
+                <views:NavigationButtonsView
+                    Name="NavigationButtons"
+                    DockPanel.Dock="Top"
+                    Margin="8,8,8,0"
+                    DataContext="{Binding SelectedTab.Page.History}" />
+                <!-- The selected tab's page, which the page data templates of the app draw. -->
+                <ContentControl Name="Page" Content="{Binding SelectedTab.Page}" />
+            </DockPanel>
+            <!-- The toasts, over the page at its top right. -->
+            <WindowNotificationManager Name="ToastHost" Position="TopRight" MaxItems="10" />
+        </Panel>
     </DockPanel>
 </UserControl>

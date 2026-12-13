@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Platform;
@@ -7,6 +8,7 @@ using Avalonia.Threading;
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Notifications;
 using PalworldRandomizer.Settings;
+using PalworldRandomizer.ViewModels;
 using PalworldRandomizer.Views;
 
 namespace PalworldRandomizer;
@@ -51,14 +53,15 @@ public partial class App : Application {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     /// <summary>
-    /// Builds the services, then opens the <see cref="MainWindow"/> on desktop or shows the <see cref="MainView"/> in
-    /// the browser.
+    /// Builds the services and the shell, then opens the <see cref="MainWindow"/> on desktop or shows the
+    /// <see cref="MainView"/> in the browser.
     /// </summary>
     public override void OnFrameworkInitializationCompleted() {
         SettingsStore store = new(Storage);
         store.Unreadable += (_, name) => Dispatcher.UIThread.Post(() => ReportUnreadable(name));
         SetupSettings setup = store.Load<SetupSettings>(SetupSettings.FileName);
-        Resources[TextExtension.TextsResource] = new Texts(setup, LocaleFiles.Read());
+        Texts texts = new(setup, LocaleFiles.Read());
+        Resources[TextExtension.TextsResource] = texts;
         DefaultMenuInteractionHandler.MenuShowDelay = TimeSpan.Zero;
         Dispatcher.UIThread.UnhandledException += (_, error) => {
             Report(error.Exception);
@@ -68,7 +71,7 @@ public partial class App : Application {
         TaskScheduler.UnobservedTaskException += (_, error) => error.Exception.InnerExceptions
             .Where(exception => !exception.Data.Contains(ReportedKey)).ToList()
             .ForEach(Report);
-        MainView view = new();
+        MainView view = new() { DataContext = Shell(texts, setup) };
         view.Show(toasts);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
@@ -79,6 +82,18 @@ public partial class App : Application {
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    /// <summary>
+    /// The shell in the language of <paramref name="texts"/>, with a language selector that writes into
+    /// <paramref name="setup"/>, on the system clock, with this assembly's informational version and the kind of build
+    /// the app runs as.
+    /// </summary>
+    private static IShellViewModel Shell(ITexts texts, SetupSettings setup) => new ShellViewModel(
+        texts,
+        new LanguageSelectorViewModel(setup, new LanguageList()),
+        TimeProvider.System,
+        typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion,
+        OperatingSystem.IsBrowser() ? BuildKind.Browser : BuildKind.Desktop);
 
     /// <summary>
     /// Writes <paramref name="exception"/> to the error log, shows it as an important toast and marks it as reported.

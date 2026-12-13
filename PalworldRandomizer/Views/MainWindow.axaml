@@ -10,5 +10,5 @@
     Icon="/Resources/icon.ico"
     Title="{views:Text WindowTitle}"
     ExtendClientAreaToDecorationsHint="True"
-    ExtendClientAreaTitleBarHeightHint="36"
+    ExtendClientAreaTitleBarHeightHint="{x:Static views:TabStripView.RowHeight}"
     WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton" />

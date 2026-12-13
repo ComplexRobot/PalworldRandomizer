@@ -1,0 +1,124 @@
+<!--
+    The tab strip: the content before the first tab, the shell's entries in their order with the plus after the last
+    one, wrapped onto as many rows as they need, and the content at the right end of the first row. Dock's document tab
+    strip draws the entries. The strip's code keeps them in step with the shell, moves a dragged tab and toggles the
+    window on a double-click on empty space.
+-->
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="using:FluentIcons.Avalonia"
+    xmlns:viewModels="using:PalworldRandomizer.ViewModels"
+    xmlns:views="using:PalworldRandomizer.Views"
+    x:Class="PalworldRandomizer.Views.TabStripView"
+    x:DataType="viewModels:IShellViewModel"
+    Background="{DynamicResource DockDocumentTabStripBackgroundBrush}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <!-- Only the parts of Dock's Fluent theme that the strip uses, so that no other control changes. -->
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Dock.Avalonia.Themes.Fluent/Controls/ControlStrings.axaml" />
+                <ResourceInclude Source="avares://Dock.Avalonia.Themes.Fluent/Accents/Fluent.axaml" />
+                <ResourceInclude Source="avares://Dock.Avalonia.Themes.Fluent/Controls/ScrollViewer.axaml" />
+                <ResourceInclude Source="avares://Dock.Avalonia.Themes.Fluent/Controls/DocumentTabStripItem.axaml" />
+                <ResourceInclude Source="avares://Dock.Avalonia.Themes.Fluent/Controls/DocumentTabStrip.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <!--
+                Dock's strip with two changes: its panel is a wrap panel, and it does not scroll sideways, so that the
+                panel gets the strip's width and the entries go on in more rows. The changes sit in a theme based on
+                Dock's, because a style outside the theme cannot override what the theme sets on its template parts.
+            -->
+            <ControlTheme
+                x:Key="WrappingDocumentTabStrip"
+                TargetType="DocumentTabStrip"
+                BasedOn="{StaticResource {x:Type DocumentTabStrip}}">
+                <Style Selector="^[Orientation=Horizontal]">
+                    <Setter Property="ItemsPanel">
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </Setter>
+                </Style>
+                <Style Selector="^[Orientation=Horizontal] /template/ ScrollViewer#PART_ScrollViewer">
+                    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+                </Style>
+            </ControlTheme>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <!-- Each entry is one row high, as narrow as its content, takes no focus and has no menu. -->
+        <Style Selector="DocumentTabStripItem">
+            <Setter Property="Height" Value="{x:Static views:TabStripView.RowHeight}" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="DocumentContextMenu" Value="{x:Null}" />
+        </Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="Auto,*,Auto">
+        <!-- The content before the first tab, in the first row. -->
+        <ContentPresenter
+            Name="LeadingPresenter"
+            Grid.Column="0"
+            Height="{x:Static views:TabStripView.RowHeight}"
+            VerticalAlignment="Top"
+            VerticalContentAlignment="Center"
+            Content="{Binding $parent[views:TabStripView].LeadingContent}" />
+        <!-- The entries, which a press, a drag and a middle click on them reach through the strip's code. -->
+        <DocumentTabStrip
+            Name="Strip"
+            Grid.Column="1"
+            Theme="{StaticResource WrappingDocumentTabStrip}"
+            Background="Transparent">
+            <DocumentTabStrip.IconTemplate>
+                <!-- Dock's place for an icon stays empty, because the header holds the symbol. -->
+                <DataTemplate x:DataType="views:TabStripEntry">
+                    <Panel />
+                </DataTemplate>
+            </DocumentTabStrip.IconTemplate>
+            <DocumentTabStrip.HeaderTemplate>
+                <!-- A tab shows its symbol and title, an Undo item its symbol and the word Undo, the plus a plus. -->
+                <DataTemplate x:DataType="views:TabStripEntry">
+                    <ContentControl Content="{Binding Entry}">
+                        <ContentControl.DataTemplates>
+                            <DataTemplate x:DataType="viewModels:ITabViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <icons:SymbolIcon Symbol="{Binding Symbol}" FontSize="16" />
+                                    <TextBlock VerticalAlignment="Center" Text="{Binding Title}" />
+                                </StackPanel>
+                            </DataTemplate>
+                            <DataTemplate x:DataType="viewModels:IClosedTabViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <icons:SymbolIcon Symbol="ArrowUndo" FontSize="16" />
+                                    <TextBlock VerticalAlignment="Center" Text="{views:Text UndoClosedTab}" />
+                                </StackPanel>
+                            </DataTemplate>
+                            <DataTemplate x:DataType="views:PlusEntry">
+                                <icons:SymbolIcon Symbol="Add" FontSize="16" />
+                            </DataTemplate>
+                        </ContentControl.DataTemplates>
+                    </ContentControl>
+                </DataTemplate>
+            </DocumentTabStrip.HeaderTemplate>
+            <DocumentTabStrip.CloseTemplate>
+                <!-- A tab's close button. Dock asks the strip's factory to close the tab, which asks the shell. -->
+                <DataTemplate x:DataType="views:TabStripEntry">
+                    <Button
+                        Theme="{Binding $parent[DocumentTabStrip].CloseButtonTheme}"
+                        IsVisible="{Binding CanClose}"
+                        Command="{Binding Factory.CloseDockable}"
+                        CommandParameter="{Binding}">
+                        <icons:SymbolIcon Symbol="Dismiss" FontSize="12" />
+                    </Button>
+                </DataTemplate>
+            </DocumentTabStrip.CloseTemplate>
+        </DocumentTabStrip>
+        <!-- The content at the right end of the first row. -->
+        <ContentPresenter
+            Name="TrailingPresenter"
+            Grid.Column="2"
+            Height="{x:Static views:TabStripView.RowHeight}"
+            VerticalAlignment="Top"
+            VerticalContentAlignment="Center"
+            Content="{Binding $parent[views:TabStripView].TrailingContent}" />
+    </Grid>
+</UserControl>

@@ -75,4 +75,14 @@ public interface IShellViewModel : INotifyPropertyChanged {
     /// The word for the kind of build in the current language.
     /// </summary>
     string BuildKindText { get; }
+
+    /// <summary>
+    /// The language selector that the shell was handed.
+    /// </summary>
+    ILanguageSelectorViewModel LanguageSelector { get; }
+
+    /// <summary>
+    /// Moves <paramref name="tab"/> among the entries so that it becomes the entry at <paramref name="index"/>.
+    /// </summary>
+    void MoveTab(ITabViewModel tab, int index);
 }

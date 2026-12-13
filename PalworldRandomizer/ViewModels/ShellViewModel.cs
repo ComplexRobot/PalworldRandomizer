@@ -61,12 +61,14 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     private ITabViewModel selectedTab;
 
     /// <summary>
-    /// Starts the shell with one New Tab page in the language of <paramref name="texts"/>. Undo items wait on
-    /// <paramref name="timeProvider"/>, and the title row shows <paramref name="informationalVersion"/> and the word
-    /// for <paramref name="buildKind"/>.
+    /// Starts the shell with one New Tab page in the language of <paramref name="texts"/>. It holds
+    /// <paramref name="languageSelector"/>, Undo items wait on <paramref name="timeProvider"/>, and the title row shows
+    /// <paramref name="informationalVersion"/> and the word for <paramref name="buildKind"/>.
     /// </summary>
-    public ShellViewModel(ITexts texts, TimeProvider timeProvider, string informationalVersion, BuildKind buildKind) {
+    public ShellViewModel(ITexts texts, ILanguageSelectorViewModel languageSelector, TimeProvider timeProvider,
+        string informationalVersion, BuildKind buildKind) {
         this.texts = texts;
+        LanguageSelector = languageSelector;
         this.timeProvider = timeProvider;
         BuildKindKey = buildKind switch {
             BuildKind.Desktop => DesktopBuildKey,
@@ -93,6 +95,12 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
 
     /// <inheritdoc/>
     public string BuildKindText => texts[BuildKindKey];
+
+    /// <inheritdoc/>
+    public ILanguageSelectorViewModel LanguageSelector { get; }
+
+    /// <inheritdoc/>
+    public void MoveTab(ITabViewModel tab, int index) => entries.Move(entries.IndexOf(tab), index);
 
     /// <summary>
     /// Adds a tab with a New Tab page after the last entry and selects it.

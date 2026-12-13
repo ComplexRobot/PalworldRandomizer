@@ -12,6 +12,9 @@
         <PackageReference Include="Avalonia.Themes.Fluent" />
         <PackageReference Include="CommunityToolkit.Mvvm" />
         <PackageReference Include="CUE4Parse" />
+        <PackageReference Include="Dock.Avalonia" />
+        <PackageReference Include="Dock.Avalonia.Themes.Fluent" />
+        <PackageReference Include="Dock.Model.Mvvm" />
         <PackageReference Include="FluentIcons.Avalonia" />
         <PackageReference Include="ini-parser" />
         <PackageReference Include="Newtonsoft.Json" />
