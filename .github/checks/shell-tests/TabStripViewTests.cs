@@ -1,8 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Dock.Avalonia.Controls;
 using FluentIcons.Avalonia;
@@ -25,6 +29,22 @@ public sealed class TabStripViewTests {
     /// The width of a test window that holds many tabs in a row.
     /// </summary>
     private const double WideWidth = 1200;
+
+    /// <summary>
+    /// The width of a desktop test window whose first row has no room for a tab beside the content at its two ends.
+    /// </summary>
+    private const double NoTabInTheFirstRowWidth = 360;
+
+    /// <summary>
+    /// The width of a desktop test window whose first row holds one tab at most beside the content at its two ends,
+    /// while a whole row holds more.
+    /// </summary>
+    private const double FewTabsInTheFirstRowWidth = 460;
+
+    /// <summary>
+    /// How far the drag tests move the pointer within the pressed tab, which is far enough to start a drag.
+    /// </summary>
+    private const double PastTheDragThreshold = 10;
 
     /// <summary>
     /// The height of the test windows.
@@ -102,6 +122,33 @@ public sealed class TabStripViewTests {
     }
 
     /// <summary>
+    /// In a desktop window whose first row has no room for a tab beside the content at its two ends, every tab keeps
+    /// the width it has in a wide window, and the entries keep clear of that content.
+    /// </summary>
+    [AvaloniaTest]
+    public void NarrowWindowCutsNoTab() {
+        ShownMainView wide = ShowInMainWindowWithTabs(WideWidth);
+        ShownMainView narrow = ShowInMainWindowWithTabs(NoTabInTheFirstRowWidth);
+        List<double> wideWidths = [.. wide.Shell.Entries.Select(entry => wide.EntryFor(entry).Bounds.Width)];
+        List<double> narrowWidths = [.. narrow.Shell.Entries.Select(entry => narrow.EntryFor(entry).Bounds.Width)];
+        Assert.That(narrowWidths, Is.EqualTo(wideWidths).Within(0.5));
+        AssertEntriesKeepClearOfTheFirstRowsEnds(narrow);
+    }
+
+    /// <summary>
+    /// In a desktop window whose first row holds one tab at most beside the content at its two ends, the rows after
+    /// the first reach on under the content at the right end, and the entries keep clear of that content.
+    /// </summary>
+    [AvaloniaTest]
+    public void LaterRowsUseTheWholeWidth() {
+        ShownMainView shown = ShowInMainWindowWithTabs(FewTabsInTheFirstRowWidth);
+        Rect trailing = shown.BoundsOf(PresenterOf(shown, "TrailingPresenter"));
+        List<Rect> laterRows = [.. shown.Entries.Select(shown.BoundsOf).Where(entry => entry.Top >= trailing.Bottom)];
+        Assert.That(laterRows.Max(entry => entry.Right), Is.GreaterThan(trailing.Left));
+        AssertEntriesKeepClearOfTheFirstRowsEnds(shown);
+    }
+
+    /// <summary>
     /// A drag of the last tab, in the last row, onto the left half of the first tab moves it to the first place of the
     /// shell's order, and a drag back onto the plus moves it to the last place.
     /// </summary>
@@ -116,6 +163,72 @@ public sealed class TabStripViewTests {
         shown.Drag(shown.EntryFor(dragged), shown.BoundsOf(shown.Plus).Center);
         Assert.That(shown.Shell.Entries[^1], Is.SameAs(dragged));
         Assert.That(ShownMainView.EntryOf(shown.Entries[^1]), Is.InstanceOf<PlusEntry>());
+    }
+
+    /// <summary>
+    /// A drag ends when the strip loses the pointer capture: a move onto another tab after that, with the left button
+    /// still down, moves no tab.
+    /// </summary>
+    [AvaloniaTest]
+    public void LostCaptureEndsTheDrag() {
+        ShownMainView shown = ShowWithTabs(WideWidth);
+        List<object> order = [.. shown.Shell.Entries];
+        IPointer? mouse = null;
+        shown.Window.AddHandler(InputElement.PointerPressedEvent, (_, pressed) => mouse = pressed.Pointer,
+            RoutingStrategies.Tunnel, true);
+        Rect target = shown.BoundsOf(shown.EntryFor(order[3]));
+        StartDrag(shown, order[1]);
+        mouse!.Capture(null);
+        shown.Window.MouseMove(new(target.Left + target.Width / 4, target.Center.Y), RawInputModifiers.LeftMouseButton);
+        shown.Window.MouseUp(target.Center, MouseButton.Left);
+        shown.Settle();
+        Assert.That(shown.Shell.Entries, Is.EqualTo(order));
+    }
+
+    /// <summary>
+    /// A move with the left button up moves no tab, even when the release after the press on the tab never came.
+    /// </summary>
+    [AvaloniaTest]
+    public void MoveWithTheLeftButtonUpMovesNoTab() {
+        ShownMainView shown = ShowWithTabs(WideWidth);
+        List<object> order = [.. shown.Shell.Entries];
+        Rect target = shown.BoundsOf(shown.EntryFor(order[3]));
+        shown.Window.MouseDown(shown.BoundsOf(shown.EntryFor(order[1])).Center, MouseButton.Left);
+        shown.Settle();
+        shown.Window.MouseMove(new(target.Left + target.Width / 4, target.Center.Y));
+        shown.Window.MouseUp(target.Center, MouseButton.Left);
+        shown.Settle();
+        Assert.That(shown.Shell.Entries, Is.EqualTo(order));
+    }
+
+    /// <summary>
+    /// Closing the dragged tab, as Ctrl+W does with the tab that the press selected, ends the drag: a move onto the
+    /// right half of another tab after that raises no error and moves no tab.
+    /// </summary>
+    [AvaloniaTest]
+    public void ClosingTheDraggedTabEndsTheDrag() {
+        ShownMainView shown = ShowWithTabs(WideWidth);
+        var dragged = (ITabViewModel)shown.Shell.Entries[1];
+        List<Exception> errors = [];
+        void RecordError(object _, DispatcherUnhandledExceptionEventArgs error) => errors.Add(error.Exception);
+        Dispatcher.UIThread.UnhandledException += RecordError;
+
+        try {
+            StartDrag(shown, dragged);
+            Assert.That(shown.Shell.SelectedTab, Is.SameAs(dragged));
+            shown.Shell.CloseSelectedTabCommand.Execute(null);
+            shown.Settle();
+            List<object> order = [.. shown.Shell.Entries];
+            Rect target = shown.BoundsOf(shown.EntryFor(order[3]));
+            shown.Window.MouseMove(new(target.Right - target.Width / 4, target.Center.Y),
+                RawInputModifiers.LeftMouseButton);
+            shown.Window.MouseUp(target.Center, MouseButton.Left);
+            shown.Settle();
+            Assert.That(errors, Is.Empty);
+            Assert.That(shown.Shell.Entries, Is.EqualTo(order));
+        } finally {
+            Dispatcher.UIThread.UnhandledException -= RecordError;
+        }
     }
 
     /// <summary>
@@ -207,8 +320,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void DoubleClickOnEmptyStripSpaceTogglesTheWindow() {
-        var shown = ShownMainView.InMainWindow(TestShell.Create(ShellTestData.English(),
-            ShellTestData.Version, BuildKind.Desktop), WideWidth, WindowHeight);
+        var shown = ShownMainView.InMainWindow(DesktopShell(), WideWidth, WindowHeight);
         Rect plus = shown.BoundsOf(shown.Plus);
         Point emptySpace = new(plus.Right + plus.Width * 2, plus.Center.Y);
         shown.DoubleClickAt(shown.BoundsOf(shown.Entries[0]).Center);
@@ -226,10 +338,57 @@ public sealed class TabStripViewTests {
         entry.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible);
 
     /// <summary>
+    /// The content presenter named <paramref name="name"/> in the tab strip of <paramref name="shown"/>.
+    /// </summary>
+    private static ContentPresenter PresenterOf(ShownMainView shown, string name) =>
+        shown.Named<TabStripView>("TabStrip").FindControl<ContentPresenter>(name)!;
+
+    /// <summary>
+    /// Asserts that every entry of the strip of <paramref name="shown"/> lies whole inside the strip and keeps clear of
+    /// the content before the first tab and of the content at the right end of the first row, and that the entries
+    /// are drawn in the shell's order with the plus last.
+    /// </summary>
+    private static void AssertEntriesKeepClearOfTheFirstRowsEnds(ShownMainView shown) {
+        Rect strip = shown.BoundsOf(shown.Named<TabStripView>("TabStrip"));
+        Rect leading = shown.BoundsOf(PresenterOf(shown, "LeadingPresenter"));
+        Rect trailing = shown.BoundsOf(PresenterOf(shown, "TrailingPresenter"));
+        Assert.That(shown.Entries.Select(shown.BoundsOf), Has.All.Matches<Rect>(entry =>
+            strip.Contains(entry) && !entry.Intersects(leading) && !entry.Intersects(trailing)));
+        Assert.That(shown.Entries.Select(ShownMainView.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
+        Assert.That(ShownMainView.EntryOf(shown.Entries[^1]), Is.InstanceOf<PlusEntry>());
+    }
+
+    /// <summary>
+    /// Presses the left mouse button over the middle of the strip entry of <paramref name="entry"/> and moves the
+    /// pointer within that entry, with the button held, far enough to start a drag.
+    /// </summary>
+    private static void StartDrag(ShownMainView shown, object entry) {
+        Point start = shown.BoundsOf(shown.EntryFor(entry)).Center;
+        shown.Window.MouseDown(start, MouseButton.Left);
+        shown.Window.MouseMove(start + new Vector(PastTheDragThreshold, 0), RawInputModifiers.LeftMouseButton);
+        shown.Settle();
+    }
+
+    /// <summary>
+    /// A new English desktop test shell.
+    /// </summary>
+    private static TestShell DesktopShell() =>
+        TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop);
+
+    /// <summary>
     /// Shows a main view of a new English desktop shell alone in a test window of <paramref name="width"/>.
     /// </summary>
-    private static ShownMainView Show(double width) => ShownMainView.Alone(
-        TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), width, WindowHeight);
+    private static ShownMainView Show(double width) => ShownMainView.Alone(DesktopShell(), width, WindowHeight);
+
+    /// <summary>
+    /// Shows a main view of a new English desktop shell in a <see cref="MainWindow"/> of <paramref name="width"/>, with
+    /// <see cref="AddedTabs"/> tabs added.
+    /// </summary>
+    private static ShownMainView ShowInMainWindowWithTabs(double width) {
+        var shown = ShownMainView.InMainWindow(DesktopShell(), width, WindowHeight);
+        AddTabs(shown);
+        return shown;
+    }
 
     /// <summary>
     /// Shows a main view as <see cref="Show"/> does, with tabs added until it holds more than one row at

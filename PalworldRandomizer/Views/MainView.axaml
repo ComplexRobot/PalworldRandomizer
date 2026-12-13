@@ -32,11 +32,11 @@
         </DataTemplate>
     </UserControl.DataTemplates>
     <DockPanel>
-        <!-- The tab strip, which keeps the room for the window buttons free at both ends. -->
+        <!-- The tab strip, which keeps the room for the window buttons free at both ends of its first row. -->
         <views:TabStripView
             Name="TabStrip"
             DockPanel.Dock="Top"
-            Padding="{Binding $parent[views:MainView].WindowButtonsRoom}">
+            WindowButtonsRoom="{Binding $parent[views:MainView].WindowButtonsRoom}">
             <views:TabStripView.LeadingContent>
                 <!-- The app icon, drawn from the icon file at the size of a tab's symbol. -->
                 <Image

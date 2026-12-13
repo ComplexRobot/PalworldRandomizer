@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -38,6 +39,12 @@ public partial class TabStripView : UserControl {
         AvaloniaProperty.Register<TabStripView, object?>(nameof(TrailingContent));
 
     /// <summary>
+    /// Defines the <see cref="WindowButtonsRoom"/> property.
+    /// </summary>
+    public static readonly StyledProperty<Thickness> WindowButtonsRoomProperty =
+        AvaloniaProperty.Register<TabStripView, Thickness>(nameof(WindowButtonsRoom));
+
+    /// <summary>
     /// How far the pointer must move with the left button down before a press on a tab becomes a drag.
     /// </summary>
     private const double DragThreshold = 4;
@@ -68,12 +75,17 @@ public partial class TabStripView : UserControl {
     private TabStripEntry? plus;
 
     /// <summary>
+    /// The panel that lays out the entries, once Dock's strip has made it.
+    /// </summary>
+    private FirstRowWrapPanel? entriesPanel;
+
+    /// <summary>
     /// True while the strip shows the shell's state, so that a change of the selection then is no act of the user.
     /// </summary>
     private bool showingShell;
 
     /// <summary>
-    /// The tab that the left button went down on, until the button goes up.
+    /// The tab that the left button went down on, until the drag ends.
     /// </summary>
     private ITabViewModel? pressedTab;
 
@@ -88,13 +100,18 @@ public partial class TabStripView : UserControl {
     private bool dragging;
 
     /// <summary>
-    /// Loads the markup in <c>TabStripView.axaml</c> and listens to the user's acts on the strip.
+    /// Loads the markup in <c>TabStripView.axaml</c>, gives Dock's strip the panel for the entries and listens to the
+    /// user's acts on the strip.
     /// </summary>
     public TabStripView() {
         InitializeComponent();
+        Strip.ItemsPanel = new FuncTemplate<Panel?>(() => entriesPanel = new() { FirstRowInset = FirstRowInset() });
+        LeadingPresenter.SizeChanged += (_, _) => UpdateFirstRowInset();
+        TrailingPresenter.SizeChanged += (_, _) => UpdateFirstRowInset();
         Strip.AddHandler(PointerPressedEvent, OnStripPressed, RoutingStrategies.Tunnel);
         Strip.AddHandler(PointerMovedEvent, OnStripMoved, RoutingStrategies.Tunnel);
         Strip.AddHandler(PointerReleasedEvent, OnStripReleased, RoutingStrategies.Tunnel);
+        Strip.PointerCaptureLost += (_, _) => EndDrag();
         Strip.SelectionChanged += OnSelectionChanged;
         AddHandler(DoubleTappedEvent, OnDoubleTapped);
     }
@@ -116,6 +133,15 @@ public partial class TabStripView : UserControl {
     }
 
     /// <summary>
+    /// The room to keep free for the window buttons: its left and right sides at the two ends of the first row,
+    /// outside the content before the first tab and the content at the right end.
+    /// </summary>
+    public Thickness WindowButtonsRoom {
+        get => GetValue(WindowButtonsRoomProperty);
+        set => SetValue(WindowButtonsRoomProperty, value);
+    }
+
+    /// <summary>
     /// Follows the shell that becomes the data context.
     /// </summary>
     protected override void OnDataContextChanged(EventArgs change) {
@@ -127,6 +153,32 @@ public partial class TabStripView : UserControl {
     }
 
     /// <summary>
+    /// Keeps the space of the room for the window buttons free in the first row when the room changes.
+    /// </summary>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == WindowButtonsRoomProperty) {
+            UpdateFirstRowInset();
+        }
+    }
+
+    /// <summary>
+    /// How far the entries' first row starts in from the strip's left side and ends in from its right side: by the
+    /// room for the window buttons and the width of the content at that end.
+    /// </summary>
+    private Thickness FirstRowInset() => new(
+        WindowButtonsRoom.Left + LeadingPresenter.Bounds.Width,
+        0,
+        WindowButtonsRoom.Right + TrailingPresenter.Bounds.Width,
+        0);
+
+    /// <summary>
+    /// Gives the entries' panel the current <see cref="FirstRowInset"/>.
+    /// </summary>
+    private void UpdateFirstRowInset() => entriesPanel?.FirstRowInset = FirstRowInset();
+
+    /// <summary>
     /// Builds the document dock for <paramref name="newShell"/> and keeps it in step with the shell's entries and
     /// selected tab from now on.
     /// </summary>
@@ -134,10 +186,21 @@ public partial class TabStripView : UserControl {
         shell = newShell;
         dock = new() { Factory = new TabStripFactory(newShell), VisibleDockables = shown, CanCreateDocument = false };
         plus = Document(new PlusEntry());
-        ((INotifyCollectionChanged)newShell.Entries).CollectionChanged += (_, _) => ShowShell();
+        ((INotifyCollectionChanged)newShell.Entries).CollectionChanged += OnEntriesChanged;
         newShell.PropertyChanged += OnShellChanged;
         Strip.DataContext = dock;
         Strip.ItemsSource = shown;
+        ShowShell();
+    }
+
+    /// <summary>
+    /// Ends the drag when its tab is no longer among the shell's entries, and shows the entries.
+    /// </summary>
+    private void OnEntriesChanged(object? sender, NotifyCollectionChangedEventArgs change) {
+        if (pressedTab != null && !shell!.Entries.Contains(pressedTab)) {
+            EndDrag();
+        }
+
         ShowShell();
     }
 
@@ -247,10 +310,15 @@ public partial class TabStripView : UserControl {
         : (source.FindAncestorOfType<DocumentTabStripItem>(true)?.DataContext as TabStripEntry)?.Entry as ITabViewModel;
 
     /// <summary>
-    /// Turns the press into a drag once the pointer has moved far enough, and then moves the dragged tab to where the
-    /// pointer is.
+    /// Ends the drag when the left button is up. Otherwise turns the press into a drag once the pointer has moved far
+    /// enough, and then moves the dragged tab to where the pointer is.
     /// </summary>
     private void OnStripMoved(object? sender, PointerEventArgs moved) {
+        if (!moved.GetCurrentPoint(Strip).Properties.IsLeftButtonPressed) {
+            EndDrag();
+            return;
+        }
+
         Point point = moved.GetPosition(Strip);
 
         if (pressedTab != null && !dragging && Distance(point, pressPoint) >= DragThreshold) {
@@ -264,9 +332,14 @@ public partial class TabStripView : UserControl {
     }
 
     /// <summary>
-    /// Ends a drag.
+    /// Ends the drag when the left button goes up.
     /// </summary>
-    private void OnStripReleased(object? sender, PointerReleasedEventArgs released) {
+    private void OnStripReleased(object? sender, PointerReleasedEventArgs released) => EndDrag();
+
+    /// <summary>
+    /// Ends the drag, and the press that may still become one, so that no later move moves a tab.
+    /// </summary>
+    private void EndDrag() {
         pressedTab = null;
         dragging = false;
     }
@@ -326,4 +399,76 @@ public partial class TabStripView : UserControl {
     /// </summary>
     private bool IsEmptySpace(Visual source) => !source.GetSelfAndVisualAncestors().Any(visual =>
         visual is DocumentTabStripItem or Button || visual == LeadingPresenter || visual == TrailingPresenter);
+
+    /// <summary>
+    /// The panel of the strip's entries. Like a wrap panel, it puts them in rows from the left and starts a new row
+    /// with an entry that does not fit beside the one before it. Its first row starts and ends in from the panel's
+    /// sides by <see cref="FirstRowInset"/>, and its other rows take the panel's whole width. A first row too short
+    /// for its first entry stays empty, and an entry wider than the panel takes a row alone.
+    /// </summary>
+    private sealed class FirstRowWrapPanel : Panel {
+        /// <summary>
+        /// How far the first row starts in from the panel's left side and ends in from its right side, as the left
+        /// and the right side of the thickness.
+        /// </summary>
+        public Thickness FirstRowInset {
+            get;
+            set {
+                if (value != field) {
+                    field = value;
+                    InvalidateMeasure();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Measures the entries within the panel's width and asks for that width and the height of the rows.
+        /// </summary>
+        protected override Size MeasureOverride(Size availableSize) {
+            Children.ToList().ForEach(child => child.Measure(availableSize.WithHeight(double.PositiveInfinity)));
+            List<Rect> places = Places(availableSize.Width);
+            return new(
+                double.IsFinite(availableSize.Width)
+                    ? availableSize.Width
+                    : places.Select(place => place.Right).DefaultIfEmpty().Max(),
+                places.Select(place => place.Bottom).DefaultIfEmpty().Max());
+        }
+
+        /// <summary>
+        /// Puts each entry at its place in the rows.
+        /// </summary>
+        protected override Size ArrangeOverride(Size finalSize) {
+            Children.Zip(Places(finalSize.Width)).ToList().ForEach(pair => pair.First.Arrange(pair.Second));
+            return finalSize;
+        }
+
+        /// <summary>
+        /// The place of each entry, in the order of the entries, in a panel of <paramref name="width"/>: right after
+        /// the entry before it while it fits in that row, or else at the start of the next row.
+        /// </summary>
+        private List<Rect> Places(double width) {
+            List<Rect> places = [];
+            double left = FirstRowInset.Left;
+            double top = 0;
+            double rowEnd = width - FirstRowInset.Right;
+            double rowHeight = 0;
+            bool firstRow = true;
+
+            foreach (Size size in Children.Select(child => child.DesiredSize)) {
+                if (left + size.Width > rowEnd && (firstRow || left > 0)) {
+                    top += rowHeight > 0 ? rowHeight : size.Height;
+                    left = 0;
+                    rowEnd = width;
+                    rowHeight = 0;
+                    firstRow = false;
+                }
+
+                places.Add(new(new Point(left, top), size));
+                left += size.Width;
+                rowHeight = Math.Max(rowHeight, size.Height);
+            }
+
+            return places;
+        }
+    }
 }

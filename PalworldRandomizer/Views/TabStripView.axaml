@@ -1,8 +1,9 @@
 <!--
     The tab strip: the content before the first tab, the shell's entries in their order with the plus after the last
-    one, wrapped onto as many rows as they need, and the content at the right end of the first row. Dock's document tab
-    strip draws the entries. The strip's code keeps them in step with the shell, moves a dragged tab and toggles the
-    window on a double-click on empty space.
+    one, wrapped onto as many rows as they need, and the content at the right end of the first row. Only the first row
+    keeps space free for the two contents and for the room for the window buttons, so later rows use the whole width.
+    Dock's document tab strip draws the entries. The strip's code keeps them in step with the shell, lays them out in
+    rows, moves a dragged tab and toggles the window on a double-click on empty space.
 -->
 <UserControl
     xmlns="https://github.com/avaloniaui"
@@ -24,21 +25,14 @@
                 <ResourceInclude Source="avares://Dock.Avalonia.Themes.Fluent/Controls/DocumentTabStrip.axaml" />
             </ResourceDictionary.MergedDictionaries>
             <!--
-                Dock's strip with two changes: its panel is a wrap panel, and it does not scroll sideways, so that the
-                panel gets the strip's width and the entries go on in more rows. The changes sit in a theme based on
+                Dock's strip with one change: it does not scroll sideways, so that the panel that the strip's code
+                gives it gets the strip's width and the entries go on in more rows. The change sits in a theme based on
                 Dock's, because a style outside the theme cannot override what the theme sets on its template parts.
             -->
             <ControlTheme
                 x:Key="WrappingDocumentTabStrip"
                 TargetType="DocumentTabStrip"
                 BasedOn="{StaticResource {x:Type DocumentTabStrip}}">
-                <Style Selector="^[Orientation=Horizontal]">
-                    <Setter Property="ItemsPanel">
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </Setter>
-                </Style>
                 <Style Selector="^[Orientation=Horizontal] /template/ ScrollViewer#PART_ScrollViewer">
                     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
                 </Style>
@@ -54,19 +48,14 @@
             <Setter Property="DocumentContextMenu" Value="{x:Null}" />
         </Style>
     </UserControl.Styles>
-    <Grid ColumnDefinitions="Auto,*,Auto">
-        <!-- The content before the first tab, in the first row. -->
-        <ContentPresenter
-            Name="LeadingPresenter"
-            Grid.Column="0"
-            Height="{x:Static views:TabStripView.RowHeight}"
-            VerticalAlignment="Top"
-            VerticalContentAlignment="Center"
-            Content="{Binding $parent[views:TabStripView].LeadingContent}" />
-        <!-- The entries, which a press, a drag and a middle click on them reach through the strip's code. -->
+    <!-- The entries over the whole width, with the content of the first row's two ends over them. -->
+    <Panel>
+        <!--
+            The entries. The strip's code takes a press and a drag on them. Dock's tab item closes a tab on a middle
+            click through the strip's factory.
+        -->
         <DocumentTabStrip
             Name="Strip"
-            Grid.Column="1"
             Theme="{StaticResource WrappingDocumentTabStrip}"
             Background="Transparent">
             <DocumentTabStrip.IconTemplate>
@@ -112,13 +101,29 @@
                 </DataTemplate>
             </DocumentTabStrip.CloseTemplate>
         </DocumentTabStrip>
-        <!-- The content at the right end of the first row. -->
-        <ContentPresenter
-            Name="TrailingPresenter"
-            Grid.Column="2"
-            Height="{x:Static views:TabStripView.RowHeight}"
+        <!--
+            The first row's two ends, inside the room for the window buttons. They lie over the entries, whose ZIndex
+            from Dock's theme is 1, and the entries' panel keeps their space free in the first row.
+        -->
+        <Grid
+            ColumnDefinitions="Auto,*,Auto"
             VerticalAlignment="Top"
-            VerticalContentAlignment="Center"
-            Content="{Binding $parent[views:TabStripView].TrailingContent}" />
-    </Grid>
+            ZIndex="2"
+            Margin="{Binding $parent[views:TabStripView].WindowButtonsRoom}">
+            <!-- The content before the first tab. -->
+            <ContentPresenter
+                Name="LeadingPresenter"
+                Grid.Column="0"
+                Height="{x:Static views:TabStripView.RowHeight}"
+                VerticalContentAlignment="Center"
+                Content="{Binding $parent[views:TabStripView].LeadingContent}" />
+            <!-- The content at the right end. -->
+            <ContentPresenter
+                Name="TrailingPresenter"
+                Grid.Column="2"
+                Height="{x:Static views:TabStripView.RowHeight}"
+                VerticalContentAlignment="Center"
+                Content="{Binding $parent[views:TabStripView].TrailingContent}" />
+        </Grid>
+    </Panel>
 </UserControl>

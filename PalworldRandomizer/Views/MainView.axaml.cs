@@ -39,8 +39,8 @@ public partial class MainView : UserControl {
     }
 
     /// <summary>
-    /// The room to keep free for the window buttons: its left and right sides at the two ends of the tab strip. None
-    /// in the browser.
+    /// The room to keep free for the window buttons: its left and right sides at the two ends of the tab strip's first
+    /// row. None in the browser.
     /// </summary>
     public Thickness WindowButtonsRoom {
         get => GetValue(WindowButtonsRoomProperty);
