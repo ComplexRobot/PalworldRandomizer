@@ -134,12 +134,7 @@ public sealed class ShellInputHandlerTests {
     [AvaloniaTest]
     public void ShortcutsTypeNothingIntoTheFocusedSearchBox() {
         ShownShell shown = new();
-        NewTabPageView page = new() { DataContext = shown.Shell.SelectedTab.Page };
-        shown.Host.Child = page;
-        TestInput.Settle(shown.Window);
-        TextBox searchBox = page.FindControl<TextBox>("SearchBox")!;
-        searchBox.Focus();
-        Assert.That(searchBox.IsFocused, Is.True);
+        TextBox searchBox = shown.FocusSearchBox();
         TestInput.PressTyping(shown.Window, Key.A, RawInputModifiers.None, TypedText);
         Assert.That(searchBox.Text, Is.EqualTo(TypedText));
         TestInput.PressTyping(shown.Window, Key.D1, RawInputModifiers.Control, "1");
@@ -147,6 +142,36 @@ public sealed class ShellInputHandlerTests {
         Assert.That(searchBox.Text, Is.EqualTo(TypedText));
         shown.Press(Key.Tab, RawInputModifiers.Control);
         Assert.That(searchBox.IsFocused, Is.True);
+    }
+
+    /// <summary>
+    /// With the New Tab page's search box focused and nothing to go back or forward to, Alt+Left and Alt+Right reach
+    /// the box unhandled.
+    /// </summary>
+    [AvaloniaTest]
+    public void BackKeysWithNoHistoryReachTheFocusedSearchBoxUnhandled() {
+        ShownShell shown = new();
+        TextBox searchBox = shown.FocusSearchBox();
+        List<bool> handledOnArrival = [];
+        searchBox.AddHandler(InputElement.KeyDownEvent, (_, press) => handledOnArrival.Add(press.Handled),
+            RoutingStrategies.Tunnel, handledEventsToo: true);
+        shown.Press(Key.Left, RawInputModifiers.Alt);
+        shown.Press(Key.Right, RawInputModifiers.Alt);
+        Assert.That(handledOnArrival, Is.EqualTo((bool[])[false, false]));
+    }
+
+    /// <summary>
+    /// With nothing to go back or forward to, the back and forward buttons of the mouse reach the control unhandled.
+    /// </summary>
+    [AvaloniaTest]
+    public void MouseSideButtonsWithNoHistoryReachTheControlUnhandled() {
+        ShownShell shown = new();
+        List<bool> handledOnArrival = [];
+        shown.Host.AddHandler(InputElement.PointerPressedEvent, (_, press) => handledOnArrival.Add(press.Handled),
+            RoutingStrategies.Tunnel, handledEventsToo: true);
+        TestInput.Click(shown.Host, MouseButton.XButton1);
+        TestInput.Click(shown.Host, MouseButton.XButton2);
+        Assert.That(handledOnArrival, Is.EqualTo((bool[])[false, false]));
     }
 
     /// <summary>
@@ -183,6 +208,20 @@ public sealed class ShellInputHandlerTests {
         /// Presses and releases <paramref name="key"/> with <paramref name="modifiers"/> in the window.
         /// </summary>
         public void Press(Key key, RawInputModifiers modifiers) => TestInput.Press(Window, key, modifiers);
+
+        /// <summary>
+        /// Puts a New Tab page view of the selected tab's page into the control, focuses its search box and returns
+        /// the box.
+        /// </summary>
+        public TextBox FocusSearchBox() {
+            NewTabPageView page = new() { DataContext = Shell.SelectedTab.Page };
+            Host.Child = page;
+            TestInput.Settle(Window);
+            TextBox searchBox = page.FindControl<TextBox>("SearchBox")!;
+            searchBox.Focus();
+            Assert.That(searchBox.IsFocused, Is.True);
+            return searchBox;
+        }
 
         /// <summary>
         /// Puts a title page into the selected tab, adds two entries to its history and returns its three entries,

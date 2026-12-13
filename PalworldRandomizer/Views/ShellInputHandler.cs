@@ -10,8 +10,9 @@ namespace PalworldRandomizer.Views;
 /// Turns the shell's keys and the back and forward buttons of the mouse into the commands of an
 /// <see cref="IShellViewModel"/> and of the history of its selected tab's page. It listens on the top level that holds
 /// a control, in the tunnel phase, so that a key acts wherever the focus is, also when nothing has it, and before the
-/// focused control sees it. It marks what it acted on as handled, so that nothing else acts on it, and swallows the
-/// text input that a platform raises after a shortcut, so that no focused text box takes its character. It leaves
+/// focused control sees it. It marks only what it acted on as handled, so that nothing else acts on it, and swallows
+/// the text input that a platform raises after a shortcut it acted on, so that no focused text box takes its
+/// character. A key or mouse button whose command cannot run passes on unhandled. It leaves
 /// <see cref="TopLevel.BackRequested"/> alone.
 /// </summary>
 public sealed class ShellInputHandler {
@@ -92,16 +93,13 @@ public sealed class ShellInputHandler {
     }
 
     /// <summary>
-    /// Runs the command of the shortcut that <paramref name="press"/> matches, if any, and marks the press as handled.
+    /// Runs the command of the shortcut that <paramref name="press"/> matches, if any, and marks the press as handled
+    /// when the command ran.
     /// </summary>
     private void OnKeyDown(object? sender, KeyEventArgs press) {
         Shortcut? shortcut = shortcuts.FirstOrDefault(candidate => candidate.Gesture.Matches(press));
-        shortcutTextPending = shortcut is not null;
-
-        if (shortcut is not null) {
-            press.Handled = true;
-            Run(shortcut.Command(), shortcut.Parameter);
-        }
+        shortcutTextPending = shortcut is not null && TryRun(shortcut.Command(), shortcut.Parameter);
+        press.Handled |= shortcutTextPending;
     }
 
     /// <summary>
@@ -114,13 +112,12 @@ public sealed class ShellInputHandler {
 
     /// <summary>
     /// Runs the command of the mouse button that <paramref name="press"/> pressed, if the handler takes it, and marks
-    /// the press as handled.
+    /// the press as handled when the command ran.
     /// </summary>
     private void OnPointerPressed(object? sender, PointerPressedEventArgs press) {
         if (mouseButtons.TryGetValue(press.GetCurrentPoint(null).Properties.PointerUpdateKind,
             out Func<ICommand>? command)) {
-            press.Handled = true;
-            Run(command(), null);
+            press.Handled |= TryRun(command(), null);
         }
     }
 
@@ -135,12 +132,15 @@ public sealed class ShellInputHandler {
     private ICommand ForwardCommand() => shell.SelectedTab.Page.History.GoForwardCommand;
 
     /// <summary>
-    /// Runs <paramref name="command"/> with <paramref name="parameter"/> when it can run.
+    /// Runs <paramref name="command"/> with <paramref name="parameter"/> when it can run, and returns whether it ran.
     /// </summary>
-    private static void Run(ICommand command, object? parameter) {
-        if (command.CanExecute(parameter)) {
-            command.Execute(parameter);
+    private static bool TryRun(ICommand command, object? parameter) {
+        if (!command.CanExecute(parameter)) {
+            return false;
         }
+
+        command.Execute(parameter);
+        return true;
     }
 
     /// <summary>
