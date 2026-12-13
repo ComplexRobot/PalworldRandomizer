@@ -10,7 +10,9 @@
         <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Fonts.Inter" />
         <PackageReference Include="Avalonia.Themes.Fluent" />
+        <PackageReference Include="CommunityToolkit.Mvvm" />
         <PackageReference Include="CUE4Parse" />
+        <PackageReference Include="FluentIcons.Avalonia" />
         <PackageReference Include="ini-parser" />
         <PackageReference Include="Newtonsoft.Json" />
         <PackageReference Include="SharpYaml" />
