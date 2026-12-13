@@ -19,6 +19,7 @@
     <ItemGroup>
         <PackageReference Include="Avalonia.Browser" />
         <ProjectReference Include="..\PalworldRandomizer\PalworldRandomizer.csproj" />
+        <AvaloniaResource Include="Fonts\*.ttf" />
     </ItemGroup>
 
 </Project>
