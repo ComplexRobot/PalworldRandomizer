@@ -1,4 +1,6 @@
 global using TrackedTree = (Microsoft.CodeAnalysis.SyntaxTree Tree, Microsoft.CodeAnalysis.SemanticModel Model);
+global using ProjectDescription =
+    (string Folder, string Output, System.Collections.Generic.IReadOnlyList<string> Items);
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
@@ -15,8 +17,9 @@ using Microsoft.CodeAnalysis.Text;
 /// <param name="compilations">The compilations, each after the compilations it references.</param>
 /// <param name="trackedFiles">The paths of the file list.</param>
 /// <param name="problems">What makes the compilations unfit to judge the files.</param>
-internal sealed class Projects(
-    IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles, IReadOnlyList<string> problems) {
+/// <param name="descriptions">Each project's folder, output path and the full paths of all its items.</param>
+internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles,
+    IReadOnlyList<string> problems, IReadOnlyList<ProjectDescription> descriptions) {
     /// <summary>
     /// The property that holds the path of a project's output assembly.
     /// </summary>
@@ -55,6 +58,12 @@ internal sealed class Projects(
     public IReadOnlyList<string> Problems { get; } = problems;
 
     /// <summary>
+    /// Each project as csharp_projects.sh described it: its folder, the path of its output assembly and the full
+    /// paths of its items of every type the script asked for.
+    /// </summary>
+    public IReadOnlyList<ProjectDescription> Descriptions { get; } = descriptions;
+
+    /// <summary>
     /// Reads the JSON files in the folder and compiles each project after the projects it references.
     /// </summary>
     public static Projects Load(string folder, IReadOnlyCollection<string> files) {
@@ -62,8 +71,9 @@ internal sealed class Projects(
         List<string> problems = [];
         Dictionary<string, CSharpCompilation> byTarget = [];
         List<CSharpCompilation> compilations = [];
+        List<JsonElement> projects = ReadProjectFiles(folder, problems);
 
-        foreach (JsonElement project in InReferenceOrder(ReadProjectFiles(folder, problems))) {
+        foreach (JsonElement project in InReferenceOrder(projects)) {
             CSharpCompilation compilation =
                 RunGenerators(project, Compile(project, tracked, byTarget, problems), problems);
             byTarget[Property(project, TargetPathProperty)] = compilation;
@@ -72,8 +82,19 @@ internal sealed class Projects(
 
         problems.AddRange(Errors(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
         problems.AddRange(NotInOneProject(files, compilations));
-        return new(compilations, files.ToHashSet(), problems);
+        return new(compilations, files.ToHashSet(), problems, projects.Select(Describe).ToList());
     }
+
+    /// <summary>
+    /// The project's folder, the path of its output assembly and the full paths of its items of every type.
+    /// </summary>
+    private static ProjectDescription Describe(JsonElement project) => (
+        Property(project, "MSBuildProjectDirectory"),
+        Property(project, TargetPathProperty),
+        project.GetProperty("Items").EnumerateObject()
+            .SelectMany(type => type.Value.EnumerateArray())
+            .Select(ItemPath)
+            .ToList());
 
     /// <summary>
     /// Each tracked file with the semantic model of the compilation it is in.
