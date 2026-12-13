@@ -1,0 +1,29 @@
+using System.ComponentModel;
+using FluentIcons.Common;
+
+namespace PalworldRandomizer.ViewModels;
+
+/// <summary>
+/// One page that a tab shows.
+/// </summary>
+public interface IPageViewModel : INotifyPropertyChanged {
+    /// <summary>
+    /// The page's name in the current language.
+    /// </summary>
+    string Title { get; }
+
+    /// <summary>
+    /// The page's symbol.
+    /// </summary>
+    Symbol Symbol { get; }
+
+    /// <summary>
+    /// The page of the app that this page shows, or null for the New Tab page.
+    /// </summary>
+    AppPage? AppPage { get; }
+
+    /// <summary>
+    /// The page's navigation history.
+    /// </summary>
+    INavigationHistory History { get; }
+}

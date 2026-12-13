@@ -1,0 +1,24 @@
+using System.ComponentModel;
+using FluentIcons.Common;
+
+namespace PalworldRandomizer.ViewModels;
+
+/// <summary>
+/// One tab of the strip and the page it shows.
+/// </summary>
+public interface ITabViewModel : INotifyPropertyChanged {
+    /// <summary>
+    /// The page the tab shows, which a choice on the New Tab page swaps.
+    /// </summary>
+    IPageViewModel Page { get; }
+
+    /// <summary>
+    /// The title of the tab's page in the current language.
+    /// </summary>
+    string Title { get; }
+
+    /// <summary>
+    /// The symbol of the tab's page.
+    /// </summary>
+    Symbol Symbol { get; }
+}

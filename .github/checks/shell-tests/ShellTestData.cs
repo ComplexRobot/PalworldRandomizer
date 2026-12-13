@@ -1,0 +1,37 @@
+using PalworldRandomizer.Localization;
+using PalworldRandomizer.Settings;
+
+namespace ShellTests;
+
+/// <summary>
+/// Data for the tests of the shell: a version, the app's own texts, and the app's own texts with a made-up German
+/// beside them.
+/// </summary>
+public static class ShellTestData {
+    /// <summary>
+    /// A version that a shell of the tests is handed.
+    /// </summary>
+    public const string Version = "1.2.3-test";
+
+    /// <summary>
+    /// The code of the made-up German.
+    /// </summary>
+    public const string German = "de";
+
+    /// <summary>
+    /// The texts that the made-up German has. Every other key falls back to English.
+    /// </summary>
+    private const string GermanTexts =
+        "NewTabPageName: Neuer Tab\nSettingsPageName: Einstellungen\nDesktopBuild: Arbeitsplatz\n";
+
+    /// <summary>
+    /// The app's own texts in English.
+    /// </summary>
+    public static Texts English() => new(new(), LocaleFiles.Read());
+
+    /// <summary>
+    /// The app's own texts and the made-up German, following the language of <paramref name="settings"/>.
+    /// </summary>
+    public static Texts WithGerman(SetupSettings settings) =>
+        new(settings, LocaleFiles.Read().Append(new(German, GermanTexts)).ToDictionary());
+}
