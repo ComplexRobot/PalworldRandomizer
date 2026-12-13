@@ -1,8 +1,13 @@
-<!-- The main view: for now only the toasts, at the top right. The desktop window holds it, the browser shows it. -->
+<!--
+    The main view. The desktop window holds it, the browser shows it. Its top row keeps the room for the window buttons
+    free at both ends and shows the controls that only the desktop window gives at its right end. Below that are the
+    toasts, at the top right.
+-->
 <UserControl
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:notifications="using:PalworldRandomizer.Notifications"
+    xmlns:views="using:PalworldRandomizer.Views"
     x:Class="PalworldRandomizer.Views.MainView">
     <UserControl.DataTemplates>
         <!-- A toast: its title and text, and the X that closes it. -->
@@ -22,5 +27,13 @@
             </Border>
         </DataTemplate>
     </UserControl.DataTemplates>
-    <WindowNotificationManager Name="ToastHost" Position="TopRight" MaxItems="10" />
+    <DockPanel>
+        <!-- The top row: the desktop window's controls at its right end, inside the room for the window buttons. -->
+        <ContentControl
+            DockPanel.Dock="Top"
+            HorizontalAlignment="Right"
+            Margin="{Binding $parent[views:MainView].WindowButtonsRoom}"
+            Content="{Binding $parent[views:MainView].WindowControls}" />
+        <WindowNotificationManager Name="ToastHost" Position="TopRight" MaxItems="10" />
+    </DockPanel>
 </UserControl>
