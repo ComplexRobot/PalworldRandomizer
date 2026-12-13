@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
@@ -5,6 +6,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using PalworldRandomizer.Localization;
@@ -26,6 +29,12 @@ public sealed class MainWindowTests {
     /// The height of the test window.
     /// </summary>
     private const double WindowHeight = 450;
+
+    /// <summary>
+    /// The name of the internal method of <see cref="WindowDrawnDecorations"/> that builds its template, which the
+    /// window's host calls for a drawn frame.
+    /// </summary>
+    private const string ApplyTemplateMethod = "ApplyTemplate";
 
     /// <summary>
     /// The window extends its content into the title bar with a title bar height, limits the drawn buttons to
@@ -89,6 +98,24 @@ public sealed class MainWindowTests {
     }
 
     /// <summary>
+    /// The buttons of the frame that Avalonia draws with the window's decorations theme take no keyboard focus. A
+    /// headless window gets no drawn frame, so the test gives a decorations element of its own that theme and applies
+    /// its template.
+    /// </summary>
+    [AvaloniaTest]
+    public void DrawnWindowButtonsTakeNoFocus() {
+        MainWindow window = ShowMainWindow(new());
+        DecorationsHost host = new(window.WindowDecorationsTheme);
+        TestWindows.Show(host, WindowWidth, WindowHeight);
+        typeof(WindowDrawnDecorations)
+            .GetMethod(ApplyTemplateMethod, BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(host.Decorations, null);
+        List<Button> buttons = [.. host.Decorations.GetLogicalDescendants().OfType<Button>()];
+        Assert.That(buttons, Is.Not.Empty);
+        Assert.That(buttons.Where(button => button.Focusable).Select(button => button.Name), Is.Empty);
+    }
+
+    /// <summary>
     /// A main view shown without the main window, as in the browser, has no window controls, no move handle and no
     /// room for window buttons.
     /// </summary>
@@ -110,5 +137,25 @@ public sealed class MainWindowTests {
         MainWindow window = new() { Content = view, Width = WindowWidth, Height = WindowHeight };
         window.Show();
         return window;
+    }
+
+    /// <summary>
+    /// A control that holds a <see cref="WindowDrawnDecorations"/> as its logical child, as the window's host does, so
+    /// that the decorations and their template take the app's styles once the control is shown.
+    /// </summary>
+    private sealed class DecorationsHost : Control {
+        /// <summary>
+        /// Makes the decorations with <paramref name="theme"/> and holds them.
+        /// </summary>
+        /// <param name="theme">The theme of the decorations, or null for the app's default theme.</param>
+        public DecorationsHost(ControlTheme? theme) {
+            Decorations = new() { Theme = theme };
+            LogicalChildren.Add(Decorations);
+        }
+
+        /// <summary>
+        /// The decorations this control holds.
+        /// </summary>
+        public WindowDrawnDecorations Decorations { get; }
     }
 }

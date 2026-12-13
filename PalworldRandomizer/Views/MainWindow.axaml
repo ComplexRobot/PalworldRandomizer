@@ -1,6 +1,7 @@
 <!--
     The desktop window, which holds the main view. Its content reaches up into the title bar, and Avalonia draws only
-    the minimize, maximize and close buttons there. The title stays the text WindowTitle.
+    the minimize, maximize and close buttons there, which take no keyboard focus. The title stays the text
+    WindowTitle.
 -->
 <Window
     xmlns="https://github.com/avaloniaui"
@@ -11,4 +12,13 @@
     Title="{views:Text WindowTitle}"
     ExtendClientAreaToDecorationsHint="True"
     ExtendClientAreaTitleBarHeightHint="{x:Static views:TabStripView.RowHeight}"
-    WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton" />
+    WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton">
+    <Window.WindowDecorationsTheme>
+        <!-- The Fluent theme of the frame that Avalonia draws, with buttons that take no keyboard focus. -->
+        <ControlTheme TargetType="WindowDrawnDecorations" BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
+            <Style Selector="^ /template/ Button">
+                <Setter Property="Focusable" Value="False" />
+            </Style>
+        </ControlTheme>
+    </Window.WindowDecorationsTheme>
+</Window>
