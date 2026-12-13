@@ -108,7 +108,8 @@ internal static class LogicUi {
     }
 
     /// <summary>
-    /// A failure line for each file in the test folder that a project with another folder names as an item.
+    /// A failure line for each file in the test folder that a project with another folder names as an item, a project
+    /// file named by a project reference included.
     /// </summary>
     private static IEnumerable<string> NamedAsItems(string folder, IReadOnlyList<ProjectDescription> projects) =>
         projects.Where(project => !FullPathIsFolder(project.Folder, folder))
