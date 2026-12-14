@@ -1,7 +1,8 @@
 <!--
     The New Tab page: a search box, and under it one large button for each page of the app whose name holds the
-    searched text, with the page's symbol, its name and a line of description under the name. When no page matches, a
-    line of text says so where the buttons were.
+    searched text, with the page's symbol, its name and a line of description under the name.
+
+    When no page matches, a line of text says so where the buttons were.
 -->
 <UserControl
     xmlns="https://github.com/avaloniaui"

@@ -23,7 +23,7 @@
     <Application.Styles>
         <FluentTheme />
 
-        <!-- Every hover pop-up opens without delay. -->
+        <!-- Every hover pop-up opens without delay, as for the <ToolTip> of a <Button />. -->
         <Style Selector=":is(Control)">
             <Setter Property="ToolTip.ShowDelay" Value="0" />
         </Style>

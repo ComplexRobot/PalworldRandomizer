@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
     The back and forward buttons of a page's history. They show only while the history holds more than one entry, and
     each is enabled while an entry lies its way. A right-click on either opens the list of the entries that way under

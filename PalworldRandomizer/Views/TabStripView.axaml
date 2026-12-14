@@ -128,7 +128,8 @@
                 Grid.Column="2"
                 Height="{x:Static views:TabStripView.RowHeight}"
                 VerticalContentAlignment="Center"
-                Content="{Binding $parent[views:TabStripView].TrailingContent}" />
+                Content="{Binding $parent[views:TabStripView].TrailingContent}"
+            />
         </Grid>
     </Panel>
 </UserControl>

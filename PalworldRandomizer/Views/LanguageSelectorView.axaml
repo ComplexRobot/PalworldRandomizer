@@ -13,7 +13,7 @@
     x:Class="PalworldRandomizer.Views.LanguageSelectorView"
     x:DataType="viewModels:ILanguageSelectorViewModel">
     <UserControl.Resources>
-        <!-- Turns a country code into its flag picture. -->
+        <!--Turns a country code into its flag picture.-->
         <views:FlagConverter x:Key="FlagConverter" />
         <!-- Tells whether all bound values are the same object. -->
         <views:SameObjectConverter x:Key="SameObjectConverter" />

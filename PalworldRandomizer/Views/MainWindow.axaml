@@ -16,7 +16,8 @@
     <Window.WindowDecorationsTheme>
         <!-- The Fluent theme of the frame that Avalonia draws, with buttons that take no keyboard focus. -->
         <ControlTheme TargetType="WindowDrawnDecorations" BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
-            <Style Selector="^ /template/ Button">
+            <Style
+                Selector="^ /template/ Panel > Button">
                 <Setter Property="Focusable" Value="False" />
             </Style>
         </ControlTheme>
