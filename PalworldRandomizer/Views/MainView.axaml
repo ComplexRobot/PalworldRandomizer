@@ -23,7 +23,6 @@
                         VerticalAlignment="Top"
                         Content="×"
                         NotificationCard.CloseOnClick="True" />
-
                     <StackPanel Spacing="4">
                         <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
                         <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
@@ -32,7 +31,6 @@
             </Border>
         </DataTemplate>
     </UserControl.DataTemplates>
-
     <DockPanel>
         <!-- The tab strip, which keeps the room for the window buttons free at both ends of its first row. -->
         <views:TabStripView
@@ -49,12 +47,10 @@
                     RenderOptions.BitmapInterpolationMode="HighQuality"
                     Source="/Resources/icon.ico" />
             </views:TabStripView.LeadingContent>
-
             <views:TabStripView.TrailingContent>
                 <!-- The language selector, the gear and the controls that only the desktop window gives. -->
                 <StackPanel Orientation="Horizontal" Spacing="2" Margin="8,0,4,0">
                     <views:LanguageSelectorView VerticalAlignment="Center" DataContext="{Binding LanguageSelector}" />
-
                     <Button
                         Name="Gear"
                         VerticalAlignment="Center"
@@ -76,7 +72,6 @@
             DockPanel.Dock="Bottom"
             Height="24"
             Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
-
         <Panel>
             <DockPanel>
                 <!-- The back and forward buttons of the selected tab's page, at the top of the page area. -->
