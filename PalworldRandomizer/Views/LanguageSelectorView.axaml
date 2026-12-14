@@ -14,19 +14,21 @@
     x:DataType="viewModels:ILanguageSelectorViewModel">
     <UserControl.Resources>
         <!-- Turns a country code into its flag picture. -->
-        <views:FlagConverter x:Key="Flag" />
+        <views:FlagConverter x:Key="FlagConverter" />
         <!-- Tells whether all bound values are the same object. -->
-        <views:SameObjectConverter x:Key="Same" />
+        <views:SameObjectConverter x:Key="SameObjectConverter" />
     </UserControl.Resources>
+
     <Button Name="LanguageButton" Padding="8,4">
         <StackPanel Orientation="Horizontal" Spacing="6">
             <Image
                 Name="CurrentFlag"
                 Width="21"
                 Height="15"
-                Source="{Binding CurrentChoice.CountryCode, Converter={StaticResource Flag}}" />
+                Source="{Binding CurrentChoice.CountryCode, Converter={StaticResource FlagConverter}}" />
             <icons:SymbolIcon Name="Chevron" Symbol="ChevronDown" FontSize="12" />
         </StackPanel>
+
         <Button.Flyout>
             <!-- The theme's flyout holds its content in a scroll viewer that shows a scroll bar only when needed. -->
             <Flyout Placement="BottomEdgeAlignedRight">
@@ -50,7 +52,7 @@
                                         <!-- Shows while the current choice is the row's own choice. -->
                                         <icons:SymbolIcon Symbol="Checkmark" FontSize="16">
                                             <icons:SymbolIcon.IsVisible>
-                                                <MultiBinding Converter="{StaticResource Same}">
+                                                <MultiBinding Converter="{StaticResource SameObjectConverter}">
                                                     <Binding Path="CurrentChoice" />
                                                     <Binding Path="$parent[Button].DataContext" />
                                                 </MultiBinding>
@@ -61,7 +63,7 @@
                                         Grid.Column="1"
                                         Width="21"
                                         Height="15"
-                                        Source="{Binding CountryCode, Converter={StaticResource Flag}}" />
+                                        Source="{Binding CountryCode, Converter={StaticResource FlagConverter}}" />
                                     <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Name}" />
                                 </Grid>
                             </Button>

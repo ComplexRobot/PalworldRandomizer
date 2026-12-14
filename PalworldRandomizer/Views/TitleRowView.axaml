@@ -29,6 +29,7 @@
                     Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
                     Text="{Binding BuildKindText}" />
             </StackPanel>
+
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <icons:SymbolIcon Name="TitleSymbol" VerticalAlignment="Center" Symbol="Grid" FontSize="16" />
                 <TextBlock

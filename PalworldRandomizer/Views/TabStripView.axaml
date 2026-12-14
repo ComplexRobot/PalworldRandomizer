@@ -24,6 +24,7 @@
                 <ResourceInclude Source="avares://Dock.Avalonia.Themes.Fluent/Controls/DocumentTabStripItem.axaml" />
                 <ResourceInclude Source="avares://Dock.Avalonia.Themes.Fluent/Controls/DocumentTabStrip.axaml" />
             </ResourceDictionary.MergedDictionaries>
+
             <!--
                 Dock's strip with one change: it does not scroll sideways, so that the panel that the strip's code
                 gives it gets the strip's width and the entries go on in more rows. The change sits in a theme based on
@@ -39,6 +40,7 @@
             </ControlTheme>
         </ResourceDictionary>
     </UserControl.Resources>
+
     <UserControl.Styles>
         <!-- Each entry is one row high, as narrow as its content, takes no focus and has no menu. -->
         <Style Selector="DocumentTabStripItem">
@@ -48,22 +50,21 @@
             <Setter Property="DocumentContextMenu" Value="{x:Null}" />
         </Style>
     </UserControl.Styles>
+
     <!-- The entries over the whole width, with the content of the first row's two ends over them. -->
     <Panel>
         <!--
             The entries. The strip's code takes a press and a drag on them. Dock's tab item closes a tab on a middle
             click through the strip's factory.
         -->
-        <DocumentTabStrip
-            Name="Strip"
-            Theme="{StaticResource WrappingDocumentTabStrip}"
-            Background="Transparent">
+        <DocumentTabStrip Name="Strip" Theme="{StaticResource WrappingDocumentTabStrip}" Background="Transparent">
             <DocumentTabStrip.IconTemplate>
                 <!-- Dock's place for an icon stays empty, because the header holds the symbol. -->
                 <DataTemplate x:DataType="views:TabStripEntry">
                     <Panel />
                 </DataTemplate>
             </DocumentTabStrip.IconTemplate>
+
             <DocumentTabStrip.HeaderTemplate>
                 <!-- A tab shows its symbol and title, an Undo item its symbol and the word Undo, the plus a plus. -->
                 <DataTemplate x:DataType="views:TabStripEntry">
@@ -75,12 +76,14 @@
                                     <TextBlock VerticalAlignment="Center" Text="{Binding Title}" />
                                 </StackPanel>
                             </DataTemplate>
+
                             <DataTemplate x:DataType="viewModels:IClosedTabViewModel">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <icons:SymbolIcon Symbol="ArrowUndo" FontSize="16" />
                                     <TextBlock VerticalAlignment="Center" Text="{views:Text UndoClosedTab}" />
                                 </StackPanel>
                             </DataTemplate>
+
                             <DataTemplate x:DataType="views:PlusEntry">
                                 <icons:SymbolIcon Symbol="Add" FontSize="16" />
                             </DataTemplate>
@@ -88,6 +91,7 @@
                     </ContentControl>
                 </DataTemplate>
             </DocumentTabStrip.HeaderTemplate>
+
             <DocumentTabStrip.CloseTemplate>
                 <!-- A tab's close button. Dock asks the strip's factory to close the tab, which asks the shell. -->
                 <DataTemplate x:DataType="views:TabStripEntry">
@@ -101,6 +105,7 @@
                 </DataTemplate>
             </DocumentTabStrip.CloseTemplate>
         </DocumentTabStrip>
+
         <!--
             The first row's two ends, inside the room for the window buttons. They lie over the entries, whose ZIndex
             from Dock's theme is 1, and the entries' panel keeps their space free in the first row.

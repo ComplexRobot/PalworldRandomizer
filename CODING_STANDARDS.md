@@ -41,6 +41,26 @@ In C#, use LINQ for work on collections. Write a loop only where LINQ cannot exp
 - No abbreviations, and no single letters except loop counters, lambda parameters and pattern variables.
 - When a change alters what it does, rename it.
 
+### Markup
+
+Write an `.axaml` file like code, with four spaces as one indentation step.
+
+- Each start tag, end tag and comment begins its own line. The root element starts at the start of the line, an element
+    starts one step deeper than the element it is inside, and an end tag starts at the depth of its start tag.
+- A start tag that fits within 120 characters stays on one line, with one space before each attribute and before `/>`
+    and none around `=`. Otherwise its name stands alone on the tag's first line, each attribute takes a line of its own
+    one step deeper, and `>` or ` />` ends the last attribute's line.
+- A comment sits directly above the element it describes, at that element's depth, or directly above another comment
+    that does. One that fits within 120 characters is `<!-- text -->` on one line. A longer one puts `<!--` and `-->` on
+    lines of their own at that depth and its text between them one step deeper. Each file opens with a comment that
+    says what the file shows.
+- Put an empty line before an element that holds other elements. Not when it is the root or the first element inside
+    its parent. A comment above the element stays with it, below the empty line.
+- An element's `Name` and a resource's `x:Key` follow the rules under Names, and so does a namespace prefix, except
+    the usual `x` of the XAML namespace.
+- Keep markup concise: an element with no content closes itself (`<Panel />`), and a resource whose `x:Key` nothing
+    uses is deleted.
+
 ## Scope
 
 ### Don't repeat yourself (DRY)

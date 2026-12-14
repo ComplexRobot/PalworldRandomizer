@@ -14,6 +14,7 @@
         <Button Name="BackButton" Command="{Binding GoBackCommand}" ContextRequested="OnBackContextRequested">
             <icons:SymbolIcon Symbol="ArrowLeft" FontSize="16" />
         </Button>
+
         <Button Name="ForwardButton" Command="{Binding GoForwardCommand}" ContextRequested="OnForwardContextRequested">
             <icons:SymbolIcon Symbol="ArrowRight" FontSize="16" />
         </Button>

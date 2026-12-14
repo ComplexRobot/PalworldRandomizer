@@ -14,6 +14,7 @@
     <ScrollViewer>
         <StackPanel MaxWidth="720" Margin="32" Spacing="16">
             <TextBox Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="{views:Text SearchPagesHint}" />
+
             <!-- The buttons and the text for a search with no match take the same place. -->
             <Panel>
                 <ItemsControl Name="PageButtons" ItemsSource="{Binding MatchingPages}">
@@ -22,6 +23,7 @@
                             <StackPanel Spacing="8" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
+
                     <ItemsControl.ItemTemplate>
                         <!-- One page: a click opens it in the same tab. -->
                         <DataTemplate x:DataType="viewModels:PageChoice">
@@ -36,6 +38,7 @@
                                         VerticalAlignment="Center"
                                         Symbol="{Binding Symbol}"
                                         FontSize="28" />
+
                                     <StackPanel Grid.Column="1" Spacing="2">
                                         <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Name}" />
                                         <TextBlock
