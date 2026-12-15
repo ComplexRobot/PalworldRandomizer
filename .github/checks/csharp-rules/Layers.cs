@@ -94,7 +94,7 @@ internal static class Layers {
         new(Presentation, [Core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
         new(Desktop, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Desktop"], []),
         new(Browser, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
-        new(Windows, [Presentation], [], ["Microsoft.WindowsDesktop.App", "Microsoft.WindowsDesktop.App.WPF"]),
+        new(Windows, [Presentation], [], []),
     ];
 
     /// <summary>

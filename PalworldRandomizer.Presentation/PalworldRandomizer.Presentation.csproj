@@ -5,6 +5,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Avalonia" />
         <PackageReference Include="CommunityToolkit.Mvvm" />
         <PackageReference Include="FluentIcons.Common" />
         <ProjectReference Include="..\PalworldRandomizer\PalworldRandomizer.csproj" />
