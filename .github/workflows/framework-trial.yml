@@ -35,12 +35,12 @@ jobs:
       - name: Publish for net11.0
         id: net11
         continue-on-error: true
-        run: dotnet publish probe/UnoProbe -c Release -r linux-x64 --self-contained -o probe-out/uno -tl:off
+        run: dotnet publish probe/UnoProbe -f net11.0-desktop -c Release -r linux-x64 --self-contained -o probe-out/uno -tl:off
       - name: Publish for net10.0 when net11.0 failed
         if: steps.net11.outcome == 'failure'
         run: >-
           dotnet publish probe/UnoProbe -c Release -r linux-x64 --self-contained -o probe-out/uno -tl:off
-          -p:ProbeTfm=net10.0-desktop
+          -p:ProbeTfm=net10.0-desktop -f net10.0-desktop
       - name: Count lines
         run: wc -l probe/UnoProbe/Program.cs probe/ProbeTree/Tree.cs && du -sh probe-out/uno
       - name: Start and take pictures
@@ -58,12 +58,12 @@ jobs:
       - name: Publish for net11.0
         id: net11
         continue-on-error: true
-        run: dotnet publish probe/UnoProbe -c Release -r win-x64 --self-contained -o probe-out/uno -tl:off
+        run: dotnet publish probe/UnoProbe -f net11.0-desktop -c Release -r win-x64 --self-contained -o probe-out/uno -tl:off
       - name: Publish for net10.0 when net11.0 failed
         if: steps.net11.outcome == 'failure'
         run: >-
           dotnet publish probe/UnoProbe -c Release -r win-x64 --self-contained -o probe-out/uno -tl:off
-          -p:ProbeTfm=net10.0-desktop
+          -p:ProbeTfm=net10.0-desktop -f net10.0-desktop
       - name: Start and take pictures
         run: bash probe/start.sh Windows probe-out/uno/UnoProbe.exe pictures/uno-windows
       - uses: actions/upload-artifact@v7
