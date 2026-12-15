@@ -46,7 +46,7 @@
         panel: the leading content right after the room for the window buttons, and the trailing content at the left
         side that the strip gives it. The strip's code takes the pointer's acts on the panel.
     -->
-    <views:StripPanel Name="EntriesPanel" Background="Transparent">
+    <views:StripEntriesPanel Name="EntriesPanel" Background="Transparent">
         <!-- The leading content. -->
         <ContentPresenter
             Name="LeadingPresenter"
@@ -57,5 +57,5 @@
             Name="TrailingPresenter"
             Height="{x:Static views:StripView.RowHeight}"
             VerticalContentAlignment="Center" />
-    </views:StripPanel>
+    </views:StripEntriesPanel>
 </UserControl>

@@ -49,7 +49,7 @@ internal static class Layers {
     /// <summary>
     /// The assembly name of the WPF UI.
     /// </summary>
-    private const string Windows = "PalworldRandomizer.Wpf";
+    private const string Wpf = "PalworldRandomizer.Wpf";
 
     /// <summary>
     /// The assembly name of the C# rules tool.
@@ -86,7 +86,7 @@ internal static class Layers {
     /// <summary>
     /// The UI projects, whose tracked files, the shared Avalonia views included, the checks of UI code judge.
     /// </summary>
-    private static readonly string[] UiProjects = [Desktop, Browser, Windows];
+    private static readonly string[] UiProjects = [Desktop, Browser, Wpf];
 
     /// <summary>
     /// The projects of the layers, from the core up, each with the projects, packages and frameworks on its list. The
@@ -98,7 +98,7 @@ internal static class Layers {
         new(Presentation, [Core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
         new(Desktop, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Desktop"], []),
         new(Browser, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
-        new(Windows, [Presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
+        new(Wpf, [Presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
     ];
 
     /// <summary>

@@ -16,7 +16,7 @@ public sealed class FlagPictureTests {
     [Test]
     public void EveryLanguageHasAFlagPicture() {
         StandardAssetLoader.RegisterResUriParsers();
-        StandardAssetLoader loader = new(typeof(ControlDrawing).Assembly);
+        StandardAssetLoader loader = new(typeof(FrameworkDrawing).Assembly);
         Assert.That(new LanguageList().Read()
             .Where(choice => !loader.Exists(ShellTestData.FlagAddress(choice.CountryCode)))
             .Select(choice => choice.CountryCode), Is.Empty);

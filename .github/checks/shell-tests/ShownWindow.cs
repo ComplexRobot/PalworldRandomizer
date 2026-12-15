@@ -47,7 +47,7 @@ public sealed class ShownWindow {
         Header = new(test.Shell, test.Texts, Symbols);
         Tree = new(test.Shell, Toasts, test.Texts, Symbols, Header.Strip,
             new PageTree(test.Texts, Symbols).ElementOf);
-        drawing = new(new ControlDrawing(content => {
+        drawing = new(new FrameworkDrawing(content => {
             _ = new ShellInputHandler(content, new ShellInput(test.Shell, [.. Header.PopUpLists, .. Tree.PopUpLists]));
             return showWindow(content);
         }));

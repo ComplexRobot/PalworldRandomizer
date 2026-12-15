@@ -7,12 +7,12 @@ using PalworldRandomizer.Presentation.Strip;
 namespace PalworldRandomizer.Avalonia;
 
 /// <summary>
-/// The drawn tab strip of an <see cref="ITabStrip"/>. Its <see cref="StripPanel"/> holds the drawn entries it is given,
-/// in the strip's order, at the strip's places, and puts the leading content at the left end and the trailing content
-/// at the right end of the first row. The view hands the strip each press, move and release of a mouse button on the
-/// panel that no button took, captures the pointer while the strip drags a tab, and when it is attached to a window,
-/// connects that window to the strip when it can be maximized and keeps free the room that it gives for its window
-/// buttons.
+/// The drawn tab strip of an <see cref="ITabStrip"/>. Its <see cref="StripEntriesPanel"/> holds the drawn entries it is
+/// given, in the strip's order, at the strip's places, and puts the leading content at the left end and the trailing
+/// content at the right end of the first row. The view hands the strip each press, move and release of a mouse button
+/// on the panel that no button took, captures the pointer while the strip drags a tab, and when it is attached to a
+/// window, connects that window to the strip when it can be maximized and keeps free the room that it gives for its
+/// window buttons.
 /// </summary>
 public partial class StripView : UserControl {
     /// <summary>

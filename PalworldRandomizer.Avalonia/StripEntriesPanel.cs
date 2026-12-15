@@ -11,7 +11,7 @@ namespace PalworldRandomizer.Avalonia;
 /// entry at the place that the strip gives its entry. It puts the leading content right after the room for the window
 /// buttons and the trailing content at the left side that the strip gives it.
 /// </summary>
-public sealed class StripPanel : Panel {
+public sealed class StripEntriesPanel : Panel {
     /// <summary>
     /// The strip and the two contents that the panel shows, once <see cref="Show"/> has handed them in.
     /// </summary>

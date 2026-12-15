@@ -35,7 +35,7 @@ internal sealed class Program {
             error.Handled = true;
         };
         var window = (Window)new TreeRenderer<FrameworkElement>(new FrameworkDrawing()).Draw(started.Window);
-        ShellInputHook.Attach(window, started.ShellInput);
+        ShellInputHandler.Attach(window, started.ShellInput);
         window.Show();
     }
 }

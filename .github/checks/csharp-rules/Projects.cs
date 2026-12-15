@@ -93,17 +93,19 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// The folder of the C# files that both the desktop and the browser project compile, relative to the root of the
     /// repo.
     /// </summary>
-    private const string SharedViewsFolder = "PalworldRandomizer.Avalonia/";
+    private const string SharedAvaloniaFolder = "PalworldRandomizer.Avalonia/";
 
     /// <summary>
-    /// The assembly names of the projects that compile the files of <see cref="SharedViewsFolder"/>, in ordinal order.
+    /// The assembly names of the projects that compile the files of <see cref="SharedAvaloniaFolder"/>, in ordinal
+    /// order.
     /// </summary>
-    private static readonly string[] SharedViewsProjects = ["PalworldRandomizer.Browser", "PalworldRandomizer.Desktop"];
+    private static readonly string[] SharedAvaloniaProjects =
+        ["PalworldRandomizer.Browser", "PalworldRandomizer.Desktop"];
 
     /// <summary>
     /// The errors of the compilations and of the source generators, the tracked C# files that are not in exactly one
-    /// project, except a file of <see cref="SharedViewsFolder"/> in exactly the projects of
-    /// <see cref="SharedViewsProjects"/>, the project files without a Compile item and the references that are
+    /// project, except a file of <see cref="SharedAvaloniaFolder"/> in exactly the projects of
+    /// <see cref="SharedAvaloniaProjects"/>, the project files without a Compile item and the references that are
     /// missing. Any of them makes the compilations unfit to judge the files.
     /// </summary>
     public IReadOnlyList<string> Problems { get; } = problems;
@@ -316,7 +318,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
 
     /// <summary>
     /// A line for each file of the list that is in no project or in more than one, except a file of
-    /// <see cref="SharedViewsFolder"/> that is in exactly the projects of <see cref="SharedViewsProjects"/>.
+    /// <see cref="SharedAvaloniaFolder"/> that is in exactly the projects of <see cref="SharedAvaloniaProjects"/>.
     /// </summary>
     private static IEnumerable<string> NotInOneProject(IEnumerable<string> files,
         IEnumerable<CSharpCompilation> compilations) {
@@ -324,17 +326,17 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
             .SelectMany(compilation => compilation.SyntaxTrees
                 .Select(tree => (tree.FilePath, Project: compilation.AssemblyName ?? "")))
             .ToLookup(entry => entry.FilePath, entry => entry.Project);
-        return files.Where(file => projects[file].Count() != 1 && !IsSharedView(file, projects[file]))
+        return files.Where(file => projects[file].Count() != 1 && !IsSharedAvaloniaFile(file, projects[file]))
             .Select(file => $"{file}: in {projects[file].Count()} projects, not in exactly one");
     }
 
     /// <summary>
-    /// True when <paramref name="file"/> lies in <see cref="SharedViewsFolder"/> and the projects that compile it are
-    /// exactly those of <see cref="SharedViewsProjects"/>.
+    /// True when <paramref name="file"/> lies in <see cref="SharedAvaloniaFolder"/> and the projects that compile it
+    /// are exactly those of <see cref="SharedAvaloniaProjects"/>.
     /// </summary>
-    private static bool IsSharedView(string file, IEnumerable<string> projectNames) =>
-        file.StartsWith(SharedViewsFolder, StringComparison.Ordinal)
-        && projectNames.Order(StringComparer.Ordinal).SequenceEqual(SharedViewsProjects);
+    private static bool IsSharedAvaloniaFile(string file, IEnumerable<string> projectNames) =>
+        file.StartsWith(SharedAvaloniaFolder, StringComparison.Ordinal)
+        && projectNames.Order(StringComparer.Ordinal).SequenceEqual(SharedAvaloniaProjects);
 
     /// <summary>
     /// The text of one of the properties that csharp_projects.sh asked MSBuild for.

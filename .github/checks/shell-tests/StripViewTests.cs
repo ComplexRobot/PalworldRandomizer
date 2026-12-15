@@ -191,7 +191,7 @@ public sealed class StripViewTests {
         shown.Shell.MoveTab((ITabViewModel)shown.Shell.Entries[^1], 1);
         shown.Settle();
         ITabStrip tabStrip = shown.Shell.TabStrip;
-        StripPanel panel = shown.Strip.FindControl<StripPanel>("EntriesPanel")!;
+        StripEntriesPanel panel = shown.Strip.FindControl<StripEntriesPanel>("EntriesPanel")!;
         Rect strip = shown.BoundsOf(shown.Strip);
         ContentPresenter leading = PresenterOf(shown, "LeadingPresenter");
         ContentPresenter trailing = PresenterOf(shown, "TrailingPresenter");

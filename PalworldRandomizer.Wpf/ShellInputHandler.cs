@@ -9,7 +9,7 @@ namespace PalworldRandomizer.Wpf;
 /// listens before the element under the pointer or with the focus sees the press, and marks the press as handled
 /// only when the shell input ran a command for it.
 /// </summary>
-internal static class ShellInputHook {
+internal static class ShellInputHandler {
     /// <summary>
     /// The shell input's name of each key it has a name for.
     /// </summary>

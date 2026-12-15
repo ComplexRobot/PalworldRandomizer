@@ -165,10 +165,10 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
 
     /// <inheritdoc/>
     public FrameworkElement MakeStrip(ITabStrip strip, FrameworkElement leading, FrameworkElement trailing) =>
-        new StripPanel(strip, leading, trailing);
+        new StripView(strip, leading, trailing);
 
     /// <inheritdoc/>
-    public FrameworkElement MakeStripEntry(FrameworkElement content) => StripPanel.EntryFrame(content);
+    public FrameworkElement MakeStripEntry(FrameworkElement content) => StripView.EntryFrame(content);
 
     /// <inheritdoc/>
     public void SetTitle(FrameworkElement window, string title) => ((Window)window).Title = title;
@@ -187,10 +187,10 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
 
     /// <inheritdoc/>
     public void SetEntries(FrameworkElement strip, IReadOnlyList<FrameworkElement> entries) =>
-        ((StripPanel)strip).ShowEntries(entries);
+        ((StripView)strip).ShowEntries(entries);
 
     /// <inheritdoc/>
-    public void SetSelected(FrameworkElement entry, bool selected) => StripPanel.MarkSelected((Border)entry, selected);
+    public void SetSelected(FrameworkElement entry, bool selected) => StripView.MarkSelected((Border)entry, selected);
 
     /// <inheritdoc/>
     public void SetText(FrameworkElement drawn, string text) => ((TextBlock)((Border)drawn).Child).Text = text;

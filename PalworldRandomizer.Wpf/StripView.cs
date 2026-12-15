@@ -16,7 +16,7 @@ namespace PalworldRandomizer.Wpf;
 /// inside the panel took, double-clicks on empty strip space included. It captures the pointer while the strip drags a
 /// tab, and connects the window that holds it to the strip.
 /// </summary>
-internal sealed class StripPanel : Panel {
+internal sealed class StripView : Panel {
     /// <summary>
     /// The resource of the background of the entry under the pointer.
     /// </summary>
@@ -78,7 +78,7 @@ internal sealed class StripPanel : Panel {
     /// <paramref name="strip"/>, follows the strip's requests from now on, and connects the window that holds the
     /// panel to the strip once the panel is in it.
     /// </summary>
-    public StripPanel(ITabStrip strip, FrameworkElement leading, FrameworkElement trailing) {
+    public StripView(ITabStrip strip, FrameworkElement leading, FrameworkElement trailing) {
         this.strip = strip;
         this.leading = leading;
         this.trailing = trailing;

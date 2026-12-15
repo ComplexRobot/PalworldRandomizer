@@ -65,7 +65,7 @@ public partial class App : Application {
     /// input, and returns what <paramref name="showWindow"/> shows the drawn content in.
     /// </summary>
     private static Control DrawWindow(StartedApp started, Func<Control, Control> showWindow) =>
-        new TreeRenderer<Control>(new ControlDrawing(content => {
+        new TreeRenderer<Control>(new FrameworkDrawing(content => {
             _ = new ShellInputHandler(content, started.ShellInput);
             return showWindow(content);
         })).Draw(started.Window);

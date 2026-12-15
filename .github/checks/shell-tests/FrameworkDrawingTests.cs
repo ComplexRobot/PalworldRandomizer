@@ -12,10 +12,10 @@ using PalworldRandomizer.Presentation.Elements;
 namespace ShellTests;
 
 /// <summary>
-/// Headless tests of elements drawn on their own with Avalonia controls through <see cref="ControlDrawing"/> and
+/// Headless tests of elements drawn on their own with Avalonia controls through <see cref="FrameworkDrawing"/> and
 /// presentation's <see cref="TreeRenderer{TDrawn}"/>, in a test window of the real app.
 /// </summary>
-public sealed class ControlDrawingTests {
+public sealed class FrameworkDrawingTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
@@ -158,7 +158,7 @@ public sealed class ControlDrawingTests {
     [AvaloniaTest]
     public void ADesktopWindowHoldsTheContentAndFollowsTheTitle() {
         WindowElement element = new() { Title = "First", Content = new TextElement() };
-        ControlDrawing desktop = new(static content => new Window { Content = content });
+        FrameworkDrawing desktop = new(static content => new Window { Content = content });
         var drawn = (Window)new TreeRenderer<Control>(desktop).Draw(element);
         element.Title = "Second";
         Assert.That((drawn.Title, drawn.Content is Border), Is.EqualTo(("Second", true)));
@@ -180,7 +180,7 @@ public sealed class ControlDrawingTests {
     /// browser does.
     /// </summary>
     private static Control Draw(Element element) =>
-        new TreeRenderer<Control>(new ControlDrawing(static content => content)).Draw(element);
+        new TreeRenderer<Control>(new FrameworkDrawing(static content => content)).Draw(element);
 
     /// <summary>
     /// Draws <paramref name="element"/> and shows it in a new test window.

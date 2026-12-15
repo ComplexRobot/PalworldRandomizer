@@ -19,12 +19,12 @@ namespace PalworldRandomizer.Avalonia;
 /// Puts the drawn content of the window into what the host shows as the window, and returns that: a
 /// <see cref="Window"/> on desktop, or the content itself in the browser.
 /// </param>
-public sealed class ControlDrawing(Func<Control, Control> showWindow) : IFrameworkDrawing<Control> {
+public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrameworkDrawing<Control> {
     /// <summary>
     /// The address of the resources of the assembly that holds this class.
     /// </summary>
     private static readonly string ResourceFolder =
-        $"avares://{typeof(ControlDrawing).Assembly.GetName().Name}/Resources/";
+        $"avares://{typeof(FrameworkDrawing).Assembly.GetName().Name}/Resources/";
 
     /// <summary>
     /// The address of the Fluent symbol font, in the folder <c>Fonts</c> of the resources.
