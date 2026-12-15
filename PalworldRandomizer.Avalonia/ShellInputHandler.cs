@@ -46,18 +46,6 @@ public sealed class ShellInputHandler {
         };
 
     /// <summary>
-    /// The shell input's name of each mouse button, by the change of the pointer that its press makes.
-    /// </summary>
-    private static readonly IReadOnlyDictionary<PointerUpdateKind, PointerButton> ButtonNames =
-        new Dictionary<PointerUpdateKind, PointerButton> {
-            [PointerUpdateKind.LeftButtonPressed] = PointerButton.Left,
-            [PointerUpdateKind.MiddleButtonPressed] = PointerButton.Middle,
-            [PointerUpdateKind.RightButtonPressed] = PointerButton.Right,
-            [PointerUpdateKind.XButton1Pressed] = PointerButton.Back,
-            [PointerUpdateKind.XButton2Pressed] = PointerButton.Forward
-        };
-
-    /// <summary>
     /// The shell input that takes the presses.
     /// </summary>
     private readonly IShellInput input;
@@ -119,8 +107,9 @@ public sealed class ShellInputHandler {
     /// button, and marks the press as handled when a command ran for it.
     /// </summary>
     private void OnPointerPressed(object? sender, PointerPressedEventArgs press) =>
-        press.Handled |= ButtonNames.TryGetValue(press.GetCurrentPoint(null).Properties.PointerUpdateKind,
-            out PointerButton button) && input.HandleButton(button);
+        press.Handled |= PointerButtonNames.ByUpdateKind.TryGetValue(
+            press.GetCurrentPoint(null).Properties.PointerUpdateKind, out PointerButton button)
+            && input.HandleButton(button);
 
     /// <summary>
     /// The shell input's names of the modifier keys in <paramref name="modifiers"/> that it has a name for.

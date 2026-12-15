@@ -24,23 +24,6 @@ public partial class StripView : UserControl {
     public const double RowHeight = 36;
 
     /// <summary>
-    /// The strip's name of each pointer button, by Avalonia's kind of the press or release of that button.
-    /// </summary>
-    private static readonly IReadOnlyDictionary<PointerUpdateKind, PointerButton> PointerButtons =
-        new Dictionary<PointerUpdateKind, PointerButton> {
-            [PointerUpdateKind.LeftButtonPressed] = PointerButton.Left,
-            [PointerUpdateKind.LeftButtonReleased] = PointerButton.Left,
-            [PointerUpdateKind.MiddleButtonPressed] = PointerButton.Middle,
-            [PointerUpdateKind.MiddleButtonReleased] = PointerButton.Middle,
-            [PointerUpdateKind.RightButtonPressed] = PointerButton.Right,
-            [PointerUpdateKind.RightButtonReleased] = PointerButton.Right,
-            [PointerUpdateKind.XButton1Pressed] = PointerButton.Back,
-            [PointerUpdateKind.XButton1Released] = PointerButton.Back,
-            [PointerUpdateKind.XButton2Pressed] = PointerButton.Forward,
-            [PointerUpdateKind.XButton2Released] = PointerButton.Forward,
-        };
-
-    /// <summary>
     /// The drawn content of each entry, drawn the first time its entry view is put into the panel and kept while the
     /// entry lives.
     /// </summary>
@@ -131,8 +114,8 @@ public partial class StripView : UserControl {
     /// or releases, when the strip has a name for it.
     /// </summary>
     private void Report(PointerEventArgs pointerEvent, Action<PointerButton> report) {
-        if (PointerButtons.TryGetValue(pointerEvent.GetCurrentPoint(EntriesPanel).Properties.PointerUpdateKind,
-            out PointerButton button)) {
+        if (PointerButtonNames.ByUpdateKind.TryGetValue(
+            pointerEvent.GetCurrentPoint(EntriesPanel).Properties.PointerUpdateKind, out PointerButton button)) {
             report(button);
         }
     }
