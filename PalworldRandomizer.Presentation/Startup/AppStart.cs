@@ -1,6 +1,7 @@
 using System.Reflection;
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Notifications;
+using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Errors;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Storage;
@@ -14,7 +15,7 @@ namespace PalworldRandomizer.Presentation.Startup;
 /// <summary>
 /// Starts the app below the UI: reads the settings, builds the core's texts, notifier and error reporter, the toast
 /// list and the shell on the system clock with this assembly's informational version and the kind of build the app
-/// runs as.
+/// runs as, and a window whose tree holds an empty container.
 /// </summary>
 public sealed class AppStart : IAppStart {
     /// <inheritdoc/>
@@ -42,6 +43,7 @@ public sealed class AppStart : IAppStart {
             ShellInput = new Input.ShellInput(shell),
             LanguageRows = new LanguageRows(setup, new LanguageList()),
             SymbolCharacters = new SymbolCharacters(),
+            Window = new() { Content = new ContainerElement() },
         };
     }
 

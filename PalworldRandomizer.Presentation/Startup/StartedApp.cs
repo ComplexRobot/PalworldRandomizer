@@ -1,3 +1,4 @@
+using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Errors;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Symbols;
@@ -44,4 +45,9 @@ public sealed class StartedApp {
     /// The character of each symbol a UI shows, in the Fluent symbol font.
     /// </summary>
     public required ISymbolCharacters SymbolCharacters { get; init; }
+
+    /// <summary>
+    /// The window as a tree of elements, which a UI draws and reports input to.
+    /// </summary>
+    public required WindowElement Window { get; init; }
 }
