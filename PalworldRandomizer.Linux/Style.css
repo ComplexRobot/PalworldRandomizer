@@ -4,3 +4,43 @@
 window {
     font-family: "Inter Variable";
 }
+
+/* The tab strip. Each entry is one row high and as wide as its content, and the selected tab stands out. */
+.tab-strip .strip-entry {
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 6px 6px 0 0;
+}
+
+.tab-strip .strip-entry:hover {
+    background-color: alpha(currentColor, 0.06);
+}
+
+.tab-strip .strip-entry.selected {
+    background-color: alpha(currentColor, 0.12);
+}
+
+/* The symbols, in the Fluent symbol font from Fonts. */
+.tab-strip .strip-symbol {
+    font-family: "FluentSystemIcons-Regular";
+    font-size: 16px;
+}
+
+/* A tab's close button: a small flat button around the dismiss symbol. */
+.tab-strip .strip-close {
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    box-shadow: none;
+}
+
+.tab-strip .strip-close:hover {
+    background-color: alpha(currentColor, 0.1);
+}
+
+.tab-strip .strip-close .strip-symbol {
+    font-size: 12px;
+}
