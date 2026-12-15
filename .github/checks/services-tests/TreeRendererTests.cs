@@ -172,6 +172,55 @@ public sealed class TreeRendererTests {
     }
 
     /// <summary>
+    /// Opening a list moves the keyboard focus to its first row, and each move of the list's focus moves it to that
+    /// row, round from the first row to the last and back.
+    /// </summary>
+    [Test]
+    public void TheFocusFollowsTheFocusedRowOfAList() {
+        FakeDrawing drawing = new();
+        PopUpListElement list = new(static _ => { }) {
+            Items = [new TextElement(), new TextElement(), new TextElement()],
+        };
+        _ = new TreeRenderer<Drawn>(drawing).Draw(new ButtonElement(static () => { }) {
+            Content = new TextElement(),
+            PopUp = list,
+        });
+        List<Drawn> rows = [.. drawing.Made.Where(static drawn => drawn.Kind == "row")];
+        list.Open();
+        list.FocusPreviousRow();
+        list.FocusNextRow();
+        list.FocusNextRow();
+        Assert.That(drawing.Focused, Is.EqualTo((List<Drawn>)[rows[0], rows[2], rows[0], rows[1]]));
+    }
+
+    /// <summary>
+    /// Closing a list or picking an item of it moves the keyboard focus back to its button, and a pop-up that closes
+    /// for another reason, such as a click outside it, leaves the focus alone.
+    /// </summary>
+    [Test]
+    public void ClosingOrPickingGivesTheFocusBackToTheButton() {
+        FakeDrawing drawing = new();
+        List<int> picks = [];
+        PopUpListElement list = new(picks.Add) { Items = [new TextElement(), new TextElement()] };
+        _ = new TreeRenderer<Drawn>(drawing).Draw(new ButtonElement(static () => { }) {
+            Content = new TextElement(),
+            PopUp = list,
+        });
+        Drawn button = drawing.Made.Single(static drawn => drawn.Kind.StartsWith("button", StringComparison.Ordinal));
+        Drawn popUp = drawing.Made.Single(static drawn => drawn.Kind == "pop-up");
+        list.Open();
+        list.Close();
+        Assert.That((drawing.Focused[^1], popUp.IsOpen), Is.EqualTo((button, false)));
+        list.Open();
+        list.Pick(1);
+        Assert.That((drawing.Focused[^1], popUp.IsOpen, picks.Single()), Is.EqualTo((button, false, 1)));
+        list.Open();
+        int focusMoves = drawing.Focused.Count;
+        popUp.Closed();
+        Assert.That((drawing.Focused.Count, list.IsShown), Is.EqualTo((focusMoves, false)));
+    }
+
+    /// <summary>
     /// A button's pop-up is made to line up with the edge of the button that its list names, and with the left edge
     /// when the list names none.
     /// </summary>
@@ -383,6 +432,11 @@ public sealed class TreeRendererTests {
         /// </summary>
         public List<Drawn> Made { get; } = [];
 
+        /// <summary>
+        /// Each drawn object it moved the keyboard focus to, in the order of the moves.
+        /// </summary>
+        public List<Drawn> Focused { get; } = [];
+
         /// <inheritdoc/>
         public Drawn MakeWindow(Drawn content) => Make("window", content);
 
@@ -476,6 +530,9 @@ public sealed class TreeRendererTests {
 
         /// <inheritdoc/>
         public void RunOnUiThread(Drawn drawn, Action action) => action();
+
+        /// <inheritdoc/>
+        public void Focus(Drawn drawn) => Focused.Add(drawn);
 
         /// <summary>
         /// A new drawn object of <paramref name="kind"/> with <paramref name="children"/>, recorded in

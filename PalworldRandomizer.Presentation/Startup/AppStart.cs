@@ -42,7 +42,7 @@ public sealed class AppStart : IAppStart {
         return new() {
             ErrorReport = new ErrorReport(errors),
             Toasts = toasts,
-            ShellInput = new Input.ShellInput(shell),
+            ShellInput = new Input.ShellInput(shell, [.. header.PopUpLists, .. tree.PopUpLists]),
             Window = tree.Window,
         };
     }

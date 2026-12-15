@@ -13,6 +13,12 @@ namespace ServicesTests;
 /// </summary>
 public sealed class StartedWindowTests {
     /// <summary>
+    /// The number of pop-up lists in the started window: the language list and the right-click lists of the back and
+    /// forward buttons.
+    /// </summary>
+    private const int PopUpListCount = 3;
+
+    /// <summary>
     /// A start with no settings files gives a window whose tree holds the tab strip with the language button, the New
     /// Tab page's content and, once a toast is raised, that toast.
     /// </summary>
@@ -33,6 +39,47 @@ public sealed class StartedWindowTests {
         Assert.That(Descendants(pageColumn).OfType<TextBoxElement>().Single().Placeholder, Is.EqualTo("Search pages"));
         Assert.That(Descendants(toast).OfType<TextElement>().Select(text => text.Text),
             Is.EqualTo((List<string>)["Saved", "The file was saved.", "×"]));
+    }
+
+    /// <summary>
+    /// The shell input of the started app takes Escape by closing the open pop-up list, for each list of the
+    /// window's buttons, and leaves Escape untaken while no list is open.
+    /// </summary>
+    [Test]
+    public void EscapeClosesEachOpenPopUpListOfTheStartedWindow() {
+        StartedApp started = Start();
+        List<PopUpListElement> lists = PopUpLists(started);
+        Assert.That(lists, Has.Count.EqualTo(PopUpListCount));
+        lists.ForEach(list => {
+            list.Open();
+            Assert.That(started.ShellInput.HandleKey(ShellKey.Escape, ShellKeyModifiers.None), Is.True);
+            Assert.That(list.IsShown, Is.False);
+        });
+        Assert.That(started.ShellInput.HandleKey(ShellKey.Escape, ShellKeyModifiers.None), Is.False);
+    }
+
+    /// <summary>
+    /// While the language list of the started window is open, Down and Tab move its focus to the next row and Up and
+    /// Shift+Tab to the row before, round from the first row to the last. While it is closed, the shell input leaves
+    /// those keys untaken.
+    /// </summary>
+    [Test]
+    public void ArrowsAndTabMoveTheFocusInTheOpenLanguageList() {
+        StartedApp started = Start();
+        PopUpListElement list = PopUpLists(started).Single(candidate => candidate.Items.Count > 0);
+        List<(ShellKey Key, ShellKeyModifiers Modifiers)> presses = [
+            (ShellKey.Down, ShellKeyModifiers.None), (ShellKey.Tab, ShellKeyModifiers.None),
+            (ShellKey.Up, ShellKeyModifiers.None), (ShellKey.Tab, ShellKeyModifiers.Shift),
+            (ShellKey.Up, ShellKeyModifiers.None),
+        ];
+        Assert.That(presses.Select(press => started.ShellInput.HandleKey(press.Key, press.Modifiers)),
+            Is.All.False);
+        list.Open();
+        List<int> rows = [.. presses.Select(press => {
+            Assert.That(started.ShellInput.HandleKey(press.Key, press.Modifiers), Is.True);
+            return list.FocusedRow;
+        })];
+        Assert.That(rows, Is.EqualTo((List<int>)[1, 2, 1, 0, list.Items.Count - 1]));
     }
 
     /// <summary>
@@ -64,6 +111,12 @@ public sealed class StartedWindowTests {
     /// Starts the app with no settings files and an error log that drops each entry.
     /// </summary>
     private static StartedApp Start() => new AppStart().Start(new EmptySettingsStorage(), new IgnoredErrorLog());
+
+    /// <summary>
+    /// The pop-up lists of the buttons in the window of <paramref name="started"/>.
+    /// </summary>
+    private static List<PopUpListElement> PopUpLists(StartedApp started) => [.. Descendants(started.Window)
+        .OfType<ButtonElement>().Select(static button => button.PopUp).OfType<PopUpListElement>()];
 
     /// <summary>
     /// <paramref name="element"/> and every element below it, each before the elements below it. The walk goes

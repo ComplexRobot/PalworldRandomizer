@@ -140,6 +140,11 @@ public sealed class WindowTree {
     public WindowElement Window { get; }
 
     /// <summary>
+    /// The pop-up lists of the tree's own buttons: the right-click lists of the back and forward buttons.
+    /// </summary>
+    public IReadOnlyList<PopUpListElement> PopUpLists => [backButton.PopUp!, forwardButton.PopUp!];
+
+    /// <summary>
     /// The title row: the grid symbol, the selected tab's title, the build's version as a badge and the word for the
     /// kind of build.
     /// </summary>
@@ -181,7 +186,7 @@ public sealed class WindowTree {
         void OpenList() {
             listed = entriesThatWay(shownPage.History);
             list.Items = [.. listed.Select(entry => new TextElement { Text = entry.Text })];
-            list.IsShown = true;
+            list.Open();
         }
 
         return new(() => move(shownPage.History).Execute(null), OpenList) {

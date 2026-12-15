@@ -87,12 +87,14 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
     /// <summary>
     /// A container of the layers <paramref name="button"/> and a pop-up at it that holds the drawn
     /// <paramref name="list"/>, lined up with the edge of the button that the list names. The pop-up is open while the
-    /// list is shown, and the list stops being shown when the pop-up closes.
+    /// list is shown, and the list stops being shown when the pop-up closes. The keyboard focus moves to the button
+    /// when the list gives it back.
     /// </summary>
     private TDrawn WithPopUp(TDrawn button, PopUpListElement list) {
         TDrawn popUp = Follow(list,
             drawing.MakePopUp(button, Draw(list), list.Alignment, () => list.IsShown = false),
             drawn => drawing.SetOpen(drawn, list.IsShown));
+        list.FocusReturned += (_, _) => drawing.RunOnUiThread(button, () => drawing.Focus(button));
         TDrawn layers = drawing.MakeContainer(ElementRole.Plain, ContainerDirection.Layers, false);
         drawing.SetChildren(layers, ContainerDirection.Layers, [(button, false), (popUp, false)]);
         return layers;
@@ -100,11 +102,16 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
 
     /// <summary>
     /// The drawn box of the pop-up list, with a row for each item of the list, put into it again after each change of
-    /// the list. Each item keeps its row while it stays in the list.
+    /// the list. Each item keeps its row while it stays in the list. The keyboard focus moves to the row of
+    /// <see cref="PopUpListElement.FocusedRow"/> each time the list moves it there.
     /// </summary>
     private TDrawn DrawPopUpList(PopUpListElement list) {
         DrawnChildren<TDrawn> rows = new(item => Row(list, item));
-        return Follow(list, drawing.MakePopUpList(list.Role), drawn => drawing.SetRows(drawn, rows.Of(list.Items)));
+        TDrawn box = Follow(list, drawing.MakePopUpList(list.Role),
+            drawn => drawing.SetRows(drawn, rows.Of(list.Items)));
+        list.RowFocused += (_, _) =>
+            drawing.RunOnUiThread(box, () => drawing.Focus(rows.Of(list.Items)[list.FocusedRow]));
+        return box;
     }
 
     /// <summary>

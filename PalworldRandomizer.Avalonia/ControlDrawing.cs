@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -268,6 +269,11 @@ public sealed class ControlDrawing(Func<Control, Control> showWindow) : IFramewo
     /// Runs <paramref name="action"/> on Avalonia's UI thread and waits for it.
     /// </summary>
     public void RunOnUiThread(Control drawn, Action action) => Dispatcher.UIThread.Invoke(action);
+
+    /// <summary>
+    /// Moves the keyboard focus to <paramref name="drawn"/>, with the focus mark that a move by the keyboard shows.
+    /// </summary>
+    public void Focus(Control drawn) => drawn.Focus(NavigationMethod.Tab);
 
     /// <summary>
     /// A scroll viewer around <paramref name="grid"/> that scrolls along <paramref name="direction"/>, across for a

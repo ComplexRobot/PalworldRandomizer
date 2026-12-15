@@ -162,6 +162,22 @@ public sealed class ShellInputHandlerTests {
     }
 
     /// <summary>
+    /// With a search box focused and no pop-up list open, Escape, Down and Up reach the box unhandled.
+    /// </summary>
+    [AvaloniaTest]
+    public void ListKeysWithNoOpenListReachTheFocusedSearchBoxUnhandled() {
+        ShownShell shown = new();
+        TextBox searchBox = shown.FocusSearchBox();
+        List<bool> handledOnArrival = [];
+        searchBox.AddHandler(InputElement.KeyDownEvent, (_, press) => handledOnArrival.Add(press.Handled),
+            RoutingStrategies.Tunnel, handledEventsToo: true);
+        shown.Press(Key.Escape, RawInputModifiers.None);
+        shown.Press(Key.Down, RawInputModifiers.None);
+        shown.Press(Key.Up, RawInputModifiers.None);
+        Assert.That(handledOnArrival, Is.EqualTo((bool[])[false, false, false]));
+    }
+
+    /// <summary>
     /// With nothing to go back or forward to, the back and forward buttons of the mouse reach the control unhandled.
     /// </summary>
     [AvaloniaTest]
@@ -185,7 +201,7 @@ public sealed class ShellInputHandlerTests {
         public ShownShell() {
             Shell = TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop).Shell;
             Host = new() { Background = Brushes.Transparent };
-            _ = new ShellInputHandler(Host, new ShellInput(Shell));
+            _ = new ShellInputHandler(Host, new ShellInput(Shell, []));
             Window = TestWindows.Show(Host, WindowWidth, WindowHeight);
             TestInput.Settle(Window);
         }

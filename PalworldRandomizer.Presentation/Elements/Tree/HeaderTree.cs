@@ -95,6 +95,11 @@ public sealed class HeaderTree {
     public ButtonElement LanguageButton { get; }
 
     /// <summary>
+    /// The pop-up lists of the header's buttons: the list of <see cref="LanguageButton"/>.
+    /// </summary>
+    public IReadOnlyList<PopUpListElement> PopUpLists => [LanguageButton.PopUp!];
+
+    /// <summary>
     /// The button with the gear, which opens the Settings page.
     /// </summary>
     public ButtonElement SettingsButton { get; }
@@ -159,7 +164,7 @@ public sealed class HeaderTree {
             Items = [.. selector.Rows.Select(LanguageItem)],
             Alignment = PopUpAlignment.Right,
         };
-        return new(() => list.IsShown = true) {
+        return new(list.Open) {
             Content = Row(flag, new SymbolElement { Role = ElementRole.SmallSymbol, Character = symbols.ChevronDown }),
             PopUp = list,
         };

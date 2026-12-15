@@ -19,6 +19,8 @@ internal static class ShellInputHook {
         [Key.Tab] = ShellKey.Tab,
         [Key.Left] = ShellKey.Left,
         [Key.Right] = ShellKey.Right,
+        [Key.Up] = ShellKey.Up,
+        [Key.Down] = ShellKey.Down,
         [Key.BrowserBack] = ShellKey.BrowserBack,
         [Key.BrowserForward] = ShellKey.BrowserForward,
         [Key.D1] = ShellKey.Digit1,
@@ -30,6 +32,7 @@ internal static class ShellInputHook {
         [Key.D7] = ShellKey.Digit7,
         [Key.D8] = ShellKey.Digit8,
         [Key.D9] = ShellKey.Digit9,
+        [Key.Escape] = ShellKey.Escape,
     };
 
     /// <summary>

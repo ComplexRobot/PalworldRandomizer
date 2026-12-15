@@ -132,6 +132,9 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
     /// <inheritdoc/>
     public void RunOnUiThread(Control drawn, Action action) => drawing.RunOnUiThread(drawn, action);
 
+    /// <inheritdoc/>
+    public void Focus(Control drawn) => drawing.Focus(drawn);
+
     /// <summary>
     /// Notes <paramref name="part"/> as the part of <paramref name="drawn"/> in <paramref name="parts"/> and returns
     /// <paramref name="drawn"/>.

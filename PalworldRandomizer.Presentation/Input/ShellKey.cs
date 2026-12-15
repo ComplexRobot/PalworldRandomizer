@@ -1,7 +1,7 @@
 namespace PalworldRandomizer.Presentation.Input;
 
 /// <summary>
-/// The keys that the shell's shortcuts use.
+/// The keys that the shell input takes.
 /// </summary>
 public enum ShellKey {
     /// <summary>
@@ -28,6 +28,16 @@ public enum ShellKey {
     /// The right arrow key.
     /// </summary>
     Right,
+
+    /// <summary>
+    /// The up arrow key.
+    /// </summary>
+    Up,
+
+    /// <summary>
+    /// The down arrow key.
+    /// </summary>
+    Down,
 
     /// <summary>
     /// The browser back key of a keyboard.
@@ -83,4 +93,9 @@ public enum ShellKey {
     /// The digit 9 of the top row.
     /// </summary>
     Digit9,
+
+    /// <summary>
+    /// The Escape key.
+    /// </summary>
+    Escape,
 }
