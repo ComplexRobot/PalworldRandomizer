@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices.JavaScript;
-using PalworldRandomizer.Serializer;
+using PalworldRandomizer.Presentation.Storage;
 
 namespace PalworldRandomizer.Browser;
 
@@ -29,15 +29,9 @@ internal sealed partial class BrowserIconStore : IIconStore {
     private const char DataUrlDataStart = ',';
 
     /// <summary>
-    /// Guards <see cref="names"/>.
+    /// The names the store holds, read from IndexedDB on the first <see cref="Exists"/>.
     /// </summary>
-    private readonly Lock namesLock = new();
-
-    /// <summary>
-    /// The names the store holds, read from IndexedDB on the first <see cref="Exists"/> and kept up to date by
-    /// <see cref="Write"/>. Null until then.
-    /// </summary>
-    private HashSet<string>? names;
+    private readonly KnownIconNames names = new(ReadNames);
 
     /// <summary>
     /// Imports the module <c>icon-store.js</c>.
@@ -45,21 +39,12 @@ internal sealed partial class BrowserIconStore : IIconStore {
     public static Task ImportAsync() => JSHost.ImportAsync(ModuleName, ModuleUrl);
 
     /// <inheritdoc/>
-    public bool Exists(string name) {
-        lock (namesLock) {
-            names ??= [.. NamesAsync().GetAwaiter().GetResult().Split(NameSeparator,
-                StringSplitOptions.RemoveEmptyEntries)];
-            return names.Contains(name);
-        }
-    }
+    public bool Exists(string name) => names.Contains(name);
 
     /// <inheritdoc/>
     public void Write(string name, byte[] png) {
         PutAsync(name, new ArraySegment<byte>(png)).GetAwaiter().GetResult();
-
-        lock (namesLock) {
-            names?.Add(name);
-        }
+        names.Add(name);
     }
 
     /// <inheritdoc/>
@@ -68,6 +53,12 @@ internal sealed partial class BrowserIconStore : IIconStore {
             ?? throw new FileNotFoundException($"The icon store holds no icon '{name}'.", name);
         return Convert.FromBase64String(dataUrl[(dataUrl.IndexOf(DataUrlDataStart) + 1)..]);
     }
+
+    /// <summary>
+    /// The names of all entries. Blocks until IndexedDB answers.
+    /// </summary>
+    private static string[] ReadNames() =>
+        NamesAsync().GetAwaiter().GetResult().Split(NameSeparator, StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>
     /// Stores <paramref name="png"/> under <paramref name="name"/>. Completes once the IndexedDB transaction is
