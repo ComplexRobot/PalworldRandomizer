@@ -4,3 +4,39 @@
 window {
     font-family: "Inter Variable";
 }
+
+/* The language drop-down and the settings button. */
+
+/* The drop-down's button, with the padding of the Avalonia UI's. */
+menubutton.language-selector > button {
+    padding: 4px 8px;
+}
+
+/* Each flag, at the size the Avalonia UI draws it. */
+.language-flag {
+    -gtk-icon-size: 21px;
+}
+
+/* The chevron, the check marks and the gear, from the Fluent symbol font. */
+.language-chevron,
+.language-check-mark,
+.settings-button {
+    font-family: "FluentSystemIcons-Regular";
+}
+
+/* The chevron, smaller than the other symbols. */
+.language-chevron {
+    font-size: 12px;
+}
+
+/* The check marks and the gear. */
+.language-check-mark,
+.settings-button {
+    font-size: 16px;
+}
+
+/* The check mark of a row, centred in its column, which keeps that width while the check mark is hidden. */
+.language-check-mark-column,
+.language-check-mark {
+    min-width: 20px;
+}
