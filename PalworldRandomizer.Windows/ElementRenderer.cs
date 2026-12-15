@@ -79,18 +79,16 @@ internal sealed class ElementRenderer {
         Border frame = new() { Child = container.Scrolls ? Scrolling(grid, container.Direction) : grid };
         RoleTable.StyleContainer(container.Role, frame);
         double spacing = RoleTable.Spacing(container.Role, container.Direction);
-        Dictionary<Element, FrameworkElement> drawnChildren = [];
+        DrawnChildren<FrameworkElement> drawnChildren = new(drawChild);
         KeepInStep(container, frame, () => {
-            Dictionary<Element, FrameworkElement> previous = drawnChildren;
-            drawnChildren = container.Children.ToDictionary(static child => child,
-                child => previous.GetValueOrDefault(child) ?? drawChild(child));
+            IReadOnlyList<FrameworkElement> drawn = drawnChildren.Of(container.Children);
             grid.Children.Clear();
             grid.ColumnDefinitions.Clear();
             grid.RowDefinitions.Clear();
 
             for (int index = 0; index < container.Children.Count; index++) {
-                Element child = container.Children[index];
-                Place(grid, drawnChildren[child], child.Fills, index, container.Direction, index == 0 ? 0 : spacing);
+                Place(grid, drawn[index], container.Children[index].Fills, index, container.Direction,
+                    index == 0 ? 0 : spacing);
             }
         });
         return frame;
