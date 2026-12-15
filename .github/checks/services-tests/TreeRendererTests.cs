@@ -1,10 +1,12 @@
 using NUnit.Framework;
 using PalworldRandomizer.Core.Localization;
+using PalworldRandomizer.Core.Notifications;
 using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Elements.Tree;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Symbols;
+using PalworldRandomizer.Presentation.ToastDisplay;
 using PalworldRandomizer.Presentation.ViewModels;
 
 namespace ServicesTests;
@@ -196,6 +198,89 @@ public sealed class TreeRendererTests {
         Assert.That(drawn.Kind, Is.EqualTo("strip"));
         Assert.That(drawn.Children.Select(static child => child.Kind),
             Is.EqualTo((List<string>)["picture AppIcon", "container Toolbar"]));
+    }
+
+    /// <summary>
+    /// Trial: one edit of the New Tab search after ten switches away and back draws as many page buttons as before.
+    /// </summary>
+    [Test]
+    public void TrialSearchWorkStaysFlatOverTabSwitches() {
+        (ShellViewModel shell, _, FakeDrawing drawing) = DrawnApp();
+        ITabViewModel first = shell.SelectedTab;
+        var page = (INewTabPageViewModel)first.Page;
+        page.SearchText = "s";
+        int before = LargeButtonsMade(drawing, () => page.SearchText = "");
+
+        for (int round = 0; round < 10; round++) {
+            shell.OpenSettingsCommand.Execute(null);
+            shell.SelectedTab = first;
+        }
+
+        page.SearchText = "s";
+        int after = LargeButtonsMade(drawing, () => page.SearchText = "");
+        TestContext.Out.WriteLine($"TRIAL large buttons per edit: before={before} after={after}");
+        Assert.That(after, Is.EqualTo(before));
+    }
+
+    /// <summary>
+    /// Trial: a second toast keeps the drawn object of the first toast.
+    /// </summary>
+    [Test]
+    public void TrialASecondToastKeepsTheFirstDrawn() {
+        (_, ToastList toasts, FakeDrawing drawing) = DrawnApp();
+        toasts.Show(new("A", "first", true));
+        toasts.Show(new("B", "second", true));
+        int made = drawing.Made.Count(static drawn => drawn.Kind == "container Toast");
+        TestContext.Out.WriteLine($"TRIAL toast containers made for two toasts: {made}");
+        Assert.That(made, Is.EqualTo(2));
+    }
+
+    /// <summary>
+    /// Trial: after a close and an undo, the tab's earlier strip content no longer follows the tab.
+    /// </summary>
+    [Test]
+    public void TrialUndoneTabDropsItsEarlierStripContent() {
+        SetupSettings settings = new();
+        LocalizedTexts texts = new(new Texts(settings, LocaleFiles.Read()));
+        ShellViewModel shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()),
+            TimeProvider.System, Version, BuildKind.Desktop);
+        HeaderTree header = new(shell, texts, new SymbolCharacters());
+        ITabViewModel tab = shell.SelectedTab;
+        var earlier = (ContainerElement)header.Strip.ContentOf(header.Strip.Strip.Entries[0]);
+        int changes = 0;
+        earlier.Children[1].Changed += (_, _) => changes++;
+        shell.CloseTabCommand.Execute(tab);
+        shell.RestoreTabCommand.Execute(shell.Entries.OfType<IClosedTabViewModel>().Single());
+        var page = (INewTabPageViewModel)tab.Page;
+        page.ChoosePageCommand.Execute(page.MatchingPages[0]);
+        TestContext.Out.WriteLine($"TRIAL earlier strip title changes after undo: {changes}");
+        Assert.That(changes, Is.Zero);
+    }
+
+    /// <summary>
+    /// A shell on the app's texts with its window drawn by a fake framework, and the toasts over its page.
+    /// </summary>
+    private static (ShellViewModel Shell, ToastList Toasts, FakeDrawing Drawing) DrawnApp() {
+        SetupSettings settings = new();
+        LocalizedTexts texts = new(new Texts(settings, LocaleFiles.Read()));
+        ShellViewModel shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()),
+            TimeProvider.System, Version, BuildKind.Desktop);
+        SymbolCharacters symbols = new();
+        ToastList toasts = new(new Notifier());
+        WindowTree tree = new(shell, toasts, texts, symbols, new TextElement(),
+            new PageTree(texts, symbols).ElementOf);
+        FakeDrawing drawing = new();
+        _ = new TreeRenderer<Drawn>(drawing).Draw(tree.Window);
+        return (shell, toasts, drawing);
+    }
+
+    /// <summary>
+    /// How many large buttons <paramref name="drawing"/> makes while <paramref name="act"/> runs.
+    /// </summary>
+    private static int LargeButtonsMade(FakeDrawing drawing, Action act) {
+        int before = drawing.Made.Count(static drawn => drawn.Kind == "button LargeButton");
+        act();
+        return drawing.Made.Count(static drawn => drawn.Kind == "button LargeButton") - before;
     }
 
     /// <summary>
