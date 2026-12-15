@@ -7,8 +7,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// receives to draw the window's tree, connect the tab strip and hand over input, and what a host needs to start the
 /// app below the UI. A name or an expression fails when the symbol it resolves to, its type or its converted type is
 /// another type of presentation, element types and type arguments included, or a namespace of presentation that holds
-/// none of the allowed types. So naming a view model, a page, the texts, an element kind that the tree renderer draws
-/// for the UI or a class that fills the window's tree fails.
+/// none of the allowed types. A reference of the UI projects' markup fails in the same way when a namespace, type or
+/// member it resolves to does. So naming a view model, a page, the texts, an element kind that the tree renderer draws
+/// for the UI or a class that fills the window's tree fails, in code and in markup.
 /// </summary>
 internal static class UiParts {
     /// <summary>
@@ -61,27 +62,30 @@ internal static class UiParts {
     ];
 
     /// <summary>
-    /// Yields each name and expression of the UI files once, with its file, line and text, and whether it names only
-    /// allowed parts of the presentation assembly named <paramref name="presentation"/>. A shared file that several
-    /// UI projects compile yields each of its verdicts once.
+    /// Yields each name and expression of the UI files and each reference of the UI markup once, with its file, line
+    /// and text, and whether it names only allowed parts of the presentation assembly named
+    /// <paramref name="presentation"/>. A shared file that several UI projects compile yields each of its verdicts
+    /// once.
     /// </summary>
-    public static IEnumerable<Verdict> Check(IEnumerable<TrackedTree> files, string presentation) => files
+    public static IEnumerable<Verdict> Check(IEnumerable<TrackedTree> files, IEnumerable<MarkupReference> markup,
+        string presentation) => files
         .SelectMany(file => file.Tree.GetRoot().DescendantNodes().OfType<ExpressionSyntax>()
-            .Select(node => Judge(file.Model, node, presentation)))
+            .Select(node => Judge($"{Lines.Location(node)}: {Lines.FirstLine(node)}",
+                [Symbols.Named(file.Model, node), .. Symbols.Types(file.Model, node)], presentation)))
+        .Concat(markup.Select(reference => Judge(reference.Location, reference.Symbols, presentation)))
         .Distinct();
 
     /// <summary>
-    /// The failure line of a name or expression, which lists the parts of presentation it names that a UI may not,
-    /// and whether there is none.
+    /// The failure line of a name, expression or markup reference, given as <paramref name="text"/> with the symbols
+    /// it resolves to, which lists the parts of presentation it names that a UI may not, and whether there is none.
     /// </summary>
-    private static Verdict Judge(SemanticModel model, ExpressionSyntax node, string presentation) {
-        ISymbol?[] resolved = [Symbols.Named(model, node), .. Symbols.Types(model, node)];
+    private static Verdict Judge(string text, IEnumerable<ISymbol?> resolved, string presentation) {
         List<string> forbidden = resolved.SelectMany(Parts)
             .Where(part => IsForbidden(part, presentation))
             .Select(part => Relative(part.ToDisplayString(), presentation))
             .Distinct()
             .ToList();
-        return ($"{Lines.Location(node)}: {Lines.FirstLine(node)} names {string.Join(" and ", forbidden)}, "
+        return ($"{text} names {string.Join(" and ", forbidden)}, "
             + "a part of presentation that a UI may not name", forbidden.Count == 0);
     }
 

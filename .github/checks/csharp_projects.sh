@@ -2,7 +2,8 @@
 # Writes one JSON file per project into the output folder, with the items and properties the csharp-rules tool
 # compiles the project from: the five projects of the solution, the tool's own project, the services tests and, as
 # the eighth, the shell tests. The items also hold the embedded and Avalonia resources, which the rule layers reads
-# to tell what a project builds in, and the project references with the project files they name. Restores the projects
+# to tell what a project builds in, the Avalonia markup, whose references to the code the rule judges, and the project
+# references with the project files they name. Restores the projects
 # first and asks MSBuild for the Debug configuration, so DEBUG is defined as in the syntax rules. Builds nothing.
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
 # workflows publish the app, which only layers reads: the core, presentation, the browser host, the WPF host and the
@@ -38,7 +39,7 @@ describe() {
     dotnet msbuild "$project" -nologo -p:BuildProjectReferences=false \
         "-t:ResolveReferences;FindReferenceAssembliesForReferences;GenerateMSBuildEditorConfigFile" \
         -getItem:Compile -getItem:ReferencePathWithRefAssemblies -getItem:Analyzer -getItem:AdditionalFiles \
-        -getItem:EmbeddedResource -getItem:AvaloniaResource -getItem:ProjectReference \
+        -getItem:EmbeddedResource -getItem:AvaloniaResource -getItem:AvaloniaXaml -getItem:ProjectReference \
         -getProperty:MSBuildProjectDirectory -getProperty:TargetPath -getProperty:DefineConstants \
         -getProperty:OutputType -getProperty:AllowUnsafeBlocks -getProperty:LangVersion \
         -getProperty:GeneratedMSBuildEditorConfigFile -getProperty:Configuration -getProperty:WebPublishProfileFile \

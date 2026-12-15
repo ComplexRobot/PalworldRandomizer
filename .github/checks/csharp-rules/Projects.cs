@@ -17,6 +17,7 @@ using Microsoft.CodeAnalysis.Text;
 /// without a build. A tracked file keeps the path of the file list as its tree's path, so the failure lines name it as
 /// the syntax rules do. A reference to the output of another of the projects is that project's compilation. The
 /// projects that csharp_projects.sh described in its publish folder are only read, not compiled.
+/// Each tracked markup file that a project compiles as Avalonia markup is kept with that project's compilation.
 /// </summary>
 /// <param name="compilations">The compilations, each after the compilations it references.</param>
 /// <param name="trackedFiles">The paths of the file list.</param>
@@ -29,9 +30,15 @@ using Microsoft.CodeAnalysis.Text;
 /// <param name="compiled">
 /// Each compiled project's name, the path of the assets file its restore wrote and where its references came from.
 /// </param>
+/// <param name="trackedMarkup">
+/// Each tracked markup file that a project compiles as Avalonia markup, by the path of the file list, with the
+/// project's compilation, once for each project that compiles it.
+/// </param>
+/// <param name="markupFiles">The paths of the tracked markup files of the file list.</param>
 internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles,
     IReadOnlyList<string> problems, IReadOnlyList<ProjectDescription> descriptions,
-    IReadOnlyList<ProjectDescription> publishDescriptions, IReadOnlyList<CompiledProject> compiled) {
+    IReadOnlyList<ProjectDescription> publishDescriptions, IReadOnlyList<CompiledProject> compiled,
+    IReadOnlyList<(string Path, Compilation Compilation)> trackedMarkup, IReadOnlyList<string> markupFiles) {
     /// <summary>
     /// The property that holds the path of a project's output assembly.
     /// </summary>
@@ -46,6 +53,11 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// The item type of the C# files a project compiles.
     /// </summary>
     private const string CompileItem = "Compile";
+
+    /// <summary>
+    /// The item type of the Avalonia markup files a project compiles.
+    /// </summary>
+    private const string AvaloniaXamlItem = "AvaloniaXaml";
 
     /// <summary>
     /// The item type of the assemblies a project references, with reference assemblies where they exist.
@@ -115,15 +127,30 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     public IReadOnlyList<CompiledProject> Compiled { get; } = compiled;
 
     /// <summary>
-    /// Reads the JSON files in the folder and compiles each project after the projects it references. Reads the JSON
-    /// files in the publish folder, when there is one, without compiling them.
+    /// Each tracked markup file that a project compiles as Avalonia markup, by the path of the file list, with the
+    /// project's compilation, once for each project that compiles it.
     /// </summary>
-    public static Projects Load(string folder, IReadOnlyCollection<string> files, string? publishFolder) {
+    public IReadOnlyList<(string Path, Compilation Compilation)> TrackedMarkup { get; } = trackedMarkup;
+
+    /// <summary>
+    /// The paths of the tracked markup files of the file list, whether a project compiles them or not.
+    /// </summary>
+    public IReadOnlyList<string> MarkupFiles { get; } = markupFiles;
+
+    /// <summary>
+    /// Reads the JSON files in the folder and compiles each project after the projects it references, and keeps the
+    /// tracked markup files among its Avalonia markup with its compilation. Reads the JSON files in the publish
+    /// folder, when there is one, without compiling them.
+    /// </summary>
+    public static Projects Load(string folder, IReadOnlyCollection<string> files,
+        IReadOnlyList<string> markupFiles, string? publishFolder) {
         Dictionary<string, string> tracked = files.ToDictionary(Path.GetFullPath, file => file);
+        Dictionary<string, string> trackedMarkup = markupFiles.ToDictionary(Path.GetFullPath, file => file);
         List<string> problems = [];
         Dictionary<string, CSharpCompilation> byTarget = [];
         List<CSharpCompilation> compilations = [];
         List<CompiledProject> compiled = [];
+        List<(string Path, Compilation Compilation)> markup = [];
         List<JsonElement> projects = ReadProjectFiles(folder, problems);
 
         foreach (JsonElement project in InReferenceOrder(projects)) {
@@ -132,13 +159,15 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
             byTarget[Property(project, TargetPathProperty)] = compilation;
             compilations.Add(compilation);
             compiled.Add(ReferenceSources(project, compilation.AssemblyName ?? ""));
+            markup.AddRange(Items(project, AvaloniaXamlItem).Where(trackedMarkup.ContainsKey)
+                .Select(path => (trackedMarkup[path], (Compilation)compilation)));
         }
 
         problems.AddRange(Errors(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
         problems.AddRange(NotInOneProject(files, compilations));
         List<JsonElement> published = publishFolder == null ? [] : ReadProjectFiles(publishFolder, problems);
         return new(compilations, files.ToHashSet(), problems, projects.Select(Describe).ToList(),
-            published.Select(Describe).ToList(), compiled);
+            published.Select(Describe).ToList(), compiled, markup, markupFiles);
     }
 
     /// <summary>

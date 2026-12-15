@@ -7,9 +7,9 @@ using Microsoft.CodeAnalysis.CSharp;
 // single-letter-names. Checks every .cs file named in the list, one path per line, with the rule named by the first
 // argument. A syntax rule parses the files with DEBUG defined, as the Debug build compiles them. A compilation rule
 // (layers, catch-types, type-cycles) needs the projects folder that csharp_projects.sh wrote, and judges the files
-// in the compilations of those projects. layers also reads the publish folder that the script wrote. Prints
-// each failure as "file(line): ..." and exits 1 when there is one, when a file has a syntax or compile error or when
-// nothing was checked. Exits 2 on an unknown rule or a missing argument.
+// in the compilations of those projects. layers also reads the publish folder that the script wrote, and judges the
+// markup files named in the list as well. Prints each failure as "file(line): ..." and exits 1 when there is one, when
+// a file has a syntax or compile error or when nothing was checked. Exits 2 on an unknown rule or a missing argument.
 Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Verdict>>? Syntax,
     Func<Projects, IEnumerable<Verdict>>? Compiled)> rules = new() {
         ["blank-lines"] = ("statements that open a scoped block", "without an empty line before them",
@@ -44,10 +44,8 @@ if (wrongCall != null) {
 }
 
 var rule = rules[args[0]];
-string[] files = File.ReadAllLines(args[1])
-    .Select(line => line.Trim())
-    .Where(line => line.EndsWith(".cs", StringComparison.Ordinal))
-    .ToArray();
+string[] listed = File.ReadAllLines(args[1]).Select(line => line.Trim()).ToArray();
+string[] files = listed.Where(line => line.EndsWith(".cs", StringComparison.Ordinal)).ToArray();
 List<string> errors = [];
 List<Verdict> verdicts = [];
 string errorKind = "syntax errors";
@@ -61,7 +59,8 @@ if (rule.Compiled == null) {
         verdicts.AddRange(rule.Syntax!(tree));
     }
 } else {
-    Projects projects = Projects.Load(args[2], files, args.ElementAtOrDefault(3));
+    Projects projects = Projects.Load(args[2], files, listed.Where(Markup.IsMarkup).ToList(),
+        args.ElementAtOrDefault(3));
     errorKind = "errors";
     errors.AddRange(projects.Problems);
     verdicts.AddRange(rule.Compiled(projects));

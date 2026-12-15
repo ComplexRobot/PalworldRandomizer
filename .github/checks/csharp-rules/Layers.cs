@@ -11,15 +11,19 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// through presentation. The references are those in the assets file that the project's restore wrote, without the
 /// packages that the SDK adds by itself. A name or an expression fails when the symbol it resolves to, or its type or
 /// converted type, lies in an assembly off the list, element types and type arguments included. A namespace passes when
-/// an assembly on the list declares it. The tracked files of the UI projects are also held to <see cref="UiParts"/>,
-/// the parts of presentation that a UI may name, and to <see cref="UiConditions"/>, which fails a condition that reads
-/// a member of a presentation type. Code of the C# rules tool's own project fails when it resolves to a namespace, type
-/// or member in the Avalonia namespace or one below it. A test folder fails unless its code cannot ship with the app:
-/// it lies below .github/checks/, no project with another folder names a file in it as an item, no project outside the
-/// test folders references the output of a project in it, and it holds a tracked C# file. The items and references of
-/// the test folders are judged on the lists of the projects in Debug and on the lists of the projects as the workflows
-/// publish them. A project in no layer, not the tool and not in a test folder fails, and so does a layer's project
-/// whose code resolves nothing into its list, since then a pass would mean nothing.
+/// an assembly on the list declares it. Each reference of the tracked markup that a project compiles as Avalonia
+/// markup, as <see cref="Markup"/> reads it, is judged with the project's names, and fails when it resolves to nothing.
+/// A tracked markup file that no project compiles as Avalonia markup fails, since the rule cannot judge it, and so does
+/// tracked markup without a single reference. The tracked files and markup of the UI projects are also held to
+/// <see cref="UiParts"/>, the parts of presentation that a UI may name, and the tracked files to
+/// <see cref="UiConditions"/>, which fails a condition that reads a member of a presentation type. Code of the C# rules
+/// tool's own project fails when it resolves to a namespace, type or member in the Avalonia namespace or one below it.
+/// A test folder fails unless its code cannot ship with the app: it lies below .github/checks/, no project with another
+/// folder names a file in it as an item, no project outside the test folders references the output of a project in
+/// it, and it holds a tracked C# file. The items and references of the test folders are judged on the lists of the
+/// projects in Debug and on the lists of the projects as the workflows publish them. A project in no layer, not the
+/// tool and not in a test folder fails, and so does a layer's project whose code resolves nothing into its list, since
+/// then a pass would mean nothing.
 /// </summary>
 internal static class Layers {
     /// <summary>
@@ -125,15 +129,20 @@ internal static class Layers {
 
     /// <summary>
     /// Yields each project, package and framework reference and each name and expression of the layers' projects, the
-    /// verdicts of the checks of UI code on the UI projects' tracked files, each name and expression of the tool's
-    /// project and each project the Debug lists describe, with its file, line and text, and whether it keeps to the
-    /// rule. Yields one failing item for each condition a test folder breaks, and one more when there is no list of a
-    /// project as the workflows publish it.
+    /// verdicts of the checks of UI code on the UI projects' tracked files and markup, the verdicts on the tracked
+    /// markup, each name and expression of the tool's project and each project the Debug lists describe, with its
+    /// file, line and text, and whether it keeps to the rule. Yields one failing item for each condition a test folder
+    /// breaks, and one more when there is no list of a project as the workflows publish it.
     /// </summary>
     public static IEnumerable<Verdict> Check(Projects projects) {
         List<TrackedTree> files = projects.TrackedTrees().ToList();
         ILookup<string, TrackedTree> byProject = files.ToLookup(file => file.Model.Compilation.AssemblyName ?? "");
         List<TrackedTree> uiFiles = UiProjects.SelectMany(project => byProject[project]).ToList();
+        List<MarkupReference> markup = projects.TrackedMarkup
+            .SelectMany(file => Markup.References(file.Path, file.Compilation))
+            .ToList();
+        ILookup<string, MarkupReference> markupByProject =
+            markup.ToLookup(reference => reference.Compilation.AssemblyName ?? "");
         Dictionary<string, CompiledProject> compiled = projects.Compiled.ToDictionary(project => project.Name);
         HashSet<string> known = [
             .. LayerProjects.Select(layer => layer.Project),
@@ -143,9 +152,11 @@ internal static class Layers {
                 .Select(project => Path.GetFileNameWithoutExtension(project.Output)),
         ];
         return [
-            .. LayerProjects.SelectMany(layer => layer.Judge(compiled, byProject[layer.Project])),
-            .. UiParts.Check(uiFiles, Presentation),
+            .. LayerProjects.SelectMany(layer =>
+                layer.Judge(compiled, byProject[layer.Project], markupByProject[layer.Project])),
+            .. UiParts.Check(uiFiles, UiProjects.SelectMany(project => markupByProject[project]), Presentation),
             .. UiConditions.Check(uiFiles, Presentation),
+            .. MarkupVerdicts(projects, markup),
             .. byProject[Tool].SelectMany(file => Judged(file.Tree)
                 .Select(node => ($"{Describe(node)} resolves to Avalonia", !UsesAvalonia(file.Model, node)))),
             .. compiled.Keys.Order(StringComparer.Ordinal)
@@ -153,6 +164,29 @@ internal static class Layers {
                     known.Contains(name))),
             .. TestFolderVerdicts(projects, files),
         ];
+    }
+
+    /// <summary>
+    /// Prints how many references the rule read in how many tracked markup files. Yields each reference once with
+    /// whether it resolves to a namespace, type or member, each tracked markup file with whether a project compiles it
+    /// as Avalonia markup, and one failing item when there is tracked markup but no reference in it.
+    /// </summary>
+    private static List<Verdict> MarkupVerdicts(Projects projects, IReadOnlyList<MarkupReference> markup) {
+        HashSet<string> judged = projects.TrackedMarkup.Select(file => file.Path).ToHashSet();
+        Console.WriteLine($"{markup.Count} references of markup read in {judged.Count} of "
+            + $"{projects.MarkupFiles.Count} tracked markup files.");
+        List<Verdict> verdicts = [
+            .. markup.Select(reference => ($"{reference.Location} resolves to no namespace, type or member",
+                reference.Symbols.Count > 0)).Distinct(),
+            .. projects.MarkupFiles.Select(file => ($"{file}: markup that no project compiles as Avalonia markup, so "
+                + "the rule cannot judge it", judged.Contains(file))),
+        ];
+
+        if (projects.MarkupFiles.Count > 0 && markup.Count == 0) {
+            verdicts.Add(("No reference in the tracked markup, so a pass on markup would mean nothing", false));
+        }
+
+        return verdicts;
     }
 
     /// <summary>
@@ -316,12 +350,13 @@ internal static class Layers {
 
         /// <summary>
         /// Yields each project, package and framework reference of the project and each name and expression of its
-        /// tracked files, with its file, line and text, and whether it keeps to the list. Prints how many names and
-        /// expressions resolve into the list, and yields one more failing item when none does. Yields one failing item
-        /// alone when csharp_projects.sh did not describe the project or its restore wrote no assets file.
+        /// tracked files and each reference of its tracked markup, with its file, line and text, and whether it keeps
+        /// to the list. Prints how many names, expressions and references resolve into the list, and yields one more
+        /// failing item when none does. Yields one failing item alone when csharp_projects.sh did not describe the
+        /// project or its restore wrote no assets file.
         /// </summary>
         public IEnumerable<Verdict> Judge(IReadOnlyDictionary<string, CompiledProject> compiled,
-            IEnumerable<TrackedTree> files) {
+            IEnumerable<TrackedTree> files, IEnumerable<MarkupReference> markup) {
             if (!compiled.TryGetValue(Project, out CompiledProject described)) {
                 return [($"{Project}: a project of the layers that csharp_projects.sh did not describe", false)];
             }
@@ -334,10 +369,13 @@ internal static class Layers {
             AllowedAssemblies allowed = new(projects, assets.Closure(packages), frameworks, described);
             List<(string Text, List<(string Name, Reach Reach)> Origins)> names = files
                 .SelectMany(file => Judged(file.Tree)
-                    .Select(node => (Describe(node), allowed.Origins(file.Model, node).Distinct().ToList())))
+                    .Select(node => (Describe(node), allowed.Origins(file.Model.Compilation,
+                        [Symbols.Named(file.Model, node), .. Symbols.Types(file.Model, node)]).Distinct().ToList())))
+                .Concat(markup.Select(reference => (reference.Location,
+                    allowed.Origins(reference.Compilation, reference.Symbols).Distinct().ToList())))
                 .ToList();
             int listed = names.Count(name => name.Origins.Any(origin => origin.Reach == Reach.Listed));
-            Console.WriteLine($"{listed} names and expressions of {Project} resolve into its list.");
+            Console.WriteLine($"{listed} names, expressions and markup references of {Project} resolve into its list.");
             string projectFile = Relative(assets.ProjectFile);
             List<Verdict> verdicts = [
                 .. assets.Projects.Select(name => (
@@ -385,18 +423,24 @@ internal static class Layers {
     private sealed class AllowedAssemblies(IReadOnlyList<string> projects, IReadOnlySet<string> packages,
         IReadOnlyList<string> frameworks, CompiledProject described) {
         /// <summary>
-        /// Where the symbol a name resolves to and the type and converted type of an expression lie, each with how the
-        /// project reaches it. A namespace lies in the assembly of the best reach among those that declare it.
+        /// Where the symbols lie that a name, expression or markup reference resolves to, such as the symbol of a name
+        /// and the type and converted type of an expression, each with how the project compiled in
+        /// <paramref name="compilation"/> reaches it. A namespace lies in the assembly of the best reach among those
+        /// that declare it.
         /// </summary>
-        public IEnumerable<(string Name, Reach Reach)> Origins(SemanticModel model, ExpressionSyntax node) {
-            ISymbol? symbol = Symbols.Named(model, node);
-            IEnumerable<(string Name, Reach Reach)> named = symbol is INamespaceSymbol space
-                ? [space.ConstituentNamespaces.Select(part => Origin(model.Compilation, part.ContainingAssembly))
+        public IEnumerable<(string Name, Reach Reach)> Origins(Compilation compilation,
+            IEnumerable<ISymbol?> resolved) => resolved.SelectMany(symbol => SymbolOrigins(compilation, symbol));
+
+        /// <summary>
+        /// Where one symbol lies, with how the project compiled in <paramref name="compilation"/> reaches it: a
+        /// namespace in the assembly of the best reach among those that declare it, anything else in each of the
+        /// assemblies of <see cref="Assemblies"/>.
+        /// </summary>
+        private IEnumerable<(string Name, Reach Reach)> SymbolOrigins(Compilation compilation, ISymbol? symbol) =>
+            symbol is INamespaceSymbol space
+                ? [space.ConstituentNamespaces.Select(part => Origin(compilation, part.ContainingAssembly))
                     .MinBy(origin => origin.Reach)]
-                : Assemblies(symbol).Select(assembly => Origin(model.Compilation, assembly));
-            return named.Concat(Symbols.Types(model, node).SelectMany(Assemblies)
-                .Select(assembly => Origin(model.Compilation, assembly)));
-        }
+                : Assemblies(symbol).Select(assembly => Origin(compilation, assembly));
 
         /// <summary>
         /// The place an assembly comes from, as a failure line names it, and how the project compiled in

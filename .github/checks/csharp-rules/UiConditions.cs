@@ -6,8 +6,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// The rough check of the rule layers for decisions in UI code. In a tracked file of a UI project, a condition fails
 /// when it reads a member of a type of presentation: the condition of an if statement, a conditional expression or a
 /// loop, the expression and case labels of a switch statement, the expression, patterns and when clauses of a switch
-/// expression, a pattern test, and the body of a lambda that returns a bool, so a condition inside a lambda counts as
-/// well. A read that lies in several of these counts once, for the innermost. A line of
+/// expression, a pattern test, the where clause of a query, the filter of a catch clause, and the body of a lambda,
+/// method, local function, operator or getter that returns a bool, so a condition moved into a helper counts as well.
+/// A read that lies in several of these counts once, for the innermost. A line of
 /// <see cref="ExceptionsFile"/> excuses a read whose reading is drawing and never a decision, or every read in one
 /// accepted member of one file. A line of that file fails when it has neither form, and when it excuses no read, so
 /// that a line goes once the code it excused has gone.
@@ -57,6 +58,11 @@ internal static class UiConditions {
     /// The kind of an is expression.
     /// </summary>
     private const string PatternTest = "pattern test";
+
+    /// <summary>
+    /// The kind of the body of a method, local function, operator or getter that returns a bool.
+    /// </summary>
+    private const string BoolMember = "member that returns a bool";
 
     /// <summary>
     /// Yields each line of the exceptions file that is no comment, and whether it has one of the two forms, and each
@@ -152,8 +158,27 @@ internal static class UiConditions {
             BinaryExpressionSyntax test when test.IsKind(SyntaxKind.IsExpression) => [(test, PatternTest)],
             LambdaExpressionSyntax lambda when ReturnsBool(model, lambda) =>
                 [(lambda.Body, "lambda that returns a bool")],
+            WhereClauseSyntax clause => [(clause.Condition, "where clause")],
+            CatchFilterClauseSyntax filter => [(filter.FilterExpression, "catch filter")],
+            BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or AccessorDeclarationSyntax
+                when model.GetDeclaredSymbol(node) is IMethodSymbol method && IsBool(method.ReturnType) =>
+                Bodies(node).Select(body => (body, BoolMember)),
+            ArrowExpressionClauseSyntax { Parent: BasePropertyDeclarationSyntax property } body
+                when model.GetDeclaredSymbol(property) is IPropertySymbol value && IsBool(value.Type) =>
+                [(body, BoolMember)],
             _ => [],
         };
+
+    /// <summary>
+    /// The block body and the expression body of a method, local function, operator or accessor, whichever it has.
+    /// </summary>
+    private static IEnumerable<SyntaxNode> Bodies(SyntaxNode declaration) =>
+        declaration.ChildNodes().Where(child => child is BlockSyntax or ArrowExpressionClauseSyntax);
+
+    /// <summary>
+    /// True when the type is bool.
+    /// </summary>
+    private static bool IsBool(ITypeSymbol type) => type.SpecialType == SpecialType.System_Boolean;
 
     /// <summary>
     /// The pattern of a switch expression's arm, and its when clause if it has one.
