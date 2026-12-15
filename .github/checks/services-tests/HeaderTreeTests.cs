@@ -53,6 +53,13 @@ public sealed class HeaderTreeTests {
     }
 
     /// <summary>
+    /// The language list lines up with the right edge of the language button.
+    /// </summary>
+    [Test]
+    public void TheLanguageListLinesUpWithTheRightEdge() =>
+        Assert.That(new TestHeader().Tree.LanguageButton.PopUp!.Alignment, Is.EqualTo(PopUpAlignment.Right));
+
+    /// <summary>
     /// Another language puts its flag on the language button, announced once by the flag, and moves the check mark.
     /// </summary>
     [Test]

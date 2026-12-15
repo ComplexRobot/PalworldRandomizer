@@ -170,6 +170,19 @@ public sealed class TreeRendererTests {
     }
 
     /// <summary>
+    /// A button's pop-up is made to line up with the edge of the button that its list names, and with the left edge
+    /// when the list names none.
+    /// </summary>
+    [Test]
+    public void APopUpLinesUpWithTheEdgeThatItsListNames() {
+        Assert.That(DrawnAlignment(new(static _ => { })), Is.EqualTo(PopUpAlignment.Left));
+        Assert.That(DrawnAlignment(new(static _ => { }) { Alignment = PopUpAlignment.Left }),
+            Is.EqualTo(PopUpAlignment.Left));
+        Assert.That(DrawnAlignment(new(static _ => { }) { Alignment = PopUpAlignment.Right }),
+            Is.EqualTo(PopUpAlignment.Right));
+    }
+
+    /// <summary>
     /// The tab strip is made with the renderer's drawing, which draws the elements at the strip's two ends.
     /// </summary>
     [Test]
@@ -183,6 +196,18 @@ public sealed class TreeRendererTests {
         Assert.That(drawn.Kind, Is.EqualTo("strip"));
         Assert.That(drawn.Children.Select(static child => child.Kind),
             Is.EqualTo((List<string>)["picture AppIcon", "container Toolbar"]));
+    }
+
+    /// <summary>
+    /// The edge of its button that the pop-up of a drawn button with <paramref name="list"/> was made to line up with.
+    /// </summary>
+    private static PopUpAlignment DrawnAlignment(PopUpListElement list) {
+        FakeDrawing drawing = new();
+        _ = new TreeRenderer<Drawn>(drawing).Draw(new ButtonElement(static () => { }) {
+            Content = new TextElement(),
+            PopUp = list,
+        });
+        return drawing.Made.Single(static drawn => drawn.Kind == "pop-up").Alignment;
     }
 
     /// <summary>
@@ -234,6 +259,11 @@ public sealed class TreeRendererTests {
         /// Whether it was made to be clicked on the press instead of on the release.
         /// </summary>
         public bool ActivatesOnPress { get; set; }
+
+        /// <summary>
+        /// The edge of its button that it was made to line up with.
+        /// </summary>
+        public PopUpAlignment Alignment { get; set; }
 
         /// <summary>
         /// What a click runs.
@@ -295,8 +325,9 @@ public sealed class TreeRendererTests {
         public Drawn MakeListRow(Drawn content) => Make("row", content);
 
         /// <inheritdoc/>
-        public Drawn MakePopUp(Drawn button, Drawn list, Action closed) {
+        public Drawn MakePopUp(Drawn button, Drawn list, PopUpAlignment alignment, Action closed) {
             Drawn popUp = Make("pop-up", list);
+            popUp.Alignment = alignment;
             popUp.Closed = closed;
             return popUp;
         }

@@ -70,11 +70,12 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
 
     /// <summary>
     /// A container of the layers <paramref name="button"/> and a pop-up at it that holds the drawn
-    /// <paramref name="list"/>. The pop-up is open while the list is shown, and the list stops being shown when the
-    /// pop-up closes.
+    /// <paramref name="list"/>, lined up with the edge of the button that the list names. The pop-up is open while the
+    /// list is shown, and the list stops being shown when the pop-up closes.
     /// </summary>
     private TDrawn WithPopUp(TDrawn button, PopUpListElement list) {
-        TDrawn popUp = Follow(list, drawing.MakePopUp(button, Draw(list), () => list.IsShown = false),
+        TDrawn popUp = Follow(list,
+            drawing.MakePopUp(button, Draw(list), list.Alignment, () => list.IsShown = false),
             drawn => drawing.SetOpen(drawn, list.IsShown));
         TDrawn layers = drawing.MakeContainer(ElementRole.Plain, ContainerDirection.Layers, false);
         drawing.SetChildren(layers, ContainerDirection.Layers, [(button, false), (popUp, false)]);

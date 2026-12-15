@@ -157,13 +157,15 @@ public sealed class WindowTree {
 
     /// <summary>
     /// A button with the symbol <paramref name="character"/> that runs the command which <paramref name="move"/> picks
-    /// from the shown page's history. A request for its context opens a list of the entries which
+    /// from the shown page's history. A request for its context opens, at its left edge, a list of the entries which
     /// <paramref name="entriesThatWay"/> picks from that history, where a pick makes the entry current.
     /// </summary>
     private ButtonElement HistoryButton(string character, Func<INavigationHistory, ICommand> move,
         Func<INavigationHistory, IReadOnlyList<HistoryEntry>> entriesThatWay) {
         IReadOnlyList<HistoryEntry> listed = [];
-        PopUpListElement list = new(index => shownPage.History.GoToCommand.Execute(listed[index]));
+        PopUpListElement list = new(index => shownPage.History.GoToCommand.Execute(listed[index])) {
+            Alignment = PopUpAlignment.Left,
+        };
 
         void OpenList() {
             listed = entriesThatWay(shownPage.History);

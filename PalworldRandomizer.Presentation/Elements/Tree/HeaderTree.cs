@@ -138,13 +138,15 @@ public sealed class HeaderTree {
 
     /// <summary>
     /// The language button of <paramref name="selector"/>: the flag of the current language, which follows it, and a
-    /// chevron. Activating it opens the list of the selector's rows, and a pick there chooses the row's language.
+    /// chevron. Activating it opens the list of the selector's rows at its right edge, and a pick there chooses the
+    /// row's language.
     /// </summary>
     private ButtonElement NewLanguageButton(ILanguageSelectorViewModel selector) {
         PictureElement flag = new() { Role = ElementRole.Flag, Name = FlagName(selector.CurrentChoice.CountryCode) };
         selector.PropertyChanged += (_, _) => flag.Name = FlagName(selector.CurrentChoice.CountryCode);
         PopUpListElement list = new(index => selector.ChooseCommand.Execute(selector.Rows[index].Choice)) {
             Items = [.. selector.Rows.Select(LanguageItem)],
+            Alignment = PopUpAlignment.Right,
         };
         return new(() => list.IsShown = true) {
             Content = Row(flag, new SymbolElement { Role = ElementRole.SmallSymbol, Character = symbols.ChevronDown }),

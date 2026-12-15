@@ -51,10 +51,11 @@ public interface IFrameworkDrawing<TDrawn> where TDrawn : class {
     TDrawn MakeListRow(TDrawn content);
 
     /// <summary>
-    /// Makes a pop-up that opens under <paramref name="button"/> and holds <paramref name="list"/>. Runs
-    /// <paramref name="closed"/> each time the pop-up closes, also when the framework closes it on its own.
+    /// Makes a pop-up that opens under <paramref name="button"/>, lined up with the edge of the button that
+    /// <paramref name="alignment"/> names, and holds <paramref name="list"/>. Runs <paramref name="closed"/> each time
+    /// the pop-up closes, also when the framework closes it on its own.
     /// </summary>
-    TDrawn MakePopUp(TDrawn button, TDrawn list, Action closed);
+    TDrawn MakePopUp(TDrawn button, TDrawn list, PopUpAlignment alignment, Action closed);
 
     /// <summary>
     /// Makes a text box in the look of <paramref name="role"/>.

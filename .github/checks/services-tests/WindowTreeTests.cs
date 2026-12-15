@@ -133,6 +133,14 @@ public sealed class WindowTreeTests {
     }
 
     /// <summary>
+    /// The list of each history button lines up with the left edge of its button.
+    /// </summary>
+    [Test]
+    public void EachHistoryListLinesUpWithTheLeftEdge() =>
+        Assert.That(HistoryButtons().Children.Cast<ButtonElement>().Select(static button => button.PopUp!.Alignment),
+            Is.EqualTo((List<PopUpAlignment>)[PopUpAlignment.Left, PopUpAlignment.Left]));
+
+    /// <summary>
     /// The window's content: the header, the title row, the page area and the status bar.
     /// </summary>
     private ContainerElement Content() => (ContainerElement)tree.Window.Content;
