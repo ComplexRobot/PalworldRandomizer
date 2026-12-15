@@ -8,7 +8,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using FluentIcons.Avalonia;
 using NUnit.Framework;
 using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
@@ -16,9 +15,9 @@ using PalworldRandomizer.Views;
 namespace ShellTests;
 
 /// <summary>
-/// Headless tests of the tab strip in the main view of a test shell.
+/// Headless tests of the drawn tab strip in the drawn window's tree of a test shell.
 /// </summary>
-public sealed class TabStripViewTests {
+public sealed class StripViewTests {
     /// <summary>
     /// The width of a test window that holds about four tabs in a row.
     /// </summary>
@@ -65,10 +64,10 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void EntriesAreDrawnInTheShellsOrder() {
-        ShownMainView shown = ShowWithTabs(NarrowWidth);
+        ShownWindow shown = ShowWithTabs(NarrowWidth);
         shown.Shell.CloseTabCommand.Execute((ITabViewModel)shown.Shell.Entries[2]);
         shown.Settle();
-        Assert.That(shown.Entries.Select(ShownMainView.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
+        Assert.That(shown.Entries.Select(ShownWindow.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
         Assert.That(shown.Entries[^1], Is.SameAs(shown.Plus));
     }
 
@@ -77,7 +76,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void PlusAddsATab() {
-        ShownMainView shown = Show(WideWidth);
+        ShownWindow shown = Show(WideWidth);
         shown.Click(shown.Plus);
         Assert.That(shown.Shell.Entries, Has.Count.EqualTo(2));
         Assert.That(shown.Shell.SelectedTab, Is.SameAs(shown.Shell.Entries[^1]));
@@ -89,11 +88,11 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void ClickSelectsATab() {
-        ShownMainView shown = ShowWithTabs(WideWidth);
+        ShownWindow shown = ShowWithTabs(WideWidth);
         var first = (ITabViewModel)shown.Shell.Entries[0];
         shown.Click(shown.EntryFor(first));
         Assert.That(shown.Shell.SelectedTab, Is.SameAs(first));
-        Assert.That(shown.Entries.Where(entry => entry.IsSelected).Select(ShownMainView.EntryOf),
+        Assert.That(shown.Entries.Where(entry => entry.IsSelected).Select(ShownWindow.EntryOf),
             Is.EqualTo((object[])[first]));
     }
 
@@ -103,17 +102,17 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void TabsWrapOntoMoreRows() {
-        ShownMainView shown = Show(NarrowWidth);
-        double oneRowPageHeight = shown.Named<ContentControl>("Page").Bounds.Height;
+        ShownWindow shown = Show(NarrowWidth);
+        double oneRowPageHeight = PageOf(shown).Bounds.Height;
         AddTabs(shown);
-        Rect strip = shown.BoundsOf(shown.Named<TabStripView>("TabStrip"));
+        Rect strip = shown.BoundsOf(shown.Strip);
         List<Rect> entries = [.. shown.Entries.Select(shown.BoundsOf)];
-        List<Visual> stripParts = [.. shown.Named<TabStripView>("TabStrip").GetVisualDescendants()];
+        List<Visual> stripParts = [.. shown.Strip.GetVisualDescendants()];
         Assert.That(entries.Select(entry => entry.Top).Distinct().Count(), Is.GreaterThan(1));
         Assert.That(entries, Has.All.Matches<Rect>(entry => entry.Width > 0 && strip.Contains(entry)));
         Assert.That(stripParts.OfType<ScrollBar>().Where(bar => bar.IsEffectivelyVisible), Is.Empty);
         Assert.That(stripParts.OfType<RepeatButton>().Where(arrow => arrow.IsEffectivelyVisible), Is.Empty);
-        Assert.That(shown.Named<ContentControl>("Page").Bounds.Height, Is.LessThan(oneRowPageHeight));
+        Assert.That(PageOf(shown).Bounds.Height, Is.LessThan(oneRowPageHeight));
         Rect last = entries[^2];
         Rect plus = entries[^1];
         Assert.That(plus.Top, Is.EqualTo(last.Top));
@@ -126,8 +125,8 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void NarrowWindowCutsNoTab() {
-        ShownMainView wide = ShowInMainWindowWithTabs(WideWidth);
-        ShownMainView narrow = ShowInMainWindowWithTabs(NoTabInTheFirstRowWidth);
+        ShownWindow wide = ShowInMainWindowWithTabs(WideWidth);
+        ShownWindow narrow = ShowInMainWindowWithTabs(NoTabInTheFirstRowWidth);
         List<double> wideWidths = [.. wide.Shell.Entries.Select(entry => wide.EntryFor(entry).Bounds.Width)];
         List<double> narrowWidths = [.. narrow.Shell.Entries.Select(entry => narrow.EntryFor(entry).Bounds.Width)];
         Assert.That(narrowWidths, Is.EqualTo(wideWidths).Within(0.5));
@@ -140,7 +139,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void LaterRowsUseTheWholeWidth() {
-        ShownMainView shown = ShowInMainWindowWithTabs(FewTabsInTheFirstRowWidth);
+        ShownWindow shown = ShowInMainWindowWithTabs(FewTabsInTheFirstRowWidth);
         Rect trailing = shown.BoundsOf(PresenterOf(shown, "TrailingPresenter"));
         List<Rect> laterRows = [.. shown.Entries.Select(shown.BoundsOf).Where(entry => entry.Top >= trailing.Bottom)];
         Assert.That(laterRows.Max(entry => entry.Right), Is.GreaterThan(trailing.Left));
@@ -153,7 +152,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void DragMovesATabAcrossRows() {
-        ShownMainView shown = ShowWithTabs(NarrowWidth);
+        ShownWindow shown = ShowWithTabs(NarrowWidth);
         var dragged = (ITabViewModel)shown.Shell.Entries[^1];
         Rect first = shown.BoundsOf(shown.EntryFor(shown.Shell.Entries[0]));
         Assert.That(shown.BoundsOf(shown.EntryFor(dragged)).Top, Is.GreaterThan(first.Bottom - 1));
@@ -170,7 +169,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void LostCaptureEndsTheDrag() {
-        ShownMainView shown = ShowWithTabs(WideWidth);
+        ShownWindow shown = ShowWithTabs(WideWidth);
         List<object> order = [.. shown.Shell.Entries];
         IPointer? mouse = null;
         shown.Window.AddHandler(InputElement.PointerPressedEvent, (_, pressed) => mouse = pressed.Pointer,
@@ -189,7 +188,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void MoveWithTheLeftButtonUpMovesNoTab() {
-        ShownMainView shown = ShowWithTabs(WideWidth);
+        ShownWindow shown = ShowWithTabs(WideWidth);
         List<object> order = [.. shown.Shell.Entries];
         Rect target = shown.BoundsOf(shown.EntryFor(order[3]));
         shown.Window.MouseDown(shown.BoundsOf(shown.EntryFor(order[1])).Center, MouseButton.Left);
@@ -206,7 +205,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void ClosingTheDraggedTabEndsTheDrag() {
-        ShownMainView shown = ShowWithTabs(WideWidth);
+        ShownWindow shown = ShowWithTabs(WideWidth);
         var dragged = (ITabViewModel)shown.Shell.Entries[1];
         List<Exception> errors = [];
         void RecordError(object _, DispatcherUnhandledExceptionEventArgs error) => errors.Add(error.Exception);
@@ -236,7 +235,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void PlusAndUndoItemsDoNotDrag() {
-        ShownMainView shown = ShowWithTabs(WideWidth);
+        ShownWindow shown = ShowWithTabs(WideWidth);
         shown.Shell.CloseTabCommand.Execute((ITabViewModel)shown.Shell.Entries[1]);
         shown.Settle();
         List<object> restored = [.. shown.Shell.Entries
@@ -255,7 +254,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void MiddleClickClosesATab() {
-        ShownMainView shown = ShowWithTabs(WideWidth);
+        ShownWindow shown = ShowWithTabs(WideWidth);
         var closed = (ITabViewModel)shown.Shell.Entries[1];
         shown.Click(shown.EntryFor(closed), MouseButton.Middle);
         Assert.That(shown.Shell.Entries[1], Is.InstanceOf<IClosedTabViewModel>());
@@ -268,7 +267,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void UndoItemRestoresItsTabUntilItsTimeIsUp() {
-        ShownMainView shown = ShowWithTabs(WideWidth);
+        ShownWindow shown = ShowWithTabs(WideWidth);
         var closed = (ITabViewModel)shown.Shell.Entries[1];
         shown.Click(CloseButtonOf(shown.EntryFor(closed)));
         StripEntryView undoItem = shown.EntryFor(shown.Shell.Entries[1]);
@@ -280,7 +279,7 @@ public sealed class TabStripViewTests {
         shown.Test.Clock.Advance(UndoItemLifetime);
         shown.Settle();
         Assert.That(shown.Shell.Entries.OfType<IClosedTabViewModel>(), Is.Empty);
-        Assert.That(shown.Entries.Select(ShownMainView.EntryOf).OfType<IClosedTabViewModel>(), Is.Empty);
+        Assert.That(shown.Entries.Select(ShownWindow.EntryOf).OfType<IClosedTabViewModel>(), Is.Empty);
     }
 
     /// <summary>
@@ -288,12 +287,12 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void EachTabDrawsASymbol() {
-        ShownMainView shown = ShowWithTabs(WideWidth);
+        ShownWindow shown = ShowWithTabs(WideWidth);
         shown.Shell.OpenSettingsCommand.Execute(null);
         shown.Settle();
         shown.Shell.Entries.Cast<ITabViewModel>().ToList().ForEach(tab => {
-            SymbolIcon symbol = shown.EntryFor(tab).GetVisualDescendants().OfType<SymbolIcon>()
-                .First(icon => icon.Symbol == tab.Symbol);
+            TextBlock symbol = shown.EntryFor(tab).GetVisualDescendants().OfType<TextBlock>()
+                .First(text => text.Text == shown.Symbols.TabCharacter(tab));
             Assert.That(symbol.Bounds.Width, Is.GreaterThan(0));
         });
     }
@@ -303,10 +302,11 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void TwoGearClicksLeaveOneSettingsTab() {
-        ShownMainView shown = Show(WideWidth);
-        shown.Click(shown.Named<Button>("Gear"));
+        ShownWindow shown = Show(WideWidth);
+        Button gear = shown.ButtonOf(shown.Header.SettingsButton);
+        shown.Click(gear);
         shown.Click(shown.Plus);
-        shown.Click(shown.Named<Button>("Gear"));
+        shown.Click(gear);
         List<ITabViewModel> settingsTabs = [.. shown.Shell.Entries.Cast<ITabViewModel>()
             .Where(tab => tab.Page.AppPage == AppPage.Settings)];
         Assert.That(settingsTabs, Has.Count.EqualTo(1));
@@ -319,7 +319,7 @@ public sealed class TabStripViewTests {
     /// </summary>
     [AvaloniaTest]
     public void DoubleClickOnEmptyStripSpaceTogglesTheWindow() {
-        var shown = ShownMainView.InMainWindow(DesktopShell(), WideWidth, WindowHeight);
+        var shown = ShownWindow.InMainWindow(DesktopShell(), WideWidth, WindowHeight);
         Rect plus = shown.BoundsOf(shown.Plus);
         Point emptySpace = new(plus.Right + plus.Width * 2, plus.Center.Y);
         shown.DoubleClickAt(shown.BoundsOf(shown.Entries[0]).Center);
@@ -337,23 +337,28 @@ public sealed class TabStripViewTests {
         entry.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible);
 
     /// <summary>
-    /// The content presenter named <paramref name="name"/> in the tab strip of <paramref name="shown"/>.
+    /// The drawn page slot of <paramref name="shown"/>.
     /// </summary>
-    private static ContentPresenter PresenterOf(ShownMainView shown, string name) =>
-        shown.Named<TabStripView>("TabStrip").FindControl<ContentPresenter>(name)!;
+    private static Control PageOf(ShownWindow shown) => shown.Drawn<Control>(shown.PageSlot);
+
+    /// <summary>
+    /// The content presenter named <paramref name="name"/> in the drawn tab strip of <paramref name="shown"/>.
+    /// </summary>
+    private static ContentPresenter PresenterOf(ShownWindow shown, string name) =>
+        shown.Strip.FindControl<ContentPresenter>(name)!;
 
     /// <summary>
     /// Asserts that every entry of the strip of <paramref name="shown"/> lies whole inside the strip and keeps clear of
     /// the content before the first tab and of the content at the right end of the first row, and that the entries
     /// are drawn in the shell's order with the plus last.
     /// </summary>
-    private static void AssertEntriesKeepClearOfTheFirstRowsEnds(ShownMainView shown) {
-        Rect strip = shown.BoundsOf(shown.Named<TabStripView>("TabStrip"));
+    private static void AssertEntriesKeepClearOfTheFirstRowsEnds(ShownWindow shown) {
+        Rect strip = shown.BoundsOf(shown.Strip);
         Rect leading = shown.BoundsOf(PresenterOf(shown, "LeadingPresenter"));
         Rect trailing = shown.BoundsOf(PresenterOf(shown, "TrailingPresenter"));
         Assert.That(shown.Entries.Select(shown.BoundsOf), Has.All.Matches<Rect>(entry =>
             strip.Contains(entry) && !entry.Intersects(leading) && !entry.Intersects(trailing)));
-        Assert.That(shown.Entries.Select(ShownMainView.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
+        Assert.That(shown.Entries.Select(ShownWindow.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
         Assert.That(shown.Entries[^1], Is.SameAs(shown.Plus));
     }
 
@@ -361,7 +366,7 @@ public sealed class TabStripViewTests {
     /// Presses the left mouse button over the middle of the strip entry of <paramref name="entry"/> and moves the
     /// pointer within that entry, with the button held, far enough to start a drag.
     /// </summary>
-    private static void StartDrag(ShownMainView shown, object entry) {
+    private static void StartDrag(ShownWindow shown, object entry) {
         Point start = shown.BoundsOf(shown.EntryFor(entry)).Center;
         shown.Window.MouseDown(start, MouseButton.Left);
         shown.Window.MouseMove(start + new Vector(PastTheDragThreshold, 0), RawInputModifiers.LeftMouseButton);
@@ -375,26 +380,26 @@ public sealed class TabStripViewTests {
         TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop);
 
     /// <summary>
-    /// Shows a main view of a new English desktop shell alone in a test window of <paramref name="width"/>.
+    /// Shows the drawn tree of a new English desktop shell alone in a test window of <paramref name="width"/>.
     /// </summary>
-    private static ShownMainView Show(double width) => ShownMainView.Alone(DesktopShell(), width, WindowHeight);
+    private static ShownWindow Show(double width) => ShownWindow.Alone(DesktopShell(), width, WindowHeight);
 
     /// <summary>
-    /// Shows a main view of a new English desktop shell in a <see cref="MainWindow"/> of <paramref name="width"/>, with
-    /// <see cref="AddedTabs"/> tabs added.
+    /// Shows the drawn tree of a new English desktop shell in a <see cref="MainWindow"/> of <paramref name="width"/>,
+    /// with <see cref="AddedTabs"/> tabs added.
     /// </summary>
-    private static ShownMainView ShowInMainWindowWithTabs(double width) {
-        var shown = ShownMainView.InMainWindow(DesktopShell(), width, WindowHeight);
+    private static ShownWindow ShowInMainWindowWithTabs(double width) {
+        var shown = ShownWindow.InMainWindow(DesktopShell(), width, WindowHeight);
         AddTabs(shown);
         return shown;
     }
 
     /// <summary>
-    /// Shows a main view as <see cref="Show"/> does, with tabs added until it holds more than one row at
+    /// Shows the drawn tree as <see cref="Show"/> does, with tabs added until it holds more than one row at
     /// <see cref="NarrowWidth"/>.
     /// </summary>
-    private static ShownMainView ShowWithTabs(double width) {
-        ShownMainView shown = Show(width);
+    private static ShownWindow ShowWithTabs(double width) {
+        ShownWindow shown = Show(width);
         AddTabs(shown);
         return shown;
     }
@@ -402,7 +407,7 @@ public sealed class TabStripViewTests {
     /// <summary>
     /// Adds <see cref="AddedTabs"/> tabs to the shell of <paramref name="shown"/>.
     /// </summary>
-    private static void AddTabs(ShownMainView shown) {
+    private static void AddTabs(ShownWindow shown) {
         Enumerable.Range(0, AddedTabs).ToList().ForEach(_ => shown.Shell.NewTabCommand.Execute(null));
         shown.Settle();
     }

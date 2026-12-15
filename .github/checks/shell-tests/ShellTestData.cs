@@ -1,12 +1,13 @@
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Settings;
+using PalworldRandomizer.Views;
 
 namespace ShellTests;
 
 /// <summary>
-/// Data for the tests of the shell: a version, the app's own texts, and the app's own texts with a made-up German
-/// beside them.
+/// Data for the tests of the shell: a version, the app's own texts, the app's own texts with a made-up German beside
+/// them, and the address of each flag picture.
 /// </summary>
 public static class ShellTestData {
     /// <summary>
@@ -35,4 +36,11 @@ public static class ShellTestData {
     /// </summary>
     public static ILocalizedTexts WithGerman(SetupSettings settings) =>
         new LocalizedTexts(new Texts(settings, LocaleFiles.Read().Append(new(German, GermanTexts)).ToDictionary()));
+
+    /// <summary>
+    /// The address of the flag picture of <paramref name="countryCode"/> among the resources of the assembly that
+    /// holds the <see cref="ElementRenderer"/>, where the renderer reads the pictures of the tree.
+    /// </summary>
+    public static Uri FlagAddress(string countryCode) =>
+        new($"avares://{typeof(ElementRenderer).Assembly.GetName().Name}/Resources/Flags/{countryCode}.png");
 }

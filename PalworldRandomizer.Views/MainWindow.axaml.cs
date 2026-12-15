@@ -1,14 +1,19 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Views;
 
 /// <summary>
-/// The main <see cref="Window"/> of the <see cref="App"/> on desktop. Its content reaches up into the title bar, it
-/// gives the <see cref="MainView"/> it holds a move handle and the room to keep free for the window buttons, and it
-/// tells the tab strip whether it is maximized and maximizes or makes itself normal when the strip sets it.
+/// The main <see cref="Window"/> of the <see cref="App"/> on desktop. Its content reaches up into the title bar. It
+/// shows the drawn content of the window's tree with a move handle beside the window buttons, keeps the room for both
+/// free on the drawn <see cref="StripView"/>, keeps the title of the tree's window, and tells the strip whether it is
+/// maximized and maximizes or makes itself normal when the strip sets it.
 /// </summary>
 public partial class MainWindow : Window, IMaximizableWindow {
     /// <summary>
@@ -34,20 +39,35 @@ public partial class MainWindow : Window, IMaximizableWindow {
     }
 
     /// <summary>
-    /// Gives a <see cref="MainView"/> that becomes the content a move handle and the room for the window buttons, and
-    /// moves the content in by the frame that Avalonia draws whenever the decoration margin changes.
+    /// Shows <paramref name="content"/>, drawn for the content of <paramref name="window"/>, with a move handle at the
+    /// right end of the strip's first row, inside the window buttons. Keeps the room for the window buttons and the
+    /// handle free on the drawn strip, and keeps the title of <paramref name="window"/> as this window's title.
+    /// </summary>
+    public void ShowContent(WindowElement window, Control content) {
+        Thickness buttonsRoom = OperatingSystem.IsMacOS()
+            ? new(MacOSButtonsWidth, 0, 0, 0)
+            : new(0, 0, DrawnButtonsWidth, 0);
+        WindowMoveHandle handle = new() {
+            Height = ExtendClientAreaTitleBarHeightHint,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new(0, 0, buttonsRoom.Right, 0),
+        };
+        handle.PointerPressed += OnHandlePressed;
+        content.GetLogicalDescendants().OfType<StripView>().Single().WindowButtonsRoom =
+            new(buttonsRoom.Left, 0, buttonsRoom.Right + handle.Width, 0);
+        Content = new Panel { Children = { content, handle } };
+        Title = window.Title;
+        window.Changed += (_, _) => Dispatcher.UIThread.Invoke(() => Title = window.Title);
+    }
+
+    /// <summary>
+    /// Moves the content in by the frame that Avalonia draws whenever the decoration margin changes.
     /// </summary>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
 
-        if (change.Property == ContentProperty && change.NewValue is MainView view) {
-            WindowMoveHandle handle = new() { Height = ExtendClientAreaTitleBarHeightHint };
-            handle.PointerPressed += OnHandlePressed;
-            view.WindowControls = handle;
-            view.WindowButtonsRoom = OperatingSystem.IsMacOS()
-                ? new(MacOSButtonsWidth, 0, 0, 0)
-                : new(0, 0, DrawnButtonsWidth, 0);
-        } else if (change.Property == WindowDecorationMarginProperty) {
+        if (change.Property == WindowDecorationMarginProperty) {
             Padding = FrameMargin();
         }
     }

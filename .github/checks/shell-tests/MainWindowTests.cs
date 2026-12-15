@@ -10,14 +10,14 @@ using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using NUnit.Framework;
-using PalworldRandomizer.Presentation.Localization;
+using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
 
 namespace ShellTests;
 
 /// <summary>
-/// Tests of the frame of the <see cref="MainWindow"/> and of what it gives the <see cref="MainView"/> it holds, which a
-/// main view alone, as the browser shows it, does not have. They check what is there, not where it sits.
+/// Tests of the frame of the <see cref="MainWindow"/> and of what it gives the drawn window content it holds, which
+/// the content alone, as the browser shows it, does not have. They check what is there, not where it sits.
 /// </summary>
 public sealed class MainWindowTests {
     /// <summary>
@@ -37,29 +37,33 @@ public sealed class MainWindowTests {
     private const string ApplyTemplateMethod = "ApplyTemplate";
 
     /// <summary>
+    /// A title that the tests give the tree's window.
+    /// </summary>
+    private const string OtherTitle = "Other title";
+
+    /// <summary>
     /// The window extends its content into the title bar with a title bar height, limits the drawn buttons to
-    /// minimize, maximize and close, and keeps the title <c>WindowTitle</c>.
+    /// minimize, maximize and close, and keeps the title of the tree's window, <c>WindowTitle</c> at first.
     /// </summary>
     [AvaloniaTest]
     public void WindowExtendsItsContentIntoTheTitleBar() {
-        MainWindow window = ShowMainWindow(new());
-        var texts = (ILocalizedTexts)Application.Current!.Resources[TextExtension.TextsResource]!;
+        ShownWindow shown = ShowMainWindow();
+        Window window = shown.Window;
         Assert.That(window.ExtendClientAreaToDecorationsHint, Is.True);
         Assert.That(window.ExtendClientAreaTitleBarHeightHint, Is.GreaterThan(0));
         Assert.That(WindowDrawnDecorations.GetTitleBarDecorations(window), Is.EqualTo(
             TitleBarDecorations.MinimizeButton | TitleBarDecorations.MaximizeButton | TitleBarDecorations.CloseButton));
-        Assert.That(window.Title, Is.EqualTo(texts["WindowTitle"]));
+        Assert.That(window.Title, Is.EqualTo(shown.Test.Texts["WindowTitle"]));
+        shown.Tree.Window.Title = OtherTitle;
+        Assert.That(window.Title, Is.EqualTo(OtherTitle));
     }
 
     /// <summary>
-    /// The window puts the move handle into the main view's window controls, and the handle has no tooltip.
+    /// The window puts one move handle over its content, and the handle has no tooltip.
     /// </summary>
     [AvaloniaTest]
-    public void HandleSitsInTheMainView() {
-        MainView view = new();
-        ShowMainWindow(view);
-        WindowMoveHandle handle = view.GetVisualDescendants().OfType<WindowMoveHandle>().Single();
-        Assert.That(view.WindowControls, Is.SameAs(handle));
+    public void HandleSitsInTheWindow() {
+        WindowMoveHandle handle = HandleOf(ShowMainWindow());
         Assert.That(ToolTip.GetTip(handle), Is.Null);
     }
 
@@ -69,11 +73,10 @@ public sealed class MainWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void PressOnTheHandleStartsTheMove() {
-        MainView view = new();
-        MainWindow window = ShowMainWindow(view);
-        WindowMoveHandle handle = view.GetVisualDescendants().OfType<WindowMoveHandle>().Single();
-        Point center = handle.TranslatePoint(new(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)
-            ?? throw new AssertionException("The handle is not in the window.");
+        ShownWindow shown = ShowMainWindow();
+        Window window = shown.Window;
+        WindowMoveHandle handle = HandleOf(shown);
+        Point center = shown.BoundsOf(handle).Center;
         List<PointerPressedEventArgs> presses = [];
         window.AddHandler(InputElement.PointerPressedEvent, (_, pressed) => presses.Add(pressed),
             RoutingStrategies.Bubble, true);
@@ -85,16 +88,16 @@ public sealed class MainWindowTests {
     }
 
     /// <summary>
-    /// The window keeps room free for the window buttons in the main view, at the left on macOS and at the right
-    /// elsewhere.
+    /// The window keeps room free on the drawn strip for the window buttons, at the left on macOS and at the right
+    /// elsewhere, and for the move handle at the right.
     /// </summary>
     [AvaloniaTest]
     public void RoomForTheWindowButtonsIsSet() {
-        MainView view = new();
-        ShowMainWindow(view);
-        Thickness room = view.WindowButtonsRoom;
-        Assert.That(OperatingSystem.IsMacOS() ? room.Left : room.Right, Is.GreaterThan(0));
-        Assert.That(OperatingSystem.IsMacOS() ? room.Right : room.Left, Is.Zero);
+        ShownWindow shown = ShowMainWindow();
+        double handleWidth = HandleOf(shown).Bounds.Width;
+        Thickness room = shown.Strip.WindowButtonsRoom;
+        Assert.That(OperatingSystem.IsMacOS() ? room.Left : room.Right - handleWidth, Is.GreaterThan(0));
+        Assert.That(OperatingSystem.IsMacOS() ? room.Right - handleWidth : room.Left, Is.Zero);
     }
 
     /// <summary>
@@ -104,7 +107,7 @@ public sealed class MainWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void DrawnWindowButtonsTakeNoFocus() {
-        MainWindow window = ShowMainWindow(new());
+        Window window = ShowMainWindow().Window;
         DecorationsHost host = new(window.WindowDecorationsTheme);
         TestWindows.Show(host, WindowWidth, WindowHeight);
         typeof(WindowDrawnDecorations)
@@ -116,28 +119,32 @@ public sealed class MainWindowTests {
     }
 
     /// <summary>
-    /// A main view shown without the main window, as in the browser, has no window controls, no move handle and no
-    /// room for window buttons.
+    /// The drawn content shown without the main window, as in the browser, has no move handle and no room for window
+    /// buttons on its strip.
     /// </summary>
     [AvaloniaTest]
-    public void MainViewAloneHasNeitherHandleNorRoom() {
-        MainView view = new();
-        TestWindows.Show(view, WindowWidth, WindowHeight);
-        Assert.That(view.WindowControls, Is.Null);
-        Assert.That(view.GetVisualDescendants().OfType<WindowMoveHandle>(), Is.Empty);
-        Assert.That(view.WindowButtonsRoom, Is.EqualTo(default(Thickness)));
+    public void ContentAloneHasNeitherHandleNorRoom() {
+        var shown = ShownWindow.Alone(EnglishShell(), WindowWidth, WindowHeight);
+        Assert.That(shown.Window.GetVisualDescendants().OfType<WindowMoveHandle>(), Is.Empty);
+        Assert.That(shown.Strip.WindowButtonsRoom, Is.EqualTo(default(Thickness)));
     }
 
     /// <summary>
-    /// Shows a new <see cref="MainWindow"/> of the test size that holds <paramref name="view"/>.
+    /// The one move handle in the window of <paramref name="shown"/>.
     /// </summary>
-    /// <param name="view">The main view the window holds.</param>
-    /// <returns>The window, shown.</returns>
-    private static MainWindow ShowMainWindow(MainView view) {
-        MainWindow window = new() { Content = view, Width = WindowWidth, Height = WindowHeight };
-        window.Show();
-        return window;
-    }
+    private static WindowMoveHandle HandleOf(ShownWindow shown) =>
+        shown.Window.GetVisualDescendants().OfType<WindowMoveHandle>().Single();
+
+    /// <summary>
+    /// Shows the drawn tree of a new English desktop shell in a <see cref="MainWindow"/> of the test size.
+    /// </summary>
+    private static ShownWindow ShowMainWindow() => ShownWindow.InMainWindow(EnglishShell(), WindowWidth, WindowHeight);
+
+    /// <summary>
+    /// A new English desktop shell.
+    /// </summary>
+    private static TestShell EnglishShell() =>
+        TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop);
 
     /// <summary>
     /// A control that holds a <see cref="WindowDrawnDecorations"/> as its logical child, as the window's host does, so

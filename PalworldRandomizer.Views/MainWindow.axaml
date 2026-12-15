@@ -1,7 +1,6 @@
 <!--
-    The desktop window, which holds the main view. Its content reaches up into the title bar, and Avalonia draws only
-    the minimize, maximize and close buttons there, which take no keyboard focus. The title stays the text
-    WindowTitle.
+    The desktop window, which holds the drawn content of the window's tree. Its content reaches up into the title bar,
+    and Avalonia draws only the minimize, maximize and close buttons there, which take no keyboard focus.
 -->
 <Window
     xmlns="https://github.com/avaloniaui"
@@ -9,9 +8,8 @@
     xmlns:views="using:PalworldRandomizer.Views"
     x:Class="PalworldRandomizer.Views.MainWindow"
     Icon="/Resources/icon.ico"
-    Title="{views:Text WindowTitle}"
     ExtendClientAreaToDecorationsHint="True"
-    ExtendClientAreaTitleBarHeightHint="{x:Static views:TabStripView.RowHeight}"
+    ExtendClientAreaTitleBarHeightHint="{x:Static views:StripView.RowHeight}"
     WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton">
     <Window.WindowDecorationsTheme>
         <!-- The Fluent theme of the frame that Avalonia draws, with buttons that take no keyboard focus. -->

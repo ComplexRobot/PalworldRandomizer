@@ -1,9 +1,0 @@
-<!-- A page that shows only its title, which stands in for a page of the app until that page's own issue. -->
-<UserControl
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:viewModels="using:PalworldRandomizer.Presentation.ViewModels"
-    x:Class="PalworldRandomizer.Views.TitlePageView"
-    x:DataType="viewModels:ITitlePageViewModel">
-    <TextBlock Name="PageTitle" Margin="32" FontSize="28" Text="{Binding Title}" TextWrapping="Wrap" />
-</UserControl>

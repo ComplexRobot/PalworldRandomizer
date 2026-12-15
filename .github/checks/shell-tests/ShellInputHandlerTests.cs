@@ -129,7 +129,7 @@ public sealed class ShellInputHandlerTests {
     }
 
     /// <summary>
-    /// With the New Tab page's search box focused, Ctrl and a digit type nothing into it, though the key raises the
+    /// With a search box focused, Ctrl and a digit type nothing into it, though the key raises the
     /// text input of its digit as a platform does, and Ctrl+Tab leaves the focus in the box.
     /// </summary>
     [AvaloniaTest]
@@ -146,7 +146,7 @@ public sealed class ShellInputHandlerTests {
     }
 
     /// <summary>
-    /// With the New Tab page's search box focused and nothing to go back or forward to, Alt+Left and Alt+Right reach
+    /// With a search box focused and nothing to go back or forward to, Alt+Left and Alt+Right reach
     /// the box unhandled.
     /// </summary>
     [AvaloniaTest]
@@ -211,14 +211,12 @@ public sealed class ShellInputHandlerTests {
         public void Press(Key key, RawInputModifiers modifiers) => TestInput.Press(Window, key, modifiers);
 
         /// <summary>
-        /// Puts a New Tab page view of the selected tab's page into the control, focuses its search box and returns
-        /// the box.
+        /// Puts a text box into the control, focuses it and returns it.
         /// </summary>
         public TextBox FocusSearchBox() {
-            NewTabPageView page = new() { DataContext = Shell.SelectedTab.Page };
-            Host.Child = page;
+            TextBox searchBox = new();
+            Host.Child = searchBox;
             TestInput.Settle(Window);
-            TextBox searchBox = page.FindControl<TextBox>("SearchBox")!;
             searchBox.Focus();
             Assert.That(searchBox.IsFocused, Is.True);
             return searchBox;

@@ -1,6 +1,6 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Controls.Platform;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using PalworldRandomizer.Presentation.Startup;
@@ -33,25 +33,29 @@ public partial class App : Application {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     /// <summary>
-    /// Starts the app below the UI and hands each exception that the dispatcher catches to its error report, then
-    /// opens the <see cref="MainWindow"/> on desktop or shows the <see cref="MainView"/> in the browser.
+    /// Starts the app below the UI and hands each exception that the dispatcher catches to its error report. Then
+    /// draws the content of the started app's window with an <see cref="ElementRenderer"/> that also holds the
+    /// drawings of <see cref="InputRenderers"/>, hands the keys and mouse buttons pressed in it to the shell input, and
+    /// shows it in the <see cref="MainWindow"/> on desktop or alone in the browser.
     /// </summary>
     public override void OnFrameworkInitializationCompleted() {
         StartedApp started = AppStart.Start(SettingsStorage, ErrorLog);
-        Resources[TextExtension.TextsResource] = TextExtension.BindingSource(started.Texts);
-        DefaultMenuInteractionHandler.MenuShowDelay = TimeSpan.Zero;
         Dispatcher.UIThread.UnhandledException += (_, error) => {
             started.ErrorReport.Report(error.Exception);
             ForgetDispatcherMark(error.Exception);
             error.Handled = true;
         };
-        MainView view = new() { DataContext = started.Shell };
-        view.Show(started.Toasts);
+        ElementRenderer renderer = new();
+        InputRenderers.Register(renderer.Drawings);
+        Control content = renderer.Render(started.Window.Content);
+        _ = new ShellInputHandler(content, started.ShellInput);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
-            desktop.MainWindow = new MainWindow { Content = view };
+            MainWindow window = new();
+            window.ShowContent(started.Window, content);
+            desktop.MainWindow = window;
         } else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView) {
-            singleView.MainView = view;
+            singleView.MainView = content;
         }
 
         base.OnFrameworkInitializationCompleted();

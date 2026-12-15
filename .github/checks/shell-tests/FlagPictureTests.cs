@@ -11,14 +11,14 @@ namespace ShellTests;
 public sealed class FlagPictureTests {
     /// <summary>
     /// Avalonia's asset loader finds the flag picture of every language among the resources of the assembly that holds
-    /// the flag converter.
+    /// the element renderer.
     /// </summary>
     [Test]
     public void EveryLanguageHasAFlagPicture() {
         StandardAssetLoader.RegisterResUriParsers();
-        StandardAssetLoader loader = new(typeof(FlagConverter).Assembly);
+        StandardAssetLoader loader = new(typeof(ElementRenderer).Assembly);
         Assert.That(new LanguageList().Read()
-            .Where(choice => !loader.Exists(FlagConverter.Address(choice.CountryCode)))
+            .Where(choice => !loader.Exists(ShellTestData.FlagAddress(choice.CountryCode)))
             .Select(choice => choice.CountryCode), Is.Empty);
     }
 }

@@ -1,28 +1,20 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
-using FluentIcons.Avalonia;
-using FluentIcons.Common;
 using NUnit.Framework;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.ViewModels;
-using PalworldRandomizer.Settings;
-using PalworldRandomizer.Views;
 
 namespace ShellTests;
 
 /// <summary>
-/// Headless tests of the language selector's view alone, in a test window of the real app.
+/// Headless tests of the drawn language button and its list in the drawn window's tree of a test shell.
 /// </summary>
-public sealed class LanguageSelectorViewTests {
+public sealed class LanguageButtonTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
@@ -44,7 +36,7 @@ public sealed class LanguageSelectorViewTests {
     private const string German = "de";
 
     /// <summary>
-    /// The button shows the flag of the current language and a chevron, and nothing opens before a click.
+    /// The button shows the flag of the current language and a chevron, and its list is closed before a click.
     /// </summary>
     [AvaloniaTest]
     public void ButtonDrawsAFlagAndAChevron() {
@@ -52,9 +44,10 @@ public sealed class LanguageSelectorViewTests {
         Image flag = selector.ButtonFlag();
         Assert.That(flag.Bounds.Width, Is.GreaterThan(0));
         Assert.That(Pixels(flag), Is.EqualTo(FlagPixels(selector.ViewModel.CurrentChoice.CountryCode)));
-        SymbolIcon chevron = selector.View.GetVisualDescendants().OfType<SymbolIcon>().Single();
-        Assert.That(chevron.Symbol, Is.EqualTo(Symbol.ChevronDown));
+        TextBlock chevron = selector.Button.GetVisualDescendants().OfType<TextBlock>().Single();
+        Assert.That(chevron.Text, Is.EqualTo(selector.Shown.Symbols.ChevronDown));
         Assert.That(chevron.Bounds.Width, Is.GreaterThan(0));
+        Assert.That(selector.ListIsOpen(), Is.False);
     }
 
     /// <summary>
@@ -65,29 +58,28 @@ public sealed class LanguageSelectorViewTests {
         var selector = Selector.Show(RoomyHeight);
         selector.OpenList();
         List<Button> rows = selector.Rows();
-        Assert.That(rows.Select(row => row.DataContext),
-            Is.EqualTo(selector.ViewModel.Rows.Select(languageRow => languageRow.Choice)));
-        rows.ForEach(row => {
-            var choice = (LanguageChoice)row.DataContext!;
-            Assert.That(Pixels(row.GetVisualDescendants().OfType<Image>().Single()),
-                Is.EqualTo(FlagPixels(choice.CountryCode)));
-            Assert.That(row.GetVisualDescendants().OfType<TextBlock>().Single().Text, Is.EqualTo(choice.Name));
+        Assert.That(rows, Has.Count.EqualTo(selector.ViewModel.Rows.Count));
+        rows.Zip(selector.ViewModel.Rows).ToList().ForEach(pair => {
+            Assert.That(Pixels(pair.First.GetVisualDescendants().OfType<Image>().Single()),
+                Is.EqualTo(FlagPixels(pair.Second.CountryCode)));
+            Assert.That(pair.First.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                Does.Contain(pair.Second.Name));
         });
     }
 
     /// <summary>
-    /// One row has a check mark, the current one, and the mark moves to the row that a click chooses.
+    /// One row has a check mark, the current one, and the mark moves to the row that a click chooses, which closes
+    /// the list.
     /// </summary>
     [AvaloniaTest]
     public void CheckMarkMovesWithAChoice() {
         var selector = Selector.Show(RoomyHeight);
         selector.OpenList();
-        Assert.That(selector.CheckedChoices(), Is.EqualTo((object[])[selector.ViewModel.CurrentChoice]));
+        Assert.That(selector.CheckedCodes(), Is.EqualTo((string[])[selector.ViewModel.CurrentChoice.Code]));
         selector.Choose(German);
         Assert.That(selector.ListIsOpen(), Is.False);
         selector.OpenList();
-        Assert.That(selector.CheckedChoices().Cast<LanguageChoice>().Select(choice => choice.Code),
-            Is.EqualTo((string[])[German]));
+        Assert.That(selector.CheckedCodes(), Is.EqualTo((string[])[German]));
     }
 
     /// <summary>
@@ -132,7 +124,7 @@ public sealed class LanguageSelectorViewTests {
     /// The PNG encoding of the flag picture of <paramref name="countryCode"/>, read as the app reads it.
     /// </summary>
     private static byte[] FlagPixels(string countryCode) {
-        using Bitmap flag = new(AssetLoader.Open(FlagConverter.Address(countryCode)));
+        using Bitmap flag = new(AssetLoader.Open(ShellTestData.FlagAddress(countryCode)));
         return Encoded(flag);
     }
 
@@ -146,43 +138,35 @@ public sealed class LanguageSelectorViewTests {
     }
 
     /// <summary>
-    /// A language selector view shown in a test window, with its view model.
+    /// The drawn language button of a new English shell, shown in a test window, with the shell's language selector.
     /// </summary>
-    private sealed class Selector {
+    /// <param name="height">The height of the test window.</param>
+    private sealed class Selector(double height) {
         /// <summary>
-        /// Shows a new view for a new view model on English in a test window of <paramref name="height"/>.
+        /// The drawn tree of a new English shell, shown in a test window of the height the selector was made with.
         /// </summary>
-        private Selector(double height) {
-            ViewModel = new(new SetupSettings(), new LanguageList());
-            View = new() { DataContext = ViewModel };
-            Window = TestWindows.Show(View, WindowWidth, height);
-            Settle();
-        }
+        public ShownWindow Shown { get; } = ShownWindow.Alone(
+            TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), WindowWidth, height);
 
         /// <summary>
-        /// The view model the view shows.
+        /// The language selector that the button shows.
         /// </summary>
-        public LanguageSelectorViewModel ViewModel { get; }
+        public ILanguageSelectorViewModel ViewModel => Shown.Shell.LanguageSelector;
 
         /// <summary>
-        /// The view.
+        /// The drawn button that opens the list.
         /// </summary>
-        public LanguageSelectorView View { get; }
+        public Button Button => Shown.ButtonOf(Element);
 
         /// <summary>
-        /// The test window that holds the view.
+        /// The element of the language button.
         /// </summary>
-        private Window Window { get; }
+        private ButtonElement Element => Shown.Header.LanguageButton;
 
         /// <summary>
-        /// The button that opens the list.
+        /// The element of the list.
         /// </summary>
-        private Button Button => View.FindControl<Button>("LanguageButton")!;
-
-        /// <summary>
-        /// The control that holds the rows of the list.
-        /// </summary>
-        private ItemsControl List => View.FindControl<ItemsControl>("ChoiceList")!;
+        private PopUpListElement List => Element.PopUp!;
 
         /// <summary>
         /// Shows a new selector in a test window of <paramref name="height"/>.
@@ -197,55 +181,37 @@ public sealed class LanguageSelectorViewTests {
         /// <summary>
         /// Clicks the button, which opens the list.
         /// </summary>
-        public void OpenList() => Click(Button);
+        public void OpenList() => Shown.Click(Button);
 
         /// <summary>
-        /// True while the list is open.
+        /// True while the pop-up of the list is open.
         /// </summary>
-        public bool ListIsOpen() => Button.Flyout!.IsOpen;
+        public bool ListIsOpen() => Shown.Drawn<Panel>(Element).Children.OfType<Popup>().Single().IsOpen;
 
         /// <summary>
-        /// The rows of the open list, in order.
+        /// The row buttons of the open list, in order.
         /// </summary>
-        public List<Button> Rows() => [.. List.GetVisualDescendants().OfType<Button>()];
+        public List<Button> Rows() => [.. List.Items.Select(Shown.RowOf)];
 
         /// <summary>
         /// Clicks the row of the language of <paramref name="code"/>.
         /// </summary>
-        public void Choose(string code) => Click(Rows().Single(row => ((LanguageChoice)row.DataContext!).Code == code));
+        public void Choose(string code) =>
+            Shown.Click(Rows()[ViewModel.Rows.Select(row => row.Choice.Code).ToList().IndexOf(code)]);
 
         /// <summary>
-        /// The choices of the rows that show their check mark.
+        /// The codes of the languages of the rows that show their check mark.
         /// </summary>
-        public List<object?> CheckedChoices() => [.. List.GetVisualDescendants().OfType<SymbolIcon>()
-            .Where(mark => mark.Symbol == Symbol.Checkmark && mark.IsVisible)
-            .Select(mark => mark.FindAncestorOfType<Button>()!.DataContext)];
+        public List<string> CheckedCodes() => [.. Rows().Zip(ViewModel.Rows)
+            .Where(pair => pair.First.GetVisualDescendants().OfType<TextBlock>()
+                .Any(mark => mark.Text == Shown.Symbols.Checkmark && mark.Opacity > 0))
+            .Select(pair => pair.Second.Choice.Code)];
 
         /// <summary>
-        /// The vertical scroll bar of the scroll viewer that holds the open list.
+        /// The vertical scroll bar of the scroll viewer that holds the rows of the open list.
         /// </summary>
-        public ScrollBar ListScrollBar() => List.FindAncestorOfType<ScrollViewer>()!.GetVisualDescendants()
+        public ScrollBar ListScrollBar() => Rows()[0].FindAncestorOfType<ScrollViewer>()!.GetVisualDescendants()
             .OfType<ScrollBar>()
             .Single(bar => bar.Orientation == Orientation.Vertical);
-
-        /// <summary>
-        /// Presses and releases the left mouse button over the middle of <paramref name="control"/>.
-        /// </summary>
-        private void Click(Control control) {
-            Size size = control.Bounds.Size;
-            Point middle = control.TranslatePoint(new(size.Width / 2, size.Height / 2), Window)!.Value;
-            Window.MouseDown(middle, MouseButton.Left);
-            Window.MouseUp(middle, MouseButton.Left);
-            Settle();
-        }
-
-        /// <summary>
-        /// Runs the queued work of the user interface thread and lays the window out.
-        /// </summary>
-        private void Settle() {
-            Dispatcher.UIThread.RunJobs();
-            Window.UpdateLayout();
-            Dispatcher.UIThread.RunJobs();
-        }
     }
 }
