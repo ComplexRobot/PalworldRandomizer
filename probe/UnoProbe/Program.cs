@@ -41,7 +41,7 @@ public sealed class App : Application
         }
 
         // Test-only: tells the start script where to hover, to picture the hover state.
-        root.Loaded += (_, _) => TestHook.PrintPoint(renderer.HoverTarget);
+        root.Loaded += (_, _) => TestHook.PrintPoint(renderer.HoverTarget, window);
         window.Activate();
     }
 }
@@ -102,7 +102,7 @@ public sealed class Renderer(FontFamily symbols)
 
 public static class TestHook
 {
-    public static void PrintPoint(FrameworkElement? target)
+    public static void PrintPoint(FrameworkElement? target, Window window)
     {
         if (target is null)
         {
@@ -112,5 +112,11 @@ public static class TestHook
         var point = target.TransformToVisual(null)
             .TransformPoint(new Windows.Foundation.Point(target.ActualWidth / 2, target.ActualHeight / 2));
         Console.WriteLine($"HOVER-POINT {(int)point.X} {(int)point.Y}");
+        var folder = Environment.GetEnvironmentVariable("RUNNER_TEMP");
+        if (OperatingSystem.IsWindows() && folder is not null)
+        {
+            var origin = window.AppWindow.Position;
+            File.WriteAllText(Path.Combine(folder, "hover-point.txt"), $"{origin.X + (int)point.X} {origin.Y + (int)point.Y}");
+        }
     }
 }

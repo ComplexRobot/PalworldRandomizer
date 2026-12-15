@@ -25,7 +25,7 @@ public static class Program
             Title = Sample.Title,
             Width = 640,
             Height = 360,
-            FontFamily = new FontFamily(fonts, "./#Inter Variable"),
+            FontFamily = new FontFamily(fonts, "./#Inter"),
             Content = root,
         };
         WindowChrome.SetWindowChrome(window, new WindowChrome
