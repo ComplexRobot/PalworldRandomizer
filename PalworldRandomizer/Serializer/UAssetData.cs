@@ -15,13 +15,24 @@ public static class UAssetData {
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Palworld-Randomizer");
 
     /// <summary>
+    /// The name of the error log file in the app data folder.
+    /// </summary>
+    private const string ErrorLogFile = "error-log.txt";
+
+    /// <summary>
     /// Appends the current time and <paramref name="exception"/> to error-log.txt in the app data folder. A file error
     /// while writing goes to standard error.
     /// </summary>
-    public static void LogException(Exception exception) {
+    public static void LogException(Exception exception) =>
+        AppendToErrorLog(ErrorLogEntry(DateTime.Now.ToString(), exception));
+
+    /// <summary>
+    /// Appends <paramref name="entry"/>, one finished entry, to error-log.txt in the app data folder. A file error
+    /// while writing goes to standard error.
+    /// </summary>
+    public static void AppendToErrorLog(string entry) {
         try {
-            File.AppendAllText(UAssetData.AppDataPath("error-log.txt"),
-                ErrorLogEntry(DateTime.Now.ToString(), exception));
+            File.AppendAllText(AppDataPath(ErrorLogFile), entry);
         } catch (IOException writeFailure) {
             Console.Error.WriteLine(writeFailure.Message);
         } catch (UnauthorizedAccessException writeFailure) {
