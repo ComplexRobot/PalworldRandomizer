@@ -2,7 +2,8 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
+using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
 
@@ -34,7 +35,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// <summary>
     /// The texts in the current language.
     /// </summary>
-    private readonly ITexts texts;
+    private readonly ILocalizedTexts texts;
 
     /// <summary>
     /// The clock that the Undo items wait on.
@@ -66,8 +67,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// <paramref name="languageSelector"/>, Undo items wait on <paramref name="timeProvider"/>, and the title row shows
     /// <paramref name="informationalVersion"/> and the word for <paramref name="buildKind"/>.
     /// </summary>
-    public ShellViewModel(ITexts texts, ILanguageSelectorViewModel languageSelector, TimeProvider timeProvider,
-        string informationalVersion, BuildKind buildKind) {
+    public ShellViewModel(ILocalizedTexts texts, ILanguageSelectorViewModel languageSelector,
+        TimeProvider timeProvider, string informationalVersion, BuildKind buildKind) {
         this.texts = texts;
         LanguageSelector = languageSelector;
         this.timeProvider = timeProvider;
@@ -79,7 +80,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
         Entries = new(entries);
         VersionText = informationalVersion.Split(VersionMetadataStart)[0];
         selectedTab = Append(NewTabPageTab());
-        texts.PropertyChanged += (_, _) => OnPropertyChanged(nameof(BuildKindText));
+        TabStrip = new TabStrip(this);
+        texts.LanguageChanged += (_, _) => OnPropertyChanged(nameof(BuildKindText));
     }
 
     /// <inheritdoc/>
@@ -99,6 +101,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
 
     /// <inheritdoc/>
     public ILanguageSelectorViewModel LanguageSelector { get; }
+
+    /// <inheritdoc/>
+    public ITabStrip TabStrip { get; }
 
     /// <inheritdoc/>
     ICommand IShellViewModel.NewTabCommand => NewTabCommand;

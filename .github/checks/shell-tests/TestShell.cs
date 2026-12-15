@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
 
 namespace ShellTests;
@@ -23,7 +24,7 @@ public sealed class TestShell(ShellViewModel shell, FakeTimeProvider clock) {
     /// <paramref name="buildKind"/>, on a fake clock of its own. It holds <paramref name="languageSelector"/>, or
     /// without one a selector of the app's languages on settings of its own.
     /// </summary>
-    public static TestShell Create(ITexts texts, string version, BuildKind buildKind,
+    public static TestShell Create(ILocalizedTexts texts, string version, BuildKind buildKind,
         ILanguageSelectorViewModel? languageSelector = null) {
         FakeTimeProvider clock = new();
         ILanguageSelectorViewModel selector =

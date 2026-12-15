@@ -65,7 +65,8 @@ public sealed class LanguageSelectorViewTests {
         var selector = Selector.Show(RoomyHeight);
         selector.OpenList();
         List<Button> rows = selector.Rows();
-        Assert.That(rows.Select(row => row.DataContext), Is.EqualTo(selector.ViewModel.Choices));
+        Assert.That(rows.Select(row => row.DataContext),
+            Is.EqualTo(selector.ViewModel.Rows.Select(languageRow => languageRow.Choice)));
         rows.ForEach(row => {
             var choice = (LanguageChoice)row.DataContext!;
             Assert.That(Pixels(row.GetVisualDescendants().OfType<Image>().Single()),
