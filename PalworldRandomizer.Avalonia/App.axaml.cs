@@ -50,6 +50,12 @@ public partial class App : Application {
             desktop.MainWindow = (Window)DrawWindow(started, static content => {
                 MainWindow window = new();
                 window.ShowContent(content);
+
+                if (Environment.GetEnvironmentVariable("TRIAL_FAULT") == "throws-after-start") {
+                    window.Opened += (_, _) => Dispatcher.UIThread.Post(
+                        () => throw new InvalidOperationException("Planted fault after the start."));
+                }
+
                 return window;
             });
         } else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView) {

@@ -22,7 +22,7 @@ jobs:
         run: bash .github/checks/build.sh
   desktop-start:
     runs-on: ${{ matrix.os }}
-    name: ${{ matrix.name }}
+    name: ${{ matrix.name }} (${{ matrix.fault }})
     strategy:
       fail-fast: false
       matrix:
@@ -30,14 +30,32 @@ jobs:
           - name: Desktop start on Windows
             os: windows-latest
             profile: Windows
+            fault: none
             run: bash .github/checks/desktop_start.sh Windows
           - name: Desktop start on Linux
             os: ubuntu-latest
             profile: Linux
+            fault: none
             run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
           - name: Desktop start on macOS
             os: macos-latest
             profile: macOS
+            fault: none
+            run: DOTNET_ROOT="$HOME/.dotnet" bash .github/checks/desktop_start.sh macOS
+          - name: Desktop start on Windows
+            os: windows-latest
+            profile: Windows
+            fault: throws-after-start
+            run: bash .github/checks/desktop_start.sh Windows
+          - name: Desktop start on Linux
+            os: ubuntu-latest
+            profile: Linux
+            fault: throws-after-start
+            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
+          - name: Desktop start on macOS
+            os: macos-latest
+            profile: macOS
+            fault: throws-after-start
             run: DOTNET_ROOT="$HOME/.dotnet" bash .github/checks/desktop_start.sh macOS
     steps:
       - uses: actions/checkout@v7
@@ -47,15 +65,23 @@ jobs:
       - name: Publish
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: ${{ matrix.name }}
+        env:
+          TRIAL_FAULT: ${{ matrix.fault }}
         run: ${{ matrix.run }}
   wpf-start:
     runs-on: windows-latest
-    name: WPF start on Windows
+    name: WPF start on Windows (${{ matrix.fault }})
+    strategy:
+      fail-fast: false
+      matrix:
+        fault: [none, throws-after-start]
     steps:
       - uses: actions/checkout@v7
       - name: Publish
         run: dotnet publish PalworldRandomizer.Wpf
       - name: WPF start on Windows
+        env:
+          TRIAL_FAULT: ${{ matrix.fault }}
         run: bash .github/checks/desktop_start.sh Windows .publish/Wpf/PalworldRandomizer.Wpf
   browser-start:
     runs-on: ubuntu-latest

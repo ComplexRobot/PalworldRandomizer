@@ -36,6 +36,11 @@ internal sealed class Program {
         };
         var window = (Window)new TreeRenderer<FrameworkElement>(new FrameworkDrawing()).Draw(started.Window);
         ShellInputHook.Attach(window, started.ShellInput);
+
+        if (Environment.GetEnvironmentVariable("TRIAL_FAULT") == "throws-after-start") {
+            window.ContentRendered += (_, _) => throw new InvalidOperationException("Planted fault after the start.");
+        }
+
         window.Show();
     }
 }
