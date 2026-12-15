@@ -146,6 +146,11 @@ strings.
 Logic code never touches a control, dialog or window: it takes its input as plain data and returns or reports its
 result. User interface code holds no rules, calculations or file work.
 
+Presentation decides what the window shows and how it reacts to input, and offers that as types, interfaces and events
+that name no framework type. A user interface project only translates: it draws what presentation describes, hands over
+input as its framework reports it, and holds what belongs to its framework alone, such as the look of each role and the
+names of its keys. Code that a second framework would need again belongs in presentation.
+
 ### Threads
 
 Work that can take longer than a moment runs off the user interface thread. Only the user interface thread touches the
