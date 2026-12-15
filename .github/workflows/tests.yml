@@ -103,8 +103,8 @@ jobs:
             run: bash .github/checks/csharp_rules.sh doc-comments
           - name: Blank lines before blocks
             run: bash .github/checks/csharp_rules.sh blank-lines
-          - name: Logic and user interface
-            run: bash .github/checks/csharp_rules.sh logic-ui
+          - name: Layers
+            run: bash .github/checks/csharp_rules.sh layers
             webassembly: true
           - name: Single-letter names
             run: bash .github/checks/csharp_rules.sh single-letter-names

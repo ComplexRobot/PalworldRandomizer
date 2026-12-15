@@ -1,0 +1,20 @@
+# The exceptions of the check of the rule layers for decisions in UI code (UiConditions.cs). The check fails each
+# condition in a UI file that reads a member of a presentation type, unless a line here excuses the read.
+#
+# A person adds a line here on purpose, with a reason of one line. A decision in UI code is fixed by moving it into
+# presentation, never by a line here.
+#
+# "drawing <Type or Type.Member>: <reason>" excuses a member whose reading is drawing and never a decision. A type
+# excuses its own members and every member whose value is of that type.
+# "place <file> <Type.Member>: <reason>" excuses every read in one accepted member of one file.
+
+drawing ElementRole: a role picks the look of an element and nothing else
+drawing ContainerDirection: a direction picks the way a container lays out its children
+drawing Element.IsShown: whether an element is shown only shows or hides it
+drawing Element.IsEnabled: whether an element is enabled only lets it take input or not
+drawing ContainerElement.Scrolls: whether a container scrolls only puts a scroll bar around it
+drawing ContainerElement.Children: a container's children are what it draws
+drawing ButtonElement.PopUp: a button's pop-up list is part of what it draws
+place PalworldRandomizer.Windows/InputRenderers.cs InputRenderers.DrawPopUpList: redraws the rows only for new items
+place PalworldRandomizer.Windows/InputRenderers.cs InputRenderers.ShowText: keeps WPF's box and its placeholder in step
+place PalworldRandomizer.Windows/StripPanel.cs StripPanel.ArrangeOverride: arranges only the frames the panel drew

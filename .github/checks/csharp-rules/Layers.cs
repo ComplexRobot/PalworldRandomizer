@@ -1,0 +1,533 @@
+using System.Text.Json;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+/// <summary>
+/// The rule layers. Each project of a layer refers only to the projects, packages and frameworks on its layer's list,
+/// and its code names only .NET, the project itself, the projects and frameworks on the list, and the packages on the
+/// list with the packages they depend on. .NET is the framework Microsoft.NETCore.App; another framework, such as the
+/// one that holds WPF, counts only when it is on the list. The core refers to no project, presentation to the core and
+/// each UI project to presentation, so a UI name that resolves into the core fails, though the core reaches the UI
+/// through presentation. The references are those in the assets file that the project's restore wrote, without the
+/// packages that the SDK adds by itself. A name or an expression fails when the symbol it resolves to, or its type or
+/// converted type, lies in an assembly off the list, element types and type arguments included. A namespace passes when
+/// an assembly on the list declares it. The tracked files of the UI projects are also held to <see cref="UiParts"/>,
+/// the parts of presentation that a UI may name, and to <see cref="UiConditions"/>, which fails a condition that reads
+/// a member of a presentation type. Code of the C# rules tool's own project fails when it resolves to a namespace, type
+/// or member in the Avalonia namespace or one below it. A test folder fails unless its code cannot ship with the app:
+/// it lies below .github/checks/, no project with another folder names a file in it as an item, no project outside the
+/// test folders references the output of a project in it, and it holds a tracked C# file. The items and references of
+/// the test folders are judged on the lists of the projects in Debug and on the lists of the projects as the workflows
+/// publish them. A project in no layer, not the tool and not in a test folder fails, and so does a layer's project
+/// whose code resolves nothing into its list, since then a pass would mean nothing.
+/// </summary>
+internal static class Layers {
+    /// <summary>
+    /// The assembly name of the core.
+    /// </summary>
+    private const string Core = "PalworldRandomizer";
+
+    /// <summary>
+    /// The assembly name of presentation.
+    /// </summary>
+    private const string Presentation = "PalworldRandomizer.Presentation";
+
+    /// <summary>
+    /// The assembly name of the Avalonia UI on the desktop.
+    /// </summary>
+    private const string Desktop = "PalworldRandomizer.Desktop";
+
+    /// <summary>
+    /// The assembly name of the Avalonia UI in the browser.
+    /// </summary>
+    private const string Browser = "PalworldRandomizer.Browser";
+
+    /// <summary>
+    /// The assembly name of the WPF UI.
+    /// </summary>
+    private const string Windows = "PalworldRandomizer.Windows";
+
+    /// <summary>
+    /// The assembly name of the C# rules tool.
+    /// </summary>
+    private const string Tool = "CSharpRules";
+
+    /// <summary>
+    /// The framework that is .NET itself, which every project may name.
+    /// </summary>
+    private const string DotNetFramework = "Microsoft.NETCore.App";
+
+    /// <summary>
+    /// The outermost namespace of everything that Avalonia declares, which the tool's code may not name.
+    /// </summary>
+    private const string AvaloniaNamespace = "Avalonia";
+
+    /// <summary>
+    /// The folder that every test folder lies below.
+    /// </summary>
+    private const string ChecksFolder = ".github/checks/";
+
+    /// <summary>
+    /// The test folders, whose projects are in no layer, when each folder meets the conditions of
+    /// <see cref="BrokenConditions"/>.
+    /// </summary>
+    private static readonly string[] TestFolders = [".github/checks/shell-tests/", ".github/checks/services-tests/"];
+
+    /// <summary>
+    /// The packages that both Avalonia UI projects may refer to.
+    /// </summary>
+    private static readonly string[] AvaloniaUiPackages =
+        ["Avalonia", "Avalonia.Fonts.Inter", "Avalonia.Themes.Fluent", "FluentIcons.Avalonia"];
+
+    /// <summary>
+    /// The UI projects, whose tracked files, the shared Avalonia views included, the checks of UI code judge.
+    /// </summary>
+    private static readonly string[] UiProjects = [Desktop, Browser, Windows];
+
+    /// <summary>
+    /// The projects of the layers, from the core up, each with the projects, packages and frameworks on its list. The
+    /// WPF UI's framework goes by the name of its WPF part in the assets file and by its own name in the references.
+    /// </summary>
+    private static readonly Layer[] LayerProjects = [
+        new(Core, [], ["AssetRipper.TextureDecoder", "CUE4Parse", "ini-parser", "Newtonsoft.Json", "SharpYaml",
+            "SkiaSharp", "ZstdSharp.Port"], []),
+        new(Presentation, [Core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
+        new(Desktop, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Desktop"], []),
+        new(Browser, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
+        new(Windows, [Presentation], [], ["Microsoft.WindowsDesktop.App", "Microsoft.WindowsDesktop.App.WPF"]),
+    ];
+
+    /// <summary>
+    /// How a layer's project reaches the assembly that a name resolves into, in the order the rule prefers them for a
+    /// namespace that several assemblies declare.
+    /// </summary>
+    private enum Reach {
+        /// <summary>
+        /// A project or package on its list, or a package that one on its list depends on.
+        /// </summary>
+        Listed,
+
+        /// <summary>
+        /// The project itself, or no assembly.
+        /// </summary>
+        Own,
+
+        /// <summary>
+        /// .NET, the framework <see cref="DotNetFramework"/>.
+        /// </summary>
+        DotNet,
+
+        /// <summary>
+        /// Anything else, which fails.
+        /// </summary>
+        Unlisted,
+    }
+
+    /// <summary>
+    /// Yields each project, package and framework reference and each name and expression of the layers' projects, the
+    /// verdicts of the checks of UI code on the UI projects' tracked files, each name and expression of the tool's
+    /// project and each project the Debug lists describe, with its file, line and text, and whether it keeps to the
+    /// rule. Yields one failing item for each condition a test folder breaks, and one more when there is no list of a
+    /// project as the workflows publish it.
+    /// </summary>
+    public static IEnumerable<Verdict> Check(Projects projects) {
+        List<TrackedTree> files = projects.TrackedTrees().ToList();
+        ILookup<string, TrackedTree> byProject = files.ToLookup(file => file.Model.Compilation.AssemblyName ?? "");
+        List<TrackedTree> uiFiles = UiProjects.SelectMany(project => byProject[project]).ToList();
+        Dictionary<string, CompiledProject> compiled = projects.Compiled.ToDictionary(project => project.Name);
+        HashSet<string> known = [
+            .. LayerProjects.Select(layer => layer.Project),
+            Tool,
+            .. projects.Descriptions
+                .Where(project => TestFolders.Any(folder => FullPathLiesIn(project.Folder, folder)))
+                .Select(project => Path.GetFileNameWithoutExtension(project.Output)),
+        ];
+        return [
+            .. LayerProjects.SelectMany(layer => layer.Judge(compiled, byProject[layer.Project])),
+            .. UiParts.Check(uiFiles, Presentation),
+            .. UiConditions.Check(uiFiles, Presentation),
+            .. byProject[Tool].SelectMany(file => Judged(file.Tree)
+                .Select(node => ($"{Describe(node)} resolves to Avalonia", !UsesAvalonia(file.Model, node)))),
+            .. compiled.Keys.Order(StringComparer.Ordinal)
+                .Select(name => ($"{name}: a project in no layer, not the C# rules tool and not in a test folder",
+                    known.Contains(name))),
+            .. TestFolderVerdicts(projects, files),
+        ];
+    }
+
+    /// <summary>
+    /// Prints how many files of each test folder the rule left out and on how many lists it judged the test folders.
+    /// Yields one failing item for each condition a test folder breaks, and one more when there is no list of a
+    /// project as the workflows publish it.
+    /// </summary>
+    private static List<Verdict> TestFolderVerdicts(Projects projects, IReadOnlyList<TrackedTree> files) {
+        Dictionary<string, int> leftOut = TestFolders.ToDictionary(folder => folder,
+            folder => files.Count(file => file.Tree.FilePath.StartsWith(folder, StringComparison.Ordinal)));
+        leftOut.Select(entry => $"{entry.Value} files of the test folder {entry.Key} left out.").ToList()
+            .ForEach(Console.WriteLine);
+        List<ProjectDescription> lists = [.. projects.Descriptions, .. projects.PublishDescriptions];
+        Console.WriteLine($"The test folders judged on {projects.Descriptions.Count} Debug lists and "
+            + $"{projects.PublishDescriptions.Count} publish lists.");
+        List<Verdict> verdicts = leftOut.SelectMany(entry => BrokenConditions(entry.Key, entry.Value, lists))
+            .Select(failure => (failure, false))
+            .ToList();
+
+        if (projects.PublishDescriptions.Count == 0) {
+            verdicts.Add(("No publish list, so the test folders were judged on the Debug lists alone", false));
+        }
+
+        return verdicts;
+    }
+
+    /// <summary>
+    /// A failure line for each condition that the test folder breaks, given the number of tracked C# files in it.
+    /// </summary>
+    private static IEnumerable<string> BrokenConditions(string folder, int fileCount,
+        IReadOnlyList<ProjectDescription> projects) {
+        List<string> failures = [.. NamedAsItems(folder, projects), .. ReferencedOutputs(folder, projects)];
+        string fullFolder = Path.GetFullPath(folder);
+
+        if (!FullPathLiesIn(fullFolder, ChecksFolder) || FullPathIsFolder(fullFolder, ChecksFolder)) {
+            failures.Insert(0, $"{folder}: a test folder that does not lie below {ChecksFolder}");
+        }
+
+        if (fileCount == 0) {
+            failures.Add($"{folder}: a test folder without a tracked C# file");
+        }
+
+        return failures;
+    }
+
+    /// <summary>
+    /// A failure line for each file in the test folder that a project with another folder names as an item, a project
+    /// file named by a project reference included.
+    /// </summary>
+    private static IEnumerable<string> NamedAsItems(string folder, IReadOnlyList<ProjectDescription> projects) =>
+        projects.Where(project => !FullPathIsFolder(project.Folder, folder))
+            .SelectMany(project => project.Items.Where(item => FullPathLiesIn(item, folder))
+                .Select(item => $"{Relative(project.Folder)} in {project.Configuration}: names {Relative(item)}, "
+                    + $"a file of the test folder {folder}, as an item"))
+            .Distinct();
+
+    /// <summary>
+    /// A failure line for each reference of a project outside the test folders to the output of a project in the test
+    /// folder.
+    /// </summary>
+    private static IEnumerable<string> ReferencedOutputs(string folder, IReadOnlyList<ProjectDescription> projects) {
+        HashSet<string> outputs = projects.Where(project => FullPathLiesIn(project.Folder, folder))
+            .Select(project => project.Output)
+            .ToHashSet();
+        return projects.Where(project => !TestFolders.Any(testFolder => FullPathLiesIn(project.Folder, testFolder)))
+            .SelectMany(project => project.Items.Where(outputs.Contains)
+                .Select(output => $"{Relative(project.Folder)} in {project.Configuration}: references "
+                    + $"{Relative(output)}, the output of a project in the test folder {folder}"))
+            .Distinct();
+    }
+
+    /// <summary>
+    /// True when <paramref name="path"/>, a full path of a file or a folder, is the folder <paramref name="folder"/>,
+    /// given relative to the root of the repo and with a separator at its end, or lies below it.
+    /// </summary>
+    private static bool FullPathLiesIn(string path, string folder) =>
+        (Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar)
+            .StartsWith(Path.GetFullPath(folder), StringComparison.Ordinal);
+
+    /// <summary>
+    /// True when <paramref name="path"/>, a full path of a folder, is the folder <paramref name="folder"/>, given
+    /// relative to the root of the repo.
+    /// </summary>
+    private static bool FullPathIsFolder(string path, string folder) =>
+        Path.TrimEndingDirectorySeparator(path) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+
+    /// <summary>
+    /// The path relative to the folder the tool runs in, which is the root of the repo.
+    /// </summary>
+    private static string Relative(string path) => Path.GetRelativePath(Environment.CurrentDirectory, path);
+
+    /// <summary>
+    /// Every name and expression of the tree, outside its comments.
+    /// </summary>
+    private static IEnumerable<ExpressionSyntax> Judged(SyntaxTree tree) =>
+        tree.GetRoot().DescendantNodes().OfType<ExpressionSyntax>();
+
+    /// <summary>
+    /// The node's file and line and the first line of its text, as a failure line prints them.
+    /// </summary>
+    private static string Describe(ExpressionSyntax node) =>
+        $"{Lines.Location(node)}: {Lines.FirstLine(node)}";
+
+    /// <summary>
+    /// True when the symbol a name resolves to, or the type or converted type of an expression, is in Avalonia.
+    /// </summary>
+    private static bool UsesAvalonia(SemanticModel model, ExpressionSyntax node) {
+        ISymbol?[] resolved = [Symbols.Named(model, node), .. Symbols.Types(model, node)];
+        return resolved.Any(InAvalonia);
+    }
+
+    /// <summary>
+    /// True when the symbol is a namespace, type or member in Avalonia, or an array or generic type built from a type
+    /// in Avalonia.
+    /// </summary>
+    private static bool InAvalonia(ISymbol? symbol) => symbol switch {
+        null => false,
+        IArrayTypeSymbol array => InAvalonia(array.ElementType),
+        INamedTypeSymbol named when named.TypeArguments.Any(InAvalonia) => true,
+        _ => OutermostNamespace(symbol as INamespaceSymbol ?? symbol.ContainingNamespace) == AvaloniaNamespace,
+    };
+
+    /// <summary>
+    /// The name of the namespace below the global namespace that holds the given one, or the empty text for the global
+    /// namespace and for no namespace.
+    /// </summary>
+    private static string OutermostNamespace(INamespaceSymbol? space) {
+        while (space is { ContainingNamespace.IsGlobalNamespace: false }) {
+            space = space.ContainingNamespace;
+        }
+
+        return space?.Name ?? "";
+    }
+
+    /// <summary>
+    /// The assemblies a symbol lies in: that of the symbol, and those of the element type of an array or pointer and of
+    /// the type arguments of a generic type or method. None for no symbol.
+    /// </summary>
+    private static IEnumerable<IAssemblySymbol?> Assemblies(ISymbol? symbol) => symbol switch {
+        null => [],
+        IArrayTypeSymbol array => Assemblies(array.ElementType),
+        IPointerTypeSymbol pointer => Assemblies(pointer.PointedAtType),
+        INamedTypeSymbol named => [named.ContainingAssembly, .. named.TypeArguments.SelectMany(Assemblies)],
+        IMethodSymbol method => [method.ContainingAssembly, .. method.TypeArguments.SelectMany(Assemblies)],
+        _ => [symbol.ContainingAssembly],
+    };
+
+    /// <summary>
+    /// One project of a layer with the projects, packages and frameworks on its list.
+    /// </summary>
+    /// <param name="project">The project's assembly name.</param>
+    /// <param name="projects">The assembly names of the projects it may refer to.</param>
+    /// <param name="packages">The ids of the packages it may refer to.</param>
+    /// <param name="frameworks">The names of the frameworks besides .NET it may refer to.</param>
+    private sealed class Layer(string project, IReadOnlyList<string> projects, IReadOnlyList<string> packages,
+        IReadOnlyList<string> frameworks) {
+        /// <summary>
+        /// The project's assembly name.
+        /// </summary>
+        public string Project { get; } = project;
+
+        /// <summary>
+        /// Yields each project, package and framework reference of the project and each name and expression of its
+        /// tracked files, with its file, line and text, and whether it keeps to the list. Prints how many names and
+        /// expressions resolve into the list, and yields one more failing item when none does. Yields one failing item
+        /// alone when csharp_projects.sh did not describe the project or its restore wrote no assets file.
+        /// </summary>
+        public IEnumerable<Verdict> Judge(IReadOnlyDictionary<string, CompiledProject> compiled,
+            IEnumerable<TrackedTree> files) {
+            if (!compiled.TryGetValue(Project, out CompiledProject described)) {
+                return [($"{Project}: a project of the layers that csharp_projects.sh did not describe", false)];
+            }
+
+            if (!File.Exists(described.AssetsFile)) {
+                return [($"{Project}: no assets file at {described.AssetsFile}", false)];
+            }
+
+            Assets assets = Assets.Read(described.AssetsFile);
+            AllowedAssemblies allowed = new(projects, assets.Closure(packages), frameworks, described);
+            List<(string Text, List<(string Name, Reach Reach)> Origins)> names = files
+                .SelectMany(file => Judged(file.Tree)
+                    .Select(node => (Describe(node), allowed.Origins(file.Model, node).Distinct().ToList())))
+                .ToList();
+            int listed = names.Count(name => name.Origins.Any(origin => origin.Reach == Reach.Listed));
+            Console.WriteLine($"{listed} names and expressions of {Project} resolve into its list.");
+            string projectFile = Relative(assets.ProjectFile);
+            List<Verdict> verdicts = [
+                .. assets.Projects.Select(name => (
+                    $"{projectFile}: a reference to the project {name}, off the list of {Project}",
+                    projects.Contains(name))),
+                .. assets.Packages.Select(name => (
+                    $"{projectFile}: a reference to the package {name}, off the list of {Project}",
+                    packages.Contains(name, StringComparer.OrdinalIgnoreCase))),
+                .. assets.Frameworks.Where(name => name != DotNetFramework).Select(name => (
+                    $"{projectFile}: a reference to the framework {name}, off the list of {Project}",
+                    frameworks.Contains(name))),
+                .. names.Select(name => NameVerdict(name.Text, name.Origins)),
+            ];
+
+            if (listed == 0) {
+                verdicts.Add(($"{Project}: no name or expression resolves into its list, so a pass would mean nothing",
+                    false));
+            }
+
+            return verdicts;
+        }
+
+        /// <summary>
+        /// The failure line of a name or expression, which lists where it resolves off the list, and whether it
+        /// resolves nowhere off the list.
+        /// </summary>
+        private Verdict NameVerdict(string text, IReadOnlyList<(string Name, Reach Reach)> origins) {
+            List<string> outside = origins.Where(origin => origin.Reach == Reach.Unlisted)
+                .Select(origin => origin.Name)
+                .Distinct()
+                .ToList();
+            return ($"{text} resolves into {string.Join(" and ", outside)}, off the list of {Project}",
+                outside.Count == 0);
+        }
+    }
+
+    /// <summary>
+    /// The assemblies that the code of a layer's project may name: .NET's, its own, those of the projects and
+    /// frameworks on its list and those of the packages on its list with the packages they depend on.
+    /// </summary>
+    /// <param name="projects">The assembly names of the projects on the list.</param>
+    /// <param name="packages">The ids of the packages on the list and of the packages they depend on.</param>
+    /// <param name="frameworks">The names of the frameworks besides .NET on the list.</param>
+    /// <param name="described">The project's references as csharp_projects.sh described them.</param>
+    private sealed class AllowedAssemblies(IReadOnlyList<string> projects, IReadOnlySet<string> packages,
+        IReadOnlyList<string> frameworks, CompiledProject described) {
+        /// <summary>
+        /// Where the symbol a name resolves to and the type and converted type of an expression lie, each with how the
+        /// project reaches it. A namespace lies in the assembly of the best reach among those that declare it.
+        /// </summary>
+        public IEnumerable<(string Name, Reach Reach)> Origins(SemanticModel model, ExpressionSyntax node) {
+            ISymbol? symbol = Symbols.Named(model, node);
+            IEnumerable<(string Name, Reach Reach)> named = symbol is INamespaceSymbol space
+                ? [space.ConstituentNamespaces.Select(part => Origin(model.Compilation, part.ContainingAssembly))
+                    .MinBy(origin => origin.Reach)]
+                : Assemblies(symbol).Select(assembly => Origin(model.Compilation, assembly));
+            return named.Concat(Symbols.Types(model, node).SelectMany(Assemblies)
+                .Select(assembly => Origin(model.Compilation, assembly)));
+        }
+
+        /// <summary>
+        /// The place an assembly comes from, as a failure line names it, and how the project compiled in
+        /// <paramref name="compilation"/> reaches it.
+        /// </summary>
+        private (string Name, Reach Reach) Origin(Compilation compilation, IAssemblySymbol? assembly) =>
+            assembly == null || SymbolEqualityComparer.Default.Equals(assembly, compilation.Assembly)
+                ? ("the project itself", Reach.Own)
+                : compilation.GetMetadataReference(assembly) switch {
+                    CompilationReference { Compilation.AssemblyName: string name } =>
+                        ($"the project {name}", projects.Contains(name) ? Reach.Listed : Reach.Unlisted),
+                    PortableExecutableReference { FilePath: string path }
+                        when described.Frameworks.TryGetValue(path, out string? framework) =>
+                        FrameworkOrigin(framework),
+                    PortableExecutableReference { FilePath: string path }
+                        when described.Packages.TryGetValue(path, out string? package) =>
+                        ($"the package {package}", packages.Contains(package) ? Reach.Listed : Reach.Unlisted),
+                    _ => ($"the assembly {assembly.Name}", Reach.Unlisted),
+                };
+
+        /// <summary>
+        /// The place a reference from the framework comes from, as a failure line names it, and how the project
+        /// reaches it.
+        /// </summary>
+        private (string Name, Reach Reach) FrameworkOrigin(string framework) => framework == DotNetFramework
+            ? (".NET", Reach.DotNet)
+            : ($"the framework {framework}", frameworks.Contains(framework) ? Reach.Listed : Reach.Unlisted);
+    }
+
+    /// <summary>
+    /// What a project's restore wrote into its assets file: the project file, the projects, packages and frameworks the
+    /// project refers to itself, without the packages that the SDK adds by itself, and the packages each package
+    /// depends on.
+    /// </summary>
+    /// <param name="projectFile">The full path of the project file.</param>
+    /// <param name="projects">The assembly names of the projects it refers to.</param>
+    /// <param name="packages">The ids of the packages it refers to.</param>
+    /// <param name="frameworks">The names of the frameworks it refers to.</param>
+    /// <param name="dependencies">The ids of the packages each package depends on, by package id.</param>
+    private sealed class Assets(string projectFile, IReadOnlyList<string> projects, IReadOnlyList<string> packages,
+        IReadOnlyList<string> frameworks, ILookup<string, string> dependencies) {
+        /// <summary>
+        /// The full path of the project file.
+        /// </summary>
+        public string ProjectFile { get; } = projectFile;
+
+        /// <summary>
+        /// The assembly names of the projects the project refers to, each its project file's name.
+        /// </summary>
+        public IReadOnlyList<string> Projects { get; } = projects;
+
+        /// <summary>
+        /// The ids of the packages the project refers to, without those the SDK adds by itself.
+        /// </summary>
+        public IReadOnlyList<string> Packages { get; } = packages;
+
+        /// <summary>
+        /// The names of the frameworks the project refers to, .NET's included.
+        /// </summary>
+        public IReadOnlyList<string> Frameworks { get; } = frameworks;
+
+        /// <summary>
+        /// Reads the assets file at the path.
+        /// </summary>
+        public static Assets Read(string path) {
+            JsonElement root = JsonDocument.Parse(File.ReadAllText(path)).RootElement;
+            JsonElement project = root.GetProperty("project");
+            JsonElement restore = project.GetProperty("restore");
+            return new(restore.GetProperty("projectPath").GetString()!,
+                InFrameworks(restore, "projectReferences")
+                    .Select(reference => Path.GetFileNameWithoutExtension(reference.Name))
+                    .Distinct()
+                    .Order(StringComparer.Ordinal)
+                    .ToList(),
+                InFrameworks(project, "dependencies")
+                    .Where(dependency => !IsAutoReferenced(dependency.Value))
+                    .Select(dependency => dependency.Name)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Order(StringComparer.Ordinal)
+                    .ToList(),
+                InFrameworks(project, "frameworkReferences")
+                    .Select(framework => framework.Name)
+                    .Distinct()
+                    .Order(StringComparer.Ordinal)
+                    .ToList(),
+                Properties(root, "targets")
+                    .SelectMany(target => target.Value.EnumerateObject())
+                    .Where(library => IsPackage(library.Value))
+                    .SelectMany(library => Properties(library.Value, "dependencies")
+                        .Select(dependency => (Package: library.Name.Split('/')[0], Dependency: dependency.Name)))
+                    .ToLookup(pair => pair.Package, pair => pair.Dependency, StringComparer.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// The given packages and every package they depend on, directly or through others, compared without case.
+        /// </summary>
+        public HashSet<string> Closure(IEnumerable<string> roots) {
+            HashSet<string> reached = new(StringComparer.OrdinalIgnoreCase);
+            Queue<string> pending = new(roots);
+
+            while (pending.TryDequeue(out string? package)) {
+                if (reached.Add(package)) {
+                    dependencies[package].ToList().ForEach(pending.Enqueue);
+                }
+            }
+
+            return reached;
+        }
+
+        /// <summary>
+        /// The properties of the object named <paramref name="name"/> in each target framework of the section.
+        /// </summary>
+        private static IEnumerable<JsonProperty> InFrameworks(JsonElement section, string name) =>
+            Properties(section, "frameworks").SelectMany(framework => Properties(framework.Value, name));
+
+        /// <summary>
+        /// The properties of the object named <paramref name="name"/> in the element, none when it has no such object.
+        /// </summary>
+        private static IEnumerable<JsonProperty> Properties(JsonElement element, string name) =>
+            element.TryGetProperty(name, out JsonElement value) ? value.EnumerateObject() : [];
+
+        /// <summary>
+        /// True when the SDK added the package reference by itself.
+        /// </summary>
+        private static bool IsAutoReferenced(JsonElement dependency) =>
+            dependency.TryGetProperty("autoReferenced", out JsonElement marked) && marked.GetBoolean();
+
+        /// <summary>
+        /// True when the library of a target is a package, not a project.
+        /// </summary>
+        private static bool IsPackage(JsonElement library) =>
+            library.TryGetProperty("type", out JsonElement type) && type.GetString() == "package";
+    }
+}

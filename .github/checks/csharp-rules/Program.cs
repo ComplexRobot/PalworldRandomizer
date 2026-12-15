@@ -3,11 +3,11 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
 // Usage: CSharpRules <rule> <file list> [projects folder] [publish folder], where the rule is blank-lines,
-// doc-comments, logic-ui, method-length, nesting, static-state, catch-types, type-cycles, one-type-per-file or
+// doc-comments, layers, method-length, nesting, static-state, catch-types, type-cycles, one-type-per-file or
 // single-letter-names. Checks every .cs file named in the list, one path per line, with the rule named by the first
 // argument. A syntax rule parses the files with DEBUG defined, as the Debug build compiles them. A compilation rule
-// (logic-ui, catch-types, type-cycles) needs the projects folder that csharp_projects.sh wrote, and judges the files
-// in the compilations of those projects. logic-ui also reads the publish folder that the script wrote. Prints
+// (layers, catch-types, type-cycles) needs the projects folder that csharp_projects.sh wrote, and judges the files
+// in the compilations of those projects. layers also reads the publish folder that the script wrote. Prints
 // each failure as "file(line): ..." and exits 1 when there is one, when a file has a syntax or compile error or when
 // nothing was checked. Exits 2 on an unknown rule or a missing argument.
 Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Verdict>>? Syntax,
@@ -15,8 +15,9 @@ Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Ve
         ["blank-lines"] = ("statements that open a scoped block", "without an empty line before them",
             BlankLines.Check, null),
         ["doc-comments"] = ("types and members", "without a /// documentation comment", DocComments.Check, null),
-        ["logic-ui"] = ("names and expressions outside the view layer and the test folders",
-            "that resolve to Avalonia, or test folders whose code could ship with the app", null, LogicUi.Check),
+        ["layers"] = ("projects, references, names, expressions and UI conditions",
+            "that break the rules of their layer, or test folders whose code could ship with the app", null,
+            Layers.Check),
         ["method-length"] = ("methods, constructors, accessors and local functions", "longer than 60 lines",
             MethodLength.Check, null),
         ["nesting"] = ("statements", "deeper than three levels", Nesting.Check, null),
