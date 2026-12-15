@@ -4,3 +4,14 @@
 window {
     font-family: "Inter Variable";
 }
+
+/* History: the row of the back and forward buttons at the top of the page area. */
+.history-buttons {
+    margin: 8px 8px 0 8px;
+}
+
+/* The arrow of each history button, from the Fluent symbol font in Fonts. */
+.history-buttons > button > label {
+    font-family: "FluentSystemIcons-Regular";
+    font-size: 16px;
+}
