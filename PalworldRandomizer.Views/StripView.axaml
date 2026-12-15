@@ -1,0 +1,67 @@
+<!--
+    The drawn tab strip: the entries at the places the strip gives them, on as many rows as they need, with the
+    leading content at the left end and the trailing content at the right end of the first row. Only the first row
+    keeps space free for the two contents and for the room for the window buttons, so later rows use the whole width.
+    The strip's code puts the drawn content into each entry and hands the pointer's acts to the strip.
+-->
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:PalworldRandomizer.Views"
+    x:Class="PalworldRandomizer.Views.StripView"
+    Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+    <UserControl.Resources>
+        <!--
+            An entry: one row high, as narrow as its content, with no focus. The entry under the pointer is lit, and the
+            entry of the selected tab takes the page's background.
+        -->
+        <ControlTheme x:Key="{x:Type views:StripEntryView}" TargetType="views:StripEntryView">
+            <Setter Property="Height" Value="{x:Static views:StripView.RowHeight}" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter
+                        Name="PART_ContentPresenter"
+                        Padding="{TemplateBinding Padding}"
+                        VerticalContentAlignment="Center"
+                        Background="{TemplateBinding Background}"
+                        Content="{TemplateBinding Content}"
+                        ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}" />
+            </Style>
+            <Style Selector="^:selected">
+                <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+    <!-- The entries over the whole width, with the content of the first row's two ends over them. -->
+    <Panel>
+        <!-- The entries, at the places the strip gives them. The strip's code takes the pointer's acts on them. -->
+        <views:StripPanel Name="EntriesPanel" Background="Transparent" />
+        <!--
+            The first row's two ends, inside the room for the window buttons. They lie over the entries, and the strip
+            keeps their space free in the first row.
+        -->
+        <Grid Name="Ends" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Top" ZIndex="2">
+            <!-- The leading content. -->
+            <ContentPresenter
+                Name="LeadingPresenter"
+                Grid.Column="0"
+                Height="{x:Static views:StripView.RowHeight}"
+                VerticalContentAlignment="Center" />
+            <!-- The trailing content. -->
+            <ContentPresenter
+                Name="TrailingPresenter"
+                Grid.Column="2"
+                Height="{x:Static views:StripView.RowHeight}"
+                VerticalContentAlignment="Center" />
+        </Grid>
+    </Panel>
+</UserControl>

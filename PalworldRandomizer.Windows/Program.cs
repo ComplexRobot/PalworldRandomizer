@@ -23,7 +23,8 @@ internal sealed class Program {
     /// <summary>
     /// Starts the app below the UI with its settings in files and its errors in <c>error-log.txt</c>, hands each
     /// exception that the dispatcher catches to its error report and shows the window that an
-    /// <see cref="ElementRenderer"/> draws from the started app's window element.
+    /// <see cref="ElementRenderer"/> with the drawings of <see cref="InputRenderers"/> draws from the started app's
+    /// window element. The window hands its key and mouse button presses to the started app's shell input.
     /// </summary>
     /// <param name="application">The running WPF application.</param>
     private static void Open(Application application) {
@@ -32,6 +33,10 @@ internal sealed class Program {
             started.ErrorReport.Report(error.Exception);
             error.Handled = true;
         };
-        ((Window)new ElementRenderer().Render(started.Window)).Show();
+        ElementRenderer renderer = new();
+        InputRenderers.Register(renderer.Drawings);
+        var window = (Window)renderer.Render(started.Window);
+        ShellInputHook.Attach(window, started.ShellInput);
+        window.Show();
     }
 }
