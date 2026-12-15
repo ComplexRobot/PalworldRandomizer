@@ -6,7 +6,7 @@ namespace PalworldRandomizer.Linux;
 /// The header bar that the window takes as its title bar. From left to right it holds the app icon, the place of the
 /// tab strip, the place of the language drop-down and the settings button, the move handle and GTK's window buttons.
 /// </summary>
-internal static class HeaderBar {
+internal sealed class HeaderBar {
     /// <summary>
     /// The size of the app icon in pixels, that of a tab's symbol.
     /// </summary>
@@ -53,27 +53,35 @@ internal static class HeaderBar {
     private const string SymbolClass = "symbol";
 
     /// <summary>
-    /// Builds the header bar, whose move handle shows the symbol ArrowMove of <paramref name="symbols"/>.
+    /// Builds the header bar with its places, its move handle showing the symbol ArrowMove of
+    /// <paramref name="symbols"/>.
     /// </summary>
-    /// <returns>
-    /// The header bar and its two places, each an empty row: <c>Strip</c>, which takes the tab strip and the width
-    /// the other parts leave, and <c>LanguageAndSettings</c>, which takes the language drop-down and the settings
-    /// button.
-    /// </returns>
-    public static (Gtk.Widget Bar, Gtk.Box Strip, Gtk.Box LanguageAndSettings) Build(ISymbolCharacters symbols) {
-        var strip = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
-        strip.SetHexpand(true);
-        var languageAndSettings = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
-        languageAndSettings.AddCssClass(LanguageAndSettingsClass);
-        var bar = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
-        bar.AddCssClass(BarClass);
-        bar.Append(InFirstRow(AppIcon()));
-        bar.Append(strip);
-        bar.Append(InFirstRow(languageAndSettings));
-        bar.Append(InFirstRow(MoveHandle(symbols.ArrowMove)));
-        bar.Append(InFirstRow(WindowButtons()));
-        return (bar, strip, languageAndSettings);
+    public HeaderBar(ISymbolCharacters symbols) {
+        Strip.SetHexpand(true);
+        LanguageAndSettings.AddCssClass(LanguageAndSettingsClass);
+        Bar.AddCssClass(BarClass);
+        Bar.Append(InFirstRow(AppIcon()));
+        Bar.Append(Strip);
+        Bar.Append(InFirstRow(LanguageAndSettings));
+        Bar.Append(InFirstRow(MoveHandle(symbols.ArrowMove)));
+        Bar.Append(InFirstRow(WindowButtons()));
     }
+
+    /// <summary>
+    /// The header bar itself, which the window takes as its title bar.
+    /// </summary>
+    public Gtk.Box Bar { get; } = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
+
+    /// <summary>
+    /// The place of the tab strip: a row that takes the width the other parts of the header bar leave. It starts
+    /// empty.
+    /// </summary>
+    public Gtk.Box Strip { get; } = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
+
+    /// <summary>
+    /// The place of the language drop-down and the settings button: a row in the strip's first row. It starts empty.
+    /// </summary>
+    public Gtk.Box LanguageAndSettings { get; } = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
 
     /// <summary>
     /// Puts <paramref name="part"/> at the top of the header bar, in the height of the strip's first row.

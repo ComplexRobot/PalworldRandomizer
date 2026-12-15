@@ -20,7 +20,7 @@ internal static class MainWindow {
         var window = Gtk.ApplicationWindow.New(application);
         window.SetTitle(started.Texts[TitleKey]);
         window.SetTitlebar(Gtk.HeaderBar.New());
-        var pageArea = PageArea.Build();
+        PageArea pageArea = new();
         var content = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
         content.Append(pageArea.Area);
         window.SetChild(content);
