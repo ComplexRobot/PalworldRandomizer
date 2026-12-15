@@ -8,8 +8,13 @@
     <ItemGroup>
         <PackageReference Include="GirCore.Gtk-4.0" />
         <ProjectReference Include="..\PalworldRandomizer\PalworldRandomizer.csproj" />
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <None Update="Style.css" CopyToOutputDirectory="PreserveNewest" />
         <None Update="Fonts\*" CopyToOutputDirectory="PreserveNewest" />
+        <None
+            Include="..\PalworldRandomizer.Views\Resources\**"
+            LinkBase="Resources"
+            CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

@@ -4,3 +4,58 @@
 window {
     font-family: "Inter Variable";
 }
+
+/* The window: the header bar, the title row and the page area. */
+
+/* A symbol, from the Fluent symbol font in Fonts. */
+.symbol {
+    font-family: "FluentSystemIcons-Regular";
+    font-size: 16px;
+}
+
+/* Each part of the header bar beside the strip keeps to the height of the strip's first row. */
+.header-bar .first-row {
+    min-height: 36px;
+}
+
+/* The app icon before the first tab. */
+.header-bar .app-icon {
+    margin: 0 6px 0 10px;
+}
+
+/* The language drop-down and the settings button at the right end of the strip's first row. */
+.header-bar .language-and-settings {
+    border-spacing: 2px;
+    margin: 0 4px 0 8px;
+}
+
+/* The move handle left of GTK's window buttons. */
+.header-bar .move-handle {
+    min-width: 40px;
+}
+
+/* The title row under the strip, with a line along its bottom. */
+.title-row {
+    padding: 6px 12px;
+    border-spacing: 8px;
+    border-bottom: 1px solid alpha(currentColor, 0.2);
+}
+
+/* The version badge in the title row. */
+.title-row .version-badge {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: alpha(currentColor, 0.2);
+    font-size: 12px;
+}
+
+/* The word for the kind of build in the title row, dimmer than the other text. */
+.title-row .build-kind {
+    font-size: 12px;
+    color: alpha(currentColor, 0.6);
+}
+
+/* The history buttons at the top of the page area. */
+.history {
+    margin: 8px 8px 0 8px;
+}
