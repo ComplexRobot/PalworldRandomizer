@@ -1,6 +1,7 @@
-using PalworldRandomizer.Localization;
-using PalworldRandomizer.Notifications;
 using PalworldRandomizer.Presentation.Errors;
+using PalworldRandomizer.Presentation.Localization;
+using PalworldRandomizer.Presentation.Symbols;
+using PalworldRandomizer.Presentation.ToastDisplay;
 using PalworldRandomizer.Presentation.ViewModels;
 
 namespace PalworldRandomizer.Presentation.Startup;
@@ -22,10 +23,25 @@ public sealed class StartedApp {
     /// <summary>
     /// The interface texts in the selected language.
     /// </summary>
-    public required ITexts Texts { get; init; }
+    public required ILocalizedTexts Texts { get; init; }
 
     /// <summary>
-    /// The toasts to show.
+    /// The toasts on screen.
     /// </summary>
-    public required IToasts Toasts { get; init; }
+    public required IToastList Toasts { get; init; }
+
+    /// <summary>
+    /// The shell input, which takes the keys and mouse buttons that the UI reports.
+    /// </summary>
+    public required Input.IShellInput ShellInput { get; init; }
+
+    /// <summary>
+    /// The rows of the language drop-down, with the check mark on the selected language.
+    /// </summary>
+    public required ILanguageRows LanguageRows { get; init; }
+
+    /// <summary>
+    /// The character of each symbol a UI shows, in the Fluent symbol font.
+    /// </summary>
+    public required ISymbolCharacters SymbolCharacters { get; init; }
 }

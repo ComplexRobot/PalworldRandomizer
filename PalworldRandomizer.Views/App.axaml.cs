@@ -38,7 +38,7 @@ public partial class App : Application {
     /// </summary>
     public override void OnFrameworkInitializationCompleted() {
         StartedApp started = AppStart.Start(SettingsStorage, ErrorLog);
-        Resources[TextExtension.TextsResource] = started.Texts;
+        Resources[TextExtension.TextsResource] = TextExtension.BindingSource(started.Texts);
         DefaultMenuInteractionHandler.MenuShowDelay = TimeSpan.Zero;
         Dispatcher.UIThread.UnhandledException += (_, error) => {
             started.ErrorReport.Report(error.Exception);

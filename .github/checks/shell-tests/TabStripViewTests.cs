@@ -8,7 +8,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Dock.Avalonia.Controls;
 using FluentIcons.Avalonia;
 using NUnit.Framework;
 using PalworldRandomizer.Presentation.ViewModels;
@@ -70,7 +69,7 @@ public sealed class TabStripViewTests {
         shown.Shell.CloseTabCommand.Execute((ITabViewModel)shown.Shell.Entries[2]);
         shown.Settle();
         Assert.That(shown.Entries.Select(ShownMainView.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
-        Assert.That(ShownMainView.EntryOf(shown.Entries[^1]), Is.InstanceOf<PlusEntry>());
+        Assert.That(shown.Entries[^1], Is.SameAs(shown.Plus));
     }
 
     /// <summary>
@@ -162,7 +161,7 @@ public sealed class TabStripViewTests {
         Assert.That(shown.Shell.Entries[0], Is.SameAs(dragged));
         shown.Drag(shown.EntryFor(dragged), shown.BoundsOf(shown.Plus).Center);
         Assert.That(shown.Shell.Entries[^1], Is.SameAs(dragged));
-        Assert.That(ShownMainView.EntryOf(shown.Entries[^1]), Is.InstanceOf<PlusEntry>());
+        Assert.That(shown.Entries[^1], Is.SameAs(shown.Plus));
     }
 
     /// <summary>
@@ -248,7 +247,7 @@ public sealed class TabStripViewTests {
         shown.Drag(shown.Plus, firstTab);
         Assert.That(shown.Shell.Entries.SkipLast(1), Is.EqualTo(restored));
         Assert.That(shown.Shell.Entries[^1], Is.SameAs(shown.Shell.SelectedTab));
-        Assert.That(ShownMainView.EntryOf(shown.Entries[^1]), Is.InstanceOf<PlusEntry>());
+        Assert.That(shown.Entries[^1], Is.SameAs(shown.Plus));
     }
 
     /// <summary>
@@ -272,7 +271,7 @@ public sealed class TabStripViewTests {
         ShownMainView shown = ShowWithTabs(WideWidth);
         var closed = (ITabViewModel)shown.Shell.Entries[1];
         shown.Click(CloseButtonOf(shown.EntryFor(closed)));
-        DocumentTabStripItem undoItem = shown.EntryFor(shown.Shell.Entries[1]);
+        StripEntryView undoItem = shown.EntryFor(shown.Shell.Entries[1]);
         Assert.That(undoItem.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
             Does.Contain("Undo"));
         shown.Click(undoItem);
@@ -334,7 +333,7 @@ public sealed class TabStripViewTests {
     /// <summary>
     /// The close button of the strip entry <paramref name="entry"/>.
     /// </summary>
-    private static Button CloseButtonOf(DocumentTabStripItem entry) =>
+    private static Button CloseButtonOf(StripEntryView entry) =>
         entry.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible);
 
     /// <summary>
@@ -355,7 +354,7 @@ public sealed class TabStripViewTests {
         Assert.That(shown.Entries.Select(shown.BoundsOf), Has.All.Matches<Rect>(entry =>
             strip.Contains(entry) && !entry.Intersects(leading) && !entry.Intersects(trailing)));
         Assert.That(shown.Entries.Select(ShownMainView.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
-        Assert.That(ShownMainView.EntryOf(shown.Entries[^1]), Is.InstanceOf<PlusEntry>());
+        Assert.That(shown.Entries[^1], Is.SameAs(shown.Plus));
     }
 
     /// <summary>

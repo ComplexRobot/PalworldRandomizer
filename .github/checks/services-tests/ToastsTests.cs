@@ -1,49 +1,87 @@
 using System.Diagnostics;
 using NUnit.Framework;
 using PalworldRandomizer.Notifications;
+using PalworldRandomizer.Presentation.ToastDisplay;
 
 namespace ServicesTests;
 
 /// <summary>
-/// Tests of the toast timing and of which toasts count as equal.
+/// Tests of presentation's toast list: the notifications it shows, its order and limit, closing a toast and the time a
+/// minor toast stays.
 /// </summary>
 public sealed class ToastsTests {
     /// <summary>
-    /// A minor toast expires after its lifetime, and an important one shown before it does not.
+    /// The most toasts on screen at once.
+    /// </summary>
+    private const int MaxCount = 10;
+
+    /// <summary>
+    /// The time a minor toast stays on screen.
+    /// </summary>
+    private static readonly TimeSpan MinorLifetime = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// A notification that the core raises comes on screen as a toast with its title, text and importance.
     /// </summary>
     [Test]
-    public async Task OnlyTheMinorToastExpires() {
-        var lifetime = TimeSpan.FromSeconds(1);
-        Toasts toasts = new(lifetime);
-        List<ToastMessage> shown = [];
-        List<ToastMessage> expired = [];
-        TaskCompletionSource<TimeSpan> minorExpired = new();
-        Stopwatch sinceShow = new();
-        toasts.Shown += (_, toast) => shown.Add(toast);
-        toasts.Expired += (_, toast) => {
-            expired.Add(toast);
-            minorExpired.SetResult(sinceShow.Elapsed);
-        };
-        ToastMessage important = new("Important", "stays", true);
-        ToastMessage minor = new("Minor", "goes", false);
-        toasts.Show(important);
-        sinceShow.Start();
-        toasts.Show(minor);
-        Assert.That(shown, Is.EqualTo((List<ToastMessage>)[important, minor]));
-        Assert.That(expired, Is.Empty);
-        TimeSpan expiredAfter = await minorExpired.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        Assert.That(expiredAfter, Is.GreaterThanOrEqualTo(lifetime * 0.75));
-        await Task.Delay(TimeSpan.FromMilliseconds(200));
-        Assert.That(expired, Is.EqualTo((List<ToastMessage>)[minor]));
+    public void ANotificationBecomesAToast() {
+        Notifier notifier = new();
+        ToastList toasts = new(notifier);
+        notifier.Raise(new("Title", "Text", true));
+        Assert.That(toasts.Toasts.Select(toast => (toast.Title, toast.Text, toast.Important)),
+            Is.EqualTo((List<(string, string, bool)>)[("Title", "Text", true)]));
     }
 
     /// <summary>
-    /// Two toasts made with the same values are not equal, so closing one leaves the other open.
+    /// The list keeps 10 toasts in the order they came, and an eleventh closes the oldest.
     /// </summary>
     [Test]
-    public void ToastsWithEqualValuesAreNotEqual() {
-        ToastMessage first = new("Saved", "done", false);
-        ToastMessage second = new("Saved", "done", false);
-        Assert.That(second, Is.Not.EqualTo(first));
+    public void AnEleventhToastClosesTheOldest() {
+        ToastList toasts = new(new Notifier());
+        List<Toast> shown =
+            [.. Enumerable.Range(1, MaxCount + 1).Select(number => new Toast($"Toast {number}", "Text", true))];
+        shown.Take(MaxCount).ToList().ForEach(toasts.Show);
+        Assert.That(toasts.Toasts, Is.EqualTo(shown.Take(MaxCount)));
+        toasts.Show(shown[^1]);
+        Assert.That(toasts.Toasts, Is.EqualTo(shown.Skip(1)));
+    }
+
+    /// <summary>
+    /// Closing a toast takes only that toast off the screen, also when another has the same values, and announces the
+    /// change once.
+    /// </summary>
+    [Test]
+    public void ClosingAToastTakesOnlyThatOne() {
+        ToastList toasts = new(new Notifier());
+        Toast first = new("Saved", "done", true);
+        Toast second = new("Saved", "done", true);
+        Toast third = new("Other", "text", true);
+        toasts.Show(first);
+        toasts.Show(second);
+        toasts.Show(third);
+        int changes = 0;
+        toasts.Changed += (_, _) => changes++;
+        toasts.Close(second);
+        Assert.That(toasts.Toasts, Is.EqualTo((List<Toast>)[first, third]));
+        Assert.That(changes, Is.EqualTo(1));
+    }
+
+    /// <summary>
+    /// A minor toast closes after 5 seconds, and an important one shown before it stays.
+    /// </summary>
+    [Test]
+    public async Task OnlyTheMinorToastCloses() {
+        ToastList toasts = new(new Notifier());
+        Toast important = new("Important", "stays", true);
+        Toast minor = new("Minor", "goes", false);
+        TaskCompletionSource<TimeSpan> minorClosed = new();
+        var sinceShow = Stopwatch.StartNew();
+        toasts.Show(important);
+        toasts.Show(minor);
+        toasts.Changed += (_, _) => minorClosed.TrySetResult(sinceShow.Elapsed);
+        Assert.That(toasts.Toasts, Is.EqualTo((List<Toast>)[important, minor]));
+        TimeSpan closedAfter = await minorClosed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.That(closedAfter, Is.GreaterThanOrEqualTo(MinorLifetime * 0.9));
+        Assert.That(toasts.Toasts, Is.EqualTo((List<Toast>)[important]));
     }
 }
