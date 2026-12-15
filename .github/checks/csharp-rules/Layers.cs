@@ -86,7 +86,7 @@ internal static class Layers {
 
     /// <summary>
     /// The projects of the layers, from the core up, each with the projects, packages and frameworks on its list. The
-    /// WPF UI's framework goes by the name of its WPF part in the assets file and by its own name in the references.
+    /// WPF UI's framework is the WPF part of Microsoft.WindowsDesktop.App.
     /// </summary>
     private static readonly Layer[] LayerProjects = [
         new(Core, [], ["AssetRipper.TextureDecoder", "CUE4Parse", "ini-parser", "Newtonsoft.Json", "SharpYaml",
@@ -94,7 +94,7 @@ internal static class Layers {
         new(Presentation, [Core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
         new(Desktop, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Desktop"], []),
         new(Browser, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
-        new(Windows, [Presentation], [], []),
+        new(Windows, [Presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
     ];
 
     /// <summary>
