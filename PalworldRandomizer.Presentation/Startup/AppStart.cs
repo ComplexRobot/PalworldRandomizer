@@ -38,6 +38,7 @@ public sealed class AppStart : IAppStart {
             ErrorReport = new ErrorReport(errors),
             Texts = texts,
             Toasts = toasts,
+            ShellInput = new Input.ShellInput(shell),
             LanguageRows = new LanguageRows(setup, new LanguageList()),
             SymbolCharacters = new SymbolCharacters(),
         };

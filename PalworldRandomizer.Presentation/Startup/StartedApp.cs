@@ -32,6 +32,11 @@ public sealed class StartedApp {
     public required IToastList Toasts { get; init; }
 
     /// <summary>
+    /// The shell input, which takes the keys and mouse buttons that the UI reports.
+    /// </summary>
+    public required Input.IShellInput ShellInput { get; init; }
+
+    /// <summary>
     /// The rows of the language drop-down, with the check mark on the selected language.
     /// </summary>
     public required ILanguageRows LanguageRows { get; init; }

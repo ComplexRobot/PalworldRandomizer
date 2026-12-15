@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using PalworldRandomizer.Presentation.Input;
 using PalworldRandomizer.Presentation.ToastDisplay;
 using PalworldRandomizer.Presentation.ViewModels;
 
@@ -47,8 +48,8 @@ public partial class MainView : UserControl {
     }
 
     /// <summary>
-    /// The handler that turns the shell's keys and the mouse's back and forward buttons into commands, made for the
-    /// first shell that becomes the data context.
+    /// The handler that hands the keys and mouse buttons to the shell input of the first shell that becomes the data
+    /// context.
     /// </summary>
     private ShellInputHandler? InputHandler { get; set; }
 
@@ -85,7 +86,7 @@ public partial class MainView : UserControl {
         base.OnDataContextChanged(change);
 
         if (InputHandler == null && DataContext is IShellViewModel shell) {
-            InputHandler = new(this, shell);
+            InputHandler = new(this, new ShellInput(shell));
         }
     }
 }
