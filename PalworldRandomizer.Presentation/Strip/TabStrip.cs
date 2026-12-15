@@ -104,8 +104,7 @@ public sealed class TabStrip : ITabStrip {
         List<EntryPlace> places = PlacesFor(measurement);
 
         if (!places.SequenceEqual(Places)) {
-            Places = places.AsReadOnly();
-            Height = places.Select(place => place.Top + place.Height).DefaultIfEmpty().Max();
+            SetPlaces(places);
             Changed?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -161,7 +160,8 @@ public sealed class TabStrip : ITabStrip {
     public void LoseCapture() => EndDrag();
 
     /// <summary>
-    /// Ends the drag when its tab is no longer among the shell's entries, and shows the shell's entries.
+    /// Ends the drag when its tab is no longer among the shell's entries, drops the places of the entries that left
+    /// the strip, and shows the shell's entries.
     /// </summary>
     private void OnShellEntriesChanged(object? sender, NotifyCollectionChangedEventArgs change) {
         entries = EntriesOfShell();
@@ -170,7 +170,17 @@ public sealed class TabStrip : ITabStrip {
             EndDrag();
         }
 
+        SetPlaces([.. Places.Where(place => entries.Contains(place.Entry))]);
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Takes <paramref name="places"/> as the places of the entries, and the bottom of the lowest as the strip's
+    /// height.
+    /// </summary>
+    private void SetPlaces(List<EntryPlace> places) {
+        Places = places.AsReadOnly();
+        Height = places.Select(place => place.Top + place.Height).DefaultIfEmpty().Max();
     }
 
     /// <summary>
@@ -271,11 +281,10 @@ public sealed class TabStrip : ITabStrip {
     private void SwitchWindow() => window?.IsMaximized = !window.IsMaximized;
 
     /// <summary>
-    /// The entry still in the strip whose place holds <paramref name="point"/>, or null when none does.
+    /// The entry whose place holds <paramref name="point"/>, or null when none does.
     /// </summary>
     private StripEntry? EntryAt(StripPoint point) => Places
-        .Where(place => entries.Contains(place.Entry) && Spans(place.Left, place.Width, point.Left)
-            && Spans(place.Top, place.Height, point.Top))
+        .Where(place => Spans(place.Left, place.Width, point.Left) && Spans(place.Top, place.Height, point.Top))
         .Select(place => place.Entry)
         .FirstOrDefault();
 
@@ -319,7 +328,7 @@ public sealed class TabStrip : ITabStrip {
     /// <paramref name="point"/> is in, or to the last place when the target is the plus.
     /// </summary>
     private void DragTo(StripPoint point, StripEntry target) {
-        if (pressedEntry is not { Tab: { } tab } || target == pressedEntry || !entries.Contains(target)) {
+        if (pressedEntry is not { Tab: { } tab } || target == pressedEntry) {
             return;
         }
 

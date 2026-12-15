@@ -41,27 +41,21 @@
             </Style>
         </ControlTheme>
     </UserControl.Resources>
-    <!-- The entries over the whole width, with the content of the first row's two ends over them. -->
-    <Panel>
-        <!-- The entries, at the places the strip gives them. The strip's code takes the pointer's acts on them. -->
-        <views:StripPanel Name="EntriesPanel" Background="Transparent" />
-        <!--
-            The first row's two ends, inside the room for the window buttons. They lie over the entries, and the strip
-            keeps their space free in the first row.
-        -->
-        <Grid Name="Ends" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Top" ZIndex="2">
-            <!-- The leading content. -->
-            <ContentPresenter
-                Name="LeadingPresenter"
-                Grid.Column="0"
-                Height="{x:Static views:StripView.RowHeight}"
-                VerticalContentAlignment="Center" />
-            <!-- The trailing content. -->
-            <ContentPresenter
-                Name="TrailingPresenter"
-                Grid.Column="2"
-                Height="{x:Static views:StripView.RowHeight}"
-                VerticalContentAlignment="Center" />
-        </Grid>
-    </Panel>
+    <!--
+        The entries at the places the strip gives them, with the content of the first row's two ends in the same
+        panel: the leading content right after the room for the window buttons, and the trailing content at the left
+        side that the strip gives it. The strip's code takes the pointer's acts on the panel.
+    -->
+    <views:StripPanel Name="EntriesPanel" Background="Transparent">
+        <!-- The leading content. -->
+        <ContentPresenter
+            Name="LeadingPresenter"
+            Height="{x:Static views:StripView.RowHeight}"
+            VerticalContentAlignment="Center" />
+        <!-- The trailing content. -->
+        <ContentPresenter
+            Name="TrailingPresenter"
+            Height="{x:Static views:StripView.RowHeight}"
+            VerticalContentAlignment="Center" />
+    </views:StripPanel>
 </UserControl>

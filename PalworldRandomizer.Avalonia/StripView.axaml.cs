@@ -12,10 +12,11 @@ namespace PalworldRandomizer.Avalonia;
 /// <summary>
 /// The drawn tab strip of a <see cref="StripElement"/>. Its <see cref="StripPanel"/> puts a
 /// <see cref="StripEntryView"/> for each entry of the element's strip at the strip's place, and the view puts the drawn
-/// content of the entry into each. It draws the element's leading content at the left end and its trailing content at
-/// the right end of the first row, hands the strip each press, move and release of a mouse button on the entries'
-/// panel that no button took, captures the pointer while the strip drags a tab, and connects the window that holds it
-/// to the strip when that window can be maximized.
+/// content of the entry into each. The panel puts the element's leading content at the left end and its trailing
+/// content at the right end of the first row. The view hands the strip each press, move and release of a mouse button
+/// on the panel that no button took, captures the pointer while the strip drags a tab, and when it is attached to a
+/// window, connects that window to the strip when it can be maximized and keeps free the room that it gives for its
+/// window buttons.
 /// </summary>
 public partial class StripView : UserControl {
     /// <summary>
@@ -40,26 +41,15 @@ public partial class StripView : UserControl {
     private IPointer? movingPointer;
 
     /// <summary>
-    /// Loads the markup in <c>StripView.axaml</c> and gives the entries' panel the widths of the first row's two ends
-    /// whenever they change.
+    /// Loads the markup in <c>StripView.axaml</c>.
     /// </summary>
-    public StripView() {
-        InitializeComponent();
-        LeadingPresenter.SizeChanged += (_, _) => EntriesPanel.LeadingWidth = LeadingPresenter.Bounds.Width;
-        TrailingPresenter.SizeChanged += (_, _) => EntriesPanel.TrailingWidth = TrailingPresenter.Bounds.Width;
-    }
+    public StripView() => InitializeComponent();
 
     /// <summary>
-    /// The room to keep free for the window buttons: its left and right sides at the two ends of the first row,
-    /// outside the leading and the trailing content.
+    /// The room kept free for the window buttons: its left and right sides at the two ends of the first row, outside
+    /// the leading and the trailing content.
     /// </summary>
-    public Thickness WindowButtonsRoom {
-        get => EntriesPanel.WindowButtonsRoom;
-        set {
-            EntriesPanel.WindowButtonsRoom = value;
-            Ends.Margin = value;
-        }
-    }
+    public Thickness WindowButtonsRoom => EntriesPanel.WindowButtonsRoom;
 
     /// <summary>
     /// Shows <paramref name="element"/> with the contents that <paramref name="drawChild"/> draws, and follows the
@@ -70,9 +60,9 @@ public partial class StripView : UserControl {
         strip = shown;
         LeadingPresenter.Content = drawChild(element.Leading);
         TrailingPresenter.Content = drawChild(element.Trailing);
-        EntriesPanel.Children.ForEachItem(view => ShowContent((StripEntryView)view, element, drawChild),
+        EntriesPanel.Children.ForEachItem(child => ShowContent(child, element, drawChild),
             static _ => { }, static () => { });
-        EntriesPanel.Show(shown);
+        EntriesPanel.Show(shown, LeadingPresenter, TrailingPresenter);
         shown.DragStarted += (_, _) => movingPointer?.Capture(EntriesPanel);
         EntriesPanel.PointerPressed += (_, pressed) =>
             Report(pressed, button => shown.Press(button, PointOf(pressed), pressed.ClickCount));
@@ -83,22 +73,31 @@ public partial class StripView : UserControl {
     }
 
     /// <summary>
-    /// Connects the window that the view is now in to the strip, when it is a window that can be maximized.
+    /// Connects the window that the view is now in to the strip, when it is a window that can be maximized, and keeps
+    /// free the room for the window buttons that the window gives, when it gives one.
     /// </summary>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs attachment) {
         base.OnAttachedToVisualTree(attachment);
+        var topLevel = TopLevel.GetTopLevel(this);
 
-        if (TopLevel.GetTopLevel(this) is IMaximizableWindow window) {
+        if (topLevel is IMaximizableWindow window) {
             strip?.Connect(window);
+        }
+
+        if (topLevel is IWindowButtonsHost host) {
+            EntriesPanel.WindowButtonsRoom = host.WindowButtonsRoom;
         }
     }
 
     /// <summary>
-    /// Puts the drawn content of the entry of <paramref name="view"/> into the view: the content that
-    /// <paramref name="element"/> gives for the entry, drawn by <paramref name="drawChild"/> the first time.
+    /// Puts the drawn content of the entry into <paramref name="child"/> when it is the view of an entry: the content
+    /// that <paramref name="element"/> gives for the entry, drawn by <paramref name="drawChild"/> the first time.
     /// </summary>
-    private void ShowContent(StripEntryView view, StripElement element, Func<Element, Control> drawChild) =>
-        view.Content = contents.GetValue(view.Entry, entry => drawChild(element.ContentOf(entry)));
+    private void ShowContent(Control child, StripElement element, Func<Element, Control> drawChild) {
+        if (child is StripEntryView view) {
+            view.Content = contents.GetValue(view.Entry, entry => drawChild(element.ContentOf(entry)));
+        }
+    }
 
     /// <summary>
     /// Hands a move of the pointer to <paramref name="shown"/>, with whether the left button is down, and keeps the

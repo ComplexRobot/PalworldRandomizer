@@ -156,6 +156,28 @@ public sealed class TabStripTests {
     }
 
     /// <summary>
+    /// When a tab closes, the place of its entry leaves the strip at once, before the UI measures again, and the
+    /// entries that stay keep their places.
+    /// </summary>
+    [Test]
+    public void AClosedTabsPlaceLeavesBeforeTheNextMeasurement() {
+        StripEntry closed = strip.Entries[0];
+        shell.CloseTabCommand.Execute(closed.Tab);
+        Assert.That(strip.Entries, Does.Not.Contain(closed));
+        Assert.That(strip.Places.Select(place => place.Entry), Is.EqualTo(strip.Entries.Skip(1)));
+        Assert.That(strip.Places.Select(place => place.Left), Is.EqualTo((double[])[
+            LeadingWidth + EntryWidth, LeadingWidth + 2 * EntryWidth]));
+        Assert.That(strip.Height, Is.EqualTo(RowHeight));
+    }
+
+    /// <summary>
+    /// The content at the right end of the first row starts in from the strip's right side by its width.
+    /// </summary>
+    [Test]
+    public void TheTrailingContentEndsAtTheRightSide() =>
+        Assert.That(strip.TrailingLeft, Is.EqualTo(StripWidth - TrailingWidth));
+
+    /// <summary>
     /// The middle of the place of the entry at <paramref name="index"/>.
     /// </summary>
     private static StripPoint CenterOf(int index) => new(LeadingWidth + index * EntryWidth + EntryWidth / 2,

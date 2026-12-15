@@ -131,8 +131,7 @@ internal sealed class StripPanel : Panel {
     protected override Size ArrangeOverride(Size finalSize) {
         leading.Arrange(new(0, 0, leading.DesiredSize.Width, MainWindow.TitleAreaHeight));
         trailing.Arrange(new(strip.TrailingLeft, 0, trailing.DesiredSize.Width, MainWindow.TitleAreaHeight));
-        strip.Places.Where(place => entryFrames.ContainsKey(place.Entry)).ToList()
-            .ForEach(place => entryFrames[place.Entry].Arrange(RectOf(place)));
+        strip.Places.ToList().ForEach(place => entryFrames[place.Entry].Arrange(RectOf(place)));
         return finalSize;
     }
 

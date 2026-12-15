@@ -147,6 +147,22 @@ public sealed class StripViewTests {
     }
 
     /// <summary>
+    /// In a desktop window, the content before the first tab starts right after the room for the window buttons, and
+    /// the content at the right end of the first row starts where the strip says, which ends it at that room.
+    /// </summary>
+    [AvaloniaTest]
+    public void TheFirstRowsEndsSitWhereTheStripPutsThem() {
+        ShownWindow shown = ShowInMainWindowWithTabs(WideWidth);
+        Rect strip = shown.BoundsOf(shown.Strip);
+        Thickness room = shown.Strip.WindowButtonsRoom;
+        Rect leading = shown.BoundsOf(PresenterOf(shown, "LeadingPresenter"));
+        Rect trailing = shown.BoundsOf(PresenterOf(shown, "TrailingPresenter"));
+        Assert.That(leading.Left - strip.Left, Is.EqualTo(room.Left).Within(0.5));
+        Assert.That(trailing.Left - strip.Left, Is.EqualTo(shown.Shell.TabStrip.TrailingLeft).Within(0.5));
+        Assert.That(trailing.Right, Is.EqualTo(strip.Right - room.Right).Within(0.5));
+    }
+
+    /// <summary>
     /// A drag of the last tab, in the last row, onto the left half of the first tab moves it to the first place of the
     /// shell's order, and a drag back onto the plus moves it to the last place.
     /// </summary>

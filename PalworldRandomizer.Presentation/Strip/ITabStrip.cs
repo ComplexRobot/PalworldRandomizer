@@ -24,7 +24,8 @@ public interface ITabStrip {
     IReadOnlyList<StripEntry> Entries { get; }
 
     /// <summary>
-    /// The place of each entry, in the order of <see cref="Entries"/>, for the last measurement.
+    /// The place of each entry, in the order of <see cref="Entries"/>, for the last measurement. The place of an entry
+    /// leaves when the entry leaves the strip, and an entry that came after the last measurement has no place yet.
     /// </summary>
     IReadOnlyList<EntryPlace> Places { get; }
 

@@ -2,18 +2,17 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.LogicalTree;
 using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Avalonia;
 
 /// <summary>
 /// The main <see cref="Window"/> of the <see cref="App"/> on desktop. Its content reaches up into the title bar. It
-/// shows the drawn content of the window's tree with a move handle beside the window buttons, keeps the room for both
-/// free on the drawn <see cref="StripView"/>, and tells the strip whether it is maximized and maximizes or makes itself
-/// normal when the strip sets it.
+/// shows the drawn content of the window's tree with a move handle beside the window buttons, gives the drawn strip the
+/// room to keep free for both, and tells the strip whether it is maximized and maximizes or makes itself normal when
+/// the strip sets it.
 /// </summary>
-public partial class MainWindow : Window, IMaximizableWindow {
+public partial class MainWindow : Window, IMaximizableWindow, IWindowButtonsHost {
     /// <summary>
     /// The width of the minimize, maximize and close buttons that Avalonia's Fluent theme draws: 45 each, with 2
     /// between them.
@@ -26,9 +25,24 @@ public partial class MainWindow : Window, IMaximizableWindow {
     private const double MacOSButtonsWidth = 80;
 
     /// <summary>
-    /// Loads the markup in <c>MainWindow.axaml</c>.
+    /// The handle that moves the window, at the right end of the strip's first row inside the window buttons.
     /// </summary>
-    public MainWindow() => InitializeComponent();
+    private readonly WindowMoveHandle handle;
+
+    /// <summary>
+    /// Loads the markup in <c>MainWindow.axaml</c> and makes the move handle one title bar high, right of the room
+    /// for the window buttons.
+    /// </summary>
+    public MainWindow() {
+        InitializeComponent();
+        handle = new() {
+            Height = ExtendClientAreaTitleBarHeightHint,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new(0, 0, SystemButtonsRoom().Right, 0),
+        };
+        handle.PointerPressed += OnHandlePressed;
+    }
 
     /// <inheritdoc/>
     bool IMaximizableWindow.IsMaximized {
@@ -37,25 +51,14 @@ public partial class MainWindow : Window, IMaximizableWindow {
     }
 
     /// <summary>
-    /// Shows <paramref name="content"/>, the drawn content of the window's tree, with a move handle at the right end of
-    /// the strip's first row, inside the window buttons. Keeps the room for the window buttons and the handle free on
-    /// the drawn strip.
+    /// The room for the buttons that the system or Avalonia draws, and at the right for the move handle as well.
     /// </summary>
-    public void ShowContent(Control content) {
-        Thickness buttonsRoom = OperatingSystem.IsMacOS()
-            ? new(MacOSButtonsWidth, 0, 0, 0)
-            : new(0, 0, DrawnButtonsWidth, 0);
-        WindowMoveHandle handle = new() {
-            Height = ExtendClientAreaTitleBarHeightHint,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new(0, 0, buttonsRoom.Right, 0),
-        };
-        handle.PointerPressed += OnHandlePressed;
-        content.GetLogicalDescendants().OfType<StripView>().Single().WindowButtonsRoom =
-            new(buttonsRoom.Left, 0, buttonsRoom.Right + handle.Width, 0);
-        Content = new Panel { Children = { content, handle } };
-    }
+    public Thickness WindowButtonsRoom => new(SystemButtonsRoom().Left, 0, SystemButtonsRoom().Right + handle.Width, 0);
+
+    /// <summary>
+    /// Shows <paramref name="content"/>, the drawn content of the window's tree, with the move handle over it.
+    /// </summary>
+    public void ShowContent(Control content) => Content = new Panel { Children = { content, handle } };
 
     /// <summary>
     /// Moves the content in by the frame that Avalonia draws whenever the decoration margin changes.
@@ -77,6 +80,13 @@ public partial class MainWindow : Window, IMaximizableWindow {
         Math.Max(0, WindowDecorationMargin.Top - ExtendClientAreaTitleBarHeightHint),
         WindowDecorationMargin.Right,
         WindowDecorationMargin.Bottom);
+
+    /// <summary>
+    /// The room for the buttons that the system or Avalonia draws: at the left on macOS, and at the right elsewhere.
+    /// </summary>
+    private static Thickness SystemButtonsRoom() => OperatingSystem.IsMacOS()
+        ? new(MacOSButtonsWidth, 0, 0, 0)
+        : new(0, 0, DrawnButtonsWidth, 0);
 
     /// <summary>
     /// Moves the window while the left mouse button drags the move handle.
