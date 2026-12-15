@@ -186,7 +186,7 @@ public sealed class LanguageButtonTests {
         /// <summary>
         /// True while the pop-up of the list is open.
         /// </summary>
-        public bool ListIsOpen() => Shown.Drawn<Panel>(Element).Children.OfType<Popup>().Single().IsOpen;
+        public bool ListIsOpen() => Shown.PopUpOf(Element).IsOpen;
 
         /// <summary>
         /// The row buttons of the open list, in order.

@@ -3,8 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
-using Avalonia.Threading;
-using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Views;
@@ -12,8 +10,8 @@ namespace PalworldRandomizer.Views;
 /// <summary>
 /// The main <see cref="Window"/> of the <see cref="App"/> on desktop. Its content reaches up into the title bar. It
 /// shows the drawn content of the window's tree with a move handle beside the window buttons, keeps the room for both
-/// free on the drawn <see cref="StripView"/>, keeps the title of the tree's window, and tells the strip whether it is
-/// maximized and maximizes or makes itself normal when the strip sets it.
+/// free on the drawn <see cref="StripView"/>, and tells the strip whether it is maximized and maximizes or makes itself
+/// normal when the strip sets it.
 /// </summary>
 public partial class MainWindow : Window, IMaximizableWindow {
     /// <summary>
@@ -39,11 +37,11 @@ public partial class MainWindow : Window, IMaximizableWindow {
     }
 
     /// <summary>
-    /// Shows <paramref name="content"/>, drawn for the content of <paramref name="window"/>, with a move handle at the
-    /// right end of the strip's first row, inside the window buttons. Keeps the room for the window buttons and the
-    /// handle free on the drawn strip, and keeps the title of <paramref name="window"/> as this window's title.
+    /// Shows <paramref name="content"/>, the drawn content of the window's tree, with a move handle at the right end of
+    /// the strip's first row, inside the window buttons. Keeps the room for the window buttons and the handle free on
+    /// the drawn strip.
     /// </summary>
-    public void ShowContent(WindowElement window, Control content) {
+    public void ShowContent(Control content) {
         Thickness buttonsRoom = OperatingSystem.IsMacOS()
             ? new(MacOSButtonsWidth, 0, 0, 0)
             : new(0, 0, DrawnButtonsWidth, 0);
@@ -57,8 +55,6 @@ public partial class MainWindow : Window, IMaximizableWindow {
         content.GetLogicalDescendants().OfType<StripView>().Single().WindowButtonsRoom =
             new(buttonsRoom.Left, 0, buttonsRoom.Right + handle.Width, 0);
         Content = new Panel { Children = { content, handle } };
-        Title = window.Title;
-        window.Changed += (_, _) => Dispatcher.UIThread.Invoke(() => Title = window.Title);
     }
 
     /// <summary>

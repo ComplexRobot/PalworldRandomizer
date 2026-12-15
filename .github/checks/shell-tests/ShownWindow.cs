@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -18,7 +19,7 @@ namespace ShellTests;
 
 /// <summary>
 /// The window's tree of a test shell, drawn as the app draws it and shown in a headless window, with the user's acts
-/// on it. It keeps the control drawn for each element.
+/// on it. It finds the control drawn for each element through a <see cref="NotedDrawing"/>.
 /// </summary>
 public sealed class ShownWindow {
     /// <summary>
@@ -27,27 +28,31 @@ public sealed class ShownWindow {
     private const int DragSteps = 8;
 
     /// <summary>
-    /// The control last drawn for each element.
+    /// The app's drawing, which notes how the drawn controls hold one another.
     /// </summary>
-    private readonly Dictionary<Element, Control> drawn = [];
+    private readonly NotedDrawing drawing;
 
     /// <summary>
-    /// Builds the tree of <paramref name="test"/> with a toast list of its own, draws its content as the app does,
-    /// with the keys and mouse buttons pressed in it handed to the shell input, and shows it with
-    /// <paramref name="show"/>, which takes the tree's window and the drawn content and returns the shown window.
+    /// What the tree's window was drawn as.
     /// </summary>
-    private ShownWindow(TestShell test, Func<WindowElement, Control, Window> show) {
+    private readonly Control drawnWindow;
+
+    /// <summary>
+    /// Builds the tree of <paramref name="test"/> with a toast list of its own and draws its window as the app does,
+    /// with the keys and mouse buttons pressed in the drawn content handed to the shell input and the content shown by
+    /// <paramref name="showWindow"/>. Shows the result in the window that <paramref name="windowOf"/> returns for it.
+    /// </summary>
+    private ShownWindow(TestShell test, Func<Control, Control> showWindow, Func<Control, Window> windowOf) {
         Test = test;
         Header = new(test.Shell, test.Texts, Symbols);
         Tree = new(test.Shell, Toasts, test.Texts, Symbols, Header.Strip,
             new PageTree(test.Texts, Symbols).ElementOf);
-        ElementRenderer renderer = new();
-        InputRenderers.Register(renderer.Drawings);
-        renderer.Drawings.ToList().ForEach(drawing => renderer.Drawings[drawing.Key] =
-            (element, drawChild) => drawn[element] = drawing.Value(element, drawChild));
-        Content = renderer.Render(Tree.Window.Content);
-        _ = new ShellInputHandler(Content, new ShellInput(test.Shell));
-        Window = show(Tree.Window, Content);
+        drawing = new(new ControlDrawing(content => {
+            _ = new ShellInputHandler(content, new ShellInput(test.Shell));
+            return showWindow(content);
+        }));
+        drawnWindow = new TreeRenderer<Control>(drawing).Draw(Tree.Window);
+        Window = windowOf(drawnWindow);
         Settle();
     }
 
@@ -84,7 +89,7 @@ public sealed class ShownWindow {
     /// <summary>
     /// The drawn content of the tree's window.
     /// </summary>
-    public Control Content { get; }
+    public Control Content => Drawn<Control>(Tree.Window.Content);
 
     /// <summary>
     /// The window that shows the drawn content.
@@ -154,15 +159,18 @@ public sealed class ShownWindow {
     /// it.
     /// </summary>
     public static ShownWindow Alone(TestShell test, double width, double height) =>
-        new(test, (_, content) => TestWindows.Show(content, width, height));
+        new(test, static content => content, drawn => TestWindows.Show(drawn, width, height));
 
     /// <summary>
     /// Shows the drawn tree of <paramref name="test"/> in a <see cref="MainWindow"/> of the given size, as on desktop.
     /// </summary>
     public static ShownWindow InMainWindow(TestShell test, double width, double height) =>
-        new(test, (window, content) => {
+        new(test, content => {
             MainWindow main = new() { Width = width, Height = height };
-            main.ShowContent(window, content);
+            main.ShowContent(content);
+            return main;
+        }, static drawn => {
+            var main = (Window)drawn;
             main.Show();
             return main;
         });
@@ -177,7 +185,7 @@ public sealed class ShownWindow {
     /// <summary>
     /// The control last drawn for <paramref name="element"/>.
     /// </summary>
-    public T Drawn<T>(Element element) where T : Control => (T)drawn[element];
+    public T Drawn<T>(Element element) where T : Control => (T)drawing.Map(Tree.Window, drawnWindow)[element];
 
     /// <summary>
     /// The text block of the drawn <paramref name="element"/>.
@@ -187,13 +195,17 @@ public sealed class ShownWindow {
     /// <summary>
     /// The button drawn for <paramref name="element"/>, without the pop-up of its list.
     /// </summary>
-    public Button ButtonOf(ButtonElement element) =>
-        drawn[element] is Panel { Children: [Button button, ..] } ? button : Drawn<Button>(element);
+    public Button ButtonOf(ButtonElement element) => (Button)Drawn<Control>(element.Content).Parent!;
+
+    /// <summary>
+    /// The pop-up that holds the drawn list of <paramref name="element"/>.
+    /// </summary>
+    public Popup PopUpOf(ButtonElement element) => (Popup)Drawn<Control>(element.PopUp!).Parent!;
 
     /// <summary>
     /// The row button of a pop-up list that shows the drawn <paramref name="item"/>.
     /// </summary>
-    public Button RowOf(Element item) => (Button)drawn[item].Parent!;
+    public Button RowOf(Element item) => (Button)Drawn<Control>(item).Parent!;
 
     /// <summary>
     /// The drawn strip entry of the shell's entry <paramref name="entry"/>.

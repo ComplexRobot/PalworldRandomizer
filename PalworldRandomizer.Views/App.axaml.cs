@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Presentation.Storage;
 
@@ -34,9 +35,8 @@ public partial class App : Application {
 
     /// <summary>
     /// Starts the app below the UI and hands each exception that the dispatcher catches to its error report. Then
-    /// draws the content of the started app's window with an <see cref="ElementRenderer"/> that also holds the
-    /// drawings of <see cref="InputRenderers"/>, hands the keys and mouse buttons pressed in it to the shell input, and
-    /// shows it in the <see cref="MainWindow"/> on desktop or alone in the browser.
+    /// draws the started app's window, with its content in the <see cref="MainWindow"/> on desktop or alone in the
+    /// browser.
     /// </summary>
     public override void OnFrameworkInitializationCompleted() {
         StartedApp started = AppStart.Start(SettingsStorage, ErrorLog);
@@ -45,21 +45,30 @@ public partial class App : Application {
             ForgetDispatcherMark(error.Exception);
             error.Handled = true;
         };
-        ElementRenderer renderer = new();
-        InputRenderers.Register(renderer.Drawings);
-        Control content = renderer.Render(started.Window.Content);
-        _ = new ShellInputHandler(content, started.ShellInput);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
-            MainWindow window = new();
-            window.ShowContent(started.Window, content);
-            desktop.MainWindow = window;
+            desktop.MainWindow = (Window)DrawWindow(started, static content => {
+                MainWindow window = new();
+                window.ShowContent(content);
+                return window;
+            });
         } else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView) {
-            singleView.MainView = content;
+            singleView.MainView = DrawWindow(started, static content => content);
         }
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    /// <summary>
+    /// Draws the window of <paramref name="started"/> with Avalonia controls through presentation's
+    /// <see cref="TreeRenderer{TDrawn}"/>, hands the keys and mouse buttons pressed in its drawn content to the shell
+    /// input, and returns what <paramref name="showWindow"/> shows the drawn content in.
+    /// </summary>
+    private static Control DrawWindow(StartedApp started, Func<Control, Control> showWindow) =>
+        new TreeRenderer<Control>(new ControlDrawing(content => {
+            _ = new ShellInputHandler(content, started.ShellInput);
+            return showWindow(content);
+        })).Draw(started.Window);
 
     /// <summary>
     /// Removes the key of type <see cref="object"/> that Avalonia's dispatcher adds to the data of an exception it

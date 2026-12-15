@@ -7,7 +7,7 @@ using PalworldRandomizer.Presentation.Elements;
 namespace PalworldRandomizer.Views;
 
 /// <summary>
-/// The look of each role of the containers, texts, symbols and pictures that <see cref="ElementRenderer"/> draws, as
+/// The look of each role of the containers, texts, symbols and pictures that <see cref="ControlDrawing"/> draws, as
 /// the Avalonia views give the same parts. Colors are the theme's resources, so they follow the theme. A role that a
 /// kind has no look for leaves the kind's standard look.
 /// </summary>

@@ -149,7 +149,7 @@ public sealed class HistoryButtonsTests {
         public List<Button> OpenList(ButtonElement element) {
             Button button = Shown.ButtonOf(element);
             Shown.Click(button, MouseButton.Right);
-            Popup popUp = Shown.Drawn<Panel>(element).Children.OfType<Popup>().Single();
+            Popup popUp = Shown.PopUpOf(element);
             Assert.That(popUp.IsOpen, Is.True);
             List<Button> rows = [.. element.PopUp!.Items.Select(Shown.RowOf)];
             double buttonBottom = button.PointToScreen(new(0, button.Bounds.Height)).Y;

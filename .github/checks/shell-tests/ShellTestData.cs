@@ -39,8 +39,8 @@ public static class ShellTestData {
 
     /// <summary>
     /// The address of the flag picture of <paramref name="countryCode"/> among the resources of the assembly that
-    /// holds the <see cref="ElementRenderer"/>, where the renderer reads the pictures of the tree.
+    /// holds the <see cref="ControlDrawing"/>, where the drawing reads the pictures of the tree.
     /// </summary>
     public static Uri FlagAddress(string countryCode) =>
-        new($"avares://{typeof(ElementRenderer).Assembly.GetName().Name}/Resources/Flags/{countryCode}.png");
+        new($"avares://{typeof(ControlDrawing).Assembly.GetName().Name}/Resources/Flags/{countryCode}.png");
 }
