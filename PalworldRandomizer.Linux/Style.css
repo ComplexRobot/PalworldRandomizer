@@ -4,3 +4,39 @@
 window {
     font-family: "Inter Variable";
 }
+
+/* The pages: the title page, and the New Tab page with its search box and one button per page. */
+
+/* A title page's title. */
+label.title-page {
+    margin: 32px;
+    font-size: 28px;
+}
+
+/* The search box and the buttons of the New Tab page. */
+box.new-tab-page {
+    margin: 32px;
+}
+
+/* A page's button, its texts in normal weight unless a rule below sets another. */
+button.page-choice {
+    padding: 12px 16px;
+    font-weight: normal;
+}
+
+/* A page's symbol, from the Fluent symbol font in Fonts. */
+label.page-choice-symbol {
+    font-family: "FluentSystemIcons-Regular";
+    font-size: 28px;
+}
+
+/* A page's name. */
+label.page-choice-name {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+/* A page's description, in a dimmer colour than the name. */
+label.page-choice-description {
+    opacity: 0.6;
+}
