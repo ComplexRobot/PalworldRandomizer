@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Presentation.Elements;
 
@@ -55,7 +56,7 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
         ButtonElement button => DrawButton(button),
         PopUpListElement list => DrawPopUpList(list),
         TextBoxElement box => DrawTextBox(box),
-        StripElement strip => drawing.MakeStrip(strip, Draw),
+        StripElement strip => DrawStrip(strip),
         _ => throw new ArgumentOutOfRangeException(nameof(element), element, null),
     };
 
@@ -137,6 +138,18 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
     }
 
     /// <summary>
+    /// The drawn tab strip of <paramref name="strip"/>, with its drawn leading and trailing content and its drawn
+    /// entries, which follow the strip's entries on the UI thread after each change of the strip.
+    /// </summary>
+    private TDrawn DrawStrip(StripElement strip) {
+        TDrawn drawn = drawing.MakeStrip(strip.Strip, Draw(strip.Leading), Draw(strip.Trailing));
+        DrawnStripEntries entries = new(drawing, strip, drawn, new(content => drawing.MakeStripEntry(Draw(content))));
+        entries.Show();
+        strip.Strip.Changed += (_, _) => drawing.RunOnUiThread(drawn, entries.Show);
+        return drawn;
+    }
+
+    /// <summary>
     /// Runs <paramref name="show"/> on <paramref name="drawn"/> now, and on the UI thread after each change of
     /// <paramref name="element"/>. Returns <paramref name="drawn"/>.
     /// </summary>
@@ -144,5 +157,41 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
         show(drawn);
         element.Changed += (_, _) => drawing.RunOnUiThread(drawn, () => show(drawn));
         return drawn;
+    }
+
+    /// <summary>
+    /// The drawn entries of a drawn tab strip: one for each entry of the strip, in the strip's order, which shows the
+    /// entry's drawn content and is marked while it is the selected tab's.
+    /// </summary>
+    /// <param name="drawing">Makes and sets the framework's objects.</param>
+    /// <param name="strip">The strip element whose entries are drawn.</param>
+    /// <param name="drawnStrip">What was drawn for <paramref name="strip"/>.</param>
+    /// <param name="entries">
+    /// Draws an entry around the content of a strip entry, and keeps it while that content stays among the contents.
+    /// </param>
+    private sealed class DrawnStripEntries(IFrameworkDrawing<TDrawn> drawing, StripElement strip, TDrawn drawnStrip,
+        DrawnChildren<TDrawn> entries) {
+        /// <summary>
+        /// The drawn entries that the drawn strip was last given, in their order.
+        /// </summary>
+        private IReadOnlyList<TDrawn> shownEntries = [];
+
+        /// <summary>
+        /// Gives the drawn strip a drawn entry for each entry of the strip in the strip's order, when they or their
+        /// order differ from those it was last given, and marks each drawn entry that is the selected tab's and
+        /// unmarks the others.
+        /// </summary>
+        public void Show() {
+            List<StripEntry> stripEntries = [.. strip.Strip.Entries];
+            IReadOnlyList<TDrawn> drawnEntries = entries.Of([.. stripEntries.Select(strip.ContentOf)]);
+
+            if (!drawnEntries.SequenceEqual(shownEntries)) {
+                drawing.SetEntries(drawnStrip, drawnEntries);
+                shownEntries = drawnEntries;
+            }
+
+            drawnEntries.Zip(stripEntries).ToList()
+                .ForEach(pair => drawing.SetSelected(pair.First, strip.Strip.IsSelected(pair.Second)));
+        }
     }
 }

@@ -5,6 +5,7 @@ using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Elements.Tree;
 using PalworldRandomizer.Presentation.Localization;
+using PalworldRandomizer.Presentation.Strip;
 using PalworldRandomizer.Presentation.Symbols;
 using PalworldRandomizer.Presentation.ToastDisplay;
 using PalworldRandomizer.Presentation.ViewModels;
@@ -238,15 +239,77 @@ public sealed class TreeRendererTests {
     /// </summary>
     [Test]
     public void AStripIsMadeWithTheRenderersDrawing() {
+        Drawn drawn = new TreeRenderer<Drawn>(new FakeDrawing()).Draw(NewStrip().Strip);
+        Assert.That(drawn.Kind, Is.EqualTo("strip"));
+        Assert.That(drawn.Children.Select(static child => child.Kind),
+            Is.EqualTo((List<string>)["picture AppIcon", "container Toolbar"]));
+    }
+
+    /// <summary>
+    /// The strip is given one drawn entry for each of its entries, in its order with the plus last, and each drawn
+    /// entry shows the drawn content of its entry.
+    /// </summary>
+    [Test]
+    public void AStripIsGivenADrawnEntryForEachEntryInItsOrder() {
+        (ShellViewModel shell, StripElement strip) = NewStrip();
+        shell.NewTabCommand.Execute(null);
+        Drawn drawn = new TreeRenderer<Drawn>(new FakeDrawing()).Draw(strip);
+        IReadOnlyList<Drawn> entries = drawn.EntriesPutIn.Single();
+        Assert.That(entries, Has.Count.EqualTo(strip.Strip.Entries.Count));
+        Assert.That(entries.Select(static entry => entry.Kind), Has.All.EqualTo("strip entry"));
+        Assert.That(entries.Select(static entry => entry.Children.Single().Kind),
+            Is.EqualTo((List<string>)["container Plain", "container Plain", "symbol Plain"]));
+        Assert.That(entries[^1].Children.Single().Value, Is.EqualTo(new SymbolCharacters().Add));
+    }
+
+    /// <summary>
+    /// An entry that stays in the strip keeps its drawn entry when the strip moves it, and when a tab is added or
+    /// closed, and only the entries that are new to the strip are drawn.
+    /// </summary>
+    [Test]
+    public void AnEntryKeepsItsDrawnEntryWhileItStaysInTheStrip() {
+        (ShellViewModel shell, StripElement strip) = NewStrip();
+        shell.NewTabCommand.Execute(null);
+        FakeDrawing drawing = new();
+        Drawn drawn = new TreeRenderer<Drawn>(drawing).Draw(strip);
+        List<Drawn> first = [.. drawn.EntriesPutIn[^1]];
+        shell.MoveTab((ITabViewModel)shell.Entries[1], 0);
+        Assert.That(drawn.EntriesPutIn[^1], Is.EqualTo((List<Drawn>)[first[1], first[0], first[2]]));
+        shell.NewTabCommand.Execute(null);
+        shell.CloseTabCommand.Execute((ITabViewModel)shell.Entries[0]);
+        IReadOnlyList<Drawn> last = drawn.EntriesPutIn[^1];
+        Assert.That(last, Has.Count.EqualTo(4));
+        Assert.That(last[0], Is.Not.SameAs(first[1]));
+        Assert.That((List<Drawn>)[last[1], last[3]], Is.EqualTo((List<Drawn>)[first[0], first[2]]));
+        Assert.That(drawing.Made.Count(static made => made.Kind == "strip entry"), Is.EqualTo(5));
+    }
+
+    /// <summary>
+    /// Only the drawn entry of the selected tab is marked, and a change of the selected tab moves the mark without
+    /// giving the strip its entries again.
+    /// </summary>
+    [Test]
+    public void OnlyTheSelectedTabsDrawnEntryIsMarked() {
+        (ShellViewModel shell, StripElement strip) = NewStrip();
+        shell.NewTabCommand.Execute(null);
+        Drawn drawn = new TreeRenderer<Drawn>(new FakeDrawing()).Draw(strip);
+        IReadOnlyList<Drawn> entries = drawn.EntriesPutIn.Single();
+        Assert.That(entries.Select(static entry => entry.IsSelected), Is.EqualTo((List<bool>)[false, true, false]));
+        shell.SelectedTab = (ITabViewModel)shell.Entries[0];
+        Assert.That(entries.Select(static entry => entry.IsSelected), Is.EqualTo((List<bool>)[true, false, false]));
+        Assert.That(drawn.EntriesPutIn, Has.Count.EqualTo(1));
+    }
+
+    /// <summary>
+    /// A new English desktop shell on the system clock, with the one tab it starts with, and the tab strip of its
+    /// header.
+    /// </summary>
+    private static (ShellViewModel Shell, StripElement Strip) NewStrip() {
         SetupSettings settings = new();
         LocalizedTexts texts = new(new Texts(settings, LocaleFiles.Read()));
         ShellViewModel shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()),
             TimeProvider.System, Version, BuildKind.Desktop);
-        StripElement strip = new HeaderTree(shell, texts, new SymbolCharacters()).Strip;
-        Drawn drawn = new TreeRenderer<Drawn>(new FakeDrawing()).Draw(strip);
-        Assert.That(drawn.Kind, Is.EqualTo("strip"));
-        Assert.That(drawn.Children.Select(static child => child.Kind),
-            Is.EqualTo((List<string>)["picture AppIcon", "container Toolbar"]));
+        return (shell, new HeaderTree(shell, texts, new SymbolCharacters()).Strip);
     }
 
     /// <summary>
@@ -393,6 +456,16 @@ public sealed class TreeRendererTests {
         public bool IsOpen { get; set; }
 
         /// <summary>
+        /// Whether it was last marked as the entry of the selected tab.
+        /// </summary>
+        public bool IsSelected { get; set; }
+
+        /// <summary>
+        /// The drawn entries put into it each time, in the order they were put in.
+        /// </summary>
+        public List<IReadOnlyList<Drawn>> EntriesPutIn { get; } = [];
+
+        /// <summary>
         /// Whether it was made to be clicked on the press instead of on the release.
         /// </summary>
         public bool ActivatesOnPress { get; set; }
@@ -478,8 +551,10 @@ public sealed class TreeRendererTests {
         public Drawn MakeTextBox(ElementRole role) => Make($"text box {role}");
 
         /// <inheritdoc/>
-        public Drawn MakeStrip(StripElement strip, Func<Element, Drawn> draw) =>
-            Make("strip", draw(strip.Leading), draw(strip.Trailing));
+        public Drawn MakeStrip(ITabStrip strip, Drawn leading, Drawn trailing) => Make("strip", leading, trailing);
+
+        /// <inheritdoc/>
+        public Drawn MakeStripEntry(Drawn content) => Make("strip entry", content);
 
         /// <inheritdoc/>
         public void SetTitle(Drawn window, string title) => window.Value = title;
@@ -494,6 +569,12 @@ public sealed class TreeRendererTests {
 
         /// <inheritdoc/>
         public void SetRows(Drawn list, IReadOnlyList<Drawn> rows) => list.Children = rows;
+
+        /// <inheritdoc/>
+        public void SetEntries(Drawn strip, IReadOnlyList<Drawn> entries) => strip.EntriesPutIn.Add(entries);
+
+        /// <inheritdoc/>
+        public void SetSelected(Drawn entry, bool selected) => entry.IsSelected = selected;
 
         /// <inheritdoc/>
         public void SetText(Drawn drawn, string text) => drawn.Value = text;

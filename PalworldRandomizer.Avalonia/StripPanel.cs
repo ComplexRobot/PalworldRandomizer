@@ -5,17 +5,22 @@ using PalworldRandomizer.Presentation.Strip;
 namespace PalworldRandomizer.Avalonia;
 
 /// <summary>
-/// The panel of the tab strip's entries and of the content at the two ends of its first row. It holds one
-/// <see cref="StripEntryView"/> per entry of an <see cref="ITabStrip"/>, hands the strip the size each one needs, the
-/// panel's width, the room for the window buttons and the widths of the two contents, and puts each entry at the place
-/// that the strip gives it. It puts the leading content right after the room for the window buttons and the trailing
-/// content at the left side that the strip gives it.
+/// The panel of the tab strip's entries and of the content at the two ends of its first row. It holds the drawn
+/// entries it is given, in the order of the entries of an <see cref="ITabStrip"/>, hands the strip the size each one
+/// needs, the panel's width, the room for the window buttons and the widths of the two contents, and puts each drawn
+/// entry at the place that the strip gives its entry. It puts the leading content right after the room for the window
+/// buttons and the trailing content at the left side that the strip gives it.
 /// </summary>
 public sealed class StripPanel : Panel {
     /// <summary>
     /// The strip and the two contents that the panel shows, once <see cref="Show"/> has handed them in.
     /// </summary>
     private ShownStrip? shown;
+
+    /// <summary>
+    /// The drawn entries among the children, in the strip's order.
+    /// </summary>
+    private IReadOnlyList<Control> entries = [];
 
     /// <summary>
     /// The room to keep free for the window buttons at the two ends of the first row, as its left and right sides.
@@ -29,18 +34,24 @@ public sealed class StripPanel : Panel {
     }
 
     /// <summary>
-    /// The views of the entries among the children, in the strip's order.
-    /// </summary>
-    private IEnumerable<StripEntryView> EntryViews => Children.OfType<StripEntryView>();
-
-    /// <summary>
-    /// Shows the entries of <paramref name="strip"/> with <paramref name="leading"/> and <paramref name="trailing"/>,
-    /// two of the panel's children, at the two ends of the first row, and follows the strip's changes from now on.
+    /// Takes <paramref name="strip"/> as the strip that the panel hands its measurements to and takes the places of its
+    /// entries from, with <paramref name="leading"/> and <paramref name="trailing"/>, two of the panel's children, at
+    /// the two ends of the first row.
     /// </summary>
     public void Show(ITabStrip strip, Control leading, Control trailing) {
         shown = new(strip, leading, trailing);
-        strip.Changed += (_, _) => ShowEntries(strip);
-        ShowEntries(strip);
+        InvalidateMeasure();
+    }
+
+    /// <summary>
+    /// Puts <paramref name="shownEntries"/> into the panel before the two contents, in their order and in place of its
+    /// drawn entries before. The two contents stay among the children.
+    /// </summary>
+    public void ShowEntries(IReadOnlyList<Control> shownEntries) {
+        Children.RemoveAll(entries);
+        entries = shownEntries;
+        Children.InsertRange(0, entries);
+        InvalidateMeasure();
     }
 
     /// <summary>
@@ -57,7 +68,7 @@ public sealed class StripPanel : Panel {
 
         current.Strip.Measure(new(
             availableSize.Width,
-            [.. EntryViews.Select(view => new EntrySize(view.DesiredSize.Width, view.DesiredSize.Height))],
+            [.. entries.Select(entry => new EntrySize(entry.DesiredSize.Width, entry.DesiredSize.Height))],
             WindowButtonsRoom.Left,
             WindowButtonsRoom.Right,
             current.Leading.DesiredSize.Width,
@@ -67,47 +78,17 @@ public sealed class StripPanel : Panel {
 
     /// <summary>
     /// Puts the leading content right after the room for the window buttons and the trailing content at the left side
-    /// that the strip gives it, both at the top, and each entry at the place that the strip gives it.
+    /// that the strip gives it, both at the top, and each drawn entry at the place that the strip gives its entry.
     /// </summary>
     protected override Size ArrangeOverride(Size finalSize) {
         if (shown is { } current) {
             current.Leading.Arrange(new(new Point(WindowButtonsRoom.Left, 0), current.Leading.DesiredSize));
             current.Trailing.Arrange(new(new Point(current.Strip.TrailingLeft, 0), current.Trailing.DesiredSize));
-            EntryViews.Zip(current.Strip.Places).ToList().ForEach(pair =>
+            entries.Zip(current.Strip.Places).ToList().ForEach(pair =>
                 pair.First.Arrange(new(pair.Second.Left, pair.Second.Top, pair.Second.Width, pair.Second.Height)));
         }
 
         return finalSize;
-    }
-
-    /// <summary>
-    /// Puts a view of each entry of <paramref name="strip"/> before the two contents in the strip's order, keeping the
-    /// views of the entries that stay, and marks the view of each entry that the strip says is the selected tab's.
-    /// </summary>
-    private void ShowEntries(ITabStrip strip) {
-        List<StripEntryView> wanted = [.. strip.Entries.Select(ViewOf)];
-        EntryViews.Except(wanted).ToList().ForEach(view => Children.Remove(view));
-        wanted.Select((view, index) => (View: view, Index: index)).ToList()
-            .ForEach(place => Place(place.View, place.Index));
-        wanted.ForEach(view => view.IsSelected = strip.IsSelected(view.Entry));
-        InvalidateMeasure();
-    }
-
-    /// <summary>
-    /// The view of <paramref name="entry"/>, made the first time the entry is shown.
-    /// </summary>
-    private StripEntryView ViewOf(StripEntry entry) =>
-        EntryViews.FirstOrDefault(view => view.Entry == entry) ?? new(entry);
-
-    /// <summary>
-    /// Puts <paramref name="view"/> at <paramref name="index"/> of the children, by taking it out first when it is
-    /// shown elsewhere.
-    /// </summary>
-    private void Place(StripEntryView view, int index) {
-        if (Children.IndexOf(view) != index) {
-            Children.Remove(view);
-            Children.Insert(index, view);
-        }
     }
 
     /// <summary>

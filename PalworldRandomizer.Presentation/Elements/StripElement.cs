@@ -3,11 +3,12 @@ using PalworldRandomizer.Presentation.Strip;
 namespace PalworldRandomizer.Presentation.Elements;
 
 /// <summary>
-/// The tab strip. A UI draws the content of each entry of <see cref="Strip"/> at the entry's place, marks the entry
-/// that <see cref="ITabStrip.IsSelected"/> names, draws <see cref="Leading"/> and <see cref="Trailing"/> at the two
-/// ends of the first row, and reports the pointer's presses, moves and releases in the strip to <see cref="Strip"/>,
-/// except a press that a button inside the strip takes. The strip announces a change of its entries, its selected tab
-/// or its places with <see cref="ITabStrip.Changed"/>.
+/// The tab strip. <see cref="TreeRenderer{TDrawn}"/> draws <see cref="Leading"/> and <see cref="Trailing"/>, and an
+/// entry with the content of each entry of <see cref="Strip"/>, in the strip's order, marked when
+/// <see cref="ITabStrip.IsSelected"/> names it. A UI puts the two contents at the two ends of the first row and each
+/// drawn entry at its entry's place, and reports the pointer's presses, moves and releases in the strip to
+/// <see cref="Strip"/>, except a press that a button inside the strip takes. The strip announces a change of its
+/// entries, its selected tab or its places with <see cref="ITabStrip.Changed"/>.
 /// </summary>
 /// <param name="strip">The strip whose entries the element shows.</param>
 /// <param name="entryContent">Gives the content of an entry, the same element each time for the same entry.</param>

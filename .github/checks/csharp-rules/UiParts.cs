@@ -15,9 +15,9 @@ internal static class UiParts {
     /// <summary>
     /// The types of presentation, below its root namespace, that a UI names to draw: the drawing interface it
     /// implements, the tree renderer that calls it, the window element it draws from, the element base type and the
-    /// values the calls carry; the tab strip's model with its entries, points, sizes, places and the window it
-    /// connects to; the shell input with its keys, modifiers and pointer buttons; and the symbol characters of the
-    /// window's own controls.
+    /// values the calls carry; the tab strip's model with its points, sizes, places and the window it connects to; the
+    /// shell input with its keys, modifiers and pointer buttons; and the symbol characters of the window's own
+    /// controls.
     /// </summary>
     private static readonly string[] DrawingContracts = [
         "Elements.IFrameworkDrawing",
@@ -27,9 +27,7 @@ internal static class UiParts {
         "Elements.ElementRole",
         "Elements.ContainerDirection",
         "Elements.PopUpAlignment",
-        "Elements.StripElement",
         "Strip.ITabStrip",
-        "Strip.StripEntry",
         "Strip.StripPoint",
         "Strip.StripMeasurement",
         "Strip.EntrySize",

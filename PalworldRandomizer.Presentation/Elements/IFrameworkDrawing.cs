@@ -1,3 +1,5 @@
+using PalworldRandomizer.Presentation.Strip;
+
 namespace PalworldRandomizer.Presentation.Elements;
 
 /// <summary>
@@ -63,10 +65,16 @@ public interface IFrameworkDrawing<TDrawn> where TDrawn : class {
     TDrawn MakeTextBox(ElementRole role);
 
     /// <summary>
-    /// Makes the tab strip of <paramref name="strip"/>, which draws the elements it shows with
-    /// <paramref name="draw"/>.
+    /// Makes the tab strip of <paramref name="strip"/>, which shows <paramref name="leading"/> before the first tab and
+    /// <paramref name="trailing"/> at the right end of the first row, hands the strip what it measures and the
+    /// pointer's presses, moves and releases, and puts the entries of <see cref="SetEntries"/> at the strip's places.
     /// </summary>
-    TDrawn MakeStrip(StripElement strip, Func<Element, TDrawn> draw);
+    TDrawn MakeStrip(ITabStrip strip, TDrawn leading, TDrawn trailing);
+
+    /// <summary>
+    /// Makes an entry of a tab strip that shows <paramref name="content"/>.
+    /// </summary>
+    TDrawn MakeStripEntry(TDrawn content);
 
     /// <summary>
     /// Sets the title of <paramref name="window"/> to <paramref name="title"/>.
@@ -84,6 +92,18 @@ public interface IFrameworkDrawing<TDrawn> where TDrawn : class {
     /// Puts <paramref name="rows"/> into <paramref name="list"/>, in their order and in place of its rows before.
     /// </summary>
     void SetRows(TDrawn list, IReadOnlyList<TDrawn> rows);
+
+    /// <summary>
+    /// Puts <paramref name="entries"/>, made by <see cref="MakeStripEntry"/>, into <paramref name="strip"/>, a drawn
+    /// tab strip, in the order of the strip's entries and in place of its entries before.
+    /// </summary>
+    void SetEntries(TDrawn strip, IReadOnlyList<TDrawn> entries);
+
+    /// <summary>
+    /// Marks <paramref name="entry"/>, a drawn entry of a tab strip, as the entry of the selected tab when
+    /// <paramref name="selected"/> is true, and unmarks it otherwise.
+    /// </summary>
+    void SetSelected(TDrawn entry, bool selected);
 
     /// <summary>
     /// Sets the text that <paramref name="drawn"/>, a drawn text, shows to <paramref name="text"/>.

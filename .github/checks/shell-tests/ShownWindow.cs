@@ -137,7 +137,7 @@ public sealed class ShownWindow {
     /// <summary>
     /// The plus after the last entry.
     /// </summary>
-    public StripEntryView Plus => Entries.Single(entry => entry.Entry.Kind == StripEntryKind.Plus);
+    public StripEntryView Plus => Entries.Single(entry => StripEntryOf(entry).Kind == StripEntryKind.Plus);
 
     /// <summary>
     /// The window's content: the header, the title row, the page area and the status bar.
@@ -176,11 +176,23 @@ public sealed class ShownWindow {
         });
 
     /// <summary>
-    /// What the strip entry <paramref name="entry"/> stands for: the shell's tab or Undo item, or for the plus its
-    /// entry of the strip.
+    /// The entry of the strip that the drawn strip entry <paramref name="entry"/> shows: the one whose content was
+    /// drawn as the content of <paramref name="entry"/>.
     /// </summary>
-    public static object EntryOf(StripEntryView entry) =>
-        entry.Entry.Tab ?? (object?)entry.Entry.ClosedTab ?? entry.Entry;
+    public StripEntry StripEntryOf(StripEntryView entry) {
+        IReadOnlyDictionary<Element, Control> map = drawing.Map(Tree.Window, drawnWindow);
+        return Header.Strip.Strip.Entries
+            .Single(stripEntry => map[Header.Strip.ContentOf(stripEntry)] == entry.Content);
+    }
+
+    /// <summary>
+    /// What the drawn strip entry <paramref name="entry"/> stands for: the shell's tab or Undo item, or for the plus
+    /// its entry of the strip.
+    /// </summary>
+    public object EntryOf(StripEntryView entry) {
+        StripEntry stripEntry = StripEntryOf(entry);
+        return stripEntry.Tab ?? (object?)stripEntry.ClosedTab ?? stripEntry;
+    }
 
     /// <summary>
     /// The control last drawn for <paramref name="element"/>.

@@ -2,7 +2,7 @@
     The drawn tab strip: the entries at the places the strip gives them, on as many rows as they need, with the
     leading content at the left end and the trailing content at the right end of the first row. Only the first row
     keeps space free for the two contents and for the room for the window buttons, so later rows use the whole width.
-    The strip's code puts the drawn content into each entry and hands the pointer's acts to the strip.
+    The strip's code puts the drawn entries it is given into the panel and hands the pointer's acts to the strip.
 -->
 <UserControl
     xmlns="https://github.com/avaloniaui"

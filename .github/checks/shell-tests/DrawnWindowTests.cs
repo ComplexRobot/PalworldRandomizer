@@ -196,8 +196,8 @@ public sealed class DrawnWindowTests {
     /// The titles that the tabs of the strip of <paramref name="shown"/> show, in their order.
     /// </summary>
     private static List<string?> TabTitles(ShownWindow shown) => [.. shown.Entries
-        .Where(entry => ShownWindow.EntryOf(entry) is ITabViewModel)
-        .Select(entry => (ContainerElement)shown.Header.Strip.ContentOf(entry.Entry))
+        .Where(entry => shown.EntryOf(entry) is ITabViewModel)
+        .Select(entry => (ContainerElement)shown.Header.Strip.ContentOf(shown.StripEntryOf(entry)))
         .Select(content => shown.TextOf(content.Children.OfType<TextElement>().Single()).Text)];
 
     /// <summary>

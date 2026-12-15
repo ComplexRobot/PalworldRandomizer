@@ -3,20 +3,18 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shell;
-using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Wpf;
 
 /// <summary>
-/// The drawn tab strip of a <see cref="StripElement"/>. It puts the drawn content of each entry of the element's
-/// strip in a frame of its own, hands the strip the size each frame needs, its width and the widths at the two ends
-/// of the first row, and puts each frame at the place that the strip gives it, marked when the strip says that it is
-/// the selected tab's. It draws the element's leading content at the left end of the first row, and its trailing
-/// content at the right end left of the <see cref="WindowControls"/>. The whole panel takes input in the title area, so
-/// that it hands the strip each press, move and release of a mouse button that no button inside the panel took,
-/// double-clicks on empty strip space included. It captures the pointer while the strip drags a tab, and connects the
-/// window that holds it to the strip.
+/// The drawn tab strip of an <see cref="ITabStrip"/>. It holds the drawn entries it is given, in the strip's order,
+/// hands the strip the size each one needs, its width and the widths at the two ends of the first row, and puts each
+/// drawn entry at the place that the strip gives its entry. It shows its leading content at the left end of the first
+/// row, and its trailing content at the right end left of the <see cref="WindowControls"/>. The whole panel takes
+/// input in the title area, so that it hands the strip each press, move and release of a mouse button that no button
+/// inside the panel took, double-clicks on empty strip space included. It captures the pointer while the strip drags a
+/// tab, and connects the window that holds it to the strip.
 /// </summary>
 internal sealed class StripPanel : Panel {
     /// <summary>
@@ -71,43 +69,73 @@ internal sealed class StripPanel : Panel {
     private readonly FrameworkElement trailing;
 
     /// <summary>
-    /// Draws the content of an entry.
+    /// The drawn entries in the panel, in the strip's order.
     /// </summary>
-    private readonly Func<StripEntry, FrameworkElement> drawContent;
+    private IReadOnlyList<FrameworkElement> entries = [];
 
     /// <summary>
-    /// The frame of each entry shown.
+    /// Shows <paramref name="leading"/> and <paramref name="trailing"/> at the two ends of the first row of
+    /// <paramref name="strip"/>, follows the strip's requests from now on, and connects the window that holds the
+    /// panel to the strip once the panel is in it.
     /// </summary>
-    private readonly Dictionary<StripEntry, Border> entryFrames = [];
-
-    /// <summary>
-    /// Shows the strip of <paramref name="element"/> with the contents that <paramref name="drawChild"/> draws,
-    /// follows the strip's changes and requests from now on, and connects the window that holds the panel to the
-    /// strip once the panel is in it.
-    /// </summary>
-    public StripPanel(StripElement element, Func<Element, FrameworkElement> drawChild) {
-        strip = element.Strip;
-        leading = drawChild(element.Leading);
-        trailing = drawChild(element.Trailing);
-        drawContent = entry => drawChild(element.ContentOf(entry));
+    public StripPanel(ITabStrip strip, FrameworkElement leading, FrameworkElement trailing) {
+        this.strip = strip;
+        this.leading = leading;
+        this.trailing = trailing;
         leading.VerticalAlignment = VerticalAlignment.Center;
         trailing.VerticalAlignment = VerticalAlignment.Center;
         InternalChildren.Add(leading);
         InternalChildren.Add(trailing);
         SetResourceReference(BackgroundProperty, RoleTable.ChromeBrush);
         WindowChrome.SetIsHitTestVisibleInChrome(this, true);
-        strip.Changed += (_, _) => Dispatcher.Invoke(ShowEntries);
         strip.DragStarted += (_, _) => CaptureMouse();
         Loaded += (_, _) => strip.Connect((IMaximizableWindow)Window.GetWindow(this));
         MouseDown += OnPressed;
         MouseMove += OnMoved;
         MouseUp += OnReleased;
         LostMouseCapture += (_, _) => strip.LoseCapture();
-        ShowEntries();
     }
 
     /// <summary>
-    /// Measures the frames and both contents, hands the strip what it needs for the places of the entries, and asks
+    /// A frame one row high, in the look of an entry, that shows <paramref name="content"/>.
+    /// </summary>
+    public static Border EntryFrame(FrameworkElement content) {
+        content.VerticalAlignment = VerticalAlignment.Center;
+        return new() {
+            Height = MainWindow.TitleAreaHeight,
+            Padding = EntryPadding,
+            Style = EntryStyle,
+            Child = content,
+        };
+    }
+
+    /// <summary>
+    /// Marks <paramref name="frame"/> as the selected tab's entry, with the window's background and the primary text
+    /// color, when <paramref name="selected"/> is true, and else gives it the theme's dimmed text color and the
+    /// background of its style.
+    /// </summary>
+    public static void MarkSelected(Border frame, bool selected) {
+        if (selected) {
+            frame.SetResourceReference(TextBlock.ForegroundProperty, SelectedEntryForegroundKey);
+            frame.SetResourceReference(Border.BackgroundProperty, SelectedEntryBackgroundKey);
+        } else {
+            frame.SetResourceReference(TextBlock.ForegroundProperty, RoleTable.DimmedTextBrush);
+            frame.ClearValue(Border.BackgroundProperty);
+        }
+    }
+
+    /// <summary>
+    /// Puts <paramref name="shownEntries"/> into the panel, in their order and in place of its entries before.
+    /// </summary>
+    public void ShowEntries(IReadOnlyList<FrameworkElement> shownEntries) {
+        entries.ToList().ForEach(InternalChildren.Remove);
+        entries = shownEntries;
+        entries.ToList().ForEach(entry => InternalChildren.Add(entry));
+        InvalidateMeasure();
+    }
+
+    /// <summary>
+    /// Measures the entries and both contents, hands the strip what it needs for the places of the entries, and asks
     /// for the given width and the height of the strip's rows.
     /// </summary>
     protected override Size MeasureOverride(Size availableSize) {
@@ -115,8 +143,7 @@ internal sealed class StripPanel : Panel {
         InternalChildren.Cast<UIElement>().ToList().ForEach(child => child.Measure(childSpace));
         strip.Measure(new(
             availableSize.Width,
-            [.. strip.Entries.Select(entry => entryFrames[entry].DesiredSize)
-                .Select(size => new EntrySize(size.Width, size.Height))],
+            [.. entries.Select(entry => new EntrySize(entry.DesiredSize.Width, entry.DesiredSize.Height))],
             0,
             WindowControls.TotalWidth,
             leading.DesiredSize.Width,
@@ -126,48 +153,13 @@ internal sealed class StripPanel : Panel {
 
     /// <summary>
     /// Puts the leading content at the left end of the first row and the trailing content at the left side that the
-    /// strip gives it, each over the row's height, and each frame at the place that the strip gives its entry.
+    /// strip gives it, each over the row's height, and each entry at the place that the strip gives its entry.
     /// </summary>
     protected override Size ArrangeOverride(Size finalSize) {
         leading.Arrange(new(0, 0, leading.DesiredSize.Width, MainWindow.TitleAreaHeight));
         trailing.Arrange(new(strip.TrailingLeft, 0, trailing.DesiredSize.Width, MainWindow.TitleAreaHeight));
-        strip.Places.ToList().ForEach(place => entryFrames[place.Entry].Arrange(RectOf(place)));
+        entries.Zip(strip.Places).ToList().ForEach(pair => pair.First.Arrange(RectOf(pair.Second)));
         return finalSize;
-    }
-
-    /// <summary>
-    /// Puts a frame in the panel for each entry of the strip that has none, takes out the frames of the entries that
-    /// left it, and marks the frame of each entry that the strip says is the selected tab's.
-    /// </summary>
-    private void ShowEntries() {
-        entryFrames.Keys.Except(strip.Entries).ToList().ForEach(RemoveFrame);
-        strip.Entries.Where(entry => !entryFrames.ContainsKey(entry)).ToList().ForEach(AddFrame);
-        entryFrames.ToList().ForEach(pair => MarkSelected(pair.Value, strip.IsSelected(pair.Key)));
-        InvalidateMeasure();
-    }
-
-    /// <summary>
-    /// Puts a frame one row high with the drawn content of <paramref name="entry"/> into the panel.
-    /// </summary>
-    private void AddFrame(StripEntry entry) {
-        FrameworkElement content = drawContent(entry);
-        content.VerticalAlignment = VerticalAlignment.Center;
-        Border frame = new() {
-            Height = MainWindow.TitleAreaHeight,
-            Padding = EntryPadding,
-            Style = EntryStyle,
-            Child = content,
-        };
-        entryFrames[entry] = frame;
-        InternalChildren.Add(frame);
-    }
-
-    /// <summary>
-    /// Takes the frame of <paramref name="entry"/> out of the panel.
-    /// </summary>
-    private void RemoveFrame(StripEntry entry) {
-        InternalChildren.Remove(entryFrames[entry]);
-        entryFrames.Remove(entry);
     }
 
     /// <summary>
@@ -202,19 +194,4 @@ internal sealed class StripPanel : Panel {
     /// The rectangle of <paramref name="place"/> in the panel.
     /// </summary>
     private static Rect RectOf(EntryPlace place) => new(place.Left, place.Top, place.Width, place.Height);
-
-    /// <summary>
-    /// Marks <paramref name="frame"/> as the selected tab's entry, with the window's background and the primary text
-    /// color, when <paramref name="selected"/> is true, and else gives it the theme's dimmed text color and the
-    /// background of its style.
-    /// </summary>
-    private static void MarkSelected(Border frame, bool selected) {
-        if (selected) {
-            frame.SetResourceReference(TextBlock.ForegroundProperty, SelectedEntryForegroundKey);
-            frame.SetResourceReference(Border.BackgroundProperty, SelectedEntryBackgroundKey);
-        } else {
-            frame.SetResourceReference(TextBlock.ForegroundProperty, RoleTable.DimmedTextBrush);
-            frame.ClearValue(Border.BackgroundProperty);
-        }
-    }
 }

@@ -1,22 +1,18 @@
-using System.Runtime.CompilerServices;
 using Avalonia;
-using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Input;
-using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Input;
 using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Avalonia;
 
 /// <summary>
-/// The drawn tab strip of a <see cref="StripElement"/>. Its <see cref="StripPanel"/> puts a
-/// <see cref="StripEntryView"/> for each entry of the element's strip at the strip's place, and the view puts the drawn
-/// content of the entry into each. The panel puts the element's leading content at the left end and its trailing
-/// content at the right end of the first row. The view hands the strip each press, move and release of a mouse button
-/// on the panel that no button took, captures the pointer while the strip drags a tab, and when it is attached to a
-/// window, connects that window to the strip when it can be maximized and keeps free the room that it gives for its
-/// window buttons.
+/// The drawn tab strip of an <see cref="ITabStrip"/>. Its <see cref="StripPanel"/> holds the drawn entries it is given,
+/// in the strip's order, at the strip's places, and puts the leading content at the left end and the trailing content
+/// at the right end of the first row. The view hands the strip each press, move and release of a mouse button on the
+/// panel that no button took, captures the pointer while the strip drags a tab, and when it is attached to a window,
+/// connects that window to the strip when it can be maximized and keeps free the room that it gives for its window
+/// buttons.
 /// </summary>
 public partial class StripView : UserControl {
     /// <summary>
@@ -25,13 +21,7 @@ public partial class StripView : UserControl {
     public const double RowHeight = 36;
 
     /// <summary>
-    /// The drawn content of each entry, drawn the first time its entry view is put into the panel and kept while the
-    /// entry lives.
-    /// </summary>
-    private readonly ConditionalWeakTable<StripEntry, Control> contents = [];
-
-    /// <summary>
-    /// The strip of the shown element, once <see cref="Show"/> has handed it in.
+    /// The shown strip, once <see cref="Show"/> has handed it in.
     /// </summary>
     private ITabStrip? strip;
 
@@ -52,16 +42,13 @@ public partial class StripView : UserControl {
     public Thickness WindowButtonsRoom => EntriesPanel.WindowButtonsRoom;
 
     /// <summary>
-    /// Shows <paramref name="element"/> with the contents that <paramref name="drawChild"/> draws, and follows the
-    /// changes and requests of its strip and hands it the pointer's acts from now on.
+    /// Shows <paramref name="shown"/> with <paramref name="leading"/> and <paramref name="trailing"/> at the two ends
+    /// of its first row, and follows its requests and hands it the pointer's acts from now on.
     /// </summary>
-    public void Show(StripElement element, Func<Element, Control> drawChild) {
-        ITabStrip shown = element.Strip;
+    public void Show(ITabStrip shown, Control leading, Control trailing) {
         strip = shown;
-        LeadingPresenter.Content = drawChild(element.Leading);
-        TrailingPresenter.Content = drawChild(element.Trailing);
-        EntriesPanel.Children.ForEachItem(child => ShowContent(child, element, drawChild),
-            static _ => { }, static () => { });
+        LeadingPresenter.Content = leading;
+        TrailingPresenter.Content = trailing;
         EntriesPanel.Show(shown, LeadingPresenter, TrailingPresenter);
         shown.DragStarted += (_, _) => movingPointer?.Capture(EntriesPanel);
         EntriesPanel.PointerPressed += (_, pressed) =>
@@ -71,6 +58,11 @@ public partial class StripView : UserControl {
             Report(released, button => shown.Release(button, PointOf(released)));
         EntriesPanel.PointerCaptureLost += (_, _) => shown.LoseCapture();
     }
+
+    /// <summary>
+    /// Puts <paramref name="entries"/> into the entries' panel, in their order and in place of its entries before.
+    /// </summary>
+    public void ShowEntries(IReadOnlyList<Control> entries) => EntriesPanel.ShowEntries(entries);
 
     /// <summary>
     /// Connects the window that the view is now in to the strip, when it is a window that can be maximized, and keeps
@@ -86,16 +78,6 @@ public partial class StripView : UserControl {
 
         if (topLevel is IWindowButtonsHost host) {
             EntriesPanel.WindowButtonsRoom = host.WindowButtonsRoom;
-        }
-    }
-
-    /// <summary>
-    /// Puts the drawn content of the entry into <paramref name="child"/> when it is the view of an entry: the content
-    /// that <paramref name="element"/> gives for the entry, drawn by <paramref name="drawChild"/> the first time.
-    /// </summary>
-    private void ShowContent(Control child, StripElement element, Func<Element, Control> drawChild) {
-        if (child is StripEntryView view) {
-            view.Content = contents.GetValue(view.Entry, entry => drawChild(element.ContentOf(entry)));
         }
     }
 

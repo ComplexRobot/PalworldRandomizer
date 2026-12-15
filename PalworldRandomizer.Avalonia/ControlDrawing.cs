@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using PalworldRandomizer.Presentation.Elements;
+using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Avalonia;
 
@@ -154,14 +155,19 @@ public sealed class ControlDrawing(Func<Control, Control> showWindow) : IFramewo
     public Control MakeTextBox(ElementRole role) => new TextBox();
 
     /// <summary>
-    /// The drawn tab strip of <paramref name="strip"/>, which draws the elements it shows with
-    /// <paramref name="draw"/>.
+    /// The drawn tab strip of <paramref name="strip"/>, with <paramref name="leading"/> and <paramref name="trailing"/>
+    /// at the two ends of its first row.
     /// </summary>
-    public Control MakeStrip(StripElement strip, Func<Element, Control> draw) {
+    public Control MakeStrip(ITabStrip strip, Control leading, Control trailing) {
         StripView drawn = new();
-        drawn.Show(strip, draw);
+        drawn.Show(strip, leading, trailing);
         return drawn;
     }
+
+    /// <summary>
+    /// A drawn entry of a tab strip that shows <paramref name="content"/>.
+    /// </summary>
+    public Control MakeStripEntry(Control content) => new StripEntryView { Content = content };
 
     /// <summary>
     /// Sets the title of <paramref name="window"/> when it is a <see cref="Window"/>. The content that the browser
@@ -198,6 +204,18 @@ public sealed class ControlDrawing(Func<Control, Control> showWindow) : IFramewo
         panel.Children.Clear();
         panel.Children.AddRange(rows);
     }
+
+    /// <summary>
+    /// Puts <paramref name="entries"/> into <paramref name="strip"/>, a drawn tab strip, in place of its entries
+    /// before.
+    /// </summary>
+    public void SetEntries(Control strip, IReadOnlyList<Control> entries) => ((StripView)strip).ShowEntries(entries);
+
+    /// <summary>
+    /// Draws <paramref name="entry"/>, a drawn entry of a tab strip, as the selected tab's when
+    /// <paramref name="selected"/> is true, and as any other entry otherwise.
+    /// </summary>
+    public void SetSelected(Control entry, bool selected) => ((StripEntryView)entry).IsSelected = selected;
 
     /// <summary>
     /// Sets the text of the text block in <paramref name="drawn"/>, a drawn text, to <paramref name="text"/>.

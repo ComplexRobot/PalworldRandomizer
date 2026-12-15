@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using PalworldRandomizer.Avalonia;
+using PalworldRandomizer.Presentation.Strip;
 using PalworldRandomizer.Presentation.ViewModels;
 
 namespace ShellTests;
@@ -67,8 +68,24 @@ public sealed class StripViewTests {
         ShownWindow shown = ShowWithTabs(NarrowWidth);
         shown.Shell.CloseTabCommand.Execute((ITabViewModel)shown.Shell.Entries[2]);
         shown.Settle();
-        Assert.That(shown.Entries.Select(ShownWindow.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
+        Assert.That(shown.Entries.Select(shown.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
         Assert.That(shown.Entries[^1], Is.SameAs(shown.Plus));
+    }
+
+    /// <summary>
+    /// An entry keeps its drawn view while it stays in the strip: a move of a tab, a new tab and a click that selects
+    /// another tab leave the views of the entries as they were.
+    /// </summary>
+    [AvaloniaTest]
+    public void EntriesKeepTheirViewsWhileTheyStay() {
+        ShownWindow shown = ShowWithTabs(WideWidth);
+        List<object> entries = [.. shown.Shell.Entries];
+        List<StripEntryView> views = [.. entries.Select(shown.EntryFor)];
+        shown.Shell.MoveTab((ITabViewModel)entries[^1], 0);
+        shown.Shell.NewTabCommand.Execute(null);
+        shown.Settle();
+        shown.Click(shown.EntryFor(entries[0]));
+        Assert.That(entries.Select(shown.EntryFor), Is.EqualTo(views));
     }
 
     /// <summary>
@@ -92,7 +109,7 @@ public sealed class StripViewTests {
         var first = (ITabViewModel)shown.Shell.Entries[0];
         shown.Click(shown.EntryFor(first));
         Assert.That(shown.Shell.SelectedTab, Is.SameAs(first));
-        Assert.That(shown.Entries.Where(entry => entry.IsSelected).Select(ShownWindow.EntryOf),
+        Assert.That(shown.Entries.Where(entry => entry.IsSelected).Select(shown.EntryOf),
             Is.EqualTo((object[])[first]));
     }
 
@@ -160,6 +177,36 @@ public sealed class StripViewTests {
         Assert.That(leading.Left - strip.Left, Is.EqualTo(room.Left).Within(0.5));
         Assert.That(trailing.Left - strip.Left, Is.EqualTo(shown.Shell.TabStrip.TrailingLeft).Within(0.5));
         Assert.That(trailing.Right, Is.EqualTo(strip.Right - room.Right).Within(0.5));
+    }
+
+    /// <summary>
+    /// After tabs are added, closed and moved, the content at the two ends of the first row stays in the strip's panel
+    /// at the places the strip gives it, and each entry is drawn at the place that the strip gives its entry.
+    /// </summary>
+    [AvaloniaTest]
+    public void EndsAndPlacesHoldWhenTheEntriesChange() {
+        ShownWindow shown = ShowInMainWindowWithTabs(WideWidth);
+        shown.Shell.NewTabCommand.Execute(null);
+        shown.Shell.CloseTabCommand.Execute((ITabViewModel)shown.Shell.Entries[0]);
+        shown.Shell.MoveTab((ITabViewModel)shown.Shell.Entries[^1], 1);
+        shown.Settle();
+        ITabStrip tabStrip = shown.Shell.TabStrip;
+        StripPanel panel = shown.Strip.FindControl<StripPanel>("EntriesPanel")!;
+        Rect strip = shown.BoundsOf(shown.Strip);
+        ContentPresenter leading = PresenterOf(shown, "LeadingPresenter");
+        ContentPresenter trailing = PresenterOf(shown, "TrailingPresenter");
+        Assert.That((List<Visual?>)[leading.GetVisualParent(), trailing.GetVisualParent()], Has.All.SameAs(panel));
+        Assert.That(shown.BoundsOf(leading).Left - strip.Left,
+            Is.EqualTo(shown.Strip.WindowButtonsRoom.Left).Within(0.5));
+        Assert.That(shown.BoundsOf(trailing).Left - strip.Left, Is.EqualTo(tabStrip.TrailingLeft).Within(0.5));
+        Assert.That(tabStrip.Places.Select(static place => place.Entry), Is.EqualTo(tabStrip.Entries));
+        List<StripEntryView> views = [.. tabStrip.Entries.Select(entry =>
+            shown.Entries.Single(view => shown.StripEntryOf(view) == entry))];
+        List<double> drawnSides = [.. views.Select(shown.BoundsOf).SelectMany(drawn =>
+            (double[])[drawn.Left - strip.Left, drawn.Top - strip.Top, drawn.Width, drawn.Height])];
+        List<double> placeSides = [.. tabStrip.Places.SelectMany(static place =>
+            (double[])[place.Left, place.Top, place.Width, place.Height])];
+        Assert.That(drawnSides, Is.EqualTo(placeSides).Within(1));
     }
 
     /// <summary>
@@ -295,7 +342,7 @@ public sealed class StripViewTests {
         shown.Test.Clock.Advance(UndoItemLifetime);
         shown.Settle();
         Assert.That(shown.Shell.Entries.OfType<IClosedTabViewModel>(), Is.Empty);
-        Assert.That(shown.Entries.Select(ShownWindow.EntryOf).OfType<IClosedTabViewModel>(), Is.Empty);
+        Assert.That(shown.Entries.Select(shown.EntryOf).OfType<IClosedTabViewModel>(), Is.Empty);
     }
 
     /// <summary>
@@ -374,7 +421,7 @@ public sealed class StripViewTests {
         Rect trailing = shown.BoundsOf(PresenterOf(shown, "TrailingPresenter"));
         Assert.That(shown.Entries.Select(shown.BoundsOf), Has.All.Matches<Rect>(entry =>
             strip.Contains(entry) && !entry.Intersects(leading) && !entry.Intersects(trailing)));
-        Assert.That(shown.Entries.Select(ShownWindow.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
+        Assert.That(shown.Entries.Select(shown.EntryOf).SkipLast(1), Is.EqualTo(shown.Shell.Entries));
         Assert.That(shown.Entries[^1], Is.SameAs(shown.Plus));
     }
 

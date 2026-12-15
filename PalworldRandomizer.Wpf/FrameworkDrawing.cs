@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
 using PalworldRandomizer.Presentation.Elements;
+using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Wpf;
 
@@ -163,8 +164,11 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
     public FrameworkElement MakeTextBox(ElementRole role) => new PlaceholderBox();
 
     /// <inheritdoc/>
-    public FrameworkElement MakeStrip(StripElement strip, Func<Element, FrameworkElement> draw) =>
-        new StripPanel(strip, draw);
+    public FrameworkElement MakeStrip(ITabStrip strip, FrameworkElement leading, FrameworkElement trailing) =>
+        new StripPanel(strip, leading, trailing);
+
+    /// <inheritdoc/>
+    public FrameworkElement MakeStripEntry(FrameworkElement content) => StripPanel.EntryFrame(content);
 
     /// <inheritdoc/>
     public void SetTitle(FrameworkElement window, string title) => ((Window)window).Title = title;
@@ -180,6 +184,13 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
         panel.Children.Clear();
         rows.ToList().ForEach(row => panel.Children.Add(row));
     }
+
+    /// <inheritdoc/>
+    public void SetEntries(FrameworkElement strip, IReadOnlyList<FrameworkElement> entries) =>
+        ((StripPanel)strip).ShowEntries(entries);
+
+    /// <inheritdoc/>
+    public void SetSelected(FrameworkElement entry, bool selected) => StripPanel.MarkSelected((Border)entry, selected);
 
     /// <inheritdoc/>
     public void SetText(FrameworkElement drawn, string text) => ((TextBlock)((Border)drawn).Child).Text = text;
