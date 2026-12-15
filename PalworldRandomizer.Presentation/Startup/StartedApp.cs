@@ -1,6 +1,7 @@
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Notifications;
 using PalworldRandomizer.Presentation.Errors;
+using PalworldRandomizer.Presentation.Symbols;
 using PalworldRandomizer.Presentation.ViewModels;
 
 namespace PalworldRandomizer.Presentation.Startup;
@@ -28,4 +29,9 @@ public sealed class StartedApp {
     /// The toasts to show.
     /// </summary>
     public required IToasts Toasts { get; init; }
+
+    /// <summary>
+    /// The character of each symbol a UI shows, in the Fluent symbol font.
+    /// </summary>
+    public required ISymbolCharacters SymbolCharacters { get; init; }
 }
