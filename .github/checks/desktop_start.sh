@@ -1,25 +1,40 @@
 # Usage: bash .github/checks/desktop_start.sh <Windows, Linux or macOS> [executable]
 # Starts the given executable, by default the desktop executable published with that profile, and passes once a window
-# titled "Palworld Randomizer" is open, on Linux only once that window is viewable. Fails when none opens within 60
-# seconds or the executable exits first, and then prints the executable's output and the window titles last listed.
-# Stops the executable either way. On Linux it needs a display, so run it under xvfb-run.
+# titled "Palworld Randomizer" is open, on Linux only once that window is viewable, and the executable then runs for 5
+# more seconds. Fails when none opens within 60 seconds, when the executable exits first or within those 5 seconds,
+# and when the executable adds an entry to its error-log.txt in the app data folder before the check ends. Then prints
+# the executable's output, the window titles last listed and the entries it added. Stops the executable either way. On
+# Linux it needs a display, so run it under xvfb-run.
 set -euo pipefail
 title="Palworld Randomizer"
 limit=60
+settle=5
 executable="${2:-.publish/$1/PalworldRandomizer.Desktop}"
 output="$RUNNER_TEMP/desktop-start.txt"
 
 case "$1" in
-    Windows) titles() { powershell -NoProfile -Command "(Get-Process).MainWindowTitle"; } ;;
+    Windows) titles() { powershell -NoProfile -Command "(Get-Process).MainWindowTitle"; }
+        app_data="$LOCALAPPDATA" ;;
     Linux) titles() { xwininfo -root -tree | awk '$1 ~ /^0x/ { print $1 }' | xargs -r -n 1 xwininfo -id |
-        awk '/Window id:/ { name = $0 } /Map State: IsViewable/ { print name }'; } ;;
-    macOS) titles() { osascript -e 'tell application "System Events" to get name of every window of every process'; } ;;
+        awk '/Window id:/ { name = $0 } /Map State: IsViewable/ { print name }'; }
+        app_data="${XDG_DATA_HOME:-$HOME/.local/share}" ;;
+    macOS) titles() { osascript -e 'tell application "System Events" to get name of every window of every process'; }
+        app_data="$HOME/Library/Application Support" ;;
 esac
+
+error_log="$app_data/Palworld-Randomizer/error-log.txt"
+logged_before=0
+
+if [[ -f "$error_log" ]]; then
+    logged_before=$(wc -c < "$error_log")
+fi
 
 "$executable" > "$output" 2>&1 &
 host=$!
 trap 'kill "$host" 2> /dev/null || true' EXIT
 listed=""
+opened=""
+settled=""
 
 while ((SECONDS < limit)); do
     sleep 1
@@ -27,7 +42,8 @@ while ((SECONDS < limit)); do
 
     if grep -Fq "$title" <<< "$listed"; then
         echo "The desktop host opened its window after $SECONDS seconds."
-        exit 0
+        opened="yes"
+        break
     fi
 
     if ! kill -0 "$host" 2> /dev/null; then
@@ -36,11 +52,34 @@ while ((SECONDS < limit)); do
     fi
 done
 
-if kill -0 "$host" 2> /dev/null; then
+if [[ -n "$opened" ]]; then
+    sleep "$settle"
+
+    if kill -0 "$host" 2> /dev/null; then
+        settled="yes"
+    else
+        echo "::error::The desktop host exited within $settle seconds after it opened its window."
+    fi
+elif kill -0 "$host" 2> /dev/null; then
     echo "::error::The desktop host opened no window titled \"$title\" within $limit seconds."
+fi
+
+entries=""
+
+if [[ -f "$error_log" ]]; then
+    entries=$(tail -c "+$((logged_before + 1))" "$error_log")
+fi
+
+if [[ -n "$entries" ]]; then
+    echo "::error::The desktop host logged errors in $error_log during its start."
+elif [[ -n "$settled" ]]; then
+    echo "The desktop host ran $settle more seconds and logged no error."
+    exit 0
 fi
 echo "Output of the desktop host:"
 cat "$output"
 echo "Window titles last listed:"
 echo "$listed"
+echo "Errors the desktop host logged during its start:"
+echo "${entries:-None.}"
 exit 1
