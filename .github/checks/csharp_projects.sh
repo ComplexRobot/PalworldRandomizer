@@ -21,6 +21,7 @@ projects=(
     PalworldRandomizer/PalworldRandomizer.csproj
     PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj
     PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj
+    PalworldRandomizer.Linux/PalworldRandomizer.Linux.csproj
     .github/checks/csharp-rules/CSharpRules.csproj
     .github/checks/services-tests/ServicesTests.csproj
     .github/checks/shell-tests/ShellTests.csproj
@@ -72,3 +73,8 @@ for profile_file in PalworldRandomizer.Desktop/Properties/PublishProfiles/*.pubx
     describe PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj -p:Configuration=Release \
         "-p:PublishProfile=$profile" "${publish_lists[@]}" > "$publish/PalworldRandomizer.Desktop.$profile.json"
 done
+
+dotnet restore PalworldRandomizer.Linux/PalworldRandomizer.Linux.csproj -p:Configuration=Release \
+    -p:PublishProfile=Linux -v:quiet -nologo
+describe PalworldRandomizer.Linux/PalworldRandomizer.Linux.csproj -p:Configuration=Release -p:PublishProfile=Linux \
+    "${publish_lists[@]}" > "$publish/PalworldRandomizer.Linux.json"

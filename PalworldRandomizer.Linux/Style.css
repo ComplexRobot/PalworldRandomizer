@@ -1,0 +1,6 @@
+/* The style sheet of the GTK app, which the start-up applies over GTK's theme. */
+
+/* Inter, from the font files in Fonts, for all text of the window. */
+window {
+    font-family: "Inter Variable";
+}
