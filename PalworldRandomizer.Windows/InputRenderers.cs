@@ -65,12 +65,15 @@ internal static class InputRenderers {
         table[typeof(TElement)] = (element, drawChild) => draw((TElement)element, drawChild);
 
     /// <summary>
-    /// A button in the look of the button's role that shows the drawn content, activates the button on a click and
-    /// asks for its context on a right-click. A button with a pop-up list comes with the list, which opens under it
-    /// while the list is shown.
+    /// A button in the look of the button's role that shows the drawn content, activates the button on a click, or on
+    /// the press when the button activates on press, and asks for its context on a right-click. A button with a pop-up
+    /// list comes with the list, which opens under it while the list is shown.
     /// </summary>
     private static FrameworkElement DrawButton(ButtonElement button, Func<Element, FrameworkElement> drawChild) {
-        Button drawn = new() { Content = drawChild(button.Content) };
+        Button drawn = new() {
+            Content = drawChild(button.Content),
+            ClickMode = button.ActivatesOnPress ? ClickMode.Press : ClickMode.Release,
+        };
         InputRoles.Apply(drawn, button.Role);
         WindowChrome.SetIsHitTestVisibleInChrome(drawn, true);
         drawn.Click += (_, _) => button.Activate();

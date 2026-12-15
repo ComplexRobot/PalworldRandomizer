@@ -111,6 +111,21 @@ public sealed class TreeRendererTests {
     }
 
     /// <summary>
+    /// A button that activates on press is made to be clicked on the press, and any other button on the release.
+    /// </summary>
+    [Test]
+    public void AButtonIsClickedOnThePressOnlyWhenItActivatesOnPress() {
+        TreeRenderer<Drawn> renderer = new(new FakeDrawing());
+        Drawn onPress = renderer.Draw(new ButtonElement(static () => { }) {
+            Content = new TextElement(),
+            ActivatesOnPress = true,
+        });
+        Drawn onRelease = renderer.Draw(new ButtonElement(static () => { }) { Content = new TextElement() });
+        Assert.That(onPress.ActivatesOnPress, Is.True);
+        Assert.That(onRelease.ActivatesOnPress, Is.False);
+    }
+
+    /// <summary>
     /// An edit in a drawn text box reaches the box once, and drawing the box edits nothing.
     /// </summary>
     [Test]
@@ -216,6 +231,11 @@ public sealed class TreeRendererTests {
         public bool IsOpen { get; set; }
 
         /// <summary>
+        /// Whether it was made to be clicked on the press instead of on the release.
+        /// </summary>
+        public bool ActivatesOnPress { get; set; }
+
+        /// <summary>
         /// What a click runs.
         /// </summary>
         public Action Click { get; set; } = static () => { };
@@ -262,7 +282,11 @@ public sealed class TreeRendererTests {
         public Drawn MakePicture(ElementRole role) => Make($"picture {role}");
 
         /// <inheritdoc/>
-        public Drawn MakeButton(ElementRole role, Drawn content) => Make($"button {role}", content);
+        public Drawn MakeButton(ElementRole role, Drawn content, bool activatesOnPress) {
+            Drawn button = Make($"button {role}", content);
+            button.ActivatesOnPress = activatesOnPress;
+            return button;
+        }
 
         /// <inheritdoc/>
         public Drawn MakePopUpList(ElementRole role) => Make($"pop-up list {role}");

@@ -34,9 +34,11 @@ public interface IFrameworkDrawing<TDrawn> where TDrawn : class {
     TDrawn MakePicture(ElementRole role);
 
     /// <summary>
-    /// Makes a button in the look of <paramref name="role"/> that shows <paramref name="content"/>.
+    /// Makes a button in the look of <paramref name="role"/> that shows <paramref name="content"/>. The button is
+    /// clicked when the pointer presses it if <paramref name="activatesOnPress"/> is true, and when the pointer
+    /// releases it otherwise.
     /// </summary>
-    TDrawn MakeButton(ElementRole role, TDrawn content);
+    TDrawn MakeButton(ElementRole role, TDrawn content, bool activatesOnPress);
 
     /// <summary>
     /// Makes the box of a pop-up list in the look of <paramref name="role"/>, which shows its rows one under another.

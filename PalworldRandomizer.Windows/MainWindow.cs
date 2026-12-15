@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Shell;
+using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Windows;
 
@@ -9,9 +10,10 @@ namespace PalworldRandomizer.Windows;
 /// The app's window. Its content reaches up into the title area, where Windows draws the minimize, maximize and close
 /// buttons over it. Its text is in Inter at <see cref="TextSize"/>, and it holds the Fluent symbol font as the
 /// resource <see cref="SymbolFontKey"/>. Both fonts load from the files in the folder <see cref="FontFolder"/> beside
-/// the executable.
+/// the executable. It tells the tab strip whether it is maximized, and maximizes or makes itself normal when the strip
+/// sets it.
 /// </summary>
-internal sealed class MainWindow : Window {
+internal sealed class MainWindow : Window, IMaximizableWindow {
     /// <summary>
     /// The height of the title area at the top of the window's content.
     /// </summary>
@@ -55,5 +57,11 @@ internal sealed class MainWindow : Window {
             GlassFrameThickness = new(0, TitleAreaHeight, 0, 0),
             UseAeroCaptionButtons = true,
         });
+    }
+
+    /// <inheritdoc/>
+    bool IMaximizableWindow.IsMaximized {
+        get => WindowState == WindowState.Maximized;
+        set => WindowState = value ? WindowState.Maximized : WindowState.Normal;
     }
 }

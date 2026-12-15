@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Input;
 using PalworldRandomizer.Presentation.Strip;
@@ -14,22 +13,15 @@ namespace PalworldRandomizer.Views;
 /// The drawn tab strip of a <see cref="StripElement"/>. Its <see cref="StripPanel"/> puts a
 /// <see cref="StripEntryView"/> for each entry of the element's strip at the strip's place, and the view puts the drawn
 /// content of the entry into each. It draws the element's leading content at the left end and its trailing content at
-/// the right end of the first row, hands the pointer's presses, moves, releases and double-clicks on the entries to the
-/// strip with the entry under the pointer, captures the pointer while the strip drags a tab, and raises
-/// <see cref="WindowSwitchRequestedEvent"/> when the strip asks for the window's switch.
+/// the right end of the first row, hands the strip each press, move and release of a mouse button on the entries'
+/// panel that no button took, captures the pointer while the strip drags a tab, and connects the window that holds it
+/// to the strip when that window can be maximized.
 /// </summary>
 public partial class StripView : UserControl {
     /// <summary>
     /// The height of one row of the strip.
     /// </summary>
     public const double RowHeight = 36;
-
-    /// <summary>
-    /// Raised up the tree when the strip asks to switch the window between maximized and normal.
-    /// </summary>
-    public static readonly RoutedEvent<RoutedEventArgs> WindowSwitchRequestedEvent =
-        RoutedEvent.Register<StripView, RoutedEventArgs>(nameof(ITabStrip.WindowSwitchRequested),
-            RoutingStrategies.Bubble);
 
     /// <summary>
     /// The strip's name of each pointer button, by Avalonia's kind of the press or release of that button.
@@ -53,6 +45,11 @@ public partial class StripView : UserControl {
     /// entry lives.
     /// </summary>
     private readonly ConditionalWeakTable<StripEntry, Control> contents = [];
+
+    /// <summary>
+    /// The strip of the shown element, once <see cref="Show"/> has handed it in.
+    /// </summary>
+    private ITabStrip? strip;
 
     /// <summary>
     /// The pointer of the last move on the entries, which the view captures when the strip starts a drag.
@@ -86,21 +83,31 @@ public partial class StripView : UserControl {
     /// changes and requests of its strip and hands it the pointer's acts from now on.
     /// </summary>
     public void Show(StripElement element, Func<Element, Control> drawChild) {
-        ITabStrip strip = element.Strip;
+        ITabStrip shown = element.Strip;
+        strip = shown;
         LeadingPresenter.Content = drawChild(element.Leading);
         TrailingPresenter.Content = drawChild(element.Trailing);
         EntriesPanel.Children.ForEachItem(view => ShowContent((StripEntryView)view, element, drawChild),
             static _ => { }, static () => { });
-        EntriesPanel.Show(strip);
-        strip.DragStarted += (_, _) => movingPointer!.Capture(EntriesPanel);
-        strip.WindowSwitchRequested += (_, _) => RaiseEvent(new RoutedEventArgs(WindowSwitchRequestedEvent));
+        EntriesPanel.Show(shown);
+        shown.DragStarted += (_, _) => movingPointer?.Capture(EntriesPanel);
         EntriesPanel.PointerPressed += (_, pressed) =>
-            Report(pressed, button => strip.Press(button, PointOf(pressed), EntryAt(pressed)));
-        EntriesPanel.PointerMoved += (_, moved) => OnMoved(strip, moved);
+            Report(pressed, button => shown.Press(button, PointOf(pressed), pressed.ClickCount));
+        EntriesPanel.PointerMoved += (_, moved) => OnMoved(shown, moved);
         EntriesPanel.PointerReleased += (_, released) =>
-            Report(released, button => strip.ReleaseButton(button, PointOf(released), EntryAt(released)));
-        EntriesPanel.PointerCaptureLost += (_, _) => strip.LoseCapture();
-        EntriesPanel.DoubleTapped += (_, tapped) => strip.DoubleClick(tapped.Source == EntriesPanel);
+            Report(released, button => shown.Release(button, PointOf(released)));
+        EntriesPanel.PointerCaptureLost += (_, _) => shown.LoseCapture();
+    }
+
+    /// <summary>
+    /// Connects the window that the view is now in to the strip, when it is a window that can be maximized.
+    /// </summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs attachment) {
+        base.OnAttachedToVisualTree(attachment);
+
+        if (TopLevel.GetTopLevel(this) is IMaximizableWindow window) {
+            strip?.Connect(window);
+        }
     }
 
     /// <summary>
@@ -111,12 +118,12 @@ public partial class StripView : UserControl {
         view.Content = contents.GetValue(view.Entry, entry => drawChild(element.ContentOf(entry)));
 
     /// <summary>
-    /// Hands a move of the pointer to <paramref name="strip"/>, with the entry under the pointer and whether the left
-    /// button is down, and keeps the pointer for a capture.
+    /// Hands a move of the pointer to <paramref name="shown"/>, with whether the left button is down, and keeps the
+    /// pointer for a capture.
     /// </summary>
-    private void OnMoved(ITabStrip strip, PointerEventArgs moved) {
+    private void OnMoved(ITabStrip shown, PointerEventArgs moved) {
         movingPointer = moved.Pointer;
-        strip.Move(PointOf(moved), EntryAt(moved), moved.GetCurrentPoint(EntriesPanel).Properties.IsLeftButtonPressed);
+        shown.Move(PointOf(moved), moved.GetCurrentPoint(EntriesPanel).Properties.IsLeftButtonPressed);
     }
 
     /// <summary>
@@ -129,12 +136,6 @@ public partial class StripView : UserControl {
             report(button);
         }
     }
-
-    /// <summary>
-    /// The entry under the pointer of <paramref name="pointerEvent"/>, or null when none is.
-    /// </summary>
-    private StripEntry? EntryAt(PointerEventArgs pointerEvent) =>
-        EntriesPanel.EntryAt(pointerEvent.GetPosition(EntriesPanel));
 
     /// <summary>
     /// Where the pointer of <paramref name="pointerEvent"/> is in the strip.

@@ -57,11 +57,12 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
     }
 
     /// <summary>
-    /// The drawn button with its drawn content, which activates the button on a click and asks for its context on a
-    /// context request. A button with a pop-up list is drawn together with the pop-up.
+    /// The drawn button with its drawn content, which is clicked on the press when the button activates on press and
+    /// on the release otherwise, activates the button on a click and asks for its context on a context request. A
+    /// button with a pop-up list is drawn together with the pop-up.
     /// </summary>
     private TDrawn DrawButton(ButtonElement button) {
-        TDrawn drawn = drawing.MakeButton(button.Role, Draw(button.Content));
+        TDrawn drawn = drawing.MakeButton(button.Role, Draw(button.Content), button.ActivatesOnPress);
         drawing.OnClick(drawn, button.Activate);
         drawing.OnContextRequest(drawn, button.RequestContext);
         return button.PopUp is { } list ? WithPopUp(drawn, list) : drawn;

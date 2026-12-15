@@ -55,12 +55,17 @@
         </Style>
     </UserControl.Styles>
     <UserControl.DataTemplates>
-        <!-- A tab shows its symbol, its title and its close button. -->
+        <!-- A tab shows its symbol, its title and its close button, which closes the tab on a press. -->
         <DataTemplate DataType="viewModels:ITabViewModel">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <icons:SymbolIcon VerticalAlignment="Center" Symbol="{Binding Symbol}" FontSize="16" />
                 <TextBlock VerticalAlignment="Center" Text="{Binding Title}" />
-                <Button Classes="close" VerticalAlignment="Center">
+                <Button
+                    Classes="close"
+                    VerticalAlignment="Center"
+                    ClickMode="Press"
+                    Command="{Binding $parent[UserControl].((viewModels:IShellViewModel)DataContext).CloseTabCommand}"
+                    CommandParameter="{Binding}">
                     <icons:SymbolIcon Symbol="Dismiss" FontSize="12" />
                 </Button>
             </StackPanel>

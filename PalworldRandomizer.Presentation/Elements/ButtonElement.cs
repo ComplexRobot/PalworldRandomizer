@@ -18,6 +18,11 @@ public sealed class ButtonElement(Action activate, Action? requestContext = null
     public PopUpListElement? PopUp { get; init; }
 
     /// <summary>
+    /// Whether a UI activates the button when the pointer presses it, instead of when the pointer releases it.
+    /// </summary>
+    public bool ActivatesOnPress { get; init; }
+
+    /// <summary>
     /// Runs the button's action.
     /// </summary>
     public void Activate() => activate();

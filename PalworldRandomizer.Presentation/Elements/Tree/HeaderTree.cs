@@ -109,8 +109,8 @@ public sealed class HeaderTree {
     };
 
     /// <summary>
-    /// The symbol and the title of <paramref name="tab"/>, which follow the tab, and its close button, whose
-    /// activation goes to the strip as a press on the close button of <paramref name="entry"/>.
+    /// The symbol and the title of <paramref name="tab"/>, which follow the tab, and its close button, which a press
+    /// activates and whose activation goes to the strip as a press on the close button of <paramref name="entry"/>.
     /// </summary>
     private ContainerElement TabContent(StripEntry entry, ITabViewModel tab) {
         SymbolElement symbol = new() { Character = symbols.TabCharacter(tab) };
@@ -121,6 +121,7 @@ public sealed class HeaderTree {
         };
         ButtonElement close = new(() => strip.PressCloseButton(entry)) {
             Role = ElementRole.SmallFlatButton,
+            ActivatesOnPress = true,
             Content = new SymbolElement { Role = ElementRole.SmallSymbol, Character = symbols.Dismiss },
         };
         return Row(symbol, title, close);

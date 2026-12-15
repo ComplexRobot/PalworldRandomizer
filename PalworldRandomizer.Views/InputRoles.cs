@@ -7,7 +7,7 @@ namespace PalworldRandomizer.Views;
 
 /// <summary>
 /// The look of each role of a button and of a row of a pop-up list, as the Avalonia views give the same buttons: the
-/// padding, background, frame and alignment, and for a tab's close button no focus and a click on the press.
+/// padding, background, frame and alignment, and for a tab's close button no focus.
 /// </summary>
 internal static class InputRoles {
     /// <summary>
@@ -22,7 +22,6 @@ internal static class InputRoles {
                 button.Padding = new(4);
                 button.Margin = new(4, 0, -6, 0);
                 button.Focusable = false;
-                button.ClickMode = ClickMode.Press;
             },
             [ElementRole.LargeButton] = static button => {
                 button.Padding = new(16, 12);

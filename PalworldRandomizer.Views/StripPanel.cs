@@ -58,12 +58,6 @@ public sealed class StripPanel : Panel {
     }
 
     /// <summary>
-    /// The entry drawn at <paramref name="point"/> of the panel, or null when none is.
-    /// </summary>
-    public StripEntry? EntryAt(Point point) =>
-        Children.OfType<StripEntryView>().FirstOrDefault(view => view.Bounds.Contains(point))?.Entry;
-
-    /// <summary>
     /// Measures the entries within the panel's width, hands the strip what it needs for their places, and asks for
     /// that width and the height of the strip's rows.
     /// </summary>
@@ -93,7 +87,7 @@ public sealed class StripPanel : Panel {
 
     /// <summary>
     /// Puts a view of each of the strip's entries in the strip's order, keeping the views of the entries that stay,
-    /// and marks the view of the selected tab.
+    /// and marks the view of each entry that the strip says is the selected tab's.
     /// </summary>
     private void ShowEntries() {
         ITabStrip shown = strip!;
@@ -101,7 +95,7 @@ public sealed class StripPanel : Panel {
         Children.Except(wanted).ToList().ForEach(view => Children.Remove(view));
         wanted.Select((view, index) => (View: view, Index: index)).ToList()
             .ForEach(place => Place(place.View, place.Index));
-        wanted.ForEach(view => view.IsSelected = view.Entry.Tab == shown.SelectedTab);
+        wanted.ForEach(view => view.IsSelected = shown.IsSelected(view.Entry));
         InvalidateMeasure();
     }
 
