@@ -1,6 +1,9 @@
 global using TrackedTree = (Microsoft.CodeAnalysis.SyntaxTree Tree, Microsoft.CodeAnalysis.SemanticModel Model);
 global using ProjectDescription =
     (string Folder, string Output, string Configuration, System.Collections.Generic.IReadOnlyList<string> Items);
+global using CompiledProject = (string Name, string AssetsFile,
+    System.Collections.Generic.IReadOnlyDictionary<string, string> Packages,
+    System.Collections.Generic.IReadOnlyDictionary<string, string> Frameworks);
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
@@ -23,13 +26,21 @@ using Microsoft.CodeAnalysis.Text;
 /// items.
 /// </param>
 /// <param name="publishDescriptions">The same for each project as the workflows publish it.</param>
+/// <param name="compiled">
+/// Each compiled project's name, the path of the assets file its restore wrote and where its references came from.
+/// </param>
 internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles,
     IReadOnlyList<string> problems, IReadOnlyList<ProjectDescription> descriptions,
-    IReadOnlyList<ProjectDescription> publishDescriptions) {
+    IReadOnlyList<ProjectDescription> publishDescriptions, IReadOnlyList<CompiledProject> compiled) {
     /// <summary>
     /// The property that holds the path of a project's output assembly.
     /// </summary>
     private const string TargetPathProperty = "TargetPath";
+
+    /// <summary>
+    /// The property that holds the path of the assets file that a project's restore wrote.
+    /// </summary>
+    private const string AssetsFileProperty = "ProjectAssetsFile";
 
     /// <summary>
     /// The item type of the C# files a project compiles.
@@ -55,6 +66,16 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// The metadata of an AdditionalFiles item that names the item group it came from.
     /// </summary>
     private const string SourceItemGroupMetadata = "SourceItemGroup";
+
+    /// <summary>
+    /// The metadata of a reference that names the package it came from.
+    /// </summary>
+    private const string PackageMetadata = "NuGetPackageId";
+
+    /// <summary>
+    /// The metadata of a reference that names the framework it came from.
+    /// </summary>
+    private const string FrameworkMetadata = "FrameworkReferenceName";
 
     /// <summary>
     /// The folder of the C# files that both the desktop and the browser project compile, relative to the root of the
@@ -88,6 +109,12 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     public IReadOnlyList<ProjectDescription> PublishDescriptions { get; } = publishDescriptions;
 
     /// <summary>
+    /// Each compiled project's assembly name, the path of the assets file its restore wrote, and the id of the package
+    /// or the name of the framework that each of its references came from, by full path.
+    /// </summary>
+    public IReadOnlyList<CompiledProject> Compiled { get; } = compiled;
+
+    /// <summary>
     /// Reads the JSON files in the folder and compiles each project after the projects it references. Reads the JSON
     /// files in the publish folder, when there is one, without compiling them.
     /// </summary>
@@ -96,6 +123,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         List<string> problems = [];
         Dictionary<string, CSharpCompilation> byTarget = [];
         List<CSharpCompilation> compilations = [];
+        List<CompiledProject> compiled = [];
         List<JsonElement> projects = ReadProjectFiles(folder, problems);
 
         foreach (JsonElement project in InReferenceOrder(projects)) {
@@ -103,13 +131,29 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
                 RunGenerators(project, Compile(project, tracked, byTarget, problems), problems);
             byTarget[Property(project, TargetPathProperty)] = compilation;
             compilations.Add(compilation);
+            compiled.Add(ReferenceSources(project, compilation.AssemblyName ?? ""));
         }
 
         problems.AddRange(Errors(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
         problems.AddRange(NotInOneProject(files, compilations));
         List<JsonElement> published = publishFolder == null ? [] : ReadProjectFiles(publishFolder, problems);
         return new(compilations, files.ToHashSet(), problems, projects.Select(Describe).ToList(),
-            published.Select(Describe).ToList());
+            published.Select(Describe).ToList(), compiled);
+    }
+
+    /// <summary>
+    /// The project's assembly name, the path of the assets file its restore wrote, the id of the package that each of
+    /// its references from a package came from, and the name of the framework that each of its references from a
+    /// framework came from, by full path.
+    /// </summary>
+    private static CompiledProject ReferenceSources(JsonElement project, string name) {
+        List<JsonElement> references = ItemElements(project, ReferenceItem).DistinctBy(ItemPath).ToList();
+        return (name, Property(project, AssetsFileProperty),
+            references.Where(item => Metadata(item, FrameworkMetadata).Length == 0)
+                .Where(item => Metadata(item, PackageMetadata).Length > 0)
+                .ToDictionary(ItemPath, item => Metadata(item, PackageMetadata)),
+            references.Where(item => Metadata(item, FrameworkMetadata).Length > 0)
+                .ToDictionary(ItemPath, item => Metadata(item, FrameworkMetadata)));
     }
 
     /// <summary>
@@ -224,8 +268,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
             .SelectMany(path => new AnalyzerFileReference(path, loader).GetGenerators(LanguageNames.CSharp))
             .ToList();
         Dictionary<string, string> itemGroups = ItemElements(project, AdditionalFilesItem)
-            .ToDictionary(ItemPath,
-                item => item.TryGetProperty(SourceItemGroupMetadata, out JsonElement group) ? group.GetString()! : "");
+            .ToDictionary(ItemPath, item => Metadata(item, SourceItemGroupMetadata));
         string configPath = Property(project, "GeneratedMSBuildEditorConfigFile");
         OptionsProvider provider = new(File.Exists(configPath) ? File.ReadAllText(configPath) : "", itemGroups);
         IEnumerable<AdditionalText> additionalFiles = itemGroups.Keys.Select(path => new AdditionalFile(path));
@@ -285,6 +328,12 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// The full path of an item.
     /// </summary>
     private static string ItemPath(JsonElement item) => item.GetProperty(FullPathMetadata).GetString()!;
+
+    /// <summary>
+    /// The text of one metadata of an item, empty when the item has no metadata of that name.
+    /// </summary>
+    private static string Metadata(JsonElement item, string name) =>
+        item.TryGetProperty(name, out JsonElement value) ? value.GetString() ?? "" : "";
 
     /// <summary>
     /// The project's items of one type with their metadata, none when the JSON file lists none.

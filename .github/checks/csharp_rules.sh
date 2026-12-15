@@ -1,9 +1,9 @@
-# Usage: bash .github/checks/csharp_rules.sh <rule>, where the rule is blank-lines, doc-comments, logic-ui,
+# Usage: bash .github/checks/csharp_rules.sh <rule>, where the rule is blank-lines, doc-comments, layers,
 # method-length, nesting, static-state, catch-types, type-cycles, one-type-per-file or single-letter-names.
 # Runs that rule of the csharp-rules tool on the tracked C# files. The tool is built outside the repo, so the
 # repo's Directory.Build.props stays out of its build, with global.json beside it to pin the SDK whose Roslyn
-# assemblies it references. A compilation rule (logic-ui, catch-types, type-cycles) first runs csharp_projects.sh
-# and passes the folder that script writes to the tool as its third argument. For logic-ui the script also writes the
+# assemblies it references. A compilation rule (layers, catch-types, type-cycles) first runs csharp_projects.sh
+# and passes the folder that script writes to the tool as its third argument. For layers the script also writes the
 # lists of the projects as the workflows publish them into a second folder, which the tool gets as its fourth argument.
 set -euo pipefail
 work="$RUNNER_TEMP/csharp-rules"
@@ -12,10 +12,10 @@ cp global.json .github/checks/csharp-rules/CSharpRules.csproj .github/checks/csh
 dotnet build "$work/tool/CSharpRules.csproj" -c Release -v:quiet -nologo -tl:off -o "$work/bin"
 
 case "$1" in
-    logic-ui | catch-types | type-cycles)
+    layers | catch-types | type-cycles)
         folders=("$work/projects")
 
-        if [ "$1" = logic-ui ]; then
+        if [ "$1" = layers ]; then
             folders+=("$work/publish")
         fi
 

@@ -1,11 +1,11 @@
 # Usage: bash .github/checks/csharp_projects.sh <output folder> [publish folder]
 # Writes one JSON file per project into the output folder, with the items and properties the csharp-rules tool
 # compiles the project from: the five projects of the solution, the tool's own project, the services tests and, as
-# the eighth, the shell tests. The items also hold the embedded and Avalonia resources, which the rule logic-ui reads
+# the eighth, the shell tests. The items also hold the embedded and Avalonia resources, which the rule layers reads
 # to tell what a project builds in, and the project references with the project files they name. Restores the projects
 # first and asks MSBuild for the Debug configuration, so DEBUG is defined as in the syntax rules. Builds nothing.
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
-# workflows publish the app, which only logic-ui reads: the core, presentation, the browser host, the WPF host and the
+# workflows publish the app, which only layers reads: the core, presentation, the browser host, the WPF host and the
 # two test projects in Release, and the desktop host once with each of its publish profiles. The lists of the three
 # hosts also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web
 # assets. The browser host reads both from what its build wrote, so it is built in Release first, which needs the
@@ -42,7 +42,7 @@ describe() {
         -getProperty:MSBuildProjectDirectory -getProperty:TargetPath -getProperty:DefineConstants \
         -getProperty:OutputType -getProperty:AllowUnsafeBlocks -getProperty:LangVersion \
         -getProperty:GeneratedMSBuildEditorConfigFile -getProperty:Configuration -getProperty:WebPublishProfileFile \
-        "$@"
+        -getProperty:ProjectAssetsFile "$@"
 }
 
 for project in "${projects[@]}"; do
