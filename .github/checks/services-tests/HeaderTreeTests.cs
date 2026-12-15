@@ -1,0 +1,169 @@
+using NUnit.Framework;
+using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Elements;
+using PalworldRandomizer.Presentation.Elements.Tree;
+using PalworldRandomizer.Presentation.Localization;
+using PalworldRandomizer.Presentation.Symbols;
+using PalworldRandomizer.Presentation.ViewModels;
+using PalworldRandomizer.Settings;
+
+namespace ServicesTests;
+
+/// <summary>
+/// Tests of the header of the window's tree, read with no UI: what it shows for a new shell, the change it announces
+/// for another language and the commands that its input reaches.
+/// </summary>
+public sealed class HeaderTreeTests {
+    /// <summary>
+    /// The code of German.
+    /// </summary>
+    private const string German = "de";
+
+    /// <summary>
+    /// The character of each symbol, as the header gets them.
+    /// </summary>
+    private static readonly SymbolCharacters Characters = new();
+
+    /// <summary>
+    /// A new shell shows its New Tab page's tab and the plus, the app icon before them, and the flag of English, a
+    /// chevron and the gear at the right end.
+    /// </summary>
+    [Test]
+    public void ANewShellShowsItsTabThePlusAndTheButtons() {
+        TestHeader header = new();
+        Assert.That(EntryContents(header.Tree.Strip),
+            Is.EqualTo((List<string>)[$"[{Characters.Grid} New Tab ({Characters.Dismiss})]", Characters.Add]));
+        Assert.That(Describe(header.Tree.Strip.Leading), Is.EqualTo("icon.ico"));
+        Assert.That(Describe(header.Tree.Strip.Trailing),
+            Is.EqualTo($"[([Flags/US.png {Characters.ChevronDown}]) ({Characters.Settings})]"));
+    }
+
+    /// <summary>
+    /// The language list starts closed and holds a row per language, with the check mark only on English.
+    /// </summary>
+    [Test]
+    public void TheLanguageListMarksEnglish() {
+        PopUpListElement list = new TestHeader().Tree.LanguageButton.PopUp!;
+        Assert.That(list.IsShown, Is.False);
+        Assert.That(list.Items, Has.Count.EqualTo(new LanguageList().Read().Count));
+        Assert.That(list.Items.Take(2).Select(Describe), Is.EqualTo((List<string>)[
+            $"[{Characters.Checkmark} Flags/US.png English]",
+            "[Flags/ES.png Español (España)]",
+        ]));
+    }
+
+    /// <summary>
+    /// Another language puts its flag on the language button, announced once by the flag, and moves the check mark.
+    /// </summary>
+    [Test]
+    public void AnotherLanguageIsAnnouncedByTheFlag() {
+        TestHeader header = new();
+        var flag = (PictureElement)((ContainerElement)header.Tree.LanguageButton.Content).Children[0];
+        List<object?> senders = [];
+        flag.Changed += (sender, _) => senders.Add(sender);
+        header.Settings.Language = German;
+        Assert.That(flag.Name, Is.EqualTo("Flags/DE.png"));
+        Assert.That(senders, Is.EqualTo((List<object?>)[flag]));
+        Assert.That(header.Tree.LanguageButton.PopUp!.Items.Select(Describe)
+                .Where(item => item.Contains(Characters.Checkmark, StringComparison.Ordinal)),
+            Is.EqualTo((List<string>)[$"[{Characters.Checkmark} Flags/DE.png Deutsch]"]));
+    }
+
+    /// <summary>
+    /// Activating the language button opens its list, and a pick there closes it and chooses the language picked.
+    /// </summary>
+    [Test]
+    public void APickInTheLanguageListChoosesItsLanguage() {
+        TestHeader header = new();
+        int germanIndex = header.Shell.LanguageSelector.Rows.Select(row => row.Choice.Code).ToList().IndexOf(German);
+        PopUpListElement list = header.Tree.LanguageButton.PopUp!;
+        header.Tree.LanguageButton.Activate();
+        Assert.That(list.IsShown, Is.True);
+        list.Pick(germanIndex);
+        Assert.That(list.IsShown, Is.False);
+        Assert.That(header.Settings.Language, Is.EqualTo(German));
+    }
+
+    /// <summary>
+    /// Activating the gear selects a tab with the Settings page.
+    /// </summary>
+    [Test]
+    public void TheSettingsButtonOpensTheSettingsPage() {
+        TestHeader header = new();
+        header.Tree.SettingsButton.Activate();
+        Assert.That(header.Shell.SelectedTab.Page.AppPage, Is.EqualTo(AppPage.Settings));
+    }
+
+    /// <summary>
+    /// Activating a tab's close button leaves its Undo item, followed by the new tab that takes its place.
+    /// </summary>
+    [Test]
+    public void TheCloseButtonLeavesTheUndoItem() {
+        TestHeader header = new();
+        StripElement strip = header.Tree.Strip;
+        var tabContent = (ContainerElement)strip.ContentOf(strip.Strip.Entries[0]);
+        ((ButtonElement)tabContent.Children[2]).Activate();
+        Assert.That(EntryContents(strip), Is.EqualTo((List<string>)[
+            $"[{Characters.ArrowUndo} Undo]",
+            $"[{Characters.Grid} New Tab ({Characters.Dismiss})]",
+            Characters.Add,
+        ]));
+    }
+
+    /// <summary>
+    /// The content of each entry of <paramref name="strip"/> in the strip's order, as <see cref="Describe"/> writes
+    /// it.
+    /// </summary>
+    private static List<string> EntryContents(StripElement strip) =>
+        [.. strip.Strip.Entries.Select(strip.ContentOf).Select(Describe)];
+
+    /// <summary>
+    /// <paramref name="element"/> as text: a container's shown children in brackets, a button's content in
+    /// parentheses, and the text, the symbol's character or the picture's name of the other elements.
+    /// </summary>
+    private static string Describe(Element element) => element switch {
+        ContainerElement container =>
+            $"[{string.Join(" ", container.Children.Where(child => child.IsShown).Select(Describe))}]",
+        ButtonElement button => $"({Describe(button.Content)})",
+        TextElement text => text.Text,
+        SymbolElement symbol => symbol.Character,
+        PictureElement picture => picture.Name,
+        _ => throw new ArgumentOutOfRangeException(nameof(element), element, null),
+    };
+
+    /// <summary>
+    /// A shell in the app's own texts on settings of its own, and its header.
+    /// </summary>
+    private sealed class TestHeader {
+        /// <summary>
+        /// The version that the shell shows.
+        /// </summary>
+        private const string Version = "1.2.3-test";
+
+        /// <summary>
+        /// Builds the shell, with a language selector of the app's languages on <see cref="Settings"/>, and its
+        /// header.
+        /// </summary>
+        public TestHeader() {
+            LocalizedTexts texts = new(new Texts(Settings, LocaleFiles.Read()));
+            Shell = new(texts, new LanguageSelectorViewModel(Settings, new LanguageList()), TimeProvider.System,
+                Version, BuildKind.Desktop);
+            Tree = new(Shell, texts, Characters);
+        }
+
+        /// <summary>
+        /// The settings that hold the selected language.
+        /// </summary>
+        public SetupSettings Settings { get; } = new();
+
+        /// <summary>
+        /// The shell.
+        /// </summary>
+        public ShellViewModel Shell { get; }
+
+        /// <summary>
+        /// The header of the shell.
+        /// </summary>
+        public HeaderTree Tree { get; }
+    }
+}

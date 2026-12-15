@@ -1,0 +1,189 @@
+using PalworldRandomizer.Presentation.Localization;
+using PalworldRandomizer.Presentation.Strip;
+using PalworldRandomizer.Presentation.Symbols;
+using PalworldRandomizer.Presentation.ViewModels;
+
+namespace PalworldRandomizer.Presentation.Elements.Tree;
+
+/// <summary>
+/// The header of the window's tree: the tab strip with the app icon before the first tab and, at the right end of its
+/// first row, the language button with its list of languages and the settings button. The elements follow the shell,
+/// its language selector and the texts.
+/// </summary>
+public sealed class HeaderTree {
+    /// <summary>
+    /// The key of the text of an Undo item.
+    /// </summary>
+    private const string UndoClosedTabKey = "UndoClosedTab";
+
+    /// <summary>
+    /// The name of the picture of the app icon.
+    /// </summary>
+    private const string AppIconName = "icon.ico";
+
+    /// <summary>
+    /// The folder of the flag pictures, with the / that ends it.
+    /// </summary>
+    private const string FlagFolder = "Flags/";
+
+    /// <summary>
+    /// The ending of the name of each flag picture.
+    /// </summary>
+    private const string FlagEnding = ".png";
+
+    /// <summary>
+    /// The shell's tab strip.
+    /// </summary>
+    private readonly ITabStrip strip;
+
+    /// <summary>
+    /// The interface texts in the selected language.
+    /// </summary>
+    private readonly ILocalizedTexts texts;
+
+    /// <summary>
+    /// The character of each symbol.
+    /// </summary>
+    private readonly ISymbolCharacters symbols;
+
+    /// <summary>
+    /// The content of each entry still in the strip, made the first time it is asked for.
+    /// </summary>
+    private readonly Dictionary<StripEntry, Element> contents = [];
+
+    /// <summary>
+    /// The text of each Undo item still in the strip.
+    /// </summary>
+    private readonly Dictionary<StripEntry, TextElement> undoItemTexts = [];
+
+    /// <summary>
+    /// Builds the header of <paramref name="shell"/> with the texts of <paramref name="texts"/> and the characters of
+    /// <paramref name="symbols"/>.
+    /// </summary>
+    public HeaderTree(IShellViewModel shell, ILocalizedTexts texts, ISymbolCharacters symbols) {
+        strip = shell.TabStrip;
+        this.texts = texts;
+        this.symbols = symbols;
+        LanguageButton = NewLanguageButton(shell.LanguageSelector);
+        SettingsButton = new(() => shell.OpenSettingsCommand.Execute(null)) {
+            Role = ElementRole.FlatButton,
+            Content = new SymbolElement { Character = symbols.Settings },
+        };
+        Strip = new(strip, ContentOf) {
+            Leading = new PictureElement { Role = ElementRole.AppIcon, Name = AppIconName },
+            Trailing = new ContainerElement { Role = ElementRole.Toolbar, Children = [LanguageButton, SettingsButton] },
+        };
+        strip.Changed += (_, _) => ForgetLeftEntries();
+        texts.LanguageChanged += (_, _) => ShowUndoItemTexts();
+    }
+
+    /// <summary>
+    /// The tab strip. Its <see cref="StripElement.Trailing"/> holds <see cref="LanguageButton"/> and
+    /// <see cref="SettingsButton"/>.
+    /// </summary>
+    public StripElement Strip { get; }
+
+    /// <summary>
+    /// The button with the flag of the current language and a chevron, whose list shows a row per language.
+    /// </summary>
+    public ButtonElement LanguageButton { get; }
+
+    /// <summary>
+    /// The button with the gear, which opens the Settings page.
+    /// </summary>
+    public ButtonElement SettingsButton { get; }
+
+    /// <summary>
+    /// The content of <paramref name="entry"/>, the same element each time while the entry is in the strip.
+    /// </summary>
+    private Element ContentOf(StripEntry entry) =>
+        contents.TryGetValue(entry, out Element? content) ? content : contents[entry] = NewContent(entry);
+
+    /// <summary>
+    /// New content for <paramref name="entry"/>: a tab's, an Undo item's or the plus's.
+    /// </summary>
+    private Element NewContent(StripEntry entry) => entry switch {
+        { Tab: { } tab } => TabContent(entry, tab),
+        { Kind: StripEntryKind.ClosedTab } => UndoItemContent(entry),
+        _ => new SymbolElement { Character = symbols.Add },
+    };
+
+    /// <summary>
+    /// The symbol and the title of <paramref name="tab"/>, which follow the tab, and its close button, whose
+    /// activation goes to the strip as a press on the close button of <paramref name="entry"/>.
+    /// </summary>
+    private ContainerElement TabContent(StripEntry entry, ITabViewModel tab) {
+        SymbolElement symbol = new() { Character = symbols.TabCharacter(tab) };
+        TextElement title = new() { Text = tab.Title };
+        tab.PropertyChanged += (_, _) => {
+            symbol.Character = symbols.TabCharacter(tab);
+            title.Text = tab.Title;
+        };
+        ButtonElement close = new(() => strip.PressCloseButton(entry)) {
+            Role = ElementRole.SmallFlatButton,
+            Content = new SymbolElement { Role = ElementRole.SmallSymbol, Character = symbols.Dismiss },
+        };
+        return Row(symbol, title, close);
+    }
+
+    /// <summary>
+    /// The Undo symbol and the word Undo of the Undo item of <paramref name="entry"/>.
+    /// </summary>
+    private ContainerElement UndoItemContent(StripEntry entry) {
+        TextElement text = new() { Text = texts[UndoClosedTabKey] };
+        undoItemTexts[entry] = text;
+        return Row(new SymbolElement { Character = symbols.ArrowUndo }, text);
+    }
+
+    /// <summary>
+    /// The language button of <paramref name="selector"/>: the flag of the current language, which follows it, and a
+    /// chevron. Activating it opens the list of the selector's rows, and a pick there chooses the row's language.
+    /// </summary>
+    private ButtonElement NewLanguageButton(ILanguageSelectorViewModel selector) {
+        PictureElement flag = new() { Role = ElementRole.Flag, Name = FlagName(selector.CurrentChoice.CountryCode) };
+        selector.PropertyChanged += (_, _) => flag.Name = FlagName(selector.CurrentChoice.CountryCode);
+        PopUpListElement list = new(index => selector.ChooseCommand.Execute(selector.Rows[index].Choice)) {
+            Items = [.. selector.Rows.Select(LanguageItem)],
+        };
+        return new(() => list.IsShown = true) {
+            Content = Row(flag, new SymbolElement { Role = ElementRole.SmallSymbol, Character = symbols.ChevronDown }),
+            PopUp = list,
+        };
+    }
+
+    /// <summary>
+    /// The item of <paramref name="row"/>: a check mark shown while the row is the current one, the flag and the
+    /// name.
+    /// </summary>
+    private ContainerElement LanguageItem(LanguageRow row) {
+        SymbolElement mark = new() { Role = ElementRole.Mark, Character = symbols.Checkmark, IsShown = row.IsCurrent };
+        row.PropertyChanged += (_, _) => mark.IsShown = row.IsCurrent;
+        return Row(mark, new PictureElement { Role = ElementRole.Flag, Name = FlagName(row.CountryCode) },
+            new TextElement { Text = row.Name });
+    }
+
+    /// <summary>
+    /// Forgets the content of each entry that has left the strip.
+    /// </summary>
+    private void ForgetLeftEntries() => contents.Keys.Except(strip.Entries).ToList().ForEach(entry => {
+        contents.Remove(entry);
+        undoItemTexts.Remove(entry);
+    });
+
+    /// <summary>
+    /// Puts the word Undo in the current language into the text of each Undo item.
+    /// </summary>
+    private void ShowUndoItemTexts() =>
+        undoItemTexts.Values.ToList().ForEach(text => text.Text = texts[UndoClosedTabKey]);
+
+    /// <summary>
+    /// The name of the flag picture of <paramref name="countryCode"/>.
+    /// </summary>
+    private static string FlagName(string countryCode) => FlagFolder + countryCode + FlagEnding;
+
+    /// <summary>
+    /// A container that puts <paramref name="children"/> side by side.
+    /// </summary>
+    private static ContainerElement Row(params Element[] children) =>
+        new() { Direction = ContainerDirection.Horizontal, Children = children };
+}
