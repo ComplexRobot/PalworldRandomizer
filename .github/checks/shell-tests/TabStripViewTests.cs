@@ -11,7 +11,7 @@ using Avalonia.VisualTree;
 using Dock.Avalonia.Controls;
 using FluentIcons.Avalonia;
 using NUnit.Framework;
-using PalworldRandomizer.ViewModels;
+using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
 
 namespace ShellTests;

@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using PalworldRandomizer.ViewModels;
+using PalworldRandomizer.Presentation.ViewModels;
 
 namespace ShellTests;
 

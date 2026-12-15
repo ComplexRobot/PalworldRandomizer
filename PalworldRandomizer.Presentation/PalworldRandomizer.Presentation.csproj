@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="CommunityToolkit.Mvvm" />
+        <PackageReference Include="FluentIcons.Common" />
+        <ProjectReference Include="..\PalworldRandomizer\PalworldRandomizer.csproj" />
+    </ItemGroup>
+
+</Project>

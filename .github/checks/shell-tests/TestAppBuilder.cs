@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
-using PalworldRandomizer;
 using PalworldRandomizer.Settings;
+using PalworldRandomizer.Views;
 
 [assembly: AvaloniaTestApplication(typeof(ShellTests.TestAppBuilder))]
 

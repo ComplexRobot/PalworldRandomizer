@@ -3,7 +3,7 @@
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <ApplicationManifest>Windows\app.manifest</ApplicationManifest>
-        <ApplicationIcon>..\PalworldRandomizer\Resources\icon.ico</ApplicationIcon>
+        <ApplicationIcon>..\PalworldRandomizer.Views\Resources\icon.ico</ApplicationIcon>
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
         <PublishDocumentationFiles>false</PublishDocumentationFiles>
     </PropertyGroup>
@@ -17,8 +17,22 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Desktop" />
-        <ProjectReference Include="..\PalworldRandomizer\PalworldRandomizer.csproj" />
+        <PackageReference Include="Avalonia.Fonts.Inter" />
+        <PackageReference Include="Avalonia.Themes.Fluent" />
+        <PackageReference Include="Dock.Avalonia" />
+        <PackageReference Include="Dock.Avalonia.Themes.Fluent" />
+        <PackageReference Include="Dock.Model.Mvvm" />
+        <PackageReference Include="FluentIcons.Avalonia" />
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\PalworldRandomizer.Views\**\*.cs" />
+        <AvaloniaXaml Include="..\PalworldRandomizer.Views\**\*.axaml" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+        <AvaloniaResource Include="..\PalworldRandomizer.Views\Resources\**"
+            Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
 </Project>

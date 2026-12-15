@@ -4,7 +4,6 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NUnit.Framework;
-using PalworldRandomizer;
 using PalworldRandomizer.Notifications;
 using PalworldRandomizer.Views;
 

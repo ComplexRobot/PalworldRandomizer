@@ -4,7 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using NUnit.Framework;
-using PalworldRandomizer.ViewModels;
+using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
 
 namespace ShellTests;

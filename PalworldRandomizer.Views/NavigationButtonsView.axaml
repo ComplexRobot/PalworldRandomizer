@@ -1,0 +1,21 @@
+<!--
+    The back and forward buttons of a page's history. They show only while the history holds more than one entry, and
+    each is enabled while an entry lies its way. A right-click on either opens the list of the entries that way under
+    the button, nearest first.
+-->
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="using:FluentIcons.Avalonia"
+    xmlns:viewModels="using:PalworldRandomizer.Presentation.ViewModels"
+    x:Class="PalworldRandomizer.Views.NavigationButtonsView"
+    x:DataType="viewModels:INavigationHistory">
+    <StackPanel Name="Buttons" IsVisible="{Binding HasMoreThanOneEntry}" Orientation="Horizontal" Spacing="4">
+        <Button Name="BackButton" Command="{Binding GoBackCommand}" ContextRequested="OnBackContextRequested">
+            <icons:SymbolIcon Symbol="ArrowLeft" FontSize="16" />
+        </Button>
+        <Button Name="ForwardButton" Command="{Binding GoForwardCommand}" ContextRequested="OnForwardContextRequested">
+            <icons:SymbolIcon Symbol="ArrowRight" FontSize="16" />
+        </Button>
+    </StackPanel>
+</UserControl>

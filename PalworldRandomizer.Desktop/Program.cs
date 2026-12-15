@@ -1,6 +1,7 @@
 using Avalonia;
 using PalworldRandomizer.Serializer;
 using PalworldRandomizer.Settings;
+using PalworldRandomizer.Views;
 
 namespace PalworldRandomizer.Desktop;
 
