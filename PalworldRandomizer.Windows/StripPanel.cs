@@ -20,11 +20,6 @@ namespace PalworldRandomizer.Windows;
 /// </summary>
 internal sealed class StripPanel : Panel {
     /// <summary>
-    /// The resource of the strip's background.
-    /// </summary>
-    private const string BackgroundKey = "SolidBackgroundFillColorQuarternaryBrush";
-
-    /// <summary>
     /// The resource of the background of the entry under the pointer.
     /// </summary>
     private const string HoveredEntryBackgroundKey = "SubtleFillColorSecondaryBrush";
@@ -99,7 +94,7 @@ internal sealed class StripPanel : Panel {
         trailing.VerticalAlignment = VerticalAlignment.Center;
         InternalChildren.Add(leading);
         InternalChildren.Add(trailing);
-        SetResourceReference(BackgroundProperty, BackgroundKey);
+        SetResourceReference(BackgroundProperty, RoleTable.ChromeBrush);
         WindowChrome.SetIsHitTestVisibleInChrome(this, true);
         strip.Changed += (_, _) => Dispatcher.Invoke(ShowEntries);
         strip.DragStarted += (_, _) => CaptureMouse();
@@ -211,15 +206,15 @@ internal sealed class StripPanel : Panel {
 
     /// <summary>
     /// Marks <paramref name="frame"/> as the selected tab's entry, with the window's background and the primary text
-    /// color, when <paramref name="selected"/> is true, and else gives it the dimmed text color and the background of
-    /// its style.
+    /// color, when <paramref name="selected"/> is true, and else gives it the theme's dimmed text color and the
+    /// background of its style.
     /// </summary>
     private static void MarkSelected(Border frame, bool selected) {
         if (selected) {
             frame.SetResourceReference(TextBlock.ForegroundProperty, SelectedEntryForegroundKey);
             frame.SetResourceReference(Border.BackgroundProperty, SelectedEntryBackgroundKey);
         } else {
-            frame.SetValue(TextBlock.ForegroundProperty, RoleTable.DimmedText);
+            frame.SetResourceReference(TextBlock.ForegroundProperty, RoleTable.DimmedTextBrush);
             frame.ClearValue(Border.BackgroundProperty);
         }
     }

@@ -1,14 +1,13 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using PalworldRandomizer.Presentation.Elements;
 
 namespace PalworldRandomizer.Windows;
 
 /// <summary>
 /// The look of each role of the containers, texts, symbols and pictures that <see cref="FrameworkDrawing"/> makes, as
-/// the Avalonia views give the same parts in the dark theme. A role that a kind has no look for leaves the kind's
-/// standard look.
+/// the Avalonia views give the same parts. Colors are the Fluent theme's resources, so they follow the theme's light or
+/// dark look. A role that a kind has no look for leaves the kind's standard look.
 /// </summary>
 internal static class RoleTable {
     /// <summary>
@@ -37,19 +36,19 @@ internal static class RoleTable {
     private const double PageMargin = 32;
 
     /// <summary>
-    /// The color of dimmed text, also of the entries of the tab strip other than the selected tab's.
+    /// The theme's brush of dimmed text, also of the entries of the tab strip other than the selected tab's.
     /// </summary>
-    public static SolidColorBrush DimmedText => new(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
+    public const string DimmedTextBrush = "TextFillColorSecondaryBrush";
 
     /// <summary>
-    /// The color of lines and of the background of a badge.
+    /// The theme's brush of lines and of the background of a badge.
     /// </summary>
-    private static SolidColorBrush Line => new(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+    private const string LineBrush = "SurfaceStrokeColorDefaultBrush";
 
     /// <summary>
-    /// The background of the status bar and of a toast.
+    /// The theme's brush of the background of the tab strip, the status bar and a toast.
     /// </summary>
-    private static SolidColorBrush Chrome => new(Color.FromRgb(0x2B, 0x2B, 0x2B));
+    public const string ChromeBrush = "SystemFillColorSolidNeutralBackgroundBrush";
 
     /// <summary>
     /// Gives the frame of a container the look of <paramref name="role"/>.
@@ -61,7 +60,7 @@ internal static class RoleTable {
                 break;
             case ElementRole.TitleRow:
                 frame.Padding = new(12, 6, 12, 6);
-                frame.BorderBrush = Line;
+                frame.SetResourceReference(Border.BorderBrushProperty, LineBrush);
                 frame.BorderThickness = new(0, 0, 0, 1);
                 break;
             case ElementRole.PageColumn:
@@ -70,7 +69,7 @@ internal static class RoleTable {
                 break;
             case ElementRole.StatusBar:
                 frame.Height = 24;
-                frame.Background = Chrome;
+                frame.SetResourceReference(Border.BackgroundProperty, ChromeBrush);
                 break;
             case ElementRole.ToastStack:
                 frame.HorizontalAlignment = HorizontalAlignment.Right;
@@ -79,8 +78,8 @@ internal static class RoleTable {
                 break;
             case ElementRole.Toast:
                 frame.Width = 350;
-                frame.Background = Chrome;
-                frame.BorderBrush = Line;
+                frame.SetResourceReference(Border.BackgroundProperty, ChromeBrush);
+                frame.SetResourceReference(Border.BorderBrushProperty, LineBrush);
                 frame.BorderThickness = new(1);
                 frame.CornerRadius = new(4);
                 frame.Padding = new(12, 8, 8, 12);
@@ -106,13 +105,13 @@ internal static class RoleTable {
         switch (role) {
             case ElementRole.Badge:
                 frame.Padding = new(6, 1, 6, 1);
-                frame.Background = Line;
+                frame.SetResourceReference(Border.BackgroundProperty, LineBrush);
                 frame.CornerRadius = new(4);
                 text.FontSize = SmallTextSize;
                 break;
             case ElementRole.Caption:
                 text.FontSize = SmallTextSize;
-                text.Foreground = DimmedText;
+                text.SetResourceReference(TextBlock.ForegroundProperty, DimmedTextBrush);
                 break;
             case ElementRole.Paragraph:
                 text.TextWrapping = TextWrapping.Wrap;
@@ -126,7 +125,7 @@ internal static class RoleTable {
                 break;
             case ElementRole.Description:
                 text.TextWrapping = TextWrapping.Wrap;
-                text.Foreground = DimmedText;
+                text.SetResourceReference(TextBlock.ForegroundProperty, DimmedTextBrush);
                 break;
             case ElementRole.PageTitle:
                 frame.Padding = new(PageMargin);
