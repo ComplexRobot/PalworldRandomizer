@@ -1,17 +1,19 @@
 using System.ComponentModel;
 using System.Windows.Input;
 using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
 
 /// <summary>
-/// The language selector: the languages it offers, the current one and the choice of another.
+/// The language selector: a row per language it offers, each saying whether it is the current one, the current
+/// language and the choice of another.
 /// </summary>
 public interface ILanguageSelectorViewModel : INotifyPropertyChanged {
     /// <summary>
-    /// Every language the selector offers, in the order it lists them.
+    /// The row of every language the selector offers, in the order it lists them.
     /// </summary>
-    IReadOnlyList<LanguageChoice> Choices { get; }
+    IReadOnlyList<LanguageRow> Rows { get; }
 
     /// <summary>
     /// The choice of the selected language, or the English choice when no choice has the selected code.

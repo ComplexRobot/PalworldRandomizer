@@ -2,6 +2,7 @@ using System.Reflection;
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Notifications;
 using PalworldRandomizer.Presentation.Errors;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Storage;
 using PalworldRandomizer.Presentation.Symbols;
 using PalworldRandomizer.Presentation.ViewModels;
@@ -39,6 +40,7 @@ public sealed class AppStart : IAppStart {
             ErrorReport = new ErrorReport(errors),
             Texts = texts,
             Toasts = toasts,
+            LanguageRows = new LanguageRows(setup, new LanguageList()),
             SymbolCharacters = new SymbolCharacters(),
         };
     }

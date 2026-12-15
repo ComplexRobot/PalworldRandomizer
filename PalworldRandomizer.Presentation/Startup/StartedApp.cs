@@ -1,6 +1,7 @@
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Notifications;
 using PalworldRandomizer.Presentation.Errors;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Symbols;
 using PalworldRandomizer.Presentation.ViewModels;
 
@@ -29,6 +30,11 @@ public sealed class StartedApp {
     /// The toasts to show.
     /// </summary>
     public required IToasts Toasts { get; init; }
+
+    /// <summary>
+    /// The rows of the language drop-down, with the check mark on the selected language.
+    /// </summary>
+    public required ILanguageRows LanguageRows { get; init; }
 
     /// <summary>
     /// The character of each symbol a UI shows, in the Fluent symbol font.
