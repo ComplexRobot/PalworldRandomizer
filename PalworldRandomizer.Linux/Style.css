@@ -4,3 +4,47 @@
 window {
     font-family: "Inter Variable";
 }
+
+/* The toasts, in the look of the dark notification card of Avalonia's Fluent theme. */
+
+/* A toast's card. With its margin it is 350 pixels wide, and below its 4-pixel bar it is at least 64 pixels high. */
+.toast {
+    margin: 5px 5px 10px 5px;
+    padding: 8px 8px 12px 12px;
+    min-width: 320px;
+    min-height: 44px;
+    border-top: 4px solid rgba(0, 122, 204, 0.75);
+    border-radius: 3px;
+    background-color: #444444;
+    box-shadow: 0 6px 8px 0 rgba(0, 0, 0, 0.31);
+    color: #ffffff;
+    font-size: 14px;
+}
+
+/* A toast's title, above its text. */
+.toast-title {
+    margin-bottom: 4px;
+    font-weight: 600;
+}
+
+/* A toast's X, which closes it. */
+.toast-close {
+    min-width: 0;
+    min-height: 0;
+    padding: 5px 8px 6px 8px;
+    border: none;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.2);
+    box-shadow: none;
+    color: #ffffff;
+}
+
+/* A toast's X under the pointer. */
+.toast-close:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+/* A toast's X while it is pressed. */
+.toast-close:active {
+    background: rgba(255, 255, 255, 0.4);
+}
