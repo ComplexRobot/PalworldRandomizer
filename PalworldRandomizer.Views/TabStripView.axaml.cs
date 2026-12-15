@@ -1,24 +1,19 @@
-using System.Collections.ObjectModel;
-using System.Collections.Specialized;
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Dock.Avalonia.Controls;
-using Dock.Model.Core;
-using Dock.Model.Mvvm.Controls;
+using PalworldRandomizer.Presentation.Input;
+using PalworldRandomizer.Presentation.Strip;
 using PalworldRandomizer.Presentation.ViewModels;
 
 namespace PalworldRandomizer.Views;
 
 /// <summary>
-/// The tab strip of an <see cref="IShellViewModel"/>. Dock's document tab strip shows the shell's entries as documents
-/// of a document dock that the strip keeps in step with the shell, and the strip's code turns the user's acts on them
-/// into calls of the shell.
+/// The tab strip of an <see cref="IShellViewModel"/>. Its <see cref="StripPanel"/> draws the entries of the shell's
+/// <see cref="ITabStrip"/> at the strip's places, and the view hands the pointer's acts on the entries to the strip
+/// with the entry under the pointer, captures the pointer when a drag starts, and raises
+/// <see cref="WindowSwitchRequestedEvent"/> when the strip asks for the window's switch.
 /// </summary>
 public partial class TabStripView : UserControl {
     /// <summary>
@@ -45,75 +40,31 @@ public partial class TabStripView : UserControl {
         AvaloniaProperty.Register<TabStripView, Thickness>(nameof(WindowButtonsRoom));
 
     /// <summary>
-    /// How far the pointer must move with the left button down before a press on a tab becomes a drag.
+    /// Raised up the tree when the strip asks to switch the window between maximized and normal. The desktop window
+    /// handles it, and in the browser nothing does.
     /// </summary>
-    private const double DragThreshold = 4;
+    public static readonly RoutedEvent<RoutedEventArgs> WindowSwitchRequestedEvent =
+        RoutedEvent.Register<TabStripView, RoutedEventArgs>(
+            nameof(ITabStrip.WindowSwitchRequested), RoutingStrategies.Bubble);
 
     /// <summary>
-    /// The documents that the strip shows, in the shell's order and with the plus last.
+    /// The strip of the shell that is the data context.
     /// </summary>
-    private readonly ObservableCollection<IDockable> shown = [];
+    private ITabStrip? strip;
 
     /// <summary>
-    /// The document of each of the shell's entries.
+    /// The pointer of the last move handed to the strip, which the view captures when the strip starts a drag.
     /// </summary>
-    private readonly Dictionary<object, TabStripEntry> documents = [];
+    private IPointer? movingPointer;
 
     /// <summary>
-    /// The shell whose entries the strip shows.
-    /// </summary>
-    private IShellViewModel? shell;
-
-    /// <summary>
-    /// The document dock that holds the shown documents.
-    /// </summary>
-    private DocumentDock? dock;
-
-    /// <summary>
-    /// The document of the plus.
-    /// </summary>
-    private TabStripEntry? plus;
-
-    /// <summary>
-    /// The panel that lays out the entries, once Dock's strip has made it.
-    /// </summary>
-    private FirstRowWrapPanel? entriesPanel;
-
-    /// <summary>
-    /// True while the strip shows the shell's state, so that a change of the selection then is no act of the user.
-    /// </summary>
-    private bool showingShell;
-
-    /// <summary>
-    /// The tab that the left button went down on, until the drag ends.
-    /// </summary>
-    private ITabViewModel? pressedTab;
-
-    /// <summary>
-    /// Where the left button went down on <see cref="pressedTab"/>.
-    /// </summary>
-    private Point pressPoint;
-
-    /// <summary>
-    /// True once the pointer has moved far enough for the press to be a drag.
-    /// </summary>
-    private bool dragging;
-
-    /// <summary>
-    /// Loads the markup in <c>TabStripView.axaml</c>, gives Dock's strip the panel for the entries and listens to the
-    /// user's acts on the strip.
+    /// Loads the markup in <c>TabStripView.axaml</c> and gives the entries' panel the widths of the first row's two
+    /// ends whenever they change.
     /// </summary>
     public TabStripView() {
         InitializeComponent();
-        Strip.ItemsPanel = new FuncTemplate<Panel?>(() => entriesPanel = new() { FirstRowInset = FirstRowInset() });
-        LeadingPresenter.SizeChanged += (_, _) => UpdateFirstRowInset();
-        TrailingPresenter.SizeChanged += (_, _) => UpdateFirstRowInset();
-        Strip.AddHandler(PointerPressedEvent, OnStripPressed, RoutingStrategies.Tunnel);
-        Strip.AddHandler(PointerMovedEvent, OnStripMoved, RoutingStrategies.Tunnel);
-        Strip.AddHandler(PointerReleasedEvent, OnStripReleased, RoutingStrategies.Tunnel);
-        Strip.PointerCaptureLost += (_, _) => EndDrag();
-        Strip.SelectionChanged += OnSelectionChanged;
-        AddHandler(DoubleTappedEvent, OnDoubleTapped);
+        LeadingPresenter.SizeChanged += (_, _) => EntriesPanel.LeadingWidth = LeadingPresenter.Bounds.Width;
+        TrailingPresenter.SizeChanged += (_, _) => EntriesPanel.TrailingWidth = TrailingPresenter.Bounds.Width;
     }
 
     /// <summary>
@@ -142,333 +93,121 @@ public partial class TabStripView : UserControl {
     }
 
     /// <summary>
-    /// Follows the shell that becomes the data context.
+    /// Follows the strip of the shell that becomes the data context.
     /// </summary>
     protected override void OnDataContextChanged(EventArgs change) {
         base.OnDataContextChanged(change);
 
-        if (shell == null && DataContext is IShellViewModel newShell) {
-            Follow(newShell);
+        if (strip == null && DataContext is IShellViewModel shell) {
+            Follow(shell.TabStrip);
         }
     }
 
     /// <summary>
-    /// Keeps the space of the room for the window buttons free in the first row when the room changes.
+    /// Gives the entries' panel the room for the window buttons when the room changes.
     /// </summary>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
 
         if (change.Property == WindowButtonsRoomProperty) {
-            UpdateFirstRowInset();
+            EntriesPanel.WindowButtonsRoom = WindowButtonsRoom;
         }
     }
 
     /// <summary>
-    /// How far the entries' first row starts in from the strip's left side and ends in from its right side: by the
-    /// room for the window buttons and the width of the content at that end.
+    /// Shows the entries of <paramref name="followed"/> and hands it the pointer's acts on the strip from now on.
     /// </summary>
-    private Thickness FirstRowInset() => new(
-        WindowButtonsRoom.Left + LeadingPresenter.Bounds.Width,
-        0,
-        WindowButtonsRoom.Right + TrailingPresenter.Bounds.Width,
-        0);
-
-    /// <summary>
-    /// Gives the entries' panel the current <see cref="FirstRowInset"/>.
-    /// </summary>
-    private void UpdateFirstRowInset() => entriesPanel?.FirstRowInset = FirstRowInset();
-
-    /// <summary>
-    /// Builds the document dock for <paramref name="newShell"/> and keeps it in step with the shell's entries and
-    /// selected tab from now on.
-    /// </summary>
-    private void Follow(IShellViewModel newShell) {
-        shell = newShell;
-        dock = new() { Factory = new TabStripFactory(newShell), VisibleDockables = shown, CanCreateDocument = false };
-        plus = Document(new PlusEntry());
-        ((INotifyCollectionChanged)newShell.Entries).CollectionChanged += OnEntriesChanged;
-        newShell.PropertyChanged += OnShellChanged;
-        Strip.DataContext = dock;
-        Strip.ItemsSource = shown;
-        ShowShell();
+    private void Follow(ITabStrip followed) {
+        strip = followed;
+        EntriesPanel.Show(followed);
+        followed.DragStarted += (_, _) => movingPointer?.Capture(EntriesPanel);
+        followed.WindowSwitchRequested += (_, _) => RaiseEvent(new RoutedEventArgs(WindowSwitchRequestedEvent));
+        EntriesPanel.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
+        EntriesPanel.AddHandler(PointerMovedEvent, OnMoved, RoutingStrategies.Tunnel);
+        EntriesPanel.AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel);
+        EntriesPanel.PointerCaptureLost += (_, _) => followed.LoseCapture();
+        AddHandler(DoubleTappedEvent, OnDoubleTapped);
     }
 
     /// <summary>
-    /// Ends the drag when its tab is no longer among the shell's entries, and shows the entries.
+    /// Hands a press of the left button on a tab's close button to the strip as such, and any other press of a mouse
+    /// button as a press with the entry under the pointer.
     /// </summary>
-    private void OnEntriesChanged(object? sender, NotifyCollectionChangedEventArgs change) {
-        if (pressedTab != null && !shell!.Entries.Contains(pressedTab)) {
-            EndDrag();
-        }
+    private void OnPressed(object? sender, PointerPressedEventArgs pressed) {
+        StripEntry? entry = EntryAt(pressed);
+        PointerButton? button = ButtonOf(pressed.GetCurrentPoint(EntriesPanel).Properties.PointerUpdateKind);
 
-        ShowShell();
-    }
-
-    /// <summary>
-    /// Shows the selected tab when the shell selects another.
-    /// </summary>
-    private void OnShellChanged(object? sender, PropertyChangedEventArgs change) {
-        if (change.PropertyName == nameof(IShellViewModel.SelectedTab)) {
-            ShowShell();
+        if (button == PointerButton.Left && entry != null && IsInButton(pressed.Source)) {
+            strip!.PressCloseButton(entry);
+        } else if (button is { } pressedButton) {
+            strip!.Press(pressedButton, PointOf(pressed), entry);
         }
     }
 
     /// <summary>
-    /// Puts the documents of the shell's entries and the plus in the shell's order, keeping the documents that stay,
-    /// and selects the document of the selected tab.
+    /// Hands a move of the pointer to the strip, with the entry under the pointer and whether the left button is down.
     /// </summary>
-    private void ShowShell() {
-        showingShell = true;
-        documents.Keys.Except(shell!.Entries).ToList().ForEach(entry => documents.Remove(entry));
-        List<IDockable> wanted = [.. shell.Entries.Select(DocumentOf), plus!];
-        shown.Except(wanted).ToList().ForEach(document => shown.Remove(document));
-        wanted.Select((document, index) => (Document: document, Index: index)).ToList()
-            .ForEach(place => Place(place.Document, place.Index));
-        Strip.SelectedItem = documents.GetValueOrDefault(shell.SelectedTab);
-        showingShell = false;
+    private void OnMoved(object? sender, PointerEventArgs moved) {
+        movingPointer = moved.Pointer;
+        bool leftButtonDown = moved.GetCurrentPoint(EntriesPanel).Properties.IsLeftButtonPressed;
+        strip!.Move(PointOf(moved), EntryAt(moved), leftButtonDown);
     }
 
     /// <summary>
-    /// The document of <paramref name="entry"/>, made the first time the entry is shown.
+    /// Hands the release of a mouse button to the strip, and, for the middle button over an entry, the middle click.
     /// </summary>
-    private TabStripEntry DocumentOf(object entry) =>
-        documents.TryGetValue(entry, out TabStripEntry? known) ? known : documents[entry] = Document(entry);
+    private void OnReleased(object? sender, PointerReleasedEventArgs released) {
+        StripEntry? entry = EntryAt(released);
+
+        if (released.InitialPressMouseButton == MouseButton.Middle && entry != null) {
+            strip!.MiddleClick(entry);
+        }
+
+        strip!.Release(PointOf(released), entry);
+    }
 
     /// <summary>
-    /// A new document of the dock that stands for <paramref name="entry"/>. Only a tab's document can close, and no
-    /// document floats, pins or takes part in Dock's own drag.
+    /// Hands a double-click in the strip to the strip, with whether it hit empty strip space.
     /// </summary>
-    private TabStripEntry Document(object entry) => new() {
-        Entry = entry,
-        Owner = dock,
-        Factory = dock!.Factory,
-        CanClose = entry is ITabViewModel,
-        CanFloat = false,
-        CanPin = false,
-        CanDrag = false,
-        CanDrop = false,
+    private void OnDoubleTapped(object? sender, TappedEventArgs tapped) =>
+        strip!.DoubleClick(tapped.Source is Visual source && IsEmptySpace(source));
+
+    /// <summary>
+    /// The entry under the pointer of <paramref name="pointerEvent"/>, or null when none is.
+    /// </summary>
+    private StripEntry? EntryAt(PointerEventArgs pointerEvent) =>
+        EntriesPanel.EntryAt(pointerEvent.GetPosition(EntriesPanel));
+
+    /// <summary>
+    /// Where the pointer of <paramref name="pointerEvent"/> is in the strip.
+    /// </summary>
+    private StripPoint PointOf(PointerEventArgs pointerEvent) {
+        Point position = pointerEvent.GetPosition(EntriesPanel);
+        return new(position.X, position.Y);
+    }
+
+    /// <summary>
+    /// The strip's name of the mouse button that <paramref name="kind"/> presses, or null for any other change.
+    /// </summary>
+    private static PointerButton? ButtonOf(PointerUpdateKind kind) => kind switch {
+        PointerUpdateKind.LeftButtonPressed => PointerButton.Left,
+        PointerUpdateKind.MiddleButtonPressed => PointerButton.Middle,
+        PointerUpdateKind.RightButtonPressed => PointerButton.Right,
+        PointerUpdateKind.XButton1Pressed => PointerButton.Back,
+        PointerUpdateKind.XButton2Pressed => PointerButton.Forward,
+        _ => null,
     };
 
     /// <summary>
-    /// Puts <paramref name="document"/> at <paramref name="index"/> of the shown documents, by moving it there when it
-    /// is shown already.
+    /// Whether <paramref name="source"/> lies in a button.
     /// </summary>
-    private void Place(IDockable document, int index) {
-        int current = shown.IndexOf(document);
-
-        if (current < 0) {
-            shown.Insert(index, document);
-        } else if (current != index) {
-            shown.Move(current, index);
-        }
-    }
-
-    /// <summary>
-    /// Hands the user's choice of a document to the shell once the strip's handling of the press is over: a tab gets
-    /// selected, an Undo item brings its tab back, and the plus adds a tab.
-    /// </summary>
-    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs selection) {
-        if (!showingShell && Strip.SelectedItem is TabStripEntry { Entry: var chosen }) {
-            Dispatcher.UIThread.Post(() => Choose(chosen));
-        }
-    }
-
-    /// <summary>
-    /// Selects the tab <paramref name="chosen"/>, brings back the tab of the Undo item <paramref name="chosen"/>, or
-    /// adds a tab for the plus.
-    /// </summary>
-    private void Choose(object chosen) {
-        switch (chosen) {
-            case ITabViewModel tab:
-                shell!.SelectedTab = tab;
-                break;
-            case IClosedTabViewModel closedTab:
-                shell!.RestoreTabCommand.Execute(closedTab);
-                break;
-            default:
-                shell!.NewTabCommand.Execute(null);
-                break;
-        }
-    }
-
-    /// <summary>
-    /// Notes a press of the left button on a tab, outside its close button, as the possible start of a drag.
-    /// </summary>
-    private void OnStripPressed(object? sender, PointerPressedEventArgs pressed) {
-        dragging = false;
-        pressPoint = pressed.GetPosition(Strip);
-        pressedTab = pressed.GetCurrentPoint(Strip).Properties.IsLeftButtonPressed && pressed.Source is Visual source
-            ? TabAt(source)
-            : null;
-    }
-
-    /// <summary>
-    /// The tab whose entry holds <paramref name="source"/>, or null when it is no tab or the source is in a button.
-    /// </summary>
-    private static ITabViewModel? TabAt(Visual source) => source.GetSelfAndVisualAncestors().OfType<Button>().Any()
-        ? null
-        : (source.FindAncestorOfType<DocumentTabStripItem>(true)?.DataContext as TabStripEntry)?.Entry as ITabViewModel;
-
-    /// <summary>
-    /// Ends the drag when the left button is up. Otherwise turns the press into a drag once the pointer has moved far
-    /// enough, and then moves the dragged tab to where the pointer is.
-    /// </summary>
-    private void OnStripMoved(object? sender, PointerEventArgs moved) {
-        if (!moved.GetCurrentPoint(Strip).Properties.IsLeftButtonPressed) {
-            EndDrag();
-            return;
-        }
-
-        Point point = moved.GetPosition(Strip);
-
-        if (pressedTab != null && !dragging && Distance(point, pressPoint) >= DragThreshold) {
-            dragging = true;
-            moved.Pointer.Capture(Strip);
-        }
-
-        if (dragging) {
-            DragTo(point);
-        }
-    }
-
-    /// <summary>
-    /// Ends the drag when the left button goes up.
-    /// </summary>
-    private void OnStripReleased(object? sender, PointerReleasedEventArgs released) => EndDrag();
-
-    /// <summary>
-    /// Ends the drag, and the press that may still become one, so that no later move moves a tab.
-    /// </summary>
-    private void EndDrag() {
-        pressedTab = null;
-        dragging = false;
-    }
-
-    /// <summary>
-    /// Moves the dragged tab before or after the entry under <paramref name="point"/>, by the half of the entry the
-    /// point is in, or to the last place when the point is on the plus.
-    /// </summary>
-    private void DragTo(Point point) {
-        Control? target = Strip.GetRealizedContainers()
-            .FirstOrDefault(container => BoundsOf(container).Contains(point));
-
-        if (target?.DataContext is not TabStripEntry { Entry: var entry } || entry == pressedTab) {
-            return;
-        }
-
-        int dragged = shell!.Entries.IndexOf(pressedTab!);
-        int slot = entry is PlusEntry
-            ? shell.Entries.Count
-            : shell.Entries.IndexOf(entry) + (point.X < BoundsOf(target).Center.X ? 0 : 1);
-        int index = slot > dragged ? slot - 1 : slot;
-
-        if (index != dragged) {
-            shell.MoveTab(pressedTab!, index);
-        }
-    }
-
-    /// <summary>
-    /// The bounds of <paramref name="container"/> in the strip's coordinates.
-    /// </summary>
-    private Rect BoundsOf(Control container) =>
-        new(container.TranslatePoint(default, Strip) ?? default, container.Bounds.Size);
-
-    /// <summary>
-    /// The larger of the horizontal and the vertical distance between <paramref name="first"/> and
-    /// <paramref name="second"/>.
-    /// </summary>
-    private static double Distance(Point first, Point second) =>
-        Math.Max(Math.Abs(first.X - second.X), Math.Abs(first.Y - second.Y));
-
-    /// <summary>
-    /// Toggles the desktop window between maximized and restored on a double-click on empty strip space. In the
-    /// browser there is no window, and nothing happens.
-    /// </summary>
-    private void OnDoubleTapped(object? sender, TappedEventArgs tapped) {
-        if (tapped.Source is Visual source && IsEmptySpace(source) && TopLevel.GetTopLevel(this) is Window window) {
-            window.WindowState = window.WindowState == WindowState.Maximized
-                ? WindowState.Normal
-                : WindowState.Maximized;
-            tapped.Handled = true;
-        }
-    }
+    private static bool IsInButton(object? source) =>
+        source is Visual visual && visual.GetSelfAndVisualAncestors().OfType<Button>().Any();
 
     /// <summary>
     /// Whether <paramref name="source"/> is empty strip space: in no entry, no button and neither the content before
     /// the first tab nor the content at the right end.
     /// </summary>
     private bool IsEmptySpace(Visual source) => !source.GetSelfAndVisualAncestors().Any(visual =>
-        visual is DocumentTabStripItem or Button || visual == LeadingPresenter || visual == TrailingPresenter);
-
-    /// <summary>
-    /// The panel of the strip's entries. Like a wrap panel, it puts them in rows from the left and starts a new row
-    /// with an entry that does not fit beside the one before it. Its first row starts and ends in from the panel's
-    /// sides by <see cref="FirstRowInset"/>, and its other rows take the panel's whole width. A first row too short
-    /// for its first entry stays empty, and an entry wider than the panel takes a row alone.
-    /// </summary>
-    private sealed class FirstRowWrapPanel : Panel {
-        /// <summary>
-        /// How far the first row starts in from the panel's left side and ends in from its right side, as the left
-        /// and the right side of the thickness.
-        /// </summary>
-        public Thickness FirstRowInset {
-            get;
-            set {
-                if (value != field) {
-                    field = value;
-                    InvalidateMeasure();
-                }
-            }
-        }
-
-        /// <summary>
-        /// Measures the entries within the panel's width and asks for that width and the height of the rows.
-        /// </summary>
-        protected override Size MeasureOverride(Size availableSize) {
-            Children.ToList().ForEach(child => child.Measure(availableSize.WithHeight(double.PositiveInfinity)));
-            List<Rect> places = Places(availableSize.Width);
-            return new(
-                double.IsFinite(availableSize.Width)
-                    ? availableSize.Width
-                    : places.Select(place => place.Right).DefaultIfEmpty().Max(),
-                places.Select(place => place.Bottom).DefaultIfEmpty().Max());
-        }
-
-        /// <summary>
-        /// Puts each entry at its place in the rows.
-        /// </summary>
-        protected override Size ArrangeOverride(Size finalSize) {
-            Children.Zip(Places(finalSize.Width)).ToList().ForEach(pair => pair.First.Arrange(pair.Second));
-            return finalSize;
-        }
-
-        /// <summary>
-        /// The place of each entry, in the order of the entries, in a panel of <paramref name="width"/>: right after
-        /// the entry before it while it fits in that row, or else at the start of the next row.
-        /// </summary>
-        private List<Rect> Places(double width) {
-            List<Rect> places = [];
-            double left = FirstRowInset.Left;
-            double top = 0;
-            double rowEnd = width - FirstRowInset.Right;
-            double rowHeight = 0;
-            bool firstRow = true;
-
-            foreach (Size size in Children.Select(child => child.DesiredSize)) {
-                if (left + size.Width > rowEnd && (firstRow || left > 0)) {
-                    top += rowHeight > 0 ? rowHeight : size.Height;
-                    left = 0;
-                    rowEnd = width;
-                    rowHeight = 0;
-                    firstRow = false;
-                }
-
-                places.Add(new(new Point(left, top), size));
-                left += size.Width;
-                rowHeight = Math.Max(rowHeight, size.Height);
-            }
-
-            return places;
-        }
-    }
+        visual is StripEntryView or Button || visual == LeadingPresenter || visual == TrailingPresenter);
 }

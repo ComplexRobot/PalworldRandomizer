@@ -7,7 +7,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:icons="using:FluentIcons.Avalonia"
-    xmlns:localization="using:PalworldRandomizer.Localization"
+    xmlns:localization="using:PalworldRandomizer.Presentation.Localization"
     xmlns:viewModels="using:PalworldRandomizer.Presentation.ViewModels"
     xmlns:views="using:PalworldRandomizer.Views"
     x:Class="PalworldRandomizer.Views.LanguageSelectorView"
@@ -15,8 +15,6 @@
     <UserControl.Resources>
         <!-- Turns a country code into its flag picture. -->
         <views:FlagConverter x:Key="Flag" />
-        <!-- Tells whether all bound values are the same object. -->
-        <views:SameObjectConverter x:Key="Same" />
     </UserControl.Resources>
     <Button Name="LanguageButton" Padding="8,4">
         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -30,41 +28,40 @@
         <Button.Flyout>
             <!-- The theme's flyout holds its content in a scroll viewer that shows a scroll bar only when needed. -->
             <Flyout Placement="BottomEdgeAlignedRight">
-                <ItemsControl Name="ChoiceList" ItemsSource="{Binding Choices}">
+                <ItemsControl Name="ChoiceList" ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
                         <!-- One row: a check mark on the current language, the flag and the name. -->
-                        <!-- A click on the row chooses its language. -->
-                        <DataTemplate x:DataType="localization:LanguageChoice">
-                            <Button
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                Click="OnChoiceClick">
-                                <Grid ColumnDefinitions="20,Auto,*" ColumnSpacing="8">
-                                    <!-- Holds the selector, so that the check mark can read its current choice. -->
-                                    <Panel
-                                        Grid.Column="0"
-                                        x:DataType="viewModels:ILanguageSelectorViewModel"
-                                        DataContext="{Binding $parent[ItemsControl].DataContext}">
-                                        <!-- Shows while the current choice is the row's own choice. -->
-                                        <icons:SymbolIcon Symbol="Checkmark" FontSize="16">
-                                            <icons:SymbolIcon.IsVisible>
-                                                <MultiBinding Converter="{StaticResource Same}">
-                                                    <Binding Path="CurrentChoice" />
-                                                    <Binding Path="$parent[Button].DataContext" />
-                                                </MultiBinding>
-                                            </icons:SymbolIcon.IsVisible>
-                                        </icons:SymbolIcon>
-                                    </Panel>
-                                    <Image
-                                        Grid.Column="1"
-                                        Width="21"
-                                        Height="15"
-                                        Source="{Binding CountryCode, Converter={StaticResource Flag}}" />
-                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Name}" />
-                                </Grid>
-                            </Button>
+                        <DataTemplate x:DataType="localization:LanguageRow">
+                            <Panel Name="Row">
+                                <!-- Holds the language of the row, which a click on the row chooses. -->
+                                <Button
+                                    DataContext="{Binding Choice}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Click="OnChoiceClick">
+                                    <!-- Takes the row back from the panel, so that its parts show the row. -->
+                                    <Grid
+                                        x:DataType="localization:ILanguageRow"
+                                        DataContext="{Binding #Row.DataContext}"
+                                        ColumnDefinitions="20,Auto,*"
+                                        ColumnSpacing="8">
+                                        <!-- Shows while the row is the current one. -->
+                                        <icons:SymbolIcon
+                                            Grid.Column="0"
+                                            Symbol="Checkmark"
+                                            FontSize="16"
+                                            IsVisible="{Binding IsCurrent}" />
+                                        <Image
+                                            Grid.Column="1"
+                                            Width="21"
+                                            Height="15"
+                                            Source="{Binding CountryCode, Converter={StaticResource Flag}}" />
+                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Name}" />
+                                    </Grid>
+                                </Button>
+                            </Panel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

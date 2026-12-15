@@ -5,8 +5,8 @@ namespace PalworldRandomizer.Notifications;
 /// </summary>
 public interface IErrorReporter {
     /// <summary>
-    /// Marks <paramref name="exception"/> as reported, writes it to the error log and shows its message as an important
-    /// toast.
+    /// Marks <paramref name="exception"/> as reported, writes it to the error log and raises its message as an
+    /// important notification.
     /// </summary>
     void Report(Exception exception);
 
@@ -17,8 +17,8 @@ public interface IErrorReporter {
     void ReportUnobserved(AggregateException error);
 
     /// <summary>
-    /// Shows an important toast that says the settings file <paramref name="name"/> could not be read and that its
-    /// settings start with their default values.
+    /// Raises an important notification that says the settings file <paramref name="name"/> could not be read and
+    /// that its settings start with their default values.
     /// </summary>
     void ReportUnreadableSettings(string name);
 }

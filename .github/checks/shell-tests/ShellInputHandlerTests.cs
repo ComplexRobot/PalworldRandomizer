@@ -4,14 +4,15 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using NUnit.Framework;
+using PalworldRandomizer.Presentation.Input;
 using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
 
 namespace ShellTests;
 
 /// <summary>
-/// Headless tests of the shell's keys and of the back and forward buttons of the mouse, taken by a
-/// <see cref="ShellInputHandler"/> on a control in a test window of the real app.
+/// Headless tests of the shell's keys and of the back and forward buttons of the mouse, handed by a
+/// <see cref="ShellInputHandler"/> on a control in a test window of the real app to a <see cref="ShellInput"/>.
 /// </summary>
 public sealed class ShellInputHandlerTests {
     /// <summary>
@@ -184,7 +185,7 @@ public sealed class ShellInputHandlerTests {
         public ShownShell() {
             Shell = TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop).Shell;
             Host = new() { Background = Brushes.Transparent };
-            _ = new ShellInputHandler(Host, Shell);
+            _ = new ShellInputHandler(Host, new ShellInput(Shell));
             Window = TestWindows.Show(Host, WindowWidth, WindowHeight);
             TestInput.Settle(Window);
         }
