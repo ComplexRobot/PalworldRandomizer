@@ -21,9 +21,6 @@
         <PackageReference Include="Avalonia.Desktop" />
         <PackageReference Include="Avalonia.Fonts.Inter" />
         <PackageReference Include="Avalonia.Themes.Fluent" />
-        <PackageReference Include="Dock.Avalonia" />
-        <PackageReference Include="Dock.Avalonia.Themes.Fluent" />
-        <PackageReference Include="Dock.Model.Mvvm" />
         <PackageReference Include="FluentIcons.Avalonia" />
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
     </ItemGroup>

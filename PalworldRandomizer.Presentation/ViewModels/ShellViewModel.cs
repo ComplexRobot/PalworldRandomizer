@@ -3,6 +3,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
 
@@ -79,6 +80,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
         Entries = new(entries);
         VersionText = informationalVersion.Split(VersionMetadataStart)[0];
         selectedTab = Append(NewTabPageTab());
+        TabStrip = new TabStrip(this);
         texts.PropertyChanged += (_, _) => OnPropertyChanged(nameof(BuildKindText));
     }
 
@@ -99,6 +101,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
 
     /// <inheritdoc/>
     public ILanguageSelectorViewModel LanguageSelector { get; }
+
+    /// <inheritdoc/>
+    public ITabStrip TabStrip { get; }
 
     /// <inheritdoc/>
     ICommand IShellViewModel.NewTabCommand => NewTabCommand;

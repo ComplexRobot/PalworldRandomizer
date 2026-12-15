@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
+using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
 
@@ -82,6 +83,11 @@ public interface IShellViewModel : INotifyPropertyChanged {
     /// The language selector that the shell was handed.
     /// </summary>
     ILanguageSelectorViewModel LanguageSelector { get; }
+
+    /// <summary>
+    /// The tab strip that shows the entries, which a UI draws and reports the pointer's acts to.
+    /// </summary>
+    ITabStrip TabStrip { get; }
 
     /// <summary>
     /// Moves <paramref name="tab"/> among the entries so that it becomes the entry at <paramref name="index"/>, and
