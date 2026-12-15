@@ -1,4 +1,3 @@
-using PalworldRandomizer.Localization;
 using PalworldRandomizer.Presentation.Errors;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Symbols;
@@ -24,7 +23,7 @@ public sealed class StartedApp {
     /// <summary>
     /// The interface texts in the selected language.
     /// </summary>
-    public required ITexts Texts { get; init; }
+    public required ILocalizedTexts Texts { get; init; }
 
     /// <summary>
     /// The toasts on screen.

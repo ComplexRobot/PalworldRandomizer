@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using PalworldRandomizer.Settings;
 using SharpYaml;
 
@@ -8,12 +7,6 @@ namespace PalworldRandomizer.Localization;
 /// The interface texts of every language file, looked up in the language that the settings select.
 /// </summary>
 public sealed class Texts : ITexts {
-    /// <summary>
-    /// The property name of the indexer, sent in the change notice. Avalonia refreshes a binding to an indexer only
-    /// for a notice under this name.
-    /// </summary>
-    private const string IndexerName = "Item";
-
     /// <summary>
     /// The texts by key, by language code.
     /// </summary>
@@ -32,11 +25,11 @@ public sealed class Texts : ITexts {
         this.settings = settings;
         languages = files.ToDictionary(file => file.Key,
             file => YamlSerializer.Deserialize<Dictionary<string, string>>(file.Value)!);
-        settings.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new(IndexerName));
+        settings.PropertyChanged += (_, _) => LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <inheritdoc/>
-    public event PropertyChangedEventHandler? PropertyChanged;
+    public event EventHandler? LanguageChanged;
 
     /// <inheritdoc/>
     public string this[string key] => languages.GetValueOrDefault(settings.Language)?.GetValueOrDefault(key)

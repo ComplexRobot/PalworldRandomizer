@@ -25,6 +25,7 @@ public sealed class AppStart : IAppStart {
         store.Unreadable += (_, name) => unreadableFiles.Add(name);
         SetupSettings setup = store.Load<SetupSettings>(SetupSettings.FileName);
         Texts texts = new(setup, LocaleFiles.Read());
+        LocalizedTexts localizedTexts = new(texts);
         Notifier notifier = new();
         ToastList toasts = new(notifier);
         ErrorReporter errors = new(texts, notifier,
@@ -32,11 +33,11 @@ public sealed class AppStart : IAppStart {
         TaskScheduler.UnobservedTaskException += (_, error) => errors.ReportUnobserved(error.Exception);
         _ = ReportUnreadableAfterStart(errors, unreadableFiles);
         LanguageSelectorViewModel languageSelector = new(setup, new LanguageList());
-        ShellViewModel shell = new(texts, languageSelector, clock, InformationalVersion(), RunningBuildKind());
+        ShellViewModel shell = new(localizedTexts, languageSelector, clock, InformationalVersion(), RunningBuildKind());
         return new() {
             Shell = shell,
             ErrorReport = new ErrorReport(errors),
-            Texts = texts,
+            Texts = localizedTexts,
             Toasts = toasts,
             ShellInput = new Input.ShellInput(shell),
             LanguageRows = new LanguageRows(setup, new LanguageList()),

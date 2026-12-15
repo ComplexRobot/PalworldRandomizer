@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Settings;
 using PalworldRandomizer.Views;
@@ -110,7 +111,7 @@ public sealed class MainViewTests {
     [AvaloniaTest]
     public void LanguageChoiceChangesTheTextsOnScreenAndTheFlag() {
         SetupSettings settings = new();
-        Texts texts = ShellTestData.WithGerman(settings);
+        ILocalizedTexts texts = ShellTestData.WithGerman(settings);
         LanguageSelectorViewModel selector = new(settings, new LanguageList());
         var shown = ShownMainView.Alone(
             TestShell.Create(texts, ShellTestData.Version, BuildKind.Desktop, selector), WindowWidth, WindowHeight);
