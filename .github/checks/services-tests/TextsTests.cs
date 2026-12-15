@@ -1,11 +1,12 @@
 using NUnit.Framework;
 using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Settings;
 
 namespace ServicesTests;
 
 /// <summary>
-/// Tests of the text lookup.
+/// Tests of the text lookup and of its plain event for a change of language.
 /// </summary>
 public sealed class TextsTests {
     /// <summary>
@@ -25,18 +26,34 @@ public sealed class TextsTests {
         new(settings, new Dictionary<string, string> { ["en"] = English, ["de"] = German });
 
     /// <summary>
-    /// A changed language changes the text and raises the change notice named Item.
+    /// A changed language changes the text and raises the plain event once, sent by the texts.
     /// </summary>
     [Test]
     public void TextFollowsTheSelectedLanguage() {
         SetupSettings settings = new();
         Texts texts = TestTexts(settings);
-        List<string?> changes = [];
-        texts.PropertyChanged += (_, change) => changes.Add(change.PropertyName);
+        List<object?> senders = [];
+        texts.LanguageChanged += (sender, _) => senders.Add(sender);
         Assert.That(texts["Greeting"], Is.EqualTo("Hello"));
         settings.Language = "de";
         Assert.That(texts["Greeting"], Is.EqualTo("Hallo"));
-        Assert.That(changes, Is.EqualTo((List<string?>)["Item"]));
+        Assert.That(senders, Is.EqualTo((List<object?>)[texts]));
+    }
+
+    /// <summary>
+    /// Presentation's texts look a text up in the core's texts, and a changed language raises their own plain event
+    /// once, sent by them.
+    /// </summary>
+    [Test]
+    public void LocalizedTextsFollowTheSelectedLanguage() {
+        SetupSettings settings = new();
+        LocalizedTexts texts = new(TestTexts(settings));
+        List<object?> senders = [];
+        texts.LanguageChanged += (sender, _) => senders.Add(sender);
+        Assert.That(texts["Greeting"], Is.EqualTo("Hello"));
+        settings.Language = "de";
+        Assert.That(texts["Greeting"], Is.EqualTo("Hallo"));
+        Assert.That(senders, Is.EqualTo((List<object?>)[texts]));
     }
 
     /// <summary>

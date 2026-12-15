@@ -1,4 +1,5 @@
 using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Settings;
 
 namespace ShellTests;
@@ -27,11 +28,11 @@ public static class ShellTestData {
     /// <summary>
     /// The app's own texts in English.
     /// </summary>
-    public static Texts English() => new(new(), LocaleFiles.Read());
+    public static ILocalizedTexts English() => new LocalizedTexts(new Texts(new(), LocaleFiles.Read()));
 
     /// <summary>
     /// The app's own texts and the made-up German, following the language of <paramref name="settings"/>.
     /// </summary>
-    public static Texts WithGerman(SetupSettings settings) =>
-        new(settings, LocaleFiles.Read().Append(new(German, GermanTexts)).ToDictionary());
+    public static ILocalizedTexts WithGerman(SetupSettings settings) =>
+        new LocalizedTexts(new Texts(settings, LocaleFiles.Read().Append(new(German, GermanTexts)).ToDictionary()));
 }
