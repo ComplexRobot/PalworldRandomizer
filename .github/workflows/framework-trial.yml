@@ -1,0 +1,52 @@
+name: Framework trial
+on:
+  pull_request:
+defaults:
+  run:
+    shell: bash
+jobs:
+  wpf-probe:
+    runs-on: windows-latest
+    name: WPF probe on Windows
+    steps:
+      - uses: actions/checkout@v7
+      - name: Show the SDK
+        run: dotnet --version
+      - name: Publish
+        run: dotnet publish probe/WpfProbe -c Release -r win-x64 --self-contained -o probe-out/wpf -tl:off
+      - name: Count lines
+        run: wc -l probe/WpfProbe/Program.cs probe/ProbeTree/Tree.cs && du -sh probe-out/wpf
+      - name: Start and take pictures
+        run: bash probe/start.sh Windows probe-out/wpf/WpfProbe.exe pictures/wpf
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wpf-pictures
+          path: pictures/wpf
+  uno-probe:
+    runs-on: ubuntu-latest
+    name: Uno Skia probe on Linux X11
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xwininfo, xdotool and ImageMagick
+        run: sudo apt-get update && sudo apt-get install --yes x11-utils xdotool imagemagick
+      - name: Show the SDK
+        run: dotnet --version
+      - name: Publish for net11.0
+        id: net11
+        continue-on-error: true
+        run: dotnet publish probe/UnoProbe -c Release -r linux-x64 --self-contained -o probe-out/uno -tl:off
+      - name: Publish for net10.0 when net11.0 failed
+        if: steps.net11.outcome == 'failure'
+        run: >-
+          dotnet publish probe/UnoProbe -c Release -r linux-x64 --self-contained -o probe-out/uno -tl:off
+          -p:ProbeTfm=net10.0-desktop
+      - name: Count lines
+        run: wc -l probe/UnoProbe/Program.cs probe/ProbeTree/Tree.cs && du -sh probe-out/uno
+      - name: Start and take pictures
+        run: xvfb-run -a bash probe/start.sh Linux probe-out/uno/UnoProbe pictures/uno
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: uno-pictures
+          path: pictures/uno

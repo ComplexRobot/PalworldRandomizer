@@ -1,0 +1,8 @@
+<Project>
+  <!-- Throwaway trial for issue 160. Stops the repo's root props from applying to the probes. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

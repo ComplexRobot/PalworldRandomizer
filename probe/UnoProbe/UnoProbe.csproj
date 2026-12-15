@@ -1,0 +1,15 @@
+<Project Sdk="Uno.Sdk/7.0.22">
+  <PropertyGroup>
+    <TargetFrameworks>$(ProbeTfm)</TargetFrameworks>
+    <TargetFrameworks Condition="'$(ProbeTfm)' == ''">net11.0-desktop</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <UnoSingleProject>true</UnoSingleProject>
+    <ApplicationTitle>Palworld Randomizer</ApplicationTitle>
+    <ApplicationId>org.probe.uno</ApplicationId>
+    <AssemblyName>UnoProbe</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ProbeTree/ProbeTree.csproj" />
+    <Content Include="../fonts/*.ttf" Link="Assets/Fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
