@@ -121,6 +121,32 @@ public sealed class HeaderTreeTests {
     }
 
     /// <summary>
+    /// A tab closed and brought back by its Undo item is followed by the content of its new entry, and no longer by
+    /// the content its entry had before the close.
+    /// </summary>
+    [Test]
+    public void ATabBroughtBackByUndoIsFollowedOnlyByItsNewContent() {
+        TestHeader header = new();
+        StripElement strip = header.Tree.Strip;
+        ITabViewModel tab = header.Shell.SelectedTab;
+        TextElement earlierTitle = TitleOf(strip.ContentOf(strip.Strip.Entries[0]));
+        int earlierTitleChanges = 0;
+        earlierTitle.Changed += (_, _) => earlierTitleChanges++;
+        header.Shell.CloseTabCommand.Execute(tab);
+        header.Shell.RestoreTabCommand.Execute(header.Shell.Entries.OfType<IClosedTabViewModel>().Single());
+        var page = (INewTabPageViewModel)tab.Page;
+        page.ChoosePageCommand.Execute(page.MatchingPages[0]);
+        Assert.That(earlierTitleChanges, Is.Zero);
+        Assert.That(TitleOf(strip.ContentOf(strip.Strip.Entries.Single(entry => entry.Tab == tab))).Text,
+            Is.EqualTo(tab.Title));
+    }
+
+    /// <summary>
+    /// The title in the content of a tab's entry.
+    /// </summary>
+    private static TextElement TitleOf(Element tabContent) => (TextElement)((ContainerElement)tabContent).Children[1];
+
+    /// <summary>
     /// The content of each entry of <paramref name="strip"/> in the strip's order, as <see cref="Describe"/> writes
     /// it.
     /// </summary>

@@ -1,10 +1,12 @@
 using NUnit.Framework;
 using PalworldRandomizer.Core.Localization;
+using PalworldRandomizer.Core.Notifications;
 using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Elements.Tree;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Symbols;
+using PalworldRandomizer.Presentation.ToastDisplay;
 using PalworldRandomizer.Presentation.ViewModels;
 
 namespace ServicesTests;
@@ -196,6 +198,92 @@ public sealed class TreeRendererTests {
         Assert.That(drawn.Kind, Is.EqualTo("strip"));
         Assert.That(drawn.Children.Select(static child => child.Kind),
             Is.EqualTo((List<string>)["picture AppIcon", "container Toolbar"]));
+    }
+
+    /// <summary>
+    /// An element that leaves its container and comes back gets the object drawn for it before, and drawing an element
+    /// again gives the same object and makes nothing.
+    /// </summary>
+    [Test]
+    public void AnElementDrawnAgainGetsItsDrawnObjectBack() {
+        FakeDrawing drawing = new();
+        TreeRenderer<Drawn> renderer = new(drawing);
+        TextElement text = new();
+        ContainerElement container = new() { Children = [text] };
+        Drawn drawn = renderer.Draw(container);
+        Drawn textDrawn = drawn.Children[0];
+        container.Children = [];
+        container.Children = [text];
+        Assert.That(drawn.Children[0], Is.SameAs(textDrawn));
+        Assert.That(renderer.Draw(container), Is.SameAs(drawn));
+        Assert.That(drawing.Made, Has.Count.EqualTo(2));
+    }
+
+    /// <summary>
+    /// Switching back and forth between two tabs draws nothing new, and an edit of the New Tab page's search after
+    /// the switches draws as many page buttons as before them.
+    /// </summary>
+    [Test]
+    public void ATabThatComesBackShowsItsPageAsDrawnBefore() {
+        (ShellViewModel shell, _, FakeDrawing drawing) = DrawnApp();
+        ITabViewModel newTab = shell.SelectedTab;
+        var page = (INewTabPageViewModel)newTab.Page;
+        int buttonsPerEdit = PageButtonsMadeByAnEdit(page, drawing);
+        shell.OpenSettingsCommand.Execute(null);
+        ITabViewModel settingsTab = shell.SelectedTab;
+        shell.SelectedTab = newTab;
+        int madeBefore = drawing.Made.Count;
+
+        for (int round = 0; round < 10; round++) {
+            shell.SelectedTab = settingsTab;
+            shell.SelectedTab = newTab;
+        }
+
+        Assert.That(drawing.Made, Has.Count.EqualTo(madeBefore));
+        Assert.That(PageButtonsMadeByAnEdit(page, drawing), Is.EqualTo(buttonsPerEdit));
+    }
+
+    /// <summary>
+    /// A toast keeps what was drawn for it while other toasts come and go.
+    /// </summary>
+    [Test]
+    public void AToastKeepsItsDrawnObjectWhileOthersComeAndGo() {
+        (_, ToastList toasts, FakeDrawing drawing) = DrawnApp();
+        Toast first = new("First", "The first toast.", true);
+        Toast second = new("Second", "The second toast.", true);
+        toasts.Show(first);
+        toasts.Show(second);
+        toasts.Close(first);
+        Assert.That(drawing.Made.Count(static drawn => drawn.Kind == "container Toast"), Is.EqualTo(2));
+    }
+
+    /// <summary>
+    /// A shell in the app's own texts with its window's tree drawn by a fake framework, and the toasts that the tree
+    /// lays over the page.
+    /// </summary>
+    private static (ShellViewModel Shell, ToastList Toasts, FakeDrawing Drawing) DrawnApp() {
+        SetupSettings settings = new();
+        LocalizedTexts texts = new(new Texts(settings, LocaleFiles.Read()));
+        ShellViewModel shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()),
+            TimeProvider.System, Version, BuildKind.Desktop);
+        SymbolCharacters symbols = new();
+        ToastList toasts = new(new Notifier());
+        WindowTree tree = new(shell, toasts, texts, symbols, new TextElement(),
+            new PageTree(texts, symbols).ElementOf);
+        FakeDrawing drawing = new();
+        _ = new TreeRenderer<Drawn>(drawing).Draw(tree.Window);
+        return (shell, toasts, drawing);
+    }
+
+    /// <summary>
+    /// How many large buttons <paramref name="drawing"/> makes when the search of <paramref name="page"/> goes from
+    /// a letter back to empty.
+    /// </summary>
+    private static int PageButtonsMadeByAnEdit(INewTabPageViewModel page, FakeDrawing drawing) {
+        page.SearchText = "s";
+        int before = drawing.Made.Count(static drawn => drawn.Kind == "button LargeButton");
+        page.SearchText = "";
+        return drawing.Made.Count(static drawn => drawn.Kind == "button LargeButton") - before;
     }
 
     /// <summary>

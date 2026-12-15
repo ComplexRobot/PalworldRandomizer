@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace PalworldRandomizer.Presentation.Elements;
 
 /// <summary>
@@ -10,13 +12,27 @@ namespace PalworldRandomizer.Presentation.Elements;
 /// <param name="drawing">Makes and sets the framework's objects.</param>
 public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) where TDrawn : class {
     /// <summary>
+    /// The drawn object of each element that this renderer drew and that is still alive.
+    /// </summary>
+    private readonly ConditionalWeakTable<Element, TDrawn> drawnElements = [];
+
+    /// <summary>
+    /// The drawn object of <paramref name="element"/>: on the first call for the element a new one, which draws the
+    /// elements below it and follows the element's changes, and on each later call the same one.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The element is of a kind that this class does not draw.
+    /// </exception>
+    public TDrawn Draw(Element element) => drawnElements.GetValue(element, DrawNew);
+
+    /// <summary>
     /// Draws <paramref name="element"/> and the elements below it, and keeps the drawn object shown while the element
     /// is shown and enabled while it is enabled.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The element is of a kind that this class does not draw.
     /// </exception>
-    public TDrawn Draw(Element element) => Follow(element, DrawKind(element), drawn => {
+    private TDrawn DrawNew(Element element) => Follow(element, DrawKind(element), drawn => {
         drawing.SetShown(drawn, element.Role, element.IsShown);
         drawing.SetEnabled(drawn, element.IsEnabled);
     });

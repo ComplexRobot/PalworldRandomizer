@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Strip;
 using PalworldRandomizer.Presentation.Symbols;
@@ -57,6 +58,11 @@ public sealed class HeaderTree {
     private readonly Dictionary<StripEntry, TextElement> undoItemTexts = [];
 
     /// <summary>
+    /// What stops the content of each tab entry still in the strip from following its tab.
+    /// </summary>
+    private readonly Dictionary<StripEntry, Action> stopFollowingTab = [];
+
+    /// <summary>
     /// Builds the header of <paramref name="shell"/> with the texts of <paramref name="texts"/> and the characters of
     /// <paramref name="symbols"/>.
     /// </summary>
@@ -109,16 +115,21 @@ public sealed class HeaderTree {
     };
 
     /// <summary>
-    /// The symbol and the title of <paramref name="tab"/>, which follow the tab, and its close button, which a press
-    /// activates and whose activation goes to the strip as a press on the close button of <paramref name="entry"/>.
+    /// The symbol and the title of <paramref name="tab"/>, which follow the tab while <paramref name="entry"/> is in
+    /// the strip, and its close button, which a press activates and whose activation goes to the strip as a press on
+    /// the close button of the entry.
     /// </summary>
     private ContainerElement TabContent(StripEntry entry, ITabViewModel tab) {
         SymbolElement symbol = new() { Character = symbols.TabCharacter(tab) };
         TextElement title = new() { Text = tab.Title };
-        tab.PropertyChanged += (_, _) => {
+
+        void FollowTab(object? sender, PropertyChangedEventArgs change) {
             symbol.Character = symbols.TabCharacter(tab);
             title.Text = tab.Title;
-        };
+        }
+
+        tab.PropertyChanged += FollowTab;
+        stopFollowingTab[entry] = () => tab.PropertyChanged -= FollowTab;
         ButtonElement close = new(() => strip.PressCloseButton(entry)) {
             Role = ElementRole.SmallFlatButton,
             ActivatesOnPress = true,
@@ -166,11 +177,15 @@ public sealed class HeaderTree {
     }
 
     /// <summary>
-    /// Forgets the content of each entry that has left the strip.
+    /// Forgets the content of each entry that has left the strip, and stops that content following its tab.
     /// </summary>
     private void ForgetLeftEntries() => contents.Keys.Except(strip.Entries).ToList().ForEach(entry => {
         contents.Remove(entry);
         undoItemTexts.Remove(entry);
+
+        if (stopFollowingTab.Remove(entry, out Action? stopFollowing)) {
+            stopFollowing();
+        }
     });
 
     /// <summary>

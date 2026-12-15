@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Symbols;
@@ -75,6 +76,16 @@ public sealed class WindowTree {
     /// </summary>
     private readonly ContainerElement toastStack =
         new() { Role = ElementRole.ToastStack, Direction = ContainerDirection.Vertical };
+
+    /// <summary>
+    /// The element of each page that the page slot showed and that is still alive.
+    /// </summary>
+    private readonly ConditionalWeakTable<IPageViewModel, Element> pageElements = [];
+
+    /// <summary>
+    /// The element of each toast that the toast stack showed and that is still alive.
+    /// </summary>
+    private readonly ConditionalWeakTable<Toast, Element> toastElements = [];
 
     /// <summary>
     /// The selected tab, whose changes the tree follows.
@@ -218,14 +229,14 @@ public sealed class WindowTree {
     }
 
     /// <summary>
-    /// Puts the element of the selected tab's page into the page slot, follows that page's history instead of the one
-    /// followed so far, and shows its history buttons.
+    /// Puts the element of the selected tab's page into the page slot, the same element each time the page comes back,
+    /// follows that page's history instead of the one followed so far, and shows its history buttons.
     /// </summary>
     private void ShowPage() {
         shownPage.History.PropertyChanged -= OnHistoryChanged;
         shownPage = selectedTab.Page;
         shownPage.History.PropertyChanged += OnHistoryChanged;
-        pageSlot.Children = [pageContent(shownPage)];
+        pageSlot.Children = [pageElements.GetValue(shownPage, pageContent.Invoke)];
         ShowHistory();
     }
 
@@ -241,9 +252,11 @@ public sealed class WindowTree {
     }
 
     /// <summary>
-    /// Puts an element for each toast on screen into the toast stack, oldest first.
+    /// Puts an element for each toast on screen into the toast stack, oldest first. A toast keeps its element while it
+    /// stays on screen.
     /// </summary>
-    private void ShowToasts() => toastStack.Children = [.. toasts.Toasts.Select(ToastElement)];
+    private void ShowToasts() =>
+        toastStack.Children = [.. toasts.Toasts.Select(toast => toastElements.GetValue(toast, ToastElement))];
 
     /// <summary>
     /// The element of <paramref name="toast"/>: its title and text, and the button that closes it.
