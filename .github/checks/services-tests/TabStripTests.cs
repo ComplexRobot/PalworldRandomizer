@@ -1,10 +1,10 @@
 using NUnit.Framework;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Core.Localization;
+using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Input;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Strip;
 using PalworldRandomizer.Presentation.ViewModels;
-using PalworldRandomizer.Settings;
 
 namespace ServicesTests;
 

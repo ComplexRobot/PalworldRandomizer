@@ -3,8 +3,8 @@ using Avalonia;
 using Avalonia.Browser;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
+using PalworldRandomizer.Avalonia;
 using PalworldRandomizer.Presentation.Startup;
-using PalworldRandomizer.Views;
 
 [assembly: SupportedOSPlatform("browser")]
 

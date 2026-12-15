@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Headless;
+using PalworldRandomizer.Avalonia;
 using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Presentation.Storage;
-using PalworldRandomizer.Views;
 
 [assembly: AvaloniaTestApplication(typeof(ShellTests.TestAppBuilder))]
 

@@ -9,8 +9,8 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NUnit.Framework;
+using PalworldRandomizer.Avalonia;
 using PalworldRandomizer.Presentation.ViewModels;
-using PalworldRandomizer.Views;
 
 namespace ShellTests;
 

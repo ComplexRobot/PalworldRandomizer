@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Time.Testing;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Core.Localization;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
 

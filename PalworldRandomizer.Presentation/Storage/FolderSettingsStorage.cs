@@ -1,4 +1,4 @@
-using PalworldRandomizer.Serializer;
+using PalworldRandomizer.Core.Serializer;
 
 namespace PalworldRandomizer.Presentation.Storage;
 
@@ -10,7 +10,7 @@ public sealed class FolderSettingsStorage(string folder) : ISettingsStorage {
     /// <summary>
     /// The core's storage of the files in the folder.
     /// </summary>
-    private readonly PalworldRandomizer.Settings.FileSettingsStorage files = new(folder);
+    private readonly PalworldRandomizer.Core.Settings.FileSettingsStorage files = new(folder);
 
     /// <summary>
     /// The storage in the folder <see cref="ISettingsStorage.FolderName"/> of the app data folder, where the desktop

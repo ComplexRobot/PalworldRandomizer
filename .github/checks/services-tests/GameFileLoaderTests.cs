@@ -1,6 +1,6 @@
 using NUnit.Framework;
-using PalworldRandomizer.PalworldDefinitions;
-using PalworldRandomizer.Serializer;
+using PalworldRandomizer.Core.PalworldDefinitions;
+using PalworldRandomizer.Core.Serializer;
 
 namespace ServicesTests;
 

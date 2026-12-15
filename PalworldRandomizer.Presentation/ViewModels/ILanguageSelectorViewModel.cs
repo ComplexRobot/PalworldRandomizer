@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Windows.Input;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Core.Localization;
 using PalworldRandomizer.Presentation.Localization;
 
 namespace PalworldRandomizer.Presentation.ViewModels;

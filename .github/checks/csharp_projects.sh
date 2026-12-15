@@ -18,11 +18,11 @@ dotnet restore .github/checks/csharp-rules/CSharpRules.csproj -p:Configuration=D
 dotnet restore .github/checks/services-tests/ServicesTests.csproj -p:Configuration=Debug -v:quiet -nologo
 dotnet restore .github/checks/shell-tests/ShellTests.csproj -p:Configuration=Debug -v:quiet -nologo
 projects=(
-    PalworldRandomizer/PalworldRandomizer.csproj
+    PalworldRandomizer.Core/PalworldRandomizer.Core.csproj
     PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csproj
     PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj
     PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj
-    PalworldRandomizer.Windows/PalworldRandomizer.Windows.csproj
+    PalworldRandomizer.Wpf/PalworldRandomizer.Wpf.csproj
     .github/checks/csharp-rules/CSharpRules.csproj
     .github/checks/services-tests/ServicesTests.csproj
     .github/checks/shell-tests/ShellTests.csproj
@@ -58,9 +58,9 @@ mkdir -p "$publish"
 dotnet build PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -p:Configuration=Release -v:quiet -nologo
 dotnet restore .github/checks/services-tests/ServicesTests.csproj -p:Configuration=Release -v:quiet -nologo
 dotnet restore .github/checks/shell-tests/ShellTests.csproj -p:Configuration=Release -v:quiet -nologo
-dotnet restore PalworldRandomizer.Windows/PalworldRandomizer.Windows.csproj -p:Configuration=Release -v:quiet -nologo
+dotnet restore PalworldRandomizer.Wpf/PalworldRandomizer.Wpf.csproj -p:Configuration=Release -v:quiet -nologo
 
-for project in PalworldRandomizer/PalworldRandomizer.csproj \
+for project in PalworldRandomizer.Core/PalworldRandomizer.Core.csproj \
     PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csproj \
     .github/checks/services-tests/ServicesTests.csproj .github/checks/shell-tests/ShellTests.csproj; do
     describe "$project" -p:Configuration=Release > "$publish/$(basename "$project" .csproj).json"
@@ -69,8 +69,8 @@ done
 describe PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -p:Configuration=Release "${publish_lists[@]}" \
     -getItem:StaticWebAsset > "$publish/PalworldRandomizer.Browser.json"
 
-describe PalworldRandomizer.Windows/PalworldRandomizer.Windows.csproj -p:Configuration=Release "${publish_lists[@]}" \
-    > "$publish/PalworldRandomizer.Windows.json"
+describe PalworldRandomizer.Wpf/PalworldRandomizer.Wpf.csproj -p:Configuration=Release "${publish_lists[@]}" \
+    > "$publish/PalworldRandomizer.Wpf.json"
 
 for profile_file in PalworldRandomizer.Desktop/Properties/PublishProfiles/*.pubxml; do
     profile="$(basename "$profile_file" .pubxml)"

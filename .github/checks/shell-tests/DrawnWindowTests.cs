@@ -6,12 +6,12 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using NUnit.Framework;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Avalonia;
+using PalworldRandomizer.Core.Localization;
+using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
-using PalworldRandomizer.Settings;
-using PalworldRandomizer.Views;
 
 namespace ShellTests;
 

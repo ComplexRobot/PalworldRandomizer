@@ -8,7 +8,7 @@ public interface ISettingsStorage {
     /// <summary>
     /// The name of the folder that holds the settings files, below the app data folder.
     /// </summary>
-    const string FolderName = PalworldRandomizer.Settings.ISettingsStorage.FolderName;
+    const string FolderName = PalworldRandomizer.Core.Settings.ISettingsStorage.FolderName;
 
     /// <summary>
     /// The text of the settings file <paramref name="name"/>, or null when it was never written.

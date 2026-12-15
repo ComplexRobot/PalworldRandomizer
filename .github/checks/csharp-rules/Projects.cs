@@ -81,7 +81,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// The folder of the C# files that both the desktop and the browser project compile, relative to the root of the
     /// repo.
     /// </summary>
-    private const string SharedViewsFolder = "PalworldRandomizer.Views/";
+    private const string SharedViewsFolder = "PalworldRandomizer.Avalonia/";
 
     /// <summary>
     /// The assembly names of the projects that compile the files of <see cref="SharedViewsFolder"/>, in ordinal order.

@@ -1,5 +1,5 @@
-using PalworldRandomizer.Localization;
-using PalworldRandomizer.Settings;
+using PalworldRandomizer.Core.Localization;
+using PalworldRandomizer.Core.Settings;
 
 namespace PalworldRandomizer.Presentation.Localization;
 

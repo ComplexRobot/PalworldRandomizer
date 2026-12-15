@@ -54,9 +54,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Publish
-        run: dotnet publish PalworldRandomizer.Windows
+        run: dotnet publish PalworldRandomizer.Wpf
       - name: WPF start on Windows
-        run: bash .github/checks/desktop_start.sh Windows .publish/Wpf/PalworldRandomizer.Windows
+        run: bash .github/checks/desktop_start.sh Windows .publish/Wpf/PalworldRandomizer.Wpf
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium

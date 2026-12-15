@@ -6,8 +6,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NUnit.Framework;
+using PalworldRandomizer.Avalonia;
 using PalworldRandomizer.Presentation.Elements;
-using PalworldRandomizer.Views;
 
 namespace ShellTests;
 

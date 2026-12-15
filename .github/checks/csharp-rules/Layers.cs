@@ -25,7 +25,7 @@ internal static class Layers {
     /// <summary>
     /// The assembly name of the core.
     /// </summary>
-    private const string Core = "PalworldRandomizer";
+    private const string Core = "PalworldRandomizer.Core";
 
     /// <summary>
     /// The assembly name of presentation.
@@ -45,7 +45,7 @@ internal static class Layers {
     /// <summary>
     /// The assembly name of the WPF UI.
     /// </summary>
-    private const string Windows = "PalworldRandomizer.Windows";
+    private const string Windows = "PalworldRandomizer.Wpf";
 
     /// <summary>
     /// The assembly name of the C# rules tool.

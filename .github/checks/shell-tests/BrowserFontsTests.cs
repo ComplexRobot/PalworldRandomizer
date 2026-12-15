@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Core.Localization;
 using SkiaSharp;
 
 namespace ShellTests;

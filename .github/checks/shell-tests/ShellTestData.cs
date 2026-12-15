@@ -1,7 +1,7 @@
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Avalonia;
+using PalworldRandomizer.Core.Localization;
+using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Localization;
-using PalworldRandomizer.Settings;
-using PalworldRandomizer.Views;
 
 namespace ShellTests;
 

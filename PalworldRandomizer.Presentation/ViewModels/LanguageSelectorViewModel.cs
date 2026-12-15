@@ -1,9 +1,9 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Core.Localization;
+using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Localization;
-using PalworldRandomizer.Settings;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
 

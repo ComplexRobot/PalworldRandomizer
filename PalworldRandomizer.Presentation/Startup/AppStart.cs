@@ -1,6 +1,7 @@
 using System.Reflection;
-using PalworldRandomizer.Localization;
-using PalworldRandomizer.Notifications;
+using PalworldRandomizer.Core.Localization;
+using PalworldRandomizer.Core.Notifications;
+using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Elements.Tree;
 using PalworldRandomizer.Presentation.Errors;
 using PalworldRandomizer.Presentation.Localization;
@@ -8,7 +9,6 @@ using PalworldRandomizer.Presentation.Storage;
 using PalworldRandomizer.Presentation.Symbols;
 using PalworldRandomizer.Presentation.ToastDisplay;
 using PalworldRandomizer.Presentation.ViewModels;
-using PalworldRandomizer.Settings;
 
 namespace PalworldRandomizer.Presentation.Startup;
 

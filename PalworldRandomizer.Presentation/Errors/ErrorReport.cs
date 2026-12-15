@@ -1,4 +1,4 @@
-using PalworldRandomizer.Notifications;
+using PalworldRandomizer.Core.Notifications;
 
 namespace PalworldRandomizer.Presentation.Errors;
 

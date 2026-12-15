@@ -27,9 +27,10 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="..\PalworldRandomizer.Views\**\*.cs" />
-        <AvaloniaXaml Include="..\PalworldRandomizer.Views\**\*.axaml" Link="%(RecursiveDir)%(Filename)%(Extension)" />
-        <AvaloniaResource Include="..\PalworldRandomizer.Views\Resources\**"
+        <Compile Include="..\PalworldRandomizer.Avalonia\**\*.cs" />
+        <AvaloniaXaml Include="..\PalworldRandomizer.Avalonia\**\*.axaml"
+            Link="%(RecursiveDir)%(Filename)%(Extension)" />
+        <AvaloniaResource Include="..\PalworldRandomizer.Avalonia\Resources\**"
             Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 

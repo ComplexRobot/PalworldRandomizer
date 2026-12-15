@@ -5,7 +5,8 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using PalworldRandomizer.Notifications;
+using PalworldRandomizer.Avalonia;
+using PalworldRandomizer.Core.Notifications;
 using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Elements.Tree;
 using PalworldRandomizer.Presentation.Input;
@@ -13,7 +14,6 @@ using PalworldRandomizer.Presentation.Strip;
 using PalworldRandomizer.Presentation.Symbols;
 using PalworldRandomizer.Presentation.ToastDisplay;
 using PalworldRandomizer.Presentation.ViewModels;
-using PalworldRandomizer.Views;
 
 namespace ShellTests;
 

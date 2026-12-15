@@ -1,4 +1,4 @@
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Core.Localization;
 
 namespace PalworldRandomizer.Presentation.Localization;
 

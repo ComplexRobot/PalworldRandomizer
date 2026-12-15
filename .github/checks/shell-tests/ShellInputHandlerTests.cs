@@ -4,9 +4,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using NUnit.Framework;
+using PalworldRandomizer.Avalonia;
 using PalworldRandomizer.Presentation.Input;
 using PalworldRandomizer.Presentation.ViewModels;
-using PalworldRandomizer.Views;
 
 namespace ShellTests;
 

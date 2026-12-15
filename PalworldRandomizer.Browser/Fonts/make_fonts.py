@@ -1,7 +1,7 @@
 # Makes the five fonts of the browser build and their two licence texts. For each language of FONTS it downloads
 # the Noto Sans font from Google's fonts repo at COMMIT, sets it to regular weight, cuts it to the characters of the
-# language's name in PalworldRandomizer/Metadata/Languages.yml and writes it beside this script, keeping the source
-# font's time stamp so that a run on unchanged names writes the same bytes. It writes the licence
+# language's name in PalworldRandomizer.Core/Metadata/Languages.yml and writes it beside this script, keeping the
+# source font's time stamp so that a run on unchanged names writes the same bytes. It writes the licence
 # text from the same folder of the fonts repo into the browser host's wwwroot, and fails when two fonts that share a
 # licence file come with different texts. The cut fonts keep every English name record, the copyright and licence
 # fields among them. Prints each font's characters, size and family name. Needs the network and the Python packages
@@ -26,7 +26,7 @@ LICENCE_NAME_ID = 13
 RESERVED_NAME = "Source"
 FONTS_FOLDER = Path(__file__).resolve().parent
 WEB_ROOT = FONTS_FOLDER.parent / "wwwroot"
-LANGUAGES = FONTS_FOLDER.parents[1] / "PalworldRandomizer" / "Metadata" / "Languages.yml"
+LANGUAGES = FONTS_FOLDER.parents[1] / "PalworldRandomizer.Core" / "Metadata" / "Languages.yml"
 
 # Language code, folder and file in the fonts repo, the cut font's file name and its licence text's file name.
 FONTS = [

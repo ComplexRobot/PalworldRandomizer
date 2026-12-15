@@ -1,4 +1,4 @@
-using PalworldRandomizer.Serializer;
+using PalworldRandomizer.Core.Serializer;
 
 namespace PalworldRandomizer.Presentation.Storage;
 

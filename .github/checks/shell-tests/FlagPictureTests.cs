@@ -1,7 +1,7 @@
 using Avalonia.Platform;
 using NUnit.Framework;
-using PalworldRandomizer.Localization;
-using PalworldRandomizer.Views;
+using PalworldRandomizer.Avalonia;
+using PalworldRandomizer.Core.Localization;
 
 namespace ShellTests;
 

@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using NUnit.Framework;
-using PalworldRandomizer.Notifications;
+using PalworldRandomizer.Core.Notifications;
 using PalworldRandomizer.Presentation.ToastDisplay;
 
 namespace ServicesTests;

@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using PalworldRandomizer.Settings;
+using PalworldRandomizer.Core.Settings;
 
 namespace ServicesTests;
 
