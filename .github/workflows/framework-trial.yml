@@ -50,3 +50,24 @@ jobs:
         with:
           name: uno-pictures
           path: pictures/uno
+  uno-probe-windows:
+    runs-on: windows-latest
+    name: Uno Skia probe on Windows Win32
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish for net11.0
+        id: net11
+        continue-on-error: true
+        run: dotnet publish probe/UnoProbe -c Release -r win-x64 --self-contained -o probe-out/uno -tl:off
+      - name: Publish for net10.0 when net11.0 failed
+        if: steps.net11.outcome == 'failure'
+        run: >-
+          dotnet publish probe/UnoProbe -c Release -r win-x64 --self-contained -o probe-out/uno -tl:off
+          -p:ProbeTfm=net10.0-desktop
+      - name: Start and take pictures
+        run: bash probe/start.sh Windows probe-out/uno/UnoProbe.exe pictures/uno-windows
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: uno-windows-pictures
+          path: pictures/uno-windows

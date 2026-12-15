@@ -9,7 +9,7 @@ namespace UnoProbe;
 public static class Program
 {
     [STAThread]
-    public static void Main() => UnoPlatformHostBuilder.Create().App(() => new App()).UseX11().Build().Run();
+    public static void Main() => UnoPlatformHostBuilder.Create().App(() => new App()).UseX11().UseWin32().Build().Run();
 }
 
 public sealed class App : Application
@@ -34,8 +34,11 @@ public sealed class App : Application
             Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 32, 32, 32)),
         };
         var window = new Window { Title = Sample.Title, Content = root };
-        window.ExtendsContentIntoTitleBar = true;
-        window.SetTitleBar(titleArea);
+        if (Microsoft.UI.Windowing.AppWindowTitleBar.IsCustomizationSupported())
+        {
+            window.AppWindow.TitleBar.ExtendsContentIntoTitleBar = true;
+            window.SetTitleBar(titleArea);
+        }
 
         // Test-only: tells the start script where to hover, to picture the hover state.
         root.Loaded += (_, _) => TestHook.PrintPoint(renderer.HoverTarget);
