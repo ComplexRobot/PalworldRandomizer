@@ -7,7 +7,8 @@ namespace PalworldRandomizer.Wpf;
 
 /// <summary>
 /// The look of each role of a button: its padding, frame, background and alignment. A role that is not in the table
-/// keeps the look of the theme.
+/// keeps the look of the theme. The backgrounds of a large button come from the theme's colors, so they follow its
+/// light or dark look.
 /// </summary>
 internal static class InputRoles {
     /// <summary>
@@ -31,6 +32,17 @@ internal static class InputRoles {
     private static readonly Thickness LargeButtonPadding = new(16, 12, 16, 12);
 
     /// <summary>
+    /// The theme's color that a large button shows in place of each of the theme's button backgrounds: the alternative
+    /// control fills, whose steps from rest to under the pointer to pressed show in both the light and the dark look.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> LargeButtonBackgrounds =
+        new Dictionary<string, string> {
+            ["ButtonBackground"] = "ControlAltFillColorSecondary",
+            ["ButtonBackgroundPointerOver"] = "ControlAltFillColorTertiary",
+            ["ButtonBackgroundPressed"] = "ControlAltFillColorQuarternary",
+        };
+
+    /// <summary>
     /// The look of each role, which sets it on a button.
     /// </summary>
     private static readonly IReadOnlyDictionary<ElementRole, Action<Control>> Looks =
@@ -47,6 +59,7 @@ internal static class InputRoles {
                 button.Padding = LargeButtonPadding;
                 button.HorizontalAlignment = HorizontalAlignment.Stretch;
                 button.HorizontalContentAlignment = HorizontalAlignment.Left;
+                LargeButtonBackgrounds.ToList().ForEach(pair => button.Resources[pair.Key] = ThemeBrush(pair.Value));
             },
         };
 
@@ -68,5 +81,14 @@ internal static class InputRoles {
         button.Padding = ButtonPadding;
         button.Background = Brushes.Transparent;
         button.BorderBrush = Brushes.Transparent;
+    }
+
+    /// <summary>
+    /// A brush in the theme's color named <paramref name="colorKey"/>, which changes with the theme.
+    /// </summary>
+    private static SolidColorBrush ThemeBrush(string colorKey) {
+        SolidColorBrush brush = new();
+        brush.SetValue(SolidColorBrush.ColorProperty, new DynamicResourceExtension(colorKey).ProvideValue(null));
+        return brush;
     }
 }
