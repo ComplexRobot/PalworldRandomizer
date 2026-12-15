@@ -1,0 +1,23 @@
+# Throwaway trial for issue 160, never lands. Takes pictures of the Avalonia and the WPF app in the same states.
+name: Compare trial
+on:
+  pull_request:
+jobs:
+  compare:
+    runs-on: windows-latest
+    name: Compare pictures of both apps
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish the Avalonia app
+        run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=Windows
+      - name: Publish the WPF app
+        run: dotnet publish PalworldRandomizer.Windows
+      - name: Set the screen size
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/checks/compare/screen.ps1
+      - name: Pictures of both apps
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/checks/compare/both.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: compare-pictures
+          path: pictures/
