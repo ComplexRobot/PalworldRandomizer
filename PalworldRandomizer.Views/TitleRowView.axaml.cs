@@ -3,7 +3,7 @@ using Avalonia.Controls;
 namespace PalworldRandomizer.Views;
 
 /// <summary>
-/// The title row under the tab strip, shown from an <see cref="ViewModels.IShellViewModel"/>.
+/// The title row under the tab strip, shown from an <see cref="Presentation.ViewModels.IShellViewModel"/>.
 /// </summary>
 public partial class TitleRowView : UserControl {
     /// <summary>

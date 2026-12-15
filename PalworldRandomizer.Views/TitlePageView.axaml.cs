@@ -3,7 +3,7 @@ using Avalonia.Controls;
 namespace PalworldRandomizer.Views;
 
 /// <summary>
-/// A page that shows only its title, shown from an <see cref="ViewModels.ITitlePageViewModel"/>.
+/// A page that shows only its title, shown from an <see cref="Presentation.ViewModels.ITitlePageViewModel"/>.
 /// </summary>
 public partial class TitlePageView : UserControl {
     /// <summary>
