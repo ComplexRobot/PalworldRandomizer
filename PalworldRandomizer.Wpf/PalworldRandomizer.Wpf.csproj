@@ -12,6 +12,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
         <None Update="Fonts\*" CopyToOutputDirectory="PreserveNewest" />
         <None Update="Resources\**" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>

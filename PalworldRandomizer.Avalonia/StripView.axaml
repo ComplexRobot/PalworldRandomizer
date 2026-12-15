@@ -8,6 +8,8 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:PalworldRandomizer.Avalonia"
+    xmlns:core="using:PalworldRandomizer.Core.Settings"
+    xmlns:viewModels="using:PalworldRandomizer.Presentation.ViewModels"
     x:Class="PalworldRandomizer.Avalonia.StripView"
     Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
     <UserControl.Resources>
@@ -43,6 +45,11 @@
     </UserControl.Resources>
     <!-- The entries over the whole width, with the content of the first row's two ends over them. -->
     <Panel>
+        <!-- E1 and E2 of the review trial: markup that names a constant of the core and a view model. -->
+        <TextBlock
+            IsVisible="False"
+            x:DataType="viewModels:TabViewModel"
+            Text="{x:Static core:SetupSettings.English}" />
         <!-- The entries, at the places the strip gives them. The strip's code takes the pointer's acts on them. -->
         <views:StripPanel Name="EntriesPanel" Background="Transparent" />
         <!--

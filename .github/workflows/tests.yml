@@ -50,13 +50,22 @@ jobs:
         run: ${{ matrix.run }}
   wpf-start:
     runs-on: windows-latest
-    name: WPF start on Windows
+    name: WPF start on Windows (${{ matrix.fault }})
+    strategy:
+      fail-fast: false
+      matrix:
+        fault: [none, exit, never-shown, throws-after-start]
     steps:
       - uses: actions/checkout@v7
       - name: Publish
         run: dotnet publish PalworldRandomizer.Wpf
       - name: WPF start on Windows
+        env:
+          TRIAL_FAULT: ${{ matrix.fault }}
         run: bash .github/checks/desktop_start.sh Windows .publish/Wpf/PalworldRandomizer.Wpf
+      - name: Error log of the app
+        if: always()
+        run: cat "$LOCALAPPDATA/Palworld-Randomizer/error-log.txt" || echo "No error log."
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium
