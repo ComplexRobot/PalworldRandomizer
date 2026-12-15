@@ -8,6 +8,8 @@ jobs:
     name: Compare pictures of both apps
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
       - name: Publish the Avalonia app
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=Windows
       - name: Publish the WPF app
