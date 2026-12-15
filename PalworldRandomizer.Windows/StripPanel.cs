@@ -40,11 +40,6 @@ internal sealed class StripPanel : Panel {
     private const string SelectedEntryBackgroundKey = "WindowBackground";
 
     /// <summary>
-    /// The resource of the text color of an entry.
-    /// </summary>
-    private const string EntryForegroundKey = "TextFillColorSecondaryBrush";
-
-    /// <summary>
     /// The resource of the text color of the selected tab's entry.
     /// </summary>
     private const string SelectedEntryForegroundKey = "TextFillColorPrimaryBrush";
@@ -222,16 +217,15 @@ internal sealed class StripPanel : Panel {
 
     /// <summary>
     /// Marks <paramref name="frame"/> as the selected tab's entry, with the window's background and the primary text
-    /// color, when <paramref name="selected"/> is true, and else gives it the text color of an entry and the
-    /// background of its style.
+    /// color, when <paramref name="selected"/> is true, and else gives it the dimmed text color and the background of
+    /// its style.
     /// </summary>
     private static void MarkSelected(Border frame, bool selected) {
-        frame.SetResourceReference(TextBlock.ForegroundProperty,
-            selected ? SelectedEntryForegroundKey : EntryForegroundKey);
-
         if (selected) {
+            frame.SetResourceReference(TextBlock.ForegroundProperty, SelectedEntryForegroundKey);
             frame.SetResourceReference(Border.BackgroundProperty, SelectedEntryBackgroundKey);
         } else {
+            frame.SetValue(TextBlock.ForegroundProperty, RoleTable.DimmedText);
             frame.ClearValue(Border.BackgroundProperty);
         }
     }

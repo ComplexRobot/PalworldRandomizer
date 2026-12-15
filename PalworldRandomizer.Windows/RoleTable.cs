@@ -6,7 +6,7 @@ using PalworldRandomizer.Presentation.Elements;
 namespace PalworldRandomizer.Windows;
 
 /// <summary>
-/// The look of each role of the containers, texts, symbols and pictures that <see cref="ElementRenderer"/> draws, as
+/// The look of each role of the containers, texts, symbols and pictures that <see cref="FrameworkDrawing"/> makes, as
 /// the Avalonia views give the same parts in the dark theme. A role that a kind has no look for leaves the kind's
 /// standard look.
 /// </summary>
@@ -37,9 +37,9 @@ internal static class RoleTable {
     private const double PageMargin = 32;
 
     /// <summary>
-    /// The color of dimmed text.
+    /// The color of dimmed text, also of the entries of the tab strip other than the selected tab's.
     /// </summary>
-    private static SolidColorBrush DimmedText => new(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
+    public static SolidColorBrush DimmedText => new(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
 
     /// <summary>
     /// The color of lines and of the background of a badge.
