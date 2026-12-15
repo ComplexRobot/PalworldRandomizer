@@ -1,0 +1,174 @@
+using NUnit.Framework;
+using PalworldRandomizer.Localization;
+using PalworldRandomizer.Notifications;
+using PalworldRandomizer.Presentation.Elements;
+using PalworldRandomizer.Presentation.Elements.Tree;
+using PalworldRandomizer.Presentation.Localization;
+using PalworldRandomizer.Presentation.Symbols;
+using PalworldRandomizer.Presentation.ToastDisplay;
+using PalworldRandomizer.Presentation.ViewModels;
+using PalworldRandomizer.Settings;
+
+namespace ServicesTests;
+
+/// <summary>
+/// Tests of the window's tree around the header and the pages, read with no UI: what it shows for a known state, a
+/// change it announces and the input it hands to the history. Each test runs on an instance of its own.
+/// </summary>
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed class WindowTreeTests {
+    /// <summary>
+    /// English texts for the tests.
+    /// </summary>
+    private const string English = "WindowTitle: Palworld Randomizer\nNewTabPageName: New Tab\n"
+        + "SettingsPageName: Settings\nDesktopBuild: Desktop\n";
+
+    /// <summary>
+    /// The version of the build in the tests, with build metadata after the plus sign.
+    /// </summary>
+    private const string Version = "1.2.3+abc";
+
+    /// <summary>
+    /// The symbol characters that the tree takes its symbols from.
+    /// </summary>
+    private readonly SymbolCharacters symbols = new();
+
+    /// <summary>
+    /// The header that the tree puts at the top.
+    /// </summary>
+    private readonly TextElement header = new() { Text = "Header" };
+
+    /// <summary>
+    /// The toasts that the tree lays over the page.
+    /// </summary>
+    private readonly ToastList toasts = new(new Notifier());
+
+    /// <summary>
+    /// The shell whose tree is tested, on a New Tab page in English.
+    /// </summary>
+    private readonly ShellViewModel shell;
+
+    /// <summary>
+    /// The tree under test, whose page elements are texts that hold the title of their page.
+    /// </summary>
+    private readonly WindowTree tree;
+
+    /// <summary>
+    /// Builds the shell and its tree on the English test texts.
+    /// </summary>
+    public WindowTreeTests() {
+        SetupSettings settings = new();
+        LocalizedTexts texts = new(new Texts(settings, new Dictionary<string, string> { ["en"] = English }));
+        shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()), TimeProvider.System, Version,
+            BuildKind.Desktop);
+        tree = new(shell, toasts, texts, symbols, header, page => new TextElement { Text = page.Title });
+    }
+
+    /// <summary>
+    /// A new shell with one toast shows the window's title, the header, the title row, no history buttons, the New
+    /// Tab page, the toast and the status bar, in that order.
+    /// </summary>
+    [Test]
+    public void TheTreeShowsTheStartState() {
+        toasts.Show(new("Saved", "The file was saved.", true));
+        Assert.That(tree.Window.Title, Is.EqualTo("Palworld Randomizer"));
+        Assert.That(Content().Children[0], Is.SameAs(header));
+        Assert.That(Content().Children[3].Role, Is.EqualTo(ElementRole.StatusBar));
+        Assert.That(TitleRow().Role, Is.EqualTo(ElementRole.TitleRow));
+        Assert.That(((SymbolElement)TitleRow().Children[0]).Character, Is.EqualTo(symbols.Grid));
+        Assert.That(TitleRow().Children.Skip(1).Cast<TextElement>().Select(text => text.Text),
+            Is.EqualTo((List<string>)["New Tab", "1.2.3", "Desktop"]));
+        Assert.That(HistoryButtons().IsShown, Is.False);
+        Assert.That(PageText().Text, Is.EqualTo("New Tab"));
+        Assert.That(ToastTexts(), Is.EqualTo((List<string>)["Saved", "The file was saved."]));
+    }
+
+    /// <summary>
+    /// Selecting another tab announces the new title once and puts that tab's page into the page slot.
+    /// </summary>
+    [Test]
+    public void ASelectedTabIsAnnounced() {
+        var title = (TextElement)TitleRow().Children[1];
+        int changes = 0;
+        title.Changed += (_, _) => changes++;
+        shell.OpenSettingsCommand.Execute(null);
+        Assert.That(title.Text, Is.EqualTo("Settings"));
+        Assert.That(changes, Is.EqualTo(1));
+        Assert.That(PageText().Text, Is.EqualTo("Settings"));
+    }
+
+    /// <summary>
+    /// With a second entry in the history, the buttons show, and activating the back button makes the first entry
+    /// current.
+    /// </summary>
+    [Test]
+    public void TheBackButtonGoesBack() {
+        INavigationHistory history = shell.SelectedTab.Page.History;
+        HistoryEntry first = history.Current;
+        history.Add(new("Second"));
+        Assert.That(HistoryButtons().IsShown, Is.True);
+        Assert.That(BackButton().IsEnabled, Is.True);
+        BackButton().Activate();
+        Assert.That(history.Current, Is.SameAs(first));
+        Assert.That(BackButton().IsEnabled, Is.False);
+    }
+
+    /// <summary>
+    /// A request for the back button's context opens the list of the entries behind, and a pick makes that entry
+    /// current.
+    /// </summary>
+    [Test]
+    public void APickFromTheListMakesTheEntryCurrent() {
+        INavigationHistory history = shell.SelectedTab.Page.History;
+        HistoryEntry first = history.Current;
+        history.Add(new("Second"));
+        history.Add(new("Third"));
+        BackButton().RequestContext();
+        PopUpListElement list = BackButton().PopUp!;
+        Assert.That(list.IsShown, Is.True);
+        Assert.That(list.Items.Cast<TextElement>().Select(text => text.Text),
+            Is.EqualTo((List<string>)["Second", "New Tab"]));
+        list.Pick(1);
+        Assert.That(history.Current, Is.SameAs(first));
+    }
+
+    /// <summary>
+    /// The window's content: the header, the title row, the page area and the status bar.
+    /// </summary>
+    private ContainerElement Content() => (ContainerElement)tree.Window.Content;
+
+    /// <summary>
+    /// The title row.
+    /// </summary>
+    private ContainerElement TitleRow() => (ContainerElement)Content().Children[1];
+
+    /// <summary>
+    /// The page area: the history buttons above the page slot, and the toast stack.
+    /// </summary>
+    private ContainerElement PageArea() => (ContainerElement)Content().Children[2];
+
+    /// <summary>
+    /// The history buttons above the page slot.
+    /// </summary>
+    private ContainerElement HistoryButtons() =>
+        (ContainerElement)((ContainerElement)PageArea().Children[0]).Children[0];
+
+    /// <summary>
+    /// The back button.
+    /// </summary>
+    private ButtonElement BackButton() => (ButtonElement)HistoryButtons().Children[0];
+
+    /// <summary>
+    /// The element of the shown page, a text that holds the page's title.
+    /// </summary>
+    private TextElement PageText() =>
+        (TextElement)((ContainerElement)((ContainerElement)PageArea().Children[0]).Children[1]).Children[0];
+
+    /// <summary>
+    /// The title and text of each toast in the toast stack, in their order.
+    /// </summary>
+    private List<string> ToastTexts() => [.. ((ContainerElement)PageArea().Children[1]).Children
+        .Cast<ContainerElement>()
+        .SelectMany(toast => ((ContainerElement)toast.Children[0]).Children.Cast<TextElement>())
+        .Select(text => text.Text)];
+}

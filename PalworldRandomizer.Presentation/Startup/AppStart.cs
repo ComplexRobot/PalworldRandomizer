@@ -2,6 +2,7 @@ using System.Reflection;
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Notifications;
 using PalworldRandomizer.Presentation.Elements;
+using PalworldRandomizer.Presentation.Elements.Tree;
 using PalworldRandomizer.Presentation.Errors;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Storage;
@@ -15,7 +16,7 @@ namespace PalworldRandomizer.Presentation.Startup;
 /// <summary>
 /// Starts the app below the UI: reads the settings, builds the core's texts, notifier and error reporter, the toast
 /// list and the shell on the system clock with this assembly's informational version and the kind of build the app
-/// runs as, and a window whose tree holds an empty container.
+/// runs as, and the window's tree, with an empty container in place of the header and of each page.
 /// </summary>
 public sealed class AppStart : IAppStart {
     /// <inheritdoc/>
@@ -35,6 +36,9 @@ public sealed class AppStart : IAppStart {
         _ = ReportUnreadableAfterStart(errors, unreadableFiles);
         LanguageSelectorViewModel languageSelector = new(setup, new LanguageList());
         ShellViewModel shell = new(localizedTexts, languageSelector, clock, InformationalVersion(), RunningBuildKind());
+        SymbolCharacters symbolCharacters = new();
+        WindowTree tree = new(shell, toasts, localizedTexts, symbolCharacters, new ContainerElement(),
+            _ => new ContainerElement());
         return new() {
             Shell = shell,
             ErrorReport = new ErrorReport(errors),
@@ -42,8 +46,8 @@ public sealed class AppStart : IAppStart {
             Toasts = toasts,
             ShellInput = new Input.ShellInput(shell),
             LanguageRows = new LanguageRows(setup, new LanguageList()),
-            SymbolCharacters = new SymbolCharacters(),
-            Window = new() { Content = new ContainerElement() },
+            SymbolCharacters = symbolCharacters,
+            Window = tree.Window,
         };
     }
 
