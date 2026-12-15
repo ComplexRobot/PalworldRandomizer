@@ -1,9 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Notifications;
-using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
-using PalworldRandomizer.Notifications;
+using PalworldRandomizer.Presentation.ToastDisplay;
 using PalworldRandomizer.Presentation.ViewModels;
 
 namespace PalworldRandomizer.Views;
@@ -54,18 +53,30 @@ public partial class MainView : UserControl {
     private ShellInputHandler? InputHandler { get; set; }
 
     /// <summary>
-    /// Shows each toast that <paramref name="toasts"/> raises and closes each one whose time is up.
+    /// The toasts that the toast host draws, which a toast's X asks to close that toast. None before
+    /// <see cref="Show"/>.
     /// </summary>
-    public void Show(IToasts toasts) {
-        toasts.Shown += (_, toast) => Dispatcher.UIThread.Post(
-            () => ToastHost.Show(toast, NotificationType.Information, TimeSpan.Zero));
-        toasts.Expired += (_, toast) => Dispatcher.UIThread.Post(() => ToastHost.Close(toast));
+    private IToastList? ShownToasts { get; set; }
+
+    /// <summary>
+    /// Draws the toasts of <paramref name="toasts"/> in the toast host, and draws them again each time they change.
+    /// </summary>
+    public void Show(IToastList toasts) {
+        ShownToasts = toasts;
+        DrawToasts();
+        toasts.Changed += (_, _) => Dispatcher.UIThread.Post(DrawToasts);
     }
 
     /// <summary>
-    /// Keeps a click on a toast's body from closing it, so that only its X closes it.
+    /// Puts the toasts of <see cref="ShownToasts"/> into the toast host, oldest first.
     /// </summary>
-    private void OnToastBodyPressed(object? sender, PointerPressedEventArgs pressed) => pressed.Handled = true;
+    private void DrawToasts() => ToastHost.ItemsSource = ShownToasts!.Toasts;
+
+    /// <summary>
+    /// Asks <see cref="ShownToasts"/> to close the toast whose X was clicked.
+    /// </summary>
+    private void OnToastCloseClick(object? sender, RoutedEventArgs click) =>
+        ShownToasts!.Close((Toast)((Control)sender!).DataContext!);
 
     /// <summary>
     /// Takes the shell's keys and mouse buttons for the first shell that becomes the data context.
