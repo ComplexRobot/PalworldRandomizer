@@ -35,12 +35,14 @@ internal sealed class ElementRenderer {
         };
 
     /// <summary>
-    /// Draws <paramref name="element"/> with the drawing function of its type, or as an empty border when its type has
-    /// none, and keeps the drawn element shown while the element is shown and enabled while the element is enabled.
+    /// Draws <paramref name="element"/> with the drawing function of its type, and keeps the drawn element shown while
+    /// the element is shown and enabled while the element is enabled.
     /// </summary>
+    /// <exception cref="KeyNotFoundException">
+    /// The type of <paramref name="element"/> has no drawing function.
+    /// </exception>
     public FrameworkElement Render(Element element) {
-        FrameworkElement drawn =
-            Drawings.TryGetValue(element.GetType(), out var draw) ? draw(element, Render) : new Border();
+        FrameworkElement drawn = Drawings[element.GetType()](element, Render);
         KeepInStep(element, drawn, () => {
             drawn.Visibility = element.IsShown ? Visibility.Visible : RoleTable.HiddenVisibility(element.Role);
             drawn.IsEnabled = element.IsEnabled;
