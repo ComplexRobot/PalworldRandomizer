@@ -10,7 +10,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using NUnit.Framework;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Views;
 
 namespace ShellTests;
@@ -43,7 +43,7 @@ public sealed class MainWindowTests {
     [AvaloniaTest]
     public void WindowExtendsItsContentIntoTheTitleBar() {
         MainWindow window = ShowMainWindow(new());
-        var texts = (ITexts)Application.Current!.Resources[TextExtension.TextsResource]!;
+        var texts = (ILocalizedTexts)Application.Current!.Resources[TextExtension.TextsResource]!;
         Assert.That(window.ExtendClientAreaToDecorationsHint, Is.True);
         Assert.That(window.ExtendClientAreaTitleBarHeightHint, Is.GreaterThan(0));
         Assert.That(WindowDrawnDecorations.GetTitleBarDecorations(window), Is.EqualTo(

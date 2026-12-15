@@ -2,7 +2,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FluentIcons.Common;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
 
@@ -10,7 +10,7 @@ namespace PalworldRandomizer.Presentation.ViewModels;
 /// The New Tab page in the language of <paramref name="texts"/>. It offers the pages of the app whose name holds the
 /// searched text and announces the one the user chooses.
 /// </summary>
-public sealed partial class NewTabPageViewModel(ITexts texts)
+public sealed partial class NewTabPageViewModel(ILocalizedTexts texts)
     : PageViewModel(texts, NameKey, Symbol.Grid, null), INewTabPageViewModel {
     /// <summary>
     /// The key of the New Tab page's name text.

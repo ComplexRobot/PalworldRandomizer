@@ -8,21 +8,27 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:icons="using:FluentIcons.Avalonia"
-    xmlns:notifications="using:PalworldRandomizer.Notifications"
+    xmlns:toastDisplay="using:PalworldRandomizer.Presentation.ToastDisplay"
     xmlns:viewModels="using:PalworldRandomizer.Presentation.ViewModels"
     xmlns:views="using:PalworldRandomizer.Views"
     x:Class="PalworldRandomizer.Views.MainView"
     x:DataType="viewModels:IShellViewModel">
     <UserControl.DataTemplates>
-        <!-- A toast: its title and text, and the X that closes it. -->
-        <DataTemplate DataType="notifications:ToastMessage">
-            <Border Margin="0,-4,0,0" Padding="0,4,0,0" Background="Transparent" PointerPressed="OnToastBodyPressed">
+        <!-- A toast: its title and text, and the X that asks presentation to close it. -->
+        <DataTemplate DataType="toastDisplay:Toast">
+            <Border
+                Width="350"
+                Margin="0,0,0,8"
+                Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                BorderBrush="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                BorderThickness="1"
+                CornerRadius="4">
                 <DockPanel Margin="12,8,8,12">
                     <Button
                         DockPanel.Dock="Right"
                         VerticalAlignment="Top"
                         Content="×"
-                        NotificationCard.CloseOnClick="True" />
+                        Click="OnToastCloseClick" />
                     <StackPanel Spacing="4">
                         <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
                         <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
@@ -83,8 +89,8 @@
                 <!-- The selected tab's page, which the page data templates of the app draw. -->
                 <ContentControl Name="Page" Content="{Binding SelectedTab.Page}" />
             </DockPanel>
-            <!-- The toasts, over the page at its top right. -->
-            <WindowNotificationManager Name="ToastHost" Position="TopRight" MaxItems="10" />
+            <!-- The toasts on screen, over the page at its top right, oldest first. -->
+            <ItemsControl Name="ToastHost" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" />
         </Panel>
     </DockPanel>
 </UserControl>

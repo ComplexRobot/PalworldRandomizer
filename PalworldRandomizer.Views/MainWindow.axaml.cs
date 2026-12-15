@@ -1,12 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 
 namespace PalworldRandomizer.Views;
 
 /// <summary>
-/// The main <see cref="Window"/> of the <see cref="App"/> on desktop. Its content reaches up into the title bar, and
-/// it gives the <see cref="MainView"/> it holds a move handle and the room to keep free for the window buttons.
+/// The main <see cref="Window"/> of the <see cref="App"/> on desktop. Its content reaches up into the title bar, it
+/// gives the <see cref="MainView"/> it holds a move handle and the room to keep free for the window buttons, and it
+/// switches between maximized and normal when the tab strip asks for it.
 /// </summary>
 public partial class MainWindow : Window {
     /// <summary>
@@ -21,9 +23,12 @@ public partial class MainWindow : Window {
     private const double MacOSButtonsWidth = 80;
 
     /// <summary>
-    /// Loads the markup in <c>MainWindow.axaml</c>.
+    /// Loads the markup in <c>MainWindow.axaml</c> and takes the tab strip's requests to switch the window.
     /// </summary>
-    public MainWindow() => InitializeComponent();
+    public MainWindow() {
+        InitializeComponent();
+        AddHandler(TabStripView.WindowSwitchRequestedEvent, OnWindowSwitchRequested);
+    }
 
     /// <summary>
     /// Gives a <see cref="MainView"/> that becomes the content a move handle and the room for the window buttons, and
@@ -63,4 +68,10 @@ public partial class MainWindow : Window {
             pressed.Handled = true;
         }
     }
+
+    /// <summary>
+    /// Switches the window between maximized and normal.
+    /// </summary>
+    private void OnWindowSwitchRequested(object? sender, RoutedEventArgs request) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 }

@@ -3,7 +3,7 @@ using Avalonia.Headless.NUnit;
 using FluentIcons.Avalonia;
 using FluentIcons.Common;
 using NUnit.Framework;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
 
@@ -34,7 +34,7 @@ public sealed class TitleRowViewTests {
     /// <summary>
     /// The texts the shell of each test uses.
     /// </summary>
-    private readonly Texts texts = ShellTestData.English();
+    private readonly ILocalizedTexts texts = ShellTestData.English();
 
     /// <summary>
     /// For each kind of build, the row shows the grid symbol, the title of the selected tab, the version the shell
@@ -72,7 +72,7 @@ public sealed class TitleRowViewTests {
         /// Shows the row of a new shell in the language of <paramref name="texts"/>, handed
         /// <paramref name="buildKind"/>.
         /// </summary>
-        public ShownRow(Texts texts, BuildKind buildKind) {
+        public ShownRow(ILocalizedTexts texts, BuildKind buildKind) {
             Shell = TestShell.Create(texts, ShellTestData.Version, buildKind).Shell;
             View = new() { DataContext = Shell };
             Window = TestWindows.Show(View, WindowWidth, WindowHeight);
