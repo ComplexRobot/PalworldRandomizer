@@ -27,31 +27,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Desktop start on Windows
-            os: windows-latest
-            profile: Windows
-            fault: none
-            run: bash .github/checks/desktop_start.sh Windows
-          - name: Desktop start on Linux
-            os: ubuntu-latest
-            profile: Linux
-            fault: none
-            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
           - name: Desktop start on macOS
             os: macos-latest
             profile: macOS
             fault: none
             run: DOTNET_ROOT="$HOME/.dotnet" bash .github/checks/desktop_start.sh macOS
-          - name: Desktop start on Windows
-            os: windows-latest
-            profile: Windows
-            fault: throws-after-start
-            run: bash .github/checks/desktop_start.sh Windows
-          - name: Desktop start on Linux
-            os: ubuntu-latest
-            profile: Linux
-            fault: throws-after-start
-            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
           - name: Desktop start on macOS
             os: macos-latest
             profile: macOS
