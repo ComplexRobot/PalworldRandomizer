@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Browser;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
+using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Views;
 
 [assembly: SupportedOSPlatform("browser")]
@@ -42,11 +43,12 @@ internal sealed partial class Program {
         .With(BuildFontManagerOptions());
 
     /// <summary>
-    /// The <see cref="App"/> on one <see cref="LocalStorage"/>.
+    /// The <see cref="App"/> on the app's start, with one <see cref="LocalStorage"/> as its settings storage and its
+    /// error log.
     /// </summary>
     private static App BuildApp() {
         LocalStorage storage = new();
-        return new() { Storage = storage, LogError = storage.LogException };
+        return new() { AppStart = new AppStart(), SettingsStorage = storage, ErrorLog = storage };
     }
 
     /// <summary>

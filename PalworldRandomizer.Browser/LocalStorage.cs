@@ -1,13 +1,12 @@
 using System.Runtime.InteropServices.JavaScript;
-using PalworldRandomizer.Serializer;
-using PalworldRandomizer.Settings;
+using PalworldRandomizer.Presentation.Storage;
 
 namespace PalworldRandomizer.Browser;
 
 /// <summary>
 /// Keeps each settings file and the error log as one entry each of the browser's <c>localStorage</c>.
 /// </summary>
-internal sealed partial class LocalStorage : ISettingsStorage {
+internal sealed partial class LocalStorage : ISettingsStorage, IErrorLog {
     /// <summary>
     /// The start of the key of each settings entry, the path the file has on desktop.
     /// </summary>
@@ -18,24 +17,14 @@ internal sealed partial class LocalStorage : ISettingsStorage {
     /// </summary>
     private const string ErrorLogKey = "Palworld-Randomizer/error-log.txt";
 
-    /// <summary>
-    /// The format of the time of an error log entry: UTC, ending in Z.
-    /// </summary>
-    private const string UtcTimeFormat = "u";
-
     /// <inheritdoc/>
     public string? Read(string name) => GetItem(Prefix + name);
 
     /// <inheritdoc/>
     public void Write(string name, string text) => SetItem(Prefix + name, text);
 
-    /// <summary>
-    /// Appends an entry with the current time in UTC, which ends in Z, and <paramref name="exception"/> to the error
-    /// log.
-    /// </summary>
-    public void LogException(Exception exception) =>
-        SetItem(ErrorLogKey,
-            GetItem(ErrorLogKey) + UAssetData.ErrorLogEntry(DateTime.UtcNow.ToString(UtcTimeFormat), exception));
+    /// <inheritdoc/>
+    public void Append(string entry) => SetItem(ErrorLogKey, GetItem(ErrorLogKey) + entry);
 
     /// <summary>
     /// The value that <c>localStorage</c> holds under <paramref name="key"/>, or null.
