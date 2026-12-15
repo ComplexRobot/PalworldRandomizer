@@ -1,9 +1,9 @@
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Startup;
 
 namespace PalworldRandomizer.Linux;
 
 /// <summary>
-/// The window of the GTK app: a header bar with GTK's window buttons above an empty page area.
+/// The window of the GTK app: a header bar with GTK's window buttons above the <see cref="PageArea"/>.
 /// </summary>
 internal static class MainWindow {
     /// <summary>
@@ -12,14 +12,18 @@ internal static class MainWindow {
     private const string TitleKey = "WindowTitle";
 
     /// <summary>
-    /// The window of <paramref name="application"/>, titled with the text <see cref="TitleKey"/> of
-    /// <paramref name="texts"/>.
+    /// The window of <paramref name="application"/> on the started app <paramref name="started"/>, titled with the
+    /// text <see cref="TitleKey"/> of its texts, with a header bar above its content column, which holds the
+    /// <see cref="PageArea"/>.
     /// </summary>
-    public static Gtk.ApplicationWindow Build(Gtk.Application application, ITexts texts) {
+    public static Gtk.ApplicationWindow Build(Gtk.Application application, StartedApp started) {
         var window = Gtk.ApplicationWindow.New(application);
-        window.SetTitle(texts[TitleKey]);
+        window.SetTitle(started.Texts[TitleKey]);
         window.SetTitlebar(Gtk.HeaderBar.New());
-        window.SetChild(Gtk.Box.New(Gtk.Orientation.Vertical, 0));
+        var pageArea = PageArea.Build();
+        var content = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
+        content.Append(pageArea.Area);
+        window.SetChild(content);
         return window;
     }
 }

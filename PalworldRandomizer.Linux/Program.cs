@@ -1,5 +1,5 @@
-using PalworldRandomizer.Localization;
-using PalworldRandomizer.Settings;
+using PalworldRandomizer.Presentation.Startup;
+using PalworldRandomizer.Presentation.Storage;
 
 namespace PalworldRandomizer.Linux;
 
@@ -33,13 +33,15 @@ internal static class Program {
     }
 
     /// <summary>
-    /// Adds the fonts, builds the <see cref="MainWindow"/> with the interface texts in the default settings' language,
-    /// gives its display the style sheet and shows it.
+    /// Adds the fonts, starts the app below the UI with its settings files in the app data folder and its errors in
+    /// <c>error-log.txt</c>, and hands each exception that escapes GLib's main loop to the start's error report. Then
+    /// builds the <see cref="MainWindow"/> on the start's result, gives its display the style sheet and shows it.
     /// </summary>
     private static void Activate(Gtk.Application application) {
         AddFonts();
-        Gtk.ApplicationWindow window =
-            MainWindow.Build(application, new Texts(new SetupSettings(), LocaleFiles.Read()));
+        StartedApp started = new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog());
+        GLib.UnhandledException.SetHandler(started.ErrorReport.Report);
+        Gtk.ApplicationWindow window = MainWindow.Build(application, started);
         AddStyleSheet(window.GetDisplay());
         window.Present();
     }
