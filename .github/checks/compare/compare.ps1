@@ -15,7 +15,7 @@ $log = Join-Path $Out "$Prefix-log.txt"
 function Say([string]$text) { $line = "$(Get-Date -Format HH:mm:ss.fff) $text"; Write-Host $line; Add-Content $log $line }
 
 $places = @{ large = @(640, 182); search = @(640, 117); flag = @(1076, 18); firstTab = @(120, 18);
-    back = @(24, 93); empty = @(760, 18); status = @(640, 790); dragTo = @(640, 18) }
+    back = @(24, 93); empty = @(760, 18); status = @(640, 790); dragTo = @(263, 18) }
 foreach ($pair in ($Positions -split ";" | Where-Object { $_ })) {
     $name, $value = $pair -split "="
     $places[$name] = @($value -split "," | ForEach-Object { [int]$_ })
@@ -88,9 +88,9 @@ function ListElements {
 function DescribeElement($element) {
     $current = $element.Current
     $rect = $current.BoundingRectangle
-    "{0}`t'{1}'`tid={2}`tclass={3}`tat {4},{5} size {6}x{7}`tenabled={8}" -f $current.ControlType.ProgrammaticName,
-        $current.Name, $current.AutomationId, $current.ClassName, [int]$rect.X, [int]$rect.Y, [int]$rect.Width,
-        [int]$rect.Height, $current.IsEnabled
+    "{0}`t'{1}'`tid={2}`tclass={3}`tat {4:0},{5:0} size {6:0}x{7:0}`tenabled={8}" -f
+        $current.ControlType.ProgrammaticName, $current.Name, $current.AutomationId, $current.ClassName, $rect.X, $rect.Y,
+        $rect.Width, $rect.Height, $current.IsEnabled
 }
 
 function TakeShot([int]$number, [string]$state) {
@@ -110,7 +110,7 @@ function TakeShot([int]$number, [string]$state) {
     $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
     Say "Picture $number $state of $bounds"
     if ($alive) {
-        try { ListElements | ForEach-Object { DescribeElement $_ } | Set-Content (Join-Path $Out "$Prefix-$number-$state.txt") }
+        try { ListElements | ForEach-Object { try { DescribeElement $_ } catch { "unreadable element: $_" } } | Set-Content (Join-Path $Out "$Prefix-$number-$state.txt") }
         catch { Say "UI Automation listing failed: $_" }
     }
 }
