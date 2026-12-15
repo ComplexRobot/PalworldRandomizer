@@ -7,11 +7,13 @@
         <EnableWindowsTargeting>true</EnableWindowsTargeting>
         <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Wpf</PublishDir>
         <PublishDocumentationFiles>false</PublishDocumentationFiles>
+        <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <None Update="Fonts\*" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="Resources\**" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

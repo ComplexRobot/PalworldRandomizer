@@ -2,15 +2,14 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Shell;
-using PalworldRandomizer.Presentation.Localization;
 
 namespace PalworldRandomizer.Windows;
 
 /// <summary>
 /// The app's window. Its content reaches up into the title area, where Windows draws the minimize, maximize and close
-/// buttons over it. Its text is in Inter, its title is the text <see cref="TitleKey"/> in the selected language, and
-/// it holds the Fluent symbol font as the resource <see cref="SymbolFontKey"/>. Both fonts load from the files in the
-/// folder <see cref="FontFolder"/> beside the executable.
+/// buttons over it. Its text is in Inter at <see cref="TextSize"/>, and it holds the Fluent symbol font as the
+/// resource <see cref="SymbolFontKey"/>. Both fonts load from the files in the folder <see cref="FontFolder"/> beside
+/// the executable.
 /// </summary>
 internal sealed class MainWindow : Window {
     /// <summary>
@@ -24,9 +23,9 @@ internal sealed class MainWindow : Window {
     public const string SymbolFontKey = "SymbolFont";
 
     /// <summary>
-    /// The key of the window's title among the interface texts.
+    /// The font size of the window's text, as in the Avalonia views.
     /// </summary>
-    private const string TitleKey = "WindowTitle";
+    private const double TextSize = 14;
 
     /// <summary>
     /// The folder beside the executable that holds the font files and their licenses.
@@ -44,16 +43,13 @@ internal sealed class MainWindow : Window {
     private const string SymbolFamily = "./#FluentSystemIcons-Regular";
 
     /// <summary>
-    /// Sets the fonts, the title, which follows the selected language, and the frame that lets the content reach into
-    /// the title area.
+    /// Sets the fonts and the frame that lets the content reach into the title area.
     /// </summary>
-    /// <param name="texts">The interface texts in the selected language.</param>
-    public MainWindow(ILocalizedTexts texts) {
+    public MainWindow() {
         Uri fonts = new(Path.Combine(AppContext.BaseDirectory, FontFolder) + Path.DirectorySeparatorChar);
         FontFamily = new(fonts, InterFamily);
+        FontSize = TextSize;
         Resources[SymbolFontKey] = new FontFamily(fonts, SymbolFamily);
-        Title = texts[TitleKey];
-        texts.LanguageChanged += (_, _) => Title = texts[TitleKey];
         WindowChrome.SetWindowChrome(this, new() {
             CaptionHeight = TitleAreaHeight,
             GlassFrameThickness = new(0, TitleAreaHeight, 0, 0),

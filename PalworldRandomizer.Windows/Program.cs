@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
 using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Presentation.Storage;
 
@@ -23,8 +22,8 @@ internal sealed class Program {
 
     /// <summary>
     /// Starts the app below the UI with its settings in files and its errors in <c>error-log.txt</c>, hands each
-    /// exception that the dispatcher catches to its error report and shows the <see cref="MainWindow"/> with an empty
-    /// grid as its content.
+    /// exception that the dispatcher catches to its error report and shows the window that an
+    /// <see cref="ElementRenderer"/> draws from the started app's window element.
     /// </summary>
     /// <param name="application">The running WPF application.</param>
     private static void Open(Application application) {
@@ -33,6 +32,6 @@ internal sealed class Program {
             started.ErrorReport.Report(error.Exception);
             error.Handled = true;
         };
-        new MainWindow(started.Texts) { Content = new Grid() }.Show();
+        ((Window)new ElementRenderer().Render(started.Window)).Show();
     }
 }
