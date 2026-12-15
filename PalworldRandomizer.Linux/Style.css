@@ -13,7 +13,7 @@ label.title-page {
     font-size: 28px;
 }
 
-/* The search box and the buttons of the New Tab page. */
+/* The box around the New Tab page's search box and buttons. */
 box.new-tab-page {
     margin: 32px;
 }

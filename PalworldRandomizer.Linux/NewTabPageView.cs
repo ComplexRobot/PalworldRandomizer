@@ -42,12 +42,28 @@ internal sealed class NewTabPageView : IPageView {
     private const int ChoiceLineSpacing = 2;
 
     /// <summary>
-    /// No space between the buttons and the text for no match, which take the same place.
+    /// No space between the children of a box: the buttons and the text for no match, which take the same place, or
+    /// the one child of the box that caps the content's width.
     /// </summary>
     private const int NoSpacing = 0;
 
     /// <summary>
-    /// The style sheet's class of the page's content.
+    /// The widest the search box and the buttons grow.
+    /// </summary>
+    private const double MaxContentWidth = 720;
+
+    /// <summary>
+    /// The factor of a constraint that makes a size or place of the content equal to the box's.
+    /// </summary>
+    private const double SameMultiplier = 1;
+
+    /// <summary>
+    /// The amount a constraint adds to the box's size or place for the content's.
+    /// </summary>
+    private const double NoOffset = 0;
+
+    /// <summary>
+    /// The style sheet's class of the box around the page's content.
     /// </summary>
     private const string ContentClass = "new-tab-page";
 
@@ -147,16 +163,46 @@ internal sealed class NewTabPageView : IPageView {
     }
 
     /// <summary>
-    /// The search box above the place of the buttons and of the text for no match.
+    /// <paramref name="content"/> in a box that gives it the box's width up to <see cref="MaxContentWidth"/>, centered,
+    /// and its height, by the constraints of GTK's constraint layout.
+    /// </summary>
+    private static Gtk.Box Capped(Gtk.Widget content) {
+        var layout = Gtk.ConstraintLayout.New();
+        var box = Gtk.Box.New(Gtk.Orientation.Vertical, NoSpacing);
+        box.AddCssClass(ContentClass);
+        box.SetLayoutManager(layout);
+        box.Append(content);
+        List<Gtk.Constraint> constraints = [
+            Gtk.Constraint.NewConstant(content, Gtk.ConstraintAttribute.Width, Gtk.ConstraintRelation.Le,
+                MaxContentWidth, (int)Gtk.ConstraintStrength.Required),
+            SameAsBox(content, Gtk.ConstraintAttribute.Width, Gtk.ConstraintStrength.Strong),
+            SameAsBox(content, Gtk.ConstraintAttribute.CenterX, Gtk.ConstraintStrength.Required),
+            SameAsBox(content, Gtk.ConstraintAttribute.Top, Gtk.ConstraintStrength.Required),
+            SameAsBox(content, Gtk.ConstraintAttribute.Bottom, Gtk.ConstraintStrength.Required),
+        ];
+        constraints.ForEach(layout.AddConstraint);
+        return box;
+    }
+
+    /// <summary>
+    /// The constraint of <paramref name="strength"/> that <paramref name="attribute"/> of <paramref name="content"/>
+    /// equals that of the box whose layout takes the constraint.
+    /// </summary>
+    private static Gtk.Constraint SameAsBox(
+        Gtk.Widget content, Gtk.ConstraintAttribute attribute, Gtk.ConstraintStrength strength) =>
+        Gtk.Constraint.New(
+            content, attribute, Gtk.ConstraintRelation.Eq, null, attribute, SameMultiplier, NoOffset, (int)strength);
+
+    /// <summary>
+    /// The search box above the place of the buttons and of the text for no match, capped by <see cref="Capped"/>.
     /// </summary>
     private Gtk.Box Content() {
         Results.Append(Choices);
         Results.Append(NoMatchText);
         var content = Gtk.Box.New(Gtk.Orientation.Vertical, ContentSpacing);
-        content.AddCssClass(ContentClass);
         content.Append(SearchBox);
         content.Append(Results);
-        return content;
+        return Capped(content);
     }
 
     /// <summary>
