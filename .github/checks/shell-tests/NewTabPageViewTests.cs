@@ -4,7 +4,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using NUnit.Framework;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
 
@@ -37,7 +37,7 @@ public sealed class NewTabPageViewTests {
     /// <summary>
     /// The texts the shell of each test uses.
     /// </summary>
-    private readonly Texts texts = ShellTestData.English();
+    private readonly ILocalizedTexts texts = ShellTestData.English();
 
     /// <summary>
     /// Typing into the search box narrows the buttons to the pages whose name holds the typed text.
@@ -109,7 +109,7 @@ public sealed class NewTabPageViewTests {
         /// <summary>
         /// Shows the page of a new shell in the language of <paramref name="texts"/>.
         /// </summary>
-        public ShownPage(Texts texts) {
+        public ShownPage(ILocalizedTexts texts) {
             Shell = TestShell.Create(texts, ShellTestData.Version, BuildKind.Desktop).Shell;
             View = new() { DataContext = Shell.SelectedTab.Page };
             Window = TestWindows.Show(View, WindowWidth, WindowHeight);

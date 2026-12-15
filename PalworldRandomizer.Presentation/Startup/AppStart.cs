@@ -2,22 +2,21 @@ using System.Reflection;
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Notifications;
 using PalworldRandomizer.Presentation.Errors;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Storage;
+using PalworldRandomizer.Presentation.Symbols;
+using PalworldRandomizer.Presentation.ToastDisplay;
 using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Settings;
 
 namespace PalworldRandomizer.Presentation.Startup;
 
 /// <summary>
-/// Starts the app below the UI: reads the settings, builds the core's texts, toasts and error reporter, and builds the
-/// shell on the system clock with this assembly's informational version and the kind of build the app runs as.
+/// Starts the app below the UI: reads the settings, builds the core's texts, notifier and error reporter, the toast
+/// list and the shell on the system clock with this assembly's informational version and the kind of build the app
+/// runs as.
 /// </summary>
 public sealed class AppStart : IAppStart {
-    /// <summary>
-    /// The time a minor toast stays open.
-    /// </summary>
-    private static readonly TimeSpan MinorToastLifetime = TimeSpan.FromSeconds(5);
-
     /// <inheritdoc/>
     public StartedApp Start(Storage.ISettingsStorage settingsStorage, IErrorLog errorLog) {
         TimeProvider clock = TimeProvider.System;
@@ -26,28 +25,32 @@ public sealed class AppStart : IAppStart {
         store.Unreadable += (_, name) => unreadableFiles.Add(name);
         SetupSettings setup = store.Load<SetupSettings>(SetupSettings.FileName);
         Texts texts = new(setup, LocaleFiles.Read());
-        Toasts toasts = new(MinorToastLifetime);
-        ErrorReporter errors = new(texts, toasts,
+        LocalizedTexts localizedTexts = new(texts);
+        Notifier notifier = new();
+        ToastList toasts = new(notifier);
+        ErrorReporter errors = new(texts, notifier,
             exception => errorLog.Append(ErrorLogEntry.Of(exception, clock.GetUtcNow())));
         TaskScheduler.UnobservedTaskException += (_, error) => errors.ReportUnobserved(error.Exception);
         _ = ReportUnreadableAfterStart(errors, unreadableFiles);
         LanguageSelectorViewModel languageSelector = new(setup, new LanguageList());
-        ShellViewModel shell = new(texts, languageSelector, clock, InformationalVersion(), RunningBuildKind());
+        ShellViewModel shell = new(localizedTexts, languageSelector, clock, InformationalVersion(), RunningBuildKind());
         return new() {
             Shell = shell,
             ErrorReport = new ErrorReport(errors),
-            Texts = texts,
+            Texts = localizedTexts,
             Toasts = toasts,
+            ShellInput = new Input.ShellInput(shell),
+            LanguageRows = new LanguageRows(setup, new LanguageList()),
+            SymbolCharacters = new SymbolCharacters(),
         };
     }
 
     /// <summary>
     /// Reports each settings file in <paramref name="names"/> after the work that called <see cref="Start"/> is done.
-    /// A UI adds its handlers to the toasts of the result after the start, and a toast reaches only the handlers that
-    /// are there when it is shown. The report runs as the next work of the caller's synchronization context, or at
-    /// once on the thread pool when the caller has none.
+    /// The report runs as the next work of the caller's synchronization context, or at once on the thread pool when
+    /// the caller has none.
     /// </summary>
-    /// <param name="errors">The error reporter that shows the toasts.</param>
+    /// <param name="errors">The error reporter that raises the notifications.</param>
     /// <param name="names">The names of the settings files that could not be read.</param>
     private static async Task ReportUnreadableAfterStart(IErrorReporter errors, List<string> names) {
         await Task.Yield();

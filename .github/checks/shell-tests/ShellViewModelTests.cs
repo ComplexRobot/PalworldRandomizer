@@ -1,6 +1,5 @@
-using System.ComponentModel;
 using NUnit.Framework;
-using PalworldRandomizer.Localization;
+using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Settings;
 
@@ -357,28 +356,28 @@ public sealed class ShellViewModelTests {
     }
 
     /// <summary>
-    /// The app's own texts in English, counting the handlers that listen to their change notice.
+    /// The app's own texts in English, counting the handlers that listen to their change of language.
     /// </summary>
-    private sealed class ListenerCountingTexts : ITexts {
+    private sealed class ListenerCountingTexts : ILocalizedTexts {
         /// <summary>
         /// The texts that the lookups and the handlers go to.
         /// </summary>
-        private readonly Texts texts = ShellTestData.English();
+        private readonly ILocalizedTexts texts = ShellTestData.English();
 
         /// <inheritdoc/>
-        public event PropertyChangedEventHandler? PropertyChanged {
+        public event EventHandler? LanguageChanged {
             add {
-                texts.PropertyChanged += value;
+                texts.LanguageChanged += value;
                 ListenerCount++;
             }
             remove {
-                texts.PropertyChanged -= value;
+                texts.LanguageChanged -= value;
                 ListenerCount--;
             }
         }
 
         /// <summary>
-        /// The number of handlers that listen to the change notice now.
+        /// The number of handlers that listen to the change of language now.
         /// </summary>
         public int ListenerCount { get; private set; }
 

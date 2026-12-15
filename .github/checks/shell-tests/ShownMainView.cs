@@ -4,7 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Dock.Avalonia.Controls;
+using PalworldRandomizer.Presentation.Strip;
 using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
 
@@ -53,14 +53,14 @@ public sealed class ShownMainView {
     /// The entries of the strip as drawn, the plus last, in the order of their places on screen: row by row from the
     /// top, and from the left within a row.
     /// </summary>
-    public List<DocumentTabStripItem> Entries => [.. View.GetVisualDescendants().OfType<DocumentTabStripItem>()
+    public List<StripEntryView> Entries => [.. View.GetVisualDescendants().OfType<StripEntryView>()
         .OrderBy(entry => BoundsOf(entry).Top)
         .ThenBy(entry => BoundsOf(entry).Left)];
 
     /// <summary>
     /// The plus after the last entry.
     /// </summary>
-    public DocumentTabStripItem Plus => Entries.Single(entry => EntryOf(entry) is PlusEntry);
+    public StripEntryView Plus => Entries.Single(entry => entry.Entry.Kind == StripEntryKind.Plus);
 
     /// <summary>
     /// Shows a main view of <paramref name="test"/> alone in a test window of the given size, as the browser shows it.
@@ -82,14 +82,16 @@ public sealed class ShownMainView {
     }
 
     /// <summary>
-    /// What the strip entry <paramref name="entry"/> stands for: a tab, an Undo item or the plus.
+    /// What the strip entry <paramref name="entry"/> stands for: the shell's tab or Undo item, or for the plus its
+    /// entry of the strip.
     /// </summary>
-    public static object EntryOf(DocumentTabStripItem entry) => ((TabStripEntry)entry.DataContext!).Entry;
+    public static object EntryOf(StripEntryView entry) =>
+        entry.Entry.Tab ?? (object?)entry.Entry.ClosedTab ?? entry.Entry;
 
     /// <summary>
     /// The drawn strip entry of the shell's entry <paramref name="entry"/>.
     /// </summary>
-    public DocumentTabStripItem EntryFor(object entry) => Entries.Single(drawn => EntryOf(drawn) == entry);
+    public StripEntryView EntryFor(object entry) => Entries.Single(drawn => EntryOf(drawn) == entry);
 
     /// <summary>
     /// The bounds of <paramref name="control"/> in the window's coordinates.
