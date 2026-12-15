@@ -95,14 +95,17 @@ public sealed class HeaderTreeTests {
     }
 
     /// <summary>
-    /// Activating a tab's close button leaves its Undo item, followed by the new tab that takes its place.
+    /// A tab's close button activates on a press, and activating it leaves its Undo item, followed by the new tab that
+    /// takes its place.
     /// </summary>
     [Test]
     public void TheCloseButtonLeavesTheUndoItem() {
         TestHeader header = new();
         StripElement strip = header.Tree.Strip;
         var tabContent = (ContainerElement)strip.ContentOf(strip.Strip.Entries[0]);
-        ((ButtonElement)tabContent.Children[2]).Activate();
+        var closeButton = (ButtonElement)tabContent.Children[2];
+        Assert.That(closeButton.ActivatesOnPress, Is.True);
+        closeButton.Activate();
         Assert.That(EntryContents(strip), Is.EqualTo((List<string>)[
             $"[{Characters.ArrowUndo} Undo]",
             $"[{Characters.Grid} New Tab ({Characters.Dismiss})]",

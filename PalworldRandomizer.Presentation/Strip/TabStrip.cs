@@ -7,15 +7,22 @@ namespace PalworldRandomizer.Presentation.Strip;
 
 /// <summary>
 /// The tab strip of a shell. It keeps one entry for each of the shell's entries, in the shell's order, with the plus
-/// after them, and fills rows from the left with their places. It turns the pointer's acts that a UI reports into calls
-/// of the shell: a left press selects a tab, brings back the tab of an Undo item or adds a tab, a press on a tab's X or
-/// a middle click on a tab closes it, and a drag moves a tab.
+/// after them, and fills rows from the left with their places. It finds the entry under each point that a UI reports
+/// from those places, and turns the pointer's acts into calls of the shell: a left press selects a tab, brings back
+/// the tab of an Undo item or adds a tab, a press on a tab's X or a middle click on a tab closes it, and a drag moves
+/// a tab. A double-click on empty strip space switches the window that holds the strip between maximized and normal.
 /// </summary>
 public sealed class TabStrip : ITabStrip {
     /// <summary>
     /// How far the pointer must move with the left button down before a press on a tab becomes a drag.
     /// </summary>
     private const double DragThreshold = 4;
+
+    /// <summary>
+    /// The number of presses in a row that make a double-click. Every press whose count in the row is a multiple of
+    /// it is one.
+    /// </summary>
+    private const int DoubleClickCount = 2;
 
     /// <summary>
     /// The shell whose entries the strip shows.
@@ -48,6 +55,16 @@ public sealed class TabStrip : ITabStrip {
     private bool dragging;
 
     /// <summary>
+    /// What the UI measured of the strip last.
+    /// </summary>
+    private StripMeasurement lastMeasurement = new(0, [], 0, 0, 0, 0);
+
+    /// <summary>
+    /// The window that holds the strip, or null while no UI has connected one.
+    /// </summary>
+    private IMaximizableWindow? window;
+
+    /// <summary>
     /// Shows the entries of <paramref name="shell"/> and follows their changes and the shell's selected tab.
     /// </summary>
     public TabStrip(IShellViewModel shell) {
@@ -64,13 +81,7 @@ public sealed class TabStrip : ITabStrip {
     public event EventHandler? DragStarted;
 
     /// <inheritdoc/>
-    public event EventHandler? WindowSwitchRequested;
-
-    /// <inheritdoc/>
     public IReadOnlyList<StripEntry> Entries => entries.AsReadOnly();
-
-    /// <inheritdoc/>
-    public ITabViewModel SelectedTab => shell.SelectedTab;
 
     /// <inheritdoc/>
     public IReadOnlyList<EntryPlace> Places { get; private set; } = [];
@@ -79,7 +90,14 @@ public sealed class TabStrip : ITabStrip {
     public double Height { get; private set; }
 
     /// <inheritdoc/>
+    public bool IsSelected(StripEntry entry) => entry.Tab == shell.SelectedTab;
+
+    /// <inheritdoc/>
+    public void Connect(IMaximizableWindow window) => this.window = window;
+
+    /// <inheritdoc/>
     public void Measure(StripMeasurement measurement) {
+        lastMeasurement = measurement;
         List<EntryPlace> places = PlacesFor(measurement);
 
         if (!places.SequenceEqual(Places)) {
@@ -90,11 +108,17 @@ public sealed class TabStrip : ITabStrip {
     }
 
     /// <inheritdoc/>
-    public void Press(PointerButton button, StripPoint point, StripEntry? entry) {
+    public void Press(PointerButton button, StripPoint point, int clickCount) {
         EndDrag();
 
-        if (button == PointerButton.Left && entry != null) {
+        if (button != PointerButton.Left) {
+            return;
+        }
+
+        if (EntryAt(point) is { } entry) {
             Choose(entry, point);
+        } else if (clickCount % DoubleClickCount == 0 && !IsOnFirstRowEnds(point)) {
+            SwitchWindow();
         }
     }
 
@@ -105,7 +129,7 @@ public sealed class TabStrip : ITabStrip {
     }
 
     /// <inheritdoc/>
-    public void Move(StripPoint point, StripEntry? entry, bool leftButtonDown) {
+    public void Move(StripPoint point, bool leftButtonDown) {
         if (!leftButtonDown) {
             EndDrag();
             return;
@@ -116,26 +140,22 @@ public sealed class TabStrip : ITabStrip {
             DragStarted?.Invoke(this, EventArgs.Empty);
         }
 
-        if (dragging && entry != null) {
+        if (dragging && EntryAt(point) is { } entry) {
             DragTo(point, entry);
         }
     }
 
     /// <inheritdoc/>
-    public void Release(StripPoint point, StripEntry? entry) => EndDrag();
+    public void Release(PointerButton button, StripPoint point) {
+        if (button == PointerButton.Middle && EntryAt(point) is { } entry) {
+            Close(entry);
+        }
+
+        EndDrag();
+    }
 
     /// <inheritdoc/>
     public void LoseCapture() => EndDrag();
-
-    /// <inheritdoc/>
-    public void MiddleClick(StripEntry entry) => Close(entry);
-
-    /// <inheritdoc/>
-    public void DoubleClick(bool onEmptySpace) {
-        if (onEmptySpace) {
-            WindowSwitchRequested?.Invoke(this, EventArgs.Empty);
-        }
-    }
 
     /// <summary>
     /// Ends the drag when its tab is no longer among the shell's entries, and shows the shell's entries.
@@ -240,6 +260,44 @@ public sealed class TabStrip : ITabStrip {
             shell.CloseTabCommand.Execute(tab);
         }
     }
+
+    /// <summary>
+    /// Switches the window that holds the strip from maximized to normal or from normal to maximized, and does nothing
+    /// while no UI has connected a window.
+    /// </summary>
+    private void SwitchWindow() => window?.IsMaximized = !window.IsMaximized;
+
+    /// <summary>
+    /// The entry still in the strip whose place holds <paramref name="point"/>, or null when none does.
+    /// </summary>
+    private StripEntry? EntryAt(StripPoint point) => Places
+        .Where(place => entries.Contains(place.Entry) && Spans(place.Left, place.Width, point.Left)
+            && Spans(place.Top, place.Height, point.Top))
+        .Select(place => place.Entry)
+        .FirstOrDefault();
+
+    /// <summary>
+    /// Whether <paramref name="point"/> lies in the first row on the content before the first tab or on the content
+    /// at the right end, which take the widths of the last measurement inside the room for the window buttons.
+    /// </summary>
+    private bool IsOnFirstRowEnds(StripPoint point) {
+        double trailingEnd = lastMeasurement.Width - lastMeasurement.WindowButtonsRight;
+        return Spans(0, FirstRowHeight(), point.Top)
+            && (Spans(lastMeasurement.WindowButtonsLeft, lastMeasurement.LeadingWidth, point.Left)
+                || Spans(trailingEnd - lastMeasurement.TrailingWidth, lastMeasurement.TrailingWidth, point.Left));
+    }
+
+    /// <summary>
+    /// The height of the first row: the top of the second row, or the height of the strip when it has one row.
+    /// </summary>
+    private double FirstRowHeight() => Places.Select(place => place.Top).Where(top => top > 0).DefaultIfEmpty(Height)
+        .Min();
+
+    /// <summary>
+    /// Whether <paramref name="value"/> lies in the span that starts at <paramref name="start"/> and is
+    /// <paramref name="length"/> long, its start included and its end left out.
+    /// </summary>
+    private static bool Spans(double start, double length, double value) => value >= start && value < start + length;
 
     /// <summary>
     /// Ends the drag, and the press that may still become one, so that no later move moves a tab.

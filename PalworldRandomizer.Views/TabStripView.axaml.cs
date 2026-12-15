@@ -1,8 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using PalworldRandomizer.Presentation.Input;
 using PalworldRandomizer.Presentation.Strip;
 using PalworldRandomizer.Presentation.ViewModels;
@@ -11,9 +9,9 @@ namespace PalworldRandomizer.Views;
 
 /// <summary>
 /// The tab strip of an <see cref="IShellViewModel"/>. Its <see cref="StripPanel"/> draws the entries of the shell's
-/// <see cref="ITabStrip"/> at the strip's places, and the view hands the pointer's acts on the entries to the strip
-/// with the entry under the pointer, captures the pointer when a drag starts, and raises
-/// <see cref="WindowSwitchRequestedEvent"/> when the strip asks for the window's switch.
+/// <see cref="ITabStrip"/> at the strip's places, and the view hands the strip each press, move and release of a mouse
+/// button on the entries' panel that no button took, captures the pointer when a drag starts, and connects the window
+/// that holds it to the strip when that window can be maximized.
 /// </summary>
 public partial class TabStripView : UserControl {
     /// <summary>
@@ -38,14 +36,6 @@ public partial class TabStripView : UserControl {
     /// </summary>
     public static readonly StyledProperty<Thickness> WindowButtonsRoomProperty =
         AvaloniaProperty.Register<TabStripView, Thickness>(nameof(WindowButtonsRoom));
-
-    /// <summary>
-    /// Raised up the tree when the strip asks to switch the window between maximized and normal. The desktop window
-    /// handles it, and in the browser nothing does.
-    /// </summary>
-    public static readonly RoutedEvent<RoutedEventArgs> WindowSwitchRequestedEvent =
-        RoutedEvent.Register<TabStripView, RoutedEventArgs>(
-            nameof(ITabStrip.WindowSwitchRequested), RoutingStrategies.Bubble);
 
     /// <summary>
     /// The strip of the shell that is the data context.
@@ -104,6 +94,17 @@ public partial class TabStripView : UserControl {
     }
 
     /// <summary>
+    /// Connects the window that the view is now in to the strip, when it is a window that can be maximized.
+    /// </summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs attachment) {
+        base.OnAttachedToVisualTree(attachment);
+
+        if (TopLevel.GetTopLevel(this) is IMaximizableWindow window) {
+            strip?.Connect(window);
+        }
+    }
+
+    /// <summary>
     /// Gives the entries' panel the room for the window buttons when the room changes.
     /// </summary>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
@@ -121,62 +122,38 @@ public partial class TabStripView : UserControl {
         strip = followed;
         EntriesPanel.Show(followed);
         followed.DragStarted += (_, _) => movingPointer?.Capture(EntriesPanel);
-        followed.WindowSwitchRequested += (_, _) => RaiseEvent(new RoutedEventArgs(WindowSwitchRequestedEvent));
-        EntriesPanel.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
-        EntriesPanel.AddHandler(PointerMovedEvent, OnMoved, RoutingStrategies.Tunnel);
-        EntriesPanel.AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel);
+        EntriesPanel.PointerPressed += OnPressed;
+        EntriesPanel.PointerMoved += OnMoved;
+        EntriesPanel.PointerReleased += OnReleased;
         EntriesPanel.PointerCaptureLost += (_, _) => followed.LoseCapture();
-        AddHandler(DoubleTappedEvent, OnDoubleTapped);
     }
 
     /// <summary>
-    /// Hands a press of the left button on a tab's close button to the strip as such, and any other press of a mouse
-    /// button as a press with the entry under the pointer.
+    /// Hands a press of a mouse button to the strip with its point in the panel and its count in a row.
     /// </summary>
     private void OnPressed(object? sender, PointerPressedEventArgs pressed) {
-        StripEntry? entry = EntryAt(pressed);
-        PointerButton? button = ButtonOf(pressed.GetCurrentPoint(EntriesPanel).Properties.PointerUpdateKind);
-
-        if (button == PointerButton.Left && entry != null && IsInButton(pressed.Source)) {
-            strip!.PressCloseButton(entry);
-        } else if (button is { } pressedButton) {
-            strip!.Press(pressedButton, PointOf(pressed), entry);
+        if (ButtonOf(pressed) is { } button) {
+            strip!.Press(button, PointOf(pressed), pressed.ClickCount);
         }
     }
 
     /// <summary>
-    /// Hands a move of the pointer to the strip, with the entry under the pointer and whether the left button is down.
+    /// Hands a move of the pointer to the strip, with whether the left button is down.
     /// </summary>
     private void OnMoved(object? sender, PointerEventArgs moved) {
         movingPointer = moved.Pointer;
         bool leftButtonDown = moved.GetCurrentPoint(EntriesPanel).Properties.IsLeftButtonPressed;
-        strip!.Move(PointOf(moved), EntryAt(moved), leftButtonDown);
+        strip!.Move(PointOf(moved), leftButtonDown);
     }
 
     /// <summary>
-    /// Hands the release of a mouse button to the strip, and, for the middle button over an entry, the middle click.
+    /// Hands the release of a mouse button to the strip with its point in the panel.
     /// </summary>
     private void OnReleased(object? sender, PointerReleasedEventArgs released) {
-        StripEntry? entry = EntryAt(released);
-
-        if (released.InitialPressMouseButton == MouseButton.Middle && entry != null) {
-            strip!.MiddleClick(entry);
+        if (ButtonOf(released) is { } button) {
+            strip!.Release(button, PointOf(released));
         }
-
-        strip!.Release(PointOf(released), entry);
     }
-
-    /// <summary>
-    /// Hands a double-click in the strip to the strip, with whether it hit empty strip space.
-    /// </summary>
-    private void OnDoubleTapped(object? sender, TappedEventArgs tapped) =>
-        strip!.DoubleClick(tapped.Source is Visual source && IsEmptySpace(source));
-
-    /// <summary>
-    /// The entry under the pointer of <paramref name="pointerEvent"/>, or null when none is.
-    /// </summary>
-    private StripEntry? EntryAt(PointerEventArgs pointerEvent) =>
-        EntriesPanel.EntryAt(pointerEvent.GetPosition(EntriesPanel));
 
     /// <summary>
     /// Where the pointer of <paramref name="pointerEvent"/> is in the strip.
@@ -187,27 +164,16 @@ public partial class TabStripView : UserControl {
     }
 
     /// <summary>
-    /// The strip's name of the mouse button that <paramref name="kind"/> presses, or null for any other change.
+    /// The strip's name of the mouse button that <paramref name="pointerEvent"/> presses or releases, or null for any
+    /// other change.
     /// </summary>
-    private static PointerButton? ButtonOf(PointerUpdateKind kind) => kind switch {
-        PointerUpdateKind.LeftButtonPressed => PointerButton.Left,
-        PointerUpdateKind.MiddleButtonPressed => PointerButton.Middle,
-        PointerUpdateKind.RightButtonPressed => PointerButton.Right,
-        PointerUpdateKind.XButton1Pressed => PointerButton.Back,
-        PointerUpdateKind.XButton2Pressed => PointerButton.Forward,
-        _ => null,
-    };
-
-    /// <summary>
-    /// Whether <paramref name="source"/> lies in a button.
-    /// </summary>
-    private static bool IsInButton(object? source) =>
-        source is Visual visual && visual.GetSelfAndVisualAncestors().OfType<Button>().Any();
-
-    /// <summary>
-    /// Whether <paramref name="source"/> is empty strip space: in no entry, no button and neither the content before
-    /// the first tab nor the content at the right end.
-    /// </summary>
-    private bool IsEmptySpace(Visual source) => !source.GetSelfAndVisualAncestors().Any(visual =>
-        visual is StripEntryView or Button || visual == LeadingPresenter || visual == TrailingPresenter);
+    private PointerButton? ButtonOf(PointerEventArgs pointerEvent) =>
+        pointerEvent.GetCurrentPoint(EntriesPanel).Properties.PointerUpdateKind switch {
+            PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.LeftButtonReleased => PointerButton.Left,
+            PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.MiddleButtonReleased => PointerButton.Middle,
+            PointerUpdateKind.RightButtonPressed or PointerUpdateKind.RightButtonReleased => PointerButton.Right,
+            PointerUpdateKind.XButton1Pressed or PointerUpdateKind.XButton1Released => PointerButton.Back,
+            PointerUpdateKind.XButton2Pressed or PointerUpdateKind.XButton2Released => PointerButton.Forward,
+            _ => null,
+        };
 }

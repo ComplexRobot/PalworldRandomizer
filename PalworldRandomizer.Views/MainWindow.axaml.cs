@@ -1,16 +1,16 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
+using PalworldRandomizer.Presentation.Strip;
 
 namespace PalworldRandomizer.Views;
 
 /// <summary>
 /// The main <see cref="Window"/> of the <see cref="App"/> on desktop. Its content reaches up into the title bar, it
 /// gives the <see cref="MainView"/> it holds a move handle and the room to keep free for the window buttons, and it
-/// switches between maximized and normal when the tab strip asks for it.
+/// tells the tab strip whether it is maximized and maximizes or makes itself normal when the strip sets it.
 /// </summary>
-public partial class MainWindow : Window {
+public partial class MainWindow : Window, IMaximizableWindow {
     /// <summary>
     /// The width of the minimize, maximize and close buttons that Avalonia's Fluent theme draws: 45 each, with 2
     /// between them.
@@ -23,11 +23,14 @@ public partial class MainWindow : Window {
     private const double MacOSButtonsWidth = 80;
 
     /// <summary>
-    /// Loads the markup in <c>MainWindow.axaml</c> and takes the tab strip's requests to switch the window.
+    /// Loads the markup in <c>MainWindow.axaml</c>.
     /// </summary>
-    public MainWindow() {
-        InitializeComponent();
-        AddHandler(TabStripView.WindowSwitchRequestedEvent, OnWindowSwitchRequested);
+    public MainWindow() => InitializeComponent();
+
+    /// <inheritdoc/>
+    bool IMaximizableWindow.IsMaximized {
+        get => WindowState == WindowState.Maximized;
+        set => WindowState = value ? WindowState.Maximized : WindowState.Normal;
     }
 
     /// <summary>
@@ -68,10 +71,4 @@ public partial class MainWindow : Window {
             pressed.Handled = true;
         }
     }
-
-    /// <summary>
-    /// Switches the window between maximized and normal.
-    /// </summary>
-    private void OnWindowSwitchRequested(object? sender, RoutedEventArgs request) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 }
