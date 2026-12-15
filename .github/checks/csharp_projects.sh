@@ -1,15 +1,15 @@
 # Usage: bash .github/checks/csharp_projects.sh <output folder> [publish folder]
 # Writes one JSON file per project into the output folder, with the items and properties the csharp-rules tool
-# compiles the project from: the four projects of the solution, the tool's own project, the services tests and, as
-# the seventh, the shell tests. The items also hold the embedded and Avalonia resources, which the rule logic-ui reads
+# compiles the project from: the five projects of the solution, the tool's own project, the services tests and, as
+# the eighth, the shell tests. The items also hold the embedded and Avalonia resources, which the rule logic-ui reads
 # to tell what a project builds in, and the project references with the project files they name. Restores the projects
 # first and asks MSBuild for the Debug configuration, so DEBUG is defined as in the syntax rules. Builds nothing.
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
-# workflows publish the app, which only logic-ui reads: the core, presentation, the browser host and the two test
-# projects in Release, and the desktop host once with each of its publish profiles. The lists of the two hosts also hold
-# ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web assets. The
-# browser host reads both from what its build wrote, so it is built in Release first, which needs the WebAssembly build
-# tools.
+# workflows publish the app, which only logic-ui reads: the core, presentation, the browser host, the WPF host and the
+# two test projects in Release, and the desktop host once with each of its publish profiles. The lists of the three
+# hosts also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web
+# assets. The browser host reads both from what its build wrote, so it is built in Release first, which needs the
+# WebAssembly build tools.
 set -euo pipefail
 out="$1"
 mkdir -p "$out"
@@ -22,6 +22,7 @@ projects=(
     PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csproj
     PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj
     PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj
+    PalworldRandomizer.Windows/PalworldRandomizer.Windows.csproj
     .github/checks/csharp-rules/CSharpRules.csproj
     .github/checks/services-tests/ServicesTests.csproj
     .github/checks/shell-tests/ShellTests.csproj
@@ -57,6 +58,7 @@ mkdir -p "$publish"
 dotnet build PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -p:Configuration=Release -v:quiet -nologo
 dotnet restore .github/checks/services-tests/ServicesTests.csproj -p:Configuration=Release -v:quiet -nologo
 dotnet restore .github/checks/shell-tests/ShellTests.csproj -p:Configuration=Release -v:quiet -nologo
+dotnet restore PalworldRandomizer.Windows/PalworldRandomizer.Windows.csproj -p:Configuration=Release -v:quiet -nologo
 
 for project in PalworldRandomizer/PalworldRandomizer.csproj \
     PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csproj \
@@ -66,6 +68,9 @@ done
 
 describe PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -p:Configuration=Release "${publish_lists[@]}" \
     -getItem:StaticWebAsset > "$publish/PalworldRandomizer.Browser.json"
+
+describe PalworldRandomizer.Windows/PalworldRandomizer.Windows.csproj -p:Configuration=Release "${publish_lists[@]}" \
+    > "$publish/PalworldRandomizer.Windows.json"
 
 for profile_file in PalworldRandomizer.Desktop/Properties/PublishProfiles/*.pubxml; do
     profile="$(basename "$profile_file" .pubxml)"

@@ -1,0 +1,38 @@
+using System.Windows;
+using System.Windows.Controls;
+using PalworldRandomizer.Presentation.Startup;
+using PalworldRandomizer.Presentation.Storage;
+
+namespace PalworldRandomizer.Windows;
+
+/// <summary>
+/// The entry point of the WPF app on Windows.
+/// </summary>
+internal sealed class Program {
+    /// <summary>
+    /// Runs the WPF application in the dark look of its Fluent theme until its last window closes.
+    /// </summary>
+    [STAThread]
+    public static void Main() {
+#pragma warning disable WPF0001 // Allows the one use of the theme mode, which WPF marks experimental.
+        Application application = new() { ThemeMode = ThemeMode.Dark };
+#pragma warning restore WPF0001
+        application.Startup += (_, _) => Open(application);
+        application.Run();
+    }
+
+    /// <summary>
+    /// Starts the app below the UI with its settings in files and its errors in <c>error-log.txt</c>, hands each
+    /// exception that the dispatcher catches to its error report and shows the <see cref="MainWindow"/> with an empty
+    /// grid as its content.
+    /// </summary>
+    /// <param name="application">The running WPF application.</param>
+    private static void Open(Application application) {
+        StartedApp started = new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog());
+        application.DispatcherUnhandledException += (_, error) => {
+            started.ErrorReport.Report(error.Exception);
+            error.Handled = true;
+        };
+        new MainWindow(started.Texts) { Content = new Grid() }.Show();
+    }
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0-windows</TargetFramework>
+        <OutputType>WinExe</OutputType>
+        <UseWPF>true</UseWPF>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Wpf</PublishDir>
+        <PublishDocumentationFiles>false</PublishDocumentationFiles>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <None Update="Fonts\*" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>
