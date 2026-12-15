@@ -43,6 +43,11 @@ internal sealed class Program {
             started.ErrorReport.Report(error.Exception);
             error.Handled = true;
         };
+
+        if (fault == "never-shown") {
+            started.Window.IsShown = false;
+        }
+
         var window = (Window)new TreeRenderer<FrameworkElement>(new FrameworkDrawing()).Draw(started.Window);
         ShellInputHook.Attach(window, started.ShellInput);
 

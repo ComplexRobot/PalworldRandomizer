@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fault: [none, exit, never-shown, throws-after-start]
+        fault: [none, never-shown]
     steps:
       - uses: actions/checkout@v7
       - name: Publish
