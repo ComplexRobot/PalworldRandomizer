@@ -13,17 +13,12 @@ namespace PalworldRandomizer.Windows;
 /// strip in a frame of its own, hands the strip the size each frame needs, its width and the widths at the two ends
 /// of the first row, and puts each frame at the place that the strip gives it, marked when the strip says that it is
 /// the selected tab's. It draws the element's leading content at the left end of the first row, and its trailing
-/// content at the right end left of the caption buttons. It hands the strip each press, move and release of a mouse
-/// button that no button inside the panel took, captures the pointer while the strip drags a tab, and connects the
+/// content at the right end left of the <see cref="WindowControls"/>. The whole panel takes input in the title area, so
+/// that it hands the strip each press, move and release of a mouse button that no button inside the panel took,
+/// double-clicks on empty strip space included. It captures the pointer while the strip drags a tab, and connects the
 /// window that holds it to the strip.
 /// </summary>
 internal sealed class StripPanel : Panel {
-    /// <summary>
-    /// The width of the minimize, maximize and close buttons that Windows draws at the right end of the title area,
-    /// 46 each.
-    /// </summary>
-    private const double CaptionButtonsWidth = 3 * 46;
-
     /// <summary>
     /// The resource of the strip's background.
     /// </summary>
@@ -105,6 +100,7 @@ internal sealed class StripPanel : Panel {
         InternalChildren.Add(leading);
         InternalChildren.Add(trailing);
         SetResourceReference(BackgroundProperty, BackgroundKey);
+        WindowChrome.SetIsHitTestVisibleInChrome(this, true);
         strip.Changed += (_, _) => Dispatcher.Invoke(ShowEntries);
         strip.DragStarted += (_, _) => CaptureMouse();
         Loaded += (_, _) => strip.Connect((IMaximizableWindow)Window.GetWindow(this));
@@ -127,7 +123,7 @@ internal sealed class StripPanel : Panel {
             [.. strip.Entries.Select(entry => entryFrames[entry].DesiredSize)
                 .Select(size => new EntrySize(size.Width, size.Height))],
             0,
-            CaptionButtonsWidth,
+            WindowControls.TotalWidth,
             leading.DesiredSize.Width,
             trailing.DesiredSize.Width));
         return new(double.IsFinite(availableSize.Width) ? availableSize.Width : 0, strip.Height);
@@ -157,8 +153,7 @@ internal sealed class StripPanel : Panel {
     }
 
     /// <summary>
-    /// Puts a frame one row high with the drawn content of <paramref name="entry"/> into the panel. The frame takes
-    /// input in the title area.
+    /// Puts a frame one row high with the drawn content of <paramref name="entry"/> into the panel.
     /// </summary>
     private void AddFrame(StripEntry entry) {
         FrameworkElement content = drawContent(entry);
@@ -169,7 +164,6 @@ internal sealed class StripPanel : Panel {
             Style = EntryStyle,
             Child = content,
         };
-        WindowChrome.SetIsHitTestVisibleInChrome(frame, true);
         entryFrames[entry] = frame;
         InternalChildren.Add(frame);
     }

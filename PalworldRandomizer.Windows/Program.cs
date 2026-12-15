@@ -10,12 +10,12 @@ namespace PalworldRandomizer.Windows;
 /// </summary>
 internal sealed class Program {
     /// <summary>
-    /// Runs the WPF application in the dark look of its Fluent theme until its last window closes.
+    /// Runs the WPF application in its Fluent theme, light or dark as Windows is set, until its last window closes.
     /// </summary>
     [STAThread]
     public static void Main() {
 #pragma warning disable WPF0001 // Allows the one use of the theme mode, which WPF marks experimental.
-        Application application = new() { ThemeMode = ThemeMode.Dark };
+        Application application = new() { ThemeMode = ThemeMode.System };
 #pragma warning restore WPF0001
         application.Startup += (_, _) => Open(application);
         application.Run();
