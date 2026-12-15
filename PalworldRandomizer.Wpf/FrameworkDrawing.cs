@@ -121,7 +121,9 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
 
     /// <summary>
     /// Makes a pop-up window that holds <paramref name="list"/> under <paramref name="button"/>, with the edge that
-    /// <paramref name="alignment"/> names at the same edge of the button, and closes on a click outside it.
+    /// <paramref name="alignment"/> names at the same edge of the button, and closes on a click outside it. While the
+    /// pop-up is open, the button is left out of hit testing, so that a press on the button only closes the pop-up, as
+    /// a press anywhere else outside it does, and the button gets no click from it.
     /// </summary>
     public FrameworkElement MakePopUp(FrameworkElement button, FrameworkElement list, PopUpAlignment alignment,
         Action closed) {
@@ -136,7 +138,11 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
             StaysOpen = false,
             AllowsTransparency = true,
         };
-        popUp.Closed += (_, _) => closed();
+        popUp.Opened += (_, _) => button.IsHitTestVisible = false;
+        popUp.Closed += (_, _) => {
+            button.IsHitTestVisible = true;
+            closed();
+        };
         return popUp;
     }
 
