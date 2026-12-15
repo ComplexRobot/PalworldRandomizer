@@ -12,6 +12,13 @@ jobs:
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=Windows
       - name: Publish the WPF app
         run: dotnet publish PalworldRandomizer.Windows
+      - uses: actions/checkout@v7
+        with:
+          ref: 5d406bb7569d9f5fe2ec11c86705e4483c003452
+          path: baseline
+      - name: Publish the baseline Avalonia app
+        working-directory: baseline
+        run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=Windows
       - name: Set the screen size
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/checks/compare/screen.ps1
       - name: Pictures of both apps
