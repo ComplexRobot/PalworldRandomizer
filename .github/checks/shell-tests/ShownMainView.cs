@@ -5,7 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Dock.Avalonia.Controls;
-using PalworldRandomizer.ViewModels;
+using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
 
 namespace ShellTests;

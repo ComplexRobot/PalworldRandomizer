@@ -2,7 +2,7 @@ using System.ComponentModel;
 using NUnit.Framework;
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Settings;
-using PalworldRandomizer.ViewModels;
+using PalworldRandomizer.Presentation.ViewModels;
 
 namespace ShellTests;
 

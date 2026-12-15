@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using PalworldRandomizer.Localization;
-using PalworldRandomizer.ViewModels;
+using PalworldRandomizer.Presentation.ViewModels;
 
 namespace ShellTests;
 

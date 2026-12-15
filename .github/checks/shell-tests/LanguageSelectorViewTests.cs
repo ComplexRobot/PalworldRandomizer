@@ -14,7 +14,7 @@ using FluentIcons.Common;
 using NUnit.Framework;
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Settings;
-using PalworldRandomizer.ViewModels;
+using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Views;
 
 namespace ShellTests;

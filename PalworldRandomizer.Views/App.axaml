@@ -1,0 +1,26 @@
+<!-- The application: its theme, and the main window it opens from App.axaml.cs. -->
+<Application
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewModels="using:PalworldRandomizer.Presentation.ViewModels"
+    xmlns:views="using:PalworldRandomizer.Views"
+    x:Class="PalworldRandomizer.Views.App"
+    RequestedThemeVariant="Default">
+    <!-- The "Default" theme variant follows the system's light or dark setting. -->
+    <Application.DataTemplates>
+        <!-- The view of each kind of page, picked by the interface of the page's view model. -->
+        <DataTemplate DataType="viewModels:INewTabPageViewModel">
+            <views:NewTabPageView />
+        </DataTemplate>
+        <DataTemplate DataType="viewModels:ITitlePageViewModel">
+            <views:TitlePageView />
+        </DataTemplate>
+    </Application.DataTemplates>
+    <Application.Styles>
+        <FluentTheme />
+        <!-- Every hover pop-up opens without delay. -->
+        <Style Selector=":is(Control)">
+            <Setter Property="ToolTip.ShowDelay" Value="0" />
+        </Style>
+    </Application.Styles>
+</Application>

@@ -1,0 +1,42 @@
+<!--
+    The title row under the tab strip: a grid symbol and the title of the selected tab's page at the left, and the
+    build's version as a badge followed by the word for the kind of build at the right.
+-->
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="using:FluentIcons.Avalonia"
+    xmlns:viewModels="using:PalworldRandomizer.Presentation.ViewModels"
+    x:Class="PalworldRandomizer.Views.TitleRowView"
+    x:DataType="viewModels:IShellViewModel">
+    <Border
+        Padding="12,6"
+        BorderBrush="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+        BorderThickness="0,0,0,1">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Border
+                    Padding="6,1"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                    CornerRadius="4">
+                    <TextBlock Name="VersionBadge" FontSize="12" Text="{Binding VersionText}" />
+                </Border>
+                <TextBlock
+                    Name="BuildKindWord"
+                    VerticalAlignment="Center"
+                    FontSize="12"
+                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                    Text="{Binding BuildKindText}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <icons:SymbolIcon Name="TitleSymbol" VerticalAlignment="Center" Symbol="Grid" FontSize="16" />
+                <TextBlock
+                    Name="TabTitle"
+                    VerticalAlignment="Center"
+                    Text="{Binding SelectedTab.Title}"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>
