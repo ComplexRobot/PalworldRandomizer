@@ -5,9 +5,8 @@ using PalworldRandomizer.Presentation.ViewModels;
 namespace ServicesTests;
 
 /// <summary>
-/// Tests of the character each symbol takes in Microsoft's font <c>FluentSystemIcons-Regular.ttf</c>, which the GTK UI
-/// ships in <c>PalworldRandomizer.Linux/Fonts</c>. Each expected character is the code point that the font's character
-/// map gives the glyph <c>ic_fluent_&lt;name&gt;_20_regular</c>.
+/// Tests of the character each symbol takes in Microsoft's font <c>FluentSystemIcons-Regular.ttf</c>. Each expected
+/// character is the code point that the font's character map gives the glyph <c>ic_fluent_&lt;name&gt;_20_regular</c>.
 /// </summary>
 public sealed class SymbolCharactersTests {
     /// <summary>

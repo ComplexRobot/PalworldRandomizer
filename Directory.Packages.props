@@ -16,7 +16,6 @@
         <PackageVersion Include="CUE4Parse" Version="1.2.2.202607" />
         <PackageVersion Include="FluentIcons.Avalonia" Version="2.1.345" />
         <PackageVersion Include="FluentIcons.Common" Version="2.1.345" />
-        <PackageVersion Include="GirCore.Gtk-4.0" Version="0.8.1" />
         <PackageVersion Include="ini-parser" Version="3.4.0" />
         <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
         <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />

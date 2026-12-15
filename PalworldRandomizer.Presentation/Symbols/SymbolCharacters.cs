@@ -5,8 +5,8 @@ namespace PalworldRandomizer.Presentation.Symbols;
 
 /// <summary>
 /// The character of each symbol the app shows, in the font <c>FluentSystemIcons-Regular.ttf</c> of Microsoft's
-/// fluentui-system-icons that the GTK UI ships. That font holds one glyph per symbol and size, and each symbol takes
-/// the code point of its regular glyph of size 20, the design that the symbols of FluentIcons draw at every size.
+/// fluentui-system-icons. That font holds one glyph per symbol and size, and each symbol takes the code point of its
+/// regular glyph of size 20, the design that the symbols of FluentIcons draw at every size.
 /// </summary>
 public sealed class SymbolCharacters : ISymbolCharacters {
     /// <inheritdoc/>

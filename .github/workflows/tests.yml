@@ -48,19 +48,6 @@ jobs:
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
-  gtk-start:
-    runs-on: ubuntu-latest
-    name: GTK start on Linux
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install xwininfo and GTK 4
-        run: sudo apt-get update && sudo apt-get install --yes x11-utils libgtk-4-1
-      - name: Show the versions of GTK 4 and Pango
-        run: dpkg-query --show libgtk-4-1 libpango-1.0-0
-      - name: Publish
-        run: dotnet publish PalworldRandomizer.Linux -p:PublishProfile=Linux
-      - name: GTK start on Linux
-        run: xvfb-run -a bash .github/checks/gtk_start.sh
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium

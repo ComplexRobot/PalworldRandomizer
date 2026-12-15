@@ -3,5 +3,4 @@
     <Project Path="PalworldRandomizer.Browser\PalworldRandomizer.Browser.csproj" />
     <Project Path="PalworldRandomizer.Desktop\PalworldRandomizer.Desktop.csproj" />
     <Project Path="PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
-    <Project Path="PalworldRandomizer.Linux\PalworldRandomizer.Linux.csproj" />
 </Solution>
