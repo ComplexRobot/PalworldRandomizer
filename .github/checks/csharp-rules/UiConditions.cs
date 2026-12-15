@@ -106,7 +106,8 @@ internal static class UiConditions {
 
     /// <summary>
     /// Each name in a condition of the tree that resolves to a field, property, method or event that a type of the
-    /// presentation assembly declares, with the innermost condition it lies in.
+    /// presentation assembly declares, with the innermost condition it lies in. Of two conditions with the same span,
+    /// such as an if statement's condition that is a pattern test, the one that the tree holds deeper counts.
     /// </summary>
     private static IEnumerable<Read> Reads(SemanticModel model, string presentation) => model.SyntaxTree.GetRoot()
         .DescendantNodes()
@@ -116,7 +117,7 @@ internal static class UiConditions {
         .Where(read => read.Member is IFieldSymbol or IPropertySymbol or IMethodSymbol or IEventSymbol
             && read.Member.ContainingType?.ContainingAssembly?.Name == presentation)
         .GroupBy(read => read.Name.Span)
-        .Select(group => group.MinBy(read => read.Part.Part.Span.Length))
+        .Select(group => group.Reverse().MinBy(read => read.Part.Part.Span.Length))
         .Select(read => new Read(read.Name, read.Part.Kind, Holder(model, read.Name), read.Member!));
 
     /// <summary>
