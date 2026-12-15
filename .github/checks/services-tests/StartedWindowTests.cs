@@ -1,12 +1,15 @@
 using NUnit.Framework;
 using PalworldRandomizer.Presentation.Elements;
+using PalworldRandomizer.Presentation.Input;
 using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Presentation.Storage;
+using PalworldRandomizer.Presentation.Strip;
 
 namespace ServicesTests;
 
 /// <summary>
-/// Tests of the window that the app's start builds, read with no UI by walking its tree.
+/// Tests of the app that the start builds, read with no UI: its window by walking the tree, and its shell input and
+/// error report by what they change in that tree.
 /// </summary>
 public sealed class StartedWindowTests {
     /// <summary>
@@ -15,7 +18,7 @@ public sealed class StartedWindowTests {
     /// </summary>
     [Test]
     public void TheStartedWindowHoldsTheHeaderThePageAndAToast() {
-        StartedApp started = new AppStart().Start(new EmptySettingsStorage(), new IgnoredErrorLog());
+        StartedApp started = Start();
         started.Toasts.Show(new("Saved", "The file was saved.", true));
         List<Element> elements = [.. Descendants(started.Window)];
         StripElement strip = elements.OfType<StripElement>().Single();
@@ -31,6 +34,36 @@ public sealed class StartedWindowTests {
         Assert.That(Descendants(toast).OfType<TextElement>().Select(text => text.Text),
             Is.EqualTo((List<string>)["Saved", "The file was saved.", "×"]));
     }
+
+    /// <summary>
+    /// Ctrl+T handed to the started app's shell input adds a tab to the tab strip of the started window.
+    /// </summary>
+    [Test]
+    public void TheShellInputActsOnTheStartedWindow() {
+        StartedApp started = Start();
+        ITabStrip strip = Descendants(started.Window).OfType<StripElement>().Single().Strip;
+        int tabs = strip.Entries.Count(entry => entry.Kind == StripEntryKind.Tab);
+        Assert.That(started.ShellInput.HandleKey(ShellKey.LetterT, ShellKeyModifiers.Control), Is.True);
+        Assert.That(strip.Entries.Count(entry => entry.Kind == StripEntryKind.Tab), Is.EqualTo(tabs + 1));
+    }
+
+    /// <summary>
+    /// An exception handed to the started app's error report shows its message in a toast of the started window.
+    /// </summary>
+    [Test]
+    public void TheErrorReportShowsAToastInTheStartedWindow() {
+        StartedApp started = Start();
+        started.ErrorReport.Report(new InvalidOperationException("The test failed on purpose."));
+        Assert.That(Descendants(started.Window).OfType<ContainerElement>()
+            .Where(container => container.Role == ElementRole.Toast)
+            .SelectMany(toast => Descendants(toast).OfType<TextElement>())
+            .Select(text => text.Text), Does.Contain("The test failed on purpose."));
+    }
+
+    /// <summary>
+    /// Starts the app with no settings files and an error log that drops each entry.
+    /// </summary>
+    private static StartedApp Start() => new AppStart().Start(new EmptySettingsStorage(), new IgnoredErrorLog());
 
     /// <summary>
     /// <paramref name="element"/> and every element below it, each before the elements below it. The walk goes

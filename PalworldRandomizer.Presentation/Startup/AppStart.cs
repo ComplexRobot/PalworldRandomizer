@@ -40,13 +40,9 @@ public sealed class AppStart : IAppStart {
         PageTree pages = new(localizedTexts, symbolCharacters);
         WindowTree tree = new(shell, toasts, localizedTexts, symbolCharacters, header.Strip, pages.ElementOf);
         return new() {
-            Shell = shell,
             ErrorReport = new ErrorReport(errors),
-            Texts = localizedTexts,
             Toasts = toasts,
             ShellInput = new Input.ShellInput(shell),
-            LanguageRows = new LanguageRows(setup, new LanguageList()),
-            SymbolCharacters = symbolCharacters,
             Window = tree.Window,
         };
     }
