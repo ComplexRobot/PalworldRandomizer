@@ -6,13 +6,15 @@ using Avalonia.Platform;
 namespace PalworldRandomizer.Views;
 
 /// <summary>
-/// Turns the code of a country into the picture of its flag in <c>Resources/Flags</c>.
+/// Turns the code of a country into the picture of its flag in <c>Resources/Flags</c>, among the resources of the
+/// assembly that holds this class.
 /// </summary>
 public sealed class FlagConverter : IValueConverter {
     /// <summary>
     /// The address of the folder that holds the flag pictures.
     /// </summary>
-    private const string Folder = "avares://PalworldRandomizer/Resources/Flags/";
+    private static readonly string Folder =
+        $"avares://{typeof(FlagConverter).Assembly.GetName().Name}/Resources/Flags/";
 
     /// <summary>
     /// The ending of the name of each flag picture.

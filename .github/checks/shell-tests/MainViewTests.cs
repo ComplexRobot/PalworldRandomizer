@@ -7,8 +7,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using PalworldRandomizer.Localization;
-using PalworldRandomizer.Settings;
 using PalworldRandomizer.Presentation.ViewModels;
+using PalworldRandomizer.Settings;
 using PalworldRandomizer.Views;
 
 namespace ShellTests;

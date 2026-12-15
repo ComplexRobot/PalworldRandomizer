@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PalworldRandomizer.Localization;
@@ -34,6 +35,9 @@ public sealed partial class LanguageSelectorViewModel : ObservableObject, ILangu
     /// <inheritdoc/>
     public LanguageChoice CurrentChoice => Choices.FirstOrDefault(choice => choice.Code == settings.Language)
         ?? Choices.First(choice => choice.Code == SetupSettings.English);
+
+    /// <inheritdoc/>
+    ICommand ILanguageSelectorViewModel.ChooseCommand => ChooseCommand;
 
     /// <summary>
     /// Writes the code of <paramref name="choice"/> into <see cref="SetupSettings.Language"/>.

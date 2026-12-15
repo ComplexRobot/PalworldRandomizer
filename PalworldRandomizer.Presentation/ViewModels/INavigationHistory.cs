@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using System.Windows.Input;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
 
@@ -40,17 +40,17 @@ public interface INavigationHistory : INotifyPropertyChanged {
     /// <summary>
     /// Makes the entry before the current one current.
     /// </summary>
-    IRelayCommand GoBackCommand { get; }
+    ICommand GoBackCommand { get; }
 
     /// <summary>
     /// Makes the entry after the current one current.
     /// </summary>
-    IRelayCommand GoForwardCommand { get; }
+    ICommand GoForwardCommand { get; }
 
     /// <summary>
     /// Makes the entry given current, and does nothing when the history no longer holds it.
     /// </summary>
-    IRelayCommand<HistoryEntry> GoToCommand { get; }
+    ICommand GoToCommand { get; }
 
     /// <summary>
     /// Puts <paramref name="entry"/> right after the current entry, drops the entries that were after it and makes

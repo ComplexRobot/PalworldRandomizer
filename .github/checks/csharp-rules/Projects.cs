@@ -57,9 +57,21 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     private const string SourceItemGroupMetadata = "SourceItemGroup";
 
     /// <summary>
+    /// The folder of the C# files that both the desktop and the browser project compile, relative to the root of the
+    /// repo.
+    /// </summary>
+    private const string SharedViewsFolder = "PalworldRandomizer.Views/";
+
+    /// <summary>
+    /// The assembly names of the projects that compile the files of <see cref="SharedViewsFolder"/>, in ordinal order.
+    /// </summary>
+    private static readonly string[] SharedViewsProjects = ["PalworldRandomizer.Browser", "PalworldRandomizer.Desktop"];
+
+    /// <summary>
     /// The errors of the compilations and of the source generators, the tracked C# files that are not in exactly one
-    /// project, the project files without a Compile item and the references that are missing. Any of them makes the
-    /// compilations unfit to judge the files.
+    /// project, except a file of <see cref="SharedViewsFolder"/> in exactly the projects of
+    /// <see cref="SharedViewsProjects"/>, the project files without a Compile item and the references that are
+    /// missing. Any of them makes the compilations unfit to judge the files.
     /// </summary>
     public IReadOnlyList<string> Problems { get; } = problems;
 
@@ -231,15 +243,26 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         .Select(item => item.ToString());
 
     /// <summary>
-    /// A line for each file of the list that is in no project or in more than one.
+    /// A line for each file of the list that is in no project or in more than one, except a file of
+    /// <see cref="SharedViewsFolder"/> that is in exactly the projects of <see cref="SharedViewsProjects"/>.
     /// </summary>
     private static IEnumerable<string> NotInOneProject(IEnumerable<string> files,
         IEnumerable<CSharpCompilation> compilations) {
-        ILookup<string, SyntaxTree> trees = compilations.SelectMany(compilation => compilation.SyntaxTrees)
-            .ToLookup(tree => tree.FilePath);
-        return files.Where(file => trees[file].Count() != 1)
-            .Select(file => $"{file}: in {trees[file].Count()} projects, not in exactly one");
+        ILookup<string, string> projects = compilations
+            .SelectMany(compilation => compilation.SyntaxTrees
+                .Select(tree => (tree.FilePath, Project: compilation.AssemblyName ?? "")))
+            .ToLookup(entry => entry.FilePath, entry => entry.Project);
+        return files.Where(file => projects[file].Count() != 1 && !IsSharedView(file, projects[file]))
+            .Select(file => $"{file}: in {projects[file].Count()} projects, not in exactly one");
     }
+
+    /// <summary>
+    /// True when <paramref name="file"/> lies in <see cref="SharedViewsFolder"/> and the projects that compile it are
+    /// exactly those of <see cref="SharedViewsProjects"/>.
+    /// </summary>
+    private static bool IsSharedView(string file, IEnumerable<string> projectNames) =>
+        file.StartsWith(SharedViewsFolder, StringComparison.Ordinal)
+        && projectNames.Order(StringComparer.Ordinal).SequenceEqual(SharedViewsProjects);
 
     /// <summary>
     /// The text of one of the properties that csharp_projects.sh asked MSBuild for.

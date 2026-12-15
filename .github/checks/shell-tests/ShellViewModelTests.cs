@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using NUnit.Framework;
 using PalworldRandomizer.Localization;
-using PalworldRandomizer.Settings;
 using PalworldRandomizer.Presentation.ViewModels;
+using PalworldRandomizer.Settings;
 
 namespace ShellTests;
 

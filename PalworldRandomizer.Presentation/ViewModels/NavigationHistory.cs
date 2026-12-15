@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -35,6 +36,15 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
 
     /// <inheritdoc/>
     public bool HasMoreThanOneEntry => entries.Count > 1;
+
+    /// <inheritdoc/>
+    ICommand INavigationHistory.GoBackCommand => GoBackCommand;
+
+    /// <inheritdoc/>
+    ICommand INavigationHistory.GoForwardCommand => GoForwardCommand;
+
+    /// <inheritdoc/>
+    ICommand INavigationHistory.GoToCommand => GoToCommand;
 
     /// <inheritdoc/>
     public void Add(HistoryEntry entry) {

@@ -7,9 +7,8 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using PalworldRandomizer.Localization;
 using PalworldRandomizer.Notifications;
-using PalworldRandomizer.Settings;
 using PalworldRandomizer.Presentation.ViewModels;
-using PalworldRandomizer.Views;
+using PalworldRandomizer.Settings;
 
 namespace PalworldRandomizer.Views;
 

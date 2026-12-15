@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PalworldRandomizer.Localization;
@@ -98,6 +99,33 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
 
     /// <inheritdoc/>
     public ILanguageSelectorViewModel LanguageSelector { get; }
+
+    /// <inheritdoc/>
+    ICommand IShellViewModel.NewTabCommand => NewTabCommand;
+
+    /// <inheritdoc/>
+    ICommand IShellViewModel.CloseTabCommand => CloseTabCommand;
+
+    /// <inheritdoc/>
+    ICommand IShellViewModel.CloseSelectedTabCommand => CloseSelectedTabCommand;
+
+    /// <inheritdoc/>
+    ICommand IShellViewModel.RestoreTabCommand => RestoreTabCommand;
+
+    /// <inheritdoc/>
+    ICommand IShellViewModel.RestoreLastClosedTabCommand => RestoreLastClosedTabCommand;
+
+    /// <inheritdoc/>
+    ICommand IShellViewModel.OpenSettingsCommand => OpenSettingsCommand;
+
+    /// <inheritdoc/>
+    ICommand IShellViewModel.SelectNextTabCommand => SelectNextTabCommand;
+
+    /// <inheritdoc/>
+    ICommand IShellViewModel.SelectPreviousTabCommand => SelectPreviousTabCommand;
+
+    /// <inheritdoc/>
+    ICommand IShellViewModel.SelectTabByNumberCommand => SelectTabByNumberCommand;
 
     /// <inheritdoc/>
     public void MoveTab(ITabViewModel tab, int index) {

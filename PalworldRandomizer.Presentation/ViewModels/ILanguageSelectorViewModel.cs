@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using System.Windows.Input;
 using PalworldRandomizer.Localization;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
@@ -21,5 +21,5 @@ public interface ILanguageSelectorViewModel : INotifyPropertyChanged {
     /// <summary>
     /// Selects the language of the choice given.
     /// </summary>
-    IRelayCommand<LanguageChoice> ChooseCommand { get; }
+    ICommand ChooseCommand { get; }
 }

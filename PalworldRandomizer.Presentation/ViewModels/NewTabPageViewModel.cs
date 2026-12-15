@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FluentIcons.Common;
@@ -34,6 +35,9 @@ public sealed partial class NewTabPageViewModel(ITexts texts)
 
     /// <inheritdoc/>
     public bool NoPageMatches => MatchingPages.Count == 0;
+
+    /// <inheritdoc/>
+    ICommand INewTabPageViewModel.ChoosePageCommand => ChoosePageCommand;
 
     /// <inheritdoc/>
     protected override void OnLanguageChanged() {

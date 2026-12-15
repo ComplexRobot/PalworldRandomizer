@@ -17,9 +17,23 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Browser" />
-        <ProjectReference Include="..\PalworldRandomizer\PalworldRandomizer.csproj" />
+        <PackageReference Include="Avalonia.Fonts.Inter" />
+        <PackageReference Include="Avalonia.Themes.Fluent" />
+        <PackageReference Include="Dock.Avalonia" />
+        <PackageReference Include="Dock.Avalonia.Themes.Fluent" />
+        <PackageReference Include="Dock.Model.Mvvm" />
+        <PackageReference Include="FluentIcons.Avalonia" />
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <AvaloniaResource Include="Fonts\*.ttf" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\PalworldRandomizer.Views\**\*.cs" />
+        <AvaloniaXaml Include="..\PalworldRandomizer.Views\**\*.axaml" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+        <AvaloniaResource Include="..\PalworldRandomizer.Views\Resources\**"
+            Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
 </Project>

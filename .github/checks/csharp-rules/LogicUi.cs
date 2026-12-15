@@ -2,13 +2,13 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
-/// The rule logic-ui. Code in a tracked C# file outside the view layer (PalworldRandomizer/Views/,
-/// PalworldRandomizer/App.axaml.cs and the two host projects) and outside the test folders fails when a name or an
-/// expression in it resolves to a namespace, type or member in the Avalonia namespace or one below it, a using
-/// directive included. A test folder fails unless its code cannot ship with the app: it lies below .github/checks/,
-/// no project with another folder names a file in it as an item, no project outside the test folders references the
-/// output of a project in it, and it holds a tracked C# file. The items and references are judged on the lists of the
-/// projects in Debug and on the lists of the projects as the workflows publish them.
+/// The rule logic-ui. Code in a tracked C# file outside the view layer (PalworldRandomizer.Views/ and the two host
+/// projects) and outside the test folders fails when a name or an expression in it resolves to a namespace, type or
+/// member in the Avalonia namespace or one below it, a using directive included. A test folder fails unless its code
+/// cannot ship with the app: it lies below .github/checks/, no project with another folder names a file in it as an
+/// item, no project outside the test folders references the output of a project in it, and it holds a tracked C# file.
+/// The items and references are judged on the lists of the projects in Debug and on the lists of the projects as the
+/// workflows publish them.
 /// </summary>
 internal static class LogicUi {
     /// <summary>
@@ -17,20 +17,15 @@ internal static class LogicUi {
     private const string Avalonia = "Avalonia";
 
     /// <summary>
-    /// The one file outside the folders of <see cref="ViewFolders"/> that may use Avalonia.
-    /// </summary>
-    private const string AppFile = "PalworldRandomizer/App.axaml.cs";
-
-    /// <summary>
     /// The folder that every test folder lies below.
     /// </summary>
     private const string ChecksFolder = ".github/checks/";
 
     /// <summary>
-    /// The folders whose files may use Avalonia: the views and the two host projects.
+    /// The folders whose files may use Avalonia: the shared views and the two host projects.
     /// </summary>
     private static readonly string[] ViewFolders =
-        ["PalworldRandomizer/Views/", "PalworldRandomizer.Desktop/", "PalworldRandomizer.Browser/"];
+        ["PalworldRandomizer.Views/", "PalworldRandomizer.Desktop/", "PalworldRandomizer.Browser/"];
 
     /// <summary>
     /// The test folders, whose files the rule leaves out when each folder meets the conditions of
@@ -72,10 +67,9 @@ internal static class LogicUi {
     }
 
     /// <summary>
-    /// True when the file is App.axaml.cs or lies in one of the <see cref="ViewFolders"/>.
+    /// True when the file lies in one of the <see cref="ViewFolders"/>.
     /// </summary>
-    private static bool IsViewLayer(SyntaxTree tree) =>
-        tree.FilePath == AppFile || ViewFolders.Any(folder => LiesIn(tree, folder));
+    private static bool IsViewLayer(SyntaxTree tree) => ViewFolders.Any(folder => LiesIn(tree, folder));
 
     /// <summary>
     /// True when the file lies in one of the <see cref="TestFolders"/>.

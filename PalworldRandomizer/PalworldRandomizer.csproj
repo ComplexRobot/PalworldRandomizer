@@ -7,23 +7,12 @@
 
     <ItemGroup>
         <PackageReference Include="AssetRipper.TextureDecoder" />
-        <PackageReference Include="Avalonia" />
-        <PackageReference Include="Avalonia.Fonts.Inter" />
-        <PackageReference Include="Avalonia.Themes.Fluent" />
-        <PackageReference Include="CommunityToolkit.Mvvm" />
         <PackageReference Include="CUE4Parse" />
-        <PackageReference Include="Dock.Avalonia" />
-        <PackageReference Include="Dock.Avalonia.Themes.Fluent" />
-        <PackageReference Include="Dock.Model.Mvvm" />
-        <PackageReference Include="FluentIcons.Avalonia" />
         <PackageReference Include="ini-parser" />
         <PackageReference Include="Newtonsoft.Json" />
         <PackageReference Include="SharpYaml" />
         <PackageReference Include="SkiaSharp" />
         <PackageReference Include="ZstdSharp.Port" />
-        <AvaloniaResource Include="Resources\icon.ico" />
-        <AvaloniaResource Include="Resources\Flags\*.png" />
-        <AvaloniaResource Include="Resources\Flags\LICENSE.txt" />
         <EmbeddedResource Include="Metadata\Languages.yml" />
         <EmbeddedResource Include="Metadata\Locales\*.yml" />
         <EmbeddedResource Include="Metadata\Settings.yaml" />

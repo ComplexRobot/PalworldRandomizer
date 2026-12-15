@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.Input;
+using System.Windows.Input;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
 
@@ -25,5 +25,5 @@ public interface INewTabPageViewModel : IPageViewModel {
     /// <summary>
     /// Announces the page given as the one the user chose.
     /// </summary>
-    IRelayCommand<PageChoice> ChoosePageCommand { get; }
+    ICommand ChoosePageCommand { get; }
 }

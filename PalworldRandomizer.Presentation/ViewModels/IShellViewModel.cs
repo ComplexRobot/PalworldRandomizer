@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using System.Windows.Input;
 
 namespace PalworldRandomizer.Presentation.ViewModels;
 
@@ -23,50 +23,50 @@ public interface IShellViewModel : INotifyPropertyChanged {
     /// <summary>
     /// Adds a tab with a New Tab page after the last entry and selects it.
     /// </summary>
-    IRelayCommand NewTabCommand { get; }
+    ICommand NewTabCommand { get; }
 
     /// <summary>
     /// Closes the tab given and leaves its Undo item in its place, and does nothing when the tab is no longer among
     /// the entries.
     /// </summary>
-    IRelayCommand<ITabViewModel> CloseTabCommand { get; }
+    ICommand CloseTabCommand { get; }
 
     /// <summary>
     /// Closes the selected tab and leaves its Undo item in its place.
     /// </summary>
-    IRelayCommand CloseSelectedTabCommand { get; }
+    ICommand CloseSelectedTabCommand { get; }
 
     /// <summary>
     /// Puts the tab of the Undo item given back in the item's place and selects it, and does nothing when the item
     /// is no longer among the entries.
     /// </summary>
-    IRelayCommand<IClosedTabViewModel> RestoreTabCommand { get; }
+    ICommand RestoreTabCommand { get; }
 
     /// <summary>
     /// Brings back the tab closed last whose Undo item is still there, and does nothing when none is.
     /// </summary>
-    IRelayCommand RestoreLastClosedTabCommand { get; }
+    ICommand RestoreLastClosedTabCommand { get; }
 
     /// <summary>
     /// Selects the first tab that shows the Settings page, or adds one after the last entry and selects it.
     /// </summary>
-    IRelayCommand OpenSettingsCommand { get; }
+    ICommand OpenSettingsCommand { get; }
 
     /// <summary>
     /// Selects the tab after the selected one, or the first tab after the last one.
     /// </summary>
-    IRelayCommand SelectNextTabCommand { get; }
+    ICommand SelectNextTabCommand { get; }
 
     /// <summary>
     /// Selects the tab before the selected one, or the last tab before the first one.
     /// </summary>
-    IRelayCommand SelectPreviousTabCommand { get; }
+    ICommand SelectPreviousTabCommand { get; }
 
     /// <summary>
     /// Selects the tab of the number given, counting the tabs from 1 and skipping Undo items, and does nothing when
     /// there are fewer tabs.
     /// </summary>
-    IRelayCommand<int> SelectTabByNumberCommand { get; }
+    ICommand SelectTabByNumberCommand { get; }
 
     /// <summary>
     /// The version of the build up to its first plus sign, or all of it when it has none.
