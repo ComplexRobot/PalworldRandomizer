@@ -57,6 +57,15 @@ jobs:
           PIP_VENV: ${{ runner.temp }}/pip
           PYGOBJECT: ${{ runner.temp }}/pygobject
           RELEASE: PyGObject~=3.58.2
+      - name: Show the PyGObject that the Linux driver imports
+        if: runner.os == 'Linux'
+        run: /usr/bin/python3 -B -W error -c "$SHOW"
+        env:
+          PYTHONPATH: ${{ runner.temp }}/pygobject
+          SHOW: >-
+            import sys, gi; gi.require_version('Atspi', '2.0'); from gi.repository import Atspi, GLib;
+            print('PyGObject', gi.__version__, gi.__file__, 'GLib', GLib.MAJOR_VERSION, GLib.MINOR_VERSION,
+            GLib.MICRO_VERSION, 'warnoptions', sys.warnoptions, 'Python', sys.version.split()[0])
       - name: Publish
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: ${{ matrix.name }}
