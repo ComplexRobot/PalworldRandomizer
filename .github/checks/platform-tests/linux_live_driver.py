@@ -1,12 +1,14 @@
 # Live tests of the Linux driver against the published desktop app that PALWORLD_EXECUTABLE names, in the session that
 # linux_session.sh starts: Xvfb with xfwm4, or mutter with its Xwayland. Each test sends real input through XTEST and
 # reads what the X server and the accessibility bus report back, never pictures.
+import io
 import os
 import subprocess
 import sys
 import unittest
 from collections.abc import Callable
 from pathlib import Path
+from typing import TextIO
 
 from Xlib import XK, X
 from Xlib.display import Display
@@ -35,6 +37,8 @@ EDGE_OFFSET = 4
 HELD_BUTTONS = X.Button1Mask | X.Button2Mask
 CLIENT_LIST = "_NET_CLIENT_LIST"
 WINDOW_TITLE = "_NET_WM_NAME"
+NEW_TAB = "New Tab"
+MINIMIZE = "Minimize"
 
 
 # A live test with one connection to the X server for the driver and one for reading the pointer and the keyboard,
@@ -56,9 +60,9 @@ class LiveTest(unittest.TestCase):
         self.clock = Clock()
         self.target = linux_target(self.server, EXECUTABLE, self.clock)
 
-    # A session of the test on its target that prints its evidence to the standard output.
-    def session(self) -> Session:
-        return Session(self.id(), self.target, self.clock, sys.stdout)
+    # A session of the test on its target that prints its evidence to the output.
+    def session(self, output: TextIO = sys.stdout) -> Session:
+        return Session(self.id(), self.target, self.clock, output)
 
     # Waits until the app window holds exactly one control with the role, and the name when one is given, that accept
     # takes, and returns it.
@@ -70,10 +74,14 @@ class LiveTest(unittest.TestCase):
             lambda controls: len(controls) == 1 and accept(controls[0]), LIMIT_SECONDS)
         return found[0]
 
-    # Clicks the search box, waits until it has the focus, types the text and waits until the box holds it.
-    def type_into_search_box(self, session: Session, text: str) -> Control:
+    # Clicks the search box and waits until it has the focus.
+    def click_search_box(self, session: Session) -> None:
         session.actions.click(self.only_control(session, "find the search box", Role.TEXT_BOX).bounds.center)
         self.only_control(session, "click the search box", Role.TEXT_BOX, accept=lambda box: box.focused)
+
+    # Clicks the search box, waits until it has the focus, types the text and waits until the box holds it.
+    def type_into_search_box(self, session: Session, text: str) -> Control:
+        self.click_search_box(session)
         session.actions.type_text(text)
         return self.wait_for_text(session, f"type {text!r}", text)
 
@@ -146,6 +154,35 @@ class InputTests(LiveTest):
             session.actions.type_text("z")
             self.wait_for_text(session, "drag over the text and type z", "z")
 
+    # Control+T reaches the app as its shortcut for a new tab, and a middle click on a tab reaches it as a close: the
+    # title row shows one tab titled New Tab more, then one fewer.
+    def test_control_t_adds_a_tab_and_a_middle_click_on_a_tab_closes_it(self) -> None:
+        with self.session() as session:
+            self.click_search_box(session)
+            self.wait_for_tabs(session, "start", 1)
+            session.actions.press_keys(Key.CONTROL, "t")
+            tabs = self.wait_for_tabs(session, "press Control+t", 2)
+            session.actions.click(tabs[0].bounds.center, MouseButton.MIDDLE)
+            self.wait_for_tabs(session, "middle-click the first tab", 1)
+
+    # Waits until the title row holds the count of tabs titled New Tab, and returns their titles.
+    def wait_for_tabs(self, session: Session, step: str, count: int) -> list[Control]:
+        return session.waits.wait_until(step, f"{count} tabs titled {NEW_TAB} in the title row",
+            lambda: self.tab_titles(session), lambda titles: len(titles) == count, LIMIT_SECONDS)
+
+    # The controls named New Tab whose middle lies within the height of the drawn Minimize button, which sits in the
+    # title row with the tabs.
+    def tab_titles(self, session: Session) -> list[Control]:
+        controls = list(session.read_controls().walk())
+        buttons = [control.bounds for control in controls if control.role is Role.BUTTON and control.name == MINIMIZE]
+
+        if len(buttons) != 1:
+            raise StepFailure("find the title row", f"one button named {MINIMIZE}", f"{len(buttons)}")
+
+        row = buttons[0]
+        return [control for control in controls
+            if control.name == NEW_TAB and row.top <= control.bounds.center.top <= row.top + row.height]
+
     # A pressed key and a pressed middle button stay down at the X server until they are released.
     def test_a_pressed_key_and_middle_button_stay_down_until_released(self) -> None:
         device = self.target.input_device
@@ -200,7 +237,7 @@ class WindowTests(LiveTest):
     def test_the_minimize_button_minimizes_the_window(self) -> None:
         with self.session() as session:
             self.click_into_the_app(session)
-            session.actions.click(self.only_control(session, "find Minimize", Role.BUTTON, "Minimize").bounds.center)
+            session.actions.click(self.only_control(session, "find Minimize", Role.BUTTON, MINIMIZE).bounds.center)
             self.wait_for_window(session, "click Minimize", "the window minimized and in the background",
                 lambda window: (window.show_state, window.foreground) == (ShowState.MINIMIZED, False))
 
@@ -237,9 +274,10 @@ class AppTests(LiveTest):
     # An entry the app's error log gains after the start is an uncaught error, which fails the case at its end.
     def test_an_entry_added_to_the_error_log_is_an_uncaught_error_that_fails_the_case(self) -> None:
         entry = f"Planted by {self.id()}"
+        evidence = io.StringIO()
 
         with self.assertRaises(StepFailure) as raised:
-            with self.session():
+            with self.session(evidence):
                 error_log_path().parent.mkdir(parents=True, exist_ok=True)
 
                 with error_log_path().open("a", encoding="utf-8") as log:
@@ -248,6 +286,7 @@ class AppTests(LiveTest):
                 self.assertEqual((entry,), self.target.app.new_errors())
 
         self.assertIn(f"expected no uncaught error; last observed 1 uncaught errors: {entry}", str(raised.exception))
+        self.assertIn(f"Uncaught errors of the app:\n{entry}\n", evidence.getvalue())
 
     # A stopped app leaves no process behind, its window and its frame can no longer be read, and a second stop does
     # nothing.
@@ -282,13 +321,24 @@ class AppTests(LiveTest):
         self.assertFalse(target.app.is_running())
         target.app.stop()
 
-    # A case that fails with the button held releases the button at the X server and stops the app.
-    def test_a_failed_case_releases_the_held_button_and_stops_the_app(self) -> None:
+    # A case that fails with the button held prints its evidence from the live app, then releases the button at the
+    # X server and stops the app.
+    def test_a_failed_case_prints_live_evidence_releases_the_held_button_and_stops_the_app(self) -> None:
+        evidence = io.StringIO()
+
         with self.assertRaises(StepFailure):
-            with self.session() as session:
+            with self.session(evidence) as session:
                 session.actions.press(self.only_control(session, "find the search box", Role.TEXT_BOX).bounds.center)
                 self.assertEqual(X.Button1Mask, self.pointer()[1])
                 raise StepFailure("hold the button", "a planted failure", "the button held")
 
         self.assertEqual(0, self.pointer()[1])
         self.assertFalse(self.target.app.is_running())
+        lines = evidence.getvalue().splitlines()
+        self.assertEqual(f"::error title={self.id()}::StepFailure: hold the button: expected a planted failure; last "
+            "observed the button held", lines[0])
+        self.assertIn("Controls of the app window:", lines)
+        self.assertTrue(any(line.strip().startswith(f"button '{MINIMIZE}'") for line in lines))
+        self.assertTrue(any(line.strip().startswith("textbox ") for line in lines))
+        self.assertTrue(any(line.startswith(f"WindowState(title='{TITLE}'") for line in lines))
+        self.assertIn("Output of app:", lines)
