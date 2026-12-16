@@ -102,6 +102,7 @@ function formattingRules(settings: Props): Linter.RulesRecord {
             ? "unix"
             : "windows"],
         "@stylistic/indent": ["error", spaces ? indentSize : "tab"],
+        "@stylistic/no-tabs": spaces ? "error" : "off",
         "@stylistic/no-trailing-spaces": flag(settings, "trim_trailing_whitespace") ? "error" : "off",
         "@stylistic/eol-last": ["error", flag(settings, "insert_final_newline") ? "always" : "never"],
         "@stylistic/max-len": lineLength === null ? "off" : ["error", { code: lineLength, tabWidth: indentSize }],

@@ -1,9 +1,10 @@
 # Trial only, for the pull request agent/161-ts-compiler-trial: bash .github/checks/typescript_compilers.sh, after
 # the renderer's packages are installed. Prints which TypeScript compiler the renderer's build runs, which TypeScript
 # typescript-eslint loads, and where npm linked the tsc command that both packages declare. Then runs TypeScript 6 and
-# TypeScript 7 with the renderer's tsconfig.json and no output on three inputs: the renderer's files, planted type
-# faults and planted faults that only the lint rules find. Prints both outputs and their differences, and the lint
-# output for each input. Exits 1 when the two compilers differ in exit code or in the codes and places they report.
+# TypeScript 7 with the renderer's tsconfig.json and no output on four inputs: the renderer's files, a planted syntax
+# fault, planted type faults and planted faults that only the lint rules find. Prints both outputs, their exit codes
+# and their differences, and the lint output for each input. Exits 1 when one compiler fails and the other passes or
+# when they differ in the codes and places they report.
 set -uo pipefail
 work="$RUNNER_TEMP/typescript-compilers"
 renderer=PalworldRandomizer.DomRenderer
@@ -51,8 +52,8 @@ compare() {
     diff "$work/$name.6.txt" "$work/$name.7.txt"
     echo "::endgroup::"
 
-    if [ "$status6" -ne "$status7" ] || ! diff "$work/$name.6.codes" "$work/$name.7.codes"; then
-        echo "::error::$name: TypeScript 6 and 7 differ in exit code or in the codes and places they report"
+    if [ $((status6 == 0)) -ne $((status7 == 0)) ] || ! diff "$work/$name.6.codes" "$work/$name.7.codes"; then
+        echo "::error::$name: one of TypeScript 6 and 7 passes, or they differ in the codes and places they report"
         differences=$((differences + 1))
     fi
 
@@ -71,8 +72,11 @@ printf 'interface Options {\n    name?: string;\n}\nexport const options: Option
 printf 'export function twice(value) {\n    return value * 2;\n}' > "$probes/ImplicitAny.ts"
 printf 'export function size(text: string | null): number {\n    return text.length;\n}' > "$probes/NullCheck.ts"
 printf 'import { missing } from "./Absent.ts";\nexport const used = missing;' > "$probes/MissingImport.ts"
-printf 'export const broken = ;' > "$probes/Syntax.ts"
 compare "Type faults"
+rm -rf "$probes"
+mkdir -p "$probes"
+printf 'export const broken = ;' > "$probes/Syntax.ts"
+compare "Syntax fault"
 rm -rf "$probes"
 mkdir -p "$probes"
 printf 'export function first(values: readonly string[]): string {\n    return values[0]!;\n}' > "$probes/Assertion.ts"

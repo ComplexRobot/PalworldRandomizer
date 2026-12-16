@@ -199,9 +199,9 @@ internal static class Layers {
     }
 
     /// <summary>
-    /// Yields whether the project without C# compiles no C# file, and one failing item for each project, package and
-    /// framework that its restore wrote into its assets file. Yields one failing item alone when there is no assets
-    /// file.
+    /// Yields whether the project without C# compiles no C# file of its folder, and one failing item for each project,
+    /// package and framework that its restore wrote into its assets file. Yields one failing item alone when there is
+    /// no assets file.
     /// </summary>
     private static IEnumerable<Verdict> ScriptReferenceVerdicts(ScriptProject project) {
         if (!File.Exists(project.AssetsFile)) {
@@ -211,7 +211,8 @@ internal static class Layers {
         Assets assets = Assets.Read(project.AssetsFile);
         string projectFile = Relative(assets.ProjectFile);
         return [
-            ($"{projectFile}: {project.CompileItems} C# files in a project without C#", project.CompileItems == 0),
+            ($"{projectFile}: {project.CompileItems} C# files of its folder in a project without C#",
+                project.CompileItems == 0),
             .. assets.Projects.Concat(assets.Packages).Concat(assets.Frameworks)
                 .Select(name => ($"{projectFile}: a reference to {name} in a project without C#", false)),
         ];

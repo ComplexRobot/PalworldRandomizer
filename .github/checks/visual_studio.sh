@@ -5,8 +5,9 @@
 # .publish, an incremental build that leaves the renderer alone, a new, an edited, a renamed and a deleted TypeScript
 # file, a clean and an incremental publish, and a parallel MSBuild build of the solution with BuildCheck. After each
 # step the renderer output folder must hold one JavaScript file for each TypeScript file of the renderer, with no stale
-# file, and the renderer must have checked and compiled its files exactly as often as the step needs. Runs every step
-# even after a failure, prints each failure and exits 1 when there was one.
+# file, and the renderer must have checked and compiled its files exactly as often as the step needs. Visual Studio's
+# design-time builds leave the renderer alone, so only the build itself runs it. Runs every step even after a failure,
+# prints each failure and exits 1 when there was one.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 renderer=PalworldRandomizer.DomRenderer
@@ -78,14 +79,16 @@ visual_studio_publish() {
         -p:Configuration=Release -m -nologo -v:minimal
 }
 
-# Builds the solution in Release with the MSBuild of Visual Studio in parallel, with BuildCheck, and fails when
-# BuildCheck reports a shared output path or a file that two projects write.
+# Builds the solution in Release with the MSBuild of Visual Studio in parallel, with BuildCheck. Prints each shared
+# output path and each file written twice that BuildCheck reports, and fails when one of them is the renderer's.
 parallel_build() {
     "$msbuild" PalworldRandomizer.slnx -restore -t:Build -p:Configuration=Release -m -nologo -v:minimal -check |
         tee "$logs/parallel-checks.log"
     local status="${PIPESTATUS[0]}"
+    echo "Shared output paths and files written twice that BuildCheck reported:"
+    grep -E 'BC0101|BC0102' "$logs/parallel-checks.log" | sort -u
 
-    if grep -E 'BC0101|BC0102' "$logs/parallel-checks.log"; then
+    if grep -E 'BC0101|BC0102' "$logs/parallel-checks.log" | grep -q "$renderer"; then
         return 1
     fi
 

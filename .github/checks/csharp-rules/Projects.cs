@@ -38,7 +38,8 @@ using Microsoft.CodeAnalysis.Text;
 /// </param>
 /// <param name="markupFiles">The paths of the tracked markup files of the file list.</param>
 /// <param name="scriptProjects">
-/// Each project without C# with the path of the assets file its restore wrote and its number of Compile items.
+/// Each project without C# with the path of the assets file its restore wrote and its number of Compile items in its
+/// own folder.
 /// </param>
 internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles,
     IReadOnlyList<string> problems, IReadOnlyList<ProjectDescription> descriptions,
@@ -152,7 +153,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
 
     /// <summary>
     /// Each project without C# that csharp_projects.sh described in <see cref="ScriptProjectsFolder"/>: its assembly
-    /// name, the path of the assets file its restore wrote and its number of Compile items.
+    /// name, the path of the assets file its restore wrote and its number of Compile items in its own folder.
     /// </summary>
     public IReadOnlyList<ScriptProject> ScriptProjects { get; } = scriptProjects;
 
@@ -191,14 +192,17 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     }
 
     /// <summary>
-    /// The assembly name, the path of the assets file its restore wrote and the number of Compile items of each
-    /// project that a JSON file in the folder describes, none when there is no such folder.
+    /// The assembly name, the path of the assets file its restore wrote and the number of Compile items in its own
+    /// folder of each project that a JSON file in the folder describes, none when there is no such folder. A file that
+    /// the SDK generates lies in the intermediate folder and is not counted.
     /// </summary>
     private static List<ScriptProject> ReadScriptProjects(string folder) => Directory.Exists(folder)
         ? Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal)
             .Select(path => JsonDocument.Parse(File.ReadAllText(path)).RootElement)
             .Select(project => (Path.GetFileNameWithoutExtension(Property(project, TargetPathProperty)),
-                Property(project, AssetsFileProperty), Items(project, CompileItem).Count()))
+                Property(project, AssetsFileProperty), Items(project, CompileItem).Count(path => path.StartsWith(
+                    Property(project, "MSBuildProjectDirectory") + Path.DirectorySeparatorChar,
+                    StringComparison.Ordinal))))
             .ToList()
         : [];
 

@@ -8,6 +8,7 @@
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
+        <ScriptOutDir>$(ScriptCheckFolder)scripts</ScriptOutDir>
         <ScriptListFile>$(ScriptCheckFolder)scripts.txt</ScriptListFile>
         <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
@@ -20,7 +21,8 @@
         <ScriptSetting Include="package.json;package-lock.json;tsconfig.json;..\.editorconfig" />
     </ItemGroup>
 
-    <Target Name="InstallNodePackages" Inputs="package.json;package-lock.json" Outputs="$(NodePackagesStamp)">
+    <Target Name="InstallNodePackages" Condition=" '$(DesignTimeBuild)' != 'true' "
+        Inputs="package.json;package-lock.json" Outputs="$(NodePackagesStamp)">
         <Exec Command="node --version" ContinueOnError="true">
             <Output TaskParameter="ExitCode" PropertyName="NodeExitCode" />
         </Exec>
@@ -35,15 +37,15 @@
             WriteOnlyWhenDifferent="true" />
     </Target>
 
-    <Target Name="CheckScripts" BeforeTargets="CoreCompile" DependsOnTargets="InstallNodePackages;ListScripts"
+    <Target Name="CheckScripts" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="CoreCompile"
+        DependsOnTargets="InstallNodePackages;ListScripts"
         Inputs="@(TypeScriptSource);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);$(MSBuildProjectFullPath)"
         Outputs="$(ScriptCheckStamp);@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')">
         <Message Importance="high"
             Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
         <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath)" />
         <Exec Command="$(TypeScriptCompiler) --version" />
-        <Exec
-            Command="$(TypeScriptCompiler) -p tsconfig.json --pretty false --outDir &quot;$(ScriptIntermediatePath).&quot;" />
+        <Exec Command="$(TypeScriptCompiler) -p tsconfig.json --pretty false --outDir &quot;$(ScriptOutDir)&quot;" />
         <Exec Command="$(ScriptLinter) --version" />
         <Exec Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
         <Copy SourceFiles="@(RendererScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
