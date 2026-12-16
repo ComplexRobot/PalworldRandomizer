@@ -83,6 +83,9 @@ jobs:
         run: bash .github/checks/platform-tests/linux_session.sh mutter .publish/Linux/PalworldRandomizer.Desktop
         env:
           PYTHONPATH: ${{ runner.temp }}/pygobject
+      - name: Windows driver tests
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p 'live_windows_*.py'
       - name: Download the browser publication
         id: browser-download
         if: ${{ !cancelled() }}
