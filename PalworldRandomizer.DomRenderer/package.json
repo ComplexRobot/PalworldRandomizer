@@ -8,7 +8,7 @@
         "editorconfig": "4.0.3",
         "eslint": "10.17.0",
         "eslint-formatter-visualstudio": "9.0.1",
-        "jiti": "2.6.1",
+        "jiti": "2.7.0",
         "typescript": "6.0.3",
         "typescript-7": "npm:typescript@7.0.2",
         "typescript-eslint": "8.76.0"
