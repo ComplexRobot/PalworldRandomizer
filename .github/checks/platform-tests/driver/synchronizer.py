@@ -20,10 +20,31 @@ class Synchronizer:
         if not self._app.is_running():
             raise StepFailure(step, "the app still running", "the app exited")
 
+        self.check_errors(step)
+
+    # Fails the step when the app reported an uncaught error since its start.
+    def check_errors(self, step: str) -> None:
         errors = self._app.new_errors()
 
         if errors:
             raise StepFailure(step, "no uncaught error", f"{len(errors)} uncaught errors: " + " | ".join(errors))
+
+    # Waits until the app exited, for at most limit_seconds of real time. Fails the step at the first uncaught error,
+    # also one reported as it exits, and when the app still runs once the limit passed.
+    def wait_for_exit(self, step: str, limit_seconds: float) -> None:
+        deadline = self._clock.now() + limit_seconds
+
+        while True:
+            self.check_errors(step)
+
+            if not self._app.is_running():
+                self.check_errors(step)
+                return
+
+            if self._clock.now() >= deadline:
+                raise StepFailure(step, f"the app exited within {limit_seconds} seconds", "the app still running")
+
+            self._clock.sleep(POLL_SECONDS)
 
     # Reads until accept takes the value read and returns that value. Fails the step once limit_seconds of real time
     # passed without it, naming the value last read. A read that fails its own step counts as a read of a state that

@@ -91,6 +91,47 @@ class SessionTests(unittest.TestCase):
 
         self.assertIn("expected the app still running; last observed the app exited", str(raised.exception))
 
+    # A case that ends the app on purpose and expects its clean exit passes, prints nothing and still stops the app.
+    def test_an_expected_clean_exit_passes_and_the_app_is_still_stopped(self) -> None:
+        with self.session() as session:
+            self.fake.app.running = False
+            session.expect_clean_exit("click Close", 5)
+
+        self.assertEqual(["start", "stop"], self.fake.events)
+        self.assertEqual("", self.output.getvalue())
+
+    # A fault: the app still runs once the limit of an expected exit passed. The step fails and prints the evidence.
+    def test_an_app_that_does_not_exit_fails_the_expected_exit(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            with self.session() as session:
+                session.expect_clean_exit("click Close", 5)
+
+        self.assertIn("click Close: expected the app exited within 5 seconds; last observed the app still running",
+            str(raised.exception))
+        self.assertIn("::error title=plus adds a tab::", self.output.getvalue())
+        self.assertEqual("stop", self.fake.events[-1])
+
+    # A fault: the app reports an uncaught error as it exits. The expected exit is not clean and fails.
+    def test_an_uncaught_error_on_the_way_out_fails_the_expected_exit(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            with self.session() as session:
+                self.fake.app.running = False
+                self.fake.app.errors.append("ObjectDisposedException")
+                session.expect_clean_exit("click Close", 5)
+
+        self.assertIn("click Close: expected no uncaught error; last observed 1 uncaught errors: "
+            "ObjectDisposedException", str(raised.exception))
+
+    # A fault: an uncaught error turns up after the clean exit, before the case ends. The case fails at its end.
+    def test_an_uncaught_error_after_an_expected_exit_fails_the_case_at_its_end(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            with self.session() as session:
+                self.fake.app.running = False
+                session.expect_clean_exit("click Close", 5)
+                self.fake.app.errors.append("late")
+
+        self.assertIn("the end of the case: expected no uncaught error", str(raised.exception))
+
     # A fault: one of the case's cleanups fails. The others still run, the latest added first, and the app stops.
     def test_every_cleanup_runs_in_reverse_order_when_one_fails(self) -> None:
         def fail() -> None:
