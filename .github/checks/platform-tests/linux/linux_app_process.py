@@ -54,7 +54,7 @@ class LinuxAppProcess(AppProcess):
 
     # The entries the app added to its error log since its start.
     def new_errors(self) -> tuple[str, ...]:
-        if self._error_log.exists():
+        if not self._error_log.exists():
             return ()
 
         with self._error_log.open("rb") as log:
@@ -81,6 +81,7 @@ class LinuxAppProcess(AppProcess):
             except subprocess.TimeoutExpired:
                 self._process.kill()
 
+        self._process.wait()
 
     # Waits in real seconds until ready takes the process's id. Fails when the process exits first or the limit passed.
     def _wait_until_ready(self, process: subprocess.Popen[bytes]) -> None:
