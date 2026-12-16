@@ -50,6 +50,9 @@ jobs:
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
+      - name: Driver contract tests
+        if: ${{ !cancelled() }}
+        run: python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p 'contract_*.py'
       - name: Download the browser publication
         id: browser-download
         if: ${{ !cancelled() }}

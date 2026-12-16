@@ -1,0 +1,159 @@
+# Contract tests of Session: the start, the cleanup and the evidence of one case on one target.
+import io
+import unittest
+
+from driver.driver_error import DriverError
+from driver.permission_refused import PermissionRefused
+from driver.point import Point
+from driver.session import Session
+from driver.step_failure import StepFailure
+from fakes.controls import content, tab
+from fakes.fake_target import FakeTarget
+
+CASE_NAME = "plus adds a tab"
+
+
+# Session on fakes.
+class SessionTests(unittest.TestCase):
+    # Builds a fresh fake target and output.
+    def setUp(self) -> None:
+        self.fake = FakeTarget()
+        self.output = io.StringIO()
+
+    # A session for the case on the fake target.
+    def session(self, case_name: str = CASE_NAME) -> Session:
+        return Session(case_name, self.fake.target, self.fake.clock, self.output)
+
+    # A case that passes starts the app, stops it and prints nothing.
+    def test_a_passing_case_starts_and_stops_the_app_and_prints_nothing(self) -> None:
+        with self.session():
+            self.fake.events.append("case")
+
+        self.assertEqual(["start", "case", "stop"], self.fake.events)
+        self.assertEqual("", self.output.getvalue())
+
+    # A case reads the app's controls and waits for them through its session.
+    def test_a_case_waits_for_the_controls_through_its_session(self) -> None:
+        self.fake.control_reader.root = content(tab("New Tab", False), tab("Second", True))
+
+        with self.session() as session:
+            selected = session.waits.wait_until("add a tab", "the second tab selected",
+                lambda: [control.name for control in session.read_controls().walk() if control.selected],
+                lambda names: names == ["Second"], 5)
+
+        self.assertEqual(["Second"], selected)
+
+    # A fault: the case fails in the middle of a drag. The evidence is read and printed while the app still runs, then
+    # the button comes up, the app stops and the failure reaches the caller.
+    def test_a_failing_case_prints_its_evidence_then_cleans_up_and_raises(self) -> None:
+        failure = StepFailure("drag the tab", "the tab at 100", "the tab at 140")
+
+        with self.assertRaises(StepFailure) as raised:
+            with self.session() as session:
+                session.actions.press(Point(5, 5))
+                raise failure
+
+        self.assertIs(failure, raised.exception)
+        self.assertEqual(["start", "move 5,5", "press left", "read controls", "read window", "release left", "stop"],
+            self.fake.events)
+        self.assertEqual([
+            "::error title=plus adds a tab::StepFailure: drag the tab: expected the tab at 100; last observed the tab "
+            "at 140",
+            "Controls of the app window:",
+            "document 'Palworld Randomizer' value '' at 40,40 size 900x600",
+            "    tab 'New Tab' value '' selected at 40,40 size 200x30",
+            "    button 'New tab' value '' at 240,40 size 30x30",
+            "State of the app window:",
+            "WindowState(title='Palworld Randomizer', bounds=Rectangle(left=40, top=40, width=900, height=600), "
+            "visible=True, foreground=True, show_state=<ShowState.NORMAL: 'normal'>)",
+            "Uncaught errors of the app:",
+            "None.",
+            "Output of app:",
+            "started",
+        ], self.output.getvalue().splitlines())
+
+    # A fault: the app reports an uncaught error after the case's last step. The case fails at its end.
+    def test_an_uncaught_error_by_the_end_fails_a_case_that_raised_nothing(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            with self.session():
+                self.fake.app.errors.append("late error")
+
+        self.assertEqual("the end of the case: expected no uncaught error; last observed 1 uncaught errors: late "
+            "error", str(raised.exception))
+        self.assertIn("Uncaught errors of the app:\nlate error\n", self.output.getvalue())
+        self.assertEqual("stop", self.fake.events[-1])
+
+    # A fault: the app exits during a case that raised nothing. The case fails at its end.
+    def test_an_app_that_exited_by_the_end_fails_the_case(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            with self.session():
+                self.fake.app.running = False
+
+        self.assertIn("expected the app still running; last observed the app exited", str(raised.exception))
+
+    # A fault: one of the case's cleanups fails. The others still run, the latest added first, and the app stops.
+    def test_every_cleanup_runs_in_reverse_order_when_one_fails(self) -> None:
+        def fail() -> None:
+            raise DriverError("the second window did not close")
+
+        with self.assertRaises(DriverError):
+            with self.session() as session:
+                session.defer(lambda: self.fake.events.append("first"))
+                session.defer(fail)
+                session.defer(lambda: self.fake.events.append("third"))
+
+        self.assertEqual(["start", "third", "first", "stop"], self.fake.events)
+
+    # A fault: the app fails to start. The processes it started are stopped, and the case never runs.
+    def test_a_failed_start_stops_the_app_and_runs_no_case(self) -> None:
+        self.fake.app.start_error = DriverError("the app exited during its start")
+
+        with self.assertRaises(DriverError):
+            with self.session():
+                self.fake.events.append("case")
+
+        self.assertEqual(["start", "stop"], self.fake.events)
+
+    # A fault: the window holds no control. The read fails, so that an empty tree never passes a check.
+    def test_a_window_with_no_control_fails_the_read(self) -> None:
+        self.fake.control_reader.root = content()
+
+        with self.session() as session:
+            with self.assertRaises(StepFailure) as raised:
+                session.read_controls()
+
+        self.assertEqual("read the controls: expected at least one control in the app window; last observed no "
+            "control", str(raised.exception))
+
+    # A fault: the controls cannot be read when the case fails. The evidence names why, prints the rest, and the
+    # case's own failure reaches the caller.
+    def test_evidence_that_cannot_be_read_names_the_error_and_the_failure_still_raises(self) -> None:
+        self.fake.control_reader.error = PermissionRefused("Accessibility")
+
+        with self.assertRaises(StepFailure):
+            with self.session():
+                raise StepFailure("add a tab", "2 tabs", "1")
+
+        printed = self.output.getvalue()
+        self.assertIn("Controls of the app window could not be read: the system refused the permission "
+            "Accessibility\n", printed)
+        self.assertIn("State of the app window:\nWindowState(", printed)
+        self.assertIn("Output of app:\nstarted\n", printed)
+
+    # A fault: the system refuses a permission during a case. The error annotation names the refused permission.
+    def test_a_permission_refusal_is_named_in_the_error_annotation(self) -> None:
+        with self.assertRaises(PermissionRefused):
+            with self.session():
+                raise PermissionRefused("Screen Recording")
+
+        self.assertEqual("::error title=plus adds a tab::PermissionRefused: the system refused the permission Screen "
+            "Recording", self.output.getvalue().splitlines()[0])
+
+    # The error annotation escapes the characters GitHub reads as the syntax of the annotation.
+    def test_the_error_annotation_escapes_what_github_reads_as_its_syntax(self) -> None:
+        with self.assertRaises(StepFailure):
+            with self.session("tabs: 1, 2"):
+                raise StepFailure("zoom", "100%", "a\nb")
+
+        self.assertEqual("::error title=tabs%3A 1%2C 2::StepFailure: zoom: expected 100%25; last observed a%0Ab",
+            self.output.getvalue().splitlines()[0])
