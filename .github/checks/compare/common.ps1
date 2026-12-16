@@ -202,13 +202,13 @@ function FocusText {
     } catch { return "<unreadable: $_>" }
 }
 
-function PopUpCount { return [math]::Max(0, @(TopWindows).Count - 1) }
-
 function State {
     $snap = Snap
     $title = TitleRowOf $snap
     $strip = (StripTexts $snap | ForEach-Object { "'$($_.Name)'@$([int]$_.X),$([int]$_.Y)" }) -join ", "
-    return "pop-ups $(PopUpCount); focus $(FocusText); title row '$($title.Name)'; strip [$strip]; " +
+    $popUps = @($snap | Where-Object { $_.Type -eq "Window" -and $_.W -lt 1200 }).Count
+    $rows = @($snap | Where-Object { $_.Name -eq "Deutsch" }).Count -gt 0
+    return "pop-up windows $popUps; language rows shown $rows; focus $(FocusText); title row '$($title.Name)'; strip [$strip]; " +
         "large buttons $(@(LargeButtons $snap).Count); history buttons $(@(HistoryButtons $snap).Count); " +
         "maximized $([Native]::IsZoomed($window)); foreground app $([Native]::GetForegroundWindow() -eq $window)"
 }

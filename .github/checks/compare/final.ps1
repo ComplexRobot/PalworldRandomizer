@@ -10,7 +10,7 @@ param([string]$Exe, [string]$Out, [string]$Prefix, [string]$Session)
 function HoverCheck([string]$label, [switch]$MenuMode) {
     Rest
     $large = @(LargeButtons (Snap))[0]
-    $box = @([int]$large.X + 2, [int]$large.Y + 2, [int]$large.W - 4, [int]$large.H - 4)
+    $box = @(([int]$large.X + 2), ([int]$large.Y + 2), ([int]$large.W - 4), ([int]$large.H - 4))
     $calm = Capture @box
     if ($MenuMode) { PressKey 0x12; Start-Sleep -Milliseconds 400; Say "Alt pressed: menu mode" }
     SlideTo ([int]$large.X + 40) $large.CY 20
