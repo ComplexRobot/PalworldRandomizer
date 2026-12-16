@@ -41,9 +41,11 @@ jobs:
             run: DOTNET_ROOT="$HOME/.dotnet" bash .github/checks/desktop_start.sh macOS
     steps:
       - uses: actions/checkout@v7
-      - name: Install xwininfo
+      - name: Install the Linux desktop tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --yes x11-utils
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: x11-utils xfwm4 mutter xwayland python3-xlib python3-gi gir1.2-atspi-2.0 at-spi2-core
       - name: Publish
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: ${{ matrix.name }}
@@ -51,6 +53,12 @@ jobs:
       - name: Driver contract tests
         if: ${{ !cancelled() }}
         run: python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p 'contract_*.py'
+      - name: Linux driver under X11 with xfwm4
+        if: ${{ runner.os == 'Linux' && !cancelled() }}
+        run: bash .github/checks/platform-tests/linux_session.sh xfwm4 .publish/Linux/PalworldRandomizer.Desktop
+      - name: Linux driver under mutter with Xwayland
+        if: ${{ runner.os == 'Linux' && !cancelled() }}
+        run: bash .github/checks/platform-tests/linux_session.sh mutter .publish/Linux/PalworldRandomizer.Desktop
   wpf-start:
     runs-on: windows-latest
     name: WPF start on Windows

@@ -1,0 +1,287 @@
+# Live tests of the Linux driver against the published desktop app that PALWORLD_EXECUTABLE names, in the session that
+# linux_session.sh starts: Xvfb with xfwm4, or mutter with its Xwayland. Each test sends real input through XTEST and
+# reads what the X server and the accessibility bus report back, never pictures.
+import os
+import subprocess
+import sys
+import unittest
+from collections.abc import Callable
+from pathlib import Path
+
+from Xlib import XK, X
+from Xlib.display import Display
+
+from driver.clock import Clock
+from driver.control import Control
+from driver.driver_error import DriverError
+from driver.key import Key
+from driver.mouse_button import MouseButton
+from driver.point import Point
+from driver.role import Role
+from driver.session import Session
+from driver.show_state import ShowState
+from driver.step_failure import StepFailure
+from driver.window_state import WindowState
+from linux.linux_app_process import LinuxAppProcess
+from linux.linux_target import error_log_path, linux_target
+from linux.x_server import XServer
+
+EXECUTABLE = Path(os.environ["PALWORLD_EXECUTABLE"])
+TITLE = "Palworld Randomizer"
+LIMIT_SECONDS = 10
+WORD = "palworldpalworld"
+WORD_OFFSET = 40
+EDGE_OFFSET = 4
+HELD_BUTTONS = X.Button1Mask | X.Button2Mask
+CLIENT_LIST = "_NET_CLIENT_LIST"
+WINDOW_TITLE = "_NET_WM_NAME"
+
+
+# A live test with one connection to the X server for the driver and one for reading the pointer and the keyboard,
+# and a new Linux target for each test.
+class LiveTest(unittest.TestCase):
+    server: XServer
+    state: Display
+
+    # Connects to the X server twice.
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.server = XServer()
+        cls.addClassCleanup(cls.server.close)
+        cls.state = Display()
+        cls.addClassCleanup(cls.state.close)
+
+    # Builds the target of the test.
+    def setUp(self) -> None:
+        self.clock = Clock()
+        self.target = linux_target(self.server, EXECUTABLE, self.clock)
+
+    # A session of the test on its target that prints its evidence to the standard output.
+    def session(self) -> Session:
+        return Session(self.id(), self.target, self.clock, sys.stdout)
+
+    # Waits until the app window holds exactly one control with the role, and the name when one is given, that accept
+    # takes, and returns it.
+    def only_control(self, session: Session, step: str, role: Role, name: str | None = None,
+        accept: Callable[[Control], bool] = lambda control: True) -> Control:
+        found = session.waits.wait_until(step, f"exactly one {role.value} {name or ''}",
+            lambda: [control for control in session.read_controls().walk()
+                if control.role is role and name in (None, control.name)],
+            lambda controls: len(controls) == 1 and accept(controls[0]), LIMIT_SECONDS)
+        return found[0]
+
+    # Clicks the search box, waits until it has the focus, types the text and waits until the box holds it.
+    def type_into_search_box(self, session: Session, text: str) -> Control:
+        session.actions.click(self.only_control(session, "find the search box", Role.TEXT_BOX).bounds.center)
+        self.only_control(session, "click the search box", Role.TEXT_BOX, accept=lambda box: box.focused)
+        session.actions.type_text(text)
+        return self.wait_for_text(session, f"type {text!r}", text)
+
+    # Waits until the search box holds the text.
+    def wait_for_text(self, session: Session, step: str, text: str) -> Control:
+        return self.only_control(session, step, Role.TEXT_BOX, accept=lambda box: box.value == text)
+
+    # Waits until the app window's state is one that accept takes.
+    def wait_for_window(self, session: Session, step: str, expected: str,
+        accept: Callable[[WindowState], bool]) -> WindowState:
+        return session.waits.wait_until(step, expected, session.read_window, accept, LIMIT_SECONDS)
+
+    # The place of the pointer and the buttons held, as the X server reports them.
+    def pointer(self) -> tuple[Point, int]:
+        reply = self.state.screen().root.query_pointer()
+        return Point(reply.root_x, reply.root_y), reply.mask & HELD_BUTTONS
+
+    # Whether the X server reports the key with the keysym name held down.
+    def key_is_down(self, keysym_name: str) -> bool:
+        keycode = self.state.keysym_to_keycode(XK.string_to_keysym(keysym_name))
+        return bool(self.state.query_keymap()[keycode // 8] & (1 << keycode % 8))
+
+
+# Real clicks and keys through XTEST, read back from the app's search box and from the X server.
+class InputTests(LiveTest):
+    # A click on the search box gives it the focus, and typed text reaches it.
+    def test_a_click_focuses_the_search_box_and_typed_text_reaches_it(self) -> None:
+        with self.session() as session:
+            self.type_into_search_box(session, "pal")
+
+    # Left moves the caret back one character, and a character key with Shift held types its capital.
+    def test_a_key_moves_the_caret_and_a_character_key_with_shift_types_a_capital(self) -> None:
+        with self.session() as session:
+            self.type_into_search_box(session, "pal")
+            session.actions.press_keys(Key.LEFT)
+            session.actions.type_text("x")
+            self.wait_for_text(session, "press Left and type x", "paxl")
+            session.actions.press_keys(Key.SHIFT, "t")
+            self.wait_for_text(session, "press Shift+t", "paxTl")
+
+    # A character key with Control held reaches the text box as a shortcut: Control+A selects all of the text.
+    def test_a_character_key_with_control_held_selects_all_text(self) -> None:
+        with self.session() as session:
+            self.type_into_search_box(session, "pal")
+            session.actions.press_keys(Key.CONTROL, "a")
+            session.actions.type_text("z")
+            self.wait_for_text(session, "press Control+a and type z", "z")
+
+    # Two clicks in a row on a word are a double-click, which selects the word, so the next character replaces it.
+    def test_a_double_click_on_a_word_selects_it(self) -> None:
+        with self.session() as session:
+            box = self.type_into_search_box(session, WORD)
+            session.actions.click(Point(box.bounds.left + WORD_OFFSET, box.bounds.center.top), count=2)
+            session.actions.type_text("z")
+            self.wait_for_text(session, "double-click the word and type z", "z")
+
+    # A press held while the pointer moves drags a selection over the whole text, and the X server reports the button
+    # down during the drag, the pointer where it was moved and the button up after the release.
+    def test_a_held_button_drags_a_selection_over_the_text(self) -> None:
+        with self.session() as session:
+            box = self.type_into_search_box(session, WORD)
+            end = Point(box.bounds.left + box.bounds.width - EDGE_OFFSET, box.bounds.center.top)
+            start = Point(box.bounds.left + EDGE_OFFSET, box.bounds.center.top)
+            session.actions.press(end)
+            self.assertEqual((end, X.Button1Mask), self.pointer())
+            session.actions.move(start)
+            self.assertEqual((start, X.Button1Mask), self.pointer())
+            session.actions.release()
+            self.assertEqual((start, 0), self.pointer())
+            session.actions.type_text("z")
+            self.wait_for_text(session, "drag over the text and type z", "z")
+
+    # A pressed key and a pressed middle button stay down at the X server until they are released.
+    def test_a_pressed_key_and_middle_button_stay_down_until_released(self) -> None:
+        device = self.target.input_device
+
+        with self.session() as session:
+            session.actions.move(self.only_control(session, "find the search box", Role.TEXT_BOX).bounds.center)
+            device.press_key(Key.CONTROL)
+            session.defer(lambda: device.release_key(Key.CONTROL))
+            device.press_button(MouseButton.MIDDLE)
+            session.defer(lambda: device.release_button(MouseButton.MIDDLE))
+            self.assertTrue(self.key_is_down("Control_L"))
+            self.assertEqual(X.Button2Mask, self.pointer()[1])
+            device.release_button(MouseButton.MIDDLE)
+            device.release_key(Key.CONTROL)
+            self.assertFalse(self.key_is_down("Control_L"))
+            self.assertEqual(0, self.pointer()[1])
+
+
+# The app window's state as the window manager reports it, changed by real clicks on the window's drawn buttons and on
+# another window.
+class WindowTests(LiveTest):
+    # The app window opens shown, in the foreground, normal and with the app's title.
+    def test_the_window_opens_shown_in_the_foreground_with_the_app_title(self) -> None:
+        with self.session() as session:
+            window = session.read_window()
+
+        self.assertEqual((TITLE, True, True, ShowState.NORMAL),
+            (window.title, window.visible, window.foreground, window.show_state))
+        self.assertGreater(window.bounds.width * window.bounds.height, 0)
+
+    # A click on the drawn maximize button maximizes the window to a larger size, and a second click on it restores
+    # the size the window had.
+    def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:
+        with self.session() as session:
+            before = session.read_window()
+            session.actions.click(self.only_control(session, "find Maximize", Role.BUTTON, "Maximize").bounds.center)
+            self.wait_for_window(session, "click Maximize", "the window maximized and larger",
+                lambda window: window.show_state is ShowState.MAXIMIZED and window.bounds.width > before.bounds.width)
+            session.actions.click(self.only_control(session, "find Maximize again", Role.BUTTON,
+                "Maximize").bounds.center)
+            self.wait_for_window(session, "click Maximize again", "the window normal at its earlier size",
+                lambda window: window.show_state is ShowState.NORMAL and (window.bounds.width, window.bounds.height)
+                == (before.bounds.width, before.bounds.height))
+
+    # A click on the drawn minimize button hides the window and takes it out of the foreground, so that no key is sent.
+    def test_the_minimize_button_hides_the_window(self) -> None:
+        with self.session() as session:
+            session.actions.click(self.only_control(session, "find Minimize", Role.BUTTON, "Minimize").bounds.center)
+            self.wait_for_window(session, "click Minimize", "the window minimized, hidden and in the background",
+                lambda window: (window.show_state, window.visible, window.foreground)
+                == (ShowState.MINIMIZED, False, False))
+
+            with self.assertRaises(StepFailure):
+                session.actions.type_text("pal")
+
+    # A click on another window takes the foreground from the app window, and the app window gets it back once the
+    # other window closes.
+    def test_a_click_on_another_window_takes_the_foreground(self) -> None:
+        with self.session() as session:
+            other = subprocess.Popen(["xmessage", "Another window"])
+            session.defer(other.wait)
+            session.defer(other.kill)
+            other_window = session.waits.wait_until("open another window", "one shown managed window of another title",
+                lambda: [window for window in self.server.values(CLIENT_LIST)
+                    if self.server.text(WINDOW_TITLE, window) != TITLE and self.server.is_viewable(window)],
+                lambda windows: len(windows) == 1, LIMIT_SECONDS)[0]
+            bounds = self.server.bounds(other_window)
+            session.actions.click(Point(bounds.left + EDGE_OFFSET, bounds.top + EDGE_OFFSET))
+            self.wait_for_window(session, "click the other window", "the app window in the background",
+                lambda window: not window.foreground)
+
+            with self.assertRaises(StepFailure):
+                session.actions.press_keys(Key.CONTROL, "t")
+
+            other.kill()
+            self.wait_for_window(session, "close the other window", "the app window in the foreground again",
+                lambda window: window.foreground)
+
+
+# The app's process: its uncaught errors, its stop and a start that fails.
+class AppTests(LiveTest):
+    # An entry the app's error log gains after the start is an uncaught error, which fails the case at its end.
+    def test_an_entry_added_to_the_error_log_is_an_uncaught_error_that_fails_the_case(self) -> None:
+        entry = f"Planted by {self.id()}"
+
+        with self.assertRaises(StepFailure) as raised:
+            with self.session():
+                error_log_path().parent.mkdir(parents=True, exist_ok=True)
+
+                with error_log_path().open("a", encoding="utf-8") as log:
+                    log.write(f"{entry}\n\n\n")
+
+                self.assertEqual((entry,), self.target.app.new_errors())
+
+        self.assertIn(f"expected no uncaught error; last observed 1 uncaught errors: {entry}", str(raised.exception))
+
+    # A stopped app leaves no process behind, its window and its frame can no longer be read, and a second stop does
+    # nothing.
+    def test_a_stopped_app_leaves_no_process_and_its_window_cannot_be_read(self) -> None:
+        app = self.target.app
+        self.assertIsInstance(app, LinuxAppProcess)
+        self.addCleanup(app.stop)
+        app.start()
+        process_id = app.process_id
+        self.assertTrue(app.is_running())
+        app.stop()
+        self.assertFalse(app.is_running())
+
+        with self.assertRaises(ProcessLookupError):
+            os.kill(process_id, 0)
+
+        with self.assertRaises(DriverError):
+            self.target.window_reader.read_window()
+
+        with self.assertRaises(DriverError):
+            self.target.control_reader.read_controls()
+
+        app.stop()
+
+    # The start of an executable that does not exist fails with a DriverError and leaves nothing running.
+    def test_the_start_of_a_missing_executable_fails(self) -> None:
+        target = linux_target(self.server, EXECUTABLE.with_name("missing"), self.clock)
+
+        with self.assertRaises(DriverError):
+            target.app.start()
+
+        self.assertFalse(target.app.is_running())
+        target.app.stop()
+
+    # A case that fails with the button held releases the button at the X server and stops the app.
+    def test_a_failed_case_releases_the_held_button_and_stops_the_app(self) -> None:
+        with self.assertRaises(StepFailure):
+            with self.session() as session:
+                session.actions.press(self.only_control(session, "find the search box", Role.TEXT_BOX).bounds.center)
+                self.assertEqual(X.Button1Mask, self.pointer()[1])
+                raise StepFailure("hold the button", "a planted failure", "the button held")
+
+        self.assertEqual(0, self.pointer()[1])
+        self.assertFalse(self.target.app.is_running())
