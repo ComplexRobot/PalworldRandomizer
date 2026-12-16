@@ -21,6 +21,8 @@ jobs:
       - name: Build
         run: bash .github/checks/build.sh
   desktop-start:
+    needs: browser-start
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
     strategy:
@@ -48,6 +50,16 @@ jobs:
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
+      - name: Download the browser publication
+        id: browser-download
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@v8
+        with:
+          name: browser-publication
+          path: .publish/Browser
+      - name: Check the browser publication
+        if: ${{ !cancelled() && steps.browser-download.outcome == 'success' }}
+        run: bash .github/checks/browser_publication.sh verify
   wpf-start:
     runs-on: windows-latest
     name: WPF start on Windows
@@ -66,8 +78,20 @@ jobs:
         run: dotnet workload install wasm-tools
       - name: Publish
         run: dotnet publish PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -c Release
+      - name: List the browser publication
+        run: bash .github/checks/browser_publication.sh record
       - name: Browser start in Chromium
         run: bash .github/checks/browser_start.sh
+      - name: Upload the browser publication
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-publication
+          path: |
+            .publish/Browser/wwwroot
+            .publish/Browser/published-files.txt
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
   services-tests:
     runs-on: ubuntu-latest
     name: Services tests
