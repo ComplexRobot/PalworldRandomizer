@@ -21,7 +21,12 @@ public enum ShellKeyModifiers {
     Shift = 2,
 
     /// <summary>
-    /// The Alt key.
+    /// The Alt key, which is the Option key of a Mac.
     /// </summary>
     Alt = 4,
+
+    /// <summary>
+    /// The Command key of a Mac, which is the Windows key or the Super key on other systems.
+    /// </summary>
+    Command = 8,
 }

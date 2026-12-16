@@ -7,10 +7,10 @@ namespace PalworldRandomizer.Avalonia;
 
 /// <summary>
 /// Hands each key and mouse button pressed in the top level that holds a control to an <see cref="IShellInput"/>,
-/// turned into its names. It listens in the tunnel phase, so that a key reaches the shell input wherever the focus is,
-/// also when nothing has it, and before the focused control sees it. It marks a press as handled only when the shell
-/// input ran a command for it, and swallows the text input that a platform raises after such a key, so that no focused
-/// text box takes its character. It leaves <see cref="TopLevel.BackRequested"/> alone.
+/// turned into its names, and each text input that follows a key. It listens in the tunnel phase, so that a key reaches
+/// the shell input wherever the focus is, also when nothing has it, and before the focused control sees it. It marks a
+/// press as handled only when the shell input ran a command for it, and a text input as handled when the shell input
+/// drops it, so that no focused text box takes its character. It leaves <see cref="TopLevel.BackRequested"/> alone.
 /// </summary>
 public sealed class ShellInputHandler {
     /// <summary>
@@ -35,7 +35,9 @@ public sealed class ShellInputHandler {
         [Key.D7] = ShellKey.Digit7,
         [Key.D8] = ShellKey.Digit8,
         [Key.D9] = ShellKey.Digit9,
-        [Key.Escape] = ShellKey.Escape
+        [Key.Escape] = ShellKey.Escape,
+        [Key.OemOpenBrackets] = ShellKey.OpenBracket,
+        [Key.OemCloseBrackets] = ShellKey.CloseBracket
     };
 
     /// <summary>
@@ -45,7 +47,8 @@ public sealed class ShellInputHandler {
         new Dictionary<KeyModifiers, ShellKeyModifiers> {
             [KeyModifiers.Control] = ShellKeyModifiers.Control,
             [KeyModifiers.Shift] = ShellKeyModifiers.Shift,
-            [KeyModifiers.Alt] = ShellKeyModifiers.Alt
+            [KeyModifiers.Alt] = ShellKeyModifiers.Alt,
+            [KeyModifiers.Meta] = ShellKeyModifiers.Command
         };
 
     /// <summary>
@@ -57,11 +60,6 @@ public sealed class ShellInputHandler {
     /// The top level the handler listens on, while the control is in one.
     /// </summary>
     private TopLevel? topLevel;
-
-    /// <summary>
-    /// Whether the shell input ran a command for the last key pressed, whose text input is still to be swallowed.
-    /// </summary>
-    private bool shortcutTextPending;
 
     /// <summary>
     /// Listens on the top level of <paramref name="control"/> for as long as the control is in one, and hands the
@@ -88,22 +86,17 @@ public sealed class ShellInputHandler {
     }
 
     /// <summary>
-    /// Hands <paramref name="press"/> to the shell input when it has a name for the key, and marks the press as
-    /// handled when a command ran for it.
+    /// Hands <paramref name="press"/> to the shell input, with the shell input's name of the key or
+    /// <see cref="ShellKey.Other"/> for a key it has no name for, and marks the press as handled when a command ran for
+    /// it.
     /// </summary>
-    private void OnKeyDown(object? sender, KeyEventArgs press) {
-        shortcutTextPending = KeyNames.TryGetValue(press.Key, out ShellKey key)
-            && input.HandleKey(key, ModifierNamesOf(press.KeyModifiers));
-        press.Handled |= shortcutTextPending;
-    }
+    private void OnKeyDown(object? sender, KeyEventArgs press) => press.Handled |=
+        input.HandleKey(KeyNames.GetValueOrDefault(press.Key, ShellKey.Other), ModifierNamesOf(press.KeyModifiers));
 
     /// <summary>
-    /// Marks <paramref name="text"/> as handled when it follows a key that the shell input ran a command for.
+    /// Hands <paramref name="text"/> to the shell input, and marks it as handled when the shell input drops it.
     /// </summary>
-    private void OnTextInput(object? sender, TextInputEventArgs text) {
-        text.Handled |= shortcutTextPending;
-        shortcutTextPending = false;
-    }
+    private void OnTextInput(object? sender, TextInputEventArgs text) => text.Handled |= input.HandleTextInput();
 
     /// <summary>
     /// Hands the mouse button that <paramref name="press"/> pressed to the shell input when it has a name for the

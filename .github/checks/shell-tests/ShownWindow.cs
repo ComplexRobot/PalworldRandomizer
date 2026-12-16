@@ -39,7 +39,8 @@ public sealed class ShownWindow {
 
     /// <summary>
     /// Builds the tree of <paramref name="test"/> with a toast list of its own and draws its window as the app does,
-    /// with the keys and mouse buttons pressed in the drawn content handed to the shell input and the content shown by
+    /// with the keys and mouse buttons pressed in the drawn content handed to the shell input with the keys of Windows
+    /// and Linux, and the content shown by
     /// <paramref name="showWindow"/>. Shows the result in the window that <paramref name="windowOf"/> returns for it.
     /// </summary>
     private ShownWindow(TestShell test, Func<Control, Control> showWindow, Func<Control, Window> windowOf) {
@@ -48,7 +49,8 @@ public sealed class ShownWindow {
         Tree = new(test.Shell, Toasts, test.Texts, Symbols, Header.Strip,
             new PageTree(test.Texts, Symbols).ElementOf);
         drawing = new(new FrameworkDrawing(content => {
-            _ = new ShellInputHandler(content, new ShellInput(test.Shell, [.. Header.PopUpLists, .. Tree.PopUpLists]));
+            _ = new ShellInputHandler(content, new ShellInput(test.Shell, [.. Header.PopUpLists, .. Tree.PopUpLists],
+                ShortcutSystem.WindowsAndLinux));
             return showWindow(content);
         }));
         drawnWindow = new TreeRenderer<Control>(drawing).Draw(Tree.Window);

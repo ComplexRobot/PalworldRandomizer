@@ -15,7 +15,8 @@ namespace PalworldRandomizer.Presentation.Startup;
 /// <summary>
 /// Starts the app below the UI: reads the settings, builds the core's texts, notifier and error reporter, the toast
 /// list and the shell on the system clock with this assembly's informational version and the kind of build the app
-/// runs as, and the window's tree with the header's tab strip at the top and each page's element from the page tree.
+/// runs as, the window's tree with the header's tab strip at the top and each page's element from the page tree, and
+/// the shell input with the keys of the system the app runs on.
 /// </summary>
 public sealed class AppStart : IAppStart {
     /// <inheritdoc/>
@@ -42,7 +43,8 @@ public sealed class AppStart : IAppStart {
         return new() {
             ErrorReport = new ErrorReport(errors),
             Toasts = toasts,
-            ShellInput = new Input.ShellInput(shell, [.. header.PopUpLists, .. tree.PopUpLists]),
+            ShellInput = new Input.ShellInput(shell, [.. header.PopUpLists, .. tree.PopUpLists],
+                Input.ShortcutSystems.Running()),
             Window = tree.Window,
         };
     }
