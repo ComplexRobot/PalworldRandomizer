@@ -16,7 +16,7 @@ class AppWindows:
     # a listed window that no longer exists.
     def of_process(self, process_id: int) -> tuple[int, ...]:
         return tuple(window for window in self._server.values(CLIENT_LIST)
-            if self._server.values_unless_gone(PROCESS_ID, window) == (process_id,))
+            if self._server.values_unless_gone(PROCESS_ID, window) is not None)
 
     # The id of the one managed window of the process. Fails when it has none or more than one.
     def only_window(self, process_id: int) -> int:
