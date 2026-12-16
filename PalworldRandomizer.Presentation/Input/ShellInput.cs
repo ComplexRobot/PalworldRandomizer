@@ -5,20 +5,32 @@ using PalworldRandomizer.Presentation.ViewModels;
 namespace PalworldRandomizer.Presentation.Input;
 
 /// <summary>
-/// The table of the shell's keys and mouse buttons. Each key with its modifiers and each button in the table runs a
-/// command of <paramref name="shell"/> or of the history of its selected tab's page, when that command can run. A key
-/// or button that is not in the table, or whose command cannot run, runs nothing. While a list of
-/// <paramref name="popUpLists"/> is open, the list's keys act on it first: Escape closes it, and Down, Tab, Up and
-/// Shift+Tab move its keyboard focus from row to row. A list key counts as taken only while a list is open.
+/// The table of the shell's keys and mouse buttons on <paramref name="system"/>. Each key with its modifiers and each
+/// button in the table runs a command of <paramref name="shell"/> or of the history of its selected tab's page, when
+/// that command can run. A key or button that is not in the table, or whose command cannot run, runs nothing. New tab,
+/// close tab, restore and the digits take Command on macOS and Control elsewhere, and the other of the two keys does
+/// nothing for them. Control+Tab and Control+Shift+Tab select the next and the previous tab everywhere, and on macOS
+/// Shift+Command+] and Shift+Command+[ do too. Back and forward are Command+[ and Command+] on macOS, where Option+Left
+/// and Option+Right stay with the focused control, and Alt+Left and Alt+Right elsewhere. The Back and Forward keys and
+/// the side buttons of the mouse go back and forward everywhere. While a list of <paramref name="popUpLists"/> is open,
+/// the list's keys act on it first: Escape closes it, and Down, Tab, Up and Shift+Tab move its keyboard focus from row
+/// to row. A list key counts as taken only while a list is open. The text that follows a key is dropped when the key
+/// was taken, and when Control or Command was held with it and Alt was not.
 /// </summary>
-public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListElement> popUpLists) : IShellInput {
+public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListElement> popUpLists,
+    ShortcutSystem system) : IShellInput {
     /// <summary>
-    /// The number of the first tab that a digit key with Ctrl selects.
+    /// The number of the first tab that a digit key selects.
     /// </summary>
     private const int FirstTabNumber = 1;
 
     /// <summary>
-    /// The digit keys that select a tab by number with Ctrl, in the order of their numbers.
+    /// The modifier keys of which one, held without Alt, drops the text that follows a key.
+    /// </summary>
+    private const ShellKeyModifiers TextDroppingModifiers = ShellKeyModifiers.Control | ShellKeyModifiers.Command;
+
+    /// <summary>
+    /// The digit keys that select a tab by number, in the order of their numbers.
     /// </summary>
     private static readonly IReadOnlyList<ShellKey> DigitKeys = [
         ShellKey.Digit1, ShellKey.Digit2, ShellKey.Digit3, ShellKey.Digit4, ShellKey.Digit5, ShellKey.Digit6,
@@ -26,23 +38,34 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     ];
 
     /// <summary>
-    /// The keys the table takes, each with its modifiers and the command it runs.
+    /// The keys that every system takes, each with its modifiers and the command it runs.
     /// </summary>
-    private static readonly IReadOnlyList<Shortcut> Shortcuts = [
-        new(ShellKey.LetterT, ShellKeyModifiers.Control, viewModel => viewModel.NewTabCommand),
-        new(ShellKey.LetterW, ShellKeyModifiers.Control, viewModel => viewModel.CloseSelectedTabCommand),
-        new(ShellKey.Tab, ShellKeyModifiers.Control, viewModel => viewModel.SelectNextTabCommand),
+    private static readonly IReadOnlyList<Shortcut> SharedShortcuts = [
+        new(ShellKey.Tab, ShellKeyModifiers.Control, static viewModel => viewModel.SelectNextTabCommand),
         new(ShellKey.Tab, ShellKeyModifiers.Control | ShellKeyModifiers.Shift,
-            viewModel => viewModel.SelectPreviousTabCommand),
-        new(ShellKey.LetterT, ShellKeyModifiers.Control | ShellKeyModifiers.Shift,
-            viewModel => viewModel.RestoreLastClosedTabCommand),
+            static viewModel => viewModel.SelectPreviousTabCommand),
         new(ShellKey.BrowserBack, ShellKeyModifiers.None, BackCommand),
-        new(ShellKey.Left, ShellKeyModifiers.Alt, BackCommand),
-        new(ShellKey.BrowserForward, ShellKeyModifiers.None, ForwardCommand),
-        new(ShellKey.Right, ShellKeyModifiers.Alt, ForwardCommand),
-        .. DigitKeys.Select((key, index) => new Shortcut(key, ShellKeyModifiers.Control,
-            viewModel => viewModel.SelectTabByNumberCommand, index + FirstTabNumber))
+        new(ShellKey.BrowserForward, ShellKeyModifiers.None, ForwardCommand)
     ];
+
+    /// <summary>
+    /// The keys of each system: the modifier of its tab keys and digits, and the keys that only it takes.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<ShortcutSystem, SystemKeys> Systems =
+        new Dictionary<ShortcutSystem, SystemKeys> {
+            [ShortcutSystem.MacOS] = new(ShellKeyModifiers.Command, [
+                new(ShellKey.CloseBracket, ShellKeyModifiers.Command | ShellKeyModifiers.Shift,
+                    static viewModel => viewModel.SelectNextTabCommand),
+                new(ShellKey.OpenBracket, ShellKeyModifiers.Command | ShellKeyModifiers.Shift,
+                    static viewModel => viewModel.SelectPreviousTabCommand),
+                new(ShellKey.OpenBracket, ShellKeyModifiers.Command, BackCommand),
+                new(ShellKey.CloseBracket, ShellKeyModifiers.Command, ForwardCommand)
+            ]),
+            [ShortcutSystem.WindowsAndLinux] = new(ShellKeyModifiers.Control, [
+                new(ShellKey.Left, ShellKeyModifiers.Alt, BackCommand),
+                new(ShellKey.Right, ShellKeyModifiers.Alt, ForwardCommand)
+            ])
+        };
 
     /// <summary>
     /// The mouse buttons the table takes, each with the command it runs.
@@ -64,20 +87,60 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
         new(ShellKey.Tab, ShellKeyModifiers.Shift, static list => list.FocusPreviousRow())
     ];
 
+    /// <summary>
+    /// The keys the table takes on the system, each with its modifiers and the command it runs.
+    /// </summary>
+    private readonly IReadOnlyList<Shortcut> shortcuts =
+        [.. TabShortcuts(Systems[system].TabModifier), .. SharedShortcuts, .. Systems[system].Shortcuts];
+
+    /// <summary>
+    /// Whether the text that follows the last key is to be dropped.
+    /// </summary>
+    private bool dropsNextText;
+
     /// <inheritdoc/>
-    public bool HandleKey(ShellKey key, ShellKeyModifiers modifiers) =>
-        ActOnOpenList(key, modifiers) || RunShortcut(key, modifiers);
+    public bool HandleKey(ShellKey key, ShellKeyModifiers modifiers) {
+        bool taken = ActOnOpenList(key, modifiers) || RunShortcut(key, modifiers);
+        dropsNextText = taken || DropsTextAfter(modifiers);
+        return taken;
+    }
+
+    /// <inheritdoc/>
+    public bool HandleTextInput() {
+        bool dropped = dropsNextText;
+        dropsNextText = false;
+        return dropped;
+    }
 
     /// <inheritdoc/>
     public bool HandleButton(PointerButton button) =>
         Buttons.TryGetValue(button, out Func<IShellViewModel, ICommand>? command) && TryRun(command(shell), null);
 
     /// <summary>
+    /// The keys of new tab, close tab, restore and the digits, each with <paramref name="tabModifier"/> held.
+    /// </summary>
+    private static IEnumerable<Shortcut> TabShortcuts(ShellKeyModifiers tabModifier) => [
+        new(ShellKey.LetterT, tabModifier, static viewModel => viewModel.NewTabCommand),
+        new(ShellKey.LetterW, tabModifier, static viewModel => viewModel.CloseSelectedTabCommand),
+        new(ShellKey.LetterT, tabModifier | ShellKeyModifiers.Shift,
+            static viewModel => viewModel.RestoreLastClosedTabCommand),
+        .. DigitKeys.Select((key, index) => new Shortcut(key, tabModifier,
+            static viewModel => viewModel.SelectTabByNumberCommand, index + FirstTabNumber))
+    ];
+
+    /// <summary>
+    /// Whether the text that follows a key held with <paramref name="modifiers"/> is dropped, whatever the key did:
+    /// when Control or Command is held, and Alt is not.
+    /// </summary>
+    private static bool DropsTextAfter(ShellKeyModifiers modifiers) =>
+        (modifiers & TextDroppingModifiers) != ShellKeyModifiers.None && !modifiers.HasFlag(ShellKeyModifiers.Alt);
+
+    /// <summary>
     /// Runs the command of the shortcut of <paramref name="key"/> with <paramref name="modifiers"/>, and returns
     /// whether it ran.
     /// </summary>
     private bool RunShortcut(ShellKey key, ShellKeyModifiers modifiers) {
-        Shortcut? shortcut = Shortcuts.FirstOrDefault(
+        Shortcut? shortcut = shortcuts.FirstOrDefault(
             candidate => candidate.Key == key && candidate.Modifiers == modifiers);
         return shortcut is not null && TryRun(shortcut.Command(shell), shortcut.Parameter);
     }
@@ -131,6 +194,13 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     /// <param name="Parameter">The parameter of the command.</param>
     private sealed record Shortcut(
         ShellKey Key, ShellKeyModifiers Modifiers, Func<IShellViewModel, ICommand> Command, object? Parameter = null);
+
+    /// <summary>
+    /// The keys of one system.
+    /// </summary>
+    /// <param name="TabModifier">The modifier key of new tab, close tab, restore and the digits.</param>
+    /// <param name="Shortcuts">The keys that only this system takes, each with its modifiers and command.</param>
+    private sealed record SystemKeys(ShellKeyModifiers TabModifier, IReadOnlyList<Shortcut> Shortcuts);
 
     /// <summary>
     /// A key with its modifiers and what it does to an open pop-up list.

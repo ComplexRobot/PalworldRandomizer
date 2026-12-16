@@ -1,7 +1,8 @@
 namespace PalworldRandomizer.Presentation.Input;
 
 /// <summary>
-/// The keys that the shell input takes.
+/// The keys that a UI reports to the shell input, each key that the shell input acts on by its own name and every
+/// other key as <see cref="Other"/>.
 /// </summary>
 public enum ShellKey {
     /// <summary>
@@ -98,4 +99,19 @@ public enum ShellKey {
     /// The Escape key.
     /// </summary>
     Escape,
+
+    /// <summary>
+    /// The key of the opening square bracket, [ on a US keyboard.
+    /// </summary>
+    OpenBracket,
+
+    /// <summary>
+    /// The key of the closing square bracket, ] on a US keyboard.
+    /// </summary>
+    CloseBracket,
+
+    /// <summary>
+    /// Any key that has no other name here.
+    /// </summary>
+    Other,
 }

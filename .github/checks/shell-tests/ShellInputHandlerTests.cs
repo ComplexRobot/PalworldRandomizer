@@ -11,8 +11,9 @@ using PalworldRandomizer.Presentation.ViewModels;
 namespace ShellTests;
 
 /// <summary>
-/// Headless tests of the shell's keys and of the back and forward buttons of the mouse, handed by a
-/// <see cref="ShellInputHandler"/> on a control in a test window of the real app to a <see cref="ShellInput"/>.
+/// Headless tests of the shell's keys on Windows and Linux and on macOS, of the text that keys type and of the back and
+/// forward buttons of the mouse, handed by a <see cref="ShellInputHandler"/> on a control in a test window of the real
+/// app to a <see cref="ShellInput"/>.
 /// </summary>
 public sealed class ShellInputHandlerTests {
     /// <summary>
@@ -26,7 +27,7 @@ public sealed class ShellInputHandlerTests {
     private const double WindowHeight = 600;
 
     /// <summary>
-    /// How many tabs the keys with Ctrl select by number.
+    /// How many tabs the digit keys select by number.
     /// </summary>
     private const int NumberedTabCount = 9;
 
@@ -34,6 +35,12 @@ public sealed class ShellInputHandlerTests {
     /// The text typed into the search box before a shortcut.
     /// </summary>
     private const string TypedText = "a";
+
+    /// <summary>
+    /// The text that the keys of <see cref="AssertTypedText"/> leave in the search box: the characters of the keys
+    /// without Control or Command, or with Alt as well.
+    /// </summary>
+    private const string TextOfTypingKeys = "aq#é€ñ!b";
 
     /// <summary>
     /// Ctrl+T adds a tab after the last entry and selects it.
@@ -83,8 +90,7 @@ public sealed class ShellInputHandlerTests {
     [AvaloniaTest]
     public void CtrlAndADigitSelectTheTabOfThatNumber() {
         ShownShell shown = new();
-        Enumerable.Range(1, NumberedTabCount - 1).ToList().ForEach(_ => shown.Shell.NewTabCommand.Execute(null));
-        List<ITabViewModel> tabs = [.. shown.Shell.Entries.Cast<ITabViewModel>()];
+        List<ITabViewModel> tabs = shown.TabsUpTo(NumberedTabCount);
         Enumerable.Range(1, NumberedTabCount).Reverse().ToList().ForEach(number => {
             shown.Press(Key.D0 + number, RawInputModifiers.Control);
             Assert.That(shown.Shell.SelectedTab, Is.SameAs(tabs[number - 1]));
@@ -192,16 +198,198 @@ public sealed class ShellInputHandlerTests {
     }
 
     /// <summary>
+    /// On macOS, Command+T adds a tab and selects it, Command+W closes the selected tab and Command+Shift+T brings it
+    /// back. A browser keeps Command+T and Command+W for itself, so only a headless test can press them.
+    /// </summary>
+    [AvaloniaTest]
+    public void MacCommandKeysAddCloseAndRestoreTabs() {
+        ShownShell shown = new(ShortcutSystem.MacOS);
+        shown.Press(Key.T, RawInputModifiers.Meta);
+        Assert.That(shown.Shell.Entries, Has.Count.EqualTo(2));
+        ITabViewModel added = shown.Shell.SelectedTab;
+        Assert.That(added, Is.SameAs(shown.Shell.Entries[1]));
+        shown.Press(Key.W, RawInputModifiers.Meta);
+        Assert.That(shown.Shell.Entries[1], Is.InstanceOf<IClosedTabViewModel>());
+        shown.Press(Key.T, RawInputModifiers.Meta | RawInputModifiers.Shift);
+        Assert.That(shown.Shell.Entries[1], Is.SameAs(added));
+        Assert.That(shown.Shell.SelectedTab, Is.SameAs(added));
+    }
+
+    /// <summary>
+    /// On macOS, Command and a digit select the tab of that number.
+    /// </summary>
+    [AvaloniaTest]
+    public void MacCommandAndADigitSelectTheTabOfThatNumber() {
+        ShownShell shown = new(ShortcutSystem.MacOS);
+        List<ITabViewModel> tabs = shown.TabsUpTo(NumberedTabCount);
+        Enumerable.Range(1, NumberedTabCount).Reverse().ToList().ForEach(number => {
+            shown.Press(Key.D0 + number, RawInputModifiers.Meta);
+            Assert.That(shown.Shell.SelectedTab, Is.SameAs(tabs[number - 1]));
+        });
+    }
+
+    /// <summary>
+    /// On macOS, Control+T, Control+W, Control+Shift+T and Control and a digit change no tab and select none.
+    /// </summary>
+    [AvaloniaTest]
+    public void MacControlKeysLeaveTheTabsAlone() {
+        ShownShell shown = new(ShortcutSystem.MacOS);
+        List<object> entries = shown.TwoTabsAndAClosedOne();
+        ITabViewModel selected = shown.Shell.SelectedTab;
+        shown.Press(Key.T, RawInputModifiers.Control);
+        shown.Press(Key.W, RawInputModifiers.Control);
+        shown.Press(Key.T, RawInputModifiers.Control | RawInputModifiers.Shift);
+        shown.Press(Key.D1, RawInputModifiers.Control);
+        Assert.That(shown.Shell.Entries, Is.EqualTo(entries));
+        Assert.That(shown.Shell.SelectedTab, Is.SameAs(selected));
+    }
+
+    /// <summary>
+    /// On Windows and Linux, the Command key, which is the Windows or Super key there, with T, W, Shift+T, a digit or a
+    /// square bracket changes no tab and selects none.
+    /// </summary>
+    [AvaloniaTest]
+    public void CommandKeysLeaveTheTabsAloneOnWindowsAndLinux() {
+        ShownShell shown = new();
+        List<object> entries = shown.TwoTabsAndAClosedOne();
+        ITabViewModel selected = shown.Shell.SelectedTab;
+        shown.Press(Key.T, RawInputModifiers.Meta);
+        shown.Press(Key.W, RawInputModifiers.Meta);
+        shown.Press(Key.T, RawInputModifiers.Meta | RawInputModifiers.Shift);
+        shown.Press(Key.D1, RawInputModifiers.Meta);
+        shown.Press(Key.OemOpenBrackets, RawInputModifiers.Meta | RawInputModifiers.Shift);
+        shown.Press(Key.OemCloseBrackets, RawInputModifiers.Meta | RawInputModifiers.Shift);
+        Assert.That(shown.Shell.Entries, Is.EqualTo(entries));
+        Assert.That(shown.Shell.SelectedTab, Is.SameAs(selected));
+    }
+
+    /// <summary>
+    /// On macOS, Shift+Command+[ and Control+Shift+Tab select the previous tab, and Shift+Command+] and Control+Tab the
+    /// next one. The system's keyboard navigation and a browser's own tab keys keep some of these from the app, so a
+    /// headless test presses them.
+    /// </summary>
+    [AvaloniaTest]
+    public void MacCyclingKeysSelectTheNextAndThePreviousTab() {
+        ShownShell shown = new(ShortcutSystem.MacOS);
+        List<ITabViewModel> tabs = shown.TabsUpTo(2);
+        shown.Press(Key.OemOpenBrackets, RawInputModifiers.Meta | RawInputModifiers.Shift);
+        Assert.That(shown.Shell.SelectedTab, Is.SameAs(tabs[0]));
+        shown.Press(Key.OemCloseBrackets, RawInputModifiers.Meta | RawInputModifiers.Shift);
+        Assert.That(shown.Shell.SelectedTab, Is.SameAs(tabs[1]));
+        shown.Press(Key.Tab, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.That(shown.Shell.SelectedTab, Is.SameAs(tabs[0]));
+        shown.Press(Key.Tab, RawInputModifiers.Control);
+        Assert.That(shown.Shell.SelectedTab, Is.SameAs(tabs[1]));
+    }
+
+    /// <summary>
+    /// On macOS, Command+[ goes back in the history of the selected tab's page and Command+] forward, and the Back and
+    /// Forward keys still do.
+    /// </summary>
+    [AvaloniaTest]
+    public void MacBackKeysMoveTheCurrentEntry() {
+        ShownShell shown = new(ShortcutSystem.MacOS);
+        List<HistoryEntry> entries = shown.HistoryOfThreeEntries();
+        INavigationHistory history = shown.Shell.SelectedTab.Page.History;
+        shown.Press(Key.OemOpenBrackets, RawInputModifiers.Meta);
+        Assert.That(history.Current, Is.SameAs(entries[1]));
+        shown.Press(Key.BrowserBack, RawInputModifiers.None);
+        Assert.That(history.Current, Is.SameAs(entries[0]));
+        shown.Press(Key.OemCloseBrackets, RawInputModifiers.Meta);
+        Assert.That(history.Current, Is.SameAs(entries[1]));
+        shown.Press(Key.BrowserForward, RawInputModifiers.None);
+        Assert.That(history.Current, Is.SameAs(entries[2]));
+    }
+
+    /// <summary>
+    /// On macOS, with entries behind and ahead in the history, Option+Left and Option+Right reach the focused search
+    /// box unhandled, for the box to move its caret by a word as a Mac does, and leave the history where it was.
+    /// </summary>
+    [AvaloniaTest]
+    public void MacOptionArrowsReachTheFocusedSearchBoxUnhandled() {
+        ShownShell shown = new(ShortcutSystem.MacOS);
+        List<HistoryEntry> entries = shown.HistoryOfThreeEntries();
+        INavigationHistory history = shown.Shell.SelectedTab.Page.History;
+        history.GoBackCommand.Execute(null);
+        TextBox searchBox = shown.FocusSearchBox();
+        List<bool> handledOnArrival = [];
+        searchBox.AddHandler(InputElement.KeyDownEvent, (_, press) => handledOnArrival.Add(press.Handled),
+            RoutingStrategies.Tunnel, handledEventsToo: true);
+        shown.Press(Key.Left, RawInputModifiers.Alt);
+        shown.Press(Key.Right, RawInputModifiers.Alt);
+        Assert.That(handledOnArrival, Is.EqualTo((bool[])[false, false]));
+        Assert.That(history.Current, Is.SameAs(entries[1]));
+    }
+
+    /// <summary>
+    /// On macOS, the back and forward buttons of the mouse go back and forward in the history of the selected tab's
+    /// page.
+    /// </summary>
+    [AvaloniaTest]
+    public void MacMouseSideButtonsMoveTheCurrentEntry() {
+        ShownShell shown = new(ShortcutSystem.MacOS);
+        List<HistoryEntry> entries = shown.HistoryOfThreeEntries();
+        INavigationHistory history = shown.Shell.SelectedTab.Page.History;
+        TestInput.Click(shown.Host, MouseButton.XButton1);
+        Assert.That(history.Current, Is.SameAs(entries[1]));
+        TestInput.Click(shown.Host, MouseButton.XButton2);
+        Assert.That(history.Current, Is.SameAs(entries[2]));
+    }
+
+    /// <summary>
+    /// On Windows and Linux, any key held with Control or Command types nothing into the focused search box, though
+    /// the key raises the text input of its character as a browser build does, whether the key runs a command or not.
+    /// Keys held with Alt as well, as Alt Gr is, and keys without Control or Command type their text.
+    /// </summary>
+    [AvaloniaTest]
+    public void KeysWithControlOrCommandTypeNothingOnWindowsAndLinux() => AssertTypedText(new());
+
+    /// <summary>
+    /// On macOS, any key held with Control or Command types nothing into the focused search box, though the key raises
+    /// the text input of its character as a browser build does, whether the key runs a command or not. Keys held with
+    /// Option as well and keys without Control or Command type their text.
+    /// </summary>
+    [AvaloniaTest]
+    public void KeysWithControlOrCommandTypeNothingOnMac() => AssertTypedText(new(ShortcutSystem.MacOS));
+
+    /// <summary>
+    /// Focuses a search box in <paramref name="shown"/> and presses keys that each raise the text input of their
+    /// character: keys held with Control or Command, and keys without them or with Alt as well. Checks that the box
+    /// then holds the characters of the second kind alone, <see cref="TextOfTypingKeys"/>, and that no key added a tab.
+    /// </summary>
+    private static void AssertTypedText(ShownShell shown) {
+        TextBox searchBox = shown.FocusSearchBox();
+        TestInput.PressTyping(shown.Window, Key.A, RawInputModifiers.None, TypedText);
+        TestInput.PressTyping(shown.Window, Key.Q, RawInputModifiers.Control, "q");
+        TestInput.PressTyping(shown.Window, Key.Q, RawInputModifiers.Meta, "q");
+        TestInput.PressTyping(shown.Window, Key.D1, RawInputModifiers.Meta, "1");
+        TestInput.PressTyping(shown.Window, Key.D1, RawInputModifiers.Control | RawInputModifiers.Shift, "!");
+        TestInput.PressTyping(shown.Window, Key.OemOpenBrackets, RawInputModifiers.Control, "[");
+        TestInput.PressTyping(shown.Window, Key.OemOpenBrackets, RawInputModifiers.Meta, "[");
+        TestInput.PressTyping(shown.Window, Key.OemCloseBrackets, RawInputModifiers.Meta, "]");
+        TestInput.PressTyping(shown.Window, Key.Q, RawInputModifiers.None, "q");
+        TestInput.PressTyping(shown.Window, Key.D3, RawInputModifiers.Control | RawInputModifiers.Alt, "#");
+        TestInput.PressTyping(shown.Window, Key.E, RawInputModifiers.Meta | RawInputModifiers.Alt, "é");
+        TestInput.PressTyping(shown.Window, Key.E, RawInputModifiers.Control | RawInputModifiers.Alt, "€");
+        TestInput.PressTyping(shown.Window, Key.N, RawInputModifiers.Alt, "ñ");
+        TestInput.PressTyping(shown.Window, Key.D1, RawInputModifiers.Shift, "!");
+        TestInput.PressTyping(shown.Window, Key.B, RawInputModifiers.None, "b");
+        Assert.That(searchBox.Text, Is.EqualTo(TextOfTypingKeys));
+        Assert.That(shown.Shell.Entries, Has.Count.EqualTo(1));
+    }
+
+    /// <summary>
     /// A shell from <see cref="TestShell.Create"/> whose input handler listens on a control in a test window.
     /// </summary>
     private sealed class ShownShell {
         /// <summary>
-        /// Shows an empty control with an input handler for a new shell on English.
+        /// Shows an empty control with an input handler for a new shell on English, whose shell input takes the keys
+        /// of <paramref name="system"/>.
         /// </summary>
-        public ShownShell() {
+        public ShownShell(ShortcutSystem system = ShortcutSystem.WindowsAndLinux) {
             Shell = TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop).Shell;
             Host = new() { Background = Brushes.Transparent };
-            _ = new ShellInputHandler(Host, new ShellInput(Shell, []));
+            _ = new ShellInputHandler(Host, new ShellInput(Shell, [], system));
             Window = TestWindows.Show(Host, WindowWidth, WindowHeight);
             TestInput.Settle(Window);
         }
@@ -236,6 +424,26 @@ public sealed class ShellInputHandlerTests {
             searchBox.Focus();
             Assert.That(searchBox.IsFocused, Is.True);
             return searchBox;
+        }
+
+        /// <summary>
+        /// Adds tabs until the shell has <paramref name="count"/>, which selects the last, and returns them in order.
+        /// </summary>
+        public List<ITabViewModel> TabsUpTo(int count) {
+            Enumerable.Range(1, count - 1).ToList().ForEach(_ => Shell.NewTabCommand.Execute(null));
+            return [.. Shell.Entries.Cast<ITabViewModel>()];
+        }
+
+        /// <summary>
+        /// Adds two tabs and closes the third, which selects the second, checks that the first is not selected, and
+        /// returns the shell's entries: the three tabs, the third as an Undo item.
+        /// </summary>
+        public List<object> TwoTabsAndAClosedOne() {
+            List<ITabViewModel> tabs = TabsUpTo(3);
+            Shell.CloseSelectedTabCommand.Execute(null);
+            Assert.That(Shell.Entries[2], Is.InstanceOf<IClosedTabViewModel>());
+            Assert.That(Shell.SelectedTab, Is.Not.SameAs(tabs[0]));
+            return [.. Shell.Entries];
         }
 
         /// <summary>

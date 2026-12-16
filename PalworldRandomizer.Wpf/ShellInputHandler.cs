@@ -5,9 +5,10 @@ using PalworldRandomizer.Presentation.Input;
 namespace PalworldRandomizer.Wpf;
 
 /// <summary>
-/// Hands each key and mouse button pressed in a window to an <see cref="IShellInput"/>, turned into its names. It
-/// listens before the element under the pointer or with the focus sees the press, and marks the press as handled
-/// only when the shell input ran a command for it.
+/// Hands each key and mouse button pressed in a window to an <see cref="IShellInput"/>, turned into its names, and
+/// each text input that follows a key. It listens before the element under the pointer or with the focus sees the
+/// press, and marks the press as handled only when the shell input ran a command for it, and a text input when the
+/// shell input drops it.
 /// </summary>
 internal static class ShellInputHandler {
     /// <summary>
@@ -33,6 +34,8 @@ internal static class ShellInputHandler {
         [Key.D8] = ShellKey.Digit8,
         [Key.D9] = ShellKey.Digit9,
         [Key.Escape] = ShellKey.Escape,
+        [Key.OemOpenBrackets] = ShellKey.OpenBracket,
+        [Key.OemCloseBrackets] = ShellKey.CloseBracket,
     };
 
     /// <summary>
@@ -43,14 +46,17 @@ internal static class ShellInputHandler {
             [ModifierKeys.Control] = ShellKeyModifiers.Control,
             [ModifierKeys.Shift] = ShellKeyModifiers.Shift,
             [ModifierKeys.Alt] = ShellKeyModifiers.Alt,
+            [ModifierKeys.Windows] = ShellKeyModifiers.Command,
         };
 
     /// <summary>
-    /// Hands the keys and mouse buttons pressed in <paramref name="window"/> to <paramref name="input"/> from now on.
+    /// Hands the keys, text inputs and mouse buttons of <paramref name="window"/> to <paramref name="input"/> from now
+    /// on, a key that the shell input has no name for as <see cref="ShellKey.Other"/>.
     /// </summary>
     public static void Attach(Window window, IShellInput input) {
-        window.PreviewKeyDown += (_, press) => press.Handled |= KeyNames.TryGetValue(KeyOf(press), out ShellKey key)
-            && input.HandleKey(key, ModifierNamesOf(press.KeyboardDevice.Modifiers));
+        window.PreviewKeyDown += (_, press) => press.Handled |= input.HandleKey(
+            KeyNames.GetValueOrDefault(KeyOf(press), ShellKey.Other), ModifierNamesOf(press.KeyboardDevice.Modifiers));
+        window.PreviewTextInput += (_, text) => text.Handled |= input.HandleTextInput();
         window.PreviewMouseDown += (_, press) => press.Handled |=
             PointerButtonNames.ByMouseButton.TryGetValue(press.ChangedButton, out PointerButton button)
             && input.HandleButton(button);
