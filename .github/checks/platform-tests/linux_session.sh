@@ -46,10 +46,14 @@ wait_for() {
     done
 }
 
-# Whether one new X11 socket of mutter's Xwayland and its authority file are there.
+# The public X11 display of mutter's Xwayland, as mutter names it in its output.
+mutter_display() {
+    sed -nE 's/.*Using public X11 display (:[0-9]+),.*/\1/p' "$logs/mutter.txt"
+}
+
+# Whether mutter named its public X11 display and wrote the authority file for it.
 xwayland_ready() {
-    [[ $(comm -13 <(echo "$sockets") <(ls /tmp/.X11-unix 2> /dev/null) | wc -l) -eq 1 ]] &&
-        compgen -G "$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*"
+    [[ -n $(mutter_display) ]] && compgen -G "$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*"
 }
 
 wait_for "The AT-SPI bus turned on" gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
@@ -63,10 +67,9 @@ case "$session" in
         xfwm4 --compositor=off > "$logs/xfwm4.txt" 2>&1 &
         ;;
     mutter)
-        sockets=$(ls /tmp/.X11-unix 2> /dev/null || true)
         mutter --headless --wayland --virtual-monitor 1280x800 > "$logs/mutter.txt" 2>&1 &
-        wait_for "Xwayland's socket" xwayland_ready
-        DISPLAY=":$(comm -13 <(echo "$sockets") <(ls /tmp/.X11-unix) | sed 's/^X//')"
+        wait_for "Xwayland's display" xwayland_ready
+        DISPLAY=$(mutter_display)
         XAUTHORITY=$(compgen -G "$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*")
         export DISPLAY XAUTHORITY
         ;;
