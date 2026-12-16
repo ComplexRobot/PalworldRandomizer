@@ -3,7 +3,7 @@ from contextlib import contextmanager
 
 from Xlib import X
 from Xlib.display import Display
-from Xlib.error import ConnectionClosedError, DisplayError, XError
+from Xlib.error import BadWindow, ConnectionClosedError, DisplayError, XError
 from Xlib.xobject.drawable import Window
 
 from driver.driver_error import DriverError
@@ -38,9 +38,16 @@ class XServer:
     # None. Empty when the window has no such property.
     def values(self, name: str, window: int | None = None) -> tuple[int, ...]:
         with _x_call(f"read {name}"):
-            found = self._window(window).get_full_property(self._display.intern_atom(name), X.AnyPropertyType)
+            return self._values(name, self._window(window))
 
-        return () if found is None else tuple(found.value)
+    # The 32-bit values of the property on the window as values reads them, or None when the window no longer exists,
+    # as a window in a list read a moment before can.
+    def values_unless_gone(self, name: str, window: int) -> tuple[int, ...] | None:
+        with _x_call(f"read {name}"):
+            try:
+                return self._values(name, self._window(window))
+            except BadWindow:
+                return None
 
     # The UTF-8 text of the property on the window, empty when the window has no such property.
     def text(self, name: str, window: int) -> str:
@@ -91,6 +98,11 @@ class XServer:
 
         keycode, index = found[0]
         return keycode, index == 1
+
+    # The 32-bit values of the property on the window, empty when the window has no such property.
+    def _values(self, name: str, window: Window) -> tuple[int, ...]:
+        found = window.get_full_property(self._display.intern_atom(name), X.AnyPropertyType)
+        return () if found is None else tuple(found.value)
 
     # The window with the id, or the root window for None.
     def _window(self, window: int | None) -> Window:

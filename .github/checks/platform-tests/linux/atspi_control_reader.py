@@ -41,6 +41,7 @@ def _control(accessible: Atspi.Accessible) -> Control:
     states = accessible.get_state_set()
     text_box = role is Role.TEXT_BOX
     return Control(role, accessible.get_name(), Rectangle(extents.x, extents.y, extents.width, extents.height),
-        accessible.get_text(*WHOLE_TEXT) if text_box else "", accessible.get_caret_offset() if text_box else None,
+        Atspi.Text.get_text(accessible, *WHOLE_TEXT) if text_box else "",
+        Atspi.Text.get_caret_offset(accessible) if text_box else None,
         states.contains(Atspi.StateType.FOCUSED), states.contains(Atspi.StateType.SELECTED),
         tuple(_control(child) for child in children(accessible)))

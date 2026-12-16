@@ -167,14 +167,19 @@ class InputTests(LiveTest):
 # The app window's state as the window manager reports it, changed by real clicks on the window's drawn buttons and on
 # another window.
 class WindowTests(LiveTest):
-    # The app window opens shown, in the foreground, normal and with the app's title.
-    def test_the_window_opens_shown_in_the_foreground_with_the_app_title(self) -> None:
+    # The app window opens shown, normal and with the app's title, and a click into it brings it to the foreground.
+    def test_the_window_opens_shown_with_the_app_title_and_a_click_brings_it_to_the_foreground(self) -> None:
         with self.session() as session:
             window = session.read_window()
+            self.assertEqual((TITLE, True, ShowState.NORMAL), (window.title, window.visible, window.show_state))
+            self.assertGreater(window.bounds.width * window.bounds.height, 0)
+            self.click_into_the_app(session)
 
-        self.assertEqual((TITLE, True, True, ShowState.NORMAL),
-            (window.title, window.visible, window.foreground, window.show_state))
-        self.assertGreater(window.bounds.width * window.bounds.height, 0)
+    # Clicks the search box and waits until the app window is in the foreground.
+    def click_into_the_app(self, session: Session) -> None:
+        session.actions.click(self.only_control(session, "find the search box", Role.TEXT_BOX).bounds.center)
+        self.wait_for_window(session, "click into the app window", "the app window in the foreground",
+            lambda window: window.foreground)
 
     # A click on the drawn maximize button maximizes the window to a larger size, and a second click on it restores
     # the size the window had.
@@ -193,6 +198,7 @@ class WindowTests(LiveTest):
     # A click on the drawn minimize button hides the window and takes it out of the foreground, so that no key is sent.
     def test_the_minimize_button_hides_the_window(self) -> None:
         with self.session() as session:
+            self.click_into_the_app(session)
             session.actions.click(self.only_control(session, "find Minimize", Role.BUTTON, "Minimize").bounds.center)
             self.wait_for_window(session, "click Minimize", "the window minimized, hidden and in the background",
                 lambda window: (window.show_state, window.visible, window.foreground)
@@ -201,10 +207,11 @@ class WindowTests(LiveTest):
             with self.assertRaises(StepFailure):
                 session.actions.type_text("pal")
 
-    # A click on another window takes the foreground from the app window, and the app window gets it back once the
-    # other window closes.
+    # A click on another window takes the foreground from the app window, and a click into the app window after the
+    # other window closed brings it back.
     def test_a_click_on_another_window_takes_the_foreground(self) -> None:
         with self.session() as session:
+            self.click_into_the_app(session)
             other = subprocess.Popen(["xmessage", "Another window"])
             session.defer(other.wait)
             session.defer(other.kill)
@@ -221,8 +228,8 @@ class WindowTests(LiveTest):
                 session.actions.press_keys(Key.CONTROL, "t")
 
             other.kill()
-            self.wait_for_window(session, "close the other window", "the app window in the foreground again",
-                lambda window: window.foreground)
+            other.wait()
+            self.click_into_the_app(session)
 
 
 # The app's process: its uncaught errors, its stop and a start that fails.

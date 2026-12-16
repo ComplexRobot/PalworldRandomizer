@@ -12,10 +12,11 @@ class AppWindows:
     def __init__(self, server: XServer) -> None:
         self._server = server
 
-    # The ids of the managed windows of the process, in the window manager's order. Empty while it has none.
+    # The ids of the managed windows of the process, in the window manager's order. Empty while it has none. Leaves out
+    # a listed window that no longer exists.
     def of_process(self, process_id: int) -> tuple[int, ...]:
         return tuple(window for window in self._server.values(CLIENT_LIST)
-            if self._server.values(PROCESS_ID, window) == (process_id,))
+            if self._server.values_unless_gone(PROCESS_ID, window) == (process_id,))
 
     # The id of the one managed window of the process. Fails when it has none or more than one.
     def only_window(self, process_id: int) -> int:
