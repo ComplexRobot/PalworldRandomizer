@@ -1,0 +1,81 @@
+from driver.input_device import InputDevice
+from driver.key import Key
+from driver.mouse_button import MouseButton
+from driver.point import Point
+from driver.step_failure import StepFailure
+from driver.window_reader import WindowReader
+
+type Held = MouseButton | Key | str
+
+
+# The input a case sends, built on a driver's InputDevice. Sends keys and text only while the app window is in the
+# foreground, and keeps track of every held button and key so that release_held can let go of them.
+class InputActions:
+    # Sends through the device and reads the foreground from the window reader.
+    def __init__(self, device: InputDevice, window_reader: WindowReader) -> None:
+        self._device = device
+        self._window_reader = window_reader
+        self._held: list[Held] = []
+
+    # Moves the pointer to the point and clicks the button count times in a row there.
+    def click(self, point: Point, button: MouseButton = MouseButton.LEFT, count: int = 1) -> None:
+        self._device.move_pointer(point)
+        self._device.click(button, count)
+
+    # Moves the pointer to the point and presses the button there, holding it.
+    def press(self, point: Point, button: MouseButton = MouseButton.LEFT) -> None:
+        self._device.move_pointer(point)
+        self._device.press_button(button)
+        self._held.append(button)
+
+    # Moves the pointer to the point.
+    def move(self, point: Point) -> None:
+        self._device.move_pointer(point)
+
+    # Releases the held button where the pointer is.
+    def release(self, button: MouseButton = MouseButton.LEFT) -> None:
+        self._release(button)
+
+    # Presses the keys in order and releases them in reverse order, also when a press fails.
+    def press_keys(self, *keys: Key | str) -> None:
+        for key in keys:
+            if isinstance(key, str) and len(key) != 1:
+                raise ValueError(f"A key given as text is one character, not {key!r}.")
+
+        self._require_foreground("press " + "+".join(key.value if isinstance(key, Key) else key for key in keys))
+        pressed: list[Held] = []
+
+        try:
+            for key in keys:
+                self._device.press_key(key)
+                self._held.append(key)
+                pressed.append(key)
+        finally:
+            for key in reversed(pressed):
+                self._release(key)
+
+    # Types the text.
+    def type_text(self, text: str) -> None:
+        self._require_foreground(f"type {text!r}")
+        self._device.type_text(text)
+
+    # Releases every button and key still held, the last pressed first.
+    def release_held(self) -> None:
+        for held in reversed(list(self._held)):
+            self._release(held)
+
+    # Releases the held button or key and stops tracking it.
+    def _release(self, held: Held) -> None:
+        if isinstance(held, MouseButton):
+            self._device.release_button(held)
+        else:
+            self._device.release_key(held)
+
+        self._held.remove(held)
+
+    # Fails the step unless the app window is in the foreground.
+    def _require_foreground(self, step: str) -> None:
+        window = self._window_reader.read_window()
+
+        if not window.foreground:
+            raise StepFailure(step, "the app window in the foreground", f"{window}")
