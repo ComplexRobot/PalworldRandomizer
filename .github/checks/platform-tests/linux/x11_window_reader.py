@@ -7,14 +7,14 @@ from linux.x_server import XServer
 
 TITLE = "_NET_WM_NAME"
 STATE = "_NET_WM_STATE"
-ACTIVE_WINDOW = "_NET_ACTIVE_WINDOW"
 HIDDEN = "_NET_WM_STATE_HIDDEN"
 MAXIMIZED = ("_NET_WM_STATE_MAXIMIZED_VERT", "_NET_WM_STATE_MAXIMIZED_HORZ")
 
 
-# Reads the app window's state from the X server, as the window manager keeps it on the window and on the root window
-# by the Extended Window Manager Hints: the window is in the foreground while it is the active window, minimized while
-# its state holds the hidden atom and maximized while it holds both maximized atoms.
+# Reads the app window's state from the X server: its title, place and size, visible while the X server maps it, and in
+# the foreground while the X server's input focus is on it or on a window inside it. Its show state is the one the
+# window manager keeps on it by the Extended Window Manager Hints: minimized while its state holds the hidden atom and
+# maximized while it holds both maximized atoms.
 class X11WindowReader(WindowReader):
     # Reads the window of the app's process from the X server.
     def __init__(self, server: XServer, windows: AppWindows, app: LinuxAppProcess) -> None:
@@ -26,8 +26,12 @@ class X11WindowReader(WindowReader):
     def read_window(self) -> WindowState:
         window = self._windows.only_window(self._app.process_id)
         return WindowState(self._server.text(TITLE, window), self._server.bounds(window),
-            self._server.is_viewable(window), self._server.values(ACTIVE_WINDOW) == (window,),
-            self._show_state(window))
+            self._server.is_viewable(window), self._has_input_focus(window), self._show_state(window))
+
+    # Whether the X server sends keys to the window: the input focus is on it or on a window inside it.
+    def _has_input_focus(self, window: int) -> bool:
+        focus = self._server.input_focus()
+        return focus is not None and self._server.is_within(focus, window)
 
     # How the window manager shows the window.
     def _show_state(self, window: int) -> ShowState:

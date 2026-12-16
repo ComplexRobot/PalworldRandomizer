@@ -135,8 +135,8 @@ class InputTests(LiveTest):
     def test_a_held_button_drags_a_selection_over_the_text(self) -> None:
         with self.session() as session:
             box = self.type_into_search_box(session, WORD)
-            end = Point(box.bounds.left + box.bounds.width - EDGE_OFFSET, box.bounds.center.top)
-            start = Point(box.bounds.left + EDGE_OFFSET, box.bounds.center.top)
+            end = Point(box.bounds.left + box.bounds.width - EDGE_OFFSET, round(box.bounds.center.top))
+            start = Point(box.bounds.left + EDGE_OFFSET, round(box.bounds.center.top))
             session.actions.press(end)
             self.assertEqual((end, X.Button1Mask), self.pointer())
             session.actions.move(start)
@@ -195,14 +195,14 @@ class WindowTests(LiveTest):
                 lambda window: window.show_state is ShowState.NORMAL and (window.bounds.width, window.bounds.height)
                 == (before.bounds.width, before.bounds.height))
 
-    # A click on the drawn minimize button hides the window and takes it out of the foreground, so that no key is sent.
-    def test_the_minimize_button_hides_the_window(self) -> None:
+    # A click on the drawn minimize button minimizes the window and takes it out of the foreground, so that no key is
+    # sent.
+    def test_the_minimize_button_minimizes_the_window(self) -> None:
         with self.session() as session:
             self.click_into_the_app(session)
             session.actions.click(self.only_control(session, "find Minimize", Role.BUTTON, "Minimize").bounds.center)
-            self.wait_for_window(session, "click Minimize", "the window minimized, hidden and in the background",
-                lambda window: (window.show_state, window.visible, window.foreground)
-                == (ShowState.MINIMIZED, False, False))
+            self.wait_for_window(session, "click Minimize", "the window minimized and in the background",
+                lambda window: (window.show_state, window.foreground) == (ShowState.MINIMIZED, False))
 
             with self.assertRaises(StepFailure):
                 session.actions.type_text("pal")

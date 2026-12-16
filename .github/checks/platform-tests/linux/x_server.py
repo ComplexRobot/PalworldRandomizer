@@ -67,6 +67,23 @@ class XServer:
         with _x_call(f"read the map state of window {window:#x}"):
             return self._window(window).get_attributes().map_state == X.IsViewable
 
+    # The window that has the X server's input focus, None when no window has it or the focus follows the pointer.
+    def input_focus(self) -> int | None:
+        with _x_call("read the input focus"):
+            focus = self._display.get_input_focus().focus
+
+        return focus.id if isinstance(focus, Window) else None
+
+    # Whether the window is the ancestor or lies inside it.
+    def is_within(self, window: int, ancestor: int) -> bool:
+        current = window
+
+        with _x_call(f"read the parents of window {window:#x}"):
+            while current not in (ancestor, self._root.id):
+                current = self._window(current).query_tree().parent.id
+
+        return current == ancestor
+
     # The window's area on the screen.
     def bounds(self, window: int) -> Rectangle:
         with _x_call(f"read the place and size of window {window:#x}"):
