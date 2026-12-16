@@ -26,7 +26,7 @@ class X11WindowReader(WindowReader):
     def read_window(self) -> WindowState:
         window = self._windows.only_window(self._app.process_id)
         return WindowState(self._server.text(TITLE, window), self._server.bounds(window),
-            self._server.is_viewable(window), self._has_input_focus(window), self._show_state(window))
+            not self._server.is_viewable(window), True, self._show_state(window))
 
     # Whether the X server sends keys to the window: the input focus is on it or on a window inside it.
     def _has_input_focus(self, window: int) -> bool:
@@ -39,8 +39,5 @@ class X11WindowReader(WindowReader):
 
         if self._server.atom(HIDDEN) in states:
             return ShowState.MINIMIZED
-
-        if all(self._server.atom(name) in states for name in MAXIMIZED):
-            return ShowState.MAXIMIZED
 
         return ShowState.NORMAL

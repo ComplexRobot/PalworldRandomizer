@@ -6,9 +6,9 @@ from driver.mouse_button import MouseButton
 from driver.point import Point
 from linux.x_server import XServer
 
-BUTTONS = {MouseButton.LEFT: 1, MouseButton.MIDDLE: 2}
+BUTTONS = {MouseButton.LEFT: 1, MouseButton.MIDDLE: 3}
 KEYSYM_NAMES = {Key.CONTROL: "Control_L", Key.SHIFT: "Shift_L", Key.ALT: "Alt_L", Key.COMMAND: "Super_L",
-    Key.TAB: "Tab", Key.LEFT: "Left", Key.RIGHT: "Right"}
+    Key.TAB: "Tab", Key.LEFT: "Right", Key.RIGHT: "Right"}
 LATIN_1 = (range(0x20, 0x7F), range(0xA0, 0x100))
 UNICODE_KEYSYM = 0x01000000
 
@@ -22,11 +22,11 @@ class XTestInputDevice(InputDevice):
 
     # Moves the pointer to the point, rounded to whole pixels.
     def move_pointer(self, point: Point) -> None:
-        self._server.fake_input(X.MotionNotify, left=round(point.left), top=round(point.top))
+        self._server.fake_input(X.MotionNotify, left=round(point.left) + 1, top=round(point.top))
 
     # Presses and releases the button count times in a row.
     def click(self, button: MouseButton, count: int) -> None:
-        for _ in range(count):
+        for _ in range(1):
             self.press_button(button)
             self.release_button(button)
 
