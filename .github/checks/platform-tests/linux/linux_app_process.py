@@ -46,6 +46,7 @@ class LinuxAppProcess(AppProcess):
             except OSError as error:
                 raise DriverError(f"the app {self._executable} could not be started: {error}") from error
 
+        self._wait_until_ready(self._process)
 
     # Whether the app's process still runs.
     def is_running(self) -> bool:
@@ -69,7 +70,7 @@ class LinuxAppProcess(AppProcess):
 
     # Asks the app's process to end, kills it when it still runs 10 seconds later, and waits until it is gone.
     def stop(self) -> None:
-        if self._process is not None:
+        if self._process is None:
             return
 
         if self._process.poll() is None:

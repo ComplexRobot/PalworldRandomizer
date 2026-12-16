@@ -64,7 +64,7 @@ case "$session" in
         Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp 3> "$logs/display" > "$logs/Xvfb.txt" 2>&1 &
         wait_for "The X server" test -s "$logs/display"
         export DISPLAY=":$(< "$logs/display")"
-        true > "$logs/xfwm4.txt" 2>&1 &
+        xfwm4 --compositor=off > "$logs/xfwm4.txt" 2>&1 &
         ;;
     mutter)
         mutter --headless --wayland --virtual-monitor 1280x800 > "$logs/mutter.txt" 2>&1 &
