@@ -5,27 +5,28 @@ root = true
 [*]
 charset = utf-8
 end_of_line = lf
-
-# C# files
-[*.cs]
-
-#### Core EditorConfig Options ####
-
-# Indentation and spacing
 indent_style = space
 indent_size = 4
-
-# New line preferences
-insert_final_newline = false
-
-# Character set
-charset = utf-8
-
-# Trim white space from end of lines
-trim_trailing_whitespace = true
+max_line_length = 120
 
 # Editor Guidelines extension
 guidelines = 120
+
+# Workflow files
+[.github/workflows/*.yml]
+indent_size = 2
+
+# The npm lockfile, which npm writes
+[package-lock.json]
+max_line_length = off
+
+# C# and TypeScript files
+[*.{cs,ts}]
+insert_final_newline = false
+trim_trailing_whitespace = true
+
+# C# files
+[*.cs]
 
 #### .NET Code Actions ####
 

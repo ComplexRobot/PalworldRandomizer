@@ -4,6 +4,7 @@ global using ProjectDescription =
 global using CompiledProject = (string Name, string AssetsFile,
     System.Collections.Generic.IReadOnlyDictionary<string, string> Packages,
     System.Collections.Generic.IReadOnlyDictionary<string, string> Frameworks);
+global using ScriptProject = (string Name, string AssetsFile, int CompileItems);
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
@@ -16,7 +17,8 @@ using Microsoft.CodeAnalysis.Text;
 /// The projects that csharp_projects.sh described, one JSON file each, compiled with their source generators and
 /// without a build. A tracked file keeps the path of the file list as its tree's path, so the failure lines name it as
 /// the syntax rules do. A reference to the output of another of the projects is that project's compilation. The
-/// projects that csharp_projects.sh described in its publish folder are only read, not compiled.
+/// projects that csharp_projects.sh described in its publish folder are only read, not compiled, and so are the
+/// projects without C# that it described in the folder <see cref="ScriptProjectsFolder"/> below its projects folder.
 /// Each tracked markup file that a project compiles as Avalonia markup is kept with that project's compilation.
 /// </summary>
 /// <param name="compilations">The compilations, each after the compilations it references.</param>
@@ -35,10 +37,19 @@ using Microsoft.CodeAnalysis.Text;
 /// project's compilation, once for each project that compiles it.
 /// </param>
 /// <param name="markupFiles">The paths of the tracked markup files of the file list.</param>
+/// <param name="scriptProjects">
+/// Each project without C# with the path of the assets file its restore wrote and its number of Compile items.
+/// </param>
 internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles,
     IReadOnlyList<string> problems, IReadOnlyList<ProjectDescription> descriptions,
     IReadOnlyList<ProjectDescription> publishDescriptions, IReadOnlyList<CompiledProject> compiled,
-    IReadOnlyList<(string Path, Compilation Compilation)> trackedMarkup, IReadOnlyList<string> markupFiles) {
+    IReadOnlyList<(string Path, Compilation Compilation)> trackedMarkup, IReadOnlyList<string> markupFiles,
+    IReadOnlyList<ScriptProject> scriptProjects) {
+    /// <summary>
+    /// The folder below the projects folder where csharp_projects.sh describes the projects without C#.
+    /// </summary>
+    public const string ScriptProjectsFolder = "scripts";
+
     /// <summary>
     /// The property that holds the path of a project's output assembly.
     /// </summary>
@@ -140,6 +151,12 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     public IReadOnlyList<string> MarkupFiles { get; } = markupFiles;
 
     /// <summary>
+    /// Each project without C# that csharp_projects.sh described in <see cref="ScriptProjectsFolder"/>: its assembly
+    /// name, the path of the assets file its restore wrote and its number of Compile items.
+    /// </summary>
+    public IReadOnlyList<ScriptProject> ScriptProjects { get; } = scriptProjects;
+
+    /// <summary>
     /// Reads the JSON files in the folder and compiles each project after the projects it references, and keeps the
     /// tracked markup files among its Avalonia markup with its compilation. Reads the JSON files in the publish
     /// folder, when there is one, without compiling them.
@@ -169,8 +186,21 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         problems.AddRange(NotInOneProject(files, compilations));
         List<JsonElement> published = publishFolder == null ? [] : ReadProjectFiles(publishFolder, problems);
         return new(compilations, files.ToHashSet(), problems, projects.Select(Describe).ToList(),
-            published.Select(Describe).ToList(), compiled, markup, markupFiles);
+            published.Select(Describe).ToList(), compiled, markup, markupFiles,
+            ReadScriptProjects(Path.Combine(folder, ScriptProjectsFolder)));
     }
+
+    /// <summary>
+    /// The assembly name, the path of the assets file its restore wrote and the number of Compile items of each
+    /// project that a JSON file in the folder describes, none when there is no such folder.
+    /// </summary>
+    private static List<ScriptProject> ReadScriptProjects(string folder) => Directory.Exists(folder)
+        ? Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal)
+            .Select(path => JsonDocument.Parse(File.ReadAllText(path)).RootElement)
+            .Select(project => (Path.GetFileNameWithoutExtension(Property(project, TargetPathProperty)),
+                Property(project, AssetsFileProperty), Items(project, CompileItem).Count()))
+            .ToList()
+        : [];
 
     /// <summary>
     /// The project's assembly name, the path of the assets file its restore wrote, the id of the package that each of

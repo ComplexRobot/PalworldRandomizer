@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.Build.NoTargets">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <DefaultItemExcludes>$(DefaultItemExcludes);node_modules\**</DefaultItemExcludes>
+        <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
+        <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
+        <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
+        <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
+        <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
+        <ScriptListFile>$(ScriptCheckFolder)scripts.txt</ScriptListFile>
+        <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
+        <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <TypeScriptTool Include="eslint.config.ts" />
+        <TypeScriptSource Include="**\*.ts" Exclude="node_modules\**" />
+        <RendererScript Include="@(TypeScriptSource)" Exclude="@(TypeScriptTool);**\*.d.ts" />
+        <ScriptSetting Include="package.json;package-lock.json;tsconfig.json;..\.editorconfig" />
+    </ItemGroup>
+
+    <Target Name="InstallNodePackages" Inputs="package.json;package-lock.json" Outputs="$(NodePackagesStamp)">
+        <Exec Command="node --version" ContinueOnError="true">
+            <Output TaskParameter="ExitCode" PropertyName="NodeExitCode" />
+        </Exec>
+        <Error Condition=" '$(NodeExitCode)' != '0' "
+            Text="Building $(MSBuildProjectName) needs Node.js with npm on the PATH." />
+        <Exec Command="npm ci --ignore-scripts --no-audit --no-fund" />
+        <Touch Files="$(NodePackagesStamp)" />
+    </Target>
+
+    <Target Name="ListScripts">
+        <WriteLinesToFile File="$(ScriptListFile)" Lines="@(TypeScriptSource->'%(FullPath)')" Overwrite="true"
+            WriteOnlyWhenDifferent="true" />
+    </Target>
+
+    <Target Name="CheckScripts" BeforeTargets="CoreCompile" DependsOnTargets="InstallNodePackages;ListScripts"
+        Inputs="@(TypeScriptSource);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);$(MSBuildProjectFullPath)"
+        Outputs="$(ScriptCheckStamp);@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')">
+        <Message Importance="high"
+            Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
+        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath)" />
+        <Exec Command="$(TypeScriptCompiler) --version" />
+        <Exec
+            Command="$(TypeScriptCompiler) -p tsconfig.json --pretty false --outDir &quot;$(ScriptIntermediatePath).&quot;" />
+        <Exec Command="$(ScriptLinter) --version" />
+        <Exec Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
+        <Copy SourceFiles="@(RendererScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
+            DestinationFiles="@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')" />
+        <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
+    </Target>
+
+    <Target Name="CleanScripts" AfterTargets="Clean">
+        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath)" />
+        <Delete Files="$(ScriptListFile);$(ScriptCheckStamp)" />
+    </Target>
+
+</Project>

@@ -18,8 +18,13 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Install the WebAssembly build tools
+        run: dotnet workload install wasm-tools
       - name: Build
         run: bash .github/checks/build.sh
+      - name: Visual Studio build and publish
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/visual_studio.sh
   desktop-start:
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}

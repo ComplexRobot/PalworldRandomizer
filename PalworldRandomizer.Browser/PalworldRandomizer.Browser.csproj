@@ -23,6 +23,8 @@
         <PackageReference Include="Avalonia.Themes.Fluent" />
         <PackageReference Include="FluentIcons.Avalonia" />
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <ProjectReference Include="..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj"
+            ReferenceOutputAssembly="false" />
         <AvaloniaResource Include="Fonts\*.ttf" />
     </ItemGroup>
 

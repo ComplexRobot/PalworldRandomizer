@@ -1,7 +1,8 @@
 # Usage: bash .github/checks/csharp_projects.sh <output folder> [publish folder]
 # Writes one JSON file per project into the output folder, with the items and properties the csharp-rules tool
-# compiles the project from: the five projects of the solution, the tool's own project, the services tests and, as
-# the eighth, the shell tests. The items also hold the embedded and Avalonia resources, which the rule layers reads
+# compiles the project from: the five C# projects of the solution, the tool's own project, the services tests and, as
+# the eighth, the shell tests, and into its subfolder scripts the TypeScript renderer, which compiles no C#. The items
+# also hold the embedded and Avalonia resources, which the rule layers reads
 # to tell what a project builds in, the Avalonia markup, whose references to the code the rule judges, and the project
 # references with the project files they name. Restores the projects
 # first and asks MSBuild for the Debug configuration, so DEBUG is defined as in the syntax rules. Builds nothing.
@@ -10,7 +11,7 @@
 # two test projects in Release, and the desktop host once with each of its publish profiles. The lists of the three
 # hosts also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web
 # assets. The browser host reads both from what its build wrote, so it is built in Release first, which needs the
-# WebAssembly build tools.
+# WebAssembly build tools and, for the TypeScript renderer it refers to, Node.js.
 set -euo pipefail
 out="$1"
 mkdir -p "$out"
@@ -49,6 +50,10 @@ describe() {
 for project in "${projects[@]}"; do
     describe "$project" -p:Configuration=Debug > "$out/$(basename "$project" .csproj).json"
 done
+
+mkdir -p "$out/scripts"
+describe PalworldRandomizer.DomRenderer/PalworldRandomizer.DomRenderer.csproj -p:Configuration=Debug \
+    > "$out/scripts/PalworldRandomizer.DomRenderer.json"
 
 if [ $# -lt 2 ]; then
     exit 0

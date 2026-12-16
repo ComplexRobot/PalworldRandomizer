@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -23,7 +24,10 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// it, and it holds a tracked C# file. The items and references of the test folders are judged on the lists of the
 /// projects in Debug and on the lists of the projects as the workflows publish them. A project in no layer, not the
 /// tool and not in a test folder fails, and so does a layer's project whose code resolves nothing into its list, since
-/// then a pass would mean nothing.
+/// then a pass would mean nothing. The TypeScript renderer is a project without C#: it fails when csharp_projects.sh
+/// did not describe it, when it compiles a C# file and when its restore wrote a reference to any project, package or
+/// framework. The browser UI may refer to it. A project of the solution file that is neither in a layer nor without C#
+/// fails.
 /// </summary>
 internal static class Layers {
     /// <summary>
@@ -50,6 +54,16 @@ internal static class Layers {
     /// The assembly name of the WPF UI.
     /// </summary>
     private const string Wpf = "PalworldRandomizer.Wpf";
+
+    /// <summary>
+    /// The assembly name of the TypeScript renderer, a project without C#.
+    /// </summary>
+    private const string DomRenderer = "PalworldRandomizer.DomRenderer";
+
+    /// <summary>
+    /// The solution file, relative to the root of the repo.
+    /// </summary>
+    private const string SolutionFile = "PalworldRandomizer.slnx";
 
     /// <summary>
     /// The assembly name of the C# rules tool.
@@ -89,6 +103,11 @@ internal static class Layers {
     private static readonly string[] UiProjects = [Desktop, Browser, Wpf];
 
     /// <summary>
+    /// The projects without C#, which may refer to no project, package or framework.
+    /// </summary>
+    private static readonly string[] ScriptProjects = [DomRenderer];
+
+    /// <summary>
     /// The projects of the layers, from the core up, each with the projects, packages and frameworks on its list. The
     /// WPF UI's framework is the WPF part of Microsoft.WindowsDesktop.App.
     /// </summary>
@@ -97,7 +116,7 @@ internal static class Layers {
             "SkiaSharp", "ZstdSharp.Port"], []),
         new(Presentation, [Core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
         new(Desktop, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Desktop"], []),
-        new(Browser, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
+        new(Browser, [Presentation, DomRenderer], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
         new(Wpf, [Presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
     ];
 
@@ -163,7 +182,52 @@ internal static class Layers {
                 .Select(name => ($"{name}: a project in no layer, not the C# rules tool and not in a test folder",
                     known.Contains(name))),
             .. TestFolderVerdicts(projects, files),
+            .. ScriptProjectVerdicts(projects),
+            .. SolutionVerdicts(),
         ];
+    }
+
+    /// <summary>
+    /// Yields, for each project of <see cref="ScriptProjects"/>, one failing item when csharp_projects.sh did not
+    /// describe it, and otherwise the verdicts of <see cref="ScriptReferenceVerdicts"/>.
+    /// </summary>
+    private static IEnumerable<Verdict> ScriptProjectVerdicts(Projects projects) {
+        Dictionary<string, ScriptProject> described = projects.ScriptProjects.ToDictionary(project => project.Name);
+        return ScriptProjects.SelectMany(name => described.TryGetValue(name, out ScriptProject project)
+            ? ScriptReferenceVerdicts(project)
+            : [($"{name}: a project without C# that csharp_projects.sh did not describe", false)]);
+    }
+
+    /// <summary>
+    /// Yields whether the project without C# compiles no C# file, and one failing item for each project, package and
+    /// framework that its restore wrote into its assets file. Yields one failing item alone when there is no assets
+    /// file.
+    /// </summary>
+    private static IEnumerable<Verdict> ScriptReferenceVerdicts(ScriptProject project) {
+        if (!File.Exists(project.AssetsFile)) {
+            return [($"{project.Name}: no assets file at {project.AssetsFile}", false)];
+        }
+
+        Assets assets = Assets.Read(project.AssetsFile);
+        string projectFile = Relative(assets.ProjectFile);
+        return [
+            ($"{projectFile}: {project.CompileItems} C# files in a project without C#", project.CompileItems == 0),
+            .. assets.Projects.Concat(assets.Packages).Concat(assets.Frameworks)
+                .Select(name => ($"{projectFile}: a reference to {name} in a project without C#", false)),
+        ];
+    }
+
+    /// <summary>
+    /// Yields each project of the solution file with whether it is a project of the layers or a project without C#.
+    /// </summary>
+    private static IEnumerable<Verdict> SolutionVerdicts() {
+        HashSet<string> known = [.. LayerProjects.Select(layer => layer.Project), .. ScriptProjects];
+        return XDocument.Load(SolutionFile).Descendants("Project")
+            .Select(project =>
+                Path.GetFileNameWithoutExtension(((string?)project.Attribute("Path") ?? "").Replace('\\', '/')))
+            .Select(name => ($"{SolutionFile}: the project {name}, in no layer and not a project without C#",
+                known.Contains(name)))
+            .ToList();
     }
 
     /// <summary>
