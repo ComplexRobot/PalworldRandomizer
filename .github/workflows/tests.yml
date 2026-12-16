@@ -45,7 +45,16 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
         env:
-          LINUX_PACKAGES: x11-utils xfwm4 mutter xwayland python3-xlib python3-gi gir1.2-atspi-2.0 at-spi2-core
+          LINUX_PACKAGES: >-
+            x11-utils xfwm4 mutter xwayland python3-xlib python3-gi gir1.2-atspi-2.0 at-spi2-core
+            libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
+      - name: Install PyGObject from PyPI
+        if: runner.os == 'Linux'
+        run: /usr/bin/python3 -m venv "$PIP_VENV" && "$PIP_VENV/bin/pip" install --target "$PYGOBJECT" "$RELEASE"
+        env:
+          PIP_VENV: ${{ runner.temp }}/pip
+          PYGOBJECT: ${{ runner.temp }}/pygobject
+          RELEASE: PyGObject~=3.58.2
       - name: Publish
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: ${{ matrix.name }}
@@ -56,9 +65,13 @@ jobs:
       - name: Linux driver under X11 with xfwm4
         if: ${{ runner.os == 'Linux' && !cancelled() }}
         run: bash .github/checks/platform-tests/linux_session.sh xfwm4 .publish/Linux/PalworldRandomizer.Desktop
+        env:
+          PYTHONPATH: ${{ runner.temp }}/pygobject
       - name: Linux driver under mutter with Xwayland
         if: ${{ runner.os == 'Linux' && !cancelled() }}
         run: bash .github/checks/platform-tests/linux_session.sh mutter .publish/Linux/PalworldRandomizer.Desktop
+        env:
+          PYTHONPATH: ${{ runner.temp }}/pygobject
   wpf-start:
     runs-on: windows-latest
     name: WPF start on Windows
