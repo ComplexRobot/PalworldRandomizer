@@ -21,11 +21,13 @@ from driver.show_state import ShowState
 from driver.step_failure import StepFailure
 from driver.window_state import WindowState
 from windows import win32
+from windows.focus_trace import FocusTrace
 from windows.windows_app_process import WindowsAppProcess
 from windows.windows_target import PUBLISHED_EXECUTABLE, windows_target
 
 APP_TITLE = "Palworld Randomizer"
 NEW_TAB_TITLE = "New Tab"
+MIDDLE_TILE = "Pal Spawn Randomizer Generate"
 SYSTEM_MENU = "System"
 WAIT_SECONDS = 5
 KEY_POLL_SECONDS = 0.05
@@ -73,6 +75,13 @@ class WindowsDriverTests(unittest.TestCase):
                 self.fail(f"virtual key 0x{virtual_key:02X} still {'up' if down else 'down'} after {WAIT_SECONDS} s")
 
             self.clock.sleep(KEY_POLL_SECONDS)
+
+    # Prints for the focus trial how many controls carry the New Tab title and how many the
+    # name of the tile at the window's middle, which a click on the tile opens.
+    def print_page_counts(self, session: Session, label: str) -> None:
+        names = [control.name for control in session.read_controls().walk()]
+        print(f"FOCUS-TRACE page {label}: {names.count(NEW_TAB_TITLE)} New Tab titles, "
+            f"{names.count(MIDDLE_TILE)} names of the middle tile", flush=True)
 
     # Clicks the middle of the search box and waits until it has the keys.
     def focus_search_box(self, session: Session) -> Point:
@@ -197,6 +206,9 @@ class WindowsDriverTests(unittest.TestCase):
         with self.session() as session:
             handle = self.app.window_handle()
             before = session.read_window()
+            trace = FocusTrace(handle, self.clock)
+            trace.record("at the app start", before.bounds.center)
+            self.print_page_counts(session, "at the start")
             win32.show_window(handle, MAXIMIZE)
             maximized = self.wait_for_window(session, "maximize", "maximized",
                 lambda window: window.show_state is ShowState.MAXIMIZED)
@@ -211,10 +223,20 @@ class WindowsDriverTests(unittest.TestCase):
             with self.assertRaises(StepFailure):
                 session.actions.type_text("x")
 
+            trace.record("before the restore", before.bounds.center)
             win32.show_window(handle, RESTORE)
+            trace.record("right after the restore call", before.bounds.center)
             self.wait_for_window(session, "restore", "normal", lambda window: window.show_state is ShowState.NORMAL)
+            trace.record("before the click", before.bounds.center)
             session.actions.click(session.read_window().bounds.center)
-            self.wait_for_window(session, "click the window", "in the foreground", lambda window: window.foreground)
+            trace.record("right after the click", before.bounds.center)
+
+            try:
+                self.wait_for_window(session, "click the window", "in the foreground",
+                    lambda window: window.foreground)
+            finally:
+                trace.record("after the foreground wait", before.bounds.center)
+                self.print_page_counts(session, "after the foreground wait")
 
     # An entry the app adds to its error log during a case fails the case at its end, naming the entry, and the
     # evidence names it too.
