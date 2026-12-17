@@ -3,10 +3,10 @@
 # unset). Asks git for the text and eol attributes of each file with `git check-attr --source HEAD`, which reads the
 # .gitattributes files from that commit, so edits to the working tree play no part. Also fails when a .gitattributes
 # has a catch-all line, which git shows by giving a text attribute to a probe path that no line for a file type covers,
-# in each folder that holds a file; when the commit holds a JavaScript file in PalworldRandomizer.DomRenderer/, whose
-# build compiles its JavaScript from TypeScript; and when it holds a TypeScript file (.ts, .d.ts, .mts, .cts or .tsx)
-# outside PalworldRandomizer.DomRenderer/. Prints the number of files checked, how many are text and binary, and each
-# file that breaks the rule.
+# in each folder that holds a file; when the commit holds a JavaScript file anywhere, because the build compiles every
+# script from TypeScript; and when it holds a TypeScript file (.ts, .d.ts, .mts, .cts or .tsx) outside
+# PalworldRandomizer.DomRenderer/. Prints the number of files checked, how many are text and binary, and each file
+# that breaks the rule.
 import posixpath
 
 from file_kinds import JAVASCRIPT, RENDERER, TYPESCRIPT, has_extension
@@ -84,23 +84,21 @@ def main():
     offenders = [f"{path}: {problem(by_path[path])}" for path in paths if not declared(by_path[path])]
     text = sum(1 for path in paths if declared(by_path[path]) and by_path[path][TEXT] == SET)
     print(f"{len(paths)} files checked: {text} declared text, {len(paths) - len(offenders) - text} declared binary.")
-    renderer_files = [path for path in paths if path.startswith(RENDERER_FOLDER)]
-    javascript = [path for path in renderer_files if has_extension(path, JAVASCRIPT)]
-    print(f"{len(renderer_files)} files of {RENDERER_FOLDER} checked for JavaScript.")
+    javascript = [path for path in paths if has_extension(path, JAVASCRIPT)]
+    print(f"{len(paths)} files checked for JavaScript.")
     other_files = [path for path in paths if not path.startswith(RENDERER_FOLDER)]
     typescript = [f"{path}: TypeScript outside {RENDERER_FOLDER}, where TypeScript belongs" for path in other_files
         if has_extension(path, TYPESCRIPT)]
     print(f"{len(other_files)} files outside {RENDERER_FOLDER} checked for TypeScript.")
     exit_if_any([
-        report_any(javascript, f"JavaScript files in {RENDERER_FOLDER}, which compiles its JavaScript from TypeScript"),
+        report_any(javascript, "JavaScript files, where the build compiles every script from TypeScript"),
         report_any(typescript, f"TypeScript files outside {RENDERER_FOLDER}, the one project that compiles TypeScript"),
         report_any(catch_alls(paths), f"probe paths that a catch-all line covers. {ATTRIBUTES} must name each file "
             "type, with no catch-all line"),
         report_any(offenders, "files are not declared text eol=lf or binary", f"Add a line for that file type to "
             f"{ATTRIBUTES}: `*.ext text eol=lf` or `*.ext binary`, or the exact name for a file without an extension."),
     ])
-    print(f"Every file is declared text eol=lf or binary by its own line in {ATTRIBUTES}, and {RENDERER_FOLDER} holds "
-        "no JavaScript.")
+    print(f"Every file is declared text eol=lf or binary by its own line in {ATTRIBUTES}, and none is JavaScript.")
     print(f"No TypeScript file lies outside {RENDERER_FOLDER}.")
 
 

@@ -1,12 +1,13 @@
 # Usage: bash .github/checks/file_types_cases.sh, in the File types job of tests.yml.
 # Runs file_types.py once for each case below, in a git repo of the case's own under $RUNNER_TEMP/file-types-cases whose
 # one commit holds a .gitattributes and the TypeScript files Case.ts, Case.d.ts, Case.mts, Case.cts and Case.tsx in one
-# folder, and keeps each run's log apart. A case that must pass exits 0 and prints no error annotation, and a case that
-# must fail exits nonzero and prints no error annotation but the one it names. Each case prints each line it names
-# exactly once:
+# folder, in some cases with the JavaScript files Case.js, Case.mjs and Case.cjs in another, and keeps each run's log
+# apart. A case that must pass exits 0 and prints no error annotation, and a case that must fail exits nonzero and
+# prints no error annotation but the one it names. Each case prints each line it names exactly once:
 # - the files in PalworldRandomizer.DomRenderer/ pass;
 # - the files in PalworldRandomizer.Presentation/ fail, each named;
-# - the files in PalworldRandomizer.DomRenderer.Tests/, whose name starts with the renderer's, fail, each named.
+# - the files in PalworldRandomizer.DomRenderer.Tests/, whose name starts with the renderer's, fail, each named;
+# - JavaScript files in PalworldRandomizer.Browser/wwwroot/ and in PalworldRandomizer.DomRenderer/ fail, each named.
 # Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
 set -uo pipefail
 check="$PWD/.github/checks/file_types.py"
@@ -17,19 +18,34 @@ source .github/checks/cases.sh
 renderer=PalworldRandomizer.DomRenderer/
 identity=(-c user.name="File types cases" -c user.email=file-types-cases@users.noreply.github.com)
 attributes='.gitattributes text eol=lf\n*.ts text eol=lf\n*.mts text eol=lf\n*.cts text eol=lf\n*.tsx text eol=lf\n'
+attributes+='*.js text eol=lf\n*.mjs text eol=lf\n*.cjs text eol=lf\n'
 typescript=(Case.ts Case.d.ts Case.mts Case.cts Case.tsx)
+javascript=(Case.js Case.mjs Case.cjs)
 
-# Commits the .gitattributes and the TypeScript files, in the folder named in the second argument, to a new git repo
-# for the case named in the first argument, and sets repo to that repo's folder.
-plant() {
-    local file
-    repo="$(case_path "$1")"
-    mkdir -p "$repo/$2"
-    printf '%b' "$attributes" > "$repo/.gitattributes"
+# Writes a one-line module to each file that the arguments after the first name, in the folder of repo that the first
+# argument names.
+write_modules() {
+    local folder="$1" file
+    shift
+    mkdir -p "$repo/$folder"
 
-    for file in "${typescript[@]}"; do
-        echo 'export {};' > "$repo/$2$file"
+    for file in "$@"; do
+        echo 'export {};' > "$repo/$folder$file"
     done
+}
+
+# Commits the .gitattributes and the TypeScript files, in the folder named in the second argument, and the JavaScript
+# files, in the folder named in the third argument if the call gives one, to a new git repo for the case named in the
+# first argument, and sets repo to that repo's folder.
+plant() {
+    repo="$(case_path "$1")"
+    mkdir -p "$repo"
+    printf '%b' "$attributes" > "$repo/.gitattributes"
+    write_modules "$2" "${typescript[@]}"
+
+    if [ "$#" -gt 2 ]; then
+        write_modules "$3" "${javascript[@]}"
+    fi
 
     if ! { git -C "$repo" init -q && git -C "$repo" add -A && git -C "$repo" "${identity[@]}" commit -q -m Case; }; then
         fail "$1: committing the files of the case failed"
@@ -71,12 +87,28 @@ outside_case() {
         "::error::5 TypeScript files outside $renderer, the one project that compiles TypeScript" "${named[@]}"
 }
 
+# Plants the TypeScript files in the renderer and the JavaScript files in the folder named in the second argument, for
+# the case named in the first argument, and runs it as a failing case that names each JavaScript file.
+javascript_case() {
+    local file named=()
+    plant "$1" "$renderer" "$2"
+
+    for file in "${javascript[@]}"; do
+        named+=("$2$file")
+    done
+
+    run_case "$1" fail "9 files checked for JavaScript." \
+        "::error::3 JavaScript files, where the build compiles every script from TypeScript" "${named[@]}"
+}
+
 plant "TypeScript in the renderer" "$renderer"
 run_case "TypeScript in the renderer" pass "6 files checked: 6 declared text, 0 declared binary." \
-    "5 files of $renderer checked for JavaScript." "1 files outside $renderer checked for TypeScript." \
+    "6 files checked for JavaScript." "1 files outside $renderer checked for TypeScript." \
     "No TypeScript file lies outside $renderer."
 outside_case "TypeScript in presentation" PalworldRandomizer.Presentation/
 outside_case "TypeScript in a folder named like the renderer" PalworldRandomizer.DomRenderer.Tests/
+javascript_case "JavaScript in the browser project" PalworldRandomizer.Browser/wwwroot/
+javascript_case "JavaScript in the renderer" "$renderer"
 
 end_cases "cases of file_types.py" \
     "Every case of file_types.py passed or failed as it must, with each of its lines once."

@@ -12,6 +12,7 @@
         <ScriptListFile>$(ScriptCheckFolder)scripts.txt</ScriptListFile>
         <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
+        <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
         <NodeMissing>$(MSBuildProjectName) compiles and lints its TypeScript with Node.js and npm,</NodeMissing>
         <NodeMissing>$(NodeMissing) and found them missing from the PATH. Install Node.js 22.13 or</NodeMissing>
         <NodeMissing>$(NodeMissing) later, which comes with npm, from https://nodejs.org/, then restart</NodeMissing>
@@ -21,8 +22,12 @@
     <ItemGroup>
         <TypeScriptTool Include="eslint.config.ts;Lint\**\*.ts;WireTests\**\*.ts" />
         <TypeScriptSource Include="**\*.ts" Exclude="node_modules\**" />
-        <RendererScript Include="@(TypeScriptSource)" Exclude="@(TypeScriptTool);**\*.d.ts" />
-        <ScriptSetting Include="package.json;package-lock.json;tsconfig.json;..\.editorconfig" />
+        <TypeScriptProject Include="tsconfig.json;Browser\**\tsconfig.json"
+            CompileArguments="-p %(Identity) --outDir &quot;$(ScriptOutDir)/%(RelativeDir).&quot;" />
+        <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
+            ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
+        <RendererScript Include="@(TypeScriptSource)" Exclude="@(TypeScriptTool);Browser\**;**\*.d.ts" />
+        <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
     </ItemGroup>
 
     <Target Name="RequireNode" Condition=" '$(DesignTimeBuild)' != 'true' ">
@@ -52,16 +57,19 @@
     <Target Name="CheckScripts" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="CoreCompile"
         DependsOnTargets="RequireTypeScript;RequireNode;InstallNodePackages;ListScripts"
         Inputs="@(TypeScriptSource);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);$(MSBuildProjectFullPath)"
-        Outputs="$(ScriptCheckStamp);@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')">
+        Outputs="$(ScriptCheckStamp);@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js');
+            @(BrowserScript->'%(ScriptOutput)')">
         <Message Importance="high"
             Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
-        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath)" />
+        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath)" />
         <Exec Command="$(TypeScriptCompiler) --version" />
-        <Exec Command="$(TypeScriptCompiler) -p tsconfig.json --pretty false --outDir &quot;$(ScriptOutDir)&quot;" />
+        <Exec Command="$(TypeScriptCompiler) --pretty false %(TypeScriptProject.CompileArguments)" />
         <Exec Command="$(ScriptLinter) --version" />
         <Exec Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
         <Copy SourceFiles="@(RendererScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')" />
+        <Copy SourceFiles="@(BrowserScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
+            DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
         <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
     </Target>
 
@@ -73,8 +81,14 @@
         </ItemGroup>
     </Target>
 
+    <Target Name="GetBrowserScripts" Returns="@(BrowserScriptOutput)">
+        <ItemGroup>
+            <BrowserScriptOutput Include="@(BrowserScript->'%(ScriptOutput)')" />
+        </ItemGroup>
+    </Target>
+
     <Target Name="CleanScripts" AfterTargets="Clean">
-        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath)" />
+        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath)" />
         <Delete Files="$(ScriptListFile);$(ScriptCheckStamp)" />
     </Target>
 

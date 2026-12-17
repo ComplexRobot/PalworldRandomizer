@@ -8,6 +8,9 @@
         <WasmEnableThreads>true</WasmEnableThreads>
         <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
         <RendererPublishFolder>wwwroot\renderer\</RendererPublishFolder>
+        <ResolveStaticWebAssetsInputsDependsOn>
+            $(ResolveStaticWebAssetsInputsDependsOn);RegisterBrowserScripts
+        </ResolveStaticWebAssetsInputsDependsOn>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
@@ -36,6 +39,45 @@
         <AvaloniaResource Include="..\PalworldRandomizer.Avalonia\Resources\**"
             Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
+
+    <Target Name="ResolveBrowserScripts">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetBrowserScripts"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="BrowserScriptOutput" />
+        </MSBuild>
+        <PropertyGroup>
+            <BrowserScriptFolder>@(BrowserScriptOutput->'%(RootDir)%(Directory)'->Distinct())</BrowserScriptFolder>
+        </PropertyGroup>
+    </Target>
+
+    <Target Name="RegisterBrowserScripts" Condition=" '$(DesignTimeBuild)' != 'true' "
+        DependsOnTargets="ResolveBrowserScripts">
+        <ItemGroup>
+            <BrowserScriptCandidate Include="@(BrowserScriptOutput)" RelativePath="%(Filename)%(Extension)" />
+        </ItemGroup>
+        <DefineStaticWebAssets CandidateAssets="@(BrowserScriptCandidate)" SourceType="Computed"
+            SourceId="$(PackageId)" ContentRoot="$(BrowserScriptFolder)" BasePath="$(StaticWebAssetBasePath)"
+            AssetMode="CurrentProject" AssetMergeSource="$(StaticWebAssetMergeTarget)" CopyToPublishDirectory="Never">
+            <Output TaskParameter="Assets" ItemName="BrowserScriptAsset" />
+        </DefineStaticWebAssets>
+        <DefineStaticWebAssetEndpoints CandidateAssets="@(BrowserScriptAsset)"
+            ExistingEndpoints="@(StaticWebAssetEndpoint)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+            <Output TaskParameter="Endpoints" ItemName="BrowserScriptEndpoint" />
+        </DefineStaticWebAssetEndpoints>
+        <ItemGroup>
+            <StaticWebAsset Include="@(BrowserScriptAsset)" />
+            <StaticWebAssetEndpoint Include="@(BrowserScriptEndpoint)" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="PublishBrowserScripts" AfterTargets="ComputeResolvedFilesToPublishList"
+        DependsOnTargets="ResolveBrowserScripts">
+        <ItemGroup>
+            <ResolvedFileToPublish Include="@(BrowserScriptOutput)"
+                RelativePath="wwwroot\%(BrowserScriptOutput.Filename)%(BrowserScriptOutput.Extension)"
+                CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
 
     <Target Name="PublishRendererScripts" AfterTargets="ComputeResolvedFilesToPublishList">
         <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererScripts"

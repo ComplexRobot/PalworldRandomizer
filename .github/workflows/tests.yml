@@ -140,6 +140,17 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 1
+      - name: Browser start under a subpath
+        if: ${{ !cancelled() }}
+        run: python3 -B .github/checks/browser_subpath.py
+      - name: Upload the screenshots of the failed browser cases
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-screenshots
+          path: ${{ runner.temp }}/browser-screenshots
+          if-no-files-found: ignore
+          retention-days: 1
   services-tests:
     runs-on: ubuntu-latest
     name: Services tests

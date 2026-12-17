@@ -3,6 +3,9 @@
  * Lint/KnipConfig.ts, which knip counts as an entry point itself.
  */
 export const EntryPoints: readonly string[] = [
+    "Browser/icon-store.ts",
+    "Browser/main.ts",
+    "Browser/ServiceWorker/isolation-sw.ts",
     "eslint.config.ts",
     "Lint/Tests/CompilerCases.test.ts",
     "Lint/Tests/LayoutCases.test.ts",
