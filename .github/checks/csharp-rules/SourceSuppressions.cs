@@ -64,9 +64,8 @@ internal static class SourceSuppressions {
     /// module, that sits on a lambda or its parameter, or whose ID is not a constant string in the second place.
     /// </summary>
     public static IEnumerable<Verdict> Unsupported(SemanticModel model) {
-        CompilationUnitSyntax root = model.SyntaxTree.GetCompilationUnitRoot();
         IEnumerable<(SyntaxNode Node, string Problem)> problems = [
-            .. root.GetDirectives(static directive => directive.IsActive)
+            .. ActiveDirectives(model.SyntaxTree)
                 .OfType<PragmaWarningDirectiveTriviaSyntax>()
                 .Where(static directive =>
                     directive.DisableOrRestoreKeyword.IsMissing || directive.WarningKeyword.IsMissing)
@@ -79,8 +78,9 @@ internal static class SourceSuppressions {
                 .SelectMany(static directive => directive.ErrorCodes)
                 .Where(static code => Id(code).Length == 0)
                 .Select(static code => (code, $"the ID {code}, which the compiler ignores")),
-            .. root.GetDirectives(static directive => directive.IsActive
-                    && directive.Kind() is SyntaxKind.LineDirectiveTrivia or SyntaxKind.LineSpanDirectiveTrivia)
+            .. ActiveDirectives(model.SyntaxTree)
+                .Where(static directive =>
+                    directive.Kind() is SyntaxKind.LineDirectiveTrivia or SyntaxKind.LineSpanDirectiveTrivia)
                 .Select(static directive => (directive, "a #line directive, which moves reported places")),
             .. Attributes(model)
                 .Select(attribute => (attribute, Problem: AttributeProblem(model, attribute)))
@@ -147,12 +147,18 @@ internal static class SourceSuppressions {
     /// <summary>
     /// The active #pragma warning directives of the tree that the compiler reads, in the order of the source.
     /// </summary>
-    private static IEnumerable<PragmaWarningDirectiveTriviaSyntax> Pragmas(SyntaxTree tree) => tree
-        .GetCompilationUnitRoot()
-        .GetDirectives(static directive => directive.IsActive)
+    private static IEnumerable<PragmaWarningDirectiveTriviaSyntax> Pragmas(SyntaxTree tree) => ActiveDirectives(tree)
         .OfType<PragmaWarningDirectiveTriviaSyntax>()
         .Where(static directive =>
             !directive.DisableOrRestoreKeyword.IsMissing && !directive.WarningKeyword.IsMissing);
+
+    /// <summary>
+    /// The directives of the tree in the branches of #if that the parse options keep, in the order of the source.
+    /// </summary>
+    private static IEnumerable<DirectiveTriviaSyntax> ActiveDirectives(SyntaxTree tree) => tree.GetRoot()
+        .DescendantNodes(descendIntoTrivia: true)
+        .OfType<DirectiveTriviaSyntax>()
+        .Where(static directive => directive.IsActive);
 
     /// <summary>
     /// The ID that the compiler reads from an error code of a #pragma warning directive: CS and four digits for a
