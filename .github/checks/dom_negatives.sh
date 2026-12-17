@@ -376,11 +376,12 @@ buildcheck_cases() {
     done
 }
 
-# Runs the layers rule for the case named in the first argument into its own log. The second argument is pass, fail or
-# observe, and each further argument is a pattern that a line of the log must match.
+# Runs the layers rule for the case named in the first argument into its own log. The second argument is pass or
+# fail, the third names a command that prints what the case needs to show, and each further argument is a pattern
+# that a line of the log must match.
 layers_attempt() {
-    local name="$1" expected="$2" log status pattern
-    shift 2
+    local name="$1" expected="$2" show="$3" log status pattern
+    shift 3
     log="$logs/$(echo "$name" | tr ' ' '-').log"
     echo "::group::$name"
     bash .github/checks/csharp_rules.sh layers > "$log" 2>&1
@@ -399,26 +400,55 @@ layers_attempt() {
         expect_line "$name" "$log" "$pattern"
     done
 
+    "$show"
     git checkout -q -- "$project" PalworldRandomizer.slnx
 }
 
-# Runs the layers rule on a forbidden reference, a solution project in no layer and a solution without the renderer.
-layers_cases() {
-    local reference='..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj'
+# Prints the project references of the renderer and of the browser UI as csharp_projects.sh described them and as their
+# restores wrote them into their assets files.
+print_references() {
+    python3 - "$RUNNER_TEMP/csharp-rules/projects" <<'EOF'
+import json, os, sys
+folder = sys.argv[1]
+for name, path in [("renderer", f"{folder}/scripts/PalworldRandomizer.DomRenderer.json"),
+        ("browser UI", f"{folder}/PalworldRandomizer.Browser.json")]:
+    described = json.load(open(path))
+    items = [(item["Identity"], item.get("ReferenceOutputAssembly"))
+        for item in described["Items"].get("ProjectReference", [])]
+    print(f"{name}: ProjectReference items with ReferenceOutputAssembly: {items}")
+    assets = json.load(open(described["Properties"]["ProjectAssetsFile"]))
+    frameworks = assets["project"]["restore"]["frameworks"].values()
+    print(f"{name}: projectReferences in the assets: {[list(f['projectReferences']) for f in frameworks]}")
+EOF
+}
+
+# Adds the item in the first argument to the renderer's project file in an item group of its own.
+add_renderer_item() {
     sed -i '/^<\/Project>$/d' "$project"
-    printf '    <ItemGroup>\n        <ProjectReference Include="%s" />\n    </ItemGroup>\n\n</Project>\n' "$reference" \
-        >> "$project"
+    printf '    <ItemGroup>\n        %s\n    </ItemGroup>\n\n</Project>\n' "$1" >> "$project"
     git diff -- "$project"
-    layers_attempt "Forbidden reference" fail \
+}
+
+# Runs the layers rule on forbidden references, a solution project in no layer and a solution without the renderer.
+layers_cases() {
+    local core='..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj'
+    add_renderer_item "<ProjectReference Include=\"$core\" />"
+    layers_attempt "Forbidden reference" fail print_references \
         "$renderer/$renderer\.csproj: a reference to PalworldRandomizer\.Core in a project without C#"
+    add_renderer_item "<ProjectReference Include=\"$core\" ReferenceOutputAssembly=\"true\" />"
+    layers_attempt "Forbidden reference with its output assembly" fail print_references \
+        "$renderer/$renderer\.csproj: a reference to PalworldRandomizer\.Core in a project without C#"
+    add_renderer_item '<PackageReference Include="Avalonia" />'
+    layers_attempt "Forbidden package" fail true \
+        "$renderer/$renderer\.csproj: a reference to Avalonia in a project without C#"
     sed -i 's|^</Solution>$|    <Project Path=".github\\checks\\shell-tests\\ShellTests.csproj" />\n</Solution>|' \
         PalworldRandomizer.slnx
     git diff -- PalworldRandomizer.slnx
-    layers_attempt "Solution project in no layer" fail \
+    layers_attempt "Solution project in no layer" fail true \
         "PalworldRandomizer\.slnx: the project ShellTests, in no layer and not a project without C#"
     sed -i "/$renderer\\.csproj/d" PalworldRandomizer.slnx
     git diff -- PalworldRandomizer.slnx
-    layers_attempt "Renderer missing from the solution" observe
+    layers_attempt "Renderer missing from the solution" fail true "PalworldRandomizer\.slnx: .*$renderer"
 }
 
 # Runs the file types check on HEAD and on a commit that adds a JavaScript file to the renderer, in a worktree.
