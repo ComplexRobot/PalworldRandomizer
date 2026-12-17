@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -9,7 +10,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// one that holds WPF, counts only when it is on the list. The core refers to no project, presentation to the core and
 /// each UI project to presentation, so a UI name that resolves into the core fails, though the core reaches the UI
 /// through presentation. The references are those in the assets file that the project's restore wrote, without the
-/// packages that the SDK adds by itself. A name or an expression fails when the symbol it resolves to, or its type or
+/// packages that the SDK adds by itself, and the projects that the project's ProjectReference items name as MSBuild
+/// evaluates them in each configuration that csharp_projects.sh evaluated, whatever their ReferenceOutputAssembly,
+/// each reference judged once. A name or an expression fails when the symbol it resolves to, or its type or
 /// converted type, lies in an assembly off the list, element types and type arguments included. A namespace passes when
 /// an assembly on the list declares it. Each reference of the tracked markup that a project compiles as Avalonia
 /// markup, as <see cref="Markup"/> reads it, is judged with the project's names, and fails when it resolves to nothing.
@@ -23,7 +26,11 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// it, and it holds a tracked C# file. The items and references of the test folders are judged on the lists of the
 /// projects in Debug and on the lists of the projects as the workflows publish them. A project in no layer, not the
 /// tool and not in a test folder fails, and so does a layer's project whose code resolves nothing into its list, since
-/// then a pass would mean nothing.
+/// then a pass would mean nothing. The TypeScript renderer is a project without C#: it fails when csharp_projects.sh
+/// did not describe it, when it compiles a tracked C# file and when it refers to any project, package or framework.
+/// The browser UI may refer to it. The solution file names exactly the project files of the layers' projects and of
+/// the projects without C#, compared as full paths: a project of the solution file that is none of them fails, and so
+/// does one of them that the solution file leaves out or whose project file csharp_projects.sh did not evaluate.
 /// </summary>
 internal static class Layers {
     /// <summary>
@@ -50,6 +57,16 @@ internal static class Layers {
     /// The assembly name of the WPF UI.
     /// </summary>
     private const string Wpf = "PalworldRandomizer.Wpf";
+
+    /// <summary>
+    /// The assembly name of the TypeScript renderer, a project without C#.
+    /// </summary>
+    private const string _domRenderer = "PalworldRandomizer.DomRenderer";
+
+    /// <summary>
+    /// The solution file, relative to the root of the repo.
+    /// </summary>
+    private const string _solutionFile = "PalworldRandomizer.slnx";
 
     /// <summary>
     /// The assembly name of the C# rules tool.
@@ -89,6 +106,11 @@ internal static class Layers {
     private static readonly string[] UiProjects = [Desktop, Browser, Wpf];
 
     /// <summary>
+    /// The projects without C#, which may refer to no project, package or framework.
+    /// </summary>
+    private static readonly string[] _scriptProjects = [_domRenderer];
+
+    /// <summary>
     /// The projects of the layers, from the core up, each with the projects, packages and frameworks on its list. The
     /// WPF UI's framework is the WPF part of Microsoft.WindowsDesktop.App.
     /// </summary>
@@ -97,7 +119,7 @@ internal static class Layers {
             "SkiaSharp", "ZstdSharp.Port"], []),
         new(Presentation, [Core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
         new(Desktop, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Desktop"], []),
-        new(Browser, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
+        new(Browser, [Presentation, _domRenderer], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
         new(Wpf, [Presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
     ];
 
@@ -144,6 +166,8 @@ internal static class Layers {
         ILookup<string, MarkupReference> markupByProject =
             markup.ToLookup(reference => reference.Compilation.AssemblyName ?? "");
         Dictionary<string, CompiledProject> compiled = projects.Compiled.ToDictionary(project => project.Name);
+        ILookup<string, EvaluatedProject> evaluated =
+            projects.EvaluatedProjects.ToLookup(project => Path.GetFileNameWithoutExtension(project.ProjectFile));
         HashSet<string> known = [
             .. LayerProjects.Select(layer => layer.Project),
             Tool,
@@ -152,8 +176,8 @@ internal static class Layers {
                 .Select(project => Path.GetFileNameWithoutExtension(project.Output)),
         ];
         return [
-            .. LayerProjects.SelectMany(layer =>
-                layer.Judge(compiled, byProject[layer.Project], markupByProject[layer.Project])),
+            .. LayerProjects.SelectMany(layer => layer.Judge(compiled, byProject[layer.Project],
+                markupByProject[layer.Project], ReferencedProjects(evaluated[layer.Project]))),
             .. UiParts.Check(uiFiles, UiProjects.SelectMany(project => markupByProject[project]), Presentation),
             .. UiConditions.Check(uiFiles, Presentation),
             .. MarkupVerdicts(projects, markup),
@@ -163,6 +187,77 @@ internal static class Layers {
                 .Select(name => ($"{name}: a project in no layer, not the C# rules tool and not in a test folder",
                     known.Contains(name))),
             .. TestFolderVerdicts(projects, files),
+            .. ScriptProjectVerdicts(projects, evaluated),
+            .. SolutionVerdicts(evaluated),
+        ];
+    }
+
+    /// <summary>
+    /// The assembly names of the projects that the evaluated ProjectReference items of a project name in any of its
+    /// configurations, each once, taken from the names of their project files.
+    /// </summary>
+    private static IEnumerable<string> ReferencedProjects(IEnumerable<EvaluatedProject> evaluated) => evaluated
+        .SelectMany(project => project.References)
+        .Select(reference => Path.GetFileNameWithoutExtension(reference))
+        .Distinct();
+
+    /// <summary>
+    /// Yields, for each project of <see cref="_scriptProjects"/>, one failing item when csharp_projects.sh did not
+    /// describe it, and otherwise the verdicts of <see cref="ScriptReferenceVerdicts"/> with the projects that its
+    /// evaluated ProjectReference items name.
+    /// </summary>
+    private static IEnumerable<Verdict> ScriptProjectVerdicts(Projects projects,
+        ILookup<string, EvaluatedProject> evaluated) {
+        var described = projects.ScriptProjects.ToDictionary(project => project.Name);
+        return _scriptProjects.SelectMany(name => described.TryGetValue(name, out ScriptProject project)
+            ? ScriptReferenceVerdicts(project, ReferencedProjects(evaluated[name]))
+            : [($"{name}: a project without C# that csharp_projects.sh did not describe", false)]);
+    }
+
+    /// <summary>
+    /// Yields whether the project without C# compiles no tracked C# file, and one failing item for each project,
+    /// package and framework that its restore wrote into its assets file and for each other of the given projects that
+    /// its evaluated ProjectReference items name. Yields one failing item alone when there is no assets file.
+    /// </summary>
+    private static IEnumerable<Verdict> ScriptReferenceVerdicts(ScriptProject project,
+        IEnumerable<string> referencedProjects) {
+        if (!File.Exists(project.AssetsFile)) {
+            return [($"{project.Name}: no assets file at {project.AssetsFile}", false)];
+        }
+
+        var assets = Assets.Read(project.AssetsFile);
+        string projectFile = Relative(assets.ProjectFile);
+        return [
+            ($"{projectFile}: {project.TrackedCompileItems} tracked C# files in a project without C#",
+                project.TrackedCompileItems == 0),
+            .. assets.Projects.Union(referencedProjects).Concat(assets.Packages).Concat(assets.Frameworks)
+                .Select(name => ($"{projectFile}: a reference to {name} in a project without C#", false)),
+        ];
+    }
+
+    /// <summary>
+    /// Yields each project of the solution file with whether its project file is that of a project of the layers or of
+    /// a project without C#, and each of those project files with whether the solution file names it, all compared as
+    /// full paths. Yields one failing item for each of those projects whose project file csharp_projects.sh did not
+    /// evaluate.
+    /// </summary>
+    private static IEnumerable<Verdict> SolutionVerdicts(ILookup<string, EvaluatedProject> evaluated) {
+        List<string> names = [.. LayerProjects.Select(layer => layer.Project), .. _scriptProjects];
+        HashSet<string> intended =
+            [.. names.SelectMany(name => evaluated[name]).Select(project => project.ProjectFile)];
+        HashSet<string> listed = [.. XDocument.Load(_solutionFile).Descendants("Project")
+            .Select(project => Path.GetFullPath(Path.Join(Environment.CurrentDirectory,
+                ((string?)project.Attribute("Path") ?? "").Replace('\\', '/'))))];
+        return [
+            .. names.Where(name => !evaluated[name].Any()).Select(name => (
+                $"{name}: a project of the layers or without C# whose project file csharp_projects.sh did not evaluate",
+                false)),
+            .. listed.Order(StringComparer.Ordinal).Select(path => (
+                $"{_solutionFile}: the project {Relative(path)}, in no layer and not a project without C#",
+                intended.Contains(path))),
+            .. intended.Order(StringComparer.Ordinal).Select(path => (
+                $"{_solutionFile}: no entry for {Relative(path)}, a project of the layers or without C#",
+                listed.Contains(path))),
         ];
     }
 
@@ -351,12 +446,14 @@ internal static class Layers {
         /// <summary>
         /// Yields each project, package and framework reference of the project and each name and expression of its
         /// tracked files and each reference of its tracked markup, with its file, line and text, and whether it keeps
-        /// to the list. Prints how many names, expressions and references resolve into the list, and yields one more
-        /// failing item when none does. Yields one failing item alone when csharp_projects.sh did not describe the
-        /// project or its restore wrote no assets file.
+        /// to the list. The project references are those of its assets file and the given projects that its evaluated
+        /// ProjectReference items name, each once. Prints the projects it refers to and how many names, expressions
+        /// and references resolve into the list, and yields one more failing item when none does. Yields one failing
+        /// item alone when csharp_projects.sh did not describe the project or its restore wrote no assets file.
         /// </summary>
         public IEnumerable<Verdict> Judge(IReadOnlyDictionary<string, CompiledProject> compiled,
-            IEnumerable<TrackedTree> files, IEnumerable<MarkupReference> markup) {
+            IEnumerable<TrackedTree> files, IEnumerable<MarkupReference> markup,
+            IEnumerable<string> referencedProjects) {
             if (!compiled.TryGetValue(Project, out CompiledProject described)) {
                 return [($"{Project}: a project of the layers that csharp_projects.sh did not describe", false)];
             }
@@ -366,6 +463,10 @@ internal static class Layers {
             }
 
             Assets assets = Assets.Read(described.AssetsFile);
+            List<string> referenced = [.. assets.Projects.Union(referencedProjects).Order(StringComparer.Ordinal)];
+            Console.WriteLine(referenced.Count == 0
+                ? $"{Project} refers to no project."
+                : $"{Project} refers to the projects {string.Join(", ", referenced)}.");
             AllowedAssemblies allowed = new(projects, assets.Closure(packages), frameworks, described);
             List<(string Text, List<(string Name, Reach Reach)> Origins)> names = files
                 .SelectMany(file => Judged(file.Tree)
@@ -378,7 +479,7 @@ internal static class Layers {
             Console.WriteLine($"{listed} names, expressions and markup references of {Project} resolve into its list.");
             string projectFile = Relative(assets.ProjectFile);
             List<Verdict> verdicts = [
-                .. assets.Projects.Select(name => (
+                .. referenced.Select(name => (
                     $"{projectFile}: a reference to the project {name}, off the list of {Project}",
                     projects.Contains(name))),
                 .. assets.Packages.Select(name => (
