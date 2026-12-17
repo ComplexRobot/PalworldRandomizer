@@ -14,25 +14,24 @@ internal static class Program {
         Func<SyntaxTree, IEnumerable<Verdict>>? Syntax, Func<Projects, IEnumerable<Verdict>>? Compiled)> _rules =
         new Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Verdict>>? Syntax,
             Func<Projects, IEnumerable<Verdict>>? Compiled)> {
-                ["blank-lines"] = ("statements that open a scoped block", "without an empty line before them",
-                    BlankLines.Check, null),
-                ["doc-comments"] = ("types and members", "without a /// documentation comment", DocComments.Check,
-                    null),
-                ["layers"] = ("projects, references, names, expressions and UI conditions",
-                    "that break the rules of their layer, or test folders whose code could ship with the app", null,
-                    Layers.Check),
-                ["method-length"] = ("methods, constructors, accessors and local functions", "longer than 60 lines",
-                    MethodLength.Check, null),
-                ["nesting"] = ("statements", "deeper than three levels", Nesting.Check, null),
-                ["static-state"] = ("static and constant fields and static properties", "that can be assigned",
-                    StaticState.Check, null),
-                ["catch-types"] = ("catch clauses", "without a type, of type System.Exception or with an empty block",
-                    null, CatchTypes.Check),
-                ["type-cycles"] = ("types", "in a cycle of references", null, TypeCycles.Check),
-                ["one-type-per-file"] = ("files", "with more than one top-level type", OneTypePerFile.Check, null),
-                ["single-letter-names"] = ("declared names", "of a single letter outside the exemptions",
-                    SingleLetterNames.Check, null),
-            };
+            ["blank-lines"] = ("statements that open a scoped block", "without an empty line before them",
+                BlankLines.Check, null),
+            ["doc-comments"] = ("types and members", "without a /// documentation comment", DocComments.Check, null),
+            ["layers"] = ("projects, references, names, expressions and UI conditions",
+                "that break the rules of their layer, or test folders whose code could ship with the app", null,
+                Layers.Check),
+            ["method-length"] = ("methods, constructors, accessors and local functions", "longer than 60 lines",
+                MethodLength.Check, null),
+            ["nesting"] = ("statements", "deeper than three levels", Nesting.Check, null),
+            ["static-state"] = ("static and constant fields and static properties", "that can be assigned",
+                StaticState.Check, null),
+            ["catch-types"] = ("catch clauses", "without a type, of type System.Exception or with an empty block",
+                null, CatchTypes.Check),
+            ["type-cycles"] = ("types", "in a cycle of references", null, TypeCycles.Check),
+            ["one-type-per-file"] = ("files", "with more than one top-level type", OneTypePerFile.Check, null),
+            ["single-letter-names"] = ("declared names", "of a single letter outside the exemptions",
+                SingleLetterNames.Check, null),
+        };
 
     /// <summary>
     /// Usage: CSharpRules &lt;rule&gt; &lt;file list&gt; [projects folder] [publish folder], where the rule is
