@@ -23,7 +23,7 @@ public static class ShellTestData {
     /// <summary>
     /// The texts that the made-up German has. Every other key falls back to English.
     /// </summary>
-    private const string GermanTexts =
+    private const string _germanTexts =
         "NewTabPageName: Neuer Tab\nSettingsPageName: Einstellungen\nDesktopBuild: Arbeitsplatz\n";
 
     /// <summary>
@@ -35,7 +35,7 @@ public static class ShellTestData {
     /// The app's own texts and the made-up German, following the language of <paramref name="settings"/>.
     /// </summary>
     public static ILocalizedTexts WithGerman(SetupSettings settings) =>
-        new LocalizedTexts(new Texts(settings, LocaleFiles.Read().Append(new(German, GermanTexts)).ToDictionary()));
+        new LocalizedTexts(new Texts(settings, LocaleFiles.Read().Append(new(German, _germanTexts)).ToDictionary()));
 
     /// <summary>
     /// The address of the flag picture of <paramref name="countryCode"/> among the resources of the assembly that

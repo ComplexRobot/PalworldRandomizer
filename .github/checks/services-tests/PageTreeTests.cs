@@ -16,12 +16,12 @@ public sealed class PageTreeTests {
     /// <summary>
     /// The code of the made-up German.
     /// </summary>
-    private const string German = "de";
+    private const string _german = "de";
 
     /// <summary>
     /// The texts that the made-up German has. Every other key falls back to English.
     /// </summary>
-    private const string GermanTexts = "SettingsPageName: Einstellungen\nSearchPagesHint: Seiten suchen\n";
+    private const string _germanTexts = "SettingsPageName: Einstellungen\nSearchPagesHint: Seiten suchen\n";
 
     /// <summary>
     /// The New Tab page shows a scrolling column with the empty search box and its hint, a large button per page of
@@ -84,7 +84,7 @@ public sealed class PageTreeTests {
         SetupSettings settings = new();
         ILocalizedTexts texts = TestTexts(settings);
         Element element = ElementOf(new NewTabPageViewModel(texts), texts);
-        settings.Language = German;
+        settings.Language = _german;
         Assert.That(SearchBox(element).Placeholder, Is.EqualTo("Seiten suchen"));
         Assert.That(ButtonTexts(PageButtons(element).Children[3])[1], Is.EqualTo("Einstellungen"));
     }
@@ -102,7 +102,7 @@ public sealed class PageTreeTests {
         title.Changed += (sender, _) => senders.Add(sender);
         Assert.That(title.Role, Is.EqualTo(ElementRole.PageTitle));
         Assert.That(title.Text, Is.EqualTo("Settings"));
-        settings.Language = German;
+        settings.Language = _german;
         Assert.That(title.Text, Is.EqualTo("Einstellungen"));
         Assert.That(senders, Is.EqualTo((List<object?>)[title]));
     }
@@ -111,7 +111,7 @@ public sealed class PageTreeTests {
     /// The app's own texts and the made-up German, following the language of <paramref name="settings"/>.
     /// </summary>
     private static LocalizedTexts TestTexts(SetupSettings settings) =>
-        new(new Texts(settings, LocaleFiles.Read().Append(new(German, GermanTexts)).ToDictionary()));
+        new(new Texts(settings, LocaleFiles.Read().Append(new(_german, _germanTexts)).ToDictionary()));
 
     /// <summary>
     /// The element of <paramref name="page"/>, with its texts from <paramref name="texts"/>.

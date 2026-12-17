@@ -19,28 +19,28 @@ public sealed class ShellInputHandlerTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
-    private const double WindowWidth = 800;
+    private const double _windowWidth = 800;
 
     /// <summary>
     /// The height of the test window.
     /// </summary>
-    private const double WindowHeight = 600;
+    private const double _windowHeight = 600;
 
     /// <summary>
     /// How many tabs the digit keys select by number.
     /// </summary>
-    private const int NumberedTabCount = 9;
+    private const int _numberedTabCount = 9;
 
     /// <summary>
     /// The text typed into the search box before a shortcut.
     /// </summary>
-    private const string TypedText = "a";
+    private const string _typedText = "a";
 
     /// <summary>
     /// The text that the keys of <see cref="AssertTypedText"/> leave in the search box: the characters of the keys
     /// without Control or Command, or with Alt as well.
     /// </summary>
-    private const string TextOfTypingKeys = "aq#é€ñ!b";
+    private const string _textOfTypingKeys = "aq#é€ñ!b";
 
     /// <summary>
     /// Ctrl+T adds a tab after the last entry and selects it.
@@ -90,8 +90,8 @@ public sealed class ShellInputHandlerTests {
     [AvaloniaTest]
     public void CtrlAndADigitSelectTheTabOfThatNumber() {
         ShownShell shown = new();
-        List<ITabViewModel> tabs = shown.TabsUpTo(NumberedTabCount);
-        Enumerable.Range(1, NumberedTabCount).Reverse().ToList().ForEach(number => {
+        List<ITabViewModel> tabs = shown.TabsUpTo(_numberedTabCount);
+        Enumerable.Range(1, _numberedTabCount).Reverse().ToList().ForEach(number => {
             shown.Press(Key.D0 + number, RawInputModifiers.Control);
             Assert.That(shown.Shell.SelectedTab, Is.SameAs(tabs[number - 1]));
         });
@@ -142,11 +142,11 @@ public sealed class ShellInputHandlerTests {
     public void ShortcutsTypeNothingIntoTheFocusedSearchBox() {
         ShownShell shown = new();
         TextBox searchBox = shown.FocusSearchBox();
-        TestInput.PressTyping(shown.Window, Key.A, RawInputModifiers.None, TypedText);
-        Assert.That(searchBox.Text, Is.EqualTo(TypedText));
+        TestInput.PressTyping(shown.Window, Key.A, RawInputModifiers.None, _typedText);
+        Assert.That(searchBox.Text, Is.EqualTo(_typedText));
         TestInput.PressTyping(shown.Window, Key.D1, RawInputModifiers.Control, "1");
         TestInput.PressTyping(shown.Window, Key.D9, RawInputModifiers.Control, "9");
-        Assert.That(searchBox.Text, Is.EqualTo(TypedText));
+        Assert.That(searchBox.Text, Is.EqualTo(_typedText));
         shown.Press(Key.Tab, RawInputModifiers.Control);
         Assert.That(searchBox.IsFocused, Is.True);
     }
@@ -221,8 +221,8 @@ public sealed class ShellInputHandlerTests {
     [AvaloniaTest]
     public void MacCommandAndADigitSelectTheTabOfThatNumber() {
         ShownShell shown = new(ShortcutSystem.MacOS);
-        List<ITabViewModel> tabs = shown.TabsUpTo(NumberedTabCount);
-        Enumerable.Range(1, NumberedTabCount).Reverse().ToList().ForEach(number => {
+        List<ITabViewModel> tabs = shown.TabsUpTo(_numberedTabCount);
+        Enumerable.Range(1, _numberedTabCount).Reverse().ToList().ForEach(number => {
             shown.Press(Key.D0 + number, RawInputModifiers.Meta);
             Assert.That(shown.Shell.SelectedTab, Is.SameAs(tabs[number - 1]));
         });
@@ -355,11 +355,12 @@ public sealed class ShellInputHandlerTests {
     /// <summary>
     /// Focuses a search box in <paramref name="shown"/> and presses keys that each raise the text input of their
     /// character: keys held with Control or Command, and keys without them or with Alt as well. Checks that the box
-    /// then holds the characters of the second kind alone, <see cref="TextOfTypingKeys"/>, and that no key added a tab.
+    /// then holds the characters of the second kind alone, <see cref="_textOfTypingKeys"/>, and that no key added a
+    /// tab.
     /// </summary>
     private static void AssertTypedText(ShownShell shown) {
         TextBox searchBox = shown.FocusSearchBox();
-        TestInput.PressTyping(shown.Window, Key.A, RawInputModifiers.None, TypedText);
+        TestInput.PressTyping(shown.Window, Key.A, RawInputModifiers.None, _typedText);
         TestInput.PressTyping(shown.Window, Key.Q, RawInputModifiers.Control, "q");
         TestInput.PressTyping(shown.Window, Key.Q, RawInputModifiers.Meta, "q");
         TestInput.PressTyping(shown.Window, Key.D1, RawInputModifiers.Meta, "1");
@@ -374,7 +375,7 @@ public sealed class ShellInputHandlerTests {
         TestInput.PressTyping(shown.Window, Key.N, RawInputModifiers.Alt, "ñ");
         TestInput.PressTyping(shown.Window, Key.D1, RawInputModifiers.Shift, "!");
         TestInput.PressTyping(shown.Window, Key.B, RawInputModifiers.None, "b");
-        Assert.That(searchBox.Text, Is.EqualTo(TextOfTypingKeys));
+        Assert.That(searchBox.Text, Is.EqualTo(_textOfTypingKeys));
         Assert.That(shown.Shell.Entries, Has.Count.EqualTo(1));
     }
 
@@ -390,7 +391,7 @@ public sealed class ShellInputHandlerTests {
             Shell = TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop).Shell;
             Host = new() { Background = Brushes.Transparent };
             _ = new ShellInputHandler(Host, new ShellInput(Shell, [], system));
-            Window = TestWindows.Show(Host, WindowWidth, WindowHeight);
+            Window = TestWindows.Show(Host, _windowWidth, _windowHeight);
             TestInput.Settle(Window);
         }
 

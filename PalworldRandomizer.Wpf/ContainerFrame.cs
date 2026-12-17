@@ -13,21 +13,21 @@ internal sealed class ContainerFrame : Border {
     /// <summary>
     /// The grid that holds the drawn children.
     /// </summary>
-    private readonly Grid cells = new();
+    private readonly Grid _cells = new();
 
     /// <summary>
     /// The space between two children side by side or one under another.
     /// </summary>
-    private readonly double spacing;
+    private readonly double _spacing;
 
     /// <summary>
     /// An empty frame in the look of <paramref name="role"/> for children in <paramref name="direction"/>, which
     /// scrolls along that direction when <paramref name="scrolls"/> is true.
     /// </summary>
     public ContainerFrame(ElementRole role, ContainerDirection direction, bool scrolls) {
-        Child = scrolls ? Scrolling(cells, direction) : cells;
+        Child = scrolls ? Scrolling(_cells, direction) : _cells;
         RoleTable.StyleContainer(role, this);
-        spacing = RoleTable.Spacing(role, direction);
+        _spacing = RoleTable.Spacing(role, direction);
     }
 
     /// <summary>
@@ -35,9 +35,9 @@ internal sealed class ContainerFrame : Border {
     /// the children before.
     /// </summary>
     public void Show(ContainerDirection direction, IReadOnlyList<(FrameworkElement Drawn, bool Fills)> children) {
-        cells.Children.Clear();
-        cells.ColumnDefinitions.Clear();
-        cells.RowDefinitions.Clear();
+        _cells.Children.Clear();
+        _cells.ColumnDefinitions.Clear();
+        _cells.RowDefinitions.Clear();
 
         for (int index = 0; index < children.Count; index++) {
             Place(children[index].Drawn, children[index].Fills, index, direction);
@@ -65,16 +65,16 @@ internal sealed class ContainerFrame : Border {
     /// </summary>
     private void Place(FrameworkElement drawn, bool fills, int index, ContainerDirection direction) {
         GridLength length = fills ? new(1, GridUnitType.Star) : GridLength.Auto;
-        double gap = index == 0 ? 0 : spacing;
-        cells.Children.Add(drawn);
+        double gap = index == 0 ? 0 : _spacing;
+        _cells.Children.Add(drawn);
 
         if (direction == ContainerDirection.Horizontal) {
-            cells.ColumnDefinitions.Add(new() { Width = length });
+            _cells.ColumnDefinitions.Add(new() { Width = length });
             Grid.SetColumn(drawn, index);
             drawn.Margin = new(gap, 0, 0, 0);
             drawn.VerticalAlignment = VerticalAlignment.Center;
         } else if (direction == ContainerDirection.Vertical) {
-            cells.RowDefinitions.Add(new() { Height = length });
+            _cells.RowDefinitions.Add(new() { Height = length });
             Grid.SetRow(drawn, index);
             drawn.Margin = new(0, gap, 0, 0);
         }

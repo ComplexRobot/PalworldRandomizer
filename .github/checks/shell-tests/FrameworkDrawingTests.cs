@@ -19,12 +19,12 @@ public sealed class FrameworkDrawingTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
-    private const double WindowWidth = 400;
+    private const double _windowWidth = 400;
 
     /// <summary>
     /// The height of the test window.
     /// </summary>
-    private const double WindowHeight = 200;
+    private const double _windowHeight = 200;
 
     /// <summary>
     /// A drawn text shows the element's text, follows a change of it and takes no space while the element is not
@@ -189,7 +189,7 @@ public sealed class FrameworkDrawingTests {
     /// <returns>The drawn control, once the window has settled.</returns>
     private static Control Show(Element element) {
         Control drawn = Draw(element);
-        TestInput.Settle(TestWindows.Show(drawn, WindowWidth, WindowHeight));
+        TestInput.Settle(TestWindows.Show(drawn, _windowWidth, _windowHeight));
         return drawn;
     }
 

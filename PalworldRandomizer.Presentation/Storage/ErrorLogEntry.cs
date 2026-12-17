@@ -10,7 +10,7 @@ internal static class ErrorLogEntry {
     /// <summary>
     /// The format of the time of an entry: UTC, ending in Z.
     /// </summary>
-    private const string UtcTimeFormat = "u";
+    private const string _utcTimeFormat = "u";
 
     /// <summary>
     /// The entry of <paramref name="exception"/> at <paramref name="time"/>: the time in UTC, which ends in Z, then the
@@ -20,5 +20,5 @@ internal static class ErrorLogEntry {
     /// <param name="time">The time the exception is logged at.</param>
     /// <returns>The finished entry.</returns>
     public static string Of(Exception exception, DateTimeOffset time) =>
-        UAssetData.ErrorLogEntry(time.ToString(UtcTimeFormat, CultureInfo.InvariantCulture), exception);
+        UAssetData.ErrorLogEntry(time.ToString(_utcTimeFormat, CultureInfo.InvariantCulture), exception);
 }

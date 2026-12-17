@@ -20,48 +20,48 @@ public sealed class WindowTreeTests {
     /// <summary>
     /// English texts for the tests.
     /// </summary>
-    private const string English = "WindowTitle: Palworld Randomizer\nNewTabPageName: New Tab\n"
+    private const string _english = "WindowTitle: Palworld Randomizer\nNewTabPageName: New Tab\n"
         + "SettingsPageName: Settings\nDesktopBuild: Desktop\n";
 
     /// <summary>
     /// The version of the build in the tests, with build metadata after the plus sign.
     /// </summary>
-    private const string Version = "1.2.3+abc";
+    private const string _version = "1.2.3+abc";
 
     /// <summary>
     /// The symbol characters that the tree takes its symbols from.
     /// </summary>
-    private readonly SymbolCharacters symbols = new();
+    private readonly SymbolCharacters _symbols = new();
 
     /// <summary>
     /// The header that the tree puts at the top.
     /// </summary>
-    private readonly TextElement header = new() { Text = "Header" };
+    private readonly TextElement _header = new() { Text = "Header" };
 
     /// <summary>
     /// The toasts that the tree lays over the page.
     /// </summary>
-    private readonly ToastList toasts = new(new Notifier());
+    private readonly ToastList _toasts = new(new Notifier());
 
     /// <summary>
     /// The shell whose tree is tested, on a New Tab page in English.
     /// </summary>
-    private readonly ShellViewModel shell;
+    private readonly ShellViewModel _shell;
 
     /// <summary>
     /// The tree under test, whose page elements are texts that hold the title of their page.
     /// </summary>
-    private readonly WindowTree tree;
+    private readonly WindowTree _tree;
 
     /// <summary>
     /// Builds the shell and its tree on the English test texts.
     /// </summary>
     public WindowTreeTests() {
         SetupSettings settings = new();
-        LocalizedTexts texts = new(new Texts(settings, new Dictionary<string, string> { ["en"] = English }));
-        shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()), TimeProvider.System, Version,
+        LocalizedTexts texts = new(new Texts(settings, new Dictionary<string, string> { ["en"] = _english }));
+        _shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()), TimeProvider.System, _version,
             BuildKind.Desktop);
-        tree = new(shell, toasts, texts, symbols, header, page => new TextElement { Text = page.Title });
+        _tree = new(_shell, _toasts, texts, _symbols, _header, page => new TextElement { Text = page.Title });
     }
 
     /// <summary>
@@ -70,12 +70,12 @@ public sealed class WindowTreeTests {
     /// </summary>
     [Test]
     public void TheTreeShowsTheStartState() {
-        toasts.Show(new("Saved", "The file was saved.", true));
-        Assert.That(tree.Window.Title, Is.EqualTo("Palworld Randomizer"));
-        Assert.That(Content().Children[0], Is.SameAs(header));
+        _toasts.Show(new("Saved", "The file was saved.", true));
+        Assert.That(_tree.Window.Title, Is.EqualTo("Palworld Randomizer"));
+        Assert.That(Content().Children[0], Is.SameAs(_header));
         Assert.That(Content().Children[3].Role, Is.EqualTo(ElementRole.StatusBar));
         Assert.That(TitleRow().Role, Is.EqualTo(ElementRole.TitleRow));
-        Assert.That(((SymbolElement)TitleRow().Children[0]).Character, Is.EqualTo(symbols.Grid));
+        Assert.That(((SymbolElement)TitleRow().Children[0]).Character, Is.EqualTo(_symbols.Grid));
         Assert.That(TitleRow().Children.Skip(1).Cast<TextElement>().Select(text => text.Text),
             Is.EqualTo((List<string>)["New Tab", "1.2.3", "Desktop"]));
         Assert.That(HistoryButtons().IsShown, Is.False);
@@ -91,7 +91,7 @@ public sealed class WindowTreeTests {
         var title = (TextElement)TitleRow().Children[1];
         int changes = 0;
         title.Changed += (_, _) => changes++;
-        shell.OpenSettingsCommand.Execute(null);
+        _shell.OpenSettingsCommand.Execute(null);
         Assert.That(title.Text, Is.EqualTo("Settings"));
         Assert.That(changes, Is.EqualTo(1));
         Assert.That(PageText().Text, Is.EqualTo("Settings"));
@@ -103,7 +103,7 @@ public sealed class WindowTreeTests {
     /// </summary>
     [Test]
     public void TheBackButtonGoesBack() {
-        INavigationHistory history = shell.SelectedTab.Page.History;
+        INavigationHistory history = _shell.SelectedTab.Page.History;
         HistoryEntry first = history.Current;
         history.Add(new("Second"));
         Assert.That(HistoryButtons().IsShown, Is.True);
@@ -119,7 +119,7 @@ public sealed class WindowTreeTests {
     /// </summary>
     [Test]
     public void APickFromTheListMakesTheEntryCurrent() {
-        INavigationHistory history = shell.SelectedTab.Page.History;
+        INavigationHistory history = _shell.SelectedTab.Page.History;
         HistoryEntry first = history.Current;
         history.Add(new("Second"));
         history.Add(new("Third"));
@@ -143,7 +143,7 @@ public sealed class WindowTreeTests {
     /// <summary>
     /// The window's content: the header, the title row, the page area and the status bar.
     /// </summary>
-    private ContainerElement Content() => (ContainerElement)tree.Window.Content;
+    private ContainerElement Content() => (ContainerElement)_tree.Window.Content;
 
     /// <summary>
     /// The title row.

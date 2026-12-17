@@ -14,17 +14,17 @@ public sealed class TitleRowTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
-    private const double WindowWidth = 800;
+    private const double _windowWidth = 800;
 
     /// <summary>
     /// The height of the test window.
     /// </summary>
-    private const double WindowHeight = 400;
+    private const double _windowHeight = 400;
 
     /// <summary>
     /// The key of the word for each kind of build.
     /// </summary>
-    private readonly Dictionary<BuildKind, string> buildKindKeys = new() {
+    private readonly Dictionary<BuildKind, string> _buildKindKeys = new() {
         [BuildKind.Desktop] = "DesktopBuild",
         [BuildKind.Browser] = "BrowserBuild"
     };
@@ -32,7 +32,7 @@ public sealed class TitleRowTests {
     /// <summary>
     /// The texts the shell of each test uses.
     /// </summary>
-    private readonly ILocalizedTexts texts = ShellTestData.English();
+    private readonly ILocalizedTexts _texts = ShellTestData.English();
 
     /// <summary>
     /// For each kind of build, the row shows the grid symbol, the title of the selected tab, the version the shell
@@ -43,7 +43,7 @@ public sealed class TitleRowTests {
         ShownWindow shown = Show(kind);
         Assert.That(shown.Drawn<TextBlock>(shown.TitleRow.Children[0]).Text, Is.EqualTo(shown.Symbols.Grid));
         Assert.That(TextsOf(shown), Is.EqualTo((string?[])[
-            texts["NewTabPageName"], ShellTestData.Version, texts[buildKindKeys[kind]]]));
+            _texts["NewTabPageName"], ShellTestData.Version, _texts[_buildKindKeys[kind]]]));
     });
 
     /// <summary>
@@ -54,18 +54,18 @@ public sealed class TitleRowTests {
         ShownWindow shown = Show(BuildKind.Desktop);
         ITabViewModel firstTab = shown.Shell.SelectedTab;
         TestPages.Choose(firstTab, AppPage.Settings);
-        Assert.That(TabTitle(shown), Is.EqualTo(texts[AppPage.Settings.NameKey]));
+        Assert.That(TabTitle(shown), Is.EqualTo(_texts[AppPage.Settings.NameKey]));
         shown.Shell.NewTabCommand.Execute(null);
-        Assert.That(TabTitle(shown), Is.EqualTo(texts["NewTabPageName"]));
+        Assert.That(TabTitle(shown), Is.EqualTo(_texts["NewTabPageName"]));
         shown.Shell.SelectedTab = firstTab;
-        Assert.That(TabTitle(shown), Is.EqualTo(texts[AppPage.Settings.NameKey]));
+        Assert.That(TabTitle(shown), Is.EqualTo(_texts[AppPage.Settings.NameKey]));
     }
 
     /// <summary>
     /// Shows the drawn tree of a new shell in the test texts, handed <paramref name="buildKind"/>, in a test window.
     /// </summary>
     private ShownWindow Show(BuildKind buildKind) =>
-        ShownWindow.Alone(TestShell.Create(texts, ShellTestData.Version, buildKind), WindowWidth, WindowHeight);
+        ShownWindow.Alone(TestShell.Create(_texts, ShellTestData.Version, buildKind), _windowWidth, _windowHeight);
 
     /// <summary>
     /// The drawn texts of the title row of <paramref name="shown"/>, once the window has settled: the selected tab's

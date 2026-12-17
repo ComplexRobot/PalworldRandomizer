@@ -12,12 +12,12 @@ public sealed class ShellViewModelTests {
     /// <summary>
     /// How long an Undo item stays in the strip.
     /// </summary>
-    private static readonly TimeSpan UndoItemLifetime = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _undoItemLifetime = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// The time between two closes in the tests of the Undo items.
     /// </summary>
-    private static readonly TimeSpan TimeBetweenCloses = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _timeBetweenCloses = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// A shell in English with <paramref name="count"/> tabs that show the New Tab page, the last one selected.
@@ -123,14 +123,14 @@ public sealed class ShellViewModelTests {
         TestShell test = ShellWithTabs(3);
         List<ITabViewModel> tabs = Tabs(test.Shell);
         test.Shell.CloseTabCommand.Execute(tabs[0]);
-        test.Clock.Advance(TimeBetweenCloses);
+        test.Clock.Advance(_timeBetweenCloses);
         test.Shell.CloseTabCommand.Execute(tabs[1]);
-        test.Clock.Advance(UndoItemLifetime - TimeBetweenCloses - TimeSpan.FromSeconds(1));
+        test.Clock.Advance(_undoItemLifetime - _timeBetweenCloses - TimeSpan.FromSeconds(1));
         Assert.That(test.Shell.Entries, Has.Count.EqualTo(3));
         test.Clock.Advance(TimeSpan.FromSeconds(1));
         Assert.That(test.Shell.Entries, Has.Count.EqualTo(2));
         Assert.That(((IClosedTabViewModel)test.Shell.Entries[0]).ClosedTab, Is.SameAs(tabs[1]));
-        test.Clock.Advance(TimeBetweenCloses);
+        test.Clock.Advance(_timeBetweenCloses);
         Assert.That(test.Shell.Entries, Is.EqualTo((object[])[tabs[2]]));
     }
 
@@ -147,15 +147,15 @@ public sealed class ShellViewModelTests {
         HistoryEntry subpage = new("Subpage");
         page.History.Add(subpage);
         test.Shell.CloseTabCommand.Execute(tabs[0]);
-        test.Clock.Advance(TimeBetweenCloses);
+        test.Clock.Advance(_timeBetweenCloses);
         test.Shell.CloseTabCommand.Execute(tabs[1]);
-        test.Clock.Advance(UndoItemLifetime - TimeBetweenCloses);
+        test.Clock.Advance(_undoItemLifetime - _timeBetweenCloses);
         test.Shell.RestoreTabCommand.Execute((IClosedTabViewModel)test.Shell.Entries[0]);
         Assert.That(test.Shell.Entries, Is.EqualTo((object[])[tabs[1], tabs[2]]));
         Assert.That(test.Shell.SelectedTab, Is.SameAs(tabs[1]));
         Assert.That(tabs[1].Page, Is.SameAs(page));
         Assert.That(page.History.Current, Is.SameAs(subpage));
-        test.Clock.Advance(UndoItemLifetime);
+        test.Clock.Advance(_undoItemLifetime);
         Assert.That(test.Shell.Entries, Is.EqualTo((object[])[tabs[1], tabs[2]]));
     }
 
@@ -177,7 +177,7 @@ public sealed class ShellViewModelTests {
         Assert.That(test.Shell.Entries, Is.EqualTo(tabs));
         Assert.That(test.Shell.SelectedTab, Is.SameAs(tabs[0]));
         test.Shell.CloseTabCommand.Execute(tabs[2]);
-        test.Clock.Advance(UndoItemLifetime);
+        test.Clock.Advance(_undoItemLifetime);
         test.Shell.RestoreLastClosedTabCommand.Execute(null);
         Assert.That(test.Shell.Entries, Is.EqualTo((object[])[tabs[0], tabs[1]]));
     }
@@ -191,7 +191,7 @@ public sealed class ShellViewModelTests {
         List<ITabViewModel> tabs = Tabs(test.Shell);
         test.Shell.CloseTabCommand.Execute(tabs[0]);
         var closedTab = (IClosedTabViewModel)test.Shell.Entries[0];
-        test.Clock.Advance(UndoItemLifetime);
+        test.Clock.Advance(_undoItemLifetime);
         Assert.That(() => test.Shell.RestoreTabCommand.Execute(closedTab), Throws.Nothing);
         Assert.That(test.Shell.Entries, Is.EqualTo((object[])[tabs[1]]));
         Assert.That(test.Shell.SelectedTab, Is.SameAs(tabs[1]));
@@ -226,7 +226,7 @@ public sealed class ShellViewModelTests {
         test.Shell.NewTabCommand.Execute(null);
         test.Shell.CloseSelectedTabCommand.Execute(null);
         Assert.That(texts.ListenerCount, Is.EqualTo(listenersAtStart + 1));
-        test.Clock.Advance(UndoItemLifetime);
+        test.Clock.Advance(_undoItemLifetime);
         Assert.That(texts.ListenerCount, Is.EqualTo(listenersAtStart));
     }
 
@@ -242,7 +242,7 @@ public sealed class ShellViewModelTests {
         List<ITabViewModel> tabs = Tabs(test.Shell);
         test.Shell.CloseTabCommand.Execute(tabs[0]);
         test.Shell.RestoreTabCommand.Execute((IClosedTabViewModel)test.Shell.Entries[0]);
-        test.Clock.Advance(UndoItemLifetime);
+        test.Clock.Advance(_undoItemLifetime);
         List<string?> changes = [];
         tabs[0].PropertyChanged += (_, change) => changes.Add(change.PropertyName);
         settings.Language = ShellTestData.German;
@@ -362,16 +362,16 @@ public sealed class ShellViewModelTests {
         /// <summary>
         /// The texts that the lookups and the handlers go to.
         /// </summary>
-        private readonly ILocalizedTexts texts = ShellTestData.English();
+        private readonly ILocalizedTexts _texts = ShellTestData.English();
 
         /// <inheritdoc/>
         public event EventHandler? LanguageChanged {
             add {
-                texts.LanguageChanged += value;
+                _texts.LanguageChanged += value;
                 ListenerCount++;
             }
             remove {
-                texts.LanguageChanged -= value;
+                _texts.LanguageChanged -= value;
                 ListenerCount--;
             }
         }
@@ -382,6 +382,6 @@ public sealed class ShellViewModelTests {
         public int ListenerCount { get; private set; }
 
         /// <inheritdoc/>
-        public string this[string key] => texts[key];
+        public string this[string key] => _texts[key];
     }
 }

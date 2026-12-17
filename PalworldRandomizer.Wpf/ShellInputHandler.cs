@@ -14,7 +14,7 @@ internal static class ShellInputHandler {
     /// <summary>
     /// The shell input's name of each key it has a name for.
     /// </summary>
-    private static readonly IReadOnlyDictionary<Key, ShellKey> KeyNames = new Dictionary<Key, ShellKey> {
+    private static readonly IReadOnlyDictionary<Key, ShellKey> _keyNames = new Dictionary<Key, ShellKey> {
         [Key.T] = ShellKey.LetterT,
         [Key.W] = ShellKey.LetterW,
         [Key.Tab] = ShellKey.Tab,
@@ -41,7 +41,7 @@ internal static class ShellInputHandler {
     /// <summary>
     /// The shell input's name of each modifier key it has a name for.
     /// </summary>
-    private static readonly IReadOnlyDictionary<ModifierKeys, ShellKeyModifiers> ModifierNames =
+    private static readonly IReadOnlyDictionary<ModifierKeys, ShellKeyModifiers> _modifierNames =
         new Dictionary<ModifierKeys, ShellKeyModifiers> {
             [ModifierKeys.Control] = ShellKeyModifiers.Control,
             [ModifierKeys.Shift] = ShellKeyModifiers.Shift,
@@ -55,7 +55,7 @@ internal static class ShellInputHandler {
     /// </summary>
     public static void Attach(Window window, IShellInput input) {
         window.PreviewKeyDown += (_, press) => press.Handled |= input.HandleKey(
-            KeyNames.GetValueOrDefault(KeyOf(press), ShellKey.Other), ModifierNamesOf(press.KeyboardDevice.Modifiers));
+            _keyNames.GetValueOrDefault(KeyOf(press), ShellKey.Other), ModifierNamesOf(press.KeyboardDevice.Modifiers));
         window.PreviewTextInput += (_, text) => text.Handled |= input.HandleTextInput();
         window.PreviewMouseDown += (_, press) => press.Handled |=
             PointerButtonNames.ByMouseButton.TryGetValue(press.ChangedButton, out PointerButton button)
@@ -70,7 +70,7 @@ internal static class ShellInputHandler {
     /// <summary>
     /// The shell input's names of the modifier keys in <paramref name="modifiers"/> that it has a name for.
     /// </summary>
-    private static ShellKeyModifiers ModifierNamesOf(ModifierKeys modifiers) => ModifierNames
+    private static ShellKeyModifiers ModifierNamesOf(ModifierKeys modifiers) => _modifierNames
         .Where(pair => modifiers.HasFlag(pair.Key))
         .Aggregate(ShellKeyModifiers.None, (names, pair) => names | pair.Value);
 }

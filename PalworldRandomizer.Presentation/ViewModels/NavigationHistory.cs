@@ -12,30 +12,30 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
     /// <summary>
     /// The entries, oldest first.
     /// </summary>
-    private readonly List<HistoryEntry> entries = [first];
+    private readonly List<HistoryEntry> _entries = [first];
 
     /// <summary>
-    /// The position of the current entry in <see cref="entries"/>.
+    /// The position of the current entry in <see cref="_entries"/>.
     /// </summary>
-    private int currentIndex;
+    private int _currentIndex;
 
     /// <inheritdoc/>
-    public HistoryEntry Current => entries[currentIndex];
+    public HistoryEntry Current => _entries[_currentIndex];
 
     /// <inheritdoc/>
-    public IReadOnlyList<HistoryEntry> EntriesBehind => [.. entries.Take(currentIndex).Reverse()];
+    public IReadOnlyList<HistoryEntry> EntriesBehind => [.. _entries.Take(_currentIndex).Reverse()];
 
     /// <inheritdoc/>
-    public IReadOnlyList<HistoryEntry> EntriesAhead => [.. entries.Skip(currentIndex + 1)];
+    public IReadOnlyList<HistoryEntry> EntriesAhead => [.. _entries.Skip(_currentIndex + 1)];
 
     /// <inheritdoc/>
-    public bool CanGoBack => currentIndex > 0;
+    public bool CanGoBack => _currentIndex > 0;
 
     /// <inheritdoc/>
-    public bool CanGoForward => currentIndex < entries.Count - 1;
+    public bool CanGoForward => _currentIndex < _entries.Count - 1;
 
     /// <inheritdoc/>
-    public bool HasMoreThanOneEntry => entries.Count > 1;
+    public bool HasMoreThanOneEntry => _entries.Count > 1;
 
     /// <inheritdoc/>
     ICommand INavigationHistory.GoBackCommand => GoBackCommand;
@@ -48,9 +48,9 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
 
     /// <inheritdoc/>
     public void Add(HistoryEntry entry) {
-        entries.RemoveRange(currentIndex + 1, entries.Count - currentIndex - 1);
-        entries.Add(entry);
-        MoveTo(entries.Count - 1);
+        _entries.RemoveRange(_currentIndex + 1, _entries.Count - _currentIndex - 1);
+        _entries.Add(entry);
+        MoveTo(_entries.Count - 1);
     }
 
     /// <summary>
@@ -59,7 +59,7 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
     [RelayCommand(CanExecute = nameof(CanGoBack))]
     private void GoBack() {
         if (CanGoBack) {
-            MoveTo(currentIndex - 1);
+            MoveTo(_currentIndex - 1);
         }
     }
 
@@ -69,7 +69,7 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
     [RelayCommand(CanExecute = nameof(CanGoForward))]
     private void GoForward() {
         if (CanGoForward) {
-            MoveTo(currentIndex + 1);
+            MoveTo(_currentIndex + 1);
         }
     }
 
@@ -78,7 +78,7 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
     /// </summary>
     [RelayCommand]
     private void GoTo(HistoryEntry entry) {
-        int index = entries.IndexOf(entry);
+        int index = _entries.IndexOf(entry);
 
         if (index >= 0) {
             MoveTo(index);
@@ -89,7 +89,7 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
     /// Makes the entry at <paramref name="index"/> current and reports every value that follows from it.
     /// </summary>
     private void MoveTo(int index) {
-        currentIndex = index;
+        _currentIndex = index;
         OnPropertyChanged(nameof(Current));
         OnPropertyChanged(nameof(EntriesBehind));
         OnPropertyChanged(nameof(EntriesAhead));

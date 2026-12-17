@@ -13,12 +13,12 @@ public sealed class ToastsTests {
     /// <summary>
     /// The most toasts on screen at once.
     /// </summary>
-    private const int MaxCount = 10;
+    private const int _maxCount = 10;
 
     /// <summary>
     /// The time a minor toast stays on screen.
     /// </summary>
-    private static readonly TimeSpan MinorLifetime = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _minorLifetime = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// A notification that the core raises comes on screen as a toast with its title, text and importance.
@@ -39,9 +39,9 @@ public sealed class ToastsTests {
     public void AnEleventhToastClosesTheOldest() {
         ToastList toasts = new(new Notifier());
         List<Toast> shown =
-            [.. Enumerable.Range(1, MaxCount + 1).Select(number => new Toast($"Toast {number}", "Text", true))];
-        shown.Take(MaxCount).ToList().ForEach(toasts.Show);
-        Assert.That(toasts.Toasts, Is.EqualTo(shown.Take(MaxCount)));
+            [.. Enumerable.Range(1, _maxCount + 1).Select(number => new Toast($"Toast {number}", "Text", true))];
+        shown.Take(_maxCount).ToList().ForEach(toasts.Show);
+        Assert.That(toasts.Toasts, Is.EqualTo(shown.Take(_maxCount)));
         toasts.Show(shown[^1]);
         Assert.That(toasts.Toasts, Is.EqualTo(shown.Skip(1)));
     }
@@ -81,7 +81,7 @@ public sealed class ToastsTests {
         toasts.Changed += (_, _) => minorClosed.TrySetResult(sinceShow.Elapsed);
         Assert.That(toasts.Toasts, Is.EqualTo((List<Toast>)[important, minor]));
         TimeSpan closedAfter = await minorClosed.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        Assert.That(closedAfter, Is.GreaterThanOrEqualTo(MinorLifetime * 0.9));
+        Assert.That(closedAfter, Is.GreaterThanOrEqualTo(_minorLifetime * 0.9));
         Assert.That(toasts.Toasts, Is.EqualTo((List<Toast>)[important]));
     }
 }

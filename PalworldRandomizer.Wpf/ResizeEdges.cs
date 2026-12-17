@@ -15,7 +15,7 @@ internal sealed class ResizeEdges : Grid {
     /// The direction, the place and the parts of the border's thickness of each band and square: whether its width and
     /// its height are the border's thickness, or stretch otherwise. The corners come last, over the bands.
     /// </summary>
-    private static readonly IReadOnlyList<Edge> Edges = [
+    private static readonly IReadOnlyList<Edge> _edges = [
         new(ResizeGripDirection.Left, HorizontalAlignment.Left, VerticalAlignment.Stretch),
         new(ResizeGripDirection.Top, HorizontalAlignment.Stretch, VerticalAlignment.Top),
         new(ResizeGripDirection.Right, HorizontalAlignment.Right, VerticalAlignment.Stretch),
@@ -27,11 +27,11 @@ internal sealed class ResizeEdges : Grid {
     ];
 
     /// <summary>
-    /// Puts a transparent band or square for each of <see cref="Edges"/> into the grid.
+    /// Puts a transparent band or square for each of <see cref="_edges"/> into the grid.
     /// </summary>
     public ResizeEdges() {
         Thickness thickness = SystemParameters.WindowResizeBorderThickness;
-        Edges.Select(edge => Grip(edge, thickness)).ToList().ForEach(grip => Children.Add(grip));
+        _edges.Select(edge => Grip(edge, thickness)).ToList().ForEach(grip => Children.Add(grip));
     }
 
     /// <summary>

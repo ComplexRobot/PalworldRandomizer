@@ -13,22 +13,22 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
     /// <summary>
     /// The drawn content of each drawn window, button, row of a pop-up list and entry of a tab strip.
     /// </summary>
-    private readonly Dictionary<Control, Control> contents = [];
+    private readonly Dictionary<Control, Control> _contents = [];
 
     /// <summary>
     /// The drawn children last put into each drawn container, and the rows last put into each drawn pop-up list.
     /// </summary>
-    private readonly Dictionary<Control, IReadOnlyList<Control>> childrenOf = [];
+    private readonly Dictionary<Control, IReadOnlyList<Control>> _childrenOf = [];
 
     /// <summary>
     /// The drawn list that each drawn pop-up holds.
     /// </summary>
-    private readonly Dictionary<Control, Control> lists = [];
+    private readonly Dictionary<Control, Control> _lists = [];
 
     /// <summary>
     /// The drawn leading and trailing content of each drawn tab strip.
     /// </summary>
-    private readonly Dictionary<Control, (Control Leading, Control Trailing)> stripEnds = [];
+    private readonly Dictionary<Control, (Control Leading, Control Trailing)> _stripEnds = [];
 
     /// <summary>
     /// The control drawn for each element of the tree whose root is <paramref name="root"/>, drawn as
@@ -41,7 +41,7 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
     }
 
     /// <inheritdoc/>
-    public Control MakeWindow(Control content) => Noted(contents, drawing.MakeWindow(content), content);
+    public Control MakeWindow(Control content) => Noted(_contents, drawing.MakeWindow(content), content);
 
     /// <inheritdoc/>
     public Control MakeContainer(ElementRole role, ContainerDirection direction, bool scrolls) =>
@@ -58,17 +58,17 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
 
     /// <inheritdoc/>
     public Control MakeButton(ElementRole role, Control content, bool activatesOnPress) =>
-        Noted(contents, drawing.MakeButton(role, content, activatesOnPress), content);
+        Noted(_contents, drawing.MakeButton(role, content, activatesOnPress), content);
 
     /// <inheritdoc/>
     public Control MakePopUpList(ElementRole role) => drawing.MakePopUpList(role);
 
     /// <inheritdoc/>
-    public Control MakeListRow(Control content) => Noted(contents, drawing.MakeListRow(content), content);
+    public Control MakeListRow(Control content) => Noted(_contents, drawing.MakeListRow(content), content);
 
     /// <inheritdoc/>
     public Control MakePopUp(Control button, Control list, PopUpAlignment alignment, Action closed) =>
-        Noted(lists, drawing.MakePopUp(button, list, alignment, closed), list);
+        Noted(_lists, drawing.MakePopUp(button, list, alignment, closed), list);
 
     /// <inheritdoc/>
     public Control MakeTextBox(ElementRole role) => drawing.MakeTextBox(role);
@@ -76,12 +76,12 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
     /// <inheritdoc/>
     public Control MakeStrip(ITabStrip strip, Control leading, Control trailing) {
         Control drawn = drawing.MakeStrip(strip, leading, trailing);
-        stripEnds[drawn] = (leading, trailing);
+        _stripEnds[drawn] = (leading, trailing);
         return drawn;
     }
 
     /// <inheritdoc/>
-    public Control MakeStripEntry(Control content) => Noted(contents, drawing.MakeStripEntry(content), content);
+    public Control MakeStripEntry(Control content) => Noted(_contents, drawing.MakeStripEntry(content), content);
 
     /// <inheritdoc/>
     public void SetTitle(Control window, string title) => drawing.SetTitle(window, title);
@@ -90,19 +90,19 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
     public void SetChildren(Control container, ContainerDirection direction,
         IReadOnlyList<(Control Drawn, bool Fills)> children) {
         drawing.SetChildren(container, direction, children);
-        childrenOf[container] = [.. children.Select(static child => child.Drawn)];
+        _childrenOf[container] = [.. children.Select(static child => child.Drawn)];
     }
 
     /// <inheritdoc/>
     public void SetRows(Control list, IReadOnlyList<Control> rows) {
         drawing.SetRows(list, rows);
-        childrenOf[list] = rows;
+        _childrenOf[list] = rows;
     }
 
     /// <inheritdoc/>
     public void SetEntries(Control strip, IReadOnlyList<Control> entries) {
         drawing.SetEntries(strip, entries);
-        childrenOf[strip] = entries;
+        _childrenOf[strip] = entries;
     }
 
     /// <inheritdoc/>
@@ -171,16 +171,16 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
     /// the content of each of its entries, in the order of its drawn entries, below it.
     /// </summary>
     private IEnumerable<(Element Element, Control Drawn)> PartsOf(Element element, Control drawn) => element switch {
-        WindowElement window => [(window.Content, contents[drawn])],
-        ContainerElement container => container.Children.Zip(childrenOf[drawn]),
+        WindowElement window => [(window.Content, _contents[drawn])],
+        ContainerElement container => container.Children.Zip(_childrenOf[drawn]),
         ButtonElement { PopUp: { } list } button =>
-            [(button.Content, contents[childrenOf[drawn][0]]), (list, lists[childrenOf[drawn][1]])],
-        ButtonElement button => [(button.Content, contents[drawn])],
-        PopUpListElement list => list.Items.Zip(childrenOf[drawn].Select(row => contents[row])),
+            [(button.Content, _contents[_childrenOf[drawn][0]]), (list, _lists[_childrenOf[drawn][1]])],
+        ButtonElement button => [(button.Content, _contents[drawn])],
+        PopUpListElement list => list.Items.Zip(_childrenOf[drawn].Select(row => _contents[row])),
         StripElement strip => [
-            (strip.Leading, stripEnds[drawn].Leading),
-            (strip.Trailing, stripEnds[drawn].Trailing),
-            .. strip.Strip.Entries.Select(strip.ContentOf).Zip(childrenOf[drawn].Select(entry => contents[entry])),
+            (strip.Leading, _stripEnds[drawn].Leading),
+            (strip.Trailing, _stripEnds[drawn].Trailing),
+            .. strip.Strip.Entries.Select(strip.ContentOf).Zip(_childrenOf[drawn].Select(entry => _contents[entry])),
         ],
         _ => [],
     };

@@ -12,7 +12,7 @@ public sealed class BrowserFontsTests {
     /// The start of the name under which the shell tests embed each font of the folder
     /// <c>PalworldRandomizer.Browser/Fonts</c>.
     /// </summary>
-    private const string FontResourcePrefix = "BrowserFonts.";
+    private const string _fontResourcePrefix = "BrowserFonts.";
 
     /// <summary>
     /// The font file given holds a glyph for every character of the name of the language given.
@@ -40,7 +40,7 @@ public sealed class BrowserFontsTests {
     /// <exception cref="FileNotFoundException">The shell tests embed no font of that name.</exception>
     /// <exception cref="InvalidDataException">SkiaSharp cannot read the font.</exception>
     private static SKTypeface LoadFont(string fontFile) {
-        string resourceName = FontResourcePrefix + fontFile;
+        string resourceName = _fontResourcePrefix + fontFile;
         using Stream stream = typeof(BrowserFontsTests).Assembly.GetManifestResourceStream(resourceName)
             ?? throw new FileNotFoundException($"The shell tests embed no font {fontFile}.");
         using var data = SKData.Create(stream);

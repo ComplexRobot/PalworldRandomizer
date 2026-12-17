@@ -13,27 +13,27 @@ public sealed class LanguageSelectorViewModelTests {
     /// <summary>
     /// The code of French in the language list.
     /// </summary>
-    private const string French = "fr";
+    private const string _french = "fr";
 
     /// <summary>
     /// The code of German in the language list, the made-up second language of the texts.
     /// </summary>
-    private const string German = "de";
+    private const string _german = "de";
 
     /// <summary>
     /// A language code that the language list does not hold.
     /// </summary>
-    private const string UnknownCode = "xx";
+    private const string _unknownCode = "xx";
 
     /// <summary>
     /// English texts for the tests.
     /// </summary>
-    private const string EnglishTexts = "Greeting: Hello\n";
+    private const string _englishTexts = "Greeting: Hello\n";
 
     /// <summary>
     /// German texts for the tests.
     /// </summary>
-    private const string GermanTexts = "Greeting: Hallo\n";
+    private const string _germanTexts = "Greeting: Hallo\n";
 
     /// <summary>
     /// A view model on the real language list that follows <paramref name="settings"/>.
@@ -89,9 +89,9 @@ public sealed class LanguageSelectorViewModelTests {
 
         try {
             SetupSettings settings = Store(folder).Load<SetupSettings>(SetupSettings.FileName);
-            Choose(Selector(settings), German);
-            Assert.That(settings.Language, Is.EqualTo(German));
-            Assert.That(Store(folder).Load<SetupSettings>(SetupSettings.FileName).Language, Is.EqualTo(German));
+            Choose(Selector(settings), _german);
+            Assert.That(settings.Language, Is.EqualTo(_german));
+            Assert.That(Store(folder).Load<SetupSettings>(SetupSettings.FileName).Language, Is.EqualTo(_german));
         } finally {
             Directory.Delete(folder, true);
         }
@@ -104,9 +104,9 @@ public sealed class LanguageSelectorViewModelTests {
     public void ChoiceChangesTheTexts() {
         SetupSettings settings = new();
         Texts texts = new(settings,
-            new Dictionary<string, string> { [SetupSettings.English] = EnglishTexts, [German] = GermanTexts });
+            new Dictionary<string, string> { [SetupSettings.English] = _englishTexts, [_german] = _germanTexts });
         Assert.That(texts["Greeting"], Is.EqualTo("Hello"));
-        Choose(Selector(settings), German);
+        Choose(Selector(settings), _german);
         Assert.That(texts["Greeting"], Is.EqualTo("Hallo"));
     }
 
@@ -115,13 +115,13 @@ public sealed class LanguageSelectorViewModelTests {
     /// </summary>
     [Test]
     public void CurrentChoiceFollowsTheSavedCode() {
-        SetupSettings settings = new() { Language = French };
+        SetupSettings settings = new() { Language = _french };
         LanguageSelectorViewModel selector = Selector(settings);
         List<string?> changes = [];
         selector.PropertyChanged += (_, change) => changes.Add(change.PropertyName);
-        Assert.That(selector.CurrentChoice.Code, Is.EqualTo(French));
-        settings.Language = German;
-        Assert.That(selector.CurrentChoice.Code, Is.EqualTo(German));
+        Assert.That(selector.CurrentChoice.Code, Is.EqualTo(_french));
+        settings.Language = _german;
+        Assert.That(selector.CurrentChoice.Code, Is.EqualTo(_german));
         Assert.That(changes, Is.EqualTo((List<string?>)[nameof(ILanguageSelectorViewModel.CurrentChoice)]));
     }
 
@@ -130,7 +130,7 @@ public sealed class LanguageSelectorViewModelTests {
     /// </summary>
     [Test]
     public void UnknownSavedCodeShowsEnglish() =>
-        Assert.That(Selector(new() { Language = UnknownCode }).CurrentChoice.Code, Is.EqualTo(SetupSettings.English));
+        Assert.That(Selector(new() { Language = _unknownCode }).CurrentChoice.Code, Is.EqualTo(SetupSettings.English));
 
     /// <summary>
     /// Only the row of the saved code has the check mark. It moves with a change of the code, and the two rows it
@@ -138,16 +138,16 @@ public sealed class LanguageSelectorViewModelTests {
     /// </summary>
     [Test]
     public void CheckMarkFollowsTheSavedCode() {
-        SetupSettings settings = new() { Language = French };
+        SetupSettings settings = new() { Language = _french };
         IReadOnlyList<LanguageRow> rows = Selector(settings).Rows;
         List<string> changes = [];
         rows.ToList().ForEach(row =>
             row.PropertyChanged += (_, change) => changes.Add($"{row.Choice.Code} {change.PropertyName}"));
-        Assert.That(CheckedCodes(rows), Is.EqualTo((string[])[French]));
-        settings.Language = German;
-        Assert.That(CheckedCodes(rows), Is.EqualTo((string[])[German]));
+        Assert.That(CheckedCodes(rows), Is.EqualTo((string[])[_french]));
+        settings.Language = _german;
+        Assert.That(CheckedCodes(rows), Is.EqualTo((string[])[_german]));
         Assert.That(changes, Is.EquivalentTo((string[])[
-            $"{French} {nameof(ILanguageRow.IsCurrent)}", $"{German} {nameof(ILanguageRow.IsCurrent)}"]));
+            $"{_french} {nameof(ILanguageRow.IsCurrent)}", $"{_german} {nameof(ILanguageRow.IsCurrent)}"]));
     }
 
     /// <summary>
@@ -155,7 +155,7 @@ public sealed class LanguageSelectorViewModelTests {
     /// </summary>
     [Test]
     public void UnknownSavedCodeChecksEnglish() =>
-        Assert.That(CheckedCodes(Selector(new() { Language = UnknownCode }).Rows),
+        Assert.That(CheckedCodes(Selector(new() { Language = _unknownCode }).Rows),
             Is.EqualTo((string[])[SetupSettings.English]));
 
     /// <summary>
@@ -167,9 +167,9 @@ public sealed class LanguageSelectorViewModelTests {
         ILanguageRows rows = Rows(settings);
         int moves = 0;
         rows.CurrentChanged += (_, _) => moves++;
-        settings.Language = UnknownCode;
+        settings.Language = _unknownCode;
         Assert.That(moves, Is.Zero);
-        settings.Language = German;
+        settings.Language = _german;
         Assert.That(moves, Is.EqualTo(1));
     }
 
@@ -180,10 +180,10 @@ public sealed class LanguageSelectorViewModelTests {
     public void ChosenRowGetsTheCheckMark() {
         SetupSettings settings = new();
         LanguageRows rows = Rows(settings);
-        rows.Choose(RowOf(rows.Rows, German));
-        Assert.That(settings.Language, Is.EqualTo(German));
-        Assert.That(CheckedCodes(rows.Rows), Is.EqualTo((string[])[German]));
-        Assert.That(rows.Current, Is.SameAs(RowOf(rows.Rows, German)));
+        rows.Choose(RowOf(rows.Rows, _german));
+        Assert.That(settings.Language, Is.EqualTo(_german));
+        Assert.That(CheckedCodes(rows.Rows), Is.EqualTo((string[])[_german]));
+        Assert.That(rows.Current, Is.SameAs(RowOf(rows.Rows, _german)));
     }
 
     /// <summary>
@@ -193,7 +193,7 @@ public sealed class LanguageSelectorViewModelTests {
     public void RowOfOtherRowsCannotBeChosen() {
         SetupSettings settings = new();
         LanguageRows rows = Rows(settings);
-        LanguageRow otherRow = RowOf(Rows(new()).Rows, German);
+        LanguageRow otherRow = RowOf(Rows(new()).Rows, _german);
         Assert.Throws<InvalidOperationException>(() => rows.Choose(otherRow));
         Assert.That(settings.Language, Is.EqualTo(SetupSettings.English));
     }

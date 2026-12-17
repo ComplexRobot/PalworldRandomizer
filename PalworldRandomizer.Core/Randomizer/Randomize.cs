@@ -24,36 +24,36 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private Dictionary<string, SpawnEntry> basicSpawns = [];
+    private Dictionary<string, SpawnEntry> _basicSpawns = [];
     /// <summary>
     /// Boss spawn groups that randomization can draw from, keyed by boss name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private Dictionary<string, SpawnEntry> bossSpawns = [];
+    private Dictionary<string, SpawnEntry> _bossSpawns = [];
     /// <summary>
     /// Human spawn groups (humans, police, guards, traders, villagers and other enabled kinds) that randomization can
     /// draw from. Filled by <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private List<SpawnEntry> humanSpawns = [];
+    private List<SpawnEntry> _humanSpawns = [];
     /// <summary>
     /// Minimum level given to the boss of a boss group that has adds. <see cref="GenerateSpawnLists"/> sets it to 99,
     /// so the add levels act as a percentage of the boss level when levels are generated.
     /// </summary>
-    private int minBossLevel = 4;
+    private int _minBossLevel = 4;
     /// <summary>
     /// Maximum level given to the boss of a boss group that has adds. <see cref="GenerateSpawnLists"/> sets it to 101.
     /// </summary>
-    private int maxBossLevel = 8;
+    private int _maxBossLevel = 8;
     /// <summary>
     /// Minimum level given to the adds of a boss group: the form's boss add level minus 1, at least 0. Set by
     /// <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private int minAddLevel = 2;
+    private int _minAddLevel = 2;
     /// <summary>
     /// Maximum level given to the adds of a boss group: the form's boss add level plus 1, at least 2. Set by
     /// <see cref="GenerateSpawnLists"/>.
     /// </summary>
-    private int maxAddLevel = 6;
+    private int _maxAddLevel = 6;
     /// <summary>
     /// The text of the output log, which starts with the random seed. Set only when <c>outputLog</c> is set.
     /// </summary>
@@ -340,18 +340,18 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     private float _eggRespawnTime;
 
     /// <summary>
-    /// Refills <see cref="basicSpawns"/>, <see cref="bossSpawns"/> and <see cref="humanSpawns"/> with the spawn groups
-    /// the form allows, and sets the boss and add level fields. With vanilla grouping, groups and counts are taken from
-    /// the vanilla spawn data; with random grouping, each allowed species gets a single-species group.
+    /// Refills <see cref="_basicSpawns"/>, <see cref="_bossSpawns"/> and <see cref="_humanSpawns"/> with the spawn
+    /// groups the form allows, and sets the boss and add level fields. With vanilla grouping, groups and counts are
+    /// taken from the vanilla spawn data; with random grouping, each allowed species gets a single-species group.
     /// </summary>
     private void GenerateSpawnLists() {
-        minBossLevel = 100 - 1;
-        maxBossLevel = 100 + 1;
-        minAddLevel = Math.Max(1, settings.Int(SettingNames.BossAddLevel)) - 1;
-        maxAddLevel = Math.Max(1, settings.Int(SettingNames.BossAddLevel)) + 1;
-        basicSpawns = [];
-        bossSpawns = [];
-        humanSpawns = [];
+        _minBossLevel = 100 - 1;
+        _maxBossLevel = 100 + 1;
+        _minAddLevel = Math.Max(1, settings.Int(SettingNames.BossAddLevel)) - 1;
+        _maxAddLevel = Math.Max(1, settings.Int(SettingNames.BossAddLevel)) + 1;
+        _basicSpawns = [];
+        _bossSpawns = [];
+        _humanSpawns = [];
 
         if (settings.Bool(SettingNames.GroupVanilla)) {
             IEnumerable<string> palList = [
@@ -384,13 +384,13 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
 
     /// <summary>
     /// When <paramref name="spawnBasicPal"/> is set, adds the basic entry of <paramref name="key"/> to
-    /// <see cref="basicSpawns"/>. Its counts come from the species' vanilla solo entries, else from its vanilla groups,
-    /// else from the solo entries of the base name before the first <c>_</c> of the key.
+    /// <see cref="_basicSpawns"/>. Its counts come from the species' vanilla solo entries, else from its vanilla
+    /// groups, else from the solo entries of the base name before the first <c>_</c> of the key.
     /// </summary>
     private void AddBasicEntry(string key, bool spawnBasicPal) {
         if (spawnBasicPal) {
             SpawnEntry basicEntry = new();
-            basicSpawns.Add(key, basicEntry);
+            _basicSpawns.Add(key, basicEntry);
 
             if (data.SoloEntries.TryGetValue(key, out List<SpawnEntry>? soloValue)) {
                 SpawnData spawnData = new() { Name = key };
@@ -456,7 +456,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
 
     /// <summary>
     /// When the form allows the alpha of <paramref name="key"/>, adds the boss entry of its boss name to
-    /// <see cref="bossSpawns"/>, built from the vanilla boss groups, else from the boss of the base name. A boss entry
+    /// <see cref="_bossSpawns"/>, built from the vanilla boss groups, else from the boss of the base name. A boss entry
     /// still without adds gets adds of <paramref name="key"/> at the add levels and its boss the boss levels, when the
     /// basic entry of <paramref name="key"/> was added and spawns more than one or the species' rarity is below 6.
     /// Skips <c>BlackCentaur</c> and <c>WhiteDeer</c>.
@@ -474,7 +474,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
             // Problem here if there are ever vanilla bosses with no non-boss counterpart
             if (data.BossName.TryGetValue(key, out string? bossKey)) {
                 SpawnEntry bossEntry = new();
-                bossSpawns.Add(bossKey, bossEntry);
+                _bossSpawns.Add(bossKey, bossEntry);
 
                 if (data.BossEntries.TryGetValue(bossKey, out List<SpawnEntry>? value)) {
                     bossEntry.SpawnList.AddRange(value
@@ -488,16 +488,16 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 }
 
                 if (bossEntry.SpawnList.Count == 1 && spawnBasicPal
-                    && (basicSpawns[key].SpawnList[0].MaxCount > 1 || data.PalData[key].Rarity < 6)) {
+                    && (_basicSpawns[key].SpawnList[0].MaxCount > 1 || data.PalData[key].Rarity < 6)) {
                     bossEntry.SpawnList.Add(new() {
                         Name = key,
-                        MinCount = Math.Max(2, basicSpawns[key].SpawnList[0].MinCount),
-                        MaxCount = Math.Max(2, basicSpawns[key].SpawnList[0].MaxCount),
-                        MinLevel = minAddLevel,
-                        MaxLevel = maxAddLevel
+                        MinCount = Math.Max(2, _basicSpawns[key].SpawnList[0].MinCount),
+                        MaxCount = Math.Max(2, _basicSpawns[key].SpawnList[0].MaxCount),
+                        MinLevel = _minAddLevel,
+                        MaxLevel = _maxAddLevel
                     });
-                    bossEntry.SpawnList[0].MinLevel = minBossLevel;
-                    bossEntry.SpawnList[0].MaxLevel = maxBossLevel;
+                    bossEntry.SpawnList[0].MinLevel = _minBossLevel;
+                    bossEntry.SpawnList[0].MaxLevel = _maxBossLevel;
                 }
             }
         }
@@ -510,7 +510,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// </summary>
     private void AddBossFromBase(string key, string bossKey, SpawnEntry bossEntry, SpawnData bossData) {
         if (bossKey[NameAffixes.BossPrefix.Length..].Contains('_')) {
-            SpawnEntry baseEntry = bossSpawns[bossKey[..bossKey.LastIndexOf('_')]];
+            SpawnEntry baseEntry = _bossSpawns[bossKey[..bossKey.LastIndexOf('_')]];
 
             if (baseEntry.SpawnList.Count > 1) {
                 bossEntry.SpawnList.Add(new() {
@@ -527,7 +527,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     }
 
     /// <summary>
-    /// Adds to <see cref="humanSpawns"/> a single-member group for each human or police species with vanilla solo
+    /// Adds to <see cref="_humanSpawns"/> a single-member group for each human or police species with vanilla solo
     /// entries that the form allows, with the counts of its last solo entry, each at least 1.
     /// </summary>
     private void AddSoloHumans() {
@@ -537,7 +537,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 || (settings.Bool(SettingNames.SpawnPolice) && CharacterNames.Police.Contains(keyPair.Key)))
                 ) {
                 SpawnData spawnData = new() { Name = keyPair.Key };
-                humanSpawns.Add(new() { SpawnList = [spawnData] });
+                _humanSpawns.Add(new() { SpawnList = [spawnData] });
                 int minCount = 1;
                 int maxCount = 1;
 
@@ -550,7 +550,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     }
 
     /// <summary>
-    /// Adds to <see cref="humanSpawns"/> each vanilla group led by a human or police species that the form allows,
+    /// Adds to <see cref="_humanSpawns"/> each vanilla group led by a human or police species that the form allows,
     /// shared and not copied, and drops each later group with the same member names, keeping the one with the highest
     /// summed counts.
     /// </summary>
@@ -566,7 +566,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 || (settings.Bool(SettingNames.SpawnPolice)
                     && CharacterNames.Police.Contains(spawnEntry.SpawnList[0].Name)))
                 ) {
-                humanSpawns.Add(spawnEntry); // shallow copy
+                _humanSpawns.Add(spawnEntry); // shallow copy
                 int humanCount = 0;
 
                 foreach (SpawnData spawnData in spawnEntry.SpawnList) {
@@ -581,7 +581,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// <summary>
     /// Removes from <paramref name="groupEntriesCopy"/>, after <paramref name="entryIndex"/>, each group with the same
     /// member names in the same order as <paramref name="spawnEntry"/>. When such a group's summed counts are above
-    /// <paramref name="humanCount"/>, it replaces the last group of <see cref="humanSpawns"/>, shared and not copied.
+    /// <paramref name="humanCount"/>, it replaces the last group of <see cref="_humanSpawns"/>, shared and not copied.
     /// </summary>
     private void MergeDuplicateGroups(List<SpawnEntry> groupEntriesCopy, SpawnEntry spawnEntry, int entryIndex,
         int humanCount) {
@@ -607,7 +607,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 return true;
             }))()) {
                 if (currentCount > humanCount) {
-                    humanSpawns[^1] = spawnEntry2; // shallow copy
+                    _humanSpawns[^1] = spawnEntry2; // shallow copy
                     humanCount = currentCount;
                 }
 
@@ -619,12 +619,12 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     }
 
     /// <summary>
-    /// Adds to <see cref="humanSpawns"/> a single-member group for each of <paramref name="names"/> that no group there
-    /// holds yet, with counts that depend on the species' weapon.
+    /// Adds to <see cref="_humanSpawns"/> a single-member group for each of <paramref name="names"/> that no group
+    /// there holds yet, with counts that depend on the species' weapon.
     /// </summary>
     private void AddSimpleHumanSpawns(IEnumerable<string> names) =>
-        humanSpawns.AddRange(names
-            .Where(name => !humanSpawns.Exists(x => x.SpawnList.Exists(y => y.Name == name)))
+        _humanSpawns.AddRange(names
+            .Where(name => !_humanSpawns.Exists(x => x.SpawnList.Exists(y => y.Name == name)))
             .Select(name =>
             data.PalData[name].Weapon switch {
                 CharacterNames.FlameThrowerWeapon or CharacterNames.RocketLauncherWeapon
@@ -638,7 +638,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
 
     /// <summary>
     /// With vanilla grouping, adds a group for each police, guard and human species the form allows that no group in
-    /// <see cref="humanSpawns"/> holds yet, and the trader, pal trader, special, tower human, police pal and villager
+    /// <see cref="_humanSpawns"/> holds yet, and the trader, pal trader, special, tower human, police pal and villager
     /// groups the form allows.
     /// </summary>
     private void AddVanillaAdditions() {
@@ -655,28 +655,28 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
         }
 
         if (settings.Bool(SettingNames.SpawnTraders)) {
-            humanSpawns.AddRange(CharacterNames.Traders.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            _humanSpawns.AddRange(CharacterNames.Traders.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnPalTraders)) {
-            humanSpawns.AddRange(CharacterNames.PalTraders.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            _humanSpawns.AddRange(CharacterNames.PalTraders.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnSpecial)) {
-            humanSpawns.AddRange(CharacterNames.SpecialHumans
+            _humanSpawns.AddRange(CharacterNames.SpecialHumans
                 .Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnTowerHumans)) {
-            humanSpawns.AddRange(data.TowerHumanNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            _humanSpawns.AddRange(data.TowerHumanNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnPolicePals)) {
-            data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name, 1, 3)] }));
+            data.PolicePalNames.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name, 1, 3)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnVillagers)) {
-            humanSpawns.AddRange(CharacterNames.Villagers
+            _humanSpawns.AddRange(CharacterNames.Villagers
                 .Select(name => new SpawnEntry { SpawnList = [new(name, 1, 3)] }));
         }
     }
@@ -687,23 +687,23 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// </summary>
     private void AddRandomAdditions() {
         if (settings.Bool(SettingNames.SpawnPals)) {
-            data.PalList.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.PalList.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnAlphas)) {
             data.PalList.FindAll(data.BossName.ContainsKey).ConvertAll(name => data.BossName[name])
-                .ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+                .ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnTerraria)) {
-            data.TerrariaMonsters.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.TerrariaMonsters.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnTerrariaBosses)) {
-            data.TerrariaMonstersBosses.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.TerrariaMonstersBosses.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
-        humanSpawns.AddRange(((IEnumerable<string>)
+        _humanSpawns.AddRange(((IEnumerable<string>)
         [
             .. settings.Bool(SettingNames.SpawnHumans) ? CharacterNames.Humans : [],
             .. settings.Bool(SettingNames.SpawnPolice) ? CharacterNames.Police : [],
@@ -715,11 +715,11 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
         ]).Select(name => new SpawnEntry { SpawnList = [new(name)] }));
 
         if (settings.Bool(SettingNames.SpawnPolicePals)) {
-            data.PolicePalNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.PolicePalNames.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnVillagers)) {
-            humanSpawns.AddRange(CharacterNames.Villagers.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+            _humanSpawns.AddRange(CharacterNames.Villagers.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
     }
 
@@ -729,24 +729,24 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// </summary>
     private void AddSpecialAdditions() {
         if (settings.Bool(SettingNames.SpawnTowerBosses)) {
-            data.TowerBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-            data.TowerNonBossNames.ForEach(name => basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.TowerBossNames.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.TowerNonBossNames.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnRaidBosses)) {
-            data.RaidBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.RaidBossNames.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnPredators)) {
-            data.PredatorNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.PredatorNames.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnHumanBosses)) {
-            data.HumanBossNames.ForEach(name => bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
+            data.HumanBossNames.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
         }
 
         if (settings.Bool(SettingNames.SpawnUselessHumans)) {
-            humanSpawns.AddRange(CharacterNames.UselessHumans
+            _humanSpawns.AddRange(CharacterNames.UselessHumans
                 .Select(name => new SpawnEntry { SpawnList = [new(name)] }));
         }
     }
@@ -905,8 +905,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// </summary>
     private void PreparePools() {
         _swapMap = [];
-        _basicSpawnsOriginal = [.. basicSpawns.Values, .. humanSpawns];
-        _bossSpawnsOriginal = [.. bossSpawns.Values];
+        _basicSpawnsOriginal = [.. _basicSpawns.Values, .. _humanSpawns];
+        _bossSpawnsOriginal = [.. _bossSpawns.Values];
 
         if (!settings.Bool(SettingNames.MethodNone)) {
             ApplyCustomWeightFilter();
@@ -999,18 +999,18 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
 
     /// <summary>
     /// When <paramref name="spawnEntry"/> holds a species that is no boss, sets the levels of each boss in it to
-    /// <see cref="minBossLevel"/> and <see cref="maxBossLevel"/>, and of each other species to
-    /// <see cref="minAddLevel"/> and <see cref="maxAddLevel"/>.
+    /// <see cref="_minBossLevel"/> and <see cref="_maxBossLevel"/>, and of each other species to
+    /// <see cref="_minAddLevel"/> and <see cref="_maxAddLevel"/>.
     /// </summary>
     private void ForceEntryLevels(SpawnEntry spawnEntry) {
         if (spawnEntry.SpawnList.Exists(x => !data.IsBoss(x))) {
             foreach (SpawnData spawnData in spawnEntry.SpawnList) {
                 if (data.IsBoss(spawnData)) {
-                    spawnData.MinLevel = minBossLevel;
-                    spawnData.MaxLevel = maxBossLevel;
+                    spawnData.MinLevel = _minBossLevel;
+                    spawnData.MaxLevel = _maxBossLevel;
                 } else {
-                    spawnData.MinLevel = minAddLevel;
-                    spawnData.MaxLevel = maxAddLevel;
+                    spawnData.MinLevel = _minAddLevel;
+                    spawnData.MaxLevel = _maxAddLevel;
                 }
             }
         }
@@ -1249,10 +1249,10 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// Sets the levels of each species of <paramref name="spawnEntry"/> from the level range of
     /// <paramref name="area"/>, its night range when the entry is night-only and the area has one. The first species
     /// gets that range. Each other species gets it scaled by the ratio of its own range and average to those of the
-    /// first, or keeps its own range when the first has none. <paramref name="LevelMultiplier"/> gives each
+    /// first, or keeps its own range when the first has none. <paramref name="levelMultiplier"/> gives each
     /// species' multiplier, and the rarity boost applies outside cages and eggs.
     /// </summary>
-    private void GenerateLevels(SpawnEntry spawnEntry, AreaData area, Func<SpawnData, float> LevelMultiplier) {
+    private void GenerateLevels(SpawnEntry spawnEntry, AreaData area, Func<SpawnData, float> levelMultiplier) {
         int minLevel, maxLevel;
 
         if (spawnEntry.NightOnly && area.MinLevelNight != 0) {
@@ -1274,12 +1274,12 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 float currentRange = spawnEntry.SpawnList[i].MaxLevel - spawnEntry.SpawnList[i].MinLevel;
                 float currentAverage = (spawnEntry.SpawnList[i].MaxLevel + spawnEntry.SpawnList[i].MinLevel) / 2.0f;
                 float newRange = (firstRange == 0 ? currentRange : range * currentRange / firstRange);
-                ApplyLevelRange(spawnEntry.SpawnList[i], LevelMultiplier(spawnEntry.SpawnList[i]),
+                ApplyLevelRange(spawnEntry.SpawnList[i], levelMultiplier(spawnEntry.SpawnList[i]),
                     average * currentAverage / firstAverage, newRange, !area.IsCage && !area.IsEgg);
             }
         }
 
-        ApplyLevelRange(spawnEntry.SpawnList[0], LevelMultiplier(spawnEntry.SpawnList[0]), average, range,
+        ApplyLevelRange(spawnEntry.SpawnList[0], levelMultiplier(spawnEntry.SpawnList[0]), average, range,
             !area.IsCage && !area.IsEgg);
     }
 
@@ -2303,11 +2303,11 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// </summary>
     private void SetBossLevelsAndCounters(SpawnEntry spawnEntry, AreaData area) {
         if (area.IsBoss && spawnEntry.SpawnList.Count > 1 && !settings.Bool(SettingNames.MultiBoss)) {
-            spawnEntry.SpawnList[0].MinLevel = minBossLevel;
-            spawnEntry.SpawnList[0].MaxLevel = maxBossLevel;
+            spawnEntry.SpawnList[0].MinLevel = _minBossLevel;
+            spawnEntry.SpawnList[0].MaxLevel = _maxBossLevel;
             spawnEntry.SpawnList[1..].ForEach(spawnData => {
-                spawnData.MinLevel = minAddLevel;
-                spawnData.MaxLevel = maxAddLevel;
+                spawnData.MinLevel = _minAddLevel;
+                spawnData.MaxLevel = _maxAddLevel;
             });
         }
 
@@ -3349,7 +3349,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// gets a name from <see cref="RandomHumanBossName"/>. In a squad, <see cref="RandomizeSquadNames"/> names the
     /// other members, with the member counts clamped from the form's human boss minimum and maximum and the boss
     /// counts from its human boss boss minimum and maximum. The human names are the distinct species names of
-    /// <see cref="humanSpawns"/>, and the boss names those of <see cref="Data.HumanBossNames"/>.
+    /// <see cref="_humanSpawns"/>, and the boss names those of <see cref="Data.HumanBossNames"/>.
     /// </summary>
     private void RandomizeHumanBossNames() {
         int minHumanBoss = Math.Clamp(settings.Int(SettingNames.HumanBossMin), 1, 3);
@@ -3357,7 +3357,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
         int minHumanBossBoss = Math.Clamp(settings.Int(SettingNames.HumanBossBossMin), 1, maxHumanBoss);
         int maxHumanBossBoss = Math.Clamp(settings.Int(SettingNames.HumanBossBossMax), minHumanBossBoss, maxHumanBoss);
 
-        var humanNamesOriginal = humanSpawns.SelectMany(x => x.SpawnList.Select(y => y.Name)).Distinct();
+        var humanNamesOriginal = _humanSpawns.SelectMany(x => x.SpawnList.Select(y => y.Name)).Distinct();
         List<string> humanNames = [.. humanNamesOriginal];
         List<string> humanBossNames = [.. data.HumanBossNames];
 
