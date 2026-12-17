@@ -13,12 +13,12 @@ internal static class MethodLength {
     /// <summary>
     /// The most lines a judged member may have.
     /// </summary>
-    private const int MaximumLines = 60;
+    private const int _maximumLines = 60;
 
     /// <summary>
     /// The name an indexer and its accessors print with.
     /// </summary>
-    private const string Indexer = "indexer";
+    private const string _indexer = "indexer";
 
     /// <summary>
     /// Yields each judged member of the tree, with its file, first line, kind, name and number of lines, and whether it
@@ -37,7 +37,7 @@ internal static class MethodLength {
         int first = Lines.Line(tree, start);
         int last = tree.GetLineSpan(member.GetLastToken().Span).EndLinePosition.Line + 1;
         int length = last - first + 1;
-        return ($"{Lines.Location(tree, start)}: {name} is {length} lines", length <= MaximumLines);
+        return ($"{Lines.Location(tree, start)}: {name} is {length} lines", length <= _maximumLines);
     }
 
     /// <summary>
@@ -50,16 +50,16 @@ internal static class MethodLength {
         LocalFunctionStatementSyntax item => $"{DeclarationKinds.LocalFunction} {item.Identifier.Text}",
         PropertyDeclarationSyntax { ExpressionBody: not null } item =>
             $"{DeclarationKinds.Property} {item.Identifier.Text}",
-        IndexerDeclarationSyntax { ExpressionBody: not null } => Indexer,
+        IndexerDeclarationSyntax { ExpressionBody: not null } => _indexer,
         _ => null,
     };
 
     /// <summary>
-    /// The name of the property or event an accessor belongs to, or <see cref="Indexer"/>.
+    /// The name of the property or event an accessor belongs to, or <see cref="_indexer"/>.
     /// </summary>
     private static string Owner(AccessorDeclarationSyntax accessor) => accessor.Parent?.Parent switch {
         PropertyDeclarationSyntax property => property.Identifier.Text,
         EventDeclarationSyntax declaration => declaration.Identifier.Text,
-        _ => Indexer,
+        _ => _indexer,
     };
 }

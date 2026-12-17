@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// expression, a pattern test, the where clause of a query, the filter of a catch clause, and the body of a lambda,
 /// method, local function, operator or getter that returns a bool, so a condition moved into a helper counts as well.
 /// A read that lies in several of these counts once, for the innermost. A line of
-/// <see cref="ExceptionsFile"/> excuses a read whose reading is drawing and never a decision, or every read in one
+/// <see cref="_exceptionsFile"/> excuses a read whose reading is drawing and never a decision, or every read in one
 /// accepted member of one file. A line of that file fails when it has neither form, and when it excuses no read, so
 /// that a line goes once the code it excused has gone.
 /// </summary>
@@ -17,52 +17,52 @@ internal static class UiConditions {
     /// <summary>
     /// The file of the exceptions, relative to the root of the repo, where the tool runs.
     /// </summary>
-    private const string ExceptionsFile = ".github/checks/csharp-rules/ui-condition-exceptions.txt";
+    private const string _exceptionsFile = ".github/checks/csharp-rules/ui-condition-exceptions.txt";
 
     /// <summary>
     /// The first word of a line that excuses a member whose reading is drawing.
     /// </summary>
-    private const string DrawingLine = "drawing";
+    private const string _drawingLine = "drawing";
 
     /// <summary>
     /// The first word of a line that excuses one accepted member of one file.
     /// </summary>
-    private const string PlaceLine = "place";
+    private const string _placeLine = "place";
 
     /// <summary>
     /// The start of a comment line of the exceptions file.
     /// </summary>
-    private const string CommentStart = "#";
+    private const string _commentStart = "#";
 
     /// <summary>
     /// What separates what a line of the exceptions file excuses from its reason.
     /// </summary>
-    private const string ReasonSeparator = ": ";
+    private const string _reasonSeparator = ": ";
 
     /// <summary>
     /// The kind of the expression and the case labels of a switch statement.
     /// </summary>
-    private const string SwitchStatement = "switch statement";
+    private const string _switchStatement = "switch statement";
 
     /// <summary>
     /// The kind of the expression, patterns and when clauses of a switch expression.
     /// </summary>
-    private const string SwitchExpression = "switch expression";
+    private const string _switchExpression = "switch expression";
 
     /// <summary>
     /// The kind of the condition of a while, do or for loop.
     /// </summary>
-    private const string LoopCondition = "loop condition";
+    private const string _loopCondition = "loop condition";
 
     /// <summary>
     /// The kind of an is expression.
     /// </summary>
-    private const string PatternTest = "pattern test";
+    private const string _patternTest = "pattern test";
 
     /// <summary>
     /// The kind of the body of a method, local function, operator or getter that returns a bool.
     /// </summary>
-    private const string BoolMember = "member that returns a bool";
+    private const string _boolMember = "member that returns a bool";
 
     /// <summary>
     /// Yields each line of the exceptions file that is no comment, and whether it has one of the two forms, and each
@@ -72,26 +72,24 @@ internal static class UiConditions {
     /// file excuses it.
     /// </summary>
     public static IEnumerable<Verdict> Check(IEnumerable<TrackedTree> files, string presentation) {
-        List<(string Location, string Key, bool WellFormed)> lines = File.ReadAllLines(ExceptionsFile)
+        List<(string Location, string Key, bool WellFormed)> lines = [.. File.ReadAllLines(_exceptionsFile)
             .Select((text, index) => (Number: index + 1, Text: text.Trim()))
-            .Where(line => line.Text.Length > 0 && !line.Text.StartsWith(CommentStart, StringComparison.Ordinal))
-            .Select(line => ExceptionLine($"{ExceptionsFile}({line.Number}): {line.Text}", line.Text))
-            .ToList();
-        HashSet<string> keys = lines.Where(line => line.WellFormed).Select(line => line.Key).ToHashSet();
-        List<(string Location, string[] Keys)> reads = files
+            .Where(line => line.Text.Length > 0 && !line.Text.StartsWith(_commentStart, StringComparison.Ordinal))
+            .Select(line => ExceptionLine($"{_exceptionsFile}({line.Number}): {line.Text}", line.Text))];
+        HashSet<string> keys = [.. lines.Where(line => line.WellFormed).Select(line => line.Key)];
+        List<(string Location, string[] Keys)> reads = [.. files
             .SelectMany(file => Reads(file.Model, presentation)
                 .Select(read => (
                     Location: $"{Lines.Location(read.Name)}: the {read.Kind} in {read.Holder} reads {read.Member}",
                     Keys: ExcusingKeys(file.Tree.FilePath, read))))
-            .DistinctBy(read => read.Location)
-            .ToList();
-        HashSet<string> used = reads.SelectMany(read => read.Keys).ToHashSet();
-        List<Verdict> readVerdicts = reads.Select(read => (read.Location, read.Keys.Any(keys.Contains))).ToList();
+            .DistinctBy(read => read.Location)];
+        HashSet<string> used = [.. reads.SelectMany(read => read.Keys)];
+        List<Verdict> readVerdicts = [.. reads.Select(read => (read.Location, read.Keys.Any(keys.Contains)))];
         Console.WriteLine($"{readVerdicts.Count} reads of a member of presentation in a condition of the UI files, "
             + $"{readVerdicts.Count(read => read.Ok)} of them excused.");
         return [
-            .. lines.Select(line => ($"{line.Location} is not \"{DrawingLine} <Type or Type.Member>: <reason>\" "
-                + $"or \"{PlaceLine} <file> <Type.Member>: <reason>\"", line.WellFormed)),
+            .. lines.Select(line => ($"{line.Location} is not \"{_drawingLine} <Type or Type.Member>: <reason>\" "
+                + $"or \"{_placeLine} <file> <Type.Member>: <reason>\"", line.WellFormed)),
             .. lines.Where(line => line.WellFormed)
                 .Select(line => ($"{line.Location} excuses no condition of the UI files", used.Contains(line.Key))),
             .. readVerdicts,
@@ -104,10 +102,10 @@ internal static class UiConditions {
     /// "place file Type.Member: reason".
     /// </summary>
     private static (string Location, string Key, bool WellFormed) ExceptionLine(string location, string text) {
-        int separator = text.IndexOf(ReasonSeparator, StringComparison.Ordinal);
+        int separator = text.IndexOf(_reasonSeparator, StringComparison.Ordinal);
         string[] excused = separator > 0 ? text[..separator].Split(' ', StringSplitOptions.RemoveEmptyEntries) : [];
-        bool wellFormed = text[(separator + ReasonSeparator.Length)..].Trim().Length > 0
-            && excused is [DrawingLine, _] or [PlaceLine, _, _];
+        bool wellFormed = text[(separator + _reasonSeparator.Length)..].Trim().Length > 0
+            && excused is [_drawingLine, _] or [_placeLine, _, _];
         return (location, string.Join(" ", excused), wellFormed);
     }
 
@@ -117,7 +115,7 @@ internal static class UiConditions {
     /// read.
     /// </summary>
     private static string[] ExcusingKeys(string file, Read read) =>
-        [.. read.DrawingNames.Select(name => $"{DrawingLine} {name}"), $"{PlaceLine} {file} {read.Holder}"];
+        [.. read.DrawingNames.Select(name => $"{_drawingLine} {name}"), $"{_placeLine} {file} {read.Holder}"];
 
     /// <summary>
     /// Each name in a condition of the tree that resolves to a field, property, method or event that a type of the
@@ -143,29 +141,29 @@ internal static class UiConditions {
             IfStatementSyntax statement => [(statement.Condition, "if condition")],
             ConditionalExpressionSyntax expression => [(expression.Condition, "conditional expression")],
             SwitchStatementSyntax statement => [
-                (statement.Expression, SwitchStatement),
+                (statement.Expression, _switchStatement),
                 .. statement.Sections.SelectMany(section => section.Labels)
-                    .Select(label => ((SyntaxNode)label, SwitchStatement)),
+                    .Select(label => ((SyntaxNode)label, _switchStatement)),
             ],
             SwitchExpressionSyntax expression => [
-                (expression.GoverningExpression, SwitchExpression),
-                .. expression.Arms.SelectMany(ArmConditions).Select(part => (part, SwitchExpression)),
+                (expression.GoverningExpression, _switchExpression),
+                .. expression.Arms.SelectMany(ArmConditions).Select(part => (part, _switchExpression)),
             ],
-            WhileStatementSyntax statement => [(statement.Condition, LoopCondition)],
-            DoStatementSyntax statement => [(statement.Condition, LoopCondition)],
-            ForStatementSyntax { Condition: { } condition } => [(condition, LoopCondition)],
-            IsPatternExpressionSyntax test => [(test, PatternTest)],
-            BinaryExpressionSyntax test when test.IsKind(SyntaxKind.IsExpression) => [(test, PatternTest)],
+            WhileStatementSyntax statement => [(statement.Condition, _loopCondition)],
+            DoStatementSyntax statement => [(statement.Condition, _loopCondition)],
+            ForStatementSyntax { Condition: { } condition } => [(condition, _loopCondition)],
+            IsPatternExpressionSyntax test => [(test, _patternTest)],
+            BinaryExpressionSyntax test when test.IsKind(SyntaxKind.IsExpression) => [(test, _patternTest)],
             LambdaExpressionSyntax lambda when ReturnsBool(model, lambda) =>
                 [(lambda.Body, "lambda that returns a bool")],
             WhereClauseSyntax clause => [(clause.Condition, "where clause")],
             CatchFilterClauseSyntax filter => [(filter.FilterExpression, "catch filter")],
             BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or AccessorDeclarationSyntax
                 when model.GetDeclaredSymbol(node) is IMethodSymbol method && IsBool(method.ReturnType) =>
-                Bodies(node).Select(body => (body, BoolMember)),
+                Bodies(node).Select(body => (body, _boolMember)),
             ArrowExpressionClauseSyntax { Parent: BasePropertyDeclarationSyntax property } body
                 when model.GetDeclaredSymbol(property) is IPropertySymbol value && IsBool(value.Type) =>
-                [(body, BoolMember)],
+                [(body, _boolMember)],
             _ => [],
         };
 

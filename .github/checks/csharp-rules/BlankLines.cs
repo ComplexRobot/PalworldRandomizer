@@ -14,7 +14,7 @@ internal static class BlankLines {
     /// the empty line it needs.
     /// </summary>
     public static IEnumerable<Verdict> Check(SyntaxTree tree) {
-        string[] lines = tree.GetText().Lines.Select(line => line.ToString()).ToArray();
+        string[] lines = [.. tree.GetText().Lines.Select(line => line.ToString())];
 
         foreach (StatementSyntax statement in tree.GetRoot().DescendantNodes().OfType<StatementSyntax>()) {
             string? kind = BlockKind(statement);

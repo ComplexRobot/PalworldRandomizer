@@ -13,7 +13,7 @@ internal static class Nesting {
     /// <summary>
     /// The deepest level a statement may have.
     /// </summary>
-    private const int MaximumLevel = 3;
+    private const int _maximumLevel = 3;
 
     /// <summary>
     /// Yields each statement of the tree that is not a block, with its file, line and level, and whether its level is
@@ -23,7 +23,7 @@ internal static class Nesting {
         .OfType<StatementSyntax>()
         .Where(statement => statement is not BlockSyntax)
         .Select(statement => (Statement: statement, Level: Level(ChainStart(statement))))
-        .Select(item => ($"{Lines.Location(item.Statement)}: level {item.Level}", item.Level <= MaximumLevel));
+        .Select(item => ($"{Lines.Location(item.Statement)}: level {item.Level}", item.Level <= _maximumLevel));
 
     /// <summary>
     /// The first if of the chain when the statement is the if of an else if, otherwise the statement itself.

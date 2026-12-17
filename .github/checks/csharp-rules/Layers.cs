@@ -29,76 +29,76 @@ internal static class Layers {
     /// <summary>
     /// The assembly name of the core.
     /// </summary>
-    private const string Core = "PalworldRandomizer.Core";
+    private const string _core = "PalworldRandomizer.Core";
 
     /// <summary>
     /// The assembly name of presentation.
     /// </summary>
-    private const string Presentation = "PalworldRandomizer.Presentation";
+    private const string _presentation = "PalworldRandomizer.Presentation";
 
     /// <summary>
     /// The assembly name of the Avalonia UI on the desktop.
     /// </summary>
-    private const string Desktop = "PalworldRandomizer.Desktop";
+    private const string _desktop = "PalworldRandomizer.Desktop";
 
     /// <summary>
     /// The assembly name of the Avalonia UI in the browser.
     /// </summary>
-    private const string Browser = "PalworldRandomizer.Browser";
+    private const string _browser = "PalworldRandomizer.Browser";
 
     /// <summary>
     /// The assembly name of the WPF UI.
     /// </summary>
-    private const string Wpf = "PalworldRandomizer.Wpf";
+    private const string _wpf = "PalworldRandomizer.Wpf";
 
     /// <summary>
     /// The assembly name of the C# rules tool.
     /// </summary>
-    private const string Tool = "CSharpRules";
+    private const string _tool = "CSharpRules";
 
     /// <summary>
     /// The framework that is .NET itself, which every project may name.
     /// </summary>
-    private const string DotNetFramework = "Microsoft.NETCore.App";
+    private const string _dotNetFramework = "Microsoft.NETCore.App";
 
     /// <summary>
     /// The outermost namespace of everything that Avalonia declares, which the tool's code may not name.
     /// </summary>
-    private const string AvaloniaNamespace = "Avalonia";
+    private const string _avaloniaNamespace = "Avalonia";
 
     /// <summary>
     /// The folder that every test folder lies below.
     /// </summary>
-    private const string ChecksFolder = ".github/checks/";
+    private const string _checksFolder = ".github/checks/";
 
     /// <summary>
     /// The test folders, whose projects are in no layer, when each folder meets the conditions of
     /// <see cref="BrokenConditions"/>.
     /// </summary>
-    private static readonly string[] TestFolders = [".github/checks/shell-tests/", ".github/checks/services-tests/"];
+    private static readonly string[] _testFolders = [".github/checks/shell-tests/", ".github/checks/services-tests/"];
 
     /// <summary>
     /// The packages that both Avalonia UI projects may refer to.
     /// </summary>
-    private static readonly string[] AvaloniaUiPackages =
+    private static readonly string[] _avaloniaUiPackages =
         ["Avalonia", "Avalonia.Fonts.Inter", "Avalonia.Themes.Fluent", "FluentIcons.Avalonia"];
 
     /// <summary>
     /// The UI projects, whose tracked files, the shared Avalonia views included, the checks of UI code judge.
     /// </summary>
-    private static readonly string[] UiProjects = [Desktop, Browser, Wpf];
+    private static readonly string[] _uiProjects = [_desktop, _browser, _wpf];
 
     /// <summary>
     /// The projects of the layers, from the core up, each with the projects, packages and frameworks on its list. The
     /// WPF UI's framework is the WPF part of Microsoft.WindowsDesktop.App.
     /// </summary>
-    private static readonly Layer[] LayerProjects = [
-        new(Core, [], ["AssetRipper.TextureDecoder", "CUE4Parse", "ini-parser", "Newtonsoft.Json", "SharpYaml",
+    private static readonly Layer[] _layerProjects = [
+        new(_core, [], ["AssetRipper.TextureDecoder", "CUE4Parse", "ini-parser", "Newtonsoft.Json", "SharpYaml",
             "SkiaSharp", "ZstdSharp.Port"], []),
-        new(Presentation, [Core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
-        new(Desktop, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Desktop"], []),
-        new(Browser, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
-        new(Wpf, [Presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
+        new(_presentation, [_core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
+        new(_desktop, [_presentation], [.. _avaloniaUiPackages, "Avalonia.Desktop"], []),
+        new(_browser, [_presentation], [.. _avaloniaUiPackages, "Avalonia.Browser"], []),
+        new(_wpf, [_presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
     ];
 
     /// <summary>
@@ -117,7 +117,7 @@ internal static class Layers {
         Own,
 
         /// <summary>
-        /// .NET, the framework <see cref="DotNetFramework"/>.
+        /// .NET, the framework <see cref="_dotNetFramework"/>.
         /// </summary>
         DotNet,
 
@@ -135,29 +135,28 @@ internal static class Layers {
     /// breaks, and one more when there is no list of a project as the workflows publish it.
     /// </summary>
     public static IEnumerable<Verdict> Check(Projects projects) {
-        List<TrackedTree> files = projects.TrackedTrees().ToList();
+        List<TrackedTree> files = [.. projects.TrackedTrees()];
         ILookup<string, TrackedTree> byProject = files.ToLookup(file => file.Model.Compilation.AssemblyName ?? "");
-        List<TrackedTree> uiFiles = UiProjects.SelectMany(project => byProject[project]).ToList();
-        List<MarkupReference> markup = projects.TrackedMarkup
-            .SelectMany(file => Markup.References(file.Path, file.Compilation))
-            .ToList();
+        List<TrackedTree> uiFiles = [.. _uiProjects.SelectMany(project => byProject[project])];
+        List<MarkupReference> markup = [.. projects.TrackedMarkup
+            .SelectMany(file => Markup.References(file.Path, file.Compilation))];
         ILookup<string, MarkupReference> markupByProject =
             markup.ToLookup(reference => reference.Compilation.AssemblyName ?? "");
-        Dictionary<string, CompiledProject> compiled = projects.Compiled.ToDictionary(project => project.Name);
+        var compiled = projects.Compiled.ToDictionary(project => project.Name);
         HashSet<string> known = [
-            .. LayerProjects.Select(layer => layer.Project),
-            Tool,
+            .. _layerProjects.Select(layer => layer.Project),
+            _tool,
             .. projects.Descriptions
-                .Where(project => TestFolders.Any(folder => FullPathLiesIn(project.Folder, folder)))
+                .Where(project => _testFolders.Any(folder => FullPathLiesIn(project.Folder, folder)))
                 .Select(project => Path.GetFileNameWithoutExtension(project.Output)),
         ];
         return [
-            .. LayerProjects.SelectMany(layer =>
+            .. _layerProjects.SelectMany(layer =>
                 layer.Judge(compiled, byProject[layer.Project], markupByProject[layer.Project])),
-            .. UiParts.Check(uiFiles, UiProjects.SelectMany(project => markupByProject[project]), Presentation),
-            .. UiConditions.Check(uiFiles, Presentation),
+            .. UiParts.Check(uiFiles, _uiProjects.SelectMany(project => markupByProject[project]), _presentation),
+            .. UiConditions.Check(uiFiles, _presentation),
             .. MarkupVerdicts(projects, markup),
-            .. byProject[Tool].SelectMany(file => Judged(file.Tree)
+            .. byProject[_tool].SelectMany(file => Judged(file.Tree)
                 .Select(node => ($"{Describe(node)} resolves to Avalonia", !UsesAvalonia(file.Model, node)))),
             .. compiled.Keys.Order(StringComparer.Ordinal)
                 .Select(name => ($"{name}: a project in no layer, not the C# rules tool and not in a test folder",
@@ -172,7 +171,7 @@ internal static class Layers {
     /// as Avalonia markup, and one failing item when there is tracked markup but no reference in it.
     /// </summary>
     private static List<Verdict> MarkupVerdicts(Projects projects, IReadOnlyList<MarkupReference> markup) {
-        HashSet<string> judged = projects.TrackedMarkup.Select(file => file.Path).ToHashSet();
+        HashSet<string> judged = [.. projects.TrackedMarkup.Select(file => file.Path)];
         Console.WriteLine($"{markup.Count} references of markup read in {judged.Count} of "
             + $"{projects.MarkupFiles.Count} tracked markup files.");
         List<Verdict> verdicts = [
@@ -195,16 +194,15 @@ internal static class Layers {
     /// project as the workflows publish it.
     /// </summary>
     private static List<Verdict> TestFolderVerdicts(Projects projects, IReadOnlyList<TrackedTree> files) {
-        Dictionary<string, int> leftOut = TestFolders.ToDictionary(folder => folder,
+        Dictionary<string, int> leftOut = _testFolders.ToDictionary(folder => folder,
             folder => files.Count(file => file.Tree.FilePath.StartsWith(folder, StringComparison.Ordinal)));
         leftOut.Select(entry => $"{entry.Value} files of the test folder {entry.Key} left out.").ToList()
             .ForEach(Console.WriteLine);
         List<ProjectDescription> lists = [.. projects.Descriptions, .. projects.PublishDescriptions];
         Console.WriteLine($"The test folders judged on {projects.Descriptions.Count} Debug lists and "
             + $"{projects.PublishDescriptions.Count} publish lists.");
-        List<Verdict> verdicts = leftOut.SelectMany(entry => BrokenConditions(entry.Key, entry.Value, lists))
-            .Select(failure => (failure, false))
-            .ToList();
+        List<Verdict> verdicts = [.. leftOut.SelectMany(entry => BrokenConditions(entry.Key, entry.Value, lists))
+            .Select(failure => (failure, false))];
 
         if (projects.PublishDescriptions.Count == 0) {
             verdicts.Add(("No publish list, so the test folders were judged on the Debug lists alone", false));
@@ -221,8 +219,8 @@ internal static class Layers {
         List<string> failures = [.. NamedAsItems(folder, projects), .. ReferencedOutputs(folder, projects)];
         string fullFolder = Path.GetFullPath(folder);
 
-        if (!FullPathLiesIn(fullFolder, ChecksFolder) || FullPathIsFolder(fullFolder, ChecksFolder)) {
-            failures.Insert(0, $"{folder}: a test folder that does not lie below {ChecksFolder}");
+        if (!FullPathLiesIn(fullFolder, _checksFolder) || FullPathIsFolder(fullFolder, _checksFolder)) {
+            failures.Insert(0, $"{folder}: a test folder that does not lie below {_checksFolder}");
         }
 
         if (fileCount == 0) {
@@ -248,10 +246,9 @@ internal static class Layers {
     /// folder.
     /// </summary>
     private static IEnumerable<string> ReferencedOutputs(string folder, IReadOnlyList<ProjectDescription> projects) {
-        HashSet<string> outputs = projects.Where(project => FullPathLiesIn(project.Folder, folder))
-            .Select(project => project.Output)
-            .ToHashSet();
-        return projects.Where(project => !TestFolders.Any(testFolder => FullPathLiesIn(project.Folder, testFolder)))
+        HashSet<string> outputs = [.. projects.Where(project => FullPathLiesIn(project.Folder, folder))
+            .Select(project => project.Output)];
+        return projects.Where(project => !_testFolders.Any(testFolder => FullPathLiesIn(project.Folder, testFolder)))
             .SelectMany(project => project.Items.Where(outputs.Contains)
                 .Select(output => $"{Relative(project.Folder)} in {project.Configuration}: references "
                     + $"{Relative(output)}, the output of a project in the test folder {folder}"))
@@ -306,7 +303,7 @@ internal static class Layers {
         null => false,
         IArrayTypeSymbol array => InAvalonia(array.ElementType),
         INamedTypeSymbol named when named.TypeArguments.Any(InAvalonia) => true,
-        _ => OutermostNamespace(symbol as INamespaceSymbol ?? symbol.ContainingNamespace) == AvaloniaNamespace,
+        _ => OutermostNamespace(symbol as INamespaceSymbol ?? symbol.ContainingNamespace) == _avaloniaNamespace,
     };
 
     /// <summary>
@@ -365,15 +362,14 @@ internal static class Layers {
                 return [($"{Project}: no assets file at {described.AssetsFile}", false)];
             }
 
-            Assets assets = Assets.Read(described.AssetsFile);
+            var assets = Assets.Read(described.AssetsFile);
             AllowedAssemblies allowed = new(projects, assets.Closure(packages), frameworks, described);
-            List<(string Text, List<(string Name, Reach Reach)> Origins)> names = files
+            List<(string Text, List<(string Name, Reach Reach)> Origins)> names = [.. files
                 .SelectMany(file => Judged(file.Tree)
                     .Select(node => (Describe(node), allowed.Origins(file.Model.Compilation,
                         [Symbols.Named(file.Model, node), .. Symbols.Types(file.Model, node)]).Distinct().ToList())))
                 .Concat(markup.Select(reference => (reference.Location,
-                    allowed.Origins(reference.Compilation, reference.Symbols).Distinct().ToList())))
-                .ToList();
+                    allowed.Origins(reference.Compilation, reference.Symbols).Distinct().ToList())))];
             int listed = names.Count(name => name.Origins.Any(origin => origin.Reach == Reach.Listed));
             Console.WriteLine($"{listed} names, expressions and markup references of {Project} resolve into its list.");
             string projectFile = Relative(assets.ProjectFile);
@@ -384,7 +380,7 @@ internal static class Layers {
                 .. assets.Packages.Select(name => (
                     $"{projectFile}: a reference to the package {name}, off the list of {Project}",
                     packages.Contains(name, StringComparer.OrdinalIgnoreCase))),
-                .. assets.Frameworks.Where(name => name != DotNetFramework).Select(name => (
+                .. assets.Frameworks.Where(name => name != _dotNetFramework).Select(name => (
                     $"{projectFile}: a reference to the framework {name}, off the list of {Project}",
                     frameworks.Contains(name))),
                 .. names.Select(name => NameVerdict(name.Text, name.Origins)),
@@ -403,10 +399,9 @@ internal static class Layers {
         /// resolves nowhere off the list.
         /// </summary>
         private Verdict NameVerdict(string text, IReadOnlyList<(string Name, Reach Reach)> origins) {
-            List<string> outside = origins.Where(origin => origin.Reach == Reach.Unlisted)
+            List<string> outside = [.. origins.Where(origin => origin.Reach == Reach.Unlisted)
                 .Select(origin => origin.Name)
-                .Distinct()
-                .ToList();
+                .Distinct()];
             return ($"{text} resolves into {string.Join(" and ", outside)}, off the list of {Project}",
                 outside.Count == 0);
         }
@@ -465,7 +460,7 @@ internal static class Layers {
         /// The place a reference from the framework comes from, as a failure line names it, and how the project
         /// reaches it.
         /// </summary>
-        private (string Name, Reach Reach) FrameworkOrigin(string framework) => framework == DotNetFramework
+        private (string Name, Reach Reach) FrameworkOrigin(string framework) => framework == _dotNetFramework
             ? (".NET", Reach.DotNet)
             : ($"the framework {framework}", frameworks.Contains(framework) ? Reach.Listed : Reach.Unlisted);
     }
@@ -510,22 +505,19 @@ internal static class Layers {
             JsonElement project = root.GetProperty("project");
             JsonElement restore = project.GetProperty("restore");
             return new(restore.GetProperty("projectPath").GetString()!,
-                InFrameworks(restore, "projectReferences")
+                [.. InFrameworks(restore, "projectReferences")
                     .Select(reference => Path.GetFileNameWithoutExtension(reference.Name))
                     .Distinct()
-                    .Order(StringComparer.Ordinal)
-                    .ToList(),
-                InFrameworks(project, "dependencies")
+                    .Order(StringComparer.Ordinal)],
+                [.. InFrameworks(project, "dependencies")
                     .Where(dependency => !IsAutoReferenced(dependency.Value))
                     .Select(dependency => dependency.Name)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Order(StringComparer.Ordinal)
-                    .ToList(),
-                InFrameworks(project, "frameworkReferences")
+                    .Order(StringComparer.Ordinal)],
+                [.. InFrameworks(project, "frameworkReferences")
                     .Select(framework => framework.Name)
                     .Distinct()
-                    .Order(StringComparer.Ordinal)
-                    .ToList(),
+                    .Order(StringComparer.Ordinal)],
                 Properties(root, "targets")
                     .SelectMany(target => target.Value.EnumerateObject())
                     .Where(library => IsPackage(library.Value))
@@ -538,7 +530,7 @@ internal static class Layers {
         /// The given packages and every package they depend on, directly or through others, compared without case.
         /// </summary>
         public HashSet<string> Closure(IEnumerable<string> roots) {
-            HashSet<string> reached = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> reached = [with(StringComparer.OrdinalIgnoreCase)];
             Queue<string> pending = new(roots);
 
             while (pending.TryDequeue(out string? package)) {

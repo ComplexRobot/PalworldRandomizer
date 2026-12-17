@@ -43,32 +43,31 @@ if (wrongCall != null) {
     return 2;
 }
 
-var rule = rules[args[0]];
-string[] listed = File.ReadAllLines(args[1]).Select(line => line.Trim()).ToArray();
-string[] files = listed.Where(line => line.EndsWith(".cs", StringComparison.Ordinal)).ToArray();
+var (what, problem, syntax, compiled) = rules[args[0]];
+string[] listed = [.. File.ReadAllLines(args[1]).Select(line => line.Trim())];
+string[] files = [.. listed.Where(line => line.EndsWith(".cs", StringComparison.Ordinal))];
 List<string> errors = [];
 List<Verdict> verdicts = [];
 string errorKind = "syntax errors";
 
-if (rule.Compiled == null) {
+if (compiled == null) {
     CSharpParseOptions options = CSharpParseOptions.Default.WithPreprocessorSymbols("DEBUG");
 
     foreach (string file in files) {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file), options, file);
         errors.AddRange(Projects.Errors(tree.GetDiagnostics()));
-        verdicts.AddRange(rule.Syntax!(tree));
+        verdicts.AddRange(syntax!(tree));
     }
 } else {
-    Projects projects = Projects.Load(args[2], files, listed.Where(Markup.IsMarkup).ToList(),
-        args.ElementAtOrDefault(3));
+    var projects = Projects.Load(args[2], files, [.. listed.Where(Markup.IsMarkup)], args.ElementAtOrDefault(3));
     errorKind = "errors";
     errors.AddRange(projects.Problems);
-    verdicts.AddRange(rule.Compiled(projects));
+    verdicts.AddRange(compiled(projects));
 }
 
-List<string> failures = verdicts.Where(verdict => !verdict.Ok).Select(verdict => verdict.Location).ToList();
-Console.WriteLine($"{verdicts.Count} {rule.What} checked in {files.Length} C# files.");
-string failing = $"{rule.What} {rule.Problem}";
+List<string> failures = [.. verdicts.Where(verdict => !verdict.Ok).Select(verdict => verdict.Location)];
+Console.WriteLine($"{verdicts.Count} {what} checked in {files.Length} C# files.");
+string failing = $"{what} {problem}";
 int status = 0;
 
 if (errors.Count > 0) {
@@ -78,7 +77,7 @@ if (errors.Count > 0) {
 }
 
 if (verdicts.Count == 0) {
-    WriteError($"No {rule.What} checked");
+    WriteError($"No {what} checked");
     status = 1;
 }
 
