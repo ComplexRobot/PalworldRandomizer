@@ -1,0 +1,81 @@
+<Project Sdk="Microsoft.Build.NoTargets">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <DefaultItemExcludes>$(DefaultItemExcludes);node_modules\**</DefaultItemExcludes>
+        <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
+        <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
+        <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
+        <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
+        <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
+        <ScriptOutDir>$(ScriptCheckFolder)scripts</ScriptOutDir>
+        <ScriptListFile>$(ScriptCheckFolder)scripts.txt</ScriptListFile>
+        <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
+        <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
+        <NodeMissing>$(MSBuildProjectName) compiles and lints its TypeScript with Node.js and npm,</NodeMissing>
+        <NodeMissing>$(NodeMissing) and found them missing from the PATH. Install Node.js 22.13 or</NodeMissing>
+        <NodeMissing>$(NodeMissing) later, which comes with npm, from https://nodejs.org/, then restart</NodeMissing>
+        <NodeMissing>$(NodeMissing) Visual Studio or the command prompt and build again.</NodeMissing>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <TypeScriptTool Include="eslint.config.ts;Lint\**\*.ts" />
+        <TypeScriptSource Include="**\*.ts" Exclude="node_modules\**" />
+        <RendererScript Include="@(TypeScriptSource)" Exclude="@(TypeScriptTool);**\*.d.ts" />
+        <ScriptSetting Include="package.json;package-lock.json;tsconfig.json;..\.editorconfig" />
+    </ItemGroup>
+
+    <Target Name="RequireNode" Condition=" '$(DesignTimeBuild)' != 'true' ">
+        <Exec Command="node --version &amp;&amp; npm --version" IgnoreExitCode="true"
+            IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low">
+            <Output TaskParameter="ExitCode" PropertyName="NodeExitCode" />
+        </Exec>
+        <Error Condition=" '$(NodeExitCode)' != '0' " Text="$(NodeMissing)" />
+    </Target>
+
+    <Target Name="InstallNodePackages" Condition=" '$(DesignTimeBuild)' != 'true' " DependsOnTargets="RequireNode"
+        Inputs="package.json;package-lock.json" Outputs="$(NodePackagesStamp)">
+        <Exec Command="npm ci --ignore-scripts --no-audit --no-fund" />
+        <Touch Files="$(NodePackagesStamp)" />
+    </Target>
+
+    <Target Name="RequireTypeScript" Condition=" '$(DesignTimeBuild)' != 'true' ">
+        <Error Condition=" '@(TypeScriptSource)' == '' "
+            Text="$(MSBuildProjectName) has no TypeScript file to compile and lint, not even eslint.config.ts." />
+    </Target>
+
+    <Target Name="ListScripts">
+        <WriteLinesToFile File="$(ScriptListFile)" Lines="@(TypeScriptSource->'%(FullPath)')" Overwrite="true"
+            WriteOnlyWhenDifferent="true" />
+    </Target>
+
+    <Target Name="CheckScripts" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="CoreCompile"
+        DependsOnTargets="RequireTypeScript;RequireNode;InstallNodePackages;ListScripts"
+        Inputs="@(TypeScriptSource);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);$(MSBuildProjectFullPath)"
+        Outputs="$(ScriptCheckStamp);@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')">
+        <Message Importance="high"
+            Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
+        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath)" />
+        <Exec Command="$(TypeScriptCompiler) --version" />
+        <Exec Command="$(TypeScriptCompiler) -p tsconfig.json --pretty false --outDir &quot;$(ScriptOutDir)&quot;" />
+        <Exec Command="$(ScriptLinter) --version" />
+        <Exec Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
+        <Copy SourceFiles="@(RendererScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
+            DestinationFiles="@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')" />
+        <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
+    </Target>
+
+    <Target Name="GetRendererScripts" Returns="@(RendererScriptOutput)">
+        <ItemGroup Condition=" '@(RendererScript)' != '' ">
+            <RendererScriptOutput
+                Include="$(ScriptOutputPath)%(RendererScript.RelativeDir)%(RendererScript.Filename).js"
+                ScriptPath="%(RendererScript.RelativeDir)%(RendererScript.Filename).js" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="CleanScripts" AfterTargets="Clean">
+        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath)" />
+        <Delete Files="$(ScriptListFile);$(ScriptCheckStamp)" />
+    </Target>
+
+</Project>
