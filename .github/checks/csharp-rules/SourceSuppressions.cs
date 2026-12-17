@@ -92,7 +92,9 @@ internal static class SourceSuppressions {
 
     /// <summary>
     /// The lines, counted from 1, of the code in the tree that the build does not compile and that read like a pragma
-    /// that disables a warning or like a SuppressMessage attribute.
+    /// that disables a warning or like a SuppressMessage attribute: the #pragma warning disable directives in a branch
+    /// of #if that the parse options drop, which the parser keeps as inactive directives, and the lines of disabled
+    /// text that read so.
     /// </summary>
     public static IEnumerable<int> InactiveLines(SyntaxTree tree) {
         SourceText text = tree.GetText();
@@ -101,7 +103,12 @@ internal static class SourceSuppressions {
             .Select(trivia => text.Lines.GetLinePositionSpan(trivia.Span))
             .SelectMany(static span => Enumerable.Range(span.Start.Line, span.End.Line - span.Start.Line + 1))
             .Where(line => _inactiveSuppression.IsMatch(text.Lines[line].ToString()))
-            .Select(static line => line + 1);
+            .Select(static line => line + 1)
+            .Concat(tree.GetRoot().DescendantNodes(descendIntoTrivia: true)
+                .OfType<PragmaWarningDirectiveTriviaSyntax>()
+                .Where(static directive => !directive.IsActive
+                    && directive.DisableOrRestoreKeyword.IsKind(SyntaxKind.DisableKeyword))
+                .Select(directive => Lines.Line(tree, directive.Span)));
     }
 
     /// <summary>
