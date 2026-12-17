@@ -30,7 +30,8 @@ class AppWindow:
         self._process = process
 
     # The window's element for the time of the block. Fails the step when the app has no standard window or gives no
-    # answer, as while it starts, so that a wait reads again. Fails with DriverError once the app exited.
+    # answer to the read of its windows or of a window's role, as while it starts, so that a wait reads again. Fails
+    # with DriverError once the app exited.
     @contextmanager
     def element(self) -> Iterator[Element]:
         self._accessibility.require_trust()
@@ -40,12 +41,17 @@ class AppWindow:
             try:
                 values = read.enter_context(self._accessibility.attributes(application, (WINDOWS,)))
             except NoAnswer as silence:
-                raise StepFailure(FIND_STEP, EXPECTED_WINDOW, f"{silence}") from silence
+                raise _unanswered(silence) from silence
 
             found = values[WINDOWS] if values else None
 
             for window in found if isinstance(found, list) else []:
-                if self._is_standard_window(window):
+                try:
+                    standard = self._is_standard_window(window)
+                except NoAnswer as silence:
+                    raise _unanswered(silence) from silence
+
+                if standard:
                     yield window
                     return
 
@@ -107,3 +113,8 @@ class AppWindow:
     def _is_standard_window(self, element: Element) -> bool:
         with self._accessibility.attributes(element, (ROLE, SUBROLE)) as values:
             return values is not None and values[ROLE] == WINDOW_ROLE and values[SUBROLE] == STANDARD_WINDOW
+
+
+# The failure of the step that finds the app window, when the app gave no answer to a read the step needs.
+def _unanswered(silence: NoAnswer) -> StepFailure:
+    return StepFailure(FIND_STEP, EXPECTED_WINDOW, f"{silence}")
