@@ -40,6 +40,8 @@ dotnet_search_reference_assemblies = true
 #### .NET Coding Conventions ####
 
 # Organize usings
+dotnet_separate_import_directive_groups = true
+dotnet_sort_system_directives_first = sometimes
 file_header_template = unset
 
 # Remove unnecessary using directives
@@ -55,6 +57,10 @@ dotnet_diagnostic.CS1591.severity = warning
 dotnet_diagnostic.CA2211.severity = warning
 
 # this. and Me. preferences
+dotnet_style_qualification_for_event = true:warning
+dotnet_style_qualification_for_field = true:warning
+dotnet_style_qualification_for_method = true:warning
+dotnet_style_qualification_for_property = true:warning
 
 # Language keywords vs BCL types preferences
 dotnet_style_predefined_type_for_locals_parameters_members = true:suggestion
@@ -77,6 +83,7 @@ dotnet_style_explicit_tuple_names = true:warning
 dotnet_style_namespace_match_folder = true:warning
 dotnet_style_null_propagation = true:warning
 dotnet_style_object_initializer = true:warning
+dotnet_style_operator_placement_when_wrapping = end_of_line:warning
 dotnet_style_prefer_auto_properties = true:warning
 dotnet_style_prefer_collection_expression = when_types_loosely_match:warning
 dotnet_style_prefer_compound_assignment = true:warning
