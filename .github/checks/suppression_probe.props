@@ -1,0 +1,6 @@
+<Project>
+    <!-- Trial for #161, not for landing: every project writes a SARIF 2.1 error log named after it. -->
+    <PropertyGroup>
+        <ErrorLog>$(RUNNER_TEMP)\sarif\$(MSBuildProjectName).sarif,version=2.1</ErrorLog>
+    </PropertyGroup>
+</Project>

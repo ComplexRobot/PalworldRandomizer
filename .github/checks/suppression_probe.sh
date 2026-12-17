@@ -8,11 +8,8 @@ set -euo pipefail
 case "$1" in
     sarif)
         mkdir -p "$RUNNER_TEMP/sarif"
-        for project in $(git ls-files 'PalworldRandomizer.*/*.csproj'); do
-            name=$(basename "$project" .csproj)
-            dotnet build "$project" -tl:off -v:minimal --no-dependencies --no-incremental \
-                "-p:ErrorLog=$RUNNER_TEMP/sarif/$name.sarif%2Cversion=2.1"
-        done
+        dotnet build PalworldRandomizer.slnx -tl:off -v:minimal --no-incremental \
+            "-p:CustomAfterMicrosoftCommonTargets=$(cygpath -w "$PWD/.github/checks/suppression_probe.props")"
         python .github/checks/suppression_probe.py "$RUNNER_TEMP/sarif"
         ;;
     format-style | format-analyzers)
