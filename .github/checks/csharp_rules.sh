@@ -1,17 +1,16 @@
 # Usage: bash .github/checks/csharp_rules.sh <rule>, where the rule is blank-lines, doc-comments, layers,
 # method-length, nesting, static-state, catch-types, type-cycles, one-type-per-file, single-letter-names,
 # qualification, using-directives or operator-placement.
-# Runs that rule of the csharp-rules tool on the tracked C# files. The tool is built outside the repo, so the
-# repo's Directory.Build.props stays out of its build, with global.json beside it to pin the SDK whose Roslyn
-# assemblies it references. A compilation rule (layers, catch-types, type-cycles, qualification) first runs
-# csharp_projects.sh and passes the folder that script writes to the tool as its third argument. For layers the script
-# also writes the lists of the projects as the workflows publish them into a second folder, which the tool gets as its
-# fourth argument.
+# Runs that rule of the csharp-rules tool on the tracked C# files. The tool is built where it lies in the repo, so
+# the repo's Directory.Build.props, .editorconfig and global.json apply to it as to the solution's projects: the
+# build enforces the code style, fails on a warning and writes the documentation file, and global.json pins the SDK
+# whose Roslyn assemblies the tool references. The build writes its output and intermediate files into the runner's
+# temp folder. A compilation rule (layers, catch-types, type-cycles, qualification) first runs csharp_projects.sh and
+# passes the folder that script writes to the tool as its third argument. For layers the script also writes the lists
+# of the projects as the workflows publish them into a second folder, which the tool gets as its fourth argument.
 set -euo pipefail
 work="$RUNNER_TEMP/csharp-rules"
-mkdir -p "$work/tool"
-cp global.json .github/checks/csharp-rules/CSharpRules.csproj .github/checks/csharp-rules/*.cs "$work/tool/"
-dotnet build "$work/tool/CSharpRules.csproj" -c Release -v:quiet -nologo -tl:off -o "$work/bin"
+dotnet build .github/checks/csharp-rules/CSharpRules.csproj -c Release -v:quiet -nologo -tl:off -o "$work/bin"
 
 case "$1" in
     layers | catch-types | type-cycles | qualification)

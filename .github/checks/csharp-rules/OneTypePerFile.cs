@@ -11,10 +11,9 @@ internal static class OneTypePerFile {
     /// it holds one at most.
     /// </summary>
     public static IEnumerable<Verdict> Check(SyntaxTree tree) {
-        List<SyntaxNode> types = tree.GetRoot()
+        List<SyntaxNode> types = [.. tree.GetRoot()
             .DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
-            .Where(node => node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
-            .ToList();
+            .Where(node => node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)];
         string location = types.Count > 1 ? Lines.Location(types[1]) : tree.FilePath;
         yield return ($"{location}: {types.Count} top-level types", types.Count <= 1);
     }

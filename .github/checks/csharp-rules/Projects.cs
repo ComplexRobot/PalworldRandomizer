@@ -42,70 +42,70 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// <summary>
     /// The property that holds the path of a project's output assembly.
     /// </summary>
-    private const string TargetPathProperty = "TargetPath";
+    private const string _targetPathProperty = "TargetPath";
 
     /// <summary>
     /// The property that holds the path of the assets file that a project's restore wrote.
     /// </summary>
-    private const string AssetsFileProperty = "ProjectAssetsFile";
+    private const string _assetsFileProperty = "ProjectAssetsFile";
 
     /// <summary>
     /// The item type of the C# files a project compiles.
     /// </summary>
-    private const string CompileItem = "Compile";
+    private const string _compileItem = "Compile";
 
     /// <summary>
     /// The item type of the Avalonia markup files a project compiles.
     /// </summary>
-    private const string AvaloniaXamlItem = "AvaloniaXaml";
+    private const string _avaloniaXamlItem = "AvaloniaXaml";
 
     /// <summary>
     /// The item type of the assemblies a project references, with reference assemblies where they exist.
     /// </summary>
-    private const string ReferenceItem = "ReferencePathWithRefAssemblies";
+    private const string _referenceItem = "ReferencePathWithRefAssemblies";
 
     /// <summary>
     /// The item type of the files a project hands to its source generators.
     /// </summary>
-    private const string AdditionalFilesItem = "AdditionalFiles";
+    private const string _additionalFilesItem = "AdditionalFiles";
 
     /// <summary>
     /// The metadata of an item that holds its full path.
     /// </summary>
-    private const string FullPathMetadata = "FullPath";
+    private const string _fullPathMetadata = "FullPath";
 
     /// <summary>
     /// The metadata of an AdditionalFiles item that names the item group it came from.
     /// </summary>
-    private const string SourceItemGroupMetadata = "SourceItemGroup";
+    private const string _sourceItemGroupMetadata = "SourceItemGroup";
 
     /// <summary>
     /// The metadata of a reference that names the package it came from.
     /// </summary>
-    private const string PackageMetadata = "NuGetPackageId";
+    private const string _packageMetadata = "NuGetPackageId";
 
     /// <summary>
     /// The metadata of a reference that names the framework it came from.
     /// </summary>
-    private const string FrameworkMetadata = "FrameworkReferenceName";
+    private const string _frameworkMetadata = "FrameworkReferenceName";
 
     /// <summary>
     /// The folder of the C# files that both the desktop and the browser project compile, relative to the root of the
     /// repo.
     /// </summary>
-    private const string SharedAvaloniaFolder = "PalworldRandomizer.Avalonia/";
+    private const string _sharedAvaloniaFolder = "PalworldRandomizer.Avalonia/";
 
     /// <summary>
-    /// The assembly names of the projects that compile the files of <see cref="SharedAvaloniaFolder"/>, in ordinal
+    /// The assembly names of the projects that compile the files of <see cref="_sharedAvaloniaFolder"/>, in ordinal
     /// order.
     /// </summary>
-    private static readonly string[] SharedAvaloniaProjects =
+    private static readonly string[] _sharedAvaloniaProjects =
         ["PalworldRandomizer.Browser", "PalworldRandomizer.Desktop"];
 
     /// <summary>
     /// The errors of the compilations and of the source generators, the tracked C# files that are not in exactly one
-    /// project, except a file of <see cref="SharedAvaloniaFolder"/> in exactly the projects of
-    /// <see cref="SharedAvaloniaProjects"/>, the project files without a Compile item and the references that are
+    /// project, except a file of <see cref="_sharedAvaloniaFolder"/> in exactly the projects of
+    /// <see cref="_sharedAvaloniaProjects"/>, the project files without a Compile item and the references that are
     /// missing. Any of them makes the compilations unfit to judge the files.
     /// </summary>
     public IReadOnlyList<string> Problems { get; } = problems;
@@ -146,8 +146,8 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// </summary>
     public static Projects Load(string folder, IReadOnlyCollection<string> files,
         IReadOnlyList<string> markupFiles, string? publishFolder) {
-        Dictionary<string, string> tracked = files.ToDictionary(Path.GetFullPath, file => file);
-        Dictionary<string, string> trackedMarkup = markupFiles.ToDictionary(Path.GetFullPath, file => file);
+        var tracked = files.ToDictionary(Path.GetFullPath, file => file);
+        var trackedMarkup = markupFiles.ToDictionary(Path.GetFullPath, file => file);
         List<string> problems = [];
         Dictionary<string, CSharpCompilation> byTarget = [];
         List<CSharpCompilation> compilations = [];
@@ -158,18 +158,18 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         foreach (JsonElement project in InReferenceOrder(projects)) {
             CSharpCompilation compilation =
                 RunGenerators(project, Compile(project, tracked, byTarget, problems), problems);
-            byTarget[Property(project, TargetPathProperty)] = compilation;
+            byTarget[Property(project, _targetPathProperty)] = compilation;
             compilations.Add(compilation);
             compiled.Add(ReferenceSources(project, compilation.AssemblyName ?? ""));
-            markup.AddRange(Items(project, AvaloniaXamlItem).Where(trackedMarkup.ContainsKey)
+            markup.AddRange(Items(project, _avaloniaXamlItem).Where(trackedMarkup.ContainsKey)
                 .Select(path => (trackedMarkup[path], (Compilation)compilation)));
         }
 
         problems.AddRange(Errors(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
         problems.AddRange(NotInOneProject(files, compilations));
         List<JsonElement> published = publishFolder == null ? [] : ReadProjectFiles(publishFolder, problems);
-        return new(compilations, files.ToHashSet(), problems, projects.Select(Describe).ToList(),
-            published.Select(Describe).ToList(), compiled, markup, markupFiles);
+        return new(compilations, files.ToHashSet(), problems, [.. projects.Select(Describe)],
+            [.. published.Select(Describe)], compiled, markup, markupFiles);
     }
 
     /// <summary>
@@ -178,13 +178,13 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// framework came from, by full path.
     /// </summary>
     private static CompiledProject ReferenceSources(JsonElement project, string name) {
-        List<JsonElement> references = ItemElements(project, ReferenceItem).DistinctBy(ItemPath).ToList();
-        return (name, Property(project, AssetsFileProperty),
-            references.Where(item => Metadata(item, FrameworkMetadata).Length == 0)
-                .Where(item => Metadata(item, PackageMetadata).Length > 0)
-                .ToDictionary(ItemPath, item => Metadata(item, PackageMetadata)),
-            references.Where(item => Metadata(item, FrameworkMetadata).Length > 0)
-                .ToDictionary(ItemPath, item => Metadata(item, FrameworkMetadata)));
+        List<JsonElement> references = [.. ItemElements(project, _referenceItem).DistinctBy(ItemPath)];
+        return (name, Property(project, _assetsFileProperty),
+            references.Where(item => Metadata(item, _frameworkMetadata).Length == 0)
+                .Where(item => Metadata(item, _packageMetadata).Length > 0)
+                .ToDictionary(ItemPath, item => Metadata(item, _packageMetadata)),
+            references.Where(item => Metadata(item, _frameworkMetadata).Length > 0)
+                .ToDictionary(ItemPath, item => Metadata(item, _frameworkMetadata)));
     }
 
     /// <summary>
@@ -193,7 +193,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// </summary>
     private static ProjectDescription Describe(JsonElement project) => (
         Property(project, "MSBuildProjectDirectory"),
-        Property(project, TargetPathProperty),
+        Property(project, _targetPathProperty),
         Property(project, "WebPublishProfileFile") is { Length: > 0 } profile
             ? $"{Property(project, "Configuration")} with the publish profile "
                 + Path.GetFileNameWithoutExtension(profile)
@@ -217,7 +217,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// </summary>
     private static List<JsonElement> ReadProjectFiles(string folder, List<string> problems) {
         string[] paths = Directory.Exists(folder)
-            ? Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal).ToArray()
+            ? [.. Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal)]
             : [];
 
         if (paths.Length == 0) {
@@ -226,9 +226,9 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
 
         ILookup<bool, (string Path, JsonElement Project)> byCompile = paths
             .Select(path => (Path: path, Project: JsonDocument.Parse(File.ReadAllText(path)).RootElement))
-            .ToLookup(file => Items(file.Project, CompileItem).Any());
-        problems.AddRange(byCompile[false].Select(file => $"{file.Path}: no {CompileItem} item"));
-        return byCompile[true].Select(file => file.Project).ToList();
+            .ToLookup(file => Items(file.Project, _compileItem).Any());
+        problems.AddRange(byCompile[false].Select(file => $"{file.Path}: no {_compileItem} item"));
+        return [.. byCompile[true].Select(file => file.Project)];
     }
 
     /// <summary>
@@ -239,9 +239,9 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         List<JsonElement> ordered = [];
 
         while (pending.Count > 0) {
-            HashSet<string> waiting = pending.Select(project => Property(project, TargetPathProperty)).ToHashSet();
-            int next = pending.FindIndex(project => !Items(project, ReferenceItem)
-                .Any(reference => reference != Property(project, TargetPathProperty) && waiting.Contains(reference)));
+            HashSet<string> waiting = [.. pending.Select(project => Property(project, _targetPathProperty))];
+            int next = pending.FindIndex(project => !Items(project, _referenceItem)
+                .Any(reference => reference != Property(project, _targetPathProperty) && waiting.Contains(reference)));
             ordered.Add(pending[next]);
             pending.RemoveAt(next);
         }
@@ -256,13 +256,12 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     private static CSharpCompilation Compile(JsonElement project, IReadOnlyDictionary<string, string> tracked,
         IReadOnlyDictionary<string, CSharpCompilation> byTarget, List<string> problems) {
         CSharpParseOptions options = ParseOptions(project);
-        List<SyntaxTree> trees = Items(project, CompileItem)
+        List<SyntaxTree> trees = [.. Items(project, _compileItem)
             .Select(path => CSharpSyntaxTree.ParseText(
-                ReadText(path), options, tracked.GetValueOrDefault(path, path)))
-            .ToList();
-        ILookup<bool, string> references = Items(project, ReferenceItem)
+                ReadText(path), options, tracked.GetValueOrDefault(path, path)))];
+        ILookup<bool, string> references = Items(project, _referenceItem)
             .ToLookup(path => byTarget.ContainsKey(path) || File.Exists(path));
-        string name = Path.GetFileNameWithoutExtension(Property(project, TargetPathProperty));
+        string name = Path.GetFileNameWithoutExtension(Property(project, _targetPathProperty));
         problems.AddRange(references[false].Select(path => $"{name}: the reference {path} is missing"));
         IEnumerable<MetadataReference> metadata = references[true]
             .Select(path => byTarget.TryGetValue(path, out CSharpCompilation? other)
@@ -295,11 +294,10 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     private static CSharpCompilation RunGenerators(JsonElement project, CSharpCompilation compilation,
         List<string> problems) {
         AssemblyLoader loader = new();
-        List<ISourceGenerator> generators = Items(project, "Analyzer")
-            .SelectMany(path => new AnalyzerFileReference(path, loader).GetGenerators(LanguageNames.CSharp))
-            .ToList();
-        Dictionary<string, string> itemGroups = ItemElements(project, AdditionalFilesItem)
-            .ToDictionary(ItemPath, item => Metadata(item, SourceItemGroupMetadata));
+        List<ISourceGenerator> generators = [.. Items(project, "Analyzer")
+            .SelectMany(path => new AnalyzerFileReference(path, loader).GetGenerators(LanguageNames.CSharp))];
+        var itemGroups = ItemElements(project, _additionalFilesItem)
+            .ToDictionary(ItemPath, item => Metadata(item, _sourceItemGroupMetadata));
         string configPath = Property(project, "GeneratedMSBuildEditorConfigFile");
         OptionsProvider provider = new(File.Exists(configPath) ? File.ReadAllText(configPath) : "", itemGroups);
         IEnumerable<AdditionalText> additionalFiles = itemGroups.Keys.Select(path => new AdditionalFile(path));
@@ -318,7 +316,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
 
     /// <summary>
     /// A line for each file of the list that is in no project or in more than one, except a file of
-    /// <see cref="SharedAvaloniaFolder"/> that is in exactly the projects of <see cref="SharedAvaloniaProjects"/>.
+    /// <see cref="_sharedAvaloniaFolder"/> that is in exactly the projects of <see cref="_sharedAvaloniaProjects"/>.
     /// </summary>
     private static IEnumerable<string> NotInOneProject(IEnumerable<string> files,
         IEnumerable<CSharpCompilation> compilations) {
@@ -331,12 +329,12 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     }
 
     /// <summary>
-    /// True when <paramref name="file"/> lies in <see cref="SharedAvaloniaFolder"/> and the projects that compile it
-    /// are exactly those of <see cref="SharedAvaloniaProjects"/>.
+    /// True when <paramref name="file"/> lies in <see cref="_sharedAvaloniaFolder"/> and the projects that compile it
+    /// are exactly those of <see cref="_sharedAvaloniaProjects"/>.
     /// </summary>
     private static bool IsSharedAvaloniaFile(string file, IEnumerable<string> projectNames) =>
-        file.StartsWith(SharedAvaloniaFolder, StringComparison.Ordinal)
-        && projectNames.Order(StringComparer.Ordinal).SequenceEqual(SharedAvaloniaProjects);
+        file.StartsWith(_sharedAvaloniaFolder, StringComparison.Ordinal)
+        && projectNames.Order(StringComparer.Ordinal).SequenceEqual(_sharedAvaloniaProjects);
 
     /// <summary>
     /// The text of one of the properties that csharp_projects.sh asked MSBuild for.
@@ -358,7 +356,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// <summary>
     /// The full path of an item.
     /// </summary>
-    private static string ItemPath(JsonElement item) => item.GetProperty(FullPathMetadata).GetString()!;
+    private static string ItemPath(JsonElement item) => item.GetProperty(_fullPathMetadata).GetString()!;
 
     /// <summary>
     /// The text of one metadata of an item, empty when the item has no metadata of that name.
@@ -418,7 +416,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         /// <inheritdoc/>
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Options(
             itemGroups.TryGetValue(textFile.Path, out string? group) && group.Length > 0
-                ? new() { [$"build_metadata.{AdditionalFilesItem}.{SourceItemGroupMetadata}"] = group }
+                ? new() { [$"build_metadata.{_additionalFilesItem}.{_sourceItemGroupMetadata}"] = group }
                 : []);
 
         /// <summary>

@@ -18,22 +18,20 @@ internal static class TypeCycles {
     /// whether it is in no group of two or more types. Prints how many references between two different types it read.
     /// </summary>
     public static IEnumerable<Verdict> Check(Projects projects) {
-        List<TrackedTree> files = projects.TrackedTrees().ToList();
-        HashSet<string> trackedPaths = files.Select(file => file.Tree.FilePath).ToHashSet();
-        Dictionary<string, string> types = files
+        List<TrackedTree> files = [.. projects.TrackedTrees()];
+        HashSet<string> trackedPaths = [.. files.Select(file => file.Tree.FilePath)];
+        var types = files
             .SelectMany(file => Declared(file.Tree, file.Model, trackedPaths))
             .GroupBy(type => type.Name)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First().Location);
-        List<(string From, string To)> references = files
+        List<(string From, string To)> references = [.. files
             .SelectMany(file => References(file.Tree, file.Model, trackedPaths))
-            .Distinct()
-            .ToList();
+            .Distinct()];
         Console.WriteLine($"{references.Count} references between two different types.");
         ILookup<string, string> targets = references.ToLookup(reference => reference.From, reference => reference.To);
-        Dictionary<string, HashSet<string>> reached =
-            types.Keys.ToDictionary(type => type, type => Reached(type, targets));
-        return types.Select(type => Judge(type.Key, type.Value, reached)).ToList();
+        var reached = types.Keys.ToDictionary(type => type, type => Reached(type, targets));
+        return [.. types.Select(type => Judge(type.Key, type.Value, reached))];
     }
 
     /// <summary>
@@ -41,10 +39,9 @@ internal static class TypeCycles {
     /// </summary>
     private static Verdict Judge(string type, string location,
         IReadOnlyDictionary<string, HashSet<string>> reached) {
-        List<string> group = reached.Keys
+        List<string> group = [.. reached.Keys
             .Where(other => other == type || (reached[type].Contains(other) && reached[other].Contains(type)))
-            .Order(StringComparer.Ordinal)
-            .ToList();
+            .Order(StringComparer.Ordinal)];
         return ($"{location}: {type} in a group of {group.Count}: {string.Join(", ", group)}", group.Count == 1);
     }
 

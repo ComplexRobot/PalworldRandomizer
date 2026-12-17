@@ -14,17 +14,17 @@ internal static class SingleLetterNames {
     /// <summary>
     /// The kind of a declared type or delegate.
     /// </summary>
-    private const string DeclaredType = "type";
+    private const string _declaredType = "type";
 
     /// <summary>
     /// The kind of a variable that a query clause declares.
     /// </summary>
-    private const string RangeVariable = "range variable";
+    private const string _rangeVariable = "range variable";
 
     /// <summary>
     /// The kind of a named element of a tuple type or a tuple literal.
     /// </summary>
-    private const string TupleElement = "tuple element";
+    private const string _tupleElement = "tuple element";
 
     /// <summary>
     /// Yields each declared name of the tree, with its file, line, kind and text, and whether it is longer than one
@@ -42,8 +42,8 @@ internal static class SingleLetterNames {
     /// empty name.
     /// </summary>
     private static (SyntaxToken Name, string Kind, bool Exempt) Declared(SyntaxNode node) => node switch {
-        BaseTypeDeclarationSyntax item => (item.Identifier, DeclaredType, false),
-        DelegateDeclarationSyntax item => (item.Identifier, DeclaredType, false),
+        BaseTypeDeclarationSyntax item => (item.Identifier, _declaredType, false),
+        DelegateDeclarationSyntax item => (item.Identifier, _declaredType, false),
         MethodDeclarationSyntax item => (item.Identifier, DeclarationKinds.Method, false),
         LocalFunctionStatementSyntax item => (item.Identifier, DeclarationKinds.LocalFunction, false),
         PropertyDeclarationSyntax item => (item.Identifier, DeclarationKinds.Property, false),
@@ -58,17 +58,17 @@ internal static class SingleLetterNames {
         ForEachStatementSyntax item => (item.Identifier, "foreach variable", false),
         CatchDeclarationSyntax item => (item.Identifier, "catch variable", false),
         LabeledStatementSyntax item => (item.Identifier, "label", false),
-        FromClauseSyntax item => (item.Identifier, RangeVariable, false),
-        LetClauseSyntax item => (item.Identifier, RangeVariable, false),
-        JoinClauseSyntax item => (item.Identifier, RangeVariable, false),
-        JoinIntoClauseSyntax item => (item.Identifier, RangeVariable, false),
-        QueryContinuationSyntax item => (item.Identifier, RangeVariable, false),
-        TupleElementSyntax item => (item.Identifier, TupleElement, false),
+        FromClauseSyntax item => (item.Identifier, _rangeVariable, false),
+        LetClauseSyntax item => (item.Identifier, _rangeVariable, false),
+        JoinClauseSyntax item => (item.Identifier, _rangeVariable, false),
+        JoinIntoClauseSyntax item => (item.Identifier, _rangeVariable, false),
+        QueryContinuationSyntax item => (item.Identifier, _rangeVariable, false),
+        TupleElementSyntax item => (item.Identifier, _tupleElement, false),
         UsingDirectiveSyntax { Alias: not null } item => (item.Alias.Name.Identifier, "alias", false),
         AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null } item =>
             (item.NameEquals.Name.Identifier, "anonymous type member", false),
         ArgumentSyntax { NameColon: not null, Parent: TupleExpressionSyntax } item =>
-            (item.NameColon.Name.Identifier, TupleElement, false),
+            (item.NameColon.Name.Identifier, _tupleElement, false),
         IdentifierNameSyntax item when item.Ancestors().SkipWhile(parent => parent is NameSyntax).FirstOrDefault()
             is BaseNamespaceDeclarationSyntax => (item.Identifier, "namespace", false),
         _ => (default, "", true),

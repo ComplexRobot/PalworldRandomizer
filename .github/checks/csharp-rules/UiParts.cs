@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
 /// The check of the rule layers that a UI knows no page. Code in a tracked file of a UI project names only the types of
-/// presentation in <see cref="DrawingContracts"/> and <see cref="HostContracts"/>: what a UI implements, calls or
+/// presentation in <see cref="_drawingContracts"/> and <see cref="_hostContracts"/>: what a UI implements, calls or
 /// receives to draw the window's tree, connect the tab strip and hand over input, and what a host needs to start the
 /// app below the UI. A name or an expression fails when the symbol it resolves to, its type or its converted type is
 /// another type of presentation, element types and type arguments included, or a namespace of presentation that holds
@@ -19,7 +19,7 @@ internal static class UiParts {
     /// shell input with its keys, modifiers and pointer buttons; and the symbol characters of the window's own
     /// controls.
     /// </summary>
-    private static readonly string[] DrawingContracts = [
+    private static readonly string[] _drawingContracts = [
         "Elements.IFrameworkDrawing",
         "Elements.TreeRenderer",
         "Elements.WindowElement",
@@ -46,7 +46,7 @@ internal static class UiParts {
     /// that the WPF and desktop hosts hand to it, and the icon store with its list of names that the browser host
     /// builds on.
     /// </summary>
-    private static readonly string[] HostContracts = [
+    private static readonly string[] _hostContracts = [
         "Startup.IAppStart",
         "Startup.AppStart",
         "Startup.StartedApp",
@@ -78,11 +78,10 @@ internal static class UiParts {
     /// it resolves to, which lists the parts of presentation it names that a UI may not, and whether there is none.
     /// </summary>
     private static Verdict Judge(string text, IEnumerable<ISymbol?> resolved, string presentation) {
-        List<string> forbidden = resolved.SelectMany(Parts)
+        List<string> forbidden = [.. resolved.SelectMany(Parts)
             .Where(part => IsForbidden(part, presentation))
             .Select(part => Relative(part.ToDisplayString(), presentation))
-            .Distinct()
-            .ToList();
+            .Distinct()];
         return ($"{text} names {string.Join(" and ", forbidden)}, "
             + "a part of presentation that a UI may not name", forbidden.Count == 0);
     }
@@ -139,7 +138,7 @@ internal static class UiParts {
     /// <summary>
     /// The types of presentation, below its root namespace, that a UI may name.
     /// </summary>
-    private static IEnumerable<string> AllowedTypes() => DrawingContracts.Concat(HostContracts);
+    private static IEnumerable<string> AllowedTypes() => _drawingContracts.Concat(_hostContracts);
 
     /// <summary>
     /// The full name of a namespace or type of presentation below its root namespace, which is the assembly's name.
