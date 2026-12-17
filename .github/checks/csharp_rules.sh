@@ -9,7 +9,18 @@
 # projects as the workflows publish them into a second folder, which the tool gets as its fourth argument.
 set -euo pipefail
 work="$RUNNER_TEMP/csharp-rules"
-dotnet build .github/checks/csharp-rules/CSharpRules.csproj -c Release -v:quiet -nologo -tl:off -o "$work/bin"
+build_status=0
+dotnet build .github/checks/csharp-rules/CSharpRules.csproj -c Release -v:quiet -nologo -tl:off -o "$work/bin" \
+    || build_status=$?
+echo "Trial probe: the folders and files the tool's build wrote under $work, three levels deep:"
+find "$work" -maxdepth 3 | sort
+echo "Trial probe: untracked and ignored files in the checkout after the tool's build:"
+git status --short --ignored
+echo "Trial probe: end, build exit code $build_status."
+
+if [ "$build_status" -ne 0 ]; then
+    exit "$build_status"
+fi
 
 case "$1" in
     layers | catch-types | type-cycles)
