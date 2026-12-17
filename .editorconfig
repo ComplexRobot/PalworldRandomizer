@@ -104,6 +104,7 @@ dotnet_code_quality_unused_parameters = all:warning
 
 # Suppression preferences
 dotnet_remove_unnecessary_suppression_exclusions = none:warning
+dotnet_diagnostic.IDE0079.severity = warning
 
 # New line preferences
 dotnet_style_allow_multiple_blank_lines_experimental = false:warning

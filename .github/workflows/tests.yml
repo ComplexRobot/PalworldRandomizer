@@ -20,6 +20,15 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build
         run: bash .github/checks/build.sh
+      - name: Trial SARIF suppressions
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/suppression_probe.sh sarif
+      - name: Trial dotnet format style IDE0079
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/suppression_probe.sh format-style
+      - name: Trial dotnet format analyzers IDE0079
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/suppression_probe.sh format-analyzers
   desktop-start:
     needs: browser-start
     if: ${{ !cancelled() }}
