@@ -56,6 +56,9 @@ jobs:
       - name: Windows driver tests
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p 'live_windows_*.py'
+      - name: Windows focus trial
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: bash .github/checks/windows_focus_trial.sh
       - name: Download the browser publication
         id: browser-download
         if: ${{ !cancelled() }}
