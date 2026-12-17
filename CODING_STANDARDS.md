@@ -10,6 +10,7 @@ tests or probes, never as a whole file. Keep generated JavaScript out of source 
 ### Build
 
 Fail Build and Publish on a TypeScript error, a lint warning or a violation of the applicable EditorConfig rules.
+Install npm packages exactly as `package-lock.json` locks them.
 
 ## Style
 
@@ -17,17 +18,12 @@ Fail Build and Publish on a TypeScript error, a lint warning or a violation of t
 
 ### Line length
 
-Lines in every text file are 120 characters at most, apart from the generated npm lockfile. In C#, split a long string
-with `+` where its meaning breaks.
+Lines in every text file are 120 characters at most, except in `package-lock.json`. In C#, split a long string with
+`+` where its meaning breaks.
 
 ### Indentation
 
 Indent with four spaces, two in workflow files.
-
-### Generated npm lockfile
-
-Keep npm's four-space indentation and allow lines over 120 characters only in `package-lock.json`. Keep all other
-checks, including locked installation.
 
 ### Line endings
 
