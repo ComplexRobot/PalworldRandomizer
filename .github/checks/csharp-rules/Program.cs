@@ -4,13 +4,15 @@ using Microsoft.CodeAnalysis.CSharp;
 
 // Usage: CSharpRules <rule> <file list> [projects folder] [publish folder], where the rule is blank-lines,
 // doc-comments, layers, method-length, nesting, static-state, catch-types, type-cycles, one-type-per-file,
-// single-letter-names, qualification, using-directives or operator-placement. Checks every .cs file named in the list,
-// one path per line, with the rule named by the first argument. A syntax rule parses the files with DEBUG defined, as
-// the Debug build compiles them. A compilation rule (layers, catch-types, type-cycles, qualification) needs the
-// projects folder that csharp_projects.sh wrote, and judges the files in the compilations of those projects. layers
-// also reads the publish folder that the script wrote, and judges the markup files named in the list as well. Prints
-// each failure as "file(line): ..." and exits 1 when there is one, when a file has a syntax or compile error or when
-// nothing was checked. Exits 2 on an unknown rule or a missing argument.
+// single-letter-names, qualification, using-directives, operator-placement or unnecessary-suppressions. Checks every
+// .cs file named in the list, one path per line, with the rule named by the first argument. A syntax rule parses the
+// files with DEBUG defined, as the Debug build compiles them. A compilation rule (layers, catch-types, type-cycles,
+// qualification, unnecessary-suppressions) needs the projects folder that csharp_projects.sh wrote, and judges the
+// files in the compilations of those projects. layers also reads the publish folder that the script wrote, and judges
+// the markup files named in the list as well. unnecessary-suppressions also reads the compiler logs in the folder
+// named by the environment variable COMPILER_LOGS. Prints each failure as "file(line): ..." and exits 1 when there is
+// one, when a file has a syntax or compile error or when nothing was checked. Exits 2 on an unknown rule or a missing
+// argument.
 Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Verdict>>? Syntax,
     Func<Projects, IEnumerable<Verdict>>? Compiled)> rules = new() {
         ["blank-lines"] = ("statements that open a scoped block", "without an empty line before them",
@@ -27,6 +29,9 @@ Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Ve
         ["catch-types"] = ("catch clauses", "without a type, of type System.Exception or with an empty block",
             null, CatchTypes.Check),
         ["type-cycles"] = ("types", "in a cycle of references", null, TypeCycles.Check),
+        ["unnecessary-suppressions"] = ("source suppressions, compiler logs, projects and files",
+            "that suppress nothing the compiler reported, or that the check cannot judge", null,
+            UnnecessarySuppressions.Check),
         ["one-type-per-file"] = ("files", "with more than one top-level type", OneTypePerFile.Check, null),
         ["single-letter-names"] = ("declared names", "of a single letter outside the exemptions",
             SingleLetterNames.Check, null),
