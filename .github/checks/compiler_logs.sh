@@ -19,7 +19,3 @@ dotnet build PalworldRandomizer.slnx --no-incremental "${build[@]}"
 dotnet build .github/checks/services-tests/ServicesTests.csproj "${build[@]}"
 dotnet build .github/checks/shell-tests/ShellTests.csproj "${build[@]}"
 dotnet build .github/checks/csharp-rules/CSharpRules.csproj "${build[@]}" -p:TreatWarningsAsErrors=false
-rm "$logs/ShellTests.Debug.sarif"
-echo '{' > "$logs/ServicesTests.Debug.sarif"
-touch -d '2000-01-01' "$logs/CSharpRules.Debug.sources"
-sed -i '/Randomizer\/Randomize\.cs$/d' "$logs/PalworldRandomizer.Core.Debug.sources"
