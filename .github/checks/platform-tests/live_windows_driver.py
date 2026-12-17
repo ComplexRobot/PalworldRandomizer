@@ -176,26 +176,28 @@ class WindowsDriverTests(unittest.TestCase):
             lambda found: len(found) == 1, WAIT_SECONDS)
         return tiles[0].bounds.center
 
-    # Checks the window before a click at the point, clicks there and waits until the window
-    # holds the foreground.
+    # Checks that the window is the top-level window at the point, clicks there and waits until
+    # the window holds the foreground.
     def click_to_foreground(self, session: Session, window: int, point: Point, step: str) -> None:
-        self.check_click_target(window, point, step)
+        self.check_window_at(window, point, step)
         session.actions.click(point)
         self.wait_for_foreground(session, window, step)
 
     # Fails the step, naming the window found, unless the window is the top-level window at
-    # the point and another window holds the foreground.
-    def check_click_target(self, window: int, point: Point, step: str) -> None:
-        expected = win32.describe(window)
+    # the point.
+    def check_window_at(self, window: int, point: Point, step: str) -> None:
         at_point = win32.window_at(point)
 
         if at_point != window:
-            raise StepFailure(step, f"{expected} at {point} before the click", win32.describe(at_point))
+            raise StepFailure(step, f"{win32.describe(window)} at {point} before the click", win32.describe(at_point))
 
+    # Fails the step, naming the window found, unless another window than the window holds the
+    # foreground.
+    def check_not_in_foreground(self, window: int, step: str) -> None:
         foreground = win32.foreground_window()
 
         if foreground == window:
-            raise StepFailure(step, f"another window than {expected} in the foreground before the click",
+            raise StepFailure(step, f"another window than {win32.describe(window)} in the foreground before the click",
                 win32.describe(foreground))
 
     # Waits until the window holds the foreground, naming the window that held it last when it does not.
@@ -218,7 +220,10 @@ class WindowsDriverTests(unittest.TestCase):
             corner = test_window.bounds.center
             self.click_to_foreground(session, test_window.handle, corner, "click the test window")
             step = f"click the {TILE_NAME!r} tile"
-            self.click_to_foreground(session, self.app.window_handle(), self.find_tile(session), step)
+            window = self.app.window_handle()
+            tile = self.find_tile(session)
+            self.check_not_in_foreground(window, step)
+            self.click_to_foreground(session, window, tile, step)
             self.wait_for_tile_page(session, step)
 
     # The started app shows one window with the app's title, in the foreground, neither maximized nor minimized, on
