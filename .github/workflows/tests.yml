@@ -177,6 +177,8 @@ jobs:
             run: bash .github/checks/csharp_rules.sh using-directives
           - name: Operator placement
             run: bash .github/checks/csharp_rules.sh operator-placement
+          - name: Style tool proof under the build of PR 248 (trial only)
+            run: bash .github/checks/style_tool_proof.sh
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
     steps:
