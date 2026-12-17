@@ -275,8 +275,8 @@ dotnet_naming_style.begins_with_i.required_prefix = I
 dotnet_naming_style.begins_with_i.capitalization = pascal_case
 
 # Camel case
-dotnet_naming_style.camel_case.capitalization = camel_case 
+dotnet_naming_style.camel_case.capitalization = camel_case
 
 # Camel case with leading underscore
 dotnet_naming_style.underscore_camel_case.required_prefix = _
-dotnet_naming_style.underscore_camel_case.capitalization = camel_case 
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case

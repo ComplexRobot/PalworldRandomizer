@@ -148,6 +148,7 @@ jobs:
             run: python .github/checks/indentation.py
           - name: Line endings and byte order mark
             run: python .github/checks/line_endings.py
+            trailing-whitespace: true
           - name: File types
             run: python .github/checks/file_types.py
           - name: Documentation comments
@@ -182,3 +183,6 @@ jobs:
         run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
+      - name: Trailing whitespace
+        if: ${{ !cancelled() && matrix.trailing-whitespace }}
+        run: python .github/checks/trailing_whitespace.py
