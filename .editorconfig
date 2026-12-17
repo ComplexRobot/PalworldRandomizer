@@ -230,6 +230,9 @@ csharp_preserve_single_line_statements = false
 
 #### Naming styles ####
 
+# Naming rule violation
+dotnet_diagnostic.IDE1006.severity = warning
+
 # Default naming convention - Pascal case
 dotnet_naming_symbols.default.applicable_kinds = *
 dotnet_naming_symbols.default.applicable_accessibilities = *

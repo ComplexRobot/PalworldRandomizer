@@ -9,14 +9,14 @@ public sealed class LocalizedTexts : ILocalizedTexts {
     /// <summary>
     /// The core's texts that the lookups go to.
     /// </summary>
-    private readonly ITexts texts;
+    private readonly ITexts _texts;
 
     /// <summary>
     /// Looks the texts up in <paramref name="texts"/> and raises <see cref="LanguageChanged"/> each time their
     /// language changes.
     /// </summary>
     public LocalizedTexts(ITexts texts) {
-        this.texts = texts;
+        _texts = texts;
         texts.LanguageChanged += (_, _) => LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -24,5 +24,5 @@ public sealed class LocalizedTexts : ILocalizedTexts {
     public event EventHandler? LanguageChanged;
 
     /// <inheritdoc/>
-    public string this[string key] => texts[key];
+    public string this[string key] => _texts[key];
 }

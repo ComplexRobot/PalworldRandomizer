@@ -15,71 +15,71 @@ public sealed class HeaderTree {
     /// <summary>
     /// The key of the text of an Undo item.
     /// </summary>
-    private const string UndoClosedTabKey = "UndoClosedTab";
+    private const string _undoClosedTabKey = "UndoClosedTab";
 
     /// <summary>
     /// The name of the picture of the app icon.
     /// </summary>
-    private const string AppIconName = "icon.ico";
+    private const string _appIconName = "icon.ico";
 
     /// <summary>
     /// The folder of the flag pictures, with the / that ends it.
     /// </summary>
-    private const string FlagFolder = "Flags/";
+    private const string _flagFolder = "Flags/";
 
     /// <summary>
     /// The ending of the name of each flag picture.
     /// </summary>
-    private const string FlagEnding = ".png";
+    private const string _flagEnding = ".png";
 
     /// <summary>
     /// The shell's tab strip.
     /// </summary>
-    private readonly ITabStrip strip;
+    private readonly ITabStrip _strip;
 
     /// <summary>
     /// The interface texts in the selected language.
     /// </summary>
-    private readonly ILocalizedTexts texts;
+    private readonly ILocalizedTexts _texts;
 
     /// <summary>
     /// The character of each symbol.
     /// </summary>
-    private readonly ISymbolCharacters symbols;
+    private readonly ISymbolCharacters _symbols;
 
     /// <summary>
     /// The content of each entry still in the strip, made the first time it is asked for.
     /// </summary>
-    private readonly Dictionary<StripEntry, Element> contents = [];
+    private readonly Dictionary<StripEntry, Element> _contents = [];
 
     /// <summary>
     /// The text of each Undo item still in the strip.
     /// </summary>
-    private readonly Dictionary<StripEntry, TextElement> undoItemTexts = [];
+    private readonly Dictionary<StripEntry, TextElement> _undoItemTexts = [];
 
     /// <summary>
     /// What stops the content of each tab entry still in the strip from following its tab.
     /// </summary>
-    private readonly Dictionary<StripEntry, Action> stopFollowingTab = [];
+    private readonly Dictionary<StripEntry, Action> _stopFollowingTab = [];
 
     /// <summary>
     /// Builds the header of <paramref name="shell"/> with the texts of <paramref name="texts"/> and the characters of
     /// <paramref name="symbols"/>.
     /// </summary>
     public HeaderTree(IShellViewModel shell, ILocalizedTexts texts, ISymbolCharacters symbols) {
-        strip = shell.TabStrip;
-        this.texts = texts;
-        this.symbols = symbols;
+        _strip = shell.TabStrip;
+        _texts = texts;
+        _symbols = symbols;
         LanguageButton = NewLanguageButton(shell.LanguageSelector);
         SettingsButton = new(() => shell.OpenSettingsCommand.Execute(null)) {
             Role = ElementRole.FlatButton,
             Content = new SymbolElement { Character = symbols.Settings },
         };
-        Strip = new(strip, ContentOf) {
-            Leading = new PictureElement { Role = ElementRole.AppIcon, Name = AppIconName },
+        Strip = new(_strip, ContentOf) {
+            Leading = new PictureElement { Role = ElementRole.AppIcon, Name = _appIconName },
             Trailing = new ContainerElement { Role = ElementRole.Toolbar, Children = [LanguageButton, SettingsButton] },
         };
-        strip.Changed += (_, _) => ForgetLeftEntries();
+        _strip.Changed += (_, _) => ForgetLeftEntries();
         texts.LanguageChanged += (_, _) => ShowUndoItemTexts();
     }
 
@@ -108,7 +108,7 @@ public sealed class HeaderTree {
     /// The content of <paramref name="entry"/>, the same element each time while the entry is in the strip.
     /// </summary>
     private Element ContentOf(StripEntry entry) =>
-        contents.TryGetValue(entry, out Element? content) ? content : contents[entry] = NewContent(entry);
+        _contents.TryGetValue(entry, out Element? content) ? content : _contents[entry] = NewContent(entry);
 
     /// <summary>
     /// New content for <paramref name="entry"/>: a tab's, an Undo item's or the plus's.
@@ -116,7 +116,7 @@ public sealed class HeaderTree {
     private Element NewContent(StripEntry entry) => entry switch {
         { Tab: { } tab } => TabContent(entry, tab),
         { Kind: StripEntryKind.ClosedTab } => UndoItemContent(entry),
-        _ => new SymbolElement { Character = symbols.Add },
+        _ => new SymbolElement { Character = _symbols.Add },
     };
 
     /// <summary>
@@ -125,20 +125,20 @@ public sealed class HeaderTree {
     /// the close button of the entry.
     /// </summary>
     private ContainerElement TabContent(StripEntry entry, ITabViewModel tab) {
-        SymbolElement symbol = new() { Character = symbols.TabCharacter(tab) };
+        SymbolElement symbol = new() { Character = _symbols.TabCharacter(tab) };
         TextElement title = new() { Text = tab.Title };
 
         void FollowTab(object? sender, PropertyChangedEventArgs change) {
-            symbol.Character = symbols.TabCharacter(tab);
+            symbol.Character = _symbols.TabCharacter(tab);
             title.Text = tab.Title;
         }
 
         tab.PropertyChanged += FollowTab;
-        stopFollowingTab[entry] = () => tab.PropertyChanged -= FollowTab;
-        ButtonElement close = new(() => strip.PressCloseButton(entry)) {
+        _stopFollowingTab[entry] = () => tab.PropertyChanged -= FollowTab;
+        ButtonElement close = new(() => _strip.PressCloseButton(entry)) {
             Role = ElementRole.SmallFlatButton,
             ActivatesOnPress = true,
-            Content = new SymbolElement { Role = ElementRole.SmallSymbol, Character = symbols.Dismiss },
+            Content = new SymbolElement { Role = ElementRole.SmallSymbol, Character = _symbols.Dismiss },
         };
         return Row(symbol, title, close);
     }
@@ -147,9 +147,9 @@ public sealed class HeaderTree {
     /// The Undo symbol and the word Undo of the Undo item of <paramref name="entry"/>.
     /// </summary>
     private ContainerElement UndoItemContent(StripEntry entry) {
-        TextElement text = new() { Text = texts[UndoClosedTabKey] };
-        undoItemTexts[entry] = text;
-        return Row(new SymbolElement { Character = symbols.ArrowUndo }, text);
+        TextElement text = new() { Text = _texts[_undoClosedTabKey] };
+        _undoItemTexts[entry] = text;
+        return Row(new SymbolElement { Character = _symbols.ArrowUndo }, text);
     }
 
     /// <summary>
@@ -165,7 +165,7 @@ public sealed class HeaderTree {
             Alignment = PopUpAlignment.Right,
         };
         return new(list.Open) {
-            Content = Row(flag, new SymbolElement { Role = ElementRole.SmallSymbol, Character = symbols.ChevronDown }),
+            Content = Row(flag, new SymbolElement { Role = ElementRole.SmallSymbol, Character = _symbols.ChevronDown }),
             PopUp = list,
         };
     }
@@ -175,7 +175,7 @@ public sealed class HeaderTree {
     /// name.
     /// </summary>
     private ContainerElement LanguageItem(LanguageRow row) {
-        SymbolElement mark = new() { Role = ElementRole.Mark, Character = symbols.Checkmark, IsShown = row.IsCurrent };
+        SymbolElement mark = new() { Role = ElementRole.Mark, Character = _symbols.Checkmark, IsShown = row.IsCurrent };
         row.PropertyChanged += (_, _) => mark.IsShown = row.IsCurrent;
         return Row(mark, new PictureElement { Role = ElementRole.Flag, Name = FlagName(row.CountryCode) },
             new TextElement { Text = row.Name });
@@ -184,11 +184,11 @@ public sealed class HeaderTree {
     /// <summary>
     /// Forgets the content of each entry that has left the strip, and stops that content following its tab.
     /// </summary>
-    private void ForgetLeftEntries() => contents.Keys.Except(strip.Entries).ToList().ForEach(entry => {
-        contents.Remove(entry);
-        undoItemTexts.Remove(entry);
+    private void ForgetLeftEntries() => _contents.Keys.Except(_strip.Entries).ToList().ForEach(entry => {
+        _contents.Remove(entry);
+        _undoItemTexts.Remove(entry);
 
-        if (stopFollowingTab.Remove(entry, out Action? stopFollowing)) {
+        if (_stopFollowingTab.Remove(entry, out Action? stopFollowing)) {
             stopFollowing();
         }
     });
@@ -197,12 +197,12 @@ public sealed class HeaderTree {
     /// Puts the word Undo in the current language into the text of each Undo item.
     /// </summary>
     private void ShowUndoItemTexts() =>
-        undoItemTexts.Values.ToList().ForEach(text => text.Text = texts[UndoClosedTabKey]);
+        _undoItemTexts.Values.ToList().ForEach(text => text.Text = _texts[_undoClosedTabKey]);
 
     /// <summary>
     /// The name of the flag picture of <paramref name="countryCode"/>.
     /// </summary>
-    private static string FlagName(string countryCode) => FlagFolder + countryCode + FlagEnding;
+    private static string FlagName(string countryCode) => _flagFolder + countryCode + _flagEnding;
 
     /// <summary>
     /// A container that puts <paramref name="children"/> side by side.

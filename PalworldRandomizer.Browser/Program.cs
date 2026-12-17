@@ -17,12 +17,12 @@ internal sealed partial class Program {
     /// <summary>
     /// The key under which the fonts of the folder <c>Fonts</c> are registered with Avalonia's font manager.
     /// </summary>
-    private const string FontCollectionKey = "fonts:BrowserFonts";
+    private const string _fontCollectionKey = "fonts:BrowserFonts";
 
     /// <summary>
     /// The address of the folder <c>Fonts</c>, whose fonts this project builds in as Avalonia resources.
     /// </summary>
-    private const string FontFolderAddress = "avares://PalworldRandomizer.Browser/Fonts";
+    private const string _fontFolderAddress = "avares://PalworldRandomizer.Browser/Fonts";
 
     /// <summary>
     /// Imports the module of the <see cref="BrowserIconStore"/>, then builds the <see cref="App"/> and starts it in the
@@ -53,10 +53,10 @@ internal sealed partial class Program {
 
     /// <summary>
     /// The font collection that holds the fonts of the folder <c>Fonts</c> under the key
-    /// <see cref="FontCollectionKey"/>.
+    /// <see cref="_fontCollectionKey"/>.
     /// </summary>
     private static EmbeddedFontCollection BuildFontCollection() =>
-        new(new Uri(FontCollectionKey, UriKind.Absolute), new Uri(FontFolderAddress, UriKind.Absolute));
+        new(new Uri(_fontCollectionKey, UriKind.Absolute), new Uri(_fontFolderAddress, UriKind.Absolute));
 
     /// <summary>
     /// Font manager options whose fallbacks are the five families of the folder <c>Fonts</c>, Simplified Chinese
@@ -64,6 +64,6 @@ internal sealed partial class Program {
     /// </summary>
     private static FontManagerOptions BuildFontManagerOptions() => new() {
         FontFallbacks = [.. new[] { "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Thai" }
-            .Select(familyName => new FontFallback { FontFamily = new($"{FontCollectionKey}#{familyName}") })],
+            .Select(familyName => new FontFallback { FontFamily = new($"{_fontCollectionKey}#{familyName}") })],
     };
 }

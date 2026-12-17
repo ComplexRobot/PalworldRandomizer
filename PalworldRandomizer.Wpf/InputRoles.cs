@@ -13,38 +13,38 @@ internal static class InputRoles {
     /// <summary>
     /// The padding of a button with the standard padding.
     /// </summary>
-    private static readonly Thickness ButtonPadding = new(8, 5, 8, 6);
+    private static readonly Thickness _buttonPadding = new(8, 5, 8, 6);
 
     /// <summary>
     /// The padding of a flat button with little padding.
     /// </summary>
-    private static readonly Thickness SmallButtonPadding = new(4);
+    private static readonly Thickness _smallButtonPadding = new(4);
 
     /// <summary>
     /// The space around a flat button with little padding, which reaches into the padding at the right of its row.
     /// </summary>
-    private static readonly Thickness SmallButtonMargin = new(4, 0, -6, 0);
+    private static readonly Thickness _smallButtonMargin = new(4, 0, -6, 0);
 
     /// <summary>
     /// The padding of a button over the whole width of its container.
     /// </summary>
-    private static readonly Thickness LargeButtonPadding = new(16, 12, 16, 12);
+    private static readonly Thickness _largeButtonPadding = new(16, 12, 16, 12);
 
     /// <summary>
     /// The look of each role, which sets it on a button.
     /// </summary>
-    private static readonly IReadOnlyDictionary<ElementRole, Action<Control>> Looks =
+    private static readonly IReadOnlyDictionary<ElementRole, Action<Control>> _looks =
         new Dictionary<ElementRole, Action<Control>> {
-            [ElementRole.Plain] = button => button.Padding = ButtonPadding,
+            [ElementRole.Plain] = button => button.Padding = _buttonPadding,
             [ElementRole.FlatButton] = MakeFlat,
             [ElementRole.SmallFlatButton] = button => {
                 MakeFlat(button);
-                button.Padding = SmallButtonPadding;
-                button.Margin = SmallButtonMargin;
+                button.Padding = _smallButtonPadding;
+                button.Margin = _smallButtonMargin;
                 button.Focusable = false;
             },
             [ElementRole.LargeButton] = button => {
-                button.Padding = LargeButtonPadding;
+                button.Padding = _largeButtonPadding;
                 button.HorizontalAlignment = HorizontalAlignment.Stretch;
                 button.HorizontalContentAlignment = HorizontalAlignment.Left;
             },
@@ -55,7 +55,7 @@ internal static class InputRoles {
     /// role has no look in the table.
     /// </summary>
     public static void Apply(Control button, ElementRole role) {
-        if (Looks.TryGetValue(role, out Action<Control>? look)) {
+        if (_looks.TryGetValue(role, out Action<Control>? look)) {
             look(button);
         }
     }
@@ -65,7 +65,7 @@ internal static class InputRoles {
     /// them only in the theme's look of a button under the pointer.
     /// </summary>
     private static void MakeFlat(Control button) {
-        button.Padding = ButtonPadding;
+        button.Padding = _buttonPadding;
         button.Background = Brushes.Transparent;
         button.BorderBrush = Brushes.Transparent;
     }

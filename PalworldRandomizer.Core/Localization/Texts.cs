@@ -10,20 +10,20 @@ public sealed class Texts : ITexts {
     /// <summary>
     /// The texts by key, by language code.
     /// </summary>
-    private readonly Dictionary<string, Dictionary<string, string>> languages;
+    private readonly Dictionary<string, Dictionary<string, string>> _languages;
 
     /// <summary>
     /// The settings that hold the selected language.
     /// </summary>
-    private readonly SetupSettings settings;
+    private readonly SetupSettings _settings;
 
     /// <summary>
     /// Reads the YAML text of each language in <paramref name="files"/> and follows the language of
     /// <paramref name="settings"/>.
     /// </summary>
     public Texts(SetupSettings settings, IReadOnlyDictionary<string, string> files) {
-        this.settings = settings;
-        languages = files.ToDictionary(file => file.Key,
+        _settings = settings;
+        _languages = files.ToDictionary(file => file.Key,
             file => YamlSerializer.Deserialize<Dictionary<string, string>>(file.Value)!);
         settings.PropertyChanged += (_, _) => LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -32,6 +32,6 @@ public sealed class Texts : ITexts {
     public event EventHandler? LanguageChanged;
 
     /// <inheritdoc/>
-    public string this[string key] => languages.GetValueOrDefault(settings.Language)?.GetValueOrDefault(key)
-        ?? languages[SetupSettings.English][key];
+    public string this[string key] => _languages.GetValueOrDefault(_settings.Language)?.GetValueOrDefault(key)
+        ?? _languages[SetupSettings.English][key];
 }

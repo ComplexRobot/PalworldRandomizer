@@ -20,34 +20,34 @@ internal sealed class StripView : Panel {
     /// <summary>
     /// The resource of the background of the entry under the pointer.
     /// </summary>
-    private const string HoveredEntryBackgroundKey = "SubtleFillColorSecondaryBrush";
+    private const string _hoveredEntryBackgroundKey = "SubtleFillColorSecondaryBrush";
 
     /// <summary>
     /// The resource of the background of the selected tab's entry, the window's background.
     /// </summary>
-    private const string SelectedEntryBackgroundKey = "WindowBackground";
+    private const string _selectedEntryBackgroundKey = "WindowBackground";
 
     /// <summary>
     /// The resource of the text color of the selected tab's entry.
     /// </summary>
-    private const string SelectedEntryForegroundKey = "TextFillColorPrimaryBrush";
+    private const string _selectedEntryForegroundKey = "TextFillColorPrimaryBrush";
 
     /// <summary>
     /// The space between the frame of an entry and its content.
     /// </summary>
-    private static readonly Thickness EntryPadding = new(12, 0, 12, 0);
+    private static readonly Thickness _entryPadding = new(12, 0, 12, 0);
 
     /// <summary>
     /// The style of an entry's frame: transparent, and lit while the pointer is over it.
     /// </summary>
-    private static readonly Style EntryStyle = new(typeof(Border)) {
+    private static readonly Style _entryStyle = new(typeof(Border)) {
         Setters = { new Setter(Border.BackgroundProperty, Brushes.Transparent) },
         Triggers = {
             new Trigger {
                 Property = IsMouseOverProperty,
                 Value = true,
                 Setters = {
-                    new Setter(Border.BackgroundProperty, new DynamicResourceExtension(HoveredEntryBackgroundKey)),
+                    new Setter(Border.BackgroundProperty, new DynamicResourceExtension(_hoveredEntryBackgroundKey)),
                 },
             },
         },
@@ -56,22 +56,22 @@ internal sealed class StripView : Panel {
     /// <summary>
     /// The strip whose entries the panel shows and which takes the pointer's acts.
     /// </summary>
-    private readonly ITabStrip strip;
+    private readonly ITabStrip _strip;
 
     /// <summary>
     /// The drawn content before the first tab.
     /// </summary>
-    private readonly FrameworkElement leading;
+    private readonly FrameworkElement _leading;
 
     /// <summary>
     /// The drawn content at the right end of the first row.
     /// </summary>
-    private readonly FrameworkElement trailing;
+    private readonly FrameworkElement _trailing;
 
     /// <summary>
     /// The drawn entries in the panel, in the strip's order.
     /// </summary>
-    private IReadOnlyList<FrameworkElement> entries = [];
+    private IReadOnlyList<FrameworkElement> _entries = [];
 
     /// <summary>
     /// Shows <paramref name="leading"/> and <paramref name="trailing"/> at the two ends of the first row of
@@ -79,9 +79,9 @@ internal sealed class StripView : Panel {
     /// panel to the strip once the panel is in it.
     /// </summary>
     public StripView(ITabStrip strip, FrameworkElement leading, FrameworkElement trailing) {
-        this.strip = strip;
-        this.leading = leading;
-        this.trailing = trailing;
+        _strip = strip;
+        _leading = leading;
+        _trailing = trailing;
         leading.VerticalAlignment = VerticalAlignment.Center;
         trailing.VerticalAlignment = VerticalAlignment.Center;
         InternalChildren.Add(leading);
@@ -103,8 +103,8 @@ internal sealed class StripView : Panel {
         content.VerticalAlignment = VerticalAlignment.Center;
         return new() {
             Height = MainWindow.TitleAreaHeight,
-            Padding = EntryPadding,
-            Style = EntryStyle,
+            Padding = _entryPadding,
+            Style = _entryStyle,
             Child = content,
         };
     }
@@ -116,8 +116,8 @@ internal sealed class StripView : Panel {
     /// </summary>
     public static void MarkSelected(Border frame, bool selected) {
         if (selected) {
-            frame.SetResourceReference(TextBlock.ForegroundProperty, SelectedEntryForegroundKey);
-            frame.SetResourceReference(Border.BackgroundProperty, SelectedEntryBackgroundKey);
+            frame.SetResourceReference(TextBlock.ForegroundProperty, _selectedEntryForegroundKey);
+            frame.SetResourceReference(Border.BackgroundProperty, _selectedEntryBackgroundKey);
         } else {
             frame.SetResourceReference(TextBlock.ForegroundProperty, RoleTable.DimmedTextBrush);
             frame.ClearValue(Border.BackgroundProperty);
@@ -128,9 +128,9 @@ internal sealed class StripView : Panel {
     /// Puts <paramref name="shownEntries"/> into the panel, in their order and in place of its entries before.
     /// </summary>
     public void ShowEntries(IReadOnlyList<FrameworkElement> shownEntries) {
-        entries.ToList().ForEach(InternalChildren.Remove);
-        entries = shownEntries;
-        entries.ToList().ForEach(entry => InternalChildren.Add(entry));
+        _entries.ToList().ForEach(InternalChildren.Remove);
+        _entries = shownEntries;
+        _entries.ToList().ForEach(entry => InternalChildren.Add(entry));
         InvalidateMeasure();
     }
 
@@ -141,14 +141,14 @@ internal sealed class StripView : Panel {
     protected override Size MeasureOverride(Size availableSize) {
         Size childSpace = new(availableSize.Width, double.PositiveInfinity);
         InternalChildren.Cast<UIElement>().ToList().ForEach(child => child.Measure(childSpace));
-        strip.Measure(new(
+        _strip.Measure(new(
             availableSize.Width,
-            [.. entries.Select(entry => new EntrySize(entry.DesiredSize.Width, entry.DesiredSize.Height))],
+            [.. _entries.Select(entry => new EntrySize(entry.DesiredSize.Width, entry.DesiredSize.Height))],
             0,
             WindowControls.TotalWidth,
-            leading.DesiredSize.Width,
-            trailing.DesiredSize.Width));
-        return new(double.IsFinite(availableSize.Width) ? availableSize.Width : 0, strip.Height);
+            _leading.DesiredSize.Width,
+            _trailing.DesiredSize.Width));
+        return new(double.IsFinite(availableSize.Width) ? availableSize.Width : 0, _strip.Height);
     }
 
     /// <summary>
@@ -156,9 +156,9 @@ internal sealed class StripView : Panel {
     /// strip gives it, each over the row's height, and each entry at the place that the strip gives its entry.
     /// </summary>
     protected override Size ArrangeOverride(Size finalSize) {
-        leading.Arrange(new(0, 0, leading.DesiredSize.Width, MainWindow.TitleAreaHeight));
-        trailing.Arrange(new(strip.TrailingLeft, 0, trailing.DesiredSize.Width, MainWindow.TitleAreaHeight));
-        entries.Zip(strip.Places).ToList().ForEach(pair => pair.First.Arrange(RectOf(pair.Second)));
+        _leading.Arrange(new(0, 0, _leading.DesiredSize.Width, MainWindow.TitleAreaHeight));
+        _trailing.Arrange(new(_strip.TrailingLeft, 0, _trailing.DesiredSize.Width, MainWindow.TitleAreaHeight));
+        _entries.Zip(_strip.Places).ToList().ForEach(pair => pair.First.Arrange(RectOf(pair.Second)));
         return finalSize;
     }
 
@@ -166,19 +166,19 @@ internal sealed class StripView : Panel {
     /// Hands a press of a mouse button to the strip with its point in the panel and its count in a row.
     /// </summary>
     private void OnPressed(object sender, MouseButtonEventArgs press) =>
-        strip.Press(PointerButtonNames.ByMouseButton[press.ChangedButton], PointOf(press), press.ClickCount);
+        _strip.Press(PointerButtonNames.ByMouseButton[press.ChangedButton], PointOf(press), press.ClickCount);
 
     /// <summary>
     /// Hands a move of the pointer to the strip, with whether the left button is down.
     /// </summary>
     private void OnMoved(object sender, MouseEventArgs move) =>
-        strip.Move(PointOf(move), move.LeftButton == MouseButtonState.Pressed);
+        _strip.Move(PointOf(move), move.LeftButton == MouseButtonState.Pressed);
 
     /// <summary>
     /// Hands the release of a mouse button to the strip with its point in the panel, and then lets go of the pointer.
     /// </summary>
     private void OnReleased(object sender, MouseButtonEventArgs release) {
-        strip.Release(PointerButtonNames.ByMouseButton[release.ChangedButton], PointOf(release));
+        _strip.Release(PointerButtonNames.ByMouseButton[release.ChangedButton], PointOf(release));
         ReleaseMouseCapture();
     }
 

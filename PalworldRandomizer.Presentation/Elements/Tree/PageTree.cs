@@ -12,12 +12,12 @@ public sealed class PageTree(ILocalizedTexts texts, ISymbolCharacters symbols) {
     /// <summary>
     /// The key of the text that the search box of the New Tab page shows while it is empty.
     /// </summary>
-    private const string SearchPagesHintKey = "SearchPagesHint";
+    private const string _searchPagesHintKey = "SearchPagesHint";
 
     /// <summary>
     /// The key of the text that the New Tab page shows when no page matches the search.
     /// </summary>
-    private const string NoMatchingPagesKey = "NoMatchingPages";
+    private const string _noMatchingPagesKey = "NoMatchingPages";
 
     /// <summary>
     /// A new element that shows <paramref name="page"/> and follows its changes while the page lives. Throws
@@ -50,8 +50,8 @@ public sealed class PageTree(ILocalizedTexts texts, ISymbolCharacters symbols) {
 
         void Show(string? changedProperty) {
             searchBox.Text = page.SearchText;
-            searchBox.Placeholder = texts[SearchPagesHintKey];
-            noMatchText.Text = texts[NoMatchingPagesKey];
+            searchBox.Placeholder = texts[_searchPagesHintKey];
+            noMatchText.Text = texts[_noMatchingPagesKey];
             noMatchText.IsShown = page.NoPageMatches;
 
             if (changedProperty is null or nameof(INewTabPageViewModel.MatchingPages)) {

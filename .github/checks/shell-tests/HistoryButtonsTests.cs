@@ -17,22 +17,22 @@ public sealed class HistoryButtonsTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
-    private const double WindowWidth = 800;
+    private const double _windowWidth = 800;
 
     /// <summary>
     /// The height of the test window.
     /// </summary>
-    private const double WindowHeight = 600;
+    private const double _windowHeight = 600;
 
     /// <summary>
     /// The second entry of a history.
     /// </summary>
-    private readonly HistoryEntry second = new("Second");
+    private readonly HistoryEntry _second = new("Second");
 
     /// <summary>
     /// The third entry of a history.
     /// </summary>
-    private readonly HistoryEntry third = new("Third");
+    private readonly HistoryEntry _third = new("Third");
 
     /// <summary>
     /// A history with one entry shows neither button.
@@ -50,7 +50,7 @@ public sealed class HistoryButtonsTests {
     [AvaloniaTest]
     public void ButtonsShowWithTwoEntries() {
         ShownButtons shown = new();
-        shown.Add(second);
+        shown.Add(_second);
         Assert.That(shown.BackButton.IsEffectivelyVisible, Is.True);
         Assert.That(shown.ForwardButton.IsEffectivelyVisible, Is.True);
         Assert.That(shown.BackButton.IsEffectivelyEnabled, Is.True);
@@ -64,13 +64,13 @@ public sealed class HistoryButtonsTests {
     public void ClicksMoveTheCurrentEntry() {
         ShownButtons shown = new();
         HistoryEntry first = shown.History.Current;
-        shown.Add(second);
+        shown.Add(_second);
         shown.Shown.Click(shown.BackButton);
         Assert.That(shown.History.Current, Is.SameAs(first));
         Assert.That(shown.BackButton.IsEffectivelyEnabled, Is.False);
         Assert.That(shown.ForwardButton.IsEffectivelyEnabled, Is.True);
         shown.Shown.Click(shown.ForwardButton);
-        Assert.That(shown.History.Current, Is.SameAs(second));
+        Assert.That(shown.History.Current, Is.SameAs(_second));
     }
 
     /// <summary>
@@ -81,16 +81,16 @@ public sealed class HistoryButtonsTests {
     public void ChoicesInTheRightClickListsMoveTheCurrentEntry() {
         ShownButtons shown = new();
         HistoryEntry first = shown.History.Current;
-        shown.Add(second);
-        shown.Add(third);
+        shown.Add(_second);
+        shown.Add(_third);
         List<Button> behind = shown.OpenList(shown.BackElement);
-        Assert.That(shown.TextsOf(shown.BackElement), Is.EqualTo((string[])[second.Text, first.Text]));
+        Assert.That(shown.TextsOf(shown.BackElement), Is.EqualTo((string[])[_second.Text, first.Text]));
         shown.Shown.Click(behind[1]);
         Assert.That(shown.History.Current, Is.SameAs(first));
         List<Button> ahead = shown.OpenList(shown.ForwardElement);
-        Assert.That(shown.TextsOf(shown.ForwardElement), Is.EqualTo((string[])[second.Text, third.Text]));
+        Assert.That(shown.TextsOf(shown.ForwardElement), Is.EqualTo((string[])[_second.Text, _third.Text]));
         shown.Shown.Click(ahead[1]);
-        Assert.That(shown.History.Current, Is.SameAs(third));
+        Assert.That(shown.History.Current, Is.SameAs(_third));
     }
 
     /// <summary>
@@ -101,8 +101,8 @@ public sealed class HistoryButtonsTests {
         /// Shows the drawn tree of a new English shell in a test window.
         /// </summary>
         public ShownButtons() => Shown = ShownWindow.Alone(
-            TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), WindowWidth,
-            WindowHeight);
+            TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), _windowWidth,
+            _windowHeight);
 
         /// <summary>
         /// The shown tree.

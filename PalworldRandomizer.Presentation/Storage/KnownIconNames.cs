@@ -7,22 +7,22 @@ namespace PalworldRandomizer.Presentation.Storage;
 /// <param name="readNames">Reads the names of all icons from the store. Blocks until the store answers.</param>
 public sealed class KnownIconNames(Func<IEnumerable<string>> readNames) {
     /// <summary>
-    /// Guards <see cref="names"/>.
+    /// Guards <see cref="_names"/>.
     /// </summary>
-    private readonly Lock namesLock = new();
+    private readonly Lock _namesLock = new();
 
     /// <summary>
     /// The names the store holds. Null until the first <see cref="Contains"/>.
     /// </summary>
-    private HashSet<string>? names;
+    private HashSet<string>? _names;
 
     /// <summary>
     /// True when the store holds an icon named <paramref name="name"/>. The first call reads the names from the store.
     /// </summary>
     public bool Contains(string name) {
-        lock (namesLock) {
-            names ??= [.. readNames()];
-            return names.Contains(name);
+        lock (_namesLock) {
+            _names ??= [.. readNames()];
+            return _names.Contains(name);
         }
     }
 
@@ -31,8 +31,8 @@ public sealed class KnownIconNames(Func<IEnumerable<string>> readNames) {
     /// <see cref="Contains"/>, which reads every name from the store.
     /// </summary>
     public void Add(string name) {
-        lock (namesLock) {
-            names?.Add(name);
+        lock (_namesLock) {
+            _names?.Add(name);
         }
     }
 }

@@ -23,12 +23,12 @@ public partial class StripView : UserControl {
     /// <summary>
     /// The shown strip, once <see cref="Show"/> has handed it in.
     /// </summary>
-    private ITabStrip? strip;
+    private ITabStrip? _strip;
 
     /// <summary>
     /// The pointer of the last move on the entries, which the view captures when the strip starts a drag.
     /// </summary>
-    private IPointer? movingPointer;
+    private IPointer? _movingPointer;
 
     /// <summary>
     /// Loads the markup in <c>StripView.axaml</c>.
@@ -46,11 +46,11 @@ public partial class StripView : UserControl {
     /// of its first row, and follows its requests and hands it the pointer's acts from now on.
     /// </summary>
     public void Show(ITabStrip shown, Control leading, Control trailing) {
-        strip = shown;
+        _strip = shown;
         LeadingPresenter.Content = leading;
         TrailingPresenter.Content = trailing;
         EntriesPanel.Show(shown, LeadingPresenter, TrailingPresenter);
-        shown.DragStarted += (_, _) => movingPointer?.Capture(EntriesPanel);
+        shown.DragStarted += (_, _) => _movingPointer?.Capture(EntriesPanel);
         EntriesPanel.PointerPressed += (_, pressed) =>
             Report(pressed, button => shown.Press(button, PointOf(pressed), pressed.ClickCount));
         EntriesPanel.PointerMoved += (_, moved) => OnMoved(shown, moved);
@@ -73,7 +73,7 @@ public partial class StripView : UserControl {
         var topLevel = TopLevel.GetTopLevel(this);
 
         if (topLevel is IMaximizableWindow window) {
-            strip?.Connect(window);
+            _strip?.Connect(window);
         }
 
         if (topLevel is IWindowButtonsHost host) {
@@ -86,7 +86,7 @@ public partial class StripView : UserControl {
     /// pointer for a capture.
     /// </summary>
     private void OnMoved(ITabStrip shown, PointerEventArgs moved) {
-        movingPointer = moved.Pointer;
+        _movingPointer = moved.Pointer;
         shown.Move(PointOf(moved), moved.GetCurrentPoint(EntriesPanel).Properties.IsLeftButtonPressed);
     }
 

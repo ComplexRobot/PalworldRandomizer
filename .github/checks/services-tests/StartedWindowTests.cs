@@ -16,7 +16,7 @@ public sealed class StartedWindowTests {
     /// The number of pop-up lists in the started window: the language list and the right-click lists of the back and
     /// forward buttons.
     /// </summary>
-    private const int PopUpListCount = 3;
+    private const int _popUpListCount = 3;
 
     /// <summary>
     /// A start with no settings files gives a window whose tree holds the tab strip with the language button, the New
@@ -49,7 +49,7 @@ public sealed class StartedWindowTests {
     public void EscapeClosesEachOpenPopUpListOfTheStartedWindow() {
         StartedApp started = Start();
         List<PopUpListElement> lists = PopUpLists(started);
-        Assert.That(lists, Has.Count.EqualTo(PopUpListCount));
+        Assert.That(lists, Has.Count.EqualTo(_popUpListCount));
         lists.ForEach(list => {
             list.Open();
             Assert.That(started.ShellInput.HandleKey(ShellKey.Escape, ShellKeyModifiers.None), Is.True);

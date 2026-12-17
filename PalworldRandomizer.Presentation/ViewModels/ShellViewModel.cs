@@ -15,32 +15,32 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// <summary>
     /// The key of the word Desktop.
     /// </summary>
-    private const string DesktopBuildKey = "DesktopBuild";
+    private const string _desktopBuildKey = "DesktopBuild";
 
     /// <summary>
     /// The key of the word Browser.
     /// </summary>
-    private const string BrowserBuildKey = "BrowserBuild";
+    private const string _browserBuildKey = "BrowserBuild";
 
     /// <summary>
     /// The character that starts the build metadata of a version, which the version text leaves out.
     /// </summary>
-    private const char VersionMetadataStart = '+';
+    private const char _versionMetadataStart = '+';
 
     /// <summary>
     /// How long an Undo item stays in the strip.
     /// </summary>
-    private static readonly TimeSpan UndoItemLifetime = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _undoItemLifetime = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// The texts in the current language.
     /// </summary>
-    private readonly ILocalizedTexts texts;
+    private readonly ILocalizedTexts _texts;
 
     /// <summary>
     /// The clock that the Undo items wait on.
     /// </summary>
-    private readonly TimeProvider timeProvider;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// The key of the word for the kind of build.
@@ -50,17 +50,17 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// <summary>
     /// The entries of the strip in their order.
     /// </summary>
-    private readonly ObservableCollection<object> entries = [];
+    private readonly ObservableCollection<object> _entries = [];
 
     /// <summary>
     /// The Undo items that are still in the strip, in the order their tabs were closed.
     /// </summary>
-    private readonly List<IClosedTabViewModel> closedTabs = [];
+    private readonly List<IClosedTabViewModel> _closedTabs = [];
 
     /// <summary>
     /// The selected tab.
     /// </summary>
-    private ITabViewModel selectedTab;
+    private ITabViewModel _selectedTab;
 
     /// <summary>
     /// Starts the shell with one New Tab page in the language of <paramref name="texts"/>. It holds
@@ -69,17 +69,17 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// </summary>
     public ShellViewModel(ILocalizedTexts texts, ILanguageSelectorViewModel languageSelector,
         TimeProvider timeProvider, string informationalVersion, BuildKind buildKind) {
-        this.texts = texts;
+        _texts = texts;
         LanguageSelector = languageSelector;
-        this.timeProvider = timeProvider;
+        _timeProvider = timeProvider;
         BuildKindKey = buildKind switch {
-            BuildKind.Desktop => DesktopBuildKey,
-            BuildKind.Browser => BrowserBuildKey,
+            BuildKind.Desktop => _desktopBuildKey,
+            BuildKind.Browser => _browserBuildKey,
             _ => throw new ArgumentOutOfRangeException(nameof(buildKind), buildKind, null),
         };
-        Entries = new(entries);
-        VersionText = informationalVersion.Split(VersionMetadataStart)[0];
-        selectedTab = Append(NewTabPageTab());
+        Entries = new(_entries);
+        VersionText = informationalVersion.Split(_versionMetadataStart)[0];
+        _selectedTab = Append(NewTabPageTab());
         TabStrip = new TabStrip(this);
         texts.LanguageChanged += (_, _) => OnPropertyChanged(nameof(BuildKindText));
     }
@@ -89,15 +89,15 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
 
     /// <inheritdoc/>
     public ITabViewModel SelectedTab {
-        get => selectedTab;
-        set => SetProperty(ref selectedTab, value);
+        get => _selectedTab;
+        set => SetProperty(ref _selectedTab, value);
     }
 
     /// <inheritdoc/>
     public string VersionText { get; }
 
     /// <inheritdoc/>
-    public string BuildKindText => texts[BuildKindKey];
+    public string BuildKindText => _texts[BuildKindKey];
 
     /// <inheritdoc/>
     public ILanguageSelectorViewModel LanguageSelector { get; }
@@ -134,10 +134,10 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
 
     /// <inheritdoc/>
     public void MoveTab(ITabViewModel tab, int index) {
-        int currentIndex = entries.IndexOf(tab);
+        int currentIndex = _entries.IndexOf(tab);
 
         if (currentIndex >= 0) {
-            entries.Move(currentIndex, index);
+            _entries.Move(currentIndex, index);
         }
     }
 
@@ -154,7 +154,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// </summary>
     [RelayCommand]
     private void CloseTab(ITabViewModel tab) {
-        int index = entries.IndexOf(tab);
+        int index = _entries.IndexOf(tab);
 
         if (index < 0) {
             return;
@@ -162,13 +162,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
 
         bool wasSelected = tab == SelectedTab;
         ClosedTabViewModel closedTab = new(tab);
-        entries[index] = closedTab;
-        closedTabs.Add(closedTab);
+        _entries[index] = closedTab;
+        _closedTabs.Add(closedTab);
         _ = RemoveWhenExpired(closedTab);
 
         if (wasSelected) {
-            SelectedTab = entries.Skip(index + 1).OfType<ITabViewModel>().FirstOrDefault()
-                ?? entries.Take(index).OfType<ITabViewModel>().LastOrDefault()
+            SelectedTab = _entries.Skip(index + 1).OfType<ITabViewModel>().FirstOrDefault()
+                ?? _entries.Take(index).OfType<ITabViewModel>().LastOrDefault()
                 ?? Insert(index + 1, NewTabPageTab());
         }
     }
@@ -185,11 +185,11 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// </summary>
     [RelayCommand]
     private void RestoreTab(IClosedTabViewModel closedTab) {
-        int index = entries.IndexOf(closedTab);
+        int index = _entries.IndexOf(closedTab);
 
         if (index >= 0) {
-            entries[index] = closedTab.ClosedTab;
-            closedTabs.Remove(closedTab);
+            _entries[index] = closedTab.ClosedTab;
+            _closedTabs.Remove(closedTab);
             SelectedTab = closedTab.ClosedTab;
         }
     }
@@ -199,7 +199,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// </summary>
     [RelayCommand]
     private void RestoreLastClosedTab() {
-        if (closedTabs.LastOrDefault() is { } closedTab) {
+        if (_closedTabs.LastOrDefault() is { } closedTab) {
             RestoreTab(closedTab);
         }
     }
@@ -245,13 +245,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// <summary>
     /// The tabs of the strip in their order, without the Undo items.
     /// </summary>
-    private List<ITabViewModel> Tabs() => [.. entries.OfType<ITabViewModel>()];
+    private List<ITabViewModel> Tabs() => [.. _entries.OfType<ITabViewModel>()];
 
     /// <summary>
     /// Adds <paramref name="tab"/> after the last entry and returns it.
     /// </summary>
     private TabViewModel Append(TabViewModel tab) {
-        entries.Add(tab);
+        _entries.Add(tab);
         return tab;
     }
 
@@ -259,7 +259,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// Puts <paramref name="tab"/> at <paramref name="index"/> of the entries and returns it.
     /// </summary>
     private TabViewModel Insert(int index, TabViewModel tab) {
-        entries.Insert(index, tab);
+        _entries.Insert(index, tab);
         return tab;
     }
 
@@ -267,7 +267,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// A new tab with a New Tab page, whose page a choice on that page replaces. The tab disposes the replaced page.
     /// </summary>
     private TabViewModel NewTabPageTab() {
-        NewTabPageViewModel page = new(texts);
+        NewTabPageViewModel page = new(_texts);
         TabViewModel tab = new(page);
         page.PageChosen += (_, choice) => tab.Page = Page(choice.AppPage);
         return tab;
@@ -276,17 +276,17 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     /// <summary>
     /// The page that shows <paramref name="appPage"/>.
     /// </summary>
-    private TitlePageViewModel Page(AppPage appPage) => new(texts, appPage);
+    private TitlePageViewModel Page(AppPage appPage) => new(_texts, appPage);
 
     /// <summary>
     /// Takes <paramref name="closedTab"/> out of the strip once its time has passed on the clock and disposes its tab,
     /// unless its tab was restored before.
     /// </summary>
     private async Task RemoveWhenExpired(IClosedTabViewModel closedTab) {
-        await Task.Delay(UndoItemLifetime, timeProvider);
+        await Task.Delay(_undoItemLifetime, _timeProvider);
 
-        if (entries.Remove(closedTab)) {
-            closedTabs.Remove(closedTab);
+        if (_entries.Remove(closedTab)) {
+            _closedTabs.Remove(closedTab);
             closedTab.ClosedTab.Dispose();
         }
     }

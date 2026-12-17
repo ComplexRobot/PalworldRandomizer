@@ -19,7 +19,7 @@ public sealed class TreeRendererTests {
     /// <summary>
     /// The version that the shell of the strip test shows.
     /// </summary>
-    private const string Version = "1.2.3-test";
+    private const string _version = "1.2.3-test";
 
     /// <summary>
     /// Each element is made once, by its kind and in its role, and a button with a pop-up list comes with the list's
@@ -308,7 +308,7 @@ public sealed class TreeRendererTests {
         SetupSettings settings = new();
         LocalizedTexts texts = new(new Texts(settings, LocaleFiles.Read()));
         ShellViewModel shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()),
-            TimeProvider.System, Version, BuildKind.Desktop);
+            TimeProvider.System, _version, BuildKind.Desktop);
         return (shell, new HeaderTree(shell, texts, new SymbolCharacters()).Strip);
     }
 
@@ -377,7 +377,7 @@ public sealed class TreeRendererTests {
         SetupSettings settings = new();
         LocalizedTexts texts = new(new Texts(settings, LocaleFiles.Read()));
         ShellViewModel shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()),
-            TimeProvider.System, Version, BuildKind.Desktop);
+            TimeProvider.System, _version, BuildKind.Desktop);
         SymbolCharacters symbols = new();
         ToastList toasts = new(new Notifier());
         WindowTree tree = new(shell, toasts, texts, symbols, new TextElement(),

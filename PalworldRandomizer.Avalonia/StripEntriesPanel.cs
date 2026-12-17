@@ -15,12 +15,12 @@ public sealed class StripEntriesPanel : Panel {
     /// <summary>
     /// The strip and the two contents that the panel shows, once <see cref="Show"/> has handed them in.
     /// </summary>
-    private ShownStrip? shown;
+    private ShownStrip? _shown;
 
     /// <summary>
     /// The drawn entries among the children, in the strip's order.
     /// </summary>
-    private IReadOnlyList<Control> entries = [];
+    private IReadOnlyList<Control> _entries = [];
 
     /// <summary>
     /// The room to keep free for the window buttons at the two ends of the first row, as its left and right sides.
@@ -39,7 +39,7 @@ public sealed class StripEntriesPanel : Panel {
     /// the two ends of the first row.
     /// </summary>
     public void Show(ITabStrip strip, Control leading, Control trailing) {
-        shown = new(strip, leading, trailing);
+        _shown = new(strip, leading, trailing);
         InvalidateMeasure();
     }
 
@@ -48,9 +48,9 @@ public sealed class StripEntriesPanel : Panel {
     /// drawn entries before. The two contents stay among the children.
     /// </summary>
     public void ShowEntries(IReadOnlyList<Control> shownEntries) {
-        Children.RemoveAll(entries);
-        entries = shownEntries;
-        Children.InsertRange(0, entries);
+        Children.RemoveAll(_entries);
+        _entries = shownEntries;
+        Children.InsertRange(0, _entries);
         InvalidateMeasure();
     }
 
@@ -62,13 +62,13 @@ public sealed class StripEntriesPanel : Panel {
         Children.ToList().ForEach(child => child.Measure(availableSize.WithHeight(double.PositiveInfinity)));
         double width = double.IsFinite(availableSize.Width) ? availableSize.Width : 0;
 
-        if (shown is not { } current) {
+        if (_shown is not { } current) {
             return new(width, 0);
         }
 
         current.Strip.Measure(new(
             availableSize.Width,
-            [.. entries.Select(entry => new EntrySize(entry.DesiredSize.Width, entry.DesiredSize.Height))],
+            [.. _entries.Select(entry => new EntrySize(entry.DesiredSize.Width, entry.DesiredSize.Height))],
             WindowButtonsRoom.Left,
             WindowButtonsRoom.Right,
             current.Leading.DesiredSize.Width,
@@ -81,10 +81,10 @@ public sealed class StripEntriesPanel : Panel {
     /// that the strip gives it, both at the top, and each drawn entry at the place that the strip gives its entry.
     /// </summary>
     protected override Size ArrangeOverride(Size finalSize) {
-        if (shown is { } current) {
+        if (_shown is { } current) {
             current.Leading.Arrange(new(new Point(WindowButtonsRoom.Left, 0), current.Leading.DesiredSize));
             current.Trailing.Arrange(new(new Point(current.Strip.TrailingLeft, 0), current.Trailing.DesiredSize));
-            entries.Zip(current.Strip.Places).ToList().ForEach(pair =>
+            _entries.Zip(current.Strip.Places).ToList().ForEach(pair =>
                 pair.First.Arrange(new(pair.Second.Left, pair.Second.Top, pair.Second.Width, pair.Second.Height)));
         }
 

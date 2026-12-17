@@ -13,27 +13,27 @@ internal static class RoleTable {
     /// <summary>
     /// The font size of small text.
     /// </summary>
-    private const double SmallTextSize = 12;
+    private const double _smallTextSize = 12;
 
     /// <summary>
     /// The font size of a symbol at the size of the text.
     /// </summary>
-    private const double SymbolSize = 16;
+    private const double _symbolSize = 16;
 
     /// <summary>
     /// The width of the slot of a <see cref="ElementRole.Mark"/>.
     /// </summary>
-    private const double MarkWidth = 20;
+    private const double _markWidth = 20;
 
     /// <summary>
     /// The width that a <see cref="ElementRole.PageColumn"/> takes at most, its margin included.
     /// </summary>
-    private const double PageColumnWidth = 720 + 2 * PageMargin;
+    private const double _pageColumnWidth = 720 + 2 * _pageMargin;
 
     /// <summary>
     /// The margin around a page column and a page title.
     /// </summary>
-    private const double PageMargin = 32;
+    private const double _pageMargin = 32;
 
     /// <summary>
     /// The theme's brush of dimmed text, also of the entries of the tab strip other than the selected tab's.
@@ -43,7 +43,7 @@ internal static class RoleTable {
     /// <summary>
     /// The theme's brush of lines and of the background of a badge.
     /// </summary>
-    private const string LineBrush = "SurfaceStrokeColorDefaultBrush";
+    private const string _lineBrush = "SurfaceStrokeColorDefaultBrush";
 
     /// <summary>
     /// The theme's brush of the background of the tab strip, the status bar and a toast.
@@ -60,12 +60,12 @@ internal static class RoleTable {
                 break;
             case ElementRole.TitleRow:
                 frame.Padding = new(12, 6, 12, 6);
-                frame.SetResourceReference(Border.BorderBrushProperty, LineBrush);
+                frame.SetResourceReference(Border.BorderBrushProperty, _lineBrush);
                 frame.BorderThickness = new(0, 0, 0, 1);
                 break;
             case ElementRole.PageColumn:
-                frame.MaxWidth = PageColumnWidth;
-                frame.Padding = new(PageMargin);
+                frame.MaxWidth = _pageColumnWidth;
+                frame.Padding = new(_pageMargin);
                 break;
             case ElementRole.StatusBar:
                 frame.Height = 24;
@@ -79,7 +79,7 @@ internal static class RoleTable {
             case ElementRole.Toast:
                 frame.Width = 350;
                 frame.SetResourceReference(Border.BackgroundProperty, ChromeBrush);
-                frame.SetResourceReference(Border.BorderBrushProperty, LineBrush);
+                frame.SetResourceReference(Border.BorderBrushProperty, _lineBrush);
                 frame.BorderThickness = new(1);
                 frame.CornerRadius = new(4);
                 frame.Padding = new(12, 8, 8, 12);
@@ -105,12 +105,12 @@ internal static class RoleTable {
         switch (role) {
             case ElementRole.Badge:
                 frame.Padding = new(6, 1, 6, 1);
-                frame.SetResourceReference(Border.BackgroundProperty, LineBrush);
+                frame.SetResourceReference(Border.BackgroundProperty, _lineBrush);
                 frame.CornerRadius = new(4);
-                text.FontSize = SmallTextSize;
+                text.FontSize = _smallTextSize;
                 break;
             case ElementRole.Caption:
-                text.FontSize = SmallTextSize;
+                text.FontSize = _smallTextSize;
                 text.SetResourceReference(TextBlock.ForegroundProperty, DimmedTextBrush);
                 break;
             case ElementRole.Paragraph:
@@ -128,7 +128,7 @@ internal static class RoleTable {
                 text.SetResourceReference(TextBlock.ForegroundProperty, DimmedTextBrush);
                 break;
             case ElementRole.PageTitle:
-                frame.Padding = new(PageMargin);
+                frame.Padding = new(_pageMargin);
                 text.FontSize = 28;
                 text.TextWrapping = TextWrapping.Wrap;
                 break;
@@ -142,11 +142,11 @@ internal static class RoleTable {
         symbol.FontSize = role switch {
             ElementRole.SmallSymbol => 12,
             ElementRole.LargeSymbol => 28,
-            _ => SymbolSize,
+            _ => _symbolSize,
         };
 
         if (role == ElementRole.Mark) {
-            symbol.Width = MarkWidth;
+            symbol.Width = _markWidth;
             symbol.TextAlignment = TextAlignment.Center;
         }
     }

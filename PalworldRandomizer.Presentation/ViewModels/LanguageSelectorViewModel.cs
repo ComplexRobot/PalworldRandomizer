@@ -15,21 +15,21 @@ public sealed partial class LanguageSelectorViewModel : ObservableObject, ILangu
     /// <summary>
     /// The rows of the languages, which hold the check mark and write a choice into the settings.
     /// </summary>
-    private readonly LanguageRows languageRows;
+    private readonly LanguageRows _languageRows;
 
     /// <summary>
     /// Offers the languages of <paramref name="languages"/> and follows the language of <paramref name="settings"/>.
     /// </summary>
     public LanguageSelectorViewModel(SetupSettings settings, ILanguageList languages) {
-        languageRows = new(settings, languages);
-        languageRows.CurrentChanged += (_, _) => OnPropertyChanged(nameof(CurrentChoice));
+        _languageRows = new(settings, languages);
+        _languageRows.CurrentChanged += (_, _) => OnPropertyChanged(nameof(CurrentChoice));
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<LanguageRow> Rows => languageRows.Rows;
+    public IReadOnlyList<LanguageRow> Rows => _languageRows.Rows;
 
     /// <inheritdoc/>
-    public LanguageChoice CurrentChoice => languageRows.Current.Choice;
+    public LanguageChoice CurrentChoice => _languageRows.Current.Choice;
 
     /// <inheritdoc/>
     ICommand ILanguageSelectorViewModel.ChooseCommand => ChooseCommand;
@@ -38,5 +38,5 @@ public sealed partial class LanguageSelectorViewModel : ObservableObject, ILangu
     /// Selects the language of <paramref name="choice"/>.
     /// </summary>
     [RelayCommand]
-    private void Choose(LanguageChoice choice) => languageRows.Choose(choice);
+    private void Choose(LanguageChoice choice) => _languageRows.Choose(choice);
 }

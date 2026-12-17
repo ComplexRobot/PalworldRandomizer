@@ -12,8 +12,8 @@ namespace PalworldRandomizer.Wpf;
 /// The app's window. Its content reaches up into the title area, with the <see cref="WindowControls"/> laid over the
 /// right end of the title area and the <see cref="ResizeEdges"/> over all of it while it is not maximized. It takes its
 /// background from the Fluent theme, and keeps its content inside the screen while it is maximized. Its text is in
-/// Inter at <see cref="TextSize"/>, and it holds the Fluent symbol font as the resource <see cref="SymbolFontKey"/>.
-/// Both fonts load from the files in the folder <see cref="FontFolder"/> beside the executable. It tells the tab strip
+/// Inter at <see cref="_textSize"/>, and it holds the Fluent symbol font as the resource <see cref="SymbolFontKey"/>.
+/// Both fonts load from the files in the folder <see cref="_fontFolder"/> beside the executable. It tells the tab strip
 /// whether it is maximized, and maximizes or makes itself normal when the strip sets it.
 /// </summary>
 internal sealed class MainWindow : Window, IMaximizableWindow {
@@ -30,43 +30,43 @@ internal sealed class MainWindow : Window, IMaximizableWindow {
     /// <summary>
     /// The font size of the window's text, as in the Avalonia views.
     /// </summary>
-    private const double TextSize = 14;
+    private const double _textSize = 14;
 
     /// <summary>
     /// The folder beside the executable that holds the font files and their licenses.
     /// </summary>
-    private const string FontFolder = "Fonts";
+    private const string _fontFolder = "Fonts";
 
     /// <summary>
-    /// The family name of Inter in the files of <see cref="FontFolder"/>.
+    /// The family name of Inter in the files of <see cref="_fontFolder"/>.
     /// </summary>
-    private const string InterFamily = "./#Inter";
+    private const string _interFamily = "./#Inter";
 
     /// <summary>
-    /// The family name of the Fluent symbol font in the files of <see cref="FontFolder"/>.
+    /// The family name of the Fluent symbol font in the files of <see cref="_fontFolder"/>.
     /// </summary>
-    private const string SymbolFamily = "./#FluentSystemIcons-Regular";
+    private const string _symbolFamily = "./#FluentSystemIcons-Regular";
 
     /// <summary>
     /// The resource of the window's background in the Fluent theme.
     /// </summary>
-    private const string BackgroundKey = "WindowBackground";
+    private const string _backgroundKey = "WindowBackground";
 
     /// <summary>
     /// The name of the <see cref="ResizeEdges"/> in the window's template.
     /// </summary>
-    private const string ResizeEdgesName = "ResizeEdges";
+    private const string _resizeEdgesName = "ResizeEdges";
 
     /// <summary>
     /// Sets the fonts, the background, the template that lays the window controls over the content and the frame
     /// that lets the content reach into the title area, and keeps the content inside the screen from now on.
     /// </summary>
     public MainWindow() {
-        Uri fonts = new(Path.Combine(AppContext.BaseDirectory, FontFolder) + Path.DirectorySeparatorChar);
-        FontFamily = new(fonts, InterFamily);
-        FontSize = TextSize;
-        Resources[SymbolFontKey] = new FontFamily(fonts, SymbolFamily);
-        SetResourceReference(BackgroundProperty, BackgroundKey);
+        Uri fonts = new(Path.Combine(AppContext.BaseDirectory, _fontFolder) + Path.DirectorySeparatorChar);
+        FontFamily = new(fonts, _interFamily);
+        FontSize = _textSize;
+        Resources[SymbolFontKey] = new FontFamily(fonts, _symbolFamily);
+        SetResourceReference(BackgroundProperty, _backgroundKey);
         Template = HostTemplate();
         WindowChrome.SetWindowChrome(this, new() {
             CaptionHeight = TitleAreaHeight,
@@ -88,7 +88,7 @@ internal sealed class MainWindow : Window, IMaximizableWindow {
         controls.SetValue(HeightProperty, TitleAreaHeight);
         controls.SetResourceReference(TextElement.FontFamilyProperty, SymbolFontKey);
         layers.AppendChild(controls);
-        FrameworkElementFactory edges = new(typeof(ResizeEdges)) { Name = ResizeEdgesName };
+        FrameworkElementFactory edges = new(typeof(ResizeEdges)) { Name = _resizeEdgesName };
         layers.AppendChild(edges);
         FrameworkElementFactory adorners = new(typeof(AdornerDecorator));
         adorners.AppendChild(layers);
@@ -102,7 +102,7 @@ internal sealed class MainWindow : Window, IMaximizableWindow {
                 new Trigger {
                     Property = WindowStateProperty,
                     Value = WindowState.Maximized,
-                    Setters = { new Setter(VisibilityProperty, Visibility.Collapsed, ResizeEdgesName) },
+                    Setters = { new Setter(VisibilityProperty, Visibility.Collapsed, _resizeEdgesName) },
                 },
             },
         };
