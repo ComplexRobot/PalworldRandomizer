@@ -2,7 +2,7 @@ global using Verdict = (string Location, bool Ok);
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-// Usage: CSharpRules <rule> <file list> [projects folder] [publish folder], where the rule is blank-lines,
+// Usage: CSharpRules <rule> <file list> [projects folder] [publish folder], where the rule is blank-lines, 
 // doc-comments, layers, method-length, nesting, static-state, catch-types, type-cycles, one-type-per-file or
 // single-letter-names. Checks every .cs file named in the list, one path per line, with the rule named by the first
 // argument. A syntax rule parses the files with DEBUG defined, as the Debug build compiles them. A compilation rule

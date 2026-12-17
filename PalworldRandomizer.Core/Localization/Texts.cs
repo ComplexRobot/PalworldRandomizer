@@ -4,7 +4,7 @@ using SharpYaml;
 namespace PalworldRandomizer.Core.Localization;
 
 /// <summary>
-/// The interface texts of every language file, looked up in the language that the settings select.
+/// The interface texts of every language file, looked up in the language that the settings select. 
 /// </summary>
 public sealed class Texts : ITexts {
     /// <summary>

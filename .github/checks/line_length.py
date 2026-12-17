@@ -2,7 +2,7 @@
 import os
 import sys
 
-LIMIT = 120
+LIMIT = 120 
 
 with open(os.path.join(os.environ["RUNNER_TEMP"], "files.txt"), encoding="utf-8") as list_file:
     files = [line.strip() for line in list_file]
