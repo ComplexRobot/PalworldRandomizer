@@ -5,9 +5,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 
 /// <summary>
-/// One compile of a project as compiler_logs.props recorded it: the SARIF 2.1 log that the compiler wrote, and beside it
-/// the list that MSBuild wrote after the compile, with the language version, the preprocessor symbols and the full path
-/// of each compiled file. Both are named after the project and the configuration, as in
+/// One compile of a project as compiler_logs.props recorded it: the SARIF 2.1 log that the compiler wrote, and beside
+/// it the list that MSBuild wrote after the compile, with the language version, the preprocessor symbols and the full
+/// path of each compiled file. Both are named after the project and the configuration, as in
 /// PalworldRandomizer.Core.Debug.sarif and PalworldRandomizer.Core.Debug.sources.
 /// </summary>
 /// <param name="name">The name of the project.</param>
@@ -170,7 +170,7 @@ internal sealed class CompilerLog(string name, string configuration, CSharpParse
     private static IReadOnlyList<SuppressedResult> ReadResults(string logPath, List<string> problems) {
         try {
             using var document = JsonDocument.Parse(File.ReadAllText(logPath));
-            return Results(document.RootElement, logPath, problems);
+            return SuppressedResults(document.RootElement, logPath, problems);
         } catch (JsonException exception) {
             return Malformed(logPath, exception, problems);
         } catch (KeyNotFoundException exception) {
@@ -195,7 +195,8 @@ internal sealed class CompilerLog(string name, string configuration, CSharpParse
     /// The suppressed results of the log's one run. Adds a problem when the log is of another SARIF version, holds
     /// other than one run, or counts its columns in another unit, and for each suppressed result that it cannot place.
     /// </summary>
-    private static IReadOnlyList<SuppressedResult> Results(JsonElement root, string logPath, List<string> problems) {
+    private static IReadOnlyList<SuppressedResult> SuppressedResults(JsonElement root, string logPath,
+        List<string> problems) {
         JsonElement[] runs = [.. root.GetProperty("runs").EnumerateArray()];
         string version = root.GetProperty("version").GetString() ?? "";
 

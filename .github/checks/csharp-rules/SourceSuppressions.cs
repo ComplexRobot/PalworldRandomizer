@@ -159,7 +159,7 @@ internal static class SourceSuppressions {
     /// number, the name for a name, and the empty text for a code that the compiler ignores.
     /// </summary>
     private static string Id(ExpressionSyntax code) => code switch {
-        { IsMissing: true } or { ContainsDiagnostics: true } => "",
+        _ when code.IsMissing || code.ContainsDiagnostics => "",
         LiteralExpressionSyntax { Token.Value: int number } => $"{_compilerPrefix}{number:D4}",
         IdentifierNameSyntax name => name.Identifier.ValueText,
         _ => "",
