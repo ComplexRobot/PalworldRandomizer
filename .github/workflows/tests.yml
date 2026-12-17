@@ -168,6 +168,7 @@ jobs:
           - name: Layers
             run: bash .github/checks/csharp_rules.sh layers
             webassembly: true
+            cases: bash .github/checks/layers_cases.sh
           - name: Single-letter names
             run: bash .github/checks/csharp_rules.sh single-letter-names
           - name: One type per file
@@ -193,3 +194,6 @@ jobs:
         run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
+      - name: ${{ matrix.name }} passing and failing cases
+        if: ${{ !cancelled() && matrix.cases }}
+        run: ${{ matrix.cases }}
