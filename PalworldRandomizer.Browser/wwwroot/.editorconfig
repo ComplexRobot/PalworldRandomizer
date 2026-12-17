@@ -1,0 +1,8 @@
+[{app.css,index.html}]
+trim_trailing_whitespace = false
+
+[*.{txt,js}]
+trim_trailing_whitespace = maybe
+
+[main.js]
+trim_trailing_whitespace = true
