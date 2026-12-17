@@ -6,6 +6,8 @@
         <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Browser</PublishDir>
         <PublishTrimmed>false</PublishTrimmed>
         <WasmEnableThreads>true</WasmEnableThreads>
+        <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+        <RendererPublishFolder>wwwroot\renderer\</RendererPublishFolder>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
@@ -23,6 +25,7 @@
         <PackageReference Include="Avalonia.Themes.Fluent" />
         <PackageReference Include="FluentIcons.Avalonia" />
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
         <AvaloniaResource Include="Fonts\*.ttf" />
     </ItemGroup>
 
@@ -33,5 +36,17 @@
         <AvaloniaResource Include="..\PalworldRandomizer.Avalonia\Resources\**"
             Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
+
+    <Target Name="PublishRendererScripts" AfterTargets="ComputeResolvedFilesToPublishList">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererScripts"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererScriptOutput" />
+        </MSBuild>
+        <ItemGroup>
+            <ResolvedFileToPublish Include="@(RendererScriptOutput)"
+                RelativePath="$(RendererPublishFolder)%(RendererScriptOutput.ScriptPath)"
+                CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
 
 </Project>
