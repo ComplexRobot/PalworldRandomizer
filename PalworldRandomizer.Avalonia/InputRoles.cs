@@ -13,7 +13,7 @@ internal static class InputRoles {
     /// <summary>
     /// The look of each role of a button, which sets it on the button. A plain button keeps the theme's look.
     /// </summary>
-    private static readonly IReadOnlyDictionary<ElementRole, Action<Button>> Looks =
+    private static readonly IReadOnlyDictionary<ElementRole, Action<Button>> _looks =
         new Dictionary<ElementRole, Action<Button>> {
             [ElementRole.Plain] = static _ => { },
             [ElementRole.FlatButton] = static button => button.Background = Brushes.Transparent,
@@ -33,7 +33,7 @@ internal static class InputRoles {
     /// <summary>
     /// Sets the look of <paramref name="role"/> on <paramref name="button"/>.
     /// </summary>
-    public static void Apply(Button button, ElementRole role) => Looks[role](button);
+    public static void Apply(Button button, ElementRole role) => _looks[role](button);
 
     /// <summary>
     /// Sets the look of a row of a pop-up list on <paramref name="row"/>: no background or frame of its own, over the

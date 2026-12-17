@@ -10,21 +10,21 @@ internal sealed partial class LocalStorage : ISettingsStorage, IErrorLog {
     /// <summary>
     /// The start of the key of each settings entry, the path the file has on desktop.
     /// </summary>
-    private const string Prefix = "Palworld-Randomizer/" + ISettingsStorage.FolderName + "/";
+    private const string _prefix = "Palworld-Randomizer/" + ISettingsStorage.FolderName + "/";
 
     /// <summary>
     /// The key of the error log, the path the file has on desktop.
     /// </summary>
-    private const string ErrorLogKey = "Palworld-Randomizer/error-log.txt";
+    private const string _errorLogKey = "Palworld-Randomizer/error-log.txt";
 
     /// <inheritdoc/>
-    public string? Read(string name) => GetItem(Prefix + name);
+    public string? Read(string name) => GetItem(_prefix + name);
 
     /// <inheritdoc/>
-    public void Write(string name, string text) => SetItem(Prefix + name, text);
+    public void Write(string name, string text) => SetItem(_prefix + name, text);
 
     /// <inheritdoc/>
-    public void Append(string entry) => SetItem(ErrorLogKey, GetItem(ErrorLogKey) + entry);
+    public void Append(string entry) => SetItem(_errorLogKey, GetItem(_errorLogKey) + entry);
 
     /// <summary>
     /// The value that <c>localStorage</c> holds under <paramref name="key"/>, or null.

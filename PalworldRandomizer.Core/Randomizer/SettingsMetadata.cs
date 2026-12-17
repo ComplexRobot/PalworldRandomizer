@@ -11,11 +11,11 @@ namespace PalworldRandomizer.Core.Randomizer;
 /// </summary>
 public sealed class SettingsMetadata : ISettingsMetadata {
     /// <summary>The name of the embedded resource that holds <c>Metadata/Settings.yaml</c>.</summary>
-    private const string ResourceName = "PalworldRandomizer.Core.Metadata.Settings.yaml";
+    private const string _resourceName = "PalworldRandomizer.Core.Metadata.Settings.yaml";
 
     /// <summary>Reads the embedded file and returns the default value of every setting in it, in file order.</summary>
     public SettingValues Defaults() {
-        using StreamReader reader = new(typeof(SettingsMetadata).Assembly.GetManifestResourceStream(ResourceName)!);
+        using StreamReader reader = new(typeof(SettingsMetadata).Assembly.GetManifestResourceStream(_resourceName)!);
         return new(((YamlSequence)YamlStream.Load(reader)[0].Contents!)
             .Cast<YamlMapping>()
             .ToDictionary(entry => Text(entry["name"]), entry => Value(Text(entry["type"]), entry["default"]!)));

@@ -31,6 +31,15 @@ internal static class Program {
             ["one-type-per-file"] = ("files", "with more than one top-level type", OneTypePerFile.Check, null),
             ["single-letter-names"] = ("declared names", "of a single letter outside the exemptions",
                 SingleLetterNames.Check, null),
+            ["qualification"] = ("qualification settings and accesses through this.",
+                "that are missing or unsupported, or whose this. no local or parameter of the same name needs", null,
+                Qualification.Check),
+            ["using-directives"] = ("using settings and using directives",
+                "that are missing or unsupported, or that follow an empty line or put System after another namespace",
+                UsingDirectives.Check, null),
+            ["operator-placement"] = ("operator placement settings and wrapped binary operators",
+                "that are missing or unsupported, or that end a line above their right operand",
+                OperatorPlacement.Check, null),
         };
 
     /// <summary>

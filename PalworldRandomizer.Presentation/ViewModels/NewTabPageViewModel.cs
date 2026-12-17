@@ -11,11 +11,11 @@ namespace PalworldRandomizer.Presentation.ViewModels;
 /// searched text and announces the one the user chooses.
 /// </summary>
 public sealed partial class NewTabPageViewModel(ILocalizedTexts texts)
-    : PageViewModel(texts, NameKey, Symbol.Grid, null), INewTabPageViewModel {
+    : PageViewModel(texts, _nameKey, Symbol.Grid, null), INewTabPageViewModel {
     /// <summary>
     /// The key of the New Tab page's name text.
     /// </summary>
-    private const string NameKey = "NewTabPageName";
+    private const string _nameKey = "NewTabPageName";
 
     /// <summary>
     /// Announces the page the user chose.

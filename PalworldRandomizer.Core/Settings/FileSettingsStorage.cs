@@ -9,31 +9,31 @@ public sealed class FileSettingsStorage : ISettingsStorage {
     /// <summary>
     /// The ending of the file a write goes to before it replaces the settings file.
     /// </summary>
-    private const string TemporaryEnding = ".tmp";
+    private const string _temporaryEnding = ".tmp";
 
     /// <summary>
     /// The folder that holds the files.
     /// </summary>
-    private readonly string folder;
+    private readonly string _folder;
 
     /// <summary>
     /// Creates <paramref name="folder"/> when it is missing.
     /// </summary>
     public FileSettingsStorage(string folder) {
-        this.folder = folder;
+        _folder = folder;
         Directory.CreateDirectory(folder);
     }
 
     /// <inheritdoc/>
     public string? Read(string name) {
-        string path = Path.Combine(folder, name);
+        string path = Path.Combine(_folder, name);
         return File.Exists(path) ? File.ReadAllText(path) : null;
     }
 
     /// <inheritdoc/>
     public void Write(string name, string text) {
-        string path = Path.Combine(folder, name);
-        File.WriteAllText(path + TemporaryEnding, text);
-        File.Move(path + TemporaryEnding, path, true);
+        string path = Path.Combine(_folder, name);
+        File.WriteAllText(path + _temporaryEnding, text);
+        File.Move(path + _temporaryEnding, path, true);
     }
 }

@@ -11,13 +11,13 @@ public static class UAssetData {
     /// The app data folder, Palworld-Randomizer inside the local application data folder, with no trailing
     /// separator. Set when the class loads, so it is never null.
     /// </summary>
-    private static readonly string appDataPath = Path.Combine(
+    private static readonly string _appDataPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Palworld-Randomizer");
 
     /// <summary>
     /// The name of the error log file in the app data folder.
     /// </summary>
-    private const string ErrorLogFile = "error-log.txt";
+    private const string _errorLogFile = "error-log.txt";
 
     /// <summary>
     /// Appends the current time and <paramref name="exception"/> to error-log.txt in the app data folder. A file error
@@ -32,7 +32,7 @@ public static class UAssetData {
     /// </summary>
     public static void AppendToErrorLog(string entry) {
         try {
-            File.AppendAllText(AppDataPath(ErrorLogFile), entry);
+            File.AppendAllText(AppDataPath(_errorLogFile), entry);
         } catch (IOException writeFailure) {
             Console.Error.WriteLine(writeFailure.Message);
         } catch (UnauthorizedAccessException writeFailure) {
@@ -48,7 +48,7 @@ public static class UAssetData {
     /// <summary>
     /// Returns <paramref name="path"/> appended to the app data folder, or the folder itself when no path is given.
     /// </summary>
-    public static string AppDataPath(string path = "") => Path.Combine(appDataPath, path);
+    public static string AppDataPath(string path = "") => Path.Combine(_appDataPath, path);
     /// <summary>
     /// Returns <paramref name="path"/> inside the Assets folder of the app data folder, or the folder itself when no
     /// path is given.

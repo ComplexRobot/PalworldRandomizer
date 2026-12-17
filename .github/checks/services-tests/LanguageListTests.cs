@@ -11,13 +11,13 @@ public sealed class LanguageListTests {
     /// <summary>
     /// The number of languages the selector offers.
     /// </summary>
-    private const int LanguageCount = 17;
+    private const int _languageCount = 17;
 
     /// <summary>
     /// The list holds every language the selector offers.
     /// </summary>
     [Test]
-    public void ListHoldsEveryLanguage() => Assert.That(new LanguageList().Read(), Has.Count.EqualTo(LanguageCount));
+    public void ListHoldsEveryLanguage() => Assert.That(new LanguageList().Read(), Has.Count.EqualTo(_languageCount));
 
     /// <summary>
     /// No language code is in the list twice.

@@ -16,7 +16,7 @@ public sealed class ShellInputHandler {
     /// <summary>
     /// The shell input's name of each key it has a name for.
     /// </summary>
-    private static readonly IReadOnlyDictionary<Key, ShellKey> KeyNames = new Dictionary<Key, ShellKey> {
+    private static readonly IReadOnlyDictionary<Key, ShellKey> _keyNames = new Dictionary<Key, ShellKey> {
         [Key.T] = ShellKey.LetterT,
         [Key.W] = ShellKey.LetterW,
         [Key.Tab] = ShellKey.Tab,
@@ -43,7 +43,7 @@ public sealed class ShellInputHandler {
     /// <summary>
     /// The shell input's name of each modifier key it has a name for.
     /// </summary>
-    private static readonly IReadOnlyDictionary<KeyModifiers, ShellKeyModifiers> ModifierNames =
+    private static readonly IReadOnlyDictionary<KeyModifiers, ShellKeyModifiers> _modifierNames =
         new Dictionary<KeyModifiers, ShellKeyModifiers> {
             [KeyModifiers.Control] = ShellKeyModifiers.Control,
             [KeyModifiers.Shift] = ShellKeyModifiers.Shift,
@@ -54,19 +54,19 @@ public sealed class ShellInputHandler {
     /// <summary>
     /// The shell input that takes the presses.
     /// </summary>
-    private readonly IShellInput input;
+    private readonly IShellInput _input;
 
     /// <summary>
     /// The top level the handler listens on, while the control is in one.
     /// </summary>
-    private TopLevel? topLevel;
+    private TopLevel? _topLevel;
 
     /// <summary>
     /// Listens on the top level of <paramref name="control"/> for as long as the control is in one, and hands the
     /// presses to <paramref name="input"/>.
     /// </summary>
     public ShellInputHandler(Control control, IShellInput input) {
-        this.input = input;
+        _input = input;
         control.AttachedToVisualTree += (_, _) => ListenOn(TopLevel.GetTopLevel(control));
         control.DetachedFromVisualTree += (_, _) => ListenOn(null);
         ListenOn(TopLevel.GetTopLevel(control));
@@ -76,13 +76,13 @@ public sealed class ShellInputHandler {
     /// Stops listening on the top level of before and listens on <paramref name="newTopLevel"/>, if any.
     /// </summary>
     private void ListenOn(TopLevel? newTopLevel) {
-        topLevel?.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
-        topLevel?.RemoveHandler(InputElement.TextInputEvent, OnTextInput);
-        topLevel?.RemoveHandler(InputElement.PointerPressedEvent, OnPointerPressed);
-        topLevel = newTopLevel;
-        topLevel?.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
-        topLevel?.AddHandler(InputElement.TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
-        topLevel?.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
+        _topLevel?.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
+        _topLevel?.RemoveHandler(InputElement.TextInputEvent, OnTextInput);
+        _topLevel?.RemoveHandler(InputElement.PointerPressedEvent, OnPointerPressed);
+        _topLevel = newTopLevel;
+        _topLevel?.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        _topLevel?.AddHandler(InputElement.TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
+        _topLevel?.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
     }
 
     /// <summary>
@@ -91,12 +91,12 @@ public sealed class ShellInputHandler {
     /// it.
     /// </summary>
     private void OnKeyDown(object? sender, KeyEventArgs press) => press.Handled |=
-        input.HandleKey(KeyNames.GetValueOrDefault(press.Key, ShellKey.Other), ModifierNamesOf(press.KeyModifiers));
+        _input.HandleKey(_keyNames.GetValueOrDefault(press.Key, ShellKey.Other), ModifierNamesOf(press.KeyModifiers));
 
     /// <summary>
     /// Hands <paramref name="text"/> to the shell input, and marks it as handled when the shell input drops it.
     /// </summary>
-    private void OnTextInput(object? sender, TextInputEventArgs text) => text.Handled |= input.HandleTextInput();
+    private void OnTextInput(object? sender, TextInputEventArgs text) => text.Handled |= _input.HandleTextInput();
 
     /// <summary>
     /// Hands the mouse button that <paramref name="press"/> pressed to the shell input when it has a name for the
@@ -105,12 +105,12 @@ public sealed class ShellInputHandler {
     private void OnPointerPressed(object? sender, PointerPressedEventArgs press) =>
         press.Handled |= PointerButtonNames.ByUpdateKind.TryGetValue(
             press.GetCurrentPoint(null).Properties.PointerUpdateKind, out PointerButton button)
-            && input.HandleButton(button);
+            && _input.HandleButton(button);
 
     /// <summary>
     /// The shell input's names of the modifier keys in <paramref name="modifiers"/> that it has a name for.
     /// </summary>
-    private static ShellKeyModifiers ModifierNamesOf(KeyModifiers modifiers) => ModifierNames
+    private static ShellKeyModifiers ModifierNamesOf(KeyModifiers modifiers) => _modifierNames
         .Where(pair => modifiers.HasFlag(pair.Key))
         .Aggregate(ShellKeyModifiers.None, (names, pair) => names | pair.Value);
 }

@@ -22,17 +22,17 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     /// <summary>
     /// The number of the first tab that a digit key selects.
     /// </summary>
-    private const int FirstTabNumber = 1;
+    private const int _firstTabNumber = 1;
 
     /// <summary>
     /// The modifier keys of which one, held without Alt, drops the text that follows a key.
     /// </summary>
-    private const ShellKeyModifiers TextDroppingModifiers = ShellKeyModifiers.Control | ShellKeyModifiers.Command;
+    private const ShellKeyModifiers _textDroppingModifiers = ShellKeyModifiers.Control | ShellKeyModifiers.Command;
 
     /// <summary>
     /// The digit keys that select a tab by number, in the order of their numbers.
     /// </summary>
-    private static readonly IReadOnlyList<ShellKey> DigitKeys = [
+    private static readonly IReadOnlyList<ShellKey> _digitKeys = [
         ShellKey.Digit1, ShellKey.Digit2, ShellKey.Digit3, ShellKey.Digit4, ShellKey.Digit5, ShellKey.Digit6,
         ShellKey.Digit7, ShellKey.Digit8, ShellKey.Digit9
     ];
@@ -40,7 +40,7 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     /// <summary>
     /// The keys that every system takes, each with its modifiers and the command it runs.
     /// </summary>
-    private static readonly IReadOnlyList<Shortcut> SharedShortcuts = [
+    private static readonly IReadOnlyList<Shortcut> _sharedShortcuts = [
         new(ShellKey.Tab, ShellKeyModifiers.Control, static viewModel => viewModel.SelectNextTabCommand),
         new(ShellKey.Tab, ShellKeyModifiers.Control | ShellKeyModifiers.Shift,
             static viewModel => viewModel.SelectPreviousTabCommand),
@@ -51,7 +51,7 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     /// <summary>
     /// The keys of each system: the modifier of its tab keys and digits, and the keys that only it takes.
     /// </summary>
-    private static readonly IReadOnlyDictionary<ShortcutSystem, SystemKeys> Systems =
+    private static readonly IReadOnlyDictionary<ShortcutSystem, SystemKeys> _systems =
         new Dictionary<ShortcutSystem, SystemKeys> {
             [ShortcutSystem.MacOS] = new(ShellKeyModifiers.Command, [
                 new(ShellKey.CloseBracket, ShellKeyModifiers.Command | ShellKeyModifiers.Shift,
@@ -70,7 +70,7 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     /// <summary>
     /// The mouse buttons the table takes, each with the command it runs.
     /// </summary>
-    private static readonly IReadOnlyDictionary<PointerButton, Func<IShellViewModel, ICommand>> Buttons =
+    private static readonly IReadOnlyDictionary<PointerButton, Func<IShellViewModel, ICommand>> _buttons =
         new Dictionary<PointerButton, Func<IShellViewModel, ICommand>> {
             [PointerButton.Back] = BackCommand,
             [PointerButton.Forward] = ForwardCommand
@@ -79,7 +79,7 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     /// <summary>
     /// The keys that act on an open pop-up list, each with its modifiers and what it does to the list.
     /// </summary>
-    private static readonly IReadOnlyList<ListKey> ListKeys = [
+    private static readonly IReadOnlyList<ListKey> _listKeys = [
         new(ShellKey.Escape, ShellKeyModifiers.None, static list => list.Close()),
         new(ShellKey.Down, ShellKeyModifiers.None, static list => list.FocusNextRow()),
         new(ShellKey.Tab, ShellKeyModifiers.None, static list => list.FocusNextRow()),
@@ -90,31 +90,31 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     /// <summary>
     /// The keys the table takes on the system, each with its modifiers and the command it runs.
     /// </summary>
-    private readonly IReadOnlyList<Shortcut> shortcuts =
-        [.. TabShortcuts(Systems[system].TabModifier), .. SharedShortcuts, .. Systems[system].Shortcuts];
+    private readonly IReadOnlyList<Shortcut> _shortcuts =
+        [.. TabShortcuts(_systems[system].TabModifier), .. _sharedShortcuts, .. _systems[system].Shortcuts];
 
     /// <summary>
     /// Whether the text that follows the last key is to be dropped.
     /// </summary>
-    private bool dropsNextText;
+    private bool _dropsNextText;
 
     /// <inheritdoc/>
     public bool HandleKey(ShellKey key, ShellKeyModifiers modifiers) {
         bool taken = ActOnOpenList(key, modifiers) || RunShortcut(key, modifiers);
-        dropsNextText = taken || DropsTextAfter(modifiers);
+        _dropsNextText = taken || DropsTextAfter(modifiers);
         return taken;
     }
 
     /// <inheritdoc/>
     public bool HandleTextInput() {
-        bool dropped = dropsNextText;
-        dropsNextText = false;
+        bool dropped = _dropsNextText;
+        _dropsNextText = false;
         return dropped;
     }
 
     /// <inheritdoc/>
     public bool HandleButton(PointerButton button) =>
-        Buttons.TryGetValue(button, out Func<IShellViewModel, ICommand>? command) && TryRun(command(shell), null);
+        _buttons.TryGetValue(button, out Func<IShellViewModel, ICommand>? command) && TryRun(command(shell), null);
 
     /// <summary>
     /// The keys of new tab, close tab, restore and the digits, each with <paramref name="tabModifier"/> held.
@@ -124,8 +124,8 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
         new(ShellKey.LetterW, tabModifier, static viewModel => viewModel.CloseSelectedTabCommand),
         new(ShellKey.LetterT, tabModifier | ShellKeyModifiers.Shift,
             static viewModel => viewModel.RestoreLastClosedTabCommand),
-        .. DigitKeys.Select((key, index) => new Shortcut(key, tabModifier,
-            static viewModel => viewModel.SelectTabByNumberCommand, index + FirstTabNumber))
+        .. _digitKeys.Select((key, index) => new Shortcut(key, tabModifier,
+            static viewModel => viewModel.SelectTabByNumberCommand, index + _firstTabNumber))
     ];
 
     /// <summary>
@@ -133,14 +133,14 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     /// when Control or Command is held, and Alt is not.
     /// </summary>
     private static bool DropsTextAfter(ShellKeyModifiers modifiers) =>
-        (modifiers & TextDroppingModifiers) != ShellKeyModifiers.None && !modifiers.HasFlag(ShellKeyModifiers.Alt);
+        (modifiers & _textDroppingModifiers) != ShellKeyModifiers.None && !modifiers.HasFlag(ShellKeyModifiers.Alt);
 
     /// <summary>
     /// Runs the command of the shortcut of <paramref name="key"/> with <paramref name="modifiers"/>, and returns
     /// whether it ran.
     /// </summary>
     private bool RunShortcut(ShellKey key, ShellKeyModifiers modifiers) {
-        Shortcut? shortcut = shortcuts.FirstOrDefault(
+        Shortcut? shortcut = _shortcuts.FirstOrDefault(
             candidate => candidate.Key == key && candidate.Modifiers == modifiers);
         return shortcut is not null && TryRun(shortcut.Command(shell), shortcut.Parameter);
     }
@@ -151,7 +151,7 @@ public sealed class ShellInput(IShellViewModel shell, IReadOnlyList<PopUpListEle
     /// </summary>
     private bool ActOnOpenList(ShellKey key, ShellKeyModifiers modifiers) {
         PopUpListElement? openList = popUpLists.FirstOrDefault(static list => list.IsShown);
-        ListKey? listKey = ListKeys.FirstOrDefault(
+        ListKey? listKey = _listKeys.FirstOrDefault(
             candidate => candidate.Key == key && candidate.Modifiers == modifiers);
 
         if (openList is null || listKey is null) {

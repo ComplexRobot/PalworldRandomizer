@@ -11,17 +11,17 @@ public static class ShortcutSystems {
     /// <summary>
     /// The start of the platform that a browser on macOS reports, such as <c>MacIntel</c>.
     /// </summary>
-    private const string MacPlatformStart = "Mac";
+    private const string _macPlatformStart = "Mac";
 
     /// <summary>
     /// The browser's object that describes it, which holds its platform.
     /// </summary>
-    private const string NavigatorName = "navigator";
+    private const string _navigatorName = "navigator";
 
     /// <summary>
-    /// The property of <see cref="NavigatorName"/> that holds the platform the browser reports.
+    /// The property of <see cref="_navigatorName"/> that holds the platform the browser reports.
     /// </summary>
-    private const string PlatformName = "platform";
+    private const string _platformName = "platform";
 
     /// <summary>
     /// The system that the app runs on.
@@ -39,7 +39,7 @@ public static class ShortcutSystems {
     /// starts with <c>Mac</c>, and Windows and Linux for any other platform and when the browser reports none.
     /// </summary>
     public static ShortcutSystem OfBrowserPlatform(string? platform) =>
-        platform?.StartsWith(MacPlatformStart, StringComparison.Ordinal) == true
+        platform?.StartsWith(_macPlatformStart, StringComparison.Ordinal) == true
             ? ShortcutSystem.MacOS
             : ShortcutSystem.WindowsAndLinux;
 
@@ -48,7 +48,7 @@ public static class ShortcutSystems {
     /// </summary>
     [SupportedOSPlatform("browser")]
     private static string? BrowserPlatform() {
-        using JSObject? navigator = JSHost.GlobalThis.GetPropertyAsJSObject(NavigatorName);
-        return navigator?.GetPropertyAsString(PlatformName);
+        using JSObject? navigator = JSHost.GlobalThis.GetPropertyAsJSObject(_navigatorName);
+        return navigator?.GetPropertyAsString(_platformName);
     }
 }

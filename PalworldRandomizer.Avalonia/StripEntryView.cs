@@ -10,7 +10,7 @@ public sealed class StripEntryView : ContentControl {
     /// <summary>
     /// The pseudo-class of the entry of the selected tab.
     /// </summary>
-    private const string SelectedPseudoClass = ":selected";
+    private const string _selectedPseudoClass = ":selected";
 
     /// <summary>
     /// Whether the entry is the one of the selected tab, which the strip's theme draws as selected.
@@ -19,7 +19,7 @@ public sealed class StripEntryView : ContentControl {
         get;
         set {
             field = value;
-            PseudoClasses.Set(SelectedPseudoClass, value);
+            PseudoClasses.Set(_selectedPseudoClass, value);
         }
     }
 }

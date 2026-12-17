@@ -16,37 +16,37 @@ public sealed class NewTabPageTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
-    private const double WindowWidth = 800;
+    private const double _windowWidth = 800;
 
     /// <summary>
     /// The height of the test window.
     /// </summary>
-    private const double WindowHeight = 700;
+    private const double _windowHeight = 700;
 
     /// <summary>
     /// A search that only the name of the Pal Spawn Editor holds.
     /// </summary>
-    private const string EditorSearch = "edit";
+    private const string _editorSearch = "edit";
 
     /// <summary>
     /// A search that no page's name holds.
     /// </summary>
-    private const string UnmatchedSearch = "no such page";
+    private const string _unmatchedSearch = "no such page";
 
     /// <summary>
     /// The texts the shell of each test uses.
     /// </summary>
-    private readonly ILocalizedTexts texts = ShellTestData.English();
+    private readonly ILocalizedTexts _texts = ShellTestData.English();
 
     /// <summary>
     /// Typing into the search box narrows the buttons to the pages whose name holds the typed text.
     /// </summary>
     [AvaloniaTest]
     public void TypingNarrowsTheButtons() {
-        ShownPage shown = new(texts);
-        Assert.That(shown.ButtonNames(), Is.EqualTo(AppPage.All.Select(page => texts[page.NameKey])));
-        shown.Search(EditorSearch);
-        Assert.That(shown.ButtonNames(), Is.EqualTo((string[])[texts[AppPage.SpawnEditor.NameKey]]));
+        ShownPage shown = new(_texts);
+        Assert.That(shown.ButtonNames(), Is.EqualTo(AppPage.All.Select(page => _texts[page.NameKey])));
+        shown.Search(_editorSearch);
+        Assert.That(shown.ButtonNames(), Is.EqualTo((string[])[_texts[AppPage.SpawnEditor.NameKey]]));
     }
 
     /// <summary>
@@ -54,7 +54,7 @@ public sealed class NewTabPageTests {
     /// </summary>
     [AvaloniaTest]
     public void EachButtonShowsALineUnderItsName() {
-        ShownPage shown = new(texts);
+        ShownPage shown = new(_texts);
         List<ButtonElement> buttons = shown.ButtonElements();
         Assert.That(buttons, Has.Count.EqualTo(AppPage.All.Count));
         buttons.Zip(AppPage.All).ToList().ForEach(pair => {
@@ -63,7 +63,7 @@ public sealed class NewTabPageTests {
                 Does.Contain(shown.Window.Symbols.PageChoiceCharacter(shown.Choice(pair.Second))));
             List<TextBlock> lines = [.. LinesOf(pair.First).Select(shown.Window.TextOf)];
             Assert.That(lines.Select(line => line.Text),
-                Is.EqualTo((string[])[texts[pair.Second.NameKey], texts[pair.Second.DescriptionKey]]));
+                Is.EqualTo((string[])[_texts[pair.Second.NameKey], _texts[pair.Second.DescriptionKey]]));
             Assert.That(Top(lines[1], drawn), Is.GreaterThanOrEqualTo(Top(lines[0], drawn) + lines[0].Bounds.Height));
         });
     }
@@ -73,12 +73,12 @@ public sealed class NewTabPageTests {
     /// </summary>
     [AvaloniaTest]
     public void SearchWithNoMatchShowsTheTextAndNoButton() {
-        ShownPage shown = new(texts);
+        ShownPage shown = new(_texts);
         Assert.That(shown.NoMatchText.IsEffectivelyVisible, Is.False);
-        shown.Search(UnmatchedSearch);
+        shown.Search(_unmatchedSearch);
         Assert.That(shown.DrawnButtons(), Is.Empty);
         Assert.That(shown.NoMatchText.IsEffectivelyVisible, Is.True);
-        Assert.That(shown.NoMatchText.Text, Is.EqualTo(texts["NoMatchingPages"]));
+        Assert.That(shown.NoMatchText.Text, Is.EqualTo(_texts["NoMatchingPages"]));
         Assert.That(shown.NoMatchText.Bounds.Height, Is.GreaterThan(0));
     }
 
@@ -87,7 +87,7 @@ public sealed class NewTabPageTests {
     /// </summary>
     [AvaloniaTest]
     public void ClickOnAButtonReplacesTheSelectedTabsPage() {
-        ShownPage shown = new(texts);
+        ShownPage shown = new(_texts);
         ITabViewModel tab = shown.Window.Shell.SelectedTab;
         ButtonElement settingsButton = shown.ButtonElements()[AppPage.All.ToList().IndexOf(AppPage.Settings)];
         shown.Window.Click(shown.Window.ButtonOf(settingsButton));
@@ -116,7 +116,7 @@ public sealed class NewTabPageTests {
         /// The drawn tree of a new shell in the language of the texts the page was made with, shown in a test window.
         /// </summary>
         public ShownWindow Window { get; } = ShownWindow.Alone(
-            TestShell.Create(texts, ShellTestData.Version, BuildKind.Desktop), WindowWidth, WindowHeight);
+            TestShell.Create(texts, ShellTestData.Version, BuildKind.Desktop), _windowWidth, _windowHeight);
 
         /// <summary>
         /// The drawn text for a search with no match.

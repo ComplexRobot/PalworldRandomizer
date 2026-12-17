@@ -11,34 +11,34 @@ internal sealed class PlaceholderBox : Grid {
     /// <summary>
     /// The resource of the color of the placeholder.
     /// </summary>
-    private const string PlaceholderForegroundKey = "TextFillColorSecondaryBrush";
+    private const string _placeholderForegroundKey = "TextFillColorSecondaryBrush";
 
     /// <summary>
     /// The space at the left of the placeholder, where the text box starts its text.
     /// </summary>
-    private static readonly Thickness PlaceholderMargin = new(11, 0, 0, 0);
+    private static readonly Thickness _placeholderMargin = new(11, 0, 0, 0);
 
     /// <summary>
     /// The text box that takes the user's text.
     /// </summary>
-    private readonly TextBox input = new();
+    private readonly TextBox _input = new();
 
     /// <summary>
     /// The placeholder over the text box, which lets the pointer through to it.
     /// </summary>
-    private readonly TextBlock placeholder = new() {
+    private readonly TextBlock _placeholder = new() {
         IsHitTestVisible = false,
         VerticalAlignment = VerticalAlignment.Center,
-        Margin = PlaceholderMargin,
+        Margin = _placeholderMargin,
     };
 
     /// <summary>
     /// An empty text box with an empty placeholder.
     /// </summary>
     public PlaceholderBox() {
-        placeholder.SetResourceReference(TextBlock.ForegroundProperty, PlaceholderForegroundKey);
-        Children.Add(input);
-        Children.Add(placeholder);
+        _placeholder.SetResourceReference(TextBlock.ForegroundProperty, _placeholderForegroundKey);
+        Children.Add(_input);
+        Children.Add(_placeholder);
         WindowChrome.SetIsHitTestVisibleInChrome(this, true);
     }
 
@@ -47,20 +47,20 @@ internal sealed class PlaceholderBox : Grid {
     /// only while <paramref name="text"/> is empty.
     /// </summary>
     public void ShowText(string text) {
-        if (input.Text != text) {
-            input.Text = text;
+        if (_input.Text != text) {
+            _input.Text = text;
         }
 
-        placeholder.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _placeholder.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
     /// Sets the text of the placeholder to <paramref name="text"/>.
     /// </summary>
-    public void ShowPlaceholder(string text) => placeholder.Text = text;
+    public void ShowPlaceholder(string text) => _placeholder.Text = text;
 
     /// <summary>
     /// Runs <paramref name="edit"/> with the new text each time the text in the text box changes.
     /// </summary>
-    public void OnEdit(Action<string> edit) => input.TextChanged += (_, _) => edit(input.Text);
+    public void OnEdit(Action<string> edit) => _input.TextChanged += (_, _) => edit(_input.Text);
 }

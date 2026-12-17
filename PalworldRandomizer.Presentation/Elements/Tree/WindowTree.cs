@@ -18,84 +18,84 @@ public sealed class WindowTree {
     /// <summary>
     /// The key of the window's title text.
     /// </summary>
-    private const string WindowTitleKey = "WindowTitle";
+    private const string _windowTitleKey = "WindowTitle";
 
     /// <summary>
     /// The text of a toast's close button.
     /// </summary>
-    private const string ToastCloseText = "×";
+    private const string _toastCloseText = "×";
 
     /// <summary>
     /// The shell whose selected tab the tree shows.
     /// </summary>
-    private readonly IShellViewModel shell;
+    private readonly IShellViewModel _shell;
 
     /// <summary>
     /// The toasts that the tree lays over the page.
     /// </summary>
-    private readonly IToastList toasts;
+    private readonly IToastList _toasts;
 
     /// <summary>
     /// Gives the element of a page.
     /// </summary>
-    private readonly Func<IPageViewModel, Element> pageContent;
+    private readonly Func<IPageViewModel, Element> _pageContent;
 
     /// <summary>
     /// The title of the selected tab in the title row.
     /// </summary>
-    private readonly TextElement tabTitle = new() { Fills = true };
+    private readonly TextElement _tabTitle = new() { Fills = true };
 
     /// <summary>
     /// The word for the kind of build in the title row.
     /// </summary>
-    private readonly TextElement buildKind = new() { Role = ElementRole.Caption };
+    private readonly TextElement _buildKind = new() { Role = ElementRole.Caption };
 
     /// <summary>
     /// The back and forward buttons, shown while the shown page's history holds more than one entry.
     /// </summary>
-    private readonly ContainerElement historyButtons =
+    private readonly ContainerElement _historyButtons =
         new() { Role = ElementRole.Toolbar, Direction = ContainerDirection.Horizontal };
 
     /// <summary>
     /// The back button, enabled while an entry lies behind the current one.
     /// </summary>
-    private readonly ButtonElement backButton;
+    private readonly ButtonElement _backButton;
 
     /// <summary>
     /// The forward button, enabled while an entry lies ahead of the current one.
     /// </summary>
-    private readonly ButtonElement forwardButton;
+    private readonly ButtonElement _forwardButton;
 
     /// <summary>
     /// The space that holds the element of the shown page.
     /// </summary>
-    private readonly ContainerElement pageSlot = new() { Direction = ContainerDirection.Layers, Fills = true };
+    private readonly ContainerElement _pageSlot = new() { Direction = ContainerDirection.Layers, Fills = true };
 
     /// <summary>
     /// The toasts, oldest first.
     /// </summary>
-    private readonly ContainerElement toastStack =
+    private readonly ContainerElement _toastStack =
         new() { Role = ElementRole.ToastStack, Direction = ContainerDirection.Vertical };
 
     /// <summary>
     /// The element of each page that the page slot showed and that is still alive.
     /// </summary>
-    private readonly ConditionalWeakTable<IPageViewModel, Element> pageElements = [];
+    private readonly ConditionalWeakTable<IPageViewModel, Element> _pageElements = [];
 
     /// <summary>
     /// The element of each toast that the toast stack showed and that is still alive.
     /// </summary>
-    private readonly ConditionalWeakTable<Toast, Element> toastElements = [];
+    private readonly ConditionalWeakTable<Toast, Element> _toastElements = [];
 
     /// <summary>
     /// The selected tab, whose changes the tree follows.
     /// </summary>
-    private ITabViewModel selectedTab;
+    private ITabViewModel _selectedTab;
 
     /// <summary>
     /// The page in the page slot, whose history the tree follows.
     /// </summary>
-    private IPageViewModel shownPage;
+    private IPageViewModel _shownPage;
 
     /// <summary>
     /// Builds the tree of <paramref name="shell"/> with <paramref name="header"/> at the top, each page's element from
@@ -104,18 +104,18 @@ public sealed class WindowTree {
     /// </summary>
     public WindowTree(IShellViewModel shell, IToastList toasts, ILocalizedTexts texts, ISymbolCharacters symbols,
         Element header, Func<IPageViewModel, Element> pageContent) {
-        this.shell = shell;
-        this.toasts = toasts;
-        this.pageContent = pageContent;
-        selectedTab = shell.SelectedTab;
-        shownPage = selectedTab.Page;
-        backButton = HistoryButton(symbols.ArrowLeft, history => history.GoBackCommand,
+        _shell = shell;
+        _toasts = toasts;
+        _pageContent = pageContent;
+        _selectedTab = shell.SelectedTab;
+        _shownPage = _selectedTab.Page;
+        _backButton = HistoryButton(symbols.ArrowLeft, history => history.GoBackCommand,
             history => history.EntriesBehind);
-        forwardButton = HistoryButton(symbols.ArrowRight, history => history.GoForwardCommand,
+        _forwardButton = HistoryButton(symbols.ArrowRight, history => history.GoForwardCommand,
             history => history.EntriesAhead);
-        historyButtons.Children = [backButton, forwardButton];
+        _historyButtons.Children = [_backButton, _forwardButton];
         Window = new() {
-            Title = texts[WindowTitleKey],
+            Title = texts[_windowTitleKey],
             Content = new ContainerElement {
                 Direction = ContainerDirection.Vertical,
                 Children = [
@@ -126,10 +126,10 @@ public sealed class WindowTree {
                 ],
             },
         };
-        texts.LanguageChanged += (_, _) => Window.Title = texts[WindowTitleKey];
+        texts.LanguageChanged += (_, _) => Window.Title = texts[_windowTitleKey];
         shell.PropertyChanged += OnShellChanged;
         toasts.Changed += (_, _) => ShowToasts();
-        buildKind.Text = shell.BuildKindText;
+        _buildKind.Text = shell.BuildKindText;
         ShowSelectedTab();
         ShowToasts();
     }
@@ -142,7 +142,7 @@ public sealed class WindowTree {
     /// <summary>
     /// The pop-up lists of the tree's own buttons: the right-click lists of the back and forward buttons.
     /// </summary>
-    public IReadOnlyList<PopUpListElement> PopUpLists => [backButton.PopUp!, forwardButton.PopUp!];
+    public IReadOnlyList<PopUpListElement> PopUpLists => [_backButton.PopUp!, _forwardButton.PopUp!];
 
     /// <summary>
     /// The title row: the grid symbol, the selected tab's title, the build's version as a badge and the word for the
@@ -153,9 +153,9 @@ public sealed class WindowTree {
         Direction = ContainerDirection.Horizontal,
         Children = [
             new SymbolElement { Character = symbols.Grid },
-            tabTitle,
-            new TextElement { Role = ElementRole.Badge, Text = shell.VersionText },
-            buildKind,
+            _tabTitle,
+            new TextElement { Role = ElementRole.Badge, Text = _shell.VersionText },
+            _buildKind,
         ],
     };
 
@@ -166,8 +166,8 @@ public sealed class WindowTree {
         Direction = ContainerDirection.Layers,
         Fills = true,
         Children = [
-            new ContainerElement { Direction = ContainerDirection.Vertical, Children = [historyButtons, pageSlot] },
-            toastStack,
+            new ContainerElement { Direction = ContainerDirection.Vertical, Children = [_historyButtons, _pageSlot] },
+            _toastStack,
         ],
     };
 
@@ -179,17 +179,17 @@ public sealed class WindowTree {
     private ButtonElement HistoryButton(string character, Func<INavigationHistory, ICommand> move,
         Func<INavigationHistory, IReadOnlyList<HistoryEntry>> entriesThatWay) {
         IReadOnlyList<HistoryEntry> listed = [];
-        PopUpListElement list = new(index => shownPage.History.GoToCommand.Execute(listed[index])) {
+        PopUpListElement list = new(index => _shownPage.History.GoToCommand.Execute(listed[index])) {
             Alignment = PopUpAlignment.Left,
         };
 
         void OpenList() {
-            listed = entriesThatWay(shownPage.History);
+            listed = entriesThatWay(_shownPage.History);
             list.Items = [.. listed.Select(entry => new TextElement { Text = entry.Text })];
             list.Open();
         }
 
-        return new(() => move(shownPage.History).Execute(null), OpenList) {
+        return new(() => move(_shownPage.History).Execute(null), OpenList) {
             Content = new SymbolElement { Character = character },
             PopUp = list,
         };
@@ -199,7 +199,7 @@ public sealed class WindowTree {
     /// Shows the word for the kind of build, and the selected tab when the shell selected another.
     /// </summary>
     private void OnShellChanged(object? sender, PropertyChangedEventArgs change) {
-        buildKind.Text = shell.BuildKindText;
+        _buildKind.Text = _shell.BuildKindText;
 
         if (change.PropertyName == nameof(IShellViewModel.SelectedTab)) {
             ShowSelectedTab();
@@ -210,7 +210,7 @@ public sealed class WindowTree {
     /// Shows the selected tab's title, and its page when the tab shows another.
     /// </summary>
     private void OnTabChanged(object? sender, PropertyChangedEventArgs change) {
-        tabTitle.Text = selectedTab.Title;
+        _tabTitle.Text = _selectedTab.Title;
 
         if (change.PropertyName == nameof(ITabViewModel.Page)) {
             ShowPage();
@@ -226,10 +226,10 @@ public sealed class WindowTree {
     /// Follows the shell's selected tab instead of the one followed so far, and shows its title and page.
     /// </summary>
     private void ShowSelectedTab() {
-        selectedTab.PropertyChanged -= OnTabChanged;
-        selectedTab = shell.SelectedTab;
-        selectedTab.PropertyChanged += OnTabChanged;
-        tabTitle.Text = selectedTab.Title;
+        _selectedTab.PropertyChanged -= OnTabChanged;
+        _selectedTab = _shell.SelectedTab;
+        _selectedTab.PropertyChanged += OnTabChanged;
+        _tabTitle.Text = _selectedTab.Title;
         ShowPage();
     }
 
@@ -238,10 +238,10 @@ public sealed class WindowTree {
     /// follows that page's history instead of the one followed so far, and shows its history buttons.
     /// </summary>
     private void ShowPage() {
-        shownPage.History.PropertyChanged -= OnHistoryChanged;
-        shownPage = selectedTab.Page;
-        shownPage.History.PropertyChanged += OnHistoryChanged;
-        pageSlot.Children = [pageElements.GetValue(shownPage, pageContent.Invoke)];
+        _shownPage.History.PropertyChanged -= OnHistoryChanged;
+        _shownPage = _selectedTab.Page;
+        _shownPage.History.PropertyChanged += OnHistoryChanged;
+        _pageSlot.Children = [_pageElements.GetValue(_shownPage, _pageContent.Invoke)];
         ShowHistory();
     }
 
@@ -250,10 +250,10 @@ public sealed class WindowTree {
     /// entry lies its way.
     /// </summary>
     private void ShowHistory() {
-        INavigationHistory history = shownPage.History;
-        historyButtons.IsShown = history.HasMoreThanOneEntry;
-        backButton.IsEnabled = history.CanGoBack;
-        forwardButton.IsEnabled = history.CanGoForward;
+        INavigationHistory history = _shownPage.History;
+        _historyButtons.IsShown = history.HasMoreThanOneEntry;
+        _backButton.IsEnabled = history.CanGoBack;
+        _forwardButton.IsEnabled = history.CanGoForward;
     }
 
     /// <summary>
@@ -261,7 +261,7 @@ public sealed class WindowTree {
     /// stays on screen.
     /// </summary>
     private void ShowToasts() =>
-        toastStack.Children = [.. toasts.Toasts.Select(toast => toastElements.GetValue(toast, ToastElement))];
+        _toastStack.Children = [.. _toasts.Toasts.Select(toast => _toastElements.GetValue(toast, ToastElement))];
 
     /// <summary>
     /// The element of <paramref name="toast"/>: its title and text, and the button that closes it.
@@ -278,7 +278,7 @@ public sealed class WindowTree {
                     new TextElement { Role = ElementRole.Paragraph, Text = toast.Text },
                 ],
             },
-            new ButtonElement(() => toasts.Close(toast)) { Content = new TextElement { Text = ToastCloseText } },
+            new ButtonElement(() => _toasts.Close(toast)) { Content = new TextElement { Text = _toastCloseText } },
         ],
     };
 }

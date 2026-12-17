@@ -12,18 +12,18 @@ public sealed class TextsTests {
     /// <summary>
     /// English texts for the tests.
     /// </summary>
-    private const string English = "Greeting: Hello\nOnlyEnglish: Only in English\n";
+    private const string _english = "Greeting: Hello\nOnlyEnglish: Only in English\n";
 
     /// <summary>
     /// German texts for the tests.
     /// </summary>
-    private const string German = "Greeting: Hallo\n";
+    private const string _german = "Greeting: Hallo\n";
 
     /// <summary>
     /// The texts of the two test languages, following <paramref name="settings"/>.
     /// </summary>
     private static Texts TestTexts(SetupSettings settings) =>
-        new(settings, new Dictionary<string, string> { ["en"] = English, ["de"] = German });
+        new(settings, new Dictionary<string, string> { ["en"] = _english, ["de"] = _german });
 
     /// <summary>
     /// A changed language changes the text and raises the plain event once, sent by the texts.

@@ -18,63 +18,63 @@ public sealed class TabStripTests {
     /// <summary>
     /// English texts for the tests.
     /// </summary>
-    private const string English = "WindowTitle: Palworld Randomizer\nNewTabPageName: New Tab\n"
+    private const string _english = "WindowTitle: Palworld Randomizer\nNewTabPageName: New Tab\n"
         + "SettingsPageName: Settings\nDesktopBuild: Desktop\n";
 
     /// <summary>
     /// The version of the build in the tests.
     /// </summary>
-    private const string Version = "1.2.3";
+    private const string _version = "1.2.3";
 
     /// <summary>
     /// The width of the strip, which holds every entry in its first row with empty space after the plus.
     /// </summary>
-    private const double StripWidth = 600;
+    private const double _stripWidth = 600;
 
     /// <summary>
     /// The width of each entry.
     /// </summary>
-    private const double EntryWidth = 100;
+    private const double _entryWidth = 100;
 
     /// <summary>
     /// The height of each entry and of the row.
     /// </summary>
-    private const double RowHeight = 36;
+    private const double _rowHeight = 36;
 
     /// <summary>
     /// The width of the content before the first tab.
     /// </summary>
-    private const double LeadingWidth = 40;
+    private const double _leadingWidth = 40;
 
     /// <summary>
     /// The width of the content at the right end of the first row.
     /// </summary>
-    private const double TrailingWidth = 60;
+    private const double _trailingWidth = 60;
 
     /// <summary>
     /// How far a move goes within the pressed tab, which is far enough to start a drag.
     /// </summary>
-    private const double PastTheDragThreshold = 10;
+    private const double _pastTheDragThreshold = 10;
 
     /// <summary>
     /// A point in the row between the plus and the content at the right end.
     /// </summary>
-    private static readonly StripPoint EmptySpace = new(450, RowHeight / 2);
+    private static readonly StripPoint _emptySpace = new(450, _rowHeight / 2);
 
     /// <summary>
     /// The shell whose strip is tested, with two tabs, the second one selected.
     /// </summary>
-    private readonly ShellViewModel shell;
+    private readonly ShellViewModel _shell;
 
     /// <summary>
     /// The strip under test, measured once.
     /// </summary>
-    private readonly ITabStrip strip;
+    private readonly ITabStrip _strip;
 
     /// <summary>
     /// The window that the strip switches.
     /// </summary>
-    private readonly TestWindow window = new();
+    private readonly TestWindow _window = new();
 
     /// <summary>
     /// Builds the shell with a second tab on the English test texts, connects the test window to its strip and
@@ -82,14 +82,14 @@ public sealed class TabStripTests {
     /// </summary>
     public TabStripTests() {
         SetupSettings settings = new();
-        LocalizedTexts texts = new(new Texts(settings, new Dictionary<string, string> { ["en"] = English }));
-        shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()), TimeProvider.System, Version,
+        LocalizedTexts texts = new(new Texts(settings, new Dictionary<string, string> { ["en"] = _english }));
+        _shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()), TimeProvider.System, _version,
             BuildKind.Desktop);
-        shell.NewTabCommand.Execute(null);
-        strip = shell.TabStrip;
-        strip.Connect(window);
-        strip.Measure(new(StripWidth, [.. strip.Entries.Select(_ => new EntrySize(EntryWidth, RowHeight))], 0, 0,
-            LeadingWidth, TrailingWidth));
+        _shell.NewTabCommand.Execute(null);
+        _strip = _shell.TabStrip;
+        _strip.Connect(_window);
+        _strip.Measure(new(_stripWidth, [.. _strip.Entries.Select(_ => new EntrySize(_entryWidth, _rowHeight))], 0, 0,
+            _leadingWidth, _trailingWidth));
     }
 
     /// <summary>
@@ -97,10 +97,10 @@ public sealed class TabStripTests {
     /// </summary>
     [Test]
     public void ALeftPressSelectsTheTabUnderThePoint() {
-        var first = (ITabViewModel)shell.Entries[0];
-        strip.Press(PointerButton.Left, CenterOf(0), 1);
-        Assert.That(shell.SelectedTab, Is.SameAs(first));
-        Assert.That(strip.Entries.Select(strip.IsSelected), Is.EqualTo((bool[])[true, false, false]));
+        var first = (ITabViewModel)_shell.Entries[0];
+        _strip.Press(PointerButton.Left, CenterOf(0), 1);
+        Assert.That(_shell.SelectedTab, Is.SameAs(first));
+        Assert.That(_strip.Entries.Select(_strip.IsSelected), Is.EqualTo((bool[])[true, false, false]));
     }
 
     /// <summary>
@@ -109,11 +109,11 @@ public sealed class TabStripTests {
     /// </summary>
     [Test]
     public void AMiddleReleaseOverATabClosesIt() {
-        var second = (ITabViewModel)shell.Entries[1];
-        strip.Release(PointerButton.Left, CenterOf(0));
-        strip.Release(PointerButton.Middle, CenterOf(1));
-        Assert.That(shell.Entries[0], Is.InstanceOf<ITabViewModel>());
-        Assert.That(((IClosedTabViewModel)shell.Entries[1]).ClosedTab, Is.SameAs(second));
+        var second = (ITabViewModel)_shell.Entries[1];
+        _strip.Release(PointerButton.Left, CenterOf(0));
+        _strip.Release(PointerButton.Middle, CenterOf(1));
+        Assert.That(_shell.Entries[0], Is.InstanceOf<ITabViewModel>());
+        Assert.That(((IClosedTabViewModel)_shell.Entries[1]).ClosedTab, Is.SameAs(second));
     }
 
     /// <summary>
@@ -121,13 +121,13 @@ public sealed class TabStripTests {
     /// </summary>
     [Test]
     public void ADoubleClickOnEmptySpaceSwitchesTheWindow() {
-        strip.Press(PointerButton.Left, EmptySpace, 1);
-        Assert.That(window.IsMaximized, Is.False);
-        strip.Press(PointerButton.Left, EmptySpace, 2);
-        Assert.That(window.IsMaximized, Is.True);
-        strip.Press(PointerButton.Left, EmptySpace, 3);
-        strip.Press(PointerButton.Left, EmptySpace, 4);
-        Assert.That(window.IsMaximized, Is.False);
+        _strip.Press(PointerButton.Left, _emptySpace, 1);
+        Assert.That(_window.IsMaximized, Is.False);
+        _strip.Press(PointerButton.Left, _emptySpace, 2);
+        Assert.That(_window.IsMaximized, Is.True);
+        _strip.Press(PointerButton.Left, _emptySpace, 3);
+        _strip.Press(PointerButton.Left, _emptySpace, 4);
+        Assert.That(_window.IsMaximized, Is.False);
     }
 
     /// <summary>
@@ -136,11 +136,11 @@ public sealed class TabStripTests {
     /// </summary>
     [Test]
     public void ADoubleClickElsewhereLeavesTheWindow() {
-        strip.Press(PointerButton.Left, CenterOf(2), 2);
-        strip.Press(PointerButton.Left, new(LeadingWidth / 2, RowHeight / 2), 2);
-        strip.Press(PointerButton.Left, new(StripWidth - TrailingWidth / 2, RowHeight / 2), 2);
-        strip.Press(PointerButton.Right, EmptySpace, 2);
-        Assert.That(window.IsMaximized, Is.False);
+        _strip.Press(PointerButton.Left, CenterOf(2), 2);
+        _strip.Press(PointerButton.Left, new(_leadingWidth / 2, _rowHeight / 2), 2);
+        _strip.Press(PointerButton.Left, new(_stripWidth - _trailingWidth / 2, _rowHeight / 2), 2);
+        _strip.Press(PointerButton.Right, _emptySpace, 2);
+        Assert.That(_window.IsMaximized, Is.False);
     }
 
     /// <summary>
@@ -148,11 +148,11 @@ public sealed class TabStripTests {
     /// </summary>
     [Test]
     public void ADragOntoTheRightHalfOfATabMovesTheTabAfterIt() {
-        var first = (ITabViewModel)shell.Entries[0];
-        strip.Press(PointerButton.Left, CenterOf(0), 1);
-        strip.Move(new(CenterOf(0).Left + PastTheDragThreshold, RowHeight / 2), true);
-        strip.Move(new(CenterOf(1).Left + EntryWidth / 4, RowHeight / 2), true);
-        Assert.That(shell.Entries[1], Is.SameAs(first));
+        var first = (ITabViewModel)_shell.Entries[0];
+        _strip.Press(PointerButton.Left, CenterOf(0), 1);
+        _strip.Move(new(CenterOf(0).Left + _pastTheDragThreshold, _rowHeight / 2), true);
+        _strip.Move(new(CenterOf(1).Left + _entryWidth / 4, _rowHeight / 2), true);
+        Assert.That(_shell.Entries[1], Is.SameAs(first));
     }
 
     /// <summary>
@@ -161,13 +161,13 @@ public sealed class TabStripTests {
     /// </summary>
     [Test]
     public void AClosedTabsPlaceLeavesBeforeTheNextMeasurement() {
-        StripEntry closed = strip.Entries[0];
-        shell.CloseTabCommand.Execute(closed.Tab);
-        Assert.That(strip.Entries, Does.Not.Contain(closed));
-        Assert.That(strip.Places.Select(place => place.Entry), Is.EqualTo(strip.Entries.Skip(1)));
-        Assert.That(strip.Places.Select(place => place.Left), Is.EqualTo((double[])[
-            LeadingWidth + EntryWidth, LeadingWidth + 2 * EntryWidth]));
-        Assert.That(strip.Height, Is.EqualTo(RowHeight));
+        StripEntry closed = _strip.Entries[0];
+        _shell.CloseTabCommand.Execute(closed.Tab);
+        Assert.That(_strip.Entries, Does.Not.Contain(closed));
+        Assert.That(_strip.Places.Select(place => place.Entry), Is.EqualTo(_strip.Entries.Skip(1)));
+        Assert.That(_strip.Places.Select(place => place.Left), Is.EqualTo((double[])[
+            _leadingWidth + _entryWidth, _leadingWidth + 2 * _entryWidth]));
+        Assert.That(_strip.Height, Is.EqualTo(_rowHeight));
     }
 
     /// <summary>
@@ -175,13 +175,13 @@ public sealed class TabStripTests {
     /// </summary>
     [Test]
     public void TheTrailingContentEndsAtTheRightSide() =>
-        Assert.That(strip.TrailingLeft, Is.EqualTo(StripWidth - TrailingWidth));
+        Assert.That(_strip.TrailingLeft, Is.EqualTo(_stripWidth - _trailingWidth));
 
     /// <summary>
     /// The middle of the place of the entry at <paramref name="index"/>.
     /// </summary>
-    private static StripPoint CenterOf(int index) => new(LeadingWidth + index * EntryWidth + EntryWidth / 2,
-        RowHeight / 2);
+    private static StripPoint CenterOf(int index) => new(_leadingWidth + index * _entryWidth + _entryWidth / 2,
+        _rowHeight / 2);
 
     /// <summary>
     /// A window that only keeps whether it is maximized.

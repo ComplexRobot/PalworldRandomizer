@@ -23,17 +23,17 @@ public sealed class DrawnWindowTests {
     /// <summary>
     /// The width of the test windows.
     /// </summary>
-    private const double WindowWidth = 1000;
+    private const double _windowWidth = 1000;
 
     /// <summary>
     /// The height of the test windows.
     /// </summary>
-    private const double WindowHeight = 600;
+    private const double _windowHeight = 600;
 
     /// <summary>
     /// The code of the made-up German, which the language list also holds.
     /// </summary>
-    private const string German = ShellTestData.German;
+    private const string _german = ShellTestData.German;
 
     /// <summary>
     /// The app icon comes before the first tab in the strip's first row, drawn from the icon file at its largest size,
@@ -41,21 +41,21 @@ public sealed class DrawnWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void AppIconComesBeforeTheFirstTabInTheContentAlone() =>
-        AssertAppIconComesBeforeTheFirstTab(ShownWindow.Alone(EnglishShell(), WindowWidth, WindowHeight));
+        AssertAppIconComesBeforeTheFirstTab(ShownWindow.Alone(EnglishShell(), _windowWidth, _windowHeight));
 
     /// <summary>
     /// The app icon comes before the first tab in the content of the desktop window too.
     /// </summary>
     [AvaloniaTest]
     public void AppIconComesBeforeTheFirstTabInTheWindow() =>
-        AssertAppIconComesBeforeTheFirstTab(ShownWindow.InMainWindow(EnglishShell(), WindowWidth, WindowHeight));
+        AssertAppIconComesBeforeTheFirstTab(ShownWindow.InMainWindow(EnglishShell(), _windowWidth, _windowHeight));
 
     /// <summary>
     /// The status bar lies along the bottom of the content, below the page, and holds no text.
     /// </summary>
     [AvaloniaTest]
     public void StatusBarIsThereWithNoText() {
-        var shown = ShownWindow.Alone(EnglishShell(), WindowWidth, WindowHeight);
+        var shown = ShownWindow.Alone(EnglishShell(), _windowWidth, _windowHeight);
         Border statusBar = shown.Drawn<Border>(shown.StatusBar);
         Rect bar = shown.BoundsOf(statusBar);
         Assert.That(bar.Height, Is.GreaterThan(0));
@@ -70,7 +70,7 @@ public sealed class DrawnWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void ControlsSitAtTheRightEndOfTheFirstRow() {
-        var shown = ShownWindow.InMainWindow(EnglishShell(), WindowWidth, WindowHeight);
+        var shown = ShownWindow.InMainWindow(EnglishShell(), _windowWidth, _windowHeight);
         Rect languageButton = shown.BoundsOf(shown.ButtonOf(shown.Header.LanguageButton));
         Rect gear = shown.BoundsOf(shown.ButtonOf(shown.Header.SettingsButton));
         Rect handle = shown.BoundsOf(shown.Window.GetVisualDescendants().OfType<WindowMoveHandle>().Single());
@@ -86,7 +86,7 @@ public sealed class DrawnWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void TitleBarHeightMatchesTheFirstRow() {
-        var shown = ShownWindow.InMainWindow(EnglishShell(), WindowWidth, WindowHeight);
+        var shown = ShownWindow.InMainWindow(EnglishShell(), _windowWidth, _windowHeight);
         Assert.That(shown.Window.ExtendClientAreaTitleBarHeightHint, Is.EqualTo(StripView.RowHeight));
         Assert.That(shown.Entries.Select(entry => entry.Bounds.Height), Has.All.EqualTo(StripView.RowHeight));
         Assert.That(shown.BoundsOf(shown.Entries[0]).Top, Is.Zero);
@@ -97,7 +97,7 @@ public sealed class DrawnWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void NoControlHasATooltip() {
-        var shown = ShownWindow.InMainWindow(EnglishShell(), WindowWidth, WindowHeight);
+        var shown = ShownWindow.InMainWindow(EnglishShell(), _windowWidth, _windowHeight);
         shown.Shell.OpenSettingsCommand.Execute(null);
         shown.Shell.CloseTabCommand.Execute((ITabViewModel)shown.Shell.Entries[0]);
         shown.Settle();
@@ -115,16 +115,16 @@ public sealed class DrawnWindowTests {
         ILocalizedTexts texts = ShellTestData.WithGerman(settings);
         LanguageSelectorViewModel selector = new(settings, new LanguageList());
         var shown = ShownWindow.Alone(
-            TestShell.Create(texts, ShellTestData.Version, BuildKind.Desktop, selector), WindowWidth, WindowHeight);
+            TestShell.Create(texts, ShellTestData.Version, BuildKind.Desktop, selector), _windowWidth, _windowHeight);
         Button button = shown.ButtonOf(shown.Header.LanguageButton);
         IImage englishFlag = FlagOf(button);
         Assert.That(TabTitles(shown), Is.EqualTo((string[])[texts["NewTabPageName"]]));
         shown.Click(button);
-        int germanRow = selector.Rows.Select(row => row.Choice.Code).ToList().IndexOf(German);
+        int germanRow = selector.Rows.Select(row => row.Choice.Code).ToList().IndexOf(_german);
         shown.Click(shown.RowOf(shown.Header.LanguageButton.PopUp!.Items[germanRow]));
         Assert.That(TabTitles(shown), Is.EqualTo((string[])["Neuer Tab"]));
         Assert.That(FlagOf(button), Is.Not.SameAs(englishFlag));
-        Assert.That(selector.CurrentChoice.Code, Is.EqualTo(German));
+        Assert.That(selector.CurrentChoice.Code, Is.EqualTo(_german));
     }
 
     /// <summary>
@@ -133,7 +133,7 @@ public sealed class DrawnWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void TitleRowFollowsTheSelectedTab() {
-        var shown = ShownWindow.Alone(EnglishShell(), WindowWidth, WindowHeight);
+        var shown = ShownWindow.Alone(EnglishShell(), _windowWidth, _windowHeight);
         shown.Click(shown.ButtonOf(shown.Header.SettingsButton));
         TextBlock title = shown.TextOf((TextElement)shown.TitleRow.Children[1]);
         double lastRowBottom = shown.Entries.Max(entry => shown.BoundsOf(entry).Bottom);
@@ -149,7 +149,7 @@ public sealed class DrawnWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void HistoryButtonsSitAtTheTopOfThePageArea() {
-        var shown = ShownWindow.Alone(EnglishShell(), WindowWidth, WindowHeight);
+        var shown = ShownWindow.Alone(EnglishShell(), _windowWidth, _windowHeight);
         shown.Shell.SelectedTab.Page.History.Add(new("Second"));
         shown.Settle();
         Rect buttons = shown.BoundsOf(shown.Drawn<Control>(shown.HistoryButtons));
@@ -164,7 +164,7 @@ public sealed class DrawnWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void CtrlTAddsATab() {
-        var shown = ShownWindow.Alone(EnglishShell(), WindowWidth, WindowHeight);
+        var shown = ShownWindow.Alone(EnglishShell(), _windowWidth, _windowHeight);
         TestInput.Press(shown.Window, Key.T, RawInputModifiers.Control);
         shown.Settle();
         Assert.That(shown.Shell.Entries, Has.Count.EqualTo(2));

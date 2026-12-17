@@ -15,37 +15,37 @@ public sealed class ErrorReporter(ITexts texts, INotifier notifier, Action<Excep
     /// <summary>
     /// The key in an exception's data that marks it as reported.
     /// </summary>
-    private const string ReportedKey = "PalworldRandomizer.Reported";
+    private const string _reportedKey = "PalworldRandomizer.Reported";
 
     /// <summary>
     /// The key of the title of the notification for an error.
     /// </summary>
-    private const string UnhandledErrorTitleKey = "UnhandledErrorTitle";
+    private const string _unhandledErrorTitleKey = "UnhandledErrorTitle";
 
     /// <summary>
     /// The key of the title of the notification for a settings file that could not be read.
     /// </summary>
-    private const string UnreadableSettingsTitleKey = "UnreadableSettingsTitle";
+    private const string _unreadableSettingsTitleKey = "UnreadableSettingsTitle";
 
     /// <summary>
     /// The key of the text of the notification for a settings file that could not be read, with the file's name as its
     /// one format item.
     /// </summary>
-    private const string UnreadableSettingsTextKey = "UnreadableSettingsText";
+    private const string _unreadableSettingsTextKey = "UnreadableSettingsText";
 
     /// <inheritdoc/>
     public void Report(Exception exception) {
-        exception.Data[ReportedKey] = true;
+        exception.Data[_reportedKey] = true;
         log(exception);
-        notifier.Raise(new(texts[UnhandledErrorTitleKey], exception.Message, true));
+        notifier.Raise(new(texts[_unhandledErrorTitleKey], exception.Message, true));
     }
 
     /// <inheritdoc/>
     public void ReportUnobserved(AggregateException error) => error.InnerExceptions
-        .Where(exception => !exception.Data.Contains(ReportedKey)).ToList()
+        .Where(exception => !exception.Data.Contains(_reportedKey)).ToList()
         .ForEach(Report);
 
     /// <inheritdoc/>
-    public void ReportUnreadableSettings(string name) => notifier.Raise(new(texts[UnreadableSettingsTitleKey],
-        string.Format(CultureInfo.CurrentCulture, texts[UnreadableSettingsTextKey], name), true));
+    public void ReportUnreadableSettings(string name) => notifier.Raise(new(texts[_unreadableSettingsTitleKey],
+        string.Format(CultureInfo.CurrentCulture, texts[_unreadableSettingsTextKey], name), true));
 }

@@ -1,0 +1,32 @@
+from pathlib import Path
+
+ENTRY_END = "\n\n\n"
+
+
+# The app's error log, a file to which the app appends one entry for each uncaught error, each entry ending in two
+# empty lines.
+class ErrorLog:
+    # Reads the log at the path.
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._start = 0
+
+    # Where the log is.
+    @property
+    def path(self) -> Path:
+        return self._path
+
+    # Marks the end of the log as it is now, so that new_entries returns only the entries added after it.
+    def mark(self) -> None:
+        self._start = self._path.stat().st_size if self._path.is_file() else 0
+
+    # The entries added since the mark, oldest first.
+    def new_entries(self) -> tuple[str, ...]:
+        if not self._path.is_file():
+            return ()
+
+        with self._path.open("rb") as log:
+            log.seek(self._start)
+            added = log.read().decode("utf-8", errors="replace")
+
+        return tuple(entry.strip() for entry in added.split(ENTRY_END) if entry.strip())

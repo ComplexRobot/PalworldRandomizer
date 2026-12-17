@@ -10,25 +10,25 @@ public sealed class NavigationHistoryTests {
     /// <summary>
     /// The first entry of each history in these tests.
     /// </summary>
-    private readonly HistoryEntry first = new("First");
+    private readonly HistoryEntry _first = new("First");
 
     /// <summary>
     /// The second entry of each history in these tests.
     /// </summary>
-    private readonly HistoryEntry second = new("Second");
+    private readonly HistoryEntry _second = new("Second");
 
     /// <summary>
     /// The third entry of each history in these tests.
     /// </summary>
-    private readonly HistoryEntry third = new("Third");
+    private readonly HistoryEntry _third = new("Third");
 
     /// <summary>
     /// A history of the three entries whose last one is current.
     /// </summary>
     private NavigationHistory ThreeEntries() {
-        NavigationHistory history = new(first);
-        history.Add(second);
-        history.Add(third);
+        NavigationHistory history = new(_first);
+        history.Add(_second);
+        history.Add(_third);
         return history;
     }
 
@@ -37,8 +37,8 @@ public sealed class NavigationHistoryTests {
     /// </summary>
     [Test]
     public void StartsWithOneEntry() {
-        NavigationHistory history = new(first);
-        Assert.That(history.Current, Is.SameAs(first));
+        NavigationHistory history = new(_first);
+        Assert.That(history.Current, Is.SameAs(_first));
         Assert.That(history.HasMoreThanOneEntry, Is.False);
         Assert.That(history.CanGoBack, Is.False);
         Assert.That(history.CanGoForward, Is.False);
@@ -50,11 +50,11 @@ public sealed class NavigationHistoryTests {
     /// </summary>
     [Test]
     public void AddedEntryBecomesCurrent() {
-        NavigationHistory history = new(first);
+        NavigationHistory history = new(_first);
         List<string?> changes = [];
         history.PropertyChanged += (_, change) => changes.Add(change.PropertyName);
-        history.Add(second);
-        Assert.That(history.Current, Is.SameAs(second));
+        history.Add(_second);
+        Assert.That(history.Current, Is.SameAs(_second));
         Assert.That(history.HasMoreThanOneEntry, Is.True);
         Assert.That(changes, Does.Contain(nameof(NavigationHistory.HasMoreThanOneEntry)));
     }
@@ -65,17 +65,17 @@ public sealed class NavigationHistoryTests {
     [Test]
     public void GoesBackAndForward() {
         NavigationHistory history = ThreeEntries();
-        Assert.That(history.EntriesBehind, Is.EqualTo((HistoryEntry[])[second, first]));
+        Assert.That(history.EntriesBehind, Is.EqualTo((HistoryEntry[])[_second, _first]));
         history.GoBackCommand.Execute(null);
-        Assert.That(history.Current, Is.SameAs(second));
-        Assert.That(history.EntriesBehind, Is.EqualTo((HistoryEntry[])[first]));
-        Assert.That(history.EntriesAhead, Is.EqualTo((HistoryEntry[])[third]));
+        Assert.That(history.Current, Is.SameAs(_second));
+        Assert.That(history.EntriesBehind, Is.EqualTo((HistoryEntry[])[_first]));
+        Assert.That(history.EntriesAhead, Is.EqualTo((HistoryEntry[])[_third]));
         history.GoBackCommand.Execute(null);
-        Assert.That(history.Current, Is.SameAs(first));
+        Assert.That(history.Current, Is.SameAs(_first));
         Assert.That(history.CanGoBack, Is.False);
-        Assert.That(history.EntriesAhead, Is.EqualTo((HistoryEntry[])[second, third]));
+        Assert.That(history.EntriesAhead, Is.EqualTo((HistoryEntry[])[_second, _third]));
         history.GoForwardCommand.Execute(null);
-        Assert.That(history.Current, Is.SameAs(second));
+        Assert.That(history.Current, Is.SameAs(_second));
         Assert.That(history.CanGoForward, Is.True);
     }
 
@@ -86,10 +86,10 @@ public sealed class NavigationHistoryTests {
     public void BackAndForwardStopAtTheEnds() {
         NavigationHistory history = ThreeEntries();
         history.GoForwardCommand.Execute(null);
-        Assert.That(history.Current, Is.SameAs(third));
-        history.GoToCommand.Execute(first);
+        Assert.That(history.Current, Is.SameAs(_third));
+        history.GoToCommand.Execute(_first);
         history.GoBackCommand.Execute(null);
-        Assert.That(history.Current, Is.SameAs(first));
+        Assert.That(history.Current, Is.SameAs(_first));
     }
 
     /// <summary>
@@ -98,10 +98,10 @@ public sealed class NavigationHistoryTests {
     [Test]
     public void GoesToAChosenEntry() {
         NavigationHistory history = ThreeEntries();
-        history.GoToCommand.Execute(first);
-        Assert.That(history.Current, Is.SameAs(first));
-        history.GoToCommand.Execute(third);
-        Assert.That(history.Current, Is.SameAs(third));
+        history.GoToCommand.Execute(_first);
+        Assert.That(history.Current, Is.SameAs(_first));
+        history.GoToCommand.Execute(_third);
+        Assert.That(history.Current, Is.SameAs(_third));
     }
 
     /// <summary>
@@ -111,10 +111,10 @@ public sealed class NavigationHistoryTests {
     public void AddingAfterGoingBackDropsTheEntriesAhead() {
         NavigationHistory history = ThreeEntries();
         HistoryEntry other = new("Other");
-        history.GoToCommand.Execute(first);
+        history.GoToCommand.Execute(_first);
         history.Add(other);
         Assert.That(history.Current, Is.SameAs(other));
-        Assert.That(history.EntriesBehind, Is.EqualTo((HistoryEntry[])[first]));
+        Assert.That(history.EntriesBehind, Is.EqualTo((HistoryEntry[])[_first]));
         Assert.That(history.EntriesAhead, Is.Empty);
         Assert.That(history.CanGoForward, Is.False);
     }
@@ -126,9 +126,9 @@ public sealed class NavigationHistoryTests {
     public void GoingToADroppedEntryDoesNothing() {
         NavigationHistory history = ThreeEntries();
         HistoryEntry other = new("Other");
-        history.GoToCommand.Execute(first);
+        history.GoToCommand.Execute(_first);
         history.Add(other);
-        Assert.That(() => history.GoToCommand.Execute(third), Throws.Nothing);
+        Assert.That(() => history.GoToCommand.Execute(_third), Throws.Nothing);
         Assert.That(history.Current, Is.SameAs(other));
     }
 }

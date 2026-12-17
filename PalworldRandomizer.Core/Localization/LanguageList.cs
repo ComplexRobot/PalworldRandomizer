@@ -11,11 +11,11 @@ public sealed class LanguageList : ILanguageList {
     /// <summary>
     /// The name of the embedded resource that holds <c>Metadata/Languages.yml</c>.
     /// </summary>
-    private const string ResourceName = "PalworldRandomizer.Core.Metadata.Languages.yml";
+    private const string _resourceName = "PalworldRandomizer.Core.Metadata.Languages.yml";
 
     /// <inheritdoc/>
     public IReadOnlyList<LanguageChoice> Read() {
-        using StreamReader reader = new(typeof(LanguageList).Assembly.GetManifestResourceStream(ResourceName)!);
+        using StreamReader reader = new(typeof(LanguageList).Assembly.GetManifestResourceStream(_resourceName)!);
         return ((YamlSequence)YamlStream.Load(reader)[0].Contents!)
             .Cast<YamlMapping>()
             .Select(entry => new LanguageChoice(Text(entry["code"]), Text(entry["name"]), Text(entry["country"])))
