@@ -153,12 +153,12 @@ jobs:
           - name: Documentation comments
             run: bash .github/checks/csharp_rules.sh doc-comments
           - name: Blank lines before blocks
-            run: bash .github/checks/csharp_rules.sh blank-lines using-directives operator-placement
+            run: bash .github/checks/csharp_rules.sh blank-lines
           - name: Layers
             run: bash .github/checks/csharp_rules.sh layers
             webassembly: true
           - name: Single-letter names
-            run: bash .github/checks/csharp_rules.sh single-letter-names qualification
+            run: bash .github/checks/csharp_rules.sh single-letter-names
           - name: One type per file
             run: bash .github/checks/csharp_rules.sh one-type-per-file
           - name: Catch types
@@ -171,6 +171,12 @@ jobs:
             run: bash .github/checks/csharp_rules.sh nesting
           - name: Static state
             run: bash .github/checks/csharp_rules.sh static-state
+          - name: Qualification
+            run: bash .github/checks/csharp_rules.sh qualification
+          - name: Using directives
+            run: bash .github/checks/csharp_rules.sh using-directives
+          - name: Operator placement
+            run: bash .github/checks/csharp_rules.sh operator-placement
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
     steps:
