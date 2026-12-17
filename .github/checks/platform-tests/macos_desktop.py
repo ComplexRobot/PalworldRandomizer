@@ -8,7 +8,8 @@ import socket
 import subprocess
 import sys
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TextIO
 
@@ -25,13 +26,14 @@ from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
 from driver.window_state import WindowState
-from macos.accessibility import Accessibility
-from macos.app_window import AppWindow
+from macos.accessibility import PERMISSION, Accessibility, Element
+from macos.app_window import EXPECTED_WINDOW, FIND_STEP, ROLE, SUBROLE, AppWindow
 from macos.core_foundation import CoreFoundation
 from macos.core_graphics import POST_PERMISSION, CoreGraphics
 from macos.desktop_app import DesktopApp, desktop_error_log
 from macos.launched_process import LaunchedProcess
 from macos.mac_desktop import mac_desktop
+from macos.no_answer import NoAnswer
 from macos.quartz_input_device import QuartzInputDevice
 
 EXECUTABLE = Path(os.environ["APP"])
@@ -45,6 +47,10 @@ MARGIN_POINTS = 4
 TEXT_EDIT = Path("/System/Applications/TextEdit.app/Contents/MacOS/TextEdit")
 CALCULATOR = "Calculator"
 HELD_FAILURE = "a failure the test raises while the left button is held"
+WINDOW_ROLE_NAMES = (ROLE, SUBROLE)
+ROLE_SILENCE = "a stand-in gave no answer when asked to read a window's role"
+CALLER_SILENCE = "a NoAnswer the test raises inside the block that holds the window"
+FOUND = "the app window found"
 
 
 # The macOS driver on the published desktop app, one app start per test.
@@ -62,6 +68,28 @@ class MacDesktopDriverTests(unittest.TestCase):
         # Reports the permission refused.
         def may_post(self) -> bool:
             return False
+
+    # A stand-in for the accessibility calls that fails each read of a window's role and subrole with the next of the
+    # errors, and hands the reads after the last error and every other read to the system. It counts the role reads.
+    class _FailingRoleReads(Accessibility):
+        # Fails the role reads with the errors, one per read, in order.
+        def __init__(self, core: CoreFoundation, errors: Iterable[DriverError]) -> None:
+            super().__init__(core)
+            self._errors = iter(errors)
+            self.role_reads = 0
+
+        # Fails a role read with the next error while one is left, and reads everything else from the system.
+        @contextmanager
+        def attributes(self, element: Element, names: tuple[str, ...]) -> Iterator[dict[str, object] | None]:
+            if names == WINDOW_ROLE_NAMES:
+                self.role_reads += 1
+                error = next(self._errors, None)
+
+                if error is not None:
+                    raise error
+
+            with super().attributes(element, names) as values:
+                yield values
 
     # Prints the permissions the system grants this process, before the first test.
     @classmethod
@@ -103,6 +131,14 @@ class MacDesktopDriverTests(unittest.TestCase):
     def type_into_text_box(self, session: Session, text: str, value: str) -> None:
         session.actions.type_text(text)
         self.wait_for_text_box(session, f"type {text!r}", f"holding {value!r}", lambda box: box.value == value)
+
+    # The window of the case's app, found through the accessibility calls given.
+    def window_through(self, accessibility: Accessibility) -> AppWindow:
+        return AppWindow(accessibility, CoreFoundation(), self.desktop.process)
+
+    # Waits, with the wait the cases use, until the window is found, and returns True.
+    def wait_until_found(self, session: Session, window: AppWindow) -> bool:
+        return session.waits.wait_until(FIND_STEP, FOUND, lambda: _found(window), lambda found: found, WAIT_SECONDS)
 
     # Clicks the window's own button with the name while Option is held.
     def option_click_window_button(self, session: Session, name: str) -> None:
@@ -364,6 +400,77 @@ class MacDesktopDriverTests(unittest.TestCase):
         with self.assertRaises(DriverError):
             self.desktop.target.control_reader.read_controls()
 
+    # A window role read that the app does not answer fails the step that finds the app window, naming the silence,
+    # as a read of its windows without answer does.
+    def test_a_window_role_read_without_answer_fails_the_find_step(self) -> None:
+        with self.session():
+            reads = self._FailingRoleReads(CoreFoundation(), [NoAnswer(ROLE_SILENCE)])
+
+            with self.assertRaises(StepFailure) as raised:
+                _found(self.window_through(reads))
+
+            self.assertEqual(f"{FIND_STEP}: expected {EXPECTED_WINDOW}; last observed {ROLE_SILENCE}",
+                str(raised.exception))
+            self.assertIsInstance(raised.exception.__cause__, NoAnswer)
+
+    # The wait the cases use reads again after a window role read without answer, and finds the window.
+    def test_the_wait_finds_the_window_after_a_role_read_without_answer(self) -> None:
+        with self.session() as session:
+            reads = self._FailingRoleReads(CoreFoundation(), [NoAnswer(ROLE_SILENCE)])
+            self.assertTrue(self.wait_until_found(session, self.window_through(reads)))
+            self.assertGreaterEqual(reads.role_reads, 2)
+
+    # Window role reads that the app never answers fail the wait at its deadline, naming the silence.
+    def test_window_role_reads_never_answered_fail_the_wait_at_its_deadline(self) -> None:
+        with self.session() as session:
+            reads = self._FailingRoleReads(CoreFoundation(), _endless_silence())
+            started = self.clock.now()
+
+            with self.assertRaises(StepFailure) as raised:
+                self.wait_until_found(session, self.window_through(reads))
+
+            waited = self.clock.now() - started
+            self.assertEqual(ROLE_SILENCE, raised.exception.observed)
+            self.assertIn(f"{FOUND} within {WAIT_SECONDS} seconds", str(raised.exception))
+            self.assertGreaterEqual(waited, WAIT_SECONDS)
+            self.assertLess(waited, 2 * WAIT_SECONDS)
+
+    # A refusal of the Accessibility permission on a window role read fails the wait at once, after one read.
+    def test_a_refused_permission_on_a_window_role_read_fails_the_wait_at_once(self) -> None:
+        with self.session() as session:
+            refusal = PermissionRefused(PERMISSION)
+            reads = self._FailingRoleReads(CoreFoundation(), [refusal])
+
+            with self.assertRaises(PermissionRefused) as raised:
+                self.wait_until_found(session, self.window_through(reads))
+
+            self.assertIs(refusal, raised.exception)
+            self.assertEqual(1, reads.role_reads)
+
+    # Once the app exited, finding its window fails with a driver error that names the exit, before any role read.
+    def test_finding_the_window_of_an_exited_app_fails_before_a_role_read(self) -> None:
+        with self.session():
+            pass
+
+        reads = self._FailingRoleReads(CoreFoundation(), _endless_silence())
+
+        with self.assertRaises(DriverError) as raised:
+            _found(self.window_through(reads))
+
+        self.assertIn("the app exited with code", str(raised.exception))
+        self.assertEqual(0, reads.role_reads)
+
+    # A NoAnswer raised inside the block that holds the window's element reaches the caller unchanged.
+    def test_a_no_answer_from_inside_the_window_block_reaches_the_caller_unchanged(self) -> None:
+        with self.session():
+            planted = NoAnswer(CALLER_SILENCE)
+
+            with self.assertRaises(NoAnswer) as raised:
+                with self.window_through(self._FailingRoleReads(CoreFoundation(), [])).element():
+                    raise planted
+
+            self.assertIs(planted, raised.exception)
+
     # A start of an executable that does not exist fails with a driver error that names it.
     def test_a_start_of_a_missing_executable_fails_with_a_driver_error(self) -> None:
         missing = Path("missing", "PalworldRandomizer.Desktop")
@@ -383,6 +490,18 @@ class MacDesktopDriverTests(unittest.TestCase):
         self.assertIn("exited with code 0", str(raised.exception))
         self.assertFalse(app.is_running())
         self.assertEqual(socket.gethostname().casefold(), app.logs()["PalworldRandomizer.Desktop"].strip().casefold())
+
+
+# Finds the window, and returns True once its element was handed out.
+def _found(window: AppWindow) -> bool:
+    with window.element():
+        return True
+
+
+# A new NoAnswer for every window role read, without end.
+def _endless_silence() -> Iterator[DriverError]:
+    while True:
+        yield NoAnswer(ROLE_SILENCE)
 
 
 # The window's own button with the name, which the system draws.
