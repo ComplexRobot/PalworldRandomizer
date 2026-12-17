@@ -148,7 +148,9 @@ jobs:
             run: python .github/checks/indentation.py
           - name: Line endings and byte order mark
             run: python .github/checks/line_endings.py
-            trailing-whitespace: true
+          - name: Trailing whitespace
+            run: PYTHONPATH="$RUNNER_TEMP/editorconfig" python .github/checks/trailing_whitespace.py
+            editorconfig: true
           - name: File types
             run: python .github/checks/file_types.py
           - name: Documentation comments
@@ -179,10 +181,12 @@ jobs:
       - name: Install the WebAssembly build tools
         if: matrix.webassembly
         run: dotnet workload install wasm-tools --skip-manifest-update
+      - name: Install EditorConfig from PyPI
+        if: matrix.editorconfig
+        run: python -m pip install --target "$RUNNER_TEMP/editorconfig" "$RELEASE"
+        env:
+          RELEASE: EditorConfig~=0.17.1
       - name: List the tracked text files
         run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
-      - name: Trailing whitespace
-        if: ${{ !cancelled() && matrix.trailing-whitespace }}
-        run: python .github/checks/trailing_whitespace.py

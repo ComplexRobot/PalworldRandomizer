@@ -5,6 +5,7 @@ root = true
 [*]
 charset = utf-8
 end_of_line = lf
+trim_trailing_whitespace = true
 
 # C# files
 [*.cs]
@@ -20,9 +21,6 @@ insert_final_newline = false
 
 # Character set
 charset = utf-8
-
-# Trim white space from end of lines
-trim_trailing_whitespace = true
 
 # Editor Guidelines extension
 guidelines = 120
