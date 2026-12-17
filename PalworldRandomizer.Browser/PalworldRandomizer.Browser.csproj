@@ -49,8 +49,4 @@
         </ItemGroup>
     </Target>
 
-    <Target Name="RemovePublishedRendererScripts" BeforeTargets="CopyFilesToPublishDirectory">
-        <RemoveDir Directories="$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))$(RendererPublishFolder)" />
-    </Target>
-
 </Project>
