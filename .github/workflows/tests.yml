@@ -18,8 +18,13 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Install the WebAssembly build tools
+        run: dotnet workload install wasm-tools
       - name: Build
         run: bash .github/checks/build.sh
+      - name: Visual Studio build and publish
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/visual_studio.sh
   desktop-start:
     needs: browser-start
     if: ${{ !cancelled() }}
@@ -166,6 +171,7 @@ jobs:
           - name: Layers
             run: bash .github/checks/csharp_rules.sh layers
             webassembly: true
+            cases: bash .github/checks/layers_cases.sh
           - name: Single-letter names
             run: bash .github/checks/csharp_rules.sh single-letter-names
           - name: One type per file
@@ -236,3 +242,6 @@ jobs:
         env:
           EDITORCONFIG: *editorconfig
           WRITING: *writing
+      - name: ${{ matrix.name }} passing and failing cases
+        if: ${{ !cancelled() && matrix.cases }}
+        run: ${{ matrix.cases }}
