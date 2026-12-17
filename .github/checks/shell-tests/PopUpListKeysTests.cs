@@ -16,17 +16,17 @@ public sealed class PopUpListKeysTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
-    private const double WindowWidth = 800;
+    private const double _windowWidth = 800;
 
     /// <summary>
     /// The height of the test window.
     /// </summary>
-    private const double WindowHeight = 600;
+    private const double _windowHeight = 600;
 
     /// <summary>
     /// The index of the row that the keys move to in the language list.
     /// </summary>
-    private const int ChosenRow = 1;
+    private const int _chosenRow = 1;
 
     /// <summary>
     /// Space on the focused language button opens the list with the focus on its first row. Down, Tab and Shift+Tab
@@ -46,11 +46,11 @@ public sealed class PopUpListKeysTests {
         Press(shown, Key.Down);
         Press(shown, Key.Tab);
         Press(shown, Key.Tab, RawInputModifiers.Shift);
-        Assert.That(rows[ChosenRow].IsFocused, Is.True);
+        Assert.That(rows[_chosenRow].IsFocused, Is.True);
         Press(shown, Key.Enter);
         Assert.That(OpenStates(shown, element), Is.EqualTo((bool[])[false, false]));
         Assert.That(shown.Shell.LanguageSelector.CurrentChoice.Code,
-            Is.EqualTo(shown.Shell.LanguageSelector.Rows[ChosenRow].Choice.Code));
+            Is.EqualTo(shown.Shell.LanguageSelector.Rows[_chosenRow].Choice.Code));
         Assert.That(button.IsFocused, Is.True);
     }
 
@@ -103,7 +103,8 @@ public sealed class PopUpListKeysTests {
     /// Shows the drawn tree of a new English shell, whose selected tab shows a New Tab page, in a test window.
     /// </summary>
     private static ShownWindow Show() => ShownWindow.Alone(
-        TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), WindowWidth, WindowHeight);
+        TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), _windowWidth,
+        _windowHeight);
 
     /// <summary>
     /// Presses and releases <paramref name="key"/> with <paramref name="modifiers"/> in the window of

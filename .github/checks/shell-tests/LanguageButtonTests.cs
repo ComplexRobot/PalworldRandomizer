@@ -18,29 +18,29 @@ public sealed class LanguageButtonTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
-    private const double WindowWidth = 400;
+    private const double _windowWidth = 400;
 
     /// <summary>
     /// A window height with room for every row of the list.
     /// </summary>
-    private const double RoomyHeight = 1200;
+    private const double _roomyHeight = 1200;
 
     /// <summary>
     /// A window height with room for only a few rows of the list.
     /// </summary>
-    private const double CrampedHeight = 200;
+    private const double _crampedHeight = 200;
 
     /// <summary>
     /// The code of German in the language list.
     /// </summary>
-    private const string German = "de";
+    private const string _german = "de";
 
     /// <summary>
     /// The button shows the flag of the current language and a chevron, and its list is closed before a click.
     /// </summary>
     [AvaloniaTest]
     public void ButtonDrawsAFlagAndAChevron() {
-        var selector = Selector.Show(RoomyHeight);
+        var selector = Selector.Show(_roomyHeight);
         Image flag = selector.ButtonFlag();
         Assert.That(flag.Bounds.Width, Is.GreaterThan(0));
         Assert.That(Pixels(flag), Is.EqualTo(FlagPixels(selector.ViewModel.CurrentChoice.CountryCode)));
@@ -55,7 +55,7 @@ public sealed class LanguageButtonTests {
     /// </summary>
     [AvaloniaTest]
     public void ListShowsEveryLanguageWithItsFlag() {
-        var selector = Selector.Show(RoomyHeight);
+        var selector = Selector.Show(_roomyHeight);
         selector.OpenList();
         List<Button> rows = selector.Rows();
         Assert.That(rows, Has.Count.EqualTo(selector.ViewModel.Rows.Count));
@@ -73,13 +73,13 @@ public sealed class LanguageButtonTests {
     /// </summary>
     [AvaloniaTest]
     public void CheckMarkMovesWithAChoice() {
-        var selector = Selector.Show(RoomyHeight);
+        var selector = Selector.Show(_roomyHeight);
         selector.OpenList();
         Assert.That(selector.CheckedCodes(), Is.EqualTo((string[])[selector.ViewModel.CurrentChoice.Code]));
-        selector.Choose(German);
+        selector.Choose(_german);
         Assert.That(selector.ListIsOpen(), Is.False);
         selector.OpenList();
-        Assert.That(selector.CheckedCodes(), Is.EqualTo((string[])[German]));
+        Assert.That(selector.CheckedCodes(), Is.EqualTo((string[])[_german]));
     }
 
     /// <summary>
@@ -87,10 +87,10 @@ public sealed class LanguageButtonTests {
     /// </summary>
     [AvaloniaTest]
     public void ButtonFlagFollowsAChoice() {
-        var selector = Selector.Show(RoomyHeight);
+        var selector = Selector.Show(_roomyHeight);
         selector.OpenList();
-        selector.Choose(German);
-        Assert.That(selector.ViewModel.CurrentChoice.Code, Is.EqualTo(German));
+        selector.Choose(_german);
+        Assert.That(selector.ViewModel.CurrentChoice.Code, Is.EqualTo(_german));
         Assert.That(Pixels(selector.ButtonFlag()),
             Is.EqualTo(FlagPixels(selector.ViewModel.CurrentChoice.CountryCode)));
     }
@@ -100,7 +100,7 @@ public sealed class LanguageButtonTests {
     /// </summary>
     [AvaloniaTest]
     public void ListShowsAScrollBarWithTooLittleRoom() {
-        var selector = Selector.Show(CrampedHeight);
+        var selector = Selector.Show(_crampedHeight);
         selector.OpenList();
         Assert.That(selector.ListScrollBar().IsVisible, Is.True);
     }
@@ -110,7 +110,7 @@ public sealed class LanguageButtonTests {
     /// </summary>
     [AvaloniaTest]
     public void ListShowsNoScrollBarWithEnoughRoom() {
-        var selector = Selector.Show(RoomyHeight);
+        var selector = Selector.Show(_roomyHeight);
         selector.OpenList();
         Assert.That(selector.ListScrollBar().IsVisible, Is.False);
     }
@@ -146,7 +146,7 @@ public sealed class LanguageButtonTests {
         /// The drawn tree of a new English shell, shown in a test window of the height the selector was made with.
         /// </summary>
         public ShownWindow Shown { get; } = ShownWindow.Alone(
-            TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), WindowWidth, height);
+            TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), _windowWidth, height);
 
         /// <summary>
         /// The language selector that the button shows.

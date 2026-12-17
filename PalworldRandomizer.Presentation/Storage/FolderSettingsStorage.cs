@@ -10,7 +10,7 @@ public sealed class FolderSettingsStorage(string folder) : ISettingsStorage {
     /// <summary>
     /// The core's storage of the files in the folder.
     /// </summary>
-    private readonly PalworldRandomizer.Core.Settings.FileSettingsStorage files = new(folder);
+    private readonly PalworldRandomizer.Core.Settings.FileSettingsStorage _files = new(folder);
 
     /// <summary>
     /// The storage in the folder <see cref="ISettingsStorage.FolderName"/> of the app data folder, where the desktop
@@ -20,8 +20,8 @@ public sealed class FolderSettingsStorage(string folder) : ISettingsStorage {
     public static FolderSettingsStorage InAppData() => new(UAssetData.AppDataPath(ISettingsStorage.FolderName));
 
     /// <inheritdoc/>
-    public string? Read(string name) => files.Read(name);
+    public string? Read(string name) => _files.Read(name);
 
     /// <inheritdoc/>
-    public void Write(string name, string text) => files.Write(name, text);
+    public void Write(string name, string text) => _files.Write(name, text);
 }

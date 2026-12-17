@@ -17,12 +17,12 @@ public sealed class HeaderTreeTests {
     /// <summary>
     /// The code of German.
     /// </summary>
-    private const string German = "de";
+    private const string _german = "de";
 
     /// <summary>
     /// The character of each symbol, as the header gets them.
     /// </summary>
-    private static readonly SymbolCharacters Characters = new();
+    private static readonly SymbolCharacters _characters = new();
 
     /// <summary>
     /// A new shell shows its New Tab page's tab and the plus, the app icon before them, and the flag of English, a
@@ -32,10 +32,10 @@ public sealed class HeaderTreeTests {
     public void ANewShellShowsItsTabThePlusAndTheButtons() {
         TestHeader header = new();
         Assert.That(EntryContents(header.Tree.Strip),
-            Is.EqualTo((List<string>)[$"[{Characters.Grid} New Tab ({Characters.Dismiss})]", Characters.Add]));
+            Is.EqualTo((List<string>)[$"[{_characters.Grid} New Tab ({_characters.Dismiss})]", _characters.Add]));
         Assert.That(Describe(header.Tree.Strip.Leading), Is.EqualTo("icon.ico"));
         Assert.That(Describe(header.Tree.Strip.Trailing),
-            Is.EqualTo($"[([Flags/US.png {Characters.ChevronDown}]) ({Characters.Settings})]"));
+            Is.EqualTo($"[([Flags/US.png {_characters.ChevronDown}]) ({_characters.Settings})]"));
     }
 
     /// <summary>
@@ -47,7 +47,7 @@ public sealed class HeaderTreeTests {
         Assert.That(list.IsShown, Is.False);
         Assert.That(list.Items, Has.Count.EqualTo(new LanguageList().Read().Count));
         Assert.That(list.Items.Take(2).Select(Describe), Is.EqualTo((List<string>)[
-            $"[{Characters.Checkmark} Flags/US.png English]",
+            $"[{_characters.Checkmark} Flags/US.png English]",
             "[Flags/ES.png Español (España)]",
         ]));
     }
@@ -68,12 +68,12 @@ public sealed class HeaderTreeTests {
         var flag = (PictureElement)((ContainerElement)header.Tree.LanguageButton.Content).Children[0];
         List<object?> senders = [];
         flag.Changed += (sender, _) => senders.Add(sender);
-        header.Settings.Language = German;
+        header.Settings.Language = _german;
         Assert.That(flag.Name, Is.EqualTo("Flags/DE.png"));
         Assert.That(senders, Is.EqualTo((List<object?>)[flag]));
         Assert.That(header.Tree.LanguageButton.PopUp!.Items.Select(Describe)
-                .Where(item => item.Contains(Characters.Checkmark, StringComparison.Ordinal)),
-            Is.EqualTo((List<string>)[$"[{Characters.Checkmark} Flags/DE.png Deutsch]"]));
+                .Where(item => item.Contains(_characters.Checkmark, StringComparison.Ordinal)),
+            Is.EqualTo((List<string>)[$"[{_characters.Checkmark} Flags/DE.png Deutsch]"]));
     }
 
     /// <summary>
@@ -82,13 +82,13 @@ public sealed class HeaderTreeTests {
     [Test]
     public void APickInTheLanguageListChoosesItsLanguage() {
         TestHeader header = new();
-        int germanIndex = header.Shell.LanguageSelector.Rows.Select(row => row.Choice.Code).ToList().IndexOf(German);
+        int germanIndex = header.Shell.LanguageSelector.Rows.Select(row => row.Choice.Code).ToList().IndexOf(_german);
         PopUpListElement list = header.Tree.LanguageButton.PopUp!;
         header.Tree.LanguageButton.Activate();
         Assert.That(list.IsShown, Is.True);
         list.Pick(germanIndex);
         Assert.That(list.IsShown, Is.False);
-        Assert.That(header.Settings.Language, Is.EqualTo(German));
+        Assert.That(header.Settings.Language, Is.EqualTo(_german));
     }
 
     /// <summary>
@@ -114,9 +114,9 @@ public sealed class HeaderTreeTests {
         Assert.That(closeButton.ActivatesOnPress, Is.True);
         closeButton.Activate();
         Assert.That(EntryContents(strip), Is.EqualTo((List<string>)[
-            $"[{Characters.ArrowUndo} Undo]",
-            $"[{Characters.Grid} New Tab ({Characters.Dismiss})]",
-            Characters.Add,
+            $"[{_characters.ArrowUndo} Undo]",
+            $"[{_characters.Grid} New Tab ({_characters.Dismiss})]",
+            _characters.Add,
         ]));
     }
 
@@ -174,7 +174,7 @@ public sealed class HeaderTreeTests {
         /// <summary>
         /// The version that the shell shows.
         /// </summary>
-        private const string Version = "1.2.3-test";
+        private const string _version = "1.2.3-test";
 
         /// <summary>
         /// Builds the shell, with a language selector of the app's languages on <see cref="Settings"/>, and its
@@ -183,8 +183,8 @@ public sealed class HeaderTreeTests {
         public TestHeader() {
             LocalizedTexts texts = new(new Texts(Settings, LocaleFiles.Read()));
             Shell = new(texts, new LanguageSelectorViewModel(Settings, new LanguageList()), TimeProvider.System,
-                Version, BuildKind.Desktop);
-            Tree = new(Shell, texts, Characters);
+                _version, BuildKind.Desktop);
+            Tree = new(Shell, texts, _characters);
         }
 
         /// <summary>

@@ -191,6 +191,9 @@ csharp_style_allow_embedded_statements_on_same_line_experimental = false
 
 #### C# Formatting Rules ####
 
+# Report code that breaks the C# formatting options of this file as a warning (IDE0055)
+dotnet_diagnostic.IDE0055.severity = warning
+
 # New line preferences
 csharp_new_line_before_catch = false
 csharp_new_line_before_else = false
@@ -237,6 +240,9 @@ csharp_preserve_single_line_blocks = true
 csharp_preserve_single_line_statements = false
 
 #### Naming styles ####
+
+# Naming rule violation
+dotnet_diagnostic.IDE1006.severity = warning
 
 # Default naming convention - Pascal case
 dotnet_naming_symbols.default.applicable_kinds = *

@@ -10,7 +10,7 @@ namespace PalworldRandomizer.Core.Serializer;
 /// <param name="source">The source to read. Disposing the archive leaves it open.</param>
 public sealed class StreamArchive(StreamSource source) : RandomAccessStream {
     /// <summary>True when the archive made its source itself, and disposing the archive disposes the source.</summary>
-    private readonly bool ownsSource;
+    private readonly bool _ownsSource;
 
     /// <summary>
     /// An archive that reads <paramref name="stream"/> through a <see cref="StreamSource"/> of its own. Disposing the
@@ -19,7 +19,7 @@ public sealed class StreamArchive(StreamSource source) : RandomAccessStream {
     /// <param name="stream">
     /// The stream to read. It must take a seek and then an asynchronous read, as <see cref="StreamSource"/> says.
     /// </param>
-    public StreamArchive(Stream stream) : this(new StreamSource(stream)) => ownsSource = true;
+    public StreamArchive(Stream stream) : this(new StreamSource(stream)) => _ownsSource = true;
 
     /// <inheritdoc/>
     public override bool CanRead => true;
@@ -89,7 +89,7 @@ public sealed class StreamArchive(StreamSource source) : RandomAccessStream {
     /// Disposes the source when <paramref name="disposing"/> is true and the archive made the source itself.
     /// </summary>
     protected override void Dispose(bool disposing) {
-        if (disposing && ownsSource) {
+        if (disposing && _ownsSource) {
             source.Dispose();
         }
 

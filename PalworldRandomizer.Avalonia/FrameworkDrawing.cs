@@ -23,20 +23,20 @@ public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrame
     /// <summary>
     /// The address of the resources of the assembly that holds this class.
     /// </summary>
-    private static readonly string ResourceFolder =
+    private static readonly string _resourceFolder =
         $"avares://{typeof(FrameworkDrawing).Assembly.GetName().Name}/Resources/";
 
     /// <summary>
     /// The address of the Fluent symbol font, in the folder <c>Fonts</c> of the resources.
     /// </summary>
-    private static readonly string SymbolFontAddress = ResourceFolder + "Fonts#FluentSystemIcons-Regular";
+    private static readonly string _symbolFontAddress = _resourceFolder + "Fonts#FluentSystemIcons-Regular";
 
     /// <summary>
     /// How a container puts a drawn child in its grid, by the container's direction, given the size of the child's
     /// column or row. Side by side, the child gets the next column and is centered from top to bottom; one under
     /// another, it gets the next row; as a layer, it takes the grid's one cell.
     /// </summary>
-    private static readonly IReadOnlyDictionary<ContainerDirection, Action<Grid, Control, GridLength>> Placements =
+    private static readonly IReadOnlyDictionary<ContainerDirection, Action<Grid, Control, GridLength>> _placements =
         new Dictionary<ContainerDirection, Action<Grid, Control, GridLength>> {
             [ContainerDirection.Horizontal] = static (grid, drawn, length) => {
                 Grid.SetColumn(drawn, grid.ColumnDefinitions.Count);
@@ -53,7 +53,7 @@ public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrame
     /// <summary>
     /// The placement under its button of a pop-up that lines up with each edge of the button.
     /// </summary>
-    private static readonly IReadOnlyDictionary<PopUpAlignment, PlacementMode> PopUpPlacements =
+    private static readonly IReadOnlyDictionary<PopUpAlignment, PlacementMode> _popUpPlacements =
         new Dictionary<PopUpAlignment, PlacementMode> {
             [PopUpAlignment.Left] = PlacementMode.BottomEdgeAlignedLeft,
             [PopUpAlignment.Right] = PlacementMode.BottomEdgeAlignedRight,
@@ -91,7 +91,7 @@ public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrame
     /// A text block in the Fluent symbol font with the look of the symbol's role.
     /// </summary>
     public Control MakeSymbol(ElementRole role) {
-        TextBlock symbol = new() { FontFamily = new(SymbolFontAddress) };
+        TextBlock symbol = new() { FontFamily = new(_symbolFontAddress) };
         RoleTable.StyleSymbol(role, symbol);
         return symbol;
     }
@@ -142,7 +142,7 @@ public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrame
         Popup popUp = new() {
             Child = list,
             PlacementTarget = button,
-            Placement = PopUpPlacements[alignment],
+            Placement = _popUpPlacements[alignment],
             IsLightDismissEnabled = true,
         };
         popUp.Closed += (_, _) => closed();
@@ -186,7 +186,7 @@ public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrame
     public void SetChildren(Control container, ContainerDirection direction,
         IReadOnlyList<(Control Drawn, bool Fills)> children) {
         Grid grid = ((ContainerFrame)container).Grid;
-        Action<Grid, Control, GridLength> place = Placements[direction];
+        Action<Grid, Control, GridLength> place = _placements[direction];
         grid.Children.Clear();
         grid.ColumnDefinitions.Clear();
         grid.RowDefinitions.Clear();
@@ -232,7 +232,7 @@ public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrame
     /// <paramref name="name"/> names.
     /// </summary>
     public void SetPicture(Control drawn, string name) =>
-        ((Image)drawn).Source = new Bitmap(AssetLoader.Open(new Uri(ResourceFolder + name)));
+        ((Image)drawn).Source = new Bitmap(AssetLoader.Open(new Uri(_resourceFolder + name)));
 
     /// <summary>
     /// Sets the text in <paramref name="drawn"/>, a drawn text box, to <paramref name="text"/>.

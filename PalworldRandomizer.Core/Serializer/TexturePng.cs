@@ -11,7 +11,7 @@ namespace PalworldRandomizer.Core.Serializer;
 /// </summary>
 public static class TexturePng {
     /// <summary>The quality passed to SkiaSharp's PNG encoder.</summary>
-    private const int Quality = 100;
+    private const int _quality = 100;
 
     /// <summary>
     /// Decodes the mip that <see cref="UTexture.GetFirstMip"/> returns for <paramref name="texture"/> and encodes its
@@ -27,7 +27,7 @@ public static class TexturePng {
         Bc3.Decompress<ColorRGBA<byte>, byte>(mip.BulkData!.Data, mip.SizeX, mip.SizeY, out byte[] pixels);
         SKImageInfo layout = new(mip.SizeX, mip.SizeY, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         using var image = SKImage.FromPixelCopy(layout, pixels);
-        using SKData png = image.Encode(SKEncodedImageFormat.Png, Quality);
+        using SKData png = image.Encode(SKEncodedImageFormat.Png, _quality);
         return png.ToArray();
     }
 }

@@ -15,42 +15,42 @@ internal static class RoleTable {
     /// <summary>
     /// The font size of small text.
     /// </summary>
-    private const double SmallTextSize = 12;
+    private const double _smallTextSize = 12;
 
     /// <summary>
     /// The font size of a symbol at the size of the text.
     /// </summary>
-    private const double SymbolSize = 16;
+    private const double _symbolSize = 16;
 
     /// <summary>
     /// The width of the slot of a <see cref="ElementRole.Mark"/>.
     /// </summary>
-    private const double MarkWidth = 20;
+    private const double _markWidth = 20;
 
     /// <summary>
     /// The width that a <see cref="ElementRole.PageColumn"/> takes at most.
     /// </summary>
-    private const double PageColumnWidth = 720;
+    private const double _pageColumnWidth = 720;
 
     /// <summary>
     /// The margin around a page column and a page title.
     /// </summary>
-    private const double PageMargin = 32;
+    private const double _pageMargin = 32;
 
     /// <summary>
     /// The theme's brush of dimmed text.
     /// </summary>
-    private const string DimmedTextBrush = "SystemControlForegroundBaseMediumBrush";
+    private const string _dimmedTextBrush = "SystemControlForegroundBaseMediumBrush";
 
     /// <summary>
     /// The theme's brush of lines and of the background of a badge.
     /// </summary>
-    private const string LineBrush = "SystemControlBackgroundBaseLowBrush";
+    private const string _lineBrush = "SystemControlBackgroundBaseLowBrush";
 
     /// <summary>
     /// The theme's brush of the background of the status bar and of a toast.
     /// </summary>
-    private const string ChromeBrush = "SystemControlBackgroundChromeMediumLowBrush";
+    private const string _chromeBrush = "SystemControlBackgroundChromeMediumLowBrush";
 
     /// <summary>
     /// Gives the frame of a container the look of <paramref name="role"/>.
@@ -63,15 +63,15 @@ internal static class RoleTable {
             case ElementRole.TitleRow:
                 frame.Padding = new(12, 6);
                 frame.BorderThickness = new(0, 0, 0, 1);
-                UseBrush(frame, Border.BorderBrushProperty, LineBrush);
+                UseBrush(frame, Border.BorderBrushProperty, _lineBrush);
                 break;
             case ElementRole.PageColumn:
-                frame.MaxWidth = PageColumnWidth;
-                frame.Margin = new(PageMargin);
+                frame.MaxWidth = _pageColumnWidth;
+                frame.Margin = new(_pageMargin);
                 break;
             case ElementRole.StatusBar:
                 frame.Height = 24;
-                UseBrush(frame, Border.BackgroundProperty, ChromeBrush);
+                UseBrush(frame, Border.BackgroundProperty, _chromeBrush);
                 break;
             case ElementRole.ToastStack:
                 frame.HorizontalAlignment = HorizontalAlignment.Right;
@@ -83,8 +83,8 @@ internal static class RoleTable {
                 frame.BorderThickness = new(1);
                 frame.CornerRadius = new(4);
                 frame.Padding = new(12, 8, 8, 12);
-                UseBrush(frame, Border.BackgroundProperty, ChromeBrush);
-                UseBrush(frame, Border.BorderBrushProperty, LineBrush);
+                UseBrush(frame, Border.BackgroundProperty, _chromeBrush);
+                UseBrush(frame, Border.BorderBrushProperty, _lineBrush);
                 break;
         }
     }
@@ -108,12 +108,12 @@ internal static class RoleTable {
             case ElementRole.Badge:
                 frame.Padding = new(6, 1);
                 frame.CornerRadius = new(4);
-                UseBrush(frame, Border.BackgroundProperty, LineBrush);
-                text.FontSize = SmallTextSize;
+                UseBrush(frame, Border.BackgroundProperty, _lineBrush);
+                text.FontSize = _smallTextSize;
                 break;
             case ElementRole.Caption:
-                text.FontSize = SmallTextSize;
-                UseBrush(text, TextBlock.ForegroundProperty, DimmedTextBrush);
+                text.FontSize = _smallTextSize;
+                UseBrush(text, TextBlock.ForegroundProperty, _dimmedTextBrush);
                 break;
             case ElementRole.Paragraph:
                 text.TextWrapping = TextWrapping.Wrap;
@@ -127,10 +127,10 @@ internal static class RoleTable {
                 break;
             case ElementRole.Description:
                 text.TextWrapping = TextWrapping.Wrap;
-                UseBrush(text, TextBlock.ForegroundProperty, DimmedTextBrush);
+                UseBrush(text, TextBlock.ForegroundProperty, _dimmedTextBrush);
                 break;
             case ElementRole.PageTitle:
-                frame.Padding = new(PageMargin);
+                frame.Padding = new(_pageMargin);
                 text.FontSize = 28;
                 text.TextWrapping = TextWrapping.Wrap;
                 break;
@@ -141,17 +141,17 @@ internal static class RoleTable {
     /// Gives a symbol the size of <paramref name="role"/>, and a mark its slot.
     /// </summary>
     public static void StyleSymbol(ElementRole role, TextBlock symbol) {
-        symbol.FontSize = SymbolSize;
+        symbol.FontSize = _symbolSize;
 
         switch (role) {
             case ElementRole.SmallSymbol:
-                symbol.FontSize = SmallTextSize;
+                symbol.FontSize = _smallTextSize;
                 break;
             case ElementRole.LargeSymbol:
                 symbol.FontSize = 28;
                 break;
             case ElementRole.Mark:
-                symbol.Width = MarkWidth;
+                symbol.Width = _markWidth;
                 symbol.TextAlignment = TextAlignment.Center;
                 break;
         }

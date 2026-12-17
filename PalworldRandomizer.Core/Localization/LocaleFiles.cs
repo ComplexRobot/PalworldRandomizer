@@ -10,12 +10,12 @@ public static class LocaleFiles {
     /// <summary>
     /// The start of the resource name of each language file.
     /// </summary>
-    private const string Prefix = "PalworldRandomizer.Core.Metadata.Locales.";
+    private const string _prefix = "PalworldRandomizer.Core.Metadata.Locales.";
 
     /// <summary>
     /// The ending of the resource name of each language file.
     /// </summary>
-    private const string Ending = ".yml";
+    private const string _ending = ".yml";
 
     /// <summary>
     /// The YAML text of each language file by its language code.
@@ -23,8 +23,8 @@ public static class LocaleFiles {
     public static IReadOnlyDictionary<string, string> Read() {
         Assembly assembly = typeof(LocaleFiles).Assembly;
         return assembly.GetManifestResourceNames()
-            .Where(name => name.StartsWith(Prefix, StringComparison.Ordinal))
-            .ToDictionary(name => name[Prefix.Length..^Ending.Length], name => ReadText(assembly, name));
+            .Where(name => name.StartsWith(_prefix, StringComparison.Ordinal))
+            .ToDictionary(name => name[_prefix.Length..^_ending.Length], name => ReadText(assembly, name));
     }
 
     /// <summary>

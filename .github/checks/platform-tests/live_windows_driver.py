@@ -4,10 +4,12 @@ import io
 import os
 import socket
 import sys
+import threading
 import unittest
 from collections.abc import Callable
 from pathlib import Path
-from typing import TextIO
+from types import TracebackType
+from typing import Self, TextIO
 
 from driver.clock import Clock
 from driver.control import Control
@@ -15,6 +17,7 @@ from driver.driver_error import DriverError
 from driver.key import Key
 from driver.mouse_button import MouseButton
 from driver.point import Point
+from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.session import Session
 from driver.show_state import ShowState
@@ -26,6 +29,7 @@ from windows.windows_target import PUBLISHED_EXECUTABLE, windows_target
 
 APP_TITLE = "Palworld Randomizer"
 NEW_TAB_TITLE = "New Tab"
+TILE_NAME = "Pal Spawn Randomizer Generate"
 SYSTEM_MENU = "System"
 WAIT_SECONDS = 5
 KEY_POLL_SECONDS = 0.05
@@ -37,6 +41,85 @@ MAXIMIZE = 3
 MINIMIZE = 6
 RESTORE = 9
 PLANTED_ENTRY = "An entry the Windows driver tests planted in the error log"
+TEST_WINDOW_CLASS = "PalworldRandomizerTestWindow"
+TEST_WINDOW_WIDTH = 160
+TEST_WINDOW_HEIGHT = 120
+
+
+# A small window of the test process, top-most and off the taskbar, that can take the
+# foreground from the app. A thread of its own handles its messages, so that the system can
+# activate it while the test waits. A with statement shows it and closes it at its end.
+class TestWindow:
+    # Places the window at the bounds.
+    def __init__(self, bounds: Rectangle) -> None:
+        self._bounds = bounds
+        self._handle = 0
+        self._thread_id = 0
+        self._failure: DriverError | None = None
+        self._shown = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    # The window's handle.
+    @property
+    def handle(self) -> int:
+        return self._handle
+
+    # Where the window is on the screen.
+    @property
+    def bounds(self) -> Rectangle:
+        return self._bounds
+
+    # Shows the window. Fails when its thread could not show it within the wait.
+    def __enter__(self) -> Self:
+        self._thread.start()
+
+        if not self._shown.wait(WAIT_SECONDS):
+            raise DriverError(f"the test window was not shown within {WAIT_SECONDS} seconds")
+
+        if self._failure is not None:
+            raise self._failure
+
+        return self
+
+    # Closes the window and waits for its thread to end. Fails when the thread still runs
+    # after the wait or failed.
+    def __exit__(self, kind: type[BaseException] | None, failure: BaseException | None,
+        traceback: TracebackType | None) -> None:
+        win32.post_close(self._handle)
+        win32.post_quit(self._thread_id)
+        self._thread.join(WAIT_SECONDS)
+
+        if self._thread.is_alive():
+            raise DriverError(f"the test window's thread still ran {WAIT_SECONDS} seconds after its close")
+
+        if self._failure is not None:
+            raise self._failure
+
+    # Registers the window's class, shows the window, handles its messages until it is told
+    # to quit, and removes the class again.
+    def _run(self) -> None:
+        self._thread_id = win32.current_thread_id()
+
+        try:
+            win32.register_window_class(TEST_WINDOW_CLASS)
+
+            try:
+                self._handle = win32.create_pop_up_window(TEST_WINDOW_CLASS, self._bounds)
+                self._shown.set()
+                win32.run_messages()
+            finally:
+                win32.unregister_window_class(TEST_WINDOW_CLASS)
+        except DriverError as error:
+            self._failure = error
+        finally:
+            self._shown.set()
+
+
+# The bounds of the test window in the bottom right corner of the work area.
+def corner_bounds() -> Rectangle:
+    area = win32.work_area()
+    return Rectangle(area.left + area.width - TEST_WINDOW_WIDTH, area.top + area.height - TEST_WINDOW_HEIGHT,
+        TEST_WINDOW_WIDTH, TEST_WINDOW_HEIGHT)
 
 
 # The Windows driver on the published desktop app, one app start per test.
@@ -85,6 +168,63 @@ class WindowsDriverTests(unittest.TestCase):
     def type_into_search_box(self, session: Session, text: str, value: str) -> None:
         session.actions.type_text(text)
         self.wait_for_search_box(session, f"type {text!r}", f"holding {value!r}", lambda box: box.value == value)
+
+    # Waits until the app window shows one control named as the tile, and returns the middle of that control.
+    def find_tile(self, session: Session) -> Point:
+        tiles = session.waits.wait_until("find the tile", f"one control named {TILE_NAME!r}",
+            lambda: [control for control in session.read_controls().walk() if control.name == TILE_NAME],
+            lambda found: len(found) == 1, WAIT_SECONDS)
+        return tiles[0].bounds.center
+
+    # Checks that the window is the top-level window at the point, clicks there and waits until
+    # the window holds the foreground.
+    def click_to_foreground(self, session: Session, window: int, point: Point, step: str) -> None:
+        self.check_window_at(window, point, step)
+        session.actions.click(point)
+        self.wait_for_foreground(session, window, step)
+
+    # Fails the step, naming the window found, unless the window is the top-level window at
+    # the point.
+    def check_window_at(self, window: int, point: Point, step: str) -> None:
+        at_point = win32.window_at(point)
+
+        if at_point != window:
+            raise StepFailure(step, f"{win32.describe(window)} at {point} before the click", win32.describe(at_point))
+
+    # Fails the step, naming the window found, unless another window than the window holds the
+    # foreground.
+    def check_not_in_foreground(self, window: int, step: str) -> None:
+        foreground = win32.foreground_window()
+
+        if foreground == window:
+            raise StepFailure(step, f"another window than {win32.describe(window)} in the foreground before the click",
+                win32.describe(foreground))
+
+    # Waits until the window holds the foreground, naming the window that held it last when it does not.
+    def wait_for_foreground(self, session: Session, window: int, step: str) -> None:
+        expected = win32.describe(window)
+        session.waits.wait_until(step, f"{expected} in the foreground",
+            lambda: win32.describe(win32.foreground_window()), lambda found: found == expected, WAIT_SECONDS)
+
+    # Waits until the app shows the tile's page in place of the New Tab page.
+    def wait_for_tile_page(self, session: Session, step: str) -> None:
+        session.waits.wait_until(step, f"the {TILE_NAME!r} page in place of the New Tab page",
+            lambda: [control.name for control in session.read_controls().walk()],
+            lambda names: NEW_TAB_TITLE not in names and TILE_NAME in names, WAIT_SECONDS)
+
+    # While a window of the test process in a corner of the work area holds the foreground,
+    # a click on a tile of the app window brings the app to the foreground, and the app opens
+    # the tile's page.
+    def test_a_click_brings_the_app_from_behind_a_test_window_to_the_foreground_and_opens_the_tile(self) -> None:
+        with self.session() as session, TestWindow(corner_bounds()) as test_window:
+            corner = test_window.bounds.center
+            self.click_to_foreground(session, test_window.handle, corner, "click the test window")
+            step = f"click the {TILE_NAME!r} tile"
+            window = self.app.window_handle()
+            tile = self.find_tile(session)
+            self.check_not_in_foreground(window, step)
+            self.click_to_foreground(session, window, tile, step)
+            self.wait_for_tile_page(session, step)
 
     # The started app shows one window with the app's title, in the foreground, neither maximized nor minimized, on
     # the screen.
@@ -191,9 +331,9 @@ class WindowsDriverTests(unittest.TestCase):
 
             self.wait_for_key(CONTROL, False)
 
-    # The window manager reports the window maximized over the work area, restored to its place, and minimized
-    # without the keys, where typing fails its step. A click on the restored window gives it the keys again.
-    def test_the_window_state_follows_the_window_and_a_click_brings_it_to_the_foreground(self) -> None:
+    # The window manager reports the window maximized over the work area, restored to its place, minimized without
+    # the keys, where typing fails its step, and restored again.
+    def test_the_window_state_follows_maximize_restore_and_minimize_where_typing_fails(self) -> None:
         with self.session() as session:
             handle = self.app.window_handle()
             before = session.read_window()
@@ -213,8 +353,6 @@ class WindowsDriverTests(unittest.TestCase):
 
             win32.show_window(handle, RESTORE)
             self.wait_for_window(session, "restore", "normal", lambda window: window.show_state is ShowState.NORMAL)
-            session.actions.click(session.read_window().bounds.center)
-            self.wait_for_window(session, "click the window", "in the foreground", lambda window: window.foreground)
 
     # An entry the app adds to its error log during a case fails the case at its end, naming the entry, and the
     # evidence names it too.

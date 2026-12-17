@@ -1,6 +1,7 @@
 # Contract tests of Synchronizer, the waits of a case in real seconds.
 import unittest
 from collections.abc import Callable
+from unittest import mock
 
 from driver.clock import Clock
 from driver.permission_refused import PermissionRefused
@@ -162,6 +163,31 @@ class SynchronizerTests(unittest.TestCase):
             self.waits.hold("start", "the window open", read, lambda count: count == 1, 5)
 
         self.assertIn("expected the app still running", str(raised.exception))
+
+    # A wait for the exit returns once the app exited, after the real seconds it took.
+    def test_a_wait_for_the_exit_returns_once_the_app_exited(self) -> None:
+        with mock.patch.object(self.fake.app, "is_running", side_effect=[True, True, False]):
+            self.waits.wait_for_exit("click Close", 5)
+
+        self.assertEqual(2 * POLL_SECONDS, self.fake.clock.now())
+
+    # A fault: the app keeps running. The wait for the exit fails once its limit passed.
+    def test_a_wait_for_the_exit_fails_while_the_app_keeps_running(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            self.waits.wait_for_exit("click Close", 5)
+
+        self.assertEqual("click Close: expected the app exited within 5 seconds; last observed the app still running",
+            str(raised.exception))
+
+    # A fault: the app reports an uncaught error while it shuts down. The wait for the exit fails at once.
+    def test_a_wait_for_the_exit_fails_at_once_on_an_uncaught_error(self) -> None:
+        self.fake.app.errors.append("crash")
+
+        with self.assertRaises(StepFailure) as raised:
+            self.waits.wait_for_exit("click Close", 5)
+
+        self.assertIn("expected no uncaught error; last observed 1 uncaught errors: crash", str(raised.exception))
+        self.assertEqual(0, self.fake.clock.now())
 
     # The real clock moves on while it sleeps.
     def test_the_real_clock_moves_on_while_it_sleeps(self) -> None:

@@ -15,7 +15,7 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
     /// <summary>
     /// The drawn object of each element that this renderer drew and that is still alive.
     /// </summary>
-    private readonly ConditionalWeakTable<Element, TDrawn> drawnElements = [];
+    private readonly ConditionalWeakTable<Element, TDrawn> _drawnElements = [];
 
     /// <summary>
     /// The drawn object of <paramref name="element"/>: on the first call for the element a new one, which draws the
@@ -24,7 +24,7 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
     /// <exception cref="ArgumentOutOfRangeException">
     /// The element is of a kind that this class does not draw.
     /// </exception>
-    public TDrawn Draw(Element element) => drawnElements.GetValue(element, DrawNew);
+    public TDrawn Draw(Element element) => _drawnElements.GetValue(element, DrawNew);
 
     /// <summary>
     /// Draws <paramref name="element"/> and the elements below it, and keeps the drawn object shown while the element
@@ -174,7 +174,7 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
         /// <summary>
         /// The drawn entries that the drawn strip was last given, in their order.
         /// </summary>
-        private IReadOnlyList<TDrawn> shownEntries = [];
+        private IReadOnlyList<TDrawn> _shownEntries = [];
 
         /// <summary>
         /// Gives the drawn strip a drawn entry for each entry of the strip in the strip's order, when they or their
@@ -185,9 +185,9 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
             List<StripEntry> stripEntries = [.. strip.Strip.Entries];
             IReadOnlyList<TDrawn> drawnEntries = entries.Of([.. stripEntries.Select(strip.ContentOf)]);
 
-            if (!drawnEntries.SequenceEqual(shownEntries)) {
+            if (!drawnEntries.SequenceEqual(_shownEntries)) {
                 drawing.SetEntries(drawnStrip, drawnEntries);
-                shownEntries = drawnEntries;
+                _shownEntries = drawnEntries;
             }
 
             drawnEntries.Zip(stripEntries).ToList()

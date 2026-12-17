@@ -23,23 +23,23 @@ public sealed class MainWindowTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
-    private const double WindowWidth = 800;
+    private const double _windowWidth = 800;
 
     /// <summary>
     /// The height of the test window.
     /// </summary>
-    private const double WindowHeight = 450;
+    private const double _windowHeight = 450;
 
     /// <summary>
     /// The name of the internal method of <see cref="WindowDrawnDecorations"/> that builds its template, which the
     /// window's host calls for a drawn frame.
     /// </summary>
-    private const string ApplyTemplateMethod = "ApplyTemplate";
+    private const string _applyTemplateMethod = "ApplyTemplate";
 
     /// <summary>
     /// A title that the tests give the tree's window.
     /// </summary>
-    private const string OtherTitle = "Other title";
+    private const string _otherTitle = "Other title";
 
     /// <summary>
     /// The window extends its content into the title bar with a title bar height, limits the drawn buttons to
@@ -54,8 +54,8 @@ public sealed class MainWindowTests {
         Assert.That(WindowDrawnDecorations.GetTitleBarDecorations(window), Is.EqualTo(
             TitleBarDecorations.MinimizeButton | TitleBarDecorations.MaximizeButton | TitleBarDecorations.CloseButton));
         Assert.That(window.Title, Is.EqualTo(shown.Test.Texts["WindowTitle"]));
-        shown.Tree.Window.Title = OtherTitle;
-        Assert.That(window.Title, Is.EqualTo(OtherTitle));
+        shown.Tree.Window.Title = _otherTitle;
+        Assert.That(window.Title, Is.EqualTo(_otherTitle));
     }
 
     /// <summary>
@@ -109,9 +109,9 @@ public sealed class MainWindowTests {
     public void DrawnWindowButtonsTakeNoFocus() {
         Window window = ShowMainWindow().Window;
         DecorationsHost host = new(window.WindowDecorationsTheme);
-        TestWindows.Show(host, WindowWidth, WindowHeight);
+        TestWindows.Show(host, _windowWidth, _windowHeight);
         typeof(WindowDrawnDecorations)
-            .GetMethod(ApplyTemplateMethod, BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetMethod(_applyTemplateMethod, BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(host.Decorations, null);
         List<Button> buttons = [.. host.Decorations.GetLogicalDescendants().OfType<Button>()];
         Assert.That(buttons, Is.Not.Empty);
@@ -124,7 +124,7 @@ public sealed class MainWindowTests {
     /// </summary>
     [AvaloniaTest]
     public void ContentAloneHasNeitherHandleNorRoom() {
-        var shown = ShownWindow.Alone(EnglishShell(), WindowWidth, WindowHeight);
+        var shown = ShownWindow.Alone(EnglishShell(), _windowWidth, _windowHeight);
         Assert.That(shown.Window.GetVisualDescendants().OfType<WindowMoveHandle>(), Is.Empty);
         Assert.That(shown.Strip.WindowButtonsRoom, Is.EqualTo(default(Thickness)));
     }
@@ -138,7 +138,8 @@ public sealed class MainWindowTests {
     /// <summary>
     /// Shows the drawn tree of a new English desktop shell in a <see cref="MainWindow"/> of the test size.
     /// </summary>
-    private static ShownWindow ShowMainWindow() => ShownWindow.InMainWindow(EnglishShell(), WindowWidth, WindowHeight);
+    private static ShownWindow ShowMainWindow() =>
+        ShownWindow.InMainWindow(EnglishShell(), _windowWidth, _windowHeight);
 
     /// <summary>
     /// A new English desktop shell.

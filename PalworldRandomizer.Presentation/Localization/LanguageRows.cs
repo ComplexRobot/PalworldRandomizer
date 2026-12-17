@@ -12,14 +12,14 @@ public sealed class LanguageRows : ILanguageRows {
     /// <summary>
     /// The settings that hold the selected language.
     /// </summary>
-    private readonly SetupSettings settings;
+    private readonly SetupSettings _settings;
 
     /// <summary>
     /// Makes a row for each language of <paramref name="languages"/>, puts the check mark on the language of
     /// <paramref name="settings"/> and moves it when that language changes.
     /// </summary>
     public LanguageRows(SetupSettings settings, ILanguageList languages) {
-        this.settings = settings;
+        _settings = settings;
         Rows = [.. languages.Read().Select(choice => new LanguageRow(choice))];
         Current = SelectedRow();
         Current.IsCurrent = true;
@@ -55,12 +55,12 @@ public sealed class LanguageRows : ILanguageRows {
     /// <summary>
     /// Writes the code of <paramref name="choice"/> into <see cref="SetupSettings.Language"/>.
     /// </summary>
-    public void Choose(LanguageChoice choice) => settings.Language = choice.Code;
+    public void Choose(LanguageChoice choice) => _settings.Language = choice.Code;
 
     /// <summary>
     /// The row of the selected language, or the English row when no row has the selected code.
     /// </summary>
-    private LanguageRow SelectedRow() => Rows.FirstOrDefault(row => row.Choice.Code == settings.Language)
+    private LanguageRow SelectedRow() => Rows.FirstOrDefault(row => row.Choice.Code == _settings.Language)
         ?? Rows.First(row => row.Choice.Code == SetupSettings.English);
 
     /// <summary>

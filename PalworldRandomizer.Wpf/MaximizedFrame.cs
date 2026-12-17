@@ -12,17 +12,17 @@ internal static partial class MaximizedFrame {
     /// <summary>
     /// The index of the width of the sizing border among the system metrics, <c>SM_CXSIZEFRAME</c>.
     /// </summary>
-    private const int SizingBorderWidthIndex = 32;
+    private const int _sizingBorderWidthIndex = 32;
 
     /// <summary>
     /// The index of the height of the sizing border among the system metrics, <c>SM_CYSIZEFRAME</c>.
     /// </summary>
-    private const int SizingBorderHeightIndex = 33;
+    private const int _sizingBorderHeightIndex = 33;
 
     /// <summary>
     /// The index of the padding around the sizing border among the system metrics, <c>SM_CXPADDEDBORDER</c>.
     /// </summary>
-    private const int BorderPaddingIndex = 92;
+    private const int _borderPaddingIndex = 92;
 
     /// <summary>
     /// The frame of <paramref name="window"/> at its DPI, in device-independent units.
@@ -30,9 +30,9 @@ internal static partial class MaximizedFrame {
     public static Thickness Of(Window window) {
         DpiScale scale = VisualTreeHelper.GetDpi(window);
         uint dotsPerInch = (uint)scale.PixelsPerInchX;
-        int padding = GetSystemMetricsForDpi(BorderPaddingIndex, dotsPerInch);
-        double width = (GetSystemMetricsForDpi(SizingBorderWidthIndex, dotsPerInch) + padding) / scale.DpiScaleX;
-        double height = (GetSystemMetricsForDpi(SizingBorderHeightIndex, dotsPerInch) + padding) / scale.DpiScaleY;
+        int padding = GetSystemMetricsForDpi(_borderPaddingIndex, dotsPerInch);
+        double width = (GetSystemMetricsForDpi(_sizingBorderWidthIndex, dotsPerInch) + padding) / scale.DpiScaleX;
+        double height = (GetSystemMetricsForDpi(_sizingBorderHeightIndex, dotsPerInch) + padding) / scale.DpiScaleY;
         return new(width, height, width, height);
     }
 

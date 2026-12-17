@@ -18,10 +18,10 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
     public const long MappingsLimit = 64 * 1024 * 1024;
 
     /// <summary>The result of a check that passed.</summary>
-    private static readonly FileCheck PassedCheck = new(GameFileState.Passed, null);
+    private static readonly FileCheck _passedCheck = new(GameFileState.Passed, null);
 
     /// <summary>The result for a mapping file that was read but not tested, because the archive did not pass.</summary>
-    private static readonly FileCheck NotTestedCheck = new(GameFileState.NotTested, null);
+    private static readonly FileCheck _notTestedCheck = new(GameFileState.NotTested, null);
 
     /// <inheritdoc/>
     public VfsFileProvider Open(RandomAccessStream archive, RandomAccessStream mappings, string savedGameVersion) {
@@ -30,7 +30,7 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
         FileCheck archiveCheck = MountArchive(files, archive, savedGameVersion);
         FileCheck pairCheck = (mappingsCheck.State, archiveCheck.State) switch {
             (not GameFileState.Passed, _) => mappingsCheck,
-            (_, not GameFileState.Passed) => NotTestedCheck,
+            (_, not GameFileState.Passed) => _notTestedCheck,
             _ => CheckCharacterTables(files),
         };
         Exception? failure = mappingsCheck.Failure ?? archiveCheck.Failure ?? pairCheck.Failure;
@@ -56,7 +56,7 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
     private static FileCheck ReadMappings(VfsFileProvider files, RandomAccessStream mappings) {
         try {
             files.MappingsContainer = new BytesUsmapTypeMappingsProvider(ReadWhole(mappings));
-            return PassedCheck;
+            return _passedCheck;
         } catch (InvalidDataException failure) {
             return new(GameFileState.Unreadable, failure);
         } catch (ParserException failure) {
@@ -103,7 +103,7 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
             }
 
             files.ReadGameVersion(savedGameVersion);
-            return PassedCheck;
+            return _passedCheck;
         } catch (InvalidDataException failure) {
             return new(GameFileState.Unreadable, failure);
         }
@@ -118,7 +118,7 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
         try {
             CheckCharacterTable(files, GameArchive.MonsterTable);
             CheckCharacterTable(files, GameArchive.HumanTable);
-            return PassedCheck;
+            return _passedCheck;
         } catch (InvalidDataException failure) {
             return new(GameFileState.OutOfDate, failure);
         } catch (KeyNotFoundException failure) {

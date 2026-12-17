@@ -12,18 +12,18 @@ public sealed class PopUpListElement : Element {
     /// <summary>
     /// The index of the row that has the focus when the list opens.
     /// </summary>
-    private const int FirstRow = 0;
+    private const int _firstRow = 0;
 
     /// <summary>
     /// Runs with the index of the item picked.
     /// </summary>
-    private readonly Action<int> pick;
+    private readonly Action<int> _pick;
 
     /// <summary>
     /// A closed list that runs <paramref name="pick"/> with the index of each item picked.
     /// </summary>
     public PopUpListElement(Action<int> pick) {
-        this.pick = pick;
+        _pick = pick;
         IsShown = false;
     }
 
@@ -59,7 +59,7 @@ public sealed class PopUpListElement : Element {
     /// </summary>
     public void Open() {
         IsShown = true;
-        FocusRow(FirstRow);
+        FocusRow(_firstRow);
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ public sealed class PopUpListElement : Element {
     /// </summary>
     public void Pick(int index) {
         Close();
-        pick(index);
+        _pick(index);
     }
 
     /// <summary>

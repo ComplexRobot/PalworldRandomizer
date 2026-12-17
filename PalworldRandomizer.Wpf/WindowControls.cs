@@ -22,109 +22,109 @@ internal sealed class WindowControls : StackPanel {
     /// The width of the move handle and the buttons shown together: the maximize and the restore button never show at
     /// the same time.
     /// </summary>
-    public const double TotalWidth = MoveHandleWidth + ShownButtonCount * ButtonWidth;
+    public const double TotalWidth = _moveHandleWidth + _shownButtonCount * _buttonWidth;
 
     /// <summary>
     /// The width of the move handle.
     /// </summary>
-    private const double MoveHandleWidth = 40;
+    private const double _moveHandleWidth = 40;
 
     /// <summary>
     /// The number of buttons shown at a time: minimize, maximize or restore, and close.
     /// </summary>
-    private const int ShownButtonCount = 3;
+    private const int _shownButtonCount = 3;
 
     /// <summary>
     /// The font size of the move handle's symbol.
     /// </summary>
-    private const double MoveHandleSymbolSize = 16;
+    private const double _moveHandleSymbolSize = 16;
 
     /// <summary>
     /// The width of each button, as Windows draws its caption buttons.
     /// </summary>
-    private const double ButtonWidth = 46;
+    private const double _buttonWidth = 46;
 
     /// <summary>
     /// The fonts of the buttons' symbols: the Windows 11 symbol font, and the Windows 10 one where it is missing.
     /// </summary>
-    private const string ButtonSymbolFonts = "Segoe Fluent Icons, Segoe MDL2 Assets";
+    private const string _buttonSymbolFonts = "Segoe Fluent Icons, Segoe MDL2 Assets";
 
     /// <summary>
     /// The font size of the buttons' symbols, as Windows draws them on its caption buttons.
     /// </summary>
-    private const double ButtonSymbolSize = 10;
+    private const double _buttonSymbolSize = 10;
 
     /// <summary>
-    /// The symbol of the minimize button in <see cref="ButtonSymbolFonts"/>.
+    /// The symbol of the minimize button in <see cref="_buttonSymbolFonts"/>.
     /// </summary>
-    private const string MinimizeSymbol = "\uE921";
+    private const string _minimizeSymbol = "\uE921";
 
     /// <summary>
-    /// The symbol of the maximize button in <see cref="ButtonSymbolFonts"/>.
+    /// The symbol of the maximize button in <see cref="_buttonSymbolFonts"/>.
     /// </summary>
-    private const string MaximizeSymbol = "\uE922";
+    private const string _maximizeSymbol = "\uE922";
 
     /// <summary>
-    /// The symbol of the restore button in <see cref="ButtonSymbolFonts"/>.
+    /// The symbol of the restore button in <see cref="_buttonSymbolFonts"/>.
     /// </summary>
-    private const string RestoreSymbol = "\uE923";
+    private const string _restoreSymbol = "\uE923";
 
     /// <summary>
-    /// The symbol of the close button in <see cref="ButtonSymbolFonts"/>.
+    /// The symbol of the close button in <see cref="_buttonSymbolFonts"/>.
     /// </summary>
-    private const string CloseSymbol = "\uE8BB";
+    private const string _closeSymbol = "\uE8BB";
 
     /// <summary>
     /// The resource of the color of the buttons' symbols.
     /// </summary>
-    private const string SymbolForegroundKey = "TextFillColorPrimaryBrush";
+    private const string _symbolForegroundKey = "TextFillColorPrimaryBrush";
 
     /// <summary>
     /// The resource of the background of a button under the pointer.
     /// </summary>
-    private const string HoveredBackgroundKey = "SubtleFillColorSecondaryBrush";
+    private const string _hoveredBackgroundKey = "SubtleFillColorSecondaryBrush";
 
     /// <summary>
     /// The resource of the background of a pressed button.
     /// </summary>
-    private const string PressedBackgroundKey = "SubtleFillColorTertiaryBrush";
+    private const string _pressedBackgroundKey = "SubtleFillColorTertiaryBrush";
 
     /// <summary>
     /// The background of the close button under the pointer, the red of the Windows close button.
     /// </summary>
-    private static readonly SolidColorBrush CloseHoveredBackground = new(Color.FromRgb(0xC4, 0x2B, 0x1C));
+    private static readonly SolidColorBrush _closeHoveredBackground = new(Color.FromRgb(0xC4, 0x2B, 0x1C));
 
     /// <summary>
     /// The look of a button: its symbol in the middle of a flat area, lit while the pointer is over it and more while
     /// it is pressed.
     /// </summary>
-    private static readonly Style ButtonStyle = new(typeof(Button)) {
+    private static readonly Style _buttonStyle = new(typeof(Button)) {
         Setters = {
-            new Setter(WidthProperty, ButtonWidth),
+            new Setter(WidthProperty, _buttonWidth),
             new Setter(FocusableProperty, false),
             new Setter(Control.BackgroundProperty, Brushes.Transparent),
-            new Setter(Control.ForegroundProperty, new DynamicResourceExtension(SymbolForegroundKey)),
-            new Setter(Control.FontFamilyProperty, new FontFamily(ButtonSymbolFonts)),
-            new Setter(Control.FontSizeProperty, ButtonSymbolSize),
+            new Setter(Control.ForegroundProperty, new DynamicResourceExtension(_symbolForegroundKey)),
+            new Setter(Control.FontFamilyProperty, new FontFamily(_buttonSymbolFonts)),
+            new Setter(Control.FontSizeProperty, _buttonSymbolSize),
             new Setter(Control.TemplateProperty, ButtonTemplate()),
         },
         Triggers = {
-            BackgroundTrigger(IsMouseOverProperty, new DynamicResourceExtension(HoveredBackgroundKey)),
-            BackgroundTrigger(ButtonBase.IsPressedProperty, new DynamicResourceExtension(PressedBackgroundKey)),
+            BackgroundTrigger(IsMouseOverProperty, new DynamicResourceExtension(_hoveredBackgroundKey)),
+            BackgroundTrigger(ButtonBase.IsPressedProperty, new DynamicResourceExtension(_pressedBackgroundKey)),
         },
     };
 
     /// <summary>
-    /// The look of the close button: that of <see cref="ButtonStyle"/>, red with a white symbol while the pointer is
+    /// The look of the close button: that of <see cref="_buttonStyle"/>, red with a white symbol while the pointer is
     /// over it.
     /// </summary>
-    private static readonly Style CloseButtonStyle = new(typeof(Button), ButtonStyle) {
+    private static readonly Style _closeButtonStyle = new(typeof(Button), _buttonStyle) {
         Triggers = {
             new Trigger {
                 Property = IsMouseOverProperty,
                 Value = true,
                 Setters = {
-                    new Setter(Control.BackgroundProperty, CloseHoveredBackground),
+                    new Setter(Control.BackgroundProperty, _closeHoveredBackground),
                     new Setter(Control.ForegroundProperty, Brushes.White),
                 },
             },
@@ -140,12 +140,12 @@ internal sealed class WindowControls : StackPanel {
         HorizontalAlignment = HorizontalAlignment.Right;
         VerticalAlignment = VerticalAlignment.Top;
         Children.Add(MoveHandle());
-        Children.Add(CommandButton(MinimizeSymbol, ButtonStyle, SystemCommands.MinimizeWindow));
-        Children.Add(CommandButton(MaximizeSymbol, StateStyle(Visibility.Visible, Visibility.Collapsed),
+        Children.Add(CommandButton(_minimizeSymbol, _buttonStyle, SystemCommands.MinimizeWindow));
+        Children.Add(CommandButton(_maximizeSymbol, StateStyle(Visibility.Visible, Visibility.Collapsed),
             SystemCommands.MaximizeWindow));
-        Children.Add(CommandButton(RestoreSymbol, StateStyle(Visibility.Collapsed, Visibility.Visible),
+        Children.Add(CommandButton(_restoreSymbol, StateStyle(Visibility.Collapsed, Visibility.Visible),
             SystemCommands.RestoreWindow));
-        Children.Add(CommandButton(CloseSymbol, CloseButtonStyle, SystemCommands.CloseWindow));
+        Children.Add(CommandButton(_closeSymbol, _closeButtonStyle, SystemCommands.CloseWindow));
     }
 
     /// <summary>
@@ -155,12 +155,12 @@ internal sealed class WindowControls : StackPanel {
     /// </summary>
     private Border MoveHandle() {
         Border handle = new() {
-            Width = MoveHandleWidth,
+            Width = _moveHandleWidth,
             Background = Brushes.Transparent,
             Cursor = Cursors.SizeAll,
             Child = new TextBlock {
                 Text = new SymbolCharacters().ArrowMove,
-                FontSize = MoveHandleSymbolSize,
+                FontSize = _moveHandleSymbolSize,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             },
@@ -185,10 +185,10 @@ internal sealed class WindowControls : StackPanel {
     }
 
     /// <summary>
-    /// The look of <see cref="ButtonStyle"/>, shown as <paramref name="normal"/> while the window that holds the
+    /// The look of <see cref="_buttonStyle"/>, shown as <paramref name="normal"/> while the window that holds the
     /// button is not maximized and as <paramref name="maximized"/> while it is.
     /// </summary>
-    private static Style StateStyle(Visibility normal, Visibility maximized) => new(typeof(Button), ButtonStyle) {
+    private static Style StateStyle(Visibility normal, Visibility maximized) => new(typeof(Button), _buttonStyle) {
         Setters = { new Setter(VisibilityProperty, normal) },
         Triggers = {
             new DataTrigger {

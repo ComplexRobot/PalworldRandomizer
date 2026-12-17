@@ -16,60 +16,60 @@ public sealed class TabStrip : ITabStrip {
     /// <summary>
     /// How far the pointer must move with the left button down before a press on a tab becomes a drag.
     /// </summary>
-    private const double DragThreshold = 4;
+    private const double _dragThreshold = 4;
 
     /// <summary>
     /// The number of presses in a row that make a double-click. Every press whose count in the row is a multiple of
     /// it is one.
     /// </summary>
-    private const int DoubleClickCount = 2;
+    private const int _doubleClickCount = 2;
 
     /// <summary>
     /// The shell whose entries the strip shows.
     /// </summary>
-    private readonly IShellViewModel shell;
+    private readonly IShellViewModel _shell;
 
     /// <summary>
     /// The plus after the last entry.
     /// </summary>
-    private readonly StripEntry plus = new(StripEntryKind.Plus, null, null);
+    private readonly StripEntry _plus = new(StripEntryKind.Plus, null, null);
 
     /// <summary>
     /// The entries in their order, the plus last.
     /// </summary>
-    private List<StripEntry> entries = [];
+    private List<StripEntry> _entries = [];
 
     /// <summary>
     /// The tab entry that the left button went down on, until the drag ends.
     /// </summary>
-    private StripEntry? pressedEntry;
+    private StripEntry? _pressedEntry;
 
     /// <summary>
-    /// Where the left button went down on <see cref="pressedEntry"/>.
+    /// Where the left button went down on <see cref="_pressedEntry"/>.
     /// </summary>
-    private StripPoint pressPoint;
+    private StripPoint _pressPoint;
 
     /// <summary>
     /// True once the pointer has moved far enough for the press to be a drag.
     /// </summary>
-    private bool dragging;
+    private bool _dragging;
 
     /// <summary>
     /// What the UI measured of the strip last.
     /// </summary>
-    private StripMeasurement lastMeasurement = new(0, [], 0, 0, 0, 0);
+    private StripMeasurement _lastMeasurement = new(0, [], 0, 0, 0, 0);
 
     /// <summary>
     /// The window that holds the strip, or null while no UI has connected one.
     /// </summary>
-    private IMaximizableWindow? window;
+    private IMaximizableWindow? _window;
 
     /// <summary>
     /// Shows the entries of <paramref name="shell"/> and follows their changes and the shell's selected tab.
     /// </summary>
     public TabStrip(IShellViewModel shell) {
-        this.shell = shell;
-        entries = EntriesOfShell();
+        _shell = shell;
+        _entries = EntriesOfShell();
         ((INotifyCollectionChanged)shell.Entries).CollectionChanged += OnShellEntriesChanged;
         shell.PropertyChanged += OnShellChanged;
     }
@@ -81,7 +81,7 @@ public sealed class TabStrip : ITabStrip {
     public event EventHandler? DragStarted;
 
     /// <inheritdoc/>
-    public IReadOnlyList<StripEntry> Entries => entries.AsReadOnly();
+    public IReadOnlyList<StripEntry> Entries => _entries.AsReadOnly();
 
     /// <inheritdoc/>
     public IReadOnlyList<EntryPlace> Places { get; private set; } = [];
@@ -90,17 +90,17 @@ public sealed class TabStrip : ITabStrip {
     public double Height { get; private set; }
 
     /// <inheritdoc/>
-    public double TrailingLeft => TrailingLeftOf(lastMeasurement);
+    public double TrailingLeft => TrailingLeftOf(_lastMeasurement);
 
     /// <inheritdoc/>
-    public bool IsSelected(StripEntry entry) => entry.Tab == shell.SelectedTab;
+    public bool IsSelected(StripEntry entry) => entry.Tab == _shell.SelectedTab;
 
     /// <inheritdoc/>
-    public void Connect(IMaximizableWindow window) => this.window = window;
+    public void Connect(IMaximizableWindow window) => _window = window;
 
     /// <inheritdoc/>
     public void Measure(StripMeasurement measurement) {
-        lastMeasurement = measurement;
+        _lastMeasurement = measurement;
         List<EntryPlace> places = PlacesFor(measurement);
 
         if (!places.SequenceEqual(Places)) {
@@ -119,7 +119,7 @@ public sealed class TabStrip : ITabStrip {
 
         if (EntryAt(point) is { } entry) {
             Choose(entry, point);
-        } else if (clickCount % DoubleClickCount == 0 && !IsOnFirstRowEnds(point)) {
+        } else if (clickCount % _doubleClickCount == 0 && !IsOnFirstRowEnds(point)) {
             SwitchWindow();
         }
     }
@@ -137,12 +137,12 @@ public sealed class TabStrip : ITabStrip {
             return;
         }
 
-        if (pressedEntry != null && !dragging && Distance(point, pressPoint) >= DragThreshold) {
-            dragging = true;
+        if (_pressedEntry != null && !_dragging && Distance(point, _pressPoint) >= _dragThreshold) {
+            _dragging = true;
             DragStarted?.Invoke(this, EventArgs.Empty);
         }
 
-        if (dragging && EntryAt(point) is { } entry) {
+        if (_dragging && EntryAt(point) is { } entry) {
             DragTo(point, entry);
         }
     }
@@ -164,13 +164,13 @@ public sealed class TabStrip : ITabStrip {
     /// the strip, and shows the shell's entries.
     /// </summary>
     private void OnShellEntriesChanged(object? sender, NotifyCollectionChangedEventArgs change) {
-        entries = EntriesOfShell();
+        _entries = EntriesOfShell();
 
-        if (pressedEntry != null && !entries.Contains(pressedEntry)) {
+        if (_pressedEntry != null && !_entries.Contains(_pressedEntry)) {
             EndDrag();
         }
 
-        SetPlaces([.. Places.Where(place => entries.Contains(place.Entry))]);
+        SetPlaces([.. Places.Where(place => _entries.Contains(place.Entry))]);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -195,13 +195,13 @@ public sealed class TabStrip : ITabStrip {
     /// <summary>
     /// The entries of the shell's entries in the shell's order, keeping the entries that stay, and the plus last.
     /// </summary>
-    private List<StripEntry> EntriesOfShell() => [.. shell.Entries.Select(EntryOf), plus];
+    private List<StripEntry> EntriesOfShell() => [.. _shell.Entries.Select(EntryOf), _plus];
 
     /// <summary>
     /// The entry that stands for <paramref name="shellEntry"/>, made the first time the shell's entry is shown.
     /// </summary>
     private StripEntry EntryOf(object shellEntry) =>
-        entries.FirstOrDefault(entry => entry.Tab == shellEntry || entry.ClosedTab == shellEntry)
+        _entries.FirstOrDefault(entry => entry.Tab == shellEntry || entry.ClosedTab == shellEntry)
             ?? NewEntry(shellEntry);
 
     /// <summary>
@@ -228,7 +228,7 @@ public sealed class TabStrip : ITabStrip {
         double rowHeight = 0;
         bool firstRow = true;
 
-        foreach ((StripEntry entry, EntrySize size) in entries.Zip(measurement.EntrySizes)) {
+        foreach ((StripEntry entry, EntrySize size) in _entries.Zip(measurement.EntrySizes)) {
             if (left + size.Width > rowEnd && (firstRow || left > 0)) {
                 top += rowHeight > 0 ? rowHeight : size.Height;
                 left = 0;
@@ -252,15 +252,15 @@ public sealed class TabStrip : ITabStrip {
     private void Choose(StripEntry entry, StripPoint point) {
         switch (entry) {
             case { Tab: { } tab }:
-                shell.SelectedTab = tab;
-                pressedEntry = entry;
-                pressPoint = point;
+                _shell.SelectedTab = tab;
+                _pressedEntry = entry;
+                _pressPoint = point;
                 break;
             case { ClosedTab: { } closedTab }:
-                shell.RestoreTabCommand.Execute(closedTab);
+                _shell.RestoreTabCommand.Execute(closedTab);
                 break;
             default:
-                shell.NewTabCommand.Execute(null);
+                _shell.NewTabCommand.Execute(null);
                 break;
         }
     }
@@ -270,7 +270,7 @@ public sealed class TabStrip : ITabStrip {
     /// </summary>
     private void Close(StripEntry entry) {
         if (entry.Tab is { } tab) {
-            shell.CloseTabCommand.Execute(tab);
+            _shell.CloseTabCommand.Execute(tab);
         }
     }
 
@@ -278,7 +278,7 @@ public sealed class TabStrip : ITabStrip {
     /// Switches the window that holds the strip from maximized to normal or from normal to maximized, and does nothing
     /// while no UI has connected a window.
     /// </summary>
-    private void SwitchWindow() => window?.IsMaximized = !window.IsMaximized;
+    private void SwitchWindow() => _window?.IsMaximized = !_window.IsMaximized;
 
     /// <summary>
     /// The entry whose place holds <paramref name="point"/>, or null when none does.
@@ -293,8 +293,8 @@ public sealed class TabStrip : ITabStrip {
     /// at the right end, which take the widths of the last measurement inside the room for the window buttons.
     /// </summary>
     private bool IsOnFirstRowEnds(StripPoint point) => Spans(0, FirstRowHeight(), point.Top)
-        && (Spans(lastMeasurement.WindowButtonsLeft, lastMeasurement.LeadingWidth, point.Left)
-            || Spans(TrailingLeft, lastMeasurement.TrailingWidth, point.Left));
+        && (Spans(_lastMeasurement.WindowButtonsLeft, _lastMeasurement.LeadingWidth, point.Left)
+            || Spans(TrailingLeft, _lastMeasurement.TrailingWidth, point.Left));
 
     /// <summary>
     /// The left side of the content at the right end of the first row for <paramref name="measurement"/>, which is
@@ -319,8 +319,8 @@ public sealed class TabStrip : ITabStrip {
     /// Ends the drag, and the press that may still become one, so that no later move moves a tab.
     /// </summary>
     private void EndDrag() {
-        pressedEntry = null;
-        dragging = false;
+        _pressedEntry = null;
+        _dragging = false;
     }
 
     /// <summary>
@@ -328,16 +328,16 @@ public sealed class TabStrip : ITabStrip {
     /// <paramref name="point"/> is in, or to the last place when the target is the plus.
     /// </summary>
     private void DragTo(StripPoint point, StripEntry target) {
-        if (pressedEntry is not { Tab: { } tab } || target == pressedEntry) {
+        if (_pressedEntry is not { Tab: { } tab } || target == _pressedEntry) {
             return;
         }
 
-        int dragged = entries.IndexOf(pressedEntry);
-        int slot = entries.IndexOf(target) + (IsRightOfMiddle(point, target) ? 1 : 0);
+        int dragged = _entries.IndexOf(_pressedEntry);
+        int slot = _entries.IndexOf(target) + (IsRightOfMiddle(point, target) ? 1 : 0);
         int index = slot > dragged ? slot - 1 : slot;
 
         if (index != dragged) {
-            shell.MoveTab(tab, index);
+            _shell.MoveTab(tab, index);
         }
     }
 

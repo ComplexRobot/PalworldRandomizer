@@ -3,10 +3,12 @@ from collections.abc import Sequence
 from ctypes import wintypes
 
 from driver.driver_error import DriverError
+from driver.point import Point
 from driver.rectangle import Rectangle
 from windows.input_record import InputRecord
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
+_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 _dwmapi = ctypes.WinDLL("dwmapi")
 
 SCREEN_LEFT = 76
@@ -14,6 +16,7 @@ SCREEN_TOP = 77
 SCREEN_WIDTH = 78
 SCREEN_HEIGHT = 79
 OWNER = 4
+ROOT = 2
 ROOT_OWNER = 3
 EXTENDED_FRAME_BOUNDS = 9
 VIRTUAL_KEY_TO_SCAN_CODE = 0
@@ -24,8 +27,28 @@ WORK_AREA = 0x30
 PER_MONITOR_AWARE_V2 = -4
 ACCESS_DENIED = 5
 MILLISECONDS_PER_SECOND = 1000
+CLASS_NAME_LENGTH = 256
+IMAGE_PATH_LENGTH = 1024
+QUERY_LIMITED_INFORMATION = 0x1000
+POP_UP = 0x80000000
+SHOWN = 0x10000000
+BORDER = 0x00800000
+TOPMOST = 0x00000008
+TOOL_WINDOW = 0x00000080
+WINDOW_BACKGROUND_BRUSH = 6
+CLOSE = 0x0010
+QUIT = 0x0012
+MESSAGE_FAILED = -1
 
 _WINDOW_CALLBACK = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+
+# The system's WNDCLASSEXW structure, which describes a class of windows.
+class _WindowClass(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.UINT), ("style", wintypes.UINT), ("lpfnWndProc", ctypes.c_void_p),
+        ("cbClsExtra", ctypes.c_int), ("cbWndExtra", ctypes.c_int), ("hInstance", wintypes.HINSTANCE),
+        ("hIcon", wintypes.HICON), ("hCursor", wintypes.HANDLE), ("hbrBackground", wintypes.HBRUSH),
+        ("lpszMenuName", wintypes.LPCWSTR), ("lpszClassName", wintypes.LPCWSTR), ("hIconSm", wintypes.HICON)]
 
 
 # Sets the result and argument types of the function and returns it.
@@ -61,6 +84,27 @@ _set_process_dpi_awareness_context = _declare(_user32.SetProcessDpiAwarenessCont
     ctypes.c_ssize_t)
 _dwm_get_window_attribute = _declare(_dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD,
     ctypes.c_void_p, wintypes.DWORD)
+_window_from_point = _declare(_user32.WindowFromPoint, wintypes.HWND, wintypes.POINT)
+_get_class_name = _declare(_user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
+_register_class = _declare(_user32.RegisterClassExW, wintypes.ATOM, ctypes.c_void_p)
+_unregister_class = _declare(_user32.UnregisterClassW, wintypes.BOOL, wintypes.LPCWSTR, wintypes.HINSTANCE)
+_create_window = _declare(_user32.CreateWindowExW, wintypes.HWND, wintypes.DWORD, wintypes.LPCWSTR,
+    wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND,
+    wintypes.HMENU, wintypes.HINSTANCE, ctypes.c_void_p)
+_get_message = _declare(_user32.GetMessageW, wintypes.BOOL, ctypes.c_void_p, wintypes.HWND, wintypes.UINT,
+    wintypes.UINT)
+_translate_message = _declare(_user32.TranslateMessage, wintypes.BOOL, ctypes.c_void_p)
+_dispatch_message = _declare(_user32.DispatchMessageW, ctypes.c_ssize_t, ctypes.c_void_p)
+_post_message = _declare(_user32.PostMessageW, wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
+    wintypes.LPARAM)
+_post_thread_message = _declare(_user32.PostThreadMessageW, wintypes.BOOL, wintypes.DWORD, wintypes.UINT,
+    wintypes.WPARAM, wintypes.LPARAM)
+_get_module_handle = _declare(_kernel32.GetModuleHandleW, wintypes.HMODULE, wintypes.LPCWSTR)
+_get_current_thread_id = _declare(_kernel32.GetCurrentThreadId, wintypes.DWORD)
+_open_process = _declare(_kernel32.OpenProcess, wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+_query_image_name = _declare(_kernel32.QueryFullProcessImageNameW, wintypes.BOOL, wintypes.HANDLE, wintypes.DWORD,
+    wintypes.LPWSTR, ctypes.c_void_p)
+_close_handle = _declare(_kernel32.CloseHandle, wintypes.BOOL, wintypes.HANDLE)
 
 
 # The DriverError for the failed call, with the system's last error.
@@ -158,6 +202,80 @@ def request_foreground(handle: int) -> None:
     _set_foreground_window(handle)
 
 
+# The top-level window that holds the point on the screen, 0 when none does.
+def window_at(point: Point) -> int:
+    found = _window_from_point(wintypes.POINT(round(point.left), round(point.top)))
+    return (_get_ancestor(found, ROOT) or 0) if found else 0
+
+
+# The window's handle, class and process image, which name it in a message without its text; none for 0.
+def describe(handle: int) -> str:
+    if not handle:
+        return "none"
+
+    class_name = ctypes.create_unicode_buffer(CLASS_NAME_LENGTH)
+    _get_class_name(handle, class_name, CLASS_NAME_LENGTH)
+    return f"window 0x{handle:X} of class {class_name.value} in {_image_name(window_process_id(handle))}"
+
+
+# The id of the thread that calls this.
+def current_thread_id() -> int:
+    return _get_current_thread_id()
+
+
+# Registers the class of the name for windows of this process that the system's default window procedure handles.
+def register_window_class(name: str) -> None:
+    window_class = _WindowClass(cbSize=ctypes.sizeof(_WindowClass),
+        lpfnWndProc=ctypes.cast(_user32.DefWindowProcW, ctypes.c_void_p).value, hInstance=_get_module_handle(None),
+        hbrBackground=WINDOW_BACKGROUND_BRUSH, lpszClassName=name)
+
+    if not _register_class(ctypes.byref(window_class)):
+        raise _fail(f"RegisterClassExW of {name}")
+
+
+# Removes the class of the name, whose windows are all destroyed.
+def unregister_window_class(name: str) -> None:
+    if not _unregister_class(name, _get_module_handle(None)):
+        raise _fail(f"UnregisterClassW of {name}")
+
+
+# Shows a new top-most pop-up window of the class with a border at the bounds, kept off
+# the taskbar, and returns its handle. The calling thread owns the window and has to handle
+# its messages.
+def create_pop_up_window(class_name: str, bounds: Rectangle) -> int:
+    handle = _create_window(TOPMOST | TOOL_WINDOW, class_name, None, POP_UP | SHOWN | BORDER, round(bounds.left),
+        round(bounds.top), round(bounds.width), round(bounds.height), None, None, _get_module_handle(None), None)
+
+    if not handle:
+        raise _fail(f"CreateWindowExW of class {class_name}")
+
+    return handle
+
+
+# Hands each message of the calling thread to its window until the thread gets the message to quit.
+def run_messages() -> None:
+    message = wintypes.MSG()
+
+    while (result := _get_message(ctypes.byref(message), None, 0, 0)) != 0:
+        if result == MESSAGE_FAILED:
+            raise _fail("GetMessageW")
+
+        _translate_message(ctypes.byref(message))
+        _dispatch_message(ctypes.byref(message))
+
+
+# Asks the window to close; the default window procedure then destroys it.
+def post_close(handle: int) -> None:
+    if not _post_message(handle, CLOSE, 0, 0):
+        raise _fail("PostMessageW of WM_CLOSE")
+
+
+# Asks the thread of the id to stop handling messages.
+def post_quit(thread_id: int) -> None:
+    if not _post_thread_message(thread_id, QUIT, 0, 0):
+        raise _fail("PostThreadMessageW of WM_QUIT")
+
+
 # Shows the window with the show command, such as SW_MAXIMIZE.
 def show_window(handle: int, command: int) -> None:
     _show_window(handle, command)
@@ -220,3 +338,19 @@ def use_physical_pixels() -> None:
 # The rectangle of the system's RECT.
 def _rectangle(rect: wintypes.RECT) -> Rectangle:
     return Rectangle(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
+
+
+# The file name of the process's image, or the process's id when the system does not give the name.
+def _image_name(process: int) -> str:
+    handle = _open_process(QUERY_LIMITED_INFORMATION, False, process)
+
+    if not handle:
+        return f"process {process}"
+
+    try:
+        path = ctypes.create_unicode_buffer(IMAGE_PATH_LENGTH)
+        length = wintypes.DWORD(IMAGE_PATH_LENGTH)
+        named = _query_image_name(handle, 0, path, ctypes.byref(length))
+        return path.value.rsplit("\\", 1)[-1] if named else f"process {process}"
+    finally:
+        _close_handle(handle)

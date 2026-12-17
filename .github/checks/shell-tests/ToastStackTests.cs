@@ -16,17 +16,17 @@ public sealed class ToastStackTests {
     /// <summary>
     /// The width of the test window.
     /// </summary>
-    private const double WindowWidth = 800;
+    private const double _windowWidth = 800;
 
     /// <summary>
     /// The height of the test window.
     /// </summary>
-    private const double WindowHeight = 450;
+    private const double _windowHeight = 450;
 
     /// <summary>
     /// The text of a toast's close button.
     /// </summary>
-    private const string CloseText = "×";
+    private const string _closeText = "×";
 
     /// <summary>
     /// The app runs with no lifetime, and a toast of the list that the tree lays over the page is drawn in the toast
@@ -38,7 +38,7 @@ public sealed class ToastStackTests {
         Assert.That(Application.Current!.ApplicationLifetime, Is.Null);
         ShownWindow shown = Show();
         shown.Toasts.Show(new("Title", "Text", true));
-        Assert.That(DrawnTexts(shown), Is.EqualTo((string[])["Title", "Text", CloseText]));
+        Assert.That(DrawnTexts(shown), Is.EqualTo((string[])["Title", "Text", _closeText]));
     }
 
     /// <summary>
@@ -54,14 +54,15 @@ public sealed class ToastStackTests {
         Control firstCard = shown.Drawn<Control>(shown.ToastStack.Children[0]);
         shown.Click(firstCard.GetVisualDescendants().OfType<Button>().Single());
         Assert.That(shown.Toasts.Toasts, Is.EqualTo((Toast[])[second]));
-        Assert.That(DrawnTexts(shown), Is.EqualTo((string[])["Second", "Text", CloseText]));
+        Assert.That(DrawnTexts(shown), Is.EqualTo((string[])["Second", "Text", _closeText]));
     }
 
     /// <summary>
     /// Shows the drawn tree of a new English shell in a test window.
     /// </summary>
     private static ShownWindow Show() => ShownWindow.Alone(
-        TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), WindowWidth, WindowHeight);
+        TestShell.Create(ShellTestData.English(), ShellTestData.Version, BuildKind.Desktop), _windowWidth,
+        _windowHeight);
 
     /// <summary>
     /// The texts drawn in the toast stack of <paramref name="shown"/> once the window has settled, from the top.

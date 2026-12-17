@@ -19,27 +19,27 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
     /// <summary>
     /// The folder beside the executable that holds the pictures that <see cref="PictureElement.Name"/> names.
     /// </summary>
-    private const string PictureFolder = "Resources";
+    private const string _pictureFolder = "Resources";
 
     /// <summary>
     /// The resource of the background of an open pop-up list.
     /// </summary>
-    private const string PopUpBackgroundKey = "FlyoutBackground";
+    private const string _popUpBackgroundKey = "FlyoutBackground";
 
     /// <summary>
     /// The resource of the border of an open pop-up list.
     /// </summary>
-    private const string PopUpBorderKey = "FlyoutBorderBrush";
+    private const string _popUpBorderKey = "FlyoutBorderBrush";
 
     /// <summary>
     /// The radius of the corners of an open pop-up list.
     /// </summary>
-    private const double PopUpCornerRadius = 8;
+    private const double _popUpCornerRadius = 8;
 
     /// <summary>
     /// The space between the border of an open pop-up list and its rows.
     /// </summary>
-    private const double PopUpPadding = 4;
+    private const double _popUpPadding = 4;
 
     /// <inheritdoc/>
     public FrameworkElement MakeWindow(FrameworkElement content) => new MainWindow { Content = content };
@@ -95,15 +95,15 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
     public FrameworkElement MakePopUpList(ElementRole role) {
         Border box = new() {
             BorderThickness = new(1),
-            CornerRadius = new(PopUpCornerRadius),
-            Padding = new(PopUpPadding),
+            CornerRadius = new(_popUpCornerRadius),
+            Padding = new(_popUpPadding),
             Child = new ScrollViewer {
                 Content = new StackPanel(),
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             },
         };
-        box.SetResourceReference(Border.BackgroundProperty, PopUpBackgroundKey);
-        box.SetResourceReference(Border.BorderBrushProperty, PopUpBorderKey);
+        box.SetResourceReference(Border.BackgroundProperty, _popUpBackgroundKey);
+        box.SetResourceReference(Border.BorderBrushProperty, _popUpBorderKey);
         return box;
     }
 
@@ -200,10 +200,10 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
 
     /// <summary>
     /// Sets the picture that <paramref name="drawn"/>, a drawn picture, shows to the file that <paramref name="name"/>
-    /// names in <see cref="PictureFolder"/>.
+    /// names in <see cref="_pictureFolder"/>.
     /// </summary>
     public void SetPicture(FrameworkElement drawn, string name) => ((Image)drawn).Source =
-        new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, PictureFolder, name)));
+        new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, _pictureFolder, name)));
 
     /// <inheritdoc/>
     public void SetBoxText(FrameworkElement drawn, string text) => ((PlaceholderBox)drawn).ShowText(text);

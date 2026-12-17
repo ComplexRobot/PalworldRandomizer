@@ -12,13 +12,13 @@ public sealed class TabViewModel : ObservableObject, ITabViewModel {
     /// <summary>
     /// The page the tab shows.
     /// </summary>
-    private IPageViewModel page;
+    private IPageViewModel _page;
 
     /// <summary>
     /// Shows <paramref name="page"/> in the new tab.
     /// </summary>
     public TabViewModel(IPageViewModel page) {
-        this.page = page;
+        _page = page;
         page.PropertyChanged += ForwardTitleChange;
     }
 
@@ -26,12 +26,12 @@ public sealed class TabViewModel : ObservableObject, ITabViewModel {
     /// The page the tab shows. Setting it disposes the page it replaces.
     /// </summary>
     public IPageViewModel Page {
-        get => page;
+        get => _page;
         set {
-            page.PropertyChanged -= ForwardTitleChange;
-            page.Dispose();
-            page = value;
-            page.PropertyChanged += ForwardTitleChange;
+            _page.PropertyChanged -= ForwardTitleChange;
+            _page.Dispose();
+            _page = value;
+            _page.PropertyChanged += ForwardTitleChange;
             OnPropertyChanged();
             OnPropertyChanged(nameof(Title));
             OnPropertyChanged(nameof(Symbol));
@@ -39,15 +39,15 @@ public sealed class TabViewModel : ObservableObject, ITabViewModel {
     }
 
     /// <inheritdoc/>
-    public string Title => page.Title;
+    public string Title => _page.Title;
 
     /// <inheritdoc/>
-    public Symbol Symbol => page.Symbol;
+    public Symbol Symbol => _page.Symbol;
 
     /// <summary>
     /// Disposes the page the tab shows.
     /// </summary>
-    public void Dispose() => page.Dispose();
+    public void Dispose() => _page.Dispose();
 
     /// <summary>
     /// Reports a change of the title when the page reports a change of its own.

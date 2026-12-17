@@ -1,0 +1,127 @@
+from driver.control import Control
+from driver.control_reader import ControlReader
+from driver.rectangle import Rectangle
+from driver.role import Role
+from macos.accessibility import Accessibility, Element
+from macos.app_window import AppWindow
+from macos.core_foundation import CoreFoundation
+
+ROLE = "AXRole"
+SUBROLE = "AXSubrole"
+TITLE = "AXTitle"
+DESCRIPTION = "AXDescription"
+VALUE = "AXValue"
+POSITION = "AXPosition"
+SIZE = "AXSize"
+FOCUSED = "AXFocused"
+SELECTED = "AXSelected"
+TEXT_RANGE = "AXSelectedTextRange"
+CHILDREN = "AXChildren"
+ROLE_DESCRIPTION = "AXRoleDescription"
+ATTRIBUTES = (ROLE, SUBROLE, TITLE, DESCRIPTION, VALUE, POSITION, SIZE, FOCUSED, SELECTED, TEXT_RANGE, CHILDREN,
+    ROLE_DESCRIPTION)
+STATIC_TEXT = "AXStaticText"
+UNKNOWN_SUBROLE = "AXUnknown"
+# The role of each accessibility role, and of a role with a subrole, that maps to one other than OTHER.
+ROLES = {
+    ("AXWindow", None): Role.DOCUMENT,
+    ("AXButton", None): Role.BUTTON,
+    ("AXTabGroup", None): Role.TAB_LIST,
+    ("AXRadioButton", "AXTabButton"): Role.TAB,
+    ("AXTextField", None): Role.TEXT_BOX,
+    ("AXTextArea", None): Role.TEXT_BOX,
+}
+# The roles whose name comes from the texts they hold when the system gives them none.
+NAMED_FROM_CONTENT = (Role.TAB, Role.BUTTON)
+
+
+# Reads the app window's controls from the accessibility interface. The window is the root. An element of no mapped
+# role that has no name, value or state of its own, such as a layout group, gives way to the elements it holds. A
+# static text is named by its text, and a tab or button with no name of its own by the texts it holds. A control is
+# focused when it says so or when the app names it as the element that has the keys.
+class AccessibilityControlReader(ControlReader):
+    # Reads the window's elements through the accessibility calls.
+    def __init__(self, accessibility: Accessibility, core: CoreFoundation, window: AppWindow) -> None:
+        self._accessibility = accessibility
+        self._core = core
+        self._window = window
+
+    # The app window with the controls it holds, as the system reports them now.
+    def read_controls(self) -> Control:
+        with self._window.element() as window, self._window.focused_element() as focused:
+            controls = self._controls(window, focused)
+
+        return controls[0] if controls else Control(Role.DOCUMENT, "", Rectangle(0, 0, 0, 0), "", None, False, False,
+            ())
+
+    # The control of the element with the controls it holds, or those controls alone when the element gives way to
+    # them. Nothing for an element that no longer exists.
+    def _controls(self, element: Element, focused: Element | None) -> tuple[Control, ...]:
+        with self._accessibility.attributes(element, ATTRIBUTES) as values:
+            if values is None:
+                return ()
+
+            children = values[CHILDREN]
+            held = tuple(control for child in (children if isinstance(children, list) else [])
+                for control in self._controls(child, focused))
+            has_keys = values[FOCUSED] is True or (focused is not None and self._core.equal(element, focused))
+
+        return _control(values, has_keys, held)
+
+
+# The control of the element with the attribute values, whether it has the keys and the controls it holds, or those
+# alone when it gives way.
+def _control(values: dict[str, object], focused: bool, held: tuple[Control, ...]) -> tuple[Control, ...]:
+    role = _role(values)
+    text = _text(values[VALUE])
+    name = _name(values, role, held)
+    selected = values[SELECTED] is True or (role == Role.TAB and values[VALUE] == 1)
+
+    if role == Role.OTHER and not name and not focused and not selected:
+        return held
+
+    text_range = values[TEXT_RANGE]
+    caret = int(text_range[0]) if role == Role.TEXT_BOX and isinstance(text_range, tuple) else None
+    return (Control(role, name, _bounds(values), text if role == Role.TEXT_BOX else "", caret, focused, selected,
+        held),)
+
+
+# The role of the element's accessibility role and subrole.
+def _role(values: dict[str, object]) -> Role:
+    return ROLES.get((values[ROLE], values[SUBROLE]), ROLES.get((values[ROLE], None), Role.OTHER))
+
+
+# The element's title or description; for a static text its text; for a tab or button with neither, the names of the
+# static texts it holds; for a system control with a subrole, such as a window's close button, its role description.
+def _name(values: dict[str, object], role: Role, held: tuple[Control, ...]) -> str:
+    own = _text(values[TITLE]) or _text(values[DESCRIPTION])
+
+    if own:
+        return own
+
+    if values[ROLE] == STATIC_TEXT:
+        return _text(values[VALUE])
+
+    content = " ".join(control.name for parent in held for control in parent.walk() if control.name)
+
+    if role in NAMED_FROM_CONTENT and content:
+        return content
+
+    named_by_system = values[SUBROLE] not in (None, UNKNOWN_SUBROLE)
+    return _text(values[ROLE_DESCRIPTION]) if named_by_system else ""
+
+
+# The value when it is a text, empty otherwise.
+def _text(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
+# The element's place on the screen, empty when the system gives none.
+def _bounds(values: dict[str, object]) -> Rectangle:
+    position = values[POSITION]
+    size = values[SIZE]
+
+    if not isinstance(position, tuple) or not isinstance(size, tuple):
+        return Rectangle(0, 0, 0, 0)
+
+    return Rectangle(position[0], position[1], size[0], size[1])

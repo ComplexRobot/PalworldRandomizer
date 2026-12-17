@@ -25,17 +25,17 @@ public sealed class ShownWindow {
     /// <summary>
     /// The number of steps a drag moves the pointer in.
     /// </summary>
-    private const int DragSteps = 8;
+    private const int _dragSteps = 8;
 
     /// <summary>
     /// The app's drawing, which notes how the drawn controls hold one another.
     /// </summary>
-    private readonly NotedDrawing drawing;
+    private readonly NotedDrawing _drawing;
 
     /// <summary>
     /// What the tree's window was drawn as.
     /// </summary>
-    private readonly Control drawnWindow;
+    private readonly Control _drawnWindow;
 
     /// <summary>
     /// Builds the tree of <paramref name="test"/> with a toast list of its own and draws its window as the app does,
@@ -48,13 +48,13 @@ public sealed class ShownWindow {
         Header = new(test.Shell, test.Texts, Symbols);
         Tree = new(test.Shell, Toasts, test.Texts, Symbols, Header.Strip,
             new PageTree(test.Texts, Symbols).ElementOf);
-        drawing = new(new FrameworkDrawing(content => {
+        _drawing = new(new FrameworkDrawing(content => {
             _ = new ShellInputHandler(content, new ShellInput(test.Shell, [.. Header.PopUpLists, .. Tree.PopUpLists],
                 ShortcutSystem.WindowsAndLinux));
             return showWindow(content);
         }));
-        drawnWindow = new TreeRenderer<Control>(drawing).Draw(Tree.Window);
-        Window = windowOf(drawnWindow);
+        _drawnWindow = new TreeRenderer<Control>(_drawing).Draw(Tree.Window);
+        Window = windowOf(_drawnWindow);
         Settle();
     }
 
@@ -182,7 +182,7 @@ public sealed class ShownWindow {
     /// drawn as the content of <paramref name="entry"/>.
     /// </summary>
     public StripEntry StripEntryOf(StripEntryView entry) {
-        IReadOnlyDictionary<Element, Control> map = drawing.Map(Tree.Window, drawnWindow);
+        IReadOnlyDictionary<Element, Control> map = _drawing.Map(Tree.Window, _drawnWindow);
         return Header.Strip.Strip.Entries
             .Single(stripEntry => map[Header.Strip.ContentOf(stripEntry)] == entry.Content);
     }
@@ -199,7 +199,7 @@ public sealed class ShownWindow {
     /// <summary>
     /// The control last drawn for <paramref name="element"/>.
     /// </summary>
-    public T Drawn<T>(Element element) where T : Control => (T)drawing.Map(Tree.Window, drawnWindow)[element];
+    public T Drawn<T>(Element element) where T : Control => (T)_drawing.Map(Tree.Window, _drawnWindow)[element];
 
     /// <summary>
     /// The text block of the drawn <paramref name="element"/>.
@@ -259,8 +259,8 @@ public sealed class ShownWindow {
     public void Drag(Visual control, Point target) {
         Point start = BoundsOf(control).Center;
         Window.MouseDown(start, MouseButton.Left);
-        Enumerable.Range(1, DragSteps).ToList().ForEach(step => {
-            Window.MouseMove(start + (target - start) * step / DragSteps, RawInputModifiers.LeftMouseButton);
+        Enumerable.Range(1, _dragSteps).ToList().ForEach(step => {
+            Window.MouseMove(start + (target - start) * step / _dragSteps, RawInputModifiers.LeftMouseButton);
             Settle();
         });
         Window.MouseUp(target, MouseButton.Left);

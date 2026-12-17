@@ -1,0 +1,161 @@
+from collections.abc import Iterator
+
+from cases.entry_kind import EntryKind
+from cases.geometry import bottom, overlaps, right
+from cases.strip_entry import StripEntry
+from cases.strip_view import StripView
+from cases.window_button import WindowButton
+from driver.control import Control
+from driver.point import Point
+from driver.role import Role
+from driver.step_failure import StepFailure
+
+# The least width of empty strip space that a case clicks into.
+LEAST_EMPTY_WIDTH = 16
+
+# The roles of the controls that must leave the window buttons clear.
+CLEARANCE_ROLES = frozenset({Role.TAB, Role.BUTTON, Role.TEXT_BOX})
+
+# The names of the window buttons.
+WINDOW_BUTTON_NAMES = frozenset(button.value for button in WindowButton)
+
+
+# Finds the app's controls in the tree a driver read, by role, order and place, never by a test id. The tab strip is
+# the one control with the role TAB_LIST. In it each control with the role TAB is a tab, and each BUTTON outside a tab
+# is an Undo item, except the last, which is the plus. A tab's own close button is a BUTTON inside the tab.
+class Locators:
+    # Finds controls in the tree whose root holds the app window's content.
+    def __init__(self, root: Control) -> None:
+        self._root = root
+
+    # The one control with the role TAB_LIST. Fails the step unless there is exactly one.
+    def tab_list(self) -> Control:
+        return self._only(Role.TAB_LIST, "the tab strip")
+
+    # The strip's entries. Fails the step when the strip holds no tab or does not end in the plus.
+    def strip(self) -> StripView:
+        tab_list = self.tab_list()
+        controls = list(_entry_controls(tab_list))
+
+        if not controls or controls[-1].role != Role.BUTTON or all(control.role != Role.TAB for control in controls):
+            raise StepFailure("read the tab strip", "at least one tab and the plus last",
+                ", ".join(control.role.value for control in controls) or "no entry")
+
+        kinds = [EntryKind.TAB if control.role == Role.TAB else EntryKind.UNDO_ITEM for control in controls[:-1]]
+        return StripView(tuple(map(StripEntry, kinds + [EntryKind.PLUS], controls)))
+
+    # The one text box, the search box of the selected tab's page. Fails the step unless there is exactly one.
+    def search_box(self) -> Control:
+        return self._only(Role.TEXT_BOX, "the search box")
+
+    # The close button inside the tab. Fails the step unless there is exactly one.
+    def close_button(self, tab: StripEntry) -> Control:
+        buttons = [control for control in tab.control.walk() if control.role == Role.BUTTON]
+
+        if len(buttons) != 1:
+            raise StepFailure("find the close button of a tab", "one button in the tab", f"{len(buttons)} buttons")
+
+        return buttons[0]
+
+    # The window buttons that the tree holds, by their names, outside the tab strip. Fails the step when two buttons
+    # share a name, since the driver names each of the window's own buttons once, from the system's identity of it.
+    def window_buttons(self) -> dict[WindowButton, Control]:
+        found = [control for control in self._outside_strip()
+            if control.role == Role.BUTTON and control.name in WINDOW_BUTTON_NAMES]
+        names = [control.name for control in found]
+        twice = sorted({name for name in names if names.count(name) > 1})
+
+        if twice:
+            raise StepFailure("find the window buttons", "at most one button of each name",
+                ", ".join(twice) + " more than once")
+
+        return {WindowButton(control.name): control for control in found}
+
+    # The window button. Fails the step when the tree holds none.
+    def window_button(self, button: WindowButton) -> Control:
+        found = self.window_buttons().get(button)
+
+        if found is None:
+            raise StepFailure(f"find the {button.value} button", "a button of that name outside the tab strip",
+                "none")
+
+        return found
+
+    # Every tab, button and text box that overlaps a window button, as pairs of the window button's name and the
+    # control's outline line.
+    def window_button_overlaps(self) -> list[str]:
+        buttons = list(self.window_buttons().values())
+        return [f"{button.name} and {next(control.outline(0))}" for button in buttons for control in self._root.walk()
+            if control.role in CLEARANCE_ROLES and all(control is not other for other in buttons)
+            and overlaps(button.bounds, control.bounds)]
+
+    # The control without children right before the first tab in its row, outside the tab strip: the app icon. Fails
+    # the step when there is none.
+    def app_icon(self) -> Control:
+        first_tab = self.strip().tab(0).bounds
+        icons = [control for control in self._outside_strip() if not control.children
+            and control.role == Role.OTHER and right(control.bounds) <= first_tab.left
+            and _in_row(control, first_tab.top, bottom(first_tab))]
+
+        if not icons:
+            raise StepFailure("find the app icon", "a control before the first tab in its row", "none")
+
+        return max(icons, key=lambda icon: icon.bounds.left)
+
+    # The middle of the empty strip space in the first row, between the last entry in that row and the next control
+    # to its right outside the strip. Fails the step when that space is narrower than LEAST_EMPTY_WIDTH.
+    def empty_strip_point(self) -> Point:
+        first_tab = self.strip().tab(0).bounds
+        row_top = first_tab.top
+        row_bottom = bottom(first_tab)
+        row_entries = [entry.bounds for entry in self.strip().entries if row_top <= entry.bounds.top < row_bottom]
+        start = max(right(bounds) for bounds in row_entries)
+        ends = [control.bounds.left for control in self._outside_strip() if not control.children
+            and control.bounds.left >= start and _in_row(control, row_top, row_bottom)]
+        end = min(ends, default=start)
+
+        if end - start < LEAST_EMPTY_WIDTH:
+            raise StepFailure("find empty strip space", f"at least {LEAST_EMPTY_WIDTH} wide after the last entry",
+                f"{end - start} wide")
+
+        return Point((start + end) / 2, (row_top + row_bottom) / 2)
+
+    # Every control outside the tab strip, depth first.
+    def _outside_strip(self) -> Iterator[Control]:
+        tab_list = self.tab_list()
+        return _walk_except(self._root, tab_list)
+
+    # The one control with the role. Fails the step unless there is exactly one.
+    def _only(self, role: Role, description: str) -> Control:
+        found = [control for control in self._root.walk() if control.role == role]
+
+        if len(found) != 1:
+            raise StepFailure(f"find {description}", f"exactly one control with the role {role.value}",
+                f"{len(found)}")
+
+        return found[0]
+
+
+# The entries of the strip in their order: each tab, without the controls inside it, and each button outside a tab.
+def _entry_controls(control: Control) -> Iterator[Control]:
+    for child in control.children:
+        if child.role in (Role.TAB, Role.BUTTON):
+            yield child
+        else:
+            yield from _entry_controls(child)
+
+
+# The control and the controls it holds, depth first, without the left-out control and the controls it holds.
+def _walk_except(control: Control, left_out: Control) -> Iterator[Control]:
+    if control is left_out:
+        return
+
+    yield control
+
+    for child in control.children:
+        yield from _walk_except(child, left_out)
+
+
+# Whether the control's middle lies between the row's top and bottom.
+def _in_row(control: Control, row_top: float, row_bottom: float) -> bool:
+    return row_top <= control.bounds.center.top < row_bottom

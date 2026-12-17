@@ -1,0 +1,213 @@
+# Tests of how the cases read a browser driver's measure of each key press: where the key went, in the browser's state
+# at the press, on scripted observers and the simulated browsers. No live result counts on them.
+import unittest
+from collections.abc import Callable
+
+from case_fakes.fault import Fault
+from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, SAFARI_ON_MAC
+from case_fakes.simulated_target import SimulatedTarget
+from cases.case_context import CaseContext
+from cases.key_delivery import KeyDelivery, delivery_of
+from cases.key_observation import KeyObservation
+from cases.key_observer import KeyObserver
+from cases.key_press_record import KeyPressRecord
+from cases.shortcut import Chord
+from driver.key import Key
+from driver.session import Session
+from driver.step_failure import StepFailure
+
+# The chord the scripted observations are of, which the simulated Chrome passes to the page, so that a second press
+# still finds the page focused.
+SELECT_FIRST = (Key.CONTROL, "1")
+
+# A browser state for the scripted observations.
+STATE = "1 browser tab, no closed browser tab"
+
+
+# An observation of SELECT_FIRST with the facts given.
+def observed(received: bool | None, handled: bool | None, focused: bool | None) -> KeyObservation:
+    return KeyObservation(SELECT_FIRST, STATE, received, handled, focused, "scripted")
+
+
+# A key observer that presses the given number of times and reports the observation it was given.
+class ScriptedObserver(KeyObserver):
+    # Reports the observation after the presses.
+    def __init__(self, observation: KeyObservation, presses: int = 1) -> None:
+        self._observation = observation
+        self._presses = presses
+
+    # KeyObserver: presses as scripted and reports the scripted observation.
+    def observe(self, chord: Chord, press: Callable[[], None]) -> KeyObservation:
+        for _ in range(self._presses):
+            press()
+
+        return self._observation
+
+
+# Presses SELECT_FIRST through a case context on Chrome on Windows with the observer, with the headless tests given,
+# after the three tabs of prepare_tabs when with_tabs is set. Returns whether the app received the press, and the
+# key presses recorded.
+def press_select_first(observer: KeyObserver | None,
+    headless_tests: tuple[str, ...] = ("CtrlAndADigitSelectTheTabOfThatNumber",),
+    with_tabs: bool = False) -> tuple[bool, list[KeyPressRecord]]:
+    simulated = SimulatedTarget(CHROME_ON_WINDOWS)
+
+    with Session("press", simulated.target, simulated.clock, simulated.output) as session:
+        context = CaseContext(session, CHROME_ON_WINDOWS, None, observer)
+
+        if with_tabs:
+            context.prepare_tabs()
+
+        received = context.press_shortcut(SELECT_FIRST, headless_tests)
+
+    return received, context.key_presses
+
+
+# delivery_of and CaseContext.press_shortcut in a browser.
+class KeyDeliveryTests(unittest.TestCase):
+    # The page's reception, the browser's handling and the focus decide the delivery.
+    def test_the_facts_decide_the_delivery(self) -> None:
+        expected = {
+            (True, False, True): KeyDelivery.DELIVERED,
+            (True, True, True): KeyDelivery.DELIVERED_AND_HANDLED,
+            (False, True, True): KeyDelivery.INTERCEPTED,
+            (False, True, False): KeyDelivery.INTERCEPTED,
+            (True, False, False): KeyDelivery.FOCUS_LOST,
+            (False, False, False): KeyDelivery.FOCUS_LOST,
+            (False, False, True): KeyDelivery.UNKNOWN,
+            (None, True, True): KeyDelivery.UNKNOWN,
+            (False, None, True): KeyDelivery.UNKNOWN,
+            (False, True, None): KeyDelivery.UNKNOWN,
+        }
+
+        for facts, delivery in expected.items():
+            with self.subTest(facts=facts):
+                self.assertEqual(delivery, delivery_of(SELECT_FIRST, observed(*facts), 1))
+
+    # A fault: the observation contradicts the press. Another chord, no browser state and other than one press each
+    # make a bad observation, whatever the facts say.
+    def test_an_observation_that_contradicts_the_press_is_bad(self) -> None:
+        other_chord = KeyObservation((Key.CONTROL, "w"), STATE, False, True, True, "scripted")
+        no_state = KeyObservation(SELECT_FIRST, " ", False, True, True, "scripted")
+
+        self.assertEqual(KeyDelivery.BAD_OBSERVATION, delivery_of(SELECT_FIRST, other_chord, 1))
+        self.assertEqual(KeyDelivery.BAD_OBSERVATION, delivery_of(SELECT_FIRST, no_state, 1))
+        self.assertEqual(KeyDelivery.BAD_OBSERVATION, delivery_of(SELECT_FIRST, observed(False, True, True), 0))
+        self.assertEqual(KeyDelivery.BAD_OBSERVATION, delivery_of(SELECT_FIRST, observed(False, True, True), 2))
+
+    # A fault: the browser driver supplies no key observer. The press fails its step.
+    def test_a_missing_observer_fails_the_press(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            press_select_first(None)
+
+        self.assertEqual("press Control+1: expected the browser driver's measure of where the key went; last observed "
+            "no key observer", str(raised.exception))
+
+    # A fault: the observer cannot tell whether the page received the key. The press fails rather than counting as
+    # kept by the browser.
+    def test_an_ambiguous_observation_fails_the_press(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            press_select_first(ScriptedObserver(observed(None, True, True)))
+
+        self.assertEqual("press Control+1: expected the key delivered to the page or kept by the browser; last "
+            f"observed unknown with {STATE}: scripted", str(raised.exception))
+
+    # A fault: the key reached neither the page nor the browser. The press fails as unknown.
+    def test_a_key_that_went_nowhere_fails_the_press(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            press_select_first(ScriptedObserver(observed(False, False, True)))
+
+        self.assertIn("last observed unknown with", str(raised.exception))
+
+    # A fault: the page lost the focus while the browser did not keep the key. The press fails as a lost focus, not
+    # as kept by the browser.
+    def test_a_lost_focus_fails_the_press(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            press_select_first(ScriptedObserver(observed(True, False, False)))
+
+        self.assertIn("last observed the page lost the focus with", str(raised.exception))
+
+    # A fault: an observer that never presses, or presses twice, or reports another chord. Each fails the press as a
+    # bad observation.
+    def test_a_bad_observer_fails_the_press(self) -> None:
+        bad = {
+            "pressed 0 times": ScriptedObserver(observed(False, True, True), presses=0),
+            "pressed 2 times": ScriptedObserver(observed(False, True, True), presses=2),
+            "watched Control+W": ScriptedObserver(KeyObservation((Key.CONTROL, "w"), STATE, False, True, True, "")),
+        }
+
+        for detail, observer in bad.items():
+            with self.subTest(detail):
+                with self.assertRaises(StepFailure) as raised:
+                    press_select_first(observer)
+
+                self.assertIn("last observed a bad observation with", str(raised.exception))
+                self.assertIn(detail, str(raised.exception))
+
+    # A key the browser kept returns False, so that the case requires no app reaction to it, and its record names
+    # the browser's state and the headless tests.
+    def test_a_kept_key_is_recorded_with_its_headless_tests(self) -> None:
+        received, presses = press_select_first(ScriptedObserver(observed(False, True, False)))
+
+        self.assertFalse(received)
+        self.assertEqual([f"Control+1 kept by the browser with {STATE}: scripted; the headless tests "
+            "CtrlAndADigitSelectTheTabOfThatNumber cover the app's reaction"], [press.text for press in presses])
+
+    # A fault: the observer reports a key kept while the page kept the focus, but the app received it and selected
+    # tab 1. The strip must hold unchanged after a kept key, so the press fails.
+    def test_a_kept_key_that_changed_the_app_fails_the_press(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            press_select_first(ScriptedObserver(observed(False, True, True)), with_tabs=True)
+
+        self.assertIn("press Control+1: expected tab, tab, tab*, plus; search box 'three' caret 5 unchanged",
+            str(raised.exception))
+
+    # A fault: the browser kept a key that no headless test covers. The press fails rather than passing untested.
+    def test_a_kept_key_without_a_headless_test_fails(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            press_select_first(ScriptedObserver(observed(False, True, True)), headless_tests=())
+
+        self.assertIn("press Control+1: expected a headless test of the app's reaction to the key; last observed none",
+            str(raised.exception))
+
+    # Chrome's restore key reaches the page while Chrome has no closed tab of its own, and the app brings its tab
+    # back; once Chrome has one, Chrome keeps the key. The browser's state, not the chord, decides.
+    def test_the_browser_state_at_the_press_decides_the_delivery(self) -> None:
+        name = "Control+Shift+T brings back the tab closed last"
+        fresh = SimulatedTarget(CHROME_ON_WINDOWS)
+        with_closed_tab = SimulatedTarget(CHROME_ON_WINDOWS)
+        assert with_closed_tab.browser is not None
+        with_closed_tab.browser.closed_tabs = 1
+
+        self.assertEqual([KeyDelivery.DELIVERED], [press.delivery for press in fresh.run_case(name)])
+        presses = with_closed_tab.run_case(name)
+
+        self.assertEqual([KeyDelivery.INTERCEPTED], [press.delivery for press in presses])
+        self.assertIn("Control+Shift+T kept by the browser with 1 closed browser tabs", presses[0].text)
+        self.assertIn("CtrlWClosesTheSelectedTabAndCtrlShiftTBringsItBack", presses[0].text)
+
+    # Safari keeps Command+1, 2 and 9 and passes Command+3 and Command+Shift+T on, as its probe read; each key is
+    # judged by its own measure.
+    def test_safari_keeps_some_digits_and_passes_the_restore_key(self) -> None:
+        simulated = SimulatedTarget(SAFARI_ON_MAC)
+
+        self.assertIn("Command+1 kept by the browser", simulated.run_case("Command+1 selects tab 1")[0].text)
+        self.assertIn("Command+9 kept by the browser", simulated.run_case("Command+9 does nothing with 3 tabs")[0].text)
+        self.assertEqual([KeyDelivery.DELIVERED],
+            [press.delivery for press in simulated.run_case("Command+3 selects tab 3")])
+        self.assertEqual([KeyDelivery.DELIVERED],
+            [press.delivery for press in simulated.run_case("Command+Shift+T brings back the tab closed last")])
+
+    # Firefox on the Mac handles Shift+Command+] and [ and passes them to the page as well. The app must still select
+    # the tab after each press, and each press is recorded as shared.
+    def test_a_key_the_browser_shares_still_requires_the_app_reaction(self) -> None:
+        name = "Shift+Command+] selects the next tab, after the last the first"
+        presses = SimulatedTarget(FIREFOX_ON_MAC).run_case(name)
+
+        self.assertEqual([KeyDelivery.DELIVERED_AND_HANDLED] * 2, [press.delivery for press in presses])
+        self.assertIn("Shift+Command+] delivered to the page and handled by the browser as well", presses[0].text)
+
+        broken = SimulatedTarget(FIREFOX_ON_MAC, frozenset({Fault.SHORTCUTS_DO_NOTHING}))
+
+        with self.assertRaises(StepFailure):
+            broken.run_case(name)

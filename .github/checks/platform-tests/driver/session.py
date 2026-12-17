@@ -16,9 +16,9 @@ END_STEP = "the end of the case"
 
 
 # One case's run on one target, used in a with statement. Entering starts the app. Leaving requires the app still
-# running with no uncaught error, prints the evidence of any failure while the app still runs, then releases held
-# input, runs the case's own cleanups in reverse order and stops the app, each also when one before it failed. The
-# failure itself goes on to the caller.
+# running with no uncaught error, or, after expect_clean_exit, the app exited with none, prints the evidence of any
+# failure while the app still runs, then releases held input, runs the case's own cleanups in reverse order and stops
+# the app, each also when one before it failed. The failure itself goes on to the caller.
 class Session:
     # Runs the case named case_name on the target, measures time with the clock and prints evidence to the output.
     def __init__(self, case_name: str, target: Target, clock: Clock, output: TextIO) -> None:
@@ -28,6 +28,7 @@ class Session:
         self._cleanups = ExitStack()
         self._actions = InputActions(target.input_device, target.window_reader)
         self._waits = Synchronizer(clock, target.app)
+        self._exit_expected = False
 
     # The input the case sends.
     @property
@@ -77,10 +78,21 @@ class Session:
     def read_window(self) -> WindowState:
         return self._target.window_reader.read_window()
 
-    # Fails the case when the app exited or reported an uncaught error by its end, and prints the evidence.
+    # Waits until the app exited with no uncaught error, for at most limit_seconds, as the step of the case that ends
+    # the app on purpose, such as a click on its Close button. The case's end then requires the app exited, with no
+    # uncaught error, in place of still running.
+    def expect_clean_exit(self, step: str, limit_seconds: float) -> None:
+        self._waits.wait_for_exit(step, limit_seconds)
+        self._exit_expected = True
+
+    # Fails the case when, by its end, the app reported an uncaught error, or exited without expect_clean_exit, and
+    # prints the evidence.
     def _check_end(self) -> None:
         try:
-            self._waits.check_app(END_STEP)
+            if self._exit_expected:
+                self._waits.check_errors(END_STEP)
+            else:
+                self._waits.check_app(END_STEP)
         except StepFailure as failure:
             self._recorder.report(self._case_name, failure)
             raise

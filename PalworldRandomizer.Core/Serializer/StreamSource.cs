@@ -18,7 +18,7 @@ namespace PalworldRandomizer.Core.Serializer;
 /// <param name="stream">The stream to read.</param>
 public sealed class StreamSource(Stream stream) : IDisposable {
     /// <summary>Held from the seek of a read until the read has its bytes.</summary>
-    private readonly Lock readLock = new();
+    private readonly Lock _readLock = new();
 
     /// <summary>The number of bytes of the stream.</summary>
     public long Length => stream.Length;
@@ -28,7 +28,7 @@ public sealed class StreamSource(Stream stream) : IDisposable {
     /// at <paramref name="offset"/> and returns how many it read. It reads fewer only at the end of the stream.
     /// </summary>
     public int ReadAt(long position, byte[] buffer, int offset, int count) {
-        lock (readLock) {
+        lock (_readLock) {
             stream.Seek(position, SeekOrigin.Begin);
             int total = 0;
             int read;
