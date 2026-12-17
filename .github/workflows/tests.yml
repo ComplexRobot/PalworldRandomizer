@@ -153,12 +153,12 @@ jobs:
           - name: Documentation comments
             run: bash .github/checks/csharp_rules.sh doc-comments
           - name: Blank lines before blocks
-            run: bash .github/checks/csharp_rules.sh blank-lines
+            run: bash .github/checks/csharp_rules.sh blank-lines using-directives operator-placement
           - name: Layers
             run: bash .github/checks/csharp_rules.sh layers
             webassembly: true
           - name: Single-letter names
-            run: bash .github/checks/csharp_rules.sh single-letter-names
+            run: bash .github/checks/csharp_rules.sh single-letter-names qualification
           - name: One type per file
             run: bash .github/checks/csharp_rules.sh one-type-per-file
           - name: Catch types

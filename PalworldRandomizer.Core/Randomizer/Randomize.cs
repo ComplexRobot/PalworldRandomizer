@@ -532,8 +532,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// </summary>
     private void AddSoloHumans() {
         foreach (KeyValuePair<string, List<SpawnEntry>> keyPair in data.SoloEntries) {
-            if (!data.PalData[keyPair.Key].IsPal &&
-                ((settings.Bool(SettingNames.SpawnHumans) && CharacterNames.Humans.Contains(keyPair.Key))
+            if (!data.PalData[keyPair.Key].IsPal
+                && ((settings.Bool(SettingNames.SpawnHumans) && CharacterNames.Humans.Contains(keyPair.Key))
                 || (settings.Bool(SettingNames.SpawnPolice) && CharacterNames.Police.Contains(keyPair.Key)))
                 ) {
                 SpawnData spawnData = new() { Name = keyPair.Key };
@@ -560,8 +560,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
         for (int i = 0; i < groupEntriesCopy.Count; ++i) {
             SpawnEntry spawnEntry = groupEntriesCopy[i];
 
-            if (!data.IsPal(spawnEntry.SpawnList[0]) &&
-                ((settings.Bool(SettingNames.SpawnHumans)
+            if (!data.IsPal(spawnEntry.SpawnList[0])
+                && ((settings.Bool(SettingNames.SpawnHumans)
                     && CharacterNames.Humans.Contains(spawnEntry.SpawnList[0].Name))
                 || (settings.Bool(SettingNames.SpawnPolice)
                     && CharacterNames.Police.Contains(spawnEntry.SpawnList[0].Name)))
@@ -1038,8 +1038,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 && (settings.Bool(SettingNames.RandomizeSingleSpawns) || !area.IsSingleSpawn)
                 // Make global spawn setting take priority
                 || (settings.Bool(SettingNames.RandomizeAllArea) || !area.IsAllArea)
-                &&
-                    (settings.Bool(SettingNames.RandomizeAllArea) && area.IsAllArea
+                && (settings.Bool(SettingNames.RandomizeAllArea) && area.IsAllArea
                     || settings.Bool(SettingNames.RandomizeSingleSpawns) && area.IsSingleSpawn)
             )
             && (!settings.Bool(SettingNames.StartSheepBall)
