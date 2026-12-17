@@ -25,6 +25,9 @@ jobs:
       - name: Visual Studio build and publish
         if: ${{ !cancelled() }}
         run: bash .github/checks/visual_studio.sh
+      - name: "Trial: renderer negative cases with the MSBuild of Visual Studio"
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/dom_negatives.sh msbuild
   desktop-start:
     needs: browser-start
     if: ${{ !cancelled() }}
@@ -101,6 +104,15 @@ jobs:
         run: dotnet publish PalworldRandomizer.Wpf
       - name: WPF start on Windows
         run: bash .github/checks/desktop_start.sh Windows .publish/Wpf/PalworldRandomizer.Wpf
+      - name: "Trial: install the WebAssembly build tools"
+        if: ${{ !cancelled() }}
+        run: dotnet workload install wasm-tools --skip-manifest-update
+      - name: "Trial: renderer negative cases with dotnet"
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/dom_negatives.sh dotnet
+      - name: "Trial: BuildCheck on 3.0 and on the product head"
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/dom_negatives.sh buildcheck
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium
@@ -187,3 +199,9 @@ jobs:
         run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
+      - name: "Trial: Layers negative cases"
+        if: ${{ !cancelled() && matrix.name == 'Layers' }}
+        run: bash .github/checks/dom_negatives.sh layers
+      - name: "Trial: File types negative case"
+        if: ${{ !cancelled() && matrix.name == 'File types' }}
+        run: bash .github/checks/dom_negatives.sh file-types
