@@ -64,18 +64,18 @@ internal sealed partial class BrowserIconStore : IIconStore {
     /// Stores <paramref name="png"/> under <paramref name="name"/>. Completes once the IndexedDB transaction is
     /// complete.
     /// </summary>
-    [JSImport("put", _moduleName)]
+    [JSImport("Put", _moduleName)]
     private static partial Task PutAsync(string name, [JSMarshalAs<JSType.MemoryView>] ArraySegment<byte> png);
 
     /// <summary>
     /// The entry under <paramref name="name"/> as a data URL, or null when the store holds no entry of that name.
     /// </summary>
-    [JSImport("get", _moduleName)]
+    [JSImport("Get", _moduleName)]
     private static partial Task<string?> GetAsync(string name);
 
     /// <summary>
     /// The names of all entries, separated by <see cref="_nameSeparator"/>.
     /// </summary>
-    [JSImport("names", _moduleName)]
+    [JSImport("Names", _moduleName)]
     private static partial Task<string> NamesAsync();
 }

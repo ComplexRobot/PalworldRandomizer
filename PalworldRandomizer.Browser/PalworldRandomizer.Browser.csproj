@@ -6,8 +6,14 @@
         <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Browser</PublishDir>
         <PublishTrimmed>false</PublishTrimmed>
         <WasmEnableThreads>true</WasmEnableThreads>
-        <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+        <DomRendererFolder>..\PalworldRandomizer.DomRenderer\</DomRendererFolder>
+        <DomRendererProject>$(DomRendererFolder)PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
         <RendererPublishFolder>wwwroot\renderer\</RendererPublishFolder>
+        <ScriptOutputPath>$(BaseIntermediateOutputPath)\scripts-wwwroot\</ScriptOutputPath>
+        <ScriptLintPath>Scripts</ScriptLintPath>
+        <ResolveStaticWebAssetsInputsDependsOn>
+            $(ResolveStaticWebAssetsInputsDependsOn);RegisterBrowserScripts
+        </ResolveStaticWebAssetsInputsDependsOn>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
@@ -36,6 +42,36 @@
         <AvaloniaResource Include="..\PalworldRandomizer.Avalonia\Resources\**"
             Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
+
+    <ItemGroup>
+        <Content Remove="Scripts\**" />
+        <TypeScriptSource Include="Scripts\**\*.ts" />
+        <TypeScriptProject Include="Scripts\tsconfig.json;Scripts\ServiceWorker\tsconfig.json" />
+        <CompiledScript Include="Scripts\*.ts;Scripts\ServiceWorker\*.ts" Exclude="Scripts\**\*.d.ts"
+            ScriptPath="%(Filename).js" />
+    </ItemGroup>
+
+    <Import Project="$(DomRendererFolder)TypeScript.targets" />
+
+    <Target Name="RegisterBrowserScripts" Condition=" '$(DesignTimeBuild)' != 'true' " DependsOnTargets="CheckScripts">
+        <ItemGroup>
+            <BrowserScriptCandidate Include="@(CompiledScript->'$(ScriptOutputPath)%(ScriptPath)')"
+                RelativePath="%(CompiledScript.ScriptPath)" />
+        </ItemGroup>
+        <DefineStaticWebAssets CandidateAssets="@(BrowserScriptCandidate)" SourceType="Computed"
+            SourceId="$(PackageId)" ContentRoot="$(ScriptOutputPath)" BasePath="$(StaticWebAssetBasePath)"
+            AssetMode="CurrentProject" AssetMergeSource="$(StaticWebAssetMergeTarget)">
+            <Output TaskParameter="Assets" ItemName="BrowserScriptAsset" />
+        </DefineStaticWebAssets>
+        <DefineStaticWebAssetEndpoints CandidateAssets="@(BrowserScriptAsset)"
+            ExistingEndpoints="@(StaticWebAssetEndpoint)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+            <Output TaskParameter="Endpoints" ItemName="BrowserScriptEndpoint" />
+        </DefineStaticWebAssetEndpoints>
+        <ItemGroup>
+            <StaticWebAsset Include="@(BrowserScriptAsset)" />
+            <StaticWebAssetEndpoint Include="@(BrowserScriptEndpoint)" />
+        </ItemGroup>
+    </Target>
 
     <Target Name="PublishRendererScripts" AfterTargets="ComputeResolvedFilesToPublishList">
         <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererScripts"

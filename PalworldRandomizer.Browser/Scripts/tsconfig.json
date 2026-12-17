@@ -1,0 +1,17 @@
+{
+    "compilerOptions": {
+        "target": "es2024",
+        "lib": ["es2024", "dom"],
+        "module": "es2022",
+        "moduleResolution": "bundler",
+        "moduleDetection": "force",
+        "types": [],
+        "rootDir": ".",
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "exactOptionalPropertyTypes": true,
+        "noEmitOnError": true,
+        "newLine": "lf"
+    },
+    "include": ["*.ts", "_framework/*.d.ts"]
+}
