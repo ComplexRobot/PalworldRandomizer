@@ -60,8 +60,7 @@ A comment states only what the code does. Read the code before writing it.
 - When a change alters what it does, rename it.
 - No abbreviations.
 - In C#, no single letters except loop counters, lambda parameters and pattern variables.
-- In TypeScript, use PascalCase for types and camelCase for functions, variables and members. Allow single letters only
-    for loop counters, arrow function parameters and type parameters.
+- In TypeScript, allow single letters only for loop counters, arrow function parameters and type parameters.
 
 ## Scope
 
@@ -173,64 +172,31 @@ union of literal types. In C#, use an enum.
 
 ## TypeScript
 
-### Types
+### Types and null checks
 
-Enable strict TypeScript checks, checked indexed access and exact optional properties. Do not use `any`. Narrow unknown
-values before using them.
+- Enable strict TypeScript checks, checked indexed access and exact optional properties. Do not use `any`. Narrow
+    unknown values before using them.
+- Narrow values with checks instead of asserting that they are not null. Remove redundant assertions and conditions.
+- Use optional chaining when only null or undefined should stop property access.
+- Use nullish coalescing when only null or undefined should trigger a fallback.
 
-### Type checks
+### Variables, strings and callbacks
 
-Narrow values with checks instead of asserting that they are not null. Remove redundant assertions and conditions.
+- Use `const` unless a variable is reassigned. Use `let` for reassignment. Do not use `var`.
+- Use template literals to insert values into text rather than joining them with plus signs.
+- Use an expression body when an arrow function only returns a value. Keep a block for actions that return nothing.
+- Prefer arrow functions for anonymous callbacks when doing so preserves how they use `this` and `arguments`.
+- Use shorthand when a property has the same name as its value. Use method syntax for methods.
+- Await or return each promise, or attach a rejection handler. Do not apply a result after a newer request has
+    superseded it.
 
-### Variables
+### Imports and unused code
 
-Use `const` unless a variable is reassigned. Use `let` for reassignment. Do not use `var`.
-
-### Null checks
-
-Use optional chaining when only null or undefined should stop property access.
-
-### Defaults
-
-Use nullish coalescing when only null or undefined should trigger a fallback.
-
-### Strings
-
-Use template literals to insert values into text rather than joining them with plus signs.
-
-### Arrow bodies
-
-Use an expression body when an arrow function only returns a value. Keep a block for actions that return nothing.
-
-### Callbacks
-
-Prefer arrow functions for anonymous callbacks when doing so preserves how they use `this` and `arguments`.
-
-### Object literals
-
-Use shorthand when a property has the same name as its value. Use method syntax for methods.
-
-### Promises
-
-Await or return each promise, or attach a rejection handler. Do not apply a result after a newer request has superseded
-it.
-
-### Imports
-
-Use type-only imports for names used only as types. Import a module for its side effects explicitly.
-
-### Unused code
-
-Remove unused local variables, parameters and imported names. Do not exempt a name because it starts with an
-underscore.
-
-### Unused exports
-
-Remove unused exports and files. Count entry points loaded by the host, worker or browser as uses.
-
-### Suppressions
-
-Do not suppress TypeScript or ESLint diagnostics in source files.
+- Use type-only imports for names used only as types. Import a module for its side effects explicitly.
+- Remove unused local variables, parameters and imported names. Do not exempt a name because it starts with an
+    underscore.
+- Remove unused exports and files. Count entry points loaded by the host, worker or browser as uses.
+- Do not suppress TypeScript or ESLint diagnostics in source files.
 
 ## User interface
 
