@@ -395,3 +395,51 @@ class WindowsDriverTests(unittest.TestCase):
         self.assertFalse(app.is_running())
         self.assertEqual(socket.gethostname().casefold(), app.logs()["app"].strip().casefold())
 
+    # Planted fault: the check before the click passes at the tile, but the click goes to
+    # the test window, which keeps the foreground.
+    def test_with_planted_fault_a_click_outside_the_app(self) -> None:
+        with self.session() as session, TestWindow(corner_bounds()) as test_window:
+            corner = test_window.bounds.center
+            self.click_to_foreground(session, test_window.handle, corner, "click the test window")
+            step = "click outside the app"
+            window = self.app.window_handle()
+            self.check_click_target(window, self.find_tile(session), step)
+            session.actions.click(corner)
+            self.wait_for_foreground(session, window, step)
+
+    # Planted fault: the test window covers the tile, so the check before the click on the
+    # tile finds the test window there.
+    def test_with_planted_fault_the_test_window_over_the_click_point(self) -> None:
+        with self.session() as session:
+            tile = self.find_tile(session)
+            bounds = Rectangle(tile.left - TEST_WINDOW_WIDTH / 2, tile.top - TEST_WINDOW_HEIGHT / 2,
+                TEST_WINDOW_WIDTH, TEST_WINDOW_HEIGHT)
+
+            with TestWindow(bounds) as test_window:
+                self.click_to_foreground(session, test_window.handle, tile, "click the test window")
+                self.click_to_foreground(session, self.app.window_handle(), tile, "click the tile")
+
+    # Planted fault: the old order, a click on the window's middle right after the restore
+    # from minimized, as the window state test ran before the split.
+    def test_with_planted_fault_the_old_minimize_then_click_order(self) -> None:
+        with self.session() as session:
+            handle = self.app.window_handle()
+            before = session.read_window()
+            win32.show_window(handle, MAXIMIZE)
+            self.wait_for_window(session, "maximize", "maximized",
+                lambda window: window.show_state is ShowState.MAXIMIZED)
+            win32.show_window(handle, RESTORE)
+            self.wait_for_window(session, "restore", f"normal at {before.bounds}",
+                lambda window: window.show_state is ShowState.NORMAL and window.bounds == before.bounds)
+            win32.show_window(handle, MINIMIZE)
+            self.wait_for_window(session, "minimize", "minimized and without the keys",
+                lambda window: window.show_state is ShowState.MINIMIZED and not window.foreground)
+
+            with self.assertRaises(StepFailure):
+                session.actions.type_text("x")
+
+            win32.show_window(handle, RESTORE)
+            self.wait_for_window(session, "restore", "normal", lambda window: window.show_state is ShowState.NORMAL)
+            session.actions.click(session.read_window().bounds.center)
+            self.wait_for_window(session, "click the window", "in the foreground", lambda window: window.foreground)
+

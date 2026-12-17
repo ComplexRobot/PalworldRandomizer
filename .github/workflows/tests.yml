@@ -77,6 +77,17 @@ jobs:
       - name: Windows driver tests
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p 'live_windows_*.py'
+      - name: Click activation and window state repeated 50 times
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: bash .github/checks/windows_repeats.sh 50 "$CLICK" "$STATE"
+        env:
+          CLICK: test_a_click_brings_the_app_from_behind_a_test_window_to_the_foreground_and_opens_the_tile
+          STATE: test_the_window_state_follows_maximize_restore_and_minimize_where_typing_fails
+      - name: Planted old minimize-then-click order repeated 50 times
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: bash .github/checks/windows_repeats.sh 50 "$OLD_ORDER"
+        env:
+          OLD_ORDER: test_with_planted_fault_the_old_minimize_then_click_order
       - name: Download the browser publication
         id: browser-download
         if: ${{ !cancelled() }}
