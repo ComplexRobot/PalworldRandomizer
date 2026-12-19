@@ -1,11 +1,11 @@
 # Usage: python -B .github/checks/writing.py <check>, where the check is a name in CHECKS.
 # Fails on each match of the check's patterns in the prose that prose.py reads: the comments in the tracked text files
-# and the text of the Markdown documents. The check american-spelling also reads the declared names and the string
-# literals that names.py reads, in which a backslash and the character after it separate words in a raw string
-# literal. A pattern matches in any letter case and as whole words, with any white space between the words of a
-# phrase, so a phrase matches when it is split across the lines of a comment. Run it with -B, so that importing
-# prose.py and names.py writes no cache folder into the repo. Prints each match as "path:line: match" and exits 1 on
-# any match or when prose.py or names.py fails. Exits 2 on an unknown check or a missing argument.
+# and the text of the Markdown documents and the HTML files. The check american-spelling also reads the declared names
+# and the string literals that names.py reads, in which a backslash and the character after it separate words in a raw
+# string literal. A pattern matches in any letter case and as whole words, with any white space between the words of a
+# phrase, so a phrase matches when it is split across the lines of a comment. Run it with -B, so that importing prose.py
+# and names.py writes no cache folder into the repo. Prints each match as "path:line: match" and exits 1 on any match or
+# when prose.py or names.py fails. Exits 2 on an unknown check or a missing argument.
 import collections
 import itertools
 import re

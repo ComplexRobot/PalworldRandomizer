@@ -1,11 +1,11 @@
 # Reads the prose that the writing checks judge: the comments in the files of files.txt, the tracked files that
-# .gitattributes declares text, and the text of the Markdown documents among them. Leaves out the license files: the
-# root LICENSE and every file whose name ends in LICENSE.txt. The rule comments of the csharp-rules tool reads the
-# comments of the C# files with Roslyn. READERS names the reader of each other file type that the lexer of Pygments
-# for its file name does not read: markdown-it-py reads the Markdown documents, the lexer of Pygments for XML reads
-# the XML types that Pygments knows no lexer for, the lexer of Pygments for INI reads .gitmodules, and the files that
-# no parser library reads, such as .gitignore, are read line by line. The lexer of Pygments for the file name reads
-# every other file.
+# .gitattributes declares text, and the text of the Markdown documents and the HTML files among them. Leaves out the
+# license files: the root LICENSE and every file whose name ends in LICENSE.txt. The rule comments of the csharp-rules
+# tool reads the comments of the C# files with Roslyn. READERS names the reader of each other file type that the lexer
+# of Pygments for its file name does not read: markdown-it-py reads the Markdown documents, html() reads the HTML
+# files, the lexer of Pygments for XML reads the XML types that Pygments knows no lexer for, the lexer of Pygments for
+# INI reads .gitmodules, and the files that no parser library reads, such as .gitignore, are read line by line. The
+# lexer of Pygments for the file name reads every other file.
 #
 # Each file becomes texts, each a pair of the line it starts on and its text. A text keeps the characters of the prose
 # and every line break. White space between comments stays, comment delimiters become spaces and code becomes CODE.
@@ -101,6 +101,11 @@ def html(text):
     return lexed_text(HtmlLexer(), text, Text)
 
 
+# The HTML file as one text read as html() reads it.
+def html_file(text):
+    return [(1, html(text))]
+
+
 # The file as one text in which each line that starts with # is a comment.
 def hash_lines(text):
     lines = text.splitlines(keepends=True)
@@ -173,6 +178,7 @@ READERS = {
     ".gitmodules": ini,
     "ui-condition-exceptions.txt": hash_lines,
     ".md": markdown,
+    ".html": html_file,
     ".axaml": xml,
     ".csproj": xml,
     ".manifest": xml,
