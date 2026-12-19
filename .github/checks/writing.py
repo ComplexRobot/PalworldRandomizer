@@ -1,10 +1,11 @@
 # Usage: python -B .github/checks/writing.py <check>, where the check is a name in CHECKS.
 # Fails on each match of the check's patterns in the prose that prose.py reads: the comments in the tracked text files
 # and the text of the Markdown documents. The check american-spelling also reads the declared names and the string
-# literals that names.py reads. A pattern matches in any letter case and as whole words, with any white space between
-# the words of a phrase, so a phrase matches when it is split across the lines of a comment. Run it with -B, so that
-# importing prose.py and names.py writes no cache folder into the repo. Prints each match as "path:line: match" and
-# exits 1 on any match or when prose.py or names.py fails. Exits 2 on an unknown check or a missing argument.
+# literals that names.py reads, in which a backslash and the character after it separate words in a raw string
+# literal. A pattern matches in any letter case and as whole words, with any white space between the words of a
+# phrase, so a phrase matches when it is split across the lines of a comment. Run it with -B, so that importing
+# prose.py and names.py writes no cache folder into the repo. Prints each match as "path:line: match" and exits 1 on
+# any match or when prose.py or names.py fails. Exits 2 on an unknown check or a missing argument.
 import collections
 import itertools
 import re
@@ -37,6 +38,10 @@ LOWERCASE = r"[^\W\dA-Z_]"
 ENDING = r"(?:'[A-Za-z]+)?"
 MIXED_CASE_WORD = re.compile(rf"(?:[A-Z]|{LOWERCASE}){LOWERCASE}*{ENDING}")
 SINGLE_CASE_WORD = re.compile(rf"[^\W\d_]+{ENDING}")
+
+# A backslash and the character after it in a raw string literal, such as the "\b" of r"\bcolour", which separate the
+# words before and after them, as an escape sequence does in another string literal.
+ESCAPE = re.compile(r"\\.")
 
 
 # A finder of the phrases: a function that takes a text and yields a match for each phrase in it.
@@ -80,9 +85,19 @@ def words(text):
         yield from word.finditer(text, name.start(), name.end())
 
 
+# The declared names and the string literals of names.py, in which each ESCAPE of a raw string literal is code.
+def names_and_strings():
+    plain, raw = names.texts()
+    return plain + [(path, line, ESCAPE.sub(lambda escape: prose.code(escape.group()), text))
+        for path, line, text in raw]
+
+
 # The texts that a check reads: the prose of prose.py, or the prose and the names and string literals of names.py.
 PROSE = ("comments and Markdown documents", (prose.texts,))
-PROSE_AND_NAMES = ("comments, Markdown documents, declared names and string literals", (prose.texts, names.texts))
+PROSE_AND_NAMES = (
+    "comments, Markdown documents, declared names and string literals",
+    (prose.texts, names_and_strings),
+)
 
 
 # Each check by its name: what its matches are, what to do with them, the function that builds its finder and the
