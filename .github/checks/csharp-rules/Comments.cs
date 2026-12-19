@@ -7,11 +7,12 @@ using Microsoft.CodeAnalysis.Text;
 /// <summary>
 /// The rule comments, which judges nothing and hands the comments of the C# files over to the writing checks. It splits
 /// the text of each file into runs of prose, blank and code, and appends the path and the runs to the output file as
-/// one line of JSON. A // or /* */ comment is prose as a whole, delimiters included, and the prose of a documentation
-/// comment is the text of its XML elements. White space, the delimiters of a documentation comment and XML tags are
-/// blank. Everything else is code: the tokens, the directives, the text of an inactive #if branch, the content of a c
-/// or code element and every element without content, such as see. Comments on directive lines, such as #pragma, count
-/// too.
+/// one line of JSON. A // or /* */ comment is prose as a whole, delimiters included, and so is the message of a
+/// #region, #endregion, #error or #warning line. The prose of a documentation comment is the text of its XML elements
+/// and the tokens that the parser skips as malformed XML, such as the text after a bare less-than sign. White space,
+/// the delimiters of a documentation comment and XML tags are blank. Everything else is code: the tokens, the
+/// directives without their messages, the text of an inactive #if branch, the content of a c or code element and every
+/// element without content, such as see. Comments on directive lines, such as #pragma, count too.
 /// </summary>
 internal static class Comments {
     /// <summary>
@@ -83,9 +84,10 @@ internal static class Comments {
                 .SelectMany(DocumentationMarks));
 
     /// <summary>
-    /// The marks of one piece of trivia. White space, line ends and documentation comments are blank as a whole, and a
-    /// // or /* */ comment is prose as a whole, delimiters included. Other trivia, such as a directive or the text of
-    /// an inactive #if branch, has none, so it stays code.
+    /// The marks of one piece of trivia. White space, line ends and documentation comments are blank as a whole. A //
+    /// or /* */ comment is prose as a whole, delimiters included, and so is the message of a #region, #endregion,
+    /// #error or #warning line, which the parser keeps apart from the # and the keyword. Other trivia, such as a
+    /// directive or the text of an inactive #if branch, has none, so it stays code.
     /// </summary>
     private static IEnumerable<(TextSpan Span, TextKind Kind)> TriviaMarks(SyntaxTrivia trivia) {
         TextSpan span = trivia.FullSpan;
@@ -93,14 +95,19 @@ internal static class Comments {
             SyntaxKind.WhitespaceTrivia or SyntaxKind.EndOfLineTrivia or SyntaxKind.DocumentationCommentExteriorTrivia
                 or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia =>
                 [(span, TextKind.Blank)],
-            SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia => [(span, TextKind.Prose)],
+            SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia
+                or SyntaxKind.PreprocessingMessageTrivia => [(span, TextKind.Prose)],
             _ => [],
         };
     }
 
     /// <summary>
-    /// The marks of a documentation comment, which apply after its blank mark: the text of its elements is prose, and
-    /// then each c or code element and each element without content is code.
+    /// The marks of a documentation comment, which apply after its blank mark and in this order: the text of its
+    /// elements is prose, the tokens of each element without content are code, each token that the parser skipped as
+    /// malformed XML is prose, and each c or code element is code. The parser reads a bare less-than sign as the start
+    /// of a tag, takes the word after it as the name and skips the tokens after the name up to the next angle bracket
+    /// or the end of the comment. Those tokens are trivia of the element without content, so they are prose, and the
+    /// white space between them stays blank, unless a c or code element holds them.
     /// </summary>
     private static IEnumerable<(TextSpan Span, TextKind Kind)> DocumentationMarks(
         DocumentationCommentTriviaSyntax comment) {
@@ -108,10 +115,15 @@ internal static class Comments {
         return nodes.OfType<XmlTextSyntax>()
             .SelectMany(text => text.TextTokens)
             .Select(token => (token.Span, TextKind.Prose))
-            .Concat(nodes
-                .Where(node => node is XmlEmptyElementSyntax
-                    or XmlElementSyntax { StartTag.Name.LocalName.Text: CodeElement or CodeBlockElement })
-                .Select(node => (node.Span, TextKind.Code)));
+            .Concat(nodes.OfType<XmlEmptyElementSyntax>()
+                .SelectMany(element => element.DescendantTokens())
+                .Select(token => (token.Span, TextKind.Code)))
+            .Concat(comment.DescendantTrivia()
+                .Where(trivia => trivia.Kind() == SyntaxKind.SkippedTokensTrivia)
+                .Select(trivia => (trivia.Span, TextKind.Prose)))
+            .Concat(nodes.OfType<XmlElementSyntax>()
+                .Where(element => element.StartTag.Name.LocalName.Text is CodeElement or CodeBlockElement)
+                .Select(element => (element.Span, TextKind.Code)));
     }
 
     /// <summary>
