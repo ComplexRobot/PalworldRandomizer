@@ -1,0 +1,13 @@
+name: Review trial with an expression
+on:
+  workflow_dispatch:
+    inputs:
+      verbose:
+        type: boolean
+        default: false
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the variables
+        run: if ${{ inputs.verbose }}; then env; fi

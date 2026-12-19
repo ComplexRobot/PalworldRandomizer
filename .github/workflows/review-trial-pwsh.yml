@@ -1,0 +1,10 @@
+name: Review trial in PowerShell
+on:
+  workflow_dispatch:
+jobs:
+  trial:
+    runs-on: windows-latest
+    steps:
+      - name: List the publication
+        shell: pwsh
+        run: if (Test-Path .publish) { Get-ChildItem .publish }
