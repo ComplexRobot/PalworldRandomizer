@@ -40,7 +40,7 @@ public static class CharacterColumns {
     /// <summary>The name of the column <c>WeaponEquip</c>.</summary>
     public const string WeaponEquip = "WeaponEquip";
     /// <summary>The name of the column <c>Hp</c>.</summary>
-    public const string Hp = "Hp";
+    public const string HP = "Hp";
     /// <summary>The name of the column <c>MeleeAttack</c>.</summary>
     public const string MeleeAttack = "MeleeAttack";
     /// <summary>The name of the column <c>ShotAttack</c>.</summary>

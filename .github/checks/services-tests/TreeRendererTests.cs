@@ -610,7 +610,7 @@ public sealed class TreeRendererTests {
         public void OnEdit(Drawn box, Action<string> edit) => box.Edit = edit;
 
         /// <inheritdoc/>
-        public void RunOnUiThread(Drawn drawn, Action action) => action();
+        public void RunOnUIThread(Drawn drawn, Action action) => action();
 
         /// <inheritdoc/>
         public void Focus(Drawn drawn) => Focused.Add(drawn);

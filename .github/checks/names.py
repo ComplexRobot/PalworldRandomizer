@@ -84,8 +84,10 @@ EXPORTED = "exported"
 
 # A text that a reader finds: the line it starts on, its text and, for a declared name, the kind of its declaration,
 # which is None for every other text. The kind of a C# name is the one that the rule names hands over, of a Python name
-# the type of the node of the ast module that declares it and of an AXAML name the attribute that holds it. The other
-# names have the kind NAME, because their readers tell no kinds apart.
+# the type of the node of the ast module that declares it and of an AXAML name the attribute that holds it. A
+# JavaScript name has the kind CONSTANT when a const declaration binds it and it has no lowercase letter, as in
+# MAX_RELOADS, and the kind NAME otherwise. The other names have the kind NAME, because their readers tell no kinds
+# apart.
 Found = collections.namedtuple("Found", ("line", "text", "declaration"), defaults=(None,))
 
 # The node types of Tree-sitter that a string literal holds as code: interpolations and expansions.
@@ -299,6 +301,22 @@ class Grammar:
 # The node types of a JavaScript string and template. A regex literal and a string or template that RegExp takes as its
 # first argument are regex patterns.
 JAVASCRIPT_STRING = "[(string) (template_string)]"
+# The node types of the destructuring patterns of JavaScript, which can hold a name that a declaration binds.
+JAVASCRIPT_PATTERNS = {"array_pattern", "object_pattern", "pair_pattern", "assignment_pattern", "rest_pattern"}
+CONSTANT = "constant"
+
+
+# The kind of declaration of a JavaScript name: CONSTANT when a const declaration binds it, also through a
+# destructuring pattern, and it has no lowercase letter, and NAME otherwise.
+def javascript_declaration(node):
+    declarator = node.parent
+    while declarator.type in JAVASCRIPT_PATTERNS:
+        declarator = declarator.parent
+    bound = declarator.type == "variable_declarator" and declarator.parent.type == "lexical_declaration"
+    constant = bound and declarator.parent.child_by_field_name("kind").type == "const"
+    return CONSTANT if constant and not any(character.islower() for character in node.text.decode()) else NAME
+
+
 JAVASCRIPT = Grammar(tree_sitter_javascript.language(), f"""
     (variable_declarator name: (identifier) @name)
     (pair_pattern value: (identifier) @name)
@@ -327,7 +345,7 @@ JAVASCRIPT = Grammar(tree_sitter_javascript.language(), f"""
     ([(new_expression constructor: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))
         (call_expression function: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))]
         (#eq? @constructor "RegExp"))
-""", javascript_escapes)
+""", javascript_escapes, javascript_declaration)
 
 # The builtins of bash that assign the variables that their arguments name: the letters of the options that take a
 # value, the letters of those whose value names a variable and whether the arguments after the options name variables.
@@ -634,16 +652,22 @@ def csharp_texts():
         for kind, key in handed.items()} for item in prose.handed_over("names")}
 
 
+# The languages of the readers that abbreviations.py names. CSHARP below is the language of the C# files.
+PYTHON_LANGUAGE = "Python"
+JAVASCRIPT_LANGUAGE = "JavaScript"
+SHELL_LANGUAGE = "shell"
+AXAML_LANGUAGE = "AXAML"
+
 # The language and the reader of each file type by file name and by extension. A reader takes the path and the text
 # of a file and returns its texts by their kind, each as a list of Found. The C# files are read with the csharp-rules
 # tool.
 READERS = {
-    ".py": ("Python", python),
-    ".js": ("JavaScript", functools.partial(parsed, JAVASCRIPT)),
-    ".sh": ("shell", shell),
+    ".py": (PYTHON_LANGUAGE, python),
+    ".js": (JAVASCRIPT_LANGUAGE, functools.partial(parsed, JAVASCRIPT)),
+    ".sh": (SHELL_LANGUAGE, shell),
     ".css": ("CSS", functools.partial(parsed, CSS)),
     ".html": ("HTML", functools.partial(parsed, HTML)),
-    ".axaml": ("AXAML", functools.partial(parsed, AXAML)),
+    ".axaml": (AXAML_LANGUAGE, functools.partial(parsed, AXAML)),
     ".yml": ("YAML", yaml_texts),
     ".yaml": ("YAML", yaml_texts),
     ".md": ("Markdown", nothing),

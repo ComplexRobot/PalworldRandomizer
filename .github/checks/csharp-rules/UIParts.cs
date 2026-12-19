@@ -11,7 +11,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// member it resolves to does. So naming a view model, a page, the texts, an element kind that the tree renderer draws
 /// for the UI or a class that fills the window's tree fails, in code and in markup.
 /// </summary>
-internal static class UiParts {
+internal static class UIParts {
     /// <summary>
     /// The types of presentation, below its root namespace, that a UI names to draw: the drawing interface it
     /// implements, the tree renderer that calls it, the window element it draws from, the element base type and the

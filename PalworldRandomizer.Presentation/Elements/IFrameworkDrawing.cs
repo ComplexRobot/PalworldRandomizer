@@ -167,7 +167,7 @@ public interface IFrameworkDrawing<TDrawn> where TDrawn : class {
     /// <summary>
     /// Runs <paramref name="action"/> on the UI thread of <paramref name="drawn"/>.
     /// </summary>
-    void RunOnUiThread(TDrawn drawn, Action action);
+    void RunOnUIThread(TDrawn drawn, Action action);
 
     /// <summary>
     /// Moves the keyboard focus to <paramref name="drawn"/>.

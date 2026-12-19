@@ -235,7 +235,7 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
     public void OnEdit(FrameworkElement box, Action<string> edit) => ((PlaceholderBox)box).OnEdit(edit);
 
     /// <inheritdoc/>
-    public void RunOnUiThread(FrameworkElement drawn, Action action) => drawn.Dispatcher.Invoke(action);
+    public void RunOnUIThread(FrameworkElement drawn, Action action) => drawn.Dispatcher.Invoke(action);
 
     /// <inheritdoc/>
     public void Focus(FrameworkElement drawn) => drawn.Focus();

@@ -95,7 +95,7 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
         TDrawn popUp = Follow(list,
             drawing.MakePopUp(button, Draw(list), list.Alignment, () => list.IsShown = false),
             drawn => drawing.SetOpen(drawn, list.IsShown));
-        list.FocusReturned += (_, _) => drawing.RunOnUiThread(button, () => drawing.Focus(button));
+        list.FocusReturned += (_, _) => drawing.RunOnUIThread(button, () => drawing.Focus(button));
         TDrawn layers = drawing.MakeContainer(ElementRole.Plain, ContainerDirection.Layers, false);
         drawing.SetChildren(layers, ContainerDirection.Layers, [(button, false), (popUp, false)]);
         return layers;
@@ -111,7 +111,7 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
         TDrawn box = Follow(list, drawing.MakePopUpList(list.Role),
             drawn => drawing.SetRows(drawn, rows.Of(list.Items)));
         list.RowFocused += (_, _) =>
-            drawing.RunOnUiThread(box, () => drawing.Focus(rows.Of(list.Items)[list.FocusedRow]));
+            drawing.RunOnUIThread(box, () => drawing.Focus(rows.Of(list.Items)[list.FocusedRow]));
         return box;
     }
 
@@ -145,7 +145,7 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
         TDrawn drawn = drawing.MakeStrip(strip.Strip, Draw(strip.Leading), Draw(strip.Trailing));
         DrawnStripEntries entries = new(drawing, strip, drawn, new(content => drawing.MakeStripEntry(Draw(content))));
         entries.Show();
-        strip.Strip.Changed += (_, _) => drawing.RunOnUiThread(drawn, entries.Show);
+        strip.Strip.Changed += (_, _) => drawing.RunOnUIThread(drawn, entries.Show);
         return drawn;
     }
 
@@ -155,7 +155,7 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
     /// </summary>
     private TDrawn Follow(Element element, TDrawn drawn, Action<TDrawn> show) {
         show(drawn);
-        element.Changed += (_, _) => drawing.RunOnUiThread(drawn, () => show(drawn));
+        element.Changed += (_, _) => drawing.RunOnUIThread(drawn, () => show(drawn));
         return drawn;
     }
 

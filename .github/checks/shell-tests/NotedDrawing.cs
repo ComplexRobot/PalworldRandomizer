@@ -142,7 +142,7 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
     public void OnEdit(Control box, Action<string> edit) => drawing.OnEdit(box, edit);
 
     /// <inheritdoc/>
-    public void RunOnUiThread(Control drawn, Action action) => drawing.RunOnUiThread(drawn, action);
+    public void RunOnUIThread(Control drawn, Action action) => drawing.RunOnUIThread(drawn, action);
 
     /// <inheritdoc/>
     public void Focus(Control drawn) => drawing.Focus(drawn);

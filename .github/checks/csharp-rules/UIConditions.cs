@@ -13,7 +13,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// accepted member of one file. A line of that file fails when it has neither form, and when it excuses no read, so
 /// that a line goes once the code it excused has gone.
 /// </summary>
-internal static class UiConditions {
+internal static class UIConditions {
     /// <summary>
     /// The file of the exceptions, relative to the root of the repo, where the tool runs.
     /// </summary>

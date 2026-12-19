@@ -1,4 +1,4 @@
-# The exceptions of the check of the rule layers for decisions in UI code (UiConditions.cs). The check fails each
+# The exceptions of the check of the rule layers for decisions in UI code (UIConditions.cs). The check fails each
 # condition in a UI file that reads a member of a presentation type, unless a line here excuses the read.
 #
 # A person adds a line here on purpose, with a reason of one line. A decision in UI code is fixed by moving it into

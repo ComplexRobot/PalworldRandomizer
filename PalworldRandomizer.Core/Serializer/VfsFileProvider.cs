@@ -173,7 +173,7 @@ public class VfsFileProvider(IIconStore icons)
     /// Returns the full path on disk of a file added with <see cref="AddFile"/>. Throws when the file at
     /// <paramref name="path"/> is not a file on disk.
     /// </summary>
-    public string GetOsFileName(string path) {
+    public string GetOSFileName(string path) {
         if (this[path] is OsGameFile gameFile) {
             return gameFile.ActualFile.FullName;
         }

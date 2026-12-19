@@ -64,7 +64,7 @@ public class CharacterData(List<FPropertyTag> properties) : StructData {
     public bool WeaponEquip { get; set; }
         = ((BoolProperty)FindProp(properties, CharacterColumns.WeaponEquip).Tag!).Value;
     /// <summary>Base health stat.</summary>
-    public int Hp { get; set; } = ((IntProperty)FindProp(properties, CharacterColumns.Hp).Tag!).Value;
+    public int HP { get; set; } = ((IntProperty)FindProp(properties, CharacterColumns.HP).Tag!).Value;
     /// <summary>Base melee attack stat.</summary>
     public int MeleeAttack { get; set; } = ((IntProperty)FindProp(properties, CharacterColumns.MeleeAttack).Tag!).Value;
     /// <summary>Base ranged attack stat.</summary>

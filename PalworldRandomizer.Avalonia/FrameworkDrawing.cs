@@ -286,7 +286,7 @@ public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrame
     /// <summary>
     /// Runs <paramref name="action"/> on Avalonia's UI thread and waits for it.
     /// </summary>
-    public void RunOnUiThread(Control drawn, Action action) => Dispatcher.UIThread.Invoke(action);
+    public void RunOnUIThread(Control drawn, Action action) => Dispatcher.UIThread.Invoke(action);
 
     /// <summary>
     /// Moves the keyboard focus to <paramref name="drawn"/>, with the focus mark that a move by the keyboard shows.

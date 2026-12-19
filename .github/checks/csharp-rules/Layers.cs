@@ -15,8 +15,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// markup, as <see cref="Markup"/> reads it, is judged with the project's names, and fails when it resolves to nothing.
 /// A tracked markup file that no project compiles as Avalonia markup fails, since the rule cannot judge it, and so does
 /// tracked markup without a single reference. The tracked files and markup of the UI projects are also held to
-/// <see cref="UiParts"/>, the parts of presentation that a UI may name, and the tracked files to
-/// <see cref="UiConditions"/>, which fails a condition that reads a member of a presentation type. Code of the C# rules
+/// <see cref="UIParts"/>, the parts of presentation that a UI may name, and the tracked files to
+/// <see cref="UIConditions"/>, which fails a condition that reads a member of a presentation type. Code of the C# rules
 /// tool's own project fails when it resolves to a namespace, type or member in the Avalonia namespace or one below it.
 /// A test folder fails unless its code cannot ship with the app: it lies below .github/checks/, no project with another
 /// folder names a file in it as an item, no project outside the test folders references the output of a project in
@@ -80,13 +80,13 @@ internal static class Layers {
     /// <summary>
     /// The packages that both Avalonia UI projects may refer to.
     /// </summary>
-    private static readonly string[] AvaloniaUiPackages =
+    private static readonly string[] AvaloniaUIPackages =
         ["Avalonia", "Avalonia.Fonts.Inter", "Avalonia.Themes.Fluent", "FluentIcons.Avalonia"];
 
     /// <summary>
     /// The UI projects, whose tracked files, the shared Avalonia views included, the checks of UI code judge.
     /// </summary>
-    private static readonly string[] UiProjects = [Desktop, Browser, Wpf];
+    private static readonly string[] UIProjects = [Desktop, Browser, Wpf];
 
     /// <summary>
     /// The projects of the layers, from the core up, each with the projects, packages and frameworks on its list. The
@@ -96,8 +96,8 @@ internal static class Layers {
         new(Core, [], ["AssetRipper.TextureDecoder", "CUE4Parse", "ini-parser", "Newtonsoft.Json", "SharpYaml",
             "SkiaSharp", "ZstdSharp.Port"], []),
         new(Presentation, [Core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
-        new(Desktop, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Desktop"], []),
-        new(Browser, [Presentation], [.. AvaloniaUiPackages, "Avalonia.Browser"], []),
+        new(Desktop, [Presentation], [.. AvaloniaUIPackages, "Avalonia.Desktop"], []),
+        new(Browser, [Presentation], [.. AvaloniaUIPackages, "Avalonia.Browser"], []),
         new(Wpf, [Presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
     ];
 
@@ -137,7 +137,7 @@ internal static class Layers {
     public static IEnumerable<Verdict> Check(Projects projects) {
         List<TrackedTree> files = projects.TrackedTrees().ToList();
         ILookup<string, TrackedTree> byProject = files.ToLookup(file => file.Model.Compilation.AssemblyName ?? "");
-        List<TrackedTree> uiFiles = UiProjects.SelectMany(project => byProject[project]).ToList();
+        List<TrackedTree> uiFiles = UIProjects.SelectMany(project => byProject[project]).ToList();
         List<MarkupReference> markup = projects.TrackedMarkup
             .SelectMany(file => Markup.References(file.Path, file.Compilation))
             .ToList();
@@ -154,8 +154,8 @@ internal static class Layers {
         return [
             .. LayerProjects.SelectMany(layer =>
                 layer.Judge(compiled, byProject[layer.Project], markupByProject[layer.Project])),
-            .. UiParts.Check(uiFiles, UiProjects.SelectMany(project => markupByProject[project]), Presentation),
-            .. UiConditions.Check(uiFiles, Presentation),
+            .. UIParts.Check(uiFiles, UIProjects.SelectMany(project => markupByProject[project]), Presentation),
+            .. UIConditions.Check(uiFiles, Presentation),
             .. MarkupVerdicts(projects, markup),
             .. byProject[Tool].SelectMany(file => Judged(file.Tree)
                 .Select(node => ($"{Describe(node)} resolves to Avalonia", !UsesAvalonia(file.Model, node)))),

@@ -12,10 +12,19 @@
 # a capital, the plural of an abbreviation, as in IDs. An abbreviation fails when it has three or more letters, and
 # when it is ID or OK, which the rule writes Id and Ok.
 #
+# A word of two letters fails when it writes an abbreviation of TWO_LETTERS in word case, as Ui does in UiColor,
+# because the rule keeps both capitals of such an abbreviation. The check cannot tell any other abbreviation
+# of two letters written as a word from a word such as Is or On, so the list holds the abbreviations of two letters
+# that names of the repo use and common ones, and no word. Written all lowercase, as at the start of the camelCase
+# name uiColor, they pass. A lone s after an I or an A that ends a run of three capitals reads as the word Is or As
+# when a capital follows the s and the two capitals before it are an abbreviation of TWO_LETTERS, so UIIsReady holds
+# UI and IOAsText holds IO, while APIsLoaded holds the plural of API.
+#
 # A name with a lowercase letter is judged in each of these languages. A name without one is judged only where its
-# language writes that kind of name in camelCase or PascalCase: every name of C#, JavaScript and AXAML and a Python
-# class. Such a name is one abbreviation of all its letters, so NPCID fails as a C# property. The other Python names,
-# which are lowercase or, for constants, all capitals, and the shell names may be all capitals.
+# language writes that kind of name in camelCase or PascalCase: every name of C# and AXAML, a JavaScript name that is
+# no constant of names.py and a Python class. Such a name is one abbreviation of all its letters, so NPCID fails as a
+# C# property. The other Python names, which are lowercase or, for constants, all capitals, the JavaScript constants,
+# such as MAX_RELOADS, and the shell names may be all capitals.
 #
 # A prefix that a convention sets before a kind of name is no part of its words: the I of a C# interface and the T of
 # a C# type parameter before a capital, and the PART_ that Avalonia sets before the name of a template part, which
@@ -29,34 +38,45 @@ import sys
 import names
 import prose
 
-# The languages of names.py that the tables below name more than once.
-AXAML = "AXAML"
-JAVASCRIPT = "JavaScript"
-PYTHON = "Python"
-
 # A word of a name: a run of letters.
 WORD = re.compile(r"[^\W\d_]+")
 
-# A run of capitals in a word, and the lone s after a run that makes it plural.
-CAPITALS = re.compile(r"[A-Z]+")
-PLURAL = re.compile(r"s(?![a-z])")
+# A run of capitals in a word with the lowercase letters after it, and the lone s after a run that makes it plural.
+CAPITALS = re.compile(r"([A-Z]+)([a-z]*)")
+PLURAL = "s"
 
 # The abbreviations of two letters that the rule writes as words.
 WRITTEN_AS_WORDS = {"ID", "OK"}
 
+# The abbreviations of two letters that fail when written as words, and the words that a lone s after a capital can
+# make.
+TWO_LETTERS = {"AI", "DB", "HP", "IO", "IP", "JS", "OS", "PC", "UI", "UX", "VM"}
+WORDS_WITH_S = {"Is", "As"}
+
 # The kinds of declaration whose names the check judges in each language, and those that each language writes in
 # camelCase or PascalCase, where None stands for every kind. The kind of a Python name is the type of the node of the
 # ast module that declares it, and the kind of an AXAML name is the attribute that holds it.
-JUDGED = {names.CSHARP: None, PYTHON: None, JAVASCRIPT: None, "shell": None, AXAML: {"Name", "x:Name"}}
-CAMEL_OR_PASCAL_CASE = {names.CSHARP: None, JAVASCRIPT: None, AXAML: None, PYTHON: {"ClassDef"}}
+JUDGED = {
+    names.CSHARP: None,
+    names.PYTHON_LANGUAGE: None,
+    names.JAVASCRIPT_LANGUAGE: None,
+    names.SHELL_LANGUAGE: None,
+    names.AXAML_LANGUAGE: {"Name", "x:Name"},
+}
+CAMEL_OR_PASCAL_CASE = {
+    names.CSHARP: None,
+    names.JAVASCRIPT_LANGUAGE: {names.NAME},
+    names.AXAML_LANGUAGE: None,
+    names.PYTHON_LANGUAGE: {"ClassDef"},
+}
 
 # The prefix before the words of a name, by its language and the kind of its declaration.
 TEMPLATE_PART = re.compile(r"PART_")
 PREFIXES = {
     (names.CSHARP, "interface"): re.compile(r"I(?=[A-Z])"),
     (names.CSHARP, "type parameter"): re.compile(r"T(?=[A-Z])"),
-    (AXAML, "Name"): TEMPLATE_PART,
-    (AXAML, "x:Name"): TEMPLATE_PART,
+    (names.AXAML_LANGUAGE, "Name"): TEMPLATE_PART,
+    (names.AXAML_LANGUAGE, "x:Name"): TEMPLATE_PART,
 }
 
 
@@ -65,17 +85,37 @@ def listed(table, language, kind):
     return language in table and (table[language] is None or kind in table[language])
 
 
-# The abbreviation of each run of capitals in the word: the run without its last capital when a lowercase letter
-# follows, and else the whole run.
+# The abbreviation of each run of capitals in the word, with the word in word case that its last capital starts. When
+# lowercase letters follow the run, its last capital starts that word and the rest of the run is the abbreviation. A
+# run that ends the word or is plural is an abbreviation whole, and no word follows it.
 def abbreviations(word):
     for run in CAPITALS.finditer(word):
-        whole = run.end() == len(word) or PLURAL.match(word, run.end())
-        yield run.group() if whole else run.group()[:-1]
+        capitals, lowercase = run.groups()
+        if lowercase and not is_plural(capitals, lowercase, run.end() < len(word)):
+            yield capitals[:-1], capitals[-1] + lowercase
+        else:
+            yield capitals, ""
+
+
+# Whether a lone s makes the run plural. It is the s of the word Is or As instead when a capital follows it and the
+# capitals before the I or the A are an abbreviation of TWO_LETTERS.
+def is_plural(capitals, lowercase, before_capital):
+    word = capitals[-1] + lowercase
+    return lowercase == PLURAL and not (before_capital and capitals[:-1] in TWO_LETTERS and word in WORDS_WITH_S)
 
 
 # Whether the abbreviation breaks the rule.
 def is_wrong(abbreviation):
     return len(abbreviation) > 2 or abbreviation in WRITTEN_AS_WORDS
+
+
+# The abbreviations of the word that break the rule, and each abbreviation of TWO_LETTERS that it writes as a word.
+def wrong_parts(word):
+    for abbreviation, word_case in abbreviations(word):
+        if is_wrong(abbreviation):
+            yield abbreviation
+        if word_case.upper() in TWO_LETTERS:
+            yield word_case
 
 
 # The abbreviations of the name that break the rule, judged by its language and the kind of its declaration.
@@ -85,7 +125,7 @@ def wrong_abbreviations(name, language, kind):
     rest = name[match.end():] if match else name
     words = WORD.findall(rest)
     if any(character.islower() for character in rest):
-        return [abbreviation for word in words for abbreviation in abbreviations(word) if is_wrong(abbreviation)]
+        return [part for word in words for part in wrong_parts(word)]
     letters = "".join(words)
     return [letters] if listed(CAMEL_OR_PASCAL_CASE, language, kind) and is_wrong(letters) else []
 
