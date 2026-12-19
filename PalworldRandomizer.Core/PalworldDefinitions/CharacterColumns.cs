@@ -6,13 +6,13 @@ namespace PalworldRandomizer.Core.PalworldDefinitions;
 /// </summary>
 public static class CharacterColumns {
     /// <summary>The name of the column <c>OverrideNameTextID</c>.</summary>
-    public const string OverrideNameTextID = "OverrideNameTextID";
+    public const string OverrideNameTextId = "OverrideNameTextID";
     /// <summary>The name of the column <c>NamePrefixID</c>.</summary>
-    public const string NamePrefixID = "NamePrefixID";
+    public const string NamePrefixId = "NamePrefixID";
     /// <summary>The name of the column <c>OverridePartnerSkillNameTextID</c>.</summary>
-    public const string OverridePartnerSkillNameTextID = "OverridePartnerSkillNameTextID";
+    public const string OverridePartnerSkillNameTextId = "OverridePartnerSkillNameTextID";
     /// <summary>The name of the column <c>OverridePartnerSkillDescTextID</c>.</summary>
-    public const string OverridePartnerSkillDescTextID = "OverridePartnerSkillDescTextID";
+    public const string OverridePartnerSkillDescTextId = "OverridePartnerSkillDescTextID";
     /// <summary>The name of the column <c>IsPal</c>.</summary>
     public const string IsPal = "IsPal";
     /// <summary>The name of the column <c>Tribe</c>.</summary>
@@ -102,7 +102,7 @@ public static class CharacterColumns {
     /// <summary>The name of the column <c>UseBossHPGauge</c>.</summary>
     public const string UseBossHPGauge = "UseBossHPGauge";
     /// <summary>The name of the column <c>BattleBGM</c>.</summary>
-    public const string BattleBGM = "BattleBGM";
+    public const string BattleBgm = "BattleBGM";
     /// <summary>The name of the column <c>IgnoreLeanBack</c>.</summary>
     public const string IgnoreLeanBack = "IgnoreLeanBack";
     /// <summary>The name of the column <c>IgnoreBlowAway</c>.</summary>
@@ -182,5 +182,5 @@ public static class CharacterColumns {
     /// <summary>The name of the column <c>PassiveSkill4</c>.</summary>
     public const string PassiveSkill4 = "PassiveSkill4";
     /// <summary>The name of the column <c>FirstDefeatRewardItemID</c>.</summary>
-    public const string FirstDefeatRewardItemID = "FirstDefeatRewardItemID";
+    public const string FirstDefeatRewardItemId = "FirstDefeatRewardItemID";
 }

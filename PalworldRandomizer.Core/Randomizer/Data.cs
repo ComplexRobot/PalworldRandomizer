@@ -78,14 +78,14 @@ public class Data {
 
         data.ReadCharacters(fileProvider);
 
-        ReadNameTables(fileProvider, out var palNames, out var humanNames, out var bossNPCIcons, out var palIcons,
+        ReadNameTables(fileProvider, out var palNames, out var humanNames, out var bossNpcIcons, out var palIcons,
             out string unknownIconPath, out string commonHumanIconPath, out var weapons);
 
         foreach ((string key, var value) in data.PalData) {
             if (value.IsPal) {
                 data.ClassifyPal(key, value, fileProvider, palNames, palIcons, unknownIconPath);
             } else {
-                data.ClassifyHuman(key, value, fileProvider, humanNames, bossNPCIcons, palIcons, unknownIconPath,
+                data.ClassifyHuman(key, value, fileProvider, humanNames, bossNpcIcons, palIcons, unknownIconPath,
                     weapons, commonHumanIconPath);
             }
         }
@@ -141,7 +141,7 @@ public class Data {
         PalData[UnrealNames.RowName] = new CharacterData(palDataAsset.First().Value.Properties) {
             IsPal = true,
             ZukanIndex = -1,
-            OverrideNameTextID = null,
+            OverrideNameTextId = null,
             IsBoss = false
         };
     }
@@ -160,12 +160,12 @@ public class Data {
     /// and the common human icon as PNG files, and sets up the weapon icon path of each weapon type.
     /// </summary>
     private static void ReadNameTables(VfsFileProvider fileProvider, out Dictionary<string, string?> palNames,
-        out Dictionary<string, string?> humanNames, out Dictionary<string, string?> bossNPCIcons,
+        out Dictionary<string, string?> humanNames, out Dictionary<string, string?> bossNpcIcons,
         out Dictionary<string, string?> palIcons, out string unknownIconPath, out string commonHumanIconPath,
         out Dictionary<string, string> weapons) {
         palNames = fileProvider.LoadDataTableText(AssetPaths.PalNameTextTable);
         humanNames = fileProvider.LoadDataTableText(AssetPaths.HumanNameTextTable);
-        bossNPCIcons = fileProvider.LoadDataTableSoftObject(AssetPaths.BossNpcIconTable);
+        bossNpcIcons = fileProvider.LoadDataTableSoftObject(AssetPaths.BossNpcIconTable);
         palIcons = fileProvider.LoadDataTableSoftObject(AssetPaths.CharacterIconTable);
 
         unknownIconPath = fileProvider.SaveTexturePng(AssetPaths.UnknownIcon, UAssetData.PalIconPath(),
@@ -227,7 +227,7 @@ public class Data {
 
     /// <summary>
     /// Adds the display name of the pal <paramref name="key"/> to <see cref="PalName"/>: its name text, found by
-    /// <see cref="CharacterData.OverrideNameTextID"/> or else by <c>PAL_NAME_</c> and the key, with double spaces made
+    /// <see cref="CharacterData.OverrideNameTextId"/> or else by <c>PAL_NAME_</c> and the key, with double spaces made
     /// single and trimmed. A missing name, <c>-</c> or <c>Unidentified Pal</c> gives the key, for a boss without the
     /// part up to its first <c>_</c>.
     /// </summary>
@@ -235,7 +235,7 @@ public class Data {
         Dictionary<string, string?> palNames) {
         string nameString;
 
-        if (value.OverrideNameTextID is string textId && palNames.TryGetValue(textId, out string? name)
+        if (value.OverrideNameTextId is string textId && palNames.TryGetValue(textId, out string? name)
             && name is not null) {
             nameString = name;
         } else if (palNames.TryGetValue($"{NameAffixes.PalNameTextPrefix}{key}", out string? nameFallback)
@@ -313,12 +313,12 @@ public class Data {
     /// <c>Boss</c> to <see cref="TowerHumanNames"/>.
     /// </summary>
     private void ClassifyHuman(string key, CharacterData value, VfsFileProvider fileProvider,
-        Dictionary<string, string?> humanNames, Dictionary<string, string?> bossNPCIcons,
+        Dictionary<string, string?> humanNames, Dictionary<string, string?> bossNpcIcons,
         Dictionary<string, string?> palIcons, string unknownIconPath, Dictionary<string, string> weapons,
         string commonHumanIconPath) {
         SimpleName.Add(key, key);
 
-        if (value.OverrideNameTextID is string textId && humanNames.TryGetValue(textId, out string? name)
+        if (value.OverrideNameTextId is string textId && humanNames.TryGetValue(textId, out string? name)
             && name is not null) {
             PalName.Add(key, name.Trim());
         } else {
@@ -332,7 +332,7 @@ public class Data {
         if (key.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)) {
             HumanBossNames.Add(key);
 
-            if (bossNPCIcons.TryGetValue(key, out string? foundPath) && foundPath != null) {
+            if (bossNpcIcons.TryGetValue(key, out string? foundPath) && foundPath != null) {
                 string resourcePath = fileProvider.SaveTexturePng(
                     VfsFileProvider.SoftPathToHardPath(foundPath), UAssetData.NpcIconPath(),
                     fileProvider.GameVersionUpdated);

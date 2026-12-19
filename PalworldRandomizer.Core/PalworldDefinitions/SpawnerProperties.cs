@@ -9,7 +9,7 @@ public static class SpawnerProperties {
     /// <summary>The name of the property <c>PalId</c>.</summary>
     public const string PalId = "PalId";
     /// <summary>The name of the property <c>NPCID</c>.</summary>
-    public const string NPCID = "NPCID";
+    public const string NpcId = "NPCID";
     /// <summary>The name of the property <c>Level</c>.</summary>
     public const string Level = "Level";
     /// <summary>The name of the property <c>Level_Max</c>.</summary>
@@ -45,13 +45,13 @@ public static class SpawnerProperties {
     /// <summary>The name of the property <c>OtomoName</c>.</summary>
     public const string OtomoName = "OtomoName";
     /// <summary>The name of the property <c>BP_NPCSpawnPointComponent</c>.</summary>
-    public const string BP_NPCSpawnPointComponent = "BP_NPCSpawnPointComponent";
+    public const string BP_NpcSpawnPointComponent = "BP_NPCSpawnPointComponent";
     /// <summary>The name of the property <c>BP_NPCSpawnPointComponent1</c>.</summary>
-    public const string BP_NPCSpawnPointComponent1 = "BP_NPCSpawnPointComponent1";
+    public const string BP_NpcSpawnPointComponent1 = "BP_NPCSpawnPointComponent1";
     /// <summary>The name of the property <c>BP_NPCSpawnPointComponent2</c>.</summary>
-    public const string BP_NPCSpawnPointComponent2 = "BP_NPCSpawnPointComponent2";
+    public const string BP_NpcSpawnPointComponent2 = "BP_NPCSpawnPointComponent2";
     /// <summary>The name of the property <c>NPCName</c>.</summary>
-    public const string NPCName = "NPCName";
+    public const string NpcName = "NPCName";
     /// <summary>The name of the property <c>OverrideLevel</c>.</summary>
     public const string OverrideLevel = "OverrideLevel";
 }

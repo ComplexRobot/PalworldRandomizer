@@ -119,7 +119,7 @@ public sealed class GameFileLoaderTests {
     [Test]
     public void EmptyRowNamesTheMissingColumn() =>
         Assert.That(() => new CharacterData([]),
-            Throws.TypeOf<KeyNotFoundException>().With.Message.Contains(CharacterColumns.OverrideNameTextID));
+            Throws.TypeOf<KeyNotFoundException>().With.Message.Contains(CharacterColumns.OverrideNameTextId));
 
     /// <summary>
     /// A loader whose icon store is a folder in the temporary folder that nothing creates.

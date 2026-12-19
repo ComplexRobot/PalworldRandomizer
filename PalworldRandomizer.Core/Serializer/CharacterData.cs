@@ -12,17 +12,17 @@ namespace PalworldRandomizer.Core.Serializer;
 /// </summary>
 public class CharacterData(List<FPropertyTag> properties) : StructData {
     /// <summary>ID of the text that replaces the character's default name; null when the column is None.</summary>
-    public string? OverrideNameTextID { get; set; }
-        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.OverrideNameTextID).Tag!).Value);
+    public string? OverrideNameTextId { get; set; }
+        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.OverrideNameTextId).Tag!).Value);
     /// <summary>ID of the text placed before the character's name; null when the column is None.</summary>
-    public string? NamePrefixID { get; set; }
-        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.NamePrefixID).Tag!).Value);
+    public string? NamePrefixId { get; set; }
+        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.NamePrefixId).Tag!).Value);
     /// <summary>ID of the text that replaces the partner skill's name; null when the column is None.</summary>
-    public string? OverridePartnerSkillNameTextID { get; set; }
-        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.OverridePartnerSkillNameTextID).Tag!).Value);
+    public string? OverridePartnerSkillNameTextId { get; set; }
+        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.OverridePartnerSkillNameTextId).Tag!).Value);
     /// <summary>ID of the text that replaces the partner skill's description; null when the column is None.</summary>
-    public string? OverridePartnerSkillDescTextID { get; set; }
-        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.OverridePartnerSkillDescTextID).Tag!).Value);
+    public string? OverridePartnerSkillDescTextId { get; set; }
+        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.OverridePartnerSkillDescTextId).Tag!).Value);
     /// <summary><see langword="true"/> for a pal, <see langword="false"/> for a human character.</summary>
     public bool IsPal { get; set; } = ((BoolProperty)FindProp(properties, CharacterColumns.IsPal).Tag!).Value;
     /// <summary>Species ID from the tribe enum, without the enum type prefix.</summary>
@@ -150,8 +150,8 @@ public class CharacterData(List<FPropertyTag> properties) : StructData {
     public bool UseBossHPGauge { get; set; }
         = ((BoolProperty)FindProp(properties, CharacterColumns.UseBossHPGauge).Tag!).Value;
     /// <summary>Battle music enum value, without the enum type prefix.</summary>
-    public string? BattleBGM { get; set; }
-        = NullCheck(((EnumProperty)FindProp(properties, CharacterColumns.BattleBGM).Tag!).Value)
+    public string? BattleBgm { get; set; }
+        = NullCheck(((EnumProperty)FindProp(properties, CharacterColumns.BattleBgm).Tag!).Value)
             ?.SubstringAfterLast(':');
     /// <summary>Whether the character ignores flinching.</summary>
     public bool IgnoreLeanBack { get; set; }
@@ -264,6 +264,6 @@ public class CharacterData(List<FPropertyTag> properties) : StructData {
     public string? PassiveSkill4 { get; set; }
         = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.PassiveSkill4).Tag!).Value);
     /// <summary>ID of the item given the first time the character is defeated; null when the column is None.</summary>
-    public string? FirstDefeatRewardItemID { get; set; }
-        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.FirstDefeatRewardItemID).Tag!).Value);
+    public string? FirstDefeatRewardItemId { get; set; }
+        = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.FirstDefeatRewardItemId).Tag!).Value);
 }

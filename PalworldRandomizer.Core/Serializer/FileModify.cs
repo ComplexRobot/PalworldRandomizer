@@ -20,15 +20,15 @@ public static class FileModify {
     /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">The areas to write.</param>
     /// <param name="filename">Path of the CSV file.</param>
-    public static void SaveCSV(Data data, List<AreaData> areaList, string filename)
-        => File.WriteAllText(filename, GenerateCSV(data, areaList), Encoding.UTF8);
+    public static void SaveCsv(Data data, List<AreaData> areaList, string filename)
+        => File.WriteAllText(filename, GenerateCsv(data, areaList), Encoding.UTF8);
 
     /// <summary>
     /// Builds CSV text for the areas: a header row, then one row per character spawn with its area's simple name and
     /// its group index. Weight and night-only are filled in only on the first row of each group. An area with no groups
     /// gets one row holding only its name.
     /// </summary>
-    public static string GenerateCSV(Data data, List<AreaData> areaList) {
+    public static string GenerateCsv(Data data, List<AreaData> areaList) {
         StringBuilder stringBuilder = new();
         stringBuilder.AppendLine(
             "Area Name,Group Index,Weight,Night Only,"
@@ -61,12 +61,12 @@ public static class FileModify {
     }
 
     /// <summary>
-    /// Reads a CSV file in the format of <see cref="GenerateCSV"/>, skipping its header row, and returns a copy of all
+    /// Reads a CSV file in the format of <see cref="GenerateCsv"/>, skipping its header row, and returns a copy of all
     /// game areas in which each area named in the file has its spawn groups replaced by the file's rows. Groups left
     /// without spawns are then removed from every area, areas that differ from the game data are marked modified, and
     /// the list is sorted with <see cref="AreaData.AreaSortFunc"/>.
     /// </summary>
-    public static List<AreaData> ConvertCSV(Data data, string filename) {
+    public static List<AreaData> ConvertCsv(Data data, string filename) {
         string[] fileLines = File.ReadAllLines(filename, Encoding.UTF8)[1..];
 
         List<string[]> csvData =
@@ -250,7 +250,7 @@ public static class FileModify {
                         if (data.IsPal(spawn)) {
                             spawnData.PalId = new() { Key = PalNameNoneCheck(spawn.Name) };
                         } else {
-                            spawnData.NPCID = new() { Key = spawn.Name };
+                            spawnData.NpcId = new() { Key = spawn.Name };
                         }
 
                         spawnData.Level = spawn.MinLevel;
@@ -299,20 +299,20 @@ public static class FileModify {
     /// </summary>
     private static void AddHumanBossSquadSchema(AreaData area, Dictionary<string, GameStruct> humanBossSchema) {
         var gameStruct = new GameStruct() {
-            BP_NPCSpawnPointComponent = new() { NPCName = new() { Key = UnrealNames.None } },
-            BP_NPCSpawnPointComponent1 = new() { NPCName = new() { Key = UnrealNames.None } },
-            BP_NPCSpawnPointComponent2 = new() { NPCName = new() { Key = UnrealNames.None } },
+            BP_NpcSpawnPointComponent = new() { NpcName = new() { Key = UnrealNames.None } },
+            BP_NpcSpawnPointComponent1 = new() { NpcName = new() { Key = UnrealNames.None } },
+            BP_NpcSpawnPointComponent2 = new() { NpcName = new() { Key = UnrealNames.None } },
         };
 
         GameStruct[] components = [
-            gameStruct.BP_NPCSpawnPointComponent,
-            gameStruct.BP_NPCSpawnPointComponent1,
-            gameStruct.BP_NPCSpawnPointComponent2,
+            gameStruct.BP_NpcSpawnPointComponent,
+            gameStruct.BP_NpcSpawnPointComponent1,
+            gameStruct.BP_NpcSpawnPointComponent2,
         ];
 
         for (int i = 0; i < area.SpawnEntries.Count && i < 3; ++i) {
             if (area.SpawnEntries[i].SpawnList.Count > 0) {
-                components[i].NPCName.Key = PalNameNoneCheck(area.SpawnEntries[i].SpawnList[0].Name);
+                components[i].NpcName.Key = PalNameNoneCheck(area.SpawnEntries[i].SpawnList[0].Name);
 
                 if (area.SpawnEntries[i].SpawnList.Count > 1) {
                     components[i].OtomoName =
@@ -444,9 +444,9 @@ public static class FileModify {
         List<AreaData> areaList = data.AreaDataCopy();
 
         if (string.Equals(Path.GetExtension(filename), ".zip", StringComparison.OrdinalIgnoreCase)) {
-            ConvertPalSchemaZIP(areaList, filename);
+            ConvertPalSchemaZip(areaList, filename);
         } else {
-            ConvertPalSchemaJSON(areaList, File.ReadAllText(filename, Encoding.UTF8));
+            ConvertPalSchemaJson(areaList, File.ReadAllText(filename, Encoding.UTF8));
         }
 
         data.AreaForEachIfDiff(areaList, x => x.Modified = true);
@@ -456,9 +456,9 @@ public static class FileModify {
 
     /// <summary>
     /// Applies every entry of a PalSchema ZIP archive whose name ends in .json to the areas with
-    /// <see cref="ConvertPalSchemaJSON"/>.
+    /// <see cref="ConvertPalSchemaJson"/>.
     /// </summary>
-    public static void ConvertPalSchemaZIP(List<AreaData> areaList, string filename) {
+    public static void ConvertPalSchemaZip(List<AreaData> areaList, string filename) {
         using ZipArchive zipArchive = ZipFile.OpenRead(filename);
 
         foreach (ZipArchiveEntry entry in zipArchive.Entries) {
@@ -468,7 +468,7 @@ public static class FileModify {
 
             using Stream entryStream = entry.Open();
             using StreamReader streamReader = new(entryStream, Encoding.UTF8);
-            ConvertPalSchemaJSON(areaList, streamReader.ReadToEnd());
+            ConvertPalSchemaJson(areaList, streamReader.ReadToEnd());
         }
     }
 
@@ -483,7 +483,7 @@ public static class FileModify {
     /// </summary>
     /// <param name="areaList">List of areas to mutate.</param>
     /// <param name="jsonData">Json-formatted string in PalSchema format.</param>
-    public static void ConvertPalSchemaJSON(List<AreaData> areaList, string jsonData) {
+    public static void ConvertPalSchemaJson(List<AreaData> areaList, string jsonData) {
         var areaDict = JsonConvert.DeserializeObject<Dictionary<string, JObject>>(jsonData);
 
         if (areaDict == null) {

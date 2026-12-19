@@ -3531,7 +3531,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 string date = $"{DateTime.Now:MM-dd-yy-HH-mm-ss}";
                 Directory.CreateDirectory(UAssetData.AppDataPath("Log"));
                 File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.csv")),
-                    FileModify.GenerateCSV(data, _areaList), Encoding.UTF8);
+                    FileModify.GenerateCsv(data, _areaList), Encoding.UTF8);
                 File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.json")),
                     JsonConvert.SerializeObject(settings.Values, Formatting.Indented,
                         new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
@@ -3577,7 +3577,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 Directory.CreateDirectory(UAssetData.AppDataPath("Backups"));
                 File.WriteAllText(UAssetData.AppDataPath(
                     Path.Combine("Backups", $"{DateTime.Now:MM-dd-yy-HH-mm-ss}.csv")),
-                    FileModify.GenerateCSV(data, areaList), Encoding.UTF8);
+                    FileModify.GenerateCsv(data, areaList), Encoding.UTF8);
             }
         } catch (IOException exception) {
             UAssetData.LogException(exception);
@@ -3607,7 +3607,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                     .MaxBy(x => x.LastWriteTime)?.FullName;
 
                 if (backupPath != null) {
-                    return FileModify.ConvertCSV(data, backupPath);
+                    return FileModify.ConvertCsv(data, backupPath);
                 }
             }
         } catch (IOException exception) {
