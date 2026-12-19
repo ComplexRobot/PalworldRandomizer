@@ -49,7 +49,6 @@ import collections
 import functools
 import json
 import math
-import os
 import re
 import string
 import sys
@@ -67,7 +66,7 @@ try:
     import yaml
     from tree_sitter import Language, Parser, Query, QueryCursor
 except ModuleNotFoundError as missing:
-    prose.fail(f"The Python library {missing.name} is not installed. The install step of the job must provide it.")
+    prose.not_installed(missing)
 
 URL = re.compile(prose.URL)
 WORKFLOWS = ".github/workflows/"
@@ -663,18 +662,13 @@ READERS = {
 CSHARP = "C#"
 
 
-# The language and the texts of one file.
-def file_texts(path, csharp):
-    if path.endswith(".cs"):
-        if path not in csharp:
-            raise prose.Unreadable(f"{path}: the csharp-rules tool handed over no text")
-        return CSHARP, csharp[path]
-    name = os.path.basename(path)
-    language, read = READERS.get(name) or READERS.get(os.path.splitext(name)[1]) or (None, None)
-    if not read:
-        raise prose.Unreadable(f"{path}: no reader for this file type")
-    with open(path, encoding="utf-8") as file:
-        return language, read(path, file.read())
+# A reader that returns the language with the texts that read returns.
+def with_language(language, read):
+    return lambda path, text: (language, read(path, text))
+
+
+# The readers of READERS as prose.file_texts takes them, each of which returns the language and the texts of a file.
+LANGUAGE_READERS = {key: with_language(language, read) for key, (language, read) in READERS.items()}
 
 
 # The text with each URL as code.
@@ -690,13 +684,13 @@ def regex_escapes_as_code(text):
 # The path, the language and the texts by their kind of each file of files.txt.
 def read_files():
     files, _ = prose.tracked()
-    csharp = csharp_texts()
+    csharp = {path: (CSHARP, read) for path, read in csharp_texts().items()}
     counts = collections.defaultdict(collections.Counter)
     files_read = []
     problems = []
     for path in files:
         try:
-            language, read = file_texts(path, csharp)
+            language, read = prose.file_texts(path, csharp, LANGUAGE_READERS)
         except prose.Unreadable as problem:
             problems.append(str(problem))
             continue

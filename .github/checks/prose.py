@@ -1,17 +1,19 @@
 # Reads the prose that the writing checks judge: the comments in the files of files.txt, the tracked files that
-# .gitattributes declares text, and the text of the Markdown documents and the HTML files among them. Leaves out the
-# license files: the root LICENSE and every file whose name ends in LICENSE.txt. The rule comments of the csharp-rules
-# tool reads the comments of the C# files with Roslyn. READERS names the reader of each other file type that the lexer
-# of Pygments for its file name does not read: markdown-it-py reads the Markdown documents, html() reads the HTML
-# files, the lexer of Pygments for XML reads the XML types that Pygments knows no lexer for, the lexer of Pygments for
-# INI reads .gitmodules, and the files that no parser library reads, such as .gitignore, are read line by line. The
-# lexer of Pygments for the file name reads every other file.
+# .gitattributes declares text, and the text of the Markdown documents, the HTML files and the .txt files among them.
+# Leaves out the license files: the root LICENSE and every file whose name ends in LICENSE.txt. The rule comments of
+# the csharp-rules tool reads the comments of the C# files with Roslyn. READERS names the reader of each other file
+# type that the lexer of Pygments for its file name does not read: markdown-it-py reads the Markdown documents, html()
+# reads the HTML files, the lexer of Pygments for XML reads the XML types that Pygments knows no lexer for, the lexer
+# of Pygments for INI reads .gitmodules, and the files that no parser library reads are read line by line. In
+# .gitignore, .gitattributes and ui-condition-exceptions.txt a line that starts with # is a comment, and every line of
+# any other .txt file is prose. The lexer of Pygments for the file name reads every other file.
 #
 # Each file becomes texts, each a pair of the line it starts on and its text. A text keeps the characters of the prose
 # and every line break. White space between comments stays, comment delimiters become spaces and code becomes CODE.
-# Marked code, a URL and a stretch between straight double quotes within the prose become CODE as well. So a pattern
-# matches across the lines of a comment and across comments with only white space between them, but never across
-# code or inside it, and a match lies on the line of its text plus the line breaks before it in the text.
+# Marked code, a URL and a stretch between straight double quotes within the prose become CODE as well. A quoted
+# stretch may hold code, such as a code span or a c element of a documentation comment. So a pattern matches across
+# the lines of a comment and across comments with only white space between them, but never across code or inside it,
+# and a match lies on the line of its text plus the line breaks before it in the text.
 #
 # Prints the number of files read and left out. Fails when markdown-it-py or Pygments is not installed, when files.txt
 # lists no file, when a file type has no reader, when the csharp-rules tool fails or hands over no text for a C# file
@@ -30,6 +32,11 @@ def fail(message):
     sys.exit(1)
 
 
+# Fails on the error of an import that found no module, which names a library that the job did not install.
+def not_installed(missing):
+    fail(f"The Python library {missing.name} is not installed. The install step of the job must provide it.")
+
+
 try:
     import markdown_it
     from markdown_it.rules_inline.backticks import backtick
@@ -41,7 +48,7 @@ try:
     from pygments.token import Comment, Text
     from pygments.util import ClassNotFound
 except ModuleNotFoundError as missing:
-    fail(f"The Python library {missing.name} is not installed. The install step of the job must provide it.")
+    not_installed(missing)
 
 TEMP = os.environ["RUNNER_TEMP"]
 CODE = "\0"
@@ -51,8 +58,9 @@ LICENSE_SUFFIX = "LICENSE.txt"
 # A URL, which names.py reads as code too.
 URL = r"\w+://[^\s\0]+"
 
-# Marked code between backticks, a URL and a stretch between straight double quotes, each within one line.
-MARKED = re.compile(rf"`[^`\0\n]*`|{URL}|\"[^\"\0\n]*\"")
+# Marked code between backticks, a URL and a stretch between straight double quotes, each within one line. The quoted
+# stretch may hold CODE.
+MARKED = re.compile(rf"`[^`\0\n]*`|{URL}|\"[^\"\n]*\"")
 
 # The delimiters of a comment that Pygments or the csharp-rules tool finds or of a line that starts with #: what starts
 # each of its lines and what ends it.
@@ -91,7 +99,7 @@ def lexed_text(lexer, text, prose_kind=None):
 
 
 # The file as one text read with the Pygments lexer, in which the comment tokens are prose.
-def lexed(lexer, text):
+def lexed(lexer, path, text):
     return [(1, lexed_text(lexer, text))]
 
 
@@ -102,23 +110,28 @@ def html(text):
 
 
 # The HTML file as one text read as html() reads it.
-def html_file(text):
+def html_file(path, text):
     return [(1, html(text))]
 
 
 # The file as one text in which each line that starts with # is a comment.
-def hash_lines(text):
+def hash_lines(path, text):
     lines = text.splitlines(keepends=True)
     pieces = [blank_delimiters(line) if line.lstrip().startswith("#") else uncommented(line) for line in lines]
     return [(1, "".join(pieces))]
 
 
-def xml(text):
-    return lexed(XmlLexer(), text)
+# The file as one text in which every line is prose.
+def prose_lines(path, text):
+    return [(1, text)]
 
 
-def ini(text):
-    return lexed(IniLexer(), text)
+def xml(path, text):
+    return lexed(XmlLexer(), path, text)
+
+
+def ini(path, text):
+    return lexed(IniLexer(), path, text)
 
 
 # A rule of markdown-it-py that also notes, in the token of the given kind when the rule pushes it last, the line
@@ -141,7 +154,7 @@ def counting(rule, kind, label_offset=None):
 # Each paragraph, heading, table cell and HTML block of the document as a text. Text and the alt text of an image are
 # prose, a code span is code, HTML is read as html() reads it, and of the markup of links and emphasis only the line
 # breaks stay. Code blocks are not read.
-def markdown(text):
+def markdown(path, text):
     parser = markdown_it.MarkdownIt("commonmark").enable("table")
     parser.inline.ruler.at("backticks", counting(backtick, "code_inline"))
     parser.inline.ruler.at("link", counting(link, "link_close", 0))
@@ -171,7 +184,7 @@ def inline(children):
 
 
 # The readers of the file types that are not read with the Pygments lexer for their file name, by file name and by
-# extension.
+# extension. A reader takes the path and the text of a file.
 READERS = {
     ".gitattributes": hash_lines,
     ".gitignore": hash_lines,
@@ -185,6 +198,7 @@ READERS = {
     ".props": xml,
     ".pubxml": xml,
     ".slnx": xml,
+    ".txt": prose_lines,
 }
 
 
@@ -212,6 +226,11 @@ class Unreadable(Exception):
     pass
 
 
+# Fails with Unreadable for a file whose type no reader reads.
+def no_reader(path):
+    raise Unreadable(f"{path}: no reader for this file type")
+
+
 # Fails with the list of the files that cannot be read, unless the list is empty.
 def fail_on_unreadable(problems):
     if problems:
@@ -220,21 +239,28 @@ def fail_on_unreadable(problems):
         sys.exit(1)
 
 
-# The texts of one file, the texts of a C# file from those that the csharp-rules tool handed over.
-def file_texts(path, csharp):
+# What one file gives, for prose.py and names.py. A C# file gives what csharp holds for its path, which the csharp-rules
+# tool handed over. Any other file gives what the reader that readers holds for its file name or extension returns, or
+# else the reader that other gives for its path. Fails with Unreadable when csharp holds nothing for a C# file or when
+# no reader reads the file type.
+def file_texts(path, csharp, readers, other=no_reader):
     if path.endswith(".cs"):
         if path not in csharp:
             raise Unreadable(f"{path}: the csharp-rules tool handed over no text")
         return csharp[path]
     name = os.path.basename(path)
-    read = READERS.get(name) or READERS.get(os.path.splitext(name)[1])
-    if not read:
-        try:
-            read = functools.partial(lexed, get_lexer_for_filename(name))
-        except ClassNotFound:
-            raise Unreadable(f"{path}: no reader for this file type") from None
+    read = readers.get(name) or readers.get(os.path.splitext(name)[1]) or other(path)
     with open(path, encoding="utf-8") as file:
-        return read(file.read())
+        return read(path, file.read())
+
+
+# The reader of a file type that READERS leaves out: the Pygments lexer for the file name. Fails as no_reader does when
+# Pygments knows no lexer for the file name.
+def pygments_reader(path):
+    try:
+        return functools.partial(lexed, get_lexer_for_filename(os.path.basename(path)))
+    except ClassNotFound:
+        no_reader(path)
 
 
 # The text with marked code, URLs and quoted stretches as code.
@@ -260,7 +286,8 @@ def texts():
     problems = []
     for path in files:
         try:
-            found.extend((path, line, marked_as_code(text)) for line, text in file_texts(path, csharp))
+            read = file_texts(path, csharp, READERS, pygments_reader)
+            found.extend((path, line, marked_as_code(text)) for line, text in read)
         except Unreadable as problem:
             problems.append(str(problem))
     with_prose = {path for path, _, text in found if re.search(r"\w", text)}

@@ -1,11 +1,11 @@
 # Usage: python -B .github/checks/writing.py <check>, where the check is a name in CHECKS.
 # Fails on each match of the check's patterns in the prose that prose.py reads: the comments in the tracked text files
-# and the text of the Markdown documents and the HTML files. The check american-spelling also reads the declared names,
-# the string literals and the regex patterns that names.py reads. A pattern matches in any letter case and as whole
-# words, with any white space between the words of a phrase, so a phrase matches when it is split across the lines of a
-# comment. Run it with -B, so that importing prose.py and names.py writes no cache folder into the repo. Prints each
-# match as "path:line: match" and exits 1 on any match or when prose.py or names.py fails. Exits 2 on an unknown check
-# or a missing argument.
+# and the text of the Markdown documents, the HTML files and the .txt files. The check american-spelling also reads the
+# declared names, the string literals and the regex patterns that names.py reads. A pattern matches in any letter case
+# and as whole words, with any white space between the words of a phrase, so a phrase matches when it is split across
+# the lines of a comment. Run it with -B, so that importing prose.py and names.py writes no cache folder into the repo.
+# Prints each match as "path:line: match" and exits 1 on any match or when prose.py or names.py fails. Exits 2 on an
+# unknown check or a missing argument.
 import collections
 import itertools
 import re
@@ -58,7 +58,8 @@ def tagged_spellings(line):
 
 # A finder of the British spellings: the lowercase spellings of VarCon that British English uses and American English
 # does not, matched in any letter case against each word of each name. Capitalized spellings of VarCon are proper
-# names, such as Goes, and are left out.
+# names, such as Goes, and are left out. A word with an ending is British when it is British with its ending or
+# without it.
 def british_spellings():
     categories = collections.defaultdict(set)
     try:
@@ -71,7 +72,14 @@ def british_spellings():
                 categories[spelling] |= used_by
     british = {spelling for spelling, used_by in categories.items()
         if spelling.islower() and used_by & BRITISH and AMERICAN not in used_by}
-    return lambda text: (word for word in words(text) if word.group().lower() in british)
+    return lambda text: (word for word in words(text) if is_british(word.group().lower(), british))
+
+
+# Whether the lowercase word is among the British spellings with its ending or without it. VarCon tags some
+# possessives British, such as "mum's", whose word without the ending it also tags American, and it lists most words
+# only without an ending, such as "initialiser".
+def is_british(word, british):
+    return word in british or word.split("'", 1)[0] in british
 
 
 # The words of the names of the text, as matches.
@@ -81,13 +89,20 @@ def words(text):
         yield from word.finditer(text, name.start(), name.end())
 
 
-# The texts that a check reads: the prose of prose.py, or the prose and the names, string literals and regex patterns of
-# names.py.
-PROSE = ("comments and Markdown documents", (prose.texts,))
-PROSE_AND_NAMES = (
-    "comments, Markdown documents, declared names, string literals and regex patterns",
-    (prose.texts, names.texts),
-)
+# What prose.py reads, and what names.py reads for the check american-spelling, as the message of a check names them.
+PROSE_READ = ["comments", "Markdown documents", "HTML files", ".txt files"]
+NAMES_READ = ["declared names", "string literals", "regex patterns"]
+
+
+# The items as a list in a sentence.
+def listed(items):
+    return f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+# The texts that a check reads, with what they are: the prose of prose.py, or the prose and the names, string literals
+# and regex patterns of names.py.
+PROSE = (listed(PROSE_READ), (prose.texts,))
+PROSE_AND_NAMES = (listed(PROSE_READ + NAMES_READ), (prose.texts, names.texts))
 
 
 # Each check by its name: what its matches are, what to do with them, the function that builds its finder and the
