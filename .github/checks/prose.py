@@ -36,8 +36,8 @@ CODE = "\0"
 LICENSE = "LICENSE"
 LICENSE_SUFFIX = "LICENSE.txt"
 
-# Marked code between backticks, a URL and a stretch between straight double quotes.
-MARKED = re.compile(r"`[^`\0]*`|\w+://[^\s\0]+|\"[^\"\0]*\"")
+# Marked code between backticks, a URL and a stretch between straight double quotes, each within one line.
+MARKED = re.compile(r"`[^`\0\n]*`|\w+://[^\s\0]+|\"[^\"\0\n]*\"")
 
 # The delimiters of a comment that Pygments finds or of a line that starts with #: what starts each of its lines and
 # what ends it.
