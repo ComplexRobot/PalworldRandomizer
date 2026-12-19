@@ -13,8 +13,9 @@
 # matches across the lines of a comment and across comments with only white space between them, but never across
 # code or inside it, and a match lies on the line of its text plus the line breaks before it in the text.
 #
-# Prints the number of files read and left out. Fails when files.txt lists no file, when a file type has no reader,
-# when the csharp-rules tool fails or hands over no text for a C# file and when no text holds a letter or digit.
+# Prints the number of files read and left out. Fails when markdown-it-py or Pygments is not installed, when files.txt
+# lists no file, when a file type has no reader, when the csharp-rules tool fails or hands over no text for a C# file
+# and when no text holds a letter or digit.
 import functools
 import json
 import os
@@ -23,13 +24,22 @@ import subprocess
 import sys
 import tempfile
 
-import markdown_it
-from markdown_it.rules_inline.backticks import backtick
-from pygments.lexers import get_lexer_for_filename
-from pygments.lexers.configs import IniLexer
-from pygments.lexers.html import XmlLexer
-from pygments.token import Comment
-from pygments.util import ClassNotFound
+
+def fail(message):
+    print(f"::error::{message}")
+    sys.exit(1)
+
+
+try:
+    import markdown_it
+    from markdown_it.rules_inline.backticks import backtick
+    from pygments.lexers import get_lexer_for_filename
+    from pygments.lexers.configs import IniLexer
+    from pygments.lexers.html import XmlLexer
+    from pygments.token import Comment
+    from pygments.util import ClassNotFound
+except ModuleNotFoundError as missing:
+    fail(f"The Python library {missing.name} is not installed. The install step of the job must provide it.")
 
 TEMP = os.environ["RUNNER_TEMP"]
 CODE = "\0"
@@ -135,11 +145,6 @@ READERS = {
     ".pubxml": xml,
     ".slnx": xml,
 }
-
-
-def fail(message):
-    print(f"::error::{message}")
-    sys.exit(1)
 
 
 # The texts of each C# file by its path, from the runs of prose, blank and code that the rule comments of the

@@ -12,7 +12,8 @@ import prose
 
 # The VarCon file of the submodule wordlist, which holds four Latin-1 characters that are not UTF-8. The check
 # american-spelling reads its patterns from this file and fails when the submodule is not checked out.
-VARCON = ".github/checks/wordlist/varcon/varcon.txt"
+WORDLIST = ".github/checks/wordlist"
+VARCON = f"{WORDLIST}/varcon/varcon.txt"
 VARCON_ENCODING = "latin-1"
 
 # The spelling categories of VarCon for American English and for British English with "ise" and with "ize".
@@ -48,7 +49,11 @@ def tagged_spellings(line):
 # out.
 def british_spellings():
     categories = collections.defaultdict(set)
-    with open(VARCON, encoding=VARCON_ENCODING) as file:
+    try:
+        file = open(VARCON, encoding=VARCON_ENCODING)
+    except FileNotFoundError:
+        prose.fail(f"{VARCON} is missing. The checkout step of the job must check out the submodule {WORDLIST}.")
+    with file:
         for line in file:
             for spelling, used_by in tagged_spellings(line):
                 categories[spelling] |= used_by
