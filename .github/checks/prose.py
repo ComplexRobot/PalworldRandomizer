@@ -33,10 +33,12 @@ def fail(message):
 try:
     import markdown_it
     from markdown_it.rules_inline.backticks import backtick
+    from markdown_it.rules_inline.image import image
+    from markdown_it.rules_inline.link import link
     from pygments.lexers import get_lexer_for_filename
     from pygments.lexers.configs import IniLexer
-    from pygments.lexers.html import XmlLexer
-    from pygments.token import Comment
+    from pygments.lexers.html import HtmlLexer, XmlLexer
+    from pygments.token import Comment, Text
     from pygments.util import ClassNotFound
 except ModuleNotFoundError as missing:
     fail(f"The Python library {missing.name} is not installed. The install step of the job must provide it.")
@@ -73,13 +75,27 @@ def uncommented(text):
     return text if text.isspace() else code(text)
 
 
-# The file as one text read with the Pygments lexer, in which the comment tokens are prose.
-def lexed(lexer, text):
+# The text as read with the Pygments lexer, in which the comment tokens and the tokens of type prose_kind are prose.
+def lexed_text(lexer, text, prose_kind=None):
     pieces = []
     for _, kind, value in lexer.get_tokens_unprocessed(text):
-        comment = kind in Comment and not any(kind in other for other in NOT_COMMENTS)
-        pieces.append(blank_delimiters(value) if comment else uncommented(value))
-    return [(1, "".join(pieces))]
+        if kind in Comment and not any(kind in other for other in NOT_COMMENTS):
+            value = blank_delimiters(value)
+        elif kind is not prose_kind:
+            value = uncommented(value)
+        pieces.append(value)
+    return "".join(pieces)
+
+
+# The file as one text read with the Pygments lexer, in which the comment tokens are prose.
+def lexed(lexer, text):
+    return [(1, lexed_text(lexer, text))]
+
+
+# HTML as read with the Pygments lexer for HTML: comments and the text between tags are prose, and the tags with their
+# names, attributes and attribute values are code.
+def html(text):
+    return lexed_text(HtmlLexer(), text, Text)
 
 
 # The file as one text in which each line that starts with # is a comment.
@@ -97,25 +113,37 @@ def ini(text):
     return lexed(IniLexer(), text)
 
 
-# The backtick rule of markdown-it-py, which also notes in the token of a code span the line breaks of its source,
-# since the content of the token holds spaces in their place.
-def counted_backtick(state, silent):
-    start = state.pos
-    count = len(state.tokens)
-    found = backtick(state, silent)
-    if len(state.tokens) > count and state.tokens[-1].type == "code_inline":
-        state.tokens[-1].meta["breaks"] = state.src.count("\n", start, state.pos)
-    return found
+# A rule of markdown-it-py that also notes, in the token of the given kind when the rule pushes it last, the line
+# breaks of its source that the tokens leave out: every line break of a code span, whose token holds spaces in their
+# place, and each line break after the label of a link or an image, such as one in its title. The label starts
+# label_offset characters after the start of the source, and a rule without a label takes None.
+def counting(rule, kind, label_offset=None):
+    def counted(state, silent):
+        start = state.pos
+        count = len(state.tokens)
+        found = rule(state, silent)
+        if len(state.tokens) > count and state.tokens[-1].type == kind:
+            if label_offset is not None:
+                start = state.md.helpers.parseLinkLabel(state, start + label_offset)
+            state.tokens[-1].meta["breaks"] = state.src.count("\n", start, state.pos)
+        return found
+    return counted
 
 
-# Each paragraph, heading and table cell of the document as a text. Text is prose, a code span or inline HTML is code,
-# and the markup of links and emphasis is left out. Code blocks and HTML blocks are not read.
+# Each paragraph, heading, table cell and HTML block of the document as a text. Text and the alt text of an image are
+# prose, a code span is code, HTML is read as html() reads it, and of the markup of links and emphasis only the line
+# breaks stay. Code blocks are not read.
 def markdown(text):
     parser = markdown_it.MarkdownIt("commonmark").enable("table")
-    parser.inline.ruler.at("backticks", counted_backtick)
-    return [(token.map[0] + 1, inline(token.children)) for token in parser.parse(text) if token.type == "inline"]
+    parser.inline.ruler.at("backticks", counting(backtick, "code_inline"))
+    parser.inline.ruler.at("link", counting(link, "link_close", 0))
+    parser.inline.ruler.at("image", counting(image, "image", 1))
+    blocks = [token for token in parser.parse(text) if token.type in ("inline", "html_block")]
+    return [(token.map[0] + 1, inline(token.children) if token.type == "inline" else html(token.content))
+        for token in blocks]
 
 
+# The text of the inline tokens. The link_close of an autolink notes no line breaks, since an autolink spans one line.
 def inline(children):
     parts = []
     for child in children:
@@ -126,7 +154,11 @@ def inline(children):
         elif child.type == "code_inline":
             parts.append(CODE + "\n" * child.meta["breaks"])
         elif child.type == "html_inline":
-            parts.append(code(child.content))
+            parts.append(html(child.content))
+        elif child.type == "image":
+            parts.append(inline(child.children or []) + "\n" * child.meta["breaks"])
+        elif child.type == "link_close":
+            parts.append("\n" * child.meta.get("breaks", 0))
     return "".join(parts)
 
 
