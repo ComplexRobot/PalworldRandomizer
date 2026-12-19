@@ -205,6 +205,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: ${{ matrix.submodules == true }}
+          fetch-depth: ${{ matrix.writing && '0' || '1' }}
       - name: Install the WebAssembly build tools
         if: matrix.webassembly
         run: dotnet workload install wasm-tools --skip-manifest-update

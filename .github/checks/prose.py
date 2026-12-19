@@ -5,7 +5,7 @@
 # for its file name does not read: markdown-it-py reads the Markdown documents, the lexer of Pygments for XML reads
 # the XML types that Pygments knows no lexer for, the lexer of Pygments for INI reads .gitmodules, and the files that
 # no parser library reads, such as .gitignore, are read line by line. The lexer of Pygments for the file name reads
-# every other file.
+# every other file. commit_texts reads the messages of the commits that the pull request adds to its base.
 #
 # Each file becomes texts, each a pair of the line it starts on and its text. A text keeps the characters of the prose
 # and every line break. White space between comments stays, comment delimiters become spaces and code becomes CODE.
@@ -208,3 +208,18 @@ def texts():
     if not with_prose:
         fail("No prose read")
     return found
+
+
+# The message of each commit that the pull request adds to its base, as a triple of the commit's short SHA, line 1 and
+# the message with marked code, URLs and quoted stretches as code. The checkout of a pull request run is the merge
+# commit of the pull request, whose first parent is the base and whose second parent is the head of the pull request.
+# Fails when git cannot list these commits and when it lists none.
+def commit_texts():
+    listed = subprocess.run(["git", "log", "-z", "--format=%h%n%B", "HEAD^1..HEAD^2"], capture_output=True, text=True)
+    if listed.returncode:
+        fail(f"git log cannot list the commits of the pull request: {listed.stderr.strip()}")
+    commits = [record.partition("\n") for record in listed.stdout.split("\0") if record]
+    print(f"{len(commits)} commit messages read.")
+    if not commits:
+        fail("No commit message read")
+    return [(sha, 1, marked_as_code(message)) for sha, _, message in commits]

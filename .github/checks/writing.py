@@ -1,8 +1,9 @@
 # Usage: python -B .github/checks/writing.py <check>, where the check is a name in CHECKS.
-# Fails on each match of the check's patterns in the prose that prose.py reads: the comments in the tracked text files
-# and the text of the Markdown documents. A pattern matches in any letter case and as whole words, with any white
-# space between the words of a phrase, so a phrase matches when it is split across the lines of a comment. Run it with
-# -B, so that importing prose.py writes no cache folder into the repo. Prints each match as "path:line: match" and
+# Fails on each match of the check's patterns in the prose that prose.py reads: the comments in the tracked text files,
+# the text of the Markdown documents and the messages of the commits that the pull request adds. A pattern matches in
+# any letter case and as whole words, with any white space between the words of a phrase, so a phrase matches when it
+# is split across the lines of a comment. Run it with -B, so that importing prose.py writes no cache folder into the
+# repo. Prints each match as "path:line: match", with the short SHA of the commit as the path of a commit message, and
 # exits 1 on any match or when prose.py fails. Exits 2 on an unknown check or a missing argument.
 import collections
 import re
@@ -87,13 +88,13 @@ if len(sys.argv) != 2 or sys.argv[1] not in CHECKS:
 what, advice, finder = CHECKS[sys.argv[1]]
 find = finder()
 matches = []
-for path, line, text in prose.texts():
+for path, line, text in [*prose.texts(), *prose.commit_texts()]:
     for match in find(text):
         number = line + text.count("\n", 0, match.start())
         matches.append(f"{path}:{number}: {' '.join(match.group().split())}")
 if matches:
-    print(f"::error::{len(matches)} {what} in comments and Markdown documents")
+    print(f"::error::{len(matches)} {what} in comments, Markdown documents and commit messages")
     print("\n".join(matches))
     print(advice)
     sys.exit(1)
-print(f"No {what} in comments and Markdown documents.")
+print(f"No {what} in comments, Markdown documents and commit messages.")
