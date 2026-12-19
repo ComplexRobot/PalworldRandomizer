@@ -11,6 +11,14 @@
     x:Class="PalworldRandomizer.Avalonia.StripView"
     Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
     <UserControl.Resources>
+        <SolidColorBrush x:Key="NPCID" Color="Red" />
+        <SolidColorBrush x:Key="CSVBrush" Color="Red" />
+        <SolidColorBrush x:Key="rawCSVBrush" Color="Red" />
+        <SolidColorBrush x:Key="ItemIDBrush" Color="Red" />
+        <SolidColorBrush x:Key="ItemIDsBrush" Color="Red" />
+        <SolidColorBrush x:Key="OKBrush" Color="Red" />
+        <SolidColorBrush x:Key="UIColorBrush" Color="Red" />
+        <SolidColorBrush x:Key="IOStreamBrush" Color="Red" />
         <!--
             An entry: one row high, as narrow as its content, with no focus. The entry under the pointer is lit, and the
             entry of the selected tab takes the page's background.

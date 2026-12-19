@@ -6,6 +6,8 @@ defaults:
     shell: bash
 env:
   PYTHONUTF8: "1"
+  PUBLISH_FOLDER: trial
+  showOKButton: "yes"
 jobs:
   merge-check:
     runs-on: ubuntu-latest
