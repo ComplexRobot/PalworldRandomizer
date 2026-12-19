@@ -15,7 +15,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// and takes no escapes, is its source text, so that the line breaks of a text are those of the file. Also hands over
 /// the environment variables that a call of GetEnvironmentVariable reads by a name in a string literal. Appends the
 /// path, the names, the string literals that are no regex patterns, the regex patterns and the environment variables
-/// to the output file as one line of JSON, each with its line and its text.
+/// to the output file as one line of JSON, each with its line and its text and each name also with the kind of its
+/// declaration.
 /// </summary>
 internal static class Names {
     /// <summary>
@@ -60,10 +61,10 @@ internal static class Names {
     /// </summary>
     public static IEnumerable<Verdict> Check(SyntaxTree tree, string output) {
         SyntaxNode root = tree.GetRoot();
-        List<SyntaxToken> names = root.DescendantNodes()
+        List<(SyntaxToken Name, string Kind)> names = root.DescendantNodes()
             .Where(node => !IsDeclaredElsewhere(node))
-            .Select(node => Declarations.Declared(node).Name)
-            .Where(name => name.ValueText.Length > 0)
+            .Select(Declarations.Declared)
+            .Where(declared => declared.Name.ValueText.Length > 0)
             .ToList();
         List<SyntaxToken> strings = root.DescendantTokens().Where(IsString).ToList();
         HashSet<SyntaxToken> patterns = [.. root.DescendantNodes().SelectMany(node => Literals(Pattern(node)))];
@@ -75,15 +76,17 @@ internal static class Names {
             .Where(literal => literal.IsKind(SyntaxKind.StringLiteralExpression))
             .Select(literal => literal.Token);
         object Handed(SyntaxToken token) => new { Line = Lines.Line(tree, token.Span), Text = Text(tree, token) };
+        object HandedName((SyntaxToken Name, string Kind) declared) =>
+            new { Line = Lines.Line(tree, declared.Name.Span), Text = Text(tree, declared.Name), declared.Kind };
         string line = JsonSerializer.Serialize(new {
             Path = tree.FilePath,
-            Names = names.Select(Handed),
+            Names = names.Select(HandedName),
             Strings = strings.Where(token => !patterns.Contains(token)).Select(Handed),
             Patterns = strings.Where(patterns.Contains).Select(Handed),
             Reads = reads.Select(Handed),
         });
         File.AppendAllText(output, line + "\n");
-        return names.Concat(strings)
+        return names.Select(declared => declared.Name).Concat(strings)
             .Select(token => ($"{Lines.Location(tree, token.Span)}: {token.Kind()}", true))
             .ToList();
     }

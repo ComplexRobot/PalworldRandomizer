@@ -1,5 +1,6 @@
 # Reads the names that the tracked files declare and the text of their string literals, for the check American
-# spelling of writing.py. Reads the files that prose.py reads, and leaves out the same license files.
+# spelling of writing.py, and the declared names with the kinds of their declarations, for abbreviations.py. Reads the
+# files that prose.py reads, and leaves out the same license files.
 #
 # A declared name is a name that a declaration in the file introduces, in the file's own language. A name that the
 # file only uses is not read, such as a method that a call names or a key that a framework defines. The rule names of
@@ -76,6 +77,12 @@ VARIABLE = "variable"
 READ = "read"
 KINDS = (NAME, STRING, PATTERN, VARIABLE, READ)
 EXPORTED = "exported"
+
+# A text that a reader finds: the line it starts on, its text and, for a declared name, the kind of its declaration,
+# which is None for every other text. The kind of a C# name is the one that the rule names hands over, of a Python name
+# the type of the node of the ast module that declares it and of an AXAML name the attribute that holds it. The other
+# names have the kind NAME, because their readers tell no kinds apart.
+Found = collections.namedtuple("Found", ("line", "text", "declaration"), defaults=(None,))
 
 # The node types of Tree-sitter that a string literal holds as code: interpolations and expansions.
 CODE_NODES = {
@@ -256,13 +263,15 @@ YAML_ESCAPES = Escapes(
 DOUBLE_QUOTED = '"'
 
 
-# A language that Tree-sitter reads: its parser, the query that captures its texts by their kind and the function that
-# gives the escapes that a captured node takes, or None.
+# A language that Tree-sitter reads: its parser, the query that captures its texts by their kind, the function that
+# gives the escapes that a captured node takes, or None, and the function that gives the kind of declaration of a
+# captured name.
 class Grammar:
-    def __init__(self, language, query, escapes=lambda node: None):
+    def __init__(self, language, query, escapes=lambda node: None, declaration=lambda node: NAME):
         self.parser = Parser(Language(language))
         self.query = Query(self.parser.language, query)
         self.escapes = escapes
+        self.declaration = declaration
 
     # The text of a node as the language reads it: each node of CODE_NODES within it is code, and each escape that the
     # node takes stands for its text.
@@ -323,10 +332,11 @@ HTML = Grammar(tree_sitter_html.language(), """
     (attribute (attribute_name) @key [(attribute_value) (quoted_attribute_value (attribute_value))] @name
         (#eq? @key "id"))
 """)
-# A value in braces is a markup extension, which uses names.
+# A value in braces is a markup extension, which uses names. The kind of declaration of a name is the attribute that
+# holds it.
 AXAML = Grammar(tree_sitter_xml.language_xml(), """
     (Attribute (Name) @key (AttValue) @name (#any-of? @key "Name" "x:Name" "x:Key") (#not-match? @name "^.[{]"))
-""")
+""", declaration=lambda node: node.prev_named_sibling.text.decode())
 # The XML of MSBuild, the solution and the manifest. The text between two tags is read when it holds more than white
 # space.
 XML = Grammar(tree_sitter_xml.language_xml(), r"""
@@ -387,20 +397,23 @@ def captured(grammar, path, text):
     return QueryCursor(grammar.query).captures(tree.root_node)
 
 
-def pairs(grammar, nodes):
-    return [(node.start_point.row + 1, grammar.text(node)) for node in nodes]
+# The texts of the nodes, which are all of one kind, each as a Found. A declared name has the kind of declaration that
+# the grammar gives it.
+def texts_of(grammar, nodes, kind):
+    return [Found(node.start_point.row + 1, grammar.text(node), grammar.declaration(node) if kind == NAME else None)
+        for node in nodes]
 
 
-# The texts of the captures by their kind, each as a pair of line and text. A string that the query also captures as a
-# regex pattern is a pattern only.
+# The texts of the captures by their kind, each as a Found. A string that the query also captures as a regex pattern
+# is a pattern only.
 def by_kind(grammar, captures):
     patterns = set(captures.get(PATTERN, []))
-    found = {kind: pairs(grammar, captures.get(kind, [])) for kind in KINDS}
-    found[STRING] = pairs(grammar, [node for node in captures.get(STRING, []) if node not in patterns])
+    found = {kind: texts_of(grammar, captures.get(kind, []), kind) for kind in KINDS}
+    found[STRING] = texts_of(grammar, [node for node in captures.get(STRING, []) if node not in patterns], STRING)
     return found
 
 
-# The texts of a file that Tree-sitter reads by their kind, each as a pair of line and text.
+# The texts of a file that Tree-sitter reads by their kind, each as a Found.
 def parsed(grammar, path, text):
     return by_kind(grammar, captured(grammar, path, text))
 
@@ -415,15 +428,16 @@ def shell(path, text):
     first = collections.defaultdict(lambda: math.inf)
     for node in captures.get(NAME, []):
         first[node.text] = min(first[node.text], node.start_byte)
-    found[NAME] = pairs(SHELL, [node for node in captures.get(NAME, []) if node.text not in exported])
-    found[VARIABLE] = pairs(SHELL, [node for node in captures.get(NAME, []) if node.text in exported])
-    found[READ] = pairs(SHELL, [node for node in captures.get(READ, []) if node.start_byte < first[node.text]])
+    found[NAME] = texts_of(SHELL, [node for node in captures.get(NAME, []) if node.text not in exported], NAME)
+    found[VARIABLE] = texts_of(SHELL, [node for node in captures.get(NAME, []) if node.text in exported], VARIABLE)
+    reads = [node for node in captures.get(READ, []) if node.start_byte < first[node.text]]
+    found[READ] = texts_of(SHELL, reads, READ)
     return found
 
 
-# The names that a Python module declares, each as a pair of line and name: the names of functions, classes,
-# parameters and assigned variables, the names that except, import and match clauses bind, and the attributes that a
-# method of a class assigns to its first parameter, such as self.
+# The names that a Python module declares, each as a Found: the names of functions, classes, parameters and assigned
+# variables, the names that except, import and match clauses bind, and the attributes that a method of a class assigns
+# to its first parameter, such as self. The kind of declaration of a name is the type of the node that declares it.
 def python_names(module):
     for node in ast.walk(module):
         match node:
@@ -431,7 +445,7 @@ def python_names(module):
                     | ast.arg(arg=name) | ast.Name(id=name, ctx=ast.Store()) | ast.ExceptHandler(name=str(name))
                     | ast.alias(asname=str(name)) | ast.MatchAs(name=str(name)) | ast.MatchStar(name=str(name))
                     | ast.MatchMapping(rest=str(name))):
-                yield node.lineno, name
+                yield Found(node.lineno, name, type(node).__name__)
         if isinstance(node, ast.ClassDef):
             yield from instance_attributes(node)
 
@@ -442,19 +456,19 @@ def instance_attributes(class_node):
         for node in ast.walk(method) if parameters else []:
             match node:
                 case ast.Attribute(value=ast.Name(id=instance), ctx=ast.Store()) if instance == parameters[0].arg:
-                    yield node.lineno, node.attr
+                    yield Found(node.lineno, node.attr, type(node).__name__)
 
 
-# The environment variables that a Python module reads by a name in a string literal, each as a pair of line and name.
+# The environment variables that a Python module reads by a name in a string literal, each as a Found.
 def python_reads(module):
     for node in ast.walk(module):
         match node:
             case ast.Subscript(value=accessed, slice=ast.Constant(value=str(name)), ctx=ast.Load()) if (
                     ast.unparse(accessed) == ENVIRON):
-                yield node.lineno, name
+                yield Found(node.lineno, name)
             case ast.Call(func=called, args=[ast.Constant(value=str(name)), *_]) if (
                     ast.unparse(called) in ENVIRONMENT_GETTERS):
-                yield node.lineno, name
+                yield Found(node.lineno, name)
 
 
 def python(path, text):
@@ -480,12 +494,13 @@ def yaml_texts(path, text):
     found = empty()
     for kind, node in scalars(root, None, workflow):
         line = node.start_mark.line + 1
-        found[STRING if kind == RUN else kind].append((line, yaml_text(node, text)))
+        declaration = NAME if kind == NAME else None
+        found[STRING if kind == RUN else kind].append(Found(line, yaml_text(node, text), declaration))
         if workflow:
-            found[READ].extend((line, name) for name in ENV_CONTEXT.findall(node.value))
+            found[READ].extend(Found(line, name) for name in ENV_CONTEXT.findall(node.value))
         if kind == RUN:
             script = EXPRESSION.sub(lambda expression: " " * len(expression.group()), node.value)
-            found[READ].extend((line, name) for _, name in shell(path, script)[READ])
+            found[READ].extend(Found(line, read.text) for read in shell(path, script)[READ])
     return found
 
 
@@ -513,16 +528,17 @@ def scalars(node, key, workflow):
         yield RUN if workflow and key == RUN else STRING, node
 
 
-# The texts of each C# file by its path, from the rule names of the csharp-rules tool.
+# The texts of each C# file by its path, from the rule names of the csharp-rules tool, which hands over the kind of
+# declaration of each name.
 def csharp_texts():
     handed = {NAME: "Names", STRING: "Strings", PATTERN: "Patterns", READ: "Reads"}
-    return {item["Path"]: empty() | {kind: [(text["Line"], text["Text"]) for text in item[key]]
+    return {item["Path"]: empty() | {kind: [Found(text["Line"], text["Text"], text.get("Kind")) for text in item[key]]
         for kind, key in handed.items()} for item in prose.handed_over("names")}
 
 
 # The language and the reader of each file type by file name and by extension. A reader takes the path and the text
-# of a file and returns its texts by their kind, each as a list of pairs of line and text. The C# files are read with
-# the csharp-rules tool.
+# of a file and returns its texts by their kind, each as a list of Found. The C# files are read with the csharp-rules
+# tool.
 READERS = {
     ".py": ("Python", python),
     ".js": ("JavaScript", functools.partial(parsed, JAVASCRIPT)),
@@ -572,14 +588,12 @@ def regex_escapes_as_code(text):
     return REGEX_ESCAPE.sub(lambda escape: prose.code(escape.group()), text)
 
 
-# The declared names, the string literals and the regex patterns of the files of files.txt, each as a triple of path,
-# line and text. An environment variable that the files assign is a declared name when one of them reads it from the
-# environment.
-def texts():
+# The path, the language and the texts by their kind of each file of files.txt.
+def read_files():
     files, _ = prose.tracked()
     csharp = csharp_texts()
     counts = collections.defaultdict(collections.Counter)
-    found = empty()
+    files_read = []
     problems = []
     for path in files:
         try:
@@ -588,20 +602,37 @@ def texts():
             problems.append(str(problem))
             continue
         counts[language].update({kind: len(read[kind]) for kind in KINDS} | {"files": 1})
-        read[PATTERN] = [(line, regex_escapes_as_code(text)) for line, text in read[PATTERN]]
-        for kind in KINDS:
-            found[kind].extend((path, line, urls_as_code(text)) for line, text in read[kind])
+        files_read.append((path, language, read))
     for language, count in sorted(counts.items()):
         print(f"{language}: {count['files']} files read, with {count[NAME]} declared names, {count[VARIABLE]} "
             f"assignments of environment variables, {count[STRING]} string literals and {count[PATTERN]} regex "
             "patterns.")
+    prose.fail_on_unreadable(problems)
+    return files_read
+
+
+# The declared names, the string literals and the regex patterns of the files of files.txt, each as a triple of path,
+# line and text. An environment variable that the files assign is a declared name when one of them reads it from the
+# environment.
+def texts():
+    found = empty()
+    for path, _, read in read_files():
+        read[PATTERN] = [pattern._replace(text=regex_escapes_as_code(pattern.text)) for pattern in read[PATTERN]]
+        for kind in KINDS:
+            found[kind].extend((path, line, urls_as_code(text)) for line, text, _ in read[kind])
     environment = {text for _, _, text in found[READ]}
     assigned = {text for _, _, text in found[VARIABLE]}
     print(f"Environment variables read as declared names: {', '.join(sorted(assigned & environment))}.")
     print(f"Environment variables skipped as declared outside the repo: {', '.join(sorted(assigned - environment))}.")
-    prose.fail_on_unreadable(problems)
     variables = [variable for variable in found[VARIABLE] if variable[2] in environment]
     texts_found = found[NAME] + variables + found[STRING] + found[PATTERN]
     if not texts_found:
         prose.fail("No declared name, string literal or regex pattern read")
     return texts_found
+
+
+# The declared names of the files of files.txt, each as a tuple of path, line, name, language and the kind of its
+# declaration.
+def declared():
+    return [(path, name.line, name.text, language, name.declaration) for path, language, read in read_files()
+        for name in read[NAME]]

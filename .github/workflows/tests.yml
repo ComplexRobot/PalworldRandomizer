@@ -201,6 +201,9 @@ jobs:
           - name: Empty phrases
             run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py empty-phrases
             writing: true
+          - name: Abbreviations in names
+            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/abbreviations.py
+            writing: true
     steps:
       - uses: actions/checkout@v7
         with:
