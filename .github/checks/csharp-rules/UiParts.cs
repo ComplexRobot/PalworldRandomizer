@@ -75,7 +75,7 @@ internal static class UiParts {
 
     /// <summary>
     /// The failure line of a name, expression or markup reference, given as <paramref name="text"/> with the symbols
-    /// it resolves to, which lists the parts of presentation it names that a UI may not, and whether there is none.
+    /// it resolves to, which lists the parts of presentation it names that a UI may not, and whether it names none.
     /// </summary>
     private static Verdict Judge(string text, IEnumerable<ISymbol?> resolved, string presentation) {
         List<string> forbidden = resolved.SelectMany(Parts)

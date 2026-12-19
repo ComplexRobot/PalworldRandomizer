@@ -65,7 +65,7 @@ public interface IShellViewModel : INotifyPropertyChanged {
 
     /// <summary>
     /// Selects the tab of the number given, counting the tabs from 1 and skipping Undo items, and does nothing when
-    /// there are fewer tabs.
+    /// the strip holds fewer tabs than that number.
     /// </summary>
     ICommand SelectTabByNumberCommand { get; }
 

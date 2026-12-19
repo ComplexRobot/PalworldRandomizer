@@ -28,7 +28,7 @@ class Locators:
     def __init__(self, root: Control) -> None:
         self._root = root
 
-    # The one control with the role TAB_LIST. Fails the step unless there is exactly one.
+    # The one control with the role TAB_LIST. Fails the step unless the tree holds exactly one.
     def tab_list(self) -> Control:
         return self._only(Role.TAB_LIST, "the tab strip")
 
@@ -44,11 +44,11 @@ class Locators:
         kinds = [EntryKind.TAB if control.role == Role.TAB else EntryKind.UNDO_ITEM for control in controls[:-1]]
         return StripView(tuple(map(StripEntry, kinds + [EntryKind.PLUS], controls)))
 
-    # The one text box, the search box of the selected tab's page. Fails the step unless there is exactly one.
+    # The one text box, the search box of the selected tab's page. Fails the step unless the tree holds exactly one.
     def search_box(self) -> Control:
         return self._only(Role.TEXT_BOX, "the search box")
 
-    # The close button inside the tab. Fails the step unless there is exactly one.
+    # The close button inside the tab. Fails the step unless the tab holds exactly one.
     def close_button(self, tab: StripEntry) -> Control:
         buttons = [control for control in tab.control.walk() if control.role == Role.BUTTON]
 
@@ -90,7 +90,7 @@ class Locators:
             and overlaps(button.bounds, control.bounds)]
 
     # The control without children right before the first tab in its row, outside the tab strip: the app icon. Fails
-    # the step when there is none.
+    # the step when the tree holds no such control.
     def app_icon(self) -> Control:
         first_tab = self.strip().tab(0).bounds
         icons = [control for control in self._outside_strip() if not control.children
@@ -125,7 +125,7 @@ class Locators:
         tab_list = self.tab_list()
         return _walk_except(self._root, tab_list)
 
-    # The one control with the role. Fails the step unless there is exactly one.
+    # The one control with the role. Fails the step unless the tree holds exactly one.
     def _only(self, role: Role, description: str) -> Control:
         found = [control for control in self._root.walk() if control.role == role]
 

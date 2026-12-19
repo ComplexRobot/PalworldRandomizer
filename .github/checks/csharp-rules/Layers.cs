@@ -132,7 +132,7 @@ internal static class Layers {
     /// verdicts of the checks of UI code on the UI projects' tracked files and markup, the verdicts on the tracked
     /// markup, each name and expression of the tool's project and each project the Debug lists describe, with its
     /// file, line and text, and whether it keeps to the rule. Yields one failing item for each condition a test folder
-    /// breaks, and one more when there is no list of a project as the workflows publish it.
+    /// breaks, and one more when no project has a list as the workflows publish it.
     /// </summary>
     public static IEnumerable<Verdict> Check(Projects projects) {
         List<TrackedTree> files = projects.TrackedTrees().ToList();
@@ -169,7 +169,7 @@ internal static class Layers {
     /// <summary>
     /// Prints how many references the rule read in how many tracked markup files. Yields each reference once with
     /// whether it resolves to a namespace, type or member, each tracked markup file with whether a project compiles it
-    /// as Avalonia markup, and one failing item when there is tracked markup but no reference in it.
+    /// as Avalonia markup, and one failing item when tracked markup files exist but hold no reference.
     /// </summary>
     private static List<Verdict> MarkupVerdicts(Projects projects, IReadOnlyList<MarkupReference> markup) {
         HashSet<string> judged = projects.TrackedMarkup.Select(file => file.Path).ToHashSet();
@@ -191,8 +191,8 @@ internal static class Layers {
 
     /// <summary>
     /// Prints how many files of each test folder the rule left out and on how many lists it judged the test folders.
-    /// Yields one failing item for each condition a test folder breaks, and one more when there is no list of a
-    /// project as the workflows publish it.
+    /// Yields one failing item for each condition a test folder breaks, and one more when no project has a list as
+    /// the workflows publish it.
     /// </summary>
     private static List<Verdict> TestFolderVerdicts(Projects projects, IReadOnlyList<TrackedTree> files) {
         Dictionary<string, int> leftOut = TestFolders.ToDictionary(folder => folder,

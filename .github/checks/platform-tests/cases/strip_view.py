@@ -40,7 +40,7 @@ class StripView:
         selected = [index for index, tab in enumerate(self.tabs) if tab.selected]
         return selected[0] if len(selected) == 1 else None
 
-    # The tab at the place among the tabs, counting from 0. Fails the step when there is no such tab.
+    # The tab at the place among the tabs, counting from 0. Fails the step when the place lies past the last tab.
     def tab(self, index: int) -> StripEntry:
         if index >= len(self.tabs):
             raise StepFailure(f"find tab {index + 1}", f"at least {index + 1} tabs", f"{self}")

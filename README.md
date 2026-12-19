@@ -4,7 +4,7 @@ Palworld spawn randomizer and fully-featured spawn editor for Windows.
 Additional information and details on how to use the app is on Nexus Mods:
 [Nexus Mods Page](https://www.nexusmods.com/palworld/mods/1706)
 
-There are exhaustive randomization settings with a streamlined GUI.
+The app offers exhaustive randomization settings through a streamlined GUI.
 
 Thanks to the Palworld Modding Community Discord for giving me feedback and getting me started on the project.
 

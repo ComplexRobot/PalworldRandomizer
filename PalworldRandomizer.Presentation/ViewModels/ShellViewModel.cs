@@ -195,7 +195,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     }
 
     /// <summary>
-    /// Restores the tab of the newest Undo item that is still in the strip, when there is one.
+    /// Restores the tab of the newest Undo item that is still in the strip. Does nothing when the strip holds no Undo
+    /// item.
     /// </summary>
     [RelayCommand]
     private void RestoreLastClosedTab() {
@@ -232,8 +233,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShellViewModel {
     }
 
     /// <summary>
-    /// Selects the tab of <paramref name="number"/>, counting the tabs from 1 and skipping Undo items, when there is
-    /// one.
+    /// Selects the tab of <paramref name="number"/>, counting the tabs from 1 and skipping Undo items. Does nothing
+    /// when the strip holds fewer tabs than <paramref name="number"/>.
     /// </summary>
     [RelayCommand]
     private void SelectTabByNumber(int number) {

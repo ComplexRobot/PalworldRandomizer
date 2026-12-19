@@ -19,7 +19,7 @@ public sealed class FailOnLoggedErrorsAttribute : TestActionAttribute {
     public override ActionTargets Targets => ActionTargets.Test;
 
     /// <summary>
-    /// Fails the test with the errors the app logged since the previous test's check, when there are any. Does nothing
+    /// Fails the test when the app logged errors since the previous test's check, and lists those errors. Does nothing
     /// before the first headless test has started the app, and nothing after a test that ran off the app's thread.
     /// </summary>
     /// <param name="test">The test that has just run.</param>

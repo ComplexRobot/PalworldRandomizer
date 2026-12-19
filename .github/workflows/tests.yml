@@ -194,6 +194,9 @@ jobs:
           - name: Intensifiers
             run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py intensifiers
             writing: true
+          - name: Empty phrases
+            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py empty-phrases
+            writing: true
     steps:
       - uses: actions/checkout@v7
       - name: Install the WebAssembly build tools

@@ -41,8 +41,8 @@ internal static class Markup {
     private static readonly XName ClassDirective = XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml");
 
     /// <summary>
-    /// A prefixed type name in a value: the prefix, a colon or a bar, the type and a member after a dot if there is
-    /// one, where no part of another name comes before the prefix.
+    /// A prefixed type name in a value: the prefix, a colon or a bar, the type and an optional member after a dot,
+    /// where no part of another name comes before the prefix.
     /// </summary>
     private static readonly Regex PrefixedName =
         new(@"(?<![\w.:|-])(?<prefix>[A-Za-z_][\w-]*)[:|](?<type>[A-Za-z_]\w*)(?:\.(?<member>[A-Za-z_]\w*))?");
@@ -142,8 +142,8 @@ internal static class Markup {
     }
 
     /// <summary>
-    /// The type that the full name of x:Class names in the compilation, as a list of one, or an empty list when there
-    /// is none.
+    /// The type that the full name of x:Class names in the compilation, as a list of one, or an empty list when the
+    /// compilation has no type of that name.
     /// </summary>
     private static IReadOnlyList<ISymbol> ClassSymbols(Compilation compilation, string fullName) =>
         [.. new[] { compilation.GetTypeByMetadataName(fullName) }.OfType<ISymbol>()];

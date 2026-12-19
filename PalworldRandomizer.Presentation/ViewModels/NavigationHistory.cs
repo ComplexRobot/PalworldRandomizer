@@ -54,7 +54,7 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
     }
 
     /// <summary>
-    /// Makes the entry before the current one current, when there is one.
+    /// Makes the entry before the current one current. Does nothing when the current entry is the first.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanGoBack))]
     private void GoBack() {
@@ -64,7 +64,7 @@ public sealed partial class NavigationHistory(HistoryEntry first) : ObservableOb
     }
 
     /// <summary>
-    /// Makes the entry after the current one current, when there is one.
+    /// Makes the entry after the current one current. Does nothing when the current entry is the last.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanGoForward))]
     private void GoForward() {

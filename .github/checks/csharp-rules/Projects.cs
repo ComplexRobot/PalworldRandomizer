@@ -142,7 +142,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// <summary>
     /// Reads the JSON files in the folder and compiles each project after the projects it references, and keeps the
     /// tracked markup files among its Avalonia markup with its compilation. Reads the JSON files in the publish
-    /// folder, when there is one, without compiling them.
+    /// folder, when one is given, without compiling them.
     /// </summary>
     public static Projects Load(string folder, IReadOnlyCollection<string> files,
         IReadOnlyList<string> markupFiles, string? publishFolder) {

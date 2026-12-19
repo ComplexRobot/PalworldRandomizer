@@ -10,8 +10,8 @@ using Microsoft.CodeAnalysis.CSharp;
 // the projects folder that csharp_projects.sh wrote, and judges the files in the compilations of those projects.
 // layers also reads the publish folder that the script wrote, and judges the markup files named in the list as well.
 // The syntax rule comments judges nothing: it needs an output file in place of the projects folder, and appends the
-// comments of each file to it for the writing checks. Prints each failure as "file(line): ..." and exits 1 when there
-// is one, when a file has a syntax or compile error or when nothing was checked. Exits 2 on an unknown rule or a
+// comments of each file to it for the writing checks. Prints each failure as "file(line): ..." and exits 1 on any
+// failure, on a syntax or compile error in a file and on a run that checks nothing. Exits 2 on an unknown rule or a
 // missing argument.
 Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Verdict>>? Syntax,
     Func<Projects, IEnumerable<Verdict>>? Compiled)> rules = new() {

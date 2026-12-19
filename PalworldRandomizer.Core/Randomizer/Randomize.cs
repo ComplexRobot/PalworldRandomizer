@@ -440,8 +440,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     }
 
     /// <summary>
-    /// When <paramref name="key"/> holds a <c>_</c>, copies the counts of the first vanilla solo entry of the name
-    /// before it into <paramref name="spawnData"/>, if there is one.
+    /// When <paramref name="key"/> holds a <c>_</c> and the name before it has a vanilla solo entry, copies the counts
+    /// of the first such entry into <paramref name="spawnData"/>.
     /// </summary>
     private void CopyBaseNameCounts(string key, SpawnData spawnData) {
         if (key.Contains('_')) {
@@ -471,7 +471,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 return;
             }
 
-            // Problem here if there are ever vanilla bosses with no non-boss counterpart
+            // A vanilla boss without a non-boss counterpart, should one ever exist, gets no entry here
             if (data.BossName.TryGetValue(key, out string? bossKey)) {
                 SpawnEntry bossEntry = new();
                 _bossSpawns.Add(bossKey, bossEntry);
@@ -2059,7 +2059,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// <summary>
     /// Draws one species from <paramref name="spawns"/> with the random source and removes its entry. Draws among
     /// the entries whose first species has a name that no species of <paramref name="currentSpawns"/> has, or among
-    /// all entries when it is null. When there is none, refills <paramref name="spawns"/> from
+    /// all entries when it is null. When no entry qualifies, refills <paramref name="spawns"/> from
     /// <paramref name="original"/>: if <paramref name="currentSpawns"/> is set and holds the name of the first
     /// species of every entry of <paramref name="original"/>, it stops leaving out those names and refills
     /// <paramref name="spawns"/> only when it is empty, else it empties <paramref name="spawns"/> and refills it.
@@ -2523,7 +2523,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// two counts the species of each rarity from 0 to 20, the rarity sum, the species and the entries. Returns when
     /// no area has more than one entry. Otherwise computes for day and night the average rarity, the share of each
     /// rarity among the species and the average species count per entry, and the ratio of night to day entries, 1
-    /// when there are no day entries, and hands them to <see cref="DistributeEqualized"/>.
+    /// when the day list is empty, and hands them to <see cref="DistributeEqualized"/>.
     /// </summary>
     private void EqualizeSpawns(List<AreaData> editList) {
         if (editList.Count == 0) {
