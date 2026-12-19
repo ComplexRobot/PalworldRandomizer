@@ -20,10 +20,19 @@
 # first assignment in the script or never assigns it. In a shell script, a variable that the script exports or
 # assigns for one command is an environment variable.
 #
-# Each name and each string literal becomes a text, a triple of the path, the line it starts on and its text. A string
-# literal keeps its line breaks, and an escape sequence, an interpolation and a URL in it become code, as in prose.py.
-# A raw string literal keeps each backslash as written: a Python string with an r prefix, a C# verbatim or raw
-# string, and every string of shell and YAML, whose parsers leave each backslash in the text.
+# Each name, each string literal and each regex pattern becomes a text, a triple of the path, the line it starts on and
+# its text. A string literal keeps its line breaks, and an interpolation and a URL in it become code, as in prose.py.
+# Its text is the one its language reads: each escape that its kind of string takes stands for the text it gives, a
+# line break in that text becomes a space, and a backslash that starts no such escape stays, as in \c of Python. A
+# string that takes no escapes keeps each backslash: a Python string with an r prefix, a shell string in single quotes
+# or a heredoc with a quoted delimiter, a JavaScript template that String.raw tags and a YAML scalar that is plain, in
+# single quotes or a block. The rule names gives the C# texts as Roslyn reads them. HTML and XML keep their character
+# references as written.
+#
+# A regex pattern is a string that the code passes as the pattern to a function of the module re of Python, a
+# JavaScript regex literal or a string passed to RegExp, the regex of a bash test with =~ and, from the rule names, a
+# C# string that a Regex or a GeneratedRegex attribute takes as its pattern. In a regex pattern each REGEX_ESCAPE is
+# code as well, so \b, \d, \w and \s separate the words before and after them.
 #
 # Prints the counts of each language and the environment variables read and skipped. Fails when Tree-sitter, one of
 # its grammars or PyYAML is not installed, when files.txt lists no file, when a file type has no reader, when a file
@@ -32,9 +41,12 @@
 import ast
 import collections
 import functools
+import json
 import math
 import os
 import re
+import string
+import sys
 
 import prose
 
@@ -55,19 +67,18 @@ URL = re.compile(prose.URL)
 WORKFLOWS = ".github/workflows/"
 
 # The kinds of text that a reader finds, which are also the captures of the Tree-sitter queries: a declared name, a
-# string literal, a raw string literal, an environment variable that the file assigns and one that it reads from the
+# string literal, a regex pattern, an environment variable that the file assigns and one that it reads from the
 # environment. A shell query also captures the variables that the script exports or assigns for one command.
 NAME = "name"
 STRING = "string"
-RAW = "raw"
+PATTERN = "pattern"
 VARIABLE = "variable"
 READ = "read"
-KINDS = (NAME, STRING, RAW, VARIABLE, READ)
+KINDS = (NAME, STRING, PATTERN, VARIABLE, READ)
 EXPORTED = "exported"
 
-# The node types of Tree-sitter that a string literal holds as code: escape sequences, interpolations and expansions.
+# The node types of Tree-sitter that a string literal holds as code: interpolations and expansions.
 CODE_NODES = {
-    "escape_sequence",
     "interpolation",
     "template_substitution",
     "simple_expansion",
@@ -98,14 +109,172 @@ ENVIRON = "os.environ"
 ENVIRONMENT_GETTERS = {"os.environ.get", "os.getenv"}
 
 
-# A language that Tree-sitter reads: its parser and the query that captures its texts by their kind.
+# An escape of a regex pattern: a backslash and the character after it, which the regex syntax of Python, .NET,
+# JavaScript and bash reads as one, such as \b or \d.
+REGEX_ESCAPE = re.compile(r"\\.", re.DOTALL)
+
+
+# The escapes that a kind of string literal takes: the pattern that finds each escape and the function that gives the
+# text an escape stands for.
+class Escapes:
+    def __init__(self, pattern, value):
+        self.pattern = re.compile(pattern, re.DOTALL)
+        self.value = value
+
+    # The text with each escape as the text it stands for, in which a line break becomes a space. The line breaks of
+    # the escape itself stay, so that the lines of the text stay those of the file.
+    def decoded(self, text):
+        return self.pattern.sub(
+            lambda escape: self.value(escape.group()).replace("\n", " ") + "\n" * escape.group().count("\n"), text)
+
+
+# The escapes of a Python bytes literal and of a Python string literal, which also takes \N, \u and \U, as Python reads
+# them.
+PYTHON_BYTES_ESCAPE = r"\\(?:\n|[\\'\"abfnrtv]|[0-7]{1,3}|x[0-9a-fA-F]{2})"
+PYTHON_BYTES = Escapes(PYTHON_BYTES_ESCAPE, lambda escape: ast.literal_eval(f'b"{escape}"').decode("latin-1"))
+PYTHON_STRING = Escapes(
+    rf"{PYTHON_BYTES_ESCAPE}|\\(?:N\{{[^}}]+\}}|u[0-9a-fA-F]{{4}}|U[0-9a-fA-F]{{8}})",
+    lambda escape: ast.literal_eval(f'"{escape}"'),
+)
+
+
+# The escapes that a Python string literal takes by its prefix: none with r, and those of bytes with b.
+def python_escapes(node):
+    prefix = node.child(0).text.decode().lower()
+    return None if "r" in prefix else PYTHON_BYTES if "b" in prefix else PYTHON_STRING
+
+
+# The text that an escape of JavaScript without a hexadecimal or octal code gives: a control character for some
+# letters, nothing for a line break and the character itself for any other.
+JAVASCRIPT_CHARACTERS = {
+    "b": "\b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "v": "\v",
+    "\n": "",
+    "\r": "",
+    "\r\n": "",
+    "\u2028": "",
+    "\u2029": "",
+}
+
+
+# The text of an escape of a JavaScript string or template: a hexadecimal or octal code, or a character.
+def javascript_escape(escape):
+    body = escape[1:]
+    if body[0] in "xu" and len(body) > 1:
+        return chr(int(body[1:].strip("{}"), 16))
+    if body[0] in string.octdigits:
+        return chr(int(body, 8))
+    return JAVASCRIPT_CHARACTERS.get(body, body)
+
+
+JAVASCRIPT_ESCAPES = Escapes(
+    r"\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|[0-3][0-7]{0,2}|[4-7][0-7]?|\r\n|.)", javascript_escape)
+RAW_TAG = b"String.raw"
+
+
+# The escapes that a JavaScript text takes: none in a regex literal and in a template that String.raw tags.
+def javascript_escapes(node):
+    tag = node.parent.child_by_field_name("function") if node.parent.type == "call_expression" else None
+    return None if node.type == "regex_pattern" or (tag and tag.text == RAW_TAG) else JAVASCRIPT_ESCAPES
+
+
+# The text of an escape of shell in double quotes or in a heredoc: the character after the backslash, or nothing for a
+# line break.
+def shell_quoted(escape):
+    return escape[1:].replace("\n", "")
+
+
+# The escapes of shell. In double quotes and in a heredoc whose delimiter has no quotes, a backslash escapes $, ` and
+# \ and removes a line break after it, and in double quotes it also escapes ". A string $'...' takes the escapes of C.
+SHELL_DOUBLE_QUOTED = Escapes(r'\\[$`"\\\n]', shell_quoted)
+SHELL_HEREDOC = Escapes(r"\\[$`\\\n]", shell_quoted)
+ANSI_C_CHARACTERS = {
+    "a": "\a",
+    "b": "\b",
+    "e": "\x1b",
+    "E": "\x1b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "v": "\v",
+}
+
+
+# The text of an escape of a string $'...': a hexadecimal or octal code, a control character or a character.
+def ansi_c_escape(escape):
+    body = escape[1:]
+    if body[0] in "xuU":
+        return chr(int(body[1:], 16))
+    if body[0] in string.octdigits:
+        return chr(int(body, 8) & 0xFF)
+    if body[0] == "c":
+        return chr(ord(body[1]) & 0x1F)
+    return ANSI_C_CHARACTERS.get(body, body)
+
+
+ANSI_C = Escapes(
+    r"\\(?:[abeEfnrtv\\'\"?]|[0-7]{1,3}|x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|U[0-9a-fA-F]{1,8}|c.)", ansi_c_escape)
+SHELL_ESCAPES = {"string": SHELL_DOUBLE_QUOTED, "ansi_c_string": ANSI_C}
+QUOTED_DELIMITER = re.compile(r"['\"\\]")
+
+
+# The escapes that a shell text takes by its kind: none in single quotes and in a heredoc whose delimiter is quoted.
+def shell_escapes(node):
+    if node.type == "heredoc_body":
+        start = next(child for child in node.parent.children if child.type == "heredoc_start")
+        return None if QUOTED_DELIMITER.search(start.text.decode()) else SHELL_HEREDOC
+    return SHELL_ESCAPES.get(node.type)
+
+
+# The text of an escape of CSS: up to six hexadecimal digits with one white space after them give the character of that
+# code, or the replacement character for zero or a code past the last code point, a line break gives nothing and any
+# other character gives itself.
+def css_escape(escape):
+    body = escape[1:]
+    if body[0] in string.hexdigits:
+        code = int(body.rstrip(), 16)
+        return chr(code) if 0 < code <= sys.maxunicode else "\ufffd"
+    return body.replace("\n", "")
+
+
+CSS_ESCAPES = Escapes(r"\\(?:[0-9a-fA-F]{1,6}[ \t\n]?|.)", css_escape)
+
+# The escapes of a JSON string, as JSON reads them.
+JSON_ESCAPES = Escapes(r'\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})', lambda escape: json.loads(f'"{escape}"'))
+
+# The escapes of a YAML scalar in double quotes, as PyYAML reads them. A plain scalar, one in single quotes and a block
+# scalar take none.
+YAML_ESCAPES = Escapes(
+    r"\\(?:[0abt\tnvfre \"/\\N_LP\n]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})",
+    lambda escape: yaml.safe_load(f'"{escape}"'),
+)
+DOUBLE_QUOTED = '"'
+
+
+# A language that Tree-sitter reads: its parser, the query that captures its texts by their kind and the function that
+# gives the escapes that a captured node takes, or None.
 class Grammar:
-    def __init__(self, language, query):
+    def __init__(self, language, query, escapes=lambda node: None):
         self.parser = Parser(Language(language))
         self.query = Query(self.parser.language, query)
+        self.escapes = escapes
+
+    # The text of a node as the language reads it: each node of CODE_NODES within it is code, and each escape that the
+    # node takes stands for its text.
+    def text(self, node):
+        escapes = self.escapes(node)
+        return escapes.decoded(node_text(node)) if escapes else node_text(node)
 
 
-JAVASCRIPT = Grammar(tree_sitter_javascript.language(), """
+# The node types of a JavaScript string and template. A regex literal and a string or template that RegExp takes as its
+# first argument are regex patterns.
+JAVASCRIPT_STRING = "[(string) (template_string)]"
+JAVASCRIPT = Grammar(tree_sitter_javascript.language(), f"""
     (variable_declarator name: (identifier) @name)
     (pair_pattern value: (identifier) @name)
     (array_pattern (identifier) @name)
@@ -126,8 +295,12 @@ JAVASCRIPT = Grammar(tree_sitter_javascript.language(), """
     (import_clause (identifier) @name)
     (namespace_import (identifier) @name)
     (labeled_statement label: (statement_identifier) @name)
-    [(string) (template_string)] @string
-""")
+    {JAVASCRIPT_STRING} @string
+    (regex pattern: (regex_pattern) @pattern)
+    ([(new_expression constructor: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))
+        (call_expression function: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))]
+        (#eq? @constructor "RegExp"))
+""", javascript_escapes)
 SHELL = Grammar(tree_sitter_bash.language(), """
     (variable_assignment name: (variable_name) @name)
     (declaration_command (variable_name) @name)
@@ -137,14 +310,15 @@ SHELL = Grammar(tree_sitter_bash.language(), """
     (declaration_command "export" (variable_assignment name: (variable_name) @exported))
     (command (variable_assignment name: (variable_name) @exported))
     [(simple_expansion (variable_name) @read) (expansion (variable_name) @read)]
-    [(string) (raw_string) (ansi_c_string) (heredoc_body)] @raw
-""")
+    [(string) (raw_string) (ansi_c_string) (heredoc_body)] @string
+    (regex) @pattern
+""", shell_escapes)
 CSS = Grammar(tree_sitter_css.language(), """
     (class_name) @name
     (keyframes_name) @name
     ((property_name) @name (#match? @name "^--"))
     (string_value) @string
-""")
+""", lambda node: CSS_ESCAPES)
 HTML = Grammar(tree_sitter_html.language(), """
     (attribute (attribute_name) @key [(attribute_value) (quoted_attribute_value (attribute_value))] @name
         (#eq? @key "id"))
@@ -161,12 +335,18 @@ XML = Grammar(tree_sitter_xml.language_xml(), r"""
     ((CharData) @string (#match? @string "\\S"))
     (CData) @string
 """)
-JSON = Grammar(tree_sitter_json.language(), "(string) @string")
-# A string whose prefix holds r is raw.
-PYTHON = Grammar(tree_sitter_python.language(), """
-    ((string (string_start) @prefix) @string (#not-match? @prefix "[rR]"))
-    ((string (string_start) @prefix) @raw (#match? @prefix "[rR]"))
-""")
+JSON = Grammar(tree_sitter_json.language(), "(string) @string", lambda node: JSON_ESCAPES)
+# A string that a function of the module re takes as its first argument or as its argument pattern is a regex pattern,
+# also as a part of strings that are written one after the other.
+REGEX_CALL = """function: (attribute object: (identifier) @module attribute: (identifier) @function) (#eq? @module "re")
+    (#any-of? @function "compile" "search" "match" "fullmatch" "split" "findall" "finditer" "sub" "subn")"""
+REGEX_ARGUMENT = "[(string) @pattern (concatenated_string (string) @pattern)]"
+PYTHON = Grammar(tree_sitter_python.language(), f"""
+    (string) @string
+    (call {REGEX_CALL} arguments: (argument_list . {REGEX_ARGUMENT}))
+    (call {REGEX_CALL} arguments: (argument_list (keyword_argument name: (identifier) @keyword value: {REGEX_ARGUMENT}))
+        (#eq? @keyword "pattern"))
+""", python_escapes)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
@@ -207,14 +387,22 @@ def captured(grammar, path, text):
     return QueryCursor(grammar.query).captures(tree.root_node)
 
 
-def pairs(nodes):
-    return [(node.start_point.row + 1, node_text(node)) for node in nodes]
+def pairs(grammar, nodes):
+    return [(node.start_point.row + 1, grammar.text(node)) for node in nodes]
+
+
+# The texts of the captures by their kind, each as a pair of line and text. A string that the query also captures as a
+# regex pattern is a pattern only.
+def by_kind(grammar, captures):
+    patterns = set(captures.get(PATTERN, []))
+    found = {kind: pairs(grammar, captures.get(kind, [])) for kind in KINDS}
+    found[STRING] = pairs(grammar, [node for node in captures.get(STRING, []) if node not in patterns])
+    return found
 
 
 # The texts of a file that Tree-sitter reads by their kind, each as a pair of line and text.
 def parsed(grammar, path, text):
-    captures = captured(grammar, path, text)
-    return {kind: pairs(captures.get(kind, [])) for kind in KINDS}
+    return by_kind(grammar, captured(grammar, path, text))
 
 
 # The texts of a shell script. The assignments of an environment variable are of the kind VARIABLE and the others of
@@ -222,14 +410,14 @@ def parsed(grammar, path, text):
 # declaration of that name in the script.
 def shell(path, text):
     captures = captured(SHELL, path, text)
-    found = {kind: pairs(captures.get(kind, [])) for kind in KINDS}
+    found = by_kind(SHELL, captures)
     exported = {node.text for node in captures.get(EXPORTED, [])}
     first = collections.defaultdict(lambda: math.inf)
     for node in captures.get(NAME, []):
         first[node.text] = min(first[node.text], node.start_byte)
-    found[NAME] = pairs(node for node in captures.get(NAME, []) if node.text not in exported)
-    found[VARIABLE] = pairs(node for node in captures.get(NAME, []) if node.text in exported)
-    found[READ] = pairs(node for node in captures.get(READ, []) if node.start_byte < first[node.text])
+    found[NAME] = pairs(SHELL, [node for node in captures.get(NAME, []) if node.text not in exported])
+    found[VARIABLE] = pairs(SHELL, [node for node in captures.get(NAME, []) if node.text in exported])
+    found[READ] = pairs(SHELL, [node for node in captures.get(READ, []) if node.start_byte < first[node.text]])
     return found
 
 
@@ -280,7 +468,7 @@ def python(path, text):
     return found
 
 
-# The texts of a YAML file, in which every scalar is a raw string literal, except the id of a step, which a workflow
+# The texts of a YAML file, in which every scalar is a string literal, except the id of a step, which a workflow
 # declares as a name, as it does the keys of each mapping under a key of WORKFLOW_DECLARING. The keys of a mapping
 # under env are environment variables. A workflow reads environment variables in its expressions and in its scripts.
 def yaml_texts(path, text):
@@ -292,7 +480,7 @@ def yaml_texts(path, text):
     found = empty()
     for kind, node in scalars(root, None, workflow):
         line = node.start_mark.line + 1
-        found[RAW if kind == RUN else kind].append((line, text[node.start_mark.index:node.end_mark.index]))
+        found[STRING if kind == RUN else kind].append((line, yaml_text(node, text)))
         if workflow:
             found[READ].extend((line, name) for name in ENV_CONTEXT.findall(node.value))
         if kind == RUN:
@@ -301,7 +489,13 @@ def yaml_texts(path, text):
     return found
 
 
-# Each scalar of the node with its kind: NAME, VARIABLE, RAW or RUN for the script of a step. The key is the key of
+# The text of a scalar as YAML reads it: its source, in which a scalar in double quotes takes the escapes of YAML.
+def yaml_text(node, text):
+    source = text[node.start_mark.index:node.end_mark.index]
+    return YAML_ESCAPES.decoded(source) if node.style == DOUBLE_QUOTED else source
+
+
+# Each scalar of the node with its kind: NAME, VARIABLE, STRING or RUN for the script of a step. The key is the key of
 # the mapping that holds the node, or of the list that holds it.
 def scalars(node, key, workflow):
     if isinstance(node, yaml.MappingNode):
@@ -316,12 +510,12 @@ def scalars(node, key, workflow):
         for item in node.value:
             yield from scalars(item, key, workflow)
     elif isinstance(node, yaml.ScalarNode):
-        yield RUN if workflow and key == RUN else RAW, node
+        yield RUN if workflow and key == RUN else STRING, node
 
 
 # The texts of each C# file by its path, from the rule names of the csharp-rules tool.
 def csharp_texts():
-    handed = {NAME: "Names", STRING: "Strings", RAW: "RawStrings", READ: "Reads"}
+    handed = {NAME: "Names", STRING: "Strings", PATTERN: "Patterns", READ: "Reads"}
     return {item["Path"]: empty() | {kind: [(text["Line"], text["Text"]) for text in item[key]]
         for kind, key in handed.items()} for item in prose.handed_over("names")}
 
@@ -373,9 +567,14 @@ def urls_as_code(text):
     return URL.sub(lambda match: prose.code(match.group()), text)
 
 
-# The declared names and the string literals that are not raw of the files of files.txt, and apart from them the raw
-# string literals, each as a triple of path, line and text. An environment variable that the files assign is a declared
-# name when one of them reads it from the environment.
+# The text of a regex pattern with each REGEX_ESCAPE as code.
+def regex_escapes_as_code(text):
+    return REGEX_ESCAPE.sub(lambda escape: prose.code(escape.group()), text)
+
+
+# The declared names, the string literals and the regex patterns of the files of files.txt, each as a triple of path,
+# line and text. An environment variable that the files assign is a declared name when one of them reads it from the
+# environment.
 def texts():
     files, _ = prose.tracked()
     csharp = csharp_texts()
@@ -389,18 +588,20 @@ def texts():
             problems.append(str(problem))
             continue
         counts[language].update({kind: len(read[kind]) for kind in KINDS} | {"files": 1})
+        read[PATTERN] = [(line, regex_escapes_as_code(text)) for line, text in read[PATTERN]]
         for kind in KINDS:
             found[kind].extend((path, line, urls_as_code(text)) for line, text in read[kind])
     for language, count in sorted(counts.items()):
         print(f"{language}: {count['files']} files read, with {count[NAME]} declared names, {count[VARIABLE]} "
-            f"assignments of environment variables and {count[STRING] + count[RAW]} string literals, {count[RAW]} of "
-            "them raw.")
+            f"assignments of environment variables, {count[STRING]} string literals and {count[PATTERN]} regex "
+            "patterns.")
     environment = {text for _, _, text in found[READ]}
     assigned = {text for _, _, text in found[VARIABLE]}
     print(f"Environment variables read as declared names: {', '.join(sorted(assigned & environment))}.")
     print(f"Environment variables skipped as declared outside the repo: {', '.join(sorted(assigned - environment))}.")
     prose.fail_on_unreadable(problems)
-    plain = found[NAME] + [variable for variable in found[VARIABLE] if variable[2] in environment] + found[STRING]
-    if not plain + found[RAW]:
-        prose.fail("No declared name or string literal read")
-    return plain, found[RAW]
+    variables = [variable for variable in found[VARIABLE] if variable[2] in environment]
+    texts_found = found[NAME] + variables + found[STRING] + found[PATTERN]
+    if not texts_found:
+        prose.fail("No declared name, string literal or regex pattern read")
+    return texts_found
