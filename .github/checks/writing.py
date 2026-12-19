@@ -1,13 +1,16 @@
 # Usage: python -B .github/checks/writing.py <check>, where the check is a name in CHECKS.
 # Fails on each match of the check's patterns in the prose that prose.py reads: the comments in the tracked text files
-# and the text of the Markdown documents. A pattern matches in any letter case and as whole words, with any white
-# space between the words of a phrase, so a phrase matches when it is split across the lines of a comment. Run it with
-# -B, so that importing prose.py writes no cache folder into the repo. Prints each match as "path:line: match" and
-# exits 1 on any match or when prose.py fails. Exits 2 on an unknown check or a missing argument.
+# and the text of the Markdown documents. The check american-spelling also reads the declared names and the string
+# literals that names.py reads. A pattern matches in any letter case and as whole words, with any white space between
+# the words of a phrase, so a phrase matches when it is split across the lines of a comment. Run it with -B, so that
+# importing prose.py and names.py writes no cache folder into the repo. Prints each match as "path:line: match" and
+# exits 1 on any match or when prose.py or names.py fails. Exits 2 on an unknown check or a missing argument.
 import collections
+import itertools
 import re
 import sys
 
+import names
 import prose
 
 # The VarCon file of the submodule wordlist, which holds four Latin-1 characters that are not UTF-8. The check
@@ -24,8 +27,16 @@ BRITISH = {"B", "Z"}
 # for variant. The marks "V", "-" and "x" name a spelling that the variety seldom or never uses.
 USED_MARKS = {"", ".", "v"}
 
-# A word of the prose, with an ending after an apostrophe such as the "'s" of VarCon's possessives.
-WORD = re.compile(r"\b[a-z]+(?:'[a-z]+)?\b", re.IGNORECASE)
+# A name of a text: letters, digits, underscores and hyphens, with an ending after an apostrophe such as the "'s" of
+# VarCon's possessives. Underscores, hyphens and digits separate the words of a name. In a name that holds a lowercase
+# letter, each capital letter also starts a word, so "UIColour" holds the words "U", "I" and "Colour". The words of a
+# name without a lowercase letter, such as "UI_COLOUR", are its runs of letters. An ending belongs to the word before
+# it.
+NAME = re.compile(r"[\w-]+(?:'[A-Za-z]+)?")
+LOWERCASE = r"[^\W\dA-Z_]"
+ENDING = r"(?:'[A-Za-z]+)?"
+MIXED_CASE_WORD = re.compile(rf"(?:[A-Z]|{LOWERCASE}){LOWERCASE}*{ENDING}")
+SINGLE_CASE_WORD = re.compile(rf"[^\W\d_]+{ENDING}")
 
 
 # A finder of the phrases: a function that takes a text and yields a match for each phrase in it.
@@ -45,8 +56,8 @@ def tagged_spellings(line):
 
 
 # A finder of the British spellings: the lowercase spellings of VarCon that British English uses and American English
-# does not, matched in any letter case. Capitalized spellings of VarCon are proper names, such as Goes, and are left
-# out.
+# does not, matched in any letter case against each word of each name. Capitalized spellings of VarCon are proper
+# names, such as Goes, and are left out.
 def british_spellings():
     categories = collections.defaultdict(set)
     try:
@@ -59,46 +70,63 @@ def british_spellings():
                 categories[spelling] |= used_by
     british = {spelling for spelling, used_by in categories.items()
         if spelling.islower() and used_by & BRITISH and AMERICAN not in used_by}
-    return lambda text: (match for match in WORD.finditer(text) if match.group().lower() in british)
+    return lambda text: (word for word in words(text) if word.group().lower() in british)
 
 
-# Each check by its name: what its matches are, what to do with them and the function that builds its finder.
+# The words of the names of the text, as matches.
+def words(text):
+    for name in NAME.finditer(text):
+        word = MIXED_CASE_WORD if any(character.islower() for character in name.group()) else SINGLE_CASE_WORD
+        yield from word.finditer(text, name.start(), name.end())
+
+
+# The texts that a check reads: the prose of prose.py, or the prose and the names and string literals of names.py.
+PROSE = ("comments and Markdown documents", (prose.texts,))
+PROSE_AND_NAMES = ("comments, Markdown documents, declared names and string literals", (prose.texts, names.texts))
+
+
+# Each check by its name: what its matches are, what to do with them, the function that builds its finder and the
+# texts it reads.
 CHECKS = {
     "connecting-phrases": (
         "connecting phrases",
         "Replace each with the one connecting word that means the same.",
         lambda: phrases("in order to", "due to the fact that"),
+        PROSE,
     ),
     "intensifiers": (
         "intensifiers",
         "Delete each, or replace the phrase with a word that says what is meant.",
         lambda: phrases("very", "really", "extremely"),
+        PROSE,
     ),
     "american-spelling": (
         "British spellings",
         "Replace each with the American spelling.",
         british_spellings,
+        PROSE_AND_NAMES,
     ),
     "empty-phrases": (
         "empty phrases",
         "Rewrite each sentence with the thing that exists or acts as its subject.",
         lambda: phrases("there is", "there are", "the fact that"),
+        PROSE,
     ),
 }
 
 if len(sys.argv) != 2 or sys.argv[1] not in CHECKS:
     print(f"::error::Usage: python -B .github/checks/writing.py <check>, where the check is one of {', '.join(CHECKS)}")
     sys.exit(2)
-what, advice, finder = CHECKS[sys.argv[1]]
+what, advice, finder, (where, readers) = CHECKS[sys.argv[1]]
 find = finder()
 matches = []
-for path, line, text in prose.texts():
+for path, line, text in itertools.chain.from_iterable(read() for read in readers):
     for match in find(text):
         number = line + text.count("\n", 0, match.start())
         matches.append(f"{path}:{number}: {' '.join(match.group().split())}")
 if matches:
-    print(f"::error::{len(matches)} {what} in comments and Markdown documents")
+    print(f"::error::{len(matches)} {what} in {where}")
     print("\n".join(matches))
     print(advice)
     sys.exit(1)
-print(f"No {what} in comments and Markdown documents.")
+print(f"No {what} in {where}.")

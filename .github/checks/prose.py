@@ -48,8 +48,11 @@ CODE = "\0"
 LICENSE = "LICENSE"
 LICENSE_SUFFIX = "LICENSE.txt"
 
+# A URL, which names.py reads as code too.
+URL = r"\w+://[^\s\0]+"
+
 # Marked code between backticks, a URL and a stretch between straight double quotes, each within one line.
-MARKED = re.compile(r"`[^`\0\n]*`|\w+://[^\s\0]+|\"[^\"\0\n]*\"")
+MARKED = re.compile(rf"`[^`\0\n]*`|{URL}|\"[^\"\0\n]*\"")
 
 # The delimiters of a comment that Pygments or the csharp-rules tool finds or of a line that starts with #: what starts
 # each of its lines and what ends it.
@@ -179,22 +182,36 @@ READERS = {
 }
 
 
+# The items that a rule of the csharp-rules tool hands over for the writing checks, one for each C# file, from the
+# lines of JSON that it writes.
+def handed_over(rule):
+    with tempfile.TemporaryDirectory(dir=TEMP) as folder:
+        output = os.path.join(folder, f"{rule}.jsonl")
+        if subprocess.run(["bash", ".github/checks/csharp_rules.sh", rule, output]).returncode:
+            fail(f"The rule {rule} of the csharp-rules tool failed, so the C# files cannot be read")
+        with open(output, encoding="utf-8") as file:
+            return [json.loads(line) for line in file]
+
+
 # The texts of each C# file by its path, from the runs of prose, blank and code that the rule comments of the
 # csharp-rules tool writes. Comment delimiters in the prose become spaces.
 def csharp_texts():
     kinds = {"prose": blank_delimiters, "blank": lambda text: re.sub(r"[^\n]", " ", text), "code": code}
-    with tempfile.TemporaryDirectory(dir=TEMP) as folder:
-        output = os.path.join(folder, "comments.jsonl")
-        if subprocess.run(["bash", ".github/checks/csharp_rules.sh", "comments", output]).returncode:
-            fail("The rule comments of the csharp-rules tool failed, so the C# comments cannot be read")
-        with open(output, encoding="utf-8") as file:
-            handed = [json.loads(line) for line in file]
-    return {item["Path"]: [(1, "".join(kinds[kind](text) for kind, text in item["Runs"]))] for item in handed}
+    return {item["Path"]: [(1, "".join(kinds[kind](text) for kind, text in item["Runs"]))]
+        for item in handed_over("comments")}
 
 
 # A file that the check cannot read.
 class Unreadable(Exception):
     pass
+
+
+# Fails with the list of the files that cannot be read, unless the list is empty.
+def fail_on_unreadable(problems):
+    if problems:
+        print(f"::error::{len(problems)} files cannot be read")
+        print("\n".join(problems))
+        sys.exit(1)
 
 
 # The texts of one file, the texts of a C# file from those that the csharp-rules tool handed over.
@@ -219,14 +236,19 @@ def marked_as_code(text):
     return MARKED.sub(lambda match: code(match.group()), text)
 
 
-# Every text of the files of files.txt as a triple of path, line and text.
-def texts():
+# The files of files.txt without the license files, and the license files.
+def tracked():
     with open(os.path.join(TEMP, "files.txt"), encoding="utf-8") as list_file:
         listed = [line.strip() for line in list_file if line.strip()]
     if not listed:
         fail("files.txt lists no text file")
     licenses = [path for path in listed if path == LICENSE or path.endswith(LICENSE_SUFFIX)]
-    files = [path for path in listed if path not in licenses]
+    return [path for path in listed if path not in licenses], licenses
+
+
+# Every text of the files of files.txt as a triple of path, line and text.
+def texts():
+    files, licenses = tracked()
     csharp = csharp_texts()
     found = []
     problems = []
@@ -238,10 +260,7 @@ def texts():
     with_prose = {path for path, _, text in found if re.search(r"\w", text)}
     print(f"{len(files)} text files read, {len(with_prose)} of them with prose, and {len(licenses)} license files "
         "left out.")
-    if problems:
-        print(f"::error::{len(problems)} files cannot be read")
-        print("\n".join(problems))
-        sys.exit(1)
+    fail_on_unreadable(problems)
     if not with_prose:
         fail("No prose read")
     return found
