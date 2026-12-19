@@ -58,7 +58,9 @@ A comment states only what the code does. Read the code before writing it.
 
 - Name a type, member or variable for what it is or does, and use one name for one concept everywhere.
 - When a change alters what it does, rename it.
-- No abbreviations.
+- Case an abbreviation in a camelCase or PascalCase name as a word, as in `HtmlTag` and `XmlParser`. Keep both capitals
+    of a two-letter abbreviation, as in `UIColor` and `IOStream`, and write it all lowercase at the start of a camelCase
+    name, as in `ioStream`.
 - In C#, no single letters except loop counters, lambda parameters and pattern variables.
 - In TypeScript, allow single letters only for loop counters, arrow function parameters and type parameters.
 
