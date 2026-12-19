@@ -7,10 +7,11 @@ using Microsoft.CodeAnalysis.Text;
 /// <summary>
 /// The rule comments, which judges nothing and hands the comments of the C# files over to the writing checks. It splits
 /// the text of each file into runs of prose, blank and code, and appends the path and the runs to the output file as
-/// one line of JSON. The prose of a // or /* */ comment is its text without the delimiters, and the prose of a
-/// documentation comment is the text of its XML elements. White space, comment delimiters and XML tags are blank.
-/// Everything else is code: the tokens, the directives, the text of an inactive #if branch, the content of a c or code
-/// element and every element without content, such as see. Comments on directive lines, such as #pragma, count too.
+/// one line of JSON. A // or /* */ comment is prose as a whole, delimiters included, and the prose of a documentation
+/// comment is the text of its XML elements. White space, the delimiters of a documentation comment and XML tags are
+/// blank. Everything else is code: the tokens, the directives, the text of an inactive #if branch, the content of a c
+/// or code element and every element without content, such as see. Comments on directive lines, such as #pragma, count
+/// too.
 /// </summary>
 internal static class Comments {
     /// <summary>
@@ -29,16 +30,6 @@ internal static class Comments {
     private const string CodeBlockElement = "code";
 
     /// <summary>
-    /// The delimiter that closes a /* */ comment.
-    /// </summary>
-    private const string Closer = "*/";
-
-    /// <summary>
-    /// The length of each delimiter of a comment: //, /* and */.
-    /// </summary>
-    private const int DelimiterLength = 2;
-
-    /// <summary>
     /// What a stretch of a file's text is to the writing checks. Code comes first, so that it is the default.
     /// </summary>
     private enum TextKind {
@@ -48,7 +39,7 @@ internal static class Comments {
         Code,
 
         /// <summary>
-        /// White space, a comment delimiter or an XML tag, which the checks read as white space.
+        /// White space, a delimiter of a documentation comment or an XML tag, which the checks read as white space.
         /// </summary>
         Blank,
 
@@ -93,8 +84,8 @@ internal static class Comments {
 
     /// <summary>
     /// The marks of one piece of trivia. White space, line ends and documentation comments are blank as a whole, and a
-    /// // or /* */ comment is blank with its text between the delimiters as prose. Other trivia, such as a directive or
-    /// the text of an inactive #if branch, has none, so it stays code.
+    /// // or /* */ comment is prose as a whole, delimiters included. Other trivia, such as a directive or the text of
+    /// an inactive #if branch, has none, so it stays code.
     /// </summary>
     private static IEnumerable<(TextSpan Span, TextKind Kind)> TriviaMarks(SyntaxTrivia trivia) {
         TextSpan span = trivia.FullSpan;
@@ -102,23 +93,9 @@ internal static class Comments {
             SyntaxKind.WhitespaceTrivia or SyntaxKind.EndOfLineTrivia or SyntaxKind.DocumentationCommentExteriorTrivia
                 or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia =>
                 [(span, TextKind.Blank)],
-            SyntaxKind.SingleLineCommentTrivia =>
-                [(span, TextKind.Blank), (TextSpan.FromBounds(span.Start + DelimiterLength, span.End), TextKind.Prose)],
-            SyntaxKind.MultiLineCommentTrivia => [(span, TextKind.Blank), (MultiLineProse(trivia), TextKind.Prose)],
+            SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia => [(span, TextKind.Prose)],
             _ => [],
         };
-    }
-
-    /// <summary>
-    /// The span of a /* */ comment between its delimiters. An unterminated comment, a syntax error, has no closing
-    /// delimiter.
-    /// </summary>
-    private static TextSpan MultiLineProse(SyntaxTrivia comment) {
-        string text = comment.ToString();
-        int closer = text.Length >= 2 * DelimiterLength && text.EndsWith(Closer, StringComparison.Ordinal)
-            ? DelimiterLength
-            : 0;
-        return TextSpan.FromBounds(comment.FullSpan.Start + DelimiterLength, comment.FullSpan.End - closer);
     }
 
     /// <summary>

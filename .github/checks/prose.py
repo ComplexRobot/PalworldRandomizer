@@ -39,8 +39,8 @@ LICENSE_SUFFIX = "LICENSE.txt"
 # Marked code between backticks, a URL and a stretch between straight double quotes, each within one line.
 MARKED = re.compile(r"`[^`\0\n]*`|\w+://[^\s\0]+|\"[^\"\0\n]*\"")
 
-# The delimiters of a comment that Pygments finds or of a line that starts with #: what starts each of its lines and
-# what ends it.
+# The delimiters of a comment that Pygments or the csharp-rules tool finds or of a line that starts with #: what starts
+# each of its lines and what ends it.
 DELIMITERS = re.compile(r"^[^\S\n]*(?:#+|/{2,}|/\*+|\*+(?!/)|<!--|;+)|(?:\*+/|-->)(?=\s*\Z)", re.MULTILINE)
 
 # The token types of Pygments that derive from Comment but hold no comment: a doctype, an XML declaration or a
@@ -143,9 +143,9 @@ def fail(message):
 
 
 # The texts of each C# file by its path, from the runs of prose, blank and code that the rule comments of the
-# csharp-rules tool writes.
+# csharp-rules tool writes. Comment delimiters in the prose become spaces.
 def csharp_texts():
-    kinds = {"prose": lambda text: text, "blank": lambda text: re.sub(r"[^\n]", " ", text), "code": code}
+    kinds = {"prose": blank_delimiters, "blank": lambda text: re.sub(r"[^\n]", " ", text), "code": code}
     with tempfile.TemporaryDirectory(dir=TEMP) as folder:
         output = os.path.join(folder, "comments.jsonl")
         if subprocess.run(["bash", ".github/checks/csharp_rules.sh", "comments", output]).returncode:
