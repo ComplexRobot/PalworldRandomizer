@@ -10,7 +10,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// interface declares. A string literal is a token of a string, of a raw string or of the text of an interpolated
 /// string. The text of a token on one line is its value, with each line break of the value as a space, and the text of
 /// a token that spans lines is its source text, so that the line breaks of a text are those of the file. Appends the
-/// path, the names and the string literals to the output file as one line of JSON, each with its line and its text.
+/// path, the names and the string literals to the output file as one line of JSON, each with its line and its text and
+/// each name also with the kind of its declaration.
 /// </summary>
 internal static class Names {
     /// <summary>
@@ -24,17 +25,19 @@ internal static class Names {
     /// </summary>
     public static IEnumerable<Verdict> Check(SyntaxTree tree, string output) {
         SyntaxNode root = tree.GetRoot();
-        List<SyntaxToken> names = root.DescendantNodes()
+        List<(SyntaxToken Name, string Kind)> names = root.DescendantNodes()
             .Where(node => !IsDeclaredElsewhere(node))
-            .Select(node => Declarations.Declared(node).Name)
-            .Where(name => name.ValueText.Length > 0)
+            .Select(Declarations.Declared)
+            .Where(declared => declared.Name.ValueText.Length > 0)
             .ToList();
         List<SyntaxToken> strings = root.DescendantTokens().Where(IsString).ToList();
         object Handed(SyntaxToken token) => new { Line = Lines.Line(tree, token.Span), Text = Text(tree, token) };
+        object HandedName((SyntaxToken Name, string Kind) declared) =>
+            new { Line = Lines.Line(tree, declared.Name.Span), Text = Text(tree, declared.Name), declared.Kind };
         string line = JsonSerializer.Serialize(
-            new { Path = tree.FilePath, Names = names.Select(Handed), Strings = strings.Select(Handed) });
+            new { Path = tree.FilePath, Names = names.Select(HandedName), Strings = strings.Select(Handed) });
         File.AppendAllText(output, line + "\n");
-        return names.Concat(strings)
+        return names.Select(declared => declared.Name).Concat(strings)
             .Select(token => ($"{Lines.Location(tree, token.Span)}: {token.Kind()}", true))
             .ToList();
     }

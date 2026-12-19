@@ -1,5 +1,6 @@
 # Reads the names that the tracked files declare and the text of their string literals, for the check American
-# spelling of writing.py. Reads the files that prose.py reads, and leaves out the same license files.
+# spelling of writing.py, and the declared names with their kinds for abbreviations.py. Reads the files that prose.py
+# reads, and leaves out the same license files.
 #
 # A declared name is a name that a declaration in the file introduces, in the file's own language. A name that the
 # file only uses is not read, such as a method that a call names or a key that a framework defines. The rule names of
@@ -14,6 +15,9 @@
 #
 # Each name and each string literal becomes a text, a triple of the path, the line it starts on and its text. A string
 # literal keeps its line breaks, and an escape sequence, an interpolation and a URL in it become code, as in prose.py.
+# Each declared name also has a kind: the kind of its declaration that the csharp-rules tool finds for a C# name, the
+# kind in PYTHON_KINDS or ATTRIBUTE for a Python name and NAME for the names of the other languages, whose readers tell
+# no kinds apart.
 #
 # Prints the counts of each language. Fails when Tree-sitter, one of its grammars or PyYAML is not installed, when
 # files.txt lists no file, when a file type has no reader, when a file has a syntax error, when the csharp-rules tool
@@ -122,6 +126,22 @@ JSON = Grammar(tree_sitter_json.language(), "(string) @string")
 PYTHON = Grammar(tree_sitter_python.language(), "(string) @string")
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
+# The kind of a Python name by the type of the node that declares it, and the kind of an attribute that a method
+# assigns to its first parameter.
+PYTHON_KINDS = {
+    ast.FunctionDef: "function",
+    ast.AsyncFunctionDef: "function",
+    ast.ClassDef: "class",
+    ast.arg: "parameter",
+    ast.Name: "variable",
+    ast.ExceptHandler: "exception variable",
+    ast.alias: "import alias",
+    ast.MatchAs: "pattern variable",
+    ast.MatchStar: "pattern variable",
+    ast.MatchMapping: "pattern variable",
+}
+ATTRIBUTE = "attribute"
+
 
 # The text of a node, in which each node of CODE_NODES within it is code.
 def node_text(node):
@@ -143,17 +163,24 @@ def code_within(node):
             yield from code_within(child)
 
 
-# The declared names and the string literals of a file that Tree-sitter reads, each as a pair of line and text.
+# The declared names and the string literals of a file that Tree-sitter reads, each name as a triple of line, text
+# and the kind NAME and each string literal as a pair of line and text.
 def parsed(grammar, path, text):
     tree = grammar.parser.parse(text.encode())
     if tree.root_node.has_error:
         raise prose.Unreadable(f"{path}: Tree-sitter finds a syntax error")
     captures = QueryCursor(grammar.query).captures(tree.root_node)
-    return tuple([(node.start_point.row + 1, node_text(node)) for node in captures.get(kind, [])]
+    names, strings = ([(node.start_point.row + 1, node_text(node)) for node in captures.get(kind, [])]
         for kind in (NAME, STRING))
+    return with_kind_name(names), strings
 
 
-# The names that a Python module declares, each as a pair of line and name: the names of functions, classes,
+# The pairs of line and name as triples of line, name and the kind NAME.
+def with_kind_name(names):
+    return [(line, name, NAME) for line, name in names]
+
+
+# The names that a Python module declares, each as a triple of line, name and kind: the names of functions, classes,
 # parameters and assigned variables, the names that except, import and match clauses bind, and the attributes that a
 # method of a class assigns to its first parameter, such as self.
 def python_names(module):
@@ -163,7 +190,7 @@ def python_names(module):
                     | ast.arg(arg=name) | ast.Name(id=name, ctx=ast.Store()) | ast.ExceptHandler(name=str(name))
                     | ast.alias(asname=str(name)) | ast.MatchAs(name=str(name)) | ast.MatchStar(name=str(name))
                     | ast.MatchMapping(rest=str(name))):
-                yield node.lineno, name
+                yield node.lineno, name, PYTHON_KINDS[type(node)]
         if isinstance(node, ast.ClassDef):
             yield from instance_attributes(node)
 
@@ -174,7 +201,7 @@ def instance_attributes(class_node):
         for node in ast.walk(method) if parameters else []:
             match node:
                 case ast.Attribute(value=ast.Name(id=instance), ctx=ast.Store()) if instance == parameters[0].arg:
-                    yield node.lineno, node.attr
+                    yield node.lineno, node.attr, ATTRIBUTE
 
 
 def python(path, text):
@@ -195,7 +222,7 @@ def yaml_texts(path, text):
     found = {NAME: [], STRING: []}
     for kind, node in scalars(root, None, path.startswith(WORKFLOWS)):
         found[kind].append((node.start_mark.line + 1, text[node.start_mark.index:node.end_mark.index]))
-    return found[NAME], found[STRING]
+    return with_kind_name(found[NAME]), found[STRING]
 
 
 # Each scalar of the node that is a declared name or a string literal, as a pair of its kind and the node. The key is
@@ -219,8 +246,8 @@ def scalars(node, key, workflow):
 # The declared names and the string literals of each C# file by its path, from the rule names of the csharp-rules
 # tool.
 def csharp_texts():
-    return {item["Path"]: tuple([(text["Line"], text["Text"]) for text in item[kind]] for kind in ("Names", "Strings"))
-        for item in prose.handed_over("names")}
+    return {item["Path"]: ([(text["Line"], text["Text"], text["Kind"]) for text in item["Names"]],
+        [(text["Line"], text["Text"]) for text in item["Strings"]]) for item in prose.handed_over("names")}
 
 
 def nothing(path, text):
@@ -228,8 +255,8 @@ def nothing(path, text):
 
 
 # The language and the reader of each file type by file name and by extension. A reader takes the path and the text
-# of a file and returns its declared names and its string literals, each as a list of pairs of line and text. The C#
-# files are read with the csharp-rules tool.
+# of a file and returns its declared names, as a list of triples of line, text and kind, and its string literals, as a
+# list of pairs of line and text. The C# files are read with the csharp-rules tool.
 READERS = {
     ".py": ("Python", python),
     ".js": ("JavaScript", functools.partial(parsed, JAVASCRIPT)),
@@ -274,12 +301,12 @@ def urls_as_code(text):
     return URL.sub(lambda match: prose.code(match.group()), text)
 
 
-# Every declared name and string literal of the files of files.txt as a triple of path, line and text.
-def texts():
+# The path, the language, the declared names and the string literals of each file of files.txt.
+def read_files():
     files, _ = prose.tracked()
     csharp = csharp_texts()
     counts = collections.defaultdict(collections.Counter)
-    found = []
+    read = []
     problems = []
     for path in files:
         try:
@@ -288,11 +315,26 @@ def texts():
             problems.append(str(problem))
             continue
         counts[language].update(files=1, names=len(names), strings=len(strings))
-        found.extend((path, line, urls_as_code(text)) for line, text in names + strings)
+        read.append((path, language, names, strings))
     for language, count in sorted(counts.items()):
         print(f"{language}: {count['files']} files read, with {count['names']} declared names and "
             f"{count['strings']} string literals.")
     prose.fail_on_unreadable(problems)
-    if not found:
+    if not any(names or strings for _, _, names, strings in read):
         prose.fail("No declared name or string literal read")
+    return read
+
+
+# Every declared name and string literal of the files of files.txt as a triple of path, line and text.
+def texts():
+    found = []
+    for path, _, names, strings in read_files():
+        found.extend((path, line, urls_as_code(text)) for line, text, _ in names)
+        found.extend((path, line, urls_as_code(text)) for line, text in strings)
     return found
+
+
+# Every declared name of the files of files.txt as a tuple of path, line, name, language and kind.
+def declared():
+    return [(path, line, name, language, kind) for path, language, names, _ in read_files()
+        for line, name, kind in names]

@@ -28,6 +28,7 @@ internal static class Declarations {
     /// The name the node declares and its kind. A node that declares no name gives an empty name.
     /// </summary>
     public static (SyntaxToken Name, string Kind) Declared(SyntaxNode node) => node switch {
+        InterfaceDeclarationSyntax item => (item.Identifier, "interface"),
         BaseTypeDeclarationSyntax item => (item.Identifier, DeclaredType),
         DelegateDeclarationSyntax item => (item.Identifier, DeclaredType),
         MethodDeclarationSyntax item => (item.Identifier, DeclarationKinds.Method),
