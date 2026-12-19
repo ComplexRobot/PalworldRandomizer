@@ -9,17 +9,20 @@
 # shell and CSS. Tree-sitter also reads the ids that HTML declares, the Name, x:Name and x:Key values of AXAML and
 # every string of JSON, the keys and the values. In the XML of MSBuild, the solution and the manifest, Tree-sitter
 # reads the name of each element as a declared name, which takes in the names that the SDK and Windows define, and
-# each attribute value and each element text as a string literal. PyYAML reads the YAML files: every scalar value is
-# a string literal, and a workflow declares the ids of its jobs and steps and the names of its inputs, outputs and
-# matrix variables. The other file types that prose.py reads give no text: Markdown, plain text and the Git and
-# EditorConfig files have no string literals.
+# each attribute value and each element text as a string literal. In shell, the variables that read, mapfile,
+# readarray and printf -v assign are declared names, and each word without quotes that a command takes as an argument
+# is a string literal, except an option and a declared name. PyYAML reads the YAML files: every scalar value is a
+# string literal, and a workflow declares the ids of its jobs and steps and the names of its inputs, outputs and matrix
+# variables. The other file types that prose.py reads give no text: Markdown, plain text and the Git and EditorConfig
+# files have no string literals.
 #
 # An environment variable that a shell script or the env of a workflow assigns is a declared name only when a file of
 # the repo reads it from the environment, and is otherwise declared outside the repo, such as DISPLAY. Python reads
 # it with os.environ or os.getenv, C# with GetEnvironmentVariable and a workflow with the context env. A shell
-# script, or the script of a step of a workflow, reads it from the environment where the script reads it before its
-# first assignment in the script or never assigns it. In a shell script, a variable that the script exports or
-# assigns for one command is an environment variable.
+# script, or the script of a step of a workflow that bash or sh runs, reads it from the environment where the script
+# reads it before the end of its first assignment in the script or never assigns it, in an expansion, in an arithmetic
+# expression or with the test -v. In a shell script, a variable that the script exports or assigns for one command is
+# an environment variable.
 #
 # Each name, each string literal and each regex pattern becomes a text, a triple of the path, the line it starts on and
 # its text. A string literal keeps its line breaks, and an interpolation and a URL in it become code, as in prose.py.
@@ -97,17 +100,26 @@ CODE_NODES = {
 
 # The keys of a workflow whose mapping declares its keys: job ids, environment variables, inputs, outputs and matrix
 # variables. The keys include and exclude of a matrix hold lists of combinations, whose keys are matrix variables too.
-# The key id of a step declares its value, and the key run holds a shell script.
+# The key id of a step declares its value, and the key run holds a script. The key shell of a step and the key shell
+# under defaults and run of a job or of the workflow set the shell of the script, which is bash when none sets it.
+# Tree-sitter parses the scripts of bash and sh, with or without arguments after the shell.
 ENV = "env"
 MATRIX = "matrix"
 MATRIX_LISTS = {"include", "exclude"}
 WORKFLOW_DECLARING = {"jobs", ENV, "inputs", "outputs", MATRIX, *MATRIX_LISTS}
 STEP_ID = "id"
 RUN = "run"
+SHELL_KEY = "shell"
+DEFAULTS = "defaults"
+DEFAULT_SHELL = "bash"
+PARSED_SHELLS = {"bash", "sh"}
 
-# An expression of a workflow, which a script holds as spaces, and an environment variable that a value of a workflow
-# reads through the context env.
+# An expression of a workflow, which a script holds as a word of PLACEHOLDER characters of the same length, so that its
+# line breaks and the lines and columns after it stay, and an environment variable that a value of a workflow reads
+# through the context env.
 EXPRESSION = re.compile(r"\$\{\{.*?\}\}", re.DOTALL)
+NOT_LINE_BREAK = re.compile(r"[^\n]")
+PLACEHOLDER = "_"
 ENV_CONTEXT = re.compile(r"\benv\.(\w+)")
 
 # The accesses of Python that read an environment variable by its name: a subscript of the first and a call of the
@@ -196,9 +208,11 @@ def shell_quoted(escape):
 
 
 # The escapes of shell. In double quotes and in a heredoc whose delimiter has no quotes, a backslash escapes $, ` and
-# \ and removes a line break after it, and in double quotes it also escapes ". A string $'...' takes the escapes of C.
+# \ and removes a line break after it, and in double quotes it also escapes ". In a word without quotes it escapes
+# every character. A string $'...' takes the escapes of C.
 SHELL_DOUBLE_QUOTED = Escapes(r'\\[$`"\\\n]', shell_quoted)
 SHELL_HEREDOC = Escapes(r"\\[$`\\\n]", shell_quoted)
+SHELL_WORD = Escapes(r"\\.", shell_quoted)
 ANSI_C_CHARACTERS = {
     "a": "\a",
     "b": "\b",
@@ -226,7 +240,8 @@ def ansi_c_escape(escape):
 
 ANSI_C = Escapes(
     r"\\(?:[abeEfnrtv\\'\"?]|[0-7]{1,3}|x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|U[0-9a-fA-F]{1,8}|c.)", ansi_c_escape)
-SHELL_ESCAPES = {"string": SHELL_DOUBLE_QUOTED, "ansi_c_string": ANSI_C}
+WORD = "word"
+SHELL_ESCAPES = {"string": SHELL_DOUBLE_QUOTED, "ansi_c_string": ANSI_C, WORD: SHELL_WORD}
 QUOTED_DELIMITER = re.compile(r"['\"\\]")
 
 
@@ -310,16 +325,37 @@ JAVASCRIPT = Grammar(tree_sitter_javascript.language(), f"""
         (call_expression function: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))]
         (#eq? @constructor "RegExp"))
 """, javascript_escapes)
-SHELL = Grammar(tree_sitter_bash.language(), """
+
+# The builtins of bash that assign the variables that their arguments name: the letters of the options that take a
+# value, the letters of those whose value names a variable and whether the arguments after the options name variables.
+Assigning = collections.namedtuple("Assigning", ("valued", "naming", "operands"))
+MAPFILE = Assigning("CcdnOsu", "", True)
+ASSIGNING = {"read": Assigning("adinNptu", "a", True), "mapfile": MAPFILE, "readarray": MAPFILE,
+    "printf": Assigning("v", "v", False)}
+ASSIGNING_COMMAND = "assigning"
+
+# A variable that an arithmetic expression of shell reads, in (( )) or $(( )): a variable name or the array of a
+# subscript, in each place but the left side of an assignment with =.
+ARITHMETIC_OPERAND = "[(variable_name) @read (subscript name: (variable_name) @read)]"
+ARITHMETIC = ("unary_expression", "postfix_expression", "ternary_expression", "parenthesized_expression",
+    "compound_statement", "arithmetic_expansion")
+SHELL = Grammar(tree_sitter_bash.language(), f"""
     (variable_assignment name: (variable_name) @name)
     (declaration_command (variable_name) @name)
     (for_statement variable: (variable_name) @name)
     (function_definition name: (word) @name)
+    ((command name: (command_name) @command) @{ASSIGNING_COMMAND}
+        (#any-of? @command {" ".join(f'"{command}"' for command in ASSIGNING)}))
     (declaration_command "export" (variable_name) @exported)
     (declaration_command "export" (variable_assignment name: (variable_name) @exported))
     (command (variable_assignment name: (variable_name) @exported))
     [(simple_expansion (variable_name) @read) (expansion (variable_name) @read)]
+    (binary_expression left: {ARITHMETIC_OPERAND} operator: _ @operator (#not-eq? @operator "="))
+    (binary_expression right: {ARITHMETIC_OPERAND})
+    {" ".join(f"({expression} {ARITHMETIC_OPERAND})" for expression in ARITHMETIC)}
+    (unary_expression operator: (test_operator) @operator (word) @read (#eq? @operator "-v"))
     [(string) (raw_string) (ansi_c_string) (heredoc_body)] @string
+    (command argument: (word) @string (#not-match? @string "^-"))
     (regex) @pattern
 """, shell_escapes)
 CSS = Grammar(tree_sitter_css.language(), """
@@ -418,18 +454,59 @@ def parsed(grammar, path, text):
     return by_kind(grammar, captured(grammar, path, text))
 
 
+# The words of a command of ASSIGNING that name the variables it assigns. The options end at the first argument that is
+# no option, or after --. The first letter of an option that takes a value takes the rest of the option as its value,
+# or the next argument when it ends the option.
+def assigned_names(command):
+    assigning = ASSIGNING[command.child_by_field_name("name").text.decode()]
+    arguments = command.children_by_field_name("argument")
+    index = 0
+    while index < len(arguments) and is_option(arguments[index]):
+        letters = arguments[index].text.decode()[1:]
+        index += 1
+        if letters == "-":
+            break
+        valued = next((position for position, letter in enumerate(letters) if letter in assigning.valued), None)
+        if valued == len(letters) - 1 and index < len(arguments):
+            if letters[valued] in assigning.naming and arguments[index].type == WORD:
+                yield arguments[index]
+            index += 1
+    if assigning.operands:
+        yield from (argument for argument in arguments[index:] if argument.type == WORD)
+
+
+def is_option(argument):
+    return argument.type == WORD and argument.text.startswith(b"-") and argument.text != b"-"
+
+
+# The end of an assignment of a name: the end of the command, the declaration or the assignment that holds the name,
+# because the shell expands each word of it before it assigns.
+ASSIGNMENT_HOLDERS = {"variable_assignment", "command", "declaration_command"}
+
+
+def assignment_end(name):
+    while name.parent.type in ASSIGNMENT_HOLDERS:
+        name = name.parent
+    return name.end_byte
+
+
 # The texts of a shell script. The assignments of an environment variable are of the kind VARIABLE and the others of
-# the kind NAME. A variable is read from the environment where the script reads it before the first assignment or
+# the kind NAME, among them the variables that a command of ASSIGNING names, whose words are no string literals. A
+# variable is read from the environment where the script reads it before the end of the first assignment or
 # declaration of that name in the script.
 def shell(path, text):
     captures = captured(SHELL, path, text)
+    captures[NAME] = captures.get(NAME, []) + [
+        name for command in captures.get(ASSIGNING_COMMAND, []) for name in assigned_names(command)]
+    names = set(captures[NAME])
+    captures[STRING] = [node for node in captures.get(STRING, []) if node not in names]
     found = by_kind(SHELL, captures)
     exported = {node.text for node in captures.get(EXPORTED, [])}
     first = collections.defaultdict(lambda: math.inf)
-    for node in captures.get(NAME, []):
-        first[node.text] = min(first[node.text], node.start_byte)
-    found[NAME] = texts_of(SHELL, [node for node in captures.get(NAME, []) if node.text not in exported], NAME)
-    found[VARIABLE] = texts_of(SHELL, [node for node in captures.get(NAME, []) if node.text in exported], VARIABLE)
+    for node in captures[NAME]:
+        first[node.text] = min(first[node.text], assignment_end(node))
+    found[NAME] = texts_of(SHELL, [node for node in captures[NAME] if node.text not in exported], NAME)
+    found[VARIABLE] = texts_of(SHELL, [node for node in captures[NAME] if node.text in exported], VARIABLE)
     reads = [node for node in captures.get(READ, []) if node.start_byte < first[node.text]]
     found[READ] = texts_of(SHELL, reads, READ)
     return found
@@ -492,14 +569,14 @@ def yaml_texts(path, text):
         raise prose.Unreadable(f"{path}: PyYAML finds an error: {' '.join(str(error).split())}") from None
     workflow = path.startswith(WORKFLOWS)
     found = empty()
-    for kind, node in scalars(root, None, workflow):
+    for kind, node in scalars(root, None, workflow, DEFAULT_SHELL):
         line = node.start_mark.line + 1
         declaration = NAME if kind == NAME else None
         found[STRING if kind == RUN else kind].append(Found(line, yaml_text(node, text), declaration))
         if workflow:
             found[READ].extend(Found(line, name) for name in ENV_CONTEXT.findall(node.value))
         if kind == RUN:
-            script = EXPRESSION.sub(lambda expression: " " * len(expression.group()), node.value)
+            script = EXPRESSION.sub(lambda expression: NOT_LINE_BREAK.sub(PLACEHOLDER, expression.group()), node.value)
             found[READ].extend(Found(line, read.text) for read in shell(path, script)[READ])
     return found
 
@@ -510,22 +587,37 @@ def yaml_text(node, text):
     return YAML_ESCAPES.decoded(source) if node.style == DOUBLE_QUOTED else source
 
 
-# Each scalar of the node with its kind: NAME, VARIABLE, STRING or RUN for the script of a step. The key is the key of
-# the mapping that holds the node, or of the list that holds it.
-def scalars(node, key, workflow):
+# Each scalar of the node with its kind: NAME, VARIABLE, STRING or RUN for the script of a step that bash or sh runs.
+# The key is the key of the mapping that holds the node, or of the list that holds it, and the shell is the shell of
+# the run scripts within the node.
+def scalars(node, key, workflow, shell):
     if isinstance(node, yaml.MappingNode):
+        shell = run_shell(node, shell)
         for name, value in node.value:
             if workflow and key in WORKFLOW_DECLARING and not (key == MATRIX and name.value in MATRIX_LISTS):
                 yield VARIABLE if key == ENV else NAME, name
             if workflow and name.value == STEP_ID and isinstance(value, yaml.ScalarNode):
                 yield NAME, value
             else:
-                yield from scalars(value, name.value, workflow)
+                yield from scalars(value, name.value, workflow, shell)
     elif isinstance(node, yaml.SequenceNode):
         for item in node.value:
-            yield from scalars(item, key, workflow)
+            yield from scalars(item, key, workflow, shell)
     elif isinstance(node, yaml.ScalarNode):
-        yield RUN if workflow and key == RUN else STRING, node
+        yield RUN if workflow and key == RUN and next(iter(shell.split()), None) in PARSED_SHELLS else STRING, node
+
+
+# The shell of the run scripts within a mapping of a workflow: the shell that a step sets for its script or that the
+# defaults of a job or of the workflow set, or else the shell of the mapping that holds the mapping.
+def run_shell(mapping, shell):
+    set_shell = value_of(mapping, SHELL_KEY) or value_of(value_of(value_of(mapping, DEFAULTS), RUN), SHELL_KEY)
+    return set_shell.value if isinstance(set_shell, yaml.ScalarNode) else shell
+
+
+# The value of the key in a mapping, or None when the node is no mapping or holds no such key.
+def value_of(node, key):
+    pairs = node.value if isinstance(node, yaml.MappingNode) else []
+    return next((value for name, value in pairs if name.value == key), None)
 
 
 # The texts of each C# file by its path, from the rule names of the csharp-rules tool, which hands over the kind of
