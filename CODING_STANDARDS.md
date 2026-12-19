@@ -4,8 +4,8 @@
 
 ### Source
 
-Write application scripts and tooling in TypeScript. Allow handwritten JavaScript only as small snippets embedded in
-tests or probes, never as a whole file. Keep generated JavaScript out of source control.
+Allow handwritten JavaScript only as small snippets embedded in tests or probes, never as a whole file. Keep generated
+JavaScript out of source control.
 
 ### Build
 
