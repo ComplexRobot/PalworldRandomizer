@@ -4,13 +4,15 @@ using Microsoft.CodeAnalysis.CSharp;
 
 // Usage: CSharpRules <rule> <file list> [projects folder] [publish folder], where the rule is blank-lines,
 // doc-comments, layers, method-length, nesting, static-state, catch-types, type-cycles, one-type-per-file,
-// single-letter-names, qualification, using-directives or operator-placement. Checks every .cs file named in the list,
-// one path per line, with the rule named by the first argument. A syntax rule parses the files with DEBUG defined, as
-// the Debug build compiles them. A compilation rule (layers, catch-types, type-cycles, qualification) needs the
-// projects folder that csharp_projects.sh wrote, and judges the files in the compilations of those projects. layers
-// also reads the publish folder that the script wrote, and judges the markup files named in the list as well. Prints
-// each failure as "file(line): ..." and exits 1 when there is one, when a file has a syntax or compile error or when
-// nothing was checked. Exits 2 on an unknown rule or a missing argument.
+// single-letter-names, qualification, using-directives, operator-placement or comments. Checks every .cs file named in
+// the list, one path per line, with the rule named by the first argument. A syntax rule parses the files with DEBUG
+// defined, as the Debug build compiles them. A compilation rule (layers, catch-types, type-cycles, qualification) needs
+// the projects folder that csharp_projects.sh wrote, and judges the files in the compilations of those projects.
+// layers also reads the publish folder that the script wrote, and judges the markup files named in the list as well.
+// The syntax rule comments judges nothing: it needs an output file in place of the projects folder, and appends the
+// comments of each file to it for the writing checks. Prints each failure as "file(line): ..." and exits 1 when there
+// is one, when a file has a syntax or compile error or when nothing was checked. Exits 2 on an unknown rule or a
+// missing argument.
 Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Verdict>>? Syntax,
     Func<Projects, IEnumerable<Verdict>>? Compiled)> rules = new() {
         ["blank-lines"] = ("statements that open a scoped block", "without an empty line before them",
@@ -39,11 +41,13 @@ Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Ve
         ["operator-placement"] = ("operator placement settings and wrapped binary operators",
             "that are missing or unsupported, or that end a line above their right operand", OperatorPlacement.Check,
             null),
+        [Comments.Rule] = ("comments", "left out of the output file", tree => Comments.Check(tree, args[2]), null),
     };
 string? wrongCall = args switch {
     [] => "Missing argument: the rule",
     [string name, ..] when !rules.ContainsKey(name) => $"Unknown rule {name}",
     [_] => "Missing argument: the file list",
+    [Comments.Rule, _] => $"Missing argument: the output file that {Comments.Rule} writes",
     [string name, _] when rules[name].Compiled != null => $"Missing argument: the projects folder that {name} needs",
     _ => null,
 };

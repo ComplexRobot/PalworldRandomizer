@@ -188,6 +188,12 @@ jobs:
             run: bash .github/checks/csharp_rules.sh operator-placement
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
+          - name: Connecting phrases
+            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py connecting-phrases
+            writing: true
+          - name: Intensifiers
+            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py intensifiers
+            writing: true
     steps:
       - uses: actions/checkout@v7
       - name: Install the WebAssembly build tools
@@ -198,6 +204,12 @@ jobs:
         run: python -m pip install --target "$RUNNER_TEMP/editorconfig" "$RELEASE"
         env:
           RELEASE: EditorConfig~=0.17.1
+      - name: Install markdown-it-py and Pygments from PyPI
+        if: matrix.writing
+        run: python -m pip install --target "$RUNNER_TEMP/writing" "$MARKDOWN_IT" "$PYGMENTS"
+        env:
+          MARKDOWN_IT: markdown-it-py~=4.4.0
+          PYGMENTS: Pygments~=2.21.0
       - name: List the tracked text files
         run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}
