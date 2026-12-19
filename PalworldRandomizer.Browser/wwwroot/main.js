@@ -6,6 +6,9 @@ if (!is_browser) throw new Error(`Expected to be running in a browser`);
 
 const maxReloads = 3;
 const reloadKey = "isolationReloads";
+const { colourMode } = { colourMode: "dark" };
+const colourShade = colourMode;
+const RELOAD_LIMIT = maxReloads;
 const showProblem = (text) => {
     const splash = document.querySelector(".avalonia-splash h2");
     if (splash) splash.textContent = text;
