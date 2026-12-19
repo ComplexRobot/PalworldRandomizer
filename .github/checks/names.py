@@ -2,19 +2,21 @@
 # spelling of writing.py, and the declared names with the kinds of their declarations, for abbreviations.py. Reads the
 # files that prose.py reads, and leaves out the same license files.
 #
-# A declared name is a name that a declaration in the file introduces, in the file's own language. A name that the
-# file only uses is not read, such as a method that a call names or a key that a framework defines. The rule names of
-# the csharp-rules tool reads the C# files with Roslyn. The ast module of Python reads the declared names of the
-# Python files, and Tree-sitter reads their string literals and both the names and the string literals of JavaScript,
-# shell and CSS. Tree-sitter also reads the ids that HTML declares, the Name, x:Name and x:Key values of AXAML and
-# every string of JSON, the keys and the values. In the XML of MSBuild, the solution and the manifest, Tree-sitter
-# reads the name of each element as a declared name, which takes in the names that the SDK and Windows define, and
-# each attribute value and each element text as a string literal. In shell, the variables that read, mapfile,
-# readarray and printf -v assign are declared names, and each word without quotes that a command takes as an argument
-# is a string literal, except an option and a declared name. PyYAML reads the YAML files: every scalar value is a
-# string literal, and a workflow declares the ids of its jobs and steps and the names of its inputs, outputs and matrix
-# variables. The other file types that prose.py reads give no text: Markdown, plain text and the Git and EditorConfig
-# files have no string literals.
+# A declared name is a name that a declaration in the file introduces, in the file's own language. A name that the file
+# only uses is not read as a declared name, such as a method that a call names or a key that a framework defines. The
+# rule names of the csharp-rules tool reads the C# files with Roslyn. The ast module of Python reads the declared names
+# of the Python files, and Tree-sitter reads their string literals and both the names and the string literals of
+# JavaScript, shell and CSS. Tree-sitter reads each identifier key of a JavaScript object literal and each shorthand
+# name of a JavaScript destructuring pattern as a string literal, because an outside API defines many of these keys.
+# Tree-sitter also reads the ids that HTML declares, every other attribute value of HTML as a string literal, the Name,
+# x:Name and x:Key values of AXAML and every string of JSON, the keys and the values. In the XML of MSBuild, the
+# solution and the manifest, Tree-sitter reads the name of each element as a declared name, which takes in the names
+# that the SDK and Windows define, and each attribute value and each element text as a string literal. In shell, the
+# variables that read, mapfile, readarray and printf -v assign are declared names, and each word without quotes that a
+# command takes as an argument is a string literal, except an option and a declared name. PyYAML reads the YAML files:
+# every scalar value is a string literal, and a workflow declares the ids of its jobs and steps and the names of its
+# inputs, outputs and matrix variables. The other file types that prose.py reads give no text: Markdown, plain text and
+# the Git and EditorConfig files have no string literals.
 #
 # An environment variable that a shell script or the env of a workflow assigns is a declared name only when a file of
 # the repo reads it from the environment, and is otherwise declared outside the repo, such as DISPLAY. Python reads
@@ -320,6 +322,8 @@ JAVASCRIPT = Grammar(tree_sitter_javascript.language(), f"""
     (namespace_import (identifier) @name)
     (labeled_statement label: (statement_identifier) @name)
     {JAVASCRIPT_STRING} @string
+    (pair key: (property_identifier) @string)
+    [(shorthand_property_identifier) (shorthand_property_identifier_pattern)] @string
     (regex pattern: (regex_pattern) @pattern)
     ([(new_expression constructor: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))
         (call_expression function: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))]
@@ -364,9 +368,12 @@ CSS = Grammar(tree_sitter_css.language(), """
     ((property_name) @name (#match? @name "^--"))
     (string_value) @string
 """, lambda node: CSS_ESCAPES)
+# The value of an attribute id is a declared name, and the value of any other attribute is a string literal.
 HTML = Grammar(tree_sitter_html.language(), """
     (attribute (attribute_name) @key [(attribute_value) (quoted_attribute_value (attribute_value))] @name
         (#eq? @key "id"))
+    (attribute (attribute_name) @key [(attribute_value) @string (quoted_attribute_value (attribute_value) @string)]
+        (#not-eq? @key "id"))
 """)
 # A value in braces is a markup extension, which uses names. The kind of declaration of a name is the attribute that
 # holds it.
