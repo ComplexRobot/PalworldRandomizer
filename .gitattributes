@@ -20,6 +20,7 @@
 .editorconfig text eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
+.gitmodules text eol=lf
 LICENSE text eol=lf
 *.dll binary
 *.ico binary

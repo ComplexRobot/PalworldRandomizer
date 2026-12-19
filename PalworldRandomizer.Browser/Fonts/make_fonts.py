@@ -1,9 +1,9 @@
-# Makes the five fonts of the browser build and their two licence texts. For each language of FONTS it downloads
+# Makes the five fonts of the browser build and their two license texts. For each language of FONTS it downloads
 # the Noto Sans font from Google's fonts repo at COMMIT, sets it to regular weight, cuts it to the characters of the
 # language's name in PalworldRandomizer.Core/Metadata/Languages.yml and writes it beside this script, keeping the
-# source font's time stamp so that a run on unchanged names writes the same bytes. It writes the licence
+# source font's time stamp so that a run on unchanged names writes the same bytes. It writes the license
 # text from the same folder of the fonts repo into the browser host's wwwroot, and fails when two fonts that share a
-# licence file come with different texts. The cut fonts keep every English name record, the copyright and licence
+# license file come with different texts. The cut fonts keep every English name record, the copyright and license
 # fields among them. Prints each font's characters, size and family name. Needs the network and the Python packages
 # fonttools and pyyaml, and runs by hand only: python3 -B PalworldRandomizer.Browser/Fonts/make_fonts.py
 import io
@@ -22,13 +22,13 @@ SOURCE = f"https://raw.githubusercontent.com/google/fonts/{COMMIT}/ofl/"
 REGULAR_WEIGHT = 400
 FAMILY_NAME_ID = 1
 COPYRIGHT_NAME_ID = 0
-LICENCE_NAME_ID = 13
+LICENSE_NAME_ID = 13
 RESERVED_NAME = "Source"
 FONTS_FOLDER = Path(__file__).resolve().parent
 WEB_ROOT = FONTS_FOLDER.parent / "wwwroot"
 LANGUAGES = FONTS_FOLDER.parents[1] / "PalworldRandomizer.Core" / "Metadata" / "Languages.yml"
 
-# Language code, folder and file in the fonts repo, the cut font's file name and its licence text's file name.
+# Language code, folder and file in the fonts repo, the cut font's file name and its license text's file name.
 FONTS = [
     ("zh-Hans", "notosanssc", "NotoSansSC[wght].ttf", "NotoSansSC.ttf", "NotoSansCJK-LICENSE.txt"),
     ("zh-Hant", "notosanstc", "NotoSansTC[wght].ttf", "NotoSansTC.ttf", "NotoSansCJK-LICENSE.txt"),
@@ -57,7 +57,7 @@ def cut(font, characters):
     subsetter.subset(font)
 
 
-def write_licence(folder, file_name, written):
+def write_license(folder, file_name, written):
     text = download(f"{folder}/OFL.txt")
     if written.setdefault(file_name, text) != text:
         sys.exit(f"{folder}/OFL.txt differs from the text already written to {file_name}")
@@ -67,7 +67,7 @@ def write_licence(folder, file_name, written):
 names = {language["code"]: language["name"] for language in yaml.safe_load(LANGUAGES.read_text(encoding="utf-8"))}
 print(f"Google fonts repo at {COMMIT}")
 written = {}
-for code, folder, source_file, font_file, licence_file in FONTS:
+for code, folder, source_file, font_file, license_file in FONTS:
     characters = "".join(sorted(set(names[code])))
     font = regular(download(f"{folder}/{source_file}"))
     cut(font, characters)
@@ -75,11 +75,11 @@ for code, folder, source_file, font_file, licence_file in FONTS:
     if RESERVED_NAME in family:
         sys.exit(f"{font_file}: the family name {family} holds the reserved name {RESERVED_NAME}")
     font.save(FONTS_FOLDER / font_file)
-    write_licence(folder, licence_file, written)
+    write_license(folder, license_file, written)
     has_copyright = font["name"].getDebugName(COPYRIGHT_NAME_ID) is not None
-    has_licence = font["name"].getDebugName(LICENCE_NAME_ID) is not None
+    has_license = font["name"].getDebugName(LICENSE_NAME_ID) is not None
     print(f"{font_file}: {code} {names[code]} {len(characters)} characters {characters}, "
         f"{(FONTS_FOLDER / font_file).stat().st_size} bytes, family {family}, "
-        f"copyright field {has_copyright}, licence field {has_licence}")
-for licence_file in written:
-    print(f"{licence_file}: {(WEB_ROOT / licence_file).stat().st_size} bytes")
+        f"copyright field {has_copyright}, license field {has_license}")
+for license_file in written:
+    print(f"{license_file}: {(WEB_ROOT / license_file).stat().st_size} bytes")

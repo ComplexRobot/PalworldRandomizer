@@ -105,9 +105,9 @@ including how it fails.
 
 ### Interface segregation principle (ISP)
 
-An interface covers one service, so that no implementation has to carry a member it cannot fulfil. When the classes that
-use an interface fall into groups that call no member in common, give each group its own interface, so that none of them
-depends on a member it does not use.
+An interface covers one service, so that no implementation has to carry a member it cannot fulfill. When the classes
+that use an interface fall into groups that call no member in common, give each group its own interface, so that none of
+them depends on a member it does not use.
 
 ### Dependency inversion principle (DIP)
 

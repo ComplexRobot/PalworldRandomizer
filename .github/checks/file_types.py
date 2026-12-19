@@ -54,7 +54,10 @@ def catch_alls():
     return found
 
 
-paths = [path for path in git("ls-tree", "-r", "-z", "--name-only", "HEAD").decode("utf-8").split("\0") if path]
+# Each entry of the tree as its mode, type and object, then a tab and its path. The entry of a submodule has the
+# type commit and is no file, so it is left out.
+entries = [entry.split("\t", 1) for entry in git("ls-tree", "-r", "-z", "HEAD").decode("utf-8").split("\0") if entry]
+paths = [path for details, path in entries if details.split()[1] != "commit"]
 found = attributes(paths)
 offenders = []
 text = 0

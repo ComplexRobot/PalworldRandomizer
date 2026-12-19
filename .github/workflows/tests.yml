@@ -194,11 +194,17 @@ jobs:
           - name: Intensifiers
             run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py intensifiers
             writing: true
+          - name: American spelling
+            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py american-spelling
+            writing: true
+            submodules: true
           - name: Empty phrases
             run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py empty-phrases
             writing: true
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: ${{ matrix.submodules == true }}
       - name: Install the WebAssembly build tools
         if: matrix.webassembly
         run: dotnet workload install wasm-tools --skip-manifest-update

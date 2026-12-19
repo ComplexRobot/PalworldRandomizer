@@ -3,8 +3,9 @@
 # root LICENSE and every file whose name ends in LICENSE.txt. The rule comments of the csharp-rules tool reads the
 # comments of the C# files with Roslyn. READERS names the reader of each other file type that the lexer of Pygments
 # for its file name does not read: markdown-it-py reads the Markdown documents, the lexer of Pygments for XML reads
-# the XML types that Pygments knows no lexer for, and the files that no parser library reads, such as .gitignore, are
-# read line by line. The lexer of Pygments for the file name reads every other file.
+# the XML types that Pygments knows no lexer for, the lexer of Pygments for INI reads .gitmodules, and the files that
+# no parser library reads, such as .gitignore, are read line by line. The lexer of Pygments for the file name reads
+# every other file.
 #
 # Each file becomes texts, each a pair of the line it starts on and its text. A text keeps the characters of the prose
 # and every line break. White space between comments stays, comment delimiters become spaces and code becomes CODE.
@@ -25,6 +26,7 @@ import tempfile
 import markdown_it
 from markdown_it.rules_inline.backticks import backtick
 from pygments.lexers import get_lexer_for_filename
+from pygments.lexers.configs import IniLexer
 from pygments.lexers.html import XmlLexer
 from pygments.token import Comment
 from pygments.util import ClassNotFound
@@ -81,6 +83,10 @@ def xml(text):
     return lexed(XmlLexer(), text)
 
 
+def ini(text):
+    return lexed(IniLexer(), text)
+
+
 # The backtick rule of markdown-it-py, which also notes in the token of a code span the line breaks of its source,
 # since the content of the token holds spaces in their place.
 def counted_backtick(state, silent):
@@ -119,6 +125,7 @@ def inline(children):
 READERS = {
     ".gitattributes": hash_lines,
     ".gitignore": hash_lines,
+    ".gitmodules": ini,
     "ui-condition-exceptions.txt": hash_lines,
     ".md": markdown,
     ".axaml": xml,

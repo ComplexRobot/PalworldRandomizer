@@ -1,0 +1,3 @@
+[submodule ".github/checks/wordlist"]
+    path = .github/checks/wordlist
+    url = https://github.com/en-wl/wordlist.git
