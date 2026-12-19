@@ -1,0 +1,2 @@
+# The trial list exists in order to test the reader of plain text files.
+# The colour of this line is really British.
