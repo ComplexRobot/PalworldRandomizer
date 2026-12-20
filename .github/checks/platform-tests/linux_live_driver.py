@@ -23,6 +23,7 @@ from driver.role import Role
 from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
+from driver.synchronizer import wait_until
 from driver.window_state import WindowState
 from linux.linux_app_process import LinuxAppProcess
 from linux.linux_target import error_log_path, linux_target
@@ -113,6 +114,12 @@ class LiveTest(unittest.TestCase):
     def wait_for_buttons(self, session: Session, step: str, buttons: int) -> None:
         session.waits.wait_until(step, f"the buttons {buttons} held", lambda: self.pointer()[1],
             lambda held: held == buttons, LIMIT_SECONDS)
+
+    # Waits until the X server reports no button held, once the session ended and stopped the app, so that no check of
+    # the app runs before a read.
+    def wait_for_no_button_after_session(self, step: str) -> None:
+        wait_until(self.clock, step, "no button held", lambda: self.pointer()[1], lambda held: held == 0,
+            LIMIT_SECONDS, lambda: None)
 
     # Waits until the X server reports the key with the keysym name down, or up.
     def wait_for_key(self, session: Session, step: str, keysym_name: str, down: bool) -> None:
@@ -347,7 +354,7 @@ class AppTests(LiveTest):
                 self.wait_for_buttons(session, "press on the search box", X.Button1Mask)
                 raise StepFailure("hold the button", "a planted failure", "the button held")
 
-        self.assertEqual(0, self.pointer()[1])
+        self.wait_for_no_button_after_session("end the failed case holding the button")
         self.assertFalse(self.target.app.is_running())
         lines = evidence.getvalue().splitlines()
         self.assertEqual(f"::error title={self.id()}::StepFailure: hold the button: expected a planted failure; last "

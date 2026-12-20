@@ -25,6 +25,7 @@ from driver.role import Role
 from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
+from driver.synchronizer import wait_until
 from driver.window_state import WindowState
 from macos.accessibility import PERMISSION, Accessibility, Element
 from macos.app_window import EXPECTED_WINDOW, FIND_STEP, ROLE, SUBROLE, AppWindow
@@ -126,6 +127,13 @@ class MacDesktopDriverTests(unittest.TestCase):
         state = "down" if down else "up"
         session.waits.wait_until(f"{'press' if down else 'release'} {held.value}", f"{held.value} {state}",
             lambda: self.desktop.input_device.system_holds(held), lambda holds: holds == down, WAIT_SECONDS)
+
+    # Waits until the system reports the left button up, once the session ended and stopped the app, so that no check
+    # of the app runs before a read.
+    def wait_for_left_up_after_session(self, step: str) -> None:
+        wait_until(self.clock, step, f"{MouseButton.LEFT.value} up",
+            lambda: self.desktop.input_device.system_holds(MouseButton.LEFT), lambda holds: not holds, WAIT_SECONDS,
+            lambda: None)
 
     # Types the text and waits until the text box holds the value.
     def type_into_text_box(self, session: Session, text: str, value: str) -> None:
@@ -271,7 +279,7 @@ class MacDesktopDriverTests(unittest.TestCase):
             session.actions.press(center)
             self.wait_for_held(session, MouseButton.LEFT, True)
 
-        self.assertFalse(device.system_holds(MouseButton.LEFT))
+        self.wait_for_left_up_after_session("end the session holding the left button")
         self.assertFalse(self.desktop.app.is_running())
 
     # A character that the keyboard layout types only with Shift fails its press with a driver error, and the
@@ -365,7 +373,7 @@ class MacDesktopDriverTests(unittest.TestCase):
                 raise StepFailure("hold the left button", "nothing", HELD_FAILURE)
 
         self.assertEqual(HELD_FAILURE, raised.exception.observed)
-        self.assertFalse(self.desktop.input_device.system_holds(MouseButton.LEFT))
+        self.wait_for_left_up_after_session("end the failed case holding the left button")
         self.assertFalse(self.desktop.app.is_running())
 
     # A simulated refusal of the Accessibility permission fails the app's start with PermissionRefused, which names

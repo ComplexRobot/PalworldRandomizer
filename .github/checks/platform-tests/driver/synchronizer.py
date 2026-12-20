@@ -7,6 +7,33 @@ from driver.step_failure import StepFailure
 POLL_SECONDS = 0.1
 
 
+# Runs check, then reads, until accept takes the value read, and returns that value. Fails the step once limit_seconds
+# of real time on the clock passed without it, naming the value last read. A read that fails its own step counts as a
+# read of a state that is not there yet.
+def wait_until[Value](clock: Clock, step: str, expected: str, read: Callable[[], Value],
+    accept: Callable[[Value], bool], limit_seconds: float, check: Callable[[], None]) -> Value:
+    deadline = clock.now() + limit_seconds
+    observed = "nothing"
+
+    while True:
+        check()
+
+        try:
+            value = read()
+        except StepFailure as unreadable:
+            observed = unreadable.observed
+        else:
+            if accept(value):
+                return value
+
+            observed = repr(value)
+
+        if clock.now() >= deadline:
+            raise StepFailure(step, f"{expected} within {limit_seconds} seconds", observed)
+
+        clock.sleep(POLL_SECONDS)
+
+
 # Waits for a state of the app in real seconds, and checks on each read that the app still runs with no uncaught
 # error.
 class Synchronizer:
@@ -46,31 +73,11 @@ class Synchronizer:
 
             self._clock.sleep(POLL_SECONDS)
 
-    # Reads until accept takes the value read and returns that value. Fails the step once limit_seconds of real time
-    # passed without it, naming the value last read. A read that fails its own step counts as a read of a state that
-    # is not there yet.
+    # Reads until accept takes the value read and returns that value, and fails the step when the app exited or
+    # reported an uncaught error before a read, as the function wait_until does with check_app as its check.
     def wait_until[Value](self, step: str, expected: str, read: Callable[[], Value],
         accept: Callable[[Value], bool], limit_seconds: float) -> Value:
-        deadline = self._clock.now() + limit_seconds
-        observed = "nothing"
-
-        while True:
-            self.check_app(step)
-
-            try:
-                value = read()
-            except StepFailure as unreadable:
-                observed = unreadable.observed
-            else:
-                if accept(value):
-                    return value
-
-                observed = repr(value)
-
-            if self._clock.now() >= deadline:
-                raise StepFailure(step, f"{expected} within {limit_seconds} seconds", observed)
-
-            self._clock.sleep(POLL_SECONDS)
+        return wait_until(self._clock, step, expected, read, accept, limit_seconds, lambda: self.check_app(step))
 
     # Reads until seconds of real time passed, the last read at or after that moment, and returns the last value.
     # Fails the step at the first value that accept does not take.
