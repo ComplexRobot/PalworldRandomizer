@@ -193,8 +193,10 @@ class MacDesktopDriverTests(unittest.TestCase):
 
             for point in points:
                 session.actions.move(point)
-                where = self.desktop.graphics.pointer()
-                self.assertEqual((round(point.left), round(point.top)), (round(where.left), round(where.top)))
+                place = _rounded_point(point)
+                session.waits.wait_until(f"move the pointer to {point}", f"the pointer at {place}",
+                    lambda: _rounded_point(self.desktop.graphics.pointer()), lambda where: where == place,
+                    WAIT_SECONDS)
 
     # A click on the New Tab page's Settings button opens that page in the tab: the page's search box goes.
     def test_a_click_on_a_page_button_opens_its_page(self) -> None:
@@ -545,3 +547,8 @@ def _inside(inner: Rectangle, outer: Rectangle) -> bool:
 # The rectangle's edges rounded to whole points.
 def _rounded(rectangle: Rectangle) -> tuple[int, int, int, int]:
     return round(rectangle.left), round(rectangle.top), round(rectangle.width), round(rectangle.height)
+
+
+# The point's coordinates rounded to whole points.
+def _rounded_point(point: Point) -> tuple[int, int]:
+    return round(point.left), round(point.top)

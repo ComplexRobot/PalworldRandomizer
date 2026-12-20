@@ -104,6 +104,21 @@ class LiveTest(unittest.TestCase):
         keycode = self.state.keysym_to_keycode(XK.string_to_keysym(keysym_name))
         return bool(self.state.query_keymap()[keycode // 8] & (1 << keycode % 8))
 
+    # Waits until the X server reports the pointer at the place with the buttons held.
+    def wait_for_pointer(self, session: Session, step: str, place: Point, buttons: int) -> None:
+        session.waits.wait_until(step, f"the pointer at {place} with the buttons {buttons} held", self.pointer,
+            lambda pointer: pointer == (place, buttons), LIMIT_SECONDS)
+
+    # Waits until the X server reports the buttons held, wherever the pointer is.
+    def wait_for_buttons(self, session: Session, step: str, buttons: int) -> None:
+        session.waits.wait_until(step, f"the buttons {buttons} held", lambda: self.pointer()[1],
+            lambda held: held == buttons, LIMIT_SECONDS)
+
+    # Waits until the X server reports the key with the keysym name down, or up.
+    def wait_for_key(self, session: Session, step: str, keysym_name: str, down: bool) -> None:
+        session.waits.wait_until(step, f"{keysym_name} {'down' if down else 'up'}",
+            lambda: self.key_is_down(keysym_name), lambda held: held == down, LIMIT_SECONDS)
+
 
 # Real clicks and keys through XTEST, read back from the app's search box and from the X server.
 class InputTests(LiveTest):
@@ -146,11 +161,11 @@ class InputTests(LiveTest):
             end = Point(box.bounds.left + box.bounds.width - EDGE_OFFSET, round(box.bounds.center.top))
             start = Point(box.bounds.left + EDGE_OFFSET, round(box.bounds.center.top))
             session.actions.press(end)
-            self.assertEqual((end, X.Button1Mask), self.pointer())
+            self.wait_for_pointer(session, "press at the end of the text", end, X.Button1Mask)
             session.actions.move(start)
-            self.assertEqual((start, X.Button1Mask), self.pointer())
+            self.wait_for_pointer(session, "move to the start of the text", start, X.Button1Mask)
             session.actions.release()
-            self.assertEqual((start, 0), self.pointer())
+            self.wait_for_pointer(session, "release at the start of the text", start, 0)
             session.actions.type_text("z")
             self.wait_for_text(session, "drag over the text and type z", "z")
 
@@ -193,12 +208,12 @@ class InputTests(LiveTest):
             session.defer(lambda: device.release_key(Key.CONTROL))
             device.press_button(MouseButton.MIDDLE)
             session.defer(lambda: device.release_button(MouseButton.MIDDLE))
-            self.assertTrue(self.key_is_down("Control_L"))
-            self.assertEqual(X.Button2Mask, self.pointer()[1])
+            self.wait_for_key(session, "press Control", "Control_L", True)
+            self.wait_for_buttons(session, "press the middle button", X.Button2Mask)
             device.release_button(MouseButton.MIDDLE)
             device.release_key(Key.CONTROL)
-            self.assertFalse(self.key_is_down("Control_L"))
-            self.assertEqual(0, self.pointer()[1])
+            self.wait_for_key(session, "release Control", "Control_L", False)
+            self.wait_for_buttons(session, "release the middle button", 0)
 
 
 # The app window's state as the window manager reports it, changed by real clicks on the window's drawn buttons and on
@@ -329,7 +344,7 @@ class AppTests(LiveTest):
         with self.assertRaises(StepFailure):
             with self.session(evidence) as session:
                 session.actions.press(self.only_control(session, "find the search box", Role.TEXT_BOX).bounds.center)
-                self.assertEqual(X.Button1Mask, self.pointer()[1])
+                self.wait_for_buttons(session, "press on the search box", X.Button1Mask)
                 raise StepFailure("hold the button", "a planted failure", "the button held")
 
         self.assertEqual(0, self.pointer()[1])
