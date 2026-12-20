@@ -294,11 +294,6 @@ class WindowTests(LiveTest):
     def trial_case(self, record: dict[str, object]) -> None:
         with self.session() as session:
             self.click_into_the_app(session)
-            app_window = AppWindows(self.server).only_window(self.target.app.process_id)  # type: ignore[attr-defined]
-            app_frame = self.trial_frame(app_window)
-            record["app_bounds"] = self.trial_rect(session.read_window().bounds)
-            before = session.read_controls()
-            record["page_before"] = self.trial_page(before)
             other = subprocess.Popen(["xmessage", "Another window"])
             session.defer(other.wait)
             session.defer(other.kill)
@@ -308,24 +303,24 @@ class WindowTests(LiveTest):
                 lambda windows: len(windows) == 1, LIMIT_SECONDS)[0]
             bounds = self.server.bounds(other_window)
             point = Point(bounds.left + EDGE_OFFSET, bounds.top + EDGE_OFFSET)
-            root = self.state.screen().root
-            at_point = root.translate_coords(root, int(point.left), int(point.top)).child
-            stack_before = [child.id for child in root.query_tree().children]
             session.actions.click(point)
+            root = self.state.screen().root
             reply = root.query_pointer()
+            app_window = AppWindows(self.server).only_window(self.target.app.process_id)  # type: ignore[attr-defined]
+            app_frame = self.trial_frame(app_window)
             other_frame = self.trial_frame(other_window)
-            record["other_read"] = self.trial_rect(bounds)
-            record["point"] = [point.left, point.top]
-            record["control_at_point"] = self.trial_control_at(before, point)
-            record["in_app"] = self.trial_inside(session.read_window().bounds, point)
-            record["stack_before"] = self.trial_stack(stack_before, app_frame, other_frame)
-            record["at_point_before"] = self.trial_name(at_point, app_frame, other_frame)
             record["under_after"] = self.trial_name(reply.child, app_frame, other_frame)
             record["pointer_after"] = [reply.root_x, reply.root_y]
+            record["other_read"] = self.trial_rect(bounds)
+            record["point"] = [point.left, point.top]
+            record["app_bounds"] = self.trial_rect(session.read_window().bounds)
+            record["in_app"] = self.trial_inside(session.read_window().bounds, point)
             record["stack_after"] = self.trial_stack([child.id for child in root.query_tree().children], app_frame,
                 other_frame)
             record["other_after_click"] = self.trial_rect(self.server.bounds(other_window))
-            record["page_after_click"] = self.trial_page(session.read_controls())
+            after_click = session.read_controls()
+            record["page_after_click"] = self.trial_page(after_click)
+            record["control_at_point"] = self.trial_control_at(after_click, point)
             under = self.window_under_pointer(other_window)
             self.wait_for_window(session, "click the other window", "the app window in the background",
                 lambda window: not window.foreground)
