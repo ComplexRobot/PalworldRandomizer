@@ -1,10 +1,11 @@
-# No tab, and leading spaces in multiples of four, two in the workflow files under .github/workflows/, in every file
-# of files.txt (the tracked files .gitattributes declares text) except C# and LICENSE. In a TypeScript documentation
-# comment that spans several lines and whose opening slash starts its line at a multiple of four spaces, each further
-# line may instead start with a star one column right of that slash. The TypeScript parser that
-# PalworldRandomizer.DomRenderer locks in its package-lock.json finds those comments, so a star in a string, a template
-# literal, an ordinary comment or an expression gains nothing. Needs Node.js. Fails when files.txt lists no text file
-# or no TypeScript file, when Node.js is missing, and when the parser fails, leaves a file out or finds a syntax error.
+# No tab in any file of files.txt (the tracked files .gitattributes declares text), and leading spaces in multiples of
+# four, two in the workflow files under .github/workflows/, in each of those files except C# and LICENSE. In a
+# TypeScript documentation comment that spans several lines and whose opening slash starts its line at a multiple of
+# four spaces, each further line may instead start with a star one column right of that slash. The TypeScript parser
+# that PalworldRandomizer.DomRenderer locks in its package-lock.json finds those comments, so a star in a string, a
+# template literal, an ordinary comment or an expression gains nothing. Needs Node.js. Fails when files.txt lists no
+# text file or no TypeScript file, when Node.js is missing, and when the parser fails, leaves a file out or finds a
+# syntax error.
 import json
 import os
 import shutil
@@ -58,7 +59,6 @@ def star_lines(path, lines, found, step):
 
 with open(os.path.join(os.environ["RUNNER_TEMP"], "files.txt"), encoding="utf-8") as list_file:
     files = [line.strip() for line in list_file]
-files = [path for path in files if not path.lower().endswith(".cs") and path != "LICENSE"]
 if not files:
     fail("files.txt lists no text file to check")
 typescript = [path for path in files if path.endswith(".ts")]
@@ -67,15 +67,16 @@ if not typescript:
 comments = documentation_comments(typescript)
 problems = []
 for path in files:
-    step = 2 if path.startswith(".github/workflows/") else 4
     with open(path, encoding="utf-8") as file:
         lines = file.read().split("\n")
+    problems += [f"{path}:{number}: tab character: {line!r}" for number, line in enumerate(lines, 1) if "\t" in line]
+    if path.lower().endswith(".cs") or path == "LICENSE":
+        continue
+    step = 2 if path.startswith(".github/workflows/") else 4
     found = comments.get(path, {"Comments": [], "Errors": []})
     problems += [f"{path}:{error['Line']}: syntax error: {error['Message']}" for error in found["Errors"]]
     allowed = star_lines(path, lines, found, step)
     for number, line in enumerate(lines, 1):
-        if "\t" in line:
-            problems.append(f"{path}:{number}: tab character: {line!r}")
         spaces = len(line) - len(line.lstrip(" "))
         if spaces % step and not (allowed.get(number) == spaces and line[spaces:spaces + 1] == "*"):
             problems.append(f"{path}:{number}: {spaces} leading spaces: {line!r}")
@@ -84,5 +85,5 @@ if problems:
     print(f"::error::{len(problems)} indentation problems")
     print("\n".join(problems))
     sys.exit(1)
-print("No tab, and every indentation is a multiple of four spaces, two in workflow files, or a documentation star one "
-    "column right of its comment's opening slash.")
+print("No tab, and every indentation outside C# and LICENSE is a multiple of four spaces, two in workflow files, or a "
+    "documentation star one column right of its comment's opening slash.")

@@ -166,6 +166,7 @@ jobs:
             run: python .github/checks/line_length.py
           - name: Indentation
             run: python .github/checks/indentation.py
+            cases: bash .github/checks/indentation_cases.sh
           - name: Line endings and byte order mark
             run: python .github/checks/line_endings.py
           - name: Trailing whitespace
