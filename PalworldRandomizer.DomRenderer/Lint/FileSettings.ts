@@ -46,14 +46,19 @@ export class FileSettings {
 
     /** Reads the key, whose value must be one of the choices. */
     public Choice<Value extends string>(key: string, choices: readonly Value[]): Value {
-        const value = this.Read(key);
-        const choice = choices.find(candidate => candidate === value);
+        return this.Lookup(key, new Map(choices.map(choice => [choice, choice] as const)));
+    }
 
-        if (choice === undefined) {
-            throw this.Unsupported(key, value, `one of ${choices.join(", ")}`);
+    /** Reads the key, whose value must be a name in the table, and gives what the table holds for that name. */
+    public Lookup<Value>(key: string, table: ReadonlyMap<string, Value>): Value {
+        const value = this.Read(key);
+        const named = typeof value === "string" ? table.get(value) : undefined;
+
+        if (named === undefined) {
+            throw this.Unsupported(key, value, `one of ${[...table.keys()].join(", ")}`);
         }
 
-        return choice;
+        return named;
     }
 
     /** Reads the key, whose value must be a whole number above zero. */
@@ -83,11 +88,6 @@ export class FileSettings {
         if (!this.Flag(key)) {
             throw this.Unsupported(key, false, "true, the only value its lint rule supports");
         }
-    }
-
-    /** Reads the key, whose value must be off or a whole number above zero, and gives null for off. */
-    public LineLength(key: string): number | null {
-        return this.Read(key) === "off" ? null : this.Count(key);
     }
 
     /** Reads the value of the key, which `.editorconfig` must set for the file. */

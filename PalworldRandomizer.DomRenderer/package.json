@@ -5,10 +5,17 @@
     "devDependencies": {
         "@stylistic/eslint-plugin": "6.1.0",
         "@types/node": "22.20.8",
+        "@typescript-eslint/eslint-plugin": "8.76.0",
+        "@typescript-eslint/typescript-estree": "8.76.0",
+        "@typescript-eslint/utils": "8.76.0",
         "editorconfig": "4.0.3",
         "eslint": "10.17.0",
         "eslint-formatter-visualstudio": "9.0.1",
+        "eslint-plugin-functional": "10.0.1",
+        "eslint-plugin-import-x": "4.20.4",
+        "eslint-plugin-jsdoc": "65.8.8",
         "jiti": "2.7.0",
+        "knip": "6.57.0",
         "typescript": "6.0.3",
         "typescript-7": "npm:typescript@7.0.2",
         "typescript-eslint": "8.76.0"

@@ -1,31 +1,48 @@
+import {
+    ESLintUtils, type ParserServicesWithTypeInformation, type TSESLint, type TSESTree,
+} from "@typescript-eslint/utils";
 import type { Rule } from "eslint";
 import ts from "typescript";
 
-/** Whether the value is a program of the TypeScript compiler, as the parser services of typescript-eslint hold it. */
-function IsProgram(value: unknown): value is ts.Program {
-    return typeof value === "object" && value !== null && "getTypeChecker" in value;
+/** A check of one file, with the TypeScript program that typescript-eslint built for it and the file's syntax tree. */
+type ProgramCheck = (program: ts.Program, file: ts.SourceFile) => void;
+
+/** The parser services of typescript-eslint for the file that the rule checks, which hold its TypeScript program. */
+function ServicesOf(context: Rule.RuleContext): ParserServicesWithTypeInformation {
+    return ESLintUtils.getParserServices(context as unknown as Readonly<TSESLint.RuleContext<string, unknown[]>>);
 }
 
-/** The TypeScript program that typescript-eslint built for the file that the rule checks. */
-export function ProgramOf(context: Rule.RuleContext): ts.Program {
-    const services: unknown = context.sourceCode.parserServices;
+/** The listener that runs the check on the file that the rule checks, once, at the root of its syntax tree. */
+export function ProgramListener(context: Rule.RuleContext, check: ProgramCheck): Rule.RuleListener {
+    return {
+        Program: () => {
+            const program = ServicesOf(context).program;
+            const file = program.getSourceFile(context.physicalFilename);
 
-    if (typeof services === "object" && services !== null && "program" in services && IsProgram(services.program)) {
-        return services.program;
-    }
+            if (file === undefined) {
+                throw new Error(`The TypeScript program of ${context.id} does not hold ${context.physicalFilename}`);
+            }
 
-    throw new Error(`${context.id} needs type information, which the parser gave ${context.physicalFilename} none of`);
+            check(program, file);
+        },
+    };
 }
 
-/** The source file of the program for the file that the rule checks. */
-export function SourceFileOf(context: Rule.RuleContext, program: ts.Program): ts.SourceFile {
-    const sourceFile = program.getSourceFile(context.physicalFilename);
+/**
+ * The filter of reports that keeps each report at a location and each report at a node whose node of the TypeScript
+ * syntax tree passes the check.
+ */
+export function KeepAtTsNode(context: Rule.RuleContext,
+    keep: (node: ts.Node, program: ts.Program) => boolean): (descriptor: Rule.ReportDescriptor) => boolean {
+    return descriptor => {
+        if (!("node" in descriptor)) {
+            return true;
+        }
 
-    if (sourceFile === undefined) {
-        throw new Error(`The TypeScript program of ${context.id} does not hold ${context.physicalFilename}`);
-    }
-
-    return sourceFile;
+        const services = ServicesOf(context);
+        const node = services.esTreeNodeToTSNodeMap.get(descriptor.node as unknown as TSESTree.Node);
+        return keep(node, services.program);
+    };
 }
 
 /** Reports the message at the node of the TypeScript syntax tree of the file that the rule checks. */
@@ -48,6 +65,11 @@ export function VisitAll(node: ts.Node, visit: (node: ts.Node) => void): void {
     });
 }
 
+/** Whether the node carries the modifier of the kind given, such as declare, private or static. */
+export function HasModifier(node: ts.Node, kind: ts.ModifierSyntaxKind): boolean {
+    return ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some(modifier => modifier.kind === kind);
+}
+
 /** Whether the node declares something that exists outside the program: in a declaration file or a declare block. */
 export function IsAmbient(node: ts.Node): boolean {
     return node.getSourceFile().isDeclarationFile || InDeclareBlock(node);
@@ -55,11 +77,5 @@ export function IsAmbient(node: ts.Node): boolean {
 
 /** Whether the node carries the modifier declare or sits inside a node that does. */
 export function InDeclareBlock(node: ts.Node): boolean {
-    return ts.findAncestor(node, HasDeclareKeyword) !== undefined;
-}
-
-/** Whether the node carries the modifier declare. */
-function HasDeclareKeyword(node: ts.Node): boolean {
-    return ts.canHaveModifiers(node)
-        && (ts.getModifiers(node) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.DeclareKeyword);
+    return ts.findAncestor(node, ancestor => HasModifier(ancestor, ts.SyntaxKind.DeclareKeyword)) !== undefined;
 }

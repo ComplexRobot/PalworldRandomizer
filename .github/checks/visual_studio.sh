@@ -18,7 +18,6 @@ published=".publish/Browser/wwwroot/renderer"
 marker="$renderer: compiling and linting"
 probe="$renderer/BuildProbe.ts"
 renamed="$renderer/BuildProbeRenamed.ts"
-entry_points="$renderer/Lint/EntryPoints.ts"
 logs="$RUNNER_TEMP/visual-studio"
 vswhere="C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
 devenv="$("$vswhere" -latest -property productPath | tr -d '\r')"
@@ -36,16 +35,6 @@ npm --version
 # Writes a renderer module to the path in the first argument whose one constant holds the text in the second.
 write_module() {
     printf '/** The text of the build probe. */\nexport const BuildProbe = "%s";' "$2" > "$1"
-}
-
-# Restores the entry points of the lint and adds the renderer module named in the first argument to them, so that the
-# unused modules rule accepts the build probe, which no module imports. An empty argument adds none.
-list_probe() {
-    git checkout -q -- "$entry_points"
-
-    if [ -n "$1" ]; then
-        sed -i "s|^];\$|    \"$1\",\n];|" "$entry_points"
-    fi
 }
 
 # Prints the renderer modules as the JavaScript files that the build makes of them, one relative path a line, sorted.
@@ -142,7 +131,6 @@ rm -rf .build .publish "$renderer/node_modules"
 step "Clean build" 1 visual_studio_build
 step "Incremental build" 0 visual_studio_build
 write_module "$probe" first
-list_probe BuildProbe.ts
 step "Build after adding a file" 1 visual_studio_build
 
 if ! grep -q '"first"' "$output/BuildProbe.js" 2> /dev/null; then
@@ -157,10 +145,8 @@ if ! grep -q '"second"' "$output/BuildProbe.js" 2> /dev/null; then
 fi
 
 mv "$probe" "$renamed"
-list_probe BuildProbeRenamed.ts
 step "Build after renaming a file" 1 visual_studio_build
 rm "$renamed"
-list_probe ""
 step "Build after deleting a file" 1 visual_studio_build
 rm -rf .publish
 publish_step "Clean publish" 0 visual_studio_publish
@@ -171,7 +157,6 @@ fi
 
 publish_step "Incremental publish" 0 visual_studio_publish
 write_module "$probe" publish
-list_probe BuildProbe.ts
 publish_step "Publish after adding a file" 1 visual_studio_publish
 
 if ! grep -q '"publish"' "$published/BuildProbe.js" 2> /dev/null; then
@@ -179,10 +164,8 @@ if ! grep -q '"publish"' "$published/BuildProbe.js" 2> /dev/null; then
 fi
 
 mv "$probe" "$renamed"
-list_probe BuildProbeRenamed.ts
 publish_step "Publish after renaming a file" 1 visual_studio_publish
 rm "$renamed"
-list_probe ""
 publish_step "Publish after deleting a file" 1 visual_studio_publish
 step "Parallel build" 0 parallel_build
 untracked="$(git status --porcelain)"

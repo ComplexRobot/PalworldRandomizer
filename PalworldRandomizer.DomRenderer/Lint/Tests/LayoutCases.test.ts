@@ -1,13 +1,6 @@
 import { Case, Code, type ILintCase, TestCases } from "./LintFolder.ts";
 
-/** The lines of a documented function that returns a text whose line spans the number of characters given. */
-function LineOfLength(name: string, length: number): readonly string[] {
-    const text = "a".repeat(length - "    const text = \"\";".length);
-    return [`/** A text of ${name}. */`, `export function ${name}(): string {`, `    const text = "${text}";`,
-        "    return text;", "}"];
-}
-
-/** The lines of a documented function that the bytes tests write with a line break or byte order mark changed. */
+/** The lines of a documented function that the final line break test writes with a line break at the end. */
 const _plainLines: readonly string[] = [
     "/** The value plus eleven. */",
     "export function PlusEleven(value: number): number {",
@@ -31,11 +24,6 @@ const _cases: readonly ILintCase[] = [
         "/** The value plus three. */",
         "export function PlusThree(value: number): number {",
         "  return value + 3;",
-        "}"),
-    Case("TrailingSpace.ts", ["editorconfig/no-trailing-spaces:3"],
-        "/** The value plus four. */",
-        "export function PlusFour(value: number): number {",
-        "    return value + 4; ",
         "}"),
     Case("BraceNextLine.ts", ["editorconfig/brace-style:3"],
         "/** The value plus five. */",
@@ -196,11 +184,7 @@ const _cases: readonly ILintCase[] = [
         "",
         "    return next;",
         "}"),
-    Case("LineOf120.ts", [], ...LineOfLength("LineOf120", 120)),
-    Case("LineOf121.ts", ["editorconfig/max-len:3"], ...LineOfLength("LineOf121", 121)),
-    { Path: "Crlf.ts", Text: Code(..._plainLines).replace("\n", "\r\n"), Expected: ["editorconfig/linebreak-style:1"] },
-    { Path: "ByteOrderMark.ts", Text: `\uFEFF${Code(..._plainLines)}`, Expected: ["editorconfig/charset:1"] },
     { Path: "FinalNewline.ts", Text: `${Code(..._plainLines)}\n`, Expected: ["editorconfig/eol-last:4"] },
 ];
 
-await TestCases(_cases, _cases.map(lintCase => lintCase.Path), []);
+await TestCases(_cases);

@@ -1,11 +1,12 @@
 # Usage: python -B .github/checks/editorconfig_cases.py <check>, where <check> is a name in CHECKS, in the check's job
-# after the tracked text files are listed and with the EditorConfig package from PyPI on the PYTHONPATH. Runs the check
-# on the clean tree and once for each of the cases that its function in CHECKS returns, each planted alone, committed,
-# since format.sh compares the C# files with HEAD, and undone with git reset --hard before the next. Each check has a
-# case for a setting it reads left out of .editorconfig, a case for a value it does not support, a case for a changed
-# value and a case for a file that breaks the value .editorconfig declares. A case that must pass exits 0, and a case
-# that must fail exits nonzero, and each prints each of its lines exactly once. Prints each run's output and each case
-# that did not end as it must, and exits 1 when there was one.
+# after the tracked text files are listed and with the EditorConfig package from PyPI on the PYTHONPATH, and for
+# american-spelling the packages of writing.py too. Runs the check on the clean tree and once for each of the cases that
+# its function in CHECKS returns, each planted alone, committed, since format.sh compares the C# files with HEAD, and
+# undone with git reset --hard before the next. Each check has a case for a setting it reads left out of .editorconfig,
+# a case for a value it does not support, a case for a changed value and a case for a file that breaks the value
+# .editorconfig declares. A case that must pass exits 0, and a case that must fail exits nonzero, and each prints each
+# of its lines exactly once. Prints each run's output and each case that did not end as it must, and exits 1 when there
+# was one.
 import collections
 import subprocess
 import sys
@@ -23,7 +24,8 @@ from text_files import ENCODING
 
 MARKDOWN = "AGENTS.md"
 CSHARP_FILE = ".github/checks/csharp-rules/BlankLines.cs"
-TYPESCRIPT_FILE = "PalworldRandomizer.DomRenderer/Lint/BlankLineRule.ts"
+TYPESCRIPT_FILE = "PalworldRandomizer.DomRenderer/Lint/TypedRules.ts"
+WIRE_PROTOCOL_FILE = "PalworldRandomizer.DomRenderer/Wire/WireProtocol.ts"
 WORKFLOW = ".github/workflows/tests.yml"
 JSON_FILE = "global.json"
 INDENTED = [CSHARP_FILE, JSON_FILE, "PalworldRandomizer.Core/Metadata/Languages.yml",
@@ -33,6 +35,9 @@ TWO_SPACES_LINE = "  two spaces"
 LIMIT = 120
 LIMIT_SETTING = f"max_line_length = {LIMIT}\n"
 CSHARP_NEWLINE = "# New line preferences\ninsert_final_newline = false\n"
+SPELLING_PASSED = ("No British spellings in comments, Markdown documents, HTML files, .txt files, declared names, "
+    "string literals and regex patterns.")
+LOCKFILE_VERSION = '"lockfileVersion": 3,'
 COMMITTER = ["-c", "user.name=EditorConfig cases", "-c", "user.email=editorconfig-cases@example.invalid"]
 
 # A case of a check: its name, whether it must pass, the plantings that make it, none for the clean tree, and the lines
@@ -176,6 +181,26 @@ def trailing_whitespace_cases():
     ]
 
 
+# The cases of the check american-spelling. Each plants the first key of OUTSIDE_KEYS of names.py, which is a British
+# spelling, so that this file holds no British spelling of its own. names.py needs the packages of writing.py, which
+# only the job of american-spelling installs, so the function imports it.
+def american_spelling_cases():
+    import names
+    word = next(iter(names.OUTSIDE_KEYS))
+    key_plant = append([WIRE_PROTOCOL_FILE], f"\nexport const BlankLineOption = {{ {word}: 1 }};\n")[0]
+    string_plant, string_lines = append([WIRE_PROTOCOL_FILE], f'\nexport const BlankLineOption = "{word}";\n')
+    return [
+        Case("Clean tree", True, [], [SPELLING_PASSED]),
+        Case("A British spelling in the npm lock file", True,
+            [replace(NPM_LOCKFILE, LOCKFILE_VERSION, f'{LOCKFILE_VERSION}\n    "{word}": true,')], [SPELLING_PASSED]),
+        Case("A British spelling in another JSON file", False,
+            [replace(JSON_FILE, '"sdk": {', f'"{word}": true,\n    "sdk": {{')], [at_line(JSON_FILE, 2, word)]),
+        Case(f"{word} as the key of an object literal", True, [key_plant], [SPELLING_PASSED]),
+        Case(f"{word} as a string literal", False, [string_plant],
+            [at_line(WIRE_PROTOCOL_FILE, string_lines[WIRE_PROTOCOL_FILE], word)]),
+    ]
+
+
 # The command that runs the check in the module with this Python.
 def python_command(module):
     return [sys.executable, "-B", module.__file__]
@@ -188,6 +213,8 @@ CHECKS = {
     "indentation": (python_command(indentation), indentation_cases),
     "line-endings": (python_command(line_endings), line_endings_cases),
     "trailing-whitespace": (python_command(trailing_whitespace), trailing_whitespace_cases),
+    "american-spelling": ([sys.executable, "-B", ".github/checks/writing.py", "american-spelling"],
+        american_spelling_cases),
 }
 
 

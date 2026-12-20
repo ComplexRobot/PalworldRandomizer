@@ -1,6 +1,6 @@
 # Reads the names that the tracked files declare and the text of their string literals, for the check American
 # spelling of writing.py, and the declared names with the kinds of their declarations, for abbreviations.py. Reads the
-# files that prose.py reads, and leaves out the same license files.
+# files that prose.py reads, and leaves out the same license files and the npm lock file, which npm generates.
 #
 # A declared name is a name that a declaration in the file introduces, in the file's own language. A name that the file
 # only uses is not read as a declared name, such as a method that a call names or a key that a framework defines. The
@@ -8,17 +8,18 @@
 # of the Python files, and Tree-sitter reads their string literals and both the names and the string literals of
 # JavaScript, TypeScript, shell and CSS. Tree-sitter reads each identifier key of a JavaScript or TypeScript object
 # literal and each shorthand name of a destructuring pattern of either as a string literal, because an outside API
-# defines many of these keys. In TypeScript, the names of the members of classes, interfaces and object types are
-# declared names, as are the names of the types and the other declarations that TYPESCRIPT lists, and a template literal
-# type is a string literal. Tree-sitter also reads the ids that HTML declares, every other attribute value of HTML as a
-# string literal, the Name, x:Name and x:Key values of AXAML and every string of JSON, the keys and the values. In the
-# XML of MSBuild, the solution and the manifest, Tree-sitter reads the name of each element as a declared name, which
-# takes in the names that the SDK and Windows define, and each attribute value and each element text as a string
-# literal. In shell, the variables that read, mapfile, readarray and printf -v assign are declared names, and each word
-# without quotes that a command takes as an argument is a string literal, except an option and a declared name. PyYAML
-# reads the YAML files: every scalar value is a string literal, and a workflow declares the ids of its jobs and steps
-# and the names of its inputs, outputs and matrix variables. The other file types that prose.py reads give no text:
-# Markdown, plain text and the Git and EditorConfig files have no string literals.
+# defines many of these keys, except a key of OUTSIDE_KEYS, which a named outside package requires. In TypeScript, the
+# names of the members of classes, interfaces and object types are declared names, as are the names of the types and the
+# other declarations that TYPESCRIPT lists, and a template literal type is a string literal. Tree-sitter also reads the
+# ids that HTML declares, every other attribute value of HTML as a string literal, the Name, x:Name and x:Key values of
+# AXAML and every string of JSON, the keys and the values. In the XML of MSBuild, the solution and the manifest,
+# Tree-sitter reads the name of each element as a declared name, which takes in the names that the SDK and Windows
+# define, and each attribute value and each element text as a string literal. In shell, the variables that read,
+# mapfile, readarray and printf -v assign are declared names, and each word without quotes that a command takes as an
+# argument is a string literal, except an option and a declared name. PyYAML reads the YAML files: every scalar value is
+# a string literal, and a workflow declares the ids of its jobs and steps and the names of its inputs, outputs and
+# matrix variables. The other file types that prose.py reads give no text: Markdown, plain text and the Git and
+# EditorConfig files have no string literals.
 #
 # An environment variable that a shell script or the env of a workflow assigns is a declared name only when a file of
 # the repo reads it from the environment, and is otherwise declared outside the repo, such as DISPLAY. Python reads
@@ -57,6 +58,7 @@ import sys
 
 import prose
 import report
+from file_kinds import NPM_LOCKFILE
 
 try:
     import tree_sitter_bash
@@ -87,6 +89,16 @@ VARIABLE = "variable"
 READ = "read"
 KINDS = (NAME, STRING, PATTERN, VARIABLE, READ)
 EXPORTED = "exported"
+# The capture of the JavaScript and TypeScript queries for an identifier key of an object literal, which is a string
+# literal unless OUTSIDE_KEYS holds it.
+KEY = "key"
+
+# The identifier keys of object literals that an outside package requires, each with the package and what in it
+# defines the key. Each is read as no text where it is such a key, and as a string literal anywhere else. The keys are
+# keyword arguments, which this module reads as no text, as it reads no other name that a file only uses.
+OUTSIDE_KEYS = dict(
+    prev="@stylistic/eslint-plugin, an option of the rule padding-line-between-statements",
+)
 
 # A text that a reader finds: the line it starts on, its text and, for a declared name, the kind of its declaration,
 # which is None for every other text. The kind of a C# name is the one that the rule names hands over, of a Python name
@@ -370,7 +382,7 @@ ECMASCRIPT_QUERY = f"""
     (namespace_import (identifier) @name)
     (labeled_statement label: (statement_identifier) @name)
     {JAVASCRIPT_STRING} @string
-    (pair key: (property_identifier) @string)
+    (pair key: (property_identifier) @key)
     [(shorthand_property_identifier) (shorthand_property_identifier_pattern)] @string
     (regex pattern: (regex_pattern) @pattern)
     ([(new_expression constructor: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))
@@ -527,11 +539,13 @@ def texts_of(grammar, nodes, kind):
 
 
 # The texts of the captures by their kind, each as a Found. A string that the query also captures as a regex pattern
-# is a pattern only.
+# is a pattern only, and an identifier key of an object literal is a string literal unless OUTSIDE_KEYS holds it.
 def by_kind(grammar, captures):
     patterns = set(captures.get(PATTERN, []))
+    keys = [node for node in captures.get(KEY, []) if node_text(node) not in OUTSIDE_KEYS]
     found = {kind: texts_of(grammar, captures.get(kind, []), kind) for kind in KINDS}
-    found[STRING] = texts_of(grammar, [node for node in captures.get(STRING, []) if node not in patterns], STRING)
+    strings = [node for node in captures.get(STRING, []) + keys if node not in patterns]
+    found[STRING] = texts_of(grammar, strings, STRING)
     return found
 
 
@@ -762,9 +776,9 @@ LANGUAGE_READERS = {key: with_language(language, reader) for key, (language, rea
 FILES = "files"
 
 
-# The path, the language and the texts by their kind of each file of files.txt.
+# The path, the language and the texts by their kind of each file of files.txt but the npm lock file.
 def read_files():
-    files, _ = prose.tracked()
+    files = [path for path in prose.tracked()[0] if path != NPM_LOCKFILE]
     csharp = {path: (CSHARP, found) for path, found in csharp_texts().items()}
     by_file, problems = prose.read_all(files, csharp, LANGUAGE_READERS)
     counts = collections.defaultdict(collections.Counter)

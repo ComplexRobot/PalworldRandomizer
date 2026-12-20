@@ -2,9 +2,18 @@ import Stylistic, { type UnprefixedRuleOptions } from "@stylistic/eslint-plugin"
 import type { Rule } from "eslint";
 import { FileSettings, type ISettingRule, type ReadSettings, SettingError } from "./FileSettings.ts";
 import { CreateNamingRule } from "./NamingRule.ts";
+import { RunRule } from "./RuleRunner.ts";
+
+/**
+ * The keys that `.editorconfig` gives TypeScript files and no lint rule reads: those that the Python checks read for
+ * every file type, and tab_width, which the editorconfig package fills in from indent_size.
+ */
+export const KeysOfOtherChecks: readonly string[] = [
+    "charset", "end_of_line", "max_line_length", "tab_width", "trim_trailing_whitespace",
+];
 
 /** Makes a setting rule that runs a rule of @stylistic with the options that the settings of each file give it. */
-function Wrap<Name extends keyof UnprefixedRuleOptions>(name: Name, keys: readonly string[],
+function SettingRuleOf<Name extends keyof UnprefixedRuleOptions>(name: Name, keys: readonly string[],
     options: (settings: FileSettings) => UnprefixedRuleOptions[Name] | null): ISettingRule {
     const rule = Stylistic.rules[name];
     return {
@@ -13,19 +22,14 @@ function Wrap<Name extends keyof UnprefixedRuleOptions>(name: Name, keys: readon
         Meta: { ...rule.meta, schema: [], defaultOptions: [] },
         Create: (context, settings) => {
             const ruleOptions = options(settings);
-
-            if (ruleOptions === null) {
-                return {};
-            }
-
-            return rule.create(Object.create(context, { options: { value: ruleOptions } }) as Rule.RuleContext);
+            return ruleOptions === null ? {} : RunRule(rule, context, ruleOptions);
         },
     };
 }
 
-/** The option always for true and never for false, as the spacing rules of @stylistic take it. */
-function AlwaysOrNever(flag: boolean): "always" | "never" {
-    return flag ? "always" : "never";
+/** The one option always for true and never for false, as the spacing rules of @stylistic take it. */
+function AlwaysOrNever(flag: boolean): ["always"] | ["never"] {
+    return flag ? ["always"] : ["never"];
 }
 
 /** The quotes that js_quote_style asks for, as the rule quotes takes them. */
@@ -69,7 +73,7 @@ function CheckOpeningBrace(context: Rule.RuleContext, body: Rule.Node, atEndOfLi
  * of an interface body, which brace-style skips and no rule of @stylistic or typescript-eslint checks.
  */
 function CreateBraceStyleRule(): ISettingRule {
-    const blocks = Wrap("brace-style", ["js_brace_style"],
+    const blocks = SettingRuleOf("brace-style", ["js_brace_style"],
         settings => [BraceAtEndOfLine(settings) ? "1tbs" : "allman"]);
     return {
         ...blocks,
@@ -85,44 +89,13 @@ function CreateBraceStyleRule(): ISettingRule {
     };
 }
 
-/** Creates the setting rule that a file starts with a byte order mark exactly when its charset is utf-8-bom. */
-function CreateByteOrderMarkRule(): ISettingRule {
-    return {
-        Name: "charset",
-        Keys: ["charset"],
-        Meta: { type: "layout", schema: [] },
-        Create: (context, settings) => {
-            const wanted = settings.Choice("charset", ["utf-8", "utf-8-bom"]) === "utf-8-bom";
-            return {
-                Program: () => {
-                    if (context.sourceCode.hasBOM !== wanted) {
-                        context.report({
-                            loc: { line: 1, column: 0 },
-                            message: wanted ? "Expected a byte order mark." : "Unexpected byte order mark.",
-                        });
-                    }
-                },
-            };
-        },
-    };
-}
-
-/** Creates the setting rules of the layout keys that EditorConfig itself defines. */
+/** Creates the setting rules of the layout keys that EditorConfig itself defines and the lint reads. */
 function CreateLayoutRules(): readonly ISettingRule[] {
     return [
-        CreateByteOrderMarkRule(),
-        Wrap("linebreak-style", ["end_of_line"],
-            settings => [settings.Choice("end_of_line", ["lf", "crlf"]) === "lf" ? "unix" : "windows"]),
-        Wrap("indent", ["indent_style", "indent_size"], settings => [IndentOf(settings)]),
-        Wrap("indent-binary-ops", ["indent_style", "indent_size"], settings => [IndentOf(settings)]),
-        Wrap("eol-last", ["insert_final_newline"],
-            settings => [settings.Flag("insert_final_newline") ? "always" : "never"]),
-        Wrap("no-trailing-spaces", ["trim_trailing_whitespace"],
-            settings => settings.Flag("trim_trailing_whitespace") ? [] : null),
-        Wrap("max-len", ["max_line_length", "tab_width"], settings => {
-            const length = settings.LineLength("max_line_length");
-            return length === null ? null : [{ code: length, tabWidth: settings.Count("tab_width") }];
-        }),
+        SettingRuleOf("indent", ["indent_style", "indent_size"], settings => [IndentOf(settings)]),
+        SettingRuleOf("indent-binary-ops", ["indent_style", "indent_size"], settings => [IndentOf(settings)]),
+        SettingRuleOf("eol-last", ["insert_final_newline"],
+            settings => AlwaysOrNever(settings.Flag("insert_final_newline"))),
     ];
 }
 
@@ -130,54 +103,60 @@ function CreateLayoutRules(): readonly ISettingRule[] {
 function CreateReSharperRules(): readonly ISettingRule[] {
     return [
         CreateBraceStyleRule(),
-        Wrap("quotes", ["js_quote_style"], settings => [QuotesOf(settings)]),
-        Wrap("semi", ["js_termination_style"], settings => EndsWithSemicolon(settings) ? ["always"] : ["never"]),
-        Wrap("member-delimiter-style", ["js_termination_style"],
+        SettingRuleOf("quotes", ["js_quote_style"], settings => [QuotesOf(settings)]),
+        SettingRuleOf("semi", ["js_termination_style"], settings => AlwaysOrNever(EndsWithSemicolon(settings))),
+        SettingRuleOf("member-delimiter-style", ["js_termination_style"],
             settings => EndsWithSemicolon(settings) ? [] : [{ multiline: { delimiter: "none" } }]),
-        Wrap("comma-spacing", ["js_space_before_comma", "js_space_after_comma"], settings => [{
+        SettingRuleOf("comma-spacing", ["js_space_before_comma", "js_space_after_comma"], settings => [{
             before: settings.Flag("js_space_before_comma"),
             after: settings.Flag("js_space_after_comma"),
         }]),
-        Wrap("object-curly-spacing", ["js_space_within_object_literal_braces", "js_space_within_import_braces"],
-            settings => {
-                const imports = AlwaysOrNever(settings.Flag("js_space_within_import_braces"));
-                const objects = AlwaysOrNever(settings.Flag("js_space_within_object_literal_braces"));
+        SettingRuleOf("object-curly-spacing",
+            ["js_space_within_object_literal_braces", "js_space_within_import_braces"], settings => {
+                const [imports] = AlwaysOrNever(settings.Flag("js_space_within_import_braces"));
+                const [objects] = AlwaysOrNever(settings.Flag("js_space_within_object_literal_braces"));
                 return [objects, { overrides: { ImportDeclaration: imports, ExportNamedDeclaration: imports } }];
             }),
-        Wrap("array-bracket-spacing", ["js_space_within_array_literal_brackets"],
-            settings => [AlwaysOrNever(settings.Flag("js_space_within_array_literal_brackets"))]),
-        Wrap("space-in-parens", ["js_space_within_parentheses"],
-            settings => [AlwaysOrNever(settings.Flag("js_space_within_parentheses"))]),
-        Wrap("arrow-spacing", ["js_space_before_arrow", "js_space_after_arrow"], settings => [{
+        SettingRuleOf("array-bracket-spacing", ["js_space_within_array_literal_brackets"],
+            settings => AlwaysOrNever(settings.Flag("js_space_within_array_literal_brackets"))),
+        SettingRuleOf("space-in-parens", ["js_space_within_parentheses"],
+            settings => AlwaysOrNever(settings.Flag("js_space_within_parentheses"))),
+        SettingRuleOf("arrow-spacing", ["js_space_before_arrow", "js_space_after_arrow"], settings => [{
             before: settings.Flag("js_space_before_arrow"),
             after: settings.Flag("js_space_after_arrow"),
         }]),
-        Wrap("type-annotation-spacing",
+        SettingRuleOf("type-annotation-spacing",
             ["js_space_before_colon_in_type_annotation", "js_space_after_colon_in_type_annotation"], settings => [{
                 before: settings.Flag("js_space_before_colon_in_type_annotation"),
                 after: settings.Flag("js_space_after_colon_in_type_annotation"),
             }]),
-        Wrap("key-spacing", ["js_space_before_property_colon", "js_space_after_property_colon"], settings => [{
-            beforeColon: settings.Flag("js_space_before_property_colon"),
-            afterColon: settings.Flag("js_space_after_property_colon"),
-            ignoredNodes: ["TSTypeLiteral", "TSInterfaceBody", "ClassBody"],
-        }]),
-        Wrap("function-call-spacing", ["js_space_before_method_call_parentheses"],
-            settings => settings.Flag("js_space_before_method_call_parentheses") ? ["always"] : ["never"]),
-        Wrap("template-curly-spacing", ["js_space_within_template_argument"],
-            settings => [AlwaysOrNever(settings.Flag("js_space_within_template_argument"))]),
-        Wrap("space-infix-ops", ["js_space_around_binary_operator"], settings => {
+        SettingRuleOf("key-spacing", ["js_space_before_property_colon", "js_space_after_property_colon"],
+            settings => [{
+                beforeColon: settings.Flag("js_space_before_property_colon"),
+                afterColon: settings.Flag("js_space_after_property_colon"),
+                ignoredNodes: ["TSTypeLiteral", "TSInterfaceBody", "ClassBody"],
+            }]),
+        SettingRuleOf("function-call-spacing", ["js_space_before_method_call_parentheses"],
+            settings => AlwaysOrNever(settings.Flag("js_space_before_method_call_parentheses"))),
+        SettingRuleOf("template-curly-spacing", ["js_space_within_template_argument"],
+            settings => AlwaysOrNever(settings.Flag("js_space_within_template_argument"))),
+        SettingRuleOf("space-infix-ops", ["js_space_around_binary_operator"], settings => {
             settings.RequireTrue("js_space_around_binary_operator");
             return [];
         }),
-        Wrap("no-multi-spaces", ["js_extra_spaces"],
+        SettingRuleOf("no-multi-spaces", ["js_extra_spaces"],
             settings => settings.Choice("js_extra_spaces", ["remove_all", "leave_all"]) === "remove_all" ? [] : null),
-        Wrap("no-multiple-empty-lines", ["js_keep_blank_lines_in_code"],
+        SettingRuleOf("no-multiple-empty-lines", ["js_keep_blank_lines_in_code"],
             settings => [{ max: settings.Count("js_keep_blank_lines_in_code") }]),
     ];
 }
 
-/** Creates the setting rule that fails a file that `.editorconfig` gives a key that no lint rule reads. */
+/** Reports the message at the start of the file that the rule checks. */
+function ReportAtStart(context: Rule.RuleContext, message: string): void {
+    context.report({ loc: { line: 1, column: 0 }, message });
+}
+
+/** Creates the setting rule that fails a file that `.editorconfig` gives a key that no check reads. */
 function CreateKnownKeysRule(knownKeys: ReadonlySet<string>): ISettingRule {
     return {
         Name: "known-keys",
@@ -186,16 +165,11 @@ function CreateKnownKeysRule(knownKeys: ReadonlySet<string>): ISettingRule {
         Create: (context, settings) => ({
             Program: () => {
                 settings.Keys().filter(key => !knownKeys.has(key)).forEach(key => {
-                    ReportAtStart(context, `.editorconfig gives this file the key ${key}, which no lint rule reads.`);
+                    ReportAtStart(context, `.editorconfig gives this file the key ${key}, which no check reads.`);
                 });
             },
         }),
     };
-}
-
-/** Reports the message at the start of the file that the rule checks. */
-function ReportAtStart(context: Rule.RuleContext, message: string): void {
-    context.report({ loc: { line: 1, column: 0 }, message });
 }
 
 /** The lint rule that runs the setting rule on each file with the settings that the file's own path gives it. */
@@ -221,14 +195,10 @@ function ToRuleModule(rule: ISettingRule, read: ReadSettings): Rule.RuleModule {
     };
 }
 
-/**
- * Creates the lint rules of the EditorConfig keys, by name, which read the settings of each file with the reader. The
- * naming rule skips the names of the stand-ins for outside APIs, given as paths relative to the folder.
- */
-export function CreateEditorConfigRules(read: ReadSettings, folder: string,
-    standIns: readonly string[]): Readonly<Record<string, Rule.RuleModule>> {
-    const settingRules = [...CreateLayoutRules(), ...CreateReSharperRules(), CreateNamingRule(folder, standIns)];
-    const knownKeys: ReadonlySet<string> = new Set(settingRules.flatMap(rule => rule.Keys));
+/** Creates the lint rules of the EditorConfig keys, by name, which read the settings of each file with the reader. */
+export function CreateEditorConfigRules(read: ReadSettings): Readonly<Record<string, Rule.RuleModule>> {
+    const settingRules = [...CreateLayoutRules(), ...CreateReSharperRules(), CreateNamingRule()];
+    const knownKeys: ReadonlySet<string> = new Set([...settingRules.flatMap(rule => rule.Keys), ...KeysOfOtherChecks]);
     const allRules = [...settingRules, CreateKnownKeysRule(knownKeys)];
     return Object.fromEntries(allRules.map(rule => [rule.Name, ToRuleModule(rule, read)] as const));
 }

@@ -1,4 +1,7 @@
-/** The modules that a host, a worker, the browser or a tool loads, as paths relative to the renderer folder. */
+/**
+ * The modules that a host, a worker, the browser or a tool loads, as paths relative to the renderer folder, except
+ * Lint/KnipConfig.ts, which knip counts as an entry point itself.
+ */
 export const EntryPoints: readonly string[] = [
     "eslint.config.ts",
     "Lint/Tests/CompilerCases.test.ts",

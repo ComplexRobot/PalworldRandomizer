@@ -1,62 +1,33 @@
 import Assert from "node:assert/strict";
+import Path from "node:path";
 import Test from "node:test";
-import { Case, CreateFolder, DeleteFolder, LintFolder, RepoEditorConfig, WriteFile } from "./LintFolder.ts";
-
-/** The sections of the repo's .editorconfig that apply to TypeScript files. */
-const _typeScriptSections: ReadonlySet<string> = new Set(["[*]", "[*.ts]"]);
+import { parseSync } from "editorconfig";
+import { KeysOfOtherChecks } from "../EditorConfigRules.ts";
+import { Case, type ILintCase, InFolder, LintFolder, RepoEditorConfig, WriteFile } from "./LintFolder.ts";
 
 /** The severity of a lint message that fails the build. */
 const _errorSeverity = 2;
 
-/** A line that the section for one folder makes too long, and the sections for every TypeScript file allow. */
-const _wideLine = `    return "${"b".repeat(50)}";`;
+/** The lines of a documented function whose one statement is indented by four spaces. */
+const _indentedFunction: readonly string[] = ["/** Always one. */", "export function One(): number {", "    return 1;",
+    "}"];
 
-/** The key that the line gives TypeScript files in the section, or null when it gives them none. */
-function KeyAt(section: string, line: string): string | null {
-    const match = /^(\w+) = /.exec(line);
-    return match === null || !_typeScriptSections.has(section) ? null : match[1] ?? null;
+/** The keys that the lint reads of those that the repo's .editorconfig gives the file at the path in the folder. */
+function KeysOf(folder: string, filePath: string): readonly string[] {
+    const keys = Object.keys(parseSync(Path.join(folder, filePath)));
+    return keys.filter(key => !KeysOfOtherChecks.includes(key));
 }
 
-/** The keys that the .editorconfig text gives TypeScript files, each once. */
-function KeysOf(text: string): readonly string[] {
-    let section = "";
-    const keys = new Set<string>();
-
-    for (const line of text.split("\n")) {
-        section = line.startsWith("[") ? line : section;
-        const key = KeyAt(section, line);
-
-        if (key !== null) {
-            keys.add(key);
-        }
-    }
-
-    return [...keys];
-}
-
-/** The text with each line that gives TypeScript files the key replaced by the new line, or left out for null. */
-function ReplaceKey(text: string, key: string, newLine: string | null): string {
-    let section = "";
-    const lines: string[] = [];
-
-    for (const line of text.split("\n")) {
-        section = line.startsWith("[") ? line : section;
-
-        if (KeyAt(section, line) !== key) {
-            lines.push(line);
-        } else if (newLine !== null) {
-            lines.push(newLine);
-        }
-    }
-
-    return lines.join("\n");
+/** The .editorconfig text with a section after it that gives TypeScript files the key with the value. */
+function WithTypeScriptKey(text: string, key: string, value: string): string {
+    return `${text}\n\n[*.ts]\n${key} = ${value}\n`;
 }
 
 /** Tests that a rule fails a clean file with an error that names the key when the .editorconfig holds the text. */
 async function TestFails(folder: string, name: string, key: string, editorConfig: string): Promise<void> {
     await Test(name, async () => {
         WriteFile(folder, ".editorconfig", editorConfig);
-        const messages = (await LintFolder(folder, ["Clean.ts"], ["Clean.ts"], [])).get("Clean.ts") ?? [];
+        const messages = (await LintFolder(folder, ["Clean.ts"])).get("Clean.ts") ?? [];
         const named = messages.filter(message => message.severity === _errorSeverity && message.message.includes(key)
             && message.ruleId?.startsWith("editorconfig/") === true);
         Assert.ok(named.length > 0, messages.map(message => `${String(message.ruleId)} ${message.message}`).join("\n"));
@@ -66,36 +37,35 @@ async function TestFails(folder: string, name: string, key: string, editorConfig
 /** Tests that a narrow section for one folder applies to the files in that folder only. */
 async function TestFolderSection(folder: string, text: string): Promise<void> {
     await Test("A section for one folder applies to its files only", async () => {
-        WriteFile(folder, ".editorconfig", `${text}\n\n[Narrow/*.ts]\nmax_line_length = 40\n`);
-        const found = await LintFolder(folder, ["Wide.ts", "Narrow/Wide.ts"], ["Wide.ts", "Narrow/Wide.ts"], []);
-        Assert.deepStrictEqual(found.get("Wide.ts")?.map(message => message.ruleId), []);
-        Assert.deepStrictEqual(found.get("Narrow/Wide.ts")?.map(message => message.ruleId), ["editorconfig/max-len"]);
+        WriteFile(folder, ".editorconfig", `${text}\n\n[Narrow/*.ts]\nindent_size = 2\n`);
+        const messagesByPath = await LintFolder(folder, ["Indented.ts", "Narrow/Indented.ts"]);
+        Assert.deepStrictEqual(messagesByPath.get("Indented.ts")?.map(message => message.ruleId), []);
+        Assert.deepStrictEqual(messagesByPath.get("Narrow/Indented.ts")?.map(message => message.ruleId),
+            ["editorconfig/indent"]);
     });
 }
 
-/** The lines of a documented function that returns a text whose line is the wide line. */
-const _wideFunction: readonly string[] = ["/** A wide text. */", "export function Wide(): string {", _wideLine, "}"];
-
+/** The text of the repo's .editorconfig. */
 const _text = RepoEditorConfig();
-const _folder = CreateFolder([
-    Case("Clean.ts", [], "/** Always one. */", "export function One(): number {", "    return 1;", "}"),
-    Case("Wide.ts", [], ..._wideFunction),
-    Case("Narrow/Wide.ts", [], ..._wideFunction),
-]);
+/** A clean file, and a file in the folder and one in a narrow folder whose section asks for less indentation. */
+const _files: readonly ILintCase[] = [
+    Case("Clean.ts", [], ..._indentedFunction),
+    Case("Indented.ts", [], ..._indentedFunction),
+    Case("Narrow/Indented.ts", [], ..._indentedFunction),
+];
 
-try {
-    await Test("The repo's .editorconfig gives TypeScript files keys", () => {
-        Assert.ok(KeysOf(_text).length > 0);
+await InFolder(_files, async folder => {
+    const keys = KeysOf(folder, "Clean.ts");
+    await Test("The repo's .editorconfig gives TypeScript files keys that the lint reads", () => {
+        Assert.ok(keys.length > 0);
     });
 
-    for (const key of KeysOf(_text)) {
-        const unsupported = ReplaceKey(_text, key, `${key} = unsupported`);
-        await TestFails(_folder, `${key} with an unsupported value`, key, unsupported);
-        await TestFails(_folder, `${key} left out`, key, ReplaceKey(_text, key, null));
+    for (const key of keys) {
+        await TestFails(folder, `${key} with an unsupported value`, key, WithTypeScriptKey(_text, key, "unsupported"));
+        await TestFails(folder, `${key} left out`, key, WithTypeScriptKey(_text, key, "unset"));
     }
 
-    await TestFails(_folder, "An unknown key", "palworld_ts_unknown", `${_text}\n[*.ts]\npalworld_ts_unknown = true\n`);
-    await TestFolderSection(_folder, _text);
-} finally {
-    DeleteFolder(_folder);
-}
+    await TestFails(folder, "An unknown key", "palworld_ts_unknown", WithTypeScriptKey(_text, "palworld_ts_unknown",
+        "true"));
+    await TestFolderSection(folder, _text);
+});

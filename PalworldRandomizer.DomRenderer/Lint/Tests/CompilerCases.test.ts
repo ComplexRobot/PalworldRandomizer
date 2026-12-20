@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import Path from "node:path";
 import Test from "node:test";
 import ts from "typescript";
-import { Case, CreateFolder, DeleteFolder, type ILintCase } from "./LintFolder.ts";
+import { Case, type ILintCase, InFolder } from "./LintFolder.ts";
 
 /** The modules that the compiler must accept, or reject with the error codes that their expected messages give. */
 const _cases: readonly ILintCase[] = [
@@ -19,20 +19,18 @@ const _cases: readonly ILintCase[] = [
 ];
 
 /** The program that the compiler builds from the tsconfig.json of the folder. */
-function ProgramOf(folder: string): ts.Program {
+function CompiledProgram(folder: string): ts.Program {
     const read = ts.readConfigFile(Path.join(folder, "tsconfig.json"), filePath => ts.sys.readFile(filePath));
     const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, folder);
     return ts.createProgram(parsed.fileNames, parsed.options);
 }
 
-const _folder = CreateFolder(_cases);
-
-try {
-    const program = ProgramOf(_folder);
+await InFolder(_cases, async folder => {
+    const program = CompiledProgram(folder);
 
     for (const compilerCase of _cases) {
         await Test(compilerCase.Path, () => {
-            const file = program.getSourceFile(Path.join(_folder, compilerCase.Path));
+            const file = program.getSourceFile(Path.join(folder, compilerCase.Path));
             Assert.ok(file !== undefined);
             const diagnostics = [...program.getSyntacticDiagnostics(file), ...program.getSemanticDiagnostics(file)];
             const texts = diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
@@ -40,6 +38,4 @@ try {
                 texts.join("\n"));
         });
     }
-} finally {
-    DeleteFolder(_folder);
-}
+});

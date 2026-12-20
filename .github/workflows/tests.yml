@@ -32,6 +32,9 @@ jobs:
       - name: TypeScript rule tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_rules.sh
+      - name: TypeScript unused modules
+        if: ${{ !cancelled() }}
+        run: cd PalworldRandomizer.DomRenderer && node node_modules/knip/bin/knip.js --config Lint/KnipConfig.ts
   desktop-start:
     needs: browser-start
     if: ${{ !cancelled() }}
@@ -225,6 +228,8 @@ jobs:
             run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py american-spelling
             writing: true
             submodules: true
+            editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/editorconfig_cases.py american-spelling
           - name: Empty phrases
             run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py empty-phrases
             writing: true
@@ -267,4 +272,6 @@ jobs:
         if: ${{ !cancelled() && matrix.cases }}
         run: ${{ matrix.cases }}
         env:
+          EDITORCONFIG: *editorconfig
+          WRITING: *writing
           PYTHONPATH: *editorconfig
