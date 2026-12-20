@@ -92,6 +92,9 @@ jobs:
       - name: Windows driver tests
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p 'live_windows_*.py'
+      - name: Windows desktop cases
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: python3 -B -W error .github/checks/platform-tests/windows_desktop_cases.py
       - name: Download the browser publication
         id: browser-download
         if: ${{ !cancelled() }}

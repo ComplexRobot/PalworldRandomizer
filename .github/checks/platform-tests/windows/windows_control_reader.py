@@ -38,11 +38,12 @@ BOUNDING_RECTANGLE_PROPERTY = 30001
 CONTROL_TYPE_PROPERTY = 30003
 NAME_PROPERTY = 30005
 HAS_KEYBOARD_FOCUS_PROPERTY = 30008
+AUTOMATION_ID_PROPERTY = 30011
 TEXT_PATTERN_AVAILABLE_PROPERTY = 30040
 VALUE_PROPERTY = 30045
 IS_SELECTED_PROPERTY = 30079
 CACHED_PROPERTIES = (BOUNDING_RECTANGLE_PROPERTY, CONTROL_TYPE_PROPERTY, NAME_PROPERTY, HAS_KEYBOARD_FOCUS_PROPERTY,
-    TEXT_PATTERN_AVAILABLE_PROPERTY, VALUE_PROPERTY, IS_SELECTED_PROPERTY)
+    AUTOMATION_ID_PROPERTY, TEXT_PATTERN_AVAILABLE_PROPERTY, VALUE_PROPERTY, IS_SELECTED_PROPERTY)
 TEXT_PATTERN = 10014
 SUBTREE = 7
 RANGE_END = 1
@@ -50,10 +51,16 @@ WHOLE_TEXT = -1
 TITLE_BAR = 50037
 ROLES = {50030: Role.DOCUMENT, 50000: Role.BUTTON, 50018: Role.TAB_LIST, 50019: Role.TAB, 50004: Role.TEXT_BOX}
 
+# The names of the window's minimize, maximize and close buttons by their automation ids, the names of their parts in
+# the template of the frame that Avalonia draws, which do not change with the app's language.
+WINDOW_BUTTON_NAMES = {"PART_MinimizeButton": "Minimize", "PART_MaximizeButton": "Maximize",
+    "PART_CloseButton": "Close"}
+
 
 # Reads the app window's controls from UI Automation's raw view, the whole tree the app reports, in one cross-process
 # call per read. Leaves out the title bar that the system adds to every window's tree, whose buttons the app does not
-# draw. A control's caret comes from its text pattern, and is None when the control offers none.
+# draw. Names each of the window buttons that the app draws by its automation id. A control's caret comes from its
+# text pattern, and is None when the control offers none.
 class WindowsControlReader(ControlReader):
     # Reads the window that window_handle returns.
     def __init__(self, window_handle: Callable[[], int]) -> None:
@@ -90,14 +97,23 @@ class WindowsControlReader(ControlReader):
         text_box = role is Role.TEXT_BOX
         caret = self._caret(element) if text_box and self._flag(element, TEXT_PATTERN_AVAILABLE_PROPERTY) else None
         bounds = element.get_value(CACHED_BOUNDING_RECTANGLE, "get_CachedBoundingRectangle", wintypes.RECT)
-        return Control(role,
-            com.take_text(element.get_value(CACHED_NAME, "get_CachedName", ctypes.c_void_p).value),
+        return Control(role, self._name(element, role),
             Rectangle(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top),
             self._property(element, VALUE_PROPERTY).take_text() if text_box else "",
             caret,
             element.get_value(CACHED_HAS_KEYBOARD_FOCUS, "get_CachedHasKeyboardFocus", wintypes.BOOL).value != 0,
             self._flag(element, IS_SELECTED_PROPERTY),
             self._children(element))
+
+    # The cached name of the element, or for a button with the automation id of a window button the name that
+    # WINDOW_BUTTON_NAMES gives that id.
+    def _name(self, element: ComObject, role: Role) -> str:
+        name = com.take_text(element.get_value(CACHED_NAME, "get_CachedName", ctypes.c_void_p).value)
+
+        if role is not Role.BUTTON:
+            return name
+
+        return WINDOW_BUTTON_NAMES.get(self._property(element, AUTOMATION_ID_PROPERTY).take_text(), name)
 
     # The controls of the elements right below the element, without the system's title bar.
     def _children(self, element: ComObject) -> tuple[Control, ...]:

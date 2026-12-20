@@ -4,12 +4,10 @@ import io
 import os
 import socket
 import sys
-import threading
 import unittest
 from collections.abc import Callable
 from pathlib import Path
-from types import TracebackType
-from typing import Self, TextIO
+from typing import TextIO
 
 from driver.clock import Clock
 from driver.control import Control
@@ -24,6 +22,7 @@ from driver.show_state import ShowState
 from driver.step_failure import StepFailure
 from driver.window_state import WindowState
 from windows import win32
+from windows.pop_up_window import PopUpWindow
 from windows.windows_app_process import WindowsAppProcess
 from windows.windows_target import PUBLISHED_EXECUTABLE, windows_target
 
@@ -41,78 +40,8 @@ MAXIMIZE = 3
 MINIMIZE = 6
 RESTORE = 9
 PLANTED_ENTRY = "An entry the Windows driver tests planted in the error log"
-TEST_WINDOW_CLASS = "PalworldRandomizerTestWindow"
 TEST_WINDOW_WIDTH = 160
 TEST_WINDOW_HEIGHT = 120
-
-
-# A small window of the test process, top-most and off the taskbar, that can take the
-# foreground from the app. A thread of its own handles its messages, so that the system can
-# activate it while the test waits. A with statement shows it and closes it at its end.
-class TestWindow:
-    # Places the window at the bounds.
-    def __init__(self, bounds: Rectangle) -> None:
-        self._bounds = bounds
-        self._handle = 0
-        self._thread_id = 0
-        self._failure: DriverError | None = None
-        self._shown = threading.Event()
-        self._thread = threading.Thread(target=self._run, daemon=True)
-
-    # The window's handle.
-    @property
-    def handle(self) -> int:
-        return self._handle
-
-    # Where the window is on the screen.
-    @property
-    def bounds(self) -> Rectangle:
-        return self._bounds
-
-    # Shows the window. Fails when its thread could not show it within the wait.
-    def __enter__(self) -> Self:
-        self._thread.start()
-
-        if not self._shown.wait(WAIT_SECONDS):
-            raise DriverError(f"the test window was not shown within {WAIT_SECONDS} seconds")
-
-        if self._failure is not None:
-            raise self._failure
-
-        return self
-
-    # Closes the window and waits for its thread to end. Fails when the thread still runs
-    # after the wait or failed.
-    def __exit__(self, kind: type[BaseException] | None, failure: BaseException | None,
-        traceback: TracebackType | None) -> None:
-        win32.post_close(self._handle)
-        win32.post_quit(self._thread_id)
-        self._thread.join(WAIT_SECONDS)
-
-        if self._thread.is_alive():
-            raise DriverError(f"the test window's thread still ran {WAIT_SECONDS} seconds after its close")
-
-        if self._failure is not None:
-            raise self._failure
-
-    # Registers the window's class, shows the window, handles its messages until it is told
-    # to quit, and removes the class again.
-    def _run(self) -> None:
-        self._thread_id = win32.current_thread_id()
-
-        try:
-            win32.register_window_class(TEST_WINDOW_CLASS)
-
-            try:
-                self._handle = win32.create_pop_up_window(TEST_WINDOW_CLASS, self._bounds)
-                self._shown.set()
-                win32.run_messages()
-            finally:
-                win32.unregister_window_class(TEST_WINDOW_CLASS)
-        except DriverError as error:
-            self._failure = error
-        finally:
-            self._shown.set()
 
 
 # The bounds of the test window in the bottom right corner of the work area.
@@ -216,7 +145,7 @@ class WindowsDriverTests(unittest.TestCase):
     # a click on a tile of the app window brings the app to the foreground, and the app opens
     # the tile's page.
     def test_a_click_brings_the_app_from_behind_a_test_window_to_the_foreground_and_opens_the_tile(self) -> None:
-        with self.session() as session, TestWindow(corner_bounds()) as test_window:
+        with self.session() as session, PopUpWindow(corner_bounds()) as test_window:
             corner = test_window.bounds.center
             self.click_to_foreground(session, test_window.handle, corner, "click the test window")
             step = f"click the {TILE_NAME!r} tile"
