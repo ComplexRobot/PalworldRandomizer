@@ -34,8 +34,8 @@ public static partial class NamePatterns {
     /// <c>Oilrig</c>, <c>Otomo</c> or <c>Tower</c>.
     /// </summary>
     [GeneratedRegex(
-        "^(?<prefix>(RAID|PREDATOR|SUMMON|Quest(_[^_]+)?)_)?"
-            + ".+?"
+        "^(?<prefix>(RAID|PREDATOR|SUMMON|Quest(_[^_]+)?)_)?" +
+            ".+?"
             + "(_(?<suffix>([0-9]+(_.+)?|MAX|Oilrig|Otomo|Hand_(Left|Right)"
             + "|Head|Tower|Quest(_(Friend|Enemy))?|BossRush)(_[0-9]+)?))?$",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
