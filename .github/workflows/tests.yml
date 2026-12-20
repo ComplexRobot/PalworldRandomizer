@@ -192,6 +192,7 @@ jobs:
           - name: Unnecessary suppressions
             run: bash .github/checks/csharp_rules.sh unnecessary-suppressions
             webassembly: true
+            cases: bash .github/checks/suppressions_cases.sh
           - name: Method length
             run: bash .github/checks/csharp_rules.sh method-length
           - name: Nesting

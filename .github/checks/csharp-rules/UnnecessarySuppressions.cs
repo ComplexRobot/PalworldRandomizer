@@ -11,12 +11,12 @@ using Microsoft.CodeAnalysis.Text;
 /// file or not SARIF 2.1, and so does a project that csharp_projects.sh describes but no complete log covers, a log of
 /// another project, and a tracked file that a compile of its project compiled although the project's description
 /// lacks it, or the reverse. Each compile's tracked files are parsed again with its own language version and
-/// preprocessor symbols and bound in the project's compilation. A suppression fails when no compile
-/// credits it with a result that it suppressed; one that several projects compile passes when one of them does. A
-/// suppressed result in a tracked file that the check credits to no suppression fails, and so do the forms that
-/// <see cref="SourceSuppressions"/> cannot judge and a line that reads like a suppression in code that no compile
-/// compiles. Each tracked file fails unless the .editorconfig files set <see cref="_exclusionsKey"/> to none for it,
-/// the one value the rule supports.
+/// preprocessor symbols and bound in the project's compilation. A suppression fails when no compile credits it with a
+/// result that it suppressed; one that several compiles parse, of several projects or of one project in Debug, in
+/// Release and in a publish, passes when one of them does. A suppressed result in a tracked file that the check
+/// credits to no suppression fails, and so do the forms that <see cref="SourceSuppressions"/> cannot judge and a line
+/// that reads like a suppression in code that no compile compiles. Each tracked file fails unless the .editorconfig
+/// files set <see cref="_exclusionsKey"/> to none for it, the one value the rule supports.
 /// </summary>
 internal static class UnnecessarySuppressions {
     /// <summary>
