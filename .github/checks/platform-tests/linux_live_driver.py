@@ -2,6 +2,7 @@
 # linux_session.sh starts: Xvfb with xfwm4, or mutter with its Xwayland. Each test sends real input through XTEST and
 # reads what the X server and the accessibility bus report back, never pictures.
 import io
+import json
 import os
 import subprocess
 import sys
@@ -20,12 +21,14 @@ from driver.driver_error import DriverError
 from driver.key import Key
 from driver.mouse_button import MouseButton
 from driver.point import Point
+from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
 from driver.synchronizer import wait_until
 from driver.window_state import WindowState
+from linux.app_windows import AppWindows
 from linux.linux_app_process import LinuxAppProcess
 from linux.linux_target import error_log_path, linux_target
 from linux.x_server import XServer
@@ -280,8 +283,22 @@ class WindowTests(LiveTest):
     # A click on another window takes the foreground from the app window and leaves the app on its New Tab page, and a
     # click into the app window after the other window closed brings it back.
     def test_a_click_on_another_window_takes_the_foreground(self) -> None:
+        record: dict[str, object] = {"session": os.environ.get("TRIAL_SESSION", "")}
+
+        try:
+            self.trial_case(record)
+        finally:
+            print("TRIAL " + json.dumps(record), flush=True)
+
+    # TRIAL: the case with its measurements written into the record.
+    def trial_case(self, record: dict[str, object]) -> None:
         with self.session() as session:
             self.click_into_the_app(session)
+            app_window = AppWindows(self.server).only_window(self.target.app.process_id)  # type: ignore[attr-defined]
+            app_frame = self.trial_frame(app_window)
+            record["app_bounds"] = self.trial_rect(session.read_window().bounds)
+            before = session.read_controls()
+            record["page_before"] = self.trial_page(before)
             other = subprocess.Popen(["xmessage", "Another window"])
             session.defer(other.wait)
             session.defer(other.kill)
@@ -291,10 +308,29 @@ class WindowTests(LiveTest):
                 lambda windows: len(windows) == 1, LIMIT_SECONDS)[0]
             bounds = self.server.bounds(other_window)
             point = Point(bounds.left + EDGE_OFFSET, bounds.top + EDGE_OFFSET)
+            root = self.state.screen().root
+            at_point = root.translate_coords(root, int(point.left), int(point.top)).child
+            stack_before = [child.id for child in root.query_tree().children]
             session.actions.click(point)
+            reply = root.query_pointer()
+            other_frame = self.trial_frame(other_window)
+            record["other_read"] = self.trial_rect(bounds)
+            record["point"] = [point.left, point.top]
+            record["control_at_point"] = self.trial_control_at(before, point)
+            record["in_app"] = self.trial_inside(session.read_window().bounds, point)
+            record["stack_before"] = self.trial_stack(stack_before, app_frame, other_frame)
+            record["at_point_before"] = self.trial_name(at_point, app_frame, other_frame)
+            record["under_after"] = self.trial_name(reply.child, app_frame, other_frame)
+            record["pointer_after"] = [reply.root_x, reply.root_y]
+            record["stack_after"] = self.trial_stack([child.id for child in root.query_tree().children], app_frame,
+                other_frame)
+            record["other_after_click"] = self.trial_rect(self.server.bounds(other_window))
+            record["page_after_click"] = self.trial_page(session.read_controls())
             under = self.window_under_pointer(other_window)
             self.wait_for_window(session, "click the other window", "the app window in the background",
                 lambda window: not window.foreground)
+            record["other_after_background"] = self.trial_rect(self.server.bounds(other_window))
+            record["page_after_background"] = self.trial_page(session.read_controls())
             self.wait_for_new_tab_page(session, f"keep the New Tab page after the click at {point} on the other "
                 f"window, read at {bounds}, with the pointer over {under}")
 
@@ -304,6 +340,64 @@ class WindowTests(LiveTest):
             other.kill()
             other.wait()
             self.click_into_the_app(session)
+
+    # TRIAL: the child of the root window that holds the window.
+    def trial_frame(self, window: int) -> int:
+        current = self.state.create_resource_object("window", window)
+        root = self.state.screen().root.id
+
+        while True:
+            parent = current.query_tree().parent
+
+            if parent.id == root:
+                return current.id
+
+            current = parent
+
+    # TRIAL: the rectangle as a list.
+    def trial_rect(self, bounds: Rectangle) -> list[float]:
+        return [bounds.left, bounds.top, bounds.width, bounds.height]
+
+    # TRIAL: whether the point lies within the bounds.
+    def trial_inside(self, bounds: Rectangle, point: Point) -> bool:
+        return (bounds.left <= point.left < bounds.left + bounds.width
+            and bounds.top <= point.top < bounds.top + bounds.height)
+
+    # TRIAL: the smallest control of the app whose bounds hold the point, with its role, name and bounds.
+    def trial_control_at(self, root: Control, point: Point) -> list[object] | None:
+        found = [control for control in root.walk() if self.trial_inside(control.bounds, point)
+            and control.bounds.width * control.bounds.height > 0]
+
+        if not found:
+            return None
+
+        control = min(found, key=lambda control: control.bounds.width * control.bounds.height)
+        buttons = [[button.name, self.trial_rect(button.bounds)] for button in found if button.role is Role.BUTTON]
+        return [control.role.value, control.name, self.trial_rect(control.bounds), buttons]
+
+    # TRIAL: the places of the app's and the other window's frames among the root's children, bottom first.
+    def trial_stack(self, children: list[int], app_frame: int, other_frame: int) -> list[int]:
+        return [children.index(app_frame) if app_frame in children else -1,
+            children.index(other_frame) if other_frame in children else -1, len(children)]
+
+    # TRIAL: the window named as app, other, none or its id.
+    def trial_name(self, child: object, app_frame: int, other_frame: int) -> str:
+        if not isinstance(child, Window):
+            return "none"
+
+        return {app_frame: "app", other_frame: "other"}.get(child.id, f"{child.id:#x}")
+
+    # TRIAL: the tab titles in the title row and the names of the text boxes.
+    def trial_page(self, root: Control) -> list[object]:
+        controls = list(root.walk())
+        minimize = [control.bounds for control in controls if control.role is Role.BUTTON and control.name == MINIMIZE]
+        row = minimize[0] if minimize else Rectangle(0, 0, 0, 0)
+        generic = {"Panel", "ContainerFrame", "Grid", "StripView", "ContentPresenter", "StripEntriesPanel",
+            "StripEntryView", "Border", "Image", "Popup", "WindowMoveHandle", "SymbolIcon", "Core", "Minimize",
+            "Maximize", "Close"}
+        titles = [control.name for control in controls if row.top <= control.bounds.center.top <= row.top + row.height
+            and control.role is not Role.BUTTON and len(control.name) > 1 and control.name not in generic]
+        return [titles, [control.name for control in controls if control.role is Role.TEXT_BOX]]
 
     # The managed window that holds the top-level window under the pointer, as the X server reports it: the app
     # window, the other window or the top-level window's id.

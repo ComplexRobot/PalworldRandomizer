@@ -84,6 +84,17 @@ wait_for "The window manager's claim on the X screen" bash -c \
 echo "The $session session is up on DISPLAY $DISPLAY."
 status=0
 /usr/bin/python3 -B -W error -m unittest discover -v -s "$here" -p 'linux_live_*.py' || status=$?
+trial_failures=0
+trial_runs=$([[ $session == mutter ]] && echo 150 || echo 30)
+trial_case=linux_live_driver.WindowTests.test_a_click_on_another_window_takes_the_foreground
+
+for ((run = 1; run <= trial_runs; run++)); do
+    echo "TRIAL RUN $session $run"
+    (cd "$here" && TRIAL_SESSION=$session /usr/bin/python3 -B -W error -m unittest "$trial_case") ||
+        trial_failures=$((trial_failures + 1))
+done
+
+echo "TRIAL FAILURES $session $trial_failures of $trial_runs"
 
 if ((status != 0)); then
     print_logs
