@@ -200,6 +200,8 @@ jobs:
             run: bash .github/checks/csharp_rules.sh static-state
           - name: Qualification
             run: bash .github/checks/csharp_rules.sh qualification
+          - name: Predefined types
+            run: bash .github/checks/csharp_rules.sh predefined-types
           - name: Using directives
             run: bash .github/checks/csharp_rules.sh using-directives
           - name: Operator placement

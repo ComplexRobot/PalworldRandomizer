@@ -9,17 +9,18 @@ internal static class Program {
     /// <summary>
     /// Usage: CSharpRules &lt;rule&gt; &lt;file list&gt; [projects folder] [publish folder], where the rule is
     /// blank-lines, doc-comments, layers, method-length, nesting, static-state, catch-types, type-cycles,
-    /// one-type-per-file, single-letter-names, qualification, using-directives, operator-placement,
+    /// one-type-per-file, single-letter-names, qualification, predefined-types, using-directives, operator-placement,
     /// unnecessary-suppressions, comments or names. Checks every .cs file named in the list, one path per line, with
     /// the rule named by the first argument. A syntax rule parses the files with DEBUG defined, as the Debug build
-    /// compiles them. A compilation rule (layers, catch-types, type-cycles, qualification, unnecessary-suppressions)
-    /// needs the projects folder that csharp_projects.sh wrote, and judges the files in the compilations of those
-    /// projects. layers also reads the publish folder that the script wrote, and judges the markup files named in the
-    /// list as well. unnecessary-suppressions also reads the compiler logs in the folder named by the environment
-    /// variable COMPILER_LOGS. The syntax rules comments and names judge nothing. Each needs an output file in place of
-    /// the projects folder, and appends the comments, or the declared names and string literals, of each file to it for
-    /// the writing checks. Prints each failure as "file(line): ..." and exits 1 on any failure, on a syntax or compile
-    /// error in a file and on a run that checks nothing. Exits 2 on an unknown rule or a missing argument.
+    /// compiles them. A compilation rule (layers, catch-types, type-cycles, qualification, predefined-types,
+    /// unnecessary-suppressions) needs the projects folder that csharp_projects.sh wrote, and judges the files in the
+    /// compilations of those projects. layers also reads the publish folder that the script wrote, and judges the
+    /// markup files named in the list as well. unnecessary-suppressions also reads the compiler logs in the folder
+    /// named by the environment variable COMPILER_LOGS. The syntax rules comments and names judge nothing. Each needs
+    /// an output file in place of the projects folder, and appends the comments, or the declared names and string
+    /// literals, of each file to it for the writing checks. Prints each failure as "file(line): ..." and exits 1 on any
+    /// failure, on a syntax or compile error in a file and on a run that checks nothing. Exits 2 on an unknown rule or
+    /// a missing argument.
     /// </summary>
     private static int Main(string[] args) {
         // The writer of the output file for the rules comments and names. Lazy reads the path from the arguments when
@@ -84,6 +85,9 @@ internal static class Program {
             ["qualification"] = new("qualification settings and accesses through this.",
                 "that are missing or unsupported, or whose this. no local or parameter of the same name needs", null,
                 Qualification.Check),
+            ["predefined-types"] = new("predefined type settings and framework type names",
+                "that are missing or unsupported, or that name a type where IDE0049 wants its C# keyword", null,
+                PredefinedTypes.Check),
             ["using-directives"] = new("using settings and using directives",
                 "that are missing or unsupported, or that follow an empty line or put System after another namespace",
                 UsingDirectives.Check, null),
