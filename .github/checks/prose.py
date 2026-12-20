@@ -230,7 +230,7 @@ def inline(children):
 AXAML_EXTENSION = ".axaml"
 XML_LANGUAGES = {
     AXAML_EXTENSION: "AXAML",
-    **dict.fromkeys((".csproj", ".props", ".pubxml"), "MSBuild"),
+    **dict.fromkeys((".csproj", ".props", ".pubxml", ".targets"), "MSBuild"),
     ".manifest": "application manifest",
     ".slnx": "solution",
 }

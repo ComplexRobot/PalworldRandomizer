@@ -1,9 +1,9 @@
 # Usage: python -B .github/checks/abbreviations.py
 # Fails on each declared name that writes an abbreviation against the names rule of CODING_STANDARDS.md. Judges the
-# names that names.py reads as declared in C#, Python, JavaScript and shell, and the values of Name and x:Name in
-# AXAML. Judges no string literal, no environment variable that a file assigns, no x:Key of AXAML and no name of HTML,
-# CSS, YAML, MSBuild, the solution or the manifest. Run it with -B, so that importing names.py and prose.py writes no
-# cache folder into the repo.
+# names that names.py reads as declared in C#, Python, JavaScript, TypeScript and shell, and the values of Name and
+# x:Name in AXAML. Judges no string literal, no environment variable that a file assigns, no x:Key of AXAML and no name
+# of HTML, CSS, YAML, MSBuild, the solution or the manifest. Run it with -B, so that importing names.py and prose.py
+# writes no cache folder into the repo.
 #
 # The check strips the quotes from the ends of each name, such as those around a value of AXAML. The words of a name
 # are its runs of letters, so underscores, hyphens and digits split it. A run of capitals in a word holds an
@@ -25,15 +25,15 @@
 # IO, while APIsLoaded holds the plural of API.
 #
 # A name with a lowercase letter is judged in each of these languages. A name without one is judged only where its
-# language writes that kind of name in camelCase or PascalCase: every name of C# and AXAML, a JavaScript name that is
-# no constant of names.py and a Python class. Such a name is one abbreviation of all its letters, so NPCID fails as a
-# C# property. The other Python names, which are lowercase or, for constants, all capitals, the JavaScript constants,
-# such as MAX_RELOADS, and the shell names may be all capitals.
+# language writes that kind of name in camelCase or PascalCase: every name of C# and AXAML, a JavaScript or TypeScript
+# name that is no constant of names.py, a TypeScript interface and a Python class. Such a name is one abbreviation of
+# all its letters, so NPCID fails as a C# property. The other Python names, which are lowercase or, for constants, all
+# capitals, the JavaScript and TypeScript constants, such as MAX_RELOADS, and the shell names may be all capitals.
 #
-# A prefix that a convention sets before a kind of name is no part of its words: the I of a C# interface and the T of
-# a C# type parameter before a capital, and the PART_ that Avalonia sets before the name of a template part, which
-# its control looks up by that name. A one-letter word before an abbreviation of two letters, as in ShowsAUIButton,
-# reads as one abbreviation of three letters and fails.
+# A prefix that a convention sets before a kind of name is no part of its words: the I of a C# or TypeScript interface
+# and the T of a C# type parameter before a capital, and the PART_ that Avalonia sets before the name of a template
+# part, which its control looks up by that name. A one-letter word before an abbreviation of two letters, as in
+# ShowsAUIButton, reads as one abbreviation of three letters and fails.
 #
 # Prints the counts of names.py and the number of names judged. Exits 1 on any failure and when names.py fails.
 import re
@@ -65,20 +65,24 @@ JUDGED = {
     names.CSHARP: None,
     names.PYTHON_LANGUAGE: None,
     names.JAVASCRIPT_LANGUAGE: None,
+    names.TYPESCRIPT_LANGUAGE: None,
     names.SHELL_LANGUAGE: None,
     names.AXAML_LANGUAGE: names.AXAML_NAMES,
 }
 CAMEL_OR_PASCAL_CASE = {
     names.CSHARP: None,
     names.JAVASCRIPT_LANGUAGE: {names.NAME},
+    names.TYPESCRIPT_LANGUAGE: {names.NAME, names.INTERFACE},
     names.AXAML_LANGUAGE: None,
     names.PYTHON_LANGUAGE: {"ClassDef"},
 }
 
 # The prefix before the words of a name, by its language and the kind of its declaration.
 TEMPLATE_PART = re.compile(r"PART_")
+INTERFACE_PREFIX = re.compile(r"I(?=[A-Z])")
 PREFIXES = {
-    (names.CSHARP, "interface"): re.compile(r"I(?=[A-Z])"),
+    (names.CSHARP, names.INTERFACE): INTERFACE_PREFIX,
+    (names.TYPESCRIPT_LANGUAGE, names.INTERFACE): INTERFACE_PREFIX,
     (names.CSHARP, "type parameter"): re.compile(r"T(?=[A-Z])"),
     **{(names.AXAML_LANGUAGE, kind): TEMPLATE_PART for kind in names.AXAML_NAMES},
 }

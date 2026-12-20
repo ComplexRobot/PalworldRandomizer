@@ -6,17 +6,19 @@
 # only uses is not read as a declared name, such as a method that a call names or a key that a framework defines. The
 # rule names of the csharp-rules tool reads the C# files with Roslyn. The ast module of Python reads the declared names
 # of the Python files, and Tree-sitter reads their string literals and both the names and the string literals of
-# JavaScript, shell and CSS. Tree-sitter reads each identifier key of a JavaScript object literal and each shorthand
-# name of a JavaScript destructuring pattern as a string literal, because an outside API defines many of these keys.
-# Tree-sitter also reads the ids that HTML declares, every other attribute value of HTML as a string literal, the Name,
-# x:Name and x:Key values of AXAML and every string of JSON, the keys and the values. In the XML of MSBuild, the
-# solution and the manifest, Tree-sitter reads the name of each element as a declared name, which takes in the names
-# that the SDK and Windows define, and each attribute value and each element text as a string literal. In shell, the
-# variables that read, mapfile, readarray and printf -v assign are declared names, and each word without quotes that a
-# command takes as an argument is a string literal, except an option and a declared name. PyYAML reads the YAML files:
-# every scalar value is a string literal, and a workflow declares the ids of its jobs and steps and the names of its
-# inputs, outputs and matrix variables. The other file types that prose.py reads give no text: Markdown, plain text and
-# the Git and EditorConfig files have no string literals.
+# JavaScript, TypeScript, shell and CSS. Tree-sitter reads each identifier key of a JavaScript or TypeScript object
+# literal and each shorthand name of a destructuring pattern of either as a string literal, because an outside API
+# defines many of these keys. In TypeScript, the names of the members of classes, interfaces and object types are
+# declared names, as are the names of the types and the other declarations that TYPESCRIPT lists, and a template literal
+# type is a string literal. Tree-sitter also reads the ids that HTML declares, every other attribute value of HTML as a
+# string literal, the Name, x:Name and x:Key values of AXAML and every string of JSON, the keys and the values. In the
+# XML of MSBuild, the solution and the manifest, Tree-sitter reads the name of each element as a declared name, which
+# takes in the names that the SDK and Windows define, and each attribute value and each element text as a string
+# literal. In shell, the variables that read, mapfile, readarray and printf -v assign are declared names, and each word
+# without quotes that a command takes as an argument is a string literal, except an option and a declared name. PyYAML
+# reads the YAML files: every scalar value is a string literal, and a workflow declares the ids of its jobs and steps
+# and the names of its inputs, outputs and matrix variables. The other file types that prose.py reads give no text:
+# Markdown, plain text and the Git and EditorConfig files have no string literals.
 #
 # An environment variable that a shell script or the env of a workflow assigns is a declared name only when a file of
 # the repo reads it from the environment, and is otherwise declared outside the repo, such as DISPLAY. Python reads
@@ -31,14 +33,14 @@
 # Its text is the one its language reads: each escape that its kind of string takes stands for the text it gives, a
 # line break in that text becomes a space, and a backslash that starts no such escape stays, as in \c of Python. A
 # string that takes no escapes keeps each backslash: a Python string with an r prefix, a shell string in single quotes
-# or a heredoc with a quoted delimiter, a JavaScript template that String.raw tags and a YAML scalar that is plain, in
-# single quotes or a block. The rule names gives the C# texts as Roslyn reads them. HTML and XML keep their character
-# references as written.
+# or a heredoc with a quoted delimiter, a JavaScript or TypeScript template that String.raw tags and a YAML scalar that
+# is plain, in single quotes or a block. The rule names gives the C# texts as Roslyn reads them. HTML and XML keep
+# their character references as written.
 #
 # A regex pattern is a string that the code passes as the pattern to a function of the module re of Python, a
-# JavaScript regex literal or a string passed to RegExp, the regex of a bash test with =~ and, from the rule names, a
-# C# string that a Regex or a GeneratedRegex attribute takes as its pattern. In a regex pattern each REGEX_ESCAPE is
-# code as well, so \b, \d, \w and \s separate the words before and after them.
+# JavaScript or TypeScript regex literal or a string passed to RegExp, the regex of a bash test with =~ and, from the
+# rule names, a C# string that a Regex or a GeneratedRegex attribute takes as its pattern. In a regex pattern each
+# REGEX_ESCAPE is code as well, so \b, \d, \w and \s separate the words before and after them.
 #
 # Prints the counts of each language and the environment variables read and skipped. Fails when Tree-sitter, one of
 # its grammars or PyYAML is not installed, when files.txt lists no file, when a file type has no reader, when a file
@@ -62,6 +64,7 @@ try:
     import tree_sitter_javascript
     import tree_sitter_json
     import tree_sitter_python
+    import tree_sitter_typescript
     import tree_sitter_xml
     import yaml
     from tree_sitter import Language, Parser, Query, QueryCursor
@@ -87,15 +90,17 @@ EXPORTED = "exported"
 # A text that a reader finds: the line it starts on, its text and, for a declared name, the kind of its declaration,
 # which is None for every other text. The kind of a C# name is the one that the rule names hands over, of a Python name
 # the type of the node of the ast module that declares it and of an AXAML name the attribute that holds it. A
-# JavaScript name has the kind CONSTANT when a const declaration binds it and it has no lowercase letter, as in
-# MAX_RELOADS, and the kind NAME otherwise. The other names have the kind NAME, because their readers tell no kinds
-# apart.
+# JavaScript or TypeScript name has the kind CONSTANT when a const declaration binds it and it has no lowercase letter,
+# as in MAX_RELOADS, the name of a TypeScript interface has the kind INTERFACE, which is the kind that the rule names
+# gives a C# interface, and the other JavaScript and TypeScript names have the kind NAME. The other names have the kind
+# NAME, because their readers tell no kinds apart.
 Found = collections.namedtuple("Found", ("line", "text", "declaration"), defaults=(None,))
 
 # The node types of Tree-sitter that a string literal holds as code: interpolations and expansions.
 CODE_NODES = {
     "interpolation",
     "template_substitution",
+    "template_type",
     "simple_expansion",
     "expansion",
     "command_substitution",
@@ -199,7 +204,8 @@ JAVASCRIPT_ESCAPES = Escapes(
 RAW_TAG = b"String.raw"
 
 
-# The escapes that a JavaScript text takes: none in a regex literal and in a template that String.raw tags.
+# The escapes that a JavaScript or TypeScript text takes: none in a regex literal and in a template that String.raw
+# tags.
 def javascript_escapes(node):
     tag = node.parent.child_by_field_name("function") if node.parent.type == "call_expression" else None
     return None if node.type == "regex_pattern" or (tag and tag.text == RAW_TAG) else JAVASCRIPT_ESCAPES
@@ -329,10 +335,11 @@ JAVASCRIPT_STRING = "[(string) (template_string)]"
 # The node types of the destructuring patterns of JavaScript, which can hold a name that a declaration binds.
 JAVASCRIPT_PATTERNS = {"array_pattern", "object_pattern", "pair_pattern", "assignment_pattern", "rest_pattern"}
 CONSTANT = "constant"
+INTERFACE = "interface"
 
 
-# The kind of declaration of a JavaScript name: CONSTANT when a const declaration binds it, also through a
-# destructuring pattern, and it has no lowercase letter, and NAME otherwise.
+# The kind of declaration of a JavaScript or TypeScript name: CONSTANT when a const declaration binds it, also through
+# a destructuring pattern, and it has no lowercase letter, and NAME otherwise.
 def javascript_declaration(node):
     declarator = node.parent
     while declarator.type in JAVASCRIPT_PATTERNS:
@@ -342,7 +349,9 @@ def javascript_declaration(node):
     return CONSTANT if constant and not prose.has_lowercase(node.text.decode()) else NAME
 
 
-JAVASCRIPT = Grammar(tree_sitter_javascript.language(), f"""
+# The part of the queries of JavaScript and TypeScript that captures the same nodes in both grammars, which differ in
+# the node types of class names, fields and parameters.
+ECMASCRIPT_QUERY = f"""
     (variable_declarator name: (identifier) @name)
     (pair_pattern value: (identifier) @name)
     (array_pattern (identifier) @name)
@@ -351,11 +360,7 @@ JAVASCRIPT = Grammar(tree_sitter_javascript.language(), f"""
     (function_declaration name: (identifier) @name)
     (function_expression name: (identifier) @name)
     (generator_function_declaration name: (identifier) @name)
-    (class_declaration name: (identifier) @name)
-    (class name: (identifier) @name)
     (method_definition name: [(property_identifier) (private_property_identifier)] @name)
-    (field_definition property: [(property_identifier) (private_property_identifier)] @name)
-    (formal_parameters (identifier) @name)
     (arrow_function parameter: (identifier) @name)
     (catch_clause parameter: (identifier) @name)
     (for_in_statement kind: _ left: (identifier) @name)
@@ -370,7 +375,44 @@ JAVASCRIPT = Grammar(tree_sitter_javascript.language(), f"""
     ([(new_expression constructor: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))
         (call_expression function: (identifier) @constructor arguments: (arguments . {JAVASCRIPT_STRING} @pattern))]
         (#eq? @constructor "RegExp"))
+"""
+JAVASCRIPT = Grammar(tree_sitter_javascript.language(), ECMASCRIPT_QUERY + """
+    (class_declaration name: (identifier) @name)
+    (class name: (identifier) @name)
+    (field_definition property: [(property_identifier) (private_property_identifier)] @name)
+    (formal_parameters (identifier) @name)
 """, javascript_escapes, javascript_declaration)
+
+
+# The kind of declaration of a TypeScript name: INTERFACE for the name of an interface, and otherwise the kind that
+# javascript_declaration() gives.
+def typescript_declaration(node):
+    return INTERFACE if node.parent.type == "interface_declaration" else javascript_declaration(node)
+
+
+# Besides the names of ECMASCRIPT_QUERY, TypeScript declares the names of classes and parameters, of the members of
+# classes, interfaces and object types, of function overloads, interfaces, type aliases, enums and their members,
+# namespaces and modules, type parameters, the key of an index signature, the type of a mapped type and of an infer
+# clause, the labels of a tuple type and the alias of an import assignment. A template literal type is a string literal.
+TYPESCRIPT_MEMBER = "[(property_identifier) (private_property_identifier)]"
+TYPESCRIPT = Grammar(tree_sitter_typescript.language_typescript(), ECMASCRIPT_QUERY + f"""
+    [(class_declaration name: (type_identifier) @name) (abstract_class_declaration name: (type_identifier) @name)
+        (class name: (type_identifier) @name)]
+    [(public_field_definition name: {TYPESCRIPT_MEMBER} @name) (property_signature name: {TYPESCRIPT_MEMBER} @name)
+        (method_signature name: {TYPESCRIPT_MEMBER} @name) (abstract_method_signature name: {TYPESCRIPT_MEMBER} @name)]
+    [(required_parameter pattern: (identifier) @name) (optional_parameter pattern: (identifier) @name)
+        (required_parameter name: (identifier) @name) (optional_parameter name: (identifier) @name)]
+    (function_signature name: (identifier) @name)
+    [(interface_declaration name: (type_identifier) @name) (type_alias_declaration name: (type_identifier) @name)]
+    [(enum_declaration name: (identifier) @name) (enum_body name: (property_identifier) @name)
+        (enum_assignment name: (property_identifier) @name)]
+    [(internal_module name: (identifier) @name) (module name: (identifier) @name)]
+    [(type_parameter name: (type_identifier) @name) (mapped_type_clause name: (type_identifier) @name)
+        (infer_type . (type_identifier) @name)]
+    (index_signature name: (identifier) @name)
+    [(import_alias . (identifier) @name) (import_require_clause (identifier) @name)]
+    (template_literal_type) @string
+""", javascript_escapes, typescript_declaration)
 
 # The builtins of bash that assign the variables that their arguments name: the letters of the options that take a
 # value, the letters of those whose value names a variable and whether the arguments after the options name variables.
@@ -678,6 +720,7 @@ def csharp_texts():
 # The languages of the readers that abbreviations.py names. CSHARP below is the language of the C# files.
 PYTHON_LANGUAGE = "Python"
 JAVASCRIPT_LANGUAGE = "JavaScript"
+TYPESCRIPT_LANGUAGE = "TypeScript"
 SHELL_LANGUAGE = "shell"
 AXAML_LANGUAGE = prose.XML_LANGUAGES[prose.AXAML_EXTENSION]
 
@@ -687,6 +730,7 @@ AXAML_LANGUAGE = prose.XML_LANGUAGES[prose.AXAML_EXTENSION]
 READERS = {
     ".py": (PYTHON_LANGUAGE, python_texts),
     ".js": (JAVASCRIPT_LANGUAGE, functools.partial(parsed, JAVASCRIPT)),
+    ".ts": (TYPESCRIPT_LANGUAGE, functools.partial(parsed, TYPESCRIPT)),
     ".sh": (SHELL_LANGUAGE, shell_texts),
     ".css": ("CSS", functools.partial(parsed, CSS)),
     ".html": ("HTML", functools.partial(parsed, HTML)),
