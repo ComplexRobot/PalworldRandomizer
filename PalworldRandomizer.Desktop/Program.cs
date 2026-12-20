@@ -34,4 +34,19 @@ internal sealed class Program {
 #pragma warning restore AVALONIA_X11_CSD
         .WithInterFont()
         .LogToTrace();
+
+    /// <summary>
+    /// The path of the app's assembly file.
+    /// </summary>
+    /// <returns>The path of the assembly file.</returns>
+    public static string AssemblyPath() =>
+#pragma warning disable IL3000 // Review trial.
+        typeof(Program).Assembly.Location;
+#pragma warning restore IL3000
+
+    /// <summary>
+    /// The path of the app's assembly file, read without a suppression.
+    /// </summary>
+    /// <returns>The path of the assembly file.</returns>
+    public static string AssemblyPathUnsuppressed() => typeof(Program).Assembly.Location;
 }

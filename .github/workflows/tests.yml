@@ -14,27 +14,6 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ComplexRobot/merge-checker@v1
-  review-oracle:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: IDE0049 by dotnet format
-        run: |
-          dotnet restore PalworldRandomizer.Core/PalworldRandomizer.Core.csproj
-          dotnet format style PalworldRandomizer.Core/PalworldRandomizer.Core.csproj --no-restore --diagnostics IDE0049 --severity info --verbosity diagnostic || true
-          git diff --unified=0
-      - name: IDE0049 by dotnet format at severity warning
-        if: ${{ !cancelled() }}
-        run: |
-          git checkout -- .
-          dotnet format style PalworldRandomizer.Core/PalworldRandomizer.Core.csproj --no-restore --diagnostics IDE0049 --severity warn --verbosity diagnostic || true
-          git diff --unified=0
-      - name: IDE0001 and IDE0002 by dotnet format
-        if: ${{ !cancelled() }}
-        run: |
-          git checkout -- .
-          dotnet format style PalworldRandomizer.Core/PalworldRandomizer.Core.csproj --no-restore --diagnostics IDE0001 IDE0002 --severity info --verbosity diagnostic || true
-          git diff --unified=0
   build:
     runs-on: windows-latest
     steps:
