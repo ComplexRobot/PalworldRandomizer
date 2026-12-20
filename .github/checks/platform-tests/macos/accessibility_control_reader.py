@@ -1,3 +1,4 @@
+from cases.window_button import WindowButton
 from driver.control import Control
 from driver.control_reader import ControlReader
 from driver.rectangle import Rectangle
@@ -33,12 +34,21 @@ ROLES = {
 }
 # The roles whose name comes from the texts they hold when the system gives them none.
 NAMED_FROM_CONTENT = (Role.TAB, Role.BUTTON)
+# The window button of each subrole of the window's own buttons. Maximize is the green button, which the system
+# reports with the subrole AXFullScreenButton or AXZoomButton.
+WINDOW_BUTTONS = {
+    "AXCloseButton": WindowButton.CLOSE,
+    "AXMinimizeButton": WindowButton.MINIMIZE,
+    "AXZoomButton": WindowButton.MAXIMIZE,
+    "AXFullScreenButton": WindowButton.MAXIMIZE,
+}
 
 
 # Reads the app window's controls from the accessibility interface. The window is the root. An element of no mapped
 # role that has no name, value or state of its own, such as a layout group, gives way to the elements it holds. A
-# static text is named by its text, and a tab or button with no name of its own by the texts it holds. A control is
-# focused when it says so or when the app names it as the element that has the keys.
+# window's own button is named by the WindowButton of its subrole, a static text by its text, and a tab or button
+# with no name of its own by the texts it holds. A control is focused when it says so or when the app names it as the
+# element that has the keys.
 class AccessibilityControlReader(ControlReader):
     # Reads the window's elements through the accessibility calls.
     def __init__(self, accessibility: Accessibility, core: CoreFoundation, window: AppWindow) -> None:
@@ -91,9 +101,15 @@ def _role(values: dict[str, object]) -> Role:
     return ROLES.get((values[ROLE], values[SUBROLE]), ROLES.get((values[ROLE], None), Role.OTHER))
 
 
-# The element's title or description; for a static text its text; for a tab or button with neither, the names of the
-# static texts it holds; for a system control with a subrole, such as a window's close button, its role description.
+# The WindowButton name of a window's own button; else the element's title or description; for a static text its
+# text; for a tab or button with neither, the names of the static texts it holds; for another system control with a
+# subrole, its role description.
 def _name(values: dict[str, object], role: Role, held: tuple[Control, ...]) -> str:
+    window_button = WINDOW_BUTTONS.get(_text(values[SUBROLE]))
+
+    if window_button is not None:
+        return window_button.value
+
     own = _text(values[TITLE]) or _text(values[DESCRIPTION])
 
     if own:

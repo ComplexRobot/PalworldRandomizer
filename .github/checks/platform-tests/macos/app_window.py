@@ -3,6 +3,7 @@ from contextlib import ExitStack, contextmanager
 
 from driver.clock import Clock
 from driver.driver_error import DriverError
+from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 from macos.accessibility import Accessibility, Element
 from macos.core_foundation import CoreFoundation
@@ -108,6 +109,11 @@ class AppWindow:
     def set_minimized(self, minimized: bool) -> None:
         with self.element() as window:
             self._accessibility.set_boolean(window, MINIMIZED, minimized)
+
+    # Asks the system to move the window's top left corner to the area's and to give it the area's size.
+    def place(self, area: Rectangle) -> None:
+        with self.element() as window:
+            self._accessibility.set_place(window, area)
 
     # Fails with DriverError once the app exited.
     def _require_running(self) -> None:

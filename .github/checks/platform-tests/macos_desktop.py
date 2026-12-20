@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TextIO
 
+from cases.window_button import WindowButton
 from driver.clock import Clock
 from driver.control import Control
 from driver.driver_error import DriverError
@@ -36,16 +37,16 @@ from macos.launched_process import LaunchedProcess
 from macos.mac_desktop import mac_desktop
 from macos.no_answer import NoAnswer
 from macos.quartz_input_device import QuartzInputDevice
+from macos.text_edit_window import TEXT_EDIT, start_text_edit_with_a_new_document
 
 EXECUTABLE = Path(os.environ["APP"])
 APP_TITLE = "Palworld Randomizer"
 NEW_TAB_TITLE = "New Tab"
-WINDOW_BUTTONS = ("close button", "minimize button", "full screen button")
+WINDOW_BUTTONS = tuple(button.value for button in WindowButton)
 WAIT_SECONDS = 10
 PLANTED_ENTRY = "An entry the macOS driver tests planted in the error log"
 SETTINGS_PAGE = "Settings"
 MARGIN_POINTS = 4
-TEXT_EDIT = Path("/System/Applications/TextEdit.app/Contents/MacOS/TextEdit")
 CALCULATOR = "Calculator"
 HELD_FAILURE = "a failure the test raises while the left button is held"
 WINDOW_ROLE_NAMES = (ROLE, SUBROLE)
@@ -280,8 +281,7 @@ class MacDesktopDriverTests(unittest.TestCase):
     # back a word, where the next typed text goes, and three clicks in a row select the line, so that the next text
     # replaces it.
     def test_clicks_typed_text_and_option_left_reach_a_text_editors_text_box(self) -> None:
-        subprocess.run(["defaults", "write", "com.apple.TextEdit", "NSShowAppCentricOpenPanelInsteadOfUntitledFile",
-            "-bool", "false"], check=True)
+        start_text_edit_with_a_new_document()
         self.desktop = mac_desktop(TEXT_EDIT, self.clock)
 
         with self.session() as session:
@@ -337,13 +337,13 @@ class MacDesktopDriverTests(unittest.TestCase):
     def test_the_window_state_follows_the_window_buttons_and_a_click_brings_it_to_the_foreground(self) -> None:
         with self.session() as session:
             before = session.read_window()
-            zoomed = self.wait_for_zoom(session, self.option_click_window_button(session, "full screen button"))
+            zoomed = self.wait_for_zoom(session, self.option_click_window_button(session, WindowButton.MAXIMIZE.value))
             self.assertEqual(_rounded(self.desktop.app_kit.visible_area()), _rounded(zoomed.bounds))
-            self.option_click_window_button(session, "full screen button")
+            self.option_click_window_button(session, WindowButton.MAXIMIZE.value)
             self.wait_for_window(session, "Option-click the full screen button again", f"normal at {before.bounds}",
                 lambda window: window.show_state is ShowState.NORMAL
                     and _rounded(window.bounds) == _rounded(before.bounds))
-            session.actions.click(_window_button(session.read_controls(), "minimize button").bounds.center)
+            session.actions.click(_window_button(session.read_controls(), WindowButton.MINIMIZE.value).bounds.center)
             self.wait_for_window(session, "click the minimize button", "minimized, off the screen, without the keys",
                 lambda window: window.show_state is ShowState.MINIMIZED and not window.visible
                     and not window.foreground)

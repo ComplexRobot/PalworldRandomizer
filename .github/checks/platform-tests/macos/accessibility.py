@@ -5,6 +5,7 @@ from ctypes import c_bool, c_double, c_float, c_int32, c_long, c_uint32, c_ulong
 
 from driver.driver_error import DriverError
 from driver.permission_refused import PermissionRefused
+from driver.rectangle import Rectangle
 from macos.c_calls import declare
 from macos.core_foundation import CoreFoundation
 from macos.no_answer import NoAnswer
@@ -18,6 +19,8 @@ CANNOT_COMPLETE = -25204
 VALUE_POINT = 1
 VALUE_SIZE = 2
 VALUE_RANGE = 4
+POSITION = "AXPosition"
+SIZE = "AXSize"
 MESSAGING_TIMEOUT_SECONDS = 5.0
 
 type Element = int
@@ -42,6 +45,7 @@ class Accessibility:
         declare(library.AXValueGetTypeID, c_ulong)
         declare(library.AXValueGetType, c_uint32, c_void_p)
         declare(library.AXValueGetValue, c_bool, c_void_p, c_uint32, c_void_p)
+        declare(library.AXValueCreate, c_void_p, c_uint32, c_void_p)
         self._value_type = library.AXValueGetTypeID()
         self._decoders = {VALUE_POINT: (c_double, 2), VALUE_SIZE: (c_double, 2), VALUE_RANGE: (c_long, 2)}
 
@@ -92,11 +96,26 @@ class Accessibility:
 
     # Sets the attribute of the element to the truth value.
     def set_boolean(self, element: Element, name: str, value: bool) -> None:
+        self._set(element, name, self._core.true if value else self._core.false)
+
+    # Moves the element's top left corner to the area's and gives it the area's size.
+    def set_place(self, element: Element, area: Rectangle) -> None:
+        for name, kind, first, second in ((POSITION, VALUE_POINT, area.left, area.top),
+            (SIZE, VALUE_SIZE, area.width, area.height)):
+            numbers = (c_double * 2)(first, second)
+            value = self._library.AXValueCreate(kind, ctypes.byref(numbers))
+
+            try:
+                self._set(element, name, value)
+            finally:
+                self._core.release(value)
+
+    # Sets the attribute of the element to the value.
+    def _set(self, element: Element, name: str, value: int | None) -> None:
         attribute = self._core.string(name)
 
         try:
-            error = self._library.AXUIElementSetAttributeValue(element, attribute,
-                self._core.true if value else self._core.false)
+            error = self._library.AXUIElementSetAttributeValue(element, attribute, value)
         finally:
             self._core.release(attribute)
 
