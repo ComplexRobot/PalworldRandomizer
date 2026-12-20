@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -9,10 +8,10 @@ using Microsoft.CodeAnalysis.Text;
 /// the text of each file into runs of prose, blank and code, and appends the path and the runs to the output file as
 /// one line of JSON. A // or /* */ comment is prose as a whole, delimiters included, and so is the message of a
 /// #region, #endregion, #error or #warning line. The prose of a documentation comment is the text of its XML elements
-/// and the tokens that the parser skips as malformed XML, such as the text after a bare less-than sign. White space,
-/// the delimiters of a documentation comment and XML tags are blank. Everything else is code: the tokens, the
-/// directives without their messages, the text of an inactive #if branch, the content of a c or code element and every
-/// element without content, such as see. Comments on directive lines, such as #pragma, count too.
+/// and the tokens that the parser skips as malformed XML, such as the text after a bare less-than sign. Text is blank
+/// where it is white space, a delimiter of a documentation comment or an XML tag. Everything else is code: the tokens,
+/// the directives without their messages, the text of an inactive #if branch, the content of a c or code element and
+/// every element without content, such as see. Comments on directive lines, such as #pragma, count too.
 /// </summary>
 internal static class Comments {
     /// <summary>
@@ -51,10 +50,10 @@ internal static class Comments {
     }
 
     /// <summary>
-    /// Appends the runs of the tree's text to the output file, and yields each comment of the tree, with its file, line
-    /// and kind, as an item that passes.
+    /// Appends the path and the runs of the tree's text to the output as one record, and yields each comment of the
+    /// tree, with its file, line and kind, as an item that passes.
     /// </summary>
-    public static IEnumerable<Verdict> Check(SyntaxTree tree, string output) {
+    public static IEnumerable<Verdict> Check(SyntaxTree tree, IRecordWriter output) {
         string text = tree.GetText().ToString();
         TextKind[] kinds = new TextKind[text.Length];
         SyntaxNode root = tree.GetRoot();
@@ -63,8 +62,7 @@ internal static class Comments {
             Array.Fill(kinds, kind, span.Start, span.Length);
         }
 
-        string line = JsonSerializer.Serialize(new { Path = tree.FilePath, Runs = Runs(text, kinds) });
-        File.AppendAllText(output, line + "\n");
+        output.Append(new { Path = tree.FilePath, Runs = Runs(text, kinds) });
         return root.DescendantTrivia(descendIntoTrivia: true)
             .Where(trivia => trivia.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia
                 or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia)
@@ -73,7 +71,7 @@ internal static class Comments {
     }
 
     /// <summary>
-    /// The spans of the tree's text that are blank or prose, with their kind, in the order in which they apply: a later
+    /// The spans of the tree's text that are blank or prose, with their kind, in the order in which they apply. A later
     /// mark overrides an earlier one where they overlap. Text that no mark covers is code.
     /// </summary>
     private static IEnumerable<(TextSpan Span, TextKind Kind)> Marks(SyntaxNode root) =>

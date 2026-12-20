@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -56,10 +55,10 @@ internal static class Names {
         ["Count", "EnumerateMatches", "EnumerateSplits", "IsMatch", "Match", "Matches", "Replace", "Split"];
 
     /// <summary>
-    /// Appends the declared names and the string literals of the tree to the output file, and yields each of them,
-    /// with its file, line and kind, as an item that passes.
+    /// Appends the declared names and the string literals of the tree to the output as one record, and yields each of
+    /// them, with its file, line and kind, as an item that passes.
     /// </summary>
-    public static IEnumerable<Verdict> Check(SyntaxTree tree, string output) {
+    public static IEnumerable<Verdict> Check(SyntaxTree tree, IRecordWriter output) {
         SyntaxNode root = tree.GetRoot();
         List<(SyntaxToken Name, string Kind)> names = root.DescendantNodes()
             .Where(node => !IsDeclaredElsewhere(node))
@@ -78,27 +77,34 @@ internal static class Names {
         object Handed(SyntaxToken token) => new { Line = Lines.Line(tree, token.Span), Text = Text(tree, token) };
         object HandedName((SyntaxToken Name, string Kind) declared) =>
             new { Line = Lines.Line(tree, declared.Name.Span), Text = Text(tree, declared.Name), declared.Kind };
-        string line = JsonSerializer.Serialize(new {
+        output.Append(new {
             Path = tree.FilePath,
             Names = names.Select(HandedName),
             Strings = strings.Where(token => !patterns.Contains(token)).Select(Handed),
             Patterns = strings.Where(patterns.Contains).Select(Handed),
             Reads = reads.Select(Handed),
         });
-        File.AppendAllText(output, line + "\n");
         return names.Select(declared => declared.Name).Concat(strings)
             .Select(token => ($"{Lines.Location(tree, token.Span)}: {token.Kind()}", true))
             .ToList();
     }
 
     /// <summary>
-    /// Whether the node is a member whose name another type declares: a member that overrides another or that
-    /// implements an interface member explicitly.
+    /// Whether the node declares a name that another type declares. Such a node is a member that overrides another or
+    /// implements an interface member explicitly, or a variable of a field-like event that overrides another.
     /// </summary>
-    private static bool IsDeclaredElsewhere(SyntaxNode node) => node is MemberDeclarationSyntax member
-        && (member.Modifiers.Any(SyntaxKind.OverrideKeyword)
-            || member is MethodDeclarationSyntax { ExplicitInterfaceSpecifier: not null }
-                or BasePropertyDeclarationSyntax { ExplicitInterfaceSpecifier: not null });
+    private static bool IsDeclaredElsewhere(SyntaxNode node) => node switch {
+        VariableDeclaratorSyntax { Parent.Parent: EventFieldDeclarationSyntax eventField } => IsOverride(eventField),
+        MethodDeclarationSyntax { ExplicitInterfaceSpecifier: not null }
+            or BasePropertyDeclarationSyntax { ExplicitInterfaceSpecifier: not null } => true,
+        MemberDeclarationSyntax member => IsOverride(member),
+        _ => false,
+    };
+
+    /// <summary>
+    /// Whether the member overrides a member of its base type.
+    /// </summary>
+    private static bool IsOverride(MemberDeclarationSyntax member) => member.Modifiers.Any(SyntaxKind.OverrideKeyword);
 
     /// <summary>
     /// Whether the token is a string literal or the text of an interpolated string.

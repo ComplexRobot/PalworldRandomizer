@@ -9,10 +9,14 @@ using Microsoft.CodeAnalysis.CSharp;
 // DEBUG defined, as the Debug build compiles them. A compilation rule (layers, catch-types, type-cycles, qualification)
 // needs the projects folder that csharp_projects.sh wrote, and judges the files in the compilations of those projects.
 // layers also reads the publish folder that the script wrote, and judges the markup files named in the list as well.
-// The syntax rules comments and names judge nothing: each needs an output file in place of the projects folder, and
+// The syntax rules comments and names judge nothing. Each needs an output file in place of the projects folder, and
 // appends the comments, or the declared names and string literals, of each file to it for the writing checks. Prints
 // each failure as "file(line): ..." and exits 1 on any failure, on a syntax or compile error in a file and on a run
 // that checks nothing. Exits 2 on an unknown rule or a missing argument.
+
+// The writer of the output file for the rules comments and names. Lazy reads the path from the arguments when one of
+// those rules checks its first file, and the check of the arguments below runs before that.
+Lazy<IRecordWriter> output = new(() => new RecordFile(args[2]));
 Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Verdict>>? Syntax,
     Func<Projects, IEnumerable<Verdict>>? Compiled)> rules = new() {
         ["blank-lines"] = ("statements that open a scoped block", "without an empty line before them",
@@ -41,9 +45,10 @@ Dictionary<string, (string What, string Problem, Func<SyntaxTree, IEnumerable<Ve
         ["operator-placement"] = ("operator placement settings and wrapped binary operators",
             "that are missing or unsupported, or that end a line above their right operand", OperatorPlacement.Check,
             null),
-        [Comments.Rule] = ("comments", "left out of the output file", tree => Comments.Check(tree, args[2]), null),
+        [Comments.Rule] = ("comments", "left out of the output file", tree => Comments.Check(tree, output.Value),
+            null),
         [Names.Rule] = ("declared names and string literals", "left out of the output file",
-            tree => Names.Check(tree, args[2]), null),
+            tree => Names.Check(tree, output.Value), null),
     };
 string? wrongCall = args switch {
     [] => "Missing argument: the rule",
