@@ -155,7 +155,7 @@ jobs:
           - name: Line endings and byte order mark
             run: python .github/checks/line_endings.py
           - name: Trailing whitespace
-            run: PYTHONPATH="$RUNNER_TEMP/editorconfig" python .github/checks/trailing_whitespace.py
+            run: PYTHONPATH="$EDITORCONFIG" python .github/checks/trailing_whitespace.py
             editorconfig: true
           - name: File types
             run: python .github/checks/file_types.py
@@ -189,20 +189,20 @@ jobs:
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
           - name: Connecting phrases
-            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py connecting-phrases
+            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py connecting-phrases
             writing: true
           - name: Intensifiers
-            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py intensifiers
+            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py intensifiers
             writing: true
           - name: American spelling
-            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py american-spelling
+            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py american-spelling
             writing: true
             submodules: true
           - name: Empty phrases
-            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/writing.py empty-phrases
+            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py empty-phrases
             writing: true
           - name: Abbreviations in names
-            run: PYTHONPATH="$RUNNER_TEMP/writing" python -B .github/checks/abbreviations.py
+            run: PYTHONPATH="$WRITING" python -B .github/checks/abbreviations.py
             writing: true
     steps:
       - uses: actions/checkout@v7
@@ -213,12 +213,13 @@ jobs:
         run: dotnet workload install wasm-tools --skip-manifest-update
       - name: Install EditorConfig from PyPI
         if: matrix.editorconfig
-        run: python -m pip install --target "$RUNNER_TEMP/editorconfig" "$RELEASE"
+        run: python -m pip install --target "$EDITORCONFIG" "$RELEASE"
         env:
+          EDITORCONFIG: &editorconfig ${{ runner.temp }}/editorconfig
           RELEASE: EditorConfig~=0.17.1
       - name: Install markdown-it-py, Pygments, Tree-sitter and PyYAML from PyPI
         if: matrix.writing
-        run: python -m pip install --target "$RUNNER_TEMP/writing" "$MARKDOWN_IT" "$PYGMENTS" $TREE_SITTER "$PYYAML"
+        run: python -m pip install --target "$WRITING" "$MARKDOWN_IT" "$PYGMENTS" $TREE_SITTER "$PYYAML"
         env:
           MARKDOWN_IT: markdown-it-py~=4.4.0
           PYGMENTS: Pygments~=2.21.0
@@ -226,7 +227,11 @@ jobs:
           TREE_SITTER: >-
             tree-sitter~=0.27.0 tree-sitter-bash~=0.25.1 tree-sitter-css~=0.25.0 tree-sitter-html~=0.23.2
             tree-sitter-javascript~=0.25.0 tree-sitter-json~=0.24.8 tree-sitter-python~=0.25.0 tree-sitter-xml~=0.7.0
+          WRITING: &writing ${{ runner.temp }}/writing
       - name: List the tracked text files
         run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
+        env:
+          EDITORCONFIG: *editorconfig
+          WRITING: *writing
