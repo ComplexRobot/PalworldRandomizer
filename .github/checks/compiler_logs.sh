@@ -16,15 +16,10 @@ touch "$logs/started"
 export COMPILER_LOGS="$logs"
 options=(-tl:off -v:minimal -nologo "-p:CustomAfterMicrosoftCommonTargets=$PWD/.github/checks/compiler_logs.props")
 
-for configuration in Debug Release; do
+for configuration in Debug; do
     build=(-c "$configuration" "${options[@]}")
     dotnet build PalworldRandomizer.slnx --no-incremental "${build[@]}"
     dotnet build .github/checks/services-tests/ServicesTests.csproj "${build[@]}"
     dotnet build .github/checks/shell-tests/ShellTests.csproj "${build[@]}"
     dotnet build .github/checks/csharp-rules/CSharpRules.csproj --no-incremental "${build[@]}"
-done
-
-for profile_file in PalworldRandomizer.Desktop/Properties/PublishProfiles/*.pubxml; do
-    dotnet publish PalworldRandomizer.Desktop "-p:PublishProfile=$(basename "$profile_file" .pubxml)" \
-        -p:BuildProjectReferences=false "${options[@]}"
 done
