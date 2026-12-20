@@ -22,6 +22,8 @@ jobs:
         run: dotnet workload install wasm-tools
       - name: Build
         run: bash .github/checks/build.sh
+      - name: C# naming and brace cases
+        run: bash .github/checks/csharp_style_cases.sh
       - name: Visual Studio build and publish
         if: ${{ !cancelled() }}
         run: bash .github/checks/visual_studio.sh
