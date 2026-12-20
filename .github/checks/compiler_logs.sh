@@ -5,8 +5,9 @@
 # and the list of what it compiled into the logs folder. Empties the folder and writes the file started into it before
 # the first build, so the csharp-rules tool can tell a log of these builds from an older one. In each configuration it
 # builds the five C# projects of the solution and its TypeScript renderer together without reusing earlier output, then
-# the services tests, the shell tests and the tool's own project, whose builds find the projects they reference already
-# built. Each publish compiles only the desktop host and takes the projects it references from the Release build.
+# the services tests and the shell tests, whose builds find the projects they reference already built and newer than
+# their own output, and the tool's own project, which refers to no project, without reusing earlier output. Each
+# publish compiles only the desktop host and takes the projects it references from the Release build.
 set -euo pipefail
 logs="$1"
 rm -rf "$logs"
@@ -20,7 +21,7 @@ for configuration in Debug Release; do
     dotnet build PalworldRandomizer.slnx --no-incremental "${build[@]}"
     dotnet build .github/checks/services-tests/ServicesTests.csproj "${build[@]}"
     dotnet build .github/checks/shell-tests/ShellTests.csproj "${build[@]}"
-    dotnet build .github/checks/csharp-rules/CSharpRules.csproj "${build[@]}"
+    dotnet build .github/checks/csharp-rules/CSharpRules.csproj --no-incremental "${build[@]}"
 done
 
 for profile_file in PalworldRandomizer.Desktop/Properties/PublishProfiles/*.pubxml; do
