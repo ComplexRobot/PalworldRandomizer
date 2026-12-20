@@ -42,9 +42,9 @@ class EvidenceRecorder:
 
         self._print(f"{heading}:\n{text}")
 
-    # Prints the line.
+    # Prints the line and flushes the output, so that the line appears when it was read.
     def _print(self, line: str) -> None:
-        print(line, file=self._output)
+        print(line, file=self._output, flush=True)
 
 
 # Escapes the text of a workflow command's message for GitHub.

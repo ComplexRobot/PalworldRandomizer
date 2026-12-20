@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 
+from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.step_failure import StepFailure
 from macos.accessibility import Accessibility, Element
@@ -23,15 +24,16 @@ EXPECTED_WINDOW = "a standard window of the app"
 
 # The app's window as the accessibility interface reports it: the first standard window of the app's process.
 class AppWindow:
-    # Finds the window of the process through the accessibility calls.
-    def __init__(self, accessibility: Accessibility, core: CoreFoundation, process: WindowOwner) -> None:
+    # Finds the window of the process through the accessibility calls, and times its reads with the clock.
+    def __init__(self, accessibility: Accessibility, core: CoreFoundation, process: WindowOwner, clock: Clock) -> None:
         self._accessibility = accessibility
         self._core = core
         self._process = process
+        self._clock = clock
 
     # The window's element for the time of the block. Fails the step when the app has no standard window or gives no
-    # answer to the read of its windows or of a window's role, as while it starts, so that a wait reads again. Fails
-    # with DriverError once the app exited.
+    # answer to the read of its windows or of a window's role, as while it starts, so that a wait reads again. The
+    # failure of a role read without answer carries a note of that read. Fails with DriverError once the app exited.
     @contextmanager
     def element(self) -> Iterator[Element]:
         self._accessibility.require_trust()
@@ -44,12 +46,17 @@ class AppWindow:
                 raise _unanswered(silence) from silence
 
             found = values[WINDOWS] if values else None
+            windows = found if isinstance(found, list) else []
 
-            for window in found if isinstance(found, list) else []:
+            for index, window in enumerate(windows):
+                started = self._clock.now()
+
                 try:
                     standard = self._is_standard_window(window)
                 except NoAnswer as silence:
-                    raise _unanswered(silence) from silence
+                    failure = _unanswered(silence)
+                    failure.add_note(self._describe_silence(window, index, len(windows), self._clock.now() - started))
+                    raise failure from silence
 
                 if standard:
                     yield window
@@ -108,6 +115,17 @@ class AppWindow:
 
         if exit_code is not None:
             raise DriverError(f"the app exited with code {exit_code}")
+
+    # The note of a role read of the window without answer: how long the read took, how many windows the app listed,
+    # the window's index among them and the result of one more read of the window's role, which only the note holds.
+    def _describe_silence(self, window: Element, index: int, count: int, seconds: float) -> str:
+        try:
+            again = "a standard window" if self._is_standard_window(window) else "not a standard window"
+        except DriverError as error:
+            again = f"{type(error).__name__}: {error}"
+
+        return (f"The role read without answer took {seconds:.3f} seconds, on window {index} of the {count} that "
+            f"{WINDOWS} listed; one more read of that window right after: {again}")
 
     # Whether the element is a standard window.
     def _is_standard_window(self, element: Element) -> bool:

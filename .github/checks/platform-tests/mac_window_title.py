@@ -6,6 +6,7 @@
 # Accessibility permission, and 0 otherwise.
 import sys
 
+from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.permission_refused import PermissionRefused
 from driver.step_failure import StepFailure
@@ -43,8 +44,8 @@ def main(process_id: int) -> int:
     process = StartedProcess(process_id)
     core = CoreFoundation()
     accessibility = Accessibility(core)
-    reader = MacWindowReader(accessibility, AppWindow(accessibility, core, process), CoreGraphics(core), AppKit(),
-        process)
+    reader = MacWindowReader(accessibility, AppWindow(accessibility, core, process, Clock()), CoreGraphics(core),
+        AppKit(), process)
 
     try:
         window = reader.read_window()

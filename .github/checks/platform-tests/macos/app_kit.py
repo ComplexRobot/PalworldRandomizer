@@ -9,8 +9,8 @@ OBJECTIVE_C_PATH = "/usr/lib/libobjc.A.dylib"
 APP_KIT_PATH = "/System/Library/Frameworks/AppKit.framework/AppKit"
 
 
-# Reads from AppKit what the system sets for every app: the main screen's area that the menu bar and the Dock leave
-# to windows, which a window fills when the system zooms it, and the longest time between two clicks of a
+# Reads from AppKit what the system sets for every app: the main screen's frame, its area that the menu bar and the
+# Dock leave to windows, which a window fills when the system zooms it, and the longest time between two clicks of a
 # double-click.
 class AppKit:
     # A rectangle as AppKit reports it, measured from the bottom left corner of the main screen.
@@ -34,15 +34,24 @@ class AppKit:
     # The area of the main screen, the one with the menu bar, that windows may fill, in the coordinates of input
     # events, measured from the top left corner of that screen.
     def visible_area(self) -> Rectangle:
+        main = self._main_screen()
+        frame = self._send_rectangle(main, self._selector("frame"))
+        visible = self._send_rectangle(main, self._selector("visibleFrame"))
+        return _from_top(visible, frame.height)
+
+    # The frame of the main screen, in the coordinates of input events, measured from its own top left corner.
+    def screen_frame(self) -> Rectangle:
+        frame = self._send_rectangle(self._main_screen(), self._selector("frame"))
+        return _from_top(frame, frame.height)
+
+    # The main screen, the one with the menu bar.
+    def _main_screen(self) -> int:
         screens = self._send_object(self._class("NSScreen"), self._selector("screens"))
 
         if not screens or not self._send_count(screens, self._selector("count")):
             raise DriverError("AppKit lists no screen")
 
-        main = self._send_index(screens, self._selector("objectAtIndex:"), 0)
-        frame = self._send_rectangle(main, self._selector("frame"))
-        visible = self._send_rectangle(main, self._selector("visibleFrame"))
-        return Rectangle(visible.x, frame.height - visible.y - visible.height, visible.width, visible.height)
+        return self._send_index(screens, self._selector("objectAtIndex:"), 0)
 
     # The longest time in seconds between two clicks that the system counts as a double-click.
     def double_click_seconds(self) -> float:
@@ -55,3 +64,9 @@ class AppKit:
     # The selector with the name.
     def _selector(self, name: str) -> int:
         return self._runtime.sel_registerName(name.encode("ascii"))
+
+
+# The rectangle that AppKit measures from the bottom left corner of the main screen of the height, measured from its
+# top left corner.
+def _from_top(rectangle: AppKit._Rect, screen_height: float) -> Rectangle:
+    return Rectangle(rectangle.x, screen_height - rectangle.y - rectangle.height, rectangle.width, rectangle.height)

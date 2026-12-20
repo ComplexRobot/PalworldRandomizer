@@ -42,7 +42,7 @@ class InputActions:
             if isinstance(key, str) and len(key) != 1:
                 raise ValueError(f"A key given as text is one character, not {key!r}.")
 
-        self._require_foreground("press " + "+".join(key.value if isinstance(key, Key) else key for key in keys))
+        self.require_foreground("press " + "+".join(key.value if isinstance(key, Key) else key for key in keys))
         pressed: list[Held] = []
 
         try:
@@ -56,7 +56,7 @@ class InputActions:
 
     # Types the text.
     def type_text(self, text: str) -> None:
-        self._require_foreground(f"type {text!r}")
+        self.require_foreground(f"type {text!r}")
         self._device.type_text(text)
 
     # Releases every button and key still held, the last pressed first.
@@ -74,7 +74,7 @@ class InputActions:
         self._held.remove(held)
 
     # Fails the step unless the app window is in the foreground.
-    def _require_foreground(self, step: str) -> None:
+    def require_foreground(self, step: str) -> None:
         window = self._window_reader.read_window()
 
         if not window.foreground:

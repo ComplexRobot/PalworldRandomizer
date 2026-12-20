@@ -37,7 +37,7 @@ def mac_desktop(executable: Path, clock: Clock) -> MacDesktop:
     graphics = CoreGraphics(core)
     app_kit = AppKit()
     process = LaunchedProcess(executable)
-    window = AppWindow(accessibility, core, process)
+    window = AppWindow(accessibility, core, process, clock)
     error_log = desktop_error_log()
     input_device = QuartzInputDevice(graphics, clock)
     app = DesktopApp(process, window, error_log, clock)

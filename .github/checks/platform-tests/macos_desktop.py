@@ -142,21 +142,61 @@ class MacDesktopDriverTests(unittest.TestCase):
 
     # The window of the case's app, found through the accessibility calls given.
     def window_through(self, accessibility: Accessibility) -> AppWindow:
-        return AppWindow(accessibility, CoreFoundation(), self.desktop.process)
+        return AppWindow(accessibility, CoreFoundation(), self.desktop.process, self.clock)
 
     # Waits, with the wait the cases use, until the window is found, and returns True.
     def wait_until_found(self, session: Session, window: AppWindow) -> bool:
         return session.waits.wait_until(FIND_STEP, FOUND, lambda: _found(window), lambda found: found, WAIT_SECONDS)
 
-    # Clicks the window's own button with the name while Option is held.
-    def option_click_window_button(self, session: Session, name: str) -> None:
-        button = _window_button(session.read_controls(), name)
-        self.desktop.input_device.press_key(Key.ALT)
+    # Presses the modifier and waits until the system reports it held, then releases it when the block ends, also when
+    # the block fails.
+    @contextmanager
+    def modifier_held(self, session: Session, modifier: Key) -> Iterator[None]:
+        device = self.desktop.input_device
+        device.press_key(modifier)
 
         try:
-            session.actions.click(button.bounds.center)
+            self.wait_for_held(session, modifier, True)
+            yield
         finally:
-            self.desktop.input_device.release_key(Key.ALT)
+            device.release_key(modifier)
+
+    # Fails the step unless the app window is in the foreground, then presses and releases the key while the modifier
+    # is held, once the system reports the modifier held.
+    def press_with_modifier(self, session: Session, modifier: Key, key: Key | str) -> None:
+        session.actions.require_foreground(f"press {modifier.value}+{key.value if isinstance(key, Key) else key}")
+
+        with self.modifier_held(session, modifier):
+            session.actions.press_keys(key)
+
+    # Clicks the window's own button with the name while Option is held, once the system reports Option held. Returns
+    # a record of the window's bounds right before and right after the click, and of whether the system reported
+    # Option held right before the mouse down.
+    def option_click_window_button(self, session: Session, name: str) -> str:
+        button = _window_button(session.read_controls(), name)
+        device = self.desktop.input_device
+
+        with self.modifier_held(session, Key.ALT):
+            before = session.read_window().bounds
+            session.actions.move(button.bounds.center)
+            held = device.system_holds(Key.ALT)
+            device.click(MouseButton.LEFT, 1)
+            after = session.read_window().bounds
+
+        return (f"window bounds right before the click {before}, right after it {after}; Option "
+            f"{'reported' if held else 'not reported'} held right before the mouse down")
+
+    # Waits until the window is zoomed after the Option-click that the record describes. A failure carries a note of
+    # the main screen's frame, its area for windows and the record.
+    def wait_for_zoom(self, session: Session, click: str) -> WindowState:
+        try:
+            return self.wait_for_window(session, "Option-click the full screen button", "zoomed",
+                lambda window: window.show_state is ShowState.MAXIMIZED)
+        except StepFailure as failure:
+            app_kit = self.desktop.app_kit
+            failure.add_note(f"Screen frame {app_kit.screen_frame()}, area for windows {app_kit.visible_area()}; "
+                f"{click}")
+            raise
 
     # The started app shows one window with the app's title, in the foreground, neither zoomed nor minimized, inside
     # the screen's area for windows.
@@ -224,14 +264,14 @@ class MacDesktopDriverTests(unittest.TestCase):
             session.actions.click(margin)
             self.wait_for_text_box(session, "click the search box", "with the keys", lambda box: box.focused)
             self.type_into_text_box(session, "alpha beta", "alpha beta")
-            session.actions.press_keys(Key.ALT, Key.LEFT)
+            self.press_with_modifier(session, Key.ALT, Key.LEFT)
             self.type_into_text_box(session, "x", "alpha xbeta")
 
     # Command+T adds a tab: one more control named New Tab.
     def test_command_t_adds_a_tab(self) -> None:
         with self.session() as session:
             before = _count_named(session.read_controls(), NEW_TAB_TITLE)
-            session.actions.press_keys(Key.COMMAND, "t")
+            self.press_with_modifier(session, Key.COMMAND, "t")
             session.waits.wait_until("press Command+T", f"{before + 1} controls named {NEW_TAB_TITLE!r}",
                 lambda: _count_named(session.read_controls(), NEW_TAB_TITLE), lambda count: count == before + 1,
                 WAIT_SECONDS)
@@ -248,11 +288,11 @@ class MacDesktopDriverTests(unittest.TestCase):
             center = self.wait_for_text_box(session, "find the text box", "shown", lambda _: True).bounds.center
             session.actions.click(center)
             self.wait_for_text_box(session, "click the text box", "with the keys", lambda box: box.focused)
-            session.actions.press_keys(Key.COMMAND, "a")
+            self.press_with_modifier(session, Key.COMMAND, "a")
             self.type_into_text_box(session, "Alpha beta", "Alpha beta")
             self.wait_for_text_box(session, "type 'Alpha beta'", "with the caret at its end",
                 lambda box: box.caret == len("Alpha beta"))
-            session.actions.press_keys(Key.ALT, Key.LEFT)
+            self.press_with_modifier(session, Key.ALT, Key.LEFT)
             self.wait_for_text_box(session, "press Option+Left", "with the caret before 'beta'",
                 lambda box: box.caret == len("Alpha "))
             self.type_into_text_box(session, "x", "Alpha xbeta")
@@ -297,9 +337,7 @@ class MacDesktopDriverTests(unittest.TestCase):
     def test_the_window_state_follows_the_window_buttons_and_a_click_brings_it_to_the_foreground(self) -> None:
         with self.session() as session:
             before = session.read_window()
-            self.option_click_window_button(session, "full screen button")
-            zoomed = self.wait_for_window(session, "Option-click the full screen button", "zoomed",
-                lambda window: window.show_state is ShowState.MAXIMIZED)
+            zoomed = self.wait_for_zoom(session, self.option_click_window_button(session, "full screen button"))
             self.assertEqual(_rounded(self.desktop.app_kit.visible_area()), _rounded(zoomed.bounds))
             self.option_click_window_button(session, "full screen button")
             self.wait_for_window(session, "Option-click the full screen button again", f"normal at {before.bounds}",
@@ -381,7 +419,7 @@ class MacDesktopDriverTests(unittest.TestCase):
     def test_a_simulated_accessibility_refusal_fails_the_start_naming_it(self) -> None:
         core = CoreFoundation()
         process = LaunchedProcess(EXECUTABLE)
-        window = AppWindow(self._SimulatedAccessibilityRefusal(core), core, process)
+        window = AppWindow(self._SimulatedAccessibilityRefusal(core), core, process, self.clock)
         app = DesktopApp(process, window, desktop_error_log(), self.clock)
         self.addCleanup(app.stop)
 
