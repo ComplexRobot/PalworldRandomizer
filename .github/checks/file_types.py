@@ -10,6 +10,10 @@ import sys
 
 CATCH_ALL = {"*", "**", "*.*"}
 
+# The field of an entry of git ls-tree that holds its type, and the type of the entry of a submodule.
+TYPE_FIELD = 1
+SUBMODULE_TYPE = "commit"
+
 
 def git(*arguments, data=None):
     return subprocess.run(["git", *arguments], input=data, capture_output=True, check=True).stdout
@@ -57,7 +61,7 @@ def catch_alls():
 # Each entry of the tree as its mode, type and object, then a tab and its path. The entry of a submodule has the
 # type commit and is no file, so it is left out.
 entries = [entry.split("\t", 1) for entry in git("ls-tree", "-r", "-z", "HEAD").decode("utf-8").split("\0") if entry]
-paths = [path for details, path in entries if details.split()[1] != "commit"]
+paths = [path for details, path in entries if details.split()[TYPE_FIELD] != SUBMODULE_TYPE]
 found = attributes(paths)
 offenders = []
 text = 0

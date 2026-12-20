@@ -71,9 +71,11 @@ except ModuleNotFoundError as missing:
 URL = re.compile(prose.URL)
 WORKFLOWS = ".github/workflows/"
 
-# The kinds of text that a reader finds, which are also the captures of the Tree-sitter queries: a declared name, a
-# string literal, a regex pattern, an environment variable that the file assigns and one that it reads from the
-# environment. A shell query also captures the variables that the script exports or assigns for one command.
+# The kinds of text that a reader finds: a declared name, a string literal, a regex pattern, an environment variable
+# that the file assigns and one that it reads from the environment. The Tree-sitter queries capture the texts of each
+# kind but VARIABLE under the name of the kind. The shell query also captures as EXPORTED the variables that the
+# script exports or assigns for one command, and shell_texts() gives the kind VARIABLE to each declared name among
+# them.
 NAME = "name"
 STRING = "string"
 PATTERN = "pattern"
@@ -121,7 +123,6 @@ PARSED_SHELLS = {"bash", "sh"}
 # line breaks and the lines and columns after it stay, and an environment variable that a value of a workflow reads
 # through the context env.
 EXPRESSION = re.compile(r"\$\{\{.*?\}\}", re.DOTALL)
-NOT_LINE_BREAK = re.compile(r"[^\n]")
 PLACEHOLDER = "_"
 ENV_CONTEXT = re.compile(r"\benv\.(\w+)")
 
@@ -140,14 +141,14 @@ REGEX_ESCAPE = re.compile(r"\\.", re.DOTALL)
 # text an escape stands for.
 class Escapes:
     def __init__(self, pattern, value):
-        self.pattern = re.compile(pattern, re.DOTALL)
-        self.value = value
+        self._pattern = re.compile(pattern, re.DOTALL)
+        self._value = value
 
     # The text with each escape as the text it stands for, in which a line break becomes a space. The line breaks of
     # the escape itself stay, so that the lines of the text stay those of the file.
     def decoded(self, text):
-        return self.pattern.sub(
-            lambda escape: self.value(escape.group()).replace("\n", " ") + "\n" * escape.group().count("\n"), text)
+        return self._pattern.sub(
+            lambda escape: self._value(escape.group()).replace("\n", " ") + "\n" * escape.group().count("\n"), text)
 
 
 # The escapes of a Python bytes literal and of a Python string literal, which also takes \N, \u and \U, as Python reads
@@ -216,6 +217,10 @@ def shell_quoted(escape):
 SHELL_DOUBLE_QUOTED = Escapes(r'\\[$`"\\\n]', shell_quoted)
 SHELL_HEREDOC = Escapes(r"\\[$`\\\n]", shell_quoted)
 SHELL_WORD = Escapes(r"\\.", shell_quoted)
+# The masks that bash applies in a string $'...': it keeps the low byte of the code of an octal escape, and \c gives the
+# character whose code is the five low bits of the code of the character after it.
+LOW_BYTE = 0xFF
+CONTROL_BITS = 0x1F
 ANSI_C_CHARACTERS = {
     "a": "\a",
     "b": "\b",
@@ -235,9 +240,9 @@ def ansi_c_escape(escape):
     if body[0] in "xuU":
         return chr(int(body[1:], 16))
     if body[0] in string.octdigits:
-        return chr(int(body, 8) & 0xFF)
+        return chr(int(body, 8) & LOW_BYTE)
     if body[0] == "c":
-        return chr(ord(body[1]) & 0x1F)
+        return chr(ord(body[1]) & CONTROL_BITS)
     return ANSI_C_CHARACTERS.get(body, body)
 
 
@@ -256,14 +261,18 @@ def shell_escapes(node):
     return SHELL_ESCAPES.get(node.type)
 
 
+# The replacement character of Unicode.
+REPLACEMENT_CHARACTER = "\ufffd"
+
+
 # The text of an escape of CSS: up to six hexadecimal digits with one white space after them give the character of that
-# code, or the replacement character for zero or a code past the last code point, a line break gives nothing and any
+# code, or REPLACEMENT_CHARACTER for zero or a code past the last code point, a line break gives nothing and any
 # other character gives itself.
 def css_escape(escape):
     body = escape[1:]
     if body[0] in string.hexdigits:
         code = int(body.rstrip(), 16)
-        return chr(code) if 0 < code <= sys.maxunicode else "\ufffd"
+        return chr(code) if 0 < code <= sys.maxunicode else REPLACEMENT_CHARACTER
     return body.replace("\n", "")
 
 
@@ -286,16 +295,32 @@ DOUBLE_QUOTED = '"'
 # captured name.
 class Grammar:
     def __init__(self, language, query, escapes=lambda node: None, declaration=lambda node: NAME):
-        self.parser = Parser(Language(language))
-        self.query = Query(self.parser.language, query)
-        self.escapes = escapes
-        self.declaration = declaration
+        self._parser = Parser(Language(language))
+        self._query = Query(self._parser.language, query)
+        self._escapes = escapes
+        self._declaration = declaration
+
+    # The nodes of a file by the capture of the query that found them.
+    def captured(self, path, text):
+        tree = self._parser.parse(text.encode())
+        if tree.root_node.has_error:
+            raise prose.Unreadable(f"{path}: Tree-sitter finds a syntax error")
+        return QueryCursor(self._query).captures(tree.root_node)
 
     # The text of a node as the language reads it: each node of CODE_NODES within it is code, and each escape that the
     # node takes stands for its text.
     def text(self, node):
-        escapes = self.escapes(node)
+        escapes = self._escapes(node)
         return escapes.decoded(node_text(node)) if escapes else node_text(node)
+
+    # The kind of declaration of a captured name.
+    def declaration(self, node):
+        return self._declaration(node)
+
+
+# The words as the list of strings in double quotes that the predicate #any-of? of a query takes.
+def quoted(words):
+    return " ".join(f'"{word}"' for word in words)
 
 
 # The node types of a JavaScript string and template. A regex literal and a string or template that RegExp takes as its
@@ -314,7 +339,7 @@ def javascript_declaration(node):
         declarator = declarator.parent
     bound = declarator.type == "variable_declarator" and declarator.parent.type == "lexical_declaration"
     constant = bound and declarator.parent.child_by_field_name("kind").type == "const"
-    return CONSTANT if constant and not any(character.islower() for character in node.text.decode()) else NAME
+    return CONSTANT if constant and not prose.has_lowercase(node.text.decode()) else NAME
 
 
 JAVASCRIPT = Grammar(tree_sitter_javascript.language(), f"""
@@ -366,7 +391,7 @@ SHELL = Grammar(tree_sitter_bash.language(), f"""
     (for_statement variable: (variable_name) @name)
     (function_definition name: (word) @name)
     ((command name: (command_name) @command) @{ASSIGNING_COMMAND}
-        (#any-of? @command {" ".join(f'"{command}"' for command in ASSIGNING)}))
+        (#any-of? @command {quoted(ASSIGNING)}))
     (declaration_command "export" (variable_name) @exported)
     (declaration_command "export" (variable_assignment name: (variable_name) @exported))
     (command (variable_assignment name: (variable_name) @exported))
@@ -392,10 +417,12 @@ HTML = Grammar(tree_sitter_html.language(), """
     (attribute (attribute_name) @key [(attribute_value) @string (quoted_attribute_value (attribute_value) @string)]
         (#not-eq? @key "id"))
 """)
-# A value in braces is a markup extension, which uses names. The kind of declaration of a name is the attribute that
-# holds it.
-AXAML = Grammar(tree_sitter_xml.language_xml(), """
-    (Attribute (Name) @key (AttValue) @name (#any-of? @key "Name" "x:Name" "x:Key") (#not-match? @name "^.[{]"))
+# The attributes of AXAML whose values are declared names: AXAML_NAMES and x:Key. A value in braces is a markup
+# extension, which uses names. The kind of declaration of a name is the attribute that holds it.
+AXAML_NAMES = ("Name", "x:Name")
+AXAML_DECLARING = (*AXAML_NAMES, "x:Key")
+AXAML = Grammar(tree_sitter_xml.language_xml(), f"""
+    (Attribute (Name) @key (AttValue) @name (#any-of? @key {quoted(AXAML_DECLARING)}) (#not-match? @name "^.[{{]"))
 """, declaration=lambda node: node.prev_named_sibling.text.decode())
 # The XML of MSBuild, the solution and the manifest. The text between two tags is read when it holds more than white
 # space.
@@ -449,14 +476,6 @@ def nothing(path, text):
     return empty()
 
 
-# The nodes of a file that Tree-sitter reads, by the capture of the query that found them.
-def captured(grammar, path, text):
-    tree = grammar.parser.parse(text.encode())
-    if tree.root_node.has_error:
-        raise prose.Unreadable(f"{path}: Tree-sitter finds a syntax error")
-    return QueryCursor(grammar.query).captures(tree.root_node)
-
-
 # The texts of the nodes, which are all of one kind, each as a Found. A declared name has the kind of declaration that
 # the grammar gives it.
 def texts_of(grammar, nodes, kind):
@@ -475,7 +494,7 @@ def by_kind(grammar, captures):
 
 # The texts of a file that Tree-sitter reads by their kind, each as a Found.
 def parsed(grammar, path, text):
-    return by_kind(grammar, captured(grammar, path, text))
+    return by_kind(grammar, grammar.captured(path, text))
 
 
 # The words of a command of ASSIGNING that name the variables it assigns. The options end at the first argument that is
@@ -518,8 +537,8 @@ def assignment_end(name):
 # the kind NAME, among them the variables that a command of ASSIGNING names, whose words are no string literals. A
 # variable is read from the environment where the script reads it before the end of the first assignment or
 # declaration of that name in the script.
-def shell(path, text):
-    captures = captured(SHELL, path, text)
+def shell_texts(path, text):
+    captures = SHELL.captured(path, text)
     captures[NAME] = captures.get(NAME, []) + [
         name for command in captures.get(ASSIGNING_COMMAND, []) for name in assigned_names(command)]
     names = set(captures[NAME])
@@ -537,8 +556,9 @@ def shell(path, text):
 
 
 # The names that a Python module declares, each as a Found: the names of functions, classes, parameters and assigned
-# variables, the names that except, import and match clauses bind, and the attributes that a method of a class assigns
-# to its first parameter, such as self. The kind of declaration of a name is the type of the node that declares it.
+# variables, the names that except and match clauses bind, the aliases that import clauses bind, such as d in import c
+# as d, and the attributes that a method of a class assigns to its first parameter, such as self. The kind of
+# declaration of a name is the type of the node that declares it.
 def python_names(module):
     for node in ast.walk(module):
         match node:
@@ -572,7 +592,7 @@ def python_reads(module):
                 yield Found(node.lineno, name)
 
 
-def python(path, text):
+def python_texts(path, text):
     try:
         module = ast.parse(text)
     except SyntaxError as error:
@@ -583,9 +603,10 @@ def python(path, text):
     return found
 
 
-# The texts of a YAML file, in which every scalar is a string literal, except the id of a step, which a workflow
-# declares as a name, as it does the keys of each mapping under a key of WORKFLOW_DECLARING. The keys of a mapping
-# under env are environment variables. A workflow reads environment variables in its expressions and in its scripts.
+# The texts of a YAML file, in which every scalar value is a string literal, except the id of a step, which a workflow
+# declares as a name. A workflow also declares as names the keys of each mapping under a key of WORKFLOW_DECLARING,
+# and the keys of a mapping under env are environment variables. The other keys are no texts. A workflow reads
+# environment variables in its expressions and in its scripts.
 def yaml_texts(path, text):
     try:
         root = yaml.compose(text)
@@ -600,8 +621,9 @@ def yaml_texts(path, text):
         if workflow:
             found[READ].extend(Found(line, name) for name in ENV_CONTEXT.findall(node.value))
         if kind == RUN:
-            script = EXPRESSION.sub(lambda expression: NOT_LINE_BREAK.sub(PLACEHOLDER, expression.group()), node.value)
-            found[READ].extend(Found(line, read.text) for read in shell(path, script)[READ])
+            script = EXPRESSION.sub(
+                lambda expression: prose.NOT_LINE_BREAK.sub(PLACEHOLDER, expression.group()), node.value)
+            found[READ].extend(Found(line, read.text) for read in shell_texts(path, script)[READ])
     return found
 
 
@@ -611,19 +633,20 @@ def yaml_text(node, text):
     return YAML_ESCAPES.decoded(source) if node.style == DOUBLE_QUOTED else source
 
 
-# Each scalar of the node with its kind: NAME, VARIABLE, STRING or RUN for the script of a step that bash or sh runs.
-# The key is the key of the mapping that holds the node, or of the list that holds it, and the shell is the shell of
-# the run scripts within the node.
+# Each scalar value within the node with its kind: NAME, STRING or RUN for the script of a step that bash or sh runs.
+# In a workflow, each key of a mapping under a key of WORKFLOW_DECLARING comes too, as NAME or, under env, VARIABLE,
+# and no other key comes. The key is the key of the mapping that holds the node, or of the list that holds it, and the
+# shell is the shell of the run scripts within the node.
 def scalars(node, key, workflow, shell):
     if isinstance(node, yaml.MappingNode):
         shell = run_shell(node, shell)
-        for name, value in node.value:
-            if workflow and key in WORKFLOW_DECLARING and not (key == MATRIX and name.value in MATRIX_LISTS):
-                yield VARIABLE if key == ENV else NAME, name
-            if workflow and name.value == STEP_ID and isinstance(value, yaml.ScalarNode):
+        for key_node, value in node.value:
+            if workflow and key in WORKFLOW_DECLARING and not (key == MATRIX and key_node.value in MATRIX_LISTS):
+                yield VARIABLE if key == ENV else NAME, key_node
+            if workflow and key_node.value == STEP_ID and isinstance(value, yaml.ScalarNode):
                 yield NAME, value
             else:
-                yield from scalars(value, name.value, workflow, shell)
+                yield from scalars(value, key_node.value, workflow, shell)
     elif isinstance(node, yaml.SequenceNode):
         for item in node.value:
             yield from scalars(item, key, workflow, shell)
@@ -641,42 +664,38 @@ def run_shell(mapping, shell):
 # The value of the key in a mapping, or None when the node is no mapping or holds no such key.
 def value_of(node, key):
     pairs = node.value if isinstance(node, yaml.MappingNode) else []
-    return next((value for name, value in pairs if name.value == key), None)
+    return next((value for key_node, value in pairs if key_node.value == key), None)
 
 
 # The texts of each C# file by its path, from the rule names of the csharp-rules tool, which hands over the kind of
 # declaration of each name.
 def csharp_texts():
     handed = {NAME: "Names", STRING: "Strings", PATTERN: "Patterns", READ: "Reads"}
-    return {item["Path"]: empty() | {kind: [Found(text["Line"], text["Text"], text.get("Kind")) for text in item[key]]
-        for kind, key in handed.items()} for item in prose.handed_over("names")}
+    return {item[prose.PATH_KEY]: empty() | {kind: [Found(text["Line"], text["Text"], text.get("Kind"))
+        for text in item[key]] for kind, key in handed.items()} for item in prose.handed_over("names")}
 
 
 # The languages of the readers that abbreviations.py names. CSHARP below is the language of the C# files.
 PYTHON_LANGUAGE = "Python"
 JAVASCRIPT_LANGUAGE = "JavaScript"
 SHELL_LANGUAGE = "shell"
-AXAML_LANGUAGE = "AXAML"
+AXAML_LANGUAGE = prose.XML_LANGUAGES[prose.AXAML_EXTENSION]
 
 # The language and the reader of each file type by file name and by extension. A reader takes the path and the text
-# of a file and returns its texts by their kind, each as a list of Found. The C# files are read with the csharp-rules
-# tool.
+# of a file and returns its texts by their kind, each as a list of Found. The XML file types and their languages are
+# those of prose.XML_LANGUAGES, and AXAML has a grammar of its own. The C# files are read with the csharp-rules tool.
 READERS = {
-    ".py": (PYTHON_LANGUAGE, python),
+    ".py": (PYTHON_LANGUAGE, python_texts),
     ".js": (JAVASCRIPT_LANGUAGE, functools.partial(parsed, JAVASCRIPT)),
-    ".sh": (SHELL_LANGUAGE, shell),
+    ".sh": (SHELL_LANGUAGE, shell_texts),
     ".css": ("CSS", functools.partial(parsed, CSS)),
     ".html": ("HTML", functools.partial(parsed, HTML)),
-    ".axaml": (AXAML_LANGUAGE, functools.partial(parsed, AXAML)),
-    ".yml": ("YAML", yaml_texts),
-    ".yaml": ("YAML", yaml_texts),
+    **dict.fromkeys((".yml", ".yaml"), ("YAML", yaml_texts)),
     ".md": ("Markdown", nothing),
     ".json": ("JSON", functools.partial(parsed, JSON)),
-    ".csproj": ("MSBuild", functools.partial(parsed, XML)),
-    ".props": ("MSBuild", functools.partial(parsed, XML)),
-    ".pubxml": ("MSBuild", functools.partial(parsed, XML)),
-    ".slnx": ("solution", functools.partial(parsed, XML)),
-    ".manifest": ("application manifest", functools.partial(parsed, XML)),
+    **{extension: (language, functools.partial(parsed, XML))
+        for extension, language in prose.XML_LANGUAGES.items()},
+    prose.AXAML_EXTENSION: (AXAML_LANGUAGE, functools.partial(parsed, AXAML)),
     ".txt": ("plain text", nothing),
     ".editorconfig": ("EditorConfig", nothing),
     ".gitattributes": ("Git attributes", nothing),
@@ -686,63 +705,50 @@ READERS = {
 CSHARP = "C#"
 
 
-# A reader that returns the language with the texts that read returns.
-def with_language(language, read):
-    return lambda path, text: (language, read(path, text))
+# A reader that returns the language with the texts that the reader returns.
+def with_language(language, reader):
+    return lambda path, text: (language, reader(path, text))
 
 
-# The readers of READERS as prose.file_texts takes them, each of which returns the language and the texts of a file.
-LANGUAGE_READERS = {key: with_language(language, read) for key, (language, read) in READERS.items()}
+# The readers of READERS as prose.read_all takes them, each of which returns the language and the texts of a file.
+LANGUAGE_READERS = {key: with_language(language, reader) for key, (language, reader) in READERS.items()}
 
-
-# The text with each URL as code.
-def urls_as_code(text):
-    return URL.sub(lambda match: prose.code(match.group()), text)
-
-
-# The text of a regex pattern with each REGEX_ESCAPE as code.
-def regex_escapes_as_code(text):
-    return REGEX_ESCAPE.sub(lambda escape: prose.code(escape.group()), text)
+# The key of the count of the files read in the counts of a language.
+FILES = "files"
 
 
 # The path, the language and the texts by their kind of each file of files.txt.
 def read_files():
     files, _ = prose.tracked()
-    csharp = {path: (CSHARP, read) for path, read in csharp_texts().items()}
+    csharp = {path: (CSHARP, found) for path, found in csharp_texts().items()}
+    by_file, problems = prose.read_all(files, csharp, LANGUAGE_READERS)
     counts = collections.defaultdict(collections.Counter)
-    files_read = []
-    problems = []
-    for path in files:
-        try:
-            language, read = prose.file_texts(path, csharp, LANGUAGE_READERS)
-        except prose.Unreadable as problem:
-            problems.append(str(problem))
-            continue
-        counts[language].update({kind: len(read[kind]) for kind in KINDS} | {"files": 1})
-        files_read.append((path, language, read))
+    for _, (language, found) in by_file:
+        counts[language].update({kind: len(found[kind]) for kind in KINDS} | {FILES: 1})
     for language, count in sorted(counts.items()):
-        print(f"{language}: {count['files']} files read, with {count[NAME]} declared names, {count[VARIABLE]} "
+        print(f"{language}: {count[FILES]} files read, with {count[NAME]} declared names, {count[VARIABLE]} "
             f"assignments of environment variables, {count[STRING]} string literals and {count[PATTERN]} regex "
             "patterns.")
     prose.fail_on_unreadable(problems)
-    return files_read
+    return [(path, language, found) for path, (language, found) in by_file]
 
 
 # The declared names, the string literals and the regex patterns of the files of files.txt, each as a triple of path,
 # line and text. An environment variable that the files assign is a declared name when one of them reads it from the
 # environment.
 def texts():
-    found = empty()
-    for path, _, read in read_files():
-        read[PATTERN] = [pattern._replace(text=regex_escapes_as_code(pattern.text)) for pattern in read[PATTERN]]
+    by_kind = empty()
+    for path, _, found in read_files():
+        found[PATTERN] = [pattern._replace(text=prose.matches_as_code(REGEX_ESCAPE, pattern.text))
+            for pattern in found[PATTERN]]
         for kind in KINDS:
-            found[kind].extend((path, line, urls_as_code(text)) for line, text, _ in read[kind])
-    environment = {text for _, _, text in found[READ]}
-    assigned = {text for _, _, text in found[VARIABLE]}
+            by_kind[kind].extend((path, line, prose.matches_as_code(URL, text)) for line, text, _ in found[kind])
+    environment = {text for _, _, text in by_kind[READ]}
+    assigned = {text for _, _, text in by_kind[VARIABLE]}
     print(f"Environment variables read as declared names: {', '.join(sorted(assigned & environment))}.")
     print(f"Environment variables skipped as declared outside the repo: {', '.join(sorted(assigned - environment))}.")
-    variables = [variable for variable in found[VARIABLE] if variable[2] in environment]
-    texts_found = found[NAME] + variables + found[STRING] + found[PATTERN]
+    variables = [variable for variable in by_kind[VARIABLE] if variable[2] in environment]
+    texts_found = by_kind[NAME] + variables + by_kind[STRING] + by_kind[PATTERN]
     if not texts_found:
         prose.fail("No declared name, string literal or regex pattern read")
     return texts_found
@@ -751,5 +757,5 @@ def texts():
 # The declared names of the files of files.txt, each as a tuple of path, line, name, language and the kind of its
 # declaration.
 def declared():
-    return [(path, name.line, name.text, language, name.declaration) for path, language, read in read_files()
-        for name in read[NAME]]
+    return [(path, name.line, name.text, language, name.declaration) for path, language, found in read_files()
+        for name in found[NAME]]

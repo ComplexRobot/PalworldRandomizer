@@ -5,20 +5,24 @@
 # CSS, YAML, MSBuild, the solution or the manifest. Run it with -B, so that importing names.py and prose.py writes no
 # cache folder into the repo.
 #
-# The words of a name are its runs of letters, so underscores, hyphens, digits and the quotes around a value of AXAML
-# split it. A run of capitals in a word holds an abbreviation. When a lowercase letter follows the run, its last
-# capital starts the next word and the rest is the abbreviation, so HTMLParser holds HTML and UIColor holds UI. A run
-# that ends the word is an abbreviation whole, and so is a run that a lone s follows at the end of the word or before
-# a capital, the plural of an abbreviation, as in IDs. An abbreviation fails when it has three or more letters, and
-# when it is ID or OK, which the rule writes Id and Ok.
+# The check strips the quotes from the ends of each name, such as those around a value of AXAML. The words of a name
+# are its runs of letters, so underscores, hyphens and digits split it. A run of capitals in a word holds an
+# abbreviation. When a lowercase letter follows the run, its last capital starts the next word and the rest is the
+# abbreviation, so HTMLParser holds HTML and UIColor holds UI. A run that ends the word is an abbreviation whole, and so
+# is a run that a lone s follows at the end of the word or before a capital, the plural of an abbreviation, as in IDs,
+# unless the run is one capital that spells an abbreviation of TWO_LETTERS with the s.
+# An abbreviation fails when it has more than MOST_LETTERS letters, and when it is ID or OK, which the rule writes Id
+# and Ok.
 #
 # A word of two letters fails when it writes an abbreviation of TWO_LETTERS in word case, as Ui does in UiColor,
 # because the rule keeps both capitals of such an abbreviation. The check cannot tell any other abbreviation
 # of two letters written as a word from a word such as Is or On, so the list holds the abbreviations of two letters
 # that names of the repo use and common ones, and no word. Written all lowercase, as at the start of the camelCase
-# name uiColor, they pass. A lone s after an I or an A that ends a run of three capitals reads as the word Is or As
-# when a capital follows the s and the two capitals before it are an abbreviation of TWO_LETTERS, so UIIsReady holds
-# UI and IOAsText holds IO, while APIsLoaded holds the plural of API.
+# name uiColor, they pass. A lone capital and the s after it that spell an abbreviation of TWO_LETTERS, as Os does in
+# MacOs and OsVersion and Js does in LoadJs, are that abbreviation written as a word and fail, while MacOS and IOs
+# pass. A lone s after an I or an A that ends a run of three capitals reads as the word Is or As when a capital follows
+# the s and the two capitals before it are an abbreviation of TWO_LETTERS, so UIIsReady holds UI and IOAsText holds
+# IO, while APIsLoaded holds the plural of API.
 #
 # A name with a lowercase letter is judged in each of these languages. A name without one is judged only where its
 # language writes that kind of name in camelCase or PascalCase: every name of C# and AXAML, a JavaScript name that is
@@ -33,20 +37,21 @@
 #
 # Prints the counts of names.py and the number of names judged. Exits 1 on any failure and when names.py fails.
 import re
-import sys
 
 import names
 import prose
 
 # A word of a name: a run of letters.
-WORD = re.compile(r"[^\W\d_]+")
+WORD = re.compile(prose.LETTER_RUN)
 
 # A run of capitals in a word with the lowercase letters after it, and the lone s after a run that makes it plural.
 CAPITALS = re.compile(r"([A-Z]+)([a-z]*)")
 PLURAL = "s"
 
-# The abbreviations of two letters that the rule writes as words.
+# The abbreviations of two letters that the rule writes as words, and the most letters that an abbreviation in
+# capitals may have.
 WRITTEN_AS_WORDS = {"ID", "OK"}
+MOST_LETTERS = 2
 
 # The abbreviations of two letters that fail when written as words, and the words that a lone s after a capital can
 # make.
@@ -61,7 +66,7 @@ JUDGED = {
     names.PYTHON_LANGUAGE: None,
     names.JAVASCRIPT_LANGUAGE: None,
     names.SHELL_LANGUAGE: None,
-    names.AXAML_LANGUAGE: {"Name", "x:Name"},
+    names.AXAML_LANGUAGE: names.AXAML_NAMES,
 }
 CAMEL_OR_PASCAL_CASE = {
     names.CSHARP: None,
@@ -75,8 +80,7 @@ TEMPLATE_PART = re.compile(r"PART_")
 PREFIXES = {
     (names.CSHARP, "interface"): re.compile(r"I(?=[A-Z])"),
     (names.CSHARP, "type parameter"): re.compile(r"T(?=[A-Z])"),
-    (names.AXAML_LANGUAGE, "Name"): TEMPLATE_PART,
-    (names.AXAML_LANGUAGE, "x:Name"): TEMPLATE_PART,
+    **{(names.AXAML_LANGUAGE, kind): TEMPLATE_PART for kind in names.AXAML_NAMES},
 }
 
 
@@ -97,16 +101,19 @@ def abbreviations(word):
             yield capitals, ""
 
 
-# Whether a lone s makes the run plural. It is the s of the word Is or As instead when a capital follows it and the
-# capitals before the I or the A are an abbreviation of TWO_LETTERS.
+# Whether a lone s makes the run plural. A run of one capital that spells an abbreviation of TWO_LETTERS with the s
+# is no plural, as Os in MacOs. The s is the s of the word Is or As instead when a capital follows it and the capitals
+# before the I or the A are an abbreviation of TWO_LETTERS.
 def is_plural(capitals, lowercase, before_capital):
     word = capitals[-1] + lowercase
-    return lowercase == PLURAL and not (before_capital and capitals[:-1] in TWO_LETTERS and word in WORDS_WITH_S)
+    spells_two_letters = len(capitals) == 1 and word.upper() in TWO_LETTERS
+    is_word = before_capital and capitals[:-1] in TWO_LETTERS and word in WORDS_WITH_S
+    return lowercase == PLURAL and not spells_two_letters and not is_word
 
 
 # Whether the abbreviation breaks the rule.
 def is_wrong(abbreviation):
-    return len(abbreviation) > 2 or abbreviation in WRITTEN_AS_WORDS
+    return len(abbreviation) > MOST_LETTERS or abbreviation in WRITTEN_AS_WORDS
 
 
 # The abbreviations of the word that break the rule, and each abbreviation of TWO_LETTERS that it writes as a word.
@@ -124,25 +131,25 @@ def wrong_abbreviations(name, language, kind):
     match = prefix.match(name) if prefix else None
     rest = name[match.end():] if match else name
     words = WORD.findall(rest)
-    if any(character.islower() for character in rest):
+    if prose.has_lowercase(rest):
         return [part for word in words for part in wrong_parts(word)]
     letters = "".join(words)
     return [letters] if listed(CAMEL_OR_PASCAL_CASE, language, kind) and is_wrong(letters) else []
 
+
+# The quotes around a value of AXAML.
+QUOTES = "\"'"
 
 judged = [declared for declared in names.declared() if listed(JUDGED, *declared[3:])]
 if not judged:
     prose.fail("No declared name of a judged language read")
 wrong = []
 for path, line, text, language, kind in judged:
-    name = text.strip("\"'")
+    name = text.strip(QUOTES)
     found = wrong_abbreviations(name, language, kind)
     if found:
         wrong.append(f"{path}:{line}: {name} ({language} {kind}): {', '.join(found)}")
-if wrong:
-    print(f"::error::{len(wrong)} declared names with an abbreviation that breaks the names rule")
-    print("\n".join(wrong))
-    print("Case each abbreviation as a word, as in HtmlTag, keep both capitals of one with two letters, as in UIColor, "
-        "and write Id and Ok.")
-    sys.exit(1)
+prose.fail_on_any(wrong, "declared names with an abbreviation that breaks the names rule",
+    "Case each abbreviation as a word, as in HtmlTag, keep both capitals of one with two letters, as in UIColor, "
+    "and write Id and Ok.")
 print(f"{len(judged)} declared names judged, none with an abbreviation that breaks the names rule.")

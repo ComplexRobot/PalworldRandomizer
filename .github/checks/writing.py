@@ -33,11 +33,11 @@ USED_MARKS = {"", ".", "v"}
 # letter, each capital letter also starts a word, so "UIColour" holds the words "U", "I" and "Colour". The words of a
 # name without a lowercase letter, such as "UI_COLOUR", are its runs of letters. An ending belongs to the word before
 # it.
-NAME = re.compile(r"[\w-]+(?:'[A-Za-z]+)?")
-LOWERCASE = r"[^\W\dA-Z_]"
 ENDING = r"(?:'[A-Za-z]+)?"
+NAME = re.compile(rf"[\w-]+{ENDING}")
+LOWERCASE = r"[^\W\dA-Z_]"
 MIXED_CASE_WORD = re.compile(rf"(?:[A-Z]|{LOWERCASE}){LOWERCASE}*{ENDING}")
-SINGLE_CASE_WORD = re.compile(rf"[^\W\d_]+{ENDING}")
+SINGLE_CASE_WORD = re.compile(rf"{prose.LETTER_RUN}{ENDING}")
 
 
 # A finder of the phrases: a function that takes a text and yields a match for each phrase in it.
@@ -85,7 +85,7 @@ def is_british(word, british):
 # The words of the names of the text, as matches.
 def words(text):
     for name in NAME.finditer(text):
-        word = MIXED_CASE_WORD if any(character.islower() for character in name.group()) else SINGLE_CASE_WORD
+        word = MIXED_CASE_WORD if prose.has_lowercase(name.group()) else SINGLE_CASE_WORD
         yield from word.finditer(text, name.start(), name.end())
 
 
@@ -135,7 +135,8 @@ CHECKS = {
 }
 
 if len(sys.argv) != 2 or sys.argv[1] not in CHECKS:
-    print(f"::error::Usage: python -B .github/checks/writing.py <check>, where the check is one of {', '.join(CHECKS)}")
+    prose.print_error(
+        f"Usage: python -B .github/checks/writing.py <check>, where the check is one of {', '.join(CHECKS)}")
     sys.exit(2)
 what, advice, finder, (where, readers) = CHECKS[sys.argv[1]]
 find = finder()
@@ -144,9 +145,5 @@ for path, line, text in itertools.chain.from_iterable(read() for read in readers
     for match in find(text):
         number = line + text.count("\n", 0, match.start())
         matches.append(f"{path}:{number}: {' '.join(match.group().split())}")
-if matches:
-    print(f"::error::{len(matches)} {what} in {where}")
-    print("\n".join(matches))
-    print(advice)
-    sys.exit(1)
+prose.fail_on_any(matches, f"{what} in {where}", advice)
 print(f"No {what} in {where}.")

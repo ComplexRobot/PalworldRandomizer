@@ -17,7 +17,7 @@
 #
 # Prints the number of files read and left out. Fails when markdown-it-py or Pygments is not installed, when files.txt
 # lists no file, when a file type has no reader, when the csharp-rules tool fails or hands over no text for a C# file
-# and when no text holds a letter or digit.
+# and when no text holds a letter, a digit or an underscore.
 import functools
 import json
 import os
@@ -27,9 +27,25 @@ import sys
 import tempfile
 
 
-def fail(message):
+# Prints the message as an error of GitHub Actions.
+def print_error(message):
     print(f"::error::{message}")
+
+
+def fail(message):
+    print_error(message)
     sys.exit(1)
+
+
+# Fails with the number of the items and what they are, then the items one per line and the advice, if any, unless
+# the list of items is empty.
+def fail_on_any(items, what, advice=None):
+    if items:
+        print_error(f"{len(items)} {what}")
+        print("\n".join(items))
+        if advice:
+            print(advice)
+        sys.exit(1)
 
 
 # Fails on the error of an import that found no module, which names a library that the job did not install.
@@ -51,9 +67,16 @@ except ModuleNotFoundError as missing:
     not_installed(missing)
 
 TEMP = os.environ["RUNNER_TEMP"]
+FILES_LIST = "files.txt"
+ENCODING = "utf-8"
 CODE = "\0"
 LICENSE = "LICENSE"
 LICENSE_SUFFIX = "LICENSE.txt"
+CSHARP_EXTENSION = ".cs"
+NOT_LINE_BREAK = re.compile(r"[^\n]")
+
+# A run of letters, which writing.py and abbreviations.py read as a word of a name.
+LETTER_RUN = r"[^\W\d_]+"
 
 # A URL, which names.py reads as code too.
 URL = r"\w+://[^\s\0]+"
@@ -79,6 +102,16 @@ def blank_delimiters(comment):
 # Code as one CODE character and the line breaks it holds.
 def code(text):
     return CODE + "\n" * text.count("\n")
+
+
+# Whether the text holds a lowercase letter.
+def has_lowercase(text):
+    return any(character.islower() for character in text)
+
+
+# The text with each match of the pattern as code.
+def matches_as_code(pattern, text):
+    return pattern.sub(lambda match: code(match.group()), text)
 
 
 # Text that is no comment: white space stays, and anything else is code.
@@ -134,6 +167,15 @@ def ini(path, text):
     return lexed(IniLexer(), path, text)
 
 
+# The types of the tokens of markdown-it-py that markdown() and inline() read, and the key of the meta of a token
+# under which counting() notes line breaks.
+INLINE = "inline"
+CODE_INLINE = "code_inline"
+LINK_CLOSE = "link_close"
+IMAGE = "image"
+BREAKS = "breaks"
+
+
 # A rule of markdown-it-py that also notes, in the token of the given kind when the rule pushes it last, the line
 # breaks of its source that the tokens leave out: every line break of a code span, whose token holds spaces in their
 # place, and each line break after the label of a link or an image, such as one in its title. The label starts
@@ -146,7 +188,7 @@ def counting(rule, kind, label_offset=None):
         if len(state.tokens) > count and state.tokens[-1].type == kind:
             if label_offset is not None:
                 start = state.md.helpers.parseLinkLabel(state, start + label_offset)
-            state.tokens[-1].meta["breaks"] = state.src.count("\n", start, state.pos)
+            state.tokens[-1].meta[BREAKS] = state.src.count("\n", start, state.pos)
         return found
     return counted
 
@@ -156,11 +198,11 @@ def counting(rule, kind, label_offset=None):
 # breaks stay. Code blocks are not read.
 def markdown(path, text):
     parser = markdown_it.MarkdownIt("commonmark").enable("table")
-    parser.inline.ruler.at("backticks", counting(backtick, "code_inline"))
-    parser.inline.ruler.at("link", counting(link, "link_close", 0))
-    parser.inline.ruler.at("image", counting(image, "image", 1))
-    blocks = [token for token in parser.parse(text) if token.type in ("inline", "html_block")]
-    return [(token.map[0] + 1, inline(token.children) if token.type == "inline" else html(token.content))
+    parser.inline.ruler.at("backticks", counting(backtick, CODE_INLINE))
+    parser.inline.ruler.at("link", counting(link, LINK_CLOSE, 0))
+    parser.inline.ruler.at("image", counting(image, IMAGE, 1))
+    blocks = [token for token in parser.parse(text) if token.type in (INLINE, "html_block")]
+    return [(token.map[0] + 1, inline(token.children) if token.type == INLINE else html(token.content))
         for token in blocks]
 
 
@@ -172,16 +214,26 @@ def inline(children):
             parts.append(child.content)
         elif child.type in ("softbreak", "hardbreak"):
             parts.append("\n")
-        elif child.type == "code_inline":
-            parts.append(CODE + "\n" * child.meta["breaks"])
+        elif child.type == CODE_INLINE:
+            parts.append(code("\n" * child.meta[BREAKS]))
         elif child.type == "html_inline":
             parts.append(html(child.content))
-        elif child.type == "image":
-            parts.append(inline(child.children or []) + "\n" * child.meta["breaks"])
-        elif child.type == "link_close":
-            parts.append("\n" * child.meta.get("breaks", 0))
+        elif child.type == IMAGE:
+            parts.append(inline(child.children or []) + "\n" * child.meta[BREAKS])
+        elif child.type == LINK_CLOSE:
+            parts.append("\n" * child.meta.get(BREAKS, 0))
     return "".join(parts)
 
+
+# The XML file types by extension, which prose.py reads with the lexer of Pygments for XML, with the language that
+# names.py counts each under.
+AXAML_EXTENSION = ".axaml"
+XML_LANGUAGES = {
+    AXAML_EXTENSION: "AXAML",
+    **dict.fromkeys((".csproj", ".props", ".pubxml"), "MSBuild"),
+    ".manifest": "application manifest",
+    ".slnx": "solution",
+}
 
 # The readers of the file types that are not read with the Pygments lexer for their file name, by file name and by
 # extension. A reader takes the path and the text of a file.
@@ -192,12 +244,7 @@ READERS = {
     "ui-condition-exceptions.txt": hash_lines,
     ".md": markdown,
     ".html": html_file,
-    ".axaml": xml,
-    ".csproj": xml,
-    ".manifest": xml,
-    ".props": xml,
-    ".pubxml": xml,
-    ".slnx": xml,
+    **dict.fromkeys(XML_LANGUAGES, xml),
     ".txt": prose_lines,
 }
 
@@ -209,16 +256,23 @@ def handed_over(rule):
         output = os.path.join(folder, f"{rule}.jsonl")
         if subprocess.run(["bash", ".github/checks/csharp_rules.sh", rule, output]).returncode:
             fail(f"The rule {rule} of the csharp-rules tool failed, so the C# files cannot be read")
-        with open(output, encoding="utf-8") as file:
+        with open(output, encoding=ENCODING) as file:
             return [json.loads(line) for line in file]
+
+
+# The keys of an item that the csharp-rules tool hands over for the path of its C# file and for the runs of prose, blank
+# and code of the file, and the rule of the tool that hands over the comments.
+PATH_KEY = "Path"
+RUNS_KEY = "Runs"
+COMMENTS_RULE = "comments"
 
 
 # The texts of each C# file by its path, from the runs of prose, blank and code that the rule comments of the
 # csharp-rules tool writes. Comment delimiters in the prose become spaces.
 def csharp_texts():
-    kinds = {"prose": blank_delimiters, "blank": lambda text: re.sub(r"[^\n]", " ", text), "code": code}
-    return {item["Path"]: [(1, "".join(kinds[kind](text) for kind, text in item["Runs"]))]
-        for item in handed_over("comments")}
+    kinds = {"prose": blank_delimiters, "blank": lambda text: NOT_LINE_BREAK.sub(" ", text), "code": code}
+    return {item[PATH_KEY]: [(1, "".join(kinds[kind](text) for kind, text in item[RUNS_KEY]))]
+        for item in handed_over(COMMENTS_RULE)}
 
 
 # A file that the check cannot read.
@@ -233,10 +287,7 @@ def no_reader(path):
 
 # Fails with the list of the files that cannot be read, unless the list is empty.
 def fail_on_unreadable(problems):
-    if problems:
-        print(f"::error::{len(problems)} files cannot be read")
-        print("\n".join(problems))
-        sys.exit(1)
+    fail_on_any(problems, "files cannot be read")
 
 
 # What one file gives, for prose.py and names.py. A C# file gives what csharp holds for its path, which the csharp-rules
@@ -244,14 +295,27 @@ def fail_on_unreadable(problems):
 # else the reader that other gives for its path. Fails with Unreadable when csharp holds nothing for a C# file or when
 # no reader reads the file type.
 def file_texts(path, csharp, readers, other=no_reader):
-    if path.endswith(".cs"):
+    if path.endswith(CSHARP_EXTENSION):
         if path not in csharp:
             raise Unreadable(f"{path}: the csharp-rules tool handed over no text")
         return csharp[path]
     name = os.path.basename(path)
-    read = readers.get(name) or readers.get(os.path.splitext(name)[1]) or other(path)
-    with open(path, encoding="utf-8") as file:
-        return read(path, file.read())
+    reader = readers.get(name) or readers.get(os.path.splitext(name)[1]) or other(path)
+    with open(path, encoding=ENCODING) as file:
+        return reader(path, file.read())
+
+
+# What each file gives as file_texts() reads it, for prose.py and names.py: a list of pairs of the path and what the
+# file gives, for the files that can be read, and the problems of those that cannot.
+def read_all(files, csharp, readers, other=no_reader):
+    found = []
+    problems = []
+    for path in files:
+        try:
+            found.append((path, file_texts(path, csharp, readers, other)))
+        except Unreadable as problem:
+            problems.append(str(problem))
+    return found, problems
 
 
 # The reader of a file type that READERS leaves out: the Pygments lexer for the file name. Fails as no_reader does when
@@ -263,33 +327,22 @@ def pygments_reader(path):
         no_reader(path)
 
 
-# The text with marked code, URLs and quoted stretches as code.
-def marked_as_code(text):
-    return MARKED.sub(lambda match: code(match.group()), text)
-
-
 # The files of files.txt without the license files, and the license files.
 def tracked():
-    with open(os.path.join(TEMP, "files.txt"), encoding="utf-8") as list_file:
+    with open(os.path.join(TEMP, FILES_LIST), encoding=ENCODING) as list_file:
         listed = [line.strip() for line in list_file if line.strip()]
     if not listed:
-        fail("files.txt lists no text file")
+        fail(f"{FILES_LIST} lists no text file")
     licenses = [path for path in listed if path == LICENSE or path.endswith(LICENSE_SUFFIX)]
     return [path for path in listed if path not in licenses], licenses
 
 
-# Every text of the files of files.txt as a triple of path, line and text.
+# Every text of the files of files.txt but the license files, as a triple of path, line and text, with marked code,
+# URLs and quoted stretches as code.
 def texts():
     files, licenses = tracked()
-    csharp = csharp_texts()
-    found = []
-    problems = []
-    for path in files:
-        try:
-            read = file_texts(path, csharp, READERS, pygments_reader)
-            found.extend((path, line, marked_as_code(text)) for line, text in read)
-        except Unreadable as problem:
-            problems.append(str(problem))
+    by_file, problems = read_all(files, csharp_texts(), READERS, pygments_reader)
+    found = [(path, line, matches_as_code(MARKED, text)) for path, pairs in by_file for line, text in pairs]
     with_prose = {path for path, _, text in found if re.search(r"\w", text)}
     print(f"{len(files)} text files read, {len(with_prose)} of them with prose, and {len(licenses)} license files "
         "left out.")
