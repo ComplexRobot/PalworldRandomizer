@@ -1,0 +1,24 @@
+<!--
+    Imported into every project of the builds that compiler_logs.sh runs. Each compile writes its SARIF 2.1 log
+    into the folder named by the environment variable COMPILER_LOGS, named after the assembly and the
+    configuration. After the compile a list beside the log gives the language version, each preprocessor symbol
+    and the full path of each compiled file, one key=value line each. A project without an IntermediateAssembly
+    item, the assembly that the C# compiler writes, gets no list: the Microsoft.Build.NoTargets SDK of the
+    TypeScript renderer removes that item and replaces CoreCompile with a target that runs no compiler.
+-->
+<Project>
+    <PropertyGroup>
+        <ErrorLog>$(COMPILER_LOGS)/$(AssemblyName).$(Configuration).sarif,version=2.1</ErrorLog>
+    </PropertyGroup>
+
+    <Target Name="ListCompiledFiles" AfterTargets="CoreCompile" Condition=" '@(IntermediateAssembly)' != '' ">
+        <ItemGroup>
+            <CompiledSymbol Include="$(DefineConstants)" />
+            <CompiledFileLine Include="language=$(LangVersion)" />
+            <CompiledFileLine Include="@(CompiledSymbol->'define=%(Identity)')" />
+            <CompiledFileLine Include="@(Compile->'compile=%(FullPath)')" />
+        </ItemGroup>
+        <WriteLinesToFile File="$(COMPILER_LOGS)/$(AssemblyName).$(Configuration).sources"
+            Lines="@(CompiledFileLine)" Overwrite="true" />
+    </Target>
+</Project>
