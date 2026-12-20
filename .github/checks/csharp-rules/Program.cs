@@ -45,9 +45,10 @@ internal static class Program {
     /// <summary>
     /// Usage: CSharpRules &lt;rule&gt; &lt;file list&gt; [projects folder] [publish folder], where the rule is
     /// blank-lines, doc-comments, layers, method-length, nesting, static-state, catch-types, type-cycles,
-    /// one-type-per-file or single-letter-names. Checks every .cs file named in the list, one path per line, with the
-    /// rule named by the first argument. A syntax rule parses the files with DEBUG defined, as the Debug build compiles
-    /// them. A compilation rule (layers, catch-types, type-cycles) needs the projects folder that csharp_projects.sh
+    /// one-type-per-file, single-letter-names, qualification, using-directives or operator-placement. Checks every .cs
+    /// file named in the list, one path per line, with the rule named by the first argument. A syntax rule parses the
+    /// files with DEBUG defined, as the Debug build compiles them. A compilation rule (layers, catch-types,
+    /// type-cycles, qualification) needs the projects folder that csharp_projects.sh
     /// wrote, and judges the files in the compilations of those projects. layers also reads the publish folder that
     /// the script wrote, and judges the markup files named in the list as well. Prints each failure as
     /// "file(line): ..." and exits 1 when there is one, when a file has a syntax or compile error or when nothing was
