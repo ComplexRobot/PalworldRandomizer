@@ -3,7 +3,7 @@
 # each run:
 # - a line indented with a tab at the end of one tracked C#, TypeScript, JSON, YAML, Avalonia XAML, Python, shell and
 #     Markdown file fails, and the log names each of those lines exactly once and counts eight problems;
-# - the same lines indented with four spaces pass.
+# - the same lines indented with four spaces pass, and the log holds the check's passing line exactly once.
 # Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
 set -uo pipefail
 logs="$RUNNER_TEMP/indentation-cases"
@@ -18,6 +18,8 @@ planted=(
     README.md
 )
 failures=()
+passed="No tab, and every indentation outside C# and LICENSE is a multiple of four spaces, two in workflow files, or a "
+passed+="documentation star one column right of its comment's opening slash."
 mkdir -p "$logs"
 
 # Records a failure and prints it as an error annotation.
@@ -26,16 +28,21 @@ fail() {
     failures+=("$1")
 }
 
-# Appends the line in the first argument to every planted file, runs the indentation check for the case named in the
-# second argument into the case's own log and then restores the planted files. The third argument is pass or fail, and
-# each further argument is a line that the log must hold exactly once.
+# Appends a line that holds the word indented after the indentation in the first argument to every planted file, after
+# a line break where the file ends without one, runs the indentation check for the case named in the second argument
+# into the case's own log and then restores the planted files. The third argument is pass or fail, and each further
+# argument is a line that the log must hold exactly once.
 run_case() {
-    local indented="$1" name="$2" expected="$3" log status line count path
+    local indentation="$1" name="$2" expected="$3" log status line count path
     shift 3
     log="$logs/$(echo "$name" | tr ' ' '-').log"
 
     for path in "${planted[@]}"; do
-        printf '%sindented\n' "$indented" >> "$path"
+        if [ -n "$(tail -c 1 "$path")" ]; then
+            echo >> "$path"
+        fi
+
+        printf '%sindented\n' "$indentation" >> "$path"
     done
 
     git diff -- "${planted[@]}"
@@ -65,11 +72,11 @@ run_case() {
 tab_lines=("::error::${#planted[@]} indentation problems")
 
 for path in "${planted[@]}"; do
-    tab_lines+=("$path:$(($(wc -l < "$path") + 1)): tab character: '\\tindented'")
+    tab_lines+=("$path:$(($(grep -c '' "$path") + 1)): tab character: '\\tindented'")
 done
 
 run_case $'\t' "Tab indentation" fail "${tab_lines[@]}"
-run_case "    " "Space indentation" pass
+run_case "    " "Space indentation" pass "$passed"
 
 if [ "${#failures[@]}" -ne 0 ]; then
     printf '%s\n' "${failures[@]}"
