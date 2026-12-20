@@ -7,11 +7,12 @@ using Microsoft.CodeAnalysis.Text;
 /// <summary>
 /// One compile of a project as compiler_logs.props recorded it: the SARIF 2.1 log that the compiler wrote, and beside
 /// it the list that MSBuild wrote after the compile, with the language version, the preprocessor symbols and the full
-/// path of each compiled file. Both are named after the project and the configuration, as in
-/// PalworldRandomizer.Core.Debug.sarif and PalworldRandomizer.Core.Debug.sources.
+/// path of each compiled file. Both are named after the project and the configuration, followed in a publish with a
+/// publish profile by a hyphen and the profile, as in PalworldRandomizer.Core.Debug.sarif,
+/// PalworldRandomizer.Core.Debug.sources and PalworldRandomizer.Desktop.Release-Windows.sarif.
 /// </summary>
 /// <param name="name">The name of the project.</param>
-/// <param name="configuration">The configuration the project was built in.</param>
+/// <param name="configuration">The configuration, followed by a hyphen and the profile in a publish with one.</param>
 /// <param name="options">The parse options of the compile.</param>
 /// <param name="sources">The full paths of the files the compile compiled.</param>
 /// <param name="results">Each result of the log that a pragma or a SuppressMessage attribute suppressed.</param>
@@ -79,7 +80,8 @@ internal sealed class CompilerLog(string name, string configuration, CSharpParse
     public string Name { get; } = name;
 
     /// <summary>
-    /// The project and the configuration it was built in, as the failure lines name a build.
+    /// The project and the configuration it was built in, with the publish profile of a publish, as the failure lines
+    /// name a build.
     /// </summary>
     public string Build { get; } = $"{name} in {configuration}";
 

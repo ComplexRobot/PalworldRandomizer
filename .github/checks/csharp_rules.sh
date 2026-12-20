@@ -10,7 +10,8 @@
 # unnecessary-suppressions) first runs csharp_projects.sh and passes the folder that script writes to the tool as its
 # third argument. For layers the script also writes the lists of the projects as the workflows publish them into a
 # second folder, which the tool gets as its fourth argument. For unnecessary-suppressions compiler_logs.sh then builds
-# the projects into a logs folder, which the tool reads from the environment variable COMPILER_LOGS. Any other rule
+# the projects in Debug and Release and publishes the desktop host with each of its publish profiles, with the logs of
+# the compiles in a logs folder, which the tool reads from the environment variable COMPILER_LOGS. Any other rule
 # passes the arguments after the rule on to the tool, so comments and names get the output file as their third argument.
 set -euo pipefail
 work="$RUNNER_TEMP/csharp-rules"
