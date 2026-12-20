@@ -121,6 +121,9 @@ dotnet_style_namespace_match_folder = true:warning
 dotnet_style_null_propagation = true:warning
 dotnet_style_object_initializer = true:warning
 dotnet_style_operator_placement_when_wrapping = beginning_of_line:warning
+# Roslynator's RCS0027 fails the build on a binary operator at the end of a wrapped line, except ?? and >>>
+roslynator_binary_operator_new_line = before
+dotnet_diagnostic.RCS0027.severity = warning
 dotnet_style_prefer_auto_properties = true:warning
 dotnet_style_prefer_collection_expression = when_types_loosely_match:warning
 dotnet_style_prefer_compound_assignment = true:warning

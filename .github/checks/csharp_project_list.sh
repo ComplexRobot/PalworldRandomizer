@@ -1,12 +1,22 @@
-# Sourced by csharp_projects.sh and format.sh. Sets csharp_projects to the C# projects that the checks judge: the
-# five C# projects of the solution, the csharp-rules tool's own project, the services tests and the shell tests.
-csharp_projects=(
-    PalworldRandomizer.Core/PalworldRandomizer.Core.csproj
-    PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csproj
-    PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj
-    PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj
-    PalworldRandomizer.Wpf/PalworldRandomizer.Wpf.csproj
-    .github/checks/csharp-rules/CSharpRules.csproj
-    .github/checks/services-tests/ServicesTests.csproj
-    .github/checks/shell-tests/ShellTests.csproj
-)
+# Sourced by csharp_projects.sh, compiler_logs.sh, format.sh and layers_cases.sh, which take every project path and
+# publish profile they name from here. Sets solution to the solution file, one variable to each of its five C# projects
+# and to its TypeScript renderer, tool to the csharp-rules tool's own project, test_projects to the services tests and
+# the shell tests, csharp_projects to the eight C# projects that the checks judge, publish_profiles to the names of the
+# desktop host's publish profiles, and quiet to the options that keep a restore or a build quiet.
+solution=PalworldRandomizer.slnx
+core=PalworldRandomizer.Core/PalworldRandomizer.Core.csproj
+presentation=PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csproj
+desktop=PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj
+browser=PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj
+wpf=PalworldRandomizer.Wpf/PalworldRandomizer.Wpf.csproj
+renderer=PalworldRandomizer.DomRenderer/PalworldRandomizer.DomRenderer.csproj
+tool=.github/checks/csharp-rules/CSharpRules.csproj
+test_projects=(.github/checks/services-tests/ServicesTests.csproj .github/checks/shell-tests/ShellTests.csproj)
+csharp_projects=("$core" "$presentation" "$desktop" "$browser" "$wpf" "$tool" "${test_projects[@]}")
+publish_profiles=()
+
+for profile_file in "$(dirname "$desktop")"/Properties/PublishProfiles/*.pubxml; do
+    publish_profiles+=("$(basename "$profile_file" .pubxml)")
+done
+
+quiet=(-v:quiet -nologo)

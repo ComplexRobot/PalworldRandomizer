@@ -10,25 +10,20 @@
 # Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
 set -uo pipefail
 check="$PWD/.github/checks/file_types.py"
-cases="$RUNNER_TEMP/file-types-cases"
+cases_folder="$RUNNER_TEMP/file-types-cases"
+checked=file_types.py
+rm -rf "$cases_folder"
+source .github/checks/cases.sh
 renderer=PalworldRandomizer.DomRenderer/
 identity=(-c user.name="File types cases" -c user.email=file-types-cases@users.noreply.github.com)
 attributes='.gitattributes text eol=lf\n*.ts text eol=lf\n*.mts text eol=lf\n*.cts text eol=lf\n*.tsx text eol=lf\n'
 typescript=(Case.ts Case.d.ts Case.mts Case.cts Case.tsx)
-failures=()
-rm -rf "$cases"
-
-# Records a failure and prints it as an error annotation.
-fail() {
-    echo "::error::$1"
-    failures+=("$1")
-}
 
 # Commits the .gitattributes and the TypeScript files, in the folder named in the second argument, to a new git repo
 # for the case named in the first argument, and sets repo to that repo's folder.
 plant() {
     local file
-    repo="$cases/$(echo "$1" | tr ' ' '-')"
+    repo="$(case_path "$1")"
     mkdir -p "$repo/$2"
     printf '%b' "$attributes" > "$repo/.gitattributes"
 
@@ -41,33 +36,20 @@ plant() {
     fi
 }
 
+# Runs file_types.py in repo.
+check_repo() {
+    (cd "$repo" && python -B "$check")
+}
+
 # Runs file_types.py in repo for the case named in the first argument, into the case's own log. The second argument is
 # pass or fail, and each further argument is a line that the log must hold exactly once. Any other error annotation in
 # the log fails the case.
 run_case() {
-    local name="$1" expected="$2" log="$repo.log" status line count others
+    local name="$1" expected="$2" log status others
     shift 2
-    echo "::group::$name"
-    (cd "$repo" && python -B "$check") > "$log" 2>&1
-    status=$?
-    cat "$log"
-    echo "::endgroup::"
-    echo "$name: file_types.py exited $status"
-
-    if [ "$expected" = pass ] && [ "$status" -ne 0 ]; then
-        fail "$name: file_types.py exited $status, not 0"
-    elif [ "$expected" = fail ] && [ "$status" -eq 0 ]; then
-        fail "$name: file_types.py exited 0, not nonzero"
-    fi
-
-    for line in "$@"; do
-        count="$(grep -c -F -x -- "$line" "$log")"
-
-        if [ "$count" -ne 1 ]; then
-            fail "$name: $count lines read \"$line\", not 1"
-        fi
-    done
-
+    run_logged "$name" check_repo
+    check_exit "$name" "$expected"
+    check_lines "$name" "$@"
     others="$(grep -e '^::error::' "$log" | grep -v -F -x -f <(printf '%s\n' "$@"))"
 
     if [ -n "$others" ]; then
@@ -96,10 +78,5 @@ run_case "TypeScript in the renderer" pass "6 files checked: 6 declared text, 0 
 outside_case "TypeScript in presentation" PalworldRandomizer.Presentation/
 outside_case "TypeScript in a folder named like the renderer" PalworldRandomizer.DomRenderer.Tests/
 
-if [ "${#failures[@]}" -gt 0 ]; then
-    echo "::error::${#failures[@]} cases of file_types.py did not end as they must"
-    printf '%s\n' "${failures[@]}"
-    exit 1
-fi
-
-echo "Every case of file_types.py passed or failed as it must, with each of its lines once."
+end_cases "cases of file_types.py" \
+    "Every case of file_types.py passed or failed as it must, with each of its lines once."

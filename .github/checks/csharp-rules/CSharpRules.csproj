@@ -4,6 +4,9 @@
         <TargetFramework>net11.0</TargetFramework>
     </PropertyGroup>
     <ItemGroup>
+        <PackageReference Include="Sarif.Sdk" />
+    </ItemGroup>
+    <ItemGroup>
         <Reference Include="Microsoft.CodeAnalysis">
             <HintPath>$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll</HintPath>
         </Reference>

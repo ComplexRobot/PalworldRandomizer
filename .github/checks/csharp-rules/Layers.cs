@@ -10,7 +10,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// one that holds WPF, counts only when it is on the list. The core refers to no project, presentation to the core and
 /// each UI project to presentation, so a UI name that resolves into the core fails, though the core reaches the UI
 /// through presentation. The references are those in the assets file that the project's restore wrote, without the
-/// packages that the SDK adds by itself, and the projects that the project's ProjectReference items name as MSBuild
+/// packages that the SDK adds by itself and those that Directory.Packages.props gives every project as a
+/// GlobalPackageReference, and the projects that the project's ProjectReference items name as MSBuild
 /// evaluates them in each configuration that csharp_projects.sh evaluated, whatever their ReferenceOutputAssembly,
 /// each reference judged once. A name or an expression fails when the symbol it resolves to, or its type or
 /// converted type, lies in an assembly off the list, element types and type arguments included. A namespace passes when
@@ -67,6 +68,12 @@ internal static class Layers {
     /// The solution file, relative to the root of the repo.
     /// </summary>
     private const string _solutionFile = "PalworldRandomizer.slnx";
+
+    /// <summary>
+    /// The file that pins the versions of the packages and names the packages that every project gets, relative to
+    /// the root of the repo.
+    /// </summary>
+    private const string _packagesFile = "Directory.Packages.props";
 
     /// <summary>
     /// The assembly name of the C# rules tool.
@@ -167,6 +174,7 @@ internal static class Layers {
         var compiled = projects.Compiled.ToDictionary(project => project.Name);
         ILookup<string, EvaluatedProject> evaluated =
             projects.EvaluatedProjects.ToLookup(project => Path.GetFileNameWithoutExtension(project.ProjectFile));
+        HashSet<string> globalPackages = GlobalPackages();
         HashSet<string> known = [
             .. _layerProjects.Select(layer => layer.Project),
             _tool,
@@ -176,7 +184,7 @@ internal static class Layers {
         ];
         return [
             .. _layerProjects.SelectMany(layer => layer.Judge(compiled, byProject[layer.Project],
-                markupByProject[layer.Project], ReferencedProjects(evaluated[layer.Project]))),
+                markupByProject[layer.Project], ReferencedProjects(evaluated[layer.Project]), globalPackages)),
             .. UIParts.Check(uiFiles, _uiProjects.SelectMany(project => markupByProject[project]), _presentation),
             .. UIConditions.Check(uiFiles, _presentation),
             .. MarkupVerdicts(projects, markup),
@@ -186,7 +194,7 @@ internal static class Layers {
                 .Select(name => ($"{name}: a project in no layer, not the C# rules tool and not in a test folder",
                     known.Contains(name))),
             .. TestFolderVerdicts(projects, files),
-            .. ScriptProjectVerdicts(projects, evaluated),
+            .. ScriptProjectVerdicts(projects, evaluated, globalPackages),
             .. SolutionVerdicts(evaluated),
         ];
     }
@@ -201,30 +209,41 @@ internal static class Layers {
         .Distinct();
 
     /// <summary>
+    /// The ids of the packages that <see cref="_packagesFile"/> gives every project as a GlobalPackageReference,
+    /// compared without case.
+    /// </summary>
+    private static HashSet<string> GlobalPackages() => [
+        with(StringComparer.OrdinalIgnoreCase),
+        .. XDocument.Load(_packagesFile).Descendants("GlobalPackageReference")
+            .Select(package => (string?)package.Attribute("Include") ?? ""),
+    ];
+
+    /// <summary>
     /// Yields, for each project of <see cref="_scriptProjects"/>, one failing item when csharp_projects.sh did not
     /// describe it, and otherwise the verdicts of <see cref="ScriptReferenceVerdicts"/> with the projects that its
-    /// evaluated ProjectReference items name.
+    /// evaluated ProjectReference items name, leaving out the given global packages.
     /// </summary>
     private static IEnumerable<Verdict> ScriptProjectVerdicts(Projects projects,
-        ILookup<string, EvaluatedProject> evaluated) {
+        ILookup<string, EvaluatedProject> evaluated, IReadOnlySet<string> globalPackages) {
         var described = projects.ScriptProjects.ToDictionary(project => project.Name);
         return _scriptProjects.SelectMany(name => described.TryGetValue(name, out ScriptProject project)
-            ? ScriptReferenceVerdicts(project, ReferencedProjects(evaluated[name]))
+            ? ScriptReferenceVerdicts(project, ReferencedProjects(evaluated[name]), globalPackages)
             : [($"{name}: a project without C# that csharp_projects.sh did not describe", false)]);
     }
 
     /// <summary>
     /// Yields whether the project without C# compiles no tracked C# file, and one failing item for each project,
-    /// package and framework that its restore wrote into its assets file and for each other of the given projects that
-    /// its evaluated ProjectReference items name. Yields one failing item alone when its assets file does not exist.
+    /// package and framework that its restore wrote into its assets file, but the given global packages, and for each
+    /// other of the given projects that its evaluated ProjectReference items name. Yields one failing item alone when
+    /// its assets file does not exist.
     /// </summary>
     private static IEnumerable<Verdict> ScriptReferenceVerdicts(ScriptProject project,
-        IEnumerable<string> referencedProjects) {
+        IEnumerable<string> referencedProjects, IReadOnlySet<string> globalPackages) {
         if (!File.Exists(project.AssetsFile)) {
             return [($"{project.Name}: no assets file at {project.AssetsFile}", false)];
         }
 
-        var assets = Assets.Read(project.AssetsFile);
+        var assets = Assets.Read(project.AssetsFile, globalPackages);
         string projectFile = Relative(assets.ProjectFile);
         return [
             ($"{projectFile}: {project.TrackedCompileItems} tracked C# files in a project without C#",
@@ -446,11 +465,12 @@ internal static class Layers {
         /// to the list. The project references are those of its assets file and the given projects that its evaluated
         /// ProjectReference items name, each once. Prints the projects it refers to and how many names, expressions
         /// and references resolve into the list, and yields one more failing item when none does. Yields one failing
-        /// item alone when csharp_projects.sh did not describe the project or its restore wrote no assets file.
+        /// item alone when csharp_projects.sh did not describe the project or its restore wrote no assets file. The
+        /// package references leave out the given global packages.
         /// </summary>
         public IEnumerable<Verdict> Judge(IReadOnlyDictionary<string, CompiledProject> compiled,
             IEnumerable<TrackedTree> files, IEnumerable<MarkupReference> markup,
-            IEnumerable<string> referencedProjects) {
+            IEnumerable<string> referencedProjects, IReadOnlySet<string> globalPackages) {
             if (!compiled.TryGetValue(Project, out CompiledProject described)) {
                 return [($"{Project}: a project of the layers that csharp_projects.sh did not describe", false)];
             }
@@ -459,7 +479,7 @@ internal static class Layers {
                 return [($"{Project}: no assets file at {described.AssetsFile}", false)];
             }
 
-            var assets = Assets.Read(described.AssetsFile);
+            var assets = Assets.Read(described.AssetsFile, globalPackages);
             List<string> referenced = [.. assets.Projects.Union(referencedProjects).Order(StringComparer.Ordinal)];
             Console.WriteLine(referenced.Count == 0
                 ? $"{Project} refers to no project."
@@ -568,8 +588,8 @@ internal static class Layers {
 
     /// <summary>
     /// What a project's restore wrote into its assets file: the project file, the projects, packages and frameworks the
-    /// project refers to itself, without the packages that the SDK adds by itself, and the packages each package
-    /// depends on.
+    /// project refers to itself, without the packages that the SDK adds by itself and the global packages, and the
+    /// packages each package depends on.
     /// </summary>
     /// <param name="projectFile">The full path of the project file.</param>
     /// <param name="projects">The assembly names of the projects it refers to.</param>
@@ -589,7 +609,7 @@ internal static class Layers {
         public IReadOnlyList<string> Projects { get; } = projects;
 
         /// <summary>
-        /// The ids of the packages the project refers to, without those the SDK adds by itself.
+        /// The ids of the packages the project refers to, without those the SDK adds by itself and the global packages.
         /// </summary>
         public IReadOnlyList<string> Packages { get; } = packages;
 
@@ -599,9 +619,10 @@ internal static class Layers {
         public IReadOnlyList<string> Frameworks { get; } = frameworks;
 
         /// <summary>
-        /// Reads the assets file at the path.
+        /// Reads the assets file at the path, leaving out the references to the given global packages, which
+        /// Directory.Packages.props gives every project.
         /// </summary>
-        public static Assets Read(string path) {
+        public static Assets Read(string path, IReadOnlySet<string> globalPackages) {
             JsonElement root = JsonDocument.Parse(File.ReadAllText(path)).RootElement;
             JsonElement project = root.GetProperty("project");
             JsonElement restore = project.GetProperty("restore");
@@ -611,7 +632,8 @@ internal static class Layers {
                     .Distinct()
                     .Order(StringComparer.Ordinal)],
                 [.. InFrameworks(project, "dependencies")
-                    .Where(dependency => !IsAutoReferenced(dependency.Value))
+                    .Where(dependency => !IsAutoReferenced(dependency.Value)
+                        && !globalPackages.Contains(dependency.Name))
                     .Select(dependency => dependency.Name)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Order(StringComparer.Ordinal)],

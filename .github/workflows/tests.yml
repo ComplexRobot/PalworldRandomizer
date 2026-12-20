@@ -210,8 +210,9 @@ jobs:
             run: bash .github/checks/csharp_rules.sh nesting
           - name: Static state
             run: bash .github/checks/csharp_rules.sh static-state
-          - name: Operator placement
-            run: bash .github/checks/csharp_rules.sh operator-placement
+          - name: Placement of ??, >>> and operators in attributes
+            run: bash .github/checks/csharp_rules.sh coalesce-shift-attribute-placement
+            cases: bash .github/checks/placement_cases.sh
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
           - name: Connecting phrases

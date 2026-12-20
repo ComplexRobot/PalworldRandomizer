@@ -1,27 +1,14 @@
 <!--
-    Imported into every project of the builds that compiler_logs.sh runs. Each compile writes its SARIF 2.1 log
-    into the folder named by the environment variable COMPILER_LOGS, named after the assembly and the
-    configuration, followed in a publish with a publish profile by a hyphen and the profile. After the compile a
-    list beside the log gives the language version, each preprocessor symbol and the full path of each compiled
-    file, one key=value line each. A project without an IntermediateAssembly item, the assembly that the C#
-    compiler writes, gets no list: the Microsoft.Build.NoTargets SDK of the TypeScript renderer removes that item
-    and replaces CoreCompile with a target that runs no compiler.
+    Imported into every project of the builds that compiler_logs.sh runs and of the descriptions it writes. Sets
+    CompilerLogBuild to the configuration, followed in a publish with a publish profile by a hyphen and the profile,
+    and CompilerLogFile to a path in the folder that the property CompilerLogs names, named after the assembly and
+    CompilerLogBuild. Each compile writes its SARIF 2.1 log to that path.
 -->
 <Project>
     <PropertyGroup>
         <CompilerLogBuild>$(Configuration)</CompilerLogBuild>
         <CompilerLogBuild Condition=" '$(PublishProfile)' != '' ">$(Configuration)-$(PublishProfile)</CompilerLogBuild>
-        <ErrorLog>$(COMPILER_LOGS)/$(AssemblyName).$(CompilerLogBuild).sarif,version=2.1</ErrorLog>
+        <CompilerLogFile>$(CompilerLogs)/$(AssemblyName).$(CompilerLogBuild).sarif</CompilerLogFile>
+        <ErrorLog>$(CompilerLogFile),version=2.1</ErrorLog>
     </PropertyGroup>
-
-    <Target Name="ListCompiledFiles" AfterTargets="CoreCompile" Condition=" '@(IntermediateAssembly)' != '' ">
-        <ItemGroup>
-            <CompiledSymbol Include="$(DefineConstants)" />
-            <CompiledFileLine Include="language=$(LangVersion)" />
-            <CompiledFileLine Include="@(CompiledSymbol->'define=%(Identity)')" />
-            <CompiledFileLine Include="@(Compile->'compile=%(FullPath)')" />
-        </ItemGroup>
-        <WriteLinesToFile File="$(COMPILER_LOGS)/$(AssemblyName).$(CompilerLogBuild).sources"
-            Lines="@(CompiledFileLine)" Overwrite="true" />
-    </Target>
 </Project>
