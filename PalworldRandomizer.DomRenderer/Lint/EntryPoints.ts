@@ -10,4 +10,5 @@ export const EntryPoints: readonly string[] = [
     "WireTests/Exchange.test.ts",
     "WireTests/ReportWriter.test.ts",
     "WireTests/UpdateReader.test.ts",
+    "Wire/ReviewTrial.ts",
 ];
