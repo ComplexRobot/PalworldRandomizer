@@ -50,7 +50,7 @@ internal static class PredefinedTypes {
     /// <summary>
     /// The values of the settings that the rule supports.
     /// </summary>
-    private static readonly string[] _supported = [_keywordValue];
+    private static readonly string[] _supported = [_keywordValue, "false"];
 
     /// <summary>
     /// The type names that the analyzer judges when they are written alone.
@@ -161,7 +161,7 @@ internal static class PredefinedTypes {
         name.Parent is QualifiedNameSyntax
         || name is IdentifierNameSyntax identifier && model.GetAliasInfo(identifier) != null
         || name is IdentifierNameSyntax && HasAlias(model, name, keyword)
-        || name.Parent is UsingDirectiveSyntax directive && (!IsNativeInteger(keyword) || directive.Alias == null)
+        || name.Parent is CastExpressionSyntax
         || IsNativeInteger(keyword) && (ClashesWithLocal(model, name, keyword) || EndsCast(name, keyword));
 
     /// <summary>
