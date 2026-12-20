@@ -6,7 +6,7 @@ from macos.accessibility import Accessibility
 from macos.app_kit import AppKit
 from macos.app_window import AppWindow
 from macos.core_graphics import CoreGraphics
-from macos.launched_process import LaunchedProcess
+from macos.window_owner import WindowOwner
 
 TITLE = "AXTitle"
 POSITION = "AXPosition"
@@ -25,7 +25,7 @@ TOLERANCE = 1.0
 class MacWindowReader(WindowReader):
     # Reads the window of the process.
     def __init__(self, accessibility: Accessibility, window: AppWindow, graphics: CoreGraphics, app_kit: AppKit,
-        process: LaunchedProcess) -> None:
+        process: WindowOwner) -> None:
         self._accessibility = accessibility
         self._window = window
         self._graphics = graphics

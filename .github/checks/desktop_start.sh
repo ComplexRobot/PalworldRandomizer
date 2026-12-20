@@ -1,14 +1,18 @@
 # Usage: bash .github/checks/desktop_start.sh <Windows, Linux or macOS> [executable]
 # Starts the given executable, by default the desktop executable published with that profile, and passes once a window
 # titled "Palworld Randomizer" is open, on Linux only once that window is viewable, and the executable then runs for 5
-# more seconds. Fails when none opens within 60 seconds, when the executable exits first or within those 5 seconds,
-# and when the executable adds an entry to its error-log.txt in the app data folder before the check ends. Then prints
-# the executable's output, the window titles last listed and the entries it added. Stops the executable either way. On
-# Linux it needs a display, so run it under xvfb-run.
+# more seconds. On macOS, mac_window_title.py of the platform tests reads the title of the executable's standard window
+# on the screen through the macOS driver's accessibility read of its process. Fails when none opens within 60 seconds,
+# when the executable exits first or within those 5 seconds, when the system refuses the macOS driver the
+# Accessibility permission, and when the executable adds an entry to its error-log.txt in the app data folder before
+# the check ends. Then prints the executable's output, the window titles last listed and the entries it added. Stops
+# the executable either way. On Linux it needs a display, so run it under xvfb-run.
 set -euo pipefail
 title="Palworld Randomizer"
 limit=60
 settle=5
+# The exit code of mac_window_title.py when the system refuses it the Accessibility permission.
+refused=3
 executable="${2:-.publish/$1/PalworldRandomizer.Desktop}"
 output="$RUNNER_TEMP/desktop-start.txt"
 
@@ -18,7 +22,7 @@ case "$1" in
     Linux) titles() { xwininfo -root -tree | awk '$1 ~ /^0x/ { print $1 }' | xargs -r -n 1 xwininfo -id |
         awk '/Window id:/ { name = $0 } /Map State: IsViewable/ { print name }'; }
         app_data="${XDG_DATA_HOME:-$HOME/.local/share}" ;;
-    macOS) titles() { osascript -e 'tell application "System Events" to get name of every window of every process'; }
+    macOS) titles() { python3 -B .github/checks/platform-tests/mac_window_title.py "$host"; }
         app_data="$HOME/Library/Application Support" ;;
 esac
 
@@ -35,10 +39,18 @@ trap 'kill "$host" 2> /dev/null || true' EXIT
 listed=""
 opened=""
 settled=""
+refusal=""
 
 while ((SECONDS < limit)); do
     sleep 1
-    listed=$(titles 2>&1 || true)
+    status=0
+    listed=$(titles 2>&1) || status=$?
+
+    if ((status == refused)); then
+        echo "::error::The macOS driver could not read the desktop host's window: $listed."
+        refusal="yes"
+        break
+    fi
 
     if grep -Fq "$title" <<< "$listed"; then
         echo "The desktop host opened its window after $SECONDS seconds."
@@ -60,7 +72,7 @@ if [[ -n "$opened" ]]; then
     else
         echo "::error::The desktop host exited within $settle seconds after it opened its window."
     fi
-elif kill -0 "$host" 2> /dev/null; then
+elif [[ -z "$refusal" ]] && kill -0 "$host" 2> /dev/null; then
     echo "::error::The desktop host opened no window titled \"$title\" within $limit seconds."
 fi
 

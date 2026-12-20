@@ -5,8 +5,8 @@ from driver.driver_error import DriverError
 from driver.step_failure import StepFailure
 from macos.accessibility import Accessibility, Element
 from macos.core_foundation import CoreFoundation
-from macos.launched_process import LaunchedProcess
 from macos.no_answer import NoAnswer
+from macos.window_owner import WindowOwner
 
 WINDOWS = "AXWindows"
 ROLE = "AXRole"
@@ -24,7 +24,7 @@ EXPECTED_WINDOW = "a standard window of the app"
 # The app's window as the accessibility interface reports it: the first standard window of the app's process.
 class AppWindow:
     # Finds the window of the process through the accessibility calls.
-    def __init__(self, accessibility: Accessibility, core: CoreFoundation, process: LaunchedProcess) -> None:
+    def __init__(self, accessibility: Accessibility, core: CoreFoundation, process: WindowOwner) -> None:
         self._accessibility = accessibility
         self._core = core
         self._process = process
