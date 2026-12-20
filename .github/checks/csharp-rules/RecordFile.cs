@@ -7,10 +7,10 @@ internal sealed class RecordFile(string path) : IRecordWriter {
     /// <summary>
     /// The end of each line of the file.
     /// </summary>
-    private const string LineEnd = "\n";
+    private const string _lineEnd = "\n";
 
     /// <summary>
     /// Serializes the record as JSON and appends it to the file as one line.
     /// </summary>
-    public void Append(object record) => File.AppendAllText(path, JsonSerializer.Serialize(record) + LineEnd);
+    public void Append(object record) => File.AppendAllText(path, JsonSerializer.Serialize(record) + _lineEnd);
 }

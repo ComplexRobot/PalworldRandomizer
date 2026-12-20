@@ -26,27 +26,27 @@ internal static class Names {
     /// <summary>
     /// The method that reads an environment variable by its name.
     /// </summary>
-    private const string EnvironmentReader = "GetEnvironmentVariable";
+    private const string _environmentReader = "GetEnvironmentVariable";
 
     /// <summary>
     /// The type of a regex, whose constructors take the pattern as their first argument.
     /// </summary>
-    private const string RegexType = "Regex";
+    private const string _regexType = "Regex";
 
     /// <summary>
     /// The short name of the attribute that generates a regex, which takes the pattern as its first argument.
     /// </summary>
-    private const string GeneratedRegex = "GeneratedRegex";
+    private const string _generatedRegex = "GeneratedRegex";
 
     /// <summary>
     /// The full name of the attribute that generates a regex.
     /// </summary>
-    private const string GeneratedRegexAttribute = GeneratedRegex + "Attribute";
+    private const string _generatedRegexAttribute = _generatedRegex + "Attribute";
 
     /// <summary>
     /// The name of the parameter that takes the pattern of a regex.
     /// </summary>
-    private const string PatternParameter = "pattern";
+    private const string _patternParameter = "pattern";
 
     /// <summary>
     /// The static methods of Regex that take the input as their first argument and the pattern as their second.
@@ -60,16 +60,15 @@ internal static class Names {
     /// </summary>
     public static IEnumerable<Verdict> Check(SyntaxTree tree, IRecordWriter output) {
         SyntaxNode root = tree.GetRoot();
-        List<(SyntaxToken Name, string Kind)> names = root.DescendantNodes()
+        List<(SyntaxToken Name, string Kind)> names = [.. root.DescendantNodes()
             .Where(node => !IsDeclaredElsewhere(node))
             .Select(Declarations.Declared)
-            .Where(declared => declared.Name.ValueText.Length > 0)
-            .ToList();
-        List<SyntaxToken> strings = root.DescendantTokens().Where(IsString).ToList();
+            .Where(declared => declared.Name.ValueText.Length > 0)];
+        List<SyntaxToken> strings = [.. root.DescendantTokens().Where(IsString)];
         HashSet<SyntaxToken> patterns = [.. root.DescendantNodes().SelectMany(node => Literals(Pattern(node)))];
         IEnumerable<SyntaxToken> reads = root.DescendantNodes()
             .OfType<InvocationExpressionSyntax>()
-            .Where(invocation => invocation.Expression.GetLastToken().ValueText == EnvironmentReader)
+            .Where(invocation => invocation.Expression.GetLastToken().ValueText == _environmentReader)
             .Select(invocation => invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression)
             .OfType<LiteralExpressionSyntax>()
             .Where(literal => literal.IsKind(SyntaxKind.StringLiteralExpression))
@@ -84,9 +83,8 @@ internal static class Names {
             Patterns = strings.Where(patterns.Contains).Select(Handed),
             Reads = reads.Select(Handed),
         });
-        return names.Select(declared => declared.Name).Concat(strings)
-            .Select(token => ($"{Lines.Location(tree, token.Span)}: {token.Kind()}", true))
-            .ToList();
+        return [.. names.Select(declared => declared.Name).Concat(strings)
+            .Select(token => ($"{Lines.Location(tree, token.Span)}: {token.Kind()}", true))];
     }
 
     /// <summary>
@@ -121,7 +119,7 @@ internal static class Names {
     /// </summary>
     private static ExpressionSyntax? Pattern(SyntaxNode node) => node switch {
         AttributeSyntax { ArgumentList: { } list } attribute
-            when attribute.Name.GetLastToken().ValueText is GeneratedRegex or GeneratedRegexAttribute =>
+            when attribute.Name.GetLastToken().ValueText is _generatedRegex or _generatedRegexAttribute =>
             Argument(list.Arguments.Select(argument => (argument.NameColon, argument.Expression)), 0),
         BaseObjectCreationExpressionSyntax { ArgumentList: { } list } creation when IsRegex(CreatedType(creation)) =>
             Argument(Arguments(list), 0),
@@ -134,7 +132,7 @@ internal static class Names {
     /// <summary>
     /// Whether the node names the type Regex.
     /// </summary>
-    private static bool IsRegex(SyntaxNode? node) => node?.GetLastToken().ValueText == RegexType;
+    private static bool IsRegex(SyntaxNode? node) => node?.GetLastToken().ValueText == _regexType;
 
     /// <summary>
     /// The type that an object creation names: its own type or, for a target-typed new, the type of the variable or
@@ -160,9 +158,9 @@ internal static class Names {
     private static ExpressionSyntax? Argument(IEnumerable<(NameColonSyntax? Name, ExpressionSyntax Value)> arguments,
         int position) {
         List<(NameColonSyntax? Name, ExpressionSyntax? Value)> listed = [.. arguments];
-        (NameColonSyntax? Name, ExpressionSyntax? Value) positional = listed.ElementAtOrDefault(position);
-        return listed.FirstOrDefault(argument => argument.Name?.Name.Identifier.ValueText == PatternParameter).Value
-            ?? (positional.Name == null ? positional.Value : null);
+        var (name, value) = listed.ElementAtOrDefault(position);
+        return listed.FirstOrDefault(argument => argument.Name?.Name.Identifier.ValueText == _patternParameter).Value
+            ?? (name == null ? value : null);
     }
 
     /// <summary>

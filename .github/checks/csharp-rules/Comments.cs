@@ -22,12 +22,12 @@ internal static class Comments {
     /// <summary>
     /// The element of a documentation comment that marks code within a line.
     /// </summary>
-    private const string CodeElement = "c";
+    private const string _codeElement = "c";
 
     /// <summary>
     /// The element of a documentation comment that marks a block of code.
     /// </summary>
-    private const string CodeBlockElement = "code";
+    private const string _codeBlockElement = "code";
 
     /// <summary>
     /// What a stretch of a file's text is to the writing checks. Code comes first, so that it is the default.
@@ -55,7 +55,7 @@ internal static class Comments {
     /// </summary>
     public static IEnumerable<Verdict> Check(SyntaxTree tree, IRecordWriter output) {
         string text = tree.GetText().ToString();
-        TextKind[] kinds = new TextKind[text.Length];
+        var kinds = new TextKind[text.Length];
         SyntaxNode root = tree.GetRoot();
 
         foreach ((TextSpan span, TextKind kind) in Marks(root)) {
@@ -63,11 +63,10 @@ internal static class Comments {
         }
 
         output.Append(new { Path = tree.FilePath, Runs = Runs(text, kinds) });
-        return root.DescendantTrivia(descendIntoTrivia: true)
+        return [.. root.DescendantTrivia(descendIntoTrivia: true)
             .Where(trivia => trivia.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia
                 or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia)
-            .Select(trivia => ($"{Lines.Location(tree, trivia.Span)}: {trivia.Kind()}", true))
-            .ToList();
+            .Select(trivia => ($"{Lines.Location(tree, trivia.Span)}: {trivia.Kind()}", true))];
     }
 
     /// <summary>
@@ -109,7 +108,7 @@ internal static class Comments {
     /// </summary>
     private static IEnumerable<(TextSpan Span, TextKind Kind)> DocumentationMarks(
         DocumentationCommentTriviaSyntax comment) {
-        List<SyntaxNode> nodes = comment.DescendantNodes().ToList();
+        List<SyntaxNode> nodes = [.. comment.DescendantNodes()];
         return nodes.OfType<XmlTextSyntax>()
             .SelectMany(text => text.TextTokens)
             .Select(token => (token.Span, TextKind.Prose))
@@ -120,7 +119,7 @@ internal static class Comments {
                 .Where(trivia => trivia.Kind() == SyntaxKind.SkippedTokensTrivia)
                 .Select(trivia => (trivia.Span, TextKind.Prose)))
             .Concat(nodes.OfType<XmlElementSyntax>()
-                .Where(element => element.StartTag.Name.LocalName.Text is CodeElement or CodeBlockElement)
+                .Where(element => element.StartTag.Name.LocalName.Text is _codeElement or _codeBlockElement)
                 .Select(element => (element.Span, TextKind.Code)));
     }
 
@@ -128,11 +127,9 @@ internal static class Comments {
     /// The text split where its kind changes, as a pair of the kind in lower case and the text of the run.
     /// </summary>
     private static string[][] Runs(string text, TextKind[] kinds) {
-        int[] starts = Enumerable.Range(0, text.Length)
-            .Where(index => index == 0 || kinds[index] != kinds[index - 1])
-            .ToArray();
-        return starts.Zip(starts.Skip(1).Append(text.Length), (start, end) => Run(text, kinds[start], start, end))
-            .ToArray();
+        int[] starts = [.. Enumerable.Range(0, text.Length)
+            .Where(index => index == 0 || kinds[index] != kinds[index - 1])];
+        return [.. starts.Zip(starts.Skip(1).Append(text.Length), (start, end) => Run(text, kinds[start], start, end))];
     }
 
     /// <summary>

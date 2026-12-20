@@ -18,40 +18,40 @@ internal static class Markup {
     /// <summary>
     /// The start of a namespace declaration that names a namespace of the code.
     /// </summary>
-    private const string UsingStart = "using:";
+    private const string _usingStart = "using:";
 
     /// <summary>
     /// The start of a namespace declaration that names a namespace of the code and may name its assembly after it.
     /// </summary>
-    private const string ClrNamespaceStart = "clr-namespace:";
+    private const string _clrNamespaceStart = "clr-namespace:";
 
     /// <summary>
     /// The suffix of the type of a markup extension, which its name in markup may leave out.
     /// </summary>
-    private const string ExtensionSuffix = "Extension";
+    private const string _extensionSuffix = "Extension";
 
     /// <summary>
     /// The extensions of the files that hold markup.
     /// </summary>
-    private static readonly string[] Extensions = [".axaml", ".xaml"];
+    private static readonly string[] _extensions = [".axaml", ".xaml"];
 
     /// <summary>
     /// The directive x:Class, whose value is the full name of the type of the markup's code.
     /// </summary>
-    private static readonly XName ClassDirective = XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml");
+    private static readonly XName _classDirective = XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml");
 
     /// <summary>
     /// A prefixed type name in a value: the prefix, a colon or a bar, the type and an optional member after a dot,
     /// where no part of another name comes before the prefix.
     /// </summary>
-    private static readonly Regex PrefixedName =
+    private static readonly Regex _prefixedName =
         new(@"(?<![\w.:|-])(?<prefix>[A-Za-z_][\w-]*)[:|](?<type>[A-Za-z_]\w*)(?:\.(?<member>[A-Za-z_]\w*))?");
 
     /// <summary>
     /// True when the path names a file that holds markup.
     /// </summary>
     public static bool IsMarkup(string path) =>
-        Extensions.Any(extension => path.EndsWith(extension, StringComparison.Ordinal));
+        _extensions.Any(extension => path.EndsWith(extension, StringComparison.Ordinal));
 
     /// <summary>
     /// Each reference of the markup file at <paramref name="path"/>, relative to the root of the repo, as
@@ -68,7 +68,7 @@ internal static class Markup {
     /// </summary>
     private static IEnumerable<(int Line, string Text, IReadOnlyList<ISymbol> Symbols)> InElement(XElement element,
         Compilation compilation) {
-        List<XAttribute> attributes = element.Attributes().ToList();
+        List<XAttribute> attributes = [.. element.Attributes()];
         return [
             .. attributes.Where(attribute => attribute.IsNamespaceDeclaration)
                 .Where(attribute => ClrNamespace(attribute.Value) != null)
@@ -78,7 +78,7 @@ internal static class Markup {
             .. attributes.Where(attribute => !attribute.IsNamespaceDeclaration)
                 .SelectMany(attribute => InName(element, attribute, attribute.Name, compilation)
                     .Concat(InValue(element, attribute, attribute.Value, compilation))),
-            .. attributes.Where(attribute => attribute.Name == ClassDirective)
+            .. attributes.Where(attribute => attribute.Name == _classDirective)
                 .Select(attribute => (Line(attribute), $"{Prefixed(element, attribute.Name)}=\"{attribute.Value}\"",
                     ClassSymbols(compilation, attribute.Value))),
             .. element.Nodes().OfType<XText>().SelectMany(text => InValue(element, text, text.Value, compilation)),
@@ -104,7 +104,7 @@ internal static class Markup {
     /// code in the scope of <paramref name="element"/>.
     /// </summary>
     private static IEnumerable<(int Line, string Text, IReadOnlyList<ISymbol> Symbols)> InValue(XElement element,
-        XObject holder, string value, Compilation compilation) => PrefixedName.Matches(value)
+        XObject holder, string value, Compilation compilation) => _prefixedName.Matches(value)
         .Select(match => (Match: match,
             Space: ClrNamespace(element.GetNamespaceOfPrefix(match.Groups["prefix"].Value)?.NamespaceName ?? "")))
         .Where(found => found.Space != null)
@@ -117,9 +117,9 @@ internal static class Markup {
     /// The namespace of the code that a namespace declaration names, or none when it names no namespace of the code.
     /// </summary>
     private static string? ClrNamespace(string declaration) =>
-        declaration.StartsWith(UsingStart, StringComparison.Ordinal) ? declaration[UsingStart.Length..]
-        : declaration.StartsWith(ClrNamespaceStart, StringComparison.Ordinal)
-            ? declaration[ClrNamespaceStart.Length..].Split(';')[0]
+        declaration.StartsWith(_usingStart, StringComparison.Ordinal) ? declaration[_usingStart.Length..]
+        : declaration.StartsWith(_clrNamespaceStart, StringComparison.Ordinal)
+            ? declaration[_clrNamespaceStart.Length..].Split(';')[0]
             : null;
 
     /// <summary>
@@ -137,7 +137,7 @@ internal static class Markup {
         string? member) {
         INamespaceSymbol? found = Namespace(compilation, space);
         List<INamedTypeSymbol> named = [.. TypesNamed(found, name)];
-        List<INamedTypeSymbol> types = named.Count > 0 ? named : [.. TypesNamed(found, name + ExtensionSuffix)];
+        List<INamedTypeSymbol> types = named.Count > 0 ? named : [.. TypesNamed(found, name + _extensionSuffix)];
         return [.. types.SelectMany(type => MembersNamed(type, member).Prepend(type))];
     }
 

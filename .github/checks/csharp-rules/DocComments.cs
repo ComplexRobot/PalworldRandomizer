@@ -11,7 +11,7 @@ internal static class DocComments {
     /// <summary>
     /// The name of the element that takes the documentation of the member it overrides or implements.
     /// </summary>
-    private const string InheritDoc = "inheritdoc";
+    private const string _inheritDoc = "inheritdoc";
 
     /// <summary>
     /// Yields each type and member of the tree, with its file, line, kind and name, and whether it has the comment.
@@ -40,10 +40,10 @@ internal static class DocComments {
             XmlElementSyntax element => element.StartTag.Name.LocalName.Text switch {
                 "summary" => !string.IsNullOrWhiteSpace(
                     string.Concat(element.Content.Select(part => part.ToString())).Replace("///", "")),
-                InheritDoc => true,
+                _inheritDoc => true,
                 _ => false,
             },
-            XmlEmptyElementSyntax empty => empty.Name.LocalName.Text == InheritDoc,
+            XmlEmptyElementSyntax empty => empty.Name.LocalName.Text == _inheritDoc,
             _ => false,
         });
 

@@ -10,7 +10,7 @@ internal static class CatchTypes {
     /// <summary>
     /// The metadata name of the type that a catch clause must not catch.
     /// </summary>
-    private const string ExceptionType = "System.Exception";
+    private const string _exceptionType = "System.Exception";
 
     /// <summary>
     /// Yields each catch clause of the tracked files, with its file, line and problems, and whether it has none.
@@ -23,7 +23,7 @@ internal static class CatchTypes {
     /// The failure line of a catch clause, which names its problems, and whether it has none.
     /// </summary>
     private static Verdict Judge(SemanticModel model, CatchClauseSyntax clause) {
-        List<string> problems = Problems(model, clause).ToList();
+        List<string> problems = [.. Problems(model, clause)];
         return ($"{Lines.Location(clause)}: catch clause that {string.Join(" and ", problems)}", problems.Count == 0);
     }
 
@@ -32,10 +32,10 @@ internal static class CatchTypes {
     /// </summary>
     private static IEnumerable<string> Problems(SemanticModel model, CatchClauseSyntax clause) {
         ITypeSymbol? caught = clause.Declaration == null ? null : model.GetTypeInfo(clause.Declaration.Type).Type;
-        INamedTypeSymbol? exception = model.Compilation.GetTypeByMetadataName(ExceptionType);
+        INamedTypeSymbol? exception = model.Compilation.GetTypeByMetadataName(_exceptionType);
         (bool Fails, string Problem)[] checks = [
             (clause.Declaration == null, "has no type"),
-            (caught != null && SymbolEqualityComparer.Default.Equals(caught, exception), $"catches {ExceptionType}"),
+            (caught != null && SymbolEqualityComparer.Default.Equals(caught, exception), $"catches {_exceptionType}"),
             (IsEmpty(clause.Block), "has an empty block"),
         ];
         return checks.Where(check => check.Fails).Select(check => check.Problem);
