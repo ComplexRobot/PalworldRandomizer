@@ -1,10 +1,10 @@
 # Usage: bash .github/checks/csharp_style_cases.sh, in the build job after the Build step.
-# Proves that the Build fails on C# names, opening braces and declaration spacing that break .editorconfig and passes on
-# code that follows it. Writes the control below to PalworldRandomizer.Core/StyleCase.cs, an untracked file that the
-# Core project compiles, and runs build.sh once for each case: the control alone, then the control with one change
-# planted by sed.
-# Keeps each run's log apart and deletes the file after the last run. The cases are:
-# - the control, which follows every rule, passes with no warning or error in StyleCase.cs and no error elsewhere;
+# Proves that the Build fails on C# names, opening braces, declaration spacing and hash codes that break .editorconfig
+# and passes on code that follows it. Writes the control below to PalworldRandomizer.Core/StyleCase.cs, an untracked
+# file that the Core project compiles, and runs build.sh once for each case: the control alone, then the control with
+# one change planted by sed. Keeps each run's log apart and deletes the file after the last run. The cases are:
+# - the control, which follows every rule and computes its hash code with HashCode.Combine, passes with no warning or
+#     error in StyleCase.cs and no error elsewhere;
 # - a private constant named BaseCount fails with IDE1006 at line 10, column 23;
 # - a private field named factor fails with IDE1006 at line 15, column 26;
 # - a method named scale fails with IDE1006 at line 22, column 16;
@@ -14,7 +14,8 @@
 # - a space before the semicolon of the field declaration of _factor fails with IDE0055 at line 15, column 37, where the
 #     space is;
 # - a space before the semicolon of the local declaration of product fails with IDE0055 at line 23, column 51, where
-#     the space is.
+#     the space is;
+# - a GetHashCode that combines the fields by hand fails with IDE0070 at line 33, column 25.
 # A failing case exits nonzero, prints its diagnostic as an error at its line and column of StyleCase.cs at least once,
 # and prints no other error and no other diagnostic in StyleCase.cs. Prints each run's log and each case that did not
 # end as it must, and exits 1 when there was one.
@@ -26,7 +27,7 @@ control="$(cat <<'EOF'
 namespace PalworldRandomizer.Core;
 
 /// <summary>
-/// Names, opening braces and declaration spacing as .editorconfig requires them, for the C# style cases.
+/// Names, opening braces, declaration spacing and a hash code as .editorconfig requires them, for the C# style cases.
 /// </summary>
 public sealed class StyleCase {
     /// <summary>
@@ -48,6 +49,14 @@ public sealed class StyleCase {
         int product = _baseCount * _factor * extra;
         return product;
     }
+
+    /// <summary>
+    /// The offset that GetHashCode combines with the factor.
+    /// </summary>
+    private readonly int _offset = 5;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(_factor, _offset);
 }
 EOF
 )"
@@ -114,6 +123,12 @@ run_case "Parameter in Pascal case" 's/\bextra\b/Extra/g' IDE1006 22 26
 run_case "Opening brace on the next line" '6s/ {$/\n{/' IDE0055 6 30
 run_case "Space before the semicolon of a field declaration" '15s/ 3;$/ 3 ;/' IDE0055 15 37
 run_case "Space before the semicolon of a local declaration" '23s/ extra;$/ extra ;/' IDE0055 23 51
+run_case "Hash code combined by hand" '33s/ => HashCode\.Combine(_factor, _offset);$/ {\n'\
+'        int hashCode = 339610899;\n'\
+'        hashCode = hashCode * -1521134295 + _factor.GetHashCode();\n'\
+'        hashCode = hashCode * -1521134295 + _offset.GetHashCode();\n'\
+'        return hashCode;\n'\
+'    }/' IDE0070 33 25
 rm -f "$file"
 
 if [ "${#failures[@]}" -gt 0 ]; then

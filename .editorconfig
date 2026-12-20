@@ -114,6 +114,8 @@ dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
 
 # Expression-level preferences
 dotnet_prefer_system_hash_code = true:warning
+# The severity on dotnet_prefer_system_hash_code never reaches the IDE0070 analyzer, so this line sets it
+dotnet_diagnostic.IDE0070.severity = warning
 dotnet_style_coalesce_expression = true:warning
 dotnet_style_collection_initializer = true:warning
 dotnet_style_explicit_tuple_names = true:warning
