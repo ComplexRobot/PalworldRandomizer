@@ -368,9 +368,9 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     }
 
     /// <summary>
-    /// The project's DefineConstants and language version as parse options.
+    /// The DefineConstants and the language version of a project that MSBuild gave as JSON, as parse options.
     /// </summary>
-    private static CSharpParseOptions ParseOptions(JsonElement project) => CSharpParseOptions.Default
+    public static CSharpParseOptions ParseOptions(JsonElement project) => CSharpParseOptions.Default
         .WithLanguageVersion(
             LanguageVersionFacts.TryParse(Property(project, "LangVersion"), out LanguageVersion version)
                 ? version
@@ -429,10 +429,15 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         && projectNames.Order(StringComparer.Ordinal).SequenceEqual(_sharedAvaloniaProjects);
 
     /// <summary>
-    /// The text of one of the properties that csharp_projects.sh asked MSBuild for.
+    /// The text of one of the properties that MSBuild gave for a project as JSON.
     /// </summary>
-    private static string Property(JsonElement project, string name) =>
+    public static string Property(JsonElement project, string name) =>
         project.GetProperty("Properties").GetProperty(name).GetString() ?? "";
+
+    /// <summary>
+    /// The full paths of the Compile items that MSBuild gave for a project as JSON.
+    /// </summary>
+    public static IEnumerable<string> CompileItems(JsonElement project) => Items(project, _compileItem);
 
     /// <summary>
     /// The full paths of the project's items of one type.

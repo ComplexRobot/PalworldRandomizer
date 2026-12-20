@@ -28,7 +28,7 @@ internal static class SourceSuppressions {
     ];
 
     /// <summary>
-    /// A line of code that a build does not compile and that reads like a pragma that disables a warning or like a
+    /// A line of code that a compile skips and that reads like a pragma that disables a warning or like a
     /// SuppressMessage attribute.
     /// </summary>
     private static readonly Regex _inactiveSuppression = new(@"^\s*#\s*pragma\s+warning\s+disable\b|SuppressMessage");
@@ -94,7 +94,7 @@ internal static class SourceSuppressions {
     }
 
     /// <summary>
-    /// The lines, counted from 1, of the code in the tree that the build does not compile and that read like a pragma
+    /// The lines, counted from 1, of the code in the tree that the compile skips and that read like a pragma
     /// that disables a warning or like a SuppressMessage attribute: the #pragma warning disable directives in a branch
     /// of #if that the parse options drop, which the parser keeps as inactive directives, and the lines of disabled
     /// text that read so.

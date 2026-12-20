@@ -3,10 +3,11 @@
 # the project from: the eight projects that csharp_project_list.sh names, and into its subfolder scripts the TypeScript
 # renderer, which compiles no C#. The items also hold the embedded and Avalonia resources, which the rule layers reads
 # to tell what a project builds in, the Avalonia markup, whose references to the code the rule judges, and the project
-# references with the project files they name. Restores the projects first and asks MSBuild for the Debug configuration,
-# so DEBUG is defined as in the syntax rules. Builds nothing. Into its subfolder references it writes, for each of those
-# projects and the renderer, the project's full path and its ProjectReference items as MSBuild evaluates them, before a
-# target adds the projects that the referenced projects refer to.
+# references with the project files they name. Restores the solution, the tool's project and the test projects first
+# and asks MSBuild for the Debug configuration, so DEBUG is defined as in the syntax rules. Builds nothing. Into its
+# subfolder references it writes, for each of those projects and the renderer, the project's full path and its
+# ProjectReference items as MSBuild evaluates them, before a target adds the projects that the referenced projects
+# refer to.
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
 # workflows publish the app, which only layers reads: the core, presentation, the browser host, the WPF host and the
 # two test projects in Release, and the desktop host once with each of its publish profiles. The lists of the three
@@ -16,15 +17,14 @@
 # publish folder it writes the evaluated ProjectReference items of each of those projects and of the renderer in
 # Release, and of the desktop host with each of its publish profiles.
 set -euo pipefail
+source .github/checks/csharp_project_list.sh
 out="$1"
 mkdir -p "$out"
-dotnet restore PalworldRandomizer.slnx -p:Configuration=Debug -v:quiet -nologo
-dotnet restore .github/checks/csharp-rules/CSharpRules.csproj -p:Configuration=Debug -v:quiet -nologo
-dotnet restore .github/checks/services-tests/ServicesTests.csproj -p:Configuration=Debug -v:quiet -nologo
-dotnet restore .github/checks/shell-tests/ShellTests.csproj -p:Configuration=Debug -v:quiet -nologo
-renderer=PalworldRandomizer.DomRenderer/PalworldRandomizer.DomRenderer.csproj
-source .github/checks/csharp_project_list.sh
 publish_lists=(-t:ComputeResolvedFilesToPublishList -getItem:ResolvedFileToPublish)
+
+for project in "$solution" "$tool" "${test_projects[@]}"; do
+    dotnet restore "$project" -p:Configuration=Debug "${quiet[@]}"
+done
 
 # Prints the items and properties of the project named by the first argument as JSON. Hands the other arguments, the
 # configuration first, to MSBuild after its own targets, so that the project references are resolved before a target
@@ -68,36 +68,28 @@ fi
 
 publish="$2"
 mkdir -p "$publish/references"
-dotnet build PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -p:Configuration=Release -v:quiet -nologo
-dotnet restore .github/checks/services-tests/ServicesTests.csproj -p:Configuration=Release -v:quiet -nologo
-dotnet restore .github/checks/shell-tests/ShellTests.csproj -p:Configuration=Release -v:quiet -nologo
-dotnet restore PalworldRandomizer.Wpf/PalworldRandomizer.Wpf.csproj -p:Configuration=Release -v:quiet -nologo
+dotnet build "$browser" -p:Configuration=Release "${quiet[@]}"
 
-for project in PalworldRandomizer.Core/PalworldRandomizer.Core.csproj \
-    PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csproj \
-    .github/checks/services-tests/ServicesTests.csproj .github/checks/shell-tests/ShellTests.csproj; do
+for project in "$wpf" "${test_projects[@]}"; do
+    dotnet restore "$project" -p:Configuration=Release "${quiet[@]}"
+done
+
+for project in "$core" "$presentation" "${test_projects[@]}"; do
     describe "$project" -p:Configuration=Release > "$publish/$(basename "$project" .csproj).json"
 done
 
-describe PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -p:Configuration=Release "${publish_lists[@]}" \
-    -getItem:StaticWebAsset > "$publish/PalworldRandomizer.Browser.json"
+describe "$browser" -p:Configuration=Release "${publish_lists[@]}" -getItem:StaticWebAsset \
+    > "$publish/$(basename "$browser" .csproj).json"
+describe "$wpf" -p:Configuration=Release "${publish_lists[@]}" > "$publish/$(basename "$wpf" .csproj).json"
 
-describe PalworldRandomizer.Wpf/PalworldRandomizer.Wpf.csproj -p:Configuration=Release "${publish_lists[@]}" \
-    > "$publish/PalworldRandomizer.Wpf.json"
-
-for project in PalworldRandomizer.Core/PalworldRandomizer.Core.csproj \
-    PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csproj \
-    PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj PalworldRandomizer.Wpf/PalworldRandomizer.Wpf.csproj \
-    .github/checks/services-tests/ServicesTests.csproj .github/checks/shell-tests/ShellTests.csproj "$renderer"; do
+for project in "$core" "$presentation" "$browser" "$wpf" "${test_projects[@]}" "$renderer"; do
     evaluate_references "$project" -p:Configuration=Release > "$publish/references/$(basename "$project" .csproj).json"
 done
 
-for profile_file in PalworldRandomizer.Desktop/Properties/PublishProfiles/*.pubxml; do
-    profile="$(basename "$profile_file" .pubxml)"
-    dotnet restore PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj -p:Configuration=Release \
-        "-p:PublishProfile=$profile" -v:quiet -nologo
-    describe PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj -p:Configuration=Release \
-        "-p:PublishProfile=$profile" "${publish_lists[@]}" > "$publish/PalworldRandomizer.Desktop.$profile.json"
-    evaluate_references PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj -p:Configuration=Release \
-        "-p:PublishProfile=$profile" > "$publish/references/PalworldRandomizer.Desktop.$profile.json"
+for profile in "${publish_profiles[@]}"; do
+    published=(-p:Configuration=Release "-p:PublishProfile=$profile")
+    name="$(basename "$desktop" .csproj).$profile.json"
+    dotnet restore "$desktop" "${published[@]}" "${quiet[@]}"
+    describe "$desktop" "${published[@]}" "${publish_lists[@]}" > "$publish/$name"
+    evaluate_references "$desktop" "${published[@]}" > "$publish/references/$name"
 done

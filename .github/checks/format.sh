@@ -1,16 +1,14 @@
 # Fails on any whitespace or code style difference in the tracked C# files.
 # Whitespace: dotnet format formats the repo folder in place without loading the solution, and the files must then
-# show no git diff: --verify-no-changes never passes on a file with top-level statements, whose final newline one
-# rule adds and another removes. Also fails when the file count in the tool's last line
-# ("Formatted <changed> of <checked> files.") is missing or below the number of tracked C# files, and when
-# format_settings.py finds a C# file without a value that dotnet format supports for a setting it applies, which needs
-# the EditorConfig package from PyPI on the PYTHONPATH. Restores the files after.
+# show no git diff. Also fails when the file count in the tool's last line ("Formatted <changed> of <checked> files.")
+# is missing or below the number of tracked C# files, and when format_settings.py finds a C# file without a value that
+# its checks support for a setting they read, which needs the EditorConfig package from PyPI on the PYTHONPATH.
+# Restores the files after.
 # Code style: runs dotnet format style --verify-no-changes --severity warn on each project that csharp_project_list.sh
-# names, one at a time, as loading them together as the solution reports findings that the projects alone do not. It
-# fails on each diagnostic of a code style analyzer with warning severity or above in .editorconfig, such as IDE0003,
-# IDE0038, IDE0049 and IDE0065, and on using directives that dotnet_sort_system_directives_first and
-# dotnet_separate_import_directive_groups would order otherwise (IMPORTS), each with its file and line. Also fails
-# when a project's file count is missing or 0.
+# names, one at a time. It fails on each diagnostic of a code style analyzer with warning severity or above in
+# .editorconfig, such as IDE0003, IDE0038, IDE0049 and IDE0065, and on using directives that
+# dotnet_sort_system_directives_first and dotnet_separate_import_directive_groups would order otherwise (IMPORTS), each
+# with its file and line. Also fails when a project's file count is missing or 0.
 set -euo pipefail
 source .github/checks/csharp_project_list.sh
 failed=0

@@ -12,25 +12,17 @@
 # - the solution file names the core's project file with forward slashes, which passes.
 # Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
 set -uo pipefail
-logs="$RUNNER_TEMP/layers-cases"
-renderer=PalworldRandomizer.DomRenderer/PalworldRandomizer.DomRenderer.csproj
-core=PalworldRandomizer.Core/PalworldRandomizer.Core.csproj
-solution=PalworldRandomizer.slnx
+source .github/checks/csharp_project_list.sh
+cases_folder="$RUNNER_TEMP/layers-cases"
+checked="the rule layers"
+source .github/checks/cases.sh
 planted=("$renderer" "$core" "$solution")
+check_command=(bash .github/checks/csharp_rules.sh layers)
 core_reference='..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj'
 renderer_reference='..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj'
-clean="Clean tree"
 browser_references="PalworldRandomizer.Browser refers to the projects PalworldRandomizer.DomRenderer, "
 browser_references+="PalworldRandomizer.Presentation."
 renderer_to_core="$renderer: a reference to PalworldRandomizer.Core in a project without C#"
-failures=()
-mkdir -p "$logs"
-
-# Records a failure and prints it as an error annotation.
-fail() {
-    echo "::error::$1"
-    failures+=("$1")
-}
 
 # Adds the item in the second argument to the project file in the first, in an item group of its own at its end.
 add_item() {
@@ -38,43 +30,13 @@ add_item() {
     printf '    <ItemGroup>\n        %s\n    </ItemGroup>\n\n</Project>\n' "$2" >> "$1"
 }
 
-# Runs the rule layers for the case named in the first argument into the case's own log and then undoes the planted
-# change. The second argument is pass or fail, and each further argument is a line that the log must hold exactly once.
-# Fails a case other than the clean tree when nothing was planted.
+# Runs the case named in the first argument, planted alone in a tracked project or solution file, as
+# run_planted_case runs it, with the other arguments.
 run_case() {
-    local name="$1" expected="$2" log status line count
-    shift 2
-    log="$logs/$(echo "$name" | tr ' ' '-').log"
-
-    if [ "$name" != "$clean" ] && git diff --quiet -- "${planted[@]}"; then
-        fail "$name: planting the case changed nothing"
-    fi
-
-    git diff -- "${planted[@]}"
-    echo "::group::$name"
-    bash .github/checks/csharp_rules.sh layers > "$log" 2>&1
-    status=$?
-    cat "$log"
-    echo "::endgroup::"
-    git checkout -q -- "${planted[@]}"
-    echo "$name: the rule layers exited $status"
-
-    if [ "$expected" = pass ] && [ "$status" -ne 0 ]; then
-        fail "$name: the rule layers exited $status, not 0"
-    elif [ "$expected" = fail ] && [ "$status" -eq 0 ]; then
-        fail "$name: the rule layers exited 0, not nonzero"
-    fi
-
-    for line in "$@"; do
-        count="$(grep -c -F -x -- "$line" "$log")"
-
-        if [ "$count" -ne 1 ]; then
-            fail "$name: $count lines read \"$line\", not 1"
-        fi
-    done
+    run_planted_case "$1" "$2" planted "${@:3}"
 }
 
-run_case "$clean" pass "$browser_references"
+run_planted_case "Clean tree" pass clean "$browser_references"
 add_item "$renderer" "<ProjectReference Include=\"$core_reference\" />"
 run_case "Renderer to the core" fail "$renderer_to_core"
 add_item "$renderer" "<ProjectReference Include=\"$core_reference\" ReferenceOutputAssembly=\"true\" />"
@@ -93,10 +55,5 @@ run_case "Solution with a test project" fail \
 sed -i 's|Core\\PalworldRandomizer\.Core\.csproj"|Core/PalworldRandomizer.Core.csproj"|' "$solution"
 run_case "Solution with forward slashes" pass "$browser_references"
 
-if [ "${#failures[@]}" -gt 0 ]; then
-    echo "::error::${#failures[@]} cases of the rule layers did not end as they must"
-    printf '%s\n' "${failures[@]}"
-    exit 1
-fi
-
-echo "Every case of the rule layers passed or failed as it must, with each of its lines once."
+end_cases "cases of the rule layers" \
+    "Every case of the rule layers passed or failed as it must, with each of its lines once."

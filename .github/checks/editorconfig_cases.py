@@ -108,12 +108,18 @@ def cases(check):
         changed = "::error::dotnet format changed the tracked C# files above."
         return [
             ("Clean tree", True, None, ["Every C# file has a value for indent_style, indent_size, end_of_line, "
-                "charset, insert_final_newline that dotnet format applies."]),
+                "charset, insert_final_newline, dotnet_style_operator_placement_when_wrapping, "
+                "roslynator_binary_operator_new_line, dotnet_remove_unnecessary_suppression_exclusions that its "
+                "checks support."]),
             ("insert_final_newline left out for C# files", False,
                 replace(CONFIG, CSHARP_NEWLINE, "# New line preferences\n"),
                 [f"{CSHARP_FILE}: insert_final_newline is missing, not true or false"]),
             ("indent_style spaces", False, replace(CONFIG, "indent_style = space\n", "indent_style = spaces\n"),
                 [f"{CSHARP_FILE}: indent_style is 'spaces', not space or tab"]),
+            ("roslynator_binary_operator_new_line after", False,
+                replace(CONFIG, "roslynator_binary_operator_new_line = before\n",
+                    "roslynator_binary_operator_new_line = after\n"),
+                [f"{CSHARP_FILE}: roslynator_binary_operator_new_line is 'after', not before"]),
             ("insert_final_newline true for C# files", False,
                 replace(CONFIG, CSHARP_NEWLINE, CSHARP_NEWLINE.replace("false", "true")), [changed]),
             ("A C# file that ends in a newline", False, append(CSHARP_FILE, "\n"), [changed]),
