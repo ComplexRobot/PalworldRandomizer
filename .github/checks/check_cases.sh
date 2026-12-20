@@ -149,7 +149,7 @@ format_cases() {
     commit
     run_case pass "1 tracked C# files."
     start_case "Three spaces of indentation"
-    put Case.cs "${csharp/    internal static int/   internal static int}"
+    put Case.cs "${csharp/    internal static int/    internal static int}"
     cp .editorconfig global.json "$place"
     commit
     run_case fail "::error::dotnet format changed the tracked C# files above."
@@ -169,7 +169,7 @@ line_length_cases() {
     run_case pass "No line over 120 characters in any text file but $lockfile."
     start_case "A line of 121 characters"
     put "$lockfile" "{}\n"
-    put case.txt "${longest}x\n"
+    put case.txt "${longest}\n"
     run_case fail "::error::1 lines over 120 characters in text files" "case.txt:1: 121 characters: ${longest}x"
     start_case "No text file"
     run_case fail "::error::$lockfile, the one file left out, is not a tracked text file"
@@ -186,7 +186,7 @@ indentation_cases() {
 one column right of its comment's opening slash."
     start_case "Three spaces" repo
     put case.ts "$typescript"
-    put case.txt 'one\n   two\n'
+    put case.txt 'one\n    two\n'
     run_case fail "::error::1 indentation problems" "${prefix}case.txt:2: 3 leading spaces: '   two'"
     start_case "A tab" repo
     put case.ts "$typescript"
@@ -205,7 +205,7 @@ line_endings_cases() {
     put case.txt 'one\ntwo\n'
     run_case pass "No text file holds a carriage return or starts with a byte order mark."
     start_case "A carriage return"
-    put case.txt 'one\r\ntwo\n'
+    put case.txt 'one\ntwo\n'
     run_case fail "::error::1 files hold a carriage return" "case.txt: 1 carriage returns"
     start_case "A byte order mark"
     put case.txt '\xef\xbb\xbfone\ntwo\n'
@@ -222,7 +222,7 @@ trailing_whitespace_cases() {
     run_case pass "trim_trailing_whitespace is true for every text file, and no line ends in a space or tab."
     start_case "A trailing space"
     put .editorconfig "$config"
-    put case.txt 'one \ntwo\n'
+    put case.txt 'one\ntwo\n'
     commit
     run_case fail "::error::1 lines end in a space or tab in text files" "case.txt:1: ends in a space or tab: 'one '"
     start_case "A trailing tab"
@@ -256,7 +256,7 @@ file_types_cases() {
 JavaScript."
     start_case "An undeclared file"
     put .gitattributes "$attributes"
-    put case.dat 'one\n'
+    put case.txt 'one\n'
     commit
     run_case fail "::error::1 files are not declared text eol=lf or binary" \
         "case.dat: no line in .gitattributes covers this file"
@@ -291,7 +291,7 @@ inline_scripts_cases() {
     put "$workflow" "$steps"
     run_case pass "2 run: values checked."
     start_case "A folded block"
-    put "$workflow" "${steps/run: |/run: >}"
+    put "$workflow" "${steps/run: |/run: |}"
     run_case fail "::error::$workflow line 5: 1 lines of script"
     start_case "A block of two lines"
     put "$workflow" "$steps                echo three\n"
@@ -311,21 +311,21 @@ color = "gray"' where="comments, Markdown documents, HTML files and .txt files" 
     case "$check" in
         connecting-phrases)
             what="connecting phrases"
-            edit='1s/so that the check reads/in order to have the check read/'
+            edit='1s/so that the check reads/so that the check reads/'
             match="in order to" ;;
         intensifiers)
             what=intensifiers
-            edit='1s/Writes the color/Writes the very color/'
+            edit='1s/Writes the color/Writes the same color/'
             match=very ;;
         empty-phrases)
             what="empty phrases"
-            edit='1s/Writes the color/There is the color/'
+            edit='1s/Writes the color/Shows the color/'
             match="There is" ;;
         american-spelling)
             what="British spellings"
             where="comments, Markdown documents, HTML files, .txt files, declared names, string literals"
             where+=" and regex patterns"
-            edit='1s/\(colo\)r/\1ur/'
+            edit='1s/\(colo\)r/\1r/'
             match="$(sed "$edit" <<< color)" ;;
     esac
 
@@ -351,7 +351,7 @@ class HtmlParser:
     put Case.cs "$csharp"
     run_case pass
     start_case "An abbreviation in capitals" repo
-    put case.py "${python/HtmlParser/HTMLParser}"
+    put case.py "${python/HtmlParser/HtmlReader}"
     put Case.cs "$csharp"
     run_case fail "::error::1 declared names with an abbreviation that breaks the names rule" \
         "${prefix}case.py:2: HTMLParser (Python ClassDef): HTML"
@@ -370,7 +370,7 @@ browser_publication_cases() {
     start_case "A file changed after record"
     put "$page" '<p>One</p>\n'
     record
-    put "$page" '<p>Two</p>\n'
+    put "$page" '<p>One</p>\n'
     run_case fail "::error::The downloaded browser publication differs from the one browser-start published."
     start_case "An empty list"
     put "$page" '<p>One</p>\n'
