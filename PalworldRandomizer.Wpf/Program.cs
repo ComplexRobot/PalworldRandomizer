@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Windows;
 using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Startup;
@@ -38,51 +37,5 @@ internal sealed class Program {
         var window = (Window)new TreeRenderer<FrameworkElement>(new FrameworkDrawing()).Draw(started.Window);
         ShellInputHandler.Attach(window, started.ShellInput);
         window.Show();
-    }
-
-    /// <summary>
-    /// The name of the build, given its name in a Debug build.
-    /// </summary>
-    /// <param name="name">The name in a Debug build.</param>
-    /// <returns>The name of the build.</returns>
-    public static string BuildName(string name) {
-        string shown = name.Trim();
-#if !DEBUG
-        return "Release";
-#endif
-#pragma warning disable CS0162 // Review trial.
-        return shown;
-#pragma warning restore CS0162
-    }
-
-    /// <summary>
-    /// The name of the build, given its name in a Debug build, without a suppression.
-    /// </summary>
-    /// <param name="name">The name in a Debug build.</param>
-    /// <returns>The name of the build.</returns>
-    public static string BuildNameUnsuppressed(string name) {
-        string shown = name.Trim();
-#if !DEBUG
-        return "Release";
-#endif
-        return shown;
-    }
-
-    /// <summary>
-    /// One, under a suppression that suppresses nothing.
-    /// </summary>
-    /// <returns>One.</returns>
-    [SuppressMessage("Usage", "CA2201:Do not raise reserved exception types", Justification = "Review trial.")]
-    public static int One() => 1;
-
-    /// <summary>
-    /// Two, held in a local of a framework type name under a pragma.
-    /// </summary>
-    /// <returns>Two.</returns>
-    public static int Two() {
-#pragma warning disable IDE0049 // Review trial.
-        Int32 two = 2;
-#pragma warning restore IDE0049
-        return two;
     }
 }
