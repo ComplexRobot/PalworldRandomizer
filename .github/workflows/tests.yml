@@ -24,7 +24,7 @@ jobs:
         run: bash .github/checks/build.sh
       - name: Wire message round trips
         run: bash .github/checks/wire_round_trips.sh
-      - name: C# naming and brace cases
+      - name: C# code style cases
         run: bash .github/checks/csharp_style_cases.sh
       - name: Visual Studio build and publish
         if: ${{ !cancelled() }}
