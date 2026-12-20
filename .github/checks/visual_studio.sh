@@ -114,7 +114,8 @@ visual_studio_publish() {
 # Builds the solution in Release with the MSBuild of Visual Studio in parallel, with BuildCheck. Prints each shared
 # output path and each file written twice that BuildCheck reports, and fails when one of them is the renderer's.
 parallel_build() {
-    "$msbuild" PalworldRandomizer.slnx -restore -t:Build -p:Configuration=Release -m -nologo -v:minimal -check |
+    "$msbuild" PalworldRandomizer.slnx -restore -t:Build -p:Configuration=Release -m -nologo -v:minimal -check \
+        "-bl:$logs/parallel.binlog" |
         tee "$logs/parallel-checks.log"
     local status="${PIPESTATUS[0]}"
     echo "Shared output paths and files written twice that BuildCheck reported:"
