@@ -45,7 +45,7 @@ internal static class UsingDirectives {
     /// <summary>
     /// The values of <see cref="_separateGroupsKey"/> that the rule supports.
     /// </summary>
-    private static readonly string[] _separateGroupsValues = [_off, _on];
+    private static readonly string[] _separateGroupsValues = [_off];
 
     /// <summary>
     /// The verdicts on the file's two settings and, when both hold a supported value, on each using directive of the
