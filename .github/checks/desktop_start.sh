@@ -2,11 +2,13 @@
 # Starts the given executable, by default the desktop executable published with that profile, and passes once a window
 # titled "Palworld Randomizer" is open, on Linux only once that window is viewable, and the executable then runs for 5
 # more seconds. On macOS, mac_window_title.py of the platform tests reads the title of the executable's standard window
-# on the screen through the macOS driver's accessibility read of its process. Fails when none opens within 60 seconds,
-# when the executable exits first or within those 5 seconds, when the system refuses the macOS driver the
-# Accessibility permission, and when the executable adds an entry to its error-log.txt in the app data folder before
-# the check ends. Then prints the executable's output, the window titles last listed and the entries it added. Stops
-# the executable either way. On Linux it needs a display, so run it under xvfb-run.
+# on the screen through the macOS driver's accessibility read of its process. When the system refuses the macOS driver
+# the Accessibility permission, the check names the refusal and reads once more at once, and names it again when that
+# read is not refused; it gets that one retry in a run. Fails when none opens within 60 seconds, when the executable
+# exits first or within those 5 seconds, when the system refuses the permission after the retry, and when the
+# executable adds an entry to its error-log.txt in the app data folder before the check ends. Then prints the
+# executable's output, the window titles last listed and the entries it added. Stops the executable either way. On
+# Linux it needs a display, so run it under xvfb-run.
 set -euo pipefail
 title="Palworld Randomizer"
 limit=60
@@ -40,14 +42,26 @@ listed=""
 opened=""
 settled=""
 refusal=""
+first_refusal=""
 
 while ((SECONDS < limit)); do
     sleep 1
     status=0
     listed=$(titles 2>&1) || status=$?
 
+    if ((status == refused)) && [[ -z "$first_refusal" ]]; then
+        echo "::warning::The macOS driver could not read the desktop host's window: $listed. Retrying the read once."
+        first_refusal="$listed"
+        status=0
+        listed=$(titles 2>&1) || status=$?
+
+        if ((status != refused)); then
+            echo "The retried read was not refused, after the refusal of the read before it: $first_refusal."
+        fi
+    fi
+
     if ((status == refused)); then
-        echo "::error::The macOS driver could not read the desktop host's window: $listed."
+        echo "::error::The macOS driver could not read the desktop host's window, also after its one retry: $listed."
         refusal="yes"
         break
     fi

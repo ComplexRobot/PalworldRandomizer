@@ -43,9 +43,12 @@ class CaseRunner:
         return 0 if passed == len(cases) else 1
 
     # Runs the case in a session of its own, prints its verdict and its key presses, and returns whether it passed. A
-    # pass names the keys the browser kept, which only headless tests cover. A refused permission fails the case under
-    # its own error annotation, so that a developer can tell a runner's fault from the app's.
-    def _run_case(self, case: Case) -> bool:
+    # pass names the keys the browser kept, which only headless tests cover. A permission refusal that the driver
+    # raises runs the case once more under a warning annotation that names it, and a pass after it names it again. A
+    # refusal on that retry fails the case under its own error annotation that names it, so that a developer can tell
+    # a runner's fault from the app's. Any other failure fails the case at once. The refusal is the one that the case
+    # is retried after, or None on the case's first run.
+    def _run_case(self, case: Case, refusal: PermissionRefused | None = None) -> bool:
         presses: list[KeyPressRecord] = []
 
         try:
@@ -53,9 +56,14 @@ class CaseRunner:
                 context = CaseContext(session, self._profile, self._other_window, self._key_observer)
                 presses = context.key_presses
                 case.run(context)
-        except PermissionRefused as refusal:
-            self._print(f"::error title=Permission refused::{self._profile.name}, {case.name}: {refusal}. Re-run "
-                "the failed job once (platform decision 27).")
+        except PermissionRefused as refused:
+            if refusal is None:
+                self._print(f"::warning title=Permission refused::{self._profile.name}, {case.name}: {refused}. "
+                    "Retrying the case once.")
+                return self._run_case(case, refused)
+
+            self._print(f"::error title=Permission refused::{self._profile.name}, {case.name}: {refused}, also on "
+                "the one retry.")
             return False
         except (StepFailure, DriverError) as failure:
             self._print(f"FAIL {case.name}: {failure}")
@@ -63,7 +71,9 @@ class CaseRunner:
             return False
 
         kept = [press.chord for press in presses if press.kept]
-        self._print(f"PASS {case.name}" + (f", with keys the browser kept: {', '.join(kept)}" if kept else ""))
+        retried = "" if refusal is None else f", on the one retry after {refusal}"
+        browser_kept = f", with keys the browser kept: {', '.join(kept)}" if kept else ""
+        self._print(f"PASS {case.name}{retried}{browser_kept}")
         self._print_presses(case, presses)
         return True
 

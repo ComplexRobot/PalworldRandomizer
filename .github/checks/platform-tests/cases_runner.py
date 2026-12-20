@@ -1,12 +1,15 @@
 # Tests of CaseRunner, the entry point a system's driver calls: one case's failure leaves the others to run, a refused
-# permission is named, a missing other window fails its case, and a target with no case fails.
+# permission is named and retried once, a missing other window fails its case, and a target with no case fails.
 import unittest
 from unittest import mock
 
 from case_fakes.fault import Fault
 from case_fakes.profiles import CHROME_ON_WINDOWS, MAC_DESKTOP, WINDOWS_DESKTOP
 from case_fakes.simulated_target import SimulatedTarget
+from driver.control import Control
+from driver.driver_error import DriverError
 from driver.permission_refused import PermissionRefused
+from driver.window_state import WindowState
 
 
 # CaseRunner on the simulated app.
@@ -25,21 +28,44 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("PASS The window buttons maximize, restore and minimize", output)
         self.assertNotIn("31 of 31 cases passed", output)
 
-    # A fault: the system refuses the accessibility permission for every read. Every case fails under an annotation
-    # that names the refusal and asks for one re-run of the job (platform decision 27).
-    def test_a_refused_permission_is_named_and_fails_the_run(self) -> None:
-        simulated = SimulatedTarget(MAC_DESKTOP)
-        refusal = PermissionRefused("Accessibility")
+    # A fault: the system refuses the Accessibility permission for every read during the first case's first run, and
+    # grants it again on the retry. The case runs once more, the refusal is named on both runs, and every case passes.
+    def test_a_refusal_that_clears_on_the_one_retry_is_named_and_passes(self) -> None:
+        exit_code, output, starts = _run_with_error_in_first_starts(PermissionRefused("Accessibility"), 1)
 
-        with (mock.patch.object(simulated.app, "read_controls", side_effect=refusal),
-            mock.patch.object(simulated.app, "read_window", side_effect=refusal)):
-            exit_code = simulated.runner().run()
+        self.assertEqual(0, exit_code)
+        self.assertIn("::warning title=Permission refused::macOS desktop, The plus adds one selected tab: the system "
+            "refused the permission Accessibility. Retrying the case once.\n", output)
+        self.assertIn("PASS The plus adds one selected tab, on the one retry after the system refused the permission "
+            "Accessibility\n", output)
+        self.assertEqual(41, starts)
+        self.assertIn("40 of 40 cases passed on macOS desktop.", output)
 
-        output = simulated.output.getvalue()
+    # A fault: the system refuses the Accessibility permission for every read on the first case's first run and on its
+    # retry. The case fails under an annotation that names the refusal, after one retry and no second one.
+    def test_a_refusal_that_recurs_on_the_one_retry_is_named_and_fails_the_case(self) -> None:
+        exit_code, output, starts = _run_with_error_in_first_starts(PermissionRefused("Accessibility"), 2)
+
         self.assertEqual(1, exit_code)
+        self.assertIn("::warning title=Permission refused::macOS desktop, The plus adds one selected tab: the system "
+            "refused the permission Accessibility. Retrying the case once.\n", output)
         self.assertIn("::error title=Permission refused::macOS desktop, The plus adds one selected tab: the system "
-            "refused the permission Accessibility. Re-run the failed job once (platform decision 27).", output)
-        self.assertIn("0 of 40 cases passed on macOS desktop.", output)
+            "refused the permission Accessibility, also on the one retry.\n", output)
+        self.assertEqual(1, output.count("Retrying the case once."))
+        self.assertEqual(41, starts)
+        self.assertIn("39 of 40 cases passed on macOS desktop.", output)
+
+    # A fault: every read during the first case's first run fails with a driver error that names no refusal. The case
+    # fails at once, with no retry.
+    def test_a_failure_that_is_no_refusal_fails_at_once_without_a_retry(self) -> None:
+        exit_code, output, starts = _run_with_error_in_first_starts(DriverError("a planted read failure"), 1)
+
+        self.assertEqual(1, exit_code)
+        self.assertIn("FAIL The plus adds one selected tab: a planted read failure\n", output)
+        self.assertNotIn("Retrying", output)
+        self.assertNotIn("Permission refused", output)
+        self.assertEqual(40, starts)
+        self.assertIn("39 of 40 cases passed on macOS desktop.", output)
 
     # A fault: the driver supplies no other window. The case of the release over another window fails and names it.
     def test_a_missing_other_window_fails_its_case(self) -> None:
@@ -99,3 +125,34 @@ class CaseRunnerTests(unittest.TestCase):
 
         self.assertEqual(1, exit_code)
         self.assertIn("::error::No case applies to Windows desktop.", simulated.output.getvalue())
+
+
+# Runs every case on the simulated macOS desktop with the error raised by each read of the app window's controls and
+# state while the app runs for the first, up to the failing_starts-th time. Returns the runner's exit code, its output
+# and the number of app starts.
+def _run_with_error_in_first_starts(error: DriverError, failing_starts: int) -> tuple[int, str, int]:
+    simulated = SimulatedTarget(MAC_DESKTOP)
+    app = simulated.app
+    read_controls = app.read_controls
+    read_window = app.read_window
+
+    with mock.patch.object(app, "start", wraps=app.start) as start:
+        # Raises the error during the first starts, and reads the app's controls after them.
+        def controls() -> Control:
+            if start.call_count <= failing_starts:
+                raise error
+
+            return read_controls()
+
+        # Raises the error during the first starts, and reads the app window's state after them.
+        def window() -> WindowState:
+            if start.call_count <= failing_starts:
+                raise error
+
+            return read_window()
+
+        with (mock.patch.object(app, "read_controls", side_effect=controls),
+            mock.patch.object(app, "read_window", side_effect=window)):
+            exit_code = simulated.runner().run()
+
+    return exit_code, simulated.output.getvalue(), start.call_count
