@@ -172,32 +172,50 @@ jobs:
             run: python .github/checks/file_types.py
           - name: Documentation comments
             run: bash .github/checks/csharp_rules.sh doc-comments
+            cases: bash .github/checks/csharp_rules_cases.sh doc-comments
           - name: Blank lines before blocks
             run: bash .github/checks/csharp_rules.sh blank-lines
+            cases: bash .github/checks/csharp_rules_cases.sh blank-lines
           - name: Layers
             run: bash .github/checks/csharp_rules.sh layers
             webassembly: true
             cases: bash .github/checks/layers_cases.sh
           - name: Single-letter names
             run: bash .github/checks/csharp_rules.sh single-letter-names
+            cases: bash .github/checks/csharp_rules_cases.sh single-letter-names
           - name: One type per file
             run: bash .github/checks/csharp_rules.sh one-type-per-file
+            cases: bash .github/checks/csharp_rules_cases.sh one-type-per-file
           - name: Catch types
             run: bash .github/checks/csharp_rules.sh catch-types
+            cases: bash .github/checks/csharp_rules_cases.sh catch-types
           - name: Type cycles
             run: bash .github/checks/csharp_rules.sh type-cycles
+            cases: bash .github/checks/csharp_rules_cases.sh type-cycles
           - name: Method length
             run: bash .github/checks/csharp_rules.sh method-length
+            cases: bash .github/checks/csharp_rules_cases.sh method-length
           - name: Nesting
             run: bash .github/checks/csharp_rules.sh nesting
+            cases: bash .github/checks/csharp_rules_cases.sh nesting
           - name: Static state
             run: bash .github/checks/csharp_rules.sh static-state
+            cases: bash .github/checks/csharp_rules_cases.sh static-state
           - name: Qualification
             run: bash .github/checks/csharp_rules.sh qualification
+            cases: bash .github/checks/csharp_rules_cases.sh qualification
           - name: Using directives
             run: bash .github/checks/csharp_rules.sh using-directives
+            cases: bash .github/checks/csharp_rules_cases.sh using-directives
           - name: Operator placement
             run: bash .github/checks/csharp_rules.sh operator-placement
+            cases: bash .github/checks/csharp_rules_cases.sh operator-placement
+          - name: Comments of the C# files
+            run: bash .github/checks/csharp_rules.sh comments "$RUNNER_TEMP/comments.jsonl"
+            cases: bash .github/checks/csharp_rules_cases.sh comments
+          - name: Names of the C# files
+            run: bash .github/checks/csharp_rules.sh names "$RUNNER_TEMP/names.jsonl"
+            cases: bash .github/checks/csharp_rules_cases.sh names
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
           - name: Connecting phrases
