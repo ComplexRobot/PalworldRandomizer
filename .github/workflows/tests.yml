@@ -26,6 +26,8 @@ jobs:
         run: bash .github/checks/wire_round_trips.sh
       - name: C# naming and brace cases
         run: bash .github/checks/csharp_style_cases.sh
+      - name: npm lock cases
+        run: bash .github/checks/npm_lock_cases.sh
       - name: Visual Studio build and publish
         if: ${{ !cancelled() }}
         run: bash .github/checks/visual_studio.sh
@@ -198,6 +200,8 @@ jobs:
             run: bash .github/checks/csharp_rules.sh using-directives
           - name: Operator placement
             run: bash .github/checks/csharp_rules.sh operator-placement
+          - name: C# settings cases
+            run: bash .github/checks/csharp_settings_cases.sh
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
           - name: Connecting phrases
