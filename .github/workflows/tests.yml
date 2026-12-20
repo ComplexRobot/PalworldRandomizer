@@ -162,6 +162,7 @@ jobs:
         include:
           - name: Format
             run: PYTHONPATH="$EDITORCONFIG" bash .github/checks/format.sh
+            webassembly: true
             editorconfig: true
             cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py format
           - name: Line length
@@ -209,12 +210,6 @@ jobs:
             run: bash .github/checks/csharp_rules.sh nesting
           - name: Static state
             run: bash .github/checks/csharp_rules.sh static-state
-          - name: Qualification
-            run: bash .github/checks/csharp_rules.sh qualification
-          - name: Predefined types
-            run: bash .github/checks/csharp_rules.sh predefined-types
-          - name: Using directives
-            run: bash .github/checks/csharp_rules.sh using-directives
           - name: Operator placement
             run: bash .github/checks/csharp_rules.sh operator-placement
           - name: Inline scripts

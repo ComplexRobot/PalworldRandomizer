@@ -20,7 +20,7 @@ internal static class EditorConfigSettings {
     /// The value that the .editorconfig files give the file for the key, without a severity written after a colon, or
     /// null when none of them sets the key.
     /// </summary>
-    public static string? Value(string file, string key) =>
+    private static string? Value(string file, string key) =>
         Options(Path.GetFullPath(file)).TryGetValue(key, out string? setting)
             ? setting.Split(_severitySeparator)[0].Trim()
             : null;

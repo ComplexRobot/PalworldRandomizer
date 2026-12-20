@@ -1,11 +1,11 @@
-global using TrackedTree = (Microsoft.CodeAnalysis.SyntaxTree Tree, Microsoft.CodeAnalysis.SemanticModel Model);
-global using ProjectDescription =
-    (string Folder, string Output, string Configuration, System.Collections.Generic.IReadOnlyList<string> Items);
 global using CompiledProject = (string Name, string AssetsFile,
     System.Collections.Generic.IReadOnlyDictionary<string, string> Packages,
     System.Collections.Generic.IReadOnlyDictionary<string, string> Frameworks);
-global using ScriptProject = (string Name, string AssetsFile, int TrackedCompileItems);
 global using EvaluatedProject = (string ProjectFile, System.Collections.Generic.IReadOnlyList<string> References);
+global using ProjectDescription =
+    (string Folder, string Output, string Configuration, System.Collections.Generic.IReadOnlyList<string> Items);
+global using ScriptProject = (string Name, string AssetsFile, int TrackedCompileItems);
+global using TrackedTree = (Microsoft.CodeAnalysis.SyntaxTree Tree, Microsoft.CodeAnalysis.SemanticModel Model);
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;

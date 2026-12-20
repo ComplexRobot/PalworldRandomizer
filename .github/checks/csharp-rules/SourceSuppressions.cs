@@ -1,5 +1,5 @@
-global using SuppressionPlace = (string File, int Position);
 global using FoundSuppression = (int Position, string Id, string Text);
+global using SuppressionPlace = (string File, int Position);
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
