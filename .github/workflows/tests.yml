@@ -20,6 +20,12 @@ jobs:
       - name: Format style IDE0038
         if: ${{ !cancelled() }}
         run: dotnet format style PalworldRandomizer.slnx --no-restore --verify-no-changes --severity warn --diagnostics IDE0038
+      - name: Format style with diagnostic output
+        if: ${{ !cancelled() }}
+        run: dotnet format style PalworldRandomizer.slnx --no-restore --verify-no-changes --severity warn -v diag
+      - name: Format style IDE0079
+        if: ${{ !cancelled() }}
+        run: dotnet format style PalworldRandomizer.slnx --no-restore --verify-no-changes --severity warn --diagnostics IDE0079
       - name: Format analyzers
         if: ${{ !cancelled() }}
         run: dotnet format analyzers PalworldRandomizer.slnx --no-restore --verify-no-changes --severity warn
@@ -52,9 +58,9 @@ jobs:
         run: dotnet tool install --global JetBrains.ReSharper.GlobalTools --version 2026.3.2
       - name: Restore
         run: dotnet restore PalworldRandomizer.slnx
+      - name: Install the .NET 10 runtime
+        run: curl -sSL https://dot.net/v1/dotnet-install.sh | sudo bash -s -- --runtime dotnet --channel 10.0 --install-dir "$(dirname "$(readlink -f "$(which dotnet)")")"
       - name: Cleanup and compare
-        env:
-          DOTNET_ROLL_FORWARD: Major
         run: bash .github/checks/trial/resharper_cleanup.sh
       - name: Upload the diff
         if: ${{ !cancelled() }}
