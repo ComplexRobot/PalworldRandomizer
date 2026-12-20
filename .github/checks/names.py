@@ -56,6 +56,7 @@ import string
 import sys
 
 import prose
+import report
 
 try:
     import tree_sitter_bash
@@ -69,7 +70,7 @@ try:
     import yaml
     from tree_sitter import Language, Parser, Query, QueryCursor
 except ModuleNotFoundError as missing:
-    prose.not_installed(missing)
+    report.not_installed(missing)
 
 URL = re.compile(prose.URL)
 WORKFLOWS = ".github/workflows/"
@@ -794,7 +795,7 @@ def texts():
     variables = [variable for variable in by_kind[VARIABLE] if variable[2] in environment]
     texts_found = by_kind[NAME] + variables + by_kind[STRING] + by_kind[PATTERN]
     if not texts_found:
-        prose.fail("No declared name, string literal or regex pattern read")
+        report.fail("No declared name, string literal or regex pattern read")
     return texts_found
 
 

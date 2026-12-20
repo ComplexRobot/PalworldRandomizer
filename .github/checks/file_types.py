@@ -1,114 +1,108 @@
-# Every file in the commit HEAD names (on a pull request, the merge result actions/checkout
-# checked out) is covered by a line in .gitattributes that declares it either text with LF line
-# endings (text: set, eol: lf) or binary (text: unset). Asks git for the text and eol attributes
-# of each file with `git check-attr --source HEAD`, which reads the .gitattributes files from
-# that commit, so edits to the working tree play no part. Also fails when .gitattributes is
-# missing or has a catch-all pattern (`*`, `**` or `*.*`), when the commit holds a JavaScript
-# file in PalworldRandomizer.DomRenderer/, whose build compiles its JavaScript from TypeScript, and
-# when it holds a TypeScript file (.ts, .d.ts, .mts, .cts or .tsx) outside PalworldRandomizer.DomRenderer/.
-# Prints the number of files checked, how many are text and binary, and each file that breaks the
-# rule.
-import subprocess
-import sys
+# Every file in the commit HEAD names (on a pull request, the merge result actions/checkout checked out) is covered by a
+# line in .gitattributes that declares it either text with LF line endings (text: set, eol: lf) or binary (text:
+# unset). Asks git for the text and eol attributes of each file with `git check-attr --source HEAD`, which reads the
+# .gitattributes files from that commit, so edits to the working tree play no part. Also fails when a .gitattributes
+# has a catch-all line, which git shows by giving a text attribute to a probe path that no line for a file type covers,
+# in each folder that holds a file; when the commit holds a JavaScript file in PalworldRandomizer.DomRenderer/, whose
+# build compiles its JavaScript from TypeScript; and when it holds a TypeScript file (.ts, .d.ts, .mts, .cts or .tsx)
+# outside PalworldRandomizer.DomRenderer/. Prints the number of files checked, how many are text and binary, and each
+# file that breaks the rule.
+import posixpath
 
-CATCH_ALL = {"*", "**", "*.*"}
-RENDERER = "PalworldRandomizer.DomRenderer/"
-JAVASCRIPT = (".js", ".mjs", ".cjs")
-TYPESCRIPT = (".ts", ".mts", ".cts", ".tsx")
+from file_kinds import JAVASCRIPT, RENDERER, TYPESCRIPT, has_extension
+from git_command import git
+from report import exit_if_any, report_any
+from text_files import ENCODING, NUL
+
+RENDERER_FOLDER = f"{RENDERER}/"
+ATTRIBUTES = ".gitattributes"
+
+# The attributes the check reads, and the values of the attribute text for a file declared text, a file declared
+# binary and a file no line covers.
+TEXT = "text"
+EOL = "eol"
+SET = "set"
+UNSET = "unset"
+UNSPECIFIED = "unspecified"
+
+# The names of the probe files: one with an extension that names no file type, and one without an extension.
+PROBES = ("catch-all-probe.no-file-type", "catch-all-probe")
 
 # The field of an entry of git ls-tree that holds its type, and the type of the entry of a submodule.
 TYPE_FIELD = 1
 SUBMODULE_TYPE = "commit"
 
 
-def git(*arguments, data=None):
-    return subprocess.run(["git", *arguments], input=data, capture_output=True, check=True).stdout
-
-
+# The text and eol attributes that the .gitattributes files of HEAD give each path, by path and then by attribute.
 def attributes(paths):
-    output = git("check-attr", "--source", "HEAD", "-z", "--stdin", "text", "eol", data="\0".join(paths).encode())
-    fields = output.decode("utf-8").split("\0")
-    found = {path: {} for path in paths}
+    output = git("check-attr", "--source", "HEAD", "-z", "--stdin", TEXT, EOL, data=NUL.join(paths).encode(ENCODING))
+    fields = output.decode(ENCODING).split(NUL)
+    by_path = {path: {} for path in paths}
     for index in range(0, len(fields) - 2, 3):
         path, name, value = fields[index:index + 3]
-        found[path][name] = value
-    return found
+        by_path[path][name] = value
+    return by_path
 
 
-def problem(found):
-    text = found["text"]
-    eol = found["eol"]
-    if text == "unset":
-        return None
-    if text == "set":
-        return None if eol == "lf" else f"declared text without eol=lf (eol: {eol})"
-    if text == "unspecified":
-        return "no line in .gitattributes covers this file"
+# Whether the attributes declare a file text with LF line endings or binary.
+def declared(attributes_of_file):
+    text = attributes_of_file[TEXT]
+    return text == UNSET or (text == SET and attributes_of_file[EOL] == "lf")
+
+
+# What is wrong with attributes that do not declare a file text with LF line endings or binary.
+def problem(attributes_of_file):
+    text = attributes_of_file[TEXT]
+    if text == SET:
+        return f"declared text without eol=lf (eol: {attributes_of_file[EOL]})"
+    if text == UNSPECIFIED:
+        return f"no line in {ATTRIBUTES} covers this file"
     if text == "auto":
         return "declared text=auto, not text eol=lf or binary"
     return f"text attribute has the value {text}"
 
 
-def catch_alls():
-    try:
-        lines = git("show", "HEAD:.gitattributes").decode("utf-8").split("\n")
-    except subprocess.CalledProcessError:
-        return [".gitattributes: missing"]
-    found = []
-    for number, line in enumerate(lines, 1):
-        tokens = line.split()
-        if not tokens or tokens[0].startswith("#"):
-            continue
-        if tokens[0] in CATCH_ALL:
-            found.append(f".gitattributes:{number}: catch-all pattern {tokens[0]}")
-    return found
+# A report of each probe path, in each folder that holds one of the paths, that a line of a .gitattributes covers.
+def catch_alls(paths):
+    probes = [posixpath.join(folder, probe) for folder in sorted({posixpath.dirname(path) for path in paths})
+        for probe in PROBES]
+    by_probe = attributes(probes)
+    return [f"{probe}: a catch-all line covers this path, which names no file type (text: {by_probe[probe][TEXT]})"
+        for probe in probes if by_probe[probe][TEXT] != UNSPECIFIED]
 
 
-# Each entry of the tree as its mode, type and object, then a tab and its path. The entry of a submodule has the
-# type commit and is no file, so it is left out.
-entries = [entry.split("\t", 1) for entry in git("ls-tree", "-r", "-z", "HEAD").decode("utf-8").split("\0") if entry]
-paths = [path for details, path in entries if details.split()[TYPE_FIELD] != SUBMODULE_TYPE]
-found = attributes(paths)
-offenders = []
-text = 0
-binary = 0
-for path in paths:
-    wrong = problem(found[path])
-    if wrong:
-        offenders.append(f"{path}: {wrong}")
-    elif found[path]["text"] == "set":
-        text += 1
-    else:
-        binary += 1
-print(f"{len(paths)} files checked: {text} declared text, {binary} declared binary.")
-renderer_files = [path for path in paths if path.startswith(RENDERER)]
-javascript = [path for path in renderer_files if path.lower().endswith(JAVASCRIPT)]
-print(f"{len(renderer_files)} files of {RENDERER} checked for JavaScript.")
-other_files = [path for path in paths if not path.startswith(RENDERER)]
-typescript = [path for path in other_files if path.lower().endswith(TYPESCRIPT)]
-print(f"{len(other_files)} files outside {RENDERER} checked for TypeScript.")
-failed = False
-if javascript:
-    print(f"::error::{len(javascript)} JavaScript files in {RENDERER}, which compiles its JavaScript from TypeScript")
-    print("\n".join(javascript))
-    failed = True
-if typescript:
-    print(f"::error::{len(typescript)} TypeScript files outside {RENDERER}, the one project that compiles TypeScript")
-    print("\n".join(f"{path}: TypeScript outside {RENDERER}, where TypeScript belongs" for path in typescript))
-    failed = True
-patterns = catch_alls()
-if patterns:
-    print("::error::.gitattributes must name each file type, with no catch-all line")
-    print("\n".join(patterns))
-    failed = True
-if offenders:
-    print(f"::error::{len(offenders)} files are not declared text eol=lf or binary")
-    print("\n".join(offenders))
-    print("Add a line for that file type to .gitattributes: `*.ext text eol=lf` or `*.ext binary`, "
-        "or the exact name for a file without an extension.")
-    failed = True
-if failed:
-    sys.exit(1)
-print(f"Every file is declared text eol=lf or binary by its own line in .gitattributes, and {RENDERER} holds no "
-    "JavaScript.")
-print(f"No TypeScript file lies outside {RENDERER}.")
+# The paths of the files in HEAD. The entry of a submodule has the type commit and is no file, so it is left out.
+def files_in_head():
+    tree = git("ls-tree", "-r", "-z", "HEAD").decode(ENCODING)
+    entries = [entry.split("\t", 1) for entry in tree.split(NUL) if entry]
+    return [path for details, path in entries if details.split()[TYPE_FIELD] != SUBMODULE_TYPE]
+
+
+def main():
+    paths = files_in_head()
+    by_path = attributes(paths)
+    offenders = [f"{path}: {problem(by_path[path])}" for path in paths if not declared(by_path[path])]
+    text = sum(1 for path in paths if declared(by_path[path]) and by_path[path][TEXT] == SET)
+    print(f"{len(paths)} files checked: {text} declared text, {len(paths) - len(offenders) - text} declared binary.")
+    renderer_files = [path for path in paths if path.startswith(RENDERER_FOLDER)]
+    javascript = [path for path in renderer_files if has_extension(path, JAVASCRIPT)]
+    print(f"{len(renderer_files)} files of {RENDERER_FOLDER} checked for JavaScript.")
+    other_files = [path for path in paths if not path.startswith(RENDERER_FOLDER)]
+    typescript = [f"{path}: TypeScript outside {RENDERER_FOLDER}, where TypeScript belongs" for path in other_files
+        if has_extension(path, TYPESCRIPT)]
+    print(f"{len(other_files)} files outside {RENDERER_FOLDER} checked for TypeScript.")
+    exit_if_any([
+        report_any(javascript, f"JavaScript files in {RENDERER_FOLDER}, which compiles its JavaScript from TypeScript"),
+        report_any(typescript, f"TypeScript files outside {RENDERER_FOLDER}, the one project that compiles TypeScript"),
+        report_any(catch_alls(paths), f"probe paths that a catch-all line covers. {ATTRIBUTES} must name each file "
+            "type, with no catch-all line"),
+        report_any(offenders, "files are not declared text eol=lf or binary", f"Add a line for that file type to "
+            f"{ATTRIBUTES}: `*.ext text eol=lf` or `*.ext binary`, or the exact name for a file without an extension."),
+    ])
+    print(f"Every file is declared text eol=lf or binary by its own line in {ATTRIBUTES}, and {RENDERER_FOLDER} holds "
+        "no JavaScript.")
+    print(f"No TypeScript file lies outside {RENDERER_FOLDER}.")
+
+
+if __name__ == "__main__":
+    main()

@@ -161,28 +161,28 @@ jobs:
       matrix:
         include:
           - name: Format
-            run: PYTHONPATH="$EDITORCONFIG" bash .github/checks/format.sh
+            run: bash .github/checks/format.sh
             webassembly: true
             editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py format
+            cases: python -B .github/checks/editorconfig_cases.py format
           - name: Line length
-            run: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/line_length.py
+            run: python -B .github/checks/line_length.py
             editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py line-length
+            cases: python -B .github/checks/editorconfig_cases.py line-length
           - name: Indentation
-            run: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/indentation.py
+            run: python -B .github/checks/indentation.py
             editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py indentation
+            cases: python -B .github/checks/editorconfig_cases.py indentation
           - name: Line endings and byte order mark
-            run: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/line_endings.py
+            run: python -B .github/checks/line_endings.py
             editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py line-endings
+            cases: python -B .github/checks/editorconfig_cases.py line-endings
           - name: Trailing whitespace
-            run: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/trailing_whitespace.py
+            run: python -B .github/checks/trailing_whitespace.py
             editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py trailing-whitespace
+            cases: python -B .github/checks/editorconfig_cases.py trailing-whitespace
           - name: File types
-            run: python .github/checks/file_types.py
+            run: python -B .github/checks/file_types.py
             cases: bash .github/checks/file_types_cases.sh
           - name: Documentation comments
             run: bash .github/checks/csharp_rules.sh doc-comments
@@ -241,7 +241,7 @@ jobs:
         if: matrix.editorconfig
         run: python -m pip install --target "$EDITORCONFIG" "$RELEASE"
         env:
-          EDITORCONFIG: &editorconfig ${{ runner.temp }}/editorconfig
+          EDITORCONFIG: &editorconfig ${{ matrix.editorconfig && format('{0}/editorconfig', runner.temp) || '' }}
           RELEASE: EditorConfig~=0.17.1
       - name: Install markdown-it-py, Pygments, Tree-sitter and PyYAML from PyPI
         if: matrix.writing
@@ -256,14 +256,14 @@ jobs:
             tree-sitter-typescript~=0.23.2 tree-sitter-xml~=0.7.0
           WRITING: &writing ${{ runner.temp }}/writing
       - name: List the tracked text files
-        run: git -c core.quotepath=off ls-files ':(attr:text)' > "$RUNNER_TEMP/files.txt"
+        run: git ls-files -z ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
         env:
-          EDITORCONFIG: *editorconfig
+          PYTHONPATH: *editorconfig
           WRITING: *writing
       - name: ${{ matrix.name }} passing and failing cases
         if: ${{ !cancelled() && matrix.cases }}
         run: ${{ matrix.cases }}
         env:
-          EDITORCONFIG: *editorconfig
+          PYTHONPATH: *editorconfig

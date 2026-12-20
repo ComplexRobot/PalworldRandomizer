@@ -1,9 +1,9 @@
 # Each run: value in .github/workflows/tests.yml holds one line of script, written on one line
 # of the file or as a literal (|) block, so a folded (>) value fails. Reads every YAML document
 # in the file with PyYAML and follows aliases; GitHub Actions takes no merge keys (<<).
-import sys
-
 import yaml
+
+from report import fail, fail_on_any
 
 PATH = ".github/workflows/tests.yml"
 
@@ -22,19 +22,17 @@ def run_values(node, seen):
             yield value
 
 
+# The number of lines of script that the run: value holds.
+def script_lines(run):
+    return sum(1 for line in run.value.split("\n") if line.strip())
+
+
 with open(PATH, encoding="utf-8", newline="") as file:
     runs = [run for document in yaml.compose_all(file, yaml.SafeLoader) for run in run_values(document, set())]
 if not runs:
-    print(f"::error::No run: step found in {PATH}")
-    sys.exit(1)
-offenders = []
-for run in runs:
-    count = sum(1 for line in run.value.split("\n") if line.strip())
-    if count != 1 or (run.start_mark.line != run.end_mark.line and run.style != "|"):
-        offenders.append(f"::error::{PATH} line {run.start_mark.line + 1}: {count} lines of script")
-if offenders:
-    print("\n".join(offenders))
-    print("Move each script into its own file in .github/checks/ and run that file in one line.")
+    fail(f"No run: step found in {PATH}")
+offenders = [f"{PATH} line {run.start_mark.line + 1}: {script_lines(run)} lines of script" for run in runs
+    if script_lines(run) != 1 or (run.start_mark.line != run.end_mark.line and run.style != "|")]
 print(f"{len(runs)} run: values checked.")
-if offenders:
-    sys.exit(1)
+fail_on_any(offenders, "run: values that do not hold one line of script",
+    "Move each script into its own file in .github/checks/ and run that file in one line.")

@@ -1,7 +1,6 @@
 /** The modules that a host, a worker, the browser or a tool loads, as paths relative to the renderer folder. */
 export const EntryPoints: readonly string[] = [
     "eslint.config.ts",
-    "Lint/DocumentationComments.ts",
     "Lint/Tests/CompilerCases.test.ts",
     "Lint/Tests/LayoutCases.test.ts",
     "Lint/Tests/ProjectCases.test.ts",

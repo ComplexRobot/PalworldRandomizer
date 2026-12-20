@@ -1,82 +1,82 @@
-# The settings that the .editorconfig files committed in HEAD give tracked files, for the checks that enforce an
-# EditorConfig property. On a pull request, HEAD is the merge result actions/checkout checked out. Writes each
-# .editorconfig of HEAD to a temporary folder and asks the EditorConfig library for the settings of each file's own path
-# there, so nested files and every section form count and edits to the working tree play no part. Needs the
-# EditorConfig package from PyPI on the PYTHONPATH.
+# The settings that the .editorconfig files of the working tree give tracked files, for the checks that enforce an
+# EditorConfig property. Asks the EditorConfig library for the settings of each file's own path, so nested files and
+# every section form count. Needs the EditorConfig package from PyPI on the PYTHONPATH.
+import collections
 import os
-import subprocess
-import sys
-import tempfile
 
-import editorconfig
+from report import not_installed
+
+try:
+    import editorconfig
+except ModuleNotFoundError as missing:
+    not_installed(missing)
 
 CONFIG = ".editorconfig"
 
-
-def git(*arguments, data=None):
-    return subprocess.run(["git", *arguments], input=data, capture_output=True, check=True).stdout
-
-
-# The committed bytes of each path in HEAD, read with one git cat-file --batch.
-def committed(paths):
-    output = git("cat-file", "--batch", data="".join(f"HEAD:{path}\n" for path in paths).encode("utf-8"))
-    contents = {}
-    position = 0
-    for path in paths:
-        end = output.index(b"\n", position)
-        size = int(output[position:end].split()[2])
-        contents[path] = output[end + 1:end + 1 + size]
-        position = end + 2 + size
-    return contents
+# The values that a check supports for a property: read turns a value into the one the check uses and raises
+# Unsupported for any other value, and description names the supported values.
+Supported = collections.namedtuple("Supported", ["read", "description"])
 
 
-# Writes every .editorconfig of HEAD under folder at its own path. Exits when HEAD has none at the top of the repo.
-def write_configs(folder):
-    tree = git("ls-tree", "-r", "-z", "--name-only", "HEAD").decode("utf-8").split("\0")
-    paths = [path for path in tree if os.path.basename(path) == CONFIG]
-    if CONFIG not in paths:
-        print(f"::error::HEAD has no {CONFIG} at the top of the repository")
-        sys.exit(1)
-    for path, data in committed(paths).items():
-        target = os.path.join(folder, path)
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        with open(target, "wb") as file:
-            file.write(data)
+# A value of a property that is missing or that the check does not support, with the value as a report shows it.
+class Unsupported(ValueError):
+    pass
 
 
-# A reader of a property whose value must be one of the choices: gives the value, or None for any other value.
+# The values among the choices, each of which read returns unchanged.
 def choice(*choices):
-    return lambda value: value if value in choices else None
+    def read(value):
+        if value not in choices:
+            raise Unsupported(repr(value))
+        return value
+    *others, last = choices
+    return Supported(read, f"{', '.join(others)} or {last}" if others else last)
 
 
-# Reads a property whose value must be a whole number above zero: gives the number, or None for any other value.
-def count(value):
-    return int(value) if value.isdecimal() and int(value) > 0 else None
+# Reads a whole number above zero as the number.
+def read_count(value):
+    if not value.isdecimal() or int(value) == 0:
+        raise Unsupported(repr(value))
+    return int(value)
+
+
+COUNT = Supported(read_count, "a whole number above zero")
+
+
+# The value of the property among the declared settings, as the supported values read it. Raises Unsupported when it is
+# missing or not supported.
+def read_value(declared, name, supported):
+    if name not in declared:
+        raise Unsupported("missing")
+    return supported.read(declared[name])
+
+
+# The values that .editorconfig gives the file at the path for the properties, by property, and a line for each value
+# that is missing or that the check does not support. properties maps each property to the values the check supports.
+def file_settings(path, properties):
+    try:
+        declared = editorconfig.get_properties(os.path.abspath(path))
+    except editorconfig.EditorConfigError as error:
+        return {}, [f"{path}: the EditorConfig library cannot read the settings: {error}"]
+    values = {}
+    unsettled = []
+    for name, supported in properties.items():
+        try:
+            values[name] = read_value(declared, name, supported)
+        except Unsupported as unsupported:
+            unsettled.append(f"{path}: {name} is {unsupported}, not {supported.description}")
+    return values, unsettled
 
 
 # The values that .editorconfig gives each path for the properties, by path and then by property, and a line for each
-# value that is missing or that the check does not support. properties maps each property to its reader, which turns
-# the value into the one the check uses or gives None when the check does not support it, and to a description of the
-# values the check supports. A path with any such value, or whose settings the library cannot read, is left out of the
-# values.
+# value that is missing or that the check does not support, as file_settings gives them. A path with any such value, or
+# whose settings the library cannot read, is left out of the values.
 def settings(paths, properties):
     values = {}
-    problems = []
-    with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as folder:
-        write_configs(folder)
-        for path in paths:
-            try:
-                found = editorconfig.get_properties(os.path.join(folder, path))
-            except editorconfig.EditorConfigError as error:
-                problems.append(f"{path}: the EditorConfig library cannot read the settings: {error}")
-                continue
-            parsed = {}
-            for name, (reader, supported) in properties.items():
-                value = found.get(name)
-                parsed[name] = None if value is None else reader(value)
-                if parsed[name] is None:
-                    shown = "missing" if value is None else repr(value)
-                    problems.append(f"{path}: {name} is {shown}, not {supported}")
-            if None not in parsed.values():
-                values[path] = parsed
-    return values, problems
+    unsettled = []
+    for path in paths:
+        file_values, file_unsettled = file_settings(path, properties)
+        unsettled += file_unsettled
+        if not file_unsettled:
+            values[path] = file_values
+    return values, unsettled

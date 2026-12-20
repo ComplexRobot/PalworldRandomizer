@@ -23,35 +23,10 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 
-
-# Prints the message as an error of GitHub Actions.
-def print_error(message):
-    print(f"::error::{message}")
-
-
-def fail(message):
-    print_error(message)
-    sys.exit(1)
-
-
-# Fails with the number of the items and what they are, then the items one per line and the advice, if any, unless
-# the list of items is empty.
-def fail_on_any(items, what, advice=None):
-    if items:
-        print_error(f"{len(items)} {what}")
-        print("\n".join(items))
-        if advice:
-            print(advice)
-        sys.exit(1)
-
-
-# Fails on the error of an import that found no module, which names a library that the job did not install.
-def not_installed(missing):
-    fail(f"The Python library {missing.name} is not installed. The install step of the job must provide it.")
-
+from report import fail, fail_on_any, not_installed
+from text_files import ENCODING, text_files
 
 try:
     import markdown_it
@@ -67,8 +42,6 @@ except ModuleNotFoundError as missing:
     not_installed(missing)
 
 TEMP = os.environ["RUNNER_TEMP"]
-FILES_LIST = "files.txt"
-ENCODING = "utf-8"
 CODE = "\0"
 LICENSE = "LICENSE"
 LICENSE_SUFFIX = "LICENSE.txt"
@@ -329,10 +302,7 @@ def pygments_reader(path):
 
 # The files of files.txt without the license files, and the license files.
 def tracked():
-    with open(os.path.join(TEMP, FILES_LIST), encoding=ENCODING) as list_file:
-        listed = [line.strip() for line in list_file if line.strip()]
-    if not listed:
-        fail(f"{FILES_LIST} lists no text file")
+    listed = text_files()
     licenses = [path for path in listed if path == LICENSE or path.endswith(LICENSE_SUFFIX)]
     return [path for path in listed if path not in licenses], licenses
 

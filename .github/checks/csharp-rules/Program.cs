@@ -10,7 +10,8 @@ internal static class Program {
     /// Usage: CSharpRules &lt;rule&gt; &lt;file list&gt; [projects folder] [publish folder], where the rule is
     /// blank-lines, doc-comments, layers, method-length, nesting, static-state, catch-types, type-cycles,
     /// one-type-per-file, single-letter-names, operator-placement, unnecessary-suppressions, comments or names. Checks
-    /// every .cs file named in the list, one path per line, with the rule named by the first argument. A syntax rule
+    /// every .cs file named in the list, each path followed by a NUL character as git ls-files -z writes it, with the
+    /// rule named by the first argument. A syntax rule
     /// parses the files with DEBUG defined, as the Debug build compiles them. A compilation rule (layers, catch-types,
     /// type-cycles, unnecessary-suppressions) needs the projects folder that csharp_projects.sh wrote, and judges the
     /// files in the compilations of those projects. layers also reads the publish folder that the script wrote, and
@@ -34,7 +35,7 @@ internal static class Program {
         }
 
         var (what, problem, syntax, compiled) = rules[args[0]];
-        string[] listed = [.. File.ReadAllLines(args[1]).Select(line => line.Trim())];
+        string[] listed = File.ReadAllText(args[1]).Split('\0', StringSplitOptions.RemoveEmptyEntries);
         string[] files = [.. listed.Where(line => line.EndsWith(".cs", StringComparison.Ordinal))];
         List<string> errors = [];
         List<Verdict> verdicts = [];

@@ -13,6 +13,7 @@ import sys
 
 import names
 import prose
+import report
 
 # The VarCon file of the submodule wordlist, which holds four Latin-1 characters that are not UTF-8. The check
 # american-spelling reads its patterns from this file and fails when the submodule is not checked out.
@@ -65,7 +66,7 @@ def british_spellings():
     try:
         file = open(VARCON, encoding=VARCON_ENCODING)
     except FileNotFoundError:
-        prose.fail(f"{VARCON} is missing. The checkout step of the job must check out the submodule {WORDLIST}.")
+        report.fail(f"{VARCON} is missing. The checkout step of the job must check out the submodule {WORDLIST}.")
     with file:
         for line in file:
             for spelling, used_by in tagged_spellings(line):
@@ -135,7 +136,7 @@ CHECKS = {
 }
 
 if len(sys.argv) != 2 or sys.argv[1] not in CHECKS:
-    prose.print_error(
+    report.print_error(
         f"Usage: python -B .github/checks/writing.py <check>, where the check is one of {', '.join(CHECKS)}")
     sys.exit(2)
 what, advice, finder, (where, readers) = CHECKS[sys.argv[1]]
@@ -144,6 +145,6 @@ matches = []
 for path, line, text in itertools.chain.from_iterable(read() for read in readers):
     for match in find(text):
         number = line + text.count("\n", 0, match.start())
-        matches.append(f"{path}:{number}: {' '.join(match.group().split())}")
-prose.fail_on_any(matches, f"{what} in {where}", advice)
+        matches.append(report.at_line(path, number, " ".join(match.group().split())))
+report.fail_on_any(matches, f"{what} in {where}", advice)
 print(f"No {what} in {where}.")

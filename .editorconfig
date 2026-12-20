@@ -1,4 +1,4 @@
-# Remove the line below if you want to inherit .editorconfig settings from higher directories
+# Stops the search for .editorconfig files at this folder, the top of the repository
 root = true
 
 # All files
@@ -56,12 +56,10 @@ palworld_ts_naming_locals_parameters = camel_case
 # C# files
 [*.cs]
 
-#### Core EditorConfig Options ####
-
 # New line preferences
 insert_final_newline = false
 
-# Editor Guidelines extension
+# The column where the Editor Guidelines extension of Visual Studio draws a guide, the max_line_length of [*]
 guidelines = 120
 
 #### .NET Code Actions ####

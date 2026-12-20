@@ -1,8 +1,30 @@
 # The tracked files .gitattributes declares text, which the step "List the tracked text files" of tests.yml writes to
-# files.txt in RUNNER_TEMP, one path to a line.
+# files.txt in RUNNER_TEMP with git ls-files -z, each path followed by a NUL character, and the lines of such a file.
 import os
 
+from report import at_line, fail
 
+LIST = "files.txt"
+ENCODING = "utf-8"
+NUL = "\0"
+
+
+# The paths that files.txt lists. Fails when it lists none.
 def text_files():
-    with open(os.path.join(os.environ["RUNNER_TEMP"], "files.txt"), encoding="utf-8") as list_file:
-        return [line.strip() for line in list_file]
+    with open(os.path.join(os.environ["RUNNER_TEMP"], LIST), encoding=ENCODING, newline="") as list_file:
+        paths = [path for path in list_file.read().split(NUL) if path]
+    if not paths:
+        fail(f"{LIST} lists no text file")
+    return paths
+
+
+# The lines of the text file at the path.
+def lines(path):
+    with open(path, encoding=ENCODING) as file:
+        return file.read().split("\n")
+
+
+# A report of each line of the text file at the path that breaks a rule: breaks tells whether a line does, and describe
+# gives the text of its report.
+def broken_lines(path, breaks, describe):
+    return [at_line(path, number, describe(line)) for number, line in enumerate(lines(path), 1) if breaks(line)]

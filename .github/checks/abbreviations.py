@@ -40,6 +40,7 @@ import re
 
 import names
 import prose
+import report
 
 # A word of a name: a run of letters.
 WORD = re.compile(prose.LETTER_RUN)
@@ -146,14 +147,14 @@ QUOTES = "\"'"
 
 judged = [declared for declared in names.declared() if listed(JUDGED, *declared[3:])]
 if not judged:
-    prose.fail("No declared name of a judged language read")
+    report.fail("No declared name of a judged language read")
 wrong = []
 for path, line, text, language, kind in judged:
     name = text.strip(QUOTES)
     found = wrong_abbreviations(name, language, kind)
     if found:
-        wrong.append(f"{path}:{line}: {name} ({language} {kind}): {', '.join(found)}")
-prose.fail_on_any(wrong, "declared names with an abbreviation that breaks the names rule",
+        wrong.append(report.at_line(path, line, f"{name} ({language} {kind}): {', '.join(found)}"))
+report.fail_on_any(wrong, "declared names with an abbreviation that breaks the names rule",
     "Case each abbreviation as a word, as in HtmlTag, keep both capitals of one with two letters, as in UIColor, "
     "and write Id and Ok.")
 print(f"{len(judged)} declared names judged, none with an abbreviation that breaks the names rule.")
