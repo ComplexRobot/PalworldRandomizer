@@ -12,6 +12,7 @@ from typing import TextIO
 
 from Xlib import XK, X
 from Xlib.display import Display
+from Xlib.xobject.drawable import Window
 
 from driver.clock import Clock
 from driver.control import Control
@@ -121,6 +122,34 @@ class LiveTest(unittest.TestCase):
         wait_until(self.clock, step, "no button held", lambda: self.pointer()[1], lambda held: held == 0,
             LIMIT_SECONDS, lambda: None)
 
+    # Waits until the title row holds the count of tabs titled New Tab, and returns their titles.
+    def wait_for_tabs(self, session: Session, step: str, count: int) -> list[Control]:
+        return session.waits.wait_until(step, f"{count} tabs titled {NEW_TAB} in the title row",
+            lambda: self.tab_titles(session.read_controls()), lambda titles: len(titles) == count, LIMIT_SECONDS)
+
+    # The controls named New Tab whose middle lies within the height of the drawn Minimize button, which sits in the
+    # title row with the tabs.
+    def tab_titles(self, root: Control) -> list[Control]:
+        controls = list(root.walk())
+        buttons = [control.bounds for control in controls if control.role is Role.BUTTON and control.name == MINIMIZE]
+
+        if len(buttons) != 1:
+            raise StepFailure("find the title row", f"one button named {MINIMIZE}", f"{len(buttons)}")
+
+        row = buttons[0]
+        return [control for control in controls
+            if control.name == NEW_TAB and row.top <= control.bounds.center.top <= row.top + row.height]
+
+    # Waits until the app shows the New Tab page in its only tab: one tab titled New Tab and one text box, the page's
+    # search box.
+    def wait_for_new_tab_page(self, session: Session, step: str) -> None:
+        session.waits.wait_until(step, f"(tabs titled {NEW_TAB}, text boxes) (1, 1)",
+            lambda: self.new_tab_page(session.read_controls()), lambda page: page == (1, 1), LIMIT_SECONDS)
+
+    # The number of tabs titled New Tab and the number of text boxes among the controls.
+    def new_tab_page(self, root: Control) -> tuple[int, int]:
+        return len(self.tab_titles(root)), sum(1 for control in root.walk() if control.role is Role.TEXT_BOX)
+
     # Waits until the X server reports the key with the keysym name down, or up.
     def wait_for_key(self, session: Session, step: str, keysym_name: str, down: bool) -> None:
         session.waits.wait_until(step, f"{keysym_name} {'down' if down else 'up'}",
@@ -187,24 +216,6 @@ class InputTests(LiveTest):
             session.actions.click(tabs[0].bounds.center, MouseButton.MIDDLE)
             self.wait_for_tabs(session, "middle-click the first tab", 1)
 
-    # Waits until the title row holds the count of tabs titled New Tab, and returns their titles.
-    def wait_for_tabs(self, session: Session, step: str, count: int) -> list[Control]:
-        return session.waits.wait_until(step, f"{count} tabs titled {NEW_TAB} in the title row",
-            lambda: self.tab_titles(session), lambda titles: len(titles) == count, LIMIT_SECONDS)
-
-    # The controls named New Tab whose middle lies within the height of the drawn Minimize button, which sits in the
-    # title row with the tabs.
-    def tab_titles(self, session: Session) -> list[Control]:
-        controls = list(session.read_controls().walk())
-        buttons = [control.bounds for control in controls if control.role is Role.BUTTON and control.name == MINIMIZE]
-
-        if len(buttons) != 1:
-            raise StepFailure("find the title row", f"one button named {MINIMIZE}", f"{len(buttons)}")
-
-        row = buttons[0]
-        return [control for control in controls
-            if control.name == NEW_TAB and row.top <= control.bounds.center.top <= row.top + row.height]
-
     # A pressed key and a pressed middle button stay down at the X server until they are released.
     def test_a_pressed_key_and_middle_button_stay_down_until_released(self) -> None:
         device = self.target.input_device
@@ -266,8 +277,8 @@ class WindowTests(LiveTest):
             with self.assertRaises(StepFailure):
                 session.actions.type_text("pal")
 
-    # A click on another window takes the foreground from the app window, and a click into the app window after the
-    # other window closed brings it back.
+    # A click on another window takes the foreground from the app window and leaves the app on its New Tab page, and a
+    # click into the app window after the other window closed brings it back.
     def test_a_click_on_another_window_takes_the_foreground(self) -> None:
         with self.session() as session:
             self.click_into_the_app(session)
@@ -279,9 +290,13 @@ class WindowTests(LiveTest):
                     if self.server.text(WINDOW_TITLE, window) != TITLE and self.server.is_viewable(window)],
                 lambda windows: len(windows) == 1, LIMIT_SECONDS)[0]
             bounds = self.server.bounds(other_window)
-            session.actions.click(Point(bounds.left + EDGE_OFFSET, bounds.top + EDGE_OFFSET))
+            point = Point(bounds.left + EDGE_OFFSET, bounds.top + EDGE_OFFSET)
+            session.actions.click(point)
+            under = self.window_under_pointer(other_window)
             self.wait_for_window(session, "click the other window", "the app window in the background",
                 lambda window: not window.foreground)
+            self.wait_for_new_tab_page(session, f"keep the New Tab page after the click at {point} on the other "
+                f"window, read at {bounds}, with the pointer over {under}")
 
             with self.assertRaises(StepFailure):
                 session.actions.press_keys(Key.CONTROL, "t")
@@ -289,6 +304,23 @@ class WindowTests(LiveTest):
             other.kill()
             other.wait()
             self.click_into_the_app(session)
+
+    # The managed window that holds the top-level window under the pointer, as the X server reports it: the app
+    # window, the other window or the top-level window's id.
+    def window_under_pointer(self, other_window: int) -> str:
+        child = self.state.screen().root.query_pointer().child
+
+        if not isinstance(child, Window):
+            return "no window"
+
+        if self.server.is_within(other_window, child.id):
+            return f"the other window in {child.id:#x}"
+
+        if any(self.server.is_within(window, child.id) for window in self.server.values(CLIENT_LIST)
+            if self.server.text(WINDOW_TITLE, window) == TITLE):
+            return f"the app window in {child.id:#x}"
+
+        return f"the window {child.id:#x}"
 
 
 # The app's process: its uncaught errors, its stop and a start that fails.
