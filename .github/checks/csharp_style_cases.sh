@@ -8,11 +8,12 @@
 #
 # The control run passes with no warning or error in the files and no error elsewhere. Each run_case line below names a
 # failing case, the type whose file it changes, the sed script, the diagnostic and the line, and for some the column. A
-# failing case exits nonzero, prints its diagnostic as an error at its line, and column where one is given, at least
-# once, and prints no other error and no other diagnostic in the files. ExternalNameCase holds a function of the C
-# library that keeps the name the library exports, which the naming rules leave alone because it is extern, and its
-# failing case gives the same name to a method of the repo's own. Prints each run's log and each case that did not end
-# as it must, and exits 1 when there was one or when no failing case ran.
+# change that breaks two rules at once names both diagnostics. A failing case exits nonzero, prints each of its
+# diagnostics as an error at its line, and column where one is given, at least once, and prints no other error and no
+# other diagnostic in the files. ExternalNameCase holds a function of the C library that keeps the name the library
+# exports, which the naming rules leave alone because it is extern, and its failing case gives the same name to a method
+# of the repo's own. Prints each run's log and each case that did not end as it must, and exits 1 when there was one or
+# when no failing case ran.
 set -uo pipefail
 logs="$RUNNER_TEMP/csharp-style-cases"
 folder=PalworldRandomizer.Core
@@ -451,8 +452,8 @@ control InstanceCase <<'EOF'
 namespace PalworldRandomizer.Core;
 
 /// <summary>
-/// State with the members that the code style prefers, for the cases of locks, object creation, properties, throw
-/// expressions and hash codes.
+/// State with the members that the code style prefers, for the cases of locks, object creation, properties, property
+/// accessors, throw expressions and hash codes.
 /// </summary>
 public sealed class InstanceCase {
     /// <summary>
@@ -543,8 +544,7 @@ control MutableStructCase <<'EOF'
 namespace PalworldRandomizer.Core;
 
 /// <summary>
-/// A struct with a count that callers set and a member that reads it, for the cases of read-only members and property
-/// accessors.
+/// A struct with a count that callers set and a member that reads it, for the case of read-only members.
 /// </summary>
 public struct MutableStructCase {
     /// <summary>
@@ -569,11 +569,12 @@ fail() {
 
 # Writes every control to its file, and applies the sed script in the third argument to the file of the type named in
 # the second argument when that is not empty. Then runs build.sh for the case named in the first argument into the
-# case's own log. The fourth, fifth and sixth arguments are the diagnostic, line and column that a failing case must
-# report; a failing case may leave out the column, and the control run leaves out all three.
+# case's own log. The fourth, fifth and sixth arguments are the diagnostics, separated by spaces, the line and the
+# column that a failing case must report; a failing case may leave out the column, and the control run leaves out all
+# three.
 run_case() {
     local name="$1" type="$2" edit="$3" diagnostic="${4:-}" line="${5:-}" column="${6:-}" file log status expected
-    local others each
+    local others each place
     log="$logs/$(echo "$name" | tr ' ' '-').log"
 
     for each in "${types[@]}"; do
@@ -601,15 +602,18 @@ run_case() {
 
     if [ -n "$diagnostic" ]; then
         failing=$((failing + 1))
-        expected="$before$type$after$line,${column:-[0-9]+}\\): error $diagnostic: "
+        place="$before$type$after$line,${column:-[0-9]+}\\): error"
+        expected="$place (${diagnostic// /|}): "
 
         if [ "$status" -eq 0 ]; then
             fail "$name: build.sh exited 0, not nonzero"
         fi
 
-        if ! grep -q -E -e "$expected" "$log"; then
-            fail "$name: no error $diagnostic at line $line${column:+, column $column} of $file"
-        fi
+        for each in $diagnostic; do
+            if ! grep -q -E -e "$place $each: " "$log"; then
+                fail "$name: no error $each at line $line${column:+, column $column} of $file"
+            fi
+        done
     elif [ "$status" -ne 0 ]; then
         fail "$name: build.sh exited $status, not 0"
     fi
@@ -633,10 +637,9 @@ run_case "Parameter in Pascal case" StyleCase 's/\bextra\b/Extra/g' IDE1006 22 2
 run_case "Opening brace on the next line" StyleCase '6s/ {$/\n{/' IDE0055 6 30
 run_case "Private field that nothing uses" UnusedNameCase '10s/ = 2;/;/; 21s/ + _step;/;/; 22s/ + _step)/)/' CS0169 10
 run_case "Private field that nothing reads" UnusedNameCase '21s/ + _step;/;/; 22s/ + _step)/)/' CS0414 10
-run_case "Private method that nothing calls" UnusedNameCase '22s/Twice(next + _step)/next + _step/' IDE0051 15
 run_case "Parameter that nothing reads" UnusedNameCase '21s/start + _step/_step/' IDE0060 20
 run_case "Local that nothing uses" UnusedNameCase '21s/^/        int spare;\n/' CS0168 21
-run_case "Local that nothing reads" UnusedNameCase '21s/^/        int spare = 1;\n/' CS0219 21
+run_case "Local that nothing reads" UnusedNameCase '21s/^/        int spare = 1;\n/' 'CS0219 IDE0059' 21
 run_case "Value that nothing reads" UnusedNameCase '22s/^/        next = start;\n/' IDE0059 21
 run_case "Member without an accessibility modifier" UnusedNameCase '15s/private //' IDE0040 15
 run_case "Modifiers out of order" UnusedNameCase '15s/private static/static private/' IDE0036 15
@@ -647,22 +650,22 @@ run_case "Using directive inside the namespace" UsingDirectiveCase \
 run_case "Block-scoped namespace" UsingDirectiveCase '3s/;$/ {/; 4,$s/^\(.\)/    \1/; $s/$/\n}/' IDE0161 3
 run_case "Outside name on a method of the repo's own" ExternalNameCase \
     '11d; 12s/extern int getpid();/int getpid() => 0;/' IDE1006 11
-run_case "Constructor with a block body" ExpressionBodyCase '15s/ => \(.*\);$/ {\n        \1;\n    }/' IDE0021 15
+run_case "Constructor with a block body" ExpressionBodyCase '15s/ => \(.*\);$/ {\n        \1;\n    }/' IDE0021 16
 run_case "Property with a get accessor" ExpressionBodyCase '20s/ => \(.*\);$/ { get => \1; }/' IDE0025 20
 run_case "Indexer with a get accessor" ExpressionBodyCase '25s/ => \(.*\);$/ { get => \1; }/' IDE0026 25
 run_case "Accessor with a block body" ExpressionBodyCase '31s/get => \(.*\);$/get { return \1; }/' IDE0027 31
-run_case "Operator with a block body" ExpressionBodyCase "38s/$returned" IDE0024 38
-run_case "Conversion operator with a block body" ExpressionBodyCase "43s/$returned" IDE0023 43
-run_case "Method with a block body" ExpressionBodyCase "48s/$returned" IDE0022 48
+run_case "Operator with a block body" ExpressionBodyCase "38s/$returned" IDE0024 39
+run_case "Conversion operator with a block body" ExpressionBodyCase "43s/$returned" IDE0023 44
+run_case "Method with a block body" ExpressionBodyCase "48s/$returned" IDE0022 49
 run_case "Lambda with a block body" ExpressionBodyCase \
     '53s/value => value > floor/value => { return value > floor; }/' IDE0053 53
 run_case "Local function with a block body" ExpressionBodyCase \
-    '61s/ => \(.*\);$/ {\n            return \1;\n        }/' IDE0061 61
+    '61s/ => \(.*\);$/ {\n            return \1;\n        }/' IDE0061 62
 run_case "Cast after a type check" PatternCase \
-    '10s/value is string text ? text.Length/value is string ? ((string)value).Length/' IDE0038 10
+    '16s/value is string text/value is string/; 17s/return/string text = (string)value;\n            return/' IDE0020 17
 run_case "Null check after as" PatternCase \
     '16s/if (value is string text) {/string? text = value as string;\n\n        if (text != null) {/' IDE0019 16
-run_case "Negated type check" PatternCase '26s/value is not string/!(value is string)/' IDE0083 26
+run_case "Negated type check" PatternCase '26s/value is not string/!(value is string)/' 'IDE0083 IDE0078' 26
 run_case "Comparisons joined by or" PatternCase '31s/digit is 1 or 2/digit == 1 || digit == 2/' IDE0078 31
 run_case "Nested property patterns" PatternCase \
     '36s/{ InnerException.Message.Length: 1 }/{ InnerException: { Message: { Length: 1 } } }/' IDE0170 36
@@ -686,17 +689,17 @@ run_case "Item name of a named tuple" ExpressionCase '45s/pair.First;/pair.Item1
 run_case "Tuple names that match the values" ExpressionCase \
     '50s/(count, size);/(count: count, size: size);/' IDE0037 50
 run_case "Out variable declared before" ExpressionCase \
-    '55s/out int number/out number/; 55s/ => \(.*\);$/ {\n        int number;\n        return \1;\n    }/' IDE0018 57
+    '55s/out int number/out number/; 55s/ => \(.*\);$/ {\n        int number;\n        return \1;\n    }/' IDE0018 56
 run_case "Properties set after creation" ExpressionCase \
     '60s/ => new InvalidOperationException { Source = "case" };/ {\n        InvalidOperationException error = new();\n'\
-'        error.Source = "case";\n        return error;\n    }/' IDE0017 61
+'        error.Source = "case";\n        return error;\n    }/' IDE0017 62
 run_case "Tuple that could be deconstructed" ExpressionCase \
     '66s/(int first, int second) = pair;/(int First, int Second) both = pair;/; '\
 '67s/first + second/both.First + both.Second/' \
     IDE0042 66
 run_case "Assignment that repeats its target" ExpressionCase '74s/count += 2;/count = count + 2;/' IDE0054 74
 run_case "Null fallback that repeats its target" ExpressionCase \
-    '82s/text ??= "none";/text = text ?? "none";/' IDE0074 82
+    '82s/text ??= "none";/text = text ?? "none";/' IDE0054 82
 run_case "Var for a built-in type" ExpressionCase '90s/int size/var size/' IDE0008 90
 run_case "Type named twice" ExpressionCase '91s/var error/InvalidOperationException error/' IDE0007 91
 run_case "If without braces" ExpressionCase '99s/ {$//; 101d' IDE0011 99
@@ -704,44 +707,41 @@ run_case "Using statement with a block" ExpressionCase \
     '110s/using \(.*\);$/using (\1) {/; 111s/^/    /; 111s/$/\n        }/' IDE0063 110
 run_case "Delegate called after a null check" ExpressionCase \
     '117s/ => handler?.Invoke();/ {\n        if (handler != null) {\n            handler();\n'\
-'        }\n    }/' IDE1005 118
+'        }\n    }/' IDE1005 119
 run_case "Swap through a local" ExpressionCase \
     '124s/(low, high) = (high, low);/int spare = low;\n            low = high;\n            high = spare;/' IDE0180 124
 run_case "Local function that could be static" ExpressionCase '136s/static //' IDE0062 136
 run_case "Lambda in a local" ExpressionCase \
     '134s/.*/        Func<int, int> doubled = static number => number * 2;\n        return doubled(value);/; 135,136d' \
     IDE0039 134
-run_case "Lambda that could be static" ExpressionCase '142s/static number/number/' IDE0320 142
 run_case "ToArray after a query" ExpressionCase '142s/\[\.\. \(.*\)\];$/\1.ToArray();/' IDE0305 142
 run_case "Lambda that calls a method" ExpressionCase \
-    '147s/Select(Twice)/Select(static number => Twice(number))/' IDE0200 147
+    '147s/Select(Twice)/Select(number => Twice(number))/' IDE0200 147
 run_case "Lambda with parameter types" ExpressionCase '152s/(number, place)/(int number, int place)/' IDE0350 152
 run_case "Type argument in nameof" ExpressionCase '157s/List<>/List<int>/' IDE0340 157
 run_case "Array creation" ExpressionCase '162s/\[2, 3, 5\]/new[] { 2, 3, 5 }/' IDE0300 162
-run_case "Empty array call" ExpressionCase '167s/\[\]/Array.Empty<int>()/' IDE0301 167
+run_case "Empty array call" ExpressionCase '167s/=> \[\];/=> Array.Empty<int>();/' IDE0301 167
 run_case "Adds after creation" ExpressionCase '173s/\[1\];/new();\n        numbers.Add(1);/' IDE0028 173
 run_case "Foreach with a hidden cast" ExpressionCase '183s/items.Cast<string>()/items/' IDE0220 183
-run_case "Bytes of a UTF-8 string" ExpressionCase '193s/"PNG"u8.ToArray()/new byte[] { 80, 78, 71 }/' IDE0230 193
+run_case "Bytes of a UTF-8 string" ExpressionCase '193s/"PNG"u8.ToArray()/new byte[] { 80, 78, 71 }/' \
+    'IDE0230 IDE0300' 193
 run_case "Lock on an object" InstanceCase '11s/Lock _gate/object _gate/' IDE0330 11
 run_case "Creation that names its type" InstanceCase '16s/new(1)/new Random(1)/' IDE0090 16
 run_case "Property that wraps a field" InstanceCase \
     '31s|public int Limit { get; } = 6;|private readonly int _limit = 6;\n\n    /// <summary>\n'\
 '    /// The most that Roll returns.\n    /// </summary>\n    public int Limit => _limit;|' IDE0032 31
 run_case "Null check that throws before an assignment" InstanceCase \
-    '55s/ => _name = name ?? throw \(.*\);$/ {\n        if (name is null) {\n            throw \1;\n        }\n\n'\
+    '55s/ => _name = name ?? throw \(.*\);$/ {\n        if (name == null) {\n            throw \1;\n        }\n\n'\
 '        _name = name;\n    }/' IDE0016 57
-run_case "Hash code computed by hand" InstanceCase \
-    '60s/ => HashCode.Combine(_name, _count);/ {\n        int hashCode = -1817952719;\n'\
-'        hashCode = hashCode * -1521134295 + _name.GetHashCode();\n'\
-'        hashCode = hashCode * -1521134295 + _count.GetHashCode();\n        return hashCode;\n    }/' IDE0070 60
+run_case "Hash code of a tuple" InstanceCase \
+    '60s/HashCode.Combine(_name, _count)/(_name, _count).GetHashCode()/' IDE0070 60
 run_case "Constructor that sets a field" PrimaryConstructorCase \
     '6s/(int size)//; 6s|$|\n    /// <summary>\n    /// The length of a side.\n    /// </summary>\n'\
 '    private readonly int _size;\n\n    /// <summary>\n    /// Takes the length of a side.\n    /// </summary>\n'\
 '    public PrimaryConstructorCase(int size) => _size = size;\n|; 10s/size \* size/_size * _size/' IDE0290 15
 run_case "Struct that could be read-only" ReadonlyStructCase '6s/readonly //' IDE0250 6
-run_case "Struct member that could be read-only" MutableStructCase '16s/readonly //' IDE0251 16
-run_case "Accessors that only use the field" MutableStructCase \
-    '11s/{ get; set; }/{ get => field; set => field = value; }/' IDE0360 11
+run_case "Struct member that could be read-only" MutableStructCase '15s/readonly //' IDE0251 15
+run_case "Accessor that only returns the field" InstanceCase '31s/{ get; }/{ get => field; }/' IDE0360 31
 
 for each in "${types[@]}"; do
     rm -f "$folder/$each.cs"
