@@ -86,10 +86,10 @@ function CheckModuleVariables(context: Rule.RuleContext, statement: ts.VariableS
     for (const variable of statement.declarationList.declarations) {
         if (!constant) {
             ReportAt(context, variable.name, "A module variable must not be reassignable. Declare it const, or keep "
-                + "the state in an object that is handed to the code that needs it.");
+            + "the state in an object that is handed to the code that needs it.");
         } else if (HoldsState(variable.name, variable.initializer, checker)) {
             ReportAt(context, variable.name, "A module constant must not hold a value that can change. Give it a "
-                + "read-only type, or keep the state in an object that is handed to the code that needs it.");
+            + "read-only type, or keep the state in an object that is handed to the code that needs it.");
         }
     }
 }
@@ -105,7 +105,7 @@ function CheckStaticProperty(context: Rule.RuleContext, property: ts.PropertyDec
 
     if ((flags & ts.ModifierFlags.Readonly) === 0 || HoldsState(property.name, property.initializer, checker)) {
         ReportAt(context, property.name, "A static property must be readonly and hold a value that cannot change. "
-            + "Keep the state in an object that is handed to the code that needs it.");
+        + "Keep the state in an object that is handed to the code that needs it.");
     }
 }
 

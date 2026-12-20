@@ -39,6 +39,52 @@ function EndsWithSemicolon(settings: FileSettings): boolean {
     return settings.Choice("js_termination_style", ["ensure_semicolon", "drop_semicolon"]) === "ensure_semicolon";
 }
 
+/** The indentation that indent_style and indent_size ask for, as the indent rules of @stylistic take it. */
+function IndentOf(settings: FileSettings): number | "tab" {
+    return settings.Choice("indent_style", ["space", "tab"]) === "space" ? settings.Count("indent_size") : "tab";
+}
+
+/** Whether js_brace_style asks for an opening brace at the end of the line before it rather than on the next line. */
+function BraceAtEndOfLine(settings: FileSettings): boolean {
+    return settings.Choice("js_brace_style", ["end_of_line", "next_line"]) === "end_of_line";
+}
+
+/** Reports the opening brace of the body when it does not sit where js_brace_style asks for it. */
+function CheckOpeningBrace(context: Rule.RuleContext, body: Rule.Node, atEndOfLine: boolean): void {
+    const sourceCode = context.sourceCode;
+    const brace = sourceCode.getFirstToken(body);
+    const before = brace === null ? null : sourceCode.getTokenBefore(brace);
+
+    if (brace === null || before === null || (before.loc.end.line === brace.loc.start.line) === atEndOfLine) {
+        return;
+    }
+
+    const message = atEndOfLine ? "Put the opening brace at the end of the line before it."
+        : "Put the opening brace on its own line.";
+    context.report({ loc: brace.loc, message });
+}
+
+/**
+ * Creates the setting rule of js_brace_style, which runs brace-style of @stylistic and also checks the opening brace
+ * of an interface body, which brace-style skips and no rule of @stylistic or typescript-eslint checks.
+ */
+function CreateBraceStyleRule(): ISettingRule {
+    const blocks = Wrap("brace-style", ["js_brace_style"],
+        settings => [BraceAtEndOfLine(settings) ? "1tbs" : "allman"]);
+    return {
+        ...blocks,
+        Create: (context, settings) => {
+            const atEndOfLine = BraceAtEndOfLine(settings);
+            return {
+                ...blocks.Create(context, settings),
+                TSInterfaceBody: (node: Rule.Node) => {
+                    CheckOpeningBrace(context, node, atEndOfLine);
+                },
+            };
+        },
+    };
+}
+
 /** Creates the setting rule that a file starts with a byte order mark exactly when its charset is utf-8-bom. */
 function CreateByteOrderMarkRule(): ISettingRule {
     return {
@@ -67,9 +113,8 @@ function CreateLayoutRules(): readonly ISettingRule[] {
         CreateByteOrderMarkRule(),
         Wrap("linebreak-style", ["end_of_line"],
             settings => [settings.Choice("end_of_line", ["lf", "crlf"]) === "lf" ? "unix" : "windows"]),
-        Wrap("indent", ["indent_style", "indent_size"], settings => [
-            settings.Choice("indent_style", ["space", "tab"]) === "space" ? settings.Count("indent_size") : "tab",
-        ]),
+        Wrap("indent", ["indent_style", "indent_size"], settings => [IndentOf(settings)]),
+        Wrap("indent-binary-ops", ["indent_style", "indent_size"], settings => [IndentOf(settings)]),
         Wrap("eol-last", ["insert_final_newline"],
             settings => [settings.Flag("insert_final_newline") ? "always" : "never"]),
         Wrap("no-trailing-spaces", ["trim_trailing_whitespace"],
@@ -84,9 +129,7 @@ function CreateLayoutRules(): readonly ISettingRule[] {
 /** Creates the setting rules of the ReSharper keys for the layout of JavaScript and TypeScript. */
 function CreateReSharperRules(): readonly ISettingRule[] {
     return [
-        Wrap("brace-style", ["js_brace_style"], settings => [
-            settings.Choice("js_brace_style", ["end_of_line", "next_line"]) === "end_of_line" ? "1tbs" : "allman",
-        ]),
+        CreateBraceStyleRule(),
         Wrap("quotes", ["js_quote_style"], settings => [QuotesOf(settings)]),
         Wrap("semi", ["js_termination_style"], settings => EndsWithSemicolon(settings) ? ["always"] : ["never"]),
         Wrap("member-delimiter-style", ["js_termination_style"],

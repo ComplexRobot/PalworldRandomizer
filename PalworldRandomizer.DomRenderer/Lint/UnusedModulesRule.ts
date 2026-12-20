@@ -49,7 +49,7 @@ function CheckModule(context: Rule.RuleContext, folder: string, entryPoints: rea
 
     if (!reached.has(file)) {
         ReportAt(context, file.statements[0] ?? file, "No entry point imports this module, directly or through "
-            + "other modules. Import it, list it as an entry point or delete it.");
+        + "other modules. Import it, list it as an entry point or delete it.");
         return;
     }
 
@@ -64,7 +64,7 @@ function CheckModule(context: Rule.RuleContext, folder: string, entryPoints: rea
     for (const exported of checker.getExportsOfModule(moduleSymbol).filter(candidate => !used.has(candidate.name))) {
         const declaration = exported.declarations?.[0] ?? file;
         ReportAt(context, ts.getNameOfDeclaration(declaration) ?? declaration, "No module that an entry point "
-            + `reaches imports the export ${exported.name}. Make it private to its module or delete it.`);
+        + `reaches imports the export ${exported.name}. Make it private to its module or delete it.`);
     }
 }
 

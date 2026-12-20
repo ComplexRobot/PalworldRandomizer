@@ -272,12 +272,12 @@ function CheckName(context: Rule.RuleContext, styles: NamingStyles, declared: IC
 
     if (!Matches(text, style)) {
         ReportAt(context, declared.Node, `The ${declared.Description} ${text} does not match ${style}, the style that `
-            + `${KeyOf(declared.Kind)} gives it.`);
+        + `${KeyOf(declared.Kind)} gives it.`);
     }
 
     if (!declared.SingleLetter && text.replace(/^_/, "").length === 1) {
         ReportAt(context, declared.Node, `The ${declared.Description} ${text} is a single letter, which only loop `
-            + "counters, arrow function parameters and type parameters may be.");
+        + "counters, arrow function parameters and type parameters may be.");
     }
 }
 
