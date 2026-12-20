@@ -1,7 +1,8 @@
 # Usage: bash .github/checks/csharp_style_cases.sh, in the build job after the Build step.
-# Proves that the Build fails on C# names and opening braces that break .editorconfig and passes on code that follows
-# it. Writes the control below to PalworldRandomizer.Core/StyleCase.cs, an untracked file that the Core project
-# compiles, and runs build.sh once for each case: the control alone, then the control with one change planted by sed.
+# Proves that the Build fails on C# names, opening braces and declaration spacing that break .editorconfig and passes on
+# code that follows it. Writes the control below to PalworldRandomizer.Core/StyleCase.cs, an untracked file that the
+# Core project compiles, and runs build.sh once for each case: the control alone, then the control with one change
+# planted by sed.
 # Keeps each run's log apart and deletes the file after the last run. The cases are:
 # - the control, which follows every rule, passes with no warning or error in StyleCase.cs and no error elsewhere;
 # - a private constant named BaseCount fails with IDE1006 at line 10, column 23;
@@ -9,7 +10,11 @@
 # - a method named scale fails with IDE1006 at line 22, column 16;
 # - a parameter named Extra fails with IDE1006 at line 22, column 26;
 # - the opening brace of the class on the next line fails with IDE0055 at line 6, column 30, where the line break before
-#     the brace starts.
+#     the brace starts;
+# - a space before the semicolon of the field declaration of _factor fails with IDE0055 at line 15, column 37, where the
+#     space is;
+# - a space before the semicolon of the local declaration of product fails with IDE0055 at line 23, column 51, where
+#     the space is.
 # A failing case exits nonzero, prints its diagnostic as an error at its line and column of StyleCase.cs at least once,
 # and prints no other error and no other diagnostic in StyleCase.cs. Prints each run's log and each case that did not
 # end as it must, and exits 1 when there was one.
@@ -21,7 +26,7 @@ control="$(cat <<'EOF'
 namespace PalworldRandomizer.Core;
 
 /// <summary>
-/// Names and opening braces as .editorconfig requires them, for the C# style cases.
+/// Names, opening braces and declaration spacing as .editorconfig requires them, for the C# style cases.
 /// </summary>
 public sealed class StyleCase {
     /// <summary>
@@ -39,7 +44,10 @@ public sealed class StyleCase {
     /// </summary>
     /// <param name="extra">The further factor.</param>
     /// <returns>The product.</returns>
-    public int Scale(int extra) => _baseCount * _factor * extra;
+    public int Scale(int extra) {
+        int product = _baseCount * _factor * extra;
+        return product;
+    }
 }
 EOF
 )"
@@ -104,6 +112,8 @@ run_case "Private field without the underscore" 's/\b_factor\b/factor/g' IDE1006
 run_case "Method in camel case" 's/\bScale(/scale(/' IDE1006 22 16
 run_case "Parameter in Pascal case" 's/\bextra\b/Extra/g' IDE1006 22 26
 run_case "Opening brace on the next line" '6s/ {$/\n{/' IDE0055 6 30
+run_case "Space before the semicolon of a field declaration" '15s/ 3;$/ 3 ;/' IDE0055 15 37
+run_case "Space before the semicolon of a local declaration" '23s/ extra;$/ extra ;/' IDE0055 23 51
 rm -f "$file"
 
 if [ "${#failures[@]}" -gt 0 ]; then

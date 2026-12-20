@@ -1846,14 +1846,12 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// <paramref name="spawnEntries"/>.
     /// </summary>
     private SpawnEntry CreateEntry(SpawnEntry value, AreaData area, List<SpawnEntry> spawnEntries) {
-        SpawnEntry spawnEntry = new()
-        {
+        SpawnEntry spawnEntry = new() {
             Weight = settings.Bool(SettingNames.WeightTypeUniform)
                 ? _random.Next(_weightUniformMin, _weightUniformMax + 1) : 10,
             SpawnList = value.SpawnList.ConvertAll(spawnData =>
                 new SpawnData(spawnData.Name, area.IsCage || area.IsEgg ? 1 : spawnData.MinCount,
-                    area.IsCage || area.IsEgg ? 1 : spawnData.MaxCount)
-                {
+                    area.IsCage || area.IsEgg ? 1 : spawnData.MaxCount) {
                     MinLevel = spawnData.MinLevel,
                     MaxLevel = spawnData.MaxLevel
                 })
@@ -2546,7 +2544,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
             maxEntries = Math.Max(maxEntries, area.SpawnEntries.Count);
 
             foreach (SpawnEntry spawnEntry in area.SpawnEntries) {
-                long raritySum = spawnEntry.SpawnList.Sum(x => (long) Rarity(x));
+                long raritySum = spawnEntry.SpawnList.Sum(x => (long)Rarity(x));
 
                 if (spawnEntry.NightOnly) {
                     nocturnalSpawns.Add(spawnEntry);
@@ -2568,8 +2566,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
             return;
         }
 
-        double rarityAverageDay = (double) raritySumDay / rarityCountDay;
-        double rarityAverageNight = (double) raritySumNight / rarityCountNight;
+        double rarityAverageDay = (double)raritySumDay / rarityCountDay;
+        double rarityAverageNight = (double)raritySumNight / rarityCountNight;
         double[] rarityAveragesDay = new double[21];
         double[] rarityAveragesNight = new double[21];
 
@@ -2578,9 +2576,9 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
             rarityAveragesNight[i] = (double)rarityCountsNight[i] / rarityCountNight;
         }
 
-        double groupSizeDay = (double) rarityCountDay / groupCountDay;
-        double groupSizeNight = (double) rarityCountNight / groupCountNight;
-        double nightRatio = diurnalSpawns.Count == 0 ? 1 : (double) nocturnalSpawns.Count / diurnalSpawns.Count;
+        double groupSizeDay = (double)rarityCountDay / groupCountDay;
+        double groupSizeNight = (double)rarityCountNight / groupCountNight;
+        double nightRatio = diurnalSpawns.Count == 0 ? 1 : (double)nocturnalSpawns.Count / diurnalSpawns.Count;
         DistributeEqualized(editList, diurnalSpawns, nocturnalSpawns, rarityAverageDay, rarityAverageNight,
             rarityAveragesDay, rarityAveragesNight, groupSizeDay, groupSizeNight, nightRatio);
     }
@@ -2782,7 +2780,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
 
             for (int i = 0; i < spawns.Count; ++i) {
                 SpawnEntry spawnEntry = spawns[i];
-                double average = (double) (raritySum + spawnEntry.SpawnList.Sum(x => (long) Rarity(x)))
+                double average = (double)(raritySum + spawnEntry.SpawnList.Sum(x => (long)Rarity(x)))
                     / (rarityCount + spawnEntry.SpawnList.Count);
 
                 if (average < minValue) {
@@ -2906,8 +2904,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
             return;
         }
 
-        int[] breakpoints = [ 1, 5, 10, 25, 59 ];
-        int[] minWeights = [ 5, 10, 16, 31, int.MaxValue ];
+        int[] breakpoints = [1, 5, 10, 25, 59];
+        int[] minWeights = [5, 10, 16, 31, int.MaxValue];
         int skippedPercent = 0;
 
         for (int i = 0; i < breakpoints.Length - 1; ++i) {
@@ -2945,7 +2943,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
 
             List<SpawnEntry> adjustedEntries = entries[..endIndex];
             entries = entries[endIndex..];
-            double scale = percent / 100.0 * totalSum / adjustedEntries.Sum(x => (long) x.Weight);
+            double scale = percent / 100.0 * totalSum / adjustedEntries.Sum(x => (long)x.Weight);
             adjustedEntries.ForEach(x => x.Weight = Math.Max(1, Convert.ToInt32(x.Weight * scale)));
         }
     }
@@ -2970,10 +2968,10 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
             FilterVanillaSpawns(vanillaSpawns, area);
         }
 
-        long vanillaWeightSum = vanillaSpawns.Sum(x => (long) x.Weight);
-        long vanillaNightSum = vanillaSpawns.FindAll(x => x.NightOnly).Sum(x => (long) x.Weight);
+        long vanillaWeightSum = vanillaSpawns.Sum(x => (long)x.Weight);
+        long vanillaNightSum = vanillaSpawns.FindAll(x => x.NightOnly).Sum(x => (long)x.Weight);
         List<SpawnEntry> nightSpawns = spawnEntries.FindAll(x => x.NightOnly);
-        long nightSum = nightSpawns.Sum(x => (long) x.Weight);
+        long nightSum = nightSpawns.Sum(x => (long)x.Weight);
         bool rescaleNight = ScaleAroundVanilla(spawnEntries, vanillaSpawns, nightSpawns, ref weightSum,
             vanillaWeightSum, vanillaNightSum, nightSum);
 
@@ -3041,8 +3039,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     private void MatchVanillaNightRatio(List<SpawnEntry> spawnEntries, List<SpawnEntry> vanillaSpawns,
         List<SpawnEntry> nightSpawns, ref long weightSum, long vanillaWeightSum, long vanillaNightSum,
         long nightSum) {
-        double nightRatio = (double) vanillaNightSum / (vanillaWeightSum - vanillaNightSum);
-        double nightScale = nightRatio / ((double) nightSum / (weightSum - nightSum));
+        double nightRatio = (double)vanillaNightSum / (vanillaWeightSum - vanillaNightSum);
+        double nightScale = nightRatio / ((double)nightSum / (weightSum - nightSum));
 
         if (nightScale >= 1) {
             MultiplyWeights(nightSpawns, nightScale);
@@ -3601,7 +3599,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
             if (autoSaveRestoreBackups) {
                 DirectoryInfo backupDir = new(UAssetData.AppDataPath("Backups"));
                 DirectoryInfo logDir = new(UAssetData.AppDataPath("Log"));
-                string? backupPath = ((IEnumerable<FileInfo>) [
+                string? backupPath = ((IEnumerable<FileInfo>)[
                     .. (backupDir.Exists ? backupDir.GetFiles("*.csv") : []),
                     .. (logDir.Exists ? logDir.GetFiles("*.csv") : [])])
                     .MaxBy(x => x.LastWriteTime)?.FullName;

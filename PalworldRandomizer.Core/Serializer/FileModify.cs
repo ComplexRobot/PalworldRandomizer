@@ -394,9 +394,9 @@ public static class FileModify {
             decimal cap = characterData switch {
                 { IsPal: false, IsBoss: false } => humanDamageCap,
                 { IsPal: false, IsBoss: true } => humanBossDamageCap,
-                { IsPal: true} when name.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase) =>
+                { IsPal: true } when name.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase) =>
                     predatorDamageCap,
-                { IsPal: true} when name.StartsWith(NameAffixes.RaidBossPrefix, StringComparison.OrdinalIgnoreCase) =>
+                { IsPal: true } when name.StartsWith(NameAffixes.RaidBossPrefix, StringComparison.OrdinalIgnoreCase) =>
                     raidDamageCap,
                 _ => decimal.MaxValue,
             };
