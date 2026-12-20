@@ -202,6 +202,7 @@ jobs:
             run: bash .github/checks/csharp_rules.sh qualification
           - name: Predefined types
             run: bash .github/checks/csharp_rules.sh predefined-types
+            cases: bash .github/checks/predefined_types_cases.sh
           - name: Using directives
             run: bash .github/checks/csharp_rules.sh using-directives
           - name: Operator placement

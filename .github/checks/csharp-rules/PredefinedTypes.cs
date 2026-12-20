@@ -17,6 +17,14 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// directive is an alias and the keyword is nint or nuint, and nint or nuint pass where a local of that name is in
 /// scope outside a type context or where the name is the type of a cast that would no longer parse as a cast with the
 /// keyword. A file whose two settings are not both present with a supported value fails on them.
+/// <para>
+/// The rule fails four forms that IDE0049 leaves alone, because there the IDE offers a shorter name under another rule
+/// instead of the keyword: Object in Object.ReferenceEquals(a, b) inside a class, String in String.Empty in a file
+/// with using static System.String, Int32 in Nullable&lt;Int32&gt;, and Int32 in a qualified name such as
+/// System.Collections.Generic.List&lt;Int32&gt;. To fix one, write the keyword in place of the framework name, as in
+/// object.ReferenceEquals(a, b) or Nullable&lt;int&gt;, or write the shorter name when it holds no framework name, as
+/// in ReferenceEquals(a, b), Empty or int?.
+/// </para>
 /// </summary>
 internal static class PredefinedTypes {
     /// <summary>
