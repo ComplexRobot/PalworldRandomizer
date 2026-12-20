@@ -3,12 +3,15 @@
 # second for 60 seconds, recording every reply with its times. When no reply names the window and one was the -25211
 # refusal, the copy counts as refused and the candidates run in this order, each with a 60-second limit:
 #   wait     the same osascript query, retried alone
+#   scoped   the System Events query asked about the app's own process only
 #   ax       the window read through the Python macOS driver's own accessibility calls, no System Events
 #   segrant  Accessibility granted to com.apple.systemevents in the system TCC database, as claudiopi/thermi PR 345
 #   tccd     the osascript Accessibility row re-inserted and tccd restarted with backoff, as MichielDean/RipCut PR 51
+#   killasa  AuthenticationServicesAgent ended, so that launchd starts it again when asked
 # Odd copies run segrant before tccd and even copies tccd before segrant. Each candidate after the first starts with one
 # probe, and a candidate is not measured when that probe already finds the window. segrant's row is removed again
-# after its measurement. Always exits 0; the outcome is in $RUNNER_TEMP/trial and in the lines starting TRIAL.
+# after its measurement. Between wait and scoped, one System Events pass over every process names each process whose
+# window query fails. Always exits 0; the outcome is in $RUNNER_TEMP/trial and in the lines starting TRIAL.
 set -uo pipefail
 copy="$1"
 title="Palworld Randomizer"
@@ -26,11 +29,13 @@ stamp() { perl -MPOSIX=strftime -MTime::HiRes=time -e '$t = time; print strftime
 
 record() { echo "TRIAL $(stamp) $*" | tee -a "$results"; }
 
-# One System Events window query. Sets reply_kind to found, refused or other.
+every_process='tell application "System Events" to get name of every window of every process'
+
+# One System Events window query, by default the one desktop_start.sh asks. Sets reply_kind to found, refused or other.
 probe() {
-    local phase="$1" started ended reply code flat
+    local phase="$1" query="${2:-$every_process}" started ended reply code flat
     started=$(stamp)
-    reply=$(osascript -e 'tell application "System Events" to get name of every window of every process' 2>&1)
+    reply=$(osascript -e "$query" 2>&1)
     code=$?
     ended=$(stamp)
     flat=$(tr '\n\t' '  ' <<< "$reply" | cut -c1-400)
@@ -49,10 +54,10 @@ probe() {
 
 # Polls the query once a second until it finds the window or the seconds pass. Returns 0 once found.
 poll() {
-    local phase="$1" seconds="$2" begin=$SECONDS refused=0
+    local phase="$1" seconds="$2" query="${3:-$every_process}" begin=$SECONDS refused=0
     while ((SECONDS - begin < seconds)); do
         sleep 1
-        probe "$phase"
+        probe "$phase" "$query"
         [[ $reply_kind == refused ]] && refused=$((refused + 1))
 
         if [[ $reply_kind == found ]]; then
@@ -77,6 +82,26 @@ still_refused() {
 
 candidate_wait() {
     if poll wait "$limit"; then record "wait SUCCEEDED"; else record "wait FAILED"; fi
+}
+
+# Names each process whose window query through System Events fails, with its error.
+scan() {
+    record "scan of every process: $(osascript "$here/refusing_processes.applescript" 2>&1 | tr '\n' ';')"
+    record "AuthenticationServicesAgent processes: $(pgrep -lx AuthenticationServicesAgent | tr '\n' ' ')"
+}
+
+candidate_scoped() {
+    still_refused scoped || return 0
+    local query="tell application \"System Events\" to get name of every window of (first process whose unix id is $host)"
+    if poll scoped "$limit" "$query"; then record "scoped SUCCEEDED"; else record "scoped FAILED"; fi
+}
+
+candidate_killasa() {
+    still_refused killasa || return 0
+    record "killasa ending: $(pgrep -lx AuthenticationServicesAgent | tr '\n' ' ')"
+    killall AuthenticationServicesAgent || true
+    if poll killasa "$limit"; then record "killasa SUCCEEDED"; else record "killasa FAILED"; fi
+    record "AuthenticationServicesAgent processes after: $(pgrep -lx AuthenticationServicesAgent | tr '\n' ' ')"
 }
 
 candidate_ax() {
@@ -190,6 +215,8 @@ if ((refused == 0)); then
 fi
 record "baseline REFUSED: not found within $limit s, $refused refused replies"
 candidate_wait
+scan
+candidate_scoped
 candidate_ax
 
 if ((copy % 2)); then
@@ -199,5 +226,6 @@ else
     candidate_tccd
     candidate_segrant
 fi
+candidate_killasa
 record "done"
 exit 0

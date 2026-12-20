@@ -19,5 +19,5 @@ echo "TRIAL_START=$(date '+%Y-%m-%d %H:%M:%S')" >> "$GITHUB_ENV"
             'kTCCServiceListenEvent') ORDER BY service, client"
     done
     echo "== processes"
-    ps -axo pid,ppid,user,lstart,command | grep -E 'tccd|System Events|hosted-compute|Runner\.' | grep -v grep
+    ps -axo pid,ppid,user,lstart,command | grep -E 'tccd|System Events|hosted-compute|Runner\.|AuthenticationServicesAgent' | grep -v grep
 } 2>&1 | tee "$out/start.txt"
