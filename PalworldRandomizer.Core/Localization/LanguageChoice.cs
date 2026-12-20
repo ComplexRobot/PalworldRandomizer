@@ -7,7 +7,7 @@ public sealed class LanguageChoice(string code, string name, string countryCode)
     /// <summary>
     /// The code of the language, which <see cref="Settings.SetupSettings.Language"/> holds when it is selected.
     /// </summary>
-    public string Code { get; } = code;
+	public string Code { get; } = code;
 
     /// <summary>
     /// The name of the language, written in that language.
