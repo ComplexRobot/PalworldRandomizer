@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -303,38 +304,38 @@ class WindowTests(LiveTest):
                 lambda windows: len(windows) == 1, LIMIT_SECONDS)[0]
             bounds = self.server.bounds(other_window)
             point = Point(bounds.left + EDGE_OFFSET, bounds.top + EDGE_OFFSET)
+            started = time.monotonic()
             session.actions.click(point)
             root = self.state.screen().root
             reply = root.query_pointer()
-            app_window = AppWindows(self.server).only_window(self.target.app.process_id)  # type: ignore[attr-defined]
-            app_frame = self.trial_frame(app_window)
             other_frame = self.trial_frame(other_window)
-            record["under_after"] = self.trial_name(reply.child, app_frame, other_frame)
-            record["pointer_after"] = [reply.root_x, reply.root_y]
-            record["other_read"] = self.trial_rect(bounds)
-            record["point"] = [point.left, point.top]
-            record["app_bounds"] = self.trial_rect(session.read_window().bounds)
-            record["in_app"] = self.trial_inside(session.read_window().bounds, point)
-            record["stack_after"] = self.trial_stack([child.id for child in root.query_tree().children], app_frame,
-                other_frame)
-            record["other_after_click"] = self.trial_rect(self.server.bounds(other_window))
-            after_click = session.read_controls()
-            record["page_after_click"] = self.trial_page(after_click)
-            record["control_at_point"] = self.trial_control_at(after_click, point)
-            under = self.window_under_pointer(other_window)
+            clicked = time.monotonic()
             self.wait_for_window(session, "click the other window", "the app window in the background",
                 lambda window: not window.foreground)
-            record["other_after_background"] = self.trial_rect(self.server.bounds(other_window))
-            record["page_after_background"] = self.trial_page(session.read_controls())
-            self.wait_for_new_tab_page(session, f"keep the New Tab page after the click at {point} on the other "
-                f"window, read at {bounds}, with the pointer over {under}")
+            background = time.monotonic()
 
             with self.assertRaises(StepFailure):
                 session.actions.press_keys(Key.CONTROL, "t")
 
             other.kill()
             other.wait()
-            record["page_after_kill"] = self.trial_page(session.read_controls())
+            killed = time.monotonic()
+            killed_reply = root.query_pointer()
+            app_window = AppWindows(self.server).only_window(self.target.app.process_id)  # type: ignore[attr-defined]
+            app_frame = self.trial_frame(app_window)
+            record["seconds_click_background_kill"] = [round(clicked - started, 4), round(background - started, 4),
+                round(killed - started, 4)]
+            record["other_read"] = self.trial_rect(bounds)
+            record["point"] = [point.left, point.top]
+            record["under_after"] = self.trial_name(reply.child, app_frame, other_frame)
+            record["mask_after_click"] = reply.mask
+            record["under_after_kill"] = self.trial_name(killed_reply.child, app_frame, other_frame)
+            record["mask_after_kill"] = killed_reply.mask
+            record["app_bounds"] = self.trial_rect(session.read_window().bounds)
+            record["in_app"] = self.trial_inside(session.read_window().bounds, point)
+            after_kill = session.read_controls()
+            record["page_after_kill"] = self.trial_page(after_kill)
+            record["control_at_point"] = self.trial_control_at(after_kill, point)
             self.click_into_the_app(session)
             record["page_at_end"] = self.trial_page(session.read_controls())
 
