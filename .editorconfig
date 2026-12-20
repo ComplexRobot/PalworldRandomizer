@@ -169,7 +169,7 @@ csharp_style_prefer_switch_expression = true:warning
 csharp_style_conditional_delegate_call = true:warning
 
 # Modifier preferences
-csharp_prefer_static_anonymous_function = true:warning
+csharp_prefer_static_anonymous_function = true:suggestion
 csharp_prefer_static_local_function = true:warning
 dotnet_diagnostic.IDE0036.severity = warning
 csharp_style_prefer_readonly_struct = true:warning
