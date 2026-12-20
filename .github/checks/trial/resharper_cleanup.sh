@@ -3,12 +3,12 @@
 set -uo pipefail
 solution=PalworldRandomizer.slnx
 start=$(date +%s)
-if ! jb cleanupcode "$solution" --profile="Built-in: Reformat Code" --include="**/*.cs" --verbosity=WARN; then
+if ! jb cleanupcode "$solution" --profile="Built-in: Reformat Code" --include="**/*.cs" --verbosity=WARN --properties:TreatWarningsAsErrors=false; then
     echo "::warning::jb cleanupcode failed on the slnx; retrying with a generated sln."
     dotnet new sln -n Trial --format sln
     dotnet sln Trial.sln add $(git ls-files '*.csproj' | grep -v '^.github')
     solution=Trial.sln
-    jb cleanupcode "$solution" --profile="Built-in: Reformat Code" --include="**/*.cs" --verbosity=WARN || exit 1
+    jb cleanupcode "$solution" --profile="Built-in: Reformat Code" --include="**/*.cs" --verbosity=WARN --properties:TreatWarningsAsErrors=false || exit 1
     rm -f Trial.sln
 fi
 echo "cleanupcode seconds: $(( $(date +%s) - start ))"
