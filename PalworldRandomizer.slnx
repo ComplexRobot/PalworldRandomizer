@@ -5,4 +5,5 @@
     <Project Path="PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj" />
     <Project Path="PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
     <Project Path="PalworldRandomizer.Wpf\PalworldRandomizer.Wpf.csproj" />
+    <Project Path="PalworldRandomizer.Trial307\PalworldRandomizer.Trial307.csproj" />
 </Solution>
