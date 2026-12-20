@@ -182,6 +182,7 @@ jobs:
             cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py trailing-whitespace
           - name: File types
             run: python .github/checks/file_types.py
+            cases: bash .github/checks/file_types_cases.sh
           - name: Documentation comments
             run: bash .github/checks/csharp_rules.sh doc-comments
           - name: Blank lines before blocks

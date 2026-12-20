@@ -3,8 +3,9 @@
 # endings (text: set, eol: lf) or binary (text: unset). Asks git for the text and eol attributes
 # of each file with `git check-attr --source HEAD`, which reads the .gitattributes files from
 # that commit, so edits to the working tree play no part. Also fails when .gitattributes is
-# missing or has a catch-all pattern (`*`, `**` or `*.*`), and when the commit holds a JavaScript
-# file in PalworldRandomizer.DomRenderer/, whose build compiles its JavaScript from TypeScript.
+# missing or has a catch-all pattern (`*`, `**` or `*.*`), when the commit holds a JavaScript
+# file in PalworldRandomizer.DomRenderer/, whose build compiles its JavaScript from TypeScript, and
+# when it holds a TypeScript file (.ts, .d.ts, .mts, .cts or .tsx) outside PalworldRandomizer.DomRenderer/.
 # Prints the number of files checked, how many are text and binary, and each file that breaks the
 # rule.
 import subprocess
@@ -13,6 +14,7 @@ import sys
 CATCH_ALL = {"*", "**", "*.*"}
 RENDERER = "PalworldRandomizer.DomRenderer/"
 JAVASCRIPT = (".js", ".mjs", ".cjs")
+TYPESCRIPT = (".ts", ".mts", ".cts", ".tsx")
 
 # The field of an entry of git ls-tree that holds its type, and the type of the entry of a submodule.
 TYPE_FIELD = 1
@@ -82,10 +84,17 @@ print(f"{len(paths)} files checked: {text} declared text, {binary} declared bina
 renderer_files = [path for path in paths if path.startswith(RENDERER)]
 javascript = [path for path in renderer_files if path.lower().endswith(JAVASCRIPT)]
 print(f"{len(renderer_files)} files of {RENDERER} checked for JavaScript.")
+other_files = [path for path in paths if not path.startswith(RENDERER)]
+typescript = [path for path in other_files if path.lower().endswith(TYPESCRIPT)]
+print(f"{len(other_files)} files outside {RENDERER} checked for TypeScript.")
 failed = False
 if javascript:
     print(f"::error::{len(javascript)} JavaScript files in {RENDERER}, which compiles its JavaScript from TypeScript")
     print("\n".join(javascript))
+    failed = True
+if typescript:
+    print(f"::error::{len(typescript)} TypeScript files outside {RENDERER}, the one project that compiles TypeScript")
+    print("\n".join(f"{path}: TypeScript outside {RENDERER}, where TypeScript belongs" for path in typescript))
     failed = True
 patterns = catch_alls()
 if patterns:
@@ -102,3 +111,4 @@ if failed:
     sys.exit(1)
 print(f"Every file is declared text eol=lf or binary by its own line in .gitattributes, and {RENDERER} holds no "
     "JavaScript.")
+print(f"No TypeScript file lies outside {RENDERER}.")
