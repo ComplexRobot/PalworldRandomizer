@@ -159,17 +159,23 @@ jobs:
         include:
           - name: Format
             run: bash .github/checks/format.sh
+            cases: bash .github/checks/check_cases.sh format
           - name: Line length
             run: python .github/checks/line_length.py
+            cases: bash .github/checks/check_cases.sh line-length
           - name: Indentation
             run: python .github/checks/indentation.py
+            cases: bash .github/checks/check_cases.sh indentation
           - name: Line endings and byte order mark
             run: python .github/checks/line_endings.py
+            cases: bash .github/checks/check_cases.sh line-endings
           - name: Trailing whitespace
             run: PYTHONPATH="$EDITORCONFIG" python .github/checks/trailing_whitespace.py
             editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG" bash .github/checks/check_cases.sh trailing-whitespace
           - name: File types
             run: python .github/checks/file_types.py
+            cases: bash .github/checks/check_cases.sh file-types
           - name: Documentation comments
             run: bash .github/checks/csharp_rules.sh doc-comments
           - name: Blank lines before blocks
@@ -200,22 +206,30 @@ jobs:
             run: bash .github/checks/csharp_rules.sh operator-placement
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
+            cases: bash .github/checks/check_cases.sh inline-scripts
           - name: Connecting phrases
             run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py connecting-phrases
             writing: true
+            cases: PYTHONPATH="$WRITING" bash .github/checks/check_cases.sh connecting-phrases
           - name: Intensifiers
             run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py intensifiers
             writing: true
+            cases: PYTHONPATH="$WRITING" bash .github/checks/check_cases.sh intensifiers
           - name: American spelling
             run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py american-spelling
             writing: true
             submodules: true
+            cases: PYTHONPATH="$WRITING" bash .github/checks/check_cases.sh american-spelling
           - name: Empty phrases
             run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py empty-phrases
             writing: true
+            cases: PYTHONPATH="$WRITING" bash .github/checks/check_cases.sh empty-phrases
           - name: Abbreviations in names
             run: PYTHONPATH="$WRITING" python -B .github/checks/abbreviations.py
             writing: true
+            cases: PYTHONPATH="$WRITING" bash .github/checks/check_cases.sh abbreviations
+          - name: Browser publication cases
+            run: bash .github/checks/check_cases.sh browser-publication
     steps:
       - uses: actions/checkout@v7
         with:
@@ -251,3 +265,6 @@ jobs:
       - name: ${{ matrix.name }} passing and failing cases
         if: ${{ !cancelled() && matrix.cases }}
         run: ${{ matrix.cases }}
+        env:
+          EDITORCONFIG: *editorconfig
+          WRITING: *writing
