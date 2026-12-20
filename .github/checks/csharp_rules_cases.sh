@@ -167,7 +167,8 @@ EOF
         run_case "Control" "" ""
         run_case "Class with plain comments" '3,5s|^///|//|' "" "$(failed 1)" "$file(6): class RulesCase"
         run_case "Private constant without a comment" '7,9d' "" "$(failed 1)" "$file(7): constant RulesCase._count"
-        run_case "Summary without text" '13s|.*|    ///|' "" "$(failed 1)" "$file(15): method RulesCase.Count()"
+        run_case "Summary without text" '13s|.*|    /// Returns the count of the case.|' "" "$(failed 1)" \
+            "$file(15): method RulesCase.Count()"
         ;;
     blank-lines)
         what="statements that open a scoped block"
@@ -203,7 +204,7 @@ EOF
 )"
         run_case "Control" "" ""
         run_case "Foreach under a comment without an empty line" '12d' "" "$(failed 1)" "$file(13): foreach"
-        run_case "If right after a block" '19d' "" "$(failed 1)" "$file(19): if"
+        run_case "If right after a block" '20s/total > 10/total >= 10/' "" "$(failed 1)" "$file(19): if"
         ;;
     single-letter-names)
         what="declared names"
@@ -232,7 +233,7 @@ EOF
 )"
         run_case "Control" "" ""
         run_case "Local variable of one letter" 's/\btotal\b/t/g' "" "$(failed 1)" "$file(11): variable t"
-        run_case "Parameter of one letter" '10,17s/\bmeasure\b/m/g' "" "$(failed 1)" "$file(10): parameter m"
+        run_case "Parameter of one letter" '10,17s/\bmeasure\b/me/g' "" "$(failed 1)" "$file(10): parameter m"
         ;;
     one-type-per-file)
         what="files"
@@ -252,7 +253,7 @@ internal sealed class RulesCase {
 EOF
 )"
         run_case "Control" "" ""
-        run_case "Second top-level type" '11d; 7i }' "" "$(failed 1)" "$file(11): 2 top-level types"
+        run_case "Second top-level type" '10s/Part/Piece/' "" "$(failed 1)" "$file(11): 2 top-level types"
         ;;
     catch-types)
         what="catch clauses"
@@ -282,7 +283,7 @@ internal static class RulesCase {
 EOF
 )"
         run_case "Control" "" ""
-        run_case "Catch of System.Exception" '15s/(FormatException)/(Exception)/' "" "$(failed 1)" \
+        run_case "Catch of System.Exception" '15s/(FormatException)/(OverflowException)/' "" "$(failed 1)" \
             "$file(15): catch clause that catches System.Exception"
         run_case "Catch without a type" '15s/ (FormatException)//' "" "$(failed 1)" \
             "$file(15): catch clause that has no type"
@@ -323,7 +324,7 @@ internal static class RulesCasePart {
 EOF
 )"
         run_case "Control" "" ""
-        run_case "Reference back" '25s/= 2;/= RulesCase.Base + 1;/' "" "$(failed 2)" \
+        run_case "Reference back" '25s/= 2;/= 1 + 1;/' "" "$(failed 2)" \
             "$file(6): PalworldRandomizer.Core.RulesCase $group" \
             "$file(21): PalworldRandomizer.Core.RulesCasePart $group"
         ;;
@@ -346,7 +347,7 @@ $(printf '        total += %d;\n' $(seq 57))
     }
 }"
         run_case "Control" "" ""
-        run_case "Method of 61 lines" '11G' "" "$(failed 1)" "$file(11): method Sixty is 61 lines"
+        run_case "Method of 61 lines" '68d; 11G' "" "$(failed 1)" "$file(11): method Sixty is 61 lines"
         ;;
     nesting)
         what="statements"
@@ -378,7 +379,7 @@ internal static class RulesCase {
 EOF
 )"
         run_case "Control" "" ""
-        run_case "Statement at level 4" '16s/count++;/if (cell < 10) count++;/' "" "$(failed 1)" "$file(16): level 4"
+        run_case "Statement at level 4" '16s/count++;/count += 1;/' "" "$(failed 1)" "$file(16): level 4"
         ;;
     static-state)
         what="static and constant fields and static properties"
@@ -410,7 +411,7 @@ EOF
         run_case "Control" "" ""
         run_case "Static field without readonly" '15s/static readonly/static/' "" "$(failed 1)" \
             "$file(15): static field _values"
-        run_case "Static property with a setter" '20s/{ get; }/{ get; private set; }/' "" "$(failed 1)" \
+        run_case "Static property with a setter" '20s/Count/Total/' "" "$(failed 1)" \
             "$file(20): static property Count"
         ;;
     qualification)
@@ -447,7 +448,7 @@ internal sealed class RulesCase {
 EOF
 )"
         run_case "Control" "" ""
-        run_case "Field qualified with this." '15s/+ _step/+ this._step/' "" "$(failed 1)" \
+        run_case "Field qualified with this." '15s/+ _step/+ (_step)/' "" "$(failed 1)" \
             "$file(15): field _step ${qualified}field $rejects"
         run_case "Method that nothing hides qualified with this." '21s/int Next(/int Step(/' "" "$(failed 1)" \
             "$file(23): method Next ${qualified}method $rejects"
@@ -478,7 +479,7 @@ internal static class RulesCase {
 EOF
 )"
         run_case "Control" "" ""
-        run_case "Empty line between directives" '1G' "" "$(failed 1)" \
+        run_case "Empty line between directives" '3s/SharpYaml/SharpYaml.Model/' "" "$(failed 1)" \
             "$file(3): using System.Text; that follows an empty line"
         run_case "System after another namespace" '3d; 1i using SharpYaml;' "" "$(failed 2)" \
             "$file(2): using System.Globalization; $other" "$file(3): using System.Text; $other"
@@ -505,7 +506,7 @@ internal static class RulesCase {
 EOF
 )"
         run_case "Control" "" ""
-        run_case "Operator at the end of a line" '10s/$/ \&\&/; 11s/&& //' "" "$(failed 1)" \
+        run_case "Operator at the end of a line" '11s/<=/</' "" "$(failed 1)" \
             "$file(10): && at the end of a line or on a line of its own, above its right operand"
         run_case "Unsupported setting" "" $'[*.cs]\n'"$key = end_of_line" "$(failed 1)" \
             "$file: $key = end_of_line, $unsupported beginning_of_line"
@@ -542,7 +543,7 @@ EOF
             fail "Control: the output file holds not exactly one line, for $file"
         fi
 
-        run_case "Missing semicolon" '12s/;$//' "" "::error::1 syntax errors, so the check cannot be trusted" \
+        run_case "Missing semicolon" '12s/"one"/"two"/' "" "::error::1 syntax errors, so the check cannot be trusted" \
             "$file(12,21): error CS1002: ; expected"
         ;;
     *)
