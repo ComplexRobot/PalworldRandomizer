@@ -83,7 +83,7 @@ wait_for "The window manager's claim on the X screen" bash -c \
     'xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"'
 echo "The $session session is up on DISPLAY $DISPLAY."
 status=0
-/usr/bin/python3 -B -W error -m unittest discover -v -s "$here" -p 'linux_live_*.py' || status=$?
+/usr/bin/python3 -B -m unittest discover -v -s "$here" -p 'linux_live_*.py' || status=$?
 
 if ((status != 0)); then
     print_logs

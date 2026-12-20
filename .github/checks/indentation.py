@@ -12,7 +12,8 @@ import subprocess
 import sys
 
 RENDERER = "PalworldRandomizer.DomRenderer"
-COMMENT_READER = [f"{RENDERER}/node_modules/jiti/lib/jiti-cli.mjs", f"{RENDERER}/Lint/DocumentationComments.ts"]
+COMMENT_READER = ["--throw-deprecation", f"{RENDERER}/node_modules/jiti/lib/jiti-cli.mjs",
+    f"{RENDERER}/Lint/DocumentationComments.ts"]
 NODE_MISSING = (f"The indentation check reads TypeScript with the TypeScript parser of {RENDERER}, which runs on "
     "Node.js, and found node or npm missing from the PATH. Install Node.js, which comes with npm, from "
     "https://nodejs.org/ and run the check again.")
@@ -23,8 +24,8 @@ def fail(message):
     sys.exit(1)
 
 
-# Installs the packages the renderer locks and has the parser read the TypeScript files at the paths. Returns what it
-# found in each file, by path.
+# Installs the packages the renderer locks and has the parser read the TypeScript files at the paths, with each
+# deprecation warning of Node.js an error. Returns what it found in each file, by path.
 def documentation_comments(paths):
     node = shutil.which("node")
     npm = shutil.which("npm")

@@ -5,6 +5,6 @@
 set -euo pipefail
 status=0
 for pattern in 'contract_*.py' 'cases_*.py'; do
-    python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p "$pattern" || status=1
+    python3 -B -m unittest discover -v -s .github/checks/platform-tests -p "$pattern" || status=1
 done
 exit "$status"

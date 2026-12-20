@@ -34,6 +34,8 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
+    env: &python_warnings
+      PYTHONWARNINGS: error
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +80,7 @@ jobs:
         working-directory: .github/checks/platform-tests
         env:
           APP: ${{ github.workspace }}/.publish/macOS/PalworldRandomizer.Desktop
-        run: DOTNET_ROOT="$HOME/.dotnet" python3 -B -W error -m unittest discover -v -p 'macos_*.py'
+        run: DOTNET_ROOT="$HOME/.dotnet" python3 -B -m unittest discover -v -p 'macos_*.py'
       - name: Linux driver under X11 with xfwm4
         if: ${{ runner.os == 'Linux' && !cancelled() }}
         run: bash .github/checks/platform-tests/linux_session.sh xfwm4 .publish/Linux/PalworldRandomizer.Desktop
@@ -91,7 +93,7 @@ jobs:
           PYTHONPATH: ${{ runner.temp }}/pygobject
       - name: Windows driver tests
         if: ${{ !cancelled() && runner.os == 'Windows' }}
-        run: python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p 'live_windows_*.py'
+        run: python3 -B -m unittest discover -v -s .github/checks/platform-tests -p 'live_windows_*.py'
       - name: Download the browser publication
         id: browser-download
         if: ${{ !cancelled() }}
@@ -114,6 +116,7 @@ jobs:
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium
+    env: *python_warnings
     steps:
       - uses: actions/checkout@v7
       - name: Install the WebAssembly build tools
@@ -153,6 +156,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}
+    env: *python_warnings
     strategy:
       fail-fast: false
       matrix:
