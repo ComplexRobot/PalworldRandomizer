@@ -51,7 +51,7 @@ internal static class Program {
     /// type-cycles, qualification) needs the projects folder that csharp_projects.sh
     /// wrote, and judges the files in the compilations of those projects. layers also reads the publish folder that
     /// the script wrote, and judges the markup files named in the list as well. Prints each failure as
-    /// "file(line): ..." and exits 1 when there is one, when a file has a syntax or compile error or when nothing was
+    /// "file(line): ..." and exits 1 on a failure, when a file has a syntax or compile error or when nothing was
     /// checked. Exits 2 on an unknown rule or a missing argument.
     /// </summary>
     private static int Main(string[] args) {
@@ -113,7 +113,7 @@ internal static class Program {
 
     /// <summary>
     /// Prints the errors, the lack of anything checked and the failures, each under an error annotation, or, when
-    /// there is none of them, a line that says no failure was found. Returns 1 when it printed an annotation and 0
+    /// it has none of them, a line that says no failure was found. Returns 1 when it printed an annotation and 0
     /// otherwise.
     /// </summary>
     private static int Report(string what, string problem, string errorKind, List<string> errors,
