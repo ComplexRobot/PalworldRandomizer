@@ -5,7 +5,7 @@ import { InvalidMessageError } from "../Wire/InvalidMessageError.ts";
 import { type Report, ReportWriter } from "../Wire/ReportWriter.ts";
 
 /** A click on node 3. */
-const _click: Report = { Kind: "Clicked", Node: 3 };
+const _click = { Kind: "Clicked", Node: 3 } as const satisfies Report;
 
 await test("reports are numbered from 1 up in the order of writing and carry the fields of their kind", () => {
     const writer = new ReportWriter();

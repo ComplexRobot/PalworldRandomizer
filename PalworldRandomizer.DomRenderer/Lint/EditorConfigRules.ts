@@ -1,114 +1,7 @@
 import stylistic, { type UnprefixedRuleOptions } from "@stylistic/eslint-plugin";
-import { parseSync } from "editorconfig";
-import type { ESLint, Linter, Rule } from "eslint";
-
-/** The values that `.editorconfig` gives one file, by key, as the editorconfig package reads them. */
-type SettingValues = Readonly<Record<string, unknown>>;
-
-/** A lint rule whose options come from the EditorConfig settings of the file it checks. */
-interface ISettingRule {
-    /** The name of the rule after the prefix editorconfig/. */
-    readonly Name: string;
-
-    /** The EditorConfig keys that the rule reads. */
-    readonly Keys: readonly string[];
-
-    /** The metadata of the rule, without options, since the settings of each file give them. */
-    readonly Meta: Rule.RuleMetaData;
-
-    /** Creates the listeners of the rule for one file from its context and its settings. */
-    readonly Create: (context: Rule.RuleContext, settings: FileSettings) => Rule.RuleListener;
-}
-
-/** The EditorConfig settings of one file, each read with a check that `.editorconfig` gives it a supported value. */
-class FileSettings {
-    /** The path of the file. */
-    private readonly _path: string;
-
-    /** The values that `.editorconfig` gives the file, by key. */
-    private readonly _values: SettingValues;
-
-    /** Keeps the values that `.editorconfig` gives the file at the path. */
-    private constructor(path: string, values: SettingValues) {
-        this._path = path;
-        this._values = values;
-    }
-
-    /** The settings of the file at the path, after a check that every key they hold is one a setting rule reads. */
-    public static For(path: string): FileSettings {
-        const read = _settingsByPath.get(path);
-
-        if (read !== undefined) {
-            return read;
-        }
-
-        const values: SettingValues = parseSync(path);
-        const unknownKeys = Object.keys(values).filter(key => !_knownKeys.has(key));
-
-        if (unknownKeys.length > 0) {
-            throw new Error(`.editorconfig gives ${path} the keys ${unknownKeys.join(", ")}, which no lint rule reads`);
-        }
-
-        const settings = new FileSettings(path, values);
-        _settingsByPath.set(path, settings);
-        return settings;
-    }
-
-    /** Reads the key, whose value must be one of the choices. */
-    public Choice<Value extends string>(key: string, choices: readonly Value[]): Value {
-        const value = this.Read(key);
-        const choice = choices.find(candidate => candidate === value);
-
-        if (choice === undefined) {
-            throw this.Unsupported(key, value, `one of ${choices.join(", ")}`);
-        }
-
-        return choice;
-    }
-
-    /** Reads the key, whose value must be a whole number above zero. */
-    public Count(key: string): number {
-        const value = this.Read(key);
-
-        if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
-            throw this.Unsupported(key, value, "a whole number above zero");
-        }
-
-        return value;
-    }
-
-    /** Reads the key, whose value must be true or false. */
-    public Flag(key: string): boolean {
-        const value = this.Read(key);
-
-        if (typeof value !== "boolean") {
-            throw this.Unsupported(key, value, "true or false");
-        }
-
-        return value;
-    }
-
-    /** Reads the key, whose value must be off or a whole number above zero, and gives null for off. */
-    public LineLength(key: string): number | null {
-        return this.Read(key) === "off" ? null : this.Count(key);
-    }
-
-    /** Reads the value of the key, which `.editorconfig` must set for the file. */
-    private Read(key: string): unknown {
-        const value = this._values[key];
-
-        if (value === undefined || value === "unset") {
-            throw new Error(`.editorconfig gives ${this._path} no value for ${key}, which a lint rule reads`);
-        }
-
-        return value;
-    }
-
-    /** The error for a key whose value is not one that the lint rules support. */
-    private Unsupported(key: string, value: unknown, expected: string): Error {
-        return new Error(`.editorconfig gives ${this._path} ${key} = ${String(value)}, not ${expected}`);
-    }
-}
+import type { Rule } from "eslint";
+import { FileSettings, type ISettingRule, type ReadSettings, SettingError } from "./FileSettings.ts";
+import { CreateNamingRule } from "./NamingRule.ts";
 
 /** Makes a setting rule that runs a rule of @stylistic with the options that the settings of each file give it. */
 function Wrap<Name extends keyof UnprefixedRuleOptions>(name: Name, keys: readonly string[],
@@ -130,63 +23,165 @@ function Wrap<Name extends keyof UnprefixedRuleOptions>(name: Name, keys: readon
     };
 }
 
-/** The lint rule that runs the setting rule on each file with the settings of that file. */
-function ToRuleModule(rule: ISettingRule): Rule.RuleModule {
+/** The option always for true and never for false, as the spacing rules of @stylistic take it. */
+function AlwaysOrNever(flag: boolean): "always" | "never" {
+    return flag ? "always" : "never";
+}
+
+/** The quotes that js_quote_style asks for, as the rule quotes takes them. */
+function QuotesOf(settings: FileSettings): "double" | "single" {
+    const style = settings.Choice("js_quote_style", ["doublequoted", "double_quoted", "singlequoted", "single_quoted"]);
+    return style === "doublequoted" || style === "double_quoted" ? "double" : "single";
+}
+
+/** Whether js_termination_style asks for a semicolon after each statement and member. */
+function EndsWithSemicolon(settings: FileSettings): boolean {
+    return settings.Choice("js_termination_style", ["ensure_semicolon", "drop_semicolon"]) === "ensure_semicolon";
+}
+
+/** Creates the setting rule that a file starts with a byte order mark exactly when its charset is utf-8-bom. */
+function CreateByteOrderMarkRule(): ISettingRule {
     return {
-        meta: rule.Meta,
-        create: context => rule.Create(context, FileSettings.For(context.physicalFilename)),
+        Name: "charset",
+        Keys: ["charset"],
+        Meta: { type: "layout", schema: [] },
+        Create: (context, settings) => {
+            const wanted = settings.Choice("charset", ["utf-8", "utf-8-bom"]) === "utf-8-bom";
+            return {
+                Program: () => {
+                    if (context.sourceCode.hasBOM !== wanted) {
+                        context.report({
+                            loc: { line: 1, column: 0 },
+                            message: wanted ? "Expected a byte order mark." : "Unexpected byte order mark.",
+                        });
+                    }
+                },
+            };
+        },
     };
 }
 
-/** The setting rule that a file starts with a byte order mark exactly when its charset is utf-8-bom. */
-const _byteOrderMark: ISettingRule = {
-    Name: "charset",
-    Keys: ["charset"],
-    Meta: { type: "layout", schema: [] },
-    Create: (context, settings) => {
-        const wanted = settings.Choice("charset", ["utf-8", "utf-8-bom"]) === "utf-8-bom";
-        return {
+/** Creates the setting rules of the layout keys that EditorConfig itself defines. */
+function CreateLayoutRules(): readonly ISettingRule[] {
+    return [
+        CreateByteOrderMarkRule(),
+        Wrap("linebreak-style", ["end_of_line"],
+            settings => [settings.Choice("end_of_line", ["lf", "crlf"]) === "lf" ? "unix" : "windows"]),
+        Wrap("indent", ["indent_style", "indent_size"], settings => [
+            settings.Choice("indent_style", ["space", "tab"]) === "space" ? settings.Count("indent_size") : "tab",
+        ]),
+        Wrap("eol-last", ["insert_final_newline"],
+            settings => [settings.Flag("insert_final_newline") ? "always" : "never"]),
+        Wrap("no-trailing-spaces", ["trim_trailing_whitespace"],
+            settings => settings.Flag("trim_trailing_whitespace") ? [] : null),
+        Wrap("max-len", ["max_line_length", "tab_width"], settings => {
+            const length = settings.LineLength("max_line_length");
+            return length === null ? null : [{ code: length, tabWidth: settings.Count("tab_width") }];
+        }),
+    ];
+}
+
+/** Creates the setting rules of the ReSharper keys for the layout of JavaScript and TypeScript. */
+function CreateReSharperRules(): readonly ISettingRule[] {
+    return [
+        Wrap("brace-style", ["js_brace_style"], settings => [
+            settings.Choice("js_brace_style", ["end_of_line", "next_line"]) === "end_of_line" ? "1tbs" : "allman",
+        ]),
+        Wrap("quotes", ["js_quote_style"], settings => [QuotesOf(settings)]),
+        Wrap("semi", ["js_termination_style"], settings => EndsWithSemicolon(settings) ? ["always"] : ["never"]),
+        Wrap("member-delimiter-style", ["js_termination_style"],
+            settings => EndsWithSemicolon(settings) ? [] : [{ multiline: { delimiter: "none" } }]),
+        Wrap("comma-spacing", ["js_space_before_comma", "js_space_after_comma"], settings => [{
+            before: settings.Flag("js_space_before_comma"),
+            after: settings.Flag("js_space_after_comma"),
+        }]),
+        Wrap("object-curly-spacing", ["js_space_within_object_literal_braces", "js_space_within_import_braces"],
+            settings => {
+                const imports = AlwaysOrNever(settings.Flag("js_space_within_import_braces"));
+                const objects = AlwaysOrNever(settings.Flag("js_space_within_object_literal_braces"));
+                return [objects, { overrides: { ImportDeclaration: imports, ExportNamedDeclaration: imports } }];
+            }),
+        Wrap("array-bracket-spacing", ["js_space_within_array_literal_brackets"],
+            settings => [AlwaysOrNever(settings.Flag("js_space_within_array_literal_brackets"))]),
+        Wrap("space-in-parens", ["js_space_within_parentheses"],
+            settings => [AlwaysOrNever(settings.Flag("js_space_within_parentheses"))]),
+        Wrap("arrow-spacing", ["js_space_before_arrow", "js_space_after_arrow"], settings => [{
+            before: settings.Flag("js_space_before_arrow"),
+            after: settings.Flag("js_space_after_arrow"),
+        }]),
+        Wrap("type-annotation-spacing",
+            ["js_space_before_colon_in_type_annotation", "js_space_after_colon_in_type_annotation"], settings => [{
+                before: settings.Flag("js_space_before_colon_in_type_annotation"),
+                after: settings.Flag("js_space_after_colon_in_type_annotation"),
+            }]),
+        Wrap("key-spacing", ["js_space_before_property_colon", "js_space_after_property_colon"], settings => [{
+            beforeColon: settings.Flag("js_space_before_property_colon"),
+            afterColon: settings.Flag("js_space_after_property_colon"),
+            ignoredNodes: ["TSTypeLiteral", "TSInterfaceBody", "ClassBody"],
+        }]),
+        Wrap("function-call-spacing", ["js_space_before_method_call_parentheses"],
+            settings => settings.Flag("js_space_before_method_call_parentheses") ? ["always"] : ["never"]),
+        Wrap("template-curly-spacing", ["js_space_within_template_argument"],
+            settings => [AlwaysOrNever(settings.Flag("js_space_within_template_argument"))]),
+        Wrap("space-infix-ops", ["js_space_around_binary_operator"], settings => {
+            settings.RequireTrue("js_space_around_binary_operator");
+            return [];
+        }),
+        Wrap("no-multi-spaces", ["js_extra_spaces"],
+            settings => settings.Choice("js_extra_spaces", ["remove_all", "leave_all"]) === "remove_all" ? [] : null),
+        Wrap("no-multiple-empty-lines", ["js_keep_blank_lines_in_code"],
+            settings => [{ max: settings.Count("js_keep_blank_lines_in_code") }]),
+    ];
+}
+
+/** Creates the setting rule that fails a file that `.editorconfig` gives a key that no lint rule reads. */
+function CreateKnownKeysRule(knownKeys: ReadonlySet<string>): ISettingRule {
+    return {
+        Name: "known-keys",
+        Keys: [],
+        Meta: { type: "problem", schema: [] },
+        Create: (context, settings) => ({
             Program: () => {
-                if (context.sourceCode.hasBOM !== wanted) {
-                    context.report({
-                        loc: { line: 1, column: 0 },
-                        message: wanted ? "Expected a byte order mark." : "Unexpected byte order mark.",
-                    });
-                }
+                settings.Keys().filter(key => !knownKeys.has(key)).forEach(key => {
+                    ReportAtStart(context, `.editorconfig gives this file the key ${key}, which no lint rule reads.`);
+                });
             },
-        };
-    },
-};
+        }),
+    };
+}
 
-/** The setting rules. A key of `.editorconfig` that applies to TypeScript files gets its rule here. */
-const _settingRules: readonly ISettingRule[] = [
-    _byteOrderMark,
-    Wrap("linebreak-style", ["end_of_line"],
-        settings => [settings.Choice("end_of_line", ["lf", "crlf"]) === "lf" ? "unix" : "windows"]),
-    Wrap("indent", ["indent_style", "indent_size"], settings => [
-        settings.Choice("indent_style", ["space", "tab"]) === "space" ? settings.Count("indent_size") : "tab",
-    ]),
-    Wrap("eol-last", ["insert_final_newline"],
-        settings => [settings.Flag("insert_final_newline") ? "always" : "never"]),
-    Wrap("no-trailing-spaces", ["trim_trailing_whitespace"],
-        settings => settings.Flag("trim_trailing_whitespace") ? [] : null),
-    Wrap("max-len", ["max_line_length", "tab_width"], settings => {
-        const length = settings.LineLength("max_line_length");
-        return length === null ? null : [{ code: length, tabWidth: settings.Count("tab_width") }];
-    }),
-];
+/** Reports the message at the start of the file that the rule checks. */
+function ReportAtStart(context: Rule.RuleContext, message: string): void {
+    context.report({ loc: { line: 1, column: 0 }, message });
+}
 
-/** The keys that the setting rules read, the only ones `.editorconfig` may give a TypeScript file. */
-const _knownKeys: ReadonlySet<string> = new Set(_settingRules.flatMap(rule => rule.Keys));
+/** The lint rule that runs the setting rule on each file with the settings that the file's own path gives it. */
+function ToRuleModule(rule: ISettingRule, read: ReadSettings): Rule.RuleModule {
+    return {
+        meta: rule.Meta,
+        create: context => {
+            try {
+                return rule.Create(context, new FileSettings(context.physicalFilename, read));
+            } catch (error) {
+                if (!(error instanceof SettingError)) {
+                    throw error;
+                }
 
-/** The settings of each file already read, by path. */
-const _settingsByPath = new Map<string, FileSettings>();
+                const message = error.message;
+                return {
+                    Program: () => {
+                        ReportAtStart(context, message);
+                    },
+                };
+            }
+        },
+    };
+}
 
-/** The plugin of the setting rules, which the lint configuration loads under the prefix editorconfig. */
-export const EditorConfigPlugin: ESLint.Plugin = {
-    rules: Object.fromEntries(_settingRules.map(rule => [rule.Name, ToRuleModule(rule)] as const)),
-};
-
-/** Every setting rule as an error. */
-export const EditorConfigRules: Linter.RulesRecord = Object.fromEntries(
-    _settingRules.map(rule => [`editorconfig/${rule.Name}`, "error"] as const));
+/** Creates the lint rules of the EditorConfig keys, by name, which read the settings of each file with the reader. */
+export function CreateEditorConfigRules(read: ReadSettings): Readonly<Record<string, Rule.RuleModule>> {
+    const settingRules = [...CreateLayoutRules(), ...CreateReSharperRules(), CreateNamingRule()];
+    const knownKeys: ReadonlySet<string> = new Set(settingRules.flatMap(rule => rule.Keys));
+    const allRules = [...settingRules, CreateKnownKeysRule(knownKeys)];
+    return Object.fromEntries(allRules.map(rule => [rule.Name, ToRuleModule(rule, read)] as const));
+}

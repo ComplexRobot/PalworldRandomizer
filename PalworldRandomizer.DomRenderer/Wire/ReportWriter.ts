@@ -28,7 +28,7 @@ const _reportChecks = {
     StripMoved: { Node: PositiveInteger, Left: Finite, Top: Finite, LeftButtonDown: Flag },
     StripReleased: { Node: PositiveInteger, PointerButton: _pointerButton, Left: Finite, Top: Finite },
     StripCaptureLost: { Node: PositiveInteger },
-} satisfies KindChecks;
+} as const satisfies KindChecks;
 
 /** The check of a report, which gives the report with only the fields of its kind. */
 const _reportCheck = OneOf(_reportChecks);

@@ -67,7 +67,7 @@ function OperationChecks(ledger: NodeLedger) {
 export type Operation = TaggedObject<ReturnType<typeof OperationChecks>>;
 
 /** The tag of an operation. */
-export type OperationKind = Operation["Kind"];
+type OperationKind = Operation["Kind"];
 
 /** The tags of the operations, each once. */
 export const OperationKinds = Object.keys(OperationChecks(NodeLedger.Empty())) as readonly OperationKind[];

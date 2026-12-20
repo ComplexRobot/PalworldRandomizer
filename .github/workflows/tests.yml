@@ -29,6 +29,9 @@ jobs:
       - name: Visual Studio build and publish
         if: ${{ !cancelled() }}
         run: bash .github/checks/visual_studio.sh
+      - name: TypeScript rule tests
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/typescript_rules.sh
   desktop-start:
     needs: browser-start
     if: ${{ !cancelled() }}

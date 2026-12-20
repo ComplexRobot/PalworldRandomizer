@@ -7,13 +7,38 @@ charset = utf-8
 end_of_line = lf
 trim_trailing_whitespace = true
 
-# TypeScript files, which the lint rules of PalworldRandomizer.DomRenderer check against these keys
+# TypeScript files, which the lint rules of PalworldRandomizer.DomRenderer check against these keys. The js_ keys are
+# ReSharper's, and the palworld_ts_naming_ keys give the naming style of each kind of name.
 [*.ts]
 indent_style = space
 indent_size = 4
 insert_final_newline = false
-trim_trailing_whitespace = true
 max_line_length = 120
+js_brace_style = end_of_line
+js_quote_style = doublequoted
+js_termination_style = ensure_semicolon
+js_space_before_comma = false
+js_space_after_comma = true
+js_space_within_object_literal_braces = true
+js_space_within_import_braces = true
+js_space_within_array_literal_brackets = false
+js_space_within_parentheses = false
+js_space_before_arrow = true
+js_space_after_arrow = true
+js_space_before_colon_in_type_annotation = false
+js_space_after_colon_in_type_annotation = true
+js_space_before_property_colon = false
+js_space_after_property_colon = true
+js_space_before_method_call_parentheses = false
+js_space_within_template_argument = false
+js_space_around_binary_operator = true
+js_extra_spaces = remove_all
+js_keep_blank_lines_in_code = 1
+palworld_ts_naming_types = pascal_case
+palworld_ts_naming_interfaces = begins_with_i
+palworld_ts_naming_members = pascal_case
+palworld_ts_naming_private_fields = underscore_camel_case
+palworld_ts_naming_locals_parameters = camel_case
 
 # C# files
 [*.cs]

@@ -9,10 +9,10 @@ function Update(sequence: number, operations: readonly unknown[]): string {
 }
 
 /** The operation that makes the text node 1, which the first update of each test makes. */
-const _makeFirstText = { Kind: "MakeText", Node: 1, Role: "Plain" };
+const _makeFirstText = { Kind: "MakeText", Node: 1, Role: "Plain" } as const;
 
 /** The operation that sets the text of node 1, which passes only while node 1 is a live text node. */
-const _setFirstText = { Kind: "SetText", Node: 1, Text: "after" };
+const _setFirstText = { Kind: "SetText", Node: 1, Text: "after" } as const;
 
 /** A reader that took the first update, which made the text node 1. */
 function ReaderAfterFirstUpdate(): UpdateReader {

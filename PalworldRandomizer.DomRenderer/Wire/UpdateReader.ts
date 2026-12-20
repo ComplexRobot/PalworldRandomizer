@@ -7,7 +7,7 @@ import {
 import { WireVersion } from "./WireProtocol.ts";
 
 /** An update that passed every check, with its operations in the order in which a renderer applies them. */
-export interface IUpdate {
+interface IUpdate {
     /** The number of the update among the updates that presentation sent, one higher than that of the update before. */
     readonly Sequence: number;
 

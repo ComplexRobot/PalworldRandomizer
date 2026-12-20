@@ -9,7 +9,7 @@ const _queryChecks = {
     KeyPressed: { Key: Choice(ShellKeys), Modifiers: Choices(ShellKeyModifiers) },
     TextInput: {},
     PointerButtonPressed: { PointerButton: Choice(PointerButtons) },
-} satisfies KindChecks;
+} as const satisfies KindChecks;
 
 /** The check of a query, which gives the query with only the fields of its kind. */
 const _queryCheck = OneOf(_queryChecks);
