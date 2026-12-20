@@ -49,7 +49,7 @@ internal static class EditorConfigSettings {
             ? $"{file}: no {_fileName} file sets {key}"
             : $"{file}: {key} = {value}, a value the rule does not support; it supports "
                 + string.Join(" or ", supported),
-        value != null && supported.Contains(value));
+        value == null || supported.Contains(value));
 
     /// <summary>
     /// The options of every section of the .editorconfig files that applies to the file at the full path, by key in

@@ -19,7 +19,7 @@ internal static class OperatorPlacement {
     /// <summary>
     /// The values of <see cref="_key"/> that the rule supports.
     /// </summary>
-    private static readonly string[] _supported = ["beginning_of_line"];
+    private static readonly string[] _supported = ["beginning_of_line", "end_of_line"];
 
     /// <summary>
     /// The verdict on the file's setting and, when it holds a supported value, on each wrapped binary expression of the

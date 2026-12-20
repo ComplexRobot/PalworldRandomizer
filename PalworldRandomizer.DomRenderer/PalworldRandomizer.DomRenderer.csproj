@@ -34,8 +34,8 @@
     </Target>
 
     <Target Name="InstallNodePackages" Condition=" '$(DesignTimeBuild)' != 'true' " DependsOnTargets="RequireNode"
-        Inputs="package.json;package-lock.json" Outputs="$(NodePackagesStamp)">
-        <Exec Command="npm ci --ignore-scripts --no-audit --no-fund" />
+        Inputs="package.json" Outputs="$(NodePackagesStamp)">
+        <Exec Command="npm install --ignore-scripts --no-audit --no-fund" />
         <Touch Files="$(NodePackagesStamp)" />
     </Target>
 

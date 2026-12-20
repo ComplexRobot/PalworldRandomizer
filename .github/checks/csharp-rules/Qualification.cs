@@ -34,7 +34,7 @@ internal static class Qualification {
     /// <summary>
     /// The values of the settings that the rule supports.
     /// </summary>
-    private static readonly string[] _supported = [_unqualified];
+    private static readonly string[] _supported = [_unqualified, "true"];
 
     /// <summary>
     /// Yields the verdicts on the four settings of each tracked file and, when they all hold a supported value, on each
