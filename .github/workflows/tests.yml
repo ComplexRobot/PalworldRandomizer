@@ -44,6 +44,30 @@ jobs:
             os: ubuntu-latest
             profile: Linux
             run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
+          - name: Desktop start on Linux trial 2
+            os: ubuntu-latest
+            profile: Linux
+            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
+          - name: Desktop start on Linux trial 3
+            os: ubuntu-latest
+            profile: Linux
+            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
+          - name: Desktop start on Linux trial 4
+            os: ubuntu-latest
+            profile: Linux
+            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
+          - name: Desktop start on Linux trial 5
+            os: ubuntu-latest
+            profile: Linux
+            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
+          - name: Desktop start on Linux trial 6
+            os: ubuntu-latest
+            profile: Linux
+            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
+          - name: Desktop start on Linux trial 7
+            os: ubuntu-latest
+            profile: Linux
+            run: xvfb-run -a bash .github/checks/desktop_start.sh Linux
           - name: Desktop start on macOS
             os: macos-latest
             profile: macOS

@@ -339,7 +339,9 @@ class WindowTests(LiveTest):
 
             other.kill()
             other.wait()
+            record["page_after_kill"] = self.trial_page(session.read_controls())
             self.click_into_the_app(session)
+            record["page_at_end"] = self.trial_page(session.read_controls())
 
     # TRIAL: the child of the root window that holds the window.
     def trial_frame(self, window: int) -> int:
