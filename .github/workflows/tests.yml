@@ -22,6 +22,8 @@ jobs:
         run: dotnet workload install wasm-tools
       - name: Build
         run: bash .github/checks/build.sh
+      - name: Wire message round trips
+        run: bash .github/checks/wire_round_trips.sh
       - name: C# naming and brace cases
         run: bash .github/checks/csharp_style_cases.sh
       - name: Visual Studio build and publish
@@ -138,7 +140,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Services tests
-        run: dotnet test .github/checks/services-tests/ServicesTests.csproj -- RunConfiguration.TreatNoTestsAsError=true
+        run: dotnet test "$TESTS" --filter "TestCategory!=WireExchange" -- RunConfiguration.TreatNoTestsAsError=true
+        env:
+          TESTS: .github/checks/services-tests/ServicesTests.csproj
   shell-tests:
     runs-on: ubuntu-latest
     name: Shell tests

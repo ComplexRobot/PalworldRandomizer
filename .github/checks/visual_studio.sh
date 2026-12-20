@@ -5,11 +5,11 @@
 # .publish, an incremental build that leaves the renderer alone, a new, an edited, a renamed and a deleted TypeScript
 # file, a clean and an incremental publish and a publish after adding, renaming and deleting a TypeScript file, and a
 # parallel MSBuild build of the solution with BuildCheck. After each step the renderer output folder must hold one
-# JavaScript file for each renderer module, the TypeScript files outside Lint/ but eslint.config.ts, with no stale file,
-# and the renderer must have checked and compiled its files exactly as often as the step needs. After each publish the
-# folder renderer/ of the published wwwroot must hold the same files. Visual Studio's design-time builds leave the
-# renderer alone, so only the build itself runs it. Runs every step even after a failure, prints each failure and exits
-# 1 when there was one.
+# JavaScript file for each renderer module, the TypeScript files outside Lint/ and WireTests/ but eslint.config.ts, with
+# no stale file, and the renderer must have checked and compiled its files exactly as often as the step needs. After
+# each publish the folder renderer/ of the published wwwroot must hold the same files. Visual Studio's design-time
+# builds leave the renderer alone, so only the build itself runs it. Runs every step even after a failure, prints each
+# failure and exits 1 when there was one.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 renderer=PalworldRandomizer.DomRenderer
@@ -39,8 +39,9 @@ write_module() {
 
 # Prints the renderer modules as the JavaScript files that the build makes of them, one relative path a line, sorted.
 expected_scripts() {
-    (cd "$renderer" && find . -name '*.ts' -not -path './node_modules/*' -not -path './Lint/*' -not -name '*.d.ts' \
-        -not -name eslint.config.ts | sed 's|^\./||; s|\.ts$|.js|' | sort)
+    (cd "$renderer" && find . -name '*.ts' -not -path './node_modules/*' -not -path './Lint/*' \
+        -not -path './WireTests/*' -not -name '*.d.ts' -not -name eslint.config.ts |
+        sed 's|^\./||; s|\.ts$|.js|' | sort)
 }
 
 # Prints the files below the folder in the first argument, one relative path a line, sorted, and nothing when that
