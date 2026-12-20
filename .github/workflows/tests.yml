@@ -161,16 +161,25 @@ jobs:
       matrix:
         include:
           - name: Format
-            run: bash .github/checks/format.sh
-          - name: Line length
-            run: python .github/checks/line_length.py
-          - name: Indentation
-            run: python .github/checks/indentation.py
-          - name: Line endings and byte order mark
-            run: python .github/checks/line_endings.py
-          - name: Trailing whitespace
-            run: PYTHONPATH="$EDITORCONFIG" python .github/checks/trailing_whitespace.py
+            run: PYTHONPATH="$EDITORCONFIG" bash .github/checks/format.sh
             editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py format
+          - name: Line length
+            run: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/line_length.py
+            editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py line-length
+          - name: Indentation
+            run: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/indentation.py
+            editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py indentation
+          - name: Line endings and byte order mark
+            run: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/line_endings.py
+            editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py line-endings
+          - name: Trailing whitespace
+            run: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/trailing_whitespace.py
+            editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG" python -B .github/checks/editorconfig_cases.py trailing-whitespace
           - name: File types
             run: python .github/checks/file_types.py
           - name: Documentation comments
@@ -259,3 +268,5 @@ jobs:
       - name: ${{ matrix.name }} passing and failing cases
         if: ${{ !cancelled() && matrix.cases }}
         run: ${{ matrix.cases }}
+        env:
+          EDITORCONFIG: *editorconfig

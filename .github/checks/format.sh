@@ -2,11 +2,14 @@
 # repo folder in place without loading the solution, and the files must then show no git diff:
 # --verify-no-changes never passes on a file with top-level statements, whose final newline one
 # rule adds and another removes. Also fails when the file count in the tool's last line
-# ("Formatted <changed> of <checked> files.") is missing or below the number of tracked C# files.
-# Restores the files after.
+# ("Formatted <changed> of <checked> files.") is missing or below the number of tracked C# files,
+# and when format_settings.py finds a C# file without a value that dotnet format supports for a
+# setting it applies, which needs the EditorConfig package from PyPI on the PYTHONPATH. Restores
+# the files after.
 set -euo pipefail
 failed=0
 status=0
+python -B .github/checks/format_settings.py || failed=1
 output=$(dotnet format whitespace . --folder --verbosity diagnostic 2>&1) || status=$?
 echo "$output"
 checked=$(sed -nE 's/^[[:space:]]*Formatted [0-9]+ of ([0-9]+) files\.[[:space:]]*$/\1/p' <<< "$output")

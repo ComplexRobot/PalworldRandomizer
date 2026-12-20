@@ -5,15 +5,28 @@ root = true
 [*]
 charset = utf-8
 end_of_line = lf
-trim_trailing_whitespace = true
-
-# TypeScript files, which the lint rules of PalworldRandomizer.DomRenderer check against these keys. The js_ keys are
-# ReSharper's, and the palworld_ts_naming_ keys give the naming style of each kind of name.
-[*.ts]
 indent_style = space
 indent_size = 4
-insert_final_newline = false
 max_line_length = 120
+trim_trailing_whitespace = true
+
+# Workflow files
+[.github/workflows/**]
+indent_size = 2
+
+# The lockfile that npm writes for PalworldRandomizer.DomRenderer
+[PalworldRandomizer.DomRenderer/package-lock.json]
+max_line_length = off
+
+# The license text, whose indentation no check judges
+[LICENSE]
+indent_style = unset
+indent_size = unset
+
+# TypeScript files, which the lint rules of PalworldRandomizer.DomRenderer check against these keys and those of [*].
+# The js_ keys are ReSharper's, and the palworld_ts_naming_ keys give the naming style of each kind of name.
+[*.ts]
+insert_final_newline = false
 js_brace_style = end_of_line
 js_quote_style = doublequoted
 js_termination_style = ensure_semicolon
@@ -45,15 +58,8 @@ palworld_ts_naming_locals_parameters = camel_case
 
 #### Core EditorConfig Options ####
 
-# Indentation and spacing
-indent_style = space
-indent_size = 4
-
 # New line preferences
 insert_final_newline = false
-
-# Character set
-charset = utf-8
 
 # Editor Guidelines extension
 guidelines = 120
