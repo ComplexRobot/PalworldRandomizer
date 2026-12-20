@@ -1,4 +1,4 @@
-import stylistic, { type UnprefixedRuleOptions } from "@stylistic/eslint-plugin";
+import Stylistic, { type UnprefixedRuleOptions } from "@stylistic/eslint-plugin";
 import { parseSync } from "editorconfig";
 import type { Linter, Rule } from "eslint";
 import { defineConfig } from "eslint/config";
@@ -78,9 +78,12 @@ function StylisticRules(): Linter.RulesRecord {
     };
 }
 
-/** Creates the lint configuration of the TypeScript files in the folder, with entry points relative to the folder. */
-export function CreateLintConfig(folder: string, entryPoints: readonly string[]) {
-    const editorConfigRules = CreateEditorConfigRules(parseSync);
+/**
+ * Creates the lint configuration of the TypeScript files in the folder, with the entry points and the hand-written
+ * declaration files that stand in for outside APIs given as paths relative to the folder.
+ */
+export function CreateLintConfig(folder: string, entryPoints: readonly string[], standIns: readonly string[]) {
+    const editorConfigRules = CreateEditorConfigRules(parseSync, folder, standIns);
     const projectRules = CreateProjectRules(folder, entryPoints);
     return defineConfig({
         files: ["**/*.ts"],
@@ -88,7 +91,7 @@ export function CreateLintConfig(folder: string, entryPoints: readonly string[])
         linterOptions: { noInlineConfig: true },
         languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: folder } },
         plugins: {
-            "@stylistic": stylistic,
+            "@stylistic": Stylistic,
             [_editorConfigPrefix]: { rules: editorConfigRules },
             [_projectPrefix]: { rules: projectRules },
         },

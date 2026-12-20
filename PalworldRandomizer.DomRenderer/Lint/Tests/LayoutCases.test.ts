@@ -203,4 +203,4 @@ const _cases: readonly ILintCase[] = [
     { Path: "FinalNewline.ts", Text: `${Code(..._plainLines)}\n`, Expected: ["editorconfig/eol-last:4"] },
 ];
 
-await TestCases(_cases, _cases.map(lintCase => lintCase.Path));
+await TestCases(_cases, _cases.map(lintCase => lintCase.Path), []);

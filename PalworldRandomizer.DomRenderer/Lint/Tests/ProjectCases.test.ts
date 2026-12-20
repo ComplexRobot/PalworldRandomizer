@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import Assert from "node:assert/strict";
+import Test from "node:test";
 import { Case, CreateFolder, DeleteFolder, type ILintCase, LintFolder, TestCases } from "./LintFolder.ts";
 
 /** The modules of a project with two entry points, a module that none reaches and an export that none imports. */
@@ -35,14 +35,18 @@ const _cases: readonly ILintCase[] = [
         "}"),
 ];
 
-await TestCases(_cases, ["Entry.ts", "TypeUser.ts"]);
+await TestCases(_cases, ["Entry.ts", "TypeUser.ts"], []);
 
 const _folder = CreateFolder(_cases);
 
 try {
-    await test("An entry point that is not a module of the program stops the lint", async () => {
-        await assert.rejects(LintFolder(_folder, ["Entry.ts"], ["Entry.ts", "Missing.ts"]),
+    await Test("An entry point that is not a module of the program stops the lint", async () => {
+        await Assert.rejects(LintFolder(_folder, ["Entry.ts"], ["Entry.ts", "Missing.ts"], []),
             (error: unknown) => error instanceof Error && error.message.includes("Missing.ts"));
+    });
+    await Test("A stand-in that is not a declaration file of the program stops the lint", async () => {
+        await Assert.rejects(LintFolder(_folder, ["Entry.ts"], ["Entry.ts", "TypeUser.ts"], ["TypeOnly.ts"]),
+            (error: unknown) => error instanceof Error && error.message.includes("TypeOnly.ts"));
     });
 } finally {
     DeleteFolder(_folder);

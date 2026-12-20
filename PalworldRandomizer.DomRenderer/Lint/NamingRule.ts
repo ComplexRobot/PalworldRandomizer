@@ -1,7 +1,8 @@
+import Path from "node:path";
 import type { Rule } from "eslint";
 import ts from "typescript";
 import type { FileSettings, ISettingRule } from "./FileSettings.ts";
-import { IsAmbient, ProgramOf, ReportAt, SourceFileOf, VisitAll } from "./TypedRules.ts";
+import { InDeclareBlock, ProgramOf, ReportAt, SourceFileOf, VisitAll } from "./TypedRules.ts";
 
 /** A naming style of the .NET naming rules, as a naming key of `.editorconfig` gives it. */
 type NamingStyle = "pascal_case" | "camel_case" | "underscore_camel_case" | "begins_with_i";
@@ -27,11 +28,26 @@ interface ICheckedName {
     readonly SingleLetter: boolean;
 }
 
+/** The type checker of a program, with the files of the program that stand in for outside APIs. */
+interface INamingProgram {
+    /** The type checker of the program. */
+    readonly Checker: ts.TypeChecker;
+
+    /** The hand-written declaration files that stand in for outside APIs, whose names the naming rule skips. */
+    readonly StandIns: ReadonlySet<ts.SourceFile>;
+}
+
 /** The naming styles that the naming keys may give. */
 const _namingStyles: readonly NamingStyle[] = ["pascal_case", "camel_case", "underscore_camel_case", "begins_with_i"];
 
 /** The kinds of names. */
 const _nameKinds: readonly NameKind[] = ["Types", "Interfaces", "Members", "PrivateFields", "LocalsParameters"];
+
+/** The folder that packages install into, whose declaration files declare outside APIs. */
+const _packageFolder = "node_modules";
+
+/** The name that an export under another name takes to be the default export, which the language fixes. */
+const _defaultExport = "default";
 
 /** The naming key that gives the style of the kind of name. */
 function KeyOf(kind: NameKind): string {
@@ -97,24 +113,36 @@ function PartsOf(type: ts.Type): readonly ts.Type[] {
     return type.isUnionOrIntersection() ? [type, ...type.types.flatMap(PartsOf)] : [type];
 }
 
-/** Whether the type was declared outside the program, by its alias or by its own declarations. */
-function IsAmbientType(type: ts.Type): boolean {
-    const declarations = [...type.aliasSymbol?.declarations ?? [], ...type.getSymbol()?.declarations ?? []];
-    return declarations.length > 0 && declarations.every(IsAmbient);
+/** Whether the node declares an outside API: in a declare block, a declaration file of a package or a stand-in. */
+function IsOutsideApi(node: ts.Node, naming: INamingProgram): boolean {
+    const file = node.getSourceFile();
+    return InDeclareBlock(node) || naming.StandIns.has(file)
+        || (file.isDeclarationFile && file.fileName.split("/").includes(_packageFolder));
 }
 
-/** Whether one of the types, or one of their parts, declares the name outside the program, as an outside API does. */
-function IsFixedOutside(types: readonly ts.Type[], name: string, checker: ts.TypeChecker): boolean {
+/** Whether the declarations are not empty and each of them declares an outside API. */
+function AreOutsideApis(declarations: readonly ts.Node[], naming: INamingProgram): boolean {
+    return declarations.length > 0 && declarations.every(declaration => IsOutsideApi(declaration, naming));
+}
+
+/** Whether an outside API declares the type, by its alias or by its own declarations. */
+function IsOutsideType(type: ts.Type, naming: INamingProgram): boolean {
+    return AreOutsideApis([...type.aliasSymbol?.declarations ?? [], ...type.getSymbol()?.declarations ?? []], naming);
+}
+
+/** Whether one of the types, or one of their parts, declares the name as an outside API. */
+function IsFixedOutside(types: readonly ts.Type[], name: string, naming: INamingProgram): boolean {
+    const checker = naming.Checker;
     return types.flatMap(PartsOf).some(type => {
         const property = checker.getPropertyOfType(type, name);
 
         if (property === undefined) {
-            return checker.getIndexInfosOfType(type).some(info =>
-                info.declaration === undefined ? IsAmbientType(type) : IsAmbient(info.declaration));
+            return checker.getIndexInfosOfType(type).some(info => info.declaration === undefined
+                ? IsOutsideType(type, naming)
+                : IsOutsideApi(info.declaration, naming));
         }
 
-        const declarations = property.declarations ?? [];
-        return declarations.length > 0 && declarations.every(IsAmbient);
+        return AreOutsideApis(property.declarations ?? [], naming);
     });
 }
 
@@ -124,16 +152,16 @@ function IsOpen(type: ts.Type | undefined): boolean {
 }
 
 /** Whether an outside API fixes the name of the member, directly or as part of a value it fixes the name of. */
-function IsFixedByContract(name: string, member: ts.Node, checker: ts.TypeChecker): boolean {
-    if (IsFixedOutside(ContractTypes(member, checker), name, checker)) {
+function IsFixedByContract(name: string, member: ts.Node, naming: INamingProgram): boolean {
+    if (IsFixedOutside(ContractTypes(member, naming.Checker), name, naming)) {
         return true;
     }
 
     const owner = member.parent;
     const holder = owner.parent;
-    return ts.isObjectLiteralExpression(owner) && IsOpen(checker.getContextualType(owner))
+    return ts.isObjectLiteralExpression(owner) && IsOpen(naming.Checker.getContextualType(owner))
         && ts.isPropertyAssignment(holder) && ts.isIdentifier(holder.name)
-        && IsFixedByContract(holder.name.text, holder, checker);
+        && IsFixedByContract(holder.name.text, holder, naming);
 }
 
 /** The declaration of a variable or parameter that the binding element destructures into. */
@@ -173,14 +201,17 @@ function ParameterName(name: ts.Identifier, parameter: ts.ParameterDeclaration):
     return { Node: name, Description: "parameter", Kind: "LocalsParameters", SingleLetter: arrow };
 }
 
-/** The kind and description of the name that an import specifier or export specifier gives under another name. */
-function AliasName(name: ts.Identifier, checker: ts.TypeChecker): ICheckedName {
+/** The kind and description of the name that a default import, or an import or export under another name, gives. */
+function AliasName(name: ts.Identifier, description: string, checker: ts.TypeChecker): ICheckedName {
     const alias = checker.getSymbolAtLocation(name);
     const flags = alias === undefined ? ts.SymbolFlags.None : checker.getAliasedSymbol(alias).flags;
-    return { Node: name, Description: "renamed import or export", Kind: AliasKind(flags), SingleLetter: false };
+    return { Node: name, Description: description, Kind: AliasKind(flags), SingleLetter: false };
 }
 
-/** The kind of name that an import or export under another name has, by the flags of the symbol that it names. */
+/**
+ * The kind of the name that an alias gives, which is the kind of the declaration that it names, by the flags of its
+ * symbol. A variable that a module exports is a member, and a namespace takes the style of a namespace import.
+ */
 function AliasKind(flags: ts.SymbolFlags): NameKind {
     if ((flags & (ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias)) !== 0) {
         return "Types";
@@ -190,13 +221,13 @@ function AliasKind(flags: ts.SymbolFlags): NameKind {
         return "Interfaces";
     }
 
-    return (flags & ts.SymbolFlags.Function) === 0 ? "LocalsParameters" : "Members";
+    return (flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable)) === 0 ? "LocalsParameters" : "Members";
 }
 
 /** The kind and description of a member of a class, an interface, a type literal or an object literal. */
 function MemberName(name: ts.Identifier | ts.PrivateIdentifier, member: ts.Node,
-    checker: ts.TypeChecker): ICheckedName | null {
-    if (ts.isIdentifier(name) && IsFixedByContract(name.text, member, checker)) {
+    naming: INamingProgram): ICheckedName | null {
+    if (ts.isIdentifier(name) && IsFixedByContract(name.text, member, naming)) {
         return null;
     }
 
@@ -214,10 +245,10 @@ function FieldName(name: ts.Identifier | ts.PrivateIdentifier, member: ts.Node):
 }
 
 /** The declared name that the identifier is, or null when it declares nothing that the naming rule checks. */
-function DeclaredName(name: ts.Identifier | ts.PrivateIdentifier, checker: ts.TypeChecker): ICheckedName | null {
+function DeclaredName(name: ts.Identifier | ts.PrivateIdentifier, naming: INamingProgram): ICheckedName | null {
     const declaration = name.parent;
 
-    if (!("name" in declaration) || declaration.name !== name || IsAmbient(declaration)) {
+    if (!("name" in declaration) || declaration.name !== name || IsOutsideApi(declaration, naming)) {
         return null;
     }
 
@@ -237,11 +268,11 @@ function DeclaredName(name: ts.Identifier | ts.PrivateIdentifier, checker: ts.Ty
         return { Node: name, Description: "function", Kind: "Members", SingleLetter: false };
     }
 
-    return ts.isIdentifier(name) ? BindingName(name, declaration, checker) : MemberName(name, declaration, checker);
+    return ts.isIdentifier(name) ? BindingName(name, declaration, naming) : MemberName(name, declaration, naming);
 }
 
-/** The declared name of an identifier that names a variable, a parameter, an import or a member. */
-function BindingName(name: ts.Identifier, declaration: ts.Node, checker: ts.TypeChecker): ICheckedName | null {
+/** The declared name of an identifier that names a variable, a parameter, an import, an export or a member. */
+function BindingName(name: ts.Identifier, declaration: ts.Node, naming: INamingProgram): ICheckedName | null {
     const root = ts.isBindingElement(declaration) ? RootOf(declaration) : declaration;
 
     if (ts.isVariableDeclaration(root)) {
@@ -252,16 +283,22 @@ function BindingName(name: ts.Identifier, declaration: ts.Node, checker: ts.Type
         return ParameterName(name, root);
     }
 
-    if (ts.isImportClause(declaration) || ts.isNamespaceImport(declaration)) {
-        return { Node: name, Description: "import", Kind: "LocalsParameters", SingleLetter: false };
+    if (ts.isNamespaceImport(declaration)) {
+        return { Node: name, Description: "namespace import", Kind: "LocalsParameters", SingleLetter: false };
+    }
+
+    if (ts.isImportClause(declaration)) {
+        return AliasName(name, "default import", naming.Checker);
     }
 
     if (ts.isImportSpecifier(declaration) || ts.isExportSpecifier(declaration)) {
-        return declaration.propertyName === undefined ? null : AliasName(name, checker);
+        return declaration.propertyName === undefined || name.text === _defaultExport
+            ? null
+            : AliasName(name, "renamed import or export", naming.Checker);
     }
 
     return ts.isClassElement(declaration) || ts.isTypeElement(declaration) || ts.isObjectLiteralElementLike(declaration)
-        ? MemberName(name, declaration, checker)
+        ? MemberName(name, declaration, naming)
         : null;
 }
 
@@ -281,8 +318,25 @@ function CheckName(context: Rule.RuleContext, styles: NamingStyles, declared: IC
     }
 }
 
-/** Creates the setting rule that checks each declared name against the naming style of its kind. */
-export function CreateNamingRule(): ISettingRule {
+/** The files of the program at the paths of the stand-ins, each of which must be a declaration file of the program. */
+function StandInsIn(program: ts.Program, folder: string, standIns: readonly string[]): ReadonlySet<ts.SourceFile> {
+    return new Set(standIns.map(standIn => {
+        const file = program.getSourceFile(Path.resolve(folder, standIn));
+
+        if (file?.isDeclarationFile !== true) {
+            throw new Error(`The stand-in ${standIn} is not a declaration file of the program. List only hand-written `
+                + "declaration files that stand in for outside APIs.");
+        }
+
+        return file;
+    }));
+}
+
+/**
+ * Creates the setting rule that checks each declared name against the naming style of its kind, and skips the names
+ * of the stand-ins, given as paths relative to the folder.
+ */
+export function CreateNamingRule(folder: string, standIns: readonly string[]): ISettingRule {
     return {
         Name: "naming",
         Keys: _nameKinds.map(KeyOf),
@@ -292,10 +346,13 @@ export function CreateNamingRule(): ISettingRule {
             return {
                 Program: () => {
                     const program = ProgramOf(context);
-                    const checker = program.getTypeChecker();
+                    const naming: INamingProgram = {
+                        Checker: program.getTypeChecker(),
+                        StandIns: StandInsIn(program, folder, standIns),
+                    };
                     VisitAll(SourceFileOf(context, program), node => {
                         const declared = ts.isIdentifier(node) || ts.isPrivateIdentifier(node)
-                            ? DeclaredName(node, checker)
+                            ? DeclaredName(node, naming)
                             : null;
 
                         if (declared !== null) {

@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import Assert from "node:assert/strict";
+import Test from "node:test";
 import { Case, CreateFolder, DeleteFolder, LintFolder, RepoEditorConfig, WriteFile } from "./LintFolder.ts";
 
 /** The sections of the repo's .editorconfig that apply to TypeScript files. */
@@ -54,22 +54,22 @@ function ReplaceKey(text: string, key: string, newLine: string | null): string {
 
 /** Tests that a rule fails a clean file with an error that names the key when the .editorconfig holds the text. */
 async function TestFails(folder: string, name: string, key: string, editorConfig: string): Promise<void> {
-    await test(name, async () => {
+    await Test(name, async () => {
         WriteFile(folder, ".editorconfig", editorConfig);
-        const messages = (await LintFolder(folder, ["Clean.ts"], ["Clean.ts"])).get("Clean.ts") ?? [];
+        const messages = (await LintFolder(folder, ["Clean.ts"], ["Clean.ts"], [])).get("Clean.ts") ?? [];
         const named = messages.filter(message => message.severity === _errorSeverity && message.message.includes(key)
             && message.ruleId?.startsWith("editorconfig/") === true);
-        assert.ok(named.length > 0, messages.map(message => `${String(message.ruleId)} ${message.message}`).join("\n"));
+        Assert.ok(named.length > 0, messages.map(message => `${String(message.ruleId)} ${message.message}`).join("\n"));
     });
 }
 
 /** Tests that a narrow section for one folder applies to the files in that folder only. */
 async function TestFolderSection(folder: string, text: string): Promise<void> {
-    await test("A section for one folder applies to its files only", async () => {
+    await Test("A section for one folder applies to its files only", async () => {
         WriteFile(folder, ".editorconfig", `${text}\n\n[Narrow/*.ts]\nmax_line_length = 40\n`);
-        const found = await LintFolder(folder, ["Wide.ts", "Narrow/Wide.ts"], ["Wide.ts", "Narrow/Wide.ts"]);
-        assert.deepStrictEqual(found.get("Wide.ts")?.map(message => message.ruleId), []);
-        assert.deepStrictEqual(found.get("Narrow/Wide.ts")?.map(message => message.ruleId), ["editorconfig/max-len"]);
+        const found = await LintFolder(folder, ["Wide.ts", "Narrow/Wide.ts"], ["Wide.ts", "Narrow/Wide.ts"], []);
+        Assert.deepStrictEqual(found.get("Wide.ts")?.map(message => message.ruleId), []);
+        Assert.deepStrictEqual(found.get("Narrow/Wide.ts")?.map(message => message.ruleId), ["editorconfig/max-len"]);
     });
 }
 
@@ -84,8 +84,8 @@ const _folder = CreateFolder([
 ]);
 
 try {
-    await test("The repo's .editorconfig gives TypeScript files keys", () => {
-        assert.ok(KeysOf(_text).length > 0);
+    await Test("The repo's .editorconfig gives TypeScript files keys", () => {
+        Assert.ok(KeysOf(_text).length > 0);
     });
 
     for (const key of KeysOf(_text)) {

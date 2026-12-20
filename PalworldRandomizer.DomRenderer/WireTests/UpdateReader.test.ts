@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { InvalidMessageError } from "../Wire/InvalidMessageError.ts";
 import { UpdateReader } from "../Wire/UpdateReader.ts";
@@ -28,7 +28,7 @@ await test("an update that passes every check gives its operations in their orde
         { Kind: "SetText", Node: 1, Text: "<script>alert(1)</script>" },
         { Kind: "MakeStripEntry", Node: 2, Content: 1 },
     ]));
-    assert.deepEqual(update, {
+    Assert.deepEqual(update, {
         Sequence: 1,
         Operations: [
             { Kind: "MakeText", Node: 1, Role: "Plain" },
@@ -75,22 +75,22 @@ const _malformedUpdates: Readonly<Record<string, string>> = {
 await test("a malformed update is rejected and leaves the reader as it was", async context => {
     await Promise.all(Object.entries(_malformedUpdates).map(([fault, message]) => context.test(fault, () => {
         const reader = ReaderAfterFirstUpdate();
-        assert.throws(() => reader.Read(message), InvalidMessageError);
-        assert.deepEqual(reader.Read(Update(2, [_setFirstText])).Operations, [_setFirstText]);
+        Assert.throws(() => reader.Read(message), InvalidMessageError);
+        Assert.deepEqual(reader.Read(Update(2, [_setFirstText])).Operations, [_setFirstText]);
     })));
 });
 
 await test("an update that repeats a sequence or skips one is rejected, and the next one in order is read", () => {
     const reader = ReaderAfterFirstUpdate();
-    assert.throws(() => reader.Read(Update(1, [])), { name: "InvalidMessageError", message: /is stale/ });
-    assert.throws(() => reader.Read(Update(3, [])), { name: "InvalidMessageError", message: /skips an update/ });
-    assert.equal(reader.Read(Update(2, [])).Sequence, 2);
+    Assert.throws(() => reader.Read(Update(1, [])), { name: "InvalidMessageError", message: /is stale/ });
+    Assert.throws(() => reader.Read(Update(3, [])), { name: "InvalidMessageError", message: /skips an update/ });
+    Assert.equal(reader.Read(Update(2, [])).Sequence, 2);
 });
 
 await test("a discarded node is no longer live, and a node is discarded once", () => {
     const reader = ReaderAfterFirstUpdate();
     reader.Read(Update(2, [{ Kind: "Discard", Nodes: [1] }]));
-    assert.throws(() => reader.Read(Update(3, [_setFirstText])), InvalidMessageError);
+    Assert.throws(() => reader.Read(Update(3, [_setFirstText])), InvalidMessageError);
     reader.Read(Update(3, [{ Kind: "MakeText", Node: 2, Role: "Plain" }]));
-    assert.throws(() => reader.Read(Update(4, [{ Kind: "Discard", Nodes: [2, 2] }])), InvalidMessageError);
+    Assert.throws(() => reader.Read(Update(4, [{ Kind: "Discard", Nodes: [2, 2] }])), InvalidMessageError);
 });

@@ -1,4 +1,4 @@
-import path from "node:path";
+import Path from "node:path";
 import type { Rule } from "eslint";
 import { ImportGraph } from "./ImportGraph.ts";
 import { ProgramOf, ReportAt, SourceFileOf } from "./TypedRules.ts";
@@ -13,7 +13,7 @@ function CheckCycles(context: Rule.RuleContext): void {
         const chain = graph.PathBetween(found.Target, file);
 
         if (chain !== null) {
-            const names = [file, ...chain].map(module => path.basename(module.fileName));
+            const names = [file, ...chain].map(module => Path.basename(module.fileName));
             ReportAt(context, found.Node, `This import closes the import cycle ${names.join(" -> ")}.`);
         }
     }

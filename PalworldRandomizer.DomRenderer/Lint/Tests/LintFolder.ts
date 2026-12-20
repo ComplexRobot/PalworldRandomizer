@@ -1,8 +1,8 @@
-import assert from "node:assert/strict";
+import Assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import path from "node:path";
-import test from "node:test";
+import Path from "node:path";
+import Test from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint, type Linter } from "eslint";
 import { CreateLintConfig } from "../LintConfig.ts";
@@ -20,7 +20,7 @@ export interface ILintCase {
 }
 
 /** The folder of the renderer, whose compiler options the test folders take. */
-const _rendererFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const _rendererFolder = Path.resolve(Path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** The rule that a message without a rule names, which is a directive that noInlineConfig turns into a warning. */
 const _inlineConfig = "inline-config";
@@ -37,25 +37,25 @@ export function Case(filePath: string, expected: readonly string[], ...lines: re
 
 /** The text of the .editorconfig of the repo. */
 export function RepoEditorConfig(): string {
-    return readFileSync(path.resolve(_rendererFolder, "..", ".editorconfig"), "utf8");
+    return readFileSync(Path.resolve(_rendererFolder, "..", ".editorconfig"), "utf8");
 }
 
 /** Writes the text to the file at the path in the folder, and makes the folders on the path. */
 export function WriteFile(folder: string, filePath: string, text: string): void {
-    const target = path.resolve(folder, filePath);
-    mkdirSync(path.dirname(target), { recursive: true });
+    const target = Path.resolve(folder, filePath);
+    mkdirSync(Path.dirname(target), { recursive: true });
     writeFileSync(target, text, "utf8");
 }
 
 /** The tsconfig.json of a test folder, which takes the compiler options of the renderer but its type packages. */
 function TestConfig(): string {
-    const renderer = JSON.stringify(path.resolve(_rendererFolder, "tsconfig.json"));
+    const renderer = JSON.stringify(Path.resolve(_rendererFolder, "tsconfig.json"));
     return `{ "extends": ${renderer}, "compilerOptions": { "rootDir": ".", "types": [] }, "include": ["**/*.ts"] }`;
 }
 
 /** Makes a test folder with the files, the .editorconfig of the repo and the compiler options of the renderer. */
 export function CreateFolder(files: readonly ILintCase[]): string {
-    const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "typescript-rules-")));
+    const folder = realpathSync.native(mkdtempSync(Path.join(tmpdir(), "typescript-rules-")));
     WriteFile(folder, ".editorconfig", RepoEditorConfig());
     WriteFile(folder, "package.json", "{ \"type\": \"module\" }");
     WriteFile(folder, "tsconfig.json", TestConfig());
@@ -70,10 +70,13 @@ export function DeleteFolder(folder: string): void {
     rmSync(folder, { recursive: true, force: true });
 }
 
-/** Lints the files at the paths in the folder with the entry points given, and gives the messages of each path. */
-export async function LintFolder(folder: string, filePaths: readonly string[],
-    entryPoints: readonly string[]): Promise<ReadonlyMap<string, readonly Linter.LintMessage[]>> {
-    const config = CreateLintConfig(folder, entryPoints);
+/**
+ * Lints the files at the paths in the folder with the entry points and the stand-ins for outside APIs given, and gives
+ * the messages of each path.
+ */
+export async function LintFolder(folder: string, filePaths: readonly string[], entryPoints: readonly string[],
+    standIns: readonly string[]): Promise<ReadonlyMap<string, readonly Linter.LintMessage[]>> {
+    const config = CreateLintConfig(folder, entryPoints, standIns);
     const eslint = new ESLint({ cwd: folder, overrideConfigFile: true, overrideConfig: config });
     const results = await eslint.lintFiles([...filePaths]);
     return new Map(results.map(result => [RelativePath(folder, result.filePath), result.messages] as const));
@@ -81,7 +84,7 @@ export async function LintFolder(folder: string, filePaths: readonly string[],
 
 /** The path of the file relative to the folder, with forward slashes. */
 function RelativePath(folder: string, filePath: string): string {
-    return path.relative(folder, filePath).replaceAll("\\", "/");
+    return Path.relative(folder, filePath).replaceAll("\\", "/");
 }
 
 /** The message as its rule and line, such as editorconfig/max-len:3. */
@@ -89,18 +92,22 @@ function Describe(message: Linter.LintMessage): string {
     return `${message.ruleId ?? _inlineConfig}:${String(message.line)}`;
 }
 
-/** Lints the cases in a new test folder and tests that each file gets exactly the messages it expects. */
-export async function TestCases(cases: readonly ILintCase[], entryPoints: readonly string[]): Promise<void> {
+/**
+ * Lints the cases in a new test folder with the entry points and the stand-ins for outside APIs given, and tests that
+ * each file gets exactly the messages it expects.
+ */
+export async function TestCases(cases: readonly ILintCase[], entryPoints: readonly string[],
+    standIns: readonly string[]): Promise<void> {
     const folder = CreateFolder(cases);
 
     try {
-        const found = await LintFolder(folder, cases.map(lintCase => lintCase.Path), entryPoints);
+        const found = await LintFolder(folder, cases.map(lintCase => lintCase.Path), entryPoints, standIns);
 
         for (const lintCase of cases) {
-            await test(lintCase.Path, () => {
+            await Test(lintCase.Path, () => {
                 const messages = found.get(lintCase.Path) ?? [];
                 const details = messages.map(message => `${Describe(message)} ${message.message}`).join("\n");
-                assert.deepStrictEqual(messages.map(Describe).sort(), [...lintCase.Expected].sort(), details);
+                Assert.deepStrictEqual(messages.map(Describe).sort(), [...lintCase.Expected].sort(), details);
             });
         }
     } finally {

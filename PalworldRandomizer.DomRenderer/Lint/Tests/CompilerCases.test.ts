@@ -1,6 +1,6 @@
-import assert from "node:assert/strict";
-import path from "node:path";
-import test from "node:test";
+import Assert from "node:assert/strict";
+import Path from "node:path";
+import Test from "node:test";
 import ts from "typescript";
 import { Case, CreateFolder, DeleteFolder, type ILintCase } from "./LintFolder.ts";
 
@@ -20,7 +20,7 @@ const _cases: readonly ILintCase[] = [
 
 /** The program that the compiler builds from the tsconfig.json of the folder. */
 function ProgramOf(folder: string): ts.Program {
-    const read = ts.readConfigFile(path.join(folder, "tsconfig.json"), filePath => ts.sys.readFile(filePath));
+    const read = ts.readConfigFile(Path.join(folder, "tsconfig.json"), filePath => ts.sys.readFile(filePath));
     const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, folder);
     return ts.createProgram(parsed.fileNames, parsed.options);
 }
@@ -31,12 +31,12 @@ try {
     const program = ProgramOf(_folder);
 
     for (const compilerCase of _cases) {
-        await test(compilerCase.Path, () => {
-            const file = program.getSourceFile(path.join(_folder, compilerCase.Path));
-            assert.ok(file !== undefined);
+        await Test(compilerCase.Path, () => {
+            const file = program.getSourceFile(Path.join(_folder, compilerCase.Path));
+            Assert.ok(file !== undefined);
             const diagnostics = [...program.getSyntacticDiagnostics(file), ...program.getSemanticDiagnostics(file)];
             const texts = diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
-            assert.deepStrictEqual(diagnostics.map(diagnostic => String(diagnostic.code)), compilerCase.Expected,
+            Assert.deepStrictEqual(diagnostics.map(diagnostic => String(diagnostic.code)), compilerCase.Expected,
                 texts.join("\n"));
         });
     }

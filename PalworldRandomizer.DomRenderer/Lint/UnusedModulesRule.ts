@@ -1,4 +1,4 @@
-import path from "node:path";
+import Path from "node:path";
 import type { Rule } from "eslint";
 import ts from "typescript";
 import { ImportGraph } from "./ImportGraph.ts";
@@ -38,7 +38,7 @@ function UsedNames(graph: ImportGraph, reached: ReadonlySet<ts.SourceFile>,
 function CheckModule(context: Rule.RuleContext, folder: string, entryPoints: readonly string[]): void {
     const program = ProgramOf(context);
     const file = SourceFileOf(context, program);
-    const entries = EntryPointsIn(program, entryPoints.map(entryPoint => path.resolve(folder, entryPoint)));
+    const entries = EntryPointsIn(program, entryPoints.map(entryPoint => Path.resolve(folder, entryPoint)));
 
     if (file.isDeclarationFile || entries.includes(file)) {
         return;

@@ -1,4 +1,4 @@
-import stylistic, { type UnprefixedRuleOptions } from "@stylistic/eslint-plugin";
+import Stylistic, { type UnprefixedRuleOptions } from "@stylistic/eslint-plugin";
 import type { Rule } from "eslint";
 import { FileSettings, type ISettingRule, type ReadSettings, SettingError } from "./FileSettings.ts";
 import { CreateNamingRule } from "./NamingRule.ts";
@@ -6,7 +6,7 @@ import { CreateNamingRule } from "./NamingRule.ts";
 /** Makes a setting rule that runs a rule of @stylistic with the options that the settings of each file give it. */
 function Wrap<Name extends keyof UnprefixedRuleOptions>(name: Name, keys: readonly string[],
     options: (settings: FileSettings) => UnprefixedRuleOptions[Name] | null): ISettingRule {
-    const rule = stylistic.rules[name];
+    const rule = Stylistic.rules[name];
     return {
         Name: name,
         Keys: keys,
@@ -221,9 +221,13 @@ function ToRuleModule(rule: ISettingRule, read: ReadSettings): Rule.RuleModule {
     };
 }
 
-/** Creates the lint rules of the EditorConfig keys, by name, which read the settings of each file with the reader. */
-export function CreateEditorConfigRules(read: ReadSettings): Readonly<Record<string, Rule.RuleModule>> {
-    const settingRules = [...CreateLayoutRules(), ...CreateReSharperRules(), CreateNamingRule()];
+/**
+ * Creates the lint rules of the EditorConfig keys, by name, which read the settings of each file with the reader. The
+ * naming rule skips the names of the stand-ins for outside APIs, given as paths relative to the folder.
+ */
+export function CreateEditorConfigRules(read: ReadSettings, folder: string,
+    standIns: readonly string[]): Readonly<Record<string, Rule.RuleModule>> {
+    const settingRules = [...CreateLayoutRules(), ...CreateReSharperRules(), CreateNamingRule(folder, standIns)];
     const knownKeys: ReadonlySet<string> = new Set(settingRules.flatMap(rule => rule.Keys));
     const allRules = [...settingRules, CreateKnownKeysRule(knownKeys)];
     return Object.fromEntries(allRules.map(rule => [rule.Name, ToRuleModule(rule, read)] as const));

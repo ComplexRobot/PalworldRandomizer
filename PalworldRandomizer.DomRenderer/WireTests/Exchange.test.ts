@@ -1,6 +1,6 @@
-import assert from "node:assert/strict";
+import Assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import Path from "node:path";
 import { test } from "node:test";
 import { CancelsDefault, type Query, QueryKinds } from "../Wire/InputQueries.ts";
 import { type Report, ReportKinds, ReportWriter } from "../Wire/ReportWriter.ts";
@@ -36,13 +36,13 @@ function ExchangePath(file: string): string {
         throw new Error(`${_folderVariable} names no folder. Run the tests with .github/checks/wire_round_trips.sh.`);
     }
 
-    return path.join(folder, file);
+    return Path.join(folder, file);
 }
 
 /** The messages of the file of the exchange, one a line, which must hold at least one. */
 function ReadMessages(file: string): readonly string[] {
     const messages = readFileSync(ExchangePath(file), "utf8").split(_lineBreak).filter(line => line.length > 0);
-    assert.notEqual(messages.length, 0, `${file} holds no message`);
+    Assert.notEqual(messages.length, 0, `${file} holds no message`);
     return messages;
 }
 
@@ -72,12 +72,12 @@ function PlusMiddle(): { readonly Left: number; readonly Top: number } {
 
 await test("the updates of C# pass every check in order and carry each kind of operation and each name", () => {
     const operations = ReadUpdates().flat();
-    assert.deepEqual(new Set(operations.map(operation => operation.Kind)), new Set(OperationKinds));
-    assert.deepEqual(new Set(operations.flatMap(operation => "Role" in operation ? [operation.Role] : [])),
+    Assert.deepEqual(new Set(operations.map(operation => operation.Kind)), new Set(OperationKinds));
+    Assert.deepEqual(new Set(operations.flatMap(operation => "Role" in operation ? [operation.Role] : [])),
         new Set(ElementRoles));
-    assert.deepEqual(new Set(operations.flatMap(operation => "Direction" in operation ? [operation.Direction] : [])),
+    Assert.deepEqual(new Set(operations.flatMap(operation => "Direction" in operation ? [operation.Direction] : [])),
         new Set(ContainerDirections));
-    assert.deepEqual(new Set(operations.flatMap(operation => "Alignment" in operation ? [operation.Alignment] : [])),
+    Assert.deepEqual(new Set(operations.flatMap(operation => "Alignment" in operation ? [operation.Alignment] : [])),
         new Set(PopUpAlignments));
 });
 
@@ -85,11 +85,11 @@ await test("C# draws markup and symbols as text, then adds a tab without redrawi
     const [firstDraw = [], newTab, pageChange] = ReadUpdates();
     const texts = firstDraw.filter((operation): operation is TextOperation =>
         operation.Kind === "SetText" || operation.Kind === "SetCharacter");
-    assert.deepEqual(texts.filter(text => text.Node === _nodes.TabTitle || text.Node === _nodes.MenuSymbol), [
+    Assert.deepEqual(texts.filter(text => text.Node === _nodes.TabTitle || text.Node === _nodes.MenuSymbol), [
         { Kind: "SetText", Node: _nodes.TabTitle, Text: "Tab <b>one</b>" },
         { Kind: "SetCharacter", Node: _nodes.MenuSymbol, Character: "\u2261" },
     ]);
-    assert.deepEqual(newTab, [
+    Assert.deepEqual(newTab, [
         { Kind: "MakeText", Node: _nodes.NewTabTitle, Role: "Plain" },
         { Kind: "SetText", Node: _nodes.NewTabTitle, Text: "New Tab" },
         { Kind: "MakeStripEntry", Node: _nodes.NewTabEntry, Content: _nodes.NewTabTitle },
@@ -98,7 +98,7 @@ await test("C# draws markup and symbols as text, then adds a tab without redrawi
         { Kind: "SetSelected", Node: _nodes.NewTabEntry, Selected: true },
         { Kind: "SetSelected", Node: _nodes.PlusEntry, Selected: false },
     ]);
-    assert.deepEqual(pageChange, [
+    Assert.deepEqual(pageChange, [
         { Kind: "MakeText", Node: _nodes.SettingsHeading, Role: "Heading" },
         { Kind: "SetText", Node: _nodes.SettingsHeading, Text: "Settings" },
         {
@@ -115,7 +115,7 @@ await test("C# draws markup and symbols as text, then adds a tab without redrawi
 await test("the decisions of C# give the answers it took from the shell input", () => {
     const textInput = { Kind: "TextInput" } as const;
     const answers = ReadMessages("decisions.jsonl").map(decision => CancelsDefault(textInput, () => decision));
-    assert.deepEqual(answers, [true, false]);
+    Assert.deepEqual(answers, [true, false]);
 });
 
 await test("the renderer writes a report of each kind for C#, a press on the plus among them", () => {
@@ -141,7 +141,7 @@ await test("the renderer writes a report of each kind for C#, a press on the plu
         { Kind: "Edited", Node: _nodes.Search, Text: "<img src=x onerror=alert(1)>" },
         { Kind: "PopUpClosed", Node: _nodes.LanguagePopUp },
     ];
-    assert.deepEqual(new Set(reports.map(report => report.Kind)), new Set(ReportKinds));
+    Assert.deepEqual(new Set(reports.map(report => report.Kind)), new Set(ReportKinds));
     const writer = new ReportWriter();
     WriteMessages("reports.jsonl", reports.map(report => writer.Write(report)));
 });
@@ -154,7 +154,7 @@ await test("the renderer writes for C# Control+T, the text after it and every ke
         { Kind: "KeyPressed", Key: "Other", Modifiers: ShellKeyModifiers },
         ...PointerButtons.map(button => ({ Kind: "PointerButtonPressed", PointerButton: button }) as const),
     ];
-    assert.deepEqual(new Set(queries.map(query => query.Kind)), new Set(QueryKinds));
+    Assert.deepEqual(new Set(queries.map(query => query.Kind)), new Set(QueryKinds));
     const sent: string[] = [];
     queries.forEach(query => {
         CancelsDefault(query, message => {

@@ -50,7 +50,12 @@ export function VisitAll(node: ts.Node, visit: (node: ts.Node) => void): void {
 
 /** Whether the node declares something that exists outside the program: in a declaration file or a declare block. */
 export function IsAmbient(node: ts.Node): boolean {
-    return node.getSourceFile().isDeclarationFile || ts.findAncestor(node, HasDeclareKeyword) !== undefined;
+    return node.getSourceFile().isDeclarationFile || InDeclareBlock(node);
+}
+
+/** Whether the node carries the modifier declare or sits inside a node that does. */
+export function InDeclareBlock(node: ts.Node): boolean {
+    return ts.findAncestor(node, HasDeclareKeyword) !== undefined;
 }
 
 /** Whether the node carries the modifier declare. */
