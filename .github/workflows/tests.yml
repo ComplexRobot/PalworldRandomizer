@@ -111,6 +111,18 @@ jobs:
         run: bash .github/checks/platform-tests/linux_session.sh mutter .publish/Linux/PalworldRandomizer.Desktop
         env:
           PYTHONPATH: ${{ runner.temp }}/pygobject
+      - name: TRIAL 30 fresh mutter sessions
+        if: ${{ runner.os == 'Linux' && !cancelled() }}
+        run: |
+          failures=0
+          for ((run = 1; run <= 30; run++)); do
+            echo "TRIAL SESSION $run"
+            bash .github/checks/platform-tests/linux_session.sh mutter .publish/Linux/PalworldRandomizer.Desktop ||
+              failures=$((failures + 1))
+          done
+          echo "TRIAL SESSION FAILURES $failures of 30"
+        env:
+          PYTHONPATH: ${{ runner.temp }}/pygobject
       - name: Windows driver tests
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p 'live_windows_*.py'

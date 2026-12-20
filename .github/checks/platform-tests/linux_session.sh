@@ -85,16 +85,6 @@ echo "The $session session is up on DISPLAY $DISPLAY."
 status=0
 export TRIAL_SESSION=$session
 /usr/bin/python3 -B -W error -m unittest discover -v -s "$here" -p 'linux_live_*.py' || status=$?
-trial_failures=0
-trial_runs=$([[ $session == mutter ]] && echo 30 || echo 0)
-
-for ((run = 1; run <= trial_runs; run++)); do
-    echo "TRIAL RUN $session $run"
-    /usr/bin/python3 -B -W error -m unittest discover -v -s "$here" -p 'linux_live_*.py' ||
-        trial_failures=$((trial_failures + 1))
-done
-
-echo "TRIAL FAILURES $session $trial_failures of $trial_runs"
 
 if ((status != 0)); then
     print_logs
