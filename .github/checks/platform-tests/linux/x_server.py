@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from Xlib import X
 from Xlib.display import Display
 from Xlib.error import BadWindow, ConnectionClosedError, DisplayError, XError
+from Xlib.protocol.event import ClientMessage
 from Xlib.xobject.drawable import Window
 
 from driver.driver_error import DriverError
@@ -11,11 +12,15 @@ from driver.rectangle import Rectangle
 
 XTEST = "XTEST"
 UTF8_STRING = "UTF8_STRING"
+ACTIVE_WINDOW = "_NET_ACTIVE_WINDOW"
+# The source of an activation that a pager or a task list asks for, by the Extended Window Manager Hints.
+PAGER_SOURCE = 2
 
 
-# The connection to the X server that DISPLAY names: reads windows and their properties, and sends input through the
-# XTEST extension as the X server's own input. Raises a DriverError that names the call for every error the X server
-# or the connection reports, also for an error the X server sends back later for a request that has no reply.
+# The connection to the X server that DISPLAY names: reads windows and their properties, sends input through the
+# XTEST extension as the X server's own input and asks the window manager to activate a window. Raises a DriverError
+# that names the call for every error the X server or the connection reports, also for an error the X server sends
+# back later for a request that has no reply.
 class XServer:
     # Connects to the X server. Fails when it has no XTEST extension.
     def __init__(self) -> None:
@@ -99,10 +104,18 @@ class XServer:
             self._display.xtest_fake_input(event_type, detail, x=left, y=top)
             self._display.sync()
 
-        if self._errors:
-            errors = " | ".join(self._errors)
-            self._errors.clear()
-            raise DriverError(f"the X server refused the input event {event_type} {detail}: {errors}")
+        self._raise_refusals(f"the input event {event_type} {detail}")
+
+    # Asks the window manager to bring the window to the foreground and give it the input focus, as a pager asks by
+    # the Extended Window Manager Hints, and waits until the X server handled the request.
+    def activate(self, window: int) -> None:
+        with _x_call(f"ask the window manager to activate window {window:#x}"):
+            message = ClientMessage(window=self._window(window), client_type=self._display.intern_atom(ACTIVE_WINDOW),
+                data=(32, [PAGER_SOURCE, X.CurrentTime, 0, 0, 0]))
+            self._root.send_event(message, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+            self._display.sync()
+
+        self._raise_refusals(f"the activation of window {window:#x}")
 
     # The keycode of the first key that types the keysym and whether that key needs Shift held for it. Fails when no
     # key of the keyboard types it without or with Shift.
@@ -115,6 +128,13 @@ class XServer:
 
         keycode, index = found[0]
         return keycode, index == 1
+
+    # Fails with the errors the X server sent back since the last check, for the request, and forgets them.
+    def _raise_refusals(self, request: str) -> None:
+        if self._errors:
+            errors = " | ".join(self._errors)
+            self._errors.clear()
+            raise DriverError(f"the X server refused {request}: {errors}")
 
     # The 32-bit values of the property on the window, empty when the window has no such property.
     def _values(self, name: str, window: Window) -> tuple[int, ...]:

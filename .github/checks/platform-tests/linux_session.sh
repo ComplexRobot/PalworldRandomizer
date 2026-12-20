@@ -1,10 +1,10 @@
-# Usage: bash .github/checks/platform-tests/linux_session.sh <xfwm4 or mutter> <executable>
-# Runs the live tests of the Linux driver against the executable in a desktop session of its own: Xvfb with the window
-# manager xfwm4, or GNOME's compositor mutter, headless, with its Xwayland. The app is an X11 client in both. Starts a
-# D-Bus session bus, turns accessibility on, which starts the AT-SPI bus, waits until the window manager has claimed
-# the X screen and runs the tests with the system's Python, which holds the X library and the AT-SPI bindings. Prints
-# the output of the X server and the window manager when the session does not come up or a test fails, and stops them
-# either way.
+# Usage: bash .github/checks/platform-tests/linux_session.sh <xfwm4 or mutter> <executable> <driver or cases>
+# Runs the live tests of the Linux driver (driver), or the shared cases through the Linux driver (cases), against the
+# executable in a desktop session of its own: Xvfb with the window manager xfwm4, or GNOME's compositor mutter,
+# headless, with its Xwayland. The app is an X11 client in both. Starts a D-Bus session bus, turns accessibility on,
+# which starts the AT-SPI bus, waits until the window manager has claimed the X screen and runs the tests with the
+# system's Python, which holds the X library and the AT-SPI bindings. Prints the output of the X server and the window
+# manager when the session does not come up or a test fails, and stops them either way.
 set -euo pipefail
 limit=30
 
@@ -16,6 +16,16 @@ session=$1
 PALWORLD_EXECUTABLE=$(realpath "$2")
 export PALWORLD_EXECUTABLE
 here=$(dirname "$0")
+
+case "$3" in
+    driver) tests=(-m unittest discover -v -p 'linux_live_*.py') ;;
+    cases) tests=(-m linux.desktop_cases "$session") ;;
+    *)
+        echo "::error::No tests named $3."
+        exit 1
+        ;;
+esac
+
 logs=$(mktemp -d "$RUNNER_TEMP/linux-session.XXXXXX")
 export XDG_RUNTIME_DIR="$logs/runtime"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
@@ -83,7 +93,7 @@ wait_for "The window manager's claim on the X screen" bash -c \
     'xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"'
 echo "The $session session is up on DISPLAY $DISPLAY."
 status=0
-/usr/bin/python3 -B -W error -m unittest discover -v -s "$here" -p 'linux_live_*.py' || status=$?
+(cd "$here" && /usr/bin/python3 -B -W error "${tests[@]}") || status=$?
 
 if ((status != 0)); then
     print_logs
