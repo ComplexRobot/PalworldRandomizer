@@ -157,7 +157,8 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     /// </summary>
     public ObservableCollection<SpawnEntry> SpawnEntriesView => _virtualEntries;
     /// <summary><see cref="SimpleName"/>, followed by <c>*</c> when the area is <see cref="Modified"/>.</summary>
-    public string Name => SimpleName + (Modified ? "*" : "");
+    public string Name => SimpleName +
+        (Modified ? "*" : "");
     /// <summary><see cref="Filename"/> without its extension.</summary>
     public string FileNameWithoutExtension => Path.GetFileNameWithoutExtension(Filename);
     /// <summary>Filename simplified for the UI.</summary>
