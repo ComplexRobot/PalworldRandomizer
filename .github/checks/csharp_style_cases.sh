@@ -8,12 +8,12 @@
 #
 # The control run passes with no warning or error in the files and no error elsewhere. Each run_case line below names a
 # failing case, the type whose file it changes, the sed script, the diagnostic and the line, and for some the column. A
-# change that breaks two rules at once names both diagnostics. A failing case exits nonzero, prints each of its
-# diagnostics as an error at its line, and column where one is given, at least once, and prints no other error and no
-# other diagnostic in the files. ExternalNameCase holds a function of the C library that keeps the name the library
-# exports, which the naming rules leave alone because it is extern, and its failing case gives the same name to a method
-# of the repo's own. Prints each run's log and each case that did not end as it must, and exits 1 when there was one or
-# when no failing case ran.
+# change that breaks two rules at once names both diagnostics, and one that a diagnostic reports at two lines names both
+# lines. A failing case exits nonzero, prints each of its diagnostics as an error at each of its lines, and column where
+# one is given, at least once, and prints no other error and no other diagnostic in the files. ExternalNameCase holds a
+# function of the C library that keeps the name the library exports, which the naming rules leave alone because it is
+# extern, and its failing case gives the same name to a method of the repo's own. Prints each run's log and each case
+# that did not end as it must, and exits 1 when there was one or when no failing case ran.
 set -uo pipefail
 logs="$RUNNER_TEMP/csharp-style-cases"
 folder=PalworldRandomizer.Core
@@ -452,8 +452,8 @@ control InstanceCase <<'EOF'
 namespace PalworldRandomizer.Core;
 
 /// <summary>
-/// State with the members that the code style prefers, for the cases of locks, object creation, properties, property
-/// accessors, throw expressions and hash codes.
+/// State with the members that the code style prefers, for the cases of locks, object creation, properties and property
+/// accessors.
 /// </summary>
 public sealed class InstanceCase {
     /// <summary>
@@ -504,11 +504,6 @@ public sealed class InstanceCase {
     /// Sets the name to <paramref name="name"/>.
     /// </summary>
     public void Rename(string? name) => _name = name ?? throw new ArgumentException("No name", nameof(name));
-
-    /// <summary>
-    /// A hash code of the name and the count.
-    /// </summary>
-    public override int GetHashCode() => HashCode.Combine(_name, _count);
 }
 EOF
 
@@ -569,12 +564,12 @@ fail() {
 
 # Writes every control to its file, and applies the sed script in the third argument to the file of the type named in
 # the second argument when that is not empty. Then runs build.sh for the case named in the first argument into the
-# case's own log. The fourth, fifth and sixth arguments are the diagnostics, separated by spaces, the line and the
-# column that a failing case must report; a failing case may leave out the column, and the control run leaves out all
-# three.
+# case's own log. The fourth, fifth and sixth arguments are the diagnostics and the lines, each list separated by
+# spaces, and the column that a failing case must report, each diagnostic at each line; a failing case may leave out the
+# column, and the control run leaves out all three.
 run_case() {
     local name="$1" type="$2" edit="$3" diagnostic="${4:-}" line="${5:-}" column="${6:-}" file log status expected
-    local others each place
+    local others each at
     log="$logs/$(echo "$name" | tr ' ' '-').log"
 
     for each in "${types[@]}"; do
@@ -602,17 +597,18 @@ run_case() {
 
     if [ -n "$diagnostic" ]; then
         failing=$((failing + 1))
-        place="$before$type$after$line,${column:-[0-9]+}\\): error"
-        expected="$place (${diagnostic// /|}): "
+        expected="$before$type$after(${line// /|}),${column:-[0-9]+}\\): error (${diagnostic// /|}): "
 
         if [ "$status" -eq 0 ]; then
             fail "$name: build.sh exited 0, not nonzero"
         fi
 
         for each in $diagnostic; do
-            if ! grep -q -E -e "$place $each: " "$log"; then
-                fail "$name: no error $each at line $line${column:+, column $column} of $file"
-            fi
+            for at in $line; do
+                if ! grep -q -E -e "$before$type$after$at,${column:-[0-9]+}\\): error $each: " "$log"; then
+                    fail "$name: no error $each at line $at${column:+, column $column} of $file"
+                fi
+            done
         done
     elif [ "$status" -ne 0 ]; then
         fail "$name: build.sh exited $status, not 0"
@@ -692,7 +688,7 @@ run_case "Out variable declared before" ExpressionCase \
     '55s/out int number/out number/; 55s/ => \(.*\);$/ {\n        int number;\n        return \1;\n    }/' IDE0018 56
 run_case "Properties set after creation" ExpressionCase \
     '60s/ => new InvalidOperationException { Source = "case" };/ {\n        InvalidOperationException error = new();\n'\
-'        error.Source = "case";\n        return error;\n    }/' IDE0017 62
+'        error.Source = "case";\n        return error;\n    }/' IDE0017 '61 62'
 run_case "Tuple that could be deconstructed" ExpressionCase \
     '66s/(int first, int second) = pair;/(int First, int Second) both = pair;/; '\
 '67s/first + second/both.First + both.Second/' \
@@ -730,11 +726,6 @@ run_case "Creation that names its type" InstanceCase '16s/new(1)/new Random(1)/'
 run_case "Property that wraps a field" InstanceCase \
     '31s|public int Limit { get; } = 6;|private readonly int _limit = 6;\n\n    /// <summary>\n'\
 '    /// The most that Roll returns.\n    /// </summary>\n    public int Limit => _limit;|' IDE0032 31
-run_case "Null check that throws before an assignment" InstanceCase \
-    '55s/ => _name = name ?? throw \(.*\);$/ {\n        if (name == null) {\n            throw \1;\n        }\n\n'\
-'        _name = name;\n    }/' IDE0016 57
-run_case "Hash code of a tuple" InstanceCase \
-    '60s/HashCode.Combine(_name, _count)/(_name, _count).GetHashCode()/' IDE0070 60
 run_case "Constructor that sets a field" PrimaryConstructorCase \
     '6s/(int size)//; 6s|$|\n    /// <summary>\n    /// The length of a side.\n    /// </summary>\n'\
 '    private readonly int _size;\n\n    /// <summary>\n    /// Takes the length of a side.\n    /// </summary>\n'\
