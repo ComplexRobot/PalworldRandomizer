@@ -15,6 +15,12 @@ MARKDOWN = "AGENTS.md"
 CSHARP_FILE = ".github/checks/csharp-rules/BlankLines.cs"
 WORKFLOW = ".github/workflows/tests.yml"
 NPM_LOCKFILE = "PalworldRandomizer.DomRenderer/package-lock.json"
+INDENTED = [CSHARP_FILE, "PalworldRandomizer.DomRenderer/Lint/BlankLineRule.ts", "global.json",
+    "PalworldRandomizer.Core/Metadata/Languages.yml", "PalworldRandomizer.Avalonia/App.axaml",
+    ".github/checks/prose.py", ".github/checks/format.sh", MARKDOWN]
+TAB_LINE = "\tindented"
+INDENTATION_PASSED = ("No tab in a file whose indent_style is space, and outside C# every indentation is a multiple of "
+    "the indent_size of its file, or a documentation star one column right of its comment's opening slash.")
 CSHARP_NEWLINE = "# New line preferences\ninsert_final_newline = false\n"
 COMMITTER = ["-c", "user.name=EditorConfig cases", "-c", "user.email=editorconfig-cases@example.invalid"]
 CHECKS = {
@@ -49,6 +55,19 @@ def replace(path, old, new):
 # A planting that adds the text to the end of the file at the path.
 def append(path, text):
     return lambda: write(path, read(path) + text)
+
+
+# A planting that adds the line to the end of each file at the paths, after a line break where a file ends without one.
+def append_line(paths, line):
+    def plant():
+        for path in paths:
+            write(path, read(path).removesuffix("\n") + f"\n{line}\n")
+    return plant
+
+
+# The number that append_line gives the line it adds to the file at the path.
+def appended_line(path):
+    return read(path).removesuffix("\n").count("\n") + 2
 
 
 # A planting that puts the text before the start of the file at the path.
@@ -116,16 +135,20 @@ def cases(check):
         ]
     if check == "indentation":
         return [
-            ("Clean tree", True, None, ["No tab, and every indentation is a multiple of the indent_size of its file, "
-                "or a documentation star one column right of its comment's opening slash."]),
+            ("Clean tree", True, None, [INDENTATION_PASSED]),
             ("indent_size left out", False, replace(CONFIG, "indent_size = 4\n", ""),
                 [f"{MARKDOWN}: indent_size is missing, not a whole number above zero"]),
             ("indent_style tab", False, replace(CONFIG, "indent_style = space\n", "indent_style = tab\n"),
-                [f"{MARKDOWN}: indent_style is 'tab', not space"]),
+                [f"{MARKDOWN}: indent_style is 'tab', not space or unset"]),
             ("indent_size 4 for the workflow files", False, replace(CONFIG, "indent_size = 2\n", "indent_size = 4\n"),
                 [first_misindented_line(WORKFLOW, 4)]),
             ("A line indented by two spaces", False, append(MARKDOWN, "  two spaces\n"),
                 [f"{MARKDOWN}:{next_line(MARKDOWN)}: 2 leading spaces: '  two spaces'"]),
+            *[(f"A line indented by a tab in {path}", False, append_line([path], TAB_LINE),
+                [f"{path}:{appended_line(path)}: tab character: {TAB_LINE!r}"]) for path in INDENTED],
+            ("Lines indented by four spaces", True, append_line(INDENTED, "    indented"), [INDENTATION_PASSED]),
+            ("A line indented by a tab in LICENSE, whose indent_style is unset", True,
+                append_line(["LICENSE"], TAB_LINE), [INDENTATION_PASSED]),
         ]
     if check == "line-endings":
         return [

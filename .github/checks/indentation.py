@@ -1,7 +1,8 @@
-# No tab, and leading spaces in multiples of the indent_size that .editorconfig gives the file, in every file of
-# files.txt (the tracked files .gitattributes declares text) except C# and LICENSE. Reads indent_style and indent_size
-# for each of those files from the .editorconfig files committed in HEAD with editorconfig_settings.py, and fails when
-# indent_style is not space or indent_size is not a whole number above zero, either of them missing included. In a
+# No tab in any file of files.txt (the tracked files .gitattributes declares text) whose indent_style is space, and in
+# each of those files except C# leading spaces in multiples of its indent_size. Reads indent_style for every file of
+# files.txt and indent_size for those it judges from the .editorconfig files committed in HEAD with
+# editorconfig_settings.py, and fails when indent_style is neither space nor unset or indent_size is not a whole number
+# above zero, either of them missing included. A file whose indent_style is unset, such as LICENSE, is not judged. In a
 # TypeScript documentation comment that spans several lines and whose opening slash starts its line at a multiple of
 # that indent_size, each further line may instead start with a star one column right of that slash. The TypeScript
 # parser that PalworldRandomizer.DomRenderer locks in its package-lock.json finds those comments, so a star in a
@@ -21,7 +22,8 @@ COMMENT_READER = [f"{RENDERER}/node_modules/jiti/lib/jiti-cli.mjs", f"{RENDERER}
 NODE_MISSING = (f"The indentation check reads TypeScript with the TypeScript parser of {RENDERER}, which runs on "
     "Node.js, and found node or npm missing from the PATH. Install Node.js, which comes with npm, from "
     "https://nodejs.org/ and run the check again.")
-INDENTATION = {"indent_style": (choice("space"), "space"), "indent_size": (count, "a whole number above zero")}
+STYLE = {"indent_style": (choice("space", "unset"), "space or unset")}
+SIZE = {"indent_size": (count, "a whole number above zero")}
 
 
 def fail(message):
@@ -62,29 +64,34 @@ def star_lines(path, lines, found, step):
     return allowed
 
 
-files = [path for path in text_files() if not path.lower().endswith(".cs") and path != "LICENSE"]
-if not files:
+paths = text_files()
+if not paths:
     fail("files.txt lists no text file to check")
-typescript = [path for path in files if path.endswith(".ts")]
+styles, unsettled = settings(paths, STYLE)
+spaced = [path for path in styles if styles[path]["indent_style"] == "space"]
+files = [path for path in spaced if not path.lower().endswith(".cs")]
+typescript = [path for path in paths if path.endswith(".ts")]
 if not typescript:
     fail("files.txt lists no TypeScript file to check")
 comments = documentation_comments(typescript)
-sizes, unsettled = settings(files, INDENTATION)
+sizes, unsized = settings(files, SIZE)
+unsettled += unsized
 problems = []
-for path in sizes:
-    step = sizes[path]["indent_size"]
+for path in spaced:
     with open(path, encoding="utf-8") as file:
         lines = file.read().split("\n")
+    problems += [f"{path}:{number}: tab character: {line!r}" for number, line in enumerate(lines, 1) if "\t" in line]
+    if path not in sizes:
+        continue
+    step = sizes[path]["indent_size"]
     found = comments.get(path, {"Comments": [], "Errors": []})
     problems += [f"{path}:{error['Line']}: syntax error: {error['Message']}" for error in found["Errors"]]
     allowed = star_lines(path, lines, found, step)
     for number, line in enumerate(lines, 1):
-        if "\t" in line:
-            problems.append(f"{path}:{number}: tab character: {line!r}")
         spaces = len(line) - len(line.lstrip(" "))
         if spaces % step and not (allowed.get(number) == spaces and line[spaces:spaces + 1] == "*"):
             problems.append(f"{path}:{number}: {spaces} leading spaces: {line!r}")
-print(f"{len(files)} text files checked, {len(typescript)} of them TypeScript.")
+print(f"{len(spaced)} text files with indent_style space checked, {len(typescript)} of them TypeScript.")
 if unsettled:
     print(f"::error::{len(unsettled)} indentation settings in {CONFIG} that the check does not support")
     print("\n".join(unsettled))
@@ -93,5 +100,5 @@ if problems:
     print("\n".join(problems))
 if unsettled or problems:
     sys.exit(1)
-print("No tab, and every indentation is a multiple of the indent_size of its file, or a documentation star one column "
-    "right of its comment's opening slash.")
+print("No tab in a file whose indent_style is space, and outside C# every indentation is a multiple of the indent_size "
+    "of its file, or a documentation star one column right of its comment's opening slash.")
