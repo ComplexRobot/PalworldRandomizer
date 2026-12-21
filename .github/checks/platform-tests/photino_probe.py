@@ -5,7 +5,7 @@
 # finds the one text box, clicks it, types "pal" and reads its value and caret through the system's accessibility
 # interface, presses the keys of new tab, close tab and restore tab with the system's modifier and counts the tabs
 # after each, as the controls with the tab role or the name New Tab, presses new tab until the tabs wrap and saves a
-# picture, then clicks the control named English and saves a picture of the open menu. Writes what it saw to
+# picture, then clicks the language list's button and saves a picture of the open menu. Writes what it saw to
 # <label>.json in the folder and prints it. Exits 1 only when an executable does not start. Run it from the top folder
 # of the repository.
 import json
@@ -29,7 +29,8 @@ TYPED = "pal"
 WAIT_SECONDS = 5
 SETTLE_SECONDS = 1
 WRAP_PRESSES = 8
-MENU_NAME = "English"
+MENU_NAME = "\uf2a3"
+READY_SECONDS = 30
 NEW_TAB = "New Tab"
 
 
@@ -70,9 +71,25 @@ def attempt(step: Callable[[], object]) -> object:
         return f"failed: {failure}"
 
 
+# The text boxes in the window, none while the window holds no control yet.
+def text_boxes(session: Session) -> list[Control]:
+    try:
+        return [control for control in session.read_controls().walk() if control.role is Role.TEXT_BOX]
+    except StepFailure:
+        return []
+
+
+# Waits until the window holds a text box and returns the seconds it waited.
+def wait_for_text_box(session: Session) -> float:
+    started = time.monotonic()
+    session.waits.wait_until("find a text box", "a text box in the window", lambda: text_boxes(session),
+        lambda boxes: len(boxes) > 0, READY_SECONDS)
+    return round(time.monotonic() - started, 2)
+
+
 # Clicks the one text box, types into it and returns its value and caret as the accessibility interface reports them.
 def type_into_text_box(session: Session) -> dict[str, object]:
-    boxes = [control for control in session.read_controls().walk() if control.role is Role.TEXT_BOX]
+    boxes = text_boxes(session)
 
     if not boxes:
         return {"found": False}
@@ -80,8 +97,7 @@ def type_into_text_box(session: Session) -> dict[str, object]:
     session.actions.click(boxes[0].bounds.center)
     session.actions.type_text(TYPED)
     box = session.waits.wait_until(f"type {TYPED!r}", f"a text box holding {TYPED!r}",
-        lambda: [control for control in session.read_controls().walk() if control.role is Role.TEXT_BOX][0],
-        lambda read: read.value == TYPED, WAIT_SECONDS)
+        lambda: text_boxes(session)[:1], lambda read: bool(read) and read[0].value == TYPED, WAIT_SECONDS)[0]
     return {"found": True, "boxes": len(boxes), "value": box.value, "caret": box.caret, "focused": box.focused}
 
 
@@ -94,12 +110,14 @@ def press_and_count(session: Session, target: Target, keys: tuple[Key | str, ...
         "app runs": target.app.is_running()}
 
 
-# Clicks the first control named MENU_NAME and saves a picture of what it opens.
+# Clicks the first button whose name holds the ChevronDown symbol, the language list, and saves a picture of what it
+# opens.
 def open_menu(session: Session, folder: Path, label: str) -> str:
-    named: list[Control] = [control for control in session.read_controls().walk() if MENU_NAME in control.name]
+    named: list[Control] = [control for control in session.read_controls().walk()
+        if control.role is Role.BUTTON and MENU_NAME in control.name]
 
     if not named:
-        return f"no control named {MENU_NAME}"
+        return f"no button named {MENU_NAME!r}"
 
     session.actions.click(named[0].bounds.center)
     time.sleep(SETTLE_SECONDS)
@@ -109,6 +127,7 @@ def open_menu(session: Session, folder: Path, label: str) -> str:
 # Sends the probe's input to the started app and adds what it saw to seen.
 def probe(system: str, folder: Path, label: str, session: Session, target: Target, seen: dict[str, object]) -> None:
     modifier = Key.COMMAND if system == "macOS" else Key.CONTROL
+    seen["seconds until a text box"] = attempt(lambda: wait_for_text_box(session))
     time.sleep(SETTLE_SECONDS)
     seen["started picture"] = picture(folder / f"{label}-1-started.png")
     outline = attempt(lambda: "\n".join(session.read_controls().outline(0)))
