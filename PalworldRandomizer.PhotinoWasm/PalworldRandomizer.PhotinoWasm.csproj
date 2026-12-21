@@ -9,6 +9,8 @@
         <BrowserProject>..\PalworldRandomizer.Browser\PalworldRandomizer.Browser.csproj</BrowserProject>
         <BrowserPageFolder>$(MSBuildThisFileDirectory)..\.publish\Browser\wwwroot\</BrowserPageFolder>
         <PageResourceRoot>Page</PageResourceRoot>
+        <HostOnlyProperties>PublishProfile;RuntimeIdentifier;SelfContained;PublishSingleFile</HostOnlyProperties>
+        <HostOnlyProperties>$(HostOnlyProperties);PublishDir</HostOnlyProperties>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
@@ -25,11 +27,15 @@
         <EmbeddedResource Include="$(IconFile)" LogicalName="icon.ico" />
     </ItemGroup>
 
-    <!-- Publishes the browser app, whose page the host serves, and embeds each file of its wwwroot but the compressed
-        copies under the name PageResourceRoot.<path with dots for slashes>, as EmbeddedFileProvider looks it up. -->
+    <!-- Restores and publishes the browser app, whose page the host serves, without the properties of the host's
+        publish, and embeds each file of its wwwroot but the compressed copies under the name
+        PageResourceRoot.<path with dots for slashes>, as EmbeddedFileProvider looks it up. The restore runs with a
+        session of its own, so that the publish evaluates the project with the restored packages. -->
     <Target Name="EmbedBrowserPage" BeforeTargets="PrepareResourceNames" Condition=" '$(DesignTimeBuild)' != 'true' ">
+        <MSBuild Projects="$(BrowserProject)" Targets="Restore" RemoveProperties="$(HostOnlyProperties)"
+            Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
         <MSBuild Projects="$(BrowserProject)" Targets="Publish" Properties="Configuration=$(Configuration)"
-            RemoveProperties="PublishProfile;RuntimeIdentifier;SelfContained;PublishSingleFile;PublishDir" />
+            RemoveProperties="$(HostOnlyProperties)" />
         <ItemGroup>
             <BrowserPageFile Include="$(BrowserPageFolder)**"
                 Exclude="$(BrowserPageFolder)**\*.br;$(BrowserPageFolder)**\*.gz" />

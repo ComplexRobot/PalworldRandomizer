@@ -1,11 +1,9 @@
 import { ErrorText, RunDotnet } from "./dotnet-start.js";
 
-declare global {
-    /** The object that Photino gives the page as window.external. */
-    interface External {
-        /** Hands the text of a message to the window of the host process. */
-        sendMessage(message: string): void;
-    }
+/** The object that Photino gives the page as window.external. */
+interface IPhotinoExternal {
+    /** Hands the text of a message to the window of the host process. */
+    sendMessage(message: string): void;
 }
 
 /** What a message of this script asks the window for or reports, as the host's WindowMessageKind names it. */
@@ -20,10 +18,10 @@ interface IWindowMessage {
     readonly Kind: WindowMessageKind;
 
     /** For Move, the distance to the right in CSS pixels. */
-    readonly X?: number;
+    readonly Right?: number;
 
     /** For Move, the distance down in CSS pixels. */
-    readonly Y?: number;
+    readonly Down?: number;
 
     /** For Error and Key, the text. */
     readonly Text?: string;
@@ -64,14 +62,26 @@ const _splashSelector = ".splash";
 const _splashCloseClass = "splash-close";
 
 /** The text in the user agent of the engines on a Mac, where the window buttons sit at the left end. */
-const _macAgent = "Macintosh";
+const _macAgent = "Mac OS X";
 
 /** The highest number of the main mouse buttons, the right one; side buttons have higher numbers. */
 const _rightButton = 2;
 
-/** Hands the message to the window of the host process. */
+/** Whether the value is the object that Photino gives the page, with its call that hands a message to the host. */
+function IsPhotinoExternal(value: unknown): value is IPhotinoExternal {
+    return typeof value === "object" && value !== null && "sendMessage" in value
+        && typeof value.sendMessage === "function";
+}
+
+/** Hands the message to the window of the host process. Throws when the page runs outside Photino. */
 function Send(message: IWindowMessage): void {
-    window.external.sendMessage(JSON.stringify(message));
+    const external: unknown = Reflect.get(window, "external");
+
+    if (!IsPhotinoExternal(external)) {
+        throw new Error("The page runs outside Photino, which gives it window.external.sendMessage.");
+    }
+
+    external.sendMessage(JSON.stringify(message));
 }
 
 /** Hands each uncaught error and unhandled rejection of the page to the host process. */
@@ -129,11 +139,11 @@ function FollowMoves(area: HTMLElement): void {
         }
 
         area.setPointerCapture(down.pointerId);
-        const last = { X: down.screenX, Y: down.screenY };
+        const last = { Left: down.screenX, Top: down.screenY };
         const follow = (move: PointerEvent): void => {
-            Send({ Kind: "Move", X: move.screenX - last.X, Y: move.screenY - last.Y });
-            last.X = move.screenX;
-            last.Y = move.screenY;
+            Send({ Kind: "Move", Right: move.screenX - last.Left, Down: move.screenY - last.Top });
+            last.Left = move.screenX;
+            last.Top = move.screenY;
         };
         area.addEventListener("pointermove", follow);
         area.addEventListener("lostpointercapture", () => {

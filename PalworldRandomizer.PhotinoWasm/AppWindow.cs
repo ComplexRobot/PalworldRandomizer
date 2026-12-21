@@ -3,8 +3,9 @@ using Photino.NET;
 namespace PalworldRandomizer.PhotinoWasm;
 
 /// <summary>
-/// The app window: a Photino window without the system's frame, titled with the app's name and showing its icon, whose
-/// page draws its own window buttons and move area and hands their messages to <see cref="WindowMessages"/>.
+/// The app window: a Photino window without the system's frame, titled with the app's name and showing its icon, on
+/// macOS in the Dock. Its page draws its own window buttons and move area and hands their messages to
+/// <see cref="WindowMessages"/>.
 /// </summary>
 /// <param name="page">The address of the page.</param>
 /// <param name="messages">What the window does with each message of its page.</param>
@@ -43,9 +44,10 @@ internal sealed class AppWindow(Uri page, WindowMessages messages) {
     /// Shows the window in the middle of the screen and returns once it closed.
     /// </summary>
     public void ShowUntilClosed() {
+        string iconFile = WriteIcon();
         PhotinoWindow window = new PhotinoWindow()
             .SetTitle(_title)
-            .SetIconFile(WriteIcon())
+            .SetIconFile(iconFile)
             .SetChromeless(true)
             .SetUseOsDefaultSize(false)
             .SetSize(_width, _height)
@@ -55,6 +57,10 @@ internal sealed class AppWindow(Uri page, WindowMessages messages) {
 
         if (OperatingSystem.IsWindows()) {
             window.SetTemporaryFilesPath(Path.Combine(AppData(), _webViewFolder));
+        }
+
+        if (OperatingSystem.IsMacOS()) {
+            window.RegisterWindowCreatedHandler((_, _) => MacDockIcon.Show(iconFile));
         }
 
         window.RegisterWebMessageReceivedHandler((_, text) => messages.Apply(window, text))

@@ -20,7 +20,7 @@ internal enum WindowMessageKind {
     Close,
 
     /// <summary>
-    /// Moves the window by the distance in X and Y.
+    /// Moves the window by the distances in Right and Down.
     /// </summary>
     Move,
 

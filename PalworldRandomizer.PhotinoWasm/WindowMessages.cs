@@ -43,7 +43,7 @@ internal sealed class WindowMessages {
     /// Whether <paramref name="message"/> holds the values that its kind needs.
     /// </summary>
     private static bool IsComplete(WindowMessage message) => message.Kind switch {
-        WindowMessageKind.Move => message.X is not null && message.Y is not null,
+        WindowMessageKind.Move => message.Right is not null && message.Down is not null,
         WindowMessageKind.Error or WindowMessageKind.Key => message.Text is not null,
         _ => true,
     };
@@ -63,7 +63,7 @@ internal sealed class WindowMessages {
                 window.Close();
                 break;
             case WindowMessageKind.Move:
-                window.Offset((int)Math.Round(message.X ?? 0), (int)Math.Round(message.Y ?? 0));
+                window.Offset((int)Math.Round(message.Right ?? 0), (int)Math.Round(message.Down ?? 0));
                 break;
             case WindowMessageKind.Error:
                 Console.Error.WriteLine($"Uncaught error in the page: {message.Text}");

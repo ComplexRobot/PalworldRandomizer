@@ -76,16 +76,15 @@ jobs:
         include:
           - name: Windows
             os: windows-latest
-            executable: PalworldRandomizer.PhotinoWasm.exe
+            suffix: .exe
           - name: Linux
             os: ubuntu-latest
-            executable: PalworldRandomizer.PhotinoWasm
           - name: macOS
             os: macos-latest
-            executable: PalworldRandomizer.PhotinoWasm
     env:
       PUBLISHED: .publish/PhotinoWasm/${{ matrix.name }}
-      EXECUTABLE: .publish/PhotinoWasm/${{ matrix.name }}/${{ matrix.executable }}
+      EXECUTABLE: .publish/PhotinoWasm/${{ matrix.name }}/PalworldRandomizer.PhotinoWasm${{ matrix.suffix }}
+      OLD: .publish/${{ matrix.name }}/PalworldRandomizer.Desktop${{ matrix.suffix }}
     steps:
       - uses: actions/checkout@v7
       - name: Point the app host at the runner's .NET
@@ -95,7 +94,9 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
         env:
-          LINUX_PACKAGES: x11-utils xfwm4 mutter xwayland python3-xlib at-spi2-core libwebkit2gtk-4.1-0 libnotify4
+          LINUX_PACKAGES: >-
+            x11-utils xfwm4 mutter xwayland python3-xlib at-spi2-core python3-gi gir1.2-atspi-2.0 python3-pil
+            libwebkit2gtk-4.1-0 libnotify4
       - name: Install the WebAssembly build tools
         run: dotnet workload install wasm-tools
       - name: Publish
@@ -121,6 +122,26 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: bash "$SESSION" mutter "$PYTHON" -B -W error "$START" "$EXECUTABLE" "$LOGS/mutter.txt"
         env: *linux-start
+      - name: Publish the old Avalonia desktop app for the screenshots
+        if: ${{ !cancelled() }}
+        run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.name }}
+      - name: Install Pillow from PyPI
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        run: python3 -m pip install --target "$RUNNER_TEMP/pillow" "$RELEASE"
+        env:
+          RELEASE: Pillow~=12.0
+      - name: Record input and test access
+        if: ${{ !cancelled() }}
+        run: $SESSION python3 -B .github/checks/platform-tests/desktop_probe.py "$EXECUTABLE" "$LOGS/probe.txt"
+        env: &record
+          SESSION: ${{ runner.os == 'Linux' && 'bash .github/checks/platform-tests/linux_session.sh xfwm4' || '' }}
+          LOGS: ${{ runner.temp }}/desktop-start
+          GDK_BACKEND: x11
+          PYTHONPATH: ${{ runner.temp }}/pillow
+      - name: Take the screenshots of the old app and the new host
+        if: ${{ !cancelled() }}
+        run: $SESSION python3 -B .github/checks/platform-tests/desktop_looks.py "$OLD" "$EXECUTABLE" "$LOGS/looks"
+        env: *record
       - name: Record the package, the engine, the storage and the host-only code
         if: ${{ !cancelled() }}
         run: bash .github/checks/photino_wasm_record.sh "$PUBLISHED" "$LOGS"
