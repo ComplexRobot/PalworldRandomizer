@@ -179,6 +179,29 @@ jobs:
           path: ${{ runner.temp }}/desktop-start
           if-no-files-found: ignore
           retention-days: 7
+  start-check-faults:
+    runs-on: ubuntu-latest
+    name: Start check trial with ${{ matrix.fault }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        fault: [hidden-ui, early-exit, late-error, bad-state]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the Linux desktop tools
+        run: sudo apt-get update && sudo apt-get install --yes x11-utils xfwm4 at-spi2-core imagemagick
+      - name: Let Chromium's sandbox make user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Plant the fault
+        run: bash .github/checks/plant_fault.sh ${{ matrix.fault }}
+      - name: Publish the Electron host
+        run: dotnet publish PalworldRandomizer.Electron -p:PublishProfile=Linux
+      - name: Electron start with ${{ matrix.fault }}
+        run: bash .github/checks/platform-tests/linux_session.sh xfwm4 bash "$CHECK" Linux "$APP" ${{ matrix.fault }}
+        env:
+          CHECK: .github/checks/electron_start.sh
+          APP: .publish/Electron/Linux/PalworldRandomizer-linux-x64/PalworldRandomizer
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium
