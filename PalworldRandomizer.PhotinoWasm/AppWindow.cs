@@ -32,6 +32,12 @@ internal sealed class AppWindow(Uri page, WindowMessages messages) {
     private const string _iconResource = "icon.ico";
 
     /// <summary>
+    /// The parameter of the page's address that names the end of the tab strip where the page draws the window
+    /// buttons: left on macOS, as macOS draws them, and right elsewhere.
+    /// </summary>
+    private const string _sideParameter = "window-buttons";
+
+    /// <summary>
     /// The width of the window at its start, in pixels.
     /// </summary>
     private const int _width = 1280;
@@ -64,7 +70,7 @@ internal sealed class AppWindow(Uri page, WindowMessages messages) {
         window.RegisterWindowCreatedHandler((_, _) => Created(window, iconFile));
 
         window.RegisterWebMessageReceivedHandler((_, text) => messages.Apply(window, text))
-            .Load(page)
+            .Load(new UriBuilder(page) { Query = $"{_sideParameter}={ButtonSide()}" }.Uri)
             .WaitForClose();
     }
 
@@ -82,6 +88,11 @@ internal sealed class AppWindow(Uri page, WindowMessages messages) {
             MacDockIcon.Show(iconFile);
         }
     }
+
+    /// <summary>
+    /// The end of the tab strip where the page draws the window buttons on this system.
+    /// </summary>
+    private static string ButtonSide() => OperatingSystem.IsMacOS() ? "left" : "right";
 
     /// <summary>
     /// The app's folder in the user's local app data folder.

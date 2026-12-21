@@ -55,8 +55,8 @@ const _splashSelector = ".splash";
 /** The class that the renderer adds to the splash once it applied its first update. */
 const _splashCloseClass = "splash-close";
 
-/** The text in the user agent of the engines on a Mac, where the window buttons sit at the left end. */
-const _macAgent = "Mac OS X";
+/** The parameter of the page's address by which the host names the end of the strip for the window buttons. */
+const _sideParameter = "window-buttons";
 
 /** The name of the object that Photino adds to the page's window. */
 const _externalName = "external";
@@ -203,7 +203,9 @@ async function Start(): Promise<void> {
     ReportErrors(window);
     ReportKeys(document);
     ReportDrawn(document);
-    await DrawWindowButtons(document, navigator.userAgent.includes(_macAgent) ? "left" : "right");
+    await DrawWindowButtons(document, new URLSearchParams(location.search).get(_sideParameter) === "left"
+        ? "left"
+        : "right");
 
     if (!crossOriginIsolated) {
         throw new Error("The host served the page without cross-origin isolation, which the app's threads need.");
