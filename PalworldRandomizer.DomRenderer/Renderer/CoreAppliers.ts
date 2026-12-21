@@ -58,8 +58,11 @@ const _textTags: ReadonlyMap<string, string> = new Map([
     ["PageTitle", "h1"], ["Heading", "h2"], ["Paragraph", "p"], ["Description", "p"], ["Strong", "strong"],
 ]);
 
+/** The tag of the element of a text box, an input element of the default type text. */
+export const TextBoxTag = "input";
+
 /** The tags of the native controls, which take the attribute disabled. */
-const _nativeControlTags: readonly string[] = [_buttonTag];
+const _nativeControlTags: readonly string[] = [_buttonTag, TextBoxTag];
 
 /** The pointer button whose press clicks a button that is clicked on a press, the primary one. */
 const _primaryButton = 0;
@@ -68,14 +71,14 @@ const _primaryButton = 0;
 const _keyboardClickDetail = 0;
 
 /** Makes an element with the tag for a node of the shape. */
-function MakeElement(drawing: IDrawing, shape: NodeShape, tag: string): HTMLElement {
+export function MakeElement(drawing: IDrawing, shape: NodeShape, tag: string): HTMLElement {
     const element = drawing.Mount.ownerDocument.createElement(tag);
     element.setAttribute(_shapeAttribute, shape);
     return element;
 }
 
 /** Makes the element with the tag of the node in the shape and the role, and adds the node. */
-function AddElement(drawing: IDrawing, node: number, shape: NodeShape, tag: string, role: string): HTMLElement {
+export function AddElement(drawing: IDrawing, node: number, shape: NodeShape, tag: string, role: string): HTMLElement {
     const element = MakeElement(drawing, shape, tag);
     element.setAttribute(_roleAttribute, role);
     drawing.Nodes.Add(node, element, element);
@@ -83,7 +86,7 @@ function AddElement(drawing: IDrawing, node: number, shape: NodeShape, tag: stri
 }
 
 /** The element of the live node. */
-function ElementOf(drawing: IDrawing, node: number): HTMLElement {
+export function ElementOf(drawing: IDrawing, node: number): HTMLElement {
     return drawing.Nodes.Get(node).Element;
 }
 
@@ -91,7 +94,7 @@ function ElementOf(drawing: IDrawing, node: number): HTMLElement {
  * Puts the elements into the holder in their order, in place of its children before. Moves only the elements that are
  * out of place and takes out the children that are not among the elements.
  */
-function PlaceInOrder(holder: HTMLElement, elements: readonly HTMLElement[]): void {
+export function PlaceInOrder(holder: HTMLElement, elements: readonly HTMLElement[]): void {
     elements.forEach((element, index) => {
         const current = holder.children.item(index);
 
@@ -128,6 +131,31 @@ function ReportClicks(drawing: IDrawing, node: number, activatesOnPress: boolean
     }
 }
 
+/**
+ * Makes a native button for the node in the shape, which submits no form and shows the content, adds the node and
+ * reports its clicks as ReportClicks does.
+ */
+export function AddButton(drawing: IDrawing, node: number, shape: NodeShape, content: number,
+    activatesOnPress: boolean): HTMLElement {
+    const element = MakeElement(drawing, shape, _buttonTag);
+    element.setAttribute(_typeAttribute, _plainButtonType);
+    element.append(ElementOf(drawing, content));
+    drawing.Nodes.Add(node, element, element);
+    ReportClicks(drawing, node, activatesOnPress);
+    return element;
+}
+
+/**
+ * Reports each request for the context of the button node, which the secondary pointer button or the context menu key
+ * makes, and keeps the browser from opening its own context menu.
+ */
+function ReportContextRequests(drawing: IDrawing, node: number): void {
+    drawing.Nodes.Listen(node, "contextmenu", event => {
+        event.preventDefault();
+        drawing.Report({ Kind: "ContextRequested", Node: node });
+    });
+}
+
 /** The attribute that keeps the element from taking input: disabled on a native control and inert on others. */
 function DisablingAttribute(element: HTMLElement): string {
     return _nativeControlTags.includes(element.localName) ? _disabledAttribute : _inertAttribute;
@@ -158,12 +186,14 @@ export const CoreAppliers = {
         AddElement(drawing, operation.Node, "Text", _textTags.get(operation.Role) ?? _plainTextTag, operation.Role);
     },
 
-    /** Makes a native button that shows the content, whose text names it, and reports its clicks. */
+    /**
+     * Makes a native button that shows the content, whose text names it, and reports its clicks and the requests for
+     * its context.
+     */
     MakeButton: (operation, drawing) => {
-        const element = AddElement(drawing, operation.Node, "Button", _buttonTag, operation.Role);
-        element.setAttribute(_typeAttribute, _plainButtonType);
-        element.append(ElementOf(drawing, operation.Content));
-        ReportClicks(drawing, operation.Node, operation.ActivatesOnPress);
+        const element = AddButton(drawing, operation.Node, "Button", operation.Content, operation.ActivatesOnPress);
+        element.setAttribute(_roleAttribute, operation.Role);
+        ReportContextRequests(drawing, operation.Node);
     },
 
     /** Makes a box for the tab strip that shows the leading node, the list of the entries and the trailing node. */

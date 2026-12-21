@@ -1,6 +1,7 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type * as jsdom from "jsdom";
+import { ControlAppliers } from "../Renderer/ControlAppliers.ts";
 import { CoreAppliers } from "../Renderer/CoreAppliers.ts";
 import { DomRenderer } from "../Renderer/DomRenderer.ts";
 import type { OperationAppliers } from "../Renderer/OperationAppliers.ts";
@@ -24,21 +25,10 @@ function Undrawn(): never {
     throw new Error("A test sent an operation that the renderer core does not draw");
 }
 
-/** The appliers of the renderer core, with each operation that a later change draws failing the test. */
+/** The appliers of the renderer core and the controls, with each operation that a later change draws failing it. */
 const _appliers: OperationAppliers = {
     ...CoreAppliers,
-    MakeSymbol: Undrawn,
-    MakePicture: Undrawn,
-    MakePopUpList: Undrawn,
-    MakeListRow: Undrawn,
-    MakePopUp: Undrawn,
-    MakeTextBox: Undrawn,
-    SetRows: Undrawn,
-    SetCharacter: Undrawn,
-    SetPicture: Undrawn,
-    SetBoxText: Undrawn,
-    SetPlaceholder: Undrawn,
-    SetOpen: Undrawn,
+    ...ControlAppliers,
     SetPlaces: Undrawn,
     CapturePointer: Undrawn,
 };
@@ -328,4 +318,287 @@ await test("SetShown hides a node that stays drawn, and SetEnabled keeps a node 
     Assert.equal(page.Button(), button);
     Assert.equal(button.hidden, false);
     Assert.equal(button.disabled, false);
+});
+/** The messages of the reports, numbered from 1 up in their order. */
+function Messages(reports: readonly unknown[]): readonly unknown[] {
+    return reports.map((report, index) => ({ Kind: "Report", Version: 1, Sequence: index + 1, Report: report }));
+}
+
+/**
+ * The popovers of the elements of a page, which jsdom lacks. Each element gets the method togglePopover, which opens or
+ * closes it as a browser does and then dispatches a toggle event, and Dismiss closes a popover as the browser does on
+ * its own, such as on a click outside it.
+ */
+class Popovers {
+    /** The open popovers. */
+    private readonly _open = new Set<Element>();
+
+    /** The constructor of the toggle events of the page. */
+    private readonly _toggleEvent: typeof ToggleEvent;
+
+    /** Gives each element of the page the method togglePopover. */
+    public constructor(page: Page) {
+        const view = page.Window.document.defaultView;
+        Assert.ok(view, "The document of the page has no window");
+        this._toggleEvent = view.ToggleEvent;
+        /** Opens or closes the popover as the force asks, and returns whether it is open. */
+        const toggle = (element: Element, force: boolean): boolean => {
+            this.Toggle(element, force);
+            return force;
+        };
+        Object.defineProperty(view.HTMLElement.prototype, "togglePopover", {
+            value(this: HTMLElement, force: boolean): boolean {
+                return toggle(this, force);
+            },
+        });
+    }
+
+    /** Whether the popover is open. */
+    public IsOpen(element: Element): boolean {
+        return this._open.has(element);
+    }
+
+    /** Closes the open popover as the browser does on its own. */
+    public Dismiss(element: Element): void {
+        Assert.ok(this.IsOpen(element), "Only an open popover can be dismissed");
+        this.Toggle(element, false);
+    }
+
+    /** Opens or closes the popover as the force asks, with a toggle event when its state changes. */
+    private Toggle(element: Element, force: boolean): void {
+        if (this.IsOpen(element) === force) {
+            return;
+        }
+
+        if (force) {
+            this._open.add(element);
+        } else {
+            this._open.delete(element);
+        }
+
+        const oldState = force ? "closed" : "open";
+        const newState = force ? "open" : "closed";
+        element.dispatchEvent(new this._toggleEvent("toggle", { oldState, newState }));
+    }
+}
+
+/**
+ * A window that shows the layers 9, the button 2 with the symbol 1 and the pop-up 8 at its right edge. The pop-up holds
+ * the pop-up list 7, whose rows are 4 and 6 with the texts 3 and 5, and the row 11 with the text 10 is not shown.
+ */
+const _popUpWindow = [
+    { Kind: "MakeSymbol", Node: 1, Role: "SmallSymbol" },
+    { Kind: "SetCharacter", Node: 1, Character: "\uE0A1" },
+    { Kind: "MakeButton", Node: 2, Role: "FlatButton", Content: 1, ActivatesOnPress: false },
+    { Kind: "MakeText", Node: 3, Role: "Plain" },
+    { Kind: "SetText", Node: 3, Text: "first" },
+    { Kind: "MakeListRow", Node: 4, Content: 3 },
+    { Kind: "MakeText", Node: 5, Role: "Plain" },
+    { Kind: "SetText", Node: 5, Text: "second" },
+    { Kind: "MakeListRow", Node: 6, Content: 5 },
+    { Kind: "MakePopUpList", Node: 7, Role: "Plain" },
+    { Kind: "SetRows", Node: 7, Rows: [4, 6] },
+    { Kind: "MakePopUp", Node: 8, Button: 2, List: 7, Alignment: "Right" },
+    { Kind: "SetOpen", Node: 8, Open: false },
+    { Kind: "MakeContainer", Node: 9, Role: "Plain", Direction: "Layers", Scrolls: false },
+    { Kind: "SetChildren", Node: 9, Children: [Child(2, false), Child(8, false)] },
+    { Kind: "MakeText", Node: 10, Role: "Plain" },
+    { Kind: "SetText", Node: 10, Text: "third" },
+    { Kind: "MakeListRow", Node: 11, Content: 10 },
+    { Kind: "MakeWindow", Node: 12, Content: 9 },
+] as const;
+
+/** A page that shows the pop-up window, with the popovers that jsdom lacks. */
+class PopUpPage {
+    /** The page. */
+    public readonly Page: Page;
+
+    /** The popovers of the page. */
+    public readonly Popovers: Popovers;
+
+    /** The element of the pop-up 8. */
+    public readonly PopUp: Element;
+
+    /** The element of the pop-up list 7. */
+    public readonly List: Element;
+
+    /** Makes the page with the popovers and applies the operations of the pop-up window. */
+    public constructor() {
+        this.Page = new Page([]);
+        this.Popovers = new Popovers(this.Page);
+        this.Page.Apply(_popUpWindow);
+        this.PopUp = this.Page.Find("[data-shape=PopUp]");
+        this.List = this.Page.Find("[data-shape=PopUpList]");
+    }
+}
+
+/** The report of the closing of the pop-up 8. */
+const _closedPopUp = { Kind: "PopUpClosed", Node: 8 } as const;
+
+/** A window that shows the text box 1. */
+const _textBoxWindow = [
+    { Kind: "MakeTextBox", Node: 1, Role: "Plain" },
+    { Kind: "SetBoxText", Node: 1, Text: "Palworld" },
+    { Kind: "SetPlaceholder", Node: 1, Placeholder: "Search" },
+    { Kind: "MakeWindow", Node: 2, Content: 1 },
+] as const;
+
+/** The text box of the page, which must exist. */
+function TextBox(page: Page): HTMLInputElement {
+    const box = page.Body.querySelector("input");
+    Assert.ok(box, "The body holds no text box");
+    return box;
+}
+
+/** Counts from now on each write of the value of the text box, which still sets the value, and returns the count. */
+function CountValueWrites(box: HTMLInputElement): () => number {
+    const view = box.ownerDocument.defaultView;
+    Assert.ok(view, "The document of the text box has no window");
+    const prototype = view.HTMLInputElement.prototype;
+    let writes = 0;
+    Object.defineProperty(box, "value", {
+        get(this: HTMLInputElement): unknown {
+            return Reflect.get(prototype, "value", this);
+        },
+        set(this: HTMLInputElement, text: string) {
+            writes++;
+            Reflect.set(prototype, "value", text, this);
+        },
+    });
+    return () => writes;
+}
+
+await test("a symbol shows its character and a picture the file of its name in the folder of the pictures", () => {
+    const page = new Page([
+        { Kind: "MakeSymbol", Node: 1, Role: "LargeSymbol" },
+        { Kind: "SetCharacter", Node: 1, Character: "<b>\uE0A1</b>" },
+        { Kind: "MakePicture", Node: 2, Role: "Flag" },
+        { Kind: "SetPicture", Node: 2, Name: "Flags/de.png" },
+        { Kind: "MakeContainer", Node: 3, Role: "TitleRow", Direction: "Horizontal", Scrolls: false },
+        { Kind: "SetChildren", Node: 3, Children: [Child(1, false), Child(2, false)] },
+        { Kind: "MakeWindow", Node: 4, Content: 3 },
+    ]);
+    const symbol = page.Find("[data-shape=Symbol][data-role=LargeSymbol]");
+    Assert.equal(symbol.textContent, "<b>\uE0A1</b>");
+    Assert.equal(symbol.childElementCount, 0);
+    const picture = page.Find("[data-shape=Picture][data-role=Flag]");
+    Assert.equal(picture.getAttribute("src"), "renderer/Pictures/Flags/de.png");
+    Assert.equal(picture.getAttribute("alt"), "");
+    Assert.equal(picture.getAttribute("draggable"), "false");
+    page.Apply([
+        { Kind: "SetCharacter", Node: 1, Character: "\uE0A2" },
+        { Kind: "SetPicture", Node: 2, Name: "icon.ico" },
+    ]);
+    Assert.equal(page.Find("[data-shape=Symbol]"), symbol);
+    Assert.equal(symbol.textContent, "\uE0A2");
+    Assert.equal(picture.getAttribute("src"), "renderer/Pictures/icon.ico");
+});
+
+await test("a text box shows its text and placeholder, and SetEnabled keeps it from taking input", () => {
+    const page = new Page(_textBoxWindow);
+    const box = TextBox(page);
+    Assert.equal(box.getAttribute("data-shape"), "TextBox");
+    Assert.equal(box.type, "text");
+    Assert.equal(box.value, "Palworld");
+    Assert.equal(box.placeholder, "Search");
+    page.Apply([
+        { Kind: "SetBoxText", Node: 1, Text: "Pal" },
+        { Kind: "SetPlaceholder", Node: 1, Placeholder: "Find" },
+        { Kind: "SetEnabled", Node: 1, Enabled: false },
+    ]);
+    Assert.equal(box.value, "Pal");
+    Assert.equal(box.placeholder, "Find");
+    Assert.equal(box.disabled, true);
+});
+
+await test("SetBoxText with the text in the box writes no value and keeps the focus, caret and selection", () => {
+    const page = new Page(_textBoxWindow);
+    const box = TextBox(page);
+    const writes = CountValueWrites(box);
+    page.Apply([{ Kind: "Focus", Node: 1 }]);
+    box.setSelectionRange(3, 5);
+    page.Apply([{ Kind: "SetBoxText", Node: 1, Text: "Palworld" }]);
+    Assert.equal(writes(), 0);
+    Assert.equal(page.Window.document.activeElement, box);
+    Assert.deepEqual([box.selectionStart, box.selectionEnd], [3, 5]);
+    page.Apply([{ Kind: "SetBoxText", Node: 1, Text: "Pal" }]);
+    Assert.equal(writes(), 1);
+    Assert.equal(box.value, "Pal");
+});
+
+await test("an edit of the text box sends exactly one Edited report with the text that it left", () => {
+    const page = new Page(_textBoxWindow);
+    const box = TextBox(page);
+    box.value = "Palworld <b>";
+    box.dispatchEvent(new page.Window.InputEvent("input", { bubbles: true, inputType: "insertText", data: "<b>" }));
+    Assert.deepEqual(page.Reports(), Messages([{ Kind: "Edited", Node: 1, Text: "Palworld <b>" }]));
+});
+
+await test("a context request on a button sends exactly one ContextRequested report and no browser menu", () => {
+    const page = new Page(_buttonWindow);
+    const request = new page.Window.MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    page.Button().dispatchEvent(request);
+    Assert.equal(request.defaultPrevented, true);
+    Assert.deepEqual(page.Reports(), Messages([{ Kind: "ContextRequested", Node: 2 }]));
+});
+
+await test("a pop-up is a closed popover that holds a menu of native buttons in the order of its rows", () => {
+    const { Page: page, Popovers: popovers, PopUp: popUp, List: list } = new PopUpPage();
+    Assert.equal(popUp.getAttribute("popover"), "auto");
+    Assert.equal(popUp.getAttribute("data-alignment"), "Right");
+    Assert.equal(popUp.hasAttribute("data-open"), false);
+    Assert.equal(popovers.IsOpen(popUp), false);
+    Assert.equal(page.Find("[data-shape=Container]").lastElementChild, popUp);
+    Assert.equal(popUp.firstElementChild, list);
+    Assert.equal(list.getAttribute("role"), "menu");
+    Assert.deepEqual(ChildTexts(list), ["first", "second"]);
+    Array.from(list.children).forEach(row => {
+        Assert.deepEqual([row.localName, row.getAttribute("type"), row.getAttribute("role")],
+            ["button", "button", "menuitem"]);
+        Assert.equal(row.getAttribute("data-shape"), "ListRow");
+    });
+});
+
+await test("SetRows puts the rows in order in place of the rows before and keeps each element", () => {
+    const { Page: page, List: list } = new PopUpPage();
+    const [first, second] = Array.from(list.children);
+    page.Apply([{ Kind: "SetRows", Node: 7, Rows: [6, 11, 4] }]);
+    Assert.deepEqual(ChildTexts(list), ["second", "third", "first"]);
+    Assert.equal(list.children.item(0), second);
+    Assert.equal(list.children.item(2), first);
+    page.Apply([{ Kind: "SetRows", Node: 7, Rows: [11] }]);
+    Assert.deepEqual(ChildTexts(list), ["third"]);
+    Assert.equal(first?.isConnected, false);
+});
+
+await test("a click on a row sends exactly one Clicked report of the row", () => {
+    const { Page: page, List: list } = new PopUpPage();
+    const row = list.lastElementChild;
+    Assert.ok(row instanceof page.Window.HTMLButtonElement, "The last row is no button");
+    row.click();
+    Assert.deepEqual(page.Reports(), Messages([{ Kind: "Clicked", Node: 6 }]));
+});
+
+await test("SetOpen opens and closes a pop-up and sends no report", () => {
+    const { Page: page, Popovers: popovers, PopUp: popUp } = new PopUpPage();
+    page.Apply([{ Kind: "SetOpen", Node: 8, Open: true }]);
+    Assert.equal(popovers.IsOpen(popUp), true);
+    Assert.equal(popUp.hasAttribute("data-open"), true);
+    page.Apply([{ Kind: "SetOpen", Node: 8, Open: false }]);
+    Assert.equal(popovers.IsOpen(popUp), false);
+    Assert.equal(popUp.hasAttribute("data-open"), false);
+    Assert.deepEqual(page.Reports(), []);
+});
+
+await test("a pop-up that the browser closes on its own sends one PopUpClosed report, and SetOpen false none", () => {
+    const { Page: page, Popovers: popovers, PopUp: popUp } = new PopUpPage();
+    page.Apply([{ Kind: "SetOpen", Node: 8, Open: true }]);
+    popovers.Dismiss(popUp);
+    Assert.deepEqual(page.Reports(), Messages([_closedPopUp]));
+    page.Apply([{ Kind: "SetOpen", Node: 8, Open: false }]);
+    Assert.equal(popovers.IsOpen(popUp), false);
+    Assert.deepEqual(page.Reports(), Messages([_closedPopUp]));
+    page.Apply([{ Kind: "SetOpen", Node: 8, Open: true }]);
+    popovers.Dismiss(popUp);
+    Assert.deepEqual(page.Reports(), Messages([_closedPopUp, _closedPopUp]));
 });
