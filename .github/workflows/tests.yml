@@ -148,7 +148,7 @@ jobs:
         env:
           RELEASE: Pillow~=12.0
       - name: Record input and test access
-        timeout-minutes: 10
+        timeout-minutes: 6
         if: ${{ !cancelled() }}
         run: $SESSION python3 -B .github/checks/platform-tests/desktop_probe.py "$EXECUTABLE" "$LOGS/probe.txt"
         env: &record
@@ -157,7 +157,7 @@ jobs:
           GDK_BACKEND: x11
           PYTHONPATH: ${{ runner.temp }}/pillow
       - name: Take the screenshots of the old app and the new host
-        timeout-minutes: 10
+        timeout-minutes: 6
         if: ${{ !cancelled() }}
         run: $SESSION python3 -B .github/checks/platform-tests/desktop_looks.py "$OLD" "$EXECUTABLE" "$LOGS/looks"
         env: *record

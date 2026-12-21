@@ -55,6 +55,9 @@ const _splashSelector = ".splash";
 /** The class that the renderer adds to the splash once it applied its first update. */
 const _splashCloseClass = "splash-close";
 
+/** The name of the shared memory that the app's threads need, which engines give only some pages. */
+const _sharedMemoryName = "SharedArrayBuffer";
+
 /** The parameter of the page's address by which the host names the end of the strip for the window buttons. */
 const _sideParameter = "window-buttons";
 
@@ -207,8 +210,9 @@ async function Start(): Promise<void> {
         ? "left"
         : "right");
 
-    if (!crossOriginIsolated) {
-        throw new Error("The host served the page without cross-origin isolation, which the app's threads need.");
+    if (!(_sharedMemoryName in globalThis)) {
+        throw new Error(`The page has no ${_sharedMemoryName}, which the app's threads need. Isolated: `
+            + String(crossOriginIsolated));
     }
 
     await RunDotnet();
