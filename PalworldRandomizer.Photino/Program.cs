@@ -42,6 +42,8 @@ internal static class Program {
             LogVerbosity = _silentLog,
             Title = _title,
             Chromeless = true,
+            UseOsDefaultSize = false,
+            UseOsDefaultLocation = false,
             Width = _width,
             Height = _height,
             Centered = true,

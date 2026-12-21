@@ -26,7 +26,7 @@ case "$1" in
             echo "The registry holds no version of the WebView2 Runtime."
         ;;
     Linux)
-        dpkg-query -W libwebkit2gtk-4.1-0 libgtk-3-0t64
+        dpkg-query -W libwebkit2gtk-4.1-0 libgtk-3-0t64 libnotify4
         ldd "$native"
         ;;
     macOS)

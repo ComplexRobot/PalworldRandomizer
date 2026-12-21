@@ -4,10 +4,12 @@
 # through the driver, saves a picture of the screen once the window is up, writes the outline of the window's controls,
 # finds the one text box, clicks it, types "pal" and reads its value and caret through the system's accessibility
 # interface, presses the keys of new tab, close tab and restore tab with the system's modifier and counts the tabs
-# after each, presses new tab until the tabs wrap and saves a picture, then clicks the control named English and saves
-# a picture of the open menu. Writes what it saw to <label>.json in the folder and prints it. Exits 1 only when an
-# executable does not start. Run it from the top folder of the repository.
+# after each, as the controls with the tab role or the name New Tab, presses new tab until the tabs wrap and saves a
+# picture, then clicks the control named English and saves a picture of the open menu. Writes what it saw to
+# <label>.json in the folder and prints it. Exits 1 only when an executable does not start. Run it from the top folder
+# of the repository.
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -28,6 +30,7 @@ WAIT_SECONDS = 5
 SETTLE_SECONDS = 1
 WRAP_PRESSES = 8
 MENU_NAME = "English"
+NEW_TAB = "New Tab"
 
 
 # The driver of the system for the executable.
@@ -48,13 +51,15 @@ def target_of(system: str, executable: Path, clock: Clock) -> Target:
 
 # Saves a picture of the screen to the file.
 def picture(file: Path) -> str:
-    done = subprocess.run(["bash", ".github/checks/screenshot.sh", str(file)], capture_output=True, text=True)
+    done = subprocess.run([shutil.which("bash") or "bash", ".github/checks/screenshot.sh", str(file)],
+        capture_output=True, text=True)
     return file.name if done.returncode == 0 else f"failed: {done.stdout}{done.stderr}"
 
 
-# The number of controls with the tab role in the window.
+# The number of controls in the window that are tabs or are named like a new tab.
 def tab_count(session: Session) -> int:
-    return sum(1 for control in session.read_controls().walk() if control.role is Role.TAB)
+    return sum(1 for control in session.read_controls().walk()
+        if control.role is Role.TAB or control.name == NEW_TAB)
 
 
 # Runs the step and returns what it returns, or the text of its failure.
