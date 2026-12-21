@@ -1,0 +1,211 @@
+import { ErrorText, RunDotnet } from "./dotnet-start.js";
+
+declare global {
+    /** The object that Photino gives the page as window.external. */
+    interface External {
+        /** Hands the text of a message to the window of the host process. */
+        sendMessage(message: string): void;
+    }
+}
+
+/** What a message of this script asks the window for or reports, as the host's WindowMessageKind names it. */
+type WindowMessageKind = "Minimize" | "Maximize" | "Close" | "Move" | "Error" | "Drawn" | "Key";
+
+/** The end of the tab strip's first row where the window buttons sit. */
+type ButtonSide = "left" | "right";
+
+/** A message of this script to the window of the host process, which reads it as JSON. */
+interface IWindowMessage {
+    /** What the message asks for or reports. */
+    readonly Kind: WindowMessageKind;
+
+    /** For Move, the distance to the right in CSS pixels. */
+    readonly X?: number;
+
+    /** For Move, the distance down in CSS pixels. */
+    readonly Y?: number;
+
+    /** For Error and Key, the text. */
+    readonly Text?: string;
+}
+
+/** A window button: the symbol it shows and the kind of message that a click on it sends. */
+interface IWindowButton {
+    /** The character of the button's symbol in Fluent System Icons. */
+    readonly Symbol: string;
+
+    /** The kind of message that a click on the button sends. */
+    readonly Kind: WindowMessageKind;
+}
+
+/** The window buttons, in their order at the right end of the strip. */
+const _windowButtons: readonly IWindowButton[] = [
+    { Symbol: "\uEBD0", Kind: "Minimize" },
+    { Symbol: "\uF291", Kind: "Maximize" },
+    { Symbol: "\uF369", Kind: "Close" },
+];
+
+/** The character of the move area's symbol in Fluent System Icons, the arrows in four directions. */
+const _moveSymbol = "\uF8E5";
+
+/** The style sheet of the window buttons and the move area, relative to the page. */
+const _styleSheetUrl = "renderer/Browser/window-buttons.css";
+
+/** The class of the element that holds the window buttons and the move area. */
+const _buttonsClass = "window-buttons";
+
+/** The class of the move area. */
+const _moveClass = "window-move";
+
+/** The selector of the splash of the shared page. */
+const _splashSelector = ".splash";
+
+/** The class that the renderer adds to the splash once it applied its first update. */
+const _splashCloseClass = "splash-close";
+
+/** The text in the user agent of the engines on a Mac, where the window buttons sit at the left end. */
+const _macAgent = "Macintosh";
+
+/** The highest number of the main mouse buttons, the right one; side buttons have higher numbers. */
+const _rightButton = 2;
+
+/** Hands the message to the window of the host process. */
+function Send(message: IWindowMessage): void {
+    window.external.sendMessage(JSON.stringify(message));
+}
+
+/** Hands each uncaught error and unhandled rejection of the page to the host process. */
+function ReportErrors(view: Window): void {
+    view.addEventListener("error", event => {
+        Send({ Kind: "Error", Text: ErrorText(event.error ?? event.message) });
+    });
+    view.addEventListener("unhandledrejection", event => {
+        Send({ Kind: "Error", Text: ErrorText(event.reason) });
+    });
+}
+
+/** Tells the host process once the renderer closed the splash, after it applied its first update. */
+function ReportDrawn(document: Document): void {
+    const splash = document.querySelector(_splashSelector);
+
+    if (splash === null) {
+        throw new Error(`The page holds no element ${_splashSelector}`);
+    }
+
+    const observer = new MutationObserver(() => {
+        if (splash.classList.contains(_splashCloseClass)) {
+            observer.disconnect();
+            Send({ Kind: "Drawn" });
+        }
+    });
+    observer.observe(splash, { attributeFilter: ["class"] });
+}
+
+/** The name of the key and its modifiers, such as Control+Shift+KeyT. */
+function KeyName(event: KeyboardEvent): string {
+    const modifiers = { Control: event.ctrlKey, Meta: event.metaKey, Alt: event.altKey, Shift: event.shiftKey };
+    return [...Object.entries(modifiers).filter(([, held]) => held).map(([name]) => name), event.code].join("+");
+}
+
+/** Tells the host process each key pressed with Control or Meta and each side button that reaches the page. */
+function ReportKeys(document: Document): void {
+    document.addEventListener("keydown", event => {
+        if (event.ctrlKey || event.metaKey) {
+            Send({ Kind: "Key", Text: `the key ${KeyName(event)}` });
+        }
+    }, { capture: true });
+    document.addEventListener("mouseup", event => {
+        if (event.button > _rightButton) {
+            Send({ Kind: "Key", Text: `the mouse button ${String(event.button)}` });
+        }
+    }, { capture: true });
+}
+
+/** Lets the area move the window while the left button is held on it, by the distance the pointer moves. */
+function FollowMoves(area: HTMLElement): void {
+    area.addEventListener("pointerdown", down => {
+        if (down.button !== 0) {
+            return;
+        }
+
+        area.setPointerCapture(down.pointerId);
+        const last = { X: down.screenX, Y: down.screenY };
+        const follow = (move: PointerEvent): void => {
+            Send({ Kind: "Move", X: move.screenX - last.X, Y: move.screenY - last.Y });
+            last.X = move.screenX;
+            last.Y = move.screenY;
+        };
+        area.addEventListener("pointermove", follow);
+        area.addEventListener("lostpointercapture", () => {
+            area.removeEventListener("pointermove", follow);
+        }, { once: true });
+    });
+}
+
+/** The window button, which sends its kind of message when clicked. */
+function WindowButton(document: Document, button: IWindowButton): HTMLButtonElement {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.textContent = button.Symbol;
+    element.dataset.kind = button.Kind;
+    element.addEventListener("click", () => {
+        Send({ Kind: button.Kind });
+    });
+    return element;
+}
+
+/** Loads the style sheet of the window buttons and settles once it applies. */
+async function LoadStyleSheet(document: Document): Promise<void> {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = _styleSheetUrl;
+    const loaded = new Promise<void>((resolve, reject) => {
+        link.addEventListener("load", () => {
+            resolve();
+        }, { once: true });
+        link.addEventListener("error", () => {
+            reject(new Error(`The page could not load ${_styleSheetUrl}`));
+        }, { once: true });
+    });
+    document.head.append(link);
+    await loaded;
+}
+
+/**
+ * Draws the move area and the window buttons at the end of the strip's first row on the side, and keeps room for them
+ * in the strip through the custom property that the renderer's style sheet reads for that side.
+ */
+async function DrawWindowButtons(document: Document, side: ButtonSide): Promise<void> {
+    await LoadStyleSheet(document);
+    const strip = document.createElement("div");
+    strip.className = _buttonsClass;
+    strip.dataset.side = side;
+    const move = document.createElement("div");
+    move.className = _moveClass;
+    move.textContent = _moveSymbol;
+    FollowMoves(move);
+    strip.append(move, ..._windowButtons.map(button => WindowButton(document, button)));
+    document.body.append(strip);
+    document.documentElement.style.setProperty(`--window-button-room-${side}`,
+        `${String(strip.getBoundingClientRect().width)}px`);
+}
+
+/** Draws the window buttons, then starts the app in the page, which the host serves cross-origin isolated. */
+async function Start(): Promise<void> {
+    ReportErrors(window);
+    ReportKeys(document);
+    ReportDrawn(document);
+    await DrawWindowButtons(document, navigator.userAgent.includes(_macAgent) ? "left" : "right");
+
+    if (!crossOriginIsolated) {
+        throw new Error("The host served the page without cross-origin isolation, which the app's threads need.");
+    }
+
+    await RunDotnet();
+}
+
+try {
+    await Start();
+} catch (error: unknown) {
+    Send({ Kind: "Error", Text: ErrorText(error) });
+}

@@ -1,0 +1,82 @@
+/*
+    The window buttons and the move area that the Photino host's script draws at one end of the tab strip's first row,
+    in the frameless window: on the right, buttons as wide as Windows draws them, and on a Mac, on the left, the three
+    round buttons in the order of macOS. Takes its colors and sizes from the custom properties of Renderer.css.
+*/
+.window-buttons {
+    position: fixed;
+    top: 0;
+    display: flex;
+    align-items: center;
+    height: var(--strip-row-height);
+    color: var(--color-text-dim);
+    font-family: var(--symbol-font);
+    font-size: var(--symbol-size);
+}
+
+.window-buttons[data-side="right"] {
+    right: 0;
+}
+
+.window-buttons[data-side="left"] {
+    left: 0;
+    gap: var(--space-m);
+    padding-left: var(--space-l);
+}
+
+.window-buttons > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 46px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+.window-buttons > :hover {
+    background: var(--color-hover);
+}
+
+.window-move {
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+}
+
+.window-buttons[data-side="right"] > [data-kind="Close"]:hover {
+    background: #c42b1c;
+    color: #ffffff;
+}
+
+/* On a Mac the buttons are 12-pixel circles without symbols, close first, and the move area comes after them. */
+.window-buttons[data-side="left"] > button {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    font-size: 0;
+}
+
+.window-buttons[data-side="left"] > [data-kind="Close"] {
+    order: 0;
+    background: #ff5f57;
+}
+
+.window-buttons[data-side="left"] > [data-kind="Minimize"] {
+    order: 1;
+    background: #febc2e;
+}
+
+.window-buttons[data-side="left"] > [data-kind="Maximize"] {
+    order: 2;
+    background: #28c840;
+}
+
+.window-buttons[data-side="left"] > .window-move {
+    order: 3;
+    width: 28px;
+}

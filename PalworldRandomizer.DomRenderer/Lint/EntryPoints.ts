@@ -5,6 +5,7 @@
 export const EntryPoints: readonly string[] = [
     "Browser/host.ts",
     "Browser/icon-store.ts",
+    "Browser/photino-host.ts",
     "Browser/ServiceWorker/isolation-sw.ts",
     "eslint.config.ts",
     "Lint/Tests/CompilerCases.test.ts",

@@ -67,6 +67,73 @@ jobs:
       - name: Check the browser publication
         if: ${{ !cancelled() && steps.browser-download.outcome == 'success' }}
         run: bash .github/checks/browser_publication.sh verify
+  desktop-start:
+    runs-on: ${{ matrix.os }}
+    name: Photino on WebAssembly start on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            executable: PalworldRandomizer.PhotinoWasm.exe
+          - name: Linux
+            os: ubuntu-latest
+            executable: PalworldRandomizer.PhotinoWasm
+          - name: macOS
+            os: macos-latest
+            executable: PalworldRandomizer.PhotinoWasm
+    env:
+      PUBLISHED: .publish/PhotinoWasm/${{ matrix.name }}
+      EXECUTABLE: .publish/PhotinoWasm/${{ matrix.name }}/${{ matrix.executable }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Point the app host at the runner's .NET
+        if: runner.os == 'macOS'
+        run: echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
+      - name: Install the Linux desktop tools and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: x11-utils xfwm4 mutter xwayland python3-xlib at-spi2-core libwebkit2gtk-4.1-0 libnotify4
+      - name: Install the WebAssembly build tools
+        run: dotnet workload install wasm-tools
+      - name: Publish
+        run: dotnet publish PalworldRandomizer.PhotinoWasm -p:PublishProfile=${{ matrix.name }}
+      - name: Dismiss the Local Network alert
+        if: runner.os == 'macOS'
+        run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
+      - name: Desktop start
+        if: runner.os != 'Linux'
+        run: python3 -B -W error .github/checks/platform-tests/desktop_start.py "$EXECUTABLE" "$LOGS/start.txt"
+        env:
+          LOGS: ${{ runner.temp }}/desktop-start
+      - name: Desktop start under X11 with xfwm4
+        if: runner.os == 'Linux'
+        run: bash "$SESSION" xfwm4 "$PYTHON" -B -W error "$START" "$EXECUTABLE" "$LOGS/xfwm4.txt"
+        env: &linux-start
+          SESSION: .github/checks/platform-tests/linux_session.sh
+          PYTHON: /usr/bin/python3
+          START: .github/checks/platform-tests/desktop_start.py
+          LOGS: ${{ runner.temp }}/desktop-start
+          GDK_BACKEND: x11
+      - name: Desktop start under Mutter with Xwayland
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: bash "$SESSION" mutter "$PYTHON" -B -W error "$START" "$EXECUTABLE" "$LOGS/mutter.txt"
+        env: *linux-start
+      - name: Record the package, the engine, the storage and the host-only code
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/photino_wasm_record.sh "$PUBLISHED" "$LOGS"
+        env:
+          LOGS: ${{ runner.temp }}/desktop-start
+      - name: Upload the host and server logs and the record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: photino-wasm-${{ matrix.name }}
+          path: ${{ runner.temp }}/desktop-start
+          if-no-files-found: ignore
+          retention-days: 7
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium

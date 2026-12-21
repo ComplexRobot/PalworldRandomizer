@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/csharp_projects.sh <output folder> [publish folder]
 # Writes one JSON file per project into the output folder, with the items and properties the csharp-rules tool compiles
-# the project from: the eight projects that csharp_project_list.sh names, and into its subfolder scripts the TypeScript
+# the project from: the nine projects that csharp_project_list.sh names, and into its subfolder scripts the TypeScript
 # renderer, which compiles no C#. The items also hold the embedded and Avalonia resources, which the rule layers reads
 # to tell what a project builds in, the Avalonia markup, whose references to the code the rule judges, and the project
 # references with the project files they name. Restores the solution, the tool's project and the test projects first
@@ -9,13 +9,13 @@
 # ProjectReference items as MSBuild evaluates them, before a target adds the projects that the referenced projects
 # refer to.
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
-# workflows publish the app, which only layers reads: the core, presentation, the browser host, the WPF host and the
-# two test projects in Release, and the desktop host once with each of its publish profiles. The lists of the three
-# hosts also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web
-# assets. The browser host reads both from what its build wrote, so it is built in Release first, which needs the
-# WebAssembly build tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder references of the
-# publish folder it writes the evaluated ProjectReference items of each of those projects and of the renderer in
-# Release, and of the desktop host with each of its publish profiles.
+# workflows publish the app, which only layers reads: the core, presentation, the browser host, the WPF host and the two
+# test projects in Release, and the desktop host and the Photino host once with each of their publish profiles. The
+# lists of the three hosts also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's
+# list its static web assets. The browser host reads both from what its build wrote, so it is built in Release first,
+# which needs the WebAssembly build tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder
+# references of the publish folder it writes the evaluated ProjectReference items of each of those projects and of the
+# renderer in Release, and of the desktop host and the Photino host with each of their publish profiles.
 set -euo pipefail
 source .github/checks/csharp_project_list.sh
 out="$1"
@@ -86,10 +86,22 @@ for project in "$core" "$presentation" "$browser" "$wpf" "${test_projects[@]}" "
     evaluate_references "$project" -p:Configuration=Release > "$publish/references/$(basename "$project" .csproj).json"
 done
 
+# Describes the desktop host named by the first argument as the workflows publish it with the profile named by the
+# second, and evaluates its references so.
+describe_published() {
+    local project="$1" profile="$2"
+    local published=(-p:Configuration=Release "-p:PublishProfile=$profile")
+    local name
+    name="$(basename "$project" .csproj).$profile.json"
+    dotnet restore "$project" "${published[@]}" "${quiet[@]}"
+    describe "$project" "${published[@]}" "${publish_lists[@]}" > "$publish/$name"
+    evaluate_references "$project" "${published[@]}" > "$publish/references/$name"
+}
+
 for profile in "${publish_profiles[@]}"; do
-    published=(-p:Configuration=Release "-p:PublishProfile=$profile")
-    name="$(basename "$desktop" .csproj).$profile.json"
-    dotnet restore "$desktop" "${published[@]}" "${quiet[@]}"
-    describe "$desktop" "${published[@]}" "${publish_lists[@]}" > "$publish/$name"
-    evaluate_references "$desktop" "${published[@]}" > "$publish/references/$name"
+    describe_published "$desktop" "$profile"
+done
+
+for profile in "${photino_wasm_profiles[@]}"; do
+    describe_published "$photino_wasm" "$profile"
 done

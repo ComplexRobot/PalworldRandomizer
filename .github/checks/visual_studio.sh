@@ -70,14 +70,15 @@ renderer_scripts() {
 
 # Prints the files that the build copies beside the renderer modules, one relative path a line: each style sheet of the
 # renderer at its own path, the files of the Fonts folder of PalworldRandomizer.Avalonia's resources under Fonts/, its
-# other resources under Pictures/, the Noto Sans subsets of PalworldRandomizer.Browser/Fonts under Fonts/Noto/, and
-# under Fonts/Inter/ the license of Fontsource's Inter, each of its style sheets that Fonts/fonts.css imports and the
-# WOFF2 files that those style sheets name.
+# other resources under Pictures/, the Noto Sans subsets of PalworldRandomizer.Browser/Fonts and their license texts
+# under Fonts/Noto/, and under Fonts/Inter/ the license of Fontsource's Inter, each of its style sheets that
+# Fonts/fonts.css imports and the WOFF2 files that those style sheets name.
 renderer_assets() {
     (cd "$renderer" && find . -name '*.css' -not -path './node_modules/*' | sed 's|^\./||')
     (cd "$avalonia_resources" && find Fonts -type f)
     (cd "$avalonia_resources" && find . -type f -not -path './Fonts/*' | sed 's|^\./|Pictures/|')
-    (cd "$language_fonts" && find . -maxdepth 1 -name '*.ttf' | sed 's|^\./|Fonts/Noto/|')
+    (cd "$language_fonts" && find . -maxdepth 1 \( -name '*.ttf' -o -name '*-LICENSE.txt' \) |
+        sed 's|^\./|Fonts/Noto/|')
     echo "Fonts/Inter/LICENSE"
     local sheet
 

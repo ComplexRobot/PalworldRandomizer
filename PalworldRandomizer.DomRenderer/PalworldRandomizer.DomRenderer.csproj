@@ -35,7 +35,8 @@
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**" />
         <RendererAsset Include="$(AvaloniaResourceFolder)Fonts\**" LinkFolder="Fonts\" />
-        <RendererAsset Include="$(LanguageFontFolder)*.ttf" LinkFolder="Fonts\Noto\" />
+        <RendererAsset Include="$(LanguageFontFolder)*.ttf;$(LanguageFontFolder)*-LICENSE.txt"
+            LinkFolder="Fonts\Noto\" />
         <RendererAsset Include="$(AvaloniaResourceFolder)**" Exclude="$(AvaloniaResourceFolder)Fonts\**"
             LinkFolder="Pictures\" />
         <InterWeight Include="400;600" />

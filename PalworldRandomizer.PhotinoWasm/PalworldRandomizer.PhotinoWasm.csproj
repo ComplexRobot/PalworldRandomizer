@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <IconFile>..\PalworldRandomizer.Avalonia\Resources\icon.ico</IconFile>
+        <ApplicationIcon>$(IconFile)</ApplicationIcon>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <PublishDocumentationFiles>false</PublishDocumentationFiles>
+        <BrowserProject>..\PalworldRandomizer.Browser\PalworldRandomizer.Browser.csproj</BrowserProject>
+        <BrowserPageFolder>$(MSBuildThisFileDirectory)..\.publish\Browser\wwwroot\</BrowserPageFolder>
+        <PageResourceRoot>Page</PageResourceRoot>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+        <OutputType>WinExe</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="Photino.NET" />
+        <EmbeddedResource Include="$(IconFile)" LogicalName="icon.ico" />
+    </ItemGroup>
+
+    <!-- Publishes the browser app, whose page the host serves, and embeds each file of its wwwroot but the compressed
+        copies under the name PageResourceRoot.<path with dots for slashes>, as EmbeddedFileProvider looks it up. -->
+    <Target Name="EmbedBrowserPage" BeforeTargets="PrepareResourceNames" Condition=" '$(DesignTimeBuild)' != 'true' ">
+        <MSBuild Projects="$(BrowserProject)" Targets="Publish" Properties="Configuration=$(Configuration)"
+            RemoveProperties="PublishProfile;RuntimeIdentifier;SelfContained;PublishSingleFile;PublishDir" />
+        <ItemGroup>
+            <BrowserPageFile Include="$(BrowserPageFolder)**"
+                Exclude="$(BrowserPageFolder)**\*.br;$(BrowserPageFolder)**\*.gz" />
+            <BrowserPageFile
+                DottedFolder="$([System.String]::Copy('%(RecursiveDir)').Replace('\', '.').Replace('/', '.'))" />
+            <EmbeddedResource Include="@(BrowserPageFile)" WithCulture="false"
+                LogicalName="$(PageResourceRoot).%(DottedFolder)%(Filename)%(Extension)" />
+        </ItemGroup>
+    </Target>
+
+</Project>

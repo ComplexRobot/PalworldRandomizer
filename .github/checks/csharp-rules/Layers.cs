@@ -60,6 +60,11 @@ internal static class Layers {
     private const string _wpf = "PalworldRandomizer.Wpf";
 
     /// <summary>
+    /// The assembly name of the desktop host on Photino, which serves the browser UI's page.
+    /// </summary>
+    private const string _photinoWasm = "PalworldRandomizer.PhotinoWasm";
+
+    /// <summary>
     /// The assembly name of the TypeScript renderer, a project without C#.
     /// </summary>
     private const string _domRenderer = "PalworldRandomizer.DomRenderer";
@@ -105,7 +110,7 @@ internal static class Layers {
     /// The UI projects, whose tracked files, the Avalonia views that the desktop UI compiles included, the checks of UI
     /// code judge.
     /// </summary>
-    private static readonly string[] _uiProjects = [_desktop, _browser, _wpf];
+    private static readonly string[] _uiProjects = [_desktop, _browser, _wpf, _photinoWasm];
 
     /// <summary>
     /// The projects without C#, which may refer to no project, package or framework.
@@ -125,6 +130,7 @@ internal static class Layers {
         ], []),
         new(_browser, [_presentation, _domRenderer], [], []),
         new(_wpf, [_presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
+        new(_photinoWasm, [], ["Photino.NET"], ["Microsoft.AspNetCore.App"]),
     ];
 
     /// <summary>
