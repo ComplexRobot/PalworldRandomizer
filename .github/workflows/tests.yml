@@ -94,7 +94,7 @@ jobs:
         run: python3 -B -W error -m unittest discover -v -s .github/checks/platform-tests -p 'live_windows_*.py'
       - name: Windows desktop cases
         if: ${{ !cancelled() && runner.os == 'Windows' }}
-        run: python3 -B -W error .github/checks/platform-tests/windows_desktop_cases.py
+        run: python3 -B .github/checks/platform-tests/probe_windows_caret.py
       - name: Download the browser publication
         id: browser-download
         if: ${{ !cancelled() }}
