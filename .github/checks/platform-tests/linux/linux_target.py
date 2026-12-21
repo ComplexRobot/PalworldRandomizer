@@ -1,10 +1,10 @@
-import os
 import tempfile
 from pathlib import Path
 
 from driver.clock import Clock
 from driver.target import Target
 from linux.accessible_frames import AccessibleFrames
+from linux.app_data import error_log_path
 from linux.app_windows import AppWindows
 from linux.atspi_control_reader import AtspiControlReader
 from linux.linux_app_process import LinuxAppProcess
@@ -12,16 +12,7 @@ from linux.x11_window_reader import X11WindowReader
 from linux.x_server import XServer
 from linux.xtest_input_device import XTestInputDevice
 
-APP_DATA_FOLDER = "Palworld-Randomizer"
-ERROR_LOG_NAME = "error-log.txt"
 OUTPUT_NAME = "palworld-randomizer-output.txt"
-
-
-# The app's error log: error-log.txt in the app's folder in the user's data folder, which .NET takes from
-# XDG_DATA_HOME, or from ~/.local/share when that is not set.
-def error_log_path() -> Path:
-    data = os.environ.get("XDG_DATA_HOME")
-    return (Path(data) if data else Path.home() / ".local" / "share") / APP_DATA_FOLDER / ERROR_LOG_NAME
 
 
 # The Linux driver for the desktop app at the executable: input and window state through the X server, controls from

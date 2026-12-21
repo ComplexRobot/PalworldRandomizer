@@ -55,7 +55,7 @@ def driver_for(executable: Path, clock: Clock) -> tuple[AppProcess, WindowReader
 
     from linux.app_windows import AppWindows
     from linux.linux_app_process import LinuxAppProcess
-    from linux.linux_target import error_log_path
+    from linux.app_data import error_log_path
     from linux.x11_window_reader import X11WindowReader
     from linux.x_server import XServer
     server = XServer()

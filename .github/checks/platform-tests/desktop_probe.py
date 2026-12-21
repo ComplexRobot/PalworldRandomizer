@@ -68,7 +68,7 @@ def target_for(executable: Path, clock: Clock) -> tuple[Target, Callable[[int], 
     from linux.app_windows import AppWindows
     from linux.atspi_control_reader import AtspiControlReader
     from linux.linux_app_process import LinuxAppProcess
-    from linux.linux_target import error_log_path
+    from linux.app_data import error_log_path
     from linux.x11_window_reader import X11WindowReader
     from linux.x_server import XServer
     from linux.xtest_input_device import XTestInputDevice
