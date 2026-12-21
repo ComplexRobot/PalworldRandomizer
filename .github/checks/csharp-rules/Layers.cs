@@ -55,6 +55,11 @@ internal static class Layers {
     private const string _browser = "PalworldRandomizer.Browser";
 
     /// <summary>
+    /// The assembly name of the Electron host's .NET process, which draws through the DOM renderer.
+    /// </summary>
+    private const string _electron = "PalworldRandomizer.Electron";
+
+    /// <summary>
     /// The assembly name of the WPF UI.
     /// </summary>
     private const string _wpf = "PalworldRandomizer.Wpf";
@@ -105,7 +110,7 @@ internal static class Layers {
     /// The UI projects, whose tracked files, the Avalonia views that the desktop UI compiles included, the checks of UI
     /// code judge.
     /// </summary>
-    private static readonly string[] _uiProjects = [_desktop, _browser, _wpf];
+    private static readonly string[] _uiProjects = [_desktop, _browser, _electron, _wpf];
 
     /// <summary>
     /// The projects without C#, which may refer to no project, package or framework.
@@ -124,6 +129,7 @@ internal static class Layers {
             "Avalonia", "Avalonia.Desktop", "Avalonia.Fonts.Inter", "Avalonia.Themes.Fluent", "FluentIcons.Avalonia",
         ], []),
         new(_browser, [_presentation, _domRenderer], [], []),
+        new(_electron, [_presentation, _domRenderer], ["Nito.AsyncEx.Context"], []),
         new(_wpf, [_presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
     ];
 

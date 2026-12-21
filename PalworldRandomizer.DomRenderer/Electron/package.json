@@ -1,0 +1,7 @@
+{
+    "name": "palworld-randomizer",
+    "productName": "Palworld Randomizer",
+    "private": true,
+    "type": "commonjs",
+    "main": "main.js"
+}

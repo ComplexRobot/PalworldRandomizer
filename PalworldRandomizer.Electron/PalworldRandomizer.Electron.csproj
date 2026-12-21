@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <PublishDocumentationFiles>false</PublishDocumentationFiles>
+        <RendererFolder>..\PalworldRandomizer.DomRenderer</RendererFolder>
+        <DomRendererProject>$(RendererFolder)\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+        <ElectronPackage>$(RendererFolder)\node_modules\electron\package.json</ElectronPackage>
+        <VersionPattern>(?&lt;="version":\s*")[^"]+</VersionPattern>
+        <ElectronPackager>node node_modules/@electron/packager/bin/electron-packager.mjs</ElectronPackager>
+        <ElectronAppName>PalworldRandomizer</ElectronAppName>
+        <ElectronIcon>$(MSBuildProjectDirectory)\..\PalworldRandomizer.Avalonia\Resources\icon</ElectronIcon>
+        <ElectronStageFolder>$(BaseIntermediateOutputPath)\electron-app</ElectronStageFolder>
+        <RendererWebFolder>renderer</RendererWebFolder>
+        <NotoFontFolder>$(RendererWebFolder)\Fonts\Noto</NotoFontFolder>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Nito.AsyncEx.Context" />
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
+        <NotoLicense Include="..\PalworldRandomizer.Browser\wwwroot\Noto*-LICENSE.txt" />
+    </ItemGroup>
+
+    <Target Name="ResolveElectronFiles">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetElectronScripts;GetRendererPage"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="ElectronAppFile" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="ElectronRendererFile" />
+        </MSBuild>
+    </Target>
+
+    <Target Name="PackageElectronApp" AfterTargets="Publish" DependsOnTargets="ResolveElectronFiles">
+        <PropertyGroup>
+            <ElectronPlatform Condition=" $(RuntimeIdentifier.StartsWith('win')) ">win32</ElectronPlatform>
+            <ElectronPlatform Condition=" $(RuntimeIdentifier.StartsWith('linux')) ">linux</ElectronPlatform>
+            <ElectronPlatform Condition=" $(RuntimeIdentifier.StartsWith('osx')) ">darwin</ElectronPlatform>
+            <ArchStart>$([MSBuild]::Add($(RuntimeIdentifier.IndexOf('-')), 1))</ArchStart>
+            <ElectronArch>$(RuntimeIdentifier.Substring($(ArchStart)))</ElectronArch>
+            <NativeHostName>$(AssemblyName)</NativeHostName>
+            <NativeHostName Condition=" '$(ElectronPlatform)' == 'win32' ">$(AssemblyName).exe</NativeHostName>
+            <NativeHost>$([MSBuild]::NormalizePath('$(PublishDir)', '$(NativeHostName)'))</NativeHost>
+            <Json>$([System.IO.File]::ReadAllText('$(ElectronPackage)'))</Json>
+            <EngineVersion>$([System.Text.RegularExpressions.Regex]::Match($(Json), $(VersionPattern)))</EngineVersion>
+            <Packaging>&quot;$(ElectronStageFolder)&quot; $(ElectronAppName)</Packaging>
+            <Packaging>$(Packaging) --platform=$(ElectronPlatform) --arch=$(ElectronArch)</Packaging>
+            <Packaging>$(Packaging) --electron-version=$(EngineVersion)</Packaging>
+            <Packaging>$(Packaging) --app-version=$(Version) --executable-name=$(ElectronAppName)</Packaging>
+            <Packaging>$(Packaging) --out=&quot;$(ElectronPublishDir)&quot;</Packaging>
+            <Packaging>$(Packaging) --extra-resource=&quot;$(NativeHost)&quot;</Packaging>
+            <Packaging>$(Packaging) --icon=&quot;$(ElectronIcon)&quot; --no-prune --overwrite</Packaging>
+        </PropertyGroup>
+        <RemoveDir Directories="$(ElectronStageFolder);$(ElectronPublishDir)" />
+        <Copy SourceFiles="@(ElectronAppFile)" DestinationFolder="$(ElectronStageFolder)" />
+        <Copy SourceFiles="@(ElectronRendererFile)"
+            DestinationFiles="@(ElectronRendererFile->'$(ElectronStageFolder)\$(RendererWebFolder)\%(RendererPath)')" />
+        <Copy SourceFiles="@(NotoLicense)" DestinationFolder="$(ElectronStageFolder)\$(NotoFontFolder)" />
+        <Exec WorkingDirectory="$(RendererFolder)" Command="$(ElectronPackager) $(Packaging)" />
+    </Target>
+
+</Project>

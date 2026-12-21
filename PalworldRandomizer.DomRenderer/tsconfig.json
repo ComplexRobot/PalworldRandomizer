@@ -15,5 +15,5 @@
         "newLine": "lf"
     },
     "include": ["**/*.ts"],
-    "exclude": ["node_modules", "Browser"]
+    "exclude": ["node_modules", "Browser", "Electron"]
 }
