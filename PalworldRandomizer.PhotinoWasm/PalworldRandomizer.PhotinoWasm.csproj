@@ -31,8 +31,9 @@
         publish, and embeds each file of its wwwroot but the compressed copies under the name
         PageResourceRoot.<path with dots for slashes>, as EmbeddedFileProvider looks it up. The restore runs with a
         session of its own, so that the publish evaluates the project with the restored packages. Runs before the build
-        sorts the embedded resources by culture, which a later target would miss. -->
-    <Target Name="EmbedBrowserPage" BeforeTargets="BeforeBuild" Condition=" '$(DesignTimeBuild)' != 'true' ">
+        sorts the embedded resources by culture, which a later target would miss. Runs only in a publish, since a
+        publish of the browser app inside the solution's build would write its files a second time. -->
+    <Target Name="EmbedBrowserPage" BeforeTargets="BeforeBuild" Condition=" '$(_IsPublishing)' == 'true' ">
         <MSBuild Projects="$(BrowserProject)" Targets="Restore" RemoveProperties="$(HostOnlyProperties)"
             Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
         <MSBuild Projects="$(BrowserProject)" Targets="Publish" Properties="Configuration=$(Configuration)"
