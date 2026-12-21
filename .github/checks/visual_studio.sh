@@ -10,10 +10,11 @@
 # WireTests/ and RendererTests/ but eslint.config.ts, the browser script folder of the renderer's output must hold one
 # JavaScript file for each file under Browser/ but the .d.ts files, neither with a stale file, and the renderer must
 # have checked and compiled its files exactly as often as the step needs. After each publish the folder renderer/ of
-# the published wwwroot must hold the same files as the renderer output folder, the root of the published wwwroot the
-# same JavaScript files as the browser script folder and no other file named after one, and the publication no
-# TypeScript file. Visual Studio's design-time builds leave the renderer alone, so only the build itself runs it. Runs
-# every step even after a failure, prints each failure and exits 1 when there was one.
+# the published wwwroot must hold the same files as the renderer output folder and the renderer's style sheets in
+# Styles/, the root of the published wwwroot the same JavaScript files as the browser script folder and no other file
+# named after one, and the publication no TypeScript file. Visual Studio's design-time builds leave the renderer alone,
+# so only the build itself runs it. Runs every step even after a failure, prints each failure and exits 1 when there
+# was one.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 renderer=PalworldRandomizer.DomRenderer
@@ -53,6 +54,11 @@ renderer_scripts() {
         -not -path './Lint/*' -not -path './WireTests/*' -not -path './RendererTests/*' -not -name '*.d.ts' \
         -not -name eslint.config.ts |
         sed 's|^\./||; s|\.ts$|.js|' | sort)
+}
+
+# Prints the renderer's style sheets, the CSS files under Styles/, one relative path a line, sorted.
+renderer_styles() {
+    (cd "$renderer" && find Styles -name '*.css' | sort)
 }
 
 # Prints the browser scripts as the JavaScript files that the build makes of them, one file name a line, sorted.
@@ -118,7 +124,7 @@ step() {
 # root of the published wwwroot as well, and fails when the publication holds a TypeScript file.
 publish_step() {
     step "$@"
-    compare_files "$1" "$published" "$(files_below "$published")" "$(renderer_scripts)"
+    compare_files "$1" "$published" "$(files_below "$published")" "$( (renderer_scripts; renderer_styles) | sort)"
     compare_files "$1" "the root of $browser_published" "$(published_root_scripts)" "$(browser_scripts)"
     local typescript
     typescript="$(cd "$publication" && find . -type f -name '*.ts' | sort)"

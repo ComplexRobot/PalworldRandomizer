@@ -1,0 +1,469 @@
+/*
+    The look of the nodes that the renderer draws. Selects elements only by the attributes that the renderer writes:
+    data-shape, data-role, data-direction, data-scrolls, data-fills, aria-current, hidden, disabled and inert. Every
+    color and size is a custom property of the root element, the default theme in a dark style with dull blue accents.
+    The layer states comes after the layer looks, so hiding and disabling win over every look.
+*/
+@layer looks, states;
+
+:root {
+    /* The room that a desktop host keeps at the right end of the tab strip's first row for its window buttons. */
+    --window-button-room: 0px;
+
+    --text-font: Inter, sans-serif;
+    --symbol-font: "Fluent System Icons", sans-serif;
+
+    --color-chrome: #121519;
+    --color-bar: #1d2228;
+    --color-page: #16191d;
+    --color-tab: #262d35;
+    --color-raised: #252b33;
+    --color-toast: #2c3036;
+    --color-input: #151a1f;
+    --color-hover: #2f3741;
+    --color-line: #343c46;
+    --color-line-strong: #46525f;
+    --color-text: #e4e8ee;
+    --color-text-dim: #a8b3c0;
+    --color-text-faint: #7f8b99;
+    --color-accent: #86b4df;
+    --color-accent-text: #a7c8e4;
+    --color-accent-surface: #273849;
+    --color-selected: #33495e;
+    --shadow: 0 8px 24px rgb(0 0 0 / 45%);
+
+    --text-size: 13px;
+    --small-text-size: 12px;
+    --heading-size: 17px;
+    --page-title-size: 28px;
+    --line-height: 1.4;
+    --strong-weight: 600;
+    --symbol-size: 16px;
+    --small-symbol-size: 12px;
+    --large-symbol-size: 28px;
+    --mark-width: 20px;
+    --app-icon-size: 20px;
+    --flag-width: 21px;
+    --flag-height: 15px;
+
+    --space-xs: 2px;
+    --space-s: 4px;
+    --space-m: 8px;
+    --space-l: 12px;
+    --space-xl: 16px;
+    --space-2xl: 24px;
+    --space-3xl: 32px;
+    --text-box-padding: 10px var(--space-l);
+    --list-row-padding: 6px var(--space-m);
+    --title-row-padding: 14px 20px;
+    --line-width: 1px;
+    --focus-width: 2px;
+    --radius-s: 4px;
+    --radius-m: 6px;
+    --disabled-opacity: 0.4;
+
+    --strip-row-height: 46px;
+    --strip-tab-height: 40px;
+    --tab-max-width: 240px;
+    --status-bar-height: 26px;
+    --page-column-width: 1024px;
+    --toast-width: 350px;
+    --pop-up-min-width: 240px;
+
+    color-scheme: dark;
+}
+
+@layer looks {
+    [data-shape] {
+        box-sizing: border-box;
+    }
+
+    /* The window covers the whole page and holds its content in one cell. */
+    [data-shape="Window"] {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+        background: var(--color-page);
+        color: var(--color-text);
+        font: var(--text-size) / var(--line-height) var(--text-font);
+        cursor: default;
+    }
+
+    /* Directions. A child keeps its own size along the direction, and a child that fills takes the free space. */
+    [data-direction="Horizontal"] {
+        display: flex;
+        align-items: center;
+        gap: var(--space-m);
+    }
+
+    [data-direction="Vertical"] {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-s);
+    }
+
+    :is([data-direction="Horizontal"], [data-direction="Vertical"]) > * {
+        flex: none;
+    }
+
+    [data-direction="Horizontal"] > :is([data-fills], [data-shape="Text"]) {
+        flex-shrink: 1;
+        min-width: 0;
+    }
+
+    [data-direction="Horizontal"] > [data-fills] {
+        flex-grow: 1;
+        flex-basis: 0;
+    }
+
+    [data-direction="Vertical"] > [data-fills] {
+        flex: 1 1 0;
+        min-height: 0;
+    }
+
+    /* Layers stacks its children in one cell. */
+    [data-direction="Layers"] {
+        display: grid;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    }
+
+    [data-direction="Layers"] > * {
+        grid-area: 1 / 1;
+    }
+
+    [data-scrolls] {
+        scrollbar-color: var(--color-line-strong) transparent;
+    }
+
+    [data-scrolls][data-direction="Vertical"] {
+        overflow: hidden auto;
+    }
+
+    [data-scrolls][data-direction="Horizontal"] {
+        overflow: auto hidden;
+    }
+
+    /* Texts: one line cut off with an ellipsis, unless the role wraps. */
+    [data-shape="Text"] {
+        margin: 0;
+        overflow: hidden;
+        font: inherit;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    :is([data-role="Paragraph"], [data-role="Description"], [data-role="PageTitle"]) {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    [data-role="Strong"] {
+        font-weight: var(--strong-weight);
+    }
+
+    [data-role="Heading"] {
+        font-size: var(--heading-size);
+        font-weight: var(--strong-weight);
+    }
+
+    [data-role="Description"] {
+        color: var(--color-text-dim);
+        font-size: var(--small-text-size);
+    }
+
+    [data-role="PageTitle"] {
+        padding: var(--space-3xl);
+        font-size: var(--page-title-size);
+    }
+
+    [data-role="Caption"] {
+        color: var(--color-text-faint);
+        font-size: var(--small-text-size);
+    }
+
+    [data-role="Badge"] {
+        padding: var(--space-xs) var(--space-m);
+        border-radius: var(--radius-s);
+        background: var(--color-accent-surface);
+        color: var(--color-accent-text);
+        font-size: var(--small-text-size);
+    }
+
+    /* Symbols and pictures. */
+    [data-shape="Symbol"] {
+        font-family: var(--symbol-font);
+        font-size: var(--symbol-size);
+        font-style: normal;
+        font-weight: normal;
+        line-height: 1;
+    }
+
+    [data-role="SmallSymbol"] {
+        font-size: var(--small-symbol-size);
+    }
+
+    [data-role="LargeSymbol"] {
+        color: var(--color-accent-text);
+        font-size: var(--large-symbol-size);
+    }
+
+    [data-role="Mark"] {
+        display: inline-block;
+        width: var(--mark-width);
+        text-align: center;
+    }
+
+    [data-role="AppIcon"] {
+        width: var(--app-icon-size);
+        height: var(--app-icon-size);
+        margin-inline: var(--space-l) var(--space-s);
+    }
+
+    [data-role="Flag"] {
+        width: var(--flag-width);
+        height: var(--flag-height);
+    }
+
+    /* Buttons. The plain button has a frame; the flat ones show a background only under the pointer. */
+    :is([data-shape="Button"], [data-shape="ListRow"]) {
+        margin: 0;
+        border: var(--line-width) solid transparent;
+        border-radius: var(--radius-s);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+    }
+
+    [data-shape="Button"] {
+        padding: var(--space-s) var(--space-l);
+        border-color: var(--color-line-strong);
+        background: var(--color-raised);
+    }
+
+    [data-role="FlatButton"],
+    [data-role="SmallFlatButton"],
+    [data-role="Toolbar"] > [data-shape="Button"],
+    [data-role="Toast"] [data-shape="Button"] {
+        padding: var(--space-s) var(--space-m);
+        border-color: transparent;
+        background: transparent;
+        color: var(--color-text-dim);
+    }
+
+    [data-role="SmallFlatButton"] {
+        padding: var(--space-xs);
+        color: var(--color-text-faint);
+    }
+
+    /* The large button is a row of a list, with a line above it and below the last one. */
+    [data-role="LargeButton"] {
+        align-self: stretch;
+        padding: var(--space-2xl) var(--space-xl);
+        border-width: var(--line-width) 0 0;
+        border-color: var(--color-line);
+        border-radius: 0;
+        background: transparent;
+    }
+
+    [data-role="LargeButton"]:last-child {
+        border-bottom-width: var(--line-width);
+    }
+
+    [data-role="LargeButton"] > [data-shape="Container"] {
+        gap: var(--space-2xl);
+    }
+
+    :is([data-shape="Button"], [data-shape="ListRow"]):not(:disabled):hover {
+        background: var(--color-hover);
+        color: var(--color-text);
+    }
+
+    [data-shape]:focus-visible {
+        outline: var(--focus-width) solid var(--color-accent);
+        outline-offset: calc(-1 * var(--focus-width));
+    }
+
+    /* The text box. */
+    [data-shape="TextBox"] {
+        min-width: 0;
+        margin: 0;
+        padding: var(--text-box-padding);
+        border: var(--line-width) solid var(--color-line-strong);
+        border-radius: var(--radius-m);
+        background: var(--color-input);
+        color: var(--color-text);
+        font: inherit;
+    }
+
+    [data-shape="TextBox"]::placeholder {
+        color: var(--color-text-faint);
+        opacity: 1;
+    }
+
+    [data-shape="TextBox"]:focus-visible {
+        border-color: var(--color-accent);
+        outline: none;
+    }
+
+    /* Pop-ups and their lists. The renderer places each pop-up at its button. */
+    [data-shape="PopUp"] {
+        min-width: var(--pop-up-min-width);
+        padding: var(--space-s);
+        border: var(--line-width) solid var(--color-line-strong);
+        border-radius: var(--radius-m);
+        background: var(--color-raised);
+        box-shadow: var(--shadow);
+        color: var(--color-text);
+        font: var(--text-size) / var(--line-height) var(--text-font);
+    }
+
+    [data-shape="PopUpList"] {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-xs);
+        margin: 0;
+        padding: 0;
+    }
+
+    [data-shape="ListRow"] {
+        display: flex;
+        align-items: center;
+        gap: var(--space-m);
+        padding: var(--list-row-padding);
+    }
+
+    /* The row whose check mark shows, such as that of the current language. */
+    [data-shape="ListRow"]:has([data-role="Mark"]:not([hidden])) {
+        background: var(--color-selected);
+    }
+
+    /* Bars and columns. */
+    [data-role="Toolbar"] {
+        gap: var(--space-s);
+        padding: var(--space-s) var(--space-m);
+    }
+
+    [data-role="TitleRow"] {
+        padding: var(--title-row-padding);
+        border-bottom: var(--line-width) solid var(--color-line);
+        background: var(--color-bar);
+    }
+
+    [data-role="PageColumn"] {
+        width: min(var(--page-column-width), 100% - 2 * var(--space-3xl));
+        margin: var(--space-3xl) auto;
+        gap: var(--space-2xl);
+    }
+
+    [data-role="StatusBar"] {
+        height: var(--status-bar-height);
+        border-top: var(--line-width) solid var(--color-line);
+    }
+
+    /* Toasts stack at the top right of the space under the title row; only the toasts take the pointer. */
+    [data-role="ToastStack"] {
+        align-self: start;
+        justify-self: end;
+        gap: var(--space-l);
+        margin: var(--space-xl);
+        pointer-events: none;
+    }
+
+    [data-role="Toast"] {
+        align-items: flex-start;
+        width: var(--toast-width);
+        padding: var(--space-l) var(--space-m) var(--space-l) var(--space-xl);
+        border: var(--line-width) solid var(--color-line-strong);
+        border-radius: var(--radius-m);
+        background: var(--color-toast);
+        box-shadow: var(--shadow);
+        pointer-events: auto;
+    }
+
+    /*
+        The tab strip. Its first row shows the leading node at the left and the trailing node at the right, before the
+        room for the window buttons. The list of entries covers the strip, and each entry sits where the renderer puts
+        it. The line along the bottom lies outside the height that the renderer gives the strip.
+    */
+    [data-shape="Strip"] {
+        position: relative;
+        display: grid;
+        grid-template: var(--strip-row-height) / auto 1fr auto;
+        align-items: center;
+        box-sizing: content-box;
+        min-height: var(--strip-row-height);
+        padding-inline-end: var(--window-button-room);
+        border-bottom: var(--line-width) solid var(--color-line);
+        background: var(--color-chrome);
+        color: var(--color-text-dim);
+    }
+
+    [data-shape="Strip"] > :first-child {
+        grid-column: 1;
+    }
+
+    [data-shape="Strip"] > :last-child {
+        grid-column: 3;
+    }
+
+    [data-shape="Strip"] > :nth-child(2) {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        pointer-events: none;
+    }
+
+    [data-shape="StripEntry"] {
+        position: absolute;
+        display: flex;
+        align-items: flex-end;
+        max-width: var(--tab-max-width);
+        height: var(--strip-row-height);
+        pointer-events: auto;
+    }
+
+    /* The content of an entry is the tab: rounded at the top, lit under the pointer and when it is selected. */
+    [data-shape="StripEntry"] > * {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        height: var(--strip-tab-height);
+        padding-inline: var(--space-l);
+        border-radius: var(--radius-m) var(--radius-m) 0 0;
+    }
+
+    [data-shape="StripEntry"]:hover > * {
+        background: var(--color-hover);
+    }
+
+    [data-shape="StripEntry"][aria-current="true"] > * {
+        background: var(--color-tab);
+        box-shadow: inset 0 var(--focus-width) var(--color-accent);
+        color: var(--color-text);
+    }
+
+    /* The placeholder of a closed tab, the one entry whose content holds no button and is no symbol. */
+    [data-shape="StripEntry"] > [data-shape="Container"]:not(:has([data-shape="Button"])) {
+        color: var(--color-text-faint);
+        font-size: var(--small-text-size);
+    }
+}
+
+@layer states {
+    /* A hidden Mark keeps its width; every other hidden node takes no space. */
+    [hidden]:not([data-role="Mark"]) {
+        display: none;
+    }
+
+    [data-role="Mark"][hidden] {
+        visibility: hidden;
+    }
+
+    :is([disabled], [inert]) {
+        opacity: var(--disabled-opacity);
+    }
+}

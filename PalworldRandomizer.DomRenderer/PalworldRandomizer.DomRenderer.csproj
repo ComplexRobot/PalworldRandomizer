@@ -27,6 +27,7 @@
         <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
         <RendererScript Include="@(TypeScriptSource)" Exclude="@(TypeScriptTool);Browser\**;**\*.d.ts" />
+        <RendererStyle Include="Styles\**\*.css" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
     </ItemGroup>
 
@@ -78,6 +79,8 @@
             <RendererScriptOutput
                 Include="$(ScriptOutputPath)%(RendererScript.RelativeDir)%(RendererScript.Filename).js"
                 ScriptPath="%(RendererScript.RelativeDir)%(RendererScript.Filename).js" />
+            <RendererScriptOutput Include="@(RendererStyle->'%(FullPath)')"
+                ScriptPath="%(RendererStyle.RelativeDir)%(RendererStyle.Filename)%(RendererStyle.Extension)" />
         </ItemGroup>
     </Target>
 
