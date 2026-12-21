@@ -13,6 +13,7 @@
         <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
         <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
+        <PhotinoScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'photino'))</PhotinoScriptOutputPath>
         <PageOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'page'))</PageOutputPath>
         <AvaloniaResourceFolder>..\PalworldRandomizer.Avalonia\Resources\</AvaloniaResourceFolder>
         <LanguageFontFolder>..\PalworldRandomizer.Browser\Fonts\</LanguageFontFolder>
@@ -27,13 +28,14 @@
     <ItemGroup>
         <TypeScriptTool Include="eslint.config.ts;Lint\**\*.ts;WireTests\**\*.ts;RendererTests\**\*.ts" />
         <TypeScriptSource Include="**\*.ts" Exclude="node_modules\**" />
-        <TypeScriptProject Include="tsconfig.json;Browser\**\tsconfig.json"
+        <TypeScriptProject Include="tsconfig.json;Browser\**\tsconfig.json;Photino\tsconfig.json"
             CompileArguments="-p %(Identity) --outDir &quot;$(ScriptOutDir)/%(RelativeDir).&quot;" />
         <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
-        <RendererScript Include="@(TypeScriptSource)" Exclude="@(TypeScriptTool);Browser\**;**\*.d.ts" />
+        <PhotinoScript Include="Photino\*.ts" ScriptOutput="$(PhotinoScriptOutputPath)%(Filename).js" />
+        <RendererScript Include="@(TypeScriptSource)" Exclude="@(TypeScriptTool);Browser\**;Photino\**;**\*.d.ts" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
-        <RendererAsset Include="**\*.css" Exclude="node_modules\**" />
+        <RendererAsset Include="**\*.css" Exclude="node_modules\**;Photino\**" />
         <RendererAsset Include="$(AvaloniaResourceFolder)Fonts\**" LinkFolder="Fonts\" />
         <RendererAsset Include="$(LanguageFontFolder)*.ttf" LinkFolder="Fonts\Noto\" />
         <RendererAsset Include="$(AvaloniaResourceFolder)**" Exclude="$(AvaloniaResourceFolder)Fonts\**"
@@ -70,10 +72,11 @@
         DependsOnTargets="RequireTypeScript;RequireNode;InstallNodePackages;ListScripts"
         Inputs="@(TypeScriptSource);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);$(MSBuildProjectFullPath)"
         Outputs="$(ScriptCheckStamp);@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js');
-            @(BrowserScript->'%(ScriptOutput)')">
+            @(BrowserScript->'%(ScriptOutput)');@(PhotinoScript->'%(ScriptOutput)')">
         <Message Importance="high"
             Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
-        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath)" />
+        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath);
+            $(PhotinoScriptOutputPath)" />
         <Exec Command="$(TypeScriptCompiler) --version" />
         <Exec Command="$(TypeScriptCompiler) --pretty false %(TypeScriptProject.CompileArguments)" />
         <Exec Command="$(ScriptLinter) --version" />
@@ -82,6 +85,8 @@
             DestinationFiles="@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')" />
         <Copy SourceFiles="@(BrowserScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
+        <Copy SourceFiles="@(PhotinoScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
+            DestinationFiles="@(PhotinoScript->'%(ScriptOutput)')" />
         <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
     </Target>
 
@@ -130,9 +135,15 @@
         </ItemGroup>
     </Target>
 
+    <Target Name="GetPhotinoScripts" Returns="@(PhotinoScriptOutput)">
+        <ItemGroup>
+            <PhotinoScriptOutput Include="@(PhotinoScript->'%(ScriptOutput)')" />
+        </ItemGroup>
+    </Target>
+
     <Target Name="CleanRendererOutput" AfterTargets="Clean">
-        <RemoveDir
-            Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath);$(PageOutputPath)" />
+        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath);
+            $(PhotinoScriptOutputPath);$(PageOutputPath)" />
         <Delete Files="$(ScriptListFile);$(ScriptCheckStamp)" />
     </Target>
 

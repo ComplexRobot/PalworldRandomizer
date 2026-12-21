@@ -67,6 +67,59 @@ jobs:
       - name: Check the browser publication
         if: ${{ !cancelled() && steps.browser-download.outcome == 'success' }}
         run: bash .github/checks/browser_publication.sh verify
+  photino-start:
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Photino start on Windows
+            os: windows-latest
+            profile: Windows
+            artifact: photino-start-windows
+            run: bash .github/checks/desktop_start.sh Windows
+          - name: Photino start on Linux under X11 with xfwm4
+            os: ubuntu-latest
+            profile: Linux
+            artifact: photino-start-linux-xfwm4
+            run: bash .github/checks/platform-tests/linux_session.sh xfwm4 bash .github/checks/desktop_start.sh Linux
+          - name: Photino start on Linux under Mutter with Xwayland
+            os: ubuntu-latest
+            profile: Linux
+            artifact: photino-start-linux-mutter
+            run: bash .github/checks/platform-tests/linux_session.sh mutter bash .github/checks/desktop_start.sh Linux
+          - name: Photino start on macOS
+            os: macos-latest
+            profile: macOS
+            artifact: photino-start-macos
+            run: DOTNET_ROOT="$HOME/.dotnet" bash .github/checks/desktop_start.sh macOS
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the Linux desktop tools and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: >-
+            x11-utils xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 python3-xlib python3-gi
+            gir1.2-atspi-2.0 at-spi2-core
+      - name: Publish
+        run: dotnet publish PalworldRandomizer.Photino -p:PublishProfile=${{ matrix.profile }}
+      - name: Dismiss the Local Network alert
+        if: runner.os == 'macOS'
+        run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+      - name: Upload the output, the new errors, the session logs and the picture of the screen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ runner.temp }}/desktop-start
+            ${{ runner.temp }}/linux-session.*/*.txt
+          if-no-files-found: ignore
+          retention-days: 7
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ApplicationIcon>..\PalworldRandomizer.Avalonia\Resources\icon.ico</ApplicationIcon>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <PublishDocumentationFiles>false</PublishDocumentationFiles>
+        <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+        <RendererWebFolder>renderer</RendererWebFolder>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+        <OutputType>WinExe</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Nito.AsyncEx.Context" />
+        <PackageReference Include="Photino.NET" />
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
+        <EmbeddedResource Include="..\PalworldRandomizer.DomRenderer\Photino\*.css"
+            LogicalName="%(Filename)%(Extension)" />
+        <EmbeddedResource Include="..\PalworldRandomizer.Browser\wwwroot\NotoSans*-LICENSE.txt"
+            LogicalName="$(RendererWebFolder)/Fonts/Noto/%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <Target Name="EmbedPageFiles" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="AssignTargetPaths"
+        DependsOnTargets="ResolveProjectReferences">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles" Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage" Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetPhotinoScripts"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
+        </MSBuild>
+        <ItemGroup>
+            <RendererFileOutput WebPath="$([System.String]::Copy('%(RendererPath)').Replace('\', '/'))" />
+            <EmbeddedResource Include="@(RendererFileOutput)" LogicalName="$(RendererWebFolder)/%(WebPath)" />
+            <EmbeddedResource Include="@(PageFileOutput)" LogicalName="%(Filename)%(Extension)" />
+        </ItemGroup>
+    </Target>
+
+</Project>

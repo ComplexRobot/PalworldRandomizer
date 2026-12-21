@@ -6,6 +6,7 @@ from driver.target import Target
 from macos.accessibility import Accessibility
 from macos.accessibility_control_reader import AccessibilityControlReader
 from macos.app_kit import AppKit
+from macos.app_only_input_device import AppOnlyInputDevice
 from macos.app_window import AppWindow
 from macos.core_foundation import CoreFoundation
 from macos.core_graphics import CoreGraphics
@@ -13,7 +14,6 @@ from macos.desktop_app import DesktopApp, desktop_error_log
 from macos.error_log import ErrorLog
 from macos.launched_process import LaunchedProcess
 from macos.mac_window_reader import MacWindowReader
-from macos.quartz_input_device import QuartzInputDevice
 
 
 # The macOS driver for the published desktop app: the target a case runs on, with the parts of it that the driver's
@@ -21,7 +21,7 @@ from macos.quartz_input_device import QuartzInputDevice
 @dataclass(frozen=True)
 class MacDesktop:
     target: Target
-    input_device: QuartzInputDevice
+    input_device: AppOnlyInputDevice
     app: DesktopApp
     process: LaunchedProcess
     window: AppWindow
@@ -39,7 +39,7 @@ def mac_desktop(executable: Path, clock: Clock) -> MacDesktop:
     process = LaunchedProcess(executable)
     window = AppWindow(accessibility, core, process, clock)
     error_log = desktop_error_log()
-    input_device = QuartzInputDevice(graphics, clock)
+    input_device = AppOnlyInputDevice(graphics, clock, accessibility, process)
     app = DesktopApp(process, window, error_log, clock)
     target = Target(input_device, AccessibilityControlReader(accessibility, core, window),
         MacWindowReader(accessibility, window, graphics, app_kit, process), app)

@@ -1,0 +1,65 @@
+using Nito.AsyncEx;
+using PalworldRandomizer.Presentation.Startup;
+using PalworldRandomizer.Presentation.Storage;
+using PalworldRandomizer.Presentation.Wire;
+using Photino.NET;
+
+namespace PalworldRandomizer.Photino;
+
+/// <summary>
+/// The entry point of the desktop app on Photino.
+/// </summary>
+internal static class Program {
+    /// <summary>
+    /// The title of the window.
+    /// </summary>
+    private const string _title = "Palworld Randomizer";
+
+    /// <summary>
+    /// The width of the window when it opens, in pixels.
+    /// </summary>
+    private const int _width = 1000;
+
+    /// <summary>
+    /// The height of the window when it opens, in pixels.
+    /// </summary>
+    private const int _height = 700;
+
+    /// <summary>
+    /// The verbosity of Photino's log that writes nothing, so that the messages of the renderer stay out of the output.
+    /// </summary>
+    private const int _silentLog = 0;
+
+    /// <summary>
+    /// Starts the app on a thread of its own with its settings in files and its errors in <c>error-log.txt</c>, serves
+    /// the page and its files from the app's resources on the loopback interface, opens the frameless window on the
+    /// page with the window buttons on the side of the system, and runs the window until it closes.
+    /// </summary>
+    [STAThread]
+    public static void Main() {
+        using AsyncContextThread appThread = new();
+        PhotinoWindow window = new() {
+            LogVerbosity = _silentLog,
+            Title = _title,
+            Chromeless = true,
+            Width = _width,
+            Height = _height,
+            Centered = true,
+            ContextMenuEnabled = false,
+            DevToolsEnabled = false,
+        };
+        Task<RendererLink> link = appThread.Factory.Run(() => new RendererLink(
+            new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog()), window.SendWebMessage));
+        using PageServer server = new(message => Answer(appThread, link, message));
+        window.RegisterWebMessageReceivedHandler(new HostChannel(window, appThread, link).Receive);
+        window.Load(server.PageAddress(OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right));
+        window.WaitForClose();
+    }
+
+    /// <summary>
+    /// The decision of the app on the query in <paramref name="message"/>, made on the app's thread while the calling
+    /// thread waits.
+    /// </summary>
+    private static string Answer(AsyncContextThread appThread, Task<RendererLink> link, string message) =>
+        appThread.Factory.Run(async () => (await link).Answer(message)).GetAwaiter().GetResult();
+}

@@ -5,14 +5,13 @@ from driver.window_state import WindowState
 from macos.accessibility import Accessibility
 from macos.app_kit import AppKit
 from macos.app_window import AppWindow
-from macos.core_graphics import CoreGraphics
+from macos.core_graphics import OWNER_ID, CoreGraphics
 from macos.window_owner import WindowOwner
 
 TITLE = "AXTitle"
 POSITION = "AXPosition"
 SIZE = "AXSize"
 MINIMIZED = "AXMinimized"
-OWNER = "kCGWindowOwnerPID"
 LAYER = "kCGWindowLayer"
 BOUNDS = "kCGWindowBounds"
 APP_LAYER = 0
@@ -48,8 +47,8 @@ class MacWindowReader(WindowReader):
 
     # Whether the window server lists a window of the app's process with the bounds on the screen.
     def _is_on_screen(self, bounds: Rectangle) -> bool:
-        return any(window.get(OWNER) == self._process.process_id and window.get(LAYER) == APP_LAYER
-            and _same(_server_bounds(window.get(BOUNDS)), bounds) for window in self._graphics.windows_on_screen())
+        return any(window.get(OWNER_ID) == self._process.process_id and window.get(LAYER) == APP_LAYER
+            and _same(server_bounds(window.get(BOUNDS)), bounds) for window in self._graphics.windows_on_screen())
 
     # Minimized when the system says so, maximized when the window fills the area for windows, normal otherwise.
     def _show_state(self, bounds: Rectangle, minimized: bool) -> ShowState:
@@ -68,7 +67,7 @@ def _rectangle(position: object, size: object) -> Rectangle:
 
 
 # The rectangle of the window server's bounds dictionary, empty when it is missing.
-def _server_bounds(bounds: object) -> Rectangle:
+def server_bounds(bounds: object) -> Rectangle:
     if not isinstance(bounds, dict):
         return Rectangle(0, 0, 0, 0)
 
