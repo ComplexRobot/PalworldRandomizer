@@ -151,12 +151,22 @@ jobs:
         run: ${{ matrix.session }} ${{ matrix.python }} $DISCOVER -p "$DRIVERS" -k search_box
         env:
           DISCOVER: -B -W error -m unittest discover -v -s .github/checks/platform-tests
+      - name: Tab shortcuts, wrapped tabs and the language menu in the Electron host
+        if: ${{ !cancelled() }}
+        run: ${{ matrix.session }} ${{ matrix.python }} -B -W error "$STATES" "$APP" "electron-$PROFILE"
+        env:
+          STATES: .github/checks/platform-tests/desktop_states.py
       - name: Publish the old Avalonia app for the screenshots
         if: ${{ !cancelled() }}
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: Screenshot of the old Avalonia app
         if: ${{ !cancelled() }}
         run: ${{ matrix.session }} bash .github/checks/screenshot_app.sh "$OLD_APP" "avalonia-$PROFILE"
+      - name: Tab shortcuts, wrapped tabs and the language menu in the old Avalonia app
+        if: ${{ !cancelled() }}
+        run: ${{ matrix.session }} ${{ matrix.python }} -B -W error "$STATES" "$OLD_APP" "avalonia-$PROFILE"
+        env:
+          STATES: .github/checks/platform-tests/desktop_states.py
       - name: Upload the logs and screenshots of the desktop start
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

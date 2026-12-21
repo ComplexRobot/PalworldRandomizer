@@ -1,6 +1,6 @@
 # Sourced by electron_start.sh and screenshot_app.sh. Defines stop_tree, which stops the process with the id in its
 # first argument and every process below it: on Windows through taskkill with the Windows id of the process, and
-# elsewhere by signalling each process, children first.
+# elsewhere by sending each process the signal to end, children first.
 
 # Prints the ids of the process with the id in the first argument and of every process below it, children first.
 descendants() {

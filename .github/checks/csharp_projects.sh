@@ -11,11 +11,11 @@
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
 # workflows publish the app, which only layers reads: the core, presentation, the browser host, the WPF host and the
 # two test projects in Release, and the desktop host and the Electron host once with each of their publish profiles.
-# The lists of the hosts also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web
-# assets. The browser host reads both from what its build wrote, so it is built in Release first, which needs the
-# WebAssembly build tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder references of the
-# publish folder it writes the evaluated ProjectReference items of each of those projects and of the renderer in
-# Release, and of the desktop host and the Electron host with each of their publish profiles.
+# The lists of the hosts also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list
+# its static web assets. The browser host reads both from what its build wrote, so it is built in Release first, which
+# needs the WebAssembly build tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder
+# references of the publish folder it writes the evaluated ProjectReference items of each of those projects and of the
+# renderer in Release, and of the desktop host and the Electron host with each of their publish profiles.
 set -euo pipefail
 source .github/checks/csharp_project_list.sh
 out="$1"
