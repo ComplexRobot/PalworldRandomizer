@@ -211,8 +211,8 @@ async function Start(): Promise<void> {
         : "right");
 
     if (!(_sharedMemoryName in globalThis)) {
-        throw new Error(`The page has no ${_sharedMemoryName}, which the app's threads need. Isolated: `
-            + String(crossOriginIsolated));
+        const isolated = String(crossOriginIsolated);
+        throw new Error(`The page has no ${_sharedMemoryName}, which the app's threads need. Isolated: ${isolated}`);
     }
 
     await RunDotnet();
