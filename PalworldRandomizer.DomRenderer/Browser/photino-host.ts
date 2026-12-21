@@ -122,7 +122,7 @@ function ReportKeys(document: Document): void {
             Send({ Kind: "Key", Text: `the key ${KeyName(event)}` });
         }
     }, { capture: true });
-    document.addEventListener("mouseup", event => {
+    document.addEventListener("mousedown", event => {
         if (event.button > _rightButton) {
             Send({ Kind: "Key", Text: `the mouse button ${String(event.button)}` });
         }

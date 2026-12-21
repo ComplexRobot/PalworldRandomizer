@@ -1,3 +1,4 @@
+using System.Drawing;
 using Photino.NET;
 
 namespace PalworldRandomizer.PhotinoWasm;
@@ -41,7 +42,8 @@ internal sealed class AppWindow(Uri page, WindowMessages messages) {
     private const int _height = 720;
 
     /// <summary>
-    /// Shows the window in the middle of the screen and returns once it closed.
+    /// Shows the window in the middle of the main screen, at most as large as its work area, and returns once it
+    /// closed.
     /// </summary>
     public void ShowUntilClosed() {
         string iconFile = WriteIcon();
@@ -59,13 +61,24 @@ internal sealed class AppWindow(Uri page, WindowMessages messages) {
             window.SetTemporaryFilesPath(Path.Combine(AppData(), _webViewFolder));
         }
 
-        if (OperatingSystem.IsMacOS()) {
-            window.RegisterWindowCreatedHandler((_, _) => MacDockIcon.Show(iconFile));
-        }
+        window.RegisterWindowCreatedHandler((_, _) => Created(window, iconFile));
 
         window.RegisterWebMessageReceivedHandler((_, text) => messages.Apply(window, text))
             .Load(page)
             .WaitForClose();
+    }
+
+    /// <summary>
+    /// Fits the window, which Photino has made, into the work area of the main screen and centers it there, and on
+    /// macOS shows the icon in the file at <paramref name="iconFile"/> in the Dock.
+    /// </summary>
+    private static void Created(PhotinoWindow window, string iconFile) {
+        Rectangle work = window.MainMonitor.WorkArea;
+        window.SetSize(Math.Min(_width, work.Width), Math.Min(_height, work.Height)).Center();
+
+        if (OperatingSystem.IsMacOS()) {
+            MacDockIcon.Show(iconFile);
+        }
     }
 
     /// <summary>

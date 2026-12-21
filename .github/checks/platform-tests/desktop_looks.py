@@ -1,10 +1,10 @@
 # Usage: python3 -B .github/checks/platform-tests/desktop_looks.py <old executable> <new executable> <output folder>
 # Takes the screenshots that the Photino on WebAssembly trial compares, on the runner's system; it judges nothing.
 # Starts each app in turn through the platform driver, the old Avalonia desktop app first and the new host second, and
-# photographs its window in three states: as started, after NEW_TABS presses of the new-tab key, which wraps the tabs,
-# and after a click on the button that names the current language, which opens its menu. Each photograph is the screen
-# cut to the window's bounds at the screen's own pixels. Then writes each state's two photographs side by side with a
-# label above each into <state>.png in the output folder, and prints what it did.
+# photographs its window in three states: as started, after a click on the language button, which opens its menu, and,
+# after a second click closes it, after NEW_TABS presses of the new-tab key, which wraps the tabs. Each photograph is
+# the screen cut to the window's bounds at the screen's own pixels. Then writes each state's two photographs side by
+# side with a label above each into <state>.png in the output folder, and prints what it did.
 import sys
 import tempfile
 import time
@@ -20,7 +20,7 @@ from driver.role import Role
 from driver.target import Target
 
 NEW_TABS = 11
-LANGUAGE = "English"
+TOP_ROW_HEIGHT = 48
 DRAWN = "The renderer drew its first update."
 LIMIT_SECONDS = 60
 SETTLE_SECONDS = 3
@@ -67,18 +67,22 @@ def photograph(target: Target) -> Image.Image:
         round(bounds.top + bounds.height)))
 
 
-# The one button that names the language, or None when the controls hold none or cannot be read.
+# The button that opens the language menu: in both apps the leftmost button of the top row's right half, where the
+# language, settings and window buttons sit, while one tab is open. None when the controls cannot be read.
 def language_button(target: Target) -> Control | None:
+    bounds = target.window_reader.read_window().bounds
+
     try:
         root = target.control_reader.read_controls()
     except Exception as error:
         print(f"Reading the controls failed: {type(error).__name__}: {error}")
         return None
 
-    found = [control for control in root.walk() if control.role is Role.BUTTON
-        and any(LANGUAGE in held.name for held in control.walk())]
-    print(f"Buttons naming {LANGUAGE}: {len(found)}")
-    return found[0] if found else None
+    row = [control for control in root.walk() if control.role is Role.BUTTON
+        and control.bounds.center.top < bounds.top + TOP_ROW_HEIGHT
+        and control.bounds.center.left > bounds.left + bounds.width / 2]
+    print(f"Buttons in the top row's right half: {[(control.name, control.bounds) for control in row]}")
+    return min(row, key=lambda control: control.bounds.left, default=None)
 
 
 # Waits until the new host reports its first drawn update, or until the limit for the old app, which reports none.
@@ -88,6 +92,13 @@ def wait_until_drawn(target: Target, reports: bool) -> None:
     while reports and DRAWN not in "\n".join(target.app.logs().values()) and time.monotonic() < deadline:
         time.sleep(0.2)
 
+    time.sleep(SETTLE_SECONDS)
+
+
+# Clicks the control and waits for the app to settle.
+def click(target: Target, control: Control) -> None:
+    target.input_device.move_pointer(control.bounds.center)
+    target.input_device.click(MouseButton.LEFT, 1)
     time.sleep(SETTLE_SECONDS)
 
 
@@ -101,6 +112,12 @@ def photograph_states(executable: Path, reports: bool) -> dict[str, Image.Image]
         target.app.start()
         wait_until_drawn(target, reports)
         photographs[STATES[0]] = photograph(target)
+        button = language_button(target)
+
+        if button is not None:
+            click(target, button)
+            photographs[STATES[2]] = photograph(target)
+            click(target, button)
 
         for _ in range(NEW_TABS):
             target.input_device.press_key(modifier)
@@ -111,13 +128,6 @@ def photograph_states(executable: Path, reports: bool) -> dict[str, Image.Image]
 
         time.sleep(SETTLE_SECONDS)
         photographs[STATES[1]] = photograph(target)
-        button = language_button(target)
-
-        if button is not None:
-            target.input_device.move_pointer(button.bounds.center)
-            target.input_device.click(MouseButton.LEFT, 1)
-            time.sleep(SETTLE_SECONDS)
-            photographs[STATES[2]] = photograph(target)
     finally:
         target.app.stop()
         print(f"Output of {executable.name}:\n" + "\n".join(target.app.logs().values()))
