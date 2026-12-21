@@ -9,10 +9,11 @@ presentation=PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csp
 desktop=PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj
 browser=PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj
 wpf=PalworldRandomizer.Wpf/PalworldRandomizer.Wpf.csproj
+photino=PalworldRandomizer.Photino/PalworldRandomizer.Photino.csproj
 renderer=PalworldRandomizer.DomRenderer/PalworldRandomizer.DomRenderer.csproj
 tool=.github/checks/csharp-rules/CSharpRules.csproj
 test_projects=(.github/checks/services-tests/ServicesTests.csproj .github/checks/shell-tests/ShellTests.csproj)
-csharp_projects=("$core" "$presentation" "$desktop" "$browser" "$wpf" "$tool" "${test_projects[@]}")
+csharp_projects=("$core" "$presentation" "$desktop" "$browser" "$wpf" "$photino" "$tool" "${test_projects[@]}")
 publish_profiles=()
 
 for profile_file in "$(dirname "$desktop")"/Properties/PublishProfiles/*.pubxml; do

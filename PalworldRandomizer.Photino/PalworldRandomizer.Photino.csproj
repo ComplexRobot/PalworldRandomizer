@@ -44,8 +44,10 @@
         </MSBuild>
         <ItemGroup>
             <RendererFileOutput WebPath="$([System.String]::Copy('%(RendererPath)').Replace('\', '/'))" />
-            <EmbeddedResource Include="@(RendererFileOutput)" LogicalName="$(RendererWebFolder)/%(WebPath)" />
-            <EmbeddedResource Include="@(PageFileOutput)" LogicalName="%(Filename)%(Extension)" />
+            <EmbeddedResource Include="@(RendererFileOutput)"
+                LogicalName="$(RendererWebFolder)/%(RendererFileOutput.WebPath)" />
+            <EmbeddedResource Include="@(PageFileOutput)"
+                LogicalName="%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />
         </ItemGroup>
     </Target>
 

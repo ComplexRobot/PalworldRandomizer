@@ -120,6 +120,68 @@ jobs:
             ${{ runner.temp }}/linux-session.*/*.txt
           if-no-files-found: ignore
           retention-days: 7
+  photino-probe:
+    runs-on: ${{ matrix.os }}
+    name: Trial probe of the Avalonia app and the Photino host on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            extension: .exe
+            separator: ";"
+            run: python3 -B "$PROBE" Windows "$PICTURES" "old=$OLD" "new=$NEW"
+          - name: Linux
+            os: ubuntu-latest
+            run: bash "$SESSION" xfwm4 /usr/bin/python3 -B "$PROBE" Linux "$PICTURES" "old=$OLD" "new=$NEW"
+          - name: macOS
+            os: macos-latest
+            run: DOTNET_ROOT="$HOME/.dotnet" python3 -B "$PROBE" macOS "$PICTURES" "old=$OLD" "new=$NEW"
+    env:
+      PROBE: .github/checks/platform-tests/photino_probe.py
+      SESSION: .github/checks/platform-tests/linux_session.sh
+      PICTURES: ${{ github.workspace }}/probe
+      OLD: .publish/${{ matrix.name }}/PalworldRandomizer.Desktop${{ matrix.extension }}
+      NEW: .publish/Photino/${{ matrix.name }}/PalworldRandomizer.Photino${{ matrix.extension }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the Linux desktop tools, WebKitGTK and the PyGObject build tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: >-
+            x11-utils xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 python3-xlib python3-gi
+            gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
+      - name: Install PyGObject from PyPI
+        if: runner.os == 'Linux'
+        run: /usr/bin/python3 -m venv "$PIP_VENV" && "$PIP_VENV/bin/pip" install --target "$PYGOBJECT" "$RELEASE"
+        env:
+          PIP_VENV: ${{ runner.temp }}/pip
+          PYGOBJECT: ${{ runner.temp }}/pygobject
+          RELEASE: PyGObject~=3.58.2
+      - name: Publish the Avalonia app for the pictures only
+        run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.name }}
+      - name: Publish the Photino host
+        run: dotnet publish PalworldRandomizer.Photino -p:PublishProfile=${{ matrix.name }}
+      - name: Record the engine, the files and the sizes
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/photino_facts.sh ${{ matrix.name }}
+      - name: Dismiss the Local Network alert
+        if: runner.os == 'macOS'
+        run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
+      - name: Probe both apps
+        run: ${{ matrix.run }}
+        env:
+          PYTHONPATH: ${{ runner.temp }}/pygobject${{ matrix.separator || ':' }}.github/checks/platform-tests
+      - name: Upload the pictures and the records
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: photino-probe-${{ matrix.name }}
+          path: probe
+          if-no-files-found: ignore
+          retention-days: 7
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium
