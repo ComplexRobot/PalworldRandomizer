@@ -43,8 +43,6 @@ class AppWindow:
         self._require_running()
 
         with self._accessibility.application(self._process.process_id) as application, ExitStack() as read:
-            self._ask_for_web_content(application)
-
             try:
                 values = read.enter_context(self._accessibility.attributes(application, (WINDOWS,)))
             except NoAnswer as silence:
@@ -64,6 +62,7 @@ class AppWindow:
                     raise failure from silence
 
                 if standard:
+                    self._ask_for_web_content(application)
                     yield window
                     return
 
@@ -115,12 +114,13 @@ class AppWindow:
             self._accessibility.set_boolean(window, MINIMIZED, minimized)
 
     # Asks an Electron app to report the controls of its web content, which Chromium leaves out until an assistive app
-    # sets MANUAL_ACCESSIBILITY on the app. An app without that attribute refuses the set and reports its controls as
-    # before, so the refusal goes on only when the app gave no answer or the system refused the permission.
+    # sets MANUAL_ACCESSIBILITY on the app. An app without that attribute refuses the set or gives no answer to it and
+    # reports its controls as before, so only the refusal of the permission goes on, and the last other refusal is
+    # kept in web_content_refusal.
     def _ask_for_web_content(self, application: Element) -> None:
         try:
             self._accessibility.set_boolean(application, MANUAL_ACCESSIBILITY, True)
-        except (NoAnswer, PermissionRefused):
+        except PermissionRefused:
             raise
         except DriverError as refusal:
             self.web_content_refusal = str(refusal)

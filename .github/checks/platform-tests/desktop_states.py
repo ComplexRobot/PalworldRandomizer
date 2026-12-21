@@ -21,6 +21,7 @@ from driver.target import Target
 TABS = 14
 NEW_TAB = "New Tab"
 LANGUAGE = "English"
+CHEVRON_DOWN = "\uf2a3"
 SETTLE_SECONDS = 1
 START_SECONDS = 30
 
@@ -68,10 +69,11 @@ def probe(session: Session, clock: Clock, label: str, expected: int, *keys: Key 
     print(f"{label}: tab controls {before} -> {after}, {'reaches the app' if reached else 'does not reach the app'}")
 
 
-# The button whose name holds the name of the current language, which opens the language menu.
+# The button whose name holds the name of the current language or the down chevron of Fluent System Icons that the
+# language button shows beside the flag, which opens the language menu.
 def language_button(root: Control) -> Control | None:
-    return next((control for control in root.walk() if control.role is Role.BUTTON and LANGUAGE in control.name),
-        None)
+    return next((control for control in root.walk() if control.role is Role.BUTTON
+        and (LANGUAGE in control.name or CHEVRON_DOWN in control.name)), None)
 
 
 # Starts the app, saves the screenshots and prints the shortcut probes and the controls.
@@ -98,7 +100,7 @@ def main(executable: Path, name: str) -> int:
         button = language_button(session.read_controls())
 
         if button is None:
-            print(f"No button named with {LANGUAGE} to open the language menu.")
+            print(f"No button named with {LANGUAGE} or the down chevron to open the language menu.")
         else:
             session.actions.click(button.bounds.center)
             clock.sleep(SETTLE_SECONDS)
