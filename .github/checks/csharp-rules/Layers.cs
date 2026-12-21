@@ -50,7 +50,7 @@ internal static class Layers {
     private const string _desktop = "PalworldRandomizer.Desktop";
 
     /// <summary>
-    /// The assembly name of the Avalonia UI in the browser.
+    /// The assembly name of the browser UI, which draws through the DOM renderer.
     /// </summary>
     private const string _browser = "PalworldRandomizer.Browser";
 
@@ -102,13 +102,8 @@ internal static class Layers {
     private static readonly string[] _testFolders = [".github/checks/shell-tests/", ".github/checks/services-tests/"];
 
     /// <summary>
-    /// The packages that both Avalonia UI projects may refer to.
-    /// </summary>
-    private static readonly string[] _avaloniaUIPackages =
-        ["Avalonia", "Avalonia.Fonts.Inter", "Avalonia.Themes.Fluent", "FluentIcons.Avalonia"];
-
-    /// <summary>
-    /// The UI projects, whose tracked files, the shared Avalonia views included, the checks of UI code judge.
+    /// The UI projects, whose tracked files, the Avalonia views that the desktop UI compiles included, the checks of UI
+    /// code judge.
     /// </summary>
     private static readonly string[] _uiProjects = [_desktop, _browser, _wpf];
 
@@ -125,8 +120,10 @@ internal static class Layers {
         new(_core, [], ["AssetRipper.TextureDecoder", "CUE4Parse", "ini-parser", "Newtonsoft.Json", "SharpYaml",
             "SkiaSharp", "ZstdSharp.Port"], []),
         new(_presentation, [_core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
-        new(_desktop, [_presentation], [.. _avaloniaUIPackages, "Avalonia.Desktop"], []),
-        new(_browser, [_presentation, _domRenderer], [.. _avaloniaUIPackages, "Avalonia.Browser"], []),
+        new(_desktop, [_presentation], [
+            "Avalonia", "Avalonia.Desktop", "Avalonia.Fonts.Inter", "Avalonia.Themes.Fluent", "FluentIcons.Avalonia",
+        ], []),
+        new(_browser, [_presentation, _domRenderer], [], []),
         new(_wpf, [_presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
     ];
 

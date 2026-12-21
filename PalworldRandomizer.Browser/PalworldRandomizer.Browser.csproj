@@ -23,22 +23,8 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Avalonia" />
-        <PackageReference Include="Avalonia.Browser" />
-        <PackageReference Include="Avalonia.Fonts.Inter" />
-        <PackageReference Include="Avalonia.Themes.Fluent" />
-        <PackageReference Include="FluentIcons.Avalonia" />
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
-        <AvaloniaResource Include="Fonts\*.ttf" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <Compile Include="..\PalworldRandomizer.Avalonia\**\*.cs" />
-        <AvaloniaXaml Include="..\PalworldRandomizer.Avalonia\**\*.axaml"
-            Link="%(RecursiveDir)%(Filename)%(Extension)" />
-        <AvaloniaResource Include="..\PalworldRandomizer.Avalonia\Resources\**"
-            Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
     <Target Name="ResolveBrowserScripts">
@@ -58,11 +44,19 @@
         </MSBuild>
     </Target>
 
+    <Target Name="ResolveRendererPage">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage" Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererPageOutput" />
+        </MSBuild>
+    </Target>
+
     <Target Name="RegisterWebFiles" Condition=" '$(DesignTimeBuild)' != 'true' "
-        DependsOnTargets="ResolveBrowserScripts;ResolveRendererFiles">
+        DependsOnTargets="ResolveBrowserScripts;ResolveRendererFiles;ResolveRendererPage">
         <ItemGroup>
             <WebFileCandidate Include="@(BrowserScriptOutput)" RelativePath="%(Filename)%(Extension)"
                 ContentRoot="$(BrowserScriptFolder)" />
+            <WebFileCandidate Include="@(RendererPageOutput)" RelativePath="%(Filename)%(Extension)"
+                ContentRoot="%(RootDir)%(Directory)" />
             <WebFileCandidate Include="@(RendererFileOutput)"
                 RelativePath="$(RendererWebFolder)/%(RendererFileOutput.RendererPath)"
                 ContentRoot="%(RendererFileOutput.OutputFolder)" />
@@ -87,6 +81,15 @@
         <ItemGroup>
             <ResolvedFileToPublish Include="@(BrowserScriptOutput)"
                 RelativePath="wwwroot\%(BrowserScriptOutput.Filename)%(BrowserScriptOutput.Extension)"
+                CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="PublishRendererPage" AfterTargets="ComputeResolvedFilesToPublishList"
+        DependsOnTargets="ResolveRendererPage">
+        <ItemGroup>
+            <ResolvedFileToPublish Include="@(RendererPageOutput)"
+                RelativePath="wwwroot\%(RendererPageOutput.Filename)%(RendererPageOutput.Extension)"
                 CopyToPublishDirectory="PreserveNewest" />
         </ItemGroup>
     </Target>

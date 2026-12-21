@@ -13,5 +13,5 @@
         "noEmitOnError": true,
         "newLine": "lf"
     },
-    "include": ["*.ts", "_framework/*.d.ts"]
+    "include": ["*.ts", "_framework/*.d.ts", "renderer/**/*.d.ts"]
 }

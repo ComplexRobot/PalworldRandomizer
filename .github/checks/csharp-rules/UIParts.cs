@@ -43,8 +43,8 @@ internal static class UIParts {
     /// <summary>
     /// The types of presentation, below its root namespace, that a host names to start the app: the start and its
     /// result, the error report of the started app, the storage interfaces that the start takes, the storage types
-    /// that the WPF and desktop hosts hand to it, and the icon store with its list of names that the browser host
-    /// builds on.
+    /// that the WPF and desktop hosts hand to it, the icon store with its list of names that the browser host builds
+    /// on, and the link of the started app to a renderer that draws from update messages.
     /// </summary>
     private static readonly string[] _hostContracts = [
         "Startup.IAppStart",
@@ -57,6 +57,7 @@ internal static class UIParts {
         "Storage.AppDataErrorLog",
         "Storage.IIconStore",
         "Storage.KnownIconNames",
+        "Wire.RendererLink",
     ];
 
     /// <summary>

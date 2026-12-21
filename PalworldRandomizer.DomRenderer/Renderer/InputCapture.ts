@@ -1,5 +1,6 @@
 import { type AskQuery, CancelsDefault, type Query } from "../Wire/InputQueries.ts";
 import { ShellKeyModifiers } from "../Wire/WireNames.ts";
+import { type PointerButton, PointerButtonOf } from "./PointerButtonNames.ts";
 
 /** The query about a key press. */
 type KeyPressedQuery = Extract<Query, { readonly Kind: "KeyPressed" }>;
@@ -9,9 +10,6 @@ type ShellKey = KeyPressedQuery["Key"];
 
 /** A modifier key as the shell input names it. */
 type ShellKeyModifier = KeyPressedQuery["Modifiers"][number];
-
-/** A pointer button as the shell input names it. */
-type PointerButton = Extract<Query, { readonly Kind: "PointerButtonPressed" }>["PointerButton"];
 
 /** The flags of a keyboard event that tell whether a modifier key is held. */
 type ModifierFlag = "ctrlKey" | "shiftKey" | "altKey" | "metaKey";
@@ -44,11 +42,6 @@ const _modifierFlags: Readonly<Record<ShellKeyModifier, ModifierFlag>> = {
     Alt: "altKey",
     Command: "metaKey",
 };
-
-/** The shell input's name of each pointer button by the number that a mouse event gives it. */
-const _pointerButtons: ReadonlyMap<number, PointerButton> = new Map<number, PointerButton>([
-    [0, "Left"], [1, "Middle"], [2, "Right"], [3, "Back"], [4, "Forward"],
-]);
 
 /** The kind of input of the text that a key types, which a beforeinput event carries and which can be canceled. */
 const _typedText = "insertText";
@@ -130,7 +123,7 @@ export class InputCapture {
 
     /** Asks about a press of a pointer button that has a name, and keeps whether its default action was canceled. */
     private OnMouseDown(event: MouseEvent): void {
-        const button = _pointerButtons.get(event.button);
+        const button = PointerButtonOf(event);
 
         if (button === undefined) {
             return;
@@ -145,7 +138,7 @@ export class InputCapture {
 
     /** Cancels the default action of the release of a pointer button whose press had its default action canceled. */
     private OnMouseUp(event: MouseEvent): void {
-        const button = _pointerButtons.get(event.button);
+        const button = PointerButtonOf(event);
 
         if (button !== undefined && this._canceledButtons.delete(button)) {
             event.preventDefault();

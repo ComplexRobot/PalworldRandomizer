@@ -1,6 +1,50 @@
-/* The families Inter, in the regular and semibold weights that Fontsource's sheets declare, and Fluent System Icons. */
+/*
+    The families Inter, in the regular and semibold weights that Fontsource's sheets declare, the five Noto Sans subsets
+    that hold the characters of the language names that Inter lacks, and Fluent System Icons.
+*/
 @import url("Inter/400.css");
 @import url("Inter/600.css");
+
+/* The Noto Sans subsets, which the text font falls back to for the language names, Simplified Chinese first. */
+@font-face {
+    font-family: "Noto Sans SC";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("Noto/NotoSansSC.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Noto Sans TC";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("Noto/NotoSansTC.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Noto Sans JP";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("Noto/NotoSansJP.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Noto Sans KR";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("Noto/NotoSansKR.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Noto Sans Thai";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("Noto/NotoSansThai.ttf") format("truetype");
+}
 
 /* The symbol font, which the page shows only once it has loaded, so that no fallback glyph stands in for a symbol. */
 @font-face {

@@ -1,11 +1,8 @@
 import type { Operation } from "../Wire/UpdateOperations.ts";
-import type { PointerButtons } from "../Wire/WireNames.ts";
 import type { IReleasable } from "./DrawnNodes.ts";
 import type { IDrawing } from "./IDrawing.ts";
 import { ElementOf, PlaceInOrder, ShapeSelector } from "./NodeElements.ts";
-
-/** A button of a mouse or another pointer, as the messages name it. */
-type PointerButton = (typeof PointerButtons)[number];
+import { PointerButtonOf } from "./PointerButtonNames.ts";
 
 /** The operation that gives the place of each entry of a tab strip, the height of the strip and its trailing node. */
 type PlacesOperation = Extract<Operation, { readonly Kind: "SetPlaces" }>;
@@ -19,25 +16,29 @@ interface IStripPoint {
     readonly Top: number;
 }
 
-/** The pointer button of each value of the property button of a mouse event. */
-const _pointerButtons: ReadonlyMap<number, PointerButton> = new Map<number, PointerButton>([
-    [0, "Left"], [1, "Middle"], [2, "Right"], [3, "Back"], [4, "Forward"],
-]);
+/** The width and the height of an element with its margins. */
+interface IOuterSize {
+    /** The width with the left and the right margin. */
+    readonly Width: number;
+
+    /** The height with the top and the bottom margin. */
+    readonly Height: number;
+}
 
 /** The bit of the property buttons of a mouse event that is set while the left button is down. */
 const _leftButtonBit = 1;
 
-/** The custom property of the root element that holds the room for the window buttons, as a length in pixels. */
-const _windowButtonRoomProperty = "--window-button-room";
-
-/** The room for the window buttons where the root element declares none. */
-const _noRoom = 0;
-
 /**
- * The room for the window buttons at the left end of the first row, which is none: a desktop host draws them at the
- * right end, and the custom property gives the room there.
+ * The custom properties of the root element that hold the room that a desktop host keeps for its window buttons at the
+ * left and the right end of the first row, each as a length in pixels.
  */
-const _leftRoom = 0;
+const _windowButtonRoomProperties = {
+    Left: "--window-button-room-left",
+    Right: "--window-button-room-right",
+} as const;
+
+/** The length of a computed style value that is empty, such as a margin or a room that nothing declares. */
+const _noLength = 0;
 
 /** The top of the first row of a strip, where the leading and the trailing node sit. */
 const _firstRowTop = 0;
@@ -69,6 +70,12 @@ const _controlSelector = ShapeSelector(["Button", "PopUp", "PopUpList", "ListRow
 /** The length in pixels as a value of a CSS property. */
 function Pixels(length: number): string {
     return `${String(length)}${_pixels}`;
+}
+
+/** The pixels of a computed length, or none when the value is empty. */
+function PixelsOf(length: string): number {
+    const trimmed = length.trim();
+    return trimmed === "" ? _noLength : Number.parseFloat(trimmed);
 }
 
 /** Moves the element, which the strip took out of the flow, to the left and the top in the strip. */
@@ -141,7 +148,7 @@ export class DrawnStrip implements IReleasable {
         drawing.Nodes.Get(node).Holder.style.display = _noBox;
         MakeMovable(leading);
         MakeMovable(trailing);
-        MoveTo(leading, _leftRoom, _firstRowTop);
+        leading.style.top = Pixels(_firstRowTop);
         trailing.style.top = Pixels(_firstRowTop);
         const fonts = element.ownerDocument.fonts;
         /** Measures the strip and reports the measurement. */
@@ -216,29 +223,38 @@ export class DrawnStrip implements IReleasable {
 
     /**
      * Reports the width of the strip, the size of each entry in the order of the entries, the room for the window
-     * buttons and the widths of the leading and the trailing node.
+     * buttons and the widths of the leading and the trailing node. The size of an entry or an end holds its margins,
+     * since the margins move it within the room that presentation gives it.
      */
     private Measure(): void {
+        const leading = this.OuterSize(this._leading);
+        const trailing = this.OuterSize(this._trailing);
         this._drawing.Report({
             Kind: "StripMeasured",
             Node: this._node,
             Width: this._element.getBoundingClientRect().width,
-            Entries: this._entries.map(entry => {
-                const box = ElementOf(this._drawing, entry).getBoundingClientRect();
-                return { Node: entry, Width: box.width, Height: box.height };
-            }),
-            WindowButtonsLeft: _leftRoom,
-            WindowButtonsRight: this.WindowButtonRoom(),
-            LeadingWidth: this._leading.getBoundingClientRect().width,
-            TrailingWidth: this._trailing.getBoundingClientRect().width,
+            Entries: this._entries.map(entry => ({ Node: entry, ...this.OuterSize(ElementOf(this._drawing, entry)) })),
+            WindowButtonsLeft: this.WindowButtonRoom(_windowButtonRoomProperties.Left),
+            WindowButtonsRight: this.WindowButtonRoom(_windowButtonRoomProperties.Right),
+            LeadingWidth: leading.Width,
+            TrailingWidth: trailing.Width,
         });
     }
 
+    /** The width and the height of the element with its margins, which is the room that it takes in the strip. */
+    private OuterSize(element: HTMLElement): IOuterSize {
+        const box = element.getBoundingClientRect();
+        const style = this._window.getComputedStyle(element);
+        return {
+            Width: box.width + PixelsOf(style.marginLeft) + PixelsOf(style.marginRight),
+            Height: box.height + PixelsOf(style.marginTop) + PixelsOf(style.marginBottom),
+        };
+    }
+
     /** The room for the window buttons that the custom property of the root element gives, in pixels. */
-    private WindowButtonRoom(): number {
+    private WindowButtonRoom(property: string): number {
         const root = this._element.ownerDocument.documentElement;
-        const room = this._window.getComputedStyle(root).getPropertyValue(_windowButtonRoomProperty).trim();
-        return room === "" ? _noRoom : Number.parseFloat(room);
+        return PixelsOf(this._window.getComputedStyle(root).getPropertyValue(property));
     }
 
     /**
@@ -266,7 +282,7 @@ export class DrawnStrip implements IReleasable {
 
     /** Reports the press of a pointer button that the mouse event tells of, unless a control in the strip takes it. */
     private ReportPress(event: MouseEvent): void {
-        const button = _pointerButtons.get(event.button);
+        const button = PointerButtonOf(event);
 
         if (button !== undefined && !this.IsOnControl(event)) {
             this._drawing.Report({
@@ -291,7 +307,7 @@ export class DrawnStrip implements IReleasable {
 
     /** Reports the release of a pointer button that the mouse event tells of. */
     private ReportRelease(event: MouseEvent): void {
-        const button = _pointerButtons.get(event.button);
+        const button = PointerButtonOf(event);
 
         if (button !== undefined) {
             this._drawing.Report({

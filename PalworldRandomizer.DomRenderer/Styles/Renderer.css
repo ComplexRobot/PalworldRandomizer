@@ -1,16 +1,18 @@
 /*
     The look of the nodes that the renderer draws. Selects elements only by the attributes that the renderer writes:
-    data-shape, data-role, data-direction, data-scrolls, data-fills, aria-current, hidden, disabled and inert. Every
-    color and size is a custom property of the root element, the default theme in a dark style with dull blue accents.
-    The layer states comes after the layer looks, so hiding and disabling win over every look.
+    data-shape, data-role, data-direction, data-scrolls, data-fills, data-alignment, data-open, aria-current, popover,
+    hidden, disabled and inert. Every color and size is a custom property of the root element, the default theme in a
+    dark style with dull blue accents. The layer states comes after the layer looks, so hiding and disabling win over
+    every look.
 */
 @layer looks, states;
 
 :root {
-    /* The room that a desktop host keeps at the right end of the tab strip's first row for its window buttons. */
-    --window-button-room: 0px;
+    /* The room that a desktop host keeps at each end of the tab strip's first row for the window buttons it draws. */
+    --window-button-room-left: 0px;
+    --window-button-room-right: 0px;
 
-    --text-font: Inter, sans-serif;
+    --text-font: Inter, "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Thai", sans-serif;
     --symbol-font: "Fluent System Icons", sans-serif;
 
     --color-chrome: #121519;
@@ -236,7 +238,13 @@
         text-align: start;
     }
 
+    /*
+        A button lays its content out as a flex box, so a symbol sits in the middle of the button and not on the
+        baseline of a line of text, which would put it higher than the content of the buttons beside it.
+    */
     [data-shape="Button"] {
+        display: flex;
+        align-items: center;
         padding: var(--space-s) var(--space-l);
         border-color: var(--color-line-strong);
         background: var(--color-raised);
@@ -307,7 +315,41 @@
         outline: none;
     }
 
-    /* Pop-ups and their lists. The renderer places each pop-up at its button. */
+    /*
+        Pop-ups and their lists. A pop-up is a popover, which the browser shows in the top layer. It opens below its
+        button, the button beside it in their Layers container, lined up with the edge that data-alignment names, and
+        flips to the other side where the page has no room for it. Its button stays lit while presentation has the
+        pop-up open. The rules of the pop-up replace the inset, the margin and the border that the browser gives a
+        popover.
+    */
+    [data-direction="Layers"]:has(> [data-shape="PopUp"]) {
+        anchor-scope: --pop-up-button;
+    }
+
+    [data-direction="Layers"]:has(> [data-shape="PopUp"]) > [data-shape="Button"] {
+        anchor-name: --pop-up-button;
+    }
+
+    [data-direction="Layers"]:has(> [data-shape="PopUp"][data-open]) > [data-shape="Button"] {
+        background: var(--color-hover);
+        color: var(--color-text);
+    }
+
+    [data-shape="PopUp"][popover] {
+        position-anchor: --pop-up-button;
+        position-try-fallbacks: flip-block, flip-inline;
+        inset: auto;
+        margin: var(--space-xs) 0 0;
+    }
+
+    [data-shape="PopUp"][data-alignment="Left"] {
+        position-area: bottom span-right;
+    }
+
+    [data-shape="PopUp"][data-alignment="Right"] {
+        position-area: bottom span-left;
+    }
+
     [data-shape="PopUp"] {
         min-width: var(--pop-up-min-width);
         padding: var(--space-s);
@@ -398,6 +440,11 @@
     [data-shape="Strip"] > :first-child,
     [data-shape="Strip"] > :last-child {
         translate: 0 calc(var(--strip-row-height) / 2 - 50%);
+    }
+
+    /* The leading node sits right of the room for the window buttons at the left end of the first row. */
+    [data-shape="Strip"] > :first-child {
+        left: var(--window-button-room-left);
     }
 
     [data-shape="StripEntry"] {

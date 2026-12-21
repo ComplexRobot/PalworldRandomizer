@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace ShellTests;
 
 /// <summary>
-/// Tests of the five fonts that the browser host brings for the language names that Inter cannot draw.
+/// Tests of the five fonts that the renderer falls back to for the language names that Inter cannot draw.
 /// </summary>
 public sealed class BrowserFontsTests {
     /// <summary>

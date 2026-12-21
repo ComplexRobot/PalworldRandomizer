@@ -14,6 +14,13 @@ export declare interface IMonoConfig {
 
     /** The number of Web Workers that the runtime starts for its threads before the app runs. */
     pthreadPoolInitialSize?: number;
+
+    /**
+     * Whether a script on the page's thread may call C# and wait for the answer, and what a blocking wait of C# inside
+     * such a call does.
+     */
+    jsThreadBlockingMode?: "PreventSynchronousJSExport" | "ThrowWhenBlockingWait" | "WarnWhenBlockingWait"
+        | "DangerousAllowBlockingWait";
 }
 
 /** The .NET runtime once it is created. */
@@ -23,6 +30,9 @@ export declare interface IRuntimeApi {
 
     /** Runs the entry point of the assembly with the arguments and gives its exit code. */
     runMain(mainAssemblyName?: string, args?: string[]): Promise<number>;
+
+    /** Gives the [JSImport] methods that name the module the functions of the object, each under its own name. */
+    setModuleImports(moduleName: string, moduleImports: object): void;
 }
 
 /** Configures and creates the .NET runtime. */

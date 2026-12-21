@@ -184,8 +184,8 @@ await test("SetShown hides a node that stays drawn, and SetEnabled keeps a node 
 
 /**
  * The popovers of the elements of a page, which jsdom lacks. Each element gets the method togglePopover, which opens or
- * closes it as a browser does and then dispatches a toggle event, and Dismiss closes a popover as the browser does on
- * its own, such as on a click outside it.
+ * closes it as a browser does and then dispatches a toggle event, and which throws as Chromium does for an element
+ * outside the page. Dismiss closes a popover as the browser does on its own, such as on a click outside it.
  */
 class Popovers {
     /** The open popovers. */
@@ -201,6 +201,10 @@ class Popovers {
         this._toggleEvent = view.ToggleEvent;
         /** Opens or closes the popover as the force asks, and returns whether it is open. */
         const toggle = (element: Element, force: boolean): boolean => {
+            if (!element.isConnected) {
+                throw new view.DOMException("Invalid on disconnected popover elements", "InvalidStateError");
+            }
+
             this.Toggle(element, force);
             return force;
         };

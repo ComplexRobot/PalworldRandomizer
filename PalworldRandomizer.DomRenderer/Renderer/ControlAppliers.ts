@@ -168,10 +168,16 @@ export const ControlAppliers = {
         ElementOf(drawing, operation.Node).setAttribute(_placeholderAttribute, operation.Placeholder);
     },
 
-    /** Marks the pop-up as opened by presentation and opens it, or takes the mark off and closes it. */
+    /**
+     * Marks the pop-up as opened by presentation and opens it, or takes the mark off and closes it. A pop-up outside
+     * the page is never open, and the browser throws on a toggle of it, so closing one only takes the mark off.
+     */
     SetOpen: (operation, drawing) => {
         const element = ElementOf(drawing, operation.Node);
         element.toggleAttribute(_openAttribute, operation.Open);
-        element.togglePopover(operation.Open);
+
+        if (operation.Open || element.isConnected) {
+            element.togglePopover(operation.Open);
+        }
     },
 } as const satisfies Partial<OperationAppliers>;

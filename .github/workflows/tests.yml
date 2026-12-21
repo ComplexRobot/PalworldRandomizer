@@ -91,8 +91,8 @@ jobs:
       - name: Browser start under a subpath
         if: ${{ !cancelled() }}
         run: python3 -B .github/checks/browser_subpath.py
-      - name: Upload the screenshots of the failed browser cases
-        if: failure()
+      - name: Upload the screenshots of the started app, its language list and the failed browser cases
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: browser-screenshots

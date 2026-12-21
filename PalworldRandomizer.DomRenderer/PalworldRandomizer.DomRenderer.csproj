@@ -15,6 +15,7 @@
         <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
         <PageOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'page'))</PageOutputPath>
         <AvaloniaResourceFolder>..\PalworldRandomizer.Avalonia\Resources\</AvaloniaResourceFolder>
+        <LanguageFontFolder>..\PalworldRandomizer.Browser\Fonts\</LanguageFontFolder>
         <InterFolder>node_modules\@fontsource\inter\</InterFolder>
         <InterLinkFolder>Fonts\Inter\</InterLinkFolder>
         <NodeMissing>$(MSBuildProjectName) compiles and lints its TypeScript with Node.js and npm,</NodeMissing>
@@ -34,6 +35,7 @@
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**" />
         <RendererAsset Include="$(AvaloniaResourceFolder)Fonts\**" LinkFolder="Fonts\" />
+        <RendererAsset Include="$(LanguageFontFolder)*.ttf" LinkFolder="Fonts\Noto\" />
         <RendererAsset Include="$(AvaloniaResourceFolder)**" Exclude="$(AvaloniaResourceFolder)Fonts\**"
             LinkFolder="Pictures\" />
         <InterWeight Include="400;600" />
@@ -114,6 +116,12 @@
         <Copy SourceFiles="@(RendererAsset)" DestinationFiles="@(RendererAsset->'$(ScriptOutputPath)%(RendererPath)')"
             SkipUnchangedFiles="true" />
         <Copy SourceFiles="@(RendererPage)" DestinationFolder="$(PageOutputPath)" SkipUnchangedFiles="true" />
+    </Target>
+
+    <Target Name="GetRendererPage" Returns="@(RendererPageOutput)">
+        <ItemGroup>
+            <RendererPageOutput Include="@(RendererPage->'$(PageOutputPath)%(Filename)%(Extension)')" />
+        </ItemGroup>
     </Target>
 
     <Target Name="GetBrowserScripts" Returns="@(BrowserScriptOutput)">

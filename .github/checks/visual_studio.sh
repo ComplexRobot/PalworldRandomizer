@@ -24,6 +24,7 @@ browser_output=".build/Release/$renderer/browser"
 page_output=".build/Release/$renderer/page"
 page="index.html"
 avalonia_resources="PalworldRandomizer.Avalonia/Resources"
+language_fonts="PalworldRandomizer.Browser/Fonts"
 inter="$renderer/node_modules/@fontsource/inter"
 publication=".publish/Browser"
 published="$publication/wwwroot/renderer"
@@ -35,7 +36,6 @@ style_probe="$renderer/BuildProbe.css"
 style_renamed="$renderer/BuildProbeRenamed.css"
 browser_probe_folder="$renderer/Browser/BuildProbe"
 browser_probe="$browser_probe_folder/build-probe.ts"
-avalonia_script="avalonia-sw.js"
 logs="$RUNNER_TEMP/visual-studio"
 vswhere="C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
 devenv="$("$vswhere" -latest -property productPath | tr -d '\r')"
@@ -70,12 +70,14 @@ renderer_scripts() {
 
 # Prints the files that the build copies beside the renderer modules, one relative path a line: each style sheet of the
 # renderer at its own path, the files of the Fonts folder of PalworldRandomizer.Avalonia's resources under Fonts/, its
-# other resources under Pictures/, and under Fonts/Inter/ the license of Fontsource's Inter, each of its style sheets
-# that Fonts/fonts.css imports and the WOFF2 files that those style sheets name.
+# other resources under Pictures/, the Noto Sans subsets of PalworldRandomizer.Browser/Fonts under Fonts/Noto/, and
+# under Fonts/Inter/ the license of Fontsource's Inter, each of its style sheets that Fonts/fonts.css imports and the
+# WOFF2 files that those style sheets name.
 renderer_assets() {
     (cd "$renderer" && find . -name '*.css' -not -path './node_modules/*' | sed 's|^\./||')
     (cd "$avalonia_resources" && find Fonts -type f)
     (cd "$avalonia_resources" && find . -type f -not -path './Fonts/*' | sed 's|^\./|Pictures/|')
+    (cd "$language_fonts" && find . -maxdepth 1 -name '*.ttf' | sed 's|^\./|Fonts/Noto/|')
     echo "Fonts/Inter/LICENSE"
     local sheet
 
@@ -102,10 +104,10 @@ files_below() {
 }
 
 # Prints the JavaScript files at the root of the published wwwroot and the files named after them, such as compressed
-# copies, one file name a line, sorted, without those of the script that Avalonia.Browser publishes there.
+# copies, one file name a line, sorted.
 published_root_scripts() {
-    (cd "$browser_published" 2> /dev/null && find . -maxdepth 1 -type f \( -name '*.js' -o -name '*.js.*' \) \
-        -not -name "$avalonia_script*" | sed 's|^\./||' | sort) || true
+    (cd "$browser_published" 2> /dev/null && find . -maxdepth 1 -type f \( -name '*.js' -o -name '*.js.*' \) |
+        sed 's|^\./||' | sort) || true
 }
 
 # Fails the step named in the first argument when the files listed in the third argument, which the folder in the

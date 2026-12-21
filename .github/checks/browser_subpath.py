@@ -1,14 +1,16 @@
 # Serves the published browser app from .publish/Browser/wwwroot under the subpath /PalworldRandomizer/ of two web
 # servers on 127.0.0.1, the second of which answers 404 for the service worker's script, and drives headless Chromium
 # over the DevTools protocol on a pipe. Each case runs in a browser context of its own:
-# - start: the app starts under the subpath of the first server, the page is cross-origin isolated, the service
-#   worker's scope is the subpath, an icon put into the icon store is still there after a reload, and the error log
-#   holds an entry after the browser refuses the settings write of a language chosen in the language list;
+# - start: the app starts under the subpath of the first server, which shows usable controls and a closed splash within
+#   60 seconds with nothing in the error log, the page is cross-origin isolated, the service worker's scope is the
+#   subpath, an icon put into the icon store is still there after a reload, and the error log holds an entry after the
+#   browser refuses the settings write of a language chosen in the language list;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
 # - failed registration: the page on the second server shows the failed-registration message.
 # Then every request that reached a server or left a page lies under the subpath, and no page threw an uncaught error.
-# Runs every check, prints each failure by name, saves a screenshot of the page of each failed case to
-# $RUNNER_TEMP/browser-screenshots and prints Chromium's log, and exits 1 when a check failed.
+# Runs every check, prints each failure by name, saves a screenshot of the started app, of its open language list and of
+# the page of each failed case to $RUNNER_TEMP/browser-screenshots and prints Chromium's log, and exits 1 when a check
+# failed.
 import base64
 import fcntl
 import functools
@@ -33,10 +35,10 @@ CHROMIUM_LOG = os.path.join(TEMP, "chromium-subpath.txt")
 # Chromium reads and writes the protocol on.
 FIRST_PIPE_DESCRIPTOR = 10
 
-# The seconds to wait for a reply to one command, for the app to start, for a message to show, between two looks and
-# after each step of a click.
+# The seconds to wait for a reply to one command, for the app to start, for a message or an element to show, between two
+# looks and after each step of a click.
 COMMAND_SECONDS = 30
-START_SECONDS = 90
+START_SECONDS = 60
 MESSAGE_SECONDS = 20
 POLL_SECONDS = 1
 CLICK_SECONDS = 0.5
@@ -45,10 +47,11 @@ CLICK_SECONDS = 0.5
 PAGE_WIDTH = 1280
 PAGE_HEIGHT = 800
 
-# The points of the language button in the trailing toolbar of the first row of the tab strip and of the second row
-# of its open list, Español under English, each from the right edge and the top of the page.
-LANGUAGE_BUTTON = (75, 18)
-SECOND_LANGUAGE = (160, 87)
+# The language button, the button outside every pop-up that shows a flag, and the second row of its open list,
+# Español under English.
+LANGUAGE_BUTTON = ("[...document.querySelectorAll('#app button')].find(button => "
+    "button.querySelector('img[data-role=\"Flag\"]') !== null && button.closest('[data-shape=\"PopUp\"]') === null)")
+SECOND_LANGUAGE = "document.querySelectorAll('[data-shape=\"PopUp\"]:popover-open [role=\"menuitem\"]')[1]"
 
 # The reload count at which the page gives up, its key in session storage and the message it then shows.
 RELOAD_LIMIT = 3
@@ -69,11 +72,12 @@ ERROR_LOG_KEY = "Palworld-Randomizer/error-log.txt"
 SETTINGS_KEY_START = "Palworld-Randomizer/Config/"
 REFUSED_WRITE = "The browser check refuses this settings write."
 
-# Whether the app runs: the page holds a canvas and the splash screen is closed.
-STARTED = "document.querySelector('canvas') !== null && document.querySelector('.splash-close') !== null"
+# Whether the app runs: the splash screen is closed, and the page shows an enabled button of the app that takes input.
+STARTED = ("document.querySelector('.splash.splash-close') !== null && [...document.querySelectorAll('#app button')]"
+    ".some(button => !button.disabled && button.closest('[inert]') === null && button.getClientRects().length > 0)")
 
 # The text of the heading of the splash screen, where the page shows a problem.
-SPLASH_HEADING = "document.querySelector('.avalonia-splash h2')?.textContent ?? null"
+SPLASH_HEADING = "document.querySelector('.splash h2')?.textContent ?? null"
 
 # The scope of the service worker that controls the page, or null.
 SERVICE_WORKER_SCOPE = "navigator.serviceWorker.getRegistration().then(registration => registration?.scope ?? null)"
@@ -95,6 +99,14 @@ RELOAD_MARK = "browserCheckBeforeReload"
 
 # The error log, or null.
 ERROR_LOG = f"localStorage.getItem({json.dumps(ERROR_LOG_KEY)})"
+
+
+# The point in the middle of the element that the expression gives, or null while it gives none or one without a box.
+def middle_of(element):
+    return (f"(element => {{ const box = element?.getBoundingClientRect(); "
+        f"return box && box.width > 0 && box.height > 0 ? [box.x + box.width / 2, box.y + box.height / 2] : null; "
+        f"}})({element})")
+
 
 # Run before every document of the start case: makes local storage throw REFUSED_WRITE for every settings write.
 REFUSE_SETTINGS_WRITES = f"""{{
@@ -299,6 +311,22 @@ class Page:
                 {"type": kind, "x": x, "y": y, "button": "left", "buttons": buttons, "clickCount": 1})
             time.sleep(CLICK_SECONDS)
 
+    # Clicks the middle of the element that the expression gives once it shows within the seconds, and gives whether it
+    # showed.
+    def click_element(self, element, seconds):
+        deadline = time.monotonic() + seconds
+
+        while time.monotonic() < deadline:
+            point = self.value_or_error(middle_of(element))
+
+            if isinstance(point, list):
+                self.click(*point)
+                return True
+
+            time.sleep(POLL_SECONDS)
+
+        return False
+
     def save_screenshot(self, name):
         data = self.send("Page.captureScreenshot", {"format": "png"})["data"]
         os.makedirs(SCREENSHOTS, exist_ok=True)
@@ -325,7 +353,8 @@ class Results:
             self.failed.append(name)
 
 
-# The names of the checks of the start case that need the app to run.
+# The names of the start check and of the checks of the start case that need the app to run.
+START_CHECK = "Browser start"
 ERROR_LOG_CHECK = "Error log entry from a reported error"
 ICONS_CHECK = "Icons survive a reload"
 
@@ -336,8 +365,10 @@ def check_start(chromium, server, results):
     page = Page(chromium, REFUSE_SETTINGS_WRITES)
     page.open(server.address)
     started = page.waits_for(STARTED, True, START_SECONDS)
-    results.check("App starts under the subpath", started,
-        f"the page at {server.address} {'holds a' if started else 'still holds no'} canvas with a closed splash screen")
+    logged = page.value_or_error(ERROR_LOG)
+    results.check(START_CHECK, started and logged is None,
+        f"the page at {server.address} {'shows' if started else 'still does not show'} usable controls and a closed "
+        f"splash screen after up to {START_SECONDS} s, and the error log holds {logged!r}")
     isolated = page.value_or_error("crossOriginIsolated")
     results.check("Cross-origin isolation", isolated is True, f"crossOriginIsolated is {isolated}")
     scope = page.value_or_error(SERVICE_WORKER_SCOPE)
@@ -350,6 +381,7 @@ def check_start(chromium, server, results):
 
         return page
 
+    page.save_screenshot("Started")
     check_error_log(page, results)
     check_icons(page, server, results)
     return page
@@ -374,11 +406,22 @@ def check_icons(page, server, results):
         f"after the reload the store gives {stored} for {ICON_NAME}, and the names {names.split()}")
 
 
-# Chooses the second language of the language list, whose settings write the browser refuses, and waits for the
-# error log to hold the refused write's error.
+# Opens the language list, saves a screenshot of it, chooses its second language, whose settings write the browser
+# refuses, and waits for the error log to hold the refused write's error. Fails when the language button or the row
+# does not show.
 def check_error_log(page, results):
-    for from_right, from_top in (LANGUAGE_BUTTON, SECOND_LANGUAGE):
-        page.click(PAGE_WIDTH - from_right, from_top)
+    if not page.click_element(LANGUAGE_BUTTON, MESSAGE_SECONDS):
+        results.check(ERROR_LOG_CHECK, False, "the page does not show the language button")
+        page.save_screenshot("Error-log")
+        return
+
+    if not page.waits_for(f"{middle_of(SECOND_LANGUAGE)} !== null", True, MESSAGE_SECONDS):
+        results.check(ERROR_LOG_CHECK, False, "the page does not show the second row of the language list")
+        page.save_screenshot("Error-log")
+        return
+
+    page.save_screenshot("Language-list")
+    page.click_element(SECOND_LANGUAGE, MESSAGE_SECONDS)
 
     logged = page.waits_for(f"{ERROR_LOG}?.includes({json.dumps(REFUSED_WRITE)}) ?? false", True, MESSAGE_SECONDS)
     results.check(ERROR_LOG_CHECK, logged,

@@ -16,8 +16,8 @@ const _pointer = 7;
 /** The selector of the strip. */
 const _stripSelector = "[data-shape=Strip]";
 
-/** The custom property of the root element that holds the room for the window buttons. */
-const _windowButtonRoomProperty = "--window-button-room";
+/** The custom properties of the root element that hold the room for the window buttons at each end of the strip. */
+const _windowButtonRoomProperties = { Left: "--window-button-room-left", Right: "--window-button-room-right" } as const;
 
 /**
  * A window that shows the tab strip 9, whose entries are 7 and 8 with the texts 4 and 5 and whose selected entry is 7.
@@ -214,7 +214,9 @@ await test("a resize sends StripMeasured with the widths, each entry's size in e
     const { Strip: strip, Leading: leading, Trailing: trailing, Entries: entries } = stripPage.Elements();
     const [first, second] = entries;
     Assert.ok(first && second);
-    page.Window.document.documentElement.style.setProperty(_windowButtonRoomProperty, "138px");
+    const rootStyle = page.Window.document.documentElement.style;
+    rootStyle.setProperty(_windowButtonRoomProperties.Left, "72px");
+    rootStyle.setProperty(_windowButtonRoomProperties.Right, "138px");
     SetBox(strip, Box(10, 20, 800, 36));
     SetBox(leading, Box(10, 20, 24, 24));
     SetBox(trailing, Box(600, 20, 60, 30));
@@ -224,7 +226,28 @@ await test("a resize sends StripMeasured with the widths, each entry's size in e
     Assert.deepEqual(page.Reports(), Messages([{
         Kind: "StripMeasured", Node: 9, Width: 800,
         Entries: [{ Node: 7, Width: 120.5, Height: 36 }, { Node: 8, Width: 90, Height: 30 }],
-        WindowButtonsLeft: 0, WindowButtonsRight: 138, LeadingWidth: 24, TrailingWidth: 60,
+        WindowButtonsLeft: 72, WindowButtonsRight: 138, LeadingWidth: 24, TrailingWidth: 60,
+    }]));
+});
+
+await test("StripMeasured gives the size of each entry and the width of each end with their margins", () => {
+    const stripPage = new StripPage();
+    const { Page: page, Layout: layout } = stripPage;
+    const { Strip: strip, Leading: leading, Trailing: trailing, Entries: entries } = stripPage.Elements();
+    const [first, second] = entries;
+    Assert.ok(first && second);
+    leading.style.margin = "0 4px 0 12px";
+    first.style.margin = "2px 3px";
+    SetBox(strip, Box(0, 0, 800, 36));
+    SetBox(leading, Box(12, 8, 20, 20));
+    SetBox(trailing, Box(600, 0, 60, 30));
+    SetBox(first, Box(39, 2, 120, 32));
+    SetBox(second, Box(162, 0, 90, 30));
+    layout.Observer().Resize();
+    Assert.deepEqual(page.Reports(), Messages([{
+        Kind: "StripMeasured", Node: 9, Width: 800,
+        Entries: [{ Node: 7, Width: 126, Height: 36 }, { Node: 8, Width: 90, Height: 30 }],
+        WindowButtonsLeft: 0, WindowButtonsRight: 0, LeadingWidth: 36, TrailingWidth: 60,
     }]));
 });
 
@@ -267,7 +290,7 @@ await test("SetPlaces moves the entries and the trailing node to their places an
     }]);
     const { Strip: strip, Leading: leading, Trailing: trailing, Entries: entries } = stripPage.Elements();
     Assert.equal(strip.style.height, "66px");
-    Assert.deepEqual([leading.style.left, leading.style.top], ["0px", "0px"]);
+    Assert.deepEqual([leading.style.left, leading.style.top], ["", "0px"]);
     Assert.deepEqual([trailing.style.left, trailing.style.top], ["602px", "0px"]);
     Assert.deepEqual(entries.map(entry => [entry.style.left, entry.style.top]), [["24px", "0px"], ["0px", "36px"]]);
     Assert.deepEqual(entries.map(entry => entry.style.height), ["", ""]);

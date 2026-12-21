@@ -1,17 +1,11 @@
 import Assert from "node:assert/strict";
 import type * as jsdom from "jsdom";
-import { ControlAppliers } from "../Renderer/ControlAppliers.ts";
-import { CoreAppliers } from "../Renderer/CoreAppliers.ts";
 import { DomRenderer } from "../Renderer/DomRenderer.ts";
-import type { OperationAppliers } from "../Renderer/OperationAppliers.ts";
-import { StripAppliers } from "../Renderer/StripAppliers.ts";
+import { RendererAppliers } from "../Renderer/StartRenderer.ts";
 import { NewWindow } from "./NewWindow.ts";
 
 /** The pointer button that a plain press uses, the primary one. */
 export const PrimaryButton = 0;
-
-/** The appliers of the renderer: those of the core, the controls and the tab strips. */
-const _appliers: OperationAppliers = { ...CoreAppliers, ...ControlAppliers, ...StripAppliers };
 
 /** The text of an update message with the sequence and the operations. */
 export function Update(sequence: number, operations: readonly unknown[]): string {
@@ -44,7 +38,7 @@ export class Page {
     public constructor(operations: readonly unknown[], window: jsdom.DOMWindow = NewWindow()) {
         this.Window = window;
         this.Body = this.Window.document.body;
-        this.Renderer = new DomRenderer(this.Body, _appliers, message => {
+        this.Renderer = new DomRenderer(this.Body, RendererAppliers, message => {
             this.Sent.push(message);
         });
         this.Apply(operations);

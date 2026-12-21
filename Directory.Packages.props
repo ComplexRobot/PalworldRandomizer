@@ -6,7 +6,6 @@
     <ItemGroup>
         <PackageVersion Include="AssetRipper.TextureDecoder" Version="2.7.0" />
         <PackageVersion Include="Avalonia" Version="12.2.1" />
-        <PackageVersion Include="Avalonia.Browser" Version="12.2.1" />
         <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
         <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.1" />
         <PackageVersion Include="Avalonia.Headless.NUnit" Version="12.2.1" />
