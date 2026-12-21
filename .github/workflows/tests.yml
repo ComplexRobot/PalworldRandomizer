@@ -70,6 +70,7 @@ jobs:
   desktop-start:
     runs-on: ${{ matrix.os }}
     name: Electron start on ${{ matrix.name }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -148,11 +149,13 @@ jobs:
         run: ${{ matrix.session }} bash .github/checks/electron_start.sh "$RUNNER_OS" "$APP" "electron-$PROFILE"
       - name: Search box through the accessibility interface
         if: ${{ !cancelled() }}
+        timeout-minutes: 5
         run: ${{ matrix.session }} ${{ matrix.python }} $DISCOVER -p "$DRIVERS" -k search_box
         env:
           DISCOVER: -B -W error -m unittest discover -v -s .github/checks/platform-tests
       - name: Tab shortcuts, wrapped tabs and the language menu in the Electron host
         if: ${{ !cancelled() }}
+        timeout-minutes: 5
         run: ${{ matrix.session }} ${{ matrix.python }} -B -W error "$STATES" "$APP" "electron-$PROFILE"
         env:
           STATES: .github/checks/platform-tests/desktop_states.py
@@ -164,6 +167,7 @@ jobs:
         run: ${{ matrix.session }} bash .github/checks/screenshot_app.sh "$OLD_APP" "avalonia-$PROFILE"
       - name: Tab shortcuts, wrapped tabs and the language menu in the old Avalonia app
         if: ${{ !cancelled() }}
+        timeout-minutes: 5
         run: ${{ matrix.session }} ${{ matrix.python }} -B -W error "$STATES" "$OLD_APP" "avalonia-$PROFILE"
         env:
           STATES: .github/checks/platform-tests/desktop_states.py

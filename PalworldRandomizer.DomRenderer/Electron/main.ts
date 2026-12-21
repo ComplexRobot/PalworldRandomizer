@@ -35,9 +35,6 @@ const _pageFile = "index.html";
 /** The preload script of the page, beside this script. */
 const _preloadFile = "preload.js";
 
-/** The size of the window when it opens, in pixels. */
-const _windowSize = { Width: 1280, Height: 800 } as const;
-
 /** The exit code of this process when the app's .NET process ends without one or this process meets an error. */
 const _failureCode = 1;
 
@@ -203,8 +200,6 @@ function SetMenu(): void {
 /** The window without a title bar, with the window buttons of the system over the page and the page's preload. */
 function CreateWindow(): BrowserWindow {
     return new BrowserWindow({
-        width: _windowSize.Width,
-        height: _windowSize.Height,
         titleBarStyle: "hidden",
         titleBarOverlay: true,
         webPreferences: { preload: Path.join(__dirname, _preloadFile), sandbox: false, spellcheck: false },
