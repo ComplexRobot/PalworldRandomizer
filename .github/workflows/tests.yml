@@ -146,7 +146,7 @@ jobs:
         if: runner.os == 'macOS'
         run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
       - name: Electron start on ${{ matrix.name }}
-        run: ${{ matrix.session }} bash .github/checks/electron_start.sh "$RUNNER_OS" "$APP" "electron-$PROFILE"
+        run: ${{ matrix.session }} bash .github/checks/electron_start.sh "$RUNNER_OS" "$APP" "electron-$PROFILE-start"
       - name: Search box through the accessibility interface
         if: ${{ !cancelled() }}
         timeout-minutes: 5
@@ -164,7 +164,7 @@ jobs:
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: Screenshot of the old Avalonia app
         if: ${{ !cancelled() }}
-        run: ${{ matrix.session }} bash .github/checks/screenshot_app.sh "$OLD_APP" "avalonia-$PROFILE"
+        run: ${{ matrix.session }} bash .github/checks/screenshot_app.sh "$OLD_APP" "avalonia-$PROFILE-start"
       - name: Tab shortcuts, wrapped tabs and the language menu in the old Avalonia app
         if: ${{ !cancelled() }}
         timeout-minutes: 5

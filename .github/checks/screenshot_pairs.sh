@@ -5,21 +5,14 @@
 # with the job's name, the state and the screen size of both pictures, which are kept at their size. Needs ImageMagick
 # and the DejaVu fonts.
 set -euo pipefail
-shopt -s extglob
 mkdir -p "$2"
 
 for job in "$1"/*/; do
     label=$(< "$job/label.txt")
 
     for state in start started wrapped-tabs language-menu; do
-        suffix="-$state"
-
-        if [[ "$state" == start ]]; then
-            suffix=""
-        fi
-
-        old=("$job"avalonia-+([[:alnum:]])"$suffix".png)
-        new=("$job"electron-+([[:alnum:]])"$suffix".png)
+        old=("$job"avalonia-*-"$state".png)
+        new=("$job"electron-*-"$state".png)
 
         if [[ ! -f "${old[0]}" || ! -f "${new[0]}" ]]; then
             echo "::warning::$label has no pair of screenshots for $state."
