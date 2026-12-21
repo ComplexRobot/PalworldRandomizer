@@ -29,7 +29,7 @@ const _answeredStatus = 200;
 const _sideKey = "buttons";
 
 /** The address, relative to the page, of the style sheet of the move area and the window buttons. */
-const _styleSheetAddress = "window-buttons.css";
+const _styleSheetAddress = "renderer/Photino/window-buttons.css";
 
 /** The class of the element that holds the move area and the window buttons. */
 const _windowButtonsClass = "window-buttons";

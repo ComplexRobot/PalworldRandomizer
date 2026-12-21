@@ -7,6 +7,7 @@
         <PublishDocumentationFiles>false</PublishDocumentationFiles>
         <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
         <RendererWebFolder>renderer</RendererWebFolder>
+        <HostScript>Photino/host.js</HostScript>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
@@ -22,8 +23,6 @@
         <PackageReference Include="Photino.NET" />
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
-        <EmbeddedResource Include="..\PalworldRandomizer.DomRenderer\Photino\*.css"
-            LogicalName="%(Filename)%(Extension)" />
         <EmbeddedResource Include="..\PalworldRandomizer.Browser\wwwroot\NotoSans*-LICENSE.txt"
             LogicalName="$(RendererWebFolder)/Fonts/Noto/%(Filename)%(Extension)" />
     </ItemGroup>
@@ -38,14 +37,12 @@
             Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
         </MSBuild>
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetPhotinoScripts"
-            Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
-        </MSBuild>
         <ItemGroup>
             <RendererFileOutput WebPath="$([System.String]::Copy('%(RendererPath)').Replace('\', '/'))" />
             <EmbeddedResource Include="@(RendererFileOutput)"
                 LogicalName="$(RendererWebFolder)/%(RendererFileOutput.WebPath)" />
+            <EmbeddedResource Include="@(RendererFileOutput)"
+                Condition=" '%(RendererFileOutput.WebPath)' == '$(HostScript)' " LogicalName="host.js" />
             <EmbeddedResource Include="@(PageFileOutput)"
                 LogicalName="%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />
         </ItemGroup>
