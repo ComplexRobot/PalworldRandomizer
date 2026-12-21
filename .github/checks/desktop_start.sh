@@ -40,7 +40,12 @@ if [[ -f "$error_log" ]]; then
     logged_before=$(wc -c < "$error_log")
 fi
 
-started=$EPOCHREALTIME
+# The seconds since 1970 as a decimal number, through Python, because the Bash of macOS has no EPOCHREALTIME.
+now() {
+    python3 -c 'import time; print(time.time())'
+}
+
+started=$(now)
 "$executable" > "$output" 2>&1 &
 host=$!
 trap 'kill "$host" 2> /dev/null || true' EXIT
@@ -73,7 +78,7 @@ while ((SECONDS < limit)); do
     fi
 
     if grep -Fq "$title" <<< "$listed"; then
-        echo "The desktop host opened its window after $(awk "BEGIN { print $EPOCHREALTIME - $started }") seconds."
+        echo "The desktop host opened its window after $(awk "BEGIN { print $(now) - $started }") seconds."
         opened="yes"
         break
     fi
