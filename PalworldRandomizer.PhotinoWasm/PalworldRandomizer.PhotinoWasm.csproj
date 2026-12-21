@@ -41,8 +41,9 @@
                 Exclude="$(BrowserPageFolder)**\*.br;$(BrowserPageFolder)**\*.gz" />
             <BrowserPageFile
                 DottedFolder="$([System.String]::Copy('%(RecursiveDir)').Replace('\', '.').Replace('/', '.'))" />
-            <EmbeddedResource Include="@(BrowserPageFile)" WithCulture="false"
+            <BrowserPageFile WithCulture="false"
                 LogicalName="$(PageResourceRoot).%(DottedFolder)%(Filename)%(Extension)" />
+            <EmbeddedResource Include="@(BrowserPageFile)" />
         </ItemGroup>
     </Target>
 
