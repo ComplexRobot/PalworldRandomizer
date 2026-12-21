@@ -1,20 +1,11 @@
 import Assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "node:test";
 import type * as jsdom from "jsdom";
 import { CoreAppliers } from "../Renderer/CoreAppliers.ts";
 import { DomRenderer } from "../Renderer/DomRenderer.ts";
 import type { OperationAppliers } from "../Renderer/OperationAppliers.ts";
 import { InvalidMessageError } from "../Wire/InvalidMessageError.ts";
-
-/**
- * Makes the window of a fresh document with jsdom, which the require of Node.js loads. jiti, which loads the tests,
- * would evaluate the CommonJS files of jsdom itself and break the circular requires among them.
- */
-function NewWindow(): jsdom.DOMWindow {
-    const jsdomModule = createRequire(import.meta.url)("jsdom") as typeof jsdom;
-    return new jsdomModule.JSDOM("<!DOCTYPE html>").window;
-}
+import { NewWindow } from "./NewWindow.ts";
 
 /** The pointer button that a plain press uses, the primary one. */
 const _primaryButton = 0;

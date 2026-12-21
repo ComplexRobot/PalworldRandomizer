@@ -13,6 +13,7 @@ export const EntryPoints: readonly string[] = [
     "Lint/Tests/SettingsCases.test.ts",
     "Lint/Tests/SyntaxCases.test.ts",
     "RendererTests/DomRenderer.test.ts",
+    "RendererTests/InputCapture.test.ts",
     "WireTests/Exchange.test.ts",
     "WireTests/ReportWriter.test.ts",
     "WireTests/UpdateReader.test.ts",

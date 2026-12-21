@@ -1,0 +1,154 @@
+import { type AskQuery, CancelsDefault, type Query } from "../Wire/InputQueries.ts";
+import { ShellKeyModifiers } from "../Wire/WireNames.ts";
+
+/** The query about a key press. */
+type KeyPressedQuery = Extract<Query, { readonly Kind: "KeyPressed" }>;
+
+/** A key as the shell input names it. */
+type ShellKey = KeyPressedQuery["Key"];
+
+/** A modifier key as the shell input names it. */
+type ShellKeyModifier = KeyPressedQuery["Modifiers"][number];
+
+/** A pointer button as the shell input names it. */
+type PointerButton = Extract<Query, { readonly Kind: "PointerButtonPressed" }>["PointerButton"];
+
+/** The flags of a keyboard event that tell whether a modifier key is held. */
+type ModifierFlag = "ctrlKey" | "shiftKey" | "altKey" | "metaKey";
+
+/**
+ * The shell input's name of each key by the code that the browser gives the key's place on the keyboard, as on a US
+ * keyboard. A key whose value is a Latin letter goes by the code of that letter instead, as KeyCode gives it.
+ */
+const _keyNames: ReadonlyMap<string, ShellKey> = new Map<string, ShellKey>([
+    ["KeyT", "LetterT"], ["KeyW", "LetterW"], ["Tab", "Tab"], ["ArrowLeft", "Left"], ["ArrowRight", "Right"],
+    ["ArrowUp", "Up"], ["ArrowDown", "Down"], ["BrowserBack", "BrowserBack"], ["BrowserForward", "BrowserForward"],
+    ["Digit1", "Digit1"], ["Digit2", "Digit2"], ["Digit3", "Digit3"], ["Digit4", "Digit4"], ["Digit5", "Digit5"],
+    ["Digit6", "Digit6"], ["Digit7", "Digit7"], ["Digit8", "Digit8"], ["Digit9", "Digit9"], ["Escape", "Escape"],
+    ["BracketLeft", "OpenBracket"], ["BracketRight", "CloseBracket"],
+]);
+
+/** The shell input's name of every key that has no name in the table of key names. */
+const _otherKey: ShellKey = "Other";
+
+/** A key value that is one Latin letter, the letter that the layout of the keyboard puts on the key. */
+const _latinLetter = /^[a-z]$/i;
+
+/** The start of the code of a letter key, such as KeyT. */
+const _letterCodeStart = "Key";
+
+/** The flag of a keyboard event for each modifier key, with the Meta key held as Command. */
+const _modifierFlags: Readonly<Record<ShellKeyModifier, ModifierFlag>> = {
+    Control: "ctrlKey",
+    Shift: "shiftKey",
+    Alt: "altKey",
+    Command: "metaKey",
+};
+
+/** The shell input's name of each pointer button by the number that a mouse event gives it. */
+const _pointerButtons: ReadonlyMap<number, PointerButton> = new Map<number, PointerButton>([
+    [0, "Left"], [1, "Middle"], [2, "Right"], [3, "Back"], [4, "Forward"],
+]);
+
+/** The kind of input of the text that a key types, which a beforeinput event carries and which can be canceled. */
+const _typedText = "insertText";
+
+/** Whether the listeners run in the capture phase, before the listeners of the element that the event targets. */
+const _inCapturePhase = true;
+
+/**
+ * The code of the key of the keyboard event: the code of the letter for a key whose value is a Latin letter, so that
+ * letters follow the layout of the keyboard, and the code of the key's place for any other key.
+ */
+function KeyCode(event: KeyboardEvent): string {
+    return _latinLetter.test(event.key) ? `${_letterCodeStart}${event.key.toUpperCase()}` : event.code;
+}
+
+/** The modifier keys held during the keyboard event, in the order of the wire names. */
+function ModifiersOf(event: KeyboardEvent): readonly ShellKeyModifier[] {
+    return ShellKeyModifiers.filter(modifier => event[_modifierFlags[modifier]]);
+}
+
+/**
+ * Captures on the whole document each key press, the typed text that follows a key and each press of a pointer
+ * button, asks presentation about each through the host's synchronous call and cancels the event's default action
+ * before its listener returns when the decision says so. The release of a pointer button has its default action
+ * canceled when the press of that button had. Keys pressed while an input method composes text, and the composed
+ * text, stay with the input method. Decides nothing that presentation decides.
+ */
+export class InputCapture {
+    /** The host's call that returns presentation's decision on a query. */
+    private readonly _ask: AskQuery;
+
+    /** The pointer buttons that are held after a press whose default action was canceled. */
+    private readonly _canceledButtons = new Set<PointerButton>();
+
+    /** Listens on the document for the events and asks presentation about them through the host's call. */
+    public constructor(document: Document, ask: AskQuery) {
+        this._ask = ask;
+        document.addEventListener("keydown", event => {
+            this.OnKeyDown(event);
+        }, _inCapturePhase);
+        document.addEventListener("beforeinput", event => {
+            this.OnBeforeInput(event);
+        }, _inCapturePhase);
+        document.addEventListener("mousedown", event => {
+            this.OnMouseDown(event);
+        }, _inCapturePhase);
+        document.addEventListener("mouseup", event => {
+            this.OnMouseUp(event);
+        }, _inCapturePhase);
+    }
+
+    /** Asks presentation the query about the event, cancels the event's default action if so and returns whether. */
+    private Answer(event: Event, query: Query): boolean {
+        const cancels = CancelsDefault(query, this._ask);
+
+        if (cancels) {
+            event.preventDefault();
+        }
+
+        return cancels;
+    }
+
+    /** Asks about a key press, with its modifier keys, unless an input method is composing text. */
+    private OnKeyDown(event: KeyboardEvent): void {
+        if (event.isComposing) {
+            return;
+        }
+
+        const key = _keyNames.get(KeyCode(event)) ?? _otherKey;
+        this.Answer(event, { Kind: "KeyPressed", Key: key, Modifiers: ModifiersOf(event) });
+    }
+
+    /** Asks about the text that a key types. */
+    private OnBeforeInput(event: InputEvent): void {
+        if (event.inputType === _typedText) {
+            this.Answer(event, { Kind: "TextInput" });
+        }
+    }
+
+    /** Asks about a press of a pointer button that has a name, and keeps whether its default action was canceled. */
+    private OnMouseDown(event: MouseEvent): void {
+        const button = _pointerButtons.get(event.button);
+
+        if (button === undefined) {
+            return;
+        }
+
+        if (this.Answer(event, { Kind: "PointerButtonPressed", PointerButton: button })) {
+            this._canceledButtons.add(button);
+        } else {
+            this._canceledButtons.delete(button);
+        }
+    }
+
+    /** Cancels the default action of the release of a pointer button whose press had its default action canceled. */
+    private OnMouseUp(event: MouseEvent): void {
+        const button = _pointerButtons.get(event.button);
+
+        if (button !== undefined && this._canceledButtons.delete(button)) {
+            event.preventDefault();
+        }
+    }
+}

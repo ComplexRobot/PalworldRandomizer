@@ -23,11 +23,14 @@ const _decisionCheck = ObjectOf({ Kind: Exactly("Decision"), Version: Exactly(Wi
 /** A question about a browser event whose default action a renderer cancels or not, with its tag in the field Kind. */
 export type Query = TaggedObject<typeof _queryChecks>;
 
+/** The call of the host that hands presentation the text of a query message and returns the text of its decision. */
+export type AskQuery = (message: string) => string;
+
 /** The tags of the queries, each once. */
 export const QueryKinds = Object.keys(_queryChecks) as readonly Query["Kind"][];
 
 /** Whether to cancel the default action of the query's event, as presentation decides it in the call that returns. */
-export function CancelsDefault(query: Query, ask: (message: string) => string): boolean {
+export function CancelsDefault(query: Query, ask: AskQuery): boolean {
     const checked = _queryCheck(query, _queryPlace);
     const decision = ask(JSON.stringify({ Kind: "Query", Version: WireVersion, Query: checked }));
     return _decisionCheck(ParseMessage(decision), MessagePlace).CancelsDefault;
