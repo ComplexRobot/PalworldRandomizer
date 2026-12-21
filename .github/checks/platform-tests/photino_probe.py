@@ -63,8 +63,10 @@ def tab_count(session: Session) -> int:
         if control.role is Role.TAB or control.name == NEW_TAB)
 
 
-# Runs the step and returns what it returns, or the text of its failure.
-def attempt(step: Callable[[], object]) -> object:
+# Prints the step's name and the time, runs the step and returns what it returns, or the text of its failure.
+def attempt(name: str, step: Callable[[], object]) -> object:
+    print(f"{time.strftime('%H:%M:%S')} {name}", flush=True)
+
     try:
         return step()
     except (DriverError, StepFailure) as failure:
@@ -106,7 +108,7 @@ def press_and_count(session: Session, target: Target, keys: tuple[Key | str, ...
     before = tab_count(session)
     session.actions.press_keys(*keys)
     time.sleep(SETTLE_SECONDS)
-    return {"tabs before": before, "tabs after": attempt(lambda: tab_count(session)),
+    return {"tabs before": before, "tabs after": attempt("count the tabs", lambda: tab_count(session)),
         "app runs": target.app.is_running()}
 
 
@@ -127,27 +129,27 @@ def open_menu(session: Session, folder: Path, label: str) -> str:
 # Sends the probe's input to the started app and adds what it saw to seen.
 def probe(system: str, folder: Path, label: str, session: Session, target: Target, seen: dict[str, object]) -> None:
     modifier = Key.COMMAND if system == "macOS" else Key.CONTROL
-    seen["seconds until a text box"] = attempt(lambda: wait_for_text_box(session))
+    seen["seconds until a text box"] = attempt("wait for a text box", lambda: wait_for_text_box(session))
     time.sleep(SETTLE_SECONDS)
     seen["started picture"] = picture(folder / f"{label}-1-started.png")
-    outline = attempt(lambda: "\n".join(session.read_controls().outline(0)))
+    outline = attempt("read the outline", lambda: "\n".join(session.read_controls().outline(0)))
     (folder / f"{label}-controls.txt").write_text(str(outline), encoding="utf-8")
-    seen["search box"] = attempt(lambda: type_into_text_box(session))
+    seen["search box"] = attempt("type into the search box", lambda: type_into_text_box(session))
 
     for name, keys in (("new tab", (modifier, "t")), ("close tab", (modifier, "w")),
         ("restore tab", (modifier, Key.SHIFT, "t"))):
-        seen[name] = attempt(lambda keys=keys: press_and_count(session, target, keys))
+        seen[name] = attempt(name, lambda keys=keys: press_and_count(session, target, keys))
 
     if system == "macOS":
-        seen["back, Command+["] = attempt(lambda: press_and_count(session, target, (Key.COMMAND, "[")))
+        seen["back, Command+["] = attempt("back", lambda: press_and_count(session, target, (Key.COMMAND, "[")))
 
     for _ in range(WRAP_PRESSES):
-        attempt(lambda: session.actions.press_keys(modifier, "t"))
+        attempt("new tab", lambda: session.actions.press_keys(modifier, "t"))
 
     time.sleep(SETTLE_SECONDS)
-    seen["tabs after wrapping"] = attempt(lambda: tab_count(session))
+    seen["tabs after wrapping"] = attempt("count the tabs", lambda: tab_count(session))
     seen["wrapped tabs picture"] = picture(folder / f"{label}-2-tabs.png")
-    seen["menu picture"] = attempt(lambda: open_menu(session, folder, label))
+    seen["menu picture"] = attempt("open the menu", lambda: open_menu(session, folder, label))
     seen["new errors"] = list(target.app.new_errors())
 
 
