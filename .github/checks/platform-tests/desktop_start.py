@@ -1,15 +1,15 @@
 # Usage: python3 -B -W error .github/checks/platform-tests/desktop_start.py <executable> <log file>
 # Starts the desktop host at the path through the platform driver of the system it runs on and passes once the host
 # shows one visible window titled TITLE, not minimized, within START_LIMIT_SECONDS of its start, the renderer reports
-# its first drawn update in the host's output within that same limit, and the host then runs SETTLE_SECONDS more
-# without an uncaught error. An uncaught error is a new entry in the app's error log, which the driver reads, or a line
-# of the host's output that starts with one of ERROR_MARKS. On macOS the driver finds the window through the
-# accessibility interface as the first window of the process whose role is a standard window. Each failure names its
-# kind: early exit when the host exits or shows no window before the limit, hidden UI when its window is untitled,
-# invisible or minimized, bad state when the renderer draws nothing before the limit, and late error for an uncaught
-# error or an exit after the window showed. Prints the times of the window and the first update, the window's state,
-# the host's output and the errors, writes the host's output, which holds its web server's log, to the log file, and
-# stops the host either way.
+# its first drawn update in the host's output within that same limit, and the host then runs SETTLE_SECONDS more without
+# an uncaught error. An uncaught error is a new entry in the app's error log, which the driver reads, or a line of the
+# host's output that starts with one of ERROR_MARKS. On macOS the driver finds the window through the accessibility
+# interface as the first window of the process whose role is a standard window. Each failure names its kind: early exit
+# when the host exits before its window shows or before its first update, hidden UI when it runs without a visible
+# window at the limit or its window is untitled, invisible or minimized, bad state when the renderer draws nothing
+# before the limit, and late error for an uncaught error or an exit after the first update. Prints the times of the
+# window and the first update, the window's state, the host's output and the errors, writes the host's output, which
+# holds its web server's log, to the log file, and stops the host either way.
 import sys
 import tempfile
 import time
@@ -99,7 +99,7 @@ def check_start(app: AppProcess, reader: WindowReader) -> tuple[float, float]:
     try:
         app.start()
     except (DriverError, StepFailure) as failure:
-        raise StartFailure("early exit", str(failure)) from failure
+        raise StartFailure("hidden UI" if app.is_running() else "early exit", str(failure)) from failure
 
     shown = time.monotonic() - started
     window = reader.read_window()

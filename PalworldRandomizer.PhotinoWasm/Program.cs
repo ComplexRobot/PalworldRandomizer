@@ -11,7 +11,7 @@ internal static class Program {
     /// </summary>
     [STAThread]
     private static void Main() {
-        using PageServer server = PageServer.Start();
+        using var server = PageServer.Start();
         new AppWindow(server.PageAddress, new WindowMessages()).ShowUntilClosed();
     }
 }

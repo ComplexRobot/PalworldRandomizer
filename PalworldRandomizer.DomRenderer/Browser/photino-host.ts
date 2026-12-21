@@ -1,11 +1,5 @@
 import { ErrorText, RunDotnet } from "./dotnet-start.js";
 
-/** The object that Photino gives the page as window.external. */
-interface IPhotinoExternal {
-    /** Hands the text of a message to the window of the host process. */
-    sendMessage(message: string): void;
-}
-
 /** What a message of this script asks the window for or reports, as the host's WindowMessageKind names it. */
 type WindowMessageKind = "Minimize" | "Maximize" | "Close" | "Move" | "Error" | "Drawn" | "Key";
 
@@ -64,24 +58,28 @@ const _splashCloseClass = "splash-close";
 /** The text in the user agent of the engines on a Mac, where the window buttons sit at the left end. */
 const _macAgent = "Mac OS X";
 
+/** The name of the object that Photino adds to the page's window. */
+const _externalName = "external";
+
+/** The name of the call of that object that hands the text of a message to the window of the host process. */
+const _sendName = "sendMessage";
+
 /** The highest number of the main mouse buttons, the right one; side buttons have higher numbers. */
 const _rightButton = 2;
 
-/** Whether the value is the object that Photino gives the page, with its call that hands a message to the host. */
-function IsPhotinoExternal(value: unknown): value is IPhotinoExternal {
-    return typeof value === "object" && value !== null && "sendMessage" in value
-        && typeof value.sendMessage === "function";
-}
-
-/** Hands the message to the window of the host process. Throws when the page runs outside Photino. */
+/**
+ * Hands the message to the window of the host process through the call that Photino adds to the page's
+ * window.external. Throws when the page runs outside Photino.
+ */
 function Send(message: IWindowMessage): void {
-    const external: unknown = Reflect.get(window, "external");
+    const external: unknown = Reflect.get(window, _externalName);
+    const send: unknown = external instanceof Object ? Reflect.get(external, _sendName) : undefined;
 
-    if (!IsPhotinoExternal(external)) {
-        throw new Error("The page runs outside Photino, which gives it window.external.sendMessage.");
+    if (typeof send !== "function") {
+        throw new Error(`The page runs outside Photino, which gives it window.${_externalName}.${_sendName}.`);
     }
 
-    external.sendMessage(JSON.stringify(message));
+    Reflect.apply(send, external, [JSON.stringify(message)]);
 }
 
 /** Hands each uncaught error and unhandled rejection of the page to the host process. */
