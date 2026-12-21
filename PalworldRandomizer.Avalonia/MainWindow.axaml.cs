@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using PalworldRandomizer.Presentation.Strip;
 
@@ -42,6 +43,10 @@ public partial class MainWindow : Window, IMaximizableWindow, IWindowButtonsHost
             Margin = new(0, 0, SystemButtonsRoom().Right, 0),
         };
         _handle.PointerPressed += OnHandlePressed;
+        AddHandler(PointerPressedEvent, (_, pressed) => Console.Error.WriteLine($"PROBE press route={pressed.Route} source={pressed.Source?.GetType().Name} handled={pressed.Handled} focus={FocusManager?.GetFocusedElement()?.GetType().Name}"), RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
+        AddHandler(PointerReleasedEvent, (_, released) => Console.Error.WriteLine($"PROBE release route={released.Route} source={released.Source?.GetType().Name} handled={released.Handled} focus={FocusManager?.GetFocusedElement()?.GetType().Name}"), RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
+        AddHandler(GotFocusEvent, (_, focused) => Console.Error.WriteLine($"PROBE got focus source={focused.Source?.GetType().Name}"), RoutingStrategies.Bubble, true);
+        AddHandler(LostFocusEvent, (_, lost) => Console.Error.WriteLine($"PROBE lost focus source={lost.Source?.GetType().Name}"), RoutingStrategies.Bubble, true);
     }
 
     /// <inheritdoc/>
