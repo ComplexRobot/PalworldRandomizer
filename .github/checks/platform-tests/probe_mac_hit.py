@@ -63,7 +63,7 @@ def main():
             box = session.waits.wait_until("find the search box", "one text box", lambda: search_box(session),
                 lambda found: not isinstance(found, list), 20)
             clock.sleep(2.0)
-            print(f"PROBE app pid {desktop.process.process_id()} box {box.bounds}", flush=True)
+            print(f"PROBE app pid {desktop.process.process_id} box {box.bounds}", flush=True)
 
             for window in graphics.windows_on_screen():
                 print(f"PROBE window {window}", flush=True)
