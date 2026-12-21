@@ -72,6 +72,10 @@ jobs:
           RELEASE: PyGObject~=3.58.2
       - name: Publish
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
+      - name: Probe system alerts after-publish
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        working-directory: .github/checks/platform-tests
+        run: python3 -B probe_mac_alert.py after-publish
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
       - name: Probe system alerts after-desktop-start
