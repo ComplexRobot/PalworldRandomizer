@@ -217,6 +217,7 @@ async function Start(): Promise<void> {
         app.exit(code ?? _failureCode);
     });
     await app.whenReady();
+    app.setAccessibilitySupportEnabled(true);
     SetMenu();
     const window = CreateWindow();
     const link = new AppLink(appProcess, window.webContents);
