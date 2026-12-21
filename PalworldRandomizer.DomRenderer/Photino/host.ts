@@ -166,10 +166,10 @@ function DrawWindowButtons(document: Document, side: WindowButtonSide, external:
  * of the app and tells the app that the page takes updates.
  */
 async function Start(external: IPhotinoExternal): Promise<void> {
-    const { StartRenderer } = await import("./renderer/Renderer/StartRenderer.js");
+    const renderer = await import("./renderer/Renderer/StartRenderer.js");
     await LoadStyleSheet(document);
     DrawWindowButtons(document, ButtonSide(location.href), external);
-    const apply = StartRenderer(document, {
+    const apply = renderer.StartRenderer(document, {
         Send(message) {
             Post(external, "Report", message);
         },

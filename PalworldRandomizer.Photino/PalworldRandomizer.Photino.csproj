@@ -30,10 +30,12 @@
 
     <Target Name="EmbedPageFiles" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="AssignTargetPaths"
         DependsOnTargets="ResolveProjectReferences">
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles" Properties="Configuration=$(Configuration)">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
+            Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
         </MSBuild>
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage" Properties="Configuration=$(Configuration)">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage"
+            Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
         </MSBuild>
         <MSBuild Projects="$(DomRendererProject)" Targets="GetPhotinoScripts"
