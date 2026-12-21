@@ -54,9 +54,10 @@ internal static class Program {
             new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog()), window.SendWebMessage));
         using PageServer server = new(message => Answer(appThread, link, message));
         window.RegisterWebMessageReceivedHandler(new HostChannel(window, appThread, link).Receive);
-        window.Load(server.PageAddress(OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right));
         string fault = Environment.GetEnvironmentVariable("PALWORLD_TRIAL_FAULT") ?? "";
-        window.RegisterWindowCreatedHandler((_, _) => PlantFault(fault, window, appThread, link));
+        window.Load(new Uri(server.PageAddress(OperatingSystem.IsMacOS() ? WindowButtonSide.Left
+            : WindowButtonSide.Right) + "&fault=" + fault));
+        window.RegisterWindowCreatedHandler((_, _) => PlantFault(fault, appThread, link));
 
         if (fault == "HiddenUI") {
             Thread.Sleep(Timeout.Infinite);
@@ -66,11 +67,10 @@ internal static class Program {
     }
 
     /// <summary>
-    /// Plants the fault of a failure trial of the start check once the window exists: an exit after 2 seconds, an
-    /// error in the error log after 3 seconds, or an update that the renderer cannot read after 2 seconds.
+    /// Plants the fault of a failure trial of the start check once the window exists: an exit after 2 seconds or an
+    /// error in the error log after 3 seconds. The page plants BadState itself.
     /// </summary>
-    private static void PlantFault(string fault, PhotinoWindow window, AsyncContextThread appThread,
-        Task<RendererLink> link) {
+    private static void PlantFault(string fault, AsyncContextThread appThread, Task<RendererLink> link) {
         switch (fault) {
             case "EarlyExit":
                 _ = Task.Delay(2000).ContinueWith(_ => Environment.Exit(1), TaskScheduler.Default);
@@ -80,10 +80,6 @@ internal static class Program {
                     await Task.Delay(3000);
                     (await link).ReportError("A late error that the failure trial planted");
                 });
-                break;
-            case "BadState":
-                _ = Task.Delay(2000).ContinueWith(_ => window.SendWebMessage("{\"Kind\":\"a planted bad update\""),
-                    TaskScheduler.Default);
                 break;
         }
     }

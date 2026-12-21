@@ -75,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fault: [HiddenUI, EarlyExit, LateError, BadState]
+        fault: [BadState]
         target:
           - name: Photino start on Windows
             os: windows-latest

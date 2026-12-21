@@ -180,6 +180,12 @@ async function Start(external: IPhotinoExternal): Promise<void> {
     });
     external.receiveMessage(apply);
     Post(external, "Ready");
+
+    if (new URL(location.href).searchParams.get("fault") === "BadState") {
+        setTimeout(() => {
+            apply("{\"Kind\":\"a bad update that the failure trial planted\"");
+        }, 1000);
+    }
 }
 
 /** Starts the page, and hands the app each error of the start before it throws it again. */
