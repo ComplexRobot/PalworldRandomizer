@@ -11,7 +11,6 @@ internal static class Program {
     /// </summary>
     [STAThread]
     private static void Main() {
-        Environment.Exit(3);
         using var server = PageServer.Start();
         new AppWindow(server.PageAddress, new WindowMessages()).ShowUntilClosed();
     }
