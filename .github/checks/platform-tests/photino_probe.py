@@ -6,8 +6,9 @@
 # interface, presses the keys of new tab, close tab and restore tab with the system's modifier and counts the tabs
 # after each, as the controls with the tab role or the name New Tab, presses new tab until the tabs wrap and saves a
 # picture, then clicks the language list's button and saves a picture of the open menu. Writes what it saw to
-# <label>.json in the folder and prints it. Exits 1 only when an executable does not start. Run it from the top folder
-# of the repository.
+# <label>.json in the folder and prints it. Exits 1 only when an executable does not start, and prints the stacks of
+# its threads and exits when one executable takes more than 180 seconds. Run it from the top folder of the repository.
+import faulthandler
 import json
 import shutil
 import subprocess
@@ -30,6 +31,7 @@ WAIT_SECONDS = 5
 SETTLE_SECONDS = 1
 WRAP_PRESSES = 8
 MENU_NAME = "\uf2a3"
+HANG_SECONDS = 180
 READY_SECONDS = 30
 NEW_TAB = "New Tab"
 
@@ -177,7 +179,9 @@ def main(system: str, folder: Path, pairs: list[str]) -> int:
 
     for pair in pairs:
         label, executable = pair.split("=", 1)
+        faulthandler.dump_traceback_later(HANG_SECONDS, exit=True)
         seen = record(system, folder, label, Path(executable).resolve())
+        faulthandler.cancel_dump_traceback_later()
 
         if "failed" in seen and "started picture" not in seen:
             status = 1
