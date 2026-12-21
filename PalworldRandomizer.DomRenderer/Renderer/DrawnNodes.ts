@@ -7,20 +7,32 @@ interface IDrawnNode {
     readonly Holder: HTMLElement;
 }
 
-/** A drawn node with the removers of the listeners that the renderer put on its element. */
+/** The parts that the appliers of a shape keep for a node of the shape, which let go of what they hold on release. */
+export interface IReleasable {
+    /** Lets go of the observers and the listeners that the parts hold outside the element of the node. */
+    Release(): void;
+}
+
+/** A drawn node with the removers of the listeners that the renderer put on its element, and its kept parts. */
 interface IListenedNode extends IDrawnNode {
     /** The removers of the listeners, each of which takes one listener off the element. */
     readonly Removers: (() => void)[];
+
+    /** The parts that the appliers of the shape of the node keep for it, or undefined while they keep none. */
+    Parts: IReleasable | undefined;
 }
 
-/** The live drawn nodes of a renderer by number. A discarded node leaves the document, its listeners and this list. */
+/**
+ * The live drawn nodes of a renderer by number. A discarded node leaves the document, its listeners, its kept parts and
+ * this list.
+ */
 export class DrawnNodes {
     /** Each live drawn node by its number. */
     private readonly _nodes = new Map<number, IListenedNode>();
 
     /** Adds the node with its element and the element that holds the nodes it shows in a list. */
     public Add(node: number, element: HTMLElement, holder: HTMLElement): void {
-        this._nodes.set(node, { Element: element, Holder: holder, Removers: [] });
+        this._nodes.set(node, { Element: element, Holder: holder, Removers: [], Parts: undefined });
     }
 
     /** The live drawn node. */
@@ -38,12 +50,32 @@ export class DrawnNodes {
         });
     }
 
-    /** Takes the listeners off the element of the node and the element out of the document, and forgets the node. */
+    /** Keeps the parts that the appliers of the shape of the node share, until the node is discarded. */
+    public Keep(node: number, parts: IReleasable): void {
+        this.Listened(node).Parts = parts;
+    }
+
+    /** The parts that the appliers of the shape of the node keep for it. */
+    public Kept(node: number): IReleasable {
+        const parts = this.Listened(node).Parts;
+
+        if (parts === undefined) {
+            throw new Error(`Node ${String(node)} keeps no parts`);
+        }
+
+        return parts;
+    }
+
+    /**
+     * Takes the listeners off the element of the node, releases its kept parts, takes the element out of the document
+     * and forgets the node.
+     */
     public Discard(node: number): void {
         const drawn = this.Listened(node);
         drawn.Removers.forEach(remove => {
             remove();
         });
+        drawn.Parts?.Release();
         drawn.Element.remove();
         this._nodes.delete(node);
     }

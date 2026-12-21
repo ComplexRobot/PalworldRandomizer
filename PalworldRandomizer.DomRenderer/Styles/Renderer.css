@@ -383,47 +383,28 @@
     }
 
     /*
-        The tab strip. Its first row shows the leading node at the left and the trailing node at the right, before the
-        room for the window buttons. The list of entries covers the strip, and each entry sits where the renderer puts
-        it. The line along the bottom lies outside the height that the renderer gives the strip.
+        The tab strip. The renderer positions its leading node, its trailing node and each entry with inline geometry
+        at the places that presentation gives, and sets its height. The line along the bottom lies outside that height.
     */
     [data-shape="Strip"] {
-        position: relative;
-        display: grid;
-        grid-template: var(--strip-row-height) / auto 1fr auto;
-        align-items: center;
         box-sizing: content-box;
         min-height: var(--strip-row-height);
-        padding-inline-end: var(--window-button-room);
         border-bottom: var(--line-width) solid var(--color-line);
         background: var(--color-chrome);
         color: var(--color-text-dim);
     }
 
-    [data-shape="Strip"] > :first-child {
-        grid-column: 1;
-    }
-
+    /* The leading and the trailing node sit at the top of the first row, moved down to its middle. */
+    [data-shape="Strip"] > :first-child,
     [data-shape="Strip"] > :last-child {
-        grid-column: 3;
-    }
-
-    [data-shape="Strip"] > :nth-child(2) {
-        position: absolute;
-        inset: 0;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        pointer-events: none;
+        translate: 0 calc(var(--strip-row-height) / 2 - 50%);
     }
 
     [data-shape="StripEntry"] {
-        position: absolute;
         display: flex;
         align-items: flex-end;
         max-width: var(--tab-max-width);
         height: var(--strip-row-height);
-        pointer-events: auto;
     }
 
     /* The content of an entry is the tab: rounded at the top, lit under the pointer and when it is selected. */

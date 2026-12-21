@@ -1,15 +1,7 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
-import type * as jsdom from "jsdom";
-import { ControlAppliers } from "../Renderer/ControlAppliers.ts";
-import { CoreAppliers } from "../Renderer/CoreAppliers.ts";
-import { DomRenderer } from "../Renderer/DomRenderer.ts";
-import type { OperationAppliers } from "../Renderer/OperationAppliers.ts";
 import { InvalidMessageError } from "../Wire/InvalidMessageError.ts";
-import { NewWindow } from "./NewWindow.ts";
-
-/** The pointer button that a plain press uses, the primary one. */
-const _primaryButton = 0;
+import { Messages, Page, PrimaryButton, Update } from "./TestPage.ts";
 
 /** The pointer button that asks for a context menu, the secondary one. */
 const _secondaryButton = 2;
@@ -20,24 +12,6 @@ const _pointerClickDetail = 1;
 /** The count of clicks of a click event that the keyboard started. */
 const _keyboardClickDetail = 0;
 
-/** Fails the test that sends an operation that a later change draws. */
-function Undrawn(): never {
-    throw new Error("A test sent an operation that the renderer core does not draw");
-}
-
-/** The appliers of the renderer core and the controls, with each operation that a later change draws failing it. */
-const _appliers: OperationAppliers = {
-    ...CoreAppliers,
-    ...ControlAppliers,
-    SetPlaces: Undrawn,
-    CapturePointer: Undrawn,
-};
-
-/** The text of an update message with the sequence and the operations. */
-function Update(sequence: number, operations: readonly unknown[]): string {
-    return JSON.stringify({ Kind: "Update", Version: 1, Sequence: sequence, Operations: operations });
-}
-
 /** A child of a container, which takes the free space of the container when it fills. */
 function Child(node: number, fills: boolean): { readonly Node: number; readonly Fills: boolean } {
     return { Node: node, Fills: fills };
@@ -47,84 +21,6 @@ function Child(node: number, fills: boolean): { readonly Node: number; readonly 
 function ChildTexts(element: Element): readonly (string | null)[] {
     return Array.from(element.children).map(child => child.textContent);
 }
-
-/** A renderer that draws into the body of a fresh document, with the report messages that it sends. */
-class Page {
-    /** The window of the document. */
-    public readonly Window: jsdom.DOMWindow;
-
-    /** The body of the document, which holds the windows of the renderer. */
-    public readonly Body: HTMLElement;
-
-    /** The report messages that the renderer sent, in their order. */
-    public readonly Sent: string[] = [];
-
-    /** The renderer. */
-    public readonly Renderer: DomRenderer;
-
-    /** The sequence of the last update that the renderer applied. */
-    private _sequence = 0;
-
-    /** Makes the document and the renderer, and applies the first update with the operations. */
-    public constructor(operations: readonly unknown[]) {
-        this.Window = NewWindow();
-        this.Body = this.Window.document.body;
-        this.Renderer = new DomRenderer(this.Body, _appliers, message => {
-            this.Sent.push(message);
-        });
-        this.Apply(operations);
-    }
-
-    /** Applies the next update with the operations. */
-    public Apply(operations: readonly unknown[]): void {
-        this.Renderer.Apply(Update(this._sequence + 1, operations));
-        this._sequence++;
-    }
-
-    /** The first element in the body that the selector finds, which must exist. */
-    public Find(selector: string): Element {
-        const element = this.Body.querySelector(selector);
-        Assert.ok(element, `${selector} finds no element`);
-        return element;
-    }
-
-    /** The first button in the body, which must exist. */
-    public Button(): HTMLButtonElement {
-        const button = this.Body.querySelector("button");
-        Assert.ok(button, "The body holds no button");
-        return button;
-    }
-
-    /** The messages that the renderer sent, read as JSON, in their order. */
-    public Reports(): readonly unknown[] {
-        return this.Sent.map((message): unknown => JSON.parse(message));
-    }
-
-    /** An observer that records each change of the elements, attributes and texts in the body from now on. */
-    public Observe(): MutationObserver {
-        const observer = new this.Window.MutationObserver(() => undefined);
-        observer.observe(this.Body, { subtree: true, childList: true, attributes: true, characterData: true });
-        return observer;
-    }
-}
-
-/**
- * A window that shows the tab strip 8, whose entries are 5 and 6 with the texts 3 and 4 and whose selected entry is 5.
- * The text 1 leads the strip, the text 2 trails it and the text 7 is made for a third entry and not shown.
- */
-const _stripWindow = [
-    { Kind: "MakeText", Node: 1, Role: "Plain" },
-    { Kind: "MakeText", Node: 2, Role: "Plain" },
-    { Kind: "MakeText", Node: 3, Role: "Plain" },
-    { Kind: "MakeText", Node: 4, Role: "Plain" },
-    { Kind: "MakeStripEntry", Node: 5, Content: 3 },
-    { Kind: "MakeStripEntry", Node: 6, Content: 4 },
-    { Kind: "MakeText", Node: 7, Role: "Plain" },
-    { Kind: "MakeStrip", Node: 8, Leading: 1, Trailing: 2 },
-    { Kind: "SetEntries", Node: 8, Entries: [5, 6] },
-    { Kind: "SetSelected", Node: 5, Selected: true },
-    { Kind: "MakeWindow", Node: 9, Content: 8 },
-] as const;
 
 /** A window that shows the container 4, whose children are the texts 1 and 2, and the text 3 that it does not show. */
 const _containerWindow = [
@@ -156,40 +52,6 @@ const _captionSelector = "[data-role=Caption]";
 
 /** The report of a click of the button 2. */
 const _clickedButton = { Kind: "Clicked", Node: 2 } as const;
-
-await test("SetEntries that adds one entry to a tab strip makes one new element and keeps its siblings", () => {
-    const page = new Page(_stripWindow);
-    const list = page.Find("ul");
-    const siblings = Array.from(list.children);
-    const elementCount = page.Body.querySelectorAll("*").length;
-    const observer = page.Observe();
-    page.Apply([
-        { Kind: "MakeStripEntry", Node: 10, Content: 7 },
-        { Kind: "SetEntries", Node: 8, Entries: [5, 6, 10] },
-    ]);
-    const records = observer.takeRecords();
-    const added = records.flatMap(record => Array.from(record.addedNodes));
-    const removed = records.flatMap(record => Array.from(record.removedNodes));
-    // The new entry 10 brings into the document the text 7, which the first update made.
-    Assert.equal(page.Body.querySelectorAll("*").length, elementCount + 2);
-    Assert.equal(removed.length, 0);
-    Assert.equal(added.length, 1);
-    Assert.equal(added[0], list.children.item(2));
-    Assert.equal(list.children.length, 3);
-    siblings.forEach((sibling, index) => {
-        Assert.equal(list.children.item(index), sibling);
-    });
-});
-
-await test("SetSelected marks the entry of the selected tab as the current item and takes the mark off", () => {
-    const page = new Page(_stripWindow);
-    const list = page.Find("ul");
-    /** The mark of each entry as the current item, in the order of the entries. */
-    const current = () => Array.from(list.children).map(entry => entry.getAttribute("aria-current"));
-    Assert.deepEqual(current(), ["true", null]);
-    page.Apply([{ Kind: "SetSelected", Node: 5, Selected: false }, { Kind: "SetSelected", Node: 6, Selected: true }]);
-    Assert.deepEqual(current(), [null, "true"]);
-});
 
 await test("SetChildren puts the children in order in place of the children before and keeps each element", () => {
     const page = new Page(_containerWindow);
@@ -279,7 +141,7 @@ await test("a button that is clicked on a press reports a press of the primary b
     const button = page.Button();
     const events = [
         new page.Window.MouseEvent("pointerdown", { button: _secondaryButton }),
-        new page.Window.MouseEvent("pointerdown", { button: _primaryButton }),
+        new page.Window.MouseEvent("pointerdown", { button: PrimaryButton }),
         new page.Window.MouseEvent("click", { detail: _pointerClickDetail }),
         new page.Window.MouseEvent("click", { detail: _keyboardClickDetail }),
     ];
@@ -319,10 +181,6 @@ await test("SetShown hides a node that stays drawn, and SetEnabled keeps a node 
     Assert.equal(button.hidden, false);
     Assert.equal(button.disabled, false);
 });
-/** The messages of the reports, numbered from 1 up in their order. */
-function Messages(reports: readonly unknown[]): readonly unknown[] {
-    return reports.map((report, index) => ({ Kind: "Report", Version: 1, Sequence: index + 1, Report: report }));
-}
 
 /**
  * The popovers of the elements of a page, which jsdom lacks. Each element gets the method togglePopover, which opens or

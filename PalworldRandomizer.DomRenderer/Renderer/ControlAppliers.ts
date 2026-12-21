@@ -1,5 +1,6 @@
-import { AddButton, AddElement, ElementOf, MakeElement, PlaceInOrder, TextBoxTag } from "./CoreAppliers.ts";
+import { AddButton, AddElement, TextBoxTag } from "./CoreAppliers.ts";
 import type { IDrawing } from "./IDrawing.ts";
+import { BoxTag, ElementOf, MakeElement, PlaceInOrder } from "./NodeElements.ts";
 import type { OperationAppliers } from "./OperationAppliers.ts";
 
 /** The tag of the element of a symbol, which shows one character of the symbol font. */
@@ -7,9 +8,6 @@ const _symbolTag = "span";
 
 /** The tag of the element of a picture. */
 const _pictureTag = "img";
-
-/** The tag of the element of a pop-up list and a pop-up. */
-const _boxTag = "div";
 
 /** The folder, relative to the page, in which the name of a picture names a file. */
 const _pictureFolder = "renderer/Pictures/";
@@ -111,7 +109,7 @@ export const ControlAppliers = {
 
     /** Makes a box with the role of a menu for the pop-up list, which shows its rows one under another. */
     MakePopUpList: (operation, drawing) => {
-        const element = AddElement(drawing, operation.Node, "PopUpList", _boxTag, operation.Role);
+        const element = AddElement(drawing, operation.Node, "PopUpList", BoxTag, operation.Role);
         element.setAttribute(_accessibleRoleAttribute, _listRole);
     },
 
@@ -129,7 +127,7 @@ export const ControlAppliers = {
      * The browser closes it on its own on a click outside it, and the pop-up reports each such closing.
      */
     MakePopUp: (operation, drawing) => {
-        const element = MakeElement(drawing, "PopUp", _boxTag);
+        const element = MakeElement(drawing, "PopUp", BoxTag);
         element.setAttribute(_popoverAttribute, _closedByBrowserPopover);
         element.setAttribute(_alignmentAttribute, operation.Alignment);
         element.append(ElementOf(drawing, operation.List));
