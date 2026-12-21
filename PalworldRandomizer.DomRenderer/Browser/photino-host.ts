@@ -104,9 +104,6 @@ function ReportDrawn(document: Document): void {
         if (splash.classList.contains(_splashCloseClass)) {
             observer.disconnect();
             Send({ Kind: "Drawn" });
-            window.setTimeout(() => {
-                throw new Error("The late error trial");
-            }, 2000);
         }
     });
     observer.observe(splash, { attributeFilter: ["class"] });
