@@ -109,7 +109,7 @@ jobs:
     env:
       PALWORLD_EXECUTABLE: ${{ github.workspace }}/.publish/${{ matrix.app }}
       APP: ${{ github.workspace }}/.publish/${{ matrix.app }}
-      OLD_APP: .publish/${{ matrix.old }}
+      OLD_APP: ${{ github.workspace }}/.publish/${{ matrix.old }}
       PROFILE: ${{ matrix.profile }}
       DRIVERS: ${{ matrix.drivers }}
     steps:

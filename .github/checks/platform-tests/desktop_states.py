@@ -6,6 +6,7 @@
 # and the outline of the controls it read. Fails only when the app cannot be started or its controls cannot be read.
 import os
 import platform
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -42,11 +43,13 @@ def target_for(executable: Path, clock: Clock) -> Target:
     return mac_desktop(executable, clock).target
 
 
-# Saves a screenshot of the screen as <name>.png in the folder of the desktop start.
+# Saves a screenshot of the screen as <name>.png in the folder of the desktop start, through the bash on the PATH,
+# which on Windows is Git's and not the one in System32 that Windows would start first.
 def screenshot(name: str) -> None:
     folder = Path(os.environ["RUNNER_TEMP"], "desktop-start")
     folder.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["bash", ".github/checks/screenshot.sh", str(folder / f"{name}.png")], check=True)
+    subprocess.run([shutil.which("bash") or "bash", ".github/checks/screenshot.sh", str(folder / f"{name}.png")],
+        check=True)
 
 
 # The number of controls named New Tab, which grows by the controls of a tab when one opens.

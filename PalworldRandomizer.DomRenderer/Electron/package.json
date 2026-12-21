@@ -1,6 +1,7 @@
 {
     "name": "palworld-randomizer",
     "productName": "Palworld Randomizer",
+    "author": "ComplexRobot",
     "private": true,
     "type": "commonjs",
     "main": "main.js"

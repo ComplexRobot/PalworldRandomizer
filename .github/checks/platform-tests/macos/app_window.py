@@ -3,6 +3,7 @@ from contextlib import ExitStack, contextmanager
 
 from driver.clock import Clock
 from driver.driver_error import DriverError
+from driver.permission_refused import PermissionRefused
 from driver.step_failure import StepFailure
 from macos.accessibility import Accessibility, Element
 from macos.core_foundation import CoreFoundation
@@ -18,6 +19,7 @@ FOCUSED_WINDOW = "AXFocusedWindow"
 FRONTMOST = "AXFrontmost"
 FOCUSED_ELEMENT = "AXFocusedUIElement"
 MINIMIZED = "AXMinimized"
+MANUAL_ACCESSIBILITY = "AXManualAccessibility"
 FIND_STEP = "find the app window"
 EXPECTED_WINDOW = "a standard window of the app"
 
@@ -30,6 +32,7 @@ class AppWindow:
         self._core = core
         self._process = process
         self._clock = clock
+        self.web_content_refusal = ""
 
     # The window's element for the time of the block. Fails the step when the app has no standard window or gives no
     # answer to the read of its windows or of a window's role, as while it starts, so that a wait reads again. The
@@ -40,6 +43,8 @@ class AppWindow:
         self._require_running()
 
         with self._accessibility.application(self._process.process_id) as application, ExitStack() as read:
+            self._ask_for_web_content(application)
+
             try:
                 values = read.enter_context(self._accessibility.attributes(application, (WINDOWS,)))
             except NoAnswer as silence:
@@ -108,6 +113,17 @@ class AppWindow:
     def set_minimized(self, minimized: bool) -> None:
         with self.element() as window:
             self._accessibility.set_boolean(window, MINIMIZED, minimized)
+
+    # Asks an Electron app to report the controls of its web content, which Chromium leaves out until an assistive app
+    # sets MANUAL_ACCESSIBILITY on the app. An app without that attribute refuses the set and reports its controls as
+    # before, so the refusal goes on only when the app gave no answer or the system refused the permission.
+    def _ask_for_web_content(self, application: Element) -> None:
+        try:
+            self._accessibility.set_boolean(application, MANUAL_ACCESSIBILITY, True)
+        except (NoAnswer, PermissionRefused):
+            raise
+        except DriverError as refusal:
+            self.web_content_refusal = str(refusal)
 
     # Fails with DriverError once the app exited.
     def _require_running(self) -> None:
