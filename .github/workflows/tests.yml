@@ -171,6 +171,11 @@ jobs:
         run: ${{ matrix.session }} ${{ matrix.python }} -B -W error "$STATES" "$OLD_APP" "avalonia-$PROFILE"
         env:
           STATES: .github/checks/platform-tests/desktop_states.py
+      - name: Name the screenshots after the job
+        if: ${{ !cancelled() }}
+        run: echo "$NAME" > "$RUNNER_TEMP/desktop-start/label.txt"
+        env:
+          NAME: ${{ matrix.name }}
       - name: Upload the logs and screenshots of the desktop start
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -178,6 +183,28 @@ jobs:
           name: desktop-start-${{ strategy.job-index }}
           path: ${{ runner.temp }}/desktop-start
           if-no-files-found: ignore
+          retention-days: 7
+  desktop-screenshots:
+    needs: desktop-start
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    name: Screenshots of the Avalonia app and the Electron host side by side
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install ImageMagick and the DejaVu fonts
+        run: sudo apt-get update && sudo apt-get install --yes imagemagick fonts-dejavu-core
+      - name: Download the screenshots of the desktop start
+        uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-start-*
+          path: ${{ runner.temp }}/desktop-start
+      - name: Put the screenshots side by side
+        run: bash .github/checks/screenshot_pairs.sh "$RUNNER_TEMP/desktop-start" "$RUNNER_TEMP/side-by-side"
+      - name: Upload the screenshots side by side
+        uses: actions/upload-artifact@v7
+        with:
+          name: side-by-side
+          path: ${{ runner.temp }}/side-by-side
           retention-days: 7
   start-check-faults:
     runs-on: ubuntu-latest
