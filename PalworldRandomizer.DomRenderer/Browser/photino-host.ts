@@ -209,6 +209,7 @@ async function Start(): Promise<void> {
         throw new Error("The host served the page without cross-origin isolation, which the app's threads need.");
     }
 
+    await new Promise<never>(() => undefined);
     await RunDotnet();
 }
 
