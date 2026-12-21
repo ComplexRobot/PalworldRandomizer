@@ -84,7 +84,7 @@ jobs:
         working-directory: .github/checks/platform-tests
         env:
           APP: ${{ github.workspace }}/.publish/macOS/PalworldRandomizer.Desktop
-        run: DOTNET_ROOT="$HOME/.dotnet" python3 -B probe_mac_focus.py
+        run: DOTNET_ROOT="$HOME/.dotnet" python3 -B probe_mac_hit.py
       - name: Linux driver under X11 with xfwm4
         if: ${{ runner.os == 'Linux' && !cancelled() }}
         run: bash .github/checks/platform-tests/linux_session.sh xfwm4 .publish/Linux/PalworldRandomizer.Desktop
