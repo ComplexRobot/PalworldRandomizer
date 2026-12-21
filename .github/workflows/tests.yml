@@ -52,6 +52,10 @@ jobs:
             run: DOTNET_ROOT="$HOME/.dotnet" bash .github/checks/desktop_start.sh macOS
     steps:
       - uses: actions/checkout@v7
+      - name: Probe system alerts at-start
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        working-directory: .github/checks/platform-tests
+        run: python3 -B probe_mac_alert.py at-start
       - name: Install the Linux desktop tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
@@ -70,6 +74,10 @@ jobs:
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
+      - name: Probe system alerts after-desktop-start
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        working-directory: .github/checks/platform-tests
+        run: python3 -B probe_mac_alert.py after-desktop-start
       - name: Driver contract and shared case tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/platform_tests.sh
@@ -84,7 +92,7 @@ jobs:
         working-directory: .github/checks/platform-tests
         env:
           APP: ${{ github.workspace }}/.publish/macOS/PalworldRandomizer.Desktop
-        run: DOTNET_ROOT="$HOME/.dotnet" python3 -B probe_mac_hit.py
+        run: python3 -B probe_mac_alert.py after-driver-tests
       - name: Linux driver under X11 with xfwm4
         if: ${{ runner.os == 'Linux' && !cancelled() }}
         run: bash .github/checks/platform-tests/linux_session.sh xfwm4 .publish/Linux/PalworldRandomizer.Desktop
