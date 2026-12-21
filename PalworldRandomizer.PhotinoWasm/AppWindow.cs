@@ -55,8 +55,7 @@ internal sealed class AppWindow(Uri page, WindowMessages messages) {
             .SetSize(_width, _height)
             .SetUseOsDefaultLocation(false)
             .Center()
-            .SetContextMenuEnabled(false)
-            .SetMinimized(true);
+            .SetContextMenuEnabled(false);
 
         if (OperatingSystem.IsWindows()) {
             window.SetTemporaryFilesPath(Path.Combine(AppData(), _webViewFolder));
