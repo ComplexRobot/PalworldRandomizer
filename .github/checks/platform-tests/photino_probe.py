@@ -175,7 +175,7 @@ def main(system: str, folder: Path, pairs: list[str]) -> int:
 
     for pair in pairs:
         label, executable = pair.split("=", 1)
-        seen = record(system, folder, label, Path(executable))
+        seen = record(system, folder, label, Path(executable).resolve())
 
         if "failed" in seen and "started picture" not in seen:
             status = 1
