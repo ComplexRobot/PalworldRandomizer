@@ -120,6 +120,20 @@ jobs:
           START: .github/checks/platform-tests/desktop_start.py
           LOGS: ${{ runner.temp }}/desktop-start
           GDK_BACKEND: x11
+      - name: Show the kernel's AppArmor messages
+        if: ${{ failure() && runner.os == 'Linux' }}
+        run: sudo dmesg | grep -i -E 'apparmor|bwrap|webkit' | tail -40 || true
+      - name: Desktop start under X11 with xfwm4 without the WebKit sandbox, to tell whether the sandbox blocks it
+        if: ${{ failure() && runner.os == 'Linux' }}
+        timeout-minutes: 5
+        run: bash "$SESSION" xfwm4 "$PYTHON" -B -W error "$START" "$EXECUTABLE" "$LOGS/xfwm4-no-sandbox.txt"
+        env:
+          SESSION: .github/checks/platform-tests/linux_session.sh
+          PYTHON: /usr/bin/python3
+          START: .github/checks/platform-tests/desktop_start.py
+          LOGS: ${{ runner.temp }}/desktop-start
+          GDK_BACKEND: x11
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: 1
       - name: Desktop start under Mutter with Xwayland
         timeout-minutes: 5
         if: ${{ !cancelled() && runner.os == 'Linux' }}
