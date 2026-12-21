@@ -54,34 +54,8 @@ internal static class Program {
             new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog()), window.SendWebMessage));
         using PageServer server = new(message => Answer(appThread, link, message));
         window.RegisterWebMessageReceivedHandler(new HostChannel(window, appThread, link).Receive);
-        string fault = Environment.GetEnvironmentVariable("PALWORLD_TRIAL_FAULT") ?? "";
-        window.Load(new Uri(server.PageAddress(OperatingSystem.IsMacOS() ? WindowButtonSide.Left
-            : WindowButtonSide.Right) + "&fault=" + fault));
-        window.RegisterWindowCreatedHandler((_, _) => PlantFault(fault, appThread, link));
-
-        if (fault == "HiddenUI") {
-            Thread.Sleep(Timeout.Infinite);
-        }
-
+        window.Load(server.PageAddress(OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right));
         window.WaitForClose();
-    }
-
-    /// <summary>
-    /// Plants the fault of a failure trial of the start check once the window exists: an exit after 2 seconds or an
-    /// error in the error log after 3 seconds. The page plants BadState itself.
-    /// </summary>
-    private static void PlantFault(string fault, AsyncContextThread appThread, Task<RendererLink> link) {
-        switch (fault) {
-            case "EarlyExit":
-                _ = Task.Delay(2000).ContinueWith(_ => Environment.Exit(1), TaskScheduler.Default);
-                break;
-            case "LateError":
-                _ = appThread.Factory.Run(async () => {
-                    await Task.Delay(3000);
-                    (await link).ReportError("A late error that the failure trial planted");
-                });
-                break;
-        }
     }
 
     /// <summary>
