@@ -77,6 +77,9 @@ jobs:
           RELEASE: PyGObject~=3.58.2
       - name: Publish
         run: dotnet publish PalworldRandomizer.Desktop -p:PublishProfile=${{ matrix.profile }}
+      - name: Dismiss the Local Network alert
+        if: runner.os == 'macOS'
+        run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
       - name: Driver contract and shared case tests

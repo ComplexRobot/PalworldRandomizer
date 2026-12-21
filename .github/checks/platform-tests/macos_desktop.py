@@ -30,10 +30,11 @@ from driver.window_state import WindowState
 from macos.accessibility import PERMISSION, Accessibility, Element
 from macos.app_window import EXPECTED_WINDOW, FIND_STEP, ROLE, SUBROLE, AppWindow
 from macos.core_foundation import CoreFoundation
-from macos.core_graphics import POST_PERMISSION, CoreGraphics
+from macos.core_graphics import OWNER_NAME, POST_PERMISSION, CoreGraphics
 from macos.desktop_app import DesktopApp, desktop_error_log
 from macos.launched_process import LaunchedProcess
 from macos.mac_desktop import mac_desktop
+from macos.mac_window_reader import BOUNDS, server_bounds
 from macos.no_answer import NoAnswer
 from macos.quartz_input_device import QuartzInputDevice
 
@@ -44,7 +45,6 @@ WINDOW_BUTTONS = ("close button", "minimize button", "full screen button")
 WAIT_SECONDS = 10
 PLANTED_ENTRY = "An entry the macOS driver tests planted in the error log"
 SETTINGS_PAGE = "Settings"
-MARGIN_POINTS = 4
 TEXT_EDIT = Path("/System/Applications/TextEdit.app/Contents/MacOS/TextEdit")
 CALCULATOR = "Calculator"
 HELD_FAILURE = "a failure the test raises while the left button is held"
@@ -255,13 +255,12 @@ class MacDesktopDriverTests(unittest.TestCase):
                 lambda: [control for control in session.read_controls().walk() if control.role is Role.TEXT_BOX],
                 lambda boxes: not boxes, WAIT_SECONDS)
 
-    # A click in the search box's margin gives it the keys, typed text reaches it, and Option+Left moves the caret back
-    # a word, where the next typed text goes. The click lands beside the placeholder text, because on the runner a
-    # click on that text left the box without the keys.
+    # A click in the middle of the search box gives it the keys, typed text reaches it, and Option+Left moves the caret
+    # back a word, where the next typed text goes.
     def test_a_click_typed_text_and_option_left_reach_the_search_box(self) -> None:
         with self.session() as session:
-            margin = _margin_point(self.wait_for_text_box(session, "find the search box", "shown", lambda _: True))
-            session.actions.click(margin)
+            center = self.wait_for_text_box(session, "find the search box", "shown", lambda _: True).bounds.center
+            session.actions.click(center)
             self.wait_for_text_box(session, "click the search box", "with the keys", lambda box: box.focused)
             self.type_into_text_box(session, "alpha beta", "alpha beta")
             self.press_with_modifier(session, Key.ALT, Key.LEFT)
@@ -400,6 +399,20 @@ class MacDesktopDriverTests(unittest.TestCase):
 
             self.assertIn("expected the app window in the foreground", str(raised.exception))
             self.wait_for_text_box(session, f"type while {CALCULATOR} is in front", "empty", lambda box: not box.value)
+
+    # A click where a window of another app is under the pointer fails its step, naming the element there and the
+    # app that owns it.
+    def test_a_click_on_another_apps_window_fails_naming_that_app(self) -> None:
+        with self.session() as session:
+            session.defer(lambda: subprocess.run(["killall", CALCULATOR], check=False))
+            subprocess.run(["open", "-a", CALCULATOR], check=True)
+            covered = session.waits.wait_until(f"open {CALCULATOR}", f"a window of {CALCULATOR} on the screen",
+                lambda: _window_of(self.desktop.graphics, CALCULATOR), lambda bounds: bounds is not None, WAIT_SECONDS)
+
+            with self.assertRaises(StepFailure) as raised:
+                session.actions.click(covered.center)
+
+            self.assertIn(f"of {CALCULATOR}, process", str(raised.exception))
 
     # A case that fails while it holds the left button down has the button released and the app stopped at its end.
     def test_a_case_that_fails_while_a_button_is_held_has_it_released(self) -> None:
@@ -573,10 +586,10 @@ def _button_holding(root: Control, name: str) -> Control:
     return found[0]
 
 
-# The point in the middle of the text box's left margin, between its left edge and the first control it holds.
-def _margin_point(box: Control) -> Point:
-    inner = min((control.bounds.left for control in box.children), default=box.bounds.left + 2 * MARGIN_POINTS)
-    return Point((box.bounds.left + inner) / 2, box.bounds.center.top)
+# The bounds of the first window on the screen of the app with the name, or None while it shows none.
+def _window_of(graphics: CoreGraphics, owner: str) -> Rectangle | None:
+    return next((server_bounds(window.get(BOUNDS)) for window in graphics.windows_on_screen()
+        if window.get(OWNER_NAME) == owner), None)
 
 
 # The number of controls with the name.
