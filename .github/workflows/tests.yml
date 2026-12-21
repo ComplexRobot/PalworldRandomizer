@@ -105,11 +105,13 @@ jobs:
         if: runner.os == 'macOS'
         run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
       - name: Desktop start
+        timeout-minutes: 5
         if: runner.os != 'Linux'
         run: python3 -B -W error .github/checks/platform-tests/desktop_start.py "$EXECUTABLE" "$LOGS/start.txt"
         env:
           LOGS: ${{ runner.temp }}/desktop-start
       - name: Desktop start under X11 with xfwm4
+        timeout-minutes: 5
         if: runner.os == 'Linux'
         run: bash "$SESSION" xfwm4 "$PYTHON" -B -W error "$START" "$EXECUTABLE" "$LOGS/xfwm4.txt"
         env: &linux-start
@@ -119,6 +121,7 @@ jobs:
           LOGS: ${{ runner.temp }}/desktop-start
           GDK_BACKEND: x11
       - name: Desktop start under Mutter with Xwayland
+        timeout-minutes: 5
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: bash "$SESSION" mutter "$PYTHON" -B -W error "$START" "$EXECUTABLE" "$LOGS/mutter.txt"
         env: *linux-start
@@ -131,6 +134,7 @@ jobs:
         env:
           RELEASE: Pillow~=12.0
       - name: Record input and test access
+        timeout-minutes: 10
         if: ${{ !cancelled() }}
         run: $SESSION python3 -B .github/checks/platform-tests/desktop_probe.py "$EXECUTABLE" "$LOGS/probe.txt"
         env: &record
@@ -139,6 +143,7 @@ jobs:
           GDK_BACKEND: x11
           PYTHONPATH: ${{ runner.temp }}/pillow
       - name: Take the screenshots of the old app and the new host
+        timeout-minutes: 10
         if: ${{ !cancelled() }}
         run: $SESSION python3 -B .github/checks/platform-tests/desktop_looks.py "$OLD" "$EXECUTABLE" "$LOGS/looks"
         env: *record

@@ -1,8 +1,9 @@
 # Usage: bash .github/checks/photino_wasm_record.sh <publish folder> <log folder>
 # Prints what the Photino on WebAssembly trial records for the runner's system, from what the job published and ran:
-# each published file with its size in bytes and their total, the version of the web engine that Photino uses there,
-# the folders where the engine kept the page's storage after the start check, and the lines of the host-only code.
-# Writes the same into the log folder as record.txt. Records only and fails only when the publish folder is missing.
+# each published file with its size in bytes and their total, the page files embedded in the executable, the version of
+# the web engine that Photino uses there, the folders where the engine kept the page's storage after the start check,
+# and the lines of the host-only code. Writes the same into the log folder as record.txt. Records only and fails only
+# when the publish folder is missing.
 set -euo pipefail
 publish="$1"
 logs="$2"
@@ -35,6 +36,8 @@ storage() {
     echo "Published files, size in bytes:"
     (cd "$publish" && find . -type f -printf '%s %P\n' 2> /dev/null || find . -type f -exec stat -f '%z %N' {} +)
     echo "Total bytes: $(find "$publish" -type f -exec cat {} + | wc -c | tr -d ' ')"
+    echo "Page files embedded in the executable, with the license texts beside their fonts and pictures:"
+    (cd .publish/Browser/wwwroot && find . -type f ! -name '*.br' ! -name '*.gz' | sort | sed 's|^\./||')
     echo "Engine: $(engine)"
     echo "Storage the engine wrote:"
     storage

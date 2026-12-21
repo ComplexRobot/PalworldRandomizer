@@ -30,8 +30,9 @@
     <!-- Restores and publishes the browser app, whose page the host serves, without the properties of the host's
         publish, and embeds each file of its wwwroot but the compressed copies under the name
         PageResourceRoot.<path with dots for slashes>, as EmbeddedFileProvider looks it up. The restore runs with a
-        session of its own, so that the publish evaluates the project with the restored packages. -->
-    <Target Name="EmbedBrowserPage" BeforeTargets="PrepareResourceNames" Condition=" '$(DesignTimeBuild)' != 'true' ">
+        session of its own, so that the publish evaluates the project with the restored packages. Runs before the build
+        sorts the embedded resources by culture, which a later target would miss. -->
+    <Target Name="EmbedBrowserPage" BeforeTargets="BeforeBuild" Condition=" '$(DesignTimeBuild)' != 'true' ">
         <MSBuild Projects="$(BrowserProject)" Targets="Restore" RemoveProperties="$(HostOnlyProperties)"
             Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
         <MSBuild Projects="$(BrowserProject)" Targets="Publish" Properties="Configuration=$(Configuration)"
