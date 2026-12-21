@@ -74,7 +74,9 @@ internal sealed class AppWindow(Uri page, WindowMessages messages) {
     /// </summary>
     private static void Created(PhotinoWindow window, string iconFile) {
         Rectangle work = window.MainMonitor.WorkArea;
-        window.SetSize(Math.Min(_width, work.Width), Math.Min(_height, work.Height)).Center();
+        Size size = new(Math.Min(_width, work.Width), Math.Min(_height, work.Height));
+        Point middle = new(work.X + ((work.Width - size.Width) / 2), work.Y + ((work.Height - size.Height) / 2));
+        window.SetSize(size).MoveTo(middle);
 
         if (OperatingSystem.IsMacOS()) {
             MacDockIcon.Show(iconFile);
