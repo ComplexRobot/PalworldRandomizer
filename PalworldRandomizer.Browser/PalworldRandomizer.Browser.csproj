@@ -7,9 +7,10 @@
         <PublishTrimmed>false</PublishTrimmed>
         <WasmEnableThreads>true</WasmEnableThreads>
         <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
-        <RendererPublishFolder>wwwroot\renderer\</RendererPublishFolder>
+        <RendererWebFolder>renderer</RendererWebFolder>
+        <RendererPublishFolder>wwwroot\$(RendererWebFolder)\</RendererPublishFolder>
         <ResolveStaticWebAssetsInputsDependsOn>
-            $(ResolveStaticWebAssetsInputsDependsOn);RegisterBrowserScripts
+            $(ResolveStaticWebAssetsInputsDependsOn);RegisterWebFiles
         </ResolveStaticWebAssetsInputsDependsOn>
     </PropertyGroup>
 
@@ -50,23 +51,34 @@
         </PropertyGroup>
     </Target>
 
-    <Target Name="RegisterBrowserScripts" Condition=" '$(DesignTimeBuild)' != 'true' "
-        DependsOnTargets="ResolveBrowserScripts">
+    <Target Name="ResolveRendererFiles">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
+        </MSBuild>
+    </Target>
+
+    <Target Name="RegisterWebFiles" Condition=" '$(DesignTimeBuild)' != 'true' "
+        DependsOnTargets="ResolveBrowserScripts;ResolveRendererFiles">
         <ItemGroup>
-            <BrowserScriptCandidate Include="@(BrowserScriptOutput)" RelativePath="%(Filename)%(Extension)" />
+            <WebFileCandidate Include="@(BrowserScriptOutput)" RelativePath="%(Filename)%(Extension)"
+                ContentRoot="$(BrowserScriptFolder)" />
+            <WebFileCandidate Include="@(RendererFileOutput)"
+                RelativePath="$(RendererWebFolder)/%(RendererFileOutput.RendererPath)"
+                ContentRoot="%(RendererFileOutput.OutputFolder)" />
         </ItemGroup>
-        <DefineStaticWebAssets CandidateAssets="@(BrowserScriptCandidate)" SourceType="Computed"
-            SourceId="$(PackageId)" ContentRoot="$(BrowserScriptFolder)" BasePath="$(StaticWebAssetBasePath)"
-            AssetMode="CurrentProject" AssetMergeSource="$(StaticWebAssetMergeTarget)" CopyToPublishDirectory="Never">
-            <Output TaskParameter="Assets" ItemName="BrowserScriptAsset" />
+        <DefineStaticWebAssets CandidateAssets="@(WebFileCandidate)" SourceType="Computed"
+            SourceId="$(PackageId)" BasePath="$(StaticWebAssetBasePath)" AssetMode="CurrentProject"
+            AssetMergeSource="$(StaticWebAssetMergeTarget)" CopyToPublishDirectory="Never">
+            <Output TaskParameter="Assets" ItemName="WebFileAsset" />
         </DefineStaticWebAssets>
-        <DefineStaticWebAssetEndpoints CandidateAssets="@(BrowserScriptAsset)"
+        <DefineStaticWebAssetEndpoints CandidateAssets="@(WebFileAsset)"
             ExistingEndpoints="@(StaticWebAssetEndpoint)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
-            <Output TaskParameter="Endpoints" ItemName="BrowserScriptEndpoint" />
+            <Output TaskParameter="Endpoints" ItemName="WebFileEndpoint" />
         </DefineStaticWebAssetEndpoints>
         <ItemGroup>
-            <StaticWebAsset Include="@(BrowserScriptAsset)" />
-            <StaticWebAssetEndpoint Include="@(BrowserScriptEndpoint)" />
+            <StaticWebAsset Include="@(WebFileAsset)" />
+            <StaticWebAssetEndpoint Include="@(WebFileEndpoint)" />
         </ItemGroup>
     </Target>
 
@@ -79,14 +91,11 @@
         </ItemGroup>
     </Target>
 
-    <Target Name="PublishRendererScripts" AfterTargets="ComputeResolvedFilesToPublishList">
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererScripts"
-            Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="RendererScriptOutput" />
-        </MSBuild>
+    <Target Name="PublishRendererFiles" AfterTargets="ComputeResolvedFilesToPublishList"
+        DependsOnTargets="ResolveRendererFiles">
         <ItemGroup>
-            <ResolvedFileToPublish Include="@(RendererScriptOutput)"
-                RelativePath="$(RendererPublishFolder)%(RendererScriptOutput.ScriptPath)"
+            <ResolvedFileToPublish Include="@(RendererFileOutput)"
+                RelativePath="$(RendererPublishFolder)%(RendererFileOutput.RendererPath)"
                 CopyToPublishDirectory="PreserveNewest" />
         </ItemGroup>
     </Target>

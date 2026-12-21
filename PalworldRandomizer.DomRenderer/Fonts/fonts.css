@@ -1,0 +1,12 @@
+/* The families Inter, in the regular and semibold weights that Fontsource's sheets declare, and Fluent System Icons. */
+@import url("Inter/400.css");
+@import url("Inter/600.css");
+
+/* The symbol font, which the page shows only once it has loaded, so that no fallback glyph stands in for a symbol. */
+@font-face {
+    font-family: "Fluent System Icons";
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url("FluentSystemIcons-Regular.ttf") format("truetype");
+}

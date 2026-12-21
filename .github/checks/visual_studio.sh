@@ -1,31 +1,38 @@
 # Usage: bash .github/checks/visual_studio.sh, on a Windows runner with Visual Studio, after the WebAssembly build
 # tools are installed. Builds the solution with Visual Studio itself (devenv.com) and publishes the browser app with
 # the MSBuild of Visual Studio, the way the Publish command of Visual Studio runs it. Checks the TypeScript renderer
-# PalworldRandomizer.DomRenderer and its browser scripts in Browser/ along the way: a clean build from a checkout
-# without node_modules, .build and .publish, an incremental build that leaves the renderer alone, a new, an edited, a
-# renamed and a deleted renderer file, a clean and an incremental publish, a publish after adding, renaming and
-# deleting a renderer file and after adding and deleting a browser script in a folder of its own under Browser/ with
-# its own tsconfig.json, and a parallel MSBuild build of the solution with BuildCheck. After each step the renderer
-# output folder must hold one JavaScript file for each renderer module, the TypeScript files outside Browser/, Lint/,
-# WireTests/ and RendererTests/ but eslint.config.ts, the browser script folder of the renderer's output must hold one
-# JavaScript file for each file under Browser/ but the .d.ts files, neither with a stale file, and the renderer must
-# have checked and compiled its files exactly as often as the step needs. After each publish the folder renderer/ of
-# the published wwwroot must hold the same files as the renderer output folder and the renderer's style sheets in
-# Styles/, the root of the published wwwroot the same JavaScript files as the browser script folder and no other file
-# named after one, and the publication no TypeScript file. Visual Studio's design-time builds leave the renderer alone,
-# so only the build itself runs it. Runs every step even after a failure, prints each failure and exits 1 when there
-# was one.
+# PalworldRandomizer.DomRenderer, its browser scripts in Browser/ and the files it copies beside its modules along the
+# way: a clean build from a checkout without node_modules, .build and .publish, an incremental build that leaves the
+# renderer alone, a new, an edited, a renamed and a deleted renderer file, the same four steps for a style sheet, a
+# clean and an incremental publish, a publish after adding, renaming and deleting a renderer file and a style sheet
+# and after adding and deleting a browser script in a folder of its own under Browser/ with its own tsconfig.json,
+# and a parallel MSBuild build of the solution with BuildCheck. After each step the renderer output folder must hold
+# one JavaScript file for each renderer module, the TypeScript files outside Browser/, Lint/, WireTests/ and
+# RendererTests/ but eslint.config.ts, and the files that renderer_assets lists, the browser script folder of the
+# renderer's output must hold one JavaScript file for each file under Browser/ but the .d.ts files, the page folder
+# of the renderer's output the page alone, none of them with a stale file, and the renderer must have checked and
+# compiled its files exactly as often as the step needs. After each publish the folder renderer/ of the published
+# wwwroot must hold the same files as the renderer output folder, the root of the published wwwroot the same
+# JavaScript files as the browser script folder and no other file named after one, and the publication no TypeScript
+# file. Visual Studio's design-time builds leave the renderer alone, so only the build itself runs it. Runs every step
+# even after a failure, prints each failure and exits 1 when there was one.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 renderer=PalworldRandomizer.DomRenderer
 output=".build/Release/$renderer/wwwroot"
 browser_output=".build/Release/$renderer/browser"
+page_output=".build/Release/$renderer/page"
+page="index.html"
+avalonia_resources="PalworldRandomizer.Avalonia/Resources"
+inter="$renderer/node_modules/@fontsource/inter"
 publication=".publish/Browser"
 published="$publication/wwwroot/renderer"
 marker="$renderer: compiling and linting"
 browser_published="$publication/wwwroot"
 probe="$renderer/BuildProbe.ts"
 renamed="$renderer/BuildProbeRenamed.ts"
+style_probe="$renderer/BuildProbe.css"
+style_renamed="$renderer/BuildProbeRenamed.css"
 browser_probe_folder="$renderer/Browser/BuildProbe"
 browser_probe="$browser_probe_folder/build-probe.ts"
 avalonia_script="avalonia-sw.js"
@@ -48,6 +55,11 @@ write_module() {
     printf '/** The text of the build probe. */\nexport const BuildProbe = "%s";' "$2" > "$1"
 }
 
+# Writes a style sheet to the path in the first argument whose one rule shows the text in the second.
+write_style() {
+    printf '.build-probe::after {\n    content: "%s";\n}\n' "$2" > "$1"
+}
+
 # Prints the renderer modules as the JavaScript files that the build makes of them, one relative path a line, sorted.
 renderer_scripts() {
     (cd "$renderer" && find . -name '*.ts' -not -path './node_modules/*' -not -path './Browser/*' \
@@ -56,9 +68,26 @@ renderer_scripts() {
         sed 's|^\./||; s|\.ts$|.js|' | sort)
 }
 
-# Prints the renderer's style sheets, the CSS files under Styles/, one relative path a line, sorted.
-renderer_styles() {
-    (cd "$renderer" && find Styles -name '*.css' | sort)
+# Prints the files that the build copies beside the renderer modules, one relative path a line: each style sheet of the
+# renderer at its own path, the files of the Fonts folder of PalworldRandomizer.Avalonia's resources under Fonts/, its
+# other resources under Pictures/, and under Fonts/Inter/ the license of Fontsource's Inter, each of its style sheets
+# that Fonts/fonts.css imports and the WOFF2 files that those style sheets name.
+renderer_assets() {
+    (cd "$renderer" && find . -name '*.css' -not -path './node_modules/*' | sed 's|^\./||')
+    (cd "$avalonia_resources" && find Fonts -type f)
+    (cd "$avalonia_resources" && find . -type f -not -path './Fonts/*' | sed 's|^\./|Pictures/|')
+    echo "Fonts/Inter/LICENSE"
+    local sheet
+
+    for sheet in $(grep -o 'Inter/[^"]*\.css' "$renderer/Fonts/fonts.css"); do
+        echo "Fonts/$sheet"
+        grep -o 'files/[^)]*\.woff2' "$inter/${sheet#Inter/}" | sed 's|^|Fonts/Inter/|'
+    done
+}
+
+# Prints the files that the renderer output folder must hold, one relative path a line, sorted.
+renderer_files() {
+    { renderer_scripts; renderer_assets; } | sort
 }
 
 # Prints the browser scripts as the JavaScript files that the build makes of them, one file name a line, sorted.
@@ -87,6 +116,14 @@ compare_files() {
     fi
 }
 
+# Fails the step named in the first argument when the file in the second does not hold the text in the third, a
+# quoted string, which the fourth names.
+expect_text() {
+    if ! grep -q "\"$3\"" "$2" 2> /dev/null; then
+        fail "$1: $2 does not hold the $4 text"
+    fi
+}
+
 # Records a failure and prints it as an error annotation.
 fail() {
     echo "::error::$1"
@@ -95,7 +132,8 @@ fail() {
 
 # Runs the command after the first two arguments, the step's name and the number of times the renderer must check and
 # compile its files, into the step's log. Fails the step when the command fails or the count differs, then compares
-# the renderer output folder and the browser script folder with the renderer's TypeScript files.
+# the renderer output folder with the renderer's TypeScript files and the files it copies, the browser script folder
+# with the renderer's browser scripts and the page folder with the page.
 step() {
     local name="$1" runs="$2" log
     shift 2
@@ -116,15 +154,16 @@ step() {
         fail "$name: the renderer checked and compiled its files $counted times, not $runs"
     fi
 
-    compare_files "$name" "$output" "$(files_below "$output")" "$(renderer_scripts)"
+    compare_files "$name" "$output" "$(files_below "$output")" "$(renderer_files)"
     compare_files "$name" "$browser_output" "$(files_below "$browser_output")" "$(browser_scripts)"
+    compare_files "$name" "$page_output" "$(files_below "$page_output")" "$page"
 }
 
 # Runs a publish step with the arguments of step, then compares the published renderer folder and the scripts at the
 # root of the published wwwroot as well, and fails when the publication holds a TypeScript file.
 publish_step() {
     step "$@"
-    compare_files "$1" "$published" "$(files_below "$published")" "$( (renderer_scripts; renderer_styles) | sort)"
+    compare_files "$1" "$published" "$(files_below "$published")" "$(renderer_files)"
     compare_files "$1" "the root of $browser_published" "$(published_root_scripts)" "$(browser_scripts)"
     local typescript
     typescript="$(cd "$publication" && find . -type f -name '*.ts' | sort)"
@@ -166,22 +205,24 @@ step "Clean build" 1 visual_studio_build
 step "Incremental build" 0 visual_studio_build
 write_module "$probe" first
 step "Build after adding a file" 1 visual_studio_build
-
-if ! grep -q '"first"' "$output/BuildProbe.js" 2> /dev/null; then
-    fail "Build after adding a file: $output/BuildProbe.js does not hold the new text"
-fi
-
+expect_text "Build after adding a file" "$output/BuildProbe.js" first new
 write_module "$probe" second
 step "Build after editing a file" 1 visual_studio_build
-
-if ! grep -q '"second"' "$output/BuildProbe.js" 2> /dev/null; then
-    fail "Build after editing a file: $output/BuildProbe.js does not hold the edited text"
-fi
-
+expect_text "Build after editing a file" "$output/BuildProbe.js" second edited
 mv "$probe" "$renamed"
 step "Build after renaming a file" 1 visual_studio_build
 rm "$renamed"
 step "Build after deleting a file" 1 visual_studio_build
+write_style "$style_probe" first
+step "Build after adding a style sheet" 0 visual_studio_build
+expect_text "Build after adding a style sheet" "$output/BuildProbe.css" first new
+write_style "$style_probe" second
+step "Build after editing a style sheet" 0 visual_studio_build
+expect_text "Build after editing a style sheet" "$output/BuildProbe.css" second edited
+mv "$style_probe" "$style_renamed"
+step "Build after renaming a style sheet" 0 visual_studio_build
+rm "$style_renamed"
+step "Build after deleting a style sheet" 0 visual_studio_build
 rm -rf .publish
 publish_step "Clean publish" 0 visual_studio_publish
 
@@ -191,15 +232,14 @@ fi
 
 publish_step "Incremental publish" 0 visual_studio_publish
 write_module "$probe" publish
+write_style "$style_probe" publish
 publish_step "Publish after adding a file" 1 visual_studio_publish
-
-if ! grep -q '"publish"' "$published/BuildProbe.js" 2> /dev/null; then
-    fail "Publish after adding a file: $published/BuildProbe.js does not hold the new text"
-fi
-
+expect_text "Publish after adding a file" "$published/BuildProbe.js" publish new
+expect_text "Publish after adding a file" "$published/BuildProbe.css" publish new
 mv "$probe" "$renamed"
+mv "$style_probe" "$style_renamed"
 publish_step "Publish after renaming a file" 1 visual_studio_publish
-rm "$renamed"
+rm "$renamed" "$style_renamed"
 publish_step "Publish after deleting a file" 1 visual_studio_publish
 mkdir "$browser_probe_folder"
 printf '{ "extends": "../tsconfig.json", "compilerOptions": { "rootDir": "." }, "include": ["*.ts"] }' \
@@ -207,9 +247,7 @@ printf '{ "extends": "../tsconfig.json", "compilerOptions": { "rootDir": "." }, 
 write_module "$browser_probe" browser
 publish_step "Publish after adding a browser script" 1 visual_studio_publish
 
-if ! grep -q '"browser"' "$browser_published/build-probe.js" 2> /dev/null; then
-    fail "Publish after adding a browser script: $browser_published/build-probe.js does not hold the new text"
-fi
+expect_text "Publish after adding a browser script" "$browser_published/build-probe.js" browser new
 
 rm -r "$browser_probe_folder"
 publish_step "Publish after deleting a browser script" 1 visual_studio_publish
@@ -226,5 +264,5 @@ if [ "${#failures[@]}" -gt 0 ]; then
     exit 1
 fi
 
-echo "Visual Studio built and published the solution, and the renderer output and the browser scripts matched their" \
-    "TypeScript files each time."
+echo "Visual Studio built and published the solution, and the renderer output, the browser scripts and the page" \
+    "matched their sources each time."

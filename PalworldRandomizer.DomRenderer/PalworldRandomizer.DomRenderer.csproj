@@ -13,6 +13,10 @@
         <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
         <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
+        <PageOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'page'))</PageOutputPath>
+        <AvaloniaResourceFolder>..\PalworldRandomizer.Avalonia\Resources\</AvaloniaResourceFolder>
+        <InterFolder>node_modules\@fontsource\inter\</InterFolder>
+        <InterLinkFolder>Fonts\Inter\</InterLinkFolder>
         <NodeMissing>$(MSBuildProjectName) compiles and lints its TypeScript with Node.js and npm,</NodeMissing>
         <NodeMissing>$(NodeMissing) and found them missing from the PATH. Install Node.js 22.13 or</NodeMissing>
         <NodeMissing>$(NodeMissing) later, which comes with npm, from https://nodejs.org/, then restart</NodeMissing>
@@ -27,8 +31,13 @@
         <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
         <RendererScript Include="@(TypeScriptSource)" Exclude="@(TypeScriptTool);Browser\**;**\*.d.ts" />
-        <RendererStyle Include="Styles\**\*.css" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
+        <RendererAsset Include="**\*.css" Exclude="node_modules\**" />
+        <RendererAsset Include="$(AvaloniaResourceFolder)Fonts\**" LinkFolder="Fonts\" />
+        <RendererAsset Include="$(AvaloniaResourceFolder)**" Exclude="$(AvaloniaResourceFolder)Fonts\**"
+            LinkFolder="Pictures\" />
+        <InterWeight Include="400;600" />
+        <RendererPage Include="Page\index.html" />
     </ItemGroup>
 
     <Target Name="RequireNode" Condition=" '$(DesignTimeBuild)' != 'true' ">
@@ -74,14 +83,37 @@
         <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
     </Target>
 
-    <Target Name="GetRendererScripts" Returns="@(RendererScriptOutput)">
-        <ItemGroup Condition=" '@(RendererScript)' != '' ">
-            <RendererScriptOutput
-                Include="$(ScriptOutputPath)%(RendererScript.RelativeDir)%(RendererScript.Filename).js"
-                ScriptPath="%(RendererScript.RelativeDir)%(RendererScript.Filename).js" />
-            <RendererScriptOutput Include="@(RendererStyle->'%(FullPath)')"
-                ScriptPath="%(RendererStyle.RelativeDir)%(RendererStyle.Filename)%(RendererStyle.Extension)" />
+    <Target Name="CollectRendererAssets" DependsOnTargets="InstallNodePackages">
+        <ItemGroup>
+            <RendererAsset Include="$(InterFolder)LICENSE" LinkFolder="$(InterLinkFolder)" />
+            <RendererAsset Include="$(InterFolder)%(InterWeight.Identity).css" LinkFolder="$(InterLinkFolder)" />
+            <RendererAsset Include="$(InterFolder)**\inter-*-%(InterWeight.Identity)-normal.woff2"
+                LinkFolder="$(InterLinkFolder)" />
+            <RendererAsset RendererPath="%(RendererAsset.LinkFolder)%(RecursiveDir)%(Filename)%(Extension)" />
         </ItemGroup>
+    </Target>
+
+    <Target Name="GetRendererFiles" DependsOnTargets="CollectRendererAssets" Returns="@(RendererFileOutput)">
+        <ItemGroup Condition=" '@(RendererScript)' != '' ">
+            <RendererFileOutput
+                Include="$(ScriptOutputPath)%(RendererScript.RelativeDir)%(RendererScript.Filename).js"
+                RendererPath="%(RendererScript.RelativeDir)%(RendererScript.Filename).js" />
+        </ItemGroup>
+        <ItemGroup>
+            <RendererFileOutput Include="@(RendererAsset->'$(ScriptOutputPath)%(RendererPath)')" />
+            <RendererFileOutput OutputFolder="$(ScriptOutputPath)" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="CopyRendererAssets" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="CoreCompile"
+        DependsOnTargets="CheckScripts;GetRendererFiles">
+        <ItemGroup>
+            <StaleRendererFile Include="$(ScriptOutputPath)**" Exclude="@(RendererFileOutput)" />
+        </ItemGroup>
+        <Delete Files="@(StaleRendererFile)" />
+        <Copy SourceFiles="@(RendererAsset)" DestinationFiles="@(RendererAsset->'$(ScriptOutputPath)%(RendererPath)')"
+            SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(RendererPage)" DestinationFolder="$(PageOutputPath)" SkipUnchangedFiles="true" />
     </Target>
 
     <Target Name="GetBrowserScripts" Returns="@(BrowserScriptOutput)">
@@ -90,8 +122,9 @@
         </ItemGroup>
     </Target>
 
-    <Target Name="CleanScripts" AfterTargets="Clean">
-        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath)" />
+    <Target Name="CleanRendererOutput" AfterTargets="Clean">
+        <RemoveDir
+            Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath);$(PageOutputPath)" />
         <Delete Files="$(ScriptListFile);$(ScriptCheckStamp)" />
     </Target>
 
