@@ -1,6 +1,11 @@
 name: Tests
 on:
   pull_request:
+# A new push cancels the older run of its pull request. A run that is run again by hand cancels no run in progress and
+# waits until that run ended.
+concurrency:
+  group: tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 defaults:
   run:
     shell: bash
@@ -152,9 +157,6 @@ jobs:
   macos:
     needs: [merge-check, build, platform-checks, desktop-start, browser-start, windows-browser-cases, services-tests,
       shell-tests, check]
-    concurrency:
-      group: macos-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
     runs-on: macos-latest
     name: Checks on macOS
     # The desktop start comes first, because its steps without an if run only while no earlier step failed.
