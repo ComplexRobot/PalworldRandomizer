@@ -34,13 +34,17 @@ CHROMIUM_LOG = os.path.join(TEMP, "chromium-subpath.txt")
 # Chromium reads and writes the protocol on.
 FIRST_PIPE_DESCRIPTOR = 10
 
-# The seconds to wait for a reply to one command, for the app to start, for a message or an element to show, between two
-# looks and after each step of a click.
+# The seconds to wait for a reply to a command after the first, for the app to start, for a message or an element to
+# show, between two looks and after each step of a click.
 COMMAND_SECONDS = 30
 START_SECONDS = 60
 MESSAGE_SECONDS = 20
 POLL_SECONDS = 1
 CLICK_SECONDS = 0.5
+
+# The seconds to wait for the reply to the first command, which includes the time Chromium takes to start. The limit
+# only ends a hang.
+CHROMIUM_START_SECONDS = 300
 
 # The size of the page in CSS pixels.
 PAGE_WIDTH = 1280
@@ -189,7 +193,8 @@ class Chromium:
 
     # Sends one command, to the page of the session when one is given, and returns its result. Keeps the events that
     # arrive before the reply. Fails with DevToolsError when Chromium answers with an error, with TimeoutError when no
-    # reply comes in COMMAND_SECONDS and with EOFError when Chromium is gone.
+    # reply comes in CHROMIUM_START_SECONDS for the first command or in COMMAND_SECONDS for a later one and with
+    # EOFError when Chromium is gone.
     def send(self, method, params=None, session=None):
         self._last_command += 1
         command = {"id": self._last_command, "method": method, "params": params or {}}
@@ -198,7 +203,8 @@ class Chromium:
             command["sessionId"] = session
 
         os.write(self._to_chromium, json.dumps(command).encode() + b"\0")
-        deadline = time.monotonic() + COMMAND_SECONDS
+        seconds = CHROMIUM_START_SECONDS if self._last_command == 1 else COMMAND_SECONDS
+        deadline = time.monotonic() + seconds
 
         while True:
             message = self._receive(deadline)
