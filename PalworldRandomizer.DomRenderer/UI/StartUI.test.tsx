@@ -1,0 +1,91 @@
+import Assert from "node:assert/strict";
+import { test } from "node:test";
+import { act, screen } from "@testing-library/react";
+import { StartUI } from "./StartUI.tsx";
+
+/**
+ * Adds the splash and the element for the UI to the page, as the shared page holds them. Lets the fonts and each picture
+ * count as loaded, since jsdom loads neither.
+ */
+function AddPageElements(): void {
+    const splash = document.createElement("div");
+    const mount = document.createElement("div");
+    splash.className = "splash";
+    mount.id = "app";
+    mount.toggleAttribute("inert", true);
+    document.body.replaceChildren(splash, mount);
+    Object.defineProperty(document, "fonts", { value: { status: "loaded" } });
+    Object.defineProperty(HTMLImageElement.prototype, "complete", { value: true });
+}
+
+/** Starts the UI in the page as the browser's host does, and returns the list of the errors that it reports. */
+async function StartInPage(): Promise<readonly string[]> {
+    const errors: string[] = [];
+    AddPageElements();
+    await act(() => StartUI({
+        BuildKind: "Browser",
+        Window: null,
+        ReportError(text) {
+            errors.push(text);
+        },
+    }));
+    return errors;
+}
+
+/** Dispatches the event on the search box and tells whether the browser would still do what it does on it. */
+function KeepsDefault(event: Event): boolean {
+    let kept = false;
+    act(() => {
+        kept = screen.getByRole("textbox").dispatchEvent(event);
+    });
+    return kept;
+}
+
+/** The press of the letter key, with Control unless told otherwise. */
+function Press(letter: string, ctrlKey = true, isComposing = false): Event {
+    const code = `Key${letter.toUpperCase()}`;
+    return new KeyboardEvent("keydown", { key: letter, code, ctrlKey, isComposing, bubbles: true, cancelable: true });
+}
+
+/** The event that adds a typed character to the search box. */
+function TypedText(): Event {
+    return new InputEvent("beforeinput", { inputType: "insertText", data: "x", bubbles: true, cancelable: true });
+}
+
+/** The errors that the UI, which started once for all tests, reported to the host. */
+const _errors = await StartInPage();
+
+await test("the splash closes once the whole UI shows, and the UI then takes input", () => {
+    Assert.equal(document.querySelector(".splash")?.classList.contains("splash-close"), true);
+    Assert.equal(document.querySelector("#app")?.hasAttribute("inert"), false);
+    Assert.equal(screen.getAllByRole("tab").length, 1);
+});
+
+await test("the title row names the page and the build in the texts of the language file", () => {
+    Assert.equal(document.querySelector(".title")?.textContent, "New Tab");
+    Assert.equal(document.querySelector(".build-kind")?.textContent, "Browser");
+});
+
+await test("a shortcut acts and is canceled, and another key is not", () => {
+    Assert.equal(KeepsDefault(Press("t")), false);
+    Assert.equal(screen.getAllByRole("tab").length, 2);
+    Assert.equal(KeepsDefault(Press("c")), true);
+});
+
+await test("the text of a key with Control is dropped, and that of a plain key is not", () => {
+    KeepsDefault(Press("q"));
+    Assert.equal(KeepsDefault(TypedText()), false);
+    KeepsDefault(Press("x", false));
+    Assert.equal(KeepsDefault(TypedText()), true);
+});
+
+await test("a key that an input method takes is no shortcut", () => {
+    Assert.equal(KeepsDefault(Press("t", true, true)), true);
+    Assert.equal(screen.getAllByRole("tab").length, 2);
+});
+
+await test("the host gets the text of an error that no code handles", () => {
+    window.dispatchEvent(new ErrorEvent("error", { error: new Error("planted"), message: "planted" }));
+    Assert.equal(_errors.length, 1);
+    Assert.match(_errors[0] ?? "", /^Error: planted/);
+});

@@ -104,6 +104,7 @@ function CreateReSharperRules(): readonly ISettingRule[] {
     return [
         CreateBraceStyleRule(),
         SettingRuleOf("quotes", ["js_quote_style"], settings => [QuotesOf(settings)]),
+        SettingRuleOf("jsx-quotes", ["js_quote_style"], settings => [`prefer-${QuotesOf(settings)}`]),
         SettingRuleOf("semi", ["js_termination_style"], settings => AlwaysOrNever(EndsWithSemicolon(settings))),
         SettingRuleOf("member-delimiter-style", ["js_termination_style"],
             settings => EndsWithSemicolon(settings) ? [] : [{ multiline: { delimiter: "none" } }]),

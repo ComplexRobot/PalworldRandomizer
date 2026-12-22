@@ -1,18 +1,7 @@
-import type * as entryModule from "./renderer/Renderer/StartRenderer.js";
-
 /** The calls of this script that the app's [JSImport] methods make. */
 interface IHostCalls {
-    /** Starts the renderer, whose reports and errors wait for the app. */
-    Start(): void;
-
-    /** Gives the text of the next report message of the renderer, once it sent one. */
-    NextReport(): Promise<string>;
-
-    /** Gives the text of the next error that the renderer met, once it met one. */
+    /** Gives the text of the next error that the page met, once it met one. */
     NextError(): Promise<string>;
-
-    /** Applies the update in the text of an update message, and settles once it did. */
-    Apply(message: string): Promise<void>;
 }
 
 /** Texts that the page adds without waiting and that the app takes one by one, in the same order. */
@@ -138,57 +127,38 @@ function NewTextQueue(): ITextQueue {
     };
 }
 
-/**
- * The calls of this script that the app makes: the start of the renderer in this page, the next report and the next
- * error of the renderer, and the update that the started renderer applies. The app asks for each report and error, so
- * that this page's thread never calls the app and never waits for it. The update returns a promise, which lets the
- * app's thread go on before it runs.
- */
-function HostCalls(start: typeof entryModule.StartRenderer): IHostCalls {
-    const reports = NewTextQueue();
-    const errors = NewTextQueue();
-    let apply: ReturnType<typeof entryModule.StartRenderer> | undefined;
-    return {
-        Start() {
-            apply = start(document, {
-                Send(message) {
-                    reports.Add(message);
-                },
-                Fail(text) {
-                    errors.Add(text);
-                },
-            });
+/** Shows the UI, whose errors go to the queue. */
+async function ShowUI(errors: ITextQueue): Promise<void> {
+    const { StartUI: start } = await import("./renderer/UI/StartUI.js");
+    await start({
+        BuildKind: "Browser",
+        Window: null,
+        ReportError(text) {
+            errors.Add(text);
         },
-        NextReport: () => reports.Next(),
-        NextError: () => errors.Next(),
-        Apply(message) {
-            if (apply === undefined) {
-                return Promise.reject(new Error("The app applied an update before it started the renderer."));
-            }
-
-            apply(message);
-            return Promise.resolve();
-        },
-    };
+    });
 }
 
 /**
- * Starts the .NET runtime, gives the app the calls of this script with the renderer's start and runs the app's main
- * assembly with the address of the page as its argument.
+ * Starts the .NET runtime and runs the app's main assembly with the address of the page as its argument. The app asks
+ * for each error of the queue, so that this page's thread never calls the app and never waits for it.
  */
-async function RunDotnet(): Promise<void> {
+async function RunDotnet(errors: ITextQueue): Promise<void> {
     const { dotnet } = await import("./_framework/dotnet.js");
-    const renderer = await import("./renderer/Renderer/StartRenderer.js");
     const runtime = await dotnet
         .withDiagnosticTracing(false)
         .withApplicationArgumentsFromQuery()
         .withConfig({ pthreadPoolInitialSize: _threadPoolSize })
         .create();
-    runtime.setModuleImports(_hostModule, HostCalls(renderer.StartRenderer));
+    const calls: IHostCalls = { NextError: () => errors.Next() };
+    runtime.setModuleImports(_hostModule, calls);
     await runtime.runMain(runtime.getConfig().mainAssemblyName, [location.href]);
 }
 
-/** Starts the app when the page is cross-origin isolated, and otherwise makes it so. */
+/**
+ * Shows the UI and starts .NET beside it, neither of which waits for the other, when the page is cross-origin isolated,
+ * which .NET needs. Makes the page cross-origin isolated otherwise.
+ */
 async function Start(): Promise<void> {
     if (!crossOriginIsolated) {
         await ReloadIsolated();
@@ -196,7 +166,8 @@ async function Start(): Promise<void> {
     }
 
     sessionStorage.removeItem(_reloadCountKey);
-    await RunDotnet();
+    const errors = NewTextQueue();
+    await Promise.all([ShowUI(errors), RunDotnet(errors)]);
 }
 
 await Start();

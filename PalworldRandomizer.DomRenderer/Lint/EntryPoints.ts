@@ -1,15 +1,17 @@
 /**
- * The modules that a host, a worker, the browser or a tool loads, as paths relative to the renderer folder, except
- * Lint/KnipConfig.ts, which knip counts as an entry point itself.
+ * The modules that a host, a worker, the browser or a tool loads, as paths or patterns relative to the renderer folder,
+ * except Lint/KnipConfig.ts, which knip counts as an entry point itself.
  */
 export const EntryPoints: readonly string[] = [
     "Browser/host.ts",
     "Browser/icon-store.ts",
     "Browser/ServiceWorker/isolation-sw.ts",
+    "Bundling/Bundle.ts",
     "eslint.config.ts",
     "Lint/Tests/CompilerCases.test.ts",
     "Lint/Tests/LayoutCases.test.ts",
     "Lint/Tests/ProjectCases.test.ts",
+    "Lint/Tests/ReactCases.test.ts",
     "Lint/Tests/SettingsCases.test.ts",
     "Lint/Tests/SyntaxCases.test.ts",
     "PageReports/PageReporter.test.ts",
@@ -21,6 +23,8 @@ export const EntryPoints: readonly string[] = [
     "RendererTests/StartRenderer.test.ts",
     "RendererTests/StripAppliers.test.ts",
     "RendererTests/StripKeyboard.test.ts",
+    "UI/**/*.test.{ts,tsx}",
+    "UI/StartUI.tsx",
     "WireTests/Exchange.test.ts",
     "WireTests/ReportWriter.test.ts",
     "WireTests/UpdateReader.test.ts",

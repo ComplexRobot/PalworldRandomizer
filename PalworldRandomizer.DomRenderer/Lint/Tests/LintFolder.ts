@@ -1,5 +1,7 @@
 import Assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+    mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import Test from "node:test";
@@ -24,6 +26,9 @@ export type CheckMessage = readonly [described: string, detail: string];
 
 /** The folder of the renderer, whose compiler options the test folders take. */
 const _rendererFolder = Path.resolve(Path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** The folder of the packages, which holds the types of React. */
+const _packages = "node_modules";
 
 /** The rule that a message without a rule names, which is a directive that noInlineConfig turns into a warning. */
 const _inlineConfig = "inline-config";
@@ -53,12 +58,13 @@ export function WriteFile(folder: string, filePath: string, text: string): void 
 /** The tsconfig.json of a test folder, which takes the compiler options of the renderer but its type packages. */
 function TestConfig(): string {
     const renderer = JSON.stringify(Path.resolve(_rendererFolder, "tsconfig.json"));
-    return `{ "extends": ${renderer}, "compilerOptions": { "rootDir": ".", "types": [] }, "include": ["**/*.ts"] }`;
+    const options = "\"compilerOptions\": { \"rootDir\": \".\", \"types\": [] }";
+    return `{ "extends": ${renderer}, ${options}, "include": ["**/*.ts", "**/*.tsx"] }`;
 }
 
 /**
- * Makes a test folder with the files, the .editorconfig of the repo and the compiler options of the renderer, runs the
- * action on it and deletes the folder after the action, also when the action fails.
+ * Makes a test folder with the files, the .editorconfig of the repo and the compiler options and the packages of the
+ * renderer, runs the action on it and deletes the folder after the action, also when the action fails.
  */
 export async function InFolder<Result>(files: readonly ILintCase[],
     action: (folder: string) => Promise<Result>): Promise<Result> {
@@ -68,6 +74,7 @@ export async function InFolder<Result>(files: readonly ILintCase[],
         WriteFile(folder, ".editorconfig", RepoEditorConfig());
         WriteFile(folder, "package.json", "{ \"type\": \"module\" }");
         WriteFile(folder, "tsconfig.json", TestConfig());
+        symlinkSync(Path.resolve(_rendererFolder, _packages), Path.resolve(folder, _packages), "junction");
         files.forEach(file => {
             WriteFile(folder, file.Path, file.Text);
         });

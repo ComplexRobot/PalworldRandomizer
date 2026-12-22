@@ -114,6 +114,18 @@ const _singleLetterSelectors: readonly INamingSelector[] = [
 /** The name that an export under another name takes to be the default export, which the language fixes. */
 const _defaultExport = "default";
 
+/** The interfaces of React's types that declare what React itself names: key, reference, children and events. */
+const _reactInterfaces: readonly string[] = ["Attributes", "RefAttributes", "DOMAttributes"];
+
+/** The name of an element of HTML, which takes every property of the interfaces of React. */
+const _plainElement = "div";
+
+/** The name of a React hook: use and then a name in PascalCase, which React's own rules of hooks require. */
+const _hookName = /^use[A-Z][A-Za-z0-9]*$/;
+
+/** The name in a call of a hook: that of a hook, or of the hook of React that is only called use. */
+const _calledHookName = /^use(?:[A-Z]|$)/;
+
 /** The option of naming-convention that checks the names of the selection against the style. */
 function SelectorOf(selection: INamingSelection, style: INamingStyle): INamingSelector {
     return { ...selection, format: [style.Capitalization], prefix: style.Prefixes };
@@ -217,10 +229,43 @@ function IsFixedByContract(name: string, member: ts.Node, program: ts.Program): 
         && IsFixedByContract(holder.name.text, holder, program);
 }
 
-/** Whether the name is one that the rule checks: no outside API declares it or fixes it. */
+/**
+ * Whether React dictates the name of the member: an interface or type literal of a file with JSX declares it, and it is
+ * the name of the key, the reference, the children or an event that React gives each element.
+ */
+function IsDictatedByReact(name: string, member: ts.Node, program: ts.Program): boolean {
+    const owner = member.parent;
+
+    if (!(ts.isInterfaceDeclaration(owner) || ts.isTypeLiteralNode(owner))
+        || !member.getSourceFile().fileName.endsWith(ts.Extension.Tsx)) {
+        return false;
+    }
+
+    const checker = program.getTypeChecker();
+    const element = checker.getJsxIntrinsicTagNamesAt(member).find(tag => tag.name === _plainElement);
+    const properties = element && checker.getTypeOfSymbolAtLocation(element, member);
+    const declarations = properties?.getProperty(name)?.declarations ?? [];
+    return declarations.some(declaration => ts.isInterfaceDeclaration(declaration.parent)
+        && _reactInterfaces.includes(declaration.parent.name.text) && IsOutsideApi(declaration, program));
+}
+
+/** Whether the code calls a React hook. */
+function CallsHook(code: ts.Node): boolean {
+    return (ts.isCallExpression(code) && ts.isIdentifier(code.expression) && _calledHookName.test(code.expression.text))
+        || ts.forEachChild(code, CallsHook) === true;
+}
+
+/** Whether the name is that of a React hook: a function that calls a hook and so has to be named as one. */
+function IsHook(name: string, declaration: ts.Node): boolean {
+    return _hookName.test(name) && ts.isFunctionDeclaration(declaration) && declaration.body !== undefined
+        && CallsHook(declaration.body);
+}
+
+/** Whether the name is one that the rule checks: no outside API declares or fixes it and React does not dictate it. */
 function IsOwnName(name: ts.Node, program: ts.Program): boolean {
     const text = ts.isIdentifier(name) || ts.isPrivateIdentifier(name) || ts.isStringLiteral(name) ? name.text : null;
-    return !IsOutsideApi(name, program) && (text === null || !IsFixedByContract(text, name.parent, program));
+    return !IsOutsideApi(name, program) && (text === null || !(IsFixedByContract(text, name.parent, program)
+        || IsDictatedByReact(text, name.parent, program) || IsHook(text, name.parent)));
 }
 
 /** The declaration of a variable or parameter that the binding element destructures into. */
@@ -312,8 +357,8 @@ function CheckAliases(context: Rule.RuleContext, settings: FileSettings, program
 
 /**
  * Creates the setting rule that checks each declared name against the naming style of its kind with naming-convention
- * of typescript-eslint, and each alias itself. It skips the names that an outside API declares or fixes, and allows a
- * single letter only for a loop counter, an arrow function parameter or a type parameter.
+ * of typescript-eslint, and each alias itself. It skips the names that an outside API declares or fixes and those that
+ * React dictates, and allows a single letter only for a loop counter, an arrow function parameter or a type parameter.
  */
 export function CreateNamingRule(): ISettingRule {
     const namingConvention = TypeScriptPlugin.rules["naming-convention"] as unknown as Rule.RuleModule;

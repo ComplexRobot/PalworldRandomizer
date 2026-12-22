@@ -25,7 +25,7 @@ indent_size = unset
 
 # TypeScript files, which the lint rules of PalworldRandomizer.DomRenderer check against these keys and those of [*].
 # The js_ keys are ReSharper's, and the palworld_ts_naming_ keys give the naming style of each kind of name.
-[*.ts]
+[*.{ts,tsx}]
 insert_final_newline = false
 js_brace_style = end_of_line
 js_quote_style = doublequoted

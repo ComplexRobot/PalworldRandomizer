@@ -1,0 +1,9 @@
+/* The style sheet of the UI, to which each part adds its own. */
+@import "./Theme.css";
+@import "./App.css";
+@import "./Shared/SymbolText.css";
+@import "./Tabs/TabStrip.css";
+@import "./TitleRow/TitleRow.css";
+@import "./Pages/PageArea.css";
+@import "./Pages/NewTabPage.css";
+@import "./Window/WindowControls.css";

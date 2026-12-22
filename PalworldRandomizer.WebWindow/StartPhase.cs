@@ -13,9 +13,4 @@ public enum StartPhase {
     /// The window is open and starts its web view.
     /// </summary>
     WindowOpened,
-
-    /// <summary>
-    /// The app below the UI started and drew its window as the first update.
-    /// </summary>
-    AppStarted,
 }

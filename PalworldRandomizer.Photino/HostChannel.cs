@@ -1,18 +1,16 @@
 using System.Collections.Frozen;
+using PalworldRandomizer.Presentation.Storage;
 using PalworldRandomizer.WebWindow;
 
 namespace PalworldRandomizer.Photino;
 
 /// <summary>
-/// Takes the messages of the page's host script through Photino on the window's thread: starts the app once the page
-/// shows its splash, hands the renderer's reports and errors to the app's link on the app's thread, starts to send the
-/// app's updates once the page is ready, writes the phases of the start that end in the page, and moves and resizes the
-/// window for its move area and its resize handles.
+/// Takes the messages of the page's host script through Photino on the window's thread: does to the window what the
+/// page asks for, logs the errors of the page and writes the phases of the start that end in the page.
 /// </summary>
 /// <param name="frame">The frame of the window that shows the page.</param>
-/// <param name="sender">The sender of the app's updates to the page.</param>
-/// <param name="app">The app, which starts when it is first asked for.</param>
-internal sealed class HostChannel(WindowFrame frame, PageSender sender, Lazy<RunningApp> app) {
+/// <param name="errors">The log of the page's errors.</param>
+internal sealed class HostChannel(WindowFrame frame, PageErrorLog errors) {
     /// <summary>
     /// The character between the tag of a message and its text.
     /// </summary>
@@ -25,34 +23,33 @@ internal sealed class HostChannel(WindowFrame frame, PageSender sender, Lazy<Run
         Enum.GetValues<HostMessageKind>().ToFrozenDictionary(static kind => kind.ToString());
 
     /// <summary>
-    /// Handles the message, which starts with the tag of its kind. Reports a message with an unknown tag to the app's
-    /// error log.
+    /// Handles the message, which starts with the tag of its kind. Logs a message with an unknown tag as an error. The
+    /// window buttons act from a thread of the pool, so that the window does not close inside the call of its web view.
     /// </summary>
     public void Receive(object? _, string message) {
         string[] parts = message.Split(_separator, 2);
         string text = parts.ElementAtOrDefault(1) ?? "";
 
         if (!_kinds.TryGetValue(parts[0], out HostMessageKind kind)) {
-            app.Value.Run(started => started.ReportError("The page handed the host a message of no known kind: "
-                + message));
+            errors.Report("The page handed the host a message of no known kind: " + message);
             return;
         }
 
         switch (kind) {
-            case HostMessageKind.Shown:
-                _ = app.Value;
-                break;
-            case HostMessageKind.Ready:
-                sender.Start();
-                break;
-            case HostMessageKind.Report:
-                app.Value.Run(started => started.Receive(text));
-                break;
             case HostMessageKind.Error:
-                app.Value.Run(started => started.ReportError(text));
+                errors.Report(text);
                 break;
             case HostMessageKind.Phase:
                 StartLog.Write(text);
+                break;
+            case HostMessageKind.Minimize:
+                _ = Task.Run(frame.Minimize);
+                break;
+            case HostMessageKind.ToggleMaximized:
+                _ = Task.Run(() => frame.IsMaximized = !frame.IsMaximized);
+                break;
+            case HostMessageKind.Close:
+                _ = Task.Run(frame.Close);
                 break;
             case HostMessageKind.DragStart:
                 frame.StartDrag(text);

@@ -1,34 +1,10 @@
-import { UIShownEvent } from "../Renderer/Splash.ts";
-import type { ApplyUpdate } from "../Renderer/RendererHost.js";
-import { StartRenderer } from "../Renderer/StartRenderer.ts";
-import { type IPhotinoExternal, Loaded, Post, PostPhase } from "./PhotinoExternal.ts";
-
-/** The side of the window that holds the window buttons and, beside them, the move area. */
-type WindowButtonSide = "Left" | "Right";
+import type { IHostWindow } from "../UI/Host/IHostWindow.js";
+import type { WindowEdge } from "../UI/Host/WindowEdge.js";
+import { StartUI } from "../UI/StartUI.tsx";
+import { type IPhotinoExternal, Post, PostPhase } from "./PhotinoExternal.ts";
 
 /** The key of the query of the page's address that names the side of the window buttons. */
 const _sideKey = "buttons";
-
-/** The address, relative to the page, of the style sheet of the move area, the window buttons and the handles. */
-const _styleSheetAddress = "renderer/Photino/window-controls.css";
-
-/** The class of the move area. */
-const _moveAreaClass = "move-area";
-
-/** An edge of the window, which a drag of a resize handle moves. */
-type WindowEdge = "Left" | "Top" | "Right" | "Bottom";
-
-/** The class of each resize handle. */
-const _resizeHandleClass = "resize-handle";
-
-/** The edges that each resize handle moves, those of a side first, so that a corner lies over the sides it joins. */
-const _handleEdges: readonly (readonly WindowEdge[])[] = [
-    ["Left"], ["Top"], ["Right"], ["Bottom"],
-    ["Left", "Top"], ["Right", "Top"], ["Left", "Bottom"], ["Right", "Bottom"],
-];
-
-/** The value of button of a pointer event for the left button. */
-const _leftButton = 0;
 
 /** The keys that reload the page in WebView2. */
 const _reloadKeys: readonly string[] = ["F5", "BrowserRefresh"];
@@ -36,7 +12,7 @@ const _reloadKeys: readonly string[] = ["F5", "BrowserRefresh"];
 /** The letter key that reloads the page in WebView2 with Control. */
 const _reloadLetter = "r";
 
-/** Whether the key press reloads the page, which the app would not draw again. */
+/** Whether the key press reloads the page, which would lose what the user did in it. */
 function ReloadsPage(event: KeyboardEvent): boolean {
     return _reloadKeys.includes(event.key) || (event.ctrlKey && event.key.toLowerCase() === _reloadLetter);
 }
@@ -54,7 +30,7 @@ function CancelBrowserActions(): void {
 }
 
 /** The side of the window buttons that the query of the address names. Throws when it names none. */
-function ButtonSide(address: string): WindowButtonSide {
+function ButtonSide(address: string): IHostWindow["ButtonSide"] {
     const side = new URL(address).searchParams.get(_sideKey);
 
     if (side !== "Left" && side !== "Right") {
@@ -64,105 +40,64 @@ function ButtonSide(address: string): WindowButtonSide {
     return side;
 }
 
-/** Adds the style sheet of the move area, the window buttons and the handles, and settles once it applies. */
-async function LoadStyleSheet(document: Document): Promise<void> {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = _styleSheetAddress;
-    const loaded = Loaded(link);
-    document.head.append(link);
-    await loaded;
-}
-
 /** The point of the pointer event on the screen, as the text of a message. */
 function ScreenPoint(event: PointerEvent): string {
     return `${String(Math.round(event.screenX))},${String(Math.round(event.screenY))}`;
 }
 
 /**
- * Makes the element hand the app the points on the screen of each drag of it with the left button: the start with the
- * edges of the window that the drag moves, none for the whole window, and then each move.
+ * Hands the app the points on the screen of the drag that the press starts: the start with the edges of the window that
+ * the drag moves, none for the whole window, and then each move until the release.
  */
-function HandOverDrags(element: HTMLElement, external: IPhotinoExternal, edges: readonly WindowEdge[]): void {
-    element.addEventListener("pointerdown", event => {
-        if (event.button !== _leftButton) {
-            return;
-        }
+function HandOverDrag(external: IPhotinoExternal, press: PointerEvent, edges: readonly WindowEdge[]): void {
+    const pressed = press.target;
 
-        element.setPointerCapture(event.pointerId);
-        Post(external, "DragStart", [ScreenPoint(event), ...edges].join());
-    });
-    element.addEventListener("pointermove", event => {
-        if (element.hasPointerCapture(event.pointerId)) {
-            Post(external, "DragTo", ScreenPoint(event));
-        }
-    });
-}
-
-/** The move area, a drag of which moves the window. */
-function MoveArea(document: Document, external: IPhotinoExternal): HTMLElement {
-    const area = document.createElement("div");
-    area.className = _moveAreaClass;
-    HandOverDrags(area, external, []);
-    return area;
-}
-
-/** The handle at the edges of the window, a drag of which moves those edges. */
-function ResizeHandle(document: Document, edges: readonly WindowEdge[], external: IPhotinoExternal): HTMLElement {
-    const handle = document.createElement("div");
-    handle.className = _resizeHandleClass;
-    handle.dataset.edges = edges.join(" ");
-    HandOverDrags(handle, external, edges);
-    return handle;
-}
-
-/**
- * Tells the style sheet the side of the window buttons, which the renderer draws, and draws the move area beside them,
- * and the resize handles along the edges of the window where the buttons are on the right. The buttons are on the left
- * on macOS alone, whose frameless windows the system resizes.
- */
-function DrawWindowControls(document: Document, side: WindowButtonSide, external: IPhotinoExternal): void {
-    document.documentElement.dataset.windowButtons = side;
-    document.body.append(MoveArea(document, external));
-
-    if (side === "Right") {
-        document.body.append(..._handleEdges.map(edges => ResizeHandle(document, edges, external)));
+    if (!(pressed instanceof HTMLElement)) {
+        return;
     }
+
+    const release = new AbortController();
+    pressed.setPointerCapture(press.pointerId);
+    Post(external, "DragStart", [ScreenPoint(press), ...edges].join());
+    pressed.addEventListener("pointermove", event => {
+        Post(external, "DragTo", ScreenPoint(event));
+    }, { signal: release.signal });
+    pressed.addEventListener("lostpointercapture", () => {
+        release.abort();
+    }, { signal: release.signal });
 }
 
-/** Applies each update of the app, and tells the app once the first one is applied. */
-function TakeUpdates(external: IPhotinoExternal, apply: ApplyUpdate): void {
-    let isFirst = true;
-    external.receiveMessage(message => {
-        apply(message);
-
-        if (isFirst) {
-            isFirst = false;
-            PostPhase(external, "FirstUpdateApplied");
-        }
-    });
+/** The window of the app, with its buttons on the side, whose frame the app moves, resizes, minimizes and closes. */
+function HostWindow(external: IPhotinoExternal, side: IHostWindow["ButtonSide"]): IHostWindow {
+    return {
+        ButtonSide: side,
+        Minimize() {
+            Post(external, "Minimize");
+        },
+        ToggleMaximized() {
+            Post(external, "ToggleMaximized");
+        },
+        Close() {
+            Post(external, "Close");
+        },
+        StartMove(press) {
+            HandOverDrag(external, press, []);
+        },
+        StartResize(press, edges) {
+            HandOverDrag(external, press, edges);
+        },
+    };
 }
 
-/**
- * Draws the move area and the resize handles, starts the renderer with the app's calls, takes the updates of the app
- * and tells the app that it does. Tells the app each phase of the start that ends here.
- */
+/** Shows the UI with the window of the app, and tells the app once the whole UI shows. */
 export async function StartAppPage(external: IPhotinoExternal): Promise<void> {
     CancelBrowserActions();
-    document.addEventListener(UIShownEvent, () => {
-        PostPhase(external, "UIShown");
-    }, { once: true });
-    await LoadStyleSheet(document);
-    DrawWindowControls(document, ButtonSide(location.href), external);
-    const apply = StartRenderer(document, {
-        Send(message) {
-            Post(external, "Report", message);
-        },
-        Fail(text) {
+    await StartUI({
+        BuildKind: "Desktop",
+        Window: HostWindow(external, ButtonSide(location.href)),
+        ReportError(text) {
             Post(external, "Error", text);
         },
     });
-    TakeUpdates(external, apply);
-    PostPhase(external, "RendererStarted");
-    Post(external, "Ready");
+    PostPhase(external, "UIShown");
 }

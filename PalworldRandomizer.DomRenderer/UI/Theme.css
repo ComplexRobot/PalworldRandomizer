@@ -1,0 +1,43 @@
+/* The colors and sizes of the UI: a dark style with dull blue accents. */
+:root {
+    --text-font: Inter, "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Thai", sans-serif;
+    --symbol-font: "Fluent System Icons", sans-serif;
+
+    --color-chrome: #121519;
+    --color-bar: #1d2228;
+    --color-page: #16191d;
+    --color-tab: #262d35;
+    --color-input: #151a1f;
+    --color-hover: #2f3741;
+    --color-line: #343c46;
+    --color-line-strong: #46525f;
+    --color-text: #e4e8ee;
+    --color-text-dim: #a8b3c0;
+    --color-text-faint: #7f8b99;
+    --color-accent: #86b4df;
+
+    --text-size: 13px;
+    --small-text-size: 12px;
+    --line-height: 1.4;
+    --symbol-size: 16px;
+    --small-symbol-size: 12px;
+    --app-icon-size: 20px;
+
+    --space-s: 4px;
+    --space-m: 8px;
+    --space-l: 12px;
+    --space-3xl: 32px;
+    --text-box-padding: 10px var(--space-l);
+    --title-row-padding: 14px 20px;
+    --line-width: 1px;
+    --focus-width: 2px;
+    --radius-s: 4px;
+    --radius-m: 6px;
+
+    --strip-row-height: 46px;
+    --strip-tab-height: 40px;
+    --tab-max-width: 240px;
+    --close-tab-size: 18px;
+    --status-bar-height: 26px;
+    --page-column-width: 1024px;
+}

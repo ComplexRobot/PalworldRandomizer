@@ -17,10 +17,10 @@ def names(profile: TargetProfile) -> list[str]:
 class CatalogTests(unittest.TestCase):
     # Each target gets the tab cases, the search box, its shortcuts and the window cases of its build.
     def test_each_target_gets_the_cases_of_its_system_and_build(self) -> None:
-        self.assertEqual(34, len(names(WINDOWS_DESKTOP)))
-        self.assertEqual(46, len(names(MAC_DESKTOP)))
-        self.assertEqual(27, len(names(CHROME_ON_WINDOWS)))
-        self.assertEqual(38, len(names(FIREFOX_ON_MAC)))
+        self.assertEqual(32, len(names(WINDOWS_DESKTOP)))
+        self.assertEqual(44, len(names(MAC_DESKTOP)))
+        self.assertEqual(25, len(names(CHROME_ON_WINDOWS)))
+        self.assertEqual(36, len(names(FIREFOX_ON_MAC)))
 
     # The desktop app gets the window's cases, and a browser only the check that the page draws no window button.
     def test_window_controls_stay_out_of_the_browsers(self) -> None:

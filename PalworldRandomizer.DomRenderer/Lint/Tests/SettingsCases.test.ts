@@ -20,7 +20,7 @@ function KeysOf(folder: string, filePath: string): readonly string[] {
 
 /** The .editorconfig text with a section after it that gives TypeScript files the key with the value. */
 function WithTypeScriptKey(text: string, key: string, value: string): string {
-    return `${text}\n\n[*.ts]\n${key} = ${value}\n`;
+    return `${text}\n\n[*.{ts,tsx}]\n${key} = ${value}\n`;
 }
 
 /** Tests that a rule fails a clean file with an error that names the key when the .editorconfig holds the text. */

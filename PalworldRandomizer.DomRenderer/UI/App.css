@@ -1,0 +1,39 @@
+/* The window covers the whole page and holds its rows, of which the page area takes the free space. */
+.window {
+    --window-button-room-left: 0px;
+    --window-button-room-right: 0px;
+
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--color-page);
+    color: var(--color-text);
+    font: var(--text-size) / var(--line-height) var(--text-font);
+    cursor: default;
+}
+
+.window * {
+    box-sizing: border-box;
+}
+
+/* The native controls lose the look of the browser. */
+:where(button, input) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+
+:where(button, input):focus-visible {
+    outline: var(--focus-width) solid var(--color-accent);
+    outline-offset: calc(-1 * var(--focus-width));
+}
+
+.status-bar {
+    flex: none;
+    height: var(--status-bar-height);
+    border-top: var(--line-width) solid var(--color-line);
+}

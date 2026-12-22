@@ -55,7 +55,7 @@ class ScriptedObserver(KeyObserver):
 # after the three tabs of prepare_tabs when with_tabs is set. Returns whether the app received the press, and the
 # key presses recorded.
 def press_select_first(observer: KeyObserver | None,
-    headless_tests: tuple[str, ...] = ("CtrlAndADigitSelectTheTabOfThatNumber",),
+    headless_tests: tuple[str, ...] = ("Control and a digit select the tab at that place",),
     with_tabs: bool = False) -> tuple[bool, list[KeyPressRecord]]:
     simulated = SimulatedTarget(CHROME_ON_WINDOWS)
 
@@ -159,7 +159,7 @@ class KeyDeliveryTests(unittest.TestCase):
 
         self.assertFalse(received)
         self.assertEqual([f"Control+1 kept by the browser with {STATE}: scripted; the headless tests "
-            "CtrlAndADigitSelectTheTabOfThatNumber cover the app's reaction"], [press.text for press in presses])
+            "Control and a digit select the tab at that place cover the app's reaction"], [press.text for press in presses])
 
     # A fault: the observer reports a key kept while the page kept the focus, but the app received it and selected
     # tab 1. The strip must hold unchanged after a kept key, so the press fails.
@@ -196,7 +196,7 @@ class KeyDeliveryTests(unittest.TestCase):
 
         self.assertEqual([KeyDelivery.INTERCEPTED], [press.delivery for press in presses])
         self.assertIn("Control+Shift+T kept by the browser with 2 browser tabs, 1 closed", presses[0].text)
-        self.assertIn("CtrlKeysAddCloseAndRestoreTabs", presses[0].text)
+        self.assertIn("Control keys add, close and bring back tabs", presses[0].text)
 
     # Safari keeps Command+1, 2 and 9 and passes Command+3 and Command+Shift+T on, as its probe read; each key is
     # judged by its own measure.

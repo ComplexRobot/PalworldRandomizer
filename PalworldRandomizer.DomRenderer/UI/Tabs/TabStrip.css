@@ -1,0 +1,95 @@
+/* The first row of the window, between the rooms for the window buttons that a desktop window keeps at its ends. */
+.tab-strip {
+    flex: none;
+    display: flex;
+    height: var(--strip-row-height);
+    padding-inline: var(--window-button-room-left) var(--window-button-room-right);
+    border-bottom: var(--line-width) solid var(--color-line);
+    background: var(--color-chrome);
+    color: var(--color-text-dim);
+}
+
+.app-icon {
+    flex: none;
+    align-self: center;
+    width: var(--app-icon-size);
+    height: var(--app-icon-size);
+    margin-inline: var(--space-l) var(--space-s);
+}
+
+.tab-list {
+    display: flex;
+    align-items: flex-end;
+    min-width: 0;
+}
+
+.empty-space {
+    flex: 1;
+}
+
+/* An entry shrinks when the row is full. */
+.strip-entry {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    max-width: var(--tab-max-width);
+}
+
+.tab,
+.strip-button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-m);
+    min-width: 0;
+    height: var(--strip-tab-height);
+    padding-inline: var(--space-l);
+    border-radius: var(--radius-m) var(--radius-m) 0 0;
+}
+
+/* The tab takes the whole entry, and the close button lies over the room at its end. */
+.tab {
+    padding-inline-end: calc(var(--space-l) + var(--close-tab-size) + var(--space-m));
+}
+
+.tab-title {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.close-tab {
+    position: absolute;
+    right: var(--space-l);
+    bottom: calc((var(--strip-tab-height) - var(--close-tab-size)) / 2);
+    display: grid;
+    place-items: center;
+    width: var(--close-tab-size);
+    height: var(--close-tab-size);
+    border-radius: var(--radius-s);
+    color: var(--color-text-faint);
+}
+
+.close-tab > .symbol {
+    font-size: var(--small-symbol-size);
+}
+
+.undo {
+    color: var(--color-text-faint);
+    font-size: var(--small-text-size);
+}
+
+.strip-entry:hover > .tab,
+.strip-button:hover,
+.close-tab:hover {
+    background: var(--color-hover);
+}
+
+.close-tab:hover {
+    color: var(--color-text);
+}
+
+.strip-entry[data-selected="true"] > .tab {
+    background: var(--color-tab);
+    box-shadow: inset 0 var(--focus-width) var(--color-accent);
+    color: var(--color-text);
+}

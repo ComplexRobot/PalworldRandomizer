@@ -1,0 +1,78 @@
+import { createStore, type StoreApi } from "zustand/vanilla";
+import type { ITabCommands } from "./ITabCommands.ts";
+import type { ITabState } from "./ITabState.ts";
+import {
+    AddTab, CloseTab, FirstTab, ForgetTab, RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab,
+    SelectTabAt,
+} from "./TabRules.ts";
+
+/** The milliseconds for which a closed tab can come back. */
+export const ClosedTabMilliseconds = 30_000;
+
+/** The tabs of one window. */
+export class TabCommands implements ITabCommands {
+    /** The state of the tabs. */
+    private readonly _store: StoreApi<ITabState> = createStore(FirstTab);
+
+    /** The timer of each closed tab that can still come back, by the number of the tab. */
+    private readonly _timers = new Map<number, ReturnType<typeof setTimeout>>();
+
+    /** The state of the tabs, which only the commands change. */
+    public get State(): ITabCommands["State"] {
+        return this._store;
+    }
+
+    /** Adds a tab after the others and selects it. */
+    public Add(): void {
+        this._store.setState(AddTab);
+    }
+
+    /** Selects the tab of the number. */
+    public Select(id: number): void {
+        this._store.setState(state => SelectTab(state, id));
+    }
+
+    /** Selects the open tab at the place, counted from 0, if there is one. */
+    public SelectAt(place: number): void {
+        this._store.setState(state => SelectTabAt(state, place));
+    }
+
+    /** Selects the open tab after the selected one, and after the last one the first. */
+    public SelectNext(): void {
+        this._store.setState(SelectNextTab);
+    }
+
+    /** Selects the open tab before the selected one, and before the first one the last. */
+    public SelectPrevious(): void {
+        this._store.setState(SelectPreviousTab);
+    }
+
+    /** Closes the tab of the number, by default the selected one, which can come back for ClosedTabMilliseconds. */
+    public Close(id = this._store.getState().SelectedId): void {
+        this._store.setState(state => CloseTab(state, id));
+        this.StopTimer(id);
+        this._timers.set(id, setTimeout(() => {
+            this._timers.delete(id);
+            this._store.setState(state => ForgetTab(state, id));
+        }, ClosedTabMilliseconds));
+    }
+
+    /** Brings back the closed tab of the number, by default the one closed last. */
+    public Restore(id = this._store.getState().ClosedIds.at(-1)): void {
+        if (id !== undefined) {
+            this.StopTimer(id);
+            this._store.setState(state => RestoreTab(state, id));
+        }
+    }
+
+    /** Puts the text into the search box of the tab of the number. */
+    public SearchIn(id: number, text: string): void {
+        this._store.setState(state => SearchIn(state, id, text));
+    }
+
+    /** Stops the timer of the closed tab of the number, if it has one. */
+    private StopTimer(id: number): void {
+        clearTimeout(this._timers.get(id));
+        this._timers.delete(id);
+    }
+}

@@ -46,7 +46,6 @@ class SimulatedTarget:
 
         return context.key_presses
 
-    # A runner of every case on the target, with the other window unless with_other_window is False.
-    def runner(self, with_other_window: bool = True) -> CaseRunner:
-        return CaseRunner(self.profile, self.target, self.clock, self.output,
-            self.other_window if with_other_window else None, self.key_observer)
+    # A runner of every case on the target.
+    def runner(self) -> CaseRunner:
+        return CaseRunner(self.profile, self.target, self.clock, self.output, self.other_window, self.key_observer)

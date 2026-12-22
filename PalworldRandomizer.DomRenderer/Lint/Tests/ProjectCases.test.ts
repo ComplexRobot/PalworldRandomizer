@@ -43,6 +43,13 @@ const _modules: readonly ILintCase[] = [
     Case("Orphan.ts", ["files"],
         "/** The value of a module that no entry point reaches. */",
         "export const Orphan = 3;"),
+    Case("OrphanView.tsx", ["files"],
+        "import type { ReactNode } from \"react\";",
+        "",
+        "/** A component that no entry point reaches. */",
+        "export function OrphanView(): ReactNode {",
+        "    return <hr />;",
+        "}"),
     Case("TypeUser.ts", [],
         "import type { IShape } from \"./TypeOnly.ts\";",
         "",
@@ -201,9 +208,10 @@ await InFolder(_modules, async folder => {
     const report = JSON.parse(run.Output) as JSONReport;
     await TestExpected(_modules, moduleCase => IssuesOf(report, moduleCase.Path));
     await Test("An entry point that matches no file fails knip", () => {
+        const every = [..._entryPoints, "Orphan.ts", "OrphanView.tsx"];
         WriteFile(folder, "Orphan.ts", "");
-        Assert.strictEqual(RunKnip(folder, ["Entry.ts", "TypeUser.ts", "Orphan.ts"], _textReporter).Status, 0);
-        const missing = RunKnip(folder, ["Entry.ts", "TypeUser.ts", "Orphan.ts", "Missing.ts"], _textReporter);
+        Assert.strictEqual(RunKnip(folder, every, _textReporter).Status, 0);
+        const missing = RunKnip(folder, [...every, "Missing.ts"], _textReporter);
         Assert.notStrictEqual(missing.Status, 0, missing.Output);
         Assert.ok(`${missing.Output}${missing.Errors}`.includes("Missing.ts"), `${missing.Output}${missing.Errors}`);
     });

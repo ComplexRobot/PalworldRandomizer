@@ -30,6 +30,9 @@ jobs:
       - name: Page report script tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh PageReports
+      - name: UI tests
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/typescript_tests.sh UI
       - name: C# naming, brace, declaration spacing and hash code cases
         run: bash .github/checks/csharp_style_cases.sh
       - name: Visual Studio build and publish
