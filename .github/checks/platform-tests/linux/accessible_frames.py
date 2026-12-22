@@ -8,7 +8,7 @@ DESKTOP = 0
 
 
 # Finds the window frames of a process on the AT-SPI accessibility bus: the controls that hold each of its top-level
-# windows, not counting its pop-ups. Reads every value from the process itself each time, with no cache, so that a
+# windows, not counting its pop-ups. Each read asks the process itself, because atspi.py turns off the cache, so that a
 # read never returns a state that has changed since.
 class AccessibleFrames:
     # The frames of the process, in the order the process lists them. Empty while it has none on the bus.
@@ -31,8 +31,7 @@ class AccessibleFrames:
     def has_one(self, process_id: int) -> bool:
         return len(self.of_process(process_id)) == 1
 
-    # The applications on the bus that belong to the process, set to read every value from the process. Skips an
-    # application that left the bus during the search.
+    # The applications on the bus that belong to the process. Skips an application that left the bus during the search.
     def _applications(self, process_id: int) -> Iterator[Atspi.Accessible]:
         desktop = Atspi.get_desktop(DESKTOP)
         desktop.clear_cache()
@@ -44,7 +43,6 @@ class AccessibleFrames:
                 continue
 
             if belongs:
-                application.set_cache_mask(Atspi.Cache.NONE)
                 yield application
 
 

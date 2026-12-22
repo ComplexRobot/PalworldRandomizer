@@ -105,11 +105,6 @@ async function ReloadIsolated(): Promise<void> {
     location.reload();
 }
 
-/** The text of an error for the app's error log: its stack where it has one, and otherwise its text. */
-function ErrorText(error: unknown): string {
-    return error instanceof Error ? error.stack ?? String(error) : String(error);
-}
-
 /**
  * The calls of this script that the app makes: the start of the renderer in this page, whose errors the app logs, and
  * the update that the started renderer applies. The update returns a promise, which lets the app's thread go on before
@@ -119,13 +114,7 @@ function HostCalls(start: typeof entryModule.StartRenderer): IHostCalls {
     let apply: ReturnType<typeof entryModule.StartRenderer> | undefined;
     return {
         Start(send, ask, fail) {
-            apply = start(document, {
-                Send: send,
-                Ask: ask,
-                Fail(error) {
-                    fail(ErrorText(error));
-                },
-            });
+            apply = start(document, { Send: send, Ask: ask, Fail: fail });
         },
         Apply(message) {
             if (apply === undefined) {

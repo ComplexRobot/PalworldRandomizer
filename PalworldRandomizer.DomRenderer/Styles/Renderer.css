@@ -71,8 +71,6 @@
     --page-column-width: 1024px;
     --toast-width: 350px;
     --pop-up-min-width: 240px;
-
-    color-scheme: dark;
 }
 
 @layer looks {

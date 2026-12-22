@@ -67,6 +67,80 @@ jobs:
       - name: Check the browser publication
         if: ${{ !cancelled() && steps.browser-download.outcome == 'success' }}
         run: bash .github/checks/browser_publication.sh verify
+  desktop-start:
+    runs-on: ${{ matrix.os }}
+    name: Desktop start on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            profile: Windows
+            extension: .exe
+            session: ""
+            python: python
+          - name: Linux under X11 with xfwm4
+            os: ubuntu-latest
+            profile: Linux
+            session: bash .github/checks/platform-tests/linux_session.sh xfwm4
+            python: /usr/bin/python3
+          - name: Linux under Mutter with Xwayland
+            os: ubuntu-latest
+            profile: Linux
+            session: bash .github/checks/platform-tests/linux_session.sh mutter
+            python: /usr/bin/python3
+          - name: macOS
+            os: macos-latest
+            profile: macOS
+            session: ""
+            python: python3
+    env:
+      DESKTOP_APP: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino${{ matrix.extension }}
+      BARE_WINDOW: .publish/BareWindow/${{ matrix.profile }}/BareWindow${{ matrix.extension }}
+      PIP_VENV: ${{ github.workspace }}/.build/pip
+      PACKAGES: ${{ github.workspace }}/.build/python-packages
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the Linux desktop tools, WebKitGTK and the PyGObject build tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: >-
+            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
+            gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
+      - name: Install SciPy and psutil, and on Linux PyGObject, from PyPI
+        run: bash .github/checks/desktop_packages.sh ${{ matrix.python }}
+      - name: Publish
+        run: bash .github/checks/desktop_publish.sh ${{ matrix.profile }}
+      - name: Name the .NET runtime of the macOS runner
+        if: runner.os == 'macOS'
+        run: echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
+      - name: Dismiss the Local Network alert
+        if: runner.os == 'macOS'
+        run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
+      - name: Desktop start
+        run: ${{ matrix.session }} bash .github/checks/desktop_start.sh ${{ matrix.profile }}
+      - name: Desktop driver steps
+        if: ${{ !cancelled() }}
+        run: ${{ matrix.session }} ${{ matrix.python }} -B .github/checks/platform-tests/live_desktop.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}/.build/python-packages
+      - name: Desktop start speed against a bare window
+        if: ${{ !cancelled() }}
+        run: ${{ matrix.session }} ${{ matrix.python }} -B .github/checks/desktop_speed.py "$DESKTOP_APP" "$BARE_WINDOW"
+        env:
+          PYTHONPATH: ${{ github.workspace }}/.build/python-packages
+      - name: Upload the output, the new errors, the session logs and the picture of the screen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-start-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/desktop-start
+            ${{ runner.temp }}/linux-session.*/*.txt
+          if-no-files-found: ignore
+          retention-days: 7
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium

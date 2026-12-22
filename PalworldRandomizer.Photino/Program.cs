@@ -1,0 +1,62 @@
+using Nito.AsyncEx;
+using PalworldRandomizer.Presentation.Startup;
+using PalworldRandomizer.Presentation.Storage;
+using PalworldRandomizer.Presentation.Wire;
+using Photino.NET;
+
+namespace PalworldRandomizer.Photino;
+
+/// <summary>
+/// The entry point of the desktop app on Photino.
+/// </summary>
+internal static class Program {
+    /// <summary>
+    /// The title of the window.
+    /// </summary>
+    private const string _title = "Palworld Randomizer";
+
+    /// <summary>
+    /// The name of the folder in the app data folder where the web view keeps its files on Windows.
+    /// </summary>
+    private const string _webViewFolder = "WebView";
+
+    /// <summary>
+    /// The address of the page, relative to its folder, up to the side of the window buttons.
+    /// </summary>
+    private const string _pageAddress = "index.html?buttons=";
+
+    /// <summary>
+    /// Opens the frameless window on the page, with the window buttons on the side of the system, while the app starts
+    /// on a thread of its own, and runs the window until it closes. The page and its files come from the app's
+    /// resources. Ends the process with the error when the app does not start.
+    /// </summary>
+    [STAThread]
+    public static void Main() {
+        StartLog.End(StartPhase.MainStarted);
+        using AsyncContextThread appThread = new();
+        PhotinoWindow window = FramelessWindow.Make(_title, AppDataFolder.PathOf(_webViewFolder));
+        PageSender sender = new(window);
+        Task<RendererLink> link = appThread.Factory.Run(() => StartApp(sender));
+        _ = link.ContinueWith(static failed => Environment.FailFast("The app did not start.", failed.Exception),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        QueryRequests queries = new(appThread, link);
+        WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
+        window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
+        _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, appThread, link).Receive);
+        PageScheme.Serve(window, $"{_pageAddress}{side}",
+            address => QueryRequests.Holds(address) ? queries.Answer(address) : PageFiles.Open(address));
+        window.WaitForClose();
+    }
+
+    /// <summary>
+    /// Starts the app with its settings in files and its errors in <c>error-log.txt</c>, and draws its window through
+    /// <paramref name="sender"/>, which keeps the updates until the page takes them.
+    /// </summary>
+    private static RendererLink StartApp(PageSender sender) {
+        RendererLink link = new(new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog()),
+            sender.Send);
+        link.Draw();
+        StartLog.End(StartPhase.AppStarted);
+        return link;
+    }
+}

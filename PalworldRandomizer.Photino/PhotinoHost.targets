@@ -1,0 +1,27 @@
+<Project>
+
+    <PropertyGroup>
+        <DomRendererFolder>$(MSBuildThisFileDirectory)..\PalworldRandomizer.DomRenderer\</DomRendererFolder>
+        <DomRendererProject>$(DomRendererFolder)PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <PublishReadyToRun>true</PublishReadyToRun>
+        <PublishDocumentationFiles>false</PublishDocumentationFiles>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <Target Name="EmbedPageScript" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="AssignTargetPaths"
+        DependsOnTargets="ResolveProjectReferences">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetBundledScripts"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageScriptOutput" />
+        </MSBuild>
+        <ItemGroup>
+            <EmbeddedResource Include="@(PageScriptOutput)" Condition=" '%(PageScriptOutput.Page)' == '$(HostName)' "
+                LogicalName="%(PageScriptOutput.Filename)%(PageScriptOutput.Extension)" />
+        </ItemGroup>
+    </Target>
+
+</Project>

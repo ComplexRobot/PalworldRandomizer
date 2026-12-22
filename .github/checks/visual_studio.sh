@@ -7,11 +7,12 @@
 # clean and an incremental publish, a publish after adding, renaming and deleting a renderer file and a style sheet
 # and after adding and deleting a browser script in a folder of its own under Browser/ with its own tsconfig.json,
 # and a parallel MSBuild build of the solution with BuildCheck. After each step the renderer output folder must hold
-# one JavaScript file for each renderer module, the TypeScript files outside Browser/, Lint/, WireTests/ and
-# RendererTests/ but eslint.config.ts, and the files that renderer_assets lists, the browser script folder of the
-# renderer's output must hold one JavaScript file for each file under Browser/ but the .d.ts files, the page folder
-# of the renderer's output the page alone, none of them with a stale file, and the renderer must have checked and
-# compiled its files exactly as often as the step needs. After each publish the folder renderer/ of the published
+# one JavaScript file for each renderer module, the TypeScript files outside Browser/, Photino/, BareWindow/, Lint/,
+# WireTests/ and RendererTests/ but eslint.config.ts, and the files that renderer_assets lists, the browser script
+# folder of the renderer's output must hold one JavaScript file for each file under Browser/ but the .d.ts files, the
+# page folder of the renderer's output the page alone, the bundle folder of the renderer's output the scripts of the
+# Photino host and of the bare window, none of them with a stale file, and the renderer must have checked and compiled
+# its files exactly as often as the step needs. After each publish the folder renderer/ of the published
 # wwwroot must hold the same files as the renderer output folder, the root of the published wwwroot the same
 # JavaScript files as the browser script folder and no other file named after one, and the publication no TypeScript
 # file. Visual Studio's design-time builds leave the renderer alone, so only the build itself runs it. Runs every step
@@ -23,6 +24,8 @@ output=".build/Release/$renderer/wwwroot"
 browser_output=".build/Release/$renderer/browser"
 page_output=".build/Release/$renderer/page"
 page="index.html"
+bundle_output=".build/Release/$renderer/bundles"
+bundles=$'BareWindow/host.js\nPhotino/host.js'
 avalonia_resources="PalworldRandomizer.Avalonia/Resources"
 language_fonts="PalworldRandomizer.Browser/Fonts"
 inter="$renderer/node_modules/@fontsource/inter"
@@ -63,7 +66,8 @@ write_style() {
 # Prints the renderer modules as the JavaScript files that the build makes of them, one relative path a line, sorted.
 renderer_scripts() {
     (cd "$renderer" && find . -name '*.ts' -not -path './node_modules/*' -not -path './Browser/*' \
-        -not -path './Lint/*' -not -path './WireTests/*' -not -path './RendererTests/*' -not -name '*.d.ts' \
+        -not -path './Photino/*' -not -path './BareWindow/*' -not -path './Lint/*' -not -path './WireTests/*' \
+        -not -path './RendererTests/*' -not -name '*.d.ts' \
         -not -name eslint.config.ts |
         sed 's|^\./||; s|\.ts$|.js|' | sort)
 }
@@ -135,7 +139,7 @@ fail() {
 # Runs the command after the first two arguments, the step's name and the number of times the renderer must check and
 # compile its files, into the step's log. Fails the step when the command fails or the count differs, then compares
 # the renderer output folder with the renderer's TypeScript files and the files it copies, the browser script folder
-# with the renderer's browser scripts and the page folder with the page.
+# with the renderer's browser scripts, the page folder with the page and the bundle folder with the bundled scripts.
 step() {
     local name="$1" runs="$2" log
     shift 2
@@ -159,6 +163,7 @@ step() {
     compare_files "$name" "$output" "$(files_below "$output")" "$(renderer_files)"
     compare_files "$name" "$browser_output" "$(files_below "$browser_output")" "$(browser_scripts)"
     compare_files "$name" "$page_output" "$(files_below "$page_output")" "$page"
+    compare_files "$name" "$bundle_output" "$(files_below "$bundle_output")" "$bundles"
 }
 
 # Runs a publish step with the arguments of step, then compares the published renderer folder and the scripts at the

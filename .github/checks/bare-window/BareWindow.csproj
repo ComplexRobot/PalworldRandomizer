@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net11.0</TargetFramework>
+        <PhotinoFolder>..\..\..\PalworldRandomizer.Photino\</PhotinoFolder>
+        <ProfileFolder>$(PhotinoFolder)Properties\PublishProfiles\</ProfileFolder>
+        <_PublishProfileRootFolder>$(MSBuildProjectDirectory)\$(ProfileFolder)</_PublishProfileRootFolder>
+        <HostName>BareWindow</HostName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Photino.NET" />
+        <Compile Include="$(PhotinoFolder)FramelessWindow.cs;$(PhotinoFolder)PageFile.cs;$(PhotinoFolder)PageFiles.cs" />
+        <Compile Include="$(PhotinoFolder)PageScheme.cs;$(PhotinoFolder)StartLog.cs;$(PhotinoFolder)StartPhase.cs" />
+        <EmbeddedResource Include="index.html" LogicalName="index.html" />
+    </ItemGroup>
+
+    <Import Project="$(PhotinoFolder)PhotinoHost.targets" />
+
+</Project>

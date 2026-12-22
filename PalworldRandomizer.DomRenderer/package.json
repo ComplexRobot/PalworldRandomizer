@@ -13,6 +13,7 @@
         "@typescript-eslint/typescript-estree": "8.76.0",
         "@typescript-eslint/utils": "8.76.0",
         "editorconfig": "4.0.3",
+        "esbuild": "0.28.2",
         "eslint": "10.17.0",
         "eslint-formatter-visualstudio": "9.0.1",
         "eslint-plugin-functional": "10.0.1",

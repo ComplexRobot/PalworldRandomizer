@@ -1,0 +1,123 @@
+/*
+    The move area and the window buttons that the Photino host draws at one end of the tab strip's first row, in the
+    room that it keeps there, and the resize handles along the edges of the window. The colors and the height of the row
+    come from the custom properties of Renderer.css.
+*/
+:root:has(.window-buttons[data-side="Left"]) {
+    --window-button-room-left: 184px;
+}
+
+:root:has(.window-buttons[data-side="Right"]) {
+    --window-button-room-right: 184px;
+}
+
+.window-buttons {
+    position: fixed;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    height: var(--strip-row-height);
+    color: var(--color-text-dim);
+    font-family: var(--symbol-font);
+    font-size: 16px;
+}
+
+.window-buttons[data-side="Left"] {
+    left: 0;
+    flex-direction: row-reverse;
+}
+
+.window-buttons[data-side="Right"] {
+    right: 0;
+}
+
+/* Each part is 46 pixels wide, four of them the 184 pixels of the room. */
+.window-buttons > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+}
+
+.window-buttons > :hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+}
+
+.window-buttons > [data-window-button="Close"]:hover {
+    background: #c42b1c;
+    color: #ffffff;
+}
+
+[data-window-button="Move"] {
+    cursor: move;
+}
+
+/* The symbols ArrowMove and Dismiss of Fluent System Icons. */
+[data-window-button="Move"]::before {
+    content: "\F8E5";
+}
+
+[data-window-button="Close"]::before {
+    content: "\F369";
+}
+
+[data-window-button="Minimize"]::before {
+    content: "";
+    width: 10px;
+    border-top: 1px solid currentColor;
+}
+
+[data-window-button="Maximize"]::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border: 1px solid currentColor;
+}
+
+/* Each handle is a strip of 5 pixels along its edge, and one of two edges a square in the corner where they meet. */
+.resize-handle {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    touch-action: none;
+}
+
+.resize-handle[data-edges~="Left"] {
+    right: auto;
+    width: 5px;
+    cursor: ew-resize;
+}
+
+.resize-handle[data-edges~="Right"] {
+    left: auto;
+    width: 5px;
+    cursor: ew-resize;
+}
+
+.resize-handle[data-edges~="Top"] {
+    bottom: auto;
+    height: 5px;
+    cursor: ns-resize;
+}
+
+.resize-handle[data-edges~="Bottom"] {
+    top: auto;
+    height: 5px;
+    cursor: ns-resize;
+}
+
+.resize-handle[data-edges="Left Top"],
+.resize-handle[data-edges="Right Bottom"] {
+    cursor: nwse-resize;
+}
+
+.resize-handle[data-edges="Right Top"],
+.resize-handle[data-edges="Left Bottom"] {
+    cursor: nesw-resize;
+}
