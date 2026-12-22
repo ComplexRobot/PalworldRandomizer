@@ -21,6 +21,9 @@ const bridge = `<script>{
     const port = window.chrome?.webview ?? window.webkit.messageHandlers.external;
     const sides = { Top: "n", Bottom: "s", Left: "w", Right: "e" };
     let count = 0;
+    // The system keeps the end of a drag from the page, which would go on to select its text.
+    const refuse = event => event.preventDefault();
+    addEventListener("pointerdown", () => removeEventListener("selectstart", refuse, true), true);
     const markMaximizeButton = () => requestAnimationFrame(() => {
         const button = document.querySelector("[data-role=WindowButtons] > :nth-child(2)");
         const [left, top, right, bottom] = ["left", "top", "right", "bottom"]
@@ -31,6 +34,7 @@ const bridge = `<script>{
     const external = {
         sendMessage(message) {
             if (message.startsWith("DragStart:")) {
+                addEventListener("selectstart", refuse, true);
                 const edge = message.split(",").slice(2).reverse().map(side => sides[side]).join("");
                 port.postMessage(edge === "" ? "wails:drag" : "wails:resize:" + edge + "-resize");
             } else if (!message.startsWith("DragTo:")) {
