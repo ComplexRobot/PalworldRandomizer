@@ -14,6 +14,15 @@ const _makeFirstText = { Kind: "MakeText", Node: 1, Role: "Plain" } as const;
 /** The operation that sets the text of node 1, which passes only while node 1 is a live text node. */
 const _setFirstText = { Kind: "SetText", Node: 1, Text: "after" } as const;
 
+/** The operation that sets an input policy, which names Control+T and the back button. */
+const _setInputPolicy = {
+    Kind: "SetInputPolicy",
+    KeyPresses: [{ Key: "LetterT", Modifiers: ["Control"] }],
+    PointerButtons: ["Back"],
+    TextDroppingModifiers: ["Control", "Command"],
+    TextKeepingModifiers: ["Alt"],
+} as const;
+
 /** A reader that took the first update, which made the text node 1. */
 function ReaderAfterFirstUpdate(): UpdateReader {
     const reader = new UpdateReader();
@@ -66,6 +75,15 @@ const _malformedUpdates: Readonly<Record<string, string>> = {
         { Kind: "MakeStrip", Node: 2, Leading: 1, Trailing: 1 },
         { Kind: "SetPlaces", Node: 2, Places: [], Height: -1, TrailingLeft: 0 },
     ]),
+    "an input policy without a rule for text": Update(2, [{ ..._setInputPolicy, TextDroppingModifiers: undefined }]),
+    "an input policy with an unknown key": Update(2, [
+        { ..._setInputPolicy, KeyPresses: [{ Key: "F5", Modifiers: [] }] },
+    ]),
+    "an input policy with a repeated modifier": Update(2, [
+        { ..._setInputPolicy, KeyPresses: [{ Key: "Tab", Modifiers: ["Shift", "Shift"] }] },
+    ]),
+    "an input policy with a numbered button": Update(2, [{ ..._setInputPolicy, PointerButtons: [3] }]),
+    "an input policy of a node": Update(2, [{ ..._setInputPolicy, Node: 1 }]),
     "a valid operation before an invalid one": Update(2, [
         { Kind: "Discard", Nodes: [1] },
         { Kind: "MakeText", Node: 2, Role: "Fancy" },
@@ -85,6 +103,13 @@ await test("an update that repeats a sequence or skips one is rejected, and the 
     Assert.throws(() => reader.Read(Update(1, [])), { name: "InvalidMessageError", message: /is stale/ });
     Assert.throws(() => reader.Read(Update(3, [])), { name: "InvalidMessageError", message: /skips an update/ });
     Assert.equal(reader.Read(Update(2, [])).Sequence, 2);
+});
+
+await test("an input policy is read with its values, and a repeated one is stale", () => {
+    const reader = ReaderAfterFirstUpdate();
+    const policy = Update(2, [_setInputPolicy]);
+    Assert.deepEqual(reader.Read(policy).Operations, [_setInputPolicy]);
+    Assert.throws(() => reader.Read(policy), { name: "InvalidMessageError", message: /is stale/ });
 });
 
 await test("a discarded node is no longer live, and a node is discarded once", () => {

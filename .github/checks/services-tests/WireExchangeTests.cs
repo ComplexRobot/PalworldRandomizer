@@ -1,9 +1,6 @@
 using NUnit.Framework;
-using PalworldRandomizer.Core.Localization;
-using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Input;
-using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.Strip;
 using PalworldRandomizer.Presentation.ViewModels;
 using PalworldRandomizer.Presentation.Wire;
@@ -11,12 +8,11 @@ using PalworldRandomizer.Presentation.Wire;
 namespace ServicesTests;
 
 /// <summary>
-/// The C# half of the round trips of the messages between presentation and the TypeScript renderer, through the
-/// folder that the environment variable WIRE_EXCHANGE names. The first test writes updates and decisions for the
-/// TypeScript tests of the renderer to read, and the second reads the reports and queries that those tests wrote, so
-/// that a field, tag or name that one language writes and the other does not read fails one of the two. The script
-/// wire_round_trips.sh runs them in that order around the TypeScript tests, and the job Services tests leaves out
-/// their category.
+/// The C# half of the round trips of the messages between presentation and the TypeScript renderer, through the folder
+/// that the environment variable WIRE_EXCHANGE names. The first test writes updates for the TypeScript tests of the
+/// renderer to read, and the second reads the reports that those tests wrote, so that a field, tag or name that one
+/// language writes and the other does not read fails one of the two. The script wire_round_trips.sh runs them in that
+/// order around the TypeScript tests, and the job Services tests leaves out their category.
 /// </summary>
 [Category(_category)]
 public sealed class WireExchangeTests {
@@ -36,19 +32,9 @@ public sealed class WireExchangeTests {
     private const string _updatesFile = "updates.jsonl";
 
     /// <summary>
-    /// The file of the decisions for the renderer, one message a line.
-    /// </summary>
-    private const string _decisionsFile = "decisions.jsonl";
-
-    /// <summary>
     /// The file of the reports that the renderer wrote, one message a line.
     /// </summary>
     private const string _reportsFile = "reports.jsonl";
-
-    /// <summary>
-    /// The file of the queries that the renderer wrote, one message a line.
-    /// </summary>
-    private const string _queriesFile = "queries.jsonl";
 
     /// <summary>
     /// The line break between the messages of a file.
@@ -56,55 +42,32 @@ public sealed class WireExchangeTests {
     private const char _lineBreak = '\n';
 
     /// <summary>
-    /// The query about the text input after a key, which the decisions for the renderer answer.
-    /// </summary>
-    private const string _textInputQuery = """{"Kind":"Query","Version":1,"Query":{"Kind":"TextInput"}}""";
-
-    /// <summary>
-    /// The decision to cancel the default action.
-    /// </summary>
-    private const string _cancel = """{"Kind":"Decision","Version":1,"CancelsDefault":true}""";
-
-    /// <summary>
-    /// English texts for the shell.
-    /// </summary>
-    private const string _english = "WindowTitle: Palworld Randomizer\nNewTabPageName: New Tab\n"
-        + "SettingsPageName: Settings\nDesktopBuild: Desktop\n";
-
-    /// <summary>
-    /// The version of the build that the shell shows.
-    /// </summary>
-    private const string _version = "1.2.3";
-
-    /// <summary>
-    /// Writes four updates, the first draw of a window with a tab strip, the new tab after a press on the plus, a page
-    /// change and a node of every role, direction and alignment, and a decision of each answer to a query.
+    /// Writes five updates: the first draw of a window with a tab strip, the new tab after a press on the plus, a page
+    /// change, the input policy of a shell, and a node of every role, direction and alignment with an input policy of
+    /// every key, modifier and pointer button.
     /// </summary>
     [Test]
-    public void WritesUpdatesAndDecisionsForTheRenderer() {
+    public void WritesUpdatesForTheRenderer() {
         UpdateWriter writer = new();
-        List<Action<UpdateWriter>> writes = [WriteFirstDraw, WriteNewTab, WritePageChange, WriteEveryName];
+        List<Action<UpdateWriter>> writes =
+            [WriteFirstDraw, WriteNewTab, WritePageChange, WriteShellPolicy, WriteEveryName];
         WriteMessages(_updatesFile, [
             .. writes.Select(write => {
                 write(writer);
                 return writer.Take();
             }),
         ]);
-        WriteMessages(_decisionsFile, [
-            QueryAnswerer.Answer(_textInputQuery, new FixedInput(true)),
-            QueryAnswerer.Answer(_textInputQuery, new FixedInput(false)),
-        ]);
     }
 
     /// <summary>
     /// The reports that the renderer wrote reach a real tab strip: the measurement, made of the entries of the first
     /// draw, and a press on the plus there open and select one new tab, and every kind of report arrives. The first
-    /// report sent again is stale. The queries reach a real shell input: Control+T opens another tab and cancels the
-    /// default action, the text after it is dropped, and every key, modifier and pointer button arrives.
+    /// report sent again is stale. Every key, modifier and pointer button arrives, Control+T and the text after it with
+    /// their default actions canceled.
     /// </summary>
     [Test]
-    public void TakesTheReportsAndQueriesOfTheRenderer() {
-        ShellViewModel shell = NewShell();
+    public void TakesTheReportsOfTheRenderer() {
+        ShellViewModel shell = EnglishShell.New();
         ShellReports reports = new(shell.TabStrip);
         ReportReceiver receiver = new();
         List<string> reportMessages = ReadMessages(_reportsFile);
@@ -114,14 +77,10 @@ public sealed class WireExchangeTests {
         Assert.That(shell.Entries.OfType<ITabViewModel>().Count(), Is.EqualTo(2));
         Assert.That(shell.SelectedTab, Is.SameAs(shell.Entries[1]));
         Assert.Throws<InvalidDataException>(() => receiver.Receive(reportMessages[0], reports));
-        NotedInput input = new(new ShellInput(shell, [], ShortcutSystem.WindowsAndLinux));
-        List<string> decisions = [.. ReadMessages(_queriesFile).Select(query => QueryAnswerer.Answer(query, input))];
-        Assert.That(decisions.Take(2), Is.EqualTo((List<string>)[_cancel, _cancel]));
-        Assert.That(shell.Entries.OfType<ITabViewModel>().Count(), Is.EqualTo(3));
-        Assert.That(input.Keys, Is.EquivalentTo(Enum.GetValues<ShellKey>()));
-        Assert.That(input.Modifiers, Is.EqualTo(Enum.GetValues<ShellKeyModifiers>()
-            .Aggregate(ShellKeyModifiers.None, static (all, modifier) => all | modifier)));
-        Assert.That(input.Buttons, Is.EquivalentTo(Enum.GetValues<PointerButton>()));
+        Assert.That(reports.CanceledInputs, Is.EqualTo((List<string>)["LetterT Control", "Text"]));
+        Assert.That(reports.Keys, Is.EquivalentTo(Enum.GetValues<ShellKey>()));
+        Assert.That(reports.Modifiers, Is.EqualTo(EveryModifier()));
+        Assert.That(reports.Buttons, Is.EquivalentTo(Enum.GetValues<PointerButton>()));
     }
 
     /// <summary>
@@ -149,6 +108,7 @@ public sealed class WireExchangeTests {
         writer.MakeSymbol(Nodes.MenuSymbol, ElementRole.LargeSymbol);
         writer.SetCharacter(Nodes.MenuSymbol, "\u2261");
         writer.MakeButton(Nodes.MenuButton, ElementRole.FlatButton, Nodes.MenuSymbol, true);
+        writer.SetAccessibleName(Nodes.MenuButton, "Language");
         writer.MakeText(Nodes.LanguageText, ElementRole.Plain);
         writer.SetText(Nodes.LanguageText, "English");
         writer.MakeListRow(Nodes.LanguageRow, Nodes.LanguageText);
@@ -198,8 +158,15 @@ public sealed class WireExchangeTests {
     }
 
     /// <summary>
+    /// Writes the input policy of a shell with one tab, no open pop-up list and no history on Windows and Linux.
+    /// </summary>
+    private static void WriteShellPolicy(UpdateWriter writer) =>
+        writer.SetInputPolicy(new ShellInput(EnglishShell.New(), [], ShortcutSystem.WindowsAndLinux).Policy);
+
+    /// <summary>
     /// Writes a text of every role, a container of every direction and a pop-up of every alignment, under the menu
-    /// button, with new nodes from <see cref="Nodes.FirstOfEveryName"/> up.
+    /// button, with new nodes from <see cref="Nodes.FirstOfEveryName"/> up, and an input policy that names every key,
+    /// each with every modifier, and every pointer button.
     /// </summary>
     private static void WriteEveryName(UpdateWriter writer) {
         int node = Nodes.FirstOfEveryName;
@@ -211,17 +178,17 @@ public sealed class WireExchangeTests {
             writer.MakePopUpList(list, ElementRole.Plain);
             writer.MakePopUp(node++, Nodes.MenuButton, list, alignment);
         });
+        List<KeyPress> keyPresses =
+            [.. Enum.GetValues<ShellKey>().Select(static key => new KeyPress(key, EveryModifier()))];
+        writer.SetInputPolicy(new(keyPresses, Enum.GetValues<PointerButton>(), ShellKeyModifiers.Control,
+            ShellKeyModifiers.Alt));
     }
 
     /// <summary>
-    /// A shell with one tab on the English texts.
+    /// Every modifier key together.
     /// </summary>
-    private static ShellViewModel NewShell() {
-        SetupSettings settings = new();
-        LocalizedTexts texts = new(new Texts(settings, new Dictionary<string, string> { ["en"] = _english }));
-        return new(texts, new LanguageSelectorViewModel(settings, new LanguageList()), TimeProvider.System, _version,
-            BuildKind.Desktop);
-    }
+    private static ShellKeyModifiers EveryModifier() => Enum.GetValues<ShellKeyModifiers>()
+        .Aggregate(ShellKeyModifiers.None, static (all, modifier) => all | modifier);
 
     /// <summary>
     /// The path of <paramref name="file"/> in the folder of the exchanged messages, which must be named.
@@ -366,8 +333,8 @@ public sealed class WireExchangeTests {
 
     /// <summary>
     /// Reports that hand the acts on the tab strip of the first draw to a real tab strip, and note the name of the
-    /// member of each report. A report on another strip, and a measurement of other entries than those of the first
-    /// draw, is rejected.
+    /// member of each report and each input. A report on another strip, and a measurement of other entries than those
+    /// of the first draw, is rejected.
     /// </summary>
     /// <param name="strip">The tab strip that takes the acts on the drawn strip.</param>
     private sealed class ShellReports(ITabStrip strip) : IRendererReports {
@@ -380,6 +347,26 @@ public sealed class WireExchangeTests {
         /// The name of the member of each report, in their order.
         /// </summary>
         public List<string> Calls { get; } = [];
+
+        /// <summary>
+        /// The inputs whose default action was canceled, in their order, a key press as its key and modifiers.
+        /// </summary>
+        public List<string> CanceledInputs { get; } = [];
+
+        /// <summary>
+        /// The keys pressed.
+        /// </summary>
+        public HashSet<ShellKey> Keys { get; } = [];
+
+        /// <summary>
+        /// The modifier keys held with any key.
+        /// </summary>
+        public ShellKeyModifiers Modifiers { get; private set; }
+
+        /// <summary>
+        /// The pointer buttons pressed.
+        /// </summary>
+        public HashSet<PointerButton> Buttons { get; } = [];
 
         /// <inheritdoc/>
         public void Clicked(int node) => Calls.Add(nameof(Clicked));
@@ -436,6 +423,34 @@ public sealed class WireExchangeTests {
             strip.LoseCapture();
         }
 
+        /// <inheritdoc/>
+        public void KeyPressed(ShellKey key, ShellKeyModifiers modifiers, bool defaultCanceled) {
+            Keys.Add(key);
+            Modifiers |= modifiers;
+            NoteInput(nameof(KeyPressed), $"{key} {modifiers}", defaultCanceled);
+        }
+
+        /// <inheritdoc/>
+        public void TextInput(bool defaultCanceled) => NoteInput(nameof(TextInput), "Text", defaultCanceled);
+
+        /// <inheritdoc/>
+        public void PointerButtonPressed(PointerButton button, bool defaultCanceled) {
+            Buttons.Add(button);
+            NoteInput(nameof(PointerButtonPressed), $"{button}", defaultCanceled);
+        }
+
+        /// <summary>
+        /// Notes the call of <paramref name="member"/>, and <paramref name="input"/> when its default action was
+        /// canceled.
+        /// </summary>
+        private void NoteInput(string member, string input, bool defaultCanceled) {
+            Calls.Add(member);
+
+            if (defaultCanceled) {
+                CanceledInputs.Add(input);
+            }
+        }
+
         /// <summary>
         /// Rejects <paramref name="node"/> unless it is the drawn strip.
         /// </summary>
@@ -444,57 +459,5 @@ public sealed class WireExchangeTests {
                 throw new InvalidDataException($"Node {node} is no tab strip");
             }
         }
-    }
-
-    /// <summary>
-    /// A shell input that hands each call on to another and notes each key, modifier and pointer button.
-    /// </summary>
-    /// <param name="input">The shell input that answers each call.</param>
-    private sealed class NotedInput(IShellInput input) : IShellInput {
-        /// <summary>
-        /// The keys pressed.
-        /// </summary>
-        public HashSet<ShellKey> Keys { get; } = [];
-
-        /// <summary>
-        /// The modifier keys held with any key.
-        /// </summary>
-        public ShellKeyModifiers Modifiers { get; private set; }
-
-        /// <summary>
-        /// The pointer buttons pressed.
-        /// </summary>
-        public HashSet<PointerButton> Buttons { get; } = [];
-
-        /// <inheritdoc/>
-        public bool HandleKey(ShellKey key, ShellKeyModifiers modifiers) {
-            Keys.Add(key);
-            Modifiers |= modifiers;
-            return input.HandleKey(key, modifiers);
-        }
-
-        /// <inheritdoc/>
-        public bool HandleTextInput() => input.HandleTextInput();
-
-        /// <inheritdoc/>
-        public bool HandleButton(PointerButton button) {
-            Buttons.Add(button);
-            return input.HandleButton(button);
-        }
-    }
-
-    /// <summary>
-    /// A shell input that gives the same answer to each call.
-    /// </summary>
-    /// <param name="answer">The answer to each call.</param>
-    private sealed class FixedInput(bool answer) : IShellInput {
-        /// <inheritdoc/>
-        public bool HandleKey(ShellKey key, ShellKeyModifiers modifiers) => answer;
-
-        /// <inheritdoc/>
-        public bool HandleTextInput() => answer;
-
-        /// <inheritdoc/>
-        public bool HandleButton(PointerButton button) => answer;
     }
 }

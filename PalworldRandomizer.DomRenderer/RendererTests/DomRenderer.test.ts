@@ -154,6 +154,28 @@ await test("a button that is clicked on a press reports a press of the primary b
     ]);
 });
 
+await test("SetAccessibleName names a button in place of its text, and names it again without a new element", () => {
+    const page = new Page(_buttonWindow);
+    const button = page.Button();
+    Assert.equal(button.getAttribute("aria-label"), null);
+    page.Apply([{ Kind: "SetAccessibleName", Node: 2, Name: "Close notification" }]);
+    Assert.equal(button.getAttribute("aria-label"), "Close notification");
+    page.Apply([{ Kind: "SetAccessibleName", Node: 2, Name: "Meldung" }]);
+    Assert.equal(page.Button(), button);
+    Assert.equal(button.getAttribute("aria-label"), "Meldung");
+    Assert.equal(button.textContent, "Close");
+});
+
+await test("a symbol that acts as a button of the strip has that role and is not hidden", () => {
+    const page = new Page([
+        { Kind: "MakeSymbol", Node: 1, Role: "StripButton" },
+        { Kind: "MakeWindow", Node: 2, Content: 1 },
+    ]);
+    const symbol = page.Find("[data-shape=Symbol]");
+    Assert.equal(symbol.getAttribute("role"), "button");
+    Assert.equal(symbol.hasAttribute("aria-hidden"), false);
+});
+
 await test("SetText and SetTitle insert their text as text, never as markup", () => {
     const page = new Page(_buttonWindow);
     const markup = "<b>bold</b>";
@@ -343,6 +365,7 @@ await test("a symbol shows its character and a picture the file of its name in t
     const symbol = page.Find("[data-shape=Symbol][data-role=LargeSymbol]");
     Assert.equal(symbol.textContent, "<b>\uE0A1</b>");
     Assert.equal(symbol.childElementCount, 0);
+    Assert.equal(symbol.getAttribute("aria-hidden"), "true");
     const picture = page.Find("[data-shape=Picture][data-role=Flag]");
     Assert.equal(picture.getAttribute("src"), "renderer/Pictures/Flags/de.png");
     Assert.equal(picture.getAttribute("alt"), "");

@@ -1,7 +1,8 @@
-import { ReportWriter } from "../Wire/ReportWriter.ts";
+import type { Report } from "../Wire/ReportWriter.ts";
 import { UpdateReader } from "../Wire/UpdateReader.ts";
 import { DrawnNodes } from "./DrawnNodes.ts";
 import type { IDrawing } from "./IDrawing.ts";
+import type { InputCapture } from "./InputCapture.ts";
 import { ApplyOperation, type OperationAppliers } from "./OperationAppliers.ts";
 
 /**
@@ -18,17 +19,14 @@ export class DomRenderer {
     /** What the appliers draw with. */
     private readonly _drawing: IDrawing;
 
-    /** Takes the element that holds the windows, the applier of each kind of operation and the sender of reports. */
-    public constructor(mount: HTMLElement, appliers: OperationAppliers, send: (message: string) => void) {
-        const writer = new ReportWriter();
+    /**
+     * Takes the element that holds the windows, the applier of each kind of operation, the capture of the input that
+     * follows the input policy and the call that sends presentation a report.
+     */
+    public constructor(mount: HTMLElement, appliers: OperationAppliers, input: InputCapture,
+        report: (report: Report) => void) {
         this._appliers = appliers;
-        this._drawing = {
-            Mount: mount,
-            Nodes: new DrawnNodes(),
-            Report(report) {
-                send(writer.Write(report));
-            },
-        };
+        this._drawing = { Mount: mount, Nodes: new DrawnNodes(), Input: input, Report: report };
     }
 
     /**

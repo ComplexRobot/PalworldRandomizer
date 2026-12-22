@@ -2,11 +2,12 @@ from cases.case import Case
 from cases.case_context import TAB_WORDS, CaseContext
 from cases.entry_kind import EntryKind
 from cases.geometry import point_in
+from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
 from driver.point import Point
 
-# Where in the next tab a drag releases the dragged tab, as a fraction of that tab's width: past its middle, so that
-# the dragged tab goes after it.
+# Where in another tab a drag moves the pointer, as a fraction of that tab's width: past its middle, so that the dragged
+# tab goes after it.
 PAST_THE_MIDDLE = 0.75
 
 # The kinds of the strip of prepare_tabs after its second tab closed.
@@ -84,9 +85,9 @@ def release_over_another_window_ends_the_drag(context: CaseContext) -> None:
     context.wait("open another window over the strip", "the app window not in the foreground", context.window,
         lambda window: not window.foreground)
     context.actions.release()
-    _sweep_over_tabs(context, [tab.bounds.center for tab in context.strip().tabs])
+    _sweep_over_tabs(context)
     other_window.close()
-    _sweep_over_tabs(context, [tab.bounds.center for tab in context.strip().tabs])
+    _sweep_over_tabs(context)
 
 
 # Presses on the first tab and moves past the middle of the second, then requires the dragged tab second while the
@@ -94,20 +95,26 @@ def release_over_another_window_ends_the_drag(context: CaseContext) -> None:
 def _drag_first_tab_after_second(context: CaseContext) -> None:
     strip = context.strip()
     context.actions.press(strip.tab(0).bounds.center)
-    context.actions.move(point_in(strip.tab(1).bounds, PAST_THE_MIDDLE, 0.5))
+    context.actions.move(_past_the_middle(strip.tab(1)))
     context.wait("drag tab 1 past the middle of tab 2", "the dragged tab second", context.strip,
         lambda moved: moved.selected_index == 1)
 
 
-# Moves the pointer to each point in order with no button held, and requires the strip to stay as it was.
-def _sweep_over_tabs(context: CaseContext, points: list[Point]) -> None:
+# Moves the pointer past the middle of each tab in order with no button held, where a drag would move its tab after that
+# tab, and requires the strip to stay as it was.
+def _sweep_over_tabs(context: CaseContext) -> None:
     before = context.strip()
 
-    for point in points:
-        context.actions.move(point)
+    for tab in before.tabs:
+        context.actions.move(_past_the_middle(tab))
 
     context.hold("move the pointer across the strip after the release", f"{before!r} unchanged", context.strip,
         lambda strip: _same_order(strip, before))
+
+
+# The point past the middle of the tab, on its right half.
+def _past_the_middle(tab: StripEntry) -> Point:
+    return point_in(tab.bounds, PAST_THE_MIDDLE, 0.5)
 
 
 # Whether the two reads of the strip hold the same kinds with the same tab selected.

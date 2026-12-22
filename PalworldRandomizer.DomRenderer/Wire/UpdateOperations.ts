@@ -1,8 +1,11 @@
 import { NodeLedger, NodeShapes, type NodeShape } from "./NodeLedger.ts";
 import {
-    Choice, Finite, Flag, ListOf, ObjectOf, OneOf, Size, Text, type FieldCheck, type KindChecks, type TaggedObject,
+    Choice, Choices, Finite, Flag, ListOf, ObjectOf, OneOf, Size, Text, type FieldCheck, type KindChecks,
+    type TaggedObject,
 } from "./WireChecks.ts";
-import { ContainerDirections, ElementRoles, PopUpAlignments } from "./WireNames.ts";
+import {
+    ContainerDirections, ElementRoles, PointerButtons, PopUpAlignments, ShellKeyModifiers, ShellKeys,
+} from "./WireNames.ts";
 
 /** The shapes of the nodes that a window, a container, a button, a row or an entry of a tab strip can show. */
 const _shownShapes: readonly NodeShape[] = [
@@ -11,6 +14,17 @@ const _shownShapes: readonly NodeShape[] = [
 
 /** The check of the role of an element, which gives the look of its node. */
 const _role = Choice(ElementRoles);
+
+/** The check of modifier keys, each at most once. */
+const _modifiers = Choices(ShellKeyModifiers);
+
+/** The checks of the fields of an input policy, which names the inputs that presentation acts on right now. */
+const _inputPolicyChecks = {
+    KeyPresses: ListOf(ObjectOf({ Key: Choice(ShellKeys), Modifiers: _modifiers })),
+    PointerButtons: Choices(PointerButtons),
+    TextDroppingModifiers: _modifiers,
+    TextKeepingModifiers: _modifiers,
+} as const;
 
 /** The checks of the fields of each operation of an update by its tag, with each node checked against the ledger. */
 function OperationChecks(ledger: NodeLedger) {
@@ -46,6 +60,7 @@ function OperationChecks(ledger: NodeLedger) {
         SetPicture: { Node: ledger.Live(["Picture"]), Name: Text },
         SetBoxText: { Node: textBox, Text },
         SetPlaceholder: { Node: textBox, Placeholder: Text },
+        SetAccessibleName: { Node: anyNode, Name: Text },
         SetOpen: { Node: ledger.Live(["PopUp"]), Open: Flag },
         SetShown: { Node: anyNode, Shown: Flag },
         SetEnabled: { Node: anyNode, Enabled: Flag },
@@ -60,11 +75,15 @@ function OperationChecks(ledger: NodeLedger) {
         Focus: { Node: anyNode },
         CapturePointer: { Node: strip },
         Discard: { Nodes: ledger.Discarded() },
+        SetInputPolicy: _inputPolicyChecks,
     } satisfies KindChecks;
 }
 
 /** One operation of an update, with its tag in the field Kind. */
 export type Operation = TaggedObject<ReturnType<typeof OperationChecks>>;
+
+/** The operation that sets the input policy, by which a renderer cancels the default actions of input events. */
+export type InputPolicy = Extract<Operation, { readonly Kind: "SetInputPolicy" }>;
 
 /** The tag of an operation. */
 export type OperationKind = Operation["Kind"];

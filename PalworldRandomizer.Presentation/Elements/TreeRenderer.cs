@@ -27,16 +27,25 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
     public TDrawn Draw(Element element) => _drawnElements.GetValue(element, DrawNew);
 
     /// <summary>
-    /// Draws <paramref name="element"/> and the elements below it, and keeps the drawn object shown while the element
-    /// is shown and enabled while it is enabled.
+    /// Draws <paramref name="element"/> and the elements below it, gives the drawn object the element's accessible name
+    /// while the element has one, and keeps it shown while the element is shown and enabled while it is enabled. A
+    /// button with a pop-up list is drawn together with the pop-up.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The element is of a kind that this class does not draw.
     /// </exception>
-    private TDrawn DrawNew(Element element) => Follow(element, DrawKind(element), drawn => {
-        drawing.SetShown(drawn, element.Role, element.IsShown);
-        drawing.SetEnabled(drawn, element.IsEnabled);
-    });
+    private TDrawn DrawNew(Element element) {
+        TDrawn control = Follow(element, DrawKind(element), drawn => {
+            if (element.AccessibleName is { } name) {
+                drawing.SetAccessibleName(drawn, name);
+            }
+        });
+        TDrawn whole = element is ButtonElement { PopUp: { } list } ? WithPopUp(control, list) : control;
+        return Follow(element, whole, drawn => {
+            drawing.SetShown(drawn, element.Role, element.IsShown);
+            drawing.SetEnabled(drawn, element.IsEnabled);
+        });
+    }
 
     /// <summary>
     /// Draws <paramref name="element"/> by its kind, with the values of its kind.
@@ -75,14 +84,13 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
 
     /// <summary>
     /// The drawn button with its drawn content, which is clicked on the press when the button activates on press and
-    /// on the release otherwise, activates the button on a click and asks for its context on a context request. A
-    /// button with a pop-up list is drawn together with the pop-up.
+    /// on the release otherwise, activates the button on a click and asks for its context on a context request.
     /// </summary>
     private TDrawn DrawButton(ButtonElement button) {
         TDrawn drawn = drawing.MakeButton(button.Role, Draw(button.Content), button.ActivatesOnPress);
         drawing.OnClick(drawn, button.Activate);
         drawing.OnContextRequest(drawn, button.RequestContext);
-        return button.PopUp is { } list ? WithPopUp(drawn, list) : drawn;
+        return drawn;
     }
 
     /// <summary>

@@ -14,13 +14,6 @@ export declare interface IMonoConfig {
 
     /** The number of Web Workers that the runtime starts for its threads before the app runs. */
     pthreadPoolInitialSize?: number;
-
-    /**
-     * Whether a script on the page's thread may call C# and wait for the answer, and what a blocking wait of C# inside
-     * such a call does.
-     */
-    jsThreadBlockingMode?: "PreventSynchronousJSExport" | "ThrowWhenBlockingWait" | "WarnWhenBlockingWait"
-        | "DangerousAllowBlockingWait";
 }
 
 /** The .NET runtime once it is created. */

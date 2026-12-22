@@ -4,7 +4,7 @@ using PalworldRandomizer.Presentation.Strip;
 namespace PalworldRandomizer.Presentation.Wire;
 
 /// <summary>
-/// Takes the reports that a renderer sends of the user's acts on its drawn nodes. It reads each message whole, with a
+/// Takes the reports that a renderer sends of the user's acts and input. It reads each message whole, with a
 /// check of every value, and rejects a message that fails a check, or whose sequence is not higher than that of the
 /// last report it took, with an <see cref="InvalidDataException"/>, before any report reaches
 /// <see cref="IRendererReports"/>. A renderer numbers its reports from 1 up, in the order in which it sends them, so
@@ -26,6 +26,9 @@ public sealed class ReportReceiver {
             [nameof(IRendererReports.StripMoved)] = ReadStripMoved,
             [nameof(IRendererReports.StripReleased)] = ReadStripReleased,
             [nameof(IRendererReports.StripCaptureLost)] = ReadStripCaptureLost,
+            [nameof(IRendererReports.KeyPressed)] = ReadKeyPressed,
+            [nameof(IRendererReports.TextInput)] = ReadTextInput,
+            [nameof(IRendererReports.PointerButtonPressed)] = ReadPointerButtonPressed,
         };
 
     /// <summary>
@@ -143,6 +146,34 @@ public sealed class ReportReceiver {
     private static Action<IRendererReports> ReadStripCaptureLost(WireObject report) {
         int node = report.PositiveInteger(WireField.Node);
         return reports => reports.StripCaptureLost(node);
+    }
+
+    /// <summary>
+    /// The call that hands on the key press of <paramref name="report"/>, with its modifier keys together.
+    /// </summary>
+    private static Action<IRendererReports> ReadKeyPressed(WireObject report) {
+        ShellKey key = report.Choice(WireField.Key, WireNames.Keys);
+        ShellKeyModifiers modifiers = report.Choices(WireField.Modifiers, WireNames.Modifiers)
+            .Aggregate(ShellKeyModifiers.None, static (held, modifier) => held | modifier);
+        bool defaultCanceled = report.Flag(WireField.DefaultCanceled);
+        return reports => reports.KeyPressed(key, modifiers, defaultCanceled);
+    }
+
+    /// <summary>
+    /// The call that hands on the text input of <paramref name="report"/>.
+    /// </summary>
+    private static Action<IRendererReports> ReadTextInput(WireObject report) {
+        bool defaultCanceled = report.Flag(WireField.DefaultCanceled);
+        return reports => reports.TextInput(defaultCanceled);
+    }
+
+    /// <summary>
+    /// The call that hands on the press of a pointer button of <paramref name="report"/>.
+    /// </summary>
+    private static Action<IRendererReports> ReadPointerButtonPressed(WireObject report) {
+        PointerButton button = report.Choice(WireField.PointerButton, WireNames.PointerButtons);
+        bool defaultCanceled = report.Flag(WireField.DefaultCanceled);
+        return reports => reports.PointerButtonPressed(button, defaultCanceled);
     }
 
     /// <summary>
