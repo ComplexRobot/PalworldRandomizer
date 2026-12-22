@@ -21,7 +21,6 @@ expect() {
 }
 
 live=("$1" -B .github/checks/wails-trial/live_trial.py)
-expect no-splash "Splash: a start showed" "$1" -B .github/checks/wails-trial/speed.py 1 "Wails=$DESKTOP_APP"
 expect silent-ends "Web end:" "${live[@]}" TrialTests.test_end_of_the_page_process_is_told
 expect silent-ends "App end:" "${live[@]}" TrialTests.test_end_of_the_app_process_ends_the_host
 expect app-process-stays "Leftover:" "${live[@]}" TrialTests.test_no_process_stays_after_the_host_was_killed
@@ -35,4 +34,5 @@ if [[ "$RUNNER_OS" == Windows ]]; then
         TrialTests.test_missing_webview2_is_explained
 fi
 
+expect no-splash "Splash: a start showed" "$1" -B .github/checks/wails-trial/speed.py 1 "Wails=$DESKTOP_APP"
 exit "$status"

@@ -15,6 +15,7 @@ import psutil
 sys.path.insert(0, str(Path(__file__).parent.parent / "platform-tests"))
 
 from cases.window_button import WindowButton
+from clear_screen import clear_screen
 from driver.key import Key
 from driver.point import Point
 from driver.show_state import ShowState
@@ -55,7 +56,10 @@ def find_bash():
 
 
 class TrialTests(unittest.TestCase):
-    setUp = DesktopTests.setUp
+    def setUp(self):
+        clear_screen()
+        DesktopTests.setUp(self)
+
     session = DesktopTests.session
     wait_for_ui = DesktopTests.wait_for_ui
     wait_for_search_box = DesktopTests.wait_for_search_box
@@ -219,6 +223,9 @@ class TrialTests(unittest.TestCase):
         wrong = []
         with self.session() as session:
             self.wait_for_ui(session)
+            if sys.platform == WINDOWS:
+                # Away from the task bar, which would cover the lower edge.
+                ctypes.windll.user32.SetWindowPos(self.target.app.window_handle(), 0, 10, 5, 1000, 700, 0x14)
             for across, down in ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, -1), (-1, 1)):
                 left, top, width, height = place(session.read_window())
                 edge = Point(*(begin + size / 2 if side == 0 else begin + 2 if side < 0 else begin + size - 3
@@ -231,8 +238,12 @@ class TrialTests(unittest.TestCase):
                 session.actions.release()
                 expected = (left + DRAG if across < 0 else left, top + DRAG if down < 0 else top,
                     width - DRAG * abs(across), height - DRAG * abs(down))
-                time.sleep(1)
-                shown = place(session.read_window())
+                time.sleep(float(os.environ.get("TRIAL_PAUSE") or 1))
+                try:
+                    shown = place(session.read_window())
+                except Exception as error:
+                    wrong.append(f"{across},{down}: {error}")
+                    break
                 if any(abs(one - other) > DRAG / 4 for one, other in zip(shown, expected)):
                     wrong.append((across, down))
                 print(f"EDGE {across},{down}: {'exact' if shown == expected else 'not exact'}, "

@@ -92,12 +92,11 @@ func main() {
 		window := app.Window.NewWithOptions(windowOptions())
 		endPhase("WebViewOpened")
 		showSplash(window, h)
+		// The GTK 3 build of Wails tells of no change between a maximized and a normal window, only of the new size.
 		for _, event := range []events.WindowEventType{
-			events.Common.WindowMaximise, events.Common.WindowUnMaximise, events.Common.WindowRestore,
+			events.Common.WindowMaximise, events.Common.WindowUnMaximise, events.Common.WindowDidResize,
 		} {
-			window.OnWindowEvent(event, func(*application.WindowEvent) {
-				h.tell("Maximized", fmt.Sprint(window.IsMaximised()))
-			})
+			window.OnWindowEvent(event, func(*application.WindowEvent) { h.tellMaximized(window.IsMaximised()) })
 		}
 	})
 	if err := app.Run(); err != nil {

@@ -15,6 +15,8 @@ from pathlib import Path
 
 import psutil
 
+from clear_screen import clear_screen
+
 LIMIT_SECONDS = 90
 AFTER_SECONDS = 1.0
 PAUSE_SECONDS = 1.5
@@ -69,15 +71,6 @@ class WindowCamera:
             if owner and owner.value[0] == process_id:
                 return window
         return None
-
-
-# Minimizes every window on Windows, where a window of the runner's own otherwise covers those of the later starts,
-# which the system opens behind it.
-def clear_screen():
-    if sys.platform == "win32":
-        subprocess.run(["powershell", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"],
-            check=True)
-        time.sleep(1)
 
 
 # What the picture shows.

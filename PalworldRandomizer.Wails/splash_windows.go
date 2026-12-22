@@ -42,7 +42,9 @@ func prepare(options *application.Options, startApp func()) {
 			w32.UpdateWindow(window)
 			opening = false
 			endPhase("SplashDrawn")
-			go startApp()
+			if os.Getenv("TRIAL_LATE_APP") == "" {
+				go startApp()
+			}
 		}
 		if target != window || !covers.Load() {
 			return 0, false
@@ -128,6 +130,6 @@ func showFatal(text string) {
 	if fault("no-webview2-silent") {
 		return
 	}
-	w32.MessageBox(0, title, text+"\n\nPalworld Randomizer needs the Microsoft Edge WebView2 Runtime, which "+
-		"https://developer.microsoft.com/microsoft-edge/webview2/ offers.", w32.MB_ICONERROR)
+	w32.MessageBox(0, strings.TrimSpace(text+"\n\nPalworld Randomizer needs the Microsoft Edge WebView2 Runtime, which "+
+		"https://developer.microsoft.com/microsoft-edge/webview2/ offers."), title, w32.MB_ICONERROR)
 }

@@ -6,7 +6,9 @@ extern void webProcessEnded(void);
 static GtkWidget *splash;
 static GtkWidget *web_view;
 
-static gboolean taken(void) {
+// Keeps GTK from opening its inspector, which it does by keys of its own, Control+Shift+I and Control+Shift+D.
+static gboolean keep_inspector_closed(GtkWindow *window) {
+    g_signal_stop_emission_by_name(window, "enable-debugging");
     return TRUE;
 }
 
@@ -26,8 +28,7 @@ void cover(void *window, const char *title, const void *picture, int size) {
     web_view = g_list_last(children)->data;
     g_list_free(children);
 #endif
-    // GTK opens its inspector by keys of its own, Control+Shift+I and Control+Shift+D, unless a handler takes them.
-    g_signal_connect(window, "enable-debugging", G_CALLBACK(taken), NULL);
+    g_signal_connect(window, "enable-debugging", G_CALLBACK(keep_inspector_closed), NULL);
     g_signal_connect_swapped(web_view, "web-process-terminated", G_CALLBACK(webProcessEnded), NULL);
 
     if (picture == NULL) {

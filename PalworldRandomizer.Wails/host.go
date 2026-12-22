@@ -19,6 +19,8 @@ type host struct {
 	next    int
 	waiting map[int]string
 	app     *appProcess
+	// maximized is the state of the window that the app knows.
+	maximized bool
 }
 
 // startApp starts the app's .NET process unless it runs.
@@ -73,7 +75,7 @@ func (h *host) openPage(page string) {
 			fmt.Println("Ended web view process: the page opened again")
 		}
 		h.app.close()
-		h.app = nil
+		h.app, h.maximized = nil, false
 	}
 	h.page, h.next = page, 0
 	clear(h.waiting)
@@ -127,12 +129,13 @@ func carry(app *appProcess, window application.Window) {
 	}
 }
 
-// tell hands the app a frame, if it runs.
-func (h *host) tell(kind, text string) {
+// tellMaximized tells the app of a change between a maximized and a normal window.
+func (h *host) tellMaximized(maximized bool) {
 	h.mutex.Lock()
 	defer h.mutex.Unlock()
-	if h.app != nil {
-		h.app.send(kind, text)
+	if h.app != nil && maximized != h.maximized {
+		h.maximized = maximized
+		h.app.send("Maximized", strconv.FormatBool(maximized))
 	}
 }
 
