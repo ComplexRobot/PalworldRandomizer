@@ -167,23 +167,33 @@ function Mark(external: IPhotinoExternal, step: string): void {
     Post(external, "Timing", `${String(performance.timeOrigin + performance.now())} ${step}`);
 }
 
+/** Diagnostic only: runs the action once the next frame has been drawn, in the frame after it. */
+function AfterFrame(action: () => void): void {
+    requestAnimationFrame(() => {
+        requestAnimationFrame(action);
+    });
+}
+
 /** Diagnostic only: the state of the search box and the splash. */
 function UiState(document: Document): string {
     const box = document.querySelector("input");
     const splash = document.querySelector(".splash");
     const rectangle = box === null ? "none" : JSON.stringify(box.getBoundingClientRect());
-    return `input ${String(box !== null)} disabled ${String(box?.disabled)} rectangle ${rectangle} splash `
-        + (splash?.className ?? "none");
+    const splashClass = splash?.className ?? "none";
+    const input = `input ${String(box !== null)} disabled ${String(box?.disabled)}`;
+    return `${input} rectangle ${rectangle} splash ${splashClass}`;
 }
 
 /** Diagnostic only: the line of the performance entry. */
 function EntryLine(entry: PerformanceEntry): string {
-    const size = entry instanceof PerformanceResourceTiming
-        ? ` size ${String(entry.encodedBodySize)} request ${entry.requestStart.toFixed(0)} response `
-            + `${entry.responseStart.toFixed(0)}-${entry.responseEnd.toFixed(0)}`
+    const response = entry instanceof PerformanceResourceTiming
+        ? `${entry.responseStart.toFixed(0)}-${entry.responseEnd.toFixed(0)}`
         : "";
-    return `${entry.entryType} ${entry.name} start ${entry.startTime.toFixed(0)} duration ${entry.duration.toFixed(0)}`
-        + size;
+    const size = entry instanceof PerformanceResourceTiming
+        ? ` size ${String(entry.encodedBodySize)} request ${entry.requestStart.toFixed(0)} response ${response}`
+        : "";
+    const times = `start ${entry.startTime.toFixed(0)} duration ${entry.duration.toFixed(0)}`;
+    return `${entry.entryType} ${entry.name} ${times}${size}`;
 }
 
 /** Diagnostic only: the family and status of each font face of the document. */
@@ -217,9 +227,9 @@ function TimedApply(external: IPhotinoExternal, apply: (message: string) => void
     return message => {
         const before = performance.now();
         apply(message);
-        Mark(external, `applied ${String(message.length)} chars in ${(performance.now() - before).toFixed(1)} ms; `
-            + UiState(document));
-        requestAnimationFrame(() => {
+        const took = (performance.now() - before).toFixed(1);
+        Mark(external, `applied ${String(message.length)} chars in ${took} ms; ${UiState(document)}`);
+        AfterFrame(() => {
             Mark(external, `frame after the apply; ${UiState(document)}`);
         });
     };
@@ -232,6 +242,9 @@ function TimedApply(external: IPhotinoExternal, apply: (message: string) => void
 async function Start(external: IPhotinoExternal): Promise<void> {
     Post(external, "Timing", `${String(performance.timeOrigin)} navigation start`);
     Mark(external, "host script runs");
+    AfterFrame(() => {
+        Mark(external, `first frame drawn; ${UiState(document)}`);
+    });
     WatchStart(external);
     const renderer = await import("./renderer/Renderer/StartRenderer.js");
     Mark(external, "renderer modules imported");
