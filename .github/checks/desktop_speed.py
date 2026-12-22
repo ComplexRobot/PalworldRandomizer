@@ -42,7 +42,8 @@ class Host:
     # Starts the executable, waits for its last phase and stops it with every process it started. Prints the phases and
     # returns them, each as its milliseconds after the launch by its name.
     def start(self, label):
-        with tempfile.TemporaryFile() as output:
+        with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder,
+            open(Path(folder, "output.txt"), "wb") as output):
             launched = time.time()
             process = psutil.Popen([self._executable], stdin=subprocess.DEVNULL, stdout=output,
                 stderr=subprocess.STDOUT, env=dict(os.environ, TRIAL=self._trial))
@@ -75,14 +76,9 @@ class Host:
             time.sleep(POLL_SECONDS)
 
 
-# What the process wrote so far. Leaves the place where the process writes next as it was.
+# What the process wrote so far.
 def read(output):
-    with open(output.fileno(), "rb", closefd=False, buffering=0) as raw:
-        size = raw.seek(0, 2)
-        raw.seek(0)
-        text = raw.read().decode("utf-8", errors="replace")
-        raw.seek(size)
-        return text
+    return Path(output.name).read_text("utf-8", errors="replace")
 
 
 # The name and the time of each whole phase line of the text.
@@ -110,14 +106,14 @@ def stop(process):
 # Prints the median of each phase over the host's starts.
 def print_medians(host):
     names = sorted(host.starts[0], key=host.starts[0].get)
-    medians = [f"{name} {statistics.median(start[name] for start in host.starts):.0f}" for name in names]
+    medians = [f"{name} {statistics.median(start[name] for start in host.starts if name in start):.0f}" for name in names]
     print(f"Medians of the {host.name}: " + ", ".join(medians))
 
 
-def main(app_executable, bare_executable, small_executable):
-    hosts = [Host(f"app {trial}", app_executable, UI_SHOWN, trial) for trial in ("head", "late", "late-inline",
-        "late-nopicture")]
-    hosts += [Host(f"small {trial}", small_executable, UI_SHOWN, trial) for trial in ("head", "late-inline")]
+def main(app_executable, bare_executable):
+    hosts = [Host(f"app {trial}", app_executable, UI_SHOWN, trial) for trial in ("head", "split", "split-late",
+        "split-late-nofavicon", "split-late-nofavicon-notext", "split-late-nofavicon-nopicture",
+        "split-late-nofavicon-nopicture-notext")]
     hosts.append(Host(BARE, bare_executable, PAGE_SHOWN))
     for host in hosts:
         host.start("Warm-up")
@@ -128,8 +124,11 @@ def main(app_executable, bare_executable, small_executable):
     print("IQR", stats.iqr(bare))
     for host in hosts:
         print_medians(host)
-        differences = [start[PAGE_SHOWN] - time for start, time in zip(host.starts, bare)]
-        print("   difference", statistics.median(differences), [round(value) for value in differences])
+        for phase in ("WindowOpened", "PageOpened", PAGE_SHOWN):
+            differences = [start[phase] - other[phase] for start, other in zip(host.starts, hosts[-1].starts)
+                if phase in start and phase in other]
+            print("   difference", phase, round(statistics.median(differences), 1),
+                [round(value) for value in differences])
 
 
 main(*sys.argv[1:])

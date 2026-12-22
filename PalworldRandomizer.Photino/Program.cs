@@ -62,6 +62,18 @@ internal static class Program {
                     .Replace("src=\"renderer/Pictures/icon.ico\"", "src=\"data:image/x-icon;base64," + Convert.ToBase64String(icon.ToArray()) + "\"", StringComparison.Ordinal);
             }
 
+            if (Trial("split")) {
+                page = page.Replace("src=\"host.js\"", "src=\"boot.js\"", StringComparison.Ordinal);
+            }
+
+            if (Trial("nofavicon")) {
+                page = page.Replace("<link rel=\"icon\" type=\"image/x-icon\" href=\"renderer/Pictures/icon.ico\">", "", StringComparison.Ordinal);
+            }
+
+            if (Trial("notext")) {
+                page = page.Replace("<h2>Palworld Randomizer</h2>", "", StringComparison.Ordinal);
+            }
+
             if (Trial("nopicture")) {
                 page = page.Replace("<img src=\"renderer/Pictures/icon.ico\" alt=\"\">", "", StringComparison.Ordinal);
             }

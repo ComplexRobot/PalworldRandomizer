@@ -39,6 +39,7 @@
         <RendererScript Include="@(TypeScriptSource)"
             Exclude="@(TypeScriptTool);Browser\**;Photino\**;BareWindow\**;**\*.d.ts" />
         <BundledScript Include="Photino\host.ts" Page="Photino" />
+        <BundledScript Include="Photino\boot.ts" Page="Photino" />
         <BundledScript Include="BareWindow\host.ts" Page="BareWindow" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**" />
