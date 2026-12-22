@@ -63,14 +63,16 @@ class ProfileProcesses(BrowserProcesses):
     def is_running(self) -> bool:
         return self._process is not None and self._process.poll() is None
 
-    # BrowserProcesses: the output and each log file that the browser made.
+    # BrowserProcesses: the output, each log file that the browser made and how the browser ended.
     def logs(self) -> Mapping[str, str]:
-        if self._profile is None:
+        if self._profile is None or self._process is None:
             return {}
 
         files = [self._profile / name for name in (OUTPUT_FILE, *self._program.log_files)]
+        code = self._process.poll()
         return {f"the browser in {file.name}": file.read_text(encoding="utf-8", errors="replace")
-            for file in files if file.exists()}
+            for file in files if file.exists()} | {
+            "the browser at its end": "still running" if code is None else f"exited with code {code}"}
 
     # BrowserProcesses: fails when a process still runs STOP_LIMIT_SECONDS after it was ended, and when the profile
     # cannot be deleted in that time.
@@ -89,7 +91,10 @@ class ProfileProcesses(BrowserProcesses):
             raise DriverError(f"these processes of the browser still ran {STOP_LIMIT_SECONDS} seconds after their end: "
                 f"{running}")
 
-        self._process = None
+        if self._process is not None:
+            self._process.wait()
+            self._process = None
+
         self._delete_profile()
 
     # The process that start made and every process below it, none when it ended.

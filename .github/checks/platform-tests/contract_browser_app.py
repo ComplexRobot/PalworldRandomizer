@@ -47,7 +47,7 @@ class BrowserAppTests(unittest.TestCase):
 
     # Sends the server the page's next message.
     def send(self, kind: ReportKind, **fields: object) -> None:
-        self.assertEqual(204, request(self.address + "page-reports/reports", self.messages.next(kind, **fields))[0])
+        self.assertEqual(200, request(self.address + "page-reports/reports", self.messages.next(kind, **fields))[0])
 
     # A session for a case on the target.
     def session(self) -> Session:

@@ -10,15 +10,25 @@ CHROME_ARGUMENTS = ("--no-first-run", "--no-default-browser-check", "--disable-s
     "--disable-features=Translate", "--enable-logging")
 CHROME_LOG = "chrome_debug.log"
 
-# The preferences of Firefox that turn off its welcome pages, its terms and privacy notices, its question about the
-# default browser and its translations.
-FIREFOX_PREFERENCES: dict[str, bool | str] = {
+# The preferences of Firefox that make its new windows and tabs blank and turn off its welcome pages, its terms and
+# privacy notices, its question about the default browser, its translations, the experiments that change it from one
+# start to the next and, through the message providers, its offers, such as the one to pin it to the taskbar.
+FIREFOX_PREFERENCES: dict[str, bool | int | str] = {
+    "app.shield.optoutstudies.enabled": False,
     "browser.aboutwelcome.enabled": False,
+    "browser.newtab.preload": False,
+    "browser.newtabpage.activity-stream.asrouter.providers.cfr": "null",
+    "browser.newtabpage.activity-stream.asrouter.providers.message-groups": "null",
+    "browser.newtabpage.activity-stream.asrouter.providers.messaging-experiments": "null",
+    "browser.newtabpage.activity-stream.asrouter.providers.onboarding": "null",
+    "browser.newtabpage.enabled": False,
     "browser.preonboarding.enabled": False,
     "browser.shell.checkDefaultBrowser": False,
     "browser.startup.homepage_override.mstone": "ignore",
+    "browser.startup.page": 0,
     "browser.translations.enable": False,
     "datareporting.policy.dataSubmissionPolicyBypassNotification": True,
+    "nimbus.rollouts.enabled": False,
     "startup.homepage_welcome_url": "about:blank",
     "startup.homepage_welcome_url.additional": "",
     "termsofuse.bypassNotification": True,

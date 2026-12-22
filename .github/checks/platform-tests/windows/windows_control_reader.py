@@ -7,6 +7,7 @@ from driver.control_reader import ControlReader
 from driver.rectangle import Rectangle
 from driver.role import Role
 from windows import com
+from windows.com_error import ComError
 from windows.com_object import ComObject
 from windows.variant import Variant
 
@@ -38,11 +39,12 @@ BOUNDING_RECTANGLE_PROPERTY = 30001
 CONTROL_TYPE_PROPERTY = 30003
 NAME_PROPERTY = 30005
 HAS_KEYBOARD_FOCUS_PROPERTY = 30008
+IS_OFFSCREEN_PROPERTY = 30022
 TEXT_PATTERN_AVAILABLE_PROPERTY = 30040
 VALUE_PROPERTY = 30045
 IS_SELECTED_PROPERTY = 30079
 CACHED_PROPERTIES = (BOUNDING_RECTANGLE_PROPERTY, CONTROL_TYPE_PROPERTY, NAME_PROPERTY, HAS_KEYBOARD_FOCUS_PROPERTY,
-    TEXT_PATTERN_AVAILABLE_PROPERTY, VALUE_PROPERTY, IS_SELECTED_PROPERTY)
+    IS_OFFSCREEN_PROPERTY, TEXT_PATTERN_AVAILABLE_PROPERTY, VALUE_PROPERTY, IS_SELECTED_PROPERTY)
 TEXT_PATTERN = 10014
 SUBTREE = 7
 RANGE_END = 1
@@ -50,10 +52,15 @@ WHOLE_TEXT = -1
 TITLE_BAR = 50037
 ROLES = {50030: Role.DOCUMENT, 50000: Role.BUTTON, 50018: Role.TAB_LIST, 50019: Role.TAB, 50004: Role.TEXT_BOX}
 
+# The most reads of the tree in a row that fail before the reader does.
+READS = 5
+
 
 # Reads the app window's controls from UI Automation's raw view, the whole tree the app reports, in one cross-process
 # call per read. Leaves out the title bar that the system adds to every window's tree, whose buttons the app does not
-# draw. A control's caret comes from its text pattern, and is None when the control offers none.
+# draw. A document is one that the window shows and that has a name: a browser names its page's document after the page
+# and also reports the hidden pages of its other tabs and, as Chrome does, a holder of the page without a name. A
+# control's caret comes from its text pattern, and is None when the control offers none.
 class WindowsControlReader(ControlReader):
     # Reads the window that window_handle returns.
     def __init__(self, window_handle: Callable[[], int]) -> None:
@@ -61,14 +68,25 @@ class WindowsControlReader(ControlReader):
         self._automation = ComObject.create(UI_AUTOMATION_CLASS, UI_AUTOMATION_INTERFACE, "IUIAutomation")
         self._window_handle = window_handle
 
-    # Returns the window's element, with every element below it.
+    # Returns the window's element, with every element below it. Reads again, up to READS times in all, when a call
+    # fails, as calls do while the app removes an element that is being read.
     def read_controls(self) -> Control:
+        for _ in range(READS - 1):
+            try:
+                return self._read_tree()
+            except ComError:
+                continue
+
+        return self._read_tree()
+
+    # Reads the tree once.
+    def _read_tree(self) -> Control:
         handle = ctypes.c_void_p(self._window_handle())
 
         with (self._cache_request() as request,
             self._automation.get_object(ELEMENT_FROM_HANDLE_BUILD_CACHE, "ElementFromHandleBuildCache",
                 "IUIAutomationElement", (ctypes.c_void_p, handle), (ctypes.c_void_p, request.pointer)) as window):
-            return self._control(window, ROLES.get(self._control_type(window), Role.OTHER))
+            return self._control(window, self._role(window, self._control_type(window)))
 
     # A request that fetches the read properties of the element and of every element below it in the raw view.
     def _cache_request(self) -> ComObject:
@@ -91,13 +109,26 @@ class WindowsControlReader(ControlReader):
         caret = self._caret(element) if text_box and self._flag(element, TEXT_PATTERN_AVAILABLE_PROPERTY) else None
         bounds = element.get_value(CACHED_BOUNDING_RECTANGLE, "get_CachedBoundingRectangle", wintypes.RECT)
         return Control(role,
-            com.take_text(element.get_value(CACHED_NAME, "get_CachedName", ctypes.c_void_p).value),
+            self._name(element),
             Rectangle(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top),
             self._property(element, VALUE_PROPERTY).take_text() if text_box else "",
             caret,
             element.get_value(CACHED_HAS_KEYBOARD_FOCUS, "get_CachedHasKeyboardFocus", wintypes.BOOL).value != 0,
             self._flag(element, IS_SELECTED_PROPERTY),
             self._children(element))
+
+    # The role of the element of the control type.
+    def _role(self, element: ComObject, control_type: int) -> Role:
+        role = ROLES.get(control_type, Role.OTHER)
+
+        if role is Role.DOCUMENT and (self._flag(element, IS_OFFSCREEN_PROPERTY) or not self._name(element)):
+            return Role.OTHER
+
+        return role
+
+    # The cached name of the element.
+    def _name(self, element: ComObject) -> str:
+        return com.take_text(element.get_value(CACHED_NAME, "get_CachedName", ctypes.c_void_p).value)
 
     # The controls of the elements right below the element, without the system's title bar.
     def _children(self, element: ComObject) -> tuple[Control, ...]:
@@ -114,7 +145,7 @@ class WindowsControlReader(ControlReader):
     def _child(self, children: ComObject, index: int) -> Control | None:
         with children.get_object(ARRAY_ELEMENT, "GetElement", "IUIAutomationElement", (ctypes.c_int, index)) as child:
             control_type = self._control_type(child)
-            return None if control_type == TITLE_BAR else self._control(child, ROLES.get(control_type, Role.OTHER))
+            return None if control_type == TITLE_BAR else self._control(child, self._role(child, control_type))
 
     # The cached UI Automation control type of the element.
     def _control_type(self, element: ComObject) -> int:
