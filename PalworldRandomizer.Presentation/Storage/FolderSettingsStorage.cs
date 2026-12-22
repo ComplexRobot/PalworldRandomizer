@@ -17,7 +17,13 @@ public sealed class FolderSettingsStorage(string folder) : ISettingsStorage {
     /// app keeps its settings.
     /// </summary>
     /// <returns>The storage, whose folder exists.</returns>
-    public static FolderSettingsStorage InAppData() => new(UAssetData.AppDataPath(ISettingsStorage.FolderName));
+    public static FolderSettingsStorage InAppData() => new(AppDataFolder(ISettingsStorage.FolderName));
+
+    /// <summary>
+    /// The path of the folder <paramref name="name"/> in the app data folder, where a host may keep files of its own
+    /// beside the settings.
+    /// </summary>
+    public static string AppDataFolder(string name) => UAssetData.AppDataPath(name);
 
     /// <inheritdoc/>
     public string? Read(string name) => _files.Read(name);
