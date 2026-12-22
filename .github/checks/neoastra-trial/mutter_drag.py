@@ -1,7 +1,7 @@
 # Usage: python3 -B mutter_drag.py <executable>
 # Drags the window under Mutter as a real pointer would, through the remote desktop interface of Mutter itself: XTEST
 # reaches only Xwayland, and Mutter moves no window for a button that it did not see. Prints where the window went for
-# a drag of the move area, of the lower right corner and of the move area to the top of the screen. Fails, with the
+# drags of the move area, of an edge, of two corners and of the move area to the top of the screen. Fails, with the
 # word Drag, when a drag had no effect.
 import subprocess
 import sys
@@ -73,6 +73,8 @@ failed = []
 for name, point, distance in [
         ("the move area", lambda area: (area.left + area.width - 161, area.top + 20), (60, 40)),
         ("the lower right corner", lambda area: (area.left + area.width - 3, area.top + area.height - 3), (-80, -60)),
+        ("the left edge", lambda area: (area.left + 2, area.top + area.height / 2), (40, 0)),
+        ("the upper right corner", lambda area: (area.left + area.width - 3, area.top + 2), (-40, 40)),
         ("the move area to the top", lambda area: (area.left + area.width - 161, area.top + 20), (0, -400))]:
     before = bounds()
     drag(point(before), distance)

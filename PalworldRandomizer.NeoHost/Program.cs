@@ -69,30 +69,6 @@ internal static partial class Program {
         """;
 
     /// <summary>
-    /// Gives the page each press that WebKitGTK tells it as a move. The window manager takes the release that ends a
-    /// drag of the window, so WebKitGTK takes the next press for that of a second button.
-    /// </summary>
-    private const string _lostPresses = """
-        (() => {
-            let isTold = false;
-            addEventListener("pointerdown", () => isTold = true, true);
-            addEventListener("mousedown", event => {
-                if (!isTold && event.button === 0) {
-                    // The last drag still captures the pointer, so event.target is what it dragged.
-                    const pressed = document.elementFromPoint(event.clientX, event.clientY) ?? event.target;
-                    pressed.dispatchEvent(new PointerEvent("pointerdown", {
-                        bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "mouse",
-                        isPrimary: true, button: 0, buttons: 1, clientX: event.clientX, clientY: event.clientY,
-                        screenX: event.screenX, screenY: event.screenY,
-                    }));
-                }
-
-                isTold = false;
-            }, true);
-        })();
-        """;
-
-    /// <summary>
     /// The open port that a planted fault asks for.
     /// </summary>
     private static TcpListener? _planted;
@@ -183,7 +159,12 @@ internal static partial class Program {
         sender.View = view;
 
         if (OperatingSystem.IsLinux()) {
-            LinuxWindow.TurnOffDebugger(window.GetNativeHandle(NeoNativeHandleKind.GtkWindow).Value);
+            nint handle = window.GetNativeHandle(NeoNativeHandleKind.GtkWindow).Value;
+            LinuxWindow.TurnOffDebugger(handle);
+
+            if (!HasFault("lost-release")) {
+                LinuxWindow.TakePresses(window, handle);
+            }
         }
 
         HostChannel channel = new(frame, sender, app, () => {
@@ -209,10 +190,6 @@ internal static partial class Program {
         };
         view.NavigationCompleted += (_, _) => splash.ShowView();
         _ = await view.AddScriptAsync(_bridge, new() { MainFrameOnly = !OperatingSystem.IsWindows() });
-
-        if (OperatingSystem.IsLinux() && !HasFault("lost-release")) {
-            _ = await view.AddScriptAsync(_lostPresses, new() { MainFrameOnly = true });
-        }
 
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         await view.NavigateAsync(new(PageAddress(side)));
