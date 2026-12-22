@@ -31,7 +31,7 @@ internal partial interface IControllerHandler {
 [GeneratedComClass]
 internal sealed partial class Options : IOptions {
     public int GetArguments(out nint value) {
-        value = Marshal.StringToCoTaskMemUni("--autoplay-policy=no-user-gesture-required --allow-file-access-from-files --enable-javascript-clipboard-access --enable-usermedia-screen-capturing ");
+        value = Marshal.StringToCoTaskMemUni("--user-agent=\"Photino WebView\" --autoplay-policy=no-user-gesture-required --allow-file-access-from-files --enable-javascript-clipboard-access --enable-usermedia-screen-capturing ");
         return 0;
     }
     public int PutArguments(string value) => 0;
