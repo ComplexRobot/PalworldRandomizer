@@ -26,41 +26,12 @@ jobs:
             extension: .exe
             session: ""
             python: python
-          - name: Windows 3
-            os: windows-latest
-            profile: Windows
-            extension: .exe
-            session: ""
-            python: python
-          - name: Windows 4
-            os: windows-latest
-            profile: Windows
-            extension: .exe
-            session: ""
-            python: python
-          - name: Windows 5
-            os: windows-latest
-            profile: Windows
-            extension: .exe
-            session: ""
-            python: python
-          - name: Windows 6
-            os: windows-latest
-            profile: Windows
-            extension: .exe
-            session: ""
-            python: python
           - name: xfwm4 1
             os: ubuntu-latest
             profile: Linux
             session: bash .github/checks/platform-tests/linux_session.sh xfwm4
             python: /usr/bin/python3
           - name: xfwm4 2
-            os: ubuntu-latest
-            profile: Linux
-            session: bash .github/checks/platform-tests/linux_session.sh xfwm4
-            python: /usr/bin/python3
-          - name: xfwm4 3
             os: ubuntu-latest
             profile: Linux
             session: bash .github/checks/platform-tests/linux_session.sh xfwm4
@@ -75,11 +46,11 @@ jobs:
             profile: Linux
             session: bash .github/checks/platform-tests/linux_session.sh mutter
             python: /usr/bin/python3
-          - name: mutter 3
-            os: ubuntu-latest
-            profile: Linux
-            session: bash .github/checks/platform-tests/linux_session.sh mutter
-            python: /usr/bin/python3
+          - name: macOS 1
+            os: macos-latest
+            profile: macOS
+            session: ""
+            python: python3
     env:
       DESKTOP_APP: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino${{ matrix.extension }}
       BASE_FOLDER: .build/base

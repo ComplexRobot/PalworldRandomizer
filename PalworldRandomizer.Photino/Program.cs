@@ -32,6 +32,7 @@ internal static class Program {
     [STAThread]
     public static void Main() {
         StartLog.End(StartPhase.MainStarted);
+        Thread.Sleep(OperatingSystem.IsMacOS() ? 2000 : 80);
         PhotinoWindow window = FramelessWindow.Make(_title, static () =>
             FolderSettingsStorage.AppDataFolder(_webViewFolder));
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
