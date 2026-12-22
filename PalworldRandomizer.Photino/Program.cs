@@ -61,6 +61,10 @@ internal static class Program {
             NotificationsEnabled = !variant.Contains("nonotify", StringComparison.Ordinal),
         };
 
+        if (variant.Contains("reload1", StringComparison.Ordinal)) {
+            window.ContextMenuEnabled = true;
+        }
+
         if (variant.Contains("args", StringComparison.Ordinal)) {
             window.BrowserControlInitParameters = "--no-proxy-server --disable-background-networking "
                 + "--disable-component-update --no-first-run --disable-sync --disable-extensions "

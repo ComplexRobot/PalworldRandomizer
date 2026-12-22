@@ -18,22 +18,27 @@ jobs:
           path: .publish/Photino/Windows/PalworldRandomizer.Photino.exe
           include-hidden-files: true
           retention-days: 3
-  first-launch:
+  cold-launch:
     needs: publish
     runs-on: windows-latest
-    name: First launch ${{ matrix.variant }} ${{ matrix.repeat }}
+    name: Launches ${{ matrix.mode }} ${{ matrix.repeat }}
     strategy:
       fail-fast: false
       matrix:
-        variant: [base, nonotify-noreload, nonotify-noreload-args, nonotify-noreload-prefetch, bare-nonotify]
-        repeat: [1, 2]
         include:
-          - variant: files
+          - mode: cold
             repeat: 1
+            run: 8 cold bare-nonotify nonotify-noreload nonotify-noreload-args nonotify-noreload-prefetch nonotify-noreload-prefetch-args base
+          - mode: cold
+            repeat: 2
+            run: 8 cold base nonotify-noreload-prefetch-args nonotify-noreload-prefetch nonotify-noreload-args nonotify-noreload bare-nonotify
+          - mode: warm
+            repeat: 1
+            run: 15 warm bare-nonotify nonotify-noreload nonotify-reload1 nonotify nonotify-noreload-args nonotify-noreload-prefetch base
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: host
           path: .publish/Photino/Windows
-      - run: bash .github/checks/first_launch.sh ${{ matrix.variant }}
+      - run: python -B .github/checks/cold_launch.py .publish/Photino/Windows/PalworldRandomizer.Photino.exe ${{ matrix.run }}

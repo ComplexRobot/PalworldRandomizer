@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 
 namespace PalworldRandomizer.Photino;
@@ -15,9 +16,9 @@ internal static class RuntimePrefetch {
     /// The files of the runtime that every start reads.
     /// </summary>
     private static readonly string[] _files = [
-        "msedge.dll", "msedge_elf.dll", "msedgewebview2.exe", "icudtl.dat", "resources.pak", "v8_context_snapshot.bin",
-        "msedge_100_percent.pak", "libGLESv2.dll", "libEGL.dll", "Locales\\en-US.pak", "EBWebView\\x64\\EmbeddedBrowserWebView.dll",
-        "vk_swiftshader.dll", "d3dcompiler_47.dll", "dxcompiler.dll",
+        "EBWebView\\x64\\EmbeddedBrowserWebView.dll", "msedge_elf.dll", "msedgewebview2.exe", "msedge.dll", "icudtl.dat",
+        "resources.pak", "v8_context_snapshot.bin", "msedge_100_percent.pak", "Locales\\en-US.pak", "libEGL.dll",
+        "libGLESv2.dll", "msedge_renderer.dll",
     ];
 
     /// <summary>
@@ -32,7 +33,7 @@ internal static class RuntimePrefetch {
                 .Select(index => (file, (long)index * _part)))];
         timeline.Mark(string.Create(CultureInfo.InvariantCulture, $"prefetch of {parts.Count} parts begins"));
         _ = Task.Run(() => {
-            _ = Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 16 }, static part => {
+            _ = Parallel.ForEach(Partitioner.Create(parts, EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = 16 }, static part => {
                 using var handle = File.OpenHandle(part.File);
                 _ = RandomAccess.Read(handle, new byte[_part], part.Offset);
             });
