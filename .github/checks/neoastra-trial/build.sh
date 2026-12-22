@@ -39,6 +39,12 @@ if [[ "$profile" == Linux ]]; then
         -p:TreatWarningsAsErrors=false
 fi
 
+# Finds what does not build for macOS before a macOS machine is asked for.
+if [[ "$profile" == Linux ]]; then
+    dotnet publish PalworldRandomizer.NeoHost -p:PublishProfile=macOS -p:TreatWarningsAsErrors=false \
+        --self-contained true -p:PublishDir="$RUNNER_TEMP/mac/"
+fi
+
 echo "SIZES in bytes:"
 find .publish -type f -exec wc -c {} + | sort -k 2
 # A relative name, because tar takes the drive of a Windows path for a host.

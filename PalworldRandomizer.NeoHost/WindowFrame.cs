@@ -1,3 +1,4 @@
+using System.Globalization;
 using NeoAstra;
 using PalworldRandomizer.Presentation.Startup;
 
@@ -48,8 +49,16 @@ internal sealed class WindowFrame : IHostWindow {
     /// <paramref name="text"/>. The system's own loop starts after the web view's event ended.
     /// </summary>
     public void StartDrag(string text) => _dispatcher.Post(() => {
+        string[] parts = text.Split(',');
+        string edges = string.Join(' ', parts.Skip(2));
+
+        if (OperatingSystem.IsWindows() && !_isMaximized && !Program.HasFault("late-drag")) {
+            WindowsDrag.CatchUp(_window, int.Parse(parts[0], CultureInfo.InvariantCulture),
+                int.Parse(parts[1], CultureInfo.InvariantCulture), edges);
+        }
+
         try {
-            if (Edge(string.Join(' ', text.Split(',').Skip(2))) is NeoWindowResizeEdge edge) {
+            if (Edge(edges) is NeoWindowResizeEdge edge) {
                 _window.BeginResize(edge);
             } else {
                 _window.BeginDrag();

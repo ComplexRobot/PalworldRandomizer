@@ -78,7 +78,9 @@ internal static partial class Program {
             addEventListener("pointerdown", () => isTold = true, true);
             addEventListener("mousedown", event => {
                 if (!isTold && event.button === 0) {
-                    event.target.dispatchEvent(new PointerEvent("pointerdown", {
+                    // The last drag still captures the pointer, so event.target is what it dragged.
+                    const pressed = document.elementFromPoint(event.clientX, event.clientY) ?? event.target;
+                    pressed.dispatchEvent(new PointerEvent("pointerdown", {
                         bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "mouse",
                         isPrimary: true, button: 0, buttons: 1, clientX: event.clientX, clientY: event.clientY,
                         screenX: event.screenX, screenY: event.screenY,

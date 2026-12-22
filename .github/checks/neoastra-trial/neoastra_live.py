@@ -12,8 +12,10 @@ from pathlib import Path
 import psutil
 
 import live_trial
+from cases.window_button import WindowButton
 from driver.point import Point
 from driver.role import Role
+from driver.show_state import ShowState
 from live_desktop import EDGE_INSET, MODIFIER, TYPED, WINDOWS, place
 from live_trial import save_screen
 
@@ -65,6 +67,21 @@ class NeoAstraTests(live_trial.TrialTests):
                         in zip(found, expected)):
                     failed.append(f"{name}: {found}, not {expected}")
         self.assertEqual([], failed, "Edges: an edge did not resize the window")
+
+    # The first click after a drag of the window reaches the page.
+    def test_a_click_right_after_a_drag_works(self):
+        with self.session() as session:
+            self.wait_for_ui(session)
+            left, top, width, _ = place(session.read_window())
+            session.actions.press(Point(left + width - 161, top + 20))
+            for step in range(1, 5):
+                session.actions.move(Point(left + width - 161 + 5 * step, top + 20 + 5 * step))
+                time.sleep(.05)
+            session.actions.release()
+            time.sleep(1)
+            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
+            self.wait_for_window(session, "Click: click the maximize button after a drag", "a maximized window",
+                lambda window: window.show_state is ShowState.MAXIMIZED)
 
     def test_the_editing_keys_work(self):
         with self.session() as session:

@@ -22,17 +22,18 @@ expect() {
 
 live=("$1" -B ${PLACES:-} .github/checks/neoastra-trial/live_trial.py)
 own=("$1" -B ${PLACES:-} .github/checks/neoastra-trial/neoastra_live.py)
+if [[ "$RUNNER_OS" == Windows ]]; then
+    expect browser-keys "Browser keys:" "${live[@]}" TrialTests.test_keys_of_the_browser_do_nothing
+    expect no-snap "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
+    expect no-snap-layouts "Snap layouts:" "${live[@]}" TrialTests.test_snap_layouts_open
+    expect late-drag "Edges:" "${live[@]}" TrialTests.test_each_edge_resizes_the_window
+fi
+
 expect silent-ends "Web end:" "${live[@]}" TrialTests.test_end_of_the_page_process_is_told
 expect open-port "Port:" "${own[@]}" NeoAstraTests.test_no_port_is_open
 
 if [[ "${SESSION:-}" == *xfwm4 ]]; then
     expect lost-release "Edges:" "${own[@]}" NeoAstraTests.test_each_edge_resizes
-fi
-
-if [[ "$RUNNER_OS" == Windows ]]; then
-    expect no-snap-layouts "Snap layouts:" "${live[@]}" TrialTests.test_snap_layouts_open
-    expect browser-keys "Browser keys:" "${live[@]}" TrialTests.test_keys_of_the_browser_do_nothing
-    expect no-snap "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
 fi
 
 # Last, because speed.py minimizes every window, after which Windows holds the foreground back.
