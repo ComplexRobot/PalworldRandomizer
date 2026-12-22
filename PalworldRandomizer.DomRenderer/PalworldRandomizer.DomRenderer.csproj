@@ -35,7 +35,7 @@
         <BundledScript Include="Tauri\host.ts" />
         <UIEntry Include="UI\StartUI.tsx" BundlePath="UI\StartUI.js" />
         <UIEntry Include="UI\UI.css" BundlePath="UI\UI.css" />
-        <UIInput Include="UI\**\*.css;$(LanguageFileFolder)en.yml" />
+        <UIInput Include="UI\**\*.css;$(LanguageFileFolder)*.yml;$(LanguageFileFolder)..\Languages.yml" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
         <ScriptSetting Include="..\Directory.Build.props" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**;UI\**" />

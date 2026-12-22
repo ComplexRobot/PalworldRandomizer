@@ -6,6 +6,10 @@
 #   buttons, the page is cross-origin isolated, the service worker's scope is the subpath, the error log holds an entry
 #   after the page met an error, an icon put into the icon store is still there after a reload, and the keyboard reaches
 #   and uses each control of the tab strip;
+# - start, also: the tree holds the language button and the settings button after the tab strip's list, and
+#   the error log an entry after the browser refuses the settings write of a language chosen in the language list;
+# - languages: the language list and the settings button work by keyboard, the open list has its layout, and a chosen
+#   language is still there after a reload, as browser_languages.py checks;
 # - pages: the New Tab page lists, searches and opens the pages, the title row follows the selected tab and shows the
 #   version, and the errors of the page show toasts, as browser_pages.py checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
@@ -28,6 +32,7 @@ import sys
 import threading
 import time
 
+import browser_languages
 import browser_pages
 from browsers.publication_handler import SUBPATH, PublicationHandler
 from browsers.publication_server import PUBLICATION, PublicationServer
@@ -74,8 +79,15 @@ ICON_NAME = "browser-check"
 ICON_BYTES = bytes([137, 80, 78, 71])
 ICON_DATA_URL = f"data:image/png;base64,{base64.b64encode(ICON_BYTES).decode()}"
 
-# The key of the error log in local storage, and the text of the error that a case makes the page meet.
+# The key of the error log in local storage.
 ERROR_LOG_KEY = "Palworld-Randomizer/error-log.txt"
+
+# The start of the keys of the settings in local storage, and the text of the error that the start case makes the
+# browser throw for a settings write.
+SETTINGS_KEY_START = "Palworld-Randomizer/Config/"
+REFUSED_WRITE = "The browser check refuses this settings write."
+
+# The text of the error that a case makes the page meet.
 PAGE_ERROR = "The browser check makes the page meet this error."
 
 # Whether the app runs: the splash screen is closed, and the page shows an enabled button of the app that takes input.
@@ -85,7 +97,8 @@ STARTED = ("document.querySelector('.splash.splash-close') !== null && [...docum
 # The controls that the accessibility tree of the started app holds first, each as its role, its name, whether it is
 # the selected tab, and whether it lies in the tab list, but not in a tab.
 STRIP_CONTROLS = [("tablist", "Open tabs", False, False), ("tab", "New Tab", True, True),
-    ("button", "Close tab", False, True), ("button", "New tab", False, True)]
+    ("button", "Close tab", False, True), ("button", "New tab", False, True), ("button", "Language", False, False),
+    ("button", "Settings", False, False)]
 CONTROL_ROLES = {role for role, _, _, _ in STRIP_CONTROLS}
 
 # The state of the tab strip: the place of the control with the keyboard focus among its tabs and buttons, how many tabs
@@ -101,8 +114,9 @@ STRIP_STATE = """(() => {
 # The plus, the last button of the tab strip.
 PLUS = "[...document.querySelectorAll('[role=\"tablist\"] button')].at(-1)"
 
-# The code and the text of each key that the keyboard case presses, and the modifier flag of the Shift key.
-KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "ArrowLeft": (37, ""), "Delete": (46, "")}
+# The code and the text of each key that the cases press, and the modifier flag of the Shift key.
+KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "Escape": (27, ""), "Space": (32, " "), "ArrowLeft": (37, ""),
+    "ArrowDown": (40, ""), "Delete": (46, "")}
 SHIFT = 8
 
 # The key presses of the keyboard case, from a strip with one tab and no focus: the key, its modifier flags, the state
@@ -150,6 +164,17 @@ def middle_of(element):
         f"return box && box.width > 0 && box.height > 0 ? [box.x + box.width / 2, box.y + box.height / 2] : null; "
         f"}})({element})")
 
+
+# Run before every document of the start case: makes local storage throw REFUSED_WRITE for every settings write.
+REFUSE_SETTINGS_WRITES = f"""{{
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {{
+        if (key.startsWith({json.dumps(SETTINGS_KEY_START)})) {{
+            throw new Error({json.dumps(REFUSED_WRITE)});
+        }}
+        setItem.call(this, key, value);
+    }};
+}}"""
 
 # Run before every document of the reload-limit case: sets the reload count to the limit.
 SET_RELOAD_COUNT = f"sessionStorage.setItem({json.dumps(RELOAD_COUNT_KEY)}, {json.dumps(str(RELOAD_LIMIT))});"
@@ -274,8 +299,7 @@ class Page:
         for method in ("Runtime.enable", "Network.enable", "Page.enable"):
             self.send(method)
 
-        self.send("Emulation.setDeviceMetricsOverride",
-            {"width": PAGE_WIDTH, "height": PAGE_HEIGHT, "deviceScaleFactor": 1, "mobile": False})
+        self.set_height()
 
         if script:
             self.send("Page.addScriptToEvaluateOnNewDocument", {"source": script})
@@ -285,6 +309,11 @@ class Page:
 
     def open(self, address):
         self.send("Page.navigate", {"url": address})
+
+    # Makes the page as high as the pixels, by default PAGE_HEIGHT, and PAGE_WIDTH wide.
+    def set_height(self, height=PAGE_HEIGHT):
+        self.send("Emulation.setDeviceMetricsOverride",
+            {"width": PAGE_WIDTH, "height": height, "deviceScaleFactor": 1, "mobile": False})
 
     # The value of the expression in the page, awaited when it is a promise. Fails with DevToolsError when it throws.
     def value(self, expression):
@@ -329,7 +358,8 @@ class Page:
     # Presses and releases the key of KEYS with the modifier flags.
     def press_key(self, key, modifiers):
         code, text = KEYS[key]
-        event = {"key": key, "code": key, "windowsVirtualKeyCode": code, "modifiers": modifiers}
+        event = {"key": " " if key == "Space" else key, "code": key, "windowsVirtualKeyCode": code,
+            "modifiers": modifiers}
         self.send("Input.dispatchKeyEvent", {**event, "type": "keyDown", "text": text})
         self.send("Input.dispatchKeyEvent", {**event, "type": "keyUp"})
 
@@ -378,6 +408,7 @@ class Results:
 # The names of the start check and of the checks of the start case that need the app to run.
 START_CHECK = "Browser start"
 ERROR_LOG_CHECK = "Error log entry from an error of the page"
+REFUSED_WRITE_CHECK = "Error log entry from a reported error"
 ICONS_CHECK = "Icons survive a reload"
 KEYBOARD_CHECK = "Tab strip by keyboard"
 
@@ -385,7 +416,7 @@ KEYBOARD_CHECK = "Tab strip by keyboard"
 # The start case: starts the app under the subpath and checks the isolation and the service worker's scope, then the
 # error log and the icon store once the app runs.
 def check_start(chromium, server, results):
-    page = Page(chromium)
+    page = Page(chromium, REFUSE_SETTINGS_WRITES)
     page.open(server.address)
     started = page.waits_for(STARTED, True, START_SECONDS)
     logged = page.value_or_error(ERROR_LOG)
@@ -399,7 +430,7 @@ def check_start(chromium, server, results):
         f"the scope is {scope}, and the subpath {server.address}")
 
     if not started:
-        for name in (ERROR_LOG_CHECK, ICONS_CHECK, KEYBOARD_CHECK):
+        for name in (ERROR_LOG_CHECK, REFUSED_WRITE_CHECK, ICONS_CHECK, KEYBOARD_CHECK):
             results.check(name, False, "not run, because the app did not start")
 
         return page
@@ -409,6 +440,7 @@ def check_start(chromium, server, results):
     results.check("Accessible tab strip", controls[:len(STRIP_CONTROLS)] == STRIP_CONTROLS,
         f"the accessibility tree holds {controls}")
     check_error_log(page, results)
+    check_refused_write(page, results)
     check_icons(page, server, results)
     check_keyboard(page, results)
     return page
@@ -433,16 +465,20 @@ def accessible_controls(page):
     return [control for node in nodes.values() if "parentId" not in node for control in walk(node, None)]
 
 
+# Whether the app runs again after the page reloads from its script.
+def restarts(page):
+    page.value(f"globalThis.{RELOAD_MARK} = true")
+    page.value("setTimeout(() => location.reload())")
+    return page.waits_for(f"globalThis.{RELOAD_MARK} === undefined && {STARTED}", True, START_SECONDS)
+
+
 # Puts an icon into the icon store, reloads the page from its script and reads the icon back once the app runs again.
 # When it does not run again, prints the state of the page and the requests that reached the server after the reload.
 def check_icons(page, server, results):
     page.value(PUT_ICON)
-    page.value(f"globalThis.{RELOAD_MARK} = true")
     requested = len(server.paths)
-    page.value("setTimeout(() => location.reload())")
-    restarted = page.waits_for(f"globalThis.{RELOAD_MARK} === undefined && {STARTED}", True, START_SECONDS)
 
-    if not restarted:
+    if not restarts(page):
         results.check(ICONS_CHECK, False, f"the app did not start again after the reload, with the page "
             f"{page.value(PAGE_STATE)} and the requests {server.paths[requested:]}")
         return
@@ -487,12 +523,23 @@ def strip_reaches(page, state, action, results):
 # Makes the page meet an error and waits for the error log to hold it, which .NET writes once it has loaded.
 def check_error_log(page, results):
     page.value(MEET_ERROR)
-    check_logged(page, results, ERROR_LOG_CHECK)
+    check_logged(page, results, ERROR_LOG_CHECK, PAGE_ERROR)
 
 
-# Checks under the name that the error log holds the error of the page once .NET has loaded.
-def check_logged(page, results, name):
-    logged = page.waits_for(f"{ERROR_LOG}?.includes({json.dumps(PAGE_ERROR)}) ?? false", True, START_SECONDS)
+# Chooses the second language of the language list, whose settings write the browser refuses, and waits for the error
+# log to hold the refused write's error. Fails when the language button or the row does not show.
+def check_refused_write(page, results):
+    missing = browser_languages.choose_second_language(page)
+
+    if missing:
+        results.check(REFUSED_WRITE_CHECK, False, f"the page does not show {missing}")
+    else:
+        check_logged(page, results, REFUSED_WRITE_CHECK, REFUSED_WRITE)
+
+
+# Checks under the name that the error log holds the text of the error once .NET has loaded.
+def check_logged(page, results, name, text):
+    logged = page.waits_for(f"{ERROR_LOG}?.includes({json.dumps(text)}) ?? false", True, START_SECONDS)
     results.check(name, logged, f"the error log holds {json.dumps(page.value(ERROR_LOG))}")
 
 
@@ -505,6 +552,19 @@ def check_pages(chromium, server, results):
         browser_pages.check_pages(page, results)
     else:
         results.check("Pages", False, "not run, because the app did not start")
+
+    return page
+
+
+# The languages case: checks the language list, the settings button and the saved language once the app runs.
+def check_languages(chromium, server, results):
+    page = Page(chromium)
+    page.open(server.address)
+
+    if page.waits_for(STARTED, True, START_SECONDS):
+        browser_languages.check_languages(page, results, restarts)
+    else:
+        results.check("Languages", False, "not run, because the app did not start")
 
     return page
 
@@ -523,7 +583,7 @@ def check_without_dotnet(chromium, server, released, results):
         f"holds back {held}")
     page.value(MEET_ERROR)
     released.set()
-    check_logged(page, results, "Error log entry from an error before .NET has loaded")
+    check_logged(page, results, "Error log entry from an error before .NET has loaded", PAGE_ERROR)
     return page
 
 
@@ -601,6 +661,7 @@ def main():
         run_case("Pages case", lambda: check_pages(chromium, servers[0], results), results)
         run_case("Start without .NET", lambda: check_without_dotnet(chromium, servers[2], dotnet_released, results),
             results)
+        run_case("Languages case", lambda: check_languages(chromium, servers[0], results), results)
         run_case("Reload-limit case", reload_limit, results)
         run_case("Failed-registration case", failed_registration, results)
         check_requests(chromium, servers, results)

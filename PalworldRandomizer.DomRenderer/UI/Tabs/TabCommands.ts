@@ -3,6 +3,7 @@ import type { HistoryChange } from "../History/HistoryChange.ts";
 import type { PageName } from "../Pages/PageName.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
+import { OpenSettings } from "./OpenSettings.ts";
 import {
     AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, OpenPage, RestoreTab, SearchIn, SelectNextTab,
     SelectPreviousTab, SelectTab, SelectTabAt,
@@ -27,6 +28,11 @@ export class TabCommands implements ITabCommands {
     /** Adds a tab after the others and selects it. */
     public Add(): void {
         this._store.setState(AddTab);
+    }
+
+    /** Selects the first open tab that shows the Settings page, or adds one after the others when none does. */
+    public OpenSettings(): void {
+        this._store.setState(OpenSettings);
     }
 
     /** Selects the tab of the number. */

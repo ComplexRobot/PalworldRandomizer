@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
-from cases.locators import Locators
+from cases.locators import WINDOW_BUTTON_NAMES, Locators
 from cases.window_button import WindowButton
 from driver.clock import Clock
 from driver.control import Control
@@ -105,9 +105,11 @@ class DesktopTests(unittest.TestCase):
     def controls(self, session: Session, role: Role) -> list[Control]:
         return [control for control in session.read_controls().walk() if control.role is role]
 
-    # The buttons of the New Tab page, in their order.
+    # The buttons of the New Tab page, in their order, without the settings button above it, which has the name of one.
     def page_buttons(self, session: Session) -> list[Control]:
-        return [button for button in self.controls(session, Role.BUTTON) if button.name in PAGES]
+        row = self.window_button(session, WindowButton.CLOSE).bounds
+        return [button for button in self.controls(session, Role.BUTTON) if button.name in PAGES
+            and button.bounds.top >= row.top + row.height]
 
     # Waits until the New Tab page holds the buttons of these names alone, and returns the buttons.
     def wait_for_pages(self, session: Session, step: str, names: list[str]) -> list[Control]:
@@ -128,6 +130,18 @@ class DesktopTests(unittest.TestCase):
         minimize = self.window_button(session, WindowButton.MINIMIZE).bounds.center
         maximize = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
         return Point(2 * minimize.left - maximize.left, minimize.top)
+
+    # The button of the language list, which is the last but one of the title row's buttons beside the window buttons.
+    def language_button(self, session: Session) -> Control:
+        row = self.window_button(session, WindowButton.CLOSE).bounds
+        buttons = [button for button in self.controls(session, Role.BUTTON) if button.name not in WINDOW_BUTTON_NAMES
+            and row.top < button.bounds.center.top < row.top + row.height]
+        return sorted(buttons, key=lambda button: button.bounds.left)[-2]
+
+    # The controls with the keys that hold no other control with the keys.
+    def focused(self, session: Session) -> list[Control]:
+        return [control for control in session.read_controls().walk()
+            if control.focused and not any(held.focused for held in list(control.walk())[1:])]
 
     # Presses the left button at the point, moves the pointer DRAG points to the right and down by direction and
     # releases the button there.
@@ -191,6 +205,22 @@ class DesktopTests(unittest.TestCase):
             session.actions.press_keys(MODIFIER, "w")
             session.waits.wait_until("press the shortcut to close a tab", f"{before} tabs",
                 lambda: self.tab_count(session), lambda count: count == before, WAIT_SECONDS)
+
+    # Shift+Tab in the open language list moves the keys from the first row to the last. The web view's own action
+    # would move them out of the list, and the app acts on the key only when the page canceled that action.
+    def test_the_page_cancels_a_key_that_the_web_view_acts_on(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            button = self.language_button(session)
+            session.actions.click(button.bounds.center)
+            below = button.bounds.top + button.bounds.height
+            first, = session.waits.wait_until("open the language list", "one row with the keys below the button",
+                lambda: self.focused(session), lambda rows: len(rows) == 1 and rows[0].bounds.top >= below
+                    and rows[0].role is not Role.TEXT_BOX, WAIT_SECONDS)
+            session.actions.press_keys(Key.SHIFT, Key.TAB)
+            session.waits.wait_until("press Shift+Tab", "a row under the first with the keys",
+                lambda: self.focused(session), lambda rows: len(rows) == 1 and rows[0].bounds.top > first.bounds.top
+                    and rows[0].bounds.left == first.bounds.left, WAIT_SECONDS)
 
     # A click on the maximize button maximizes the window, and a second click restores its place and size.
     def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:

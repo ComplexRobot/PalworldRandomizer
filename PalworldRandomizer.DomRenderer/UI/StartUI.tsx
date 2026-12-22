@@ -1,12 +1,17 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import Languages from "../../PalworldRandomizer.Core/Metadata/Languages.yml";
+import LanguageTexts from "../../PalworldRandomizer.Core/Metadata/Locales";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { CloseSplash } from "../Renderer/Splash.ts";
-import { App } from "./App.tsx";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
+import { TextsIn } from "./Languages/LanguageRules.ts";
+import { LocalizedApp } from "./LocalizedApp.tsx";
+import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
+import { PageStorage } from "./Settings/PageStorage.ts";
+import { SettingsCommands } from "./Settings/SettingsCommands.ts";
 import { IsMac } from "./Shared/System.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
@@ -36,29 +41,40 @@ function RequiredElement(selector: string): HTMLElement {
 }
 
 /** Hands the host the text of the error and shows its message in a toast that stays until the user closes it. */
-function ReportError(host: IUIHost, toasts: IToastCommands, error: unknown): void {
+function ReportError(host: IUIHost, toasts: IToastCommands, settings: ISettingsCommands, error: unknown): void {
     host.ReportError(ErrorText(error));
     toasts.Show({
-        Title: TextOf(EnglishTexts, "UnhandledErrorTitle"),
+        Title: TextOf(TextsIn(LanguageTexts, settings.State.getState().Language), "UnhandledErrorTitle"),
         Text: error instanceof Error ? error.message : String(error),
         Important: true,
     });
 }
 
 /** Reports each error that no code of the page handles, also those that React meets, to the host and the user. */
-function ReportErrors(host: IUIHost, toasts: IToastCommands): void {
+function ReportErrors(host: IUIHost, toasts: IToastCommands, settings: ISettingsCommands): void {
     window.addEventListener("error", event => {
-        ReportError(host, toasts, event.error ?? event.message);
+        ReportError(host, toasts, settings, event.error ?? event.message);
     });
     window.addEventListener("unhandledrejection", event => {
-        ReportError(host, toasts, event.reason);
+        ReportError(host, toasts, settings, event.reason);
     });
+}
+
+/** The settings, which the storage of the page keeps. The host logs the errors of the storage. */
+function SavedSettings(host: IUIHost): ISettingsCommands {
+    /** Hands the host the text of the error of the storage. */
+    function LogError(error: unknown): void {
+        host.ReportError(ErrorText(error));
+    }
+
+    return new SettingsCommands(PageStorage(window, LogError), Languages, LogError);
 }
 
 /** Draws the UI into the page, does what its shortcuts ask and closes the splash once the UI is loaded. */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
-    ReportErrors(host, toasts);
+    const settings = SavedSettings(host);
+    ReportErrors(host, toasts, settings);
     const mount = RequiredElement(_mountSelector);
     const splash = RequiredElement(_splashSelector);
     const tabs = new TabCommands();
@@ -66,8 +82,8 @@ export const StartUI: UIStart = async host => {
     const tabShortcuts = TabShortcuts(tabs, isMac);
     ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]));
     flushSync(() => {
-        createRoot(mount).render(<App Host={host} Version={AppVersion} Tabs={tabs} Toasts={toasts}
-            Texts={EnglishTexts} />);
+        createRoot(mount).render(<LocalizedApp Host={host} Version={AppVersion} Tabs={tabs} Toasts={toasts}
+            Settings={settings} Languages={Languages} LanguageTexts={LanguageTexts} />);
     });
     await CloseSplash(window, mount, splash);
 };

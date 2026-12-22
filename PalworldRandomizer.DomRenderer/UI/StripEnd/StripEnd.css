@@ -1,0 +1,15 @@
+/* The controls at the right end of the strip, in the room that it keeps for them beside that for the window buttons. */
+.window > .tab-strip {
+    --strip-end-width: 116px;
+}
+
+.strip-end {
+    position: fixed;
+    top: 0;
+    right: var(--window-button-room-right);
+    display: flex;
+    align-items: center;
+    gap: var(--space-s);
+    height: var(--strip-row-height);
+    padding-inline: var(--space-m);
+}

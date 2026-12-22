@@ -2,6 +2,10 @@
 @import "./Theme.css";
 @import "./App.css";
 @import "./Shared/SymbolText.css";
+@import "./Shared/FlatButton.css";
+@import "./PopUps/PopUpList.css";
+@import "./Languages/LanguageButton.css";
+@import "./StripEnd/StripEnd.css";
 @import "./Tabs/TabStrip.css";
 @import "./TitleRow/TitleRow.css";
 @import "./History/HistoryButtons.css";

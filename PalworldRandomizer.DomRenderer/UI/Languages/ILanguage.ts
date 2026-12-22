@@ -1,0 +1,1 @@
+export type { ILanguage } from "../../../PalworldRandomizer.Core/Metadata/Languages.yml";

@@ -10,6 +10,9 @@ const _inertAttribute = "inert";
 /** The state of a document whose style sheets and pictures have loaded. */
 const _complete = "complete";
 
+/** The selector of the pictures that load with the page, without those that load once they come into view. */
+const _pictureSelector = "img:not([loading=\"lazy\"])";
+
 /** The status of a font set that waits for no font. */
 const _loaded = "loaded";
 
@@ -24,8 +27,9 @@ export function NextFrame(view: FrameView): Promise<void> {
 
 /** Whether the document has loaded its style sheets, its fonts and its pictures. */
 function IsLoaded(document: Document): boolean {
+    const pictures = Array.from(document.querySelectorAll<HTMLImageElement>(_pictureSelector));
     return document.readyState === _complete && document.fonts.status === _loaded
-        && Array.from(document.images).every(image => image.complete);
+        && pictures.every(picture => picture.complete);
 }
 
 /**

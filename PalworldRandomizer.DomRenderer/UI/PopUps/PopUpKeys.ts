@@ -1,0 +1,24 @@
+import type { KeyPress } from "../Shortcuts/KeyChord.ts";
+
+/** The number of rows by which the key moves the focus down, below 0 for up, or null when it moves no focus. */
+function StepOf(press: KeyPress): number | null {
+    switch (press.key) {
+        case "ArrowDown":
+            return 1;
+        case "ArrowUp":
+            return -1;
+        case "Tab":
+            return press.shiftKey ? -1 : 1;
+        default:
+            return null;
+    }
+}
+
+/**
+ * The place of the row to which the key press moves the focus from the row at the place, or null when it moves none.
+ * Down and Tab go to the next row, and Up and Shift+Tab to the one before. They go round the ends of the list.
+ */
+export function RowAfterKey(press: KeyPress, place: number, count: number): number | null {
+    const step = press.ctrlKey || press.altKey || press.metaKey ? null : StepOf(press);
+    return step === null ? null : (place + step + count) % count;
+}

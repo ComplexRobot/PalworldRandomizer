@@ -9,6 +9,8 @@ const _characters = {
     ArrowShuffle: "\uEF36",
     ArrowUndo: "\uF199",
     Code: "\uF2EF",
+    Checkmark: "\uF294",
+    ChevronDown: "\uF2A3",
     Dismiss: "\uF369",
     Grid: "\uF462",
     Maximize: "\uE7EB",

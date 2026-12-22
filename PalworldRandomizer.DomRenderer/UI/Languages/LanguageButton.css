@@ -1,0 +1,9 @@
+.flag {
+    flex: none;
+    width: var(--flag-width);
+    height: var(--flag-height);
+}
+
+.language-button > .symbol {
+    font-size: var(--small-symbol-size);
+}

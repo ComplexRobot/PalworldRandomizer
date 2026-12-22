@@ -9,6 +9,8 @@
     --color-tab: #262d35;
     --color-toast: #2c3036;
     --color-input: #151a1f;
+    --color-raised: #252b33;
+    --color-selected: #33495e;
     --color-hover: #2f3741;
     --color-line: #343c46;
     --color-line-strong: #46525f;
@@ -30,6 +32,9 @@
     --small-symbol-size: 12px;
     --large-symbol-size: 28px;
     --app-icon-size: 20px;
+    --mark-width: 20px;
+    --flag-width: 21px;
+    --flag-height: 15px;
 
     --space-xs: 2px;
     --space-s: 4px;
@@ -40,6 +45,7 @@
     --space-3xl: 32px;
     --text-box-padding: 10px var(--space-l);
     --title-row-padding: 14px 20px;
+    --list-row-padding: 6px var(--space-m);
     --line-width: 1px;
     --focus-width: 2px;
     --radius-s: 4px;
@@ -49,6 +55,7 @@
     --strip-row-height: 46px;
     --strip-tab-height: 40px;
     --tab-max-width: 240px;
+    --pop-up-min-width: 240px;
     --close-tab-size: 18px;
     --status-bar-height: 26px;
     --page-column-width: 1024px;

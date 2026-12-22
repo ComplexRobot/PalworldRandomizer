@@ -7,7 +7,7 @@
     display: flex;
     box-sizing: content-box;
     height: var(--strip-row-height);
-    padding-inline: var(--window-button-room-left) var(--window-button-room-right);
+    padding-inline: var(--window-button-room-left) calc(var(--strip-end-width) + var(--window-button-room-right));
     border-bottom: var(--line-width) solid var(--color-line);
     background: var(--color-chrome);
     color: var(--color-text-dim);

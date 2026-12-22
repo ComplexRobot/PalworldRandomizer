@@ -1,0 +1,74 @@
+/*
+    A pop-up list opens below its button, lined up with the edge that data-alignment names, and lines up with the other
+    edge where the page has no room for it. It is as high as its rows. When the room below the button is less, it takes
+    that room and scrolls. The button stays lit while the list is open.
+*/
+.pop-up-place {
+    display: flex;
+    anchor-scope: --pop-up-button;
+}
+
+.pop-up-place > button {
+    anchor-name: --pop-up-button;
+}
+
+.pop-up-place:has(> .pop-up:popover-open) > button {
+    background: var(--color-hover);
+    color: var(--color-text);
+}
+
+.pop-up {
+    position-anchor: --pop-up-button;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-inline;
+    inset: auto;
+    min-width: var(--pop-up-min-width);
+    max-height: calc(100% - var(--space-m));
+    margin: var(--space-xs) 0 0;
+    padding: var(--space-s);
+    overflow: hidden auto;
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-raised);
+    box-shadow: var(--shadow);
+    color: var(--color-text);
+    scrollbar-color: var(--color-line-strong) transparent;
+}
+
+.pop-up[data-alignment="Right"] {
+    position-area: bottom span-left;
+}
+
+.pop-up:popover-open {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+}
+
+.pop-up-row {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-m);
+    padding: var(--list-row-padding);
+    border-radius: var(--radius-s);
+    white-space: nowrap;
+}
+
+.pop-up-row[aria-checked="true"] {
+    background: var(--color-selected);
+}
+
+.pop-up-row:hover {
+    background: var(--color-hover);
+}
+
+/* The check mark keeps its place in a row that is not the current choice. */
+.pop-up-mark {
+    width: var(--mark-width);
+    text-align: center;
+}
+
+.pop-up-row[aria-checked="false"] > .pop-up-mark {
+    visibility: hidden;
+}

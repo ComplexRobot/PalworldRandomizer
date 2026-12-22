@@ -1,11 +1,15 @@
 import Assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { act, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { AddPopovers } from "./PopUps/TestPopovers.ts";
+import { SettingsKey } from "./Settings/SettingsCommands.ts";
+import { SavedText } from "./Settings/TestSettings.ts";
 import { StartUI } from "./StartUI.tsx";
 
 /**
  * Adds the splash and the element for the UI to the page, as the shared page holds them. Lets the fonts and each
- * picture count as loaded, since jsdom loads neither.
+ * picture count as loaded, since jsdom loads neither, but no picture that waits until it comes into view.
  */
 function AddPageElements(): void {
     const splash = document.createElement("div");
@@ -15,7 +19,12 @@ function AddPageElements(): void {
     mount.toggleAttribute("inert", true);
     document.body.replaceChildren(splash, mount);
     Object.defineProperty(document, "fonts", { value: { status: "loaded" } });
-    Object.defineProperty(HTMLImageElement.prototype, "complete", { value: true });
+    Object.defineProperty(HTMLImageElement.prototype, "complete", {
+        /** Whether the picture counts as loaded. */
+        get(this: HTMLImageElement): boolean {
+            return this.getAttribute("loading") !== "lazy";
+        },
+    });
 }
 
 /** Starts the UI in the page as the browser's host does, and returns the list of the errors that it reports. */
@@ -54,6 +63,14 @@ function TypedText(): Event {
     return new InputEvent("beforeinput", { inputType: "insertText", data: "x", bubbles: true, cancelable: true });
 }
 
+/** The address of the flag on the language button. */
+function ButtonFlag(): string | null | undefined {
+    return screen.getByRole("button", { name: "Language" }).querySelector("img")?.getAttribute("src");
+}
+
+AddPopovers();
+window.localStorage.setItem(SettingsKey, SavedText("fr"));
+
 /** The errors that the UI, which started once for all tests, reported to the host. */
 const _errors = await StartInPage();
 
@@ -89,6 +106,10 @@ await test("the text of a key with Control is dropped, and that of a plain key i
     Assert.equal(KeepsDefault(TypedText()), true);
 });
 
+await test("Escape with no list open keeps its default", () => {
+    Assert.equal(KeepsDefault(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })), true);
+});
+
 await test("a key that an input method takes is no shortcut", () => {
     Assert.equal(KeepsDefault(Press("t", true, true)), true);
     Assert.equal(screen.getAllByRole("tab").length, 2);
@@ -104,4 +125,23 @@ await test("the host gets the text of an error that no code handles, and a toast
     const toast = screen.getByRole("alert");
     Assert.equal(toast.querySelector(".toast-title")?.textContent, "Something went wrong");
     Assert.equal(toast.querySelector(".toast-text")?.textContent, "planted");
+});
+
+await test("the UI starts in the language that the page saved, and saves a choice", async () => {
+    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/FR.png");
+    await userEvent.click(screen.getByText("Deutsch"));
+    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/DE.png");
+    Assert.equal(window.localStorage.getItem(SettingsKey), SavedText("de"));
+});
+
+await test("the host gets the error of a write that the browser refuses, and the choice stays", async () => {
+    const reported = _errors.length;
+    const refused = mock.method(window.Storage.prototype, "setItem", () => {
+        throw new Error("refused");
+    });
+    await userEvent.click(screen.getByText("Italiano"));
+    refused.mock.restore();
+    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/IT.png");
+    Assert.equal(_errors.length, reported + 1);
+    Assert.match(_errors.at(-1) ?? "", /^Error: refused/);
 });

@@ -12,6 +12,9 @@ import { WindowControls } from "./Window/WindowControls.tsx";
 
 /** What the UI shows and does. */
 interface IAppProperties {
+    /** The controls at the end of the tab strip. */
+    readonly children?: ReactNode;
+
     /** The host that shows the UI. */
     readonly Host: IUIHost;
 
@@ -36,6 +39,7 @@ export function App(properties: IAppProperties): ReactNode {
         <TabStrip Tabs={tabs} Texts={texts} OnEmptySpaceDoubleClick={() => {
             frame?.ToggleMaximized();
         }} />
+        {properties.children}
         <TitleRow Tabs={tabs} Version={properties.Version} BuildKind={host.BuildKind} Texts={texts} />
         <div className="content">
             <HistoryButtons Tabs={tabs} Texts={texts} />

@@ -1,7 +1,33 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
+import { basename, extname, join, resolve } from "node:path";
 import { parseArgs, type ParseArgsConfig } from "node:util";
-import { build, type BuildOptions, type Plugin } from "esbuild";
+import { build, type BuildOptions, type Plugin, type PluginBuild } from "esbuild";
 import { parse } from "yaml";
+
+/** The ending of the names of the language files. */
+const _languageFileEnding = ".yml";
+
+/** The namespace of the folder of the language files in the bundler, whose own loader reads no folder. */
+const _folderNamespace = "language-folder";
+
+/** What each language file of the folder holds, by the name of the file without its ending. */
+async function ReadFolder(folder: string): Promise<Readonly<Record<string, unknown>>> {
+    const files = (await readdir(folder)).filter(file => extname(file) === _languageFileEnding).sort();
+    return Object.fromEntries(await Promise.all(files.map(async file =>
+        [basename(file, _languageFileEnding), parse(await readFile(join(folder, file), "utf8"))] as const)));
+}
+
+/** Has the bundler make a module of the folder of the language files, which holds the texts by language. */
+function LoadFolder(bundler: PluginBuild): void {
+    bundler.onResolve({ filter: /\/Metadata\/Locales$/ }, folder => ({
+        path: resolve(folder.resolveDir, folder.path),
+        namespace: _folderNamespace,
+    }));
+    bundler.onLoad({ filter: /./, namespace: _folderNamespace }, async folder => ({
+        contents: JSON.stringify(await ReadFolder(folder.path)),
+        loader: "json",
+    }));
+}
 
 /** The plugin that makes a module of each language file, whose default export holds the texts by their names. */
 function LanguageFiles(): Plugin {
@@ -10,6 +36,7 @@ function LanguageFiles(): Plugin {
 
         /** Has the bundler load each language file as JSON. */
         setup(bundler) {
+            LoadFolder(bundler);
             bundler.onLoad({ filter: /\.yml$/ }, async file => ({
                 contents: JSON.stringify(parse(await readFile(file.path, "utf8"))),
                 loader: "json",

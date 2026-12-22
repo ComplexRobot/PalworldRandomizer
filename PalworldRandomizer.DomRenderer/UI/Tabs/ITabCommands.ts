@@ -11,6 +11,9 @@ export interface ITabCommands {
     /** Adds a tab after the others and selects it. */
     Add(): void;
 
+    /** Selects the first open tab that shows the Settings page, or adds one after the others when none does. */
+    OpenSettings(): void;
+
     /** Selects the tab of the number. */
     Select(id: number): void;
 
