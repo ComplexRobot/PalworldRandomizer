@@ -254,9 +254,7 @@ await test("a stale input policy is rejected and leaves the policy as it was", (
     page.Apply(Update(2, [PolicyOf("LetterW")]));
     page.Apply(first);
     Assert.equal(page.Failed.length, 1);
-    const error = page.Failed[0];
-    Assert.ok(error instanceof InvalidMessageError);
-    Assert.match(error.message, /is stale/);
+    Assert.match(page.Failed[0] ?? "", /^InvalidMessageError: .*is stale/);
     Assert.equal(page.PressControl("t"), false);
     Assert.equal(page.PressControl("w"), true);
 });

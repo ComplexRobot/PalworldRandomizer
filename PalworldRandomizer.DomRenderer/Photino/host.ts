@@ -1,8 +1,8 @@
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { UIShownEvent } from "../Renderer/Splash.ts";
+import type { ApplyUpdate } from "../Renderer/RendererHost.js";
 import { StartRenderer } from "../Renderer/StartRenderer.ts";
-import { MakeAsk } from "./Ask.ts";
-import { PhotinoExternal, Post, PostPageShown, PostPhase } from "./PhotinoExternal.ts";
+import { PhotinoExternal, Post, PostPageShown, PostPhase, ReadMessage } from "./PhotinoExternal.ts";
 import type { HostMessageKind, IPhotinoExternal } from "./PhotinoExternal.ts";
 
 /** The kinds of the window buttons that this script draws, each the kind of the message that a press hands the app. */
@@ -28,6 +28,9 @@ const _moveArea = "Move";
 
 /** The window buttons in their order from the move area outward. */
 const _windowButtons: readonly WindowButtonKind[] = ["Minimize", "Maximize", "Close"];
+
+/** The attribute that holds the accessible name of an element. */
+const _nameAttribute = "aria-label";
 
 /** The class of each resize handle. */
 const _resizeHandleClass = "resize-handle";
@@ -162,10 +165,42 @@ function DrawWindowControls(document: Document, side: WindowButtonSide, external
     }
 }
 
+/** Gives the window button that the text of a ButtonName message names the name after it. Throws for any other text. */
+function NameWindowButton(text: string): void {
+    const kind = _windowButtons.find(button => text.startsWith(`${button} `));
+    const button = document.querySelector(`[data-window-button="${String(kind)}"]`);
+
+    if (kind === undefined || button === null) {
+        throw new Error(`The app named no window button: ${text}`);
+    }
+
+    button.setAttribute(_nameAttribute, text.slice(kind.length + 1));
+}
+
+/** Applies each update of the app and names the window buttons, and tells the app once the first update is applied. */
+function TakeMessages(external: IPhotinoExternal, apply: ApplyUpdate): void {
+    let isFirst = true;
+    external.receiveMessage(message => {
+        const { Kind: kind, Text: text } = ReadMessage(message);
+
+        if (kind === "ButtonName") {
+            NameWindowButton(text);
+            return;
+        }
+
+        apply(text);
+
+        if (isFirst) {
+            isFirst = false;
+            PostPhase(external, "FirstUpdateApplied");
+        }
+    });
+}
+
 /**
  * Waits until the splash shows, draws the move area, the window buttons and the resize handles, starts the renderer
- * with the app's calls, hands the renderer each update of the app and tells the app that the page takes updates. Tells
- * the app each phase of the start.
+ * with the app's calls, takes the messages of the app and tells the app that it does. Tells the app each phase of the
+ * start.
  */
 async function Start(external: IPhotinoExternal): Promise<void> {
     PostPhase(external, "PageOpened", 0);
@@ -180,20 +215,11 @@ async function Start(external: IPhotinoExternal): Promise<void> {
         Send(message) {
             Post(external, "Report", message);
         },
-        Ask: MakeAsk(),
         Fail(text) {
             Post(external, "Error", text);
         },
     });
-    let isFirst = true;
-    external.receiveMessage(message => {
-        apply(message);
-
-        if (isFirst) {
-            isFirst = false;
-            PostPhase(external, "FirstUpdateApplied");
-        }
-    });
+    TakeMessages(external, apply);
     PostPhase(external, "RendererStarted");
     Post(external, "Ready");
 }

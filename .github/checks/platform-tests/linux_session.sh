@@ -49,6 +49,11 @@ mutter_display() {
     sed -nE 's/.*Using public X11 display (:[0-9]+),.*/\1/p' "$logs/mutter.txt"
 }
 
+# The Wayland display of mutter, as mutter names it in its output.
+wayland_display() {
+    sed -nE "s/.*Using Wayland display name '([^']+)'.*/\1/p" "$logs/mutter.txt"
+}
+
 # Whether mutter named its public X11 display and wrote the authority file for it.
 xwayland_ready() {
     [[ -n $(mutter_display) ]] && compgen -G "$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*"
@@ -70,6 +75,9 @@ case "$session" in
         DISPLAY=$(mutter_display)
         XAUTHORITY=$(compgen -G "$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*")
         export DISPLAY XAUTHORITY
+        # The desktop portal that the session bus starts must reach mutter itself. Through Xwayland it would wait for
+        # Xwayland while Xwayland waits for the portal to allow the input of XTEST, and every X client would hang.
+        dbus-update-activation-environment XDG_RUNTIME_DIR "WAYLAND_DISPLAY=$(wayland_display)"
         ;;
     *)
         echo "::error::No Linux session named $session."
@@ -77,8 +85,6 @@ case "$session" in
         ;;
 esac
 
-# The services that the session bus starts, such as the desktop portal, which WebKit waits for, open the display too.
-dbus-update-activation-environment DISPLAY ${XAUTHORITY:+XAUTHORITY}
 wait_for "The window manager's claim on the X screen" bash -c \
     'xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"'
 echo "The $session session is up on DISPLAY $DISPLAY."

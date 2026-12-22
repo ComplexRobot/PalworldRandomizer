@@ -16,9 +16,10 @@ internal sealed class PageSender(PhotinoWindow window) {
     private readonly Channel<string> _messages = Channel.CreateUnbounded<string>();
 
     /// <summary>
-    /// Adds <paramref name="message"/> to those that wait to be sent, and returns at once.
+    /// Adds the message of <paramref name="kind"/> with <paramref name="text"/> to those that wait to be sent, and
+    /// returns at once.
     /// </summary>
-    public void Send(string message) => _ = _messages.Writer.TryWrite(message);
+    public void Send(PageMessageKind kind, string text) => _ = _messages.Writer.TryWrite($"{kind}:{text}");
 
     /// <summary>
     /// Starts to send the messages, those that already wait first. Is called once the page takes messages.

@@ -4,6 +4,18 @@ import { NextFrame } from "../Renderer/Splash.ts";
 export type HostMessageKind = "Ready" | "Report" | "Error" | "Phase" | "Minimize" | "Maximize" | "Close" | "DragStart"
     | "DragTo";
 
+/** The kinds of the messages that the app hands the page, each named by the tag that starts its message. */
+const _pageMessageKinds = ["Update", "ButtonName"] as const;
+
+/** A message of the app. */
+interface IPageMessage {
+    /** The kind of the message. */
+    readonly Kind: (typeof _pageMessageKinds)[number];
+
+    /** The text after the tag. */
+    readonly Text: string;
+}
+
 /** The phases of the start that end in the page. */
 type PagePhase = "PageOpened" | "PageShown" | "RendererStarted" | "FirstUpdateApplied" | "UIShown";
 
@@ -40,6 +52,17 @@ export function PhotinoExternal(): IPhotinoExternal {
 /** Hands the app the message of the kind with the text. */
 export function Post(external: IPhotinoExternal, kind: HostMessageKind, text = ""): void {
     external.sendMessage(`${kind}${_separator}${text}`);
+}
+
+/** The kind and the text of the message of the app. Throws when the message starts with no known tag. */
+export function ReadMessage(message: string): IPageMessage {
+    const kind = _pageMessageKinds.find(known => message.startsWith(`${known}${_separator}`));
+
+    if (kind === undefined) {
+        throw new Error(`The app handed the page a message of no known kind: ${message}`);
+    }
+
+    return { Kind: kind, Text: message.slice(kind.length + _separator.length) };
 }
 
 /** Hands the app the phase of the start with the time at which it ended, in milliseconds since 1970. */

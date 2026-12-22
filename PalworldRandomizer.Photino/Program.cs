@@ -1,4 +1,5 @@
 using Nito.AsyncEx;
+using PalworldRandomizer.Presentation.Elements;
 using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Presentation.Storage;
 using PalworldRandomizer.Presentation.Wire;
@@ -45,7 +46,6 @@ internal static class Program {
         });
         _ = link.ContinueWith(static failed => Environment.FailFast("The app did not start.", failed.Exception),
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-        QueryRequests queries = new(appThread, link);
         PageFiles files = new(typeof(Program).Assembly);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         window.WindowCreated += (_, _) => {
@@ -53,8 +53,7 @@ internal static class Program {
             windowOpened.SetResult();
         };
         _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, appThread, link).Receive);
-        PageScheme.Serve(window, $"{_pageAddress}{side}",
-            address => QueryRequests.Holds(address) ? queries.Answer(address) : files.Open(address));
+        PageScheme.Serve(window, $"{_pageAddress}{side}", files.Open);
         window.WaitForClose();
     }
 
@@ -63,10 +62,22 @@ internal static class Program {
     /// <paramref name="sender"/>, which keeps the updates until the page takes them.
     /// </summary>
     private static RendererLink StartApp(PageSender sender) {
-        RendererLink link = new(new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog()),
-            sender.Send);
+        StartedApp started = new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog());
+        SendButtonNames(started.Window, sender);
+        started.Window.Changed += (_, _) => SendButtonNames(started.Window, sender);
+        RendererLink link = new(started, update => sender.Send(PageMessageKind.Update, update));
         link.Draw();
         StartLog.End(StartPhase.AppStarted);
         return link;
+    }
+
+    /// <summary>
+    /// Hands the page through <paramref name="sender"/> the accessible name of each window button from
+    /// <paramref name="window"/>.
+    /// </summary>
+    private static void SendButtonNames(WindowElement window, PageSender sender) {
+        sender.Send(PageMessageKind.ButtonName, $"{HostMessageKind.Minimize} {window.MinimizeButtonName}");
+        sender.Send(PageMessageKind.ButtonName, $"{HostMessageKind.Maximize} {window.MaximizeButtonName}");
+        sender.Send(PageMessageKind.ButtonName, $"{HostMessageKind.Close} {window.CloseButtonName}");
     }
 }

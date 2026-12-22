@@ -8,6 +8,8 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 
+from cases.locators import Locators
+from cases.window_button import WindowButton
 from driver.clock import Clock
 from driver.control import Control
 from driver.key import Key
@@ -22,21 +24,15 @@ WINDOWS = "win32"
 MAC = "darwin"
 TITLE = "Palworld Randomizer"
 UI_SHOWN = "Phase UIShown "
-CLOSE_SYMBOL = "\uf369"
 TYPED = "pal"
 START_SECONDS = 60
 WAIT_SECONDS = 10
 REOPENED_SECONDS = 3
 MODIFIER = Key.COMMAND if sys.platform == MAC else Key.CONTROL
 
-# The parts that the app draws at the end of its title row, each PART_SIZE wide and high, by their number from the edge
-# of the window: the right edge, or the left one on macOS.
-CLOSE, MAXIMIZE, MINIMIZE, MOVE_AREA = range(4)
-PART_SIZE = 46
-
-# The distances of a drag, in both directions, and the distance from the corner of the window at which one takes hold.
+# The distance of a drag in both directions, and the distance from an edge of the window at which one takes hold.
 DRAG = 20
-CORNER_INSET = 2
+EDGE_INSET = 2
 
 
 # The driver of the system for the executable.
@@ -97,16 +93,35 @@ class DesktopTests(unittest.TestCase):
     def controls(self, session: Session, role: Role) -> list[Control]:
         return [control for control in session.read_controls().walk() if control.role is role]
 
-    # The number of buttons with the symbol that closes a tab, the one that closes the window among them.
-    def close_button_count(self, session: Session) -> int:
-        return sum(button.name == CLOSE_SYMBOL for button in self.controls(session, Role.BUTTON))
+    # The number of buttons in the window, one of which closes each tab.
+    def button_count(self, session: Session) -> int:
+        return len(self.controls(session, Role.BUTTON))
 
-    # The middle of the part at the end of the title row.
-    def part(self, session: Session, number: int) -> Point:
-        bounds = session.read_window().bounds
-        from_edge = PART_SIZE * (number + 0.5)
-        left = bounds.left + from_edge if sys.platform == MAC else bounds.left + bounds.width - from_edge
-        return Point(left, bounds.top + PART_SIZE / 2)
+    # The middle of the window button that the app draws.
+    def window_button(self, session: Session, button: WindowButton) -> Point:
+        return Locators(session.read_controls()).window_button(button).bounds.center
+
+    # The middle of the move area, which is as wide as a window button and lies beside the minimize button, on the side
+    # away from the close button.
+    def move_area(self, session: Session) -> Point:
+        minimize = self.window_button(session, WindowButton.MINIMIZE)
+        maximize = self.window_button(session, WindowButton.MAXIMIZE)
+        return Point(2 * minimize.left - maximize.left, minimize.top)
+
+    # The button of the language list, which is the last but one of the title row's buttons beside the window buttons.
+    def language_button(self, session: Session) -> Control:
+        root = session.read_controls()
+        locators = Locators(root)
+        row = locators.window_button(WindowButton.CLOSE).bounds
+        window_buttons = locators.window_buttons().values()
+        buttons = [control for control in root.walk() if control.role is Role.BUTTON and control not in window_buttons
+            and row.top < control.bounds.center.top < row.top + row.height]
+        return sorted(buttons, key=lambda button: button.bounds.left)[-2]
+
+    # The controls with the keys that hold no other control with the keys.
+    def focused(self, session: Session) -> list[Control]:
+        return [control for control in session.read_controls().walk()
+            if control.focused and not any(held.focused for held in list(control.walk())[1:])]
 
     # Presses the left button at the point, moves the pointer DRAG points to the right and down by direction and
     # releases the button there.
@@ -146,23 +161,39 @@ class DesktopTests(unittest.TestCase):
     def test_the_shortcuts_add_and_close_a_tab(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            before = self.close_button_count(session)
+            before = self.button_count(session)
             session.actions.press_keys(MODIFIER, "t")
-            session.waits.wait_until("press the shortcut for a new tab", f"{before + 1} buttons that close",
-                lambda: self.close_button_count(session), lambda count: count == before + 1, WAIT_SECONDS)
+            session.waits.wait_until("press the shortcut for a new tab", f"{before + 1} buttons",
+                lambda: self.button_count(session), lambda count: count == before + 1, WAIT_SECONDS)
             session.actions.press_keys(MODIFIER, "w")
-            session.waits.wait_until("press the shortcut to close a tab", f"{before} buttons that close",
-                lambda: self.close_button_count(session), lambda count: count == before, WAIT_SECONDS)
+            session.waits.wait_until("press the shortcut to close a tab", f"{before} buttons",
+                lambda: self.button_count(session), lambda count: count == before, WAIT_SECONDS)
+
+    # Shift+Tab in the open language list moves the keys from the first row to the last. The web view's own action
+    # would move them out of the list, and the app acts on the key only when the page canceled that action.
+    def test_the_page_cancels_a_key_that_the_web_view_acts_on(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            button = self.language_button(session)
+            session.actions.click(button.bounds.center)
+            below = button.bounds.top + button.bounds.height
+            first, = session.waits.wait_until("open the language list", "one row with the keys below the button",
+                lambda: self.focused(session), lambda rows: len(rows) == 1 and rows[0].bounds.top >= below
+                    and rows[0].role is not Role.TEXT_BOX, WAIT_SECONDS)
+            session.actions.press_keys(Key.SHIFT, Key.TAB)
+            session.waits.wait_until("press Shift+Tab", "a row under the first with the keys",
+                lambda: self.focused(session), lambda rows: len(rows) == 1 and rows[0].bounds.top > first.bounds.top
+                    and rows[0].bounds.left == first.bounds.left, WAIT_SECONDS)
 
     # A click on the maximize button maximizes the window, and a second click restores its place and size.
     def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:
         with self.session() as session:
             before = self.wait_for_ui(session)
-            session.actions.click(self.part(session, MAXIMIZE))
+            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE))
             maximized = self.wait_for_window(session, "click the maximize button", "a maximized window",
                 lambda window: window.show_state is ShowState.MAXIMIZED)
             self.check_free_area(maximized)
-            session.actions.click(self.part(session, MAXIMIZE))
+            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE))
             self.wait_for_window(session, "click the maximize button again", f"a normal window at {place(before)}",
                 lambda window: window.show_state is ShowState.NORMAL and place(window) == place(before))
 
@@ -176,7 +207,7 @@ class DesktopTests(unittest.TestCase):
     def test_the_minimize_button_minimizes_the_window(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            session.actions.click(self.part(session, MINIMIZE))
+            session.actions.click(self.window_button(session, WindowButton.MINIMIZE))
             self.wait_for_window(session, "click the minimize button", "a minimized window without the keys",
                 lambda window: window.show_state is ShowState.MINIMIZED and not window.foreground)
 
@@ -184,35 +215,41 @@ class DesktopTests(unittest.TestCase):
     def test_a_drag_of_the_move_area_moves_the_window(self) -> None:
         with self.session() as session:
             left, top, width, height = place(self.wait_for_ui(session))
-            self.drag(session, self.part(session, MOVE_AREA), 1)
+            self.drag(session, self.move_area(session), 1)
             moved = (left + DRAG, top + DRAG, width, height)
             self.wait_for_window(session, "drag the move area", f"the window at {moved}",
                 lambda window: place(window) == moved)
 
-    # A drag of the bottom right corner inward makes the window smaller and keeps its place.
-    def test_a_drag_of_a_corner_resizes_the_window(self) -> None:
+    # A drag of an edge resizes the window: of the top left corner, for which the page draws a handle, and on macOS,
+    # where the system resizes a frameless window, of the right edge.
+    def test_a_drag_of_an_edge_resizes_the_window(self) -> None:
         with self.session() as session:
             window = self.wait_for_ui(session)
             left, top, width, height = place(window)
-            corner = Point(window.bounds.left + window.bounds.width - CORNER_INSET,
-                window.bounds.top + window.bounds.height - CORNER_INSET)
-            self.drag(session, corner, -1)
-            resized = (left, top, width - DRAG, height - DRAG)
-            self.wait_for_window(session, "drag the bottom right corner", f"the window at {resized}",
+
+            if sys.platform == MAC:
+                edge = Point(left + width - EDGE_INSET, window.bounds.center.top)
+                direction, resized = -1, (left, top, width - DRAG, height)
+            else:
+                edge = Point(left + EDGE_INSET, top + EDGE_INSET)
+                direction, resized = 1, (left + DRAG, top + DRAG, width - DRAG, height - DRAG)
+
+            self.drag(session, edge, direction)
+            self.wait_for_window(session, "drag an edge", f"the window at {resized}",
                 lambda window: place(window) == resized)
 
     # A click on the close button ends the app without an error.
     def test_the_close_button_ends_the_app(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            session.actions.click(self.part(session, CLOSE))
+            session.actions.click(self.window_button(session, WindowButton.CLOSE))
             session.expect_clean_exit("click the close button", WAIT_SECONDS)
 
     # The app opens again right after a close, and its page still answers once the web view of the closed app is gone.
     def test_the_app_opens_again_right_after_its_close(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            session.actions.click(self.part(session, CLOSE))
+            session.actions.click(self.window_button(session, WindowButton.CLOSE))
             session.expect_clean_exit("click the close button", WAIT_SECONDS)
 
         with self.session() as session:

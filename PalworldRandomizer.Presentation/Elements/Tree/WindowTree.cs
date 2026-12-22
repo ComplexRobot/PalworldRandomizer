@@ -21,6 +21,21 @@ public sealed class WindowTree {
     private const string _windowTitleKey = "WindowTitle";
 
     /// <summary>
+    /// The key of the accessible name of the button that minimizes the window.
+    /// </summary>
+    private const string _minimizeButtonNameKey = "MinimizeButtonName";
+
+    /// <summary>
+    /// The key of the accessible name of the button that maximizes and restores the window.
+    /// </summary>
+    private const string _maximizeButtonNameKey = "MaximizeButtonName";
+
+    /// <summary>
+    /// The key of the accessible name of the button that closes the window.
+    /// </summary>
+    private const string _closeButtonNameKey = "CloseWindowButtonName";
+
+    /// <summary>
     /// The text of a toast's close button.
     /// </summary>
     private const string _toastCloseText = "×";
@@ -115,7 +130,6 @@ public sealed class WindowTree {
             history => history.EntriesAhead);
         _historyButtons.Children = [_backButton, _forwardButton];
         Window = new() {
-            Title = texts[_windowTitleKey],
             Content = new ContainerElement {
                 Direction = ContainerDirection.Vertical,
                 Children = [
@@ -126,7 +140,8 @@ public sealed class WindowTree {
                 ],
             },
         };
-        texts.LanguageChanged += (_, _) => Window.Title = texts[_windowTitleKey];
+        ShowWindowTexts(texts);
+        texts.LanguageChanged += (_, _) => ShowWindowTexts(texts);
         shell.PropertyChanged += OnShellChanged;
         toasts.Changed += (_, _) => ShowToasts();
         _buildKind.Text = shell.BuildKindText;
@@ -138,6 +153,16 @@ public sealed class WindowTree {
     /// The window, the root of the tree.
     /// </summary>
     public WindowElement Window { get; }
+
+    /// <summary>
+    /// Puts the title of the window and the names of its buttons into the window in the current language.
+    /// </summary>
+    private void ShowWindowTexts(ILocalizedTexts texts) {
+        Window.Title = texts[_windowTitleKey];
+        Window.MinimizeButtonName = texts[_minimizeButtonNameKey];
+        Window.MaximizeButtonName = texts[_maximizeButtonNameKey];
+        Window.CloseButtonName = texts[_closeButtonNameKey];
+    }
 
     /// <summary>
     /// The pop-up lists of the tree's own buttons: the right-click lists of the back and forward buttons.
