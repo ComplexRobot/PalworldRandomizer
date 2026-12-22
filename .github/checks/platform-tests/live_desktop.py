@@ -8,7 +8,7 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 
-from cases.locators import WINDOW_BUTTON_NAMES
+from cases.locators import WINDOW_BUTTON_NAMES, Locators
 from cases.window_button import WindowButton
 from driver.clock import Clock
 from driver.control import Control
@@ -93,14 +93,13 @@ class DesktopTests(unittest.TestCase):
     def controls(self, session: Session, role: Role) -> list[Control]:
         return [control for control in session.read_controls().walk() if control.role is role]
 
-    # The number of buttons in the window, one of which closes each tab.
-    def button_count(self, session: Session) -> int:
-        return len(self.controls(session, Role.BUTTON))
+    # The number of tabs in the tab strip.
+    def tab_count(self, session: Session) -> int:
+        return len(Locators(session.read_controls()).strip().tabs)
 
     # The window button that the app draws, found by its accessible name.
     def window_button(self, session: Session, button: WindowButton) -> Control:
-        found, = (control for control in self.controls(session, Role.BUTTON) if control.name == button.value)
-        return found
+        return Locators(session.read_controls()).window_button(button)
 
     # The middle of the move area, which is as wide as a window button and lies beside the minimize button, on the side
     # away from the close button.
@@ -159,13 +158,13 @@ class DesktopTests(unittest.TestCase):
     def test_the_shortcuts_add_and_close_a_tab(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            before = self.button_count(session)
+            before = self.tab_count(session)
             session.actions.press_keys(MODIFIER, "t")
-            session.waits.wait_until("press the shortcut for a new tab", f"{before + 1} buttons",
-                lambda: self.button_count(session), lambda count: count == before + 1, WAIT_SECONDS)
+            session.waits.wait_until("press the shortcut for a new tab", f"{before + 1} tabs",
+                lambda: self.tab_count(session), lambda count: count == before + 1, WAIT_SECONDS)
             session.actions.press_keys(MODIFIER, "w")
-            session.waits.wait_until("press the shortcut to close a tab", f"{before} buttons",
-                lambda: self.button_count(session), lambda count: count == before, WAIT_SECONDS)
+            session.waits.wait_until("press the shortcut to close a tab", f"{before} tabs",
+                lambda: self.tab_count(session), lambda count: count == before, WAIT_SECONDS)
 
     # Shift+Tab in the open language list moves the keys from the first row to the last. The web view's own action
     # would move them out of the list, and the app acts on the key only when the page canceled that action.
