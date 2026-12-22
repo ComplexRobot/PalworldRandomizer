@@ -3,9 +3,6 @@ import type { IDrawing } from "./IDrawing.ts";
 import { AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, TabRole } from "./NodeElements.ts";
 import type { OperationAppliers } from "./OperationAppliers.ts";
 
-/** The role to assistive technology of the list that holds the entries of a tab strip, the list of the tabs. */
-const _entryListRole = "tablist";
-
 /** The selector of the tab in an entry of a tab strip. */
 const _tabSelector = `[${AccessibleRoleAttribute}=${TabRole}]`;
 
@@ -35,7 +32,6 @@ export const StripAppliers = {
     MakeStrip: (operation, drawing) => {
         const element = MakeElement(drawing, "Strip", BoxTag);
         const entries = drawing.Mount.ownerDocument.createElement(BoxTag);
-        entries.setAttribute(AccessibleRoleAttribute, _entryListRole);
         const leading = ElementOf(drawing, operation.Leading);
         const trailing = ElementOf(drawing, operation.Trailing);
         element.append(leading, entries, trailing);
@@ -59,7 +55,7 @@ export const StripAppliers = {
     /** Marks the tab in the entry as selected or not selected. An entry without a tab takes no mark. */
     SetSelected: (operation, drawing) => {
         const tab = ElementOf(drawing, operation.Node).querySelector(_tabSelector);
-        tab?.setAttribute(_selectedAttribute, String(operation.Selected));
+        tab?.removeAttribute(_selectedAttribute);
     },
 
     /** Puts the entries and the trailing node of the tab strip at their places and gives the strip its height. */
