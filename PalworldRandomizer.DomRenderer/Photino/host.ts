@@ -171,6 +171,9 @@ function DrawWindowControls(document: Document, side: WindowButtonSide, external
 async function Start(external: IPhotinoExternal): Promise<void> {
     PostPhase(external, "PageOpened", 0);
     CancelBrowserActions();
+    document.addEventListener("trialnotes", event => {
+        Post(external, "Phase", `Notes ${String(Reflect.get(event, "detail"))}`);
+    }, { once: true });
     document.addEventListener(UIShownEvent, () => {
         PostPhase(external, "UIShown");
     }, { once: true });

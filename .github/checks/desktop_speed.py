@@ -50,6 +50,7 @@ class Host:
             finally:
                 stop(process)
 
+        print("\n".join(line for line in self._text.split("\n") if "Notes" in line), flush=True)
         in_order = sorted(phases.items(), key=lambda phase: phase[1])
         print(f"{label} {self.name}: " + ", ".join(f"{name} {after:.0f}" for name, after in in_order), flush=True)
         return phases
@@ -59,6 +60,8 @@ class Host:
         while True:
             text = read(output)
             phases = {name: int(ended) - launched * 1000 for name, ended in phase_lines(text)}
+
+            self._text = text
 
             if self._last_phase in phases:
                 return phases
