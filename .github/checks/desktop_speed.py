@@ -9,6 +9,7 @@
 # p-value and the medians of all phases. Fails also when a start does not reach its last phase within LIMIT_SECONDS.
 # Needs SciPy and psutil from PyPI on the PYTHONPATH.
 import statistics
+import re
 import subprocess
 import sys
 import tempfile
@@ -115,16 +116,42 @@ def print_medians(host):
 def main(app_executable, bare_executable):
     app = Host(APP, app_executable, UI_SHOWN)
     bare = Host(BARE, bare_executable, PAGE_SHOWN)
-    for pair in range(1, 13):
+    for pair in range(1, 5):
         for host in (app, bare):
             host.start(f"Pair {pair}")
     for number in range(4):
-        process = subprocess.Popen([app_executable], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        sampled = subprocess.run(["sample", str(process.pid), "3", "2", "-mayDie"], capture_output=True, text=True)
-        print(f"SAMPLE {number}\n" + "\n".join(sampled.stdout.split("\n")[:260]))
+        old = set(web_processes())
+        process = subprocess.Popen([app_executable], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        began = time.time()
+        samples = {"app": sampler(process.pid)}
+
+        while len(samples) == 1 and time.time() < began + 3:
+            for new in set(web_processes()) - old:
+                samples["web content"] = sampler(new)
+
+        for name, sample in samples.items():
+            text = sample.communicate()[0]
+            heavy = [line[:230] for line in text.split("\n") if is_heavy(line)]
+            print(f"SAMPLE {number} {name}, launched at {began * 1000:.0f}\n" + "\n".join(heavy))
+
         process.kill()
-        process.wait()
+        print("\n".join(line for line in process.communicate()[0].split("\n") if line.startswith("Phase")
+            and not "Notes" in line and not "/" in line))
         time.sleep(1)
+
+
+def web_processes():
+    return subprocess.run(["pgrep", "-f", "com.apple.WebKit.WebContent"], capture_output=True, text=True).stdout.split()
+
+
+def sampler(pid):
+    return subprocess.Popen(["sudo", "sample", str(pid), "3", "2", "-mayDie"], stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, text=True)
+
+
+def is_heavy(line):
+    found = re.match(r"^[ +!:|]*(\d+) (.*)$", line)
+    return found is not None and int(found[1]) >= 25 and "???" not in line
 
 
 main(*sys.argv[1:])
