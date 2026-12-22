@@ -26,9 +26,17 @@ internal static unsafe partial class SnapButton {
     private const string _user = "user32.dll";
 
     /// <summary>
-    /// Opens the window over the button of <paramref name="window"/> and keeps it there.
+    /// Maximizes or restores the window.
     /// </summary>
-    public static void Open(NeoWindow window) {
+    private static Action? _toggle;
+
+    /// <summary>
+    /// Opens the window over the button of <paramref name="window"/> and keeps it there. A click on it calls
+    /// <paramref name="toggle"/>.
+    /// </summary>
+    public static void Open(NeoWindow window, Action toggle) {
+        _toggle = toggle;
+
         fixed (char* name = _className) {
             WindowClass value = new() { Procedure = &Answer, ClassName = name };
             _ = RegisterClassW(&value);
@@ -61,8 +69,7 @@ internal static unsafe partial class SnapButton {
             case 0xA1:
                 return 0;
             case 0xA2:
-                nint parent = GetParent(button);
-                _ = PostMessageW(parent, 0x112, IsZoomed(parent) != 0 ? 0xF120 : 0xF030, 0);
+                _toggle?.Invoke();
                 return 0;
             default:
                 return DefWindowProcW(button, message, first, second);
@@ -94,24 +101,6 @@ internal static unsafe partial class SnapButton {
     [LibraryImport(_user)]
     private static partial int SetWindowPos(nint window, nint after, int left, int top, int width, int height,
         uint flags);
-
-    /// <summary>
-    /// The window that holds another.
-    /// </summary>
-    [LibraryImport(_user)]
-    private static partial nint GetParent(nint window);
-
-    /// <summary>
-    /// Whether a window is maximized.
-    /// </summary>
-    [LibraryImport(_user)]
-    private static partial int IsZoomed(nint window);
-
-    /// <summary>
-    /// Leaves a message for a window.
-    /// </summary>
-    [LibraryImport(_user)]
-    private static partial int PostMessageW(nint window, uint message, nint first, nint second);
 
     /// <summary>
     /// Answers a message as Windows does.

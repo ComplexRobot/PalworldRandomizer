@@ -31,11 +31,6 @@ internal sealed class WindowFrame : IHostWindow {
         window.StateChanged += (_, change) => _isMaximized = change.NewState == NeoWindowState.Maximized;
     }
 
-    /// <summary>
-    /// Is called after each start of a drag, once there is a web view that waits for its release.
-    /// </summary>
-    public Action? DragStarted { get; set; }
-
     /// <inheritdoc/>
     public bool IsMaximized {
         get => _isMaximized;
@@ -59,8 +54,6 @@ internal sealed class WindowFrame : IHostWindow {
             } else {
                 _window.BeginDrag();
             }
-
-            DragStarted?.Invoke();
         } catch (InvalidOperationException error) {
             Console.WriteLine($"Drag not started: {error.Message}");
         }

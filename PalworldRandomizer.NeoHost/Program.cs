@@ -69,6 +69,28 @@ internal static partial class Program {
         """;
 
     /// <summary>
+    /// Gives the page each press that WebKitGTK tells it as a move. The window manager takes the release that ends a
+    /// drag of the window, so WebKitGTK takes the next press for that of a second button.
+    /// </summary>
+    private const string _lostPresses = """
+        (() => {
+            let isTold = false;
+            addEventListener("pointerdown", () => isTold = true, true);
+            addEventListener("mousedown", event => {
+                if (!isTold && event.button === 0) {
+                    event.target.dispatchEvent(new PointerEvent("pointerdown", {
+                        bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "mouse",
+                        isPrimary: true, button: 0, buttons: 1, clientX: event.clientX, clientY: event.clientY,
+                        screenX: event.screenX, screenY: event.screenY,
+                    }));
+                }
+
+                isTold = false;
+            }, true);
+        })();
+        """;
+
+    /// <summary>
     /// The open port that a planted fault asks for.
     /// </summary>
     private static TcpListener? _planted;
@@ -159,13 +181,7 @@ internal static partial class Program {
         sender.View = view;
 
         if (OperatingSystem.IsLinux()) {
-            nint shell = window.GetNativeHandle(NeoNativeHandleKind.GtkWindow).Value;
-            LinuxView.TurnOffDebugger(shell);
-
-            if (!HasFault("lost-release")) {
-                LinuxView.WatchPresses(shell, view.GetNativeHandle(NeoNativeHandleKind.WebKitGtkWebView).Value);
-                frame.DragStarted = LinuxView.LoseRelease;
-            }
+            LinuxWindow.TurnOffDebugger(window.GetNativeHandle(NeoNativeHandleKind.GtkWindow).Value);
         }
 
         HostChannel channel = new(frame, sender, app, () => {
@@ -180,7 +196,7 @@ internal static partial class Program {
 
         if (OperatingSystem.IsWindows() && TitleBarStyle() == NeoWindowTitleBarStyle.Hidden
             && !HasFault("no-snap-layouts")) {
-            SnapButton.Open(window);
+            SnapButton.Open(window, () => frame.IsMaximized = !frame.IsMaximized);
         }
 
         view.ProcessFailed += (_, failure) => {
@@ -189,7 +205,13 @@ internal static partial class Program {
                     + $"{failure.RecoveryAction}, code {failure.NativeCode}, {failure.ProcessDescription}");
             }
         };
+        view.NavigationCompleted += (_, _) => splash.ShowView();
         _ = await view.AddScriptAsync(_bridge, new() { MainFrameOnly = !OperatingSystem.IsWindows() });
+
+        if (OperatingSystem.IsLinux() && !HasFault("lost-release")) {
+            _ = await view.AddScriptAsync(_lostPresses, new() { MainFrameOnly = true });
+        }
+
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         await view.NavigateAsync(new(PageAddress(side)));
     }
