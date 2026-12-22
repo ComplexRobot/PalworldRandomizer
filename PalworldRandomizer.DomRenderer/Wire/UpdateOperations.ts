@@ -60,6 +60,7 @@ function OperationChecks(ledger: NodeLedger) {
         SetPicture: { Node: ledger.Live(["Picture"]), Name: Text },
         SetBoxText: { Node: textBox, Text },
         SetPlaceholder: { Node: textBox, Placeholder: Text },
+        SetAccessibleName: { Node: anyNode, Name: Text },
         SetOpen: { Node: ledger.Live(["PopUp"]), Open: Flag },
         SetShown: { Node: anyNode, Shown: Flag },
         SetEnabled: { Node: anyNode, Enabled: Flag },

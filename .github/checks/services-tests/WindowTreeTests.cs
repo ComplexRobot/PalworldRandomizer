@@ -21,7 +21,19 @@ public sealed class WindowTreeTests {
     /// English texts for the tests.
     /// </summary>
     private const string _english = "WindowTitle: Palworld Randomizer\nNewTabPageName: New Tab\n"
-        + "SettingsPageName: Settings\nDesktopBuild: Desktop\n";
+        + "SettingsPageName: Settings\nDesktopBuild: Desktop\nBackButtonName: Back\nForwardButtonName: Forward\n"
+        + "CloseToastButtonName: Close notification\n";
+
+    /// <summary>
+    /// The code of German.
+    /// </summary>
+    private const string _germanCode = "de";
+
+    /// <summary>
+    /// The names of the tree's own buttons in German for the tests.
+    /// </summary>
+    private const string _german =
+        "BackButtonName: Zurück\nForwardButtonName: Vor\nCloseToastButtonName: Meldung schließen\n";
 
     /// <summary>
     /// The version of the build in the tests, with build metadata after the plus sign.
@@ -44,6 +56,11 @@ public sealed class WindowTreeTests {
     private readonly ToastList _toasts = new(new Notifier());
 
     /// <summary>
+    /// The settings that hold the selected language.
+    /// </summary>
+    private readonly SetupSettings _settings = new();
+
+    /// <summary>
     /// The shell whose tree is tested, on a New Tab page in English.
     /// </summary>
     private readonly ShellViewModel _shell;
@@ -57,10 +74,10 @@ public sealed class WindowTreeTests {
     /// Builds the shell and its tree on the English test texts.
     /// </summary>
     public WindowTreeTests() {
-        SetupSettings settings = new();
-        LocalizedTexts texts = new(new Texts(settings, new Dictionary<string, string> { ["en"] = _english }));
-        _shell = new(texts, new LanguageSelectorViewModel(settings, new LanguageList()), TimeProvider.System, _version,
-            BuildKind.Desktop);
+        LocalizedTexts texts = new(new Texts(_settings,
+            new Dictionary<string, string> { ["en"] = _english, [_germanCode] = _german }));
+        _shell = new(texts, new LanguageSelectorViewModel(_settings, new LanguageList()), TimeProvider.System,
+            _version, BuildKind.Desktop);
         _tree = new(_shell, _toasts, texts, _symbols, _header, page => new TextElement { Text = page.Title });
     }
 
@@ -141,6 +158,24 @@ public sealed class WindowTreeTests {
             Is.EqualTo((List<PopUpAlignment>)[PopUpAlignment.Left, PopUpAlignment.Left]));
 
     /// <summary>
+    /// The history buttons and the close button of a toast have a name in the selected language, which follows another
+    /// language on the same elements, and a toast that comes later gets its name in that language.
+    /// </summary>
+    [Test]
+    public void TheNamesOfTheButtonsFollowTheLanguage() {
+        _toasts.Show(new("Saved", "The file was saved.", true));
+        List<ButtonElement> named = [.. HistoryButtons().Children.Cast<ButtonElement>(), .. ToastCloseButtons()];
+        Assert.That(named.Select(static button => button.AccessibleName),
+            Is.EqualTo((List<string>)["Back", "Forward", "Close notification"]));
+        _settings.Language = _germanCode;
+        Assert.That(named.Select(static button => button.AccessibleName),
+            Is.EqualTo((List<string>)["Zurück", "Vor", "Meldung schließen"]));
+        _toasts.Show(new("Loaded", "The file was loaded.", true));
+        Assert.That(ToastCloseButtons().Select(static button => button.AccessibleName),
+            Is.EqualTo((List<string>)["Meldung schließen", "Meldung schließen"]));
+    }
+
+    /// <summary>
     /// The window's content: the header, the title row, the page area and the status bar.
     /// </summary>
     private ContainerElement Content() => (ContainerElement)_tree.Window.Content;
@@ -171,6 +206,12 @@ public sealed class WindowTreeTests {
     /// </summary>
     private TextElement PageText() =>
         (TextElement)((ContainerElement)((ContainerElement)PageArea().Children[0]).Children[1]).Children[0];
+
+    /// <summary>
+    /// The close button of each toast in the toast stack, in their order.
+    /// </summary>
+    private List<ButtonElement> ToastCloseButtons() => [.. ((ContainerElement)PageArea().Children[1]).Children
+        .Cast<ContainerElement>().Select(toast => (ButtonElement)toast.Children[1])];
 
     /// <summary>
     /// The title and text of each toast in the toast stack, in their order.

@@ -4,7 +4,13 @@ import type { IDrawing } from "./IDrawing.ts";
 /** The attribute that names the shape of the node of an element, such as Button. */
 const _shapeAttribute = "data-shape";
 
-/** The tag of the element of a window, a container, a tab strip, a pop-up list and a pop-up. */
+/** The attribute that gives the role of an element to assistive technology. */
+export const AccessibleRoleAttribute = "role";
+
+/** The role of a tab in the list of the tabs. */
+export const TabRole = "tab";
+
+/** The tag of the elements of a window, a container, a tab strip, its list and entries, a pop-up list and a pop-up. */
 export const BoxTag = "div";
 
 /** Makes an element with the tag for a node of the shape. */

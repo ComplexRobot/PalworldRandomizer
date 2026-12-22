@@ -133,6 +133,11 @@ public interface IFrameworkDrawing<TDrawn> where TDrawn : class {
     void SetPlaceholder(TDrawn drawn, string placeholder);
 
     /// <summary>
+    /// Sets the name by which assistive technology calls <paramref name="drawn"/> to <paramref name="name"/>.
+    /// </summary>
+    void SetAccessibleName(TDrawn drawn, string name);
+
+    /// <summary>
     /// Opens <paramref name="popUp"/> when <paramref name="open"/> is true and closes it otherwise.
     /// </summary>
     void SetOpen(TDrawn popUp, bool open);

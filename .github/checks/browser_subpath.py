@@ -2,9 +2,10 @@
 # servers on 127.0.0.1, the second of which answers 404 for the service worker's script, and drives headless Chromium
 # over the DevTools protocol on a pipe. Each case runs in a browser context of its own:
 # - start: the app starts under the subpath of the first server, which shows usable controls and a closed splash within
-#   60 seconds with nothing in the error log, the page is cross-origin isolated, the service worker's scope is the
-#   subpath, an icon put into the icon store is still there after a reload, and the error log holds an entry after the
-#   browser refuses the settings write of a language chosen in the language list;
+#   60 seconds with nothing in the error log, its accessibility tree starts with the tab strip's named tab list, tab and
+#   buttons, the page is cross-origin isolated, the service worker's scope is the subpath, an icon put into the icon
+#   store is still there after a reload, and the error log holds an entry after the browser refuses the settings write
+#   of a language chosen in the language list;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
 # - failed registration: the page on the second server shows the failed-registration message.
 # Then every request that reached a server or left a page lies under the subpath, and no page threw an uncaught error.
@@ -75,6 +76,13 @@ REFUSED_WRITE = "The browser check refuses this settings write."
 # Whether the app runs: the splash screen is closed, and the page shows an enabled button of the app that takes input.
 STARTED = ("document.querySelector('.splash.splash-close') !== null && [...document.querySelectorAll('#app button')]"
     ".some(button => !button.disabled && button.closest('[inert]') === null && button.getClientRects().length > 0)")
+
+# The controls that the accessibility tree of the started app holds first, each as its role, its name, whether it is
+# the selected tab, and whether it lies in the tab list, but not in a tab.
+STRIP_CONTROLS = [("tablist", "Open tabs", False, False), ("tab", "New Tab", True, True),
+    ("button", "Close tab", False, True), ("button", "New tab", False, True), ("button", "Language", False, False),
+    ("button", "Settings", False, False)]
+CONTROL_ROLES = {role for role, _, _, _ in STRIP_CONTROLS}
 
 # The text of the heading of the splash screen, where the page shows a problem.
 SPLASH_HEADING = "document.querySelector('.splash h2')?.textContent ?? null"
@@ -382,9 +390,31 @@ def check_start(chromium, server, results):
         return page
 
     page.save_screenshot("Started")
+    controls = accessible_controls(page)
+    results.check("Accessible tab strip", controls[:len(STRIP_CONTROLS)] == STRIP_CONTROLS,
+        f"the accessibility tree holds {controls}")
     check_error_log(page, results)
     check_icons(page, server, results)
     return page
+
+
+# The controls with a role of CONTROL_ROLES in Chromium's accessibility tree of the page, depth first, as STRIP_CONTROLS
+# gives them.
+def accessible_controls(page):
+    nodes = {node["nodeId"]: node for node in page.send("Accessibility.getFullAXTree")["nodes"]}
+
+    def walk(node, parent_role):
+        role = None if node["ignored"] else node["role"]["value"]
+
+        if role in CONTROL_ROLES:
+            selected = any(state["name"] == "selected" and state["value"]["value"] for state in node["properties"])
+            yield role, node["name"]["value"], selected, parent_role == "tablist"
+
+        for child in node.get("childIds", []):
+            if child in nodes:
+                yield from walk(nodes[child], role if role in CONTROL_ROLES else parent_role)
+
+    return [control for node in nodes.values() if "parentId" not in node for control in walk(node, None)]
 
 
 # Puts an icon into the icon store, reloads the page from its script and reads the icon back once the app runs again.
