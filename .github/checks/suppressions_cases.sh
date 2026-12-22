@@ -13,11 +13,11 @@ set -uo pipefail
 cases_folder="$RUNNER_TEMP/suppressions-cases"
 checked="the rule unnecessary-suppressions"
 source .github/checks/cases.sh
-wpf=PalworldRandomizer.Wpf/Program.cs
+core=PalworldRandomizer.Core/Localization/LocaleFiles.cs
 desktop=PalworldRandomizer.Desktop/Program.cs
-planted=("$wpf" "$desktop")
+planted=("$core" "$desktop")
 check_command=(bash .github/checks/csharp_rules.sh unnecessary-suppressions)
-wpf_compiles="PalworldRandomizer.Wpf in Debug, PalworldRandomizer.Wpf in Release"
+core_compiles="PalworldRandomizer.Core in Debug, PalworldRandomizer.Core in Release"
 
 # Adds the members that it reads from its input to the end of the one class of the C# file in the first argument,
 # whose last line closes that class.
@@ -40,8 +40,8 @@ run_case() {
     fi
 }
 
-sed -i '1i using System.Diagnostics.CodeAnalysis;' "$wpf"
-add_members "$wpf" <<'MEMBERS'
+sed -i '1i using System.Diagnostics.CodeAnalysis;' "$core"
+add_members "$core" <<'MEMBERS'
 
     /// <summary>
     /// One, under a SuppressMessage attribute that suppresses nothing.
@@ -59,12 +59,12 @@ add_members "$wpf" <<'MEMBERS'
         2;
 #pragma warning restore CS0168
 MEMBERS
-attribute_line="$(line_of "$wpf" '[SuppressMessage(')"
-pragma_line="$(line_of "$wpf" '#pragma warning disable CS0168')"
-reported="suppresses nothing that the compiler reported in $wpf_compiles"
-run_case "Suppressions that suppress nothing" fail "$wpf($attribute_line): [SuppressMessage] for CA2201 $reported" \
-    "$wpf($pragma_line): #pragma warning disable CS0168 $reported"
-add_members "$wpf" <<'MEMBERS'
+attribute_line="$(line_of "$core" '[SuppressMessage(')"
+pragma_line="$(line_of "$core" '#pragma warning disable CS0168')"
+reported="suppresses nothing that the compiler reported in $core_compiles"
+run_case "Suppressions that suppress nothing" fail "$core($attribute_line): [SuppressMessage] for CA2201 $reported" \
+    "$core($pragma_line): #pragma warning disable CS0168 $reported"
+add_members "$core" <<'MEMBERS'
 
     /// <summary>
     /// The name of the build, given its name in a Debug build.

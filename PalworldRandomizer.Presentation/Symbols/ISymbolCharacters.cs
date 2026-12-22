@@ -18,11 +18,6 @@ public interface ISymbolCharacters {
     string ArrowLeft { get; }
 
     /// <summary>
-    /// The character of the symbol ArrowMove.
-    /// </summary>
-    string ArrowMove { get; }
-
-    /// <summary>
     /// The character of the symbol ArrowRight.
     /// </summary>
     string ArrowRight { get; }

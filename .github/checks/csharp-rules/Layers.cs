@@ -4,19 +4,19 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
-/// The rule layers. Each project of a layer refers only to the projects, packages and frameworks on its layer's list,
-/// and its code names only .NET, the project itself, the projects and frameworks on the list, and the packages on the
-/// list with the packages they depend on. .NET is the framework Microsoft.NETCore.App; another framework, such as the
-/// one that holds WPF, counts only when it is on the list. The core refers to no project, presentation to the core and
-/// each UI project to presentation, so a UI name that resolves into the core fails, though the core reaches the UI
-/// through presentation. The references are those in the assets file that the project's restore wrote, without the
-/// packages that the SDK adds by itself and those that Directory.Packages.props gives every project as a
-/// GlobalPackageReference, and the projects that the project's ProjectReference items name as MSBuild
-/// evaluates them in each configuration that csharp_projects.sh evaluated, whatever their ReferenceOutputAssembly,
-/// each reference judged once. A name or an expression fails when the symbol it resolves to, or its type or
-/// converted type, lies in an assembly off the list, element types and type arguments included. A namespace passes when
-/// an assembly on the list declares it. Each reference of the tracked markup that a project compiles as Avalonia
-/// markup, as <see cref="Markup"/> reads it, is judged with the project's names, and fails when it resolves to nothing.
+/// The rule layers. Each project of a layer refers only to .NET and the projects and packages on its layer's list, and
+/// its code names only .NET, the project itself, the projects on the list, and the packages on the list with the
+/// packages they depend on. .NET is the framework Microsoft.NETCore.App, and any other framework fails. The core
+/// refers to no project, presentation to the core and each UI project to presentation, so a UI name that resolves into
+/// the core fails, though the core reaches the UI through presentation. The references are those in the assets file
+/// that the project's restore wrote, without the packages that the SDK adds by itself and those that
+/// Directory.Packages.props gives every project as a GlobalPackageReference, and the projects that the project's
+/// ProjectReference items name as MSBuild evaluates them in each configuration that csharp_projects.sh evaluated,
+/// whatever their ReferenceOutputAssembly, each reference judged once. A name or an expression fails when the symbol it
+/// resolves to, or its type or converted type, lies in an assembly off the list, element types and type arguments
+/// included. A namespace passes when an assembly on the list declares it. Each reference of the tracked markup that a
+/// project compiles as Avalonia markup, as <see cref="Markup"/> reads it, is judged with the project's names, and fails
+/// when it resolves to nothing.
 /// A tracked markup file that no project compiles as Avalonia markup fails, since the rule cannot judge it, and so does
 /// tracked markup without a single reference. The tracked files and markup of the UI projects are also held to
 /// <see cref="UIParts"/>, the parts of presentation that a UI may name, and the tracked files to
@@ -53,11 +53,6 @@ internal static class Layers {
     /// The assembly name of the browser UI, which draws through the DOM renderer.
     /// </summary>
     private const string _browser = "PalworldRandomizer.Browser";
-
-    /// <summary>
-    /// The assembly name of the WPF UI.
-    /// </summary>
-    private const string _wpf = "PalworldRandomizer.Wpf";
 
     /// <summary>
     /// The assembly name of the frameless window that every host on Photino opens.
@@ -117,7 +112,7 @@ internal static class Layers {
     /// The UI projects, whose tracked files, the Avalonia views that the desktop UI compiles included, the checks of UI
     /// code judge.
     /// </summary>
-    private static readonly string[] _uiProjects = [_desktop, _browser, _wpf, _webWindow, _photino];
+    private static readonly string[] _uiProjects = [_desktop, _browser, _webWindow, _photino];
 
     /// <summary>
     /// The projects without C#, which may refer to no project, package or framework.
@@ -125,20 +120,18 @@ internal static class Layers {
     private static readonly string[] _scriptProjects = [_domRenderer];
 
     /// <summary>
-    /// The projects of the layers, from the core up, each with the projects, packages and frameworks on its list. The
-    /// WPF UI's framework is the WPF part of Microsoft.WindowsDesktop.App.
+    /// The projects of the layers, from the core up, each with the projects and packages on its list.
     /// </summary>
     private static readonly Layer[] _layerProjects = [
         new(_core, [], ["AssetRipper.TextureDecoder", "CUE4Parse", "ini-parser", "Newtonsoft.Json", "SharpYaml",
-            "SkiaSharp", "ZstdSharp.Port"], []),
-        new(_presentation, [_core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"], []),
+            "SkiaSharp", "ZstdSharp.Port"]),
+        new(_presentation, [_core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"]),
         new(_desktop, [_presentation], [
             "Avalonia", "Avalonia.Desktop", "Avalonia.Fonts.Inter", "Avalonia.Themes.Fluent", "FluentIcons.Avalonia",
-        ], []),
-        new(_browser, [_presentation, _domRenderer], [], []),
-        new(_wpf, [_presentation], [], ["Microsoft.WindowsDesktop.App.WPF"]),
-        new(_webWindow, [], ["Photino.NET"], []),
-        new(_photino, [_presentation, _webWindow, _domRenderer], ["Nito.AsyncEx.Context", "Photino.NET"], []),
+        ]),
+        new(_browser, [_presentation, _domRenderer], []),
+        new(_webWindow, [], ["Photino.NET"]),
+        new(_photino, [_presentation, _webWindow, _domRenderer], ["Nito.AsyncEx.Context", "Photino.NET"]),
     ];
 
     /// <summary>
@@ -457,14 +450,12 @@ internal static class Layers {
     };
 
     /// <summary>
-    /// One project of a layer with the projects, packages and frameworks on its list.
+    /// One project of a layer with the projects and packages on its list.
     /// </summary>
     /// <param name="project">The project's assembly name.</param>
     /// <param name="projects">The assembly names of the projects it may refer to.</param>
     /// <param name="packages">The ids of the packages it may refer to.</param>
-    /// <param name="frameworks">The names of the frameworks besides .NET it may refer to.</param>
-    private sealed class Layer(string project, IReadOnlyList<string> projects, IReadOnlyList<string> packages,
-        IReadOnlyList<string> frameworks) {
+    private sealed class Layer(string project, IReadOnlyList<string> projects, IReadOnlyList<string> packages) {
         /// <summary>
         /// The project's assembly name.
         /// </summary>
@@ -495,7 +486,7 @@ internal static class Layers {
             Console.WriteLine(referenced.Count == 0
                 ? $"{Project} refers to no project."
                 : $"{Project} refers to the projects {string.Join(", ", referenced)}.");
-            AllowedAssemblies allowed = new(projects, assets.Closure(packages), frameworks, described);
+            AllowedAssemblies allowed = new(projects, assets.Closure(packages), described);
             List<(string Text, List<(string Name, Reach Reach)> Origins)> names = [.. files
                 .SelectMany(file => Judged(file.Tree)
                     .Select(node => (Describe(node), allowed.Origins(file.Model.Compilation,
@@ -513,8 +504,7 @@ internal static class Layers {
                     $"{projectFile}: a reference to the package {name}, off the list of {Project}",
                     packages.Contains(name, StringComparer.OrdinalIgnoreCase))),
                 .. assets.Frameworks.Where(name => name != _dotNetFramework).Select(name => (
-                    $"{projectFile}: a reference to the framework {name}, off the list of {Project}",
-                    frameworks.Contains(name))),
+                    $"{projectFile}: a reference to the framework {name}, which is not .NET", false)),
                 .. names.Select(name => NameVerdict(name.Text, name.Origins)),
             ];
 
@@ -540,15 +530,14 @@ internal static class Layers {
     }
 
     /// <summary>
-    /// The assemblies that the code of a layer's project may name: .NET's, its own, those of the projects and
-    /// frameworks on its list and those of the packages on its list with the packages they depend on.
+    /// The assemblies that the code of a layer's project may name: .NET's, its own, those of the projects on its
+    /// list and those of the packages on its list with the packages they depend on.
     /// </summary>
     /// <param name="projects">The assembly names of the projects on the list.</param>
     /// <param name="packages">The ids of the packages on the list and of the packages they depend on.</param>
-    /// <param name="frameworks">The names of the frameworks besides .NET on the list.</param>
     /// <param name="described">The project's references as csharp_projects.sh described them.</param>
     private sealed class AllowedAssemblies(IReadOnlyList<string> projects, IReadOnlySet<string> packages,
-        IReadOnlyList<string> frameworks, CompiledProject described) {
+        CompiledProject described) {
         /// <summary>
         /// Where the symbols lie that a name, expression or markup reference resolves to, such as the symbol of a name
         /// and the type and converted type of an expression, each with how the project compiled in
@@ -592,9 +581,9 @@ internal static class Layers {
         /// The place a reference from the framework comes from, as a failure line names it, and how the project
         /// reaches it.
         /// </summary>
-        private (string Name, Reach Reach) FrameworkOrigin(string framework) => framework == _dotNetFramework
+        private static (string Name, Reach Reach) FrameworkOrigin(string framework) => framework == _dotNetFramework
             ? (".NET", Reach.DotNet)
-            : ($"the framework {framework}", frameworks.Contains(framework) ? Reach.Listed : Reach.Unlisted);
+            : ($"the framework {framework}", Reach.Unlisted);
     }
 
     /// <summary>

@@ -6,5 +6,4 @@
     <Project Path="PalworldRandomizer.Photino\PalworldRandomizer.Photino.csproj" />
     <Project Path="PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
     <Project Path="PalworldRandomizer.WebWindow\PalworldRandomizer.WebWindow.csproj" />
-    <Project Path="PalworldRandomizer.Wpf\PalworldRandomizer.Wpf.csproj" />
 </Solution>

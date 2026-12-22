@@ -26,12 +26,11 @@ public sealed class SymbolCharactersTests {
     }
 
     /// <summary>
-    /// The 12 symbols that the app fixes, each with the member that reads its character and the character expected.
+    /// The 11 symbols that the app fixes, each with the member that reads its character and the character expected.
     /// </summary>
     private static IEnumerable<TestCaseData> FixedSymbols() => [
         FixedSymbol(nameof(ISymbolCharacters.Add), characters => characters.Add, "\uF109"),
         FixedSymbol(nameof(ISymbolCharacters.ArrowLeft), characters => characters.ArrowLeft, "\uF15B"),
-        FixedSymbol(nameof(ISymbolCharacters.ArrowMove), characters => characters.ArrowMove, "\uF8E5"),
         FixedSymbol(nameof(ISymbolCharacters.ArrowRight), characters => characters.ArrowRight, "\uF181"),
         FixedSymbol(nameof(ISymbolCharacters.ArrowUndo), characters => characters.ArrowUndo, "\uF199"),
         FixedSymbol(nameof(ISymbolCharacters.Checkmark), characters => characters.Checkmark, "\uF294"),

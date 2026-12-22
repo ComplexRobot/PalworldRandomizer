@@ -16,9 +16,6 @@ public sealed class SymbolCharacters : ISymbolCharacters {
     public string ArrowLeft => Character(Symbol.ArrowLeft);
 
     /// <inheritdoc/>
-    public string ArrowMove => Character(Symbol.ArrowMove);
-
-    /// <inheritdoc/>
     public string ArrowRight => Character(Symbol.ArrowRight);
 
     /// <inheritdoc/>
@@ -62,7 +59,6 @@ public sealed class SymbolCharacters : ISymbolCharacters {
     private static string Character(Symbol symbol) => symbol switch {
         Symbol.Add => "\uF109",
         Symbol.ArrowLeft => "\uF15B",
-        Symbol.ArrowMove => "\uF8E5",
         Symbol.ArrowRight => "\uF181",
         Symbol.ArrowShuffle => "\uEF36",
         Symbol.ArrowUndo => "\uF199",

@@ -11,5 +11,4 @@
 
 drawing ElementRole: a role picks the look of an element and nothing else
 drawing ContainerDirection: a direction picks the way a container lays out its children
-place PalworldRandomizer.Wpf/FrameworkDrawing.cs FrameworkDrawing.LeftOffset: presentation's edge as a WPF offset
 place PalworldRandomizer.Browser/BrowserIconStore.cs BrowserIconStore.Exists: presentation's list of names decides

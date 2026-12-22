@@ -15,9 +15,8 @@ internal static class UIParts {
     /// <summary>
     /// The types of presentation, below its root namespace, that a UI names to draw: the drawing interface it
     /// implements, the tree renderer that calls it, the window element it draws from, the element base type and the
-    /// values the calls carry; the tab strip's model with its points, sizes, places and the window it connects to; the
-    /// shell input with its keys, modifiers and pointer buttons; and the symbol characters of the window's own
-    /// controls.
+    /// values the calls carry; the tab strip's model with its points, sizes, places and the window it connects to; and
+    /// the shell input with its keys, modifiers and pointer buttons.
     /// </summary>
     private static readonly string[] _drawingContracts = [
         "Elements.IFrameworkDrawing",
@@ -37,14 +36,13 @@ internal static class UIParts {
         "Input.ShellKey",
         "Input.ShellKeyModifiers",
         "Input.PointerButton",
-        "Symbols.SymbolCharacters",
     ];
 
     /// <summary>
     /// The types of presentation, below its root namespace, that a host names to start the app: the start and its
     /// result, the window that a host hands to the start, the error report of the started app, the storage interfaces
-    /// that the start takes, the storage types that the WPF and desktop hosts hand to it, the icon store with its list
-    /// of names that the browser host builds on, and the link of the started app to a renderer that draws from update
+    /// that the start takes, the storage types that the desktop hosts hand to it, the icon store with its list of
+    /// names that the browser host builds on, and the link of the started app to a renderer that draws from update
     /// messages.
     /// </summary>
     private static readonly string[] _hostContracts = [
