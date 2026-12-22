@@ -20,10 +20,10 @@ function IsRuntimeMissing(end: TerminatedPayload): boolean {
 export function ShowEnd(window: IHostWindow, end: TerminatedPayload): void {
     if (IsRuntimeMissing(end)) {
         ShowMessage(window, "Palworld Randomizer needs .NET 11", "Install the .NET Runtime 11 from "
-            + "https://dotnet.microsoft.com/download/dotnet/11.0 and then start Palworld Randomizer again.");
+        + "https://dotnet.microsoft.com/download/dotnet/11.0 and then start Palworld Randomizer again.");
         return;
     }
 
     ShowMessage(window, "Palworld Randomizer stopped", "The part of the app that works on the game files ended with "
-        + `the exit code ${String(end.code ?? end.signal)}. Start Palworld Randomizer again.`);
+    + `the exit code ${String(end.code ?? end.signal)}. Start Palworld Randomizer again.`);
 }

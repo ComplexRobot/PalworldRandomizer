@@ -28,10 +28,12 @@ SUPPORTED = {
 PASSED = f"Every Rust file is formatted as {RUSTFMT} formats it, with the settings of {CONFIG}."
 
 
-# What rustfmt prints for the arguments, with the text on its standard input. Raises CalledProcessError when it exits
-# nonzero, as for a file with a syntax error.
-def rustfmt(*arguments, text=""):
-    run = subprocess.run([RUSTFMT, *arguments], input=text, stdout=subprocess.PIPE, check=True, encoding=ENCODING)
+# What rustfmt prints for the arguments in the folder, with the text on its standard input. It takes its settings for
+# that text from the first rustfmt.toml in the folder or above it. Raises CalledProcessError when it exits nonzero, as
+# for a text with a syntax error.
+def rustfmt(*arguments, folder=".", text=""):
+    run = subprocess.run([RUSTFMT, *arguments], cwd=folder, input=text, stdout=subprocess.PIPE, check=True,
+        encoding=ENCODING)
     return run.stdout
 
 
@@ -59,7 +61,7 @@ def read(path):
 
 # The text of the file as rustfmt formats it, without the line break at the end.
 def formatted(path):
-    return rustfmt("--config-path", os.path.dirname(os.path.abspath(path)), text=read(path)).removesuffix("\n")
+    return rustfmt(folder=os.path.dirname(os.path.abspath(path)), text=read(path)).removesuffix("\n")
 
 
 # Writes the files as the check wants them.

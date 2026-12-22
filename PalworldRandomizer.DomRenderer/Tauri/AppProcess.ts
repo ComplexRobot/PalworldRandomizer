@@ -23,10 +23,8 @@ export class AppProcess implements IAppProcess {
     /** Settles with the started process, and rejects when it did not start. */
     private readonly _child: Promise<Child>;
 
-    /** Takes each line that the process writes. */
-    private _take: (line: string) => void = line => {
-        this._early.push(line);
-    };
+    /** Takes each line that the process writes, or null until the page takes them. */
+    private _take: ((line: string) => void) | null = null;
 
     /** Settles once every frame so far is written. */
     private _written: Promise<void> = Promise.resolve();
@@ -37,7 +35,7 @@ export class AppProcess implements IAppProcess {
     /** Starts the process with the command. Logs what it writes to its standard error. */
     public constructor(command: Command<string>) {
         command.stdout.on("data", line => {
-            this._take(line);
+            this.Receive(line);
         });
         command.stderr.on("data", line => {
             LogError(line.trimEnd());
@@ -68,5 +66,15 @@ export class AppProcess implements IAppProcess {
         }).catch((failure: unknown) => {
             LogError(ErrorText(failure));
         });
+    }
+
+    /** Hands on the line that the process wrote, or keeps it until the page takes the lines. */
+    private Receive(line: string): void {
+        if (this._take === null) {
+            this._early.push(line);
+            return;
+        }
+
+        this._take(line);
     }
 }
