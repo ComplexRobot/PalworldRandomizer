@@ -1,4 +1,5 @@
 import { NextFrame } from "../Renderer/Splash.ts";
+import type { IHostWindow } from "./DesktopHost.ts";
 import { LogPhase } from "./HostLog.ts";
 
 /** Settles once the picture or the style sheet of the element loaded, and rejects when it did not. */
@@ -14,12 +15,13 @@ export function Loaded(element: HTMLImageElement | HTMLLinkElement): Promise<voi
 }
 
 /**
- * Logs when the page opened, and then that it shows what it opens with, once its pictures loaded and it drew the next
- * frame.
+ * Shows the window once the pictures that the page opens with loaded, so that it never shows without them. A hidden
+ * page draws no frame. Logs when the page opened, and then that it shows, once it drew the next frame.
  */
-export async function OpenPage(): Promise<void> {
+export async function OpenPage(host: IHostWindow): Promise<void> {
     LogPhase("PageOpened", 0);
     await Promise.all(Array.from(document.images).filter(image => !image.complete).map(Loaded));
+    host.Show();
     await NextFrame(window);
     LogPhase("PageShown");
 }

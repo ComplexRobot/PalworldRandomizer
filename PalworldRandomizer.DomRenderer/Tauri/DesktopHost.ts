@@ -9,6 +9,9 @@ export interface IHostWindow {
     /** The side of the window that holds its buttons. */
     readonly ButtonSide: WindowButtonSide;
 
+    /** Shows the window, which the host opens hidden. */
+    Show(): void;
+
     /** Minimizes the window. */
     Minimize(): void;
 

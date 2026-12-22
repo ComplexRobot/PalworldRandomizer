@@ -15,6 +15,7 @@
                 "minWidth": 480,
                 "minHeight": 360,
                 "center": true,
+                "visible": false,
                 "decorations": false,
                 "shadow": false,
                 "dragDropEnabled": false,

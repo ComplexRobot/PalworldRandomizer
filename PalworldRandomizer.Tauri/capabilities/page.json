@@ -14,6 +14,7 @@
         "core:window:allow-scale-factor",
         "core:window:allow-set-position",
         "core:window:allow-set-shadow",
+        "core:window:allow-show",
         "core:window:allow-unmaximize",
         "log:default",
         "shell:allow-stdin-write",

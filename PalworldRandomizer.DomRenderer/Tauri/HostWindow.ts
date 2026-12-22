@@ -28,6 +28,11 @@ export class HostWindow implements IHostWindow {
         this._fail = fail;
     }
 
+    /** Shows the window, which the host opens hidden. */
+    public Show(): void {
+        this._window.show().catch(this._fail);
+    }
+
     /** Minimizes the window. */
     public Minimize(): void {
         this._window.minimize().catch(this._fail);
