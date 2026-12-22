@@ -18,6 +18,7 @@
         <PackageVersion Include="ini-parser" Version="3.4.0" />
         <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
         <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+        <PackageVersion Include="NeoAstra.Core" Version="1.16.0" />
         <PackageVersion Include="Newtonsoft.Json" Version="13.0.5-beta1" />
         <PackageVersion Include="Nito.AsyncEx.Context" Version="5.1.2" />
         <PackageVersion Include="NUnit" Version="4.5.1" />

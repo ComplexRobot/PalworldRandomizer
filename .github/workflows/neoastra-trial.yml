@@ -1,0 +1,44 @@
+name: NeoAstra trial
+on:
+  push:
+    branches: [agent/161-trial-neoastra]
+concurrency:
+  group: neoastra-trial
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+env:
+  PYTHONUTF8: "1"
+jobs:
+  gate-linux:
+    if: contains(github.event.head_commit.message, '[gate]')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install WebKitGTK 6.0
+        run: sudo apt-get update && sudo apt-get install --yes libgtk-4-1 libwebkitgtk-6.0-4 xvfb dbus-x11
+      - name: Start on Ubuntu 24.04
+        run: bash .github/checks/neoastra-trial/gate_linux.sh
+  gate-macos:
+    if: contains(github.event.head_commit.message, '[gate]')
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: NeoAstra/NeoAstra
+          ref: 1.16.0
+          path: neoastra
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Build the native library for macOS 15
+        run: bash .github/checks/neoastra-trial/gate_macos.sh neoastra
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: native-macos
+          path: native
+          retention-days: 7
