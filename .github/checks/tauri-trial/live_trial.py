@@ -131,6 +131,15 @@ class TrialTests(unittest.TestCase):
         self.assertFalse(self.target.app.is_running(), "App end: the host still runs")
         self.check_none_left("after the app process died")
 
+    # WebView2's browser process of the killed host still ends and holds its data folder while the next host starts.
+    def test_the_host_starts_right_after_it_was_killed(self):
+        for number in range(8):
+            self.start()
+            shown = self.wait_until("The UI", lambda: UI_SHOWN in self.output(), 30)
+            self.assertTrue(shown, f"Restart: start {number} right after a kill showed no UI: {self.output()[-400:]}")
+            self.host.kill()
+            self.host.wait(10)
+
     def test_no_process_stays_after_the_host_was_killed(self):
         self.start()
         self.host.kill()
