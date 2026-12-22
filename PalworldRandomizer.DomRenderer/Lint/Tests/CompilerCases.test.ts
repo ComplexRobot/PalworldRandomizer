@@ -2,7 +2,8 @@ import Assert from "node:assert/strict";
 import Path from "node:path";
 import Test from "node:test";
 import ts from "typescript";
-import { Case, type ILintCase, InFolder } from "./LintFolder.ts";
+import type { ILintCase } from "./ILintCase.ts";
+import { Case, InFolder } from "./LintFolder.ts";
 
 /** The modules that the compiler must accept, or reject with the error codes that their expected messages give. */
 const _cases: readonly ILintCase[] = [

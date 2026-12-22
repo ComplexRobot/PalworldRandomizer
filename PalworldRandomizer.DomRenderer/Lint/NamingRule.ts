@@ -1,7 +1,8 @@
 import TypeScriptPlugin from "@typescript-eslint/eslint-plugin";
 import type { Rule } from "eslint";
 import ts from "typescript";
-import type { FileSettings, ISettingRule } from "./FileSettings.ts";
+import type { FileSettings } from "./FileSettings.ts";
+import type { ISettingRule } from "./ISettingRule.ts";
 import { MergeListeners, RunRule } from "./RuleRunner.ts";
 import { InDeclareBlock, KeepAtTsNode, ProgramListener, ReportAt, VisitAll } from "./TypedRules.ts";
 
@@ -375,7 +376,7 @@ export function CreateNamingRule(): ISettingRule {
             return MergeListeners([
                 RunRule(namingConvention, context, [...styled, ..._exemptions], KeepAtTsNode(context, IsOwnName)),
                 RunRule(namingConvention, context, _singleLetterSelectors, KeepAtTsNode(context, BansSingleLetter)),
-                ProgramListener(context, (program, file) => {
+                ProgramListener(context, (file, program) => {
                     CheckAliases(context, settings, program, file);
                 }),
             ]);

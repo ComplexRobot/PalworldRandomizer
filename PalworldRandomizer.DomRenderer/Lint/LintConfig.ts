@@ -5,12 +5,16 @@ import { defineConfig } from "eslint/config";
 import type { ESLintRules } from "eslint/rules";
 import Functional from "eslint-plugin-functional";
 import { createNodeResolver, importX, type rules as ImportRules } from "eslint-plugin-import-x";
-import { jsdoc } from "eslint-plugin-jsdoc";
 import Accessibility from "eslint-plugin-jsx-a11y-x";
 import ReactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
+import { CreateCommentGapRule } from "./CommentGapRule.ts";
+import { DocumentationConfig, DocumentedDeclarations, DocumentedInReplacedFiles } from "./DocumentationConfig.ts";
 import { CreateEditorConfigRules } from "./EditorConfigRules.ts";
+import { CreateMethodLengthRule } from "./MethodLengthRule.ts";
 import { CreateModuleStateRule } from "./ModuleStateRule.ts";
+import { CreatePublicTypeRule } from "./PublicTypeRule.ts";
+import { RestrictedEverywhere, RestrictedInDrawing } from "./RestrictedSyntax.ts";
 
 /** The options of no-let of eslint-plugin-functional, as its rule module types them. */
 type NoLetOptions = NonNullable<(typeof Functional.rules)["no-let"]["defaultOptions"]>;
@@ -30,21 +34,18 @@ const _extensions: readonly string[] = [".ts", ".tsx"];
 /** The files that the lint checks. */
 const _files: readonly string[] = _extensions.map(extension => `**/*${extension}`);
 
-/** The most lines a function may span, from its declaration through its closing line. */
-const _functionLineLimit = 60;
-
-/** The most levels of blocks that a function may nest. */
+/** The most levels that a function may nest, of blocks as well as of callbacks. */
 const _nestingLimit = 3;
 
-/** The message of a restricted way to insert markup. */
-const _markupMessage = "Insert data as text or control values, not as HTML.";
+/** The modules without JSX that start the page of a host and so load the drawing code. */
+const _pageStarts: readonly string[] = ["Photino/AppPage.ts"];
 
-/**
- * The declarations that need a documentation comment beside classes and named functions: interfaces, type aliases,
- * functions declared without a body, the members of classes but static blocks and the members of interfaces.
- */
-const _documentedDeclarations: readonly string[] = ["TSInterfaceDeclaration", "TSTypeAliasDeclaration",
-    "TSDeclareFunction", "ClassBody > :not(StaticBlock)", "TSInterfaceBody > *"];
+/** The modules of the packages of React and those with JSX, which draw. */
+const _drawingModules = "^react(?:-dom)?(?:/|$)|\\.tsx$";
+
+/** The files of the UI that C# describes, which the UI in TypeScript replaces. */
+const _replacedFiles: readonly string[] = ["Renderer", "RendererTests", "Wire", "WireTests"]
+    .map(folder => `${folder}/**/*.ts`);
 
 /** Turns each rule on as an error under the prefix of its plugin. */
 function AsErrors(prefix: string, rules: Readonly<Record<string, Rule.RuleModule>>): Linter.RulesRecord {
@@ -68,30 +69,11 @@ function SyntaxRules(): Partial<ESLintRules> {
         "@typescript-eslint/switch-exhaustiveness-check": "error",
         "arrow-body-style": ["error", "as-needed"],
         curly: ["error", "all"],
+        "func-style": ["error", "declaration", { allowTypeAnnotation: true }],
         "max-depth": ["error", { max: _nestingLimit }],
-        "max-lines-per-function": ["error",
-            { max: _functionLineLimit, skipBlankLines: false, skipComments: false, IIFEs: true }],
+        "max-nested-callbacks": ["error", { max: _nestingLimit }],
         "no-eval": "error",
-        "no-restricted-syntax": ["error",
-            { selector: "TSEnumDeclaration", message: "Use a union of literal types for a fixed set of choices." },
-            {
-                selector: "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]",
-                message: _markupMessage,
-            },
-            {
-                selector: "CallExpression[callee.property.name="
-                    + "/^(insertAdjacentHTML|setHTMLUnsafe|createContextualFragment)$/]",
-                message: _markupMessage,
-            },
-            {
-                selector: "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
-                message: _markupMessage,
-            },
-            { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: _markupMessage },
-            {
-                selector: "CatchClause > BlockStatement:not(:has(> :not(EmptyStatement)))",
-                message: "A catch must hold a statement that handles the error or throws it again.",
-            }],
+        "no-restricted-syntax": ["error", ...RestrictedEverywhere],
         "object-shorthand": ["error", "always"],
         "prefer-arrow-callback": "error",
         "prefer-template": "error",
@@ -103,7 +85,15 @@ function StylisticRules(): Linter.RulesRecord {
     const tabs: UnprefixedRuleOptions["no-tabs"] = [{ allowIndentationTabs: true }];
     const blankLines: UnprefixedRuleOptions["padding-line-between-statements"] = [
         { blankLine: "always", prev: "*", next: ["if", "for", "while", "do", "switch", "try", "block"] }];
+    const tagSpaces: UnprefixedRuleOptions["jsx-tag-spacing"] = [
+        { afterOpening: "never", beforeClosing: "never", beforeSelfClosing: "always", closingSlash: "never" }];
+    const tagNames: UnprefixedRuleOptions["jsx-pascal-case"] = [{ allowAllCaps: true }];
+    const braceSpaces: UnprefixedRuleOptions["jsx-curly-spacing"] = [{ when: "never", children: true }];
     return {
+        "@stylistic/jsx-curly-spacing": ["error", ...braceSpaces],
+        "@stylistic/jsx-equals-spacing": ["error", "never"],
+        "@stylistic/jsx-pascal-case": ["error", ...tagNames],
+        "@stylistic/jsx-tag-spacing": ["error", ...tagSpaces],
         "@stylistic/no-tabs": ["error", ...tabs],
         "@stylistic/padding-line-between-statements": ["error", ...blankLines],
         "@stylistic/quote-props": ["error", "as-needed"],
@@ -128,26 +118,43 @@ function ModuleRules(): Linter.RulesRecord {
     };
 }
 
-/** The configuration of eslint-plugin-jsdoc that fails a declaration without a documentation comment and summary. */
-function DocumentationConfig(): Linter.Config {
-    return jsdoc({
-        files: [..._files],
-        rules: {
-            "jsdoc/check-alignment": "error",
-            "jsdoc/require-description": ["error", { contexts: ["any"] }],
-            "jsdoc/require-jsdoc": ["error", {
-                publicOnly: false,
-                require: { ClassDeclaration: true, FunctionDeclaration: true },
-                contexts: [..._documentedDeclarations],
-            }],
-        },
-    });
+/** The configuration that keeps rules and calculations out of the conditions of drawing code. */
+function DrawingConfig(): Linter.Config {
+    return {
+        files: ["**/*.tsx"],
+        ignores: ["**/*.test.tsx"],
+        rules: { "no-restricted-syntax": ["error", ...RestrictedEverywhere, ...RestrictedInDrawing] },
+    };
+}
+
+/** The configuration that keeps drawing code out of the modules without JSX, so that they run without a page. */
+function LogicConfig(): Linter.Config {
+    const message = "A module without JSX runs without a page. Move the code that needs React to a .tsx file, or "
+        + "import no more than types.";
+    const rules: Partial<ESLintRules> = {
+        "no-restricted-imports": ["error",
+            { patterns: [{ regex: _drawingModules, message, allowTypeImports: true }] }],
+    };
+    return { files: ["**/*.ts"], ignores: [..._pageStarts], rules };
+}
+
+/** The configuration that leaves out of the replaced files the rules that came after them. */
+function ReplacedFilesConfig(): Linter.Config {
+    return {
+        files: [..._replacedFiles],
+        rules: { "func-style": "off", "max-nested-callbacks": "off", [`${_projectPrefix}/one-public-type`]: "off" },
+    };
 }
 
 /** Creates the lint configuration of the TypeScript files in the folder. */
 export function CreateLintConfig(folder: string) {
     const editorConfigRules = CreateEditorConfigRules(parseSync);
-    const projectRules = { "no-module-state": CreateModuleStateRule() };
+    const projectRules = {
+        "comment-gap": CreateCommentGapRule(),
+        "method-length": CreateMethodLengthRule(),
+        "no-module-state": CreateModuleStateRule(),
+        "one-public-type": CreatePublicTypeRule(),
+    };
     return defineConfig({
         files: [..._files],
         extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked,
@@ -173,5 +180,6 @@ export function CreateLintConfig(folder: string) {
             ...AsErrors(_editorConfigPrefix, editorConfigRules),
             ...AsErrors(_projectPrefix, projectRules),
         },
-    }, DocumentationConfig());
+    }, DrawingConfig(), LogicConfig(), ReplacedFilesConfig(), DocumentationConfig(_files, DocumentedDeclarations),
+    DocumentationConfig(_replacedFiles, DocumentedInReplacedFiles));
 }

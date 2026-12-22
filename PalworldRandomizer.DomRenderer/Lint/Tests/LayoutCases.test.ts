@@ -1,4 +1,5 @@
-import { Case, Code, type ILintCase, TestCases } from "./LintFolder.ts";
+import type { ILintCase } from "./ILintCase.ts";
+import { Case, Code, TestCases } from "./LintFolder.ts";
 
 /** The lines of a documented function that the final line break test writes with a line break at the end. */
 const _plainLines: readonly string[] = [

@@ -14,14 +14,17 @@ const _macNeighborChords = { Next: "Shift+Meta+BracketRight", Previous: "Shift+M
 export function TabShortcuts(tabs: ITabCommands, isMac: boolean): Shortcuts {
     const modifier = isMac ? "Meta" : "Control";
     const shiftModifier = isMac ? "Shift+Meta" : "Control+Shift";
+
     /** Selects the next tab. */
-    const selectNext = (): void => {
+    function SelectNext(): void {
         tabs.SelectNext();
-    };
+    }
+
     /** Selects the previous tab. */
-    const selectPrevious = (): void => {
+    function SelectPrevious(): void {
         tabs.SelectPrevious();
-    };
+    }
+
     const digits = Array.from(Array(_digitCount).keys(), place => [`${modifier}+Digit${String(place + 1)}`, () => {
         tabs.SelectAt(place);
     }] as const);
@@ -36,8 +39,8 @@ export function TabShortcuts(tabs: ITabCommands, isMac: boolean): Shortcuts {
             tabs.Restore();
         }],
         ...digits,
-        ["Control+Tab", selectNext],
-        ["Control+Shift+Tab", selectPrevious],
-        ...isMac ? [[_macNeighborChords.Next, selectNext], [_macNeighborChords.Previous, selectPrevious]] as const : [],
+        ["Control+Tab", SelectNext],
+        ["Control+Shift+Tab", SelectPrevious],
+        ...isMac ? [[_macNeighborChords.Next, SelectNext], [_macNeighborChords.Previous, SelectPrevious]] as const : [],
     ]);
 }

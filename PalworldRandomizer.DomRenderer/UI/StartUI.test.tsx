@@ -25,6 +25,8 @@ async function StartInPage(): Promise<readonly string[]> {
     await act(() => StartUI({
         BuildKind: "Browser",
         Window: null,
+
+        /** Adds the text to the list. */
         ReportError(text) {
             errors.push(text);
         },

@@ -12,12 +12,14 @@ type NodeHandler = (...nodes: readonly unknown[]) => void;
  */
 export function RunRule(rule: Rule.RuleModule, context: Rule.RuleContext, options: readonly unknown[],
     keep: ReportFilter = () => true): Rule.RuleListener {
-    const report = (descriptor: Rule.ReportDescriptor): void => {
+    /** Passes on the report when the filter keeps it. */
+    function Report(descriptor: Rule.ReportDescriptor): void {
         if (keep(descriptor)) {
             context.report(descriptor);
         }
-    };
-    const ruleContext: unknown = Object.create(context, { options: { value: options }, report: { value: report } });
+    }
+
+    const ruleContext: unknown = Object.create(context, { options: { value: options }, report: { value: Report } });
     return rule.create(ruleContext as Rule.RuleContext);
 }
 

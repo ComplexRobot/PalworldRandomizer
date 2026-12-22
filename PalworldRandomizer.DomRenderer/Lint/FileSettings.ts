@@ -1,29 +1,5 @@
-import type { Rule } from "eslint";
-
-/** The values that `.editorconfig` gives one file, by key, as the editorconfig package reads them. */
-type SettingValues = Readonly<Record<string, unknown>>;
-
-/** Reads the values that `.editorconfig` gives the file at the path. */
-export type ReadSettings = (path: string) => SettingValues;
-
-/** A lint rule whose options come from the EditorConfig settings of the file it checks. */
-export interface ISettingRule {
-    /** The name of the rule after the prefix editorconfig/. */
-    readonly Name: string;
-
-    /** The EditorConfig keys that the rule reads. */
-    readonly Keys: readonly string[];
-
-    /** The metadata of the rule, without options, since the settings of each file give them. */
-    readonly Meta: Rule.RuleMetaData;
-
-    /** Creates the listeners of the rule for one file from its context and its settings. */
-    readonly Create: (context: Rule.RuleContext, settings: FileSettings) => Rule.RuleListener;
-}
-
-/** The failure to read a key that `.editorconfig` leaves out or gives a value that its lint rule does not support. */
-export class SettingError extends Error {
-}
+import type { ReadSettings } from "./ReadSettings.ts";
+import { SettingError } from "./SettingError.ts";
 
 /** The EditorConfig settings of one file, each read with a check that `.editorconfig` gives it a supported value. */
 export class FileSettings {
@@ -31,7 +7,7 @@ export class FileSettings {
     private readonly _path: string;
 
     /** The values that `.editorconfig` gives the file, by key. */
-    private readonly _values: SettingValues;
+    private readonly _values: ReturnType<ReadSettings>;
 
     /** Reads the settings of the file at the path. */
     public constructor(path: string, read: ReadSettings) {

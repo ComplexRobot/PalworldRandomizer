@@ -7,6 +7,8 @@ import { parse } from "yaml";
 function LanguageFiles(): Plugin {
     return {
         name: "language-files",
+
+        /** Has the bundler load each language file as JSON. */
         setup(bundler) {
             bundler.onLoad({ filter: /\.yml$/ }, async file => ({
                 contents: JSON.stringify(parse(await readFile(file.path, "utf8"))),

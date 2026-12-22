@@ -1,10 +1,43 @@
 /** What happened in the page, with the kind of the event in the field Kind. */
 type PageEvent =
-    | { readonly Kind: "Started" | "FocusGained" | "FocusLost" }
-    | { readonly Kind: "KeyDown"; readonly Press: number; readonly Code: string }
-    | { readonly Kind: "KeyDecided"; readonly Press: number; readonly Canceled: boolean }
-    | { readonly Kind: "KeyUp"; readonly Code: string }
-    | { readonly Kind: "Error"; readonly Text: string };
+    | {
+        /** The kind of an event that tells no more than that it happened. */
+        readonly Kind: "Started" | "FocusGained" | "FocusLost";
+    }
+    | {
+        /** The kind of the press of a key. */
+        readonly Kind: "KeyDown";
+
+        /** The number of the press, counted from 1. */
+        readonly Press: number;
+
+        /** The code of the place of the key on the keyboard. */
+        readonly Code: string;
+    }
+    | {
+        /** The kind of the end of a press, when every listener of the page had it. */
+        readonly Kind: "KeyDecided";
+
+        /** The number of the press. */
+        readonly Press: number;
+
+        /** Whether the page canceled the press. */
+        readonly Canceled: boolean;
+    }
+    | {
+        /** The kind of the release of a key. */
+        readonly Kind: "KeyUp";
+
+        /** The code of the place of the key on the keyboard. */
+        readonly Code: string;
+    }
+    | {
+        /** The kind of an error that the page met or the app logged. */
+        readonly Kind: "Error";
+
+        /** The text of the error. */
+        readonly Text: string;
+    };
 
 /** The text of an error with its stack. Some browsers start the stack with the text and some leave the text out. */
 function ErrorText(error: unknown): string {

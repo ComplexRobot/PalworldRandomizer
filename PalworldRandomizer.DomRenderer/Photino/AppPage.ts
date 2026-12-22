@@ -71,18 +71,28 @@ function HandOverDrag(external: IPhotinoExternal, press: PointerEvent, edges: re
 function HostWindow(external: IPhotinoExternal, side: IHostWindow["ButtonSide"]): IHostWindow {
     return {
         ButtonSide: side,
+
+        /** Asks the app to minimize the window. */
         Minimize() {
             Post(external, "Minimize");
         },
+
+        /** Asks the app to maximize the window or to bring it back to its place and size. */
         ToggleMaximized() {
             Post(external, "ToggleMaximized");
         },
+
+        /** Asks the app to close the window. */
         Close() {
             Post(external, "Close");
         },
+
+        /** Hands the app the drag, which moves the whole window. */
         StartMove(press) {
             HandOverDrag(external, press, []);
         },
+
+        /** Hands the app the drag, which moves the edges. */
         StartResize(press, edges) {
             HandOverDrag(external, press, edges);
         },
@@ -95,6 +105,8 @@ export async function StartAppPage(external: IPhotinoExternal): Promise<void> {
     await StartUI({
         BuildKind: "Desktop",
         Window: HostWindow(external, ButtonSide(location.href)),
+
+        /** Hands the app the text. */
         ReportError(text) {
             Post(external, "Error", text);
         },

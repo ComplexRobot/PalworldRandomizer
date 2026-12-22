@@ -3,7 +3,8 @@ import Path from "node:path";
 import Test from "node:test";
 import { parseSync } from "editorconfig";
 import { KeysOfOtherChecks } from "../EditorConfigRules.ts";
-import { Case, type ILintCase, InFolder, LintFolder, RepoEditorConfig, WriteFile } from "./LintFolder.ts";
+import type { ILintCase } from "./ILintCase.ts";
+import { Case, InFolder, LintFolder, RepoEditorConfig, WriteFile } from "./LintFolder.ts";
 
 /** The severity of a lint message that fails the build. */
 const _errorSeverity = 2;

@@ -1,4 +1,5 @@
-import { Case, type ILintCase, TestCases } from "./LintFolder.ts";
+import type { ILintCase } from "./ILintCase.ts";
+import { Case, TestCases } from "./LintFolder.ts";
 
 /**
  * The files of the rules for React and JSX: the names that React dictates, hooks, accessible controls, markup and the
@@ -43,7 +44,7 @@ const _cases: readonly ILintCase[] = [
         "    /** The rows of the list. */",
         "    readonly children: readonly string[];",
         "}"),
-    Case("NamingHook.ts", [],
+    Case("NamingHook.tsx", [],
         "import { useState } from \"react\";",
         "",
         "/** A number that starts at 0, and the call that adds 1 to it. */",
@@ -58,7 +59,7 @@ const _cases: readonly ILintCase[] = [
         "export function useCount(count: number): number {",
         "    return count + 1;",
         "}"),
-    Case("NamingHookInCamelCase.ts", ["editorconfig/naming:4", "react-hooks/rules-of-hooks:5"],
+    Case("NamingHookInCamelCase.tsx", ["editorconfig/naming:4", "react-hooks/rules-of-hooks:5"],
         "import { useState } from \"react\";",
         "",
         "/** The number 0 from the state of React, under a name that is not that of a hook. */",
@@ -136,12 +137,12 @@ const _cases: readonly ILintCase[] = [
     Case("DeepView.tsx", ["max-depth:8"],
         "import type { ReactNode } from \"react\";",
         "",
-        "/** The first name with more than two letters in a group of several names. */",
+        "/** The first name with three letters in a group of two names. */",
         "export function DeepView(properties: Readonly<Record<\"Groups\", string[][]>>): ReactNode {",
         "    for (const group of properties.Groups) {",
-        "        if (group.length > 1) {",
+        "        if (group.length === 2) {",
         "            for (const name of group) {",
-        "                if (name.length > 2) {",
+        "                if (name.length === 3) {",
         "                    return name;",
         "                }",
         "            }",

@@ -1,8 +1,11 @@
 import Stylistic, { type UnprefixedRuleOptions } from "@stylistic/eslint-plugin";
 import type { Rule } from "eslint";
-import { FileSettings, type ISettingRule, type ReadSettings, SettingError } from "./FileSettings.ts";
+import { FileSettings } from "./FileSettings.ts";
+import type { ISettingRule } from "./ISettingRule.ts";
 import { CreateNamingRule } from "./NamingRule.ts";
+import type { ReadSettings } from "./ReadSettings.ts";
 import { RunRule } from "./RuleRunner.ts";
+import { SettingError } from "./SettingError.ts";
 
 /**
  * The keys that `.editorconfig` gives TypeScript files and no lint rule reads: those that the Python checks read for
