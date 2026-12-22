@@ -14,7 +14,7 @@ from cases.shortcuts import inert_shortcuts, shortcut_for, shortcuts
 from driver.key import Key
 
 # The headless tests of the app's key handling, which a key a browser keeps falls back on.
-SHELL_INPUT_TESTS = Path(__file__).resolve().parent.parent / "shell-tests" / "ShellInputHandlerTests.cs"
+SHORTCUT_KEYS_TESTS = Path(__file__).resolve().parent.parent / "services-tests" / "ShortcutKeysTests.cs"
 
 
 # The texts of the system's shortcuts of the action, in the table's order.
@@ -78,9 +78,10 @@ class ShortcutTableTests(unittest.TestCase):
         self.assertEqual(checked_shortcuts(MAC_DESKTOP), checked_shortcuts(FIREFOX_ON_MAC))
 
     # Every key a case presses names at least one headless test for a browser that keeps it, and each name is a test
-    # in ShellInputHandlerTests.cs, so that a kept key never passes on a test that does not exist.
+    # in ShortcutKeysTests.cs, so that a kept key never passes on a test that does not exist.
     def test_every_pressed_key_names_headless_tests_that_exist(self) -> None:
-        declared = set(re.findall(r"public void (\w+)\(", SHELL_INPUT_TESTS.read_text(encoding="utf-8")))
+        declared = set(re.findall(r"\[Test\]\s+public void (\w+)\(\)",
+            SHORTCUT_KEYS_TESTS.read_text(encoding="utf-8")))
         actions = {*CHECKS, ShortcutAction.MOVE_WORD_LEFT, ShortcutAction.MOVE_WORD_RIGHT}
 
         for system in OperatingSystem:

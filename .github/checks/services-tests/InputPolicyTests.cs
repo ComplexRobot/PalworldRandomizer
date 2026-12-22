@@ -116,10 +116,8 @@ public sealed class InputPolicyTests {
         ShellViewModel shell = EnglishShell.New();
 
         if (hasHistory) {
-            INavigationHistory history = shell.SelectedTab.Page.History;
-            history.Add(new("Second"));
-            history.Add(new("Third"));
-            history.GoBackCommand.Execute(null);
+            EnglishShell.AddHistory(shell);
+            shell.SelectedTab.Page.History.GoBackCommand.Execute(null);
         }
 
         PopUpListElement list = NewList();
