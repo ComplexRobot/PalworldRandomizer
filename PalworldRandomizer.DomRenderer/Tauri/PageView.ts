@@ -1,5 +1,5 @@
 import { PhysicalPosition, type PhysicalSize } from "@tauri-apps/api/dpi";
-import type { IPageView } from "./Services.ts";
+import type { IPageView } from "./IPageView.js";
 
 /** What the view needs of Tauri's window. Tauri's own declaration loses the type of the size. */
 declare interface ISizedWindow {

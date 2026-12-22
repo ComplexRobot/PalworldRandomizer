@@ -12,11 +12,13 @@ mod SystemDisk;
 mod WebViewFolder;
 
 use std::error::Error;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::image::Image;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
 use tauri::{App, LogicalPosition, LogicalSize, Manager};
+use tauri_plugin_log::log::info;
 use tauri_plugin_log::{Target, TargetKind};
 
 #[cfg(target_os = "linux")]
@@ -32,7 +34,8 @@ static _splashPicture: Image<'static> = tauri::include_image!("Pictures/splash.p
 
 /// Opens the window with the splash and then its web view, outside of the window, so that it does not cover the splash
 /// before the page is ready. GTK would also stand still for half a second if it had to draw a page without a picture.
-/// The web view keeps its data in a folder that no other one uses.
+/// The web view keeps its data in a folder that no other one uses. Logs the time at which the splash shows, in
+/// milliseconds since 1970, as the page logs the phases after it.
 fn OpenWindow(app: &App, splash: &impl ISplash::ISplash, disk: &impl IDisk::IDisk) -> Result<(), Box<dyn Error>> {
     let folders = app.path().app_local_data_dir()?.join(_webViewFolders);
 
@@ -40,6 +43,8 @@ fn OpenWindow(app: &App, splash: &impl ISplash::ISplash, disk: &impl IDisk::IDis
         let window = WindowBuilder::from_config(app, config)?.build()?;
         window.show()?;
         splash.Show(&window, &_splashPicture)?;
+        let shown = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
+        info!("Phase SplashShown {shown}");
         let folder = WebViewFolder::FreeFolder(disk, &folders);
         let page = WebviewBuilder::from_config(config).data_directory(folder);
         let outside = LogicalPosition::new(config.width, 0.0_f64);

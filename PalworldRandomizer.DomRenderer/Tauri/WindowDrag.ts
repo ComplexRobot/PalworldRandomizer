@@ -8,7 +8,7 @@ export const LeastWidth = 480;
 export const LeastHeight = 360;
 
 /** What a drag needs of Tauri's window. Tauri's own declaration loses the types of the place and the size. */
-export declare interface IDraggedWindow {
+declare interface IDraggedWindow {
     /** Whether the window is maximized. */
     isMaximized(): Promise<boolean>;
 

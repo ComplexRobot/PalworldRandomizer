@@ -8,7 +8,7 @@ import unittest
 
 import desktop_speed
 
-SPLASH = "PageShown"
+SPLASH = "SplashShown"
 UI = "UIShown"
 WINDOWS = "win32"
 SPLASH_AFTER = 360
@@ -111,6 +111,16 @@ class LogTests(unittest.TestCase):
 
             self.assertEqual(1, exited.exception.code)
             self.assertIn(f"::error::The base app did not log the phase {missing}: exit code 0", output.getvalue())
+
+    # The splash of the app on Photino counts, which that app logs under another name.
+    def test_the_splash_of_the_app_on_photino_counts(self):
+        app = desktop_speed.App(desktop_speed.BASE,
+            [sys.executable, "-c", f"print('Phase PageShown 1\\nPhase {UI} 2')"])
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            phases = app.start("Pair 1")
+
+        self.assertEqual({SPLASH, UI}, set(phases))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
-import type { IMessage } from "./Services.ts";
+import type { IMessage } from "./IMessage.js";
 
 /**
  * The last byte of the exit codes 0x80008083 and 0x80008096, with which the launcher of a .NET program ends on a system

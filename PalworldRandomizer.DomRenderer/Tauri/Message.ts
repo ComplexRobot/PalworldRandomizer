@@ -1,7 +1,8 @@
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
 import { LogError } from "./HostLog.ts";
-import type { IMessage, IPageView } from "./Services.ts";
+import type { IMessage } from "./IMessage.js";
+import type { IPageView } from "./IPageView.js";
 
 /** The element of the kind with the text. */
 function TextElement(kind: "button" | "h2" | "p", text: string): HTMLElement {

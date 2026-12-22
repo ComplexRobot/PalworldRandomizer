@@ -1,7 +1,7 @@
 import { type Child, Command, type TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { LogError } from "./HostLog.ts";
-import type { IAppProcess } from "./Services.ts";
+import type { IAppProcess } from "./IAppProcess.js";
 
 /** The app's program, as tauri.conf.json and the capability of the page name it. */
 const _program = "gen/PalworldRandomizer.AppProcess";
