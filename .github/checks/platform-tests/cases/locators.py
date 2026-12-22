@@ -109,14 +109,14 @@ class Locators:
 
         return max(icons, key=lambda icon: icon.bounds.left)
 
-    # The middle of the empty strip space in the first row, between the last strip control in that row and the next one
+    # The middle of the empty strip space in the first row, between the last entry in that row and the next control
     # to its right outside the strip. Fails the step when that space is narrower than LEAST_EMPTY_WIDTH.
     def empty_strip_point(self) -> Point:
         first_tab = self.strip().tab(0).bounds
         row_top = first_tab.top
         row_bottom = bottom(first_tab)
-        start = max(right(control.bounds) for control in _strip_controls(self.tab_list())
-            if _in_row(control, row_top, row_bottom))
+        row_entries = [entry.bounds for entry in self.strip().entries if row_top <= entry.bounds.top < row_bottom]
+        start = max(right(bounds) for bounds in row_entries)
         ends = [control.bounds.left for control in self._outside_strip() if not control.children
             and control.bounds.left >= start and _in_row(control, row_top, row_bottom)]
         end = min(ends, default=start)

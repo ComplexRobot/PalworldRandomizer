@@ -30,6 +30,7 @@ class LocatorsTests(unittest.TestCase):
         self.assertEqual(1, strip.selected_index)
         self.assertEqual("New tab", strip.plus.control.name)
         self.assertIs(close, locators.close_button(strip.tab(0)))
+        self.assertEqual(Rectangle(40, 40, 230, 30), strip.tab(0).bounds)
 
     # A fault: two tabs follow each other, so the first has no close button. Asking for it fails the step.
     def test_a_tab_without_a_button_after_it_has_no_close_button(self) -> None:
