@@ -7,7 +7,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
     <link rel="icon" type="image/x-icon" href="renderer/Pictures/icon.ico">
-    <link rel="stylesheet" href="renderer/Page/page.css">
+    <style>
+        /* The page fills the window, and the renderer draws the window into the mount element #app. */
+        html,
+        body,
+        #app {
+            height: 100%;
+            margin: 0;
+        }
+
+        body {
+            overflow: hidden;
+        }
+
+        /* The splash covers the page, and takes the pointer, until a script adds the class splash-close. */
+        .splash {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            align-items: center;
+            justify-content: center;
+            background: Canvas;
+            color: CanvasText;
+            font-family: system-ui, sans-serif;
+        }
+
+        .splash h2 {
+            font-size: 1.5rem;
+            font-weight: 400;
+        }
+
+        .splash.splash-close {
+            display: none;
+        }
+    </style>
 </head>
 
 <body>

@@ -1,9 +1,9 @@
 # Usage: bash .github/checks/platform-tests/linux_session.sh <xfwm4 or mutter> <command> [argument...]
 # Runs the command in a desktop session of its own: Xvfb with the window manager xfwm4, or GNOME's compositor mutter,
 # headless, with its Xwayland. GDK_BACKEND makes GTK apps X11 clients in both. Starts a D-Bus session bus, turns
-# accessibility on, which starts the AT-SPI bus, waits until the window manager has claimed the X screen and runs the
-# command with DISPLAY set. Prints the output of the X server and the window manager when the session does not come up
-# or the command fails, and stops them either way.
+# accessibility on, which starts the AT-SPI bus, hands the bus the display for the services it starts, waits until the
+# window manager has claimed the X screen and runs the command with DISPLAY set. Prints the output of the X server and
+# the window manager when the session does not come up or the command fails, and stops them either way.
 set -euo pipefail
 limit=30
 
@@ -77,6 +77,8 @@ case "$session" in
         ;;
 esac
 
+# The services that the session bus starts, such as the desktop portal, which WebKit waits for, open the display too.
+dbus-update-activation-environment DISPLAY ${XAUTHORITY:+XAUTHORITY}
 wait_for "The window manager's claim on the X screen" bash -c \
     'xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"'
 echo "The $session session is up on DISPLAY $DISPLAY."

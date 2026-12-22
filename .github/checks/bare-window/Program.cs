@@ -15,7 +15,7 @@ internal static class Program {
     private const string _title = "Bare window";
 
     /// <summary>
-    /// The name of the folder beside the executable where the web view keeps its files on Windows.
+    /// The name of the folder beside the executable that holds the folders of the web view on Windows.
     /// </summary>
     private const string _webViewFolder = "WebView";
 

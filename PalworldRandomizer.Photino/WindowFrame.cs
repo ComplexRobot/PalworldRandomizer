@@ -134,19 +134,20 @@ internal sealed class WindowFrame(PhotinoWindow window) {
     }
 
     /// <summary>
-    /// Maximizes the window. On Windows a frameless window covers the taskbar when it is maximized, so its greatest
-    /// size is first set to that of the part of its screen that the system leaves to windows.
+    /// Maximizes the window. On Windows a maximized frameless window covers the taskbar, so the window then takes the
+    /// part of its screen that the system leaves to windows.
     /// </summary>
     private void Maximize() {
-        if (OperatingSystem.IsWindows()) {
-            SetMaxSize(Screen().WorkArea.Size);
-        }
-
         if (OperatingSystem.IsMacOS()) {
             _restored = Bounds;
         }
 
+        Rectangle free = Screen().WorkArea;
         window.Maximized = true;
+
+        if (OperatingSystem.IsWindows()) {
+            Bounds = free;
+        }
     }
 
     /// <summary>
@@ -156,23 +157,9 @@ internal sealed class WindowFrame(PhotinoWindow window) {
         if (_restored is Rectangle restored) {
             _restored = null;
             Bounds = restored;
-            return;
+        } else {
+            window.Maximized = false;
         }
-
-        window.Maximized = false;
-
-        if (OperatingSystem.IsWindows()) {
-            SetMaxSize(new(int.MaxValue, int.MaxValue));
-        }
-    }
-
-    /// <summary>
-    /// Sets the greatest size of the window through its two parts, because Photino compares a new
-    /// <see cref="PhotinoWindow.MaxSize"/> with the parts and does not change them.
-    /// </summary>
-    private void SetMaxSize(Size size) {
-        window.MaxWidth = size.Width;
-        window.MaxHeight = size.Height;
     }
 
     /// <summary>

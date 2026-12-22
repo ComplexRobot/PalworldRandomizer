@@ -34,6 +34,12 @@ internal sealed class WireDrawing(Action<string> apply, AppThread thread)
     private readonly Dictionary<int, Action<string>> _edits = [];
 
     /// <summary>
+    /// The text that each text box holds as far as this drawing knows, from the last operation that set it or the last
+    /// report of an edit, by the number of its node.
+    /// </summary>
+    private readonly Dictionary<int, string> _boxTexts = [];
+
+    /// <summary>
     /// What follows the closing of each pop-up, by the number of its node.
     /// </summary>
     private readonly Dictionary<int, Action> _closings = [];
@@ -143,8 +149,18 @@ internal sealed class WireDrawing(Action<string> apply, AppThread thread)
     /// <inheritdoc/>
     public void SetPicture(WireNode drawn, string name) => Write(() => _writer.SetPicture(drawn.Number, name));
 
-    /// <inheritdoc/>
-    public void SetBoxText(WireNode drawn, string text) => Write(() => _writer.SetBoxText(drawn.Number, text));
+    /// <summary>
+    /// Sets the text of the text box unless the box already holds it. An edit that the renderer reported does not go
+    /// back to it, because the user may have typed more since, which it would overwrite.
+    /// </summary>
+    public void SetBoxText(WireNode drawn, string text) {
+        if (_boxTexts.GetValueOrDefault(drawn.Number) == text) {
+            return;
+        }
+
+        _boxTexts[drawn.Number] = text;
+        Write(() => _writer.SetBoxText(drawn.Number, text));
+    }
 
     /// <inheritdoc/>
     public void SetPlaceholder(WireNode drawn, string placeholder) =>
@@ -187,7 +203,11 @@ internal sealed class WireDrawing(Action<string> apply, AppThread thread)
     public void ContextRequested(int node) => Handler(_contextRequests, node, nameof(ContextRequested))();
 
     /// <inheritdoc/>
-    public void Edited(int node, string text) => Handler(_edits, node, nameof(Edited))(text);
+    public void Edited(int node, string text) {
+        Action<string> edit = Handler(_edits, node, nameof(Edited));
+        _boxTexts[node] = text;
+        edit(text);
+    }
 
     /// <inheritdoc/>
     public void PopUpClosed(int node) => Handler(_closings, node, nameof(PopUpClosed))();

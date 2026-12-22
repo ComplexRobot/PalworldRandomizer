@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Photino.NET;
 
@@ -34,6 +35,11 @@ public static partial class FramelessWindow {
     private const int _silentLog = 0;
 
     /// <summary>
+    /// The file in the folder of a web view on Windows that exists while a browser process of WebView2 uses the folder.
+    /// </summary>
+    private const string _browserLock = @"EBWebView\lockfile";
+
+    /// <summary>
     /// The environment variable that names the display systems that GTK tries, in their order.
     /// </summary>
     private const string _displaySystemsVariable = "GDK_BACKEND";
@@ -45,11 +51,11 @@ public static partial class FramelessWindow {
 
     /// <summary>
     /// Makes the window with <paramref name="title"/>, which opens once it is told to wait for its close. On Windows
-    /// its web view keeps its files in <paramref name="webViewFolder"/>. On Linux the window is one of X11 unless the
-    /// environment names another display system, because a window of Wayland cannot place itself, so that a drag of
-    /// the frameless window could not move it.
+    /// its web view keeps its files in a folder of its own in <paramref name="webViewFolders"/>. On Linux the window is
+    /// one of X11 unless the environment names another display system, because a window of Wayland cannot place itself,
+    /// so that a drag of the frameless window could not move it.
     /// </summary>
-    public static PhotinoWindow Make(string title, string webViewFolder) {
+    public static PhotinoWindow Make(string title, string webViewFolders) {
         if (OperatingSystem.IsLinux()) {
             _ = SetVariable(_displaySystemsVariable, _displaySystems, 0);
         }
@@ -71,11 +77,20 @@ public static partial class FramelessWindow {
         };
 
         if (OperatingSystem.IsWindows()) {
-            window.TemporaryFilesPath = webViewFolder;
+            window.TemporaryFilesPath = FreeFolder(webViewFolders);
         }
 
         return window;
     }
+
+    /// <summary>
+    /// The first numbered folder in <paramref name="folders"/> that no browser process of WebView2 uses. The browser
+    /// process of a closed app runs on for a moment, and a web view that joins it then dies with it, so an app that
+    /// opens right after another closed must not share its folder.
+    /// </summary>
+    private static string FreeFolder(string folders) => Enumerable.Range(1, int.MaxValue)
+        .Select(number => Path.Join(folders, number.ToString(CultureInfo.InvariantCulture)))
+        .First(static folder => !File.Exists(Path.Join(folder, _browserLock)));
 
     /// <summary>
     /// Sets the environment variable of this process where its native libraries read it, which

@@ -17,7 +17,7 @@ internal static class Program {
     private const string _title = "Palworld Randomizer";
 
     /// <summary>
-    /// The name of the folder in the app data folder where the web view keeps its files on Windows.
+    /// The name of the folder in the app data folder that holds the folders of the web view on Windows.
     /// </summary>
     private const string _webViewFolder = "WebView";
 
@@ -27,9 +27,10 @@ internal static class Program {
     private const string _pageAddress = "index.html?buttons=";
 
     /// <summary>
-    /// Opens the frameless window on the page, with the window buttons on the side of the system, while the app starts
-    /// on a thread of its own, and runs the window until it closes. The page and its files come from the app's
-    /// resources. Ends the process with the error when the app does not start.
+    /// Opens the frameless window on the page, with the window buttons on the side of the system, and runs the window
+    /// until it closes. The app starts on a thread of its own once the window is open, while the web view still starts,
+    /// so that it takes no time from the window. The page and its files come from the app's resources. Ends the process
+    /// with the error when the app does not start.
     /// </summary>
     [STAThread]
     public static void Main() {
@@ -37,13 +38,20 @@ internal static class Program {
         using AsyncContextThread appThread = new();
         PhotinoWindow window = FramelessWindow.Make(_title, AppDataFolder.PathOf(_webViewFolder));
         PageSender sender = new(window);
-        Task<RendererLink> link = appThread.Factory.Run(() => StartApp(sender));
+        TaskCompletionSource windowOpened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<RendererLink> link = appThread.Factory.Run(async () => {
+            await windowOpened.Task;
+            return StartApp(sender);
+        });
         _ = link.ContinueWith(static failed => Environment.FailFast("The app did not start.", failed.Exception),
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         QueryRequests queries = new(appThread, link);
         PageFiles files = new(typeof(Program).Assembly);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
-        window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
+        window.WindowCreated += (_, _) => {
+            StartLog.End(StartPhase.WindowOpened);
+            windowOpened.SetResult();
+        };
         _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, appThread, link).Receive);
         PageScheme.Serve(window, $"{_pageAddress}{side}",
             address => QueryRequests.Holds(address) ? queries.Answer(address) : files.Open(address));

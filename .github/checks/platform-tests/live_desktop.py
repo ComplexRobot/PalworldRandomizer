@@ -22,10 +22,11 @@ WINDOWS = "win32"
 MAC = "darwin"
 TITLE = "Palworld Randomizer"
 UI_SHOWN = "Phase UIShown "
-NEW_TAB = "New Tab"
+CLOSE_SYMBOL = "\uf369"
 TYPED = "pal"
 START_SECONDS = 60
 WAIT_SECONDS = 10
+REOPENED_SECONDS = 3
 MODIFIER = Key.COMMAND if sys.platform == MAC else Key.CONTROL
 
 # The parts that the app draws at the end of its title row, each PART_SIZE wide and high, by their number from the edge
@@ -71,10 +72,14 @@ class DesktopTests(unittest.TestCase):
     def session(self) -> Session:
         return Session(self.id(), self.target, self.clock, sys.stdout)
 
-    # Waits until the app wrote that its whole UI shows, and returns the window's state then.
+    # Waits until the app wrote that its whole UI shows and the accessibility interface lists its search box, which
+    # WebKit does only after the first read, and returns the window's state then.
     def wait_for_ui(self, session: Session) -> WindowState:
         session.waits.wait_until("show the UI", f"the line {UI_SHOWN!r} in the app's output",
             lambda: "".join(self.target.app.logs().values()), lambda output: UI_SHOWN in output, START_SECONDS)
+        started = self.clock.now()
+        self.wait_for_search_box(session, "find the search box", "without text", lambda box: box.value == "")
+        print(f"The driver found the search box {self.clock.now() - started:.2f} s after the UI showed.")
         return session.read_window()
 
     # Waits until accept takes the window's state, and returns it.
@@ -92,9 +97,9 @@ class DesktopTests(unittest.TestCase):
     def controls(self, session: Session, role: Role) -> list[Control]:
         return [control for control in session.read_controls().walk() if control.role is role]
 
-    # The number of controls named as a new tab.
-    def new_tab_count(self, session: Session) -> int:
-        return sum(control.name == NEW_TAB for control in session.read_controls().walk())
+    # The number of buttons with the symbol that closes a tab, the one that closes the window among them.
+    def close_button_count(self, session: Session) -> int:
+        return sum(button.name == CLOSE_SYMBOL for button in self.controls(session, Role.BUTTON))
 
     # The middle of the part at the end of the title row.
     def part(self, session: Session, number: int) -> Point:
@@ -127,9 +132,7 @@ class DesktopTests(unittest.TestCase):
     def test_a_click_typed_text_and_keys_reach_the_search_box(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            started = self.clock.now()
-            box = self.wait_for_search_box(session, "find the search box", "without text", lambda box: box.value == "")
-            print(f"The driver found the search box {self.clock.now() - started:.2f} s after the UI showed.")
+            box, = self.controls(session, Role.TEXT_BOX)
             session.actions.click(box.bounds.center)
             self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
             session.actions.type_text(TYPED)
@@ -143,13 +146,13 @@ class DesktopTests(unittest.TestCase):
     def test_the_shortcuts_add_and_close_a_tab(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            before = self.new_tab_count(session)
+            before = self.close_button_count(session)
             session.actions.press_keys(MODIFIER, "t")
-            session.waits.wait_until("press the shortcut for a new tab", f"{before + 1} controls named {NEW_TAB}",
-                lambda: self.new_tab_count(session), lambda count: count == before + 1, WAIT_SECONDS)
+            session.waits.wait_until("press the shortcut for a new tab", f"{before + 1} buttons that close",
+                lambda: self.close_button_count(session), lambda count: count == before + 1, WAIT_SECONDS)
             session.actions.press_keys(MODIFIER, "w")
-            session.waits.wait_until("press the shortcut to close a tab", f"{before} controls named {NEW_TAB}",
-                lambda: self.new_tab_count(session), lambda count: count == before, WAIT_SECONDS)
+            session.waits.wait_until("press the shortcut to close a tab", f"{before} buttons that close",
+                lambda: self.close_button_count(session), lambda count: count == before, WAIT_SECONDS)
 
     # A click on the maximize button maximizes the window, and a second click restores its place and size.
     def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:
@@ -204,6 +207,20 @@ class DesktopTests(unittest.TestCase):
             self.wait_for_ui(session)
             session.actions.click(self.part(session, CLOSE))
             session.expect_clean_exit("click the close button", WAIT_SECONDS)
+
+    # The app opens again right after a close, and its page still answers once the web view of the closed app is gone.
+    def test_the_app_opens_again_right_after_its_close(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            session.actions.click(self.part(session, CLOSE))
+            session.expect_clean_exit("click the close button", WAIT_SECONDS)
+
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.clock.sleep(REOPENED_SECONDS)
+            box, = self.controls(session, Role.TEXT_BOX)
+            session.actions.click(box.bounds.center)
+            self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
 
 
 if __name__ == "__main__":

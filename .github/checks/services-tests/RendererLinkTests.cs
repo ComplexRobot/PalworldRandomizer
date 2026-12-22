@@ -123,6 +123,19 @@ public sealed class RendererLinkTests {
     }
 
     /// <summary>
+    /// The text of an edit does not go back to the box, where it would overwrite what the user typed since.
+    /// </summary>
+    [Test]
+    public void AnEditDoesNotGoBackToItsBox() {
+        int box = Node(DrawnOperations().Single(operation => Kind(operation) == "MakeTextBox"));
+        _link.Receive(Report(1, $$"""{"Kind":"Edited","Node":{{box}},"Text":"p"}"""));
+        _context.RunAll();
+        Assert.That(_updates.Skip(1).SelectMany(Operations).Where(operation => Kind(operation) == "SetBoxText"),
+            Is.Empty);
+        Assert.That(_loggedErrors, Is.Empty);
+    }
+
+    /// <summary>
     /// A report of a node that takes no such report reaches no element, and its error reaches the error log.
     /// </summary>
     [Test]
