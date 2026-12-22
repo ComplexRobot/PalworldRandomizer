@@ -65,6 +65,10 @@ internal sealed unsafe partial class LinuxSplash : ISplash {
         gtk_overlay_set_child(_overlay, _box);
         gtk_overlay_add_overlay(_overlay, _picture);
         gtk_window_set_child(_window, _overlay);
+
+        if (!Program.HasFault("early-view")) {
+            gtk_widget_set_visible(_box, 0);
+        }
     }
 
     /// <inheritdoc/>
@@ -90,6 +94,16 @@ internal sealed unsafe partial class LinuxSplash : ISplash {
             nint view = gtk_widget_get_first_child(_box);
             gtk_widget_set_hexpand(view, 1);
             gtk_widget_set_vexpand(view, 1);
+        }
+    }
+
+    /// <summary>
+    /// Lets the web view draw. GTK waits up to 500 ms for the first picture of a web view that it draws before the web
+    /// process runs, and that process waits for an answer of the same thread.
+    /// </summary>
+    public void ShowView() {
+        if (_box != 0) {
+            gtk_widget_set_visible(_box, 1);
         }
     }
 
@@ -196,6 +210,12 @@ internal sealed unsafe partial class LinuxSplash : ISplash {
     /// </summary>
     [LibraryImport(_gtk)]
     private static partial nint gtk_box_new(int orientation, int spacing);
+
+    /// <summary>
+    /// Shows or hides a widget.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial void gtk_widget_set_visible(nint widget, int visible);
 
     /// <summary>
     /// Lets a widget take the free width.

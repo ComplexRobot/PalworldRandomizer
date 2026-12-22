@@ -27,6 +27,12 @@ internal interface ISplash {
     void Raise();
 
     /// <summary>
+    /// Lets the web view draw below the picture, once its page runs.
+    /// </summary>
+    void ShowView() {
+    }
+
+    /// <summary>
     /// Takes the picture out of the window.
     /// </summary>
     void Remove();

@@ -159,11 +159,12 @@ internal static partial class Program {
         sender.View = view;
 
         if (OperatingSystem.IsLinux()) {
-            LinuxView.TurnOffDebugger(window.GetNativeHandle(NeoNativeHandleKind.GtkWindow).Value);
+            nint shell = window.GetNativeHandle(NeoNativeHandleKind.GtkWindow).Value;
+            LinuxView.TurnOffDebugger(shell);
 
             if (!HasFault("lost-release")) {
-                nint page = view.GetNativeHandle(NeoNativeHandleKind.WebKitGtkWebView).Value;
-                frame.DragStarted = () => LinuxView.EndPress(page);
+                LinuxView.WatchPresses(shell, view.GetNativeHandle(NeoNativeHandleKind.WebKitGtkWebView).Value);
+                frame.DragStarted = LinuxView.LoseRelease;
             }
         }
 
@@ -172,7 +173,16 @@ internal static partial class Program {
             view.Focus();
             EndPhase("Revealed");
         });
-        view.MessageReceived += (_, message) => channel.Receive(message.Json);
+        view.MessageReceived += (_, message) => {
+            splash.ShowView();
+            channel.Receive(message.Json);
+        };
+
+        if (OperatingSystem.IsWindows() && TitleBarStyle() == NeoWindowTitleBarStyle.Hidden
+            && !HasFault("no-snap-layouts")) {
+            SnapButton.Open(window);
+        }
+
         view.ProcessFailed += (_, failure) => {
             if (!HasFault("silent-ends")) {
                 Console.WriteLine($"Ended web view process: {failure.Kind}, crash {failure.IsCrash}, "

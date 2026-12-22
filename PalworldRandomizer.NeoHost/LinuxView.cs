@@ -26,11 +26,51 @@ internal static unsafe partial class LinuxView {
     }
 
     /// <summary>
-    /// Ends the press that <paramref name="view"/> still waits to be released, because the window manager took the
-    /// release with the drag.
+    /// The web view.
     /// </summary>
-    public static void EndPress(nint view) {
-        nint controllers = gtk_widget_observe_controllers(view);
+    private static nint _view;
+
+    /// <summary>
+    /// Whether a drag took the release of the last press on the web view.
+    /// </summary>
+    private static bool _isReleaseLost;
+
+    /// <summary>
+    /// Has <paramref name="view"/> take each press on <paramref name="window"/> after a drag. The window manager takes
+    /// the release that ends the drag, and the web view otherwise takes the next press for a second button.
+    /// </summary>
+    public static void WatchPresses(nint window, nint view) {
+        _view = view;
+        nint watcher = gtk_event_controller_legacy_new();
+        gtk_event_controller_set_propagation_phase(watcher, 1);
+        delegate* unmanaged[Cdecl]<nint, nint, nint, int> handler = &TakePress;
+        _ = g_signal_connect_data(watcher, "event", (nint)handler, 0, 0, 0);
+        gtk_widget_add_controller(window, watcher);
+    }
+
+    /// <summary>
+    /// Notes that a drag started.
+    /// </summary>
+    public static void LoseRelease() => _isReleaseLost = true;
+
+    /// <summary>
+    /// Ends the press before a new one reaches the web view, and lets the event pass.
+    /// </summary>
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static int TakePress(nint watcher, nint value, nint data) {
+        if (_isReleaseLost && gdk_event_get_event_type(value) == 2) {
+            _isReleaseLost = false;
+            EndPress();
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// Has the web view forget the press that it still waits to be released.
+    /// </summary>
+    private static void EndPress() {
+        nint controllers = gtk_widget_observe_controllers(_view);
 
         for (uint index = 0; index < g_list_model_get_n_items(controllers); index++) {
             nint controller = g_list_model_get_item(controllers, index);
@@ -59,6 +99,30 @@ internal static unsafe partial class LinuxView {
     /// </summary>
     [LibraryImport(_objects)]
     private static partial void g_object_unref(nint target);
+
+    /// <summary>
+    /// Makes a controller that sees each event.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial nint gtk_event_controller_legacy_new();
+
+    /// <summary>
+    /// Sets when a controller sees the events, 1 for before the widgets inside.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial void gtk_event_controller_set_propagation_phase(nint controller, int phase);
+
+    /// <summary>
+    /// Gives a widget a controller.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial void gtk_widget_add_controller(nint widget, nint controller);
+
+    /// <summary>
+    /// The kind of an event, 2 for the press of a button.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial int gdk_event_get_event_type(nint value);
 
     /// <summary>
     /// The list of the controllers of a widget.

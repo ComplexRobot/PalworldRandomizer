@@ -31,8 +31,7 @@ if [[ "${SESSION:-}" == *xfwm4 ]]; then
 fi
 
 if [[ "$RUNNER_OS" == Windows ]]; then
-    # The runner's own windows otherwise hold the foreground.
-    powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
+    expect no-snap-layouts "Snap layouts:" "${live[@]}" TrialTests.test_snap_layouts_open
     expect browser-keys "Browser keys:" "${live[@]}" TrialTests.test_keys_of_the_browser_do_nothing
     expect no-snap "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
 fi

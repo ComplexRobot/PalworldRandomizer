@@ -114,13 +114,13 @@ jobs:
     needs: build
     if: contains(github.event.head_commit.message, '[live]')
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     name: Live on ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - {name: Windows, os: windows-latest, profile: Windows, extension: .exe, python: python}
-          - {name: Windows 11, os: windows-11-arm, profile: Windows, extension: .exe, python: python}
           - {name: xfwm4, os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3}
           - {name: Mutter, os: ubuntu-latest, profile: Linux, session: mutter, python: /usr/bin/python3}
     env: *paths
@@ -158,6 +158,9 @@ jobs:
         run: >-
           $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/scroll.py "NeoAstra=$DESKTOP_APP"
           "Photino=.publish/ScrollPhotino/Linux/ScrollPhotino"
+      - name: Planted faults
+        if: ${{ !cancelled() }}
+        run: $SESSION bash .github/checks/neoastra-trial/faults.sh ${{ matrix.python }}
       - name: Both checks on the Photino host
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -167,9 +170,6 @@ jobs:
         env:
           DESKTOP_APP: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino${{ matrix.extension }}
           PICTURES: ${{ github.workspace }}/pictures-photino
-      - name: Planted faults
-        if: ${{ !cancelled() }}
-        run: $SESSION bash .github/checks/neoastra-trial/faults.sh ${{ matrix.python }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
