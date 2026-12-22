@@ -43,6 +43,9 @@ export async function CloseSplash(view: Window & typeof globalThis, mount: HTMLE
         await NextFrame(view);
     } while (!IsLoaded(document));
 
+    await new Promise(resolve => {
+        view.setTimeout(resolve, 80);
+    });
     splash.classList.add(_splashCloseClass);
     mount.removeAttribute(_inertAttribute);
     document.dispatchEvent(new view.CustomEvent(UIShownEvent));
