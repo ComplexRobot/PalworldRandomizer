@@ -246,7 +246,7 @@ await test("a key press whose default action cannot be canceled is reported as n
 
 await test("text typed with Control or Command held is canceled unless Alt is held too", () => {
     const page = new CapturedPage();
-    const typed = [
+    const presses: readonly KeyboardEventInit[] = [
         { key: "e", code: "KeyE", ctrlKey: true },
         { key: "e", code: "KeyE", metaKey: true },
         { key: "\u20ac", code: "KeyE", ctrlKey: true, altKey: true },
@@ -254,7 +254,8 @@ await test("text typed with Control or Command held is canceled unless Alt is he
         { key: "e", code: "KeyE", altKey: true },
         { key: "E", code: "KeyE", shiftKey: true },
         { key: "e", code: "KeyE" },
-    ].map((key: KeyboardEventInit) => [page.Press(key), page.Type(_typedText)]);
+    ];
+    const typed = presses.map(key => [page.Press(key), page.Type(_typedText)]);
     Assert.deepEqual(typed, [
         [false, true], [false, true], [false, false], [false, false], [false, false], [false, false], [false, false],
     ]);
