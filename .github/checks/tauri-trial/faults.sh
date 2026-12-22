@@ -29,7 +29,8 @@ expect fixed-size "Edges:" "${live[@]}" TrialTests.test_each_edge_resizes_the_wi
 
 if [[ "$RUNNER_OS" == Windows ]]; then
     expect no-snap-layouts "Snap layouts:" "${live[@]}" TrialTests.test_snap_layouts_open
-    expect one-try "The web view did not open" "$1" -B .github/checks/platform-tests/live_desktop.py
+    expect one-folder "The web view did not open" "$1" -B .github/checks/platform-tests/live_desktop.py
+    expect late-drag "Edges:" "${live[@]}" TrialTests.test_each_edge_resizes_the_window
     expect file-drops "Drop:" "${live[@]}" TrialTests.test_html_drag_and_drop_works_in_the_page
     expect browser-keys "Browser keys:" "${live[@]}" TrialTests.test_keys_of_the_browser_do_nothing
     expect fixed-size "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
@@ -38,6 +39,7 @@ fi
 if [[ "$RUNNER_OS" == Linux ]]; then
     expect late-drag "drag the move area:" "$1" -B .github/checks/platform-tests/live_desktop.py \
         DesktopTests.test_a_drag_of_the_move_area_moves_the_window
+    expect page-edges "Edges:" "${live[@]}" TrialTests.test_each_edge_resizes_the_window
     expect page-outside "showed no UI" "$1" -B .github/checks/tauri-trial/speed.py 1 "Tauri=$DESKTOP_APP"
 fi
 

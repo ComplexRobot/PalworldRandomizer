@@ -14,6 +14,7 @@ for host in .publish/Tauri/inside/PalworldRandomizer .publish/Photino/inside/Pal
         sleep .04
     done
 
+    sudo cat "/proc/$process/maps" > "$RUNNER_TEMP/maps"
     echo "HOST $host"
     grep Phase "$RUNNER_TEMP/stall.txt"
     kill "$process"
@@ -23,7 +24,14 @@ for host in .publish/Tauri/inside/PalworldRandomizer .publish/Photino/inside/Pal
     stack=$(grep -lE "driCreateContext" "$RUNNER_TEMP"/stack-* | sed -n 1p)
 
     if [[ -n "$stack" ]]; then
-        grep "^#" "$stack" | grep -vE "libgallium|libLLVM" | cut -c1-200 | sed 's/^/CALLER /'
+        library=$(ldconfig -p | awk '/libwebkit2gtk-4.1.so.0/ { print $NF; exit }')
+        base=$(awk '/libwebkit2gtk/ { split($1, range, "-"); print range[1]; exit }' "$RUNNER_TEMP/maps")
+        grep libwebkit2gtk "$stack" | awk '{ print $2 }' | while read -r address; do
+            printf '0x%x\n' $((address - 0x$base))
+        done > "$RUNNER_TEMP/addresses"
+        echo "Names of the frames in WebKitGTK, from the debug symbols of Ubuntu:"
+        DEBUGINFOD_URLS=https://debuginfod.ubuntu.com DEBUGINFOD_TIMEOUT=300 timeout 420 \
+            eu-addr2line -f -C -s -e "$library" < "$RUNNER_TEMP/addresses" | sed 's/^/CALLER /' | cut -c1-200
     fi
 
     sleep 1

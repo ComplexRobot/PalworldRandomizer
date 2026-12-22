@@ -102,7 +102,7 @@ jobs:
           name: bundles-${{ matrix.profile }}
       - name: Install the Linux desktop tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --yes x11-utils x11-apps xfwm4 imagemagick at-spi2-core libegl1
+        run: sudo apt-get update && sudo apt-get install --yes x11-utils x11-apps xfwm4 imagemagick at-spi2-core libegl1 libgles2 libgl1
       - name: Install and start
         run: bash .github/checks/tauri-trial/bundle_start.sh ${{ matrix.profile }}
   speed:
@@ -155,7 +155,6 @@ jobs:
       matrix:
         include:
           - {name: Windows, os: windows-latest, profile: Windows, extension: .exe, python: python}
-          - {name: Windows 11, os: windows-11-arm, profile: Windows, extension: .exe, python: python}
           - {name: xfwm4, os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3}
           - {name: Mutter, os: ubuntu-latest, profile: Linux, session: mutter, python: /usr/bin/python3}
           - {name: "xfwm4 on 24.04", os: ubuntu-24.04, profile: Linux, session: xfwm4, python: /usr/bin/python3}

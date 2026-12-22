@@ -200,8 +200,9 @@ class TrialTests(unittest.TestCase):
             self.wait_for_ui(session)
             window = session.read_window().bounds
             # Makes room for the outward drags on a small screen.
-            for _ in range(2):
-                self.drag(session, Point(window.left + EDGE_INSET, window.top + EDGE_INSET), 1)
+            for side, direction in ((-1, 1), (-1, 1), (1, -1), (1, -1)):
+                self.drag(session, Point(edge_point(window.left, window.width, side),
+                    edge_point(window.top, window.height, side)), direction)
                 time.sleep(.5)
                 window = session.read_window().bounds
             for across in (-1, 0, 1):
@@ -222,7 +223,6 @@ class TrialTests(unittest.TestCase):
                             + ("" if is_right else f", not {expected}"))
                         if not is_right:
                             wrong.append((across, down, direction, found))
-            print("\n".join(line for line in self.output().splitlines() if line.startswith(("Press", "Drag"))))
         self.assertEqual([], wrong, "Edges: a drag did not resize the window")
 
     # A drag of the move area to the top of the screen maximizes the window, as the system does with every window.
@@ -276,6 +276,18 @@ class TrialTests(unittest.TestCase):
             self.assertTrue(abs(window.left - area.left) <= 1 and abs(window.top - area.top) <= 1
                 and abs(window.width - area.width / 2) <= 2 and abs(window.height - area.height) <= 2,
                 f"Snap: the window is at {window}, not on the left half of {area}")
+
+    # As the test of the ten, but waits until Windows, which animates the change, gives the window its place.
+    @unittest.skipUnless(sys.platform == WINDOWS, "only Windows animates the change")
+    def test_the_maximize_button_fills_the_free_area_in_time(self):
+        from windows import win32
+        with self.session() as session:
+            before = self.wait_for_ui(session)
+            for show_state, bounds in ((ShowState.MAXIMIZED, win32.work_area()), (ShowState.NORMAL, before.bounds)):
+                session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
+                self.wait_for_window(session, "click the maximize button", f"a window at {bounds}",
+                    lambda window: window.show_state is show_state and window.bounds == bounds)
+                time.sleep(1)
 
     # Shows what the system offers for the maximize button under the pointer and for the Windows key with Z.
     @unittest.skipUnless(sys.platform == WINDOWS, "only Windows has snap layouts")
