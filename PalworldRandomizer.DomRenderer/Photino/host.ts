@@ -163,10 +163,9 @@ function DrawWindowControls(document: Document, side: WindowButtonSide, external
 }
 
 /**
-  * Waits until the splash shows, draws the move area, the window buttons and the resize handles, starts the renderer
-  * with
- * the app's calls, hands the renderer each update of the app and tells the app that the page takes updates. Tells the app
- * each phase of the start.
+ * Waits until the splash shows, draws the move area, the window buttons and the resize handles, starts the renderer
+ * with the app's calls, hands the renderer each update of the app and tells the app that the page takes updates. Tells
+ * the app each phase of the start.
  */
 async function Start(external: IPhotinoExternal): Promise<void> {
     PostPhase(external, "PageOpened", 0);

@@ -36,7 +36,7 @@ internal static class Program {
     public static void Main() {
         StartLog.End(StartPhase.MainStarted);
         using AsyncContextThread appThread = new();
-        PhotinoWindow window = FramelessWindow.Make(_title, AppDataFolder.PathOf(_webViewFolder));
+        PhotinoWindow window = FramelessWindow.Make(_title, FolderSettingsStorage.AppDataFolder(_webViewFolder));
         PageSender sender = new(window);
         TaskCompletionSource windowOpened = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<RendererLink> link = appThread.Factory.Run(async () => {
