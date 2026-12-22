@@ -1,23 +1,19 @@
 # Usage: bash .github/checks/tauri-trial/trace.sh
-# Starts each host three times and then once under strace, whose output goes to the folder traces with that of the host.
+# Drags an edge of a plain GTK window and those of the Tauri host with the pointer of Mutter, the host once with the
+# resize that starts at the press and once with that of the page's message, and prints the host's window hints.
 set -uo pipefail
-mkdir -p traces
+python=/usr/bin/python3
+"$python" -B .github/checks/tauri-trial/edge_control.py
+"$DESKTOP_APP" > /dev/null 2>&1 &
+sleep 5
+xprop -name "Palworld Randomizer" WM_NORMAL_HINTS _MOTIF_WM_HINTS _NET_WM_ALLOWED_ACTIONS _NET_WM_STATE \
+    _GTK_FRAME_EXTENTS _NET_FRAME_EXTENTS
+kill %1
+sleep 1
 
-for host in Tauri/inside/PalworldRandomizer Photino/inside/PalworldRandomizer.Photino; do
-    name=${host%%/*}
-
-    for number in 1 2 3 4; do
-        tracer=()
-
-        if ((number == 4)); then
-            tracer=(strace -f -ttt -s 160 -o "traces/$name.strace")
-        fi
-
-        "${tracer[@]}" ".publish/$host" > "traces/$name.txt" 2>&1 &
-        sleep 6
-        pkill -f "publish/$host"
-        sleep 1
-    done
-
-    grep Phase "traces/$name.txt"
+for fault in none page-edges; do
+    echo "PLANTED $fault"
+    TRIAL_FAULT=$fault "$python" -B .github/checks/tauri-trial/mutter_drag.py
 done
+
+true

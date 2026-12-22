@@ -205,11 +205,11 @@ jobs:
           PICTURES: ${{ github.workspace }}/pictures-photino
       - name: Drags with the pointer of Mutter
         if: ${{ !cancelled() && matrix.session == 'mutter' }}
-        run: $SESSION ${{ matrix.python }} -B .github/checks/tauri-trial/mutter_drag.py
+        run: $SESSION bash .github/checks/tauri-trial/mutter_drag.sh ${{ matrix.python }}
       - name: Drags with the pointer of Mutter on the Photino host
         if: ${{ !cancelled() && matrix.session == 'mutter' }}
         continue-on-error: true
-        run: $SESSION ${{ matrix.python }} -B .github/checks/tauri-trial/mutter_drag.py
+        run: $SESSION bash .github/checks/tauri-trial/mutter_drag.sh ${{ matrix.python }}
         env:
           DESKTOP_APP: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino${{ matrix.extension }}
       - uses: actions/upload-artifact@v7

@@ -76,6 +76,10 @@ fn receive(webview: Webview, app_process: State<AppProcess>, messages: Vec<Strin
             (kind @ ("Report" | "Error"), text) => app_process.send(kind, text),
             ("Phase", text) => {
                 println!("Phase {text}");
+                let drawn_from = if fault("draw-at-shown") { "PageShown " } else { "PageOpened " };
+                if cfg!(target_os = "linux") && !fault("early-draw") && !fault("page-outside") && text.starts_with(drawn_from) {
+                    webview.set_position(LogicalPosition::new(ASIDE, 0.0))?;
+                }
                 if text.starts_with("UIShown ") {
                     reveal(&webview)?;
                 }
@@ -120,6 +124,17 @@ fn start_drag(webview: &Webview, text: &str) -> tauri::Result<()> {
         return webview.with_webview(move |page| {
             drag::start(&window, &page.inner(), edge).expect("The window takes no drag.");
         });
+    }
+    #[cfg(windows)]
+    if edge.is_none() && !fault("late-drag") {
+        // Windows starts the drag where the pointer is now, so the window first goes the way since the press.
+        let mut places = text.split(',').map(|place| place.parse::<f64>().unwrap_or_default());
+        let scale = window.scale_factor()?;
+        let [left, top] = [0; 2].map(|_: i32| (places.next().unwrap_or_default() * scale).round() as i32);
+        let (pointer, place) = (window.cursor_position()?, window.outer_position()?);
+        let way = (pointer.x.round() as i32 - left, pointer.y.round() as i32 - top);
+        println!("The pointer went {way:?} before the drag");
+        window.set_position(tauri::PhysicalPosition::new(place.x + way.0, place.y + way.1))?;
     }
     match edge {
         #[cfg(not(target_os = "linux"))]
@@ -176,7 +191,10 @@ fn open(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
         let side = if cfg!(target_os = "macos") { "Left" } else { "Right" };
         // The trial's pages take the place of the app's page when the environment names one.
         let address = std::env::var("TRIAL_PAGE").unwrap_or(format!("index.html?buttons={side}"));
-        let aside = if fault("page-outside") { WIDTH } else { ASIDE };
+        // WebKitGTK stops the host for half a second when GTK draws the page before its process has a picture of it, so
+        // the page lies outside of the window until its first message.
+        let is_outside = cfg!(target_os = "linux") && !fault("early-draw") || fault("page-outside");
+        let aside = if is_outside { WIDTH } else { ASIDE };
         let page = WebviewBuilder::new(PAGE, WebviewUrl::App(address.into()))
             .data_directory(free_folder(&window).expect("The user has no folder for the data of apps."))
             .initialization_script(BRIDGE)
