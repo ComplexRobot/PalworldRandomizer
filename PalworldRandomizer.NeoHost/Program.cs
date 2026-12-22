@@ -148,6 +148,7 @@ internal static partial class Program {
         });
         EndPhase("EnvironmentOpened");
         NeoAstra.NeoAstra view = await environment.CreateWebViewAsync(NeoAstraHost.FillWindow(window), new() {
+            ViewLabel = "page",
             BridgePolicy = NeoBridgePolicy.TrustEntireView,
             BrowserFeatures = HasFault("browser-keys") ? new() : NeoBrowserFeatures.ApplicationShell(),
         });
