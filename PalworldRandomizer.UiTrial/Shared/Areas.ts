@@ -78,6 +78,11 @@ export function FirstSet(root: IAreaNode): AreaSet {
         AreaIds(category).filter((_, index) => category.id === "Eggs" || index % 3 === 0)));
 }
 
+/** The areas that are locked at the start: the first two of each category. */
+export function FirstLocked(root: IAreaNode): AreaSet {
+    return new Set((root.children ?? []).flatMap(category => AreaIds(category).slice(0, 2)));
+}
+
 /** The tree with only the areas whose name holds the text, and without the categories that have none. */
 export function Filtered(root: IAreaNode, text: string): IAreaNode {
     const wanted = text.trim().toLowerCase();
