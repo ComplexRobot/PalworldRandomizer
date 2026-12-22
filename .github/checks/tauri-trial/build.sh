@@ -20,6 +20,9 @@ publish_app() {
 }
 
 profile=$1
+# The pages of the scroll and the drag test lie beside the app's page.
+mkdir -p .build/Release/PalworldRandomizer.AppProcess/obj/page
+cp .github/checks/tauri-trial/{rows,drag}.html .build/Release/PalworldRandomizer.AppProcess/obj/page/
 bash .github/checks/desktop_publish.sh "$profile"
 # The app's process first, so that the time of the whole host below holds little else than the Rust build.
 publish_app app-shared

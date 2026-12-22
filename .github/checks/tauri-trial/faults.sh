@@ -25,10 +25,16 @@ expect no-splash "Splash: a start showed" "$1" -B .github/checks/tauri-trial/spe
 expect silent-ends "Web end:" "${live[@]}" TrialTests.test_end_of_the_page_process_is_told
 expect silent-ends "App end:" "${live[@]}" TrialTests.test_end_of_the_app_process_ends_the_host
 expect app-process-stays "Leftover:" "${live[@]}" TrialTests.test_no_process_stays_after_the_host_was_killed
+expect fixed-size "Edges:" "${live[@]}" TrialTests.test_each_edge_resizes_the_window
 
 if [[ "$RUNNER_OS" == Windows ]]; then
+    expect file-drops "Drop:" "${live[@]}" TrialTests.test_html_drag_and_drop_works_in_the_page
     expect browser-keys "Browser keys:" "${live[@]}" TrialTests.test_keys_of_the_browser_do_nothing
-    expect no-snap "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
+    expect fixed-size "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
+fi
+
+if [[ "$RUNNER_OS" == Linux ]]; then
+    expect page-outside "showed no UI" "$1" -B .github/checks/tauri-trial/speed.py 1 "Tauri=$DESKTOP_APP"
 fi
 
 exit "$status"

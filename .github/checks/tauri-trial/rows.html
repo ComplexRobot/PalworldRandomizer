@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Rows</title>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="dark">
+</head>
+
+<body>
+    <script>
+        // Draws 10,000 rows. Writes the intervals between the frames of two seconds at rest, and then, each time the
+        // wheel turned and rested for a second, those of the frames while it turned.
+        const post = text => window.external.sendMessage(`Phase:${text.replaceAll(" ", "_")} ${Date.now()}`);
+        document.body.append(...Array.from({ length: 10000 }, (_, index) => {
+            const row = document.createElement("div");
+            row.textContent = `Row ${index} of a simple list with a few words`;
+            return row;
+        }));
+        const report = (name, times) => {
+            const gaps = times.slice(1).map((time, index) => time - times[index]).sort((one, other) => one - other);
+            const at = share => gaps[Math.floor(share * (gaps.length - 1))].toFixed(1);
+            const seconds = (times.at(-1) - times[0]) / 1000;
+            post(`Frames ${name}: ${gaps.length} in ${seconds.toFixed(2)} s, ${(gaps.length / seconds).toFixed(1)} per `
+                + `second, median ${at(.5)} ms, 95 percent ${at(.95)} ms, longest ${at(1)} ms, at ${scrollY} px`);
+        };
+        let times = [], wheel = 0;
+        const step = time => {
+            times.push(time);
+            if (wheel === 0 && time - times[0] > 2000) {
+                report("at rest", times);
+                times = [];
+                wheel = -1;
+                post("UIShown");
+            } else if (wheel > 0 && performance.now() - wheel > 1000) {
+                report("while the wheel turned", times.filter(one => one < wheel));
+                wheel = -1;
+            }
+            requestAnimationFrame(step);
+        };
+        addEventListener("wheel", () => {
+            if (wheel < 0) {
+                times = [];
+            }
+            wheel = performance.now();
+        }, { passive: true });
+        requestAnimationFrame(step);
+    </script>
+</body>
+
+</html>

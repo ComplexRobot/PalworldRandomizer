@@ -65,6 +65,7 @@ jobs:
           - {name: "Windows, Tauri first again", os: windows-latest, profile: Windows, extension: .exe, python: python}
           - {name: "Windows, Photino first again", os: windows-latest, profile: Windows, extension: .exe, python: python, turned: true}
           - {name: xfwm4, os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3}
+          - {name: "xfwm4 on 24.04", os: ubuntu-24.04, profile: Linux, session: xfwm4, python: /usr/bin/python3}
           - {name: "Mutter, Photino first", os: ubuntu-latest, profile: Linux, session: mutter, python: /usr/bin/python3, turned: true}
     env: &paths
       PIP_VENV: ${{ github.workspace }}/.build/pip
@@ -84,7 +85,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
         env:
           LINUX_PACKAGES: >-
-            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
+            x11-utils x11-xserver-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
             gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
       - name: Prepare
         run: bash .github/checks/tauri-trial/prepare.sh ${{ matrix.python }}
@@ -102,6 +103,7 @@ jobs:
           - {name: Windows, os: windows-latest, profile: Windows, extension: .exe, python: python}
           - {name: xfwm4, os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3}
           - {name: Mutter, os: ubuntu-latest, profile: Linux, session: mutter, python: /usr/bin/python3}
+          - {name: "xfwm4 on 24.04", os: ubuntu-24.04, profile: Linux, session: xfwm4, python: /usr/bin/python3}
     env: *paths
     steps:
       - uses: actions/checkout@v7
@@ -113,11 +115,19 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
         env:
           LINUX_PACKAGES: >-
-            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
+            x11-utils x11-xserver-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
             gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
       - name: Prepare
         run: bash .github/checks/tauri-trial/prepare.sh ${{ matrix.python }}
+      - name: Name the system
+        if: runner.os == 'Linux'
+        run: bash .github/checks/tauri-trial/system.sh
+      - name: Scroll rate
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: bash .github/checks/tauri-trial/scroll.sh ${{ matrix.session }}
       - name: Desktop start
+        if: ${{ !cancelled() }}
         run: $SESSION bash .github/checks/desktop_start.sh ${{ matrix.profile }} "$DESKTOP_APP"
       - name: The ten live tests of the desktop host
         if: ${{ !cancelled() }}
@@ -145,3 +155,31 @@ jobs:
             ${{ runner.temp }}/desktop-start
           if-no-files-found: ignore
           retention-days: 7
+  oldest-linux:
+    needs: build
+    if: contains(github.event.head_commit.message, '[live]')
+    runs-on: ubuntu-22.04
+    name: Start on Linux 22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts-Linux
+      - name: Install the Linux desktop tools and WebKitGTK
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes x11-utils xfwm4 imagemagick libwebkit2gtk-4.1-0 libnotify4 at-spi2-core
+      - name: Unpack the hosts
+        run: tar -xf hosts.tar
+      - name: Name the system
+        run: bash .github/checks/tauri-trial/system.sh
+      - name: Tauri host
+        run: >-
+          bash .github/checks/platform-tests/linux_session.sh xfwm4 bash .github/checks/desktop_start.sh Linux
+          .publish/Tauri/inside/PalworldRandomizer
+      - name: Photino host
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: >-
+          bash .github/checks/platform-tests/linux_session.sh xfwm4 bash .github/checks/desktop_start.sh Linux
+          .publish/Photino/inside/PalworldRandomizer.Photino

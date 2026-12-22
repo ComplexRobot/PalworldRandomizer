@@ -11,6 +11,7 @@
     <ItemGroup>
         <PackageReference Include="Photino.NET" />
         <EmbeddedResource Include="index.html" LogicalName="index.html" />
+        <EmbeddedResource Include="..\tauri-trial\rows.html" LogicalName="rows.html" />
     </ItemGroup>
 
     <Import Project="..\..\..\PalworldRandomizer.WebWindow\PhotinoHost.targets" />

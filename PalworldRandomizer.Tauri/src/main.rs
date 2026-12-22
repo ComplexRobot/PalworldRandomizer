@@ -3,14 +3,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app_process;
+#[cfg(windows)]
+mod snap_layouts;
 mod splash;
 mod web_view;
 
 use app_process::{AppProcess, Frame};
 use std::{error::Error, sync::mpsc, thread, time::SystemTime};
 use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, State, Webview, WebviewUrl, WindowEvent, webview::WebviewBuilder,
-    window::WindowBuilder,
+    AppHandle, LogicalPosition, LogicalSize, Manager, State, Webview, WebviewUrl, WindowEvent,
+    webview::WebviewBuilder, window::WindowBuilder,
 };
 use tauri_runtime::ResizeDirection;
 
@@ -18,6 +20,10 @@ const TITLE: &str = "Palworld Randomizer";
 const PAGE: &str = "page";
 const WIDTH: f64 = 1000.0;
 const HEIGHT: f64 = 700.0;
+
+/// Where the page draws while the splash shows. One column of it stays visible, because WebKitGTK draws no frame of a
+/// page that lies wholly outside of the window.
+const ASIDE: f64 = WIDTH - 1.0;
 
 /// Gives the page the calls of window.external, which its host script expects. Hands over the messages in their order,
 /// those that wait while a hand-over runs together in the next one.
@@ -82,6 +88,10 @@ fn reveal(webview: &Webview) -> tauri::Result<()> {
     webview.set_position(LogicalPosition::new(0, 0))?;
     webview.set_auto_resize(true)?;
     webview.set_focus()?;
+    #[cfg(windows)]
+    if !fault("no-snap-layouts") {
+        snap_layouts::open(&webview.window()).expect("The window takes no button for the snap layouts.");
+    }
     end_phase("Revealed");
     Ok(())
 }
@@ -127,11 +137,10 @@ fn open(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
         .inner_size(WIDTH, HEIGHT)
         .min_inner_size(480.0, 360.0)
         .decorations(false)
-        .resizable(!fault("no-snap"))
-        .center();
-    #[cfg(target_os = "linux")]
-    let window = window.background_color(splash::BACKGROUND);
-    let window = window.build()?;
+        .resizable(!fault("fixed-size"))
+        .background_color(splash::BACKGROUND)
+        .center()
+        .build()?;
     end_phase("WindowOpened");
     if !fault("no-splash") {
         splash::draw(&window)?;
@@ -139,11 +148,16 @@ fn open(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
     }
     thread::spawn(move || {
         let side = if cfg!(target_os = "macos") { "Left" } else { "Right" };
-        let page = WebviewBuilder::new(PAGE, WebviewUrl::App(format!("index.html?buttons={side}").into()))
+        // The trial's page of rows takes the place of the app's page when the environment names it.
+        let address = std::env::var("TRIAL_PAGE").unwrap_or(format!("index.html?buttons={side}"));
+        let page = WebviewBuilder::new(PAGE, WebviewUrl::App(address.into()))
             .initialization_script(BRIDGE)
+            .background_color(splash::BACKGROUND)
             .browser_accelerator_keys(fault("browser-keys"));
+        // Tauri's own handler for dropped files takes every drag from the page on Windows.
+        let page = if fault("file-drops") { page } else { page.disable_drag_drop_handler() };
         let webview = window
-            .add_child(page, LogicalPosition::new(WIDTH, 0.0), LogicalSize::new(WIDTH, HEIGHT))
+            .add_child(page, LogicalPosition::new(if fault("page-outside") { WIDTH } else { ASIDE }, 0.0), LogicalSize::new(WIDTH, HEIGHT))
             .expect("The web view did not open.");
         end_phase("WebViewOpened");
         web_view::report_ends(&webview).expect("The web view takes no handler.");
@@ -162,6 +176,8 @@ fn main() {
             if let WindowEvent::Resized(_) = event {
                 let maximized = window.is_maximized().unwrap_or_default();
                 window.state::<AppProcess>().send("Maximized", &maximized.to_string());
+                #[cfg(windows)]
+                snap_layouts::follow(window).expect("The button for the snap layouts did not move.");
             }
         })
         .setup(open);

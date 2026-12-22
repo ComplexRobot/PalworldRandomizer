@@ -9,6 +9,6 @@ rustup target add aarch64-apple-darwin
 compiler="$RUNNER_TEMP/empty-object"
 printf '#!/bin/bash\nwhile (($# > 0)); do if [[ $1 == -o ]]; then gcc -c -x c /dev/null -o "$2"; fi; shift; done\n' > "$compiler"
 chmod +x "$compiler"
-export CC_aarch64_apple_darwin="$compiler"
+export CC_aarch64_apple_darwin="$compiler" AR_aarch64_apple_darwin=true
 cd PalworldRandomizer.Tauri
 cargo check --locked --release --target aarch64-apple-darwin

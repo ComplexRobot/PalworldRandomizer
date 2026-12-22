@@ -6,7 +6,6 @@ use tauri::{Window, image::Image};
 static PICTURE: Image<'static> = tauri::include_image!("Pictures/splash.png");
 
 /// The color of the picture's edge.
-#[cfg(target_os = "linux")]
 pub const BACKGROUND: tauri::window::Color = tauri::window::Color(18, 18, 18, 255);
 
 /// Puts the picture in the middle of the container that holds the web view.

@@ -21,6 +21,11 @@ internal static class Program {
     private const string _webViewFolder = @"PalworldRandomizerBareWindow\WebView";
 
     /// <summary>
+    /// The environment variable that names another page of the resources, for the trial's scroll measurement.
+    /// </summary>
+    private const string _pageVariable = "TRIAL_PAGE";
+
+    /// <summary>
     /// The address of the page, relative to its folder.
     /// </summary>
     private const string _pageAddress = "index.html";
@@ -42,7 +47,8 @@ internal static class Program {
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
         _ = window.RegisterWebMessageReceivedHandler(
             static (_, message) => StartLog.Write(message[_phaseTag.Length..]));
-        PageScheme.Serve(window, _pageAddress, new PageFiles(typeof(Program).Assembly).Open);
+        PageScheme.Serve(window, Environment.GetEnvironmentVariable(_pageVariable) ?? _pageAddress,
+            new PageFiles(typeof(Program).Assembly).Open);
         window.WaitForClose();
     }
 }
