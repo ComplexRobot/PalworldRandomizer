@@ -8,7 +8,7 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 
-from cases.locators import Locators
+from cases.locators import WINDOW_BUTTON_NAMES
 from cases.window_button import WindowButton
 from driver.clock import Clock
 from driver.control import Control
@@ -97,25 +97,23 @@ class DesktopTests(unittest.TestCase):
     def button_count(self, session: Session) -> int:
         return len(self.controls(session, Role.BUTTON))
 
-    # The middle of the window button that the app draws.
-    def window_button(self, session: Session, button: WindowButton) -> Point:
-        return Locators(session.read_controls()).window_button(button).bounds.center
+    # The window button that the app draws, found by its accessible name.
+    def window_button(self, session: Session, button: WindowButton) -> Control:
+        found, = (control for control in self.controls(session, Role.BUTTON) if control.name == button.value)
+        return found
 
     # The middle of the move area, which is as wide as a window button and lies beside the minimize button, on the side
     # away from the close button.
     def move_area(self, session: Session) -> Point:
-        minimize = self.window_button(session, WindowButton.MINIMIZE)
-        maximize = self.window_button(session, WindowButton.MAXIMIZE)
+        minimize = self.window_button(session, WindowButton.MINIMIZE).bounds.center
+        maximize = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
         return Point(2 * minimize.left - maximize.left, minimize.top)
 
     # The button of the language list, which is the last but one of the title row's buttons beside the window buttons.
     def language_button(self, session: Session) -> Control:
-        root = session.read_controls()
-        locators = Locators(root)
-        row = locators.window_button(WindowButton.CLOSE).bounds
-        window_buttons = locators.window_buttons().values()
-        buttons = [control for control in root.walk() if control.role is Role.BUTTON and control not in window_buttons
-            and row.top < control.bounds.center.top < row.top + row.height]
+        row = self.window_button(session, WindowButton.CLOSE).bounds
+        buttons = [button for button in self.controls(session, Role.BUTTON) if button.name not in WINDOW_BUTTON_NAMES
+            and row.top < button.bounds.center.top < row.top + row.height]
         return sorted(buttons, key=lambda button: button.bounds.left)[-2]
 
     # The controls with the keys that hold no other control with the keys.
@@ -189,11 +187,11 @@ class DesktopTests(unittest.TestCase):
     def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:
         with self.session() as session:
             before = self.wait_for_ui(session)
-            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE))
+            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
             maximized = self.wait_for_window(session, "click the maximize button", "a maximized window",
                 lambda window: window.show_state is ShowState.MAXIMIZED)
             self.check_free_area(maximized)
-            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE))
+            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
             self.wait_for_window(session, "click the maximize button again", f"a normal window at {place(before)}",
                 lambda window: window.show_state is ShowState.NORMAL and place(window) == place(before))
 
@@ -207,7 +205,7 @@ class DesktopTests(unittest.TestCase):
     def test_the_minimize_button_minimizes_the_window(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            session.actions.click(self.window_button(session, WindowButton.MINIMIZE))
+            session.actions.click(self.window_button(session, WindowButton.MINIMIZE).bounds.center)
             self.wait_for_window(session, "click the minimize button", "a minimized window without the keys",
                 lambda window: window.show_state is ShowState.MINIMIZED and not window.foreground)
 
@@ -242,14 +240,14 @@ class DesktopTests(unittest.TestCase):
     def test_the_close_button_ends_the_app(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            session.actions.click(self.window_button(session, WindowButton.CLOSE))
+            session.actions.click(self.window_button(session, WindowButton.CLOSE).bounds.center)
             session.expect_clean_exit("click the close button", WAIT_SECONDS)
 
     # The app opens again right after a close, and its page still answers once the web view of the closed app is gone.
     def test_the_app_opens_again_right_after_its_close(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            session.actions.click(self.window_button(session, WindowButton.CLOSE))
+            session.actions.click(self.window_button(session, WindowButton.CLOSE).bounds.center)
             session.expect_clean_exit("click the close button", WAIT_SECONDS)
 
         with self.session() as session:

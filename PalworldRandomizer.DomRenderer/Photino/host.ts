@@ -209,6 +209,7 @@ async function Start(external: IPhotinoExternal): Promise<void> {
         PostPhase(external, "UIShown");
     }, { once: true });
     await PostPageShown(external);
+    Post(external, "Shown");
     await LoadStyleSheet(document);
     DrawWindowControls(document, ButtonSide(location.href), external);
     const apply = StartRenderer(document, {

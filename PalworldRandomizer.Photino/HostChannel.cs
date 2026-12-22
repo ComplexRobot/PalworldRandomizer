@@ -16,8 +16,9 @@ namespace PalworldRandomizer.Photino;
 /// <param name="sender">The sender of the app's updates to the page.</param>
 /// <param name="appThread">The thread that the app runs on.</param>
 /// <param name="link">The link of the app to the renderer, which the app's thread makes.</param>
+/// <param name="pageShown">The task that ends once the page shows its splash.</param>
 internal sealed class HostChannel(PhotinoWindow window, PageSender sender, AsyncContextThread appThread,
-    Task<RendererLink> link) {
+    Task<RendererLink> link, TaskCompletionSource pageShown) {
     /// <summary>
     /// The character between the tag of a message and its text.
     /// </summary>
@@ -49,6 +50,9 @@ internal sealed class HostChannel(PhotinoWindow window, PageSender sender, Async
         }
 
         switch (kind) {
+            case HostMessageKind.Shown:
+                pageShown.SetResult();
+                break;
             case HostMessageKind.Ready:
                 sender.Start();
                 break;

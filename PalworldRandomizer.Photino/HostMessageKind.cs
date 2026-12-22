@@ -6,6 +6,11 @@ namespace PalworldRandomizer.Photino;
 /// </summary>
 internal enum HostMessageKind {
     /// <summary>
+    /// The page shows its splash.
+    /// </summary>
+    Shown,
+
+    /// <summary>
     /// The page started the renderer and takes updates.
     /// </summary>
     Ready,

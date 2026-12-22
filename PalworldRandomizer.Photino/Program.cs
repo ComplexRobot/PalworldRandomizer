@@ -29,9 +29,9 @@ internal static class Program {
 
     /// <summary>
     /// Opens the frameless window on the page, with the window buttons on the side of the system, and runs the window
-    /// until it closes. The app starts on a thread of its own once the window is open, while the web view still starts,
-    /// so that it takes no time from the window. The page and its files come from the app's resources. Ends the process
-    /// with the error when the app does not start.
+    /// until it closes. The app starts on a thread of its own once the page shows its splash, because an earlier start
+    /// takes processor time from the web view and delays the splash by more than the UI gains. The page and its files
+    /// come from the app's resources. Ends the process with the error when the app does not start.
     /// </summary>
     [STAThread]
     public static void Main() {
@@ -39,20 +39,18 @@ internal static class Program {
         using AsyncContextThread appThread = new();
         PhotinoWindow window = FramelessWindow.Make(_title, FolderSettingsStorage.AppDataFolder(_webViewFolder));
         PageSender sender = new(window);
-        TaskCompletionSource windowOpened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource pageShown = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<RendererLink> link = appThread.Factory.Run(async () => {
-            await windowOpened.Task;
+            await pageShown.Task;
             return StartApp(sender);
         });
         _ = link.ContinueWith(static failed => Environment.FailFast("The app did not start.", failed.Exception),
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         PageFiles files = new(typeof(Program).Assembly);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
-        window.WindowCreated += (_, _) => {
-            StartLog.End(StartPhase.WindowOpened);
-            windowOpened.SetResult();
-        };
-        _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, appThread, link).Receive);
+        window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
+        HostChannel channel = new(window, sender, appThread, link, pageShown);
+        _ = window.RegisterWebMessageReceivedHandler(channel.Receive);
         PageScheme.Serve(window, $"{_pageAddress}{side}", files.Open);
         window.WaitForClose();
     }

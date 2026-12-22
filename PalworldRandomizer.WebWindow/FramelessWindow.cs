@@ -80,6 +80,10 @@ public static partial class FramelessWindow {
             window.TemporaryFilesPath = FreeFolder(webViewFolders);
         }
 
+        if (OperatingSystem.IsMacOS()) {
+            window.WindowCreated += static (_, _) => MacWebView.TakeKeys();
+        }
+
         return window;
     }
 

@@ -1,8 +1,8 @@
 import { NextFrame } from "../Renderer/Splash.ts";
 
 /** The kinds of the messages that a page hands the app, each named by the tag that starts its message. */
-export type HostMessageKind = "Ready" | "Report" | "Error" | "Phase" | "Minimize" | "Maximize" | "Close" | "DragStart"
-    | "DragTo";
+export type HostMessageKind = "Shown" | "Ready" | "Report" | "Error" | "Phase" | "Minimize" | "Maximize" | "Close"
+    | "DragStart" | "DragTo";
 
 /** The kinds of the messages that the app hands the page, each named by the tag that starts its message. */
 const _pageMessageKinds = ["Update", "ButtonName"] as const;
