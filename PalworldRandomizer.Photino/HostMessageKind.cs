@@ -6,21 +6,6 @@ namespace PalworldRandomizer.Photino;
 /// </summary>
 internal enum HostMessageKind {
     /// <summary>
-    /// The page shows its splash.
-    /// </summary>
-    Shown,
-
-    /// <summary>
-    /// The page started the renderer and takes updates.
-    /// </summary>
-    Ready,
-
-    /// <summary>
-    /// A report of the renderer, whose text follows the tag.
-    /// </summary>
-    Report,
-
-    /// <summary>
     /// An error that the page met, whose text follows the tag.
     /// </summary>
     Error,
@@ -29,6 +14,21 @@ internal enum HostMessageKind {
     /// A phase of the start that ended in the page, whose name and time follow the tag.
     /// </summary>
     Phase,
+
+    /// <summary>
+    /// The page asks to minimize the window.
+    /// </summary>
+    Minimize,
+
+    /// <summary>
+    /// The page asks to maximize the window, or to restore it when it is maximized.
+    /// </summary>
+    ToggleMaximized,
+
+    /// <summary>
+    /// The page asks to close the window, which ends the app.
+    /// </summary>
+    Close,
 
     /// <summary>
     /// The left button went down on the move area or a resize handle. The point on the screen follows the tag, and then

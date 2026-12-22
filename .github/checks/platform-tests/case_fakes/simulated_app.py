@@ -139,7 +139,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         moved = abs(point.left - self._drag_start.left) + abs(point.top - self._drag_start.top)
         self._dragging = self._dragging or moved > DRAG_THRESHOLD
 
-        if self._dragging and Fault.DRAG_MOVES_NOTHING not in self._faults:
+        if self._dragging:
             self._move_dragged_tab(point)
 
     # InputDevice: clicks count times where the pointer is.
@@ -172,9 +172,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # InputDevice: releases the button, which ends a drag, a move or a resize.
     def release_button(self, button: MouseButton) -> None:
-        if not (self._covered() and Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW in self._faults):
-            self._dragged = None
-            self._dragging = False
+        self._dragged = None
+        self._dragging = False
 
         if self._window_drag is not None:
             self._end_window_drag(self._window_drag, self._window_drag_start)

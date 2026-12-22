@@ -68,7 +68,7 @@ class KeyPairTests(unittest.TestCase):
 
         self.assertEqual([("Control+Shift+T", KeyDelivery.INTERCEPTED), ("Command+Shift+T", KeyDelivery.DELIVERED)],
             deliveries(presses))
-        self.assertIn("MacControlKeysLeaveTheTabsAlone", presses[0].text)
+        self.assertIn("the Control keys of the other systems do nothing on a Mac", presses[0].text)
 
     # A fault: the app ignores every shortcut while the browser keeps Control+Shift+T. The Command key's missing
     # reaction fails the case, so a kept Control key never hides it.

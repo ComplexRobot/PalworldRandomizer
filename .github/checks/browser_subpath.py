@@ -3,29 +3,34 @@
 # over the DevTools protocol on a pipe. Each case runs in a browser context of its own:
 # - start: the app starts under the subpath of the first server, which shows usable controls and a closed splash within
 #   60 seconds with nothing in the error log, its accessibility tree starts with the tab strip's named tab list, tab and
-#   buttons, the page is cross-origin isolated, the service worker's scope is the subpath, an icon put into the icon
-#   store is still there after a reload, the error log holds an entry after the browser refuses the settings write of a
-#   language chosen in the language list, and the keyboard reaches and uses each control of the tab strip;
+#   buttons, the page is cross-origin isolated, the service worker's scope is the subpath, the error log holds an entry
+#   after the page met an error, an icon put into the icon store is still there after a reload, and the keyboard reaches
+#   and uses each control of the tab strip;
+# - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
+#   on the plus, and once the server sends the script, the error log holds an error that the page met before;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
 # - failed registration: the page on the second server shows the failed-registration message.
 # Then every request that reached a server or left a page lies under the subpath, and no page threw an uncaught error.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose package browsers holds the web server.
-# Runs every check, prints each failure by name, saves a screenshot of the started app, of its open language list, of
-# each control of the tab strip with the keyboard focus and of the page of each failed case to
-# $RUNNER_TEMP/browser-screenshots and prints Chromium's log, and exits 1 when a check failed.
+# Runs every check, prints each failure by name, saves a screenshot of the started app, of each control of the tab strip
+# with the keyboard focus and of the page of each failed case to $RUNNER_TEMP/browser-screenshots and prints Chromium's
+# log, and exits 1 when a check failed.
 import base64
 import fcntl
+import functools
 import json
 import os
 import select
 import subprocess
 import sys
+import threading
 import time
 
-from browsers.publication_handler import SUBPATH
+from browsers.publication_handler import SUBPATH, PublicationHandler
 from browsers.publication_server import PUBLICATION, PublicationServer
 
 SERVICE_WORKER = "isolation-sw.js"
+DOTNET_SCRIPT = "dotnet.js"
 TEMP = os.environ["RUNNER_TEMP"]
 SCREENSHOTS = os.path.join(TEMP, "browser-screenshots")
 CHROMIUM_LOG = os.path.join(TEMP, "chromium-subpath.txt")
@@ -53,12 +58,6 @@ CLOSED_PIPE = "Chromium closed its pipe"
 PAGE_WIDTH = 1280
 PAGE_HEIGHT = 800
 
-# The language button, the button outside every pop-up that shows a flag, and the second row of its open list,
-# Español under English.
-LANGUAGE_BUTTON = ("[...document.querySelectorAll('#app button')].find(button => "
-    "button.querySelector('img[data-role=\"Flag\"]') !== null && button.closest('[data-shape=\"PopUp\"]') === null)")
-SECOND_LANGUAGE = "document.querySelectorAll('[data-shape=\"PopUp\"]:popover-open [role=\"menuitem\"]')[1]"
-
 # The reload count at which the page gives up, its key in session storage and the message it then shows.
 RELOAD_LIMIT = 3
 RELOAD_COUNT_KEY = "isolationReloads"
@@ -72,11 +71,9 @@ ICON_NAME = "browser-check"
 ICON_BYTES = bytes([137, 80, 78, 71])
 ICON_DATA_URL = f"data:image/png;base64,{base64.b64encode(ICON_BYTES).decode()}"
 
-# The key of the error log in local storage, the start of the keys of the settings files and the text of the error
-# that the start case makes the browser throw for a settings write.
+# The key of the error log in local storage, and the text of the error that a case makes the page meet.
 ERROR_LOG_KEY = "Palworld-Randomizer/error-log.txt"
-SETTINGS_KEY_START = "Palworld-Randomizer/Config/"
-REFUSED_WRITE = "The browser check refuses this settings write."
+PAGE_ERROR = "The browser check makes the page meet this error."
 
 # Whether the app runs: the splash screen is closed, and the page shows an enabled button of the app that takes input.
 STARTED = ("document.querySelector('.splash.splash-close') !== null && [...document.querySelectorAll('#app button')]"
@@ -85,8 +82,7 @@ STARTED = ("document.querySelector('.splash.splash-close') !== null && [...docum
 # The controls that the accessibility tree of the started app holds first, each as its role, its name, whether it is
 # the selected tab, and whether it lies in the tab list, but not in a tab.
 STRIP_CONTROLS = [("tablist", "Open tabs", False, False), ("tab", "New Tab", True, True),
-    ("button", "Close tab", False, True), ("button", "New tab", False, True), ("button", "Language", False, False),
-    ("button", "Settings", False, False)]
+    ("button", "Close tab", False, True), ("button", "New tab", False, True)]
 CONTROL_ROLES = {role for role, _, _, _ in STRIP_CONTROLS}
 
 # The state of the tab strip: the place of the control with the keyboard focus among its tabs and buttons, how many tabs
@@ -141,6 +137,9 @@ RELOAD_MARK = "browserCheckBeforeReload"
 # The error log, or null.
 ERROR_LOG = f"localStorage.getItem({json.dumps(ERROR_LOG_KEY)})"
 
+# Makes the page meet PAGE_ERROR as an error that no script handled, which Chromium does not log.
+MEET_ERROR = f"dispatchEvent(new ErrorEvent('error', {{ error: new Error({json.dumps(PAGE_ERROR)}) }}))"
+
 
 # The point in the middle of the element that the expression gives, or null while it gives none or one without a box.
 def middle_of(element):
@@ -149,23 +148,25 @@ def middle_of(element):
         f"}})({element})")
 
 
-# Run before every document of the start case: makes local storage throw REFUSED_WRITE for every settings write.
-REFUSE_SETTINGS_WRITES = f"""{{
-    const setItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {{
-        if (key.startsWith({json.dumps(SETTINGS_KEY_START)})) {{
-            throw new Error({json.dumps(REFUSED_WRITE)});
-        }}
-        setItem.call(this, key, value);
-    }};
-}}"""
-
 # Run before every document of the reload-limit case: sets the reload count to the limit.
 SET_RELOAD_COUNT = f"sessionStorage.setItem({json.dumps(RELOAD_COUNT_KEY)}, {json.dumps(str(RELOAD_LIMIT))});"
 
 
 class DevToolsError(Exception):
     pass
+
+
+# Answers as PublicationHandler does, but sends the script that starts .NET only once the event is set.
+class HeldDotnetHandler(PublicationHandler):
+    def __init__(self, released, *arguments, **options):
+        self._released = released
+        super().__init__(*arguments, **options)
+
+    def send_file(self):
+        if os.path.basename(self.path) == DOTNET_SCRIPT:
+            self._released.wait()
+
+        return super().send_file()
 
 
 # A file descriptor that the pipe end moves to, at FIRST_PIPE_DESCRIPTOR or above and closed on exec.
@@ -373,7 +374,7 @@ class Results:
 
 # The names of the start check and of the checks of the start case that need the app to run.
 START_CHECK = "Browser start"
-ERROR_LOG_CHECK = "Error log entry from a reported error"
+ERROR_LOG_CHECK = "Error log entry from an error of the page"
 ICONS_CHECK = "Icons survive a reload"
 KEYBOARD_CHECK = "Tab strip by keyboard"
 
@@ -381,7 +382,7 @@ KEYBOARD_CHECK = "Tab strip by keyboard"
 # The start case: starts the app under the subpath and checks the isolation and the service worker's scope, then the
 # error log and the icon store once the app runs.
 def check_start(chromium, server, results):
-    page = Page(chromium, REFUSE_SETTINGS_WRITES)
+    page = Page(chromium)
     page.open(server.address)
     started = page.waits_for(STARTED, True, START_SECONDS)
     logged = page.value_or_error(ERROR_LOG)
@@ -480,29 +481,34 @@ def strip_reaches(page, state, action, results):
     return reached
 
 
-# Opens the language list, saves a screenshot of it, chooses its second language, whose settings write the browser
-# refuses, and waits for the error log to hold the refused write's error. Fails when the language button or the row
-# does not show.
+# Makes the page meet an error and waits for the error log to hold it, which .NET writes once it has loaded.
 def check_error_log(page, results):
-    if not page.click_element(LANGUAGE_BUTTON, MESSAGE_SECONDS):
-        results.check(ERROR_LOG_CHECK, False, "the page does not show the language button")
-        page.save_screenshot("Error-log")
-        return
+    page.value(MEET_ERROR)
+    check_logged(page, results, ERROR_LOG_CHECK)
 
-    if not page.waits_for(f"{middle_of(SECOND_LANGUAGE)} !== null", True, MESSAGE_SECONDS):
-        results.check(ERROR_LOG_CHECK, False, "the page does not show the second row of the language list")
-        page.save_screenshot("Error-log")
-        return
 
-    page.save_screenshot("Language-list")
-    page.click_element(SECOND_LANGUAGE, MESSAGE_SECONDS)
+# Checks under the name that the error log holds the error of the page once .NET has loaded.
+def check_logged(page, results, name):
+    logged = page.waits_for(f"{ERROR_LOG}?.includes({json.dumps(PAGE_ERROR)}) ?? false", True, START_SECONDS)
+    results.check(name, logged, f"the error log holds {json.dumps(page.value(ERROR_LOG))}")
 
-    logged = page.waits_for(f"{ERROR_LOG}?.includes({json.dumps(REFUSED_WRITE)}) ?? false", True, MESSAGE_SECONDS)
-    results.check(ERROR_LOG_CHECK, logged,
-        f"the error log holds {json.dumps(page.value(ERROR_LOG))}")
 
-    if not logged:
-        page.save_screenshot("Error-log")
+# The case of the start without .NET: checks on the server, which holds back the script that starts .NET until released
+# is set, that the page adds a tab all the same, and that the error log then holds an error the page met before.
+def check_without_dotnet(chromium, server, released, results):
+    page = Page(chromium)
+    page.open(server.address)
+    started = page.waits_for(STARTED, True, START_SECONDS)
+    clicked = started and page.click_element(PLUS, MESSAGE_SECONDS)
+    added = clicked and page.waits_for(f"{STRIP_STATE}[1]", 2, MESSAGE_SECONDS)
+    held = [path for path in server.paths if os.path.basename(path.split("?", 1)[0]) == DOTNET_SCRIPT]
+    results.check("Usable before .NET has loaded", added and len(held) > 0,
+        f"the strip is in the state {page.value_or_error(STRIP_STATE)} after a click on the plus, while the server "
+        f"holds back {held}")
+    page.value(MEET_ERROR)
+    released.set()
+    check_logged(page, results, "Error log entry from an error before .NET has loaded")
+    return page
 
 
 # Opens the page at the address with the script run before every document, and checks that its splash heading and a
@@ -558,7 +564,9 @@ def run_case(name, case, results):
 
 
 def main():
-    servers = [PublicationServer(PUBLICATION), PublicationServer(PUBLICATION, frozenset({SERVICE_WORKER}))]
+    dotnet_released = threading.Event()
+    servers = [PublicationServer(PUBLICATION), PublicationServer(PUBLICATION, frozenset({SERVICE_WORKER})),
+        PublicationServer(PUBLICATION, handler=functools.partial(HeldDotnetHandler, dotnet_released))]
     chromium = Chromium()
     results = Results()
 
@@ -574,10 +582,13 @@ def main():
 
     try:
         run_case("Start case", lambda: check_start(chromium, servers[0], results), results)
+        run_case("Start without .NET", lambda: check_without_dotnet(chromium, servers[2], dotnet_released, results),
+            results)
         run_case("Reload-limit case", reload_limit, results)
         run_case("Failed-registration case", failed_registration, results)
         check_requests(chromium, servers, results)
     finally:
+        dotnet_released.set()
         chromium.stop()
 
         for server in servers:

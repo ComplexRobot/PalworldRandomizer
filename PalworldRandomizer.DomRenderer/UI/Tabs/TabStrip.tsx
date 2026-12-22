@@ -1,0 +1,79 @@
+import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { useStore } from "zustand";
+import { PressHandlers } from "../Shared/PressHandlers.ts";
+import { SymbolText } from "../Shared/SymbolText.tsx";
+import { TextOf, type Texts } from "../Texts/Texts.ts";
+import type { ITabCommands } from "./ITabCommands.ts";
+import { StripEntry } from "./StripEntry.tsx";
+import { Tab } from "./Tab.tsx";
+
+/** What the tab strip shows and does. */
+interface ITabStripProperties {
+    /** The tabs of the window. */
+    readonly Tabs: ITabCommands;
+
+    /** The texts of the UI. */
+    readonly Texts: Texts;
+
+    /** Acts on a double-click on the empty space of the strip. */
+    readonly OnEmptySpaceDoubleClick: () => void;
+}
+
+/** The address of the app icon, relative to the page. */
+const _iconAddress = "renderer/Pictures/icon.ico";
+
+/** Moves the focus to the tab near the place in the list: the first one from the place on, else the last one before. */
+function FocusNear(list: Element, place: number): void {
+    const tabs = Array.from(list.children, entry => entry.querySelector<HTMLElement>("[role=tab]"));
+    const near = [...tabs.slice(place), ...tabs.slice(0, place).reverse()].find(tab => tab !== null);
+    near?.focus({ focusVisible: true });
+}
+
+/**
+ * The tab strip: the app icon, each open tab, an Undo item in the place of each closed tab that can still come back,
+ * the plus and the empty space. The keyboard focus of an entry that leaves goes to a tab near its place.
+ */
+export function TabStrip(properties: ITabStripProperties): ReactNode {
+    const { Tabs: tabs, Texts: texts } = properties;
+    const state = useStore(tabs.State);
+    const list = useRef<HTMLDivElement>(null);
+    const leftPlace = useRef<number | null>(null);
+    const noteLeftPlace = useCallback((entry: Element) => {
+        leftPlace.current = Array.from(entry.parentElement?.children ?? []).indexOf(entry);
+    }, []);
+    useLayoutEffect(() => {
+        if (list.current !== null && leftPlace.current !== null) {
+            FocusNear(list.current, leftPlace.current);
+            leftPlace.current = null;
+        }
+    });
+    return <div className="tab-strip">
+        <img className="app-icon" src={_iconAddress} alt="" draggable={false} />
+        <div role="tablist" className="tab-list" aria-label={TextOf(texts, "TabListName")} ref={list}>
+            {state.Tabs.map(({ Id: id }) => state.ClosedIds.includes(id)
+                ? <StripEntry key={`Undo ${String(id)}`} IsSelected={false} OnFocusedLeave={noteLeftPlace}>
+                    <button type="button" className="strip-button undo" {...PressHandlers(() => {
+                        tabs.Restore(id);
+                    })}>
+                        <SymbolText Name="ArrowUndo" />
+                        <span className="tab-title">{TextOf(texts, "UndoClosedTab")}</span>
+                    </button>
+                </StripEntry>
+                : <Tab key={id} Title={TextOf(texts, "NewTabPageName")} CloseName={TextOf(texts, "CloseTabButtonName")}
+                    IsSelected={id === state.SelectedId} OnFocusedLeave={noteLeftPlace}
+                    OnSelect={() => {
+                        tabs.Select(id);
+                    }}
+                    OnClose={() => {
+                        tabs.Close(id);
+                    }} />)}
+            <button type="button" className="strip-button" aria-label={TextOf(texts, "NewTabButtonName")}
+                {...PressHandlers(() => {
+                    tabs.Add();
+                })}>
+                <SymbolText Name="Add" />
+            </button>
+        </div>
+        <div className="empty-space" role="presentation" onDoubleClick={properties.OnEmptySpaceDoubleClick} />
+    </div>;
+}

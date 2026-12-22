@@ -6,9 +6,7 @@
         <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
         <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
-        <ScriptBundler>node node_modules/esbuild/bin/esbuild</ScriptBundler>
-        <BundleArguments>--bundle --format=esm --target=es2024 --log-level=warning</BundleArguments>
-        <BundleArguments>$(BundleArguments) --external:*.js</BundleArguments>
+        <ScriptBundler>node --import jiti/register Bundling/Bundle.ts</ScriptBundler>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
         <ScriptOutDir>$(ScriptCheckFolder)scripts</ScriptOutDir>
@@ -17,9 +15,8 @@
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
         <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
         <BundleOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'bundles'))</BundleOutputPath>
-        <BundleArguments>$(BundleArguments) --outbase=.</BundleArguments>
-        <BundleArguments>$(BundleArguments) "--outdir=$(BundleOutputPath)."</BundleArguments>
         <PageOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'page'))</PageOutputPath>
+        <LanguageFileFolder>..\PalworldRandomizer.Core\Metadata\Locales\</LanguageFileFolder>
         <LanguageFontFolder>..\PalworldRandomizer.Browser\Fonts\</LanguageFontFolder>
         <InterFolder>node_modules\@fontsource\inter\</InterFolder>
         <InterLinkFolder>Fonts\Inter\</InterLinkFolder>
@@ -31,17 +28,20 @@
 
     <ItemGroup>
         <TypeScriptTool Include="eslint.config.ts;Lint\**\*.ts;WireTests\**\*.ts;RendererTests\**\*.ts" />
-        <TypeScriptTool Include="PageReports\**\*.ts" />
-        <TypeScriptSource Include="**\*.ts" Exclude="node_modules\**" />
+        <TypeScriptTool Include="PageReports\**\*.ts;Bundling\**\*.ts" />
+        <TypeScriptSource Include="**\*.ts;**\*.tsx" Exclude="node_modules\**" />
         <TypeScriptProject Include="tsconfig.json;Browser\**\tsconfig.json"
             CompileArguments="-p %(Identity) --outDir &quot;$(ScriptOutDir)/%(RelativeDir).&quot;" />
         <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
         <RendererScript Include="@(TypeScriptSource)"
-            Exclude="@(TypeScriptTool);Browser\**;Photino\**;**\*.d.ts" />
+            Exclude="@(TypeScriptTool);Browser\**;Photino\**;UI\**;**\*.d.ts" />
         <BundledScript Include="Photino\host.ts;Photino\AppPage.ts" />
+        <UIEntry Include="UI\StartUI.tsx" BundlePath="UI\StartUI.js" />
+        <UIEntry Include="UI\UI.css" BundlePath="UI\UI.css" />
+        <UIInput Include="UI\**\*.css;$(LanguageFileFolder)en.yml" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
-        <RendererAsset Include="**\*.css" Exclude="node_modules\**" />
+        <RendererAsset Include="**\*.css" Exclude="node_modules\**;UI\**" />
         <RendererAsset Include="Fonts\**" Exclude="Fonts\**\*.css" LinkFolder="Fonts\" />
         <RendererAsset Include="$(LanguageFontFolder)*.ttf" LinkFolder="Fonts\Noto\" />
         <RendererAsset Include="Pictures\**" LinkFolder="Pictures\" />
@@ -75,9 +75,11 @@
 
     <Target Name="CheckScripts" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="CoreCompile"
         DependsOnTargets="RequireTypeScript;RequireNode;InstallNodePackages;ListScripts"
-        Inputs="@(TypeScriptSource);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);$(MSBuildProjectFullPath)"
+        Inputs="@(TypeScriptSource);@(UIInput);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);
+            $(MSBuildProjectFullPath)"
         Outputs="$(ScriptCheckStamp);@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js');
-            @(BrowserScript->'%(ScriptOutput)');@(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')">
+            @(BrowserScript->'%(ScriptOutput)');@(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js');
+            @(UIEntry->'$(ScriptOutputPath)%(BundlePath)')">
         <Message Importance="high"
             Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
         <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath)" />
@@ -90,7 +92,8 @@
             DestinationFiles="@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')" />
         <Copy SourceFiles="@(BrowserScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
-        <Exec Command="$(ScriptBundler) @(BundledScript, ' ') $(BundleArguments)" />
+        <Exec Command="$(ScriptBundler) &quot;--outdir=$(BundleOutputPath).&quot; @(BundledScript, ' ')" />
+        <Exec Command="$(ScriptBundler) &quot;--outdir=$(ScriptOutputPath).&quot; @(UIEntry, ' ')" />
         <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
     </Target>
 
@@ -111,6 +114,8 @@
                 RendererPath="%(RendererScript.RelativeDir)%(RendererScript.Filename).js" />
         </ItemGroup>
         <ItemGroup>
+            <RendererFileOutput Include="$(ScriptOutputPath)%(UIEntry.BundlePath)"
+                RendererPath="%(UIEntry.BundlePath)" />
             <RendererFileOutput Include="@(RendererAsset->'$(ScriptOutputPath)%(RendererPath)')" />
             <RendererFileOutput OutputFolder="$(ScriptOutputPath)" />
         </ItemGroup>

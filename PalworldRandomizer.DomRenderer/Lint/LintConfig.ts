@@ -6,6 +6,8 @@ import type { ESLintRules } from "eslint/rules";
 import Functional from "eslint-plugin-functional";
 import { createNodeResolver, importX, type rules as ImportRules } from "eslint-plugin-import-x";
 import { jsdoc } from "eslint-plugin-jsdoc";
+import Accessibility from "eslint-plugin-jsx-a11y-x";
+import ReactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import { CreateEditorConfigRules } from "./EditorConfigRules.ts";
 import { CreateModuleStateRule } from "./ModuleStateRule.ts";
@@ -22,8 +24,11 @@ const _editorConfigPrefix = "editorconfig";
 /** The prefix of the rules of the project. */
 const _projectPrefix = "palworld";
 
+/** The extensions of the files that the lint checks. */
+const _extensions: readonly string[] = [".ts", ".tsx"];
+
 /** The files that the lint checks. */
-const _files: readonly string[] = ["**/*.ts"];
+const _files: readonly string[] = _extensions.map(extension => `**/*${extension}`);
 
 /** The most lines a function may span, from its declaration through its closing line. */
 const _functionLineLimit = 60;
@@ -82,6 +87,7 @@ function SyntaxRules(): Partial<ESLintRules> {
                 selector: "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
                 message: _markupMessage,
             },
+            { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: _markupMessage },
             {
                 selector: "CatchClause > BlockStatement:not(:has(> :not(EmptyStatement)))",
                 message: "A catch must hold a statement that handles the error or throws it again.",
@@ -144,7 +150,8 @@ export function CreateLintConfig(folder: string) {
     const projectRules = { "no-module-state": CreateModuleStateRule() };
     return defineConfig({
         files: [..._files],
-        extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
+        extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked,
+            ReactHooks.configs.flat.recommended, Accessibility.configs.strict],
         linterOptions: { noInlineConfig: true },
         languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: folder } },
         plugins: {
@@ -155,8 +162,8 @@ export function CreateLintConfig(folder: string) {
             [_projectPrefix]: { rules: projectRules },
         },
         settings: {
-            "import-x/extensions": [".ts"],
-            "import-x/parsers": { "@typescript-eslint/parser": [".ts"] },
+            "import-x/extensions": _extensions,
+            "import-x/parsers": { "@typescript-eslint/parser": _extensions },
             "import-x/resolver-next": [createNodeResolver()],
         },
         rules: {

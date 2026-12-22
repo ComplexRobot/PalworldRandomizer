@@ -1,0 +1,79 @@
+import Assert from "node:assert/strict";
+import { test } from "node:test";
+import type { ITabState } from "./ITabState.ts";
+import {
+    AddTab, CloseTab, FirstTab, ForgetTab, RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab,
+    SelectTabAt,
+} from "./TabRules.ts";
+
+/** A change of the tabs. */
+type TabChange = (state: ITabState) => ITabState;
+
+/** The change that applies the rule to the tab of the number or at the place. */
+function On(rule: (state: ITabState, tab: number) => ITabState, tab: number): TabChange {
+    return state => rule(state, tab);
+}
+
+/** The state after the changes, one after the other, of a window with the tabs 1, 2 and 3, of which 3 is selected. */
+function After(...changes: readonly TabChange[]): ITabState {
+    return [AddTab, AddTab, ...changes].reduce((state, change) => change(state), FirstTab());
+}
+
+/** The numbers of the tabs in the strip's order, with closed ones in parentheses and a star at the selected one. */
+function Strip(state: ITabState): string {
+    return state.Tabs.map(({ Id: id }) => {
+        const text = state.ClosedIds.includes(id) ? `(${String(id)})` : String(id);
+        return id === state.SelectedId ? `${text}*` : text;
+    }).join(" ");
+}
+
+await test("a new window holds one selected tab with an empty search box", () => {
+    Assert.equal(Strip(FirstTab()), "1*");
+    Assert.deepEqual(FirstTab().Tabs.map(tab => tab.SearchText), [""]);
+});
+
+await test("a new tab goes after the others and is selected", () => {
+    Assert.equal(Strip(After(On(SelectTab, 1), AddTab)), "1 2 3 4*");
+});
+
+await test("a tab is selected by its number and by its place among the open tabs", () => {
+    Assert.equal(Strip(After(On(SelectTab, 2))), "1 2* 3");
+    Assert.equal(Strip(After(On(CloseTab, 1), On(SelectTabAt, 0))), "(1) 2* 3");
+});
+
+await test("a place past the last tab and the number of a closed tab select nothing", () => {
+    Assert.equal(Strip(After(On(SelectTabAt, 3))), "1 2 3*");
+    Assert.equal(Strip(After(On(CloseTab, 1), On(SelectTab, 1))), "(1) 2 3*");
+});
+
+await test("the next and the previous tab go round the ends and pass by closed tabs", () => {
+    Assert.equal(Strip(After(SelectNextTab)), "1* 2 3");
+    Assert.equal(Strip(After(On(SelectTab, 1), SelectPreviousTab)), "1 2 3*");
+    Assert.equal(Strip(After(On(SelectTab, 1), On(CloseTab, 2), SelectNextTab)), "1 (2) 3*");
+    Assert.equal(Strip(After(On(CloseTab, 2), SelectPreviousTab)), "1* (2) 3");
+});
+
+await test("closing the selected tab selects the next one, else the one before it", () => {
+    Assert.equal(Strip(After(On(SelectTab, 2), On(CloseTab, 2))), "1 (2) 3*");
+    Assert.equal(Strip(After(On(CloseTab, 3))), "1 2* (3)");
+});
+
+await test("closing the only open tab adds a tab right after it", () => {
+    Assert.equal(Strip(After(On(CloseTab, 1), On(CloseTab, 3), On(CloseTab, 2))), "(1) (2) 4* (3)");
+});
+
+await test("closing another tab keeps the selected one, and a closed tab does not close again", () => {
+    Assert.equal(Strip(After(On(CloseTab, 1))), "(1) 2 3*");
+    Assert.deepEqual(After(On(CloseTab, 1), On(CloseTab, 1)).ClosedIds, [1]);
+});
+
+await test("a closed tab comes back to its place with its search text, selected", () => {
+    const state = After(before => SearchIn(before, 2, "pal"), On(CloseTab, 2), On(RestoreTab, 2));
+    Assert.equal(Strip(state), "1 2* 3");
+    Assert.deepEqual(state.Tabs.map(tab => tab.SearchText), ["", "pal", ""]);
+});
+
+await test("a forgotten tab does not come back, and an open tab is neither forgotten nor restored", () => {
+    Assert.equal(Strip(After(On(CloseTab, 2), On(ForgetTab, 2), On(RestoreTab, 2))), "1 3*");
+    Assert.equal(Strip(After(On(ForgetTab, 2), On(RestoreTab, 2))), "1 2 3*");
+});

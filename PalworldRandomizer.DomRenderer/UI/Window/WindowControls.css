@@ -1,45 +1,40 @@
 /*
-    The window buttons, which the renderer draws, and the move area beside them, which the Photino host draws, both at
-    one end of the tab strip's first row, in the room that it keeps there, and the resize handles along the edges of the
-    window. The colors and the height of the row come from the custom properties of Renderer.css.
+    The window buttons and the move area beside them, both at one end of the tab strip, in the room that it keeps there,
+    and the resize handles along the edges of the window.
 */
-:root {
+.window[data-window-buttons] {
     --window-control-width: 46px;
     --window-buttons-width: calc(3 * var(--window-control-width));
 }
 
-:root[data-window-buttons="Left"] {
-    --window-button-room-left: 184px;
+.window[data-window-buttons="Left"] {
+    --window-button-room-left: calc(var(--window-buttons-width) + var(--window-control-width));
 }
 
-:root[data-window-buttons="Right"] {
-    --window-button-room-right: 184px;
+.window[data-window-buttons="Right"] {
+    --window-button-room-right: calc(var(--window-buttons-width) + var(--window-control-width));
 }
 
-[data-role="WindowButtons"],
+.window-buttons,
 .move-area {
     position: fixed;
     top: 0;
     z-index: 1;
+    display: flex;
     height: var(--strip-row-height);
     color: var(--color-text-dim);
 }
 
-[data-role="WindowButtons"] {
-    align-items: stretch;
-    gap: 0;
-}
-
-[data-window-buttons="Left"] [data-role="WindowButtons"] {
+[data-window-buttons="Left"] > .window-buttons {
     left: 0;
     flex-direction: row-reverse;
 }
 
-[data-window-buttons="Right"] [data-role="WindowButtons"] {
+[data-window-buttons="Right"] > .window-buttons {
     right: 0;
 }
 
-[data-role="WindowButton"],
+.window-button,
 .move-area {
     display: flex;
     align-items: center;
@@ -47,42 +42,29 @@
     width: var(--window-control-width);
 }
 
-[data-role="WindowButton"] {
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: none;
-    color: inherit;
-}
-
-[data-role="WindowButton"]:hover,
+.window-button:hover,
 .move-area:hover {
     background: var(--color-hover);
     color: var(--color-text);
 }
 
 /* The close button is the last one. */
-[data-role="WindowButton"]:last-child:hover {
+.window-button:last-child:hover {
     background: #c42b1c;
     color: #ffffff;
 }
 
 .move-area {
-    font: var(--symbol-size) / 1 var(--symbol-font);
     cursor: move;
+    touch-action: none;
 }
 
-[data-window-buttons="Left"] .move-area {
+[data-window-buttons="Left"] > .move-area {
     left: var(--window-buttons-width);
 }
 
-[data-window-buttons="Right"] .move-area {
+[data-window-buttons="Right"] > .move-area {
     right: var(--window-buttons-width);
-}
-
-/* The symbol ArrowMove of Fluent System Icons. */
-.move-area::before {
-    content: "\F8E5";
 }
 
 /* Each handle is a strip of 5 pixels along its edge, and one of two edges a square in the corner where they meet. */

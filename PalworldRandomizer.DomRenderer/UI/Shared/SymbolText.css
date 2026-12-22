@@ -1,0 +1,7 @@
+.symbol {
+    font-family: var(--symbol-font);
+    font-size: var(--symbol-size);
+    font-style: normal;
+    font-weight: normal;
+    line-height: 1;
+}

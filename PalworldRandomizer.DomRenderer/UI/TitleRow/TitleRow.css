@@ -1,0 +1,22 @@
+.title-row {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-m);
+    padding: var(--title-row-padding);
+    border-bottom: var(--line-width) solid var(--color-line);
+    background: var(--color-bar);
+}
+
+.title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.build-kind {
+    color: var(--color-text-faint);
+    font-size: var(--small-text-size);
+}

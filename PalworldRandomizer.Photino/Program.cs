@@ -25,9 +25,7 @@ internal static class Program {
 
     /// <summary>
     /// Opens the frameless window on the page, with the window buttons on the side of the system, and runs the window
-    /// until it closes. The app starts once the page shows its splash, because an earlier start takes processor time
-    /// from the web view and delays the splash by more than the UI gains. The page and its files come from the
-    /// resources of this assembly.
+    /// until it closes. The page and its files come from the resources of this assembly.
     /// </summary>
     [STAThread]
     public static void Main() {
@@ -35,16 +33,10 @@ internal static class Program {
         PhotinoWindow window = FramelessWindow.Make(_title, static () =>
             FolderSettingsStorage.AppDataFolder(_webViewFolder));
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
-        PageSender sender = new(window);
-        WindowFrame frame = new(window);
-        Lazy<RunningApp> app = new(() => new(sender, frame));
-        _ = window.RegisterWebMessageReceivedHandler(new HostChannel(frame, sender, app).Receive);
+        HostChannel channel = new(new(window), new AppDataErrorLog());
+        _ = window.RegisterWebMessageReceivedHandler(channel.Receive);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         PageScheme.Serve(window, $"{_pageAddress}{side}", new PageFiles(typeof(Program).Assembly).Open);
         window.WaitForClose();
-
-        if (app.IsValueCreated) {
-            app.Value.Dispose();
-        }
     }
 }

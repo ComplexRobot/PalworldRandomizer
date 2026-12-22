@@ -1,0 +1,6 @@
+.page-area {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-color: var(--color-line-strong) transparent;
+}

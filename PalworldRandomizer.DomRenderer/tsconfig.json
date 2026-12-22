@@ -2,6 +2,7 @@
     "compilerOptions": {
         "target": "es2024",
         "lib": ["es2024", "dom"],
+        "jsx": "react-jsx",
         "module": "nodenext",
         "moduleResolution": "nodenext",
         "rewriteRelativeImportExtensions": true,
@@ -14,6 +15,6 @@
         "skipLibCheck": true,
         "newLine": "lf"
     },
-    "include": ["**/*.ts"],
+    "include": ["**/*.ts", "**/*.tsx"],
     "exclude": ["node_modules", "Browser"]
 }

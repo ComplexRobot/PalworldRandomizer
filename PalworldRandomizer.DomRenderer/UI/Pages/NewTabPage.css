@@ -1,0 +1,22 @@
+.new-tab-page {
+    width: min(var(--page-column-width), 100% - 2 * var(--space-3xl));
+    margin: var(--space-3xl) auto;
+}
+
+.search-box {
+    width: 100%;
+    padding: var(--text-box-padding);
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-input);
+}
+
+.search-box::placeholder {
+    color: var(--color-text-faint);
+    opacity: 1;
+}
+
+.search-box:focus-visible {
+    border-color: var(--color-accent);
+    outline: none;
+}

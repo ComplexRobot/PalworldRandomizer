@@ -1,0 +1,32 @@
+import type { StoreApi } from "zustand/vanilla";
+import type { ITabState } from "./ITabState.ts";
+
+/** The tabs of the window, as components follow them, and what the user can do to them. */
+export interface ITabCommands {
+    /** The state of the tabs, which only the commands change. */
+    readonly State: Pick<StoreApi<ITabState>, "getState" | "getInitialState" | "subscribe">;
+
+    /** Adds a tab after the others and selects it. */
+    Add(): void;
+
+    /** Selects the tab of the number. */
+    Select(id: number): void;
+
+    /** Selects the open tab at the place, counted from 0, or does nothing when fewer are open. */
+    SelectAt(place: number): void;
+
+    /** Selects the open tab after the selected one, and after the last one the first. */
+    SelectNext(): void;
+
+    /** Selects the open tab before the selected one, and before the first one the last. */
+    SelectPrevious(): void;
+
+    /** Closes the tab of the number, by default the selected one, which can come back for a while. */
+    Close(id?: number): void;
+
+    /** Brings back the closed tab of the number, by default the one closed last. */
+    Restore(id?: number): void;
+
+    /** Puts the text into the search box of the tab of the number. */
+    SearchIn(id: number, text: string): void;
+}

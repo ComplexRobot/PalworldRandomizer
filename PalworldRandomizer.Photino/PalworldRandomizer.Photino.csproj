@@ -16,7 +16,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Nito.AsyncEx.Context" />
         <PackageReference Include="Photino.NET" />
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <EmbeddedResource Include="..\PalworldRandomizer.Browser\wwwroot\NotoSans*-LICENSE.txt"

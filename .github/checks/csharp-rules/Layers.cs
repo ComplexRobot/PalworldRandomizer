@@ -110,7 +110,7 @@ internal static class Layers {
         new(_presentation, [_core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"]),
         new(_browser, [_presentation, _domRenderer], []),
         new(_webWindow, [], ["Photino.NET"]),
-        new(_photino, [_presentation, _webWindow, _domRenderer], ["Nito.AsyncEx.Context", "Photino.NET"]),
+        new(_photino, [_presentation, _webWindow, _domRenderer], ["Photino.NET"]),
     ];
 
     /// <summary>

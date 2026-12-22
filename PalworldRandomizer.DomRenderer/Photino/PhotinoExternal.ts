@@ -1,18 +1,16 @@
 import { NextFrame } from "../Renderer/Splash.ts";
 
-/** The kinds of the messages that a page hands the app, each named by the tag that starts its message. */
-export type HostMessageKind = "Shown" | "Ready" | "Report" | "Error" | "Phase" | "DragStart" | "DragTo";
+/** The kinds of the messages that the page hands the app, each named by the tag that starts its message. */
+type HostMessageKind =
+    "Error" | "Phase" | "Minimize" | "ToggleMaximized" | "Close" | "DragStart" | "DragTo";
 
 /** The phases of the start that end in the page. */
-type PagePhase = "PageOpened" | "PageShown" | "RendererStarted" | "FirstUpdateApplied" | "UIShown";
+type PagePhase = "PageOpened" | "PageShown" | "UIShown";
 
-/** The object window.external that Photino gives the page, which carries the messages between the page and the app. */
+/** The object window.external that Photino gives the page, which carries its messages to the app. */
 export declare interface IPhotinoExternal {
     /** Hands the app the text of a message. */
     sendMessage(message: string): void;
-
-    /** Takes the call that Photino hands the text of each update of the app. */
-    receiveMessage(callback: (message: string) => void): void;
 }
 
 /** The character between the tag of a message and its text. */
@@ -21,8 +19,7 @@ const _separator = ":";
 /** Whether the value is the window.external of Photino. */
 function IsPhotinoExternal(value: unknown): value is IPhotinoExternal {
     return typeof value === "object" && value !== null && "sendMessage" in value
-        && typeof value.sendMessage === "function" && "receiveMessage" in value
-        && typeof value.receiveMessage === "function";
+        && typeof value.sendMessage === "function";
 }
 
 /** The window.external of Photino. Throws when the page runs outside Photino. */
@@ -46,14 +43,14 @@ export function PostPhase(external: IPhotinoExternal, phase: PagePhase, time = p
     Post(external, "Phase", `${phase} ${String(Math.round(performance.timeOrigin + time))}`);
 }
 
-/** Settles once the picture or the style sheet of the element loaded, and rejects when it did not. */
-export function Loaded(element: HTMLImageElement | HTMLLinkElement): Promise<void> {
+/** Settles once the picture loaded, and rejects when it did not. */
+function Loaded(picture: HTMLImageElement): Promise<void> {
     return new Promise((resolve, reject) => {
-        element.addEventListener("load", () => {
+        picture.addEventListener("load", () => {
             resolve();
         }, { once: true });
-        element.addEventListener("error", () => {
-            reject(new Error(`The page did not load ${element.outerHTML}.`));
+        picture.addEventListener("error", () => {
+            reject(new Error(`The page did not load ${picture.outerHTML}.`));
         }, { once: true });
     });
 }

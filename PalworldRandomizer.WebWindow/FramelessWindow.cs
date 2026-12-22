@@ -35,6 +35,12 @@ public static partial class FramelessWindow {
     private const int _silentLog = 0;
 
     /// <summary>
+    /// The user agent that leaves the web view its own, which names the system. The page finds the shortcuts of the
+    /// system by it, and the one that Photino sets by itself names no system.
+    /// </summary>
+    private const string _ownUserAgent = "";
+
+    /// <summary>
     /// The file in the folder of a web view on Windows that exists while a browser process of WebView2 uses the folder.
     /// </summary>
     private const string _browserLock = @"EBWebView\lockfile";
@@ -74,6 +80,7 @@ public static partial class FramelessWindow {
             ContextMenuEnabled = false,
             DevToolsEnabled = false,
             NotificationsEnabled = false,
+            UserAgent = _ownUserAgent,
         };
 
         if (OperatingSystem.IsWindows()) {

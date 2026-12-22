@@ -16,6 +16,10 @@ const _cases: readonly ILintCase[] = [
     Case("UnknownCatch.ts", ["18046"], "export function MessageOf(text: string): string {", "    try {",
         "        JSON.parse(text);", "        return \"\";", "    } catch (error) {", "        return error.message;",
         "    }", "}"),
+    Case("CleanView.tsx", [], "import type { ReactNode } from \"react\";", "export function Line(): ReactNode {",
+        "    return <hr />;", "}"),
+    Case("WrongProperty.tsx", ["2322"], "import type { ReactNode } from \"react\";",
+        "export function Input(): ReactNode {", "    return <input tabIndex=\"first\" />;", "}"),
 ];
 
 /** The program that the compiler builds from the tsconfig.json of the folder. */

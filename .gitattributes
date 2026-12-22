@@ -13,6 +13,7 @@
 *.slnx text eol=lf
 *.targets text eol=lf
 *.ts text eol=lf
+*.tsx text eol=lf
 *.txt text eol=lf
 *.yaml text eol=lf
 *.yml text eol=lf

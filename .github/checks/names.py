@@ -10,15 +10,15 @@
 # literal and each shorthand name of a destructuring pattern of either as a string literal, because an outside API
 # defines many of these keys, except a key of OUTSIDE_KEYS, which a named outside package requires. In TypeScript, the
 # names of the members of classes, interfaces and object types are declared names, as are the names of the types and the
-# other declarations that TYPESCRIPT lists, and a template literal type is a string literal. Tree-sitter also reads the
-# ids that HTML declares, every other attribute value of HTML as a string literal and every string of JSON, the keys and
-# the values. In the XML of MSBuild and the solution, Tree-sitter reads the name of each element as a declared name,
-# which takes in the names that the SDK defines, and each attribute value and each element text as a string literal. In
-# shell, the variables that read, mapfile, readarray and printf -v assign are declared names, and each word without
-# quotes that a command takes as an argument is a string literal, except an option and a declared name. PyYAML reads the
-# YAML files: every scalar value is a string literal, and a workflow declares the ids of its jobs and steps and the
-# names of its inputs, outputs and matrix variables. The other file types that prose.py reads give no text: Markdown,
-# plain text and the Git and EditorConfig files have no string literals.
+# other declarations that TYPESCRIPT_QUERY lists, and a template literal type and the text between two tags of JSX are
+# string literals. Tree-sitter also reads the ids that HTML declares, every other attribute value of HTML as a string
+# literal and every string of JSON, the keys and the values. In the XML of MSBuild and the solution, Tree-sitter reads
+# the name of each element as a declared name, which takes in the names that the SDK defines, and each attribute value
+# and each element text as a string literal. In shell, the variables that read, mapfile, readarray and printf -v assign
+# are declared names, and each word without quotes that a command takes as an argument is a string literal, except an
+# option and a declared name. PyYAML reads the YAML files: every scalar value is a string literal, and a workflow
+# declares the ids of its jobs and steps and the names of its inputs, outputs and matrix variables. The other file types
+# that prose.py reads give no text: Markdown, plain text and the Git and EditorConfig files have no string literals.
 #
 # An environment variable that a shell script or the env of a workflow assigns is a declared name only when a file of
 # the repo reads it from the environment, and is otherwise declared outside the repo, such as DISPLAY. Python reads
@@ -214,13 +214,15 @@ def javascript_escape(escape):
 JAVASCRIPT_ESCAPES = Escapes(
     r"\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|[0-3][0-7]{0,2}|[4-7][0-7]?|\r\n|.)", javascript_escape)
 RAW_TAG = b"String.raw"
+# The node types of JavaScript and TypeScript whose text takes no escapes.
+PLAIN_NODES = {"regex_pattern", "jsx_text"}
 
 
-# The escapes that a JavaScript or TypeScript text takes: none in a regex literal and in a template that String.raw
-# tags.
+# The escapes that a JavaScript or TypeScript text takes: none in a node of PLAIN_NODES and in a template that
+# String.raw tags.
 def javascript_escapes(node):
     tag = node.parent.child_by_field_name("function") if node.parent.type == "call_expression" else None
-    return None if node.type == "regex_pattern" or (tag and tag.text == RAW_TAG) else JAVASCRIPT_ESCAPES
+    return None if node.type in PLAIN_NODES or (tag and tag.text == RAW_TAG) else JAVASCRIPT_ESCAPES
 
 
 # The text of an escape of shell in double quotes or in a heredoc: the character after the backslash, or nothing for a
@@ -407,7 +409,7 @@ def typescript_declaration(node):
 # namespaces and modules, type parameters, the key of an index signature, the type of a mapped type and of an infer
 # clause, the labels of a tuple type and the alias of an import assignment. A template literal type is a string literal.
 TYPESCRIPT_MEMBER = "[(property_identifier) (private_property_identifier)]"
-TYPESCRIPT = Grammar(tree_sitter_typescript.language_typescript(), ECMASCRIPT_QUERY + f"""
+TYPESCRIPT_QUERY = ECMASCRIPT_QUERY + f"""
     [(class_declaration name: (type_identifier) @name) (abstract_class_declaration name: (type_identifier) @name)
         (class name: (type_identifier) @name)]
     [(public_field_definition name: {TYPESCRIPT_MEMBER} @name) (property_signature name: {TYPESCRIPT_MEMBER} @name)
@@ -424,7 +426,12 @@ TYPESCRIPT = Grammar(tree_sitter_typescript.language_typescript(), ECMASCRIPT_QU
     (index_signature name: (identifier) @name)
     [(import_alias . (identifier) @name) (import_require_clause (identifier) @name)]
     (template_literal_type) @string
-""", javascript_escapes, typescript_declaration)
+"""
+TYPESCRIPT = Grammar(tree_sitter_typescript.language_typescript(), TYPESCRIPT_QUERY, javascript_escapes,
+    typescript_declaration)
+# TypeScript with JSX, whose text between two tags is a string literal.
+TSX = Grammar(tree_sitter_typescript.language_tsx(), TYPESCRIPT_QUERY + "(jsx_text) @string", javascript_escapes,
+    typescript_declaration)
 
 # The builtins of bash that assign the variables that their arguments name: the letters of the options that take a
 # value, the letters of those whose value names a variable and whether the arguments after the options name variables.
@@ -736,6 +743,7 @@ READERS = {
     ".py": (PYTHON_LANGUAGE, python_texts),
     ".js": (JAVASCRIPT_LANGUAGE, functools.partial(parsed, JAVASCRIPT)),
     ".ts": (TYPESCRIPT_LANGUAGE, functools.partial(parsed, TYPESCRIPT)),
+    ".tsx": (TYPESCRIPT_LANGUAGE, functools.partial(parsed, TSX)),
     ".sh": (SHELL_LANGUAGE, shell_texts),
     ".css": ("CSS", functools.partial(parsed, CSS)),
     ".html": ("HTML", functools.partial(parsed, HTML)),
