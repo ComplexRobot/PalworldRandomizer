@@ -40,10 +40,32 @@ internal static class Program {
         _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, app).Receive);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         PageScheme.Serve(window, $"{_pageAddress}{side}", new PageFiles(typeof(Program).Assembly).Open);
+        PlantFault(Environment.GetEnvironmentVariable("PALWORLD_TRIAL_FAULT") ?? "", window, app);
         window.WaitForClose();
 
         if (app.IsValueCreated) {
             app.Value.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Plants the fault of the failure trial of the start check: an exit after 4 seconds, an error in the error log
+    /// after 5 seconds, or an update that the renderer cannot read after 5 seconds.
+    /// </summary>
+    private static void PlantFault(string fault, PhotinoWindow window, Lazy<RunningApp> app) {
+        switch (fault) {
+            case "EarlyExit":
+                _ = Task.Delay(4000).ContinueWith(static _ => Environment.Exit(1), TaskScheduler.Default);
+                break;
+            case "LateError":
+                _ = Task.Delay(5000).ContinueWith(
+                    _ => app.Value.Run(static link => link.ReportError("A late error that the failure trial planted")),
+                    TaskScheduler.Default);
+                break;
+            case "BadState":
+                _ = Task.Delay(5000).ContinueWith(
+                    _ => window.SendWebMessage("Update:{\"Kind\":\"a planted bad update\""), TaskScheduler.Default);
+                break;
         }
     }
 }

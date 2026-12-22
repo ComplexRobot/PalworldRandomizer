@@ -26,7 +26,9 @@ internal sealed class PageSender(PhotinoWindow window) {
     /// </summary>
     public void Start() => _ = Task.Run(async () => {
         await foreach (string message in _messages.Reader.ReadAllAsync()) {
-            window.SendWebMessage(message);
+            if (Environment.GetEnvironmentVariable("PALWORLD_TRIAL_FAULT") != "HiddenUI") {
+                window.SendWebMessage(message);
+            }
         }
     });
 }
