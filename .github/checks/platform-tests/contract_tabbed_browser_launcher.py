@@ -1,8 +1,10 @@
 # Contract tests of TabbedBrowserLauncher: the state in which it leaves a browser, and the faults of a start.
 import unittest
 from dataclasses import replace
+from unittest import mock
 
 from browsers.tabbed_browser_launcher import BLANK_PAGE, CLOSED_PAGE, CLOSED_TITLE, TabbedBrowserLauncher
+from driver.control import Control
 from driver.driver_error import DriverError
 from driver.input_actions import InputActions
 from driver.key import Key
@@ -49,6 +51,32 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
 
         self.assertEqual(1, self.fake.events.count("activate"))
         self.assertLess(self.fake.events.index("activate"), self.fake.events.index("press Control"))
+
+    # The browser gives the foreground away while it opens the tab to close. The launcher asks for it before it presses
+    # a key.
+    def test_a_foreground_lost_as_a_tab_opens_is_asked_for_again(self) -> None:
+        open_tab = self.browser.open_tab
+        read_controls = self.browser.read_controls
+        opened: list[str] = []
+
+        def read_and_lose_the_foreground() -> Control:
+            if opened:
+                opened.clear()
+                self.fake.window_reader.state = replace(self.fake.window_reader.state, foreground=False)
+
+            return read_controls()
+
+        def open_and_note(address: str) -> None:
+            open_tab(address)
+            opened.append(address)
+
+        with (mock.patch.object(self.browser, "open_tab", open_and_note),
+            mock.patch.object(self.browser, "read_controls", read_and_lose_the_foreground)):
+            self.launcher.open(ADDRESS)
+
+        self.assertEqual(2, self.fake.events.count("activate"))
+        self.assertLess(self.fake.events.index("activate"), self.fake.events.index("press Control"))
+        self.assertEqual([CLOSED_TITLE], self.browser.closed)
 
     # A fault: the browser leaves a new tab in the background. The start fails before a key closes the wrong tab.
     def test_a_tab_that_is_not_selected_fails_the_start(self) -> None:

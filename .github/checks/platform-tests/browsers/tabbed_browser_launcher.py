@@ -73,11 +73,14 @@ class TabbedBrowserLauncher(BrowserLauncher):
             lambda tabs: len(tabs) == count and tabs[-1].selected and title in tabs[-1].name, TAB_LIMIT_SECONDS,
             self._check_running)
 
-    # The browser's tabs once its window is in the foreground, and none before. Asks for the foreground when another
-    # window has it.
+    # The browser's tabs when its window is in the foreground after they were read, else none. Asks for the foreground
+    # when another window has it. The command that opens a tab in Firefox gives the foreground to a hidden window of
+    # Firefox before the tab opens, so the foreground counts only once the tab is there.
     def _tabs_in_foreground(self) -> tuple[Control, ...]:
+        tabs = self._tabs()
+
         if self._window_reader.read_window().foreground:
-            return self._tabs()
+            return tabs
 
         self._activate()
         return ()
