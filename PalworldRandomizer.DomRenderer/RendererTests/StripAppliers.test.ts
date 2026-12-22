@@ -16,8 +16,8 @@ const _pointer = 7;
 /** The selector of the strip. */
 const _stripSelector = "[data-shape=Strip]";
 
-/** The selector of the list of the tabs in the strip. */
-const _tabListSelector = "[role=tablist]";
+/** The selector of the list of the entries in the strip, between its two ends. */
+const _entryListSelector = `${_stripSelector} > :nth-child(2)`;
 
 /** The custom properties of the root element that hold the room for the window buttons at each end of the strip. */
 const _windowButtonRoomProperties = { Left: "--window-button-room-left", Right: "--window-button-room-right" } as const;
@@ -247,11 +247,11 @@ function AccessibleName(element: Element): string {
 }
 
 /**
- * The tabs and the buttons in the list of the tabs in their order, each as its role and its name, a tab also with its
- * selected state.
+ * The tabs and the buttons in the list of the entries in their order, each as its role and its name, a tab also with
+ * its selected state.
  */
-function TabListControls(page: Page): readonly string[] {
-    return Array.from(page.Find(_tabListSelector).querySelectorAll("[role], button")).map(control => {
+function StripControls(page: Page): readonly string[] {
+    return Array.from(page.Find(_entryListSelector).querySelectorAll("[role], button")).map(control => {
         const role = control.getAttribute("role") ?? control.localName;
         const selected = control.getAttribute("aria-selected");
         return [role, AccessibleName(control), ...selected === null ? [] : [selected]].join(" ");
@@ -260,9 +260,11 @@ function TabListControls(page: Page): readonly string[] {
 
 await test("the strip is a named list of tabs with the close button beside each tab, and of named buttons", () => {
     const { Page: page } = new StripPage(_tabsWindow);
-    Assert.equal(page.Body.querySelectorAll(_tabListSelector).length, 1);
-    Assert.equal(page.Find(_tabListSelector).getAttribute("aria-label"), "Open tabs");
-    Assert.deepEqual(TabListControls(page),
+    const list = page.Find(_entryListSelector);
+    Assert.equal(list.getAttribute("role"), "tablist");
+    Assert.equal(page.Body.querySelectorAll("[role=tablist]").length, 1);
+    Assert.equal(list.getAttribute("aria-label"), "Open tabs");
+    Assert.deepEqual(StripControls(page),
         ["tab Map true", "button Close tab", "tab Pals false", "button Close tab", "button New tab"]);
     Assert.equal(page.Body.querySelector("[role=tab] button"), null);
 });
@@ -271,7 +273,7 @@ await test("the tabs keep their roles, names and one selected tab after select, 
     const { Page: page } = new StripPage(_tabsWindow);
     const [first, second] = Array.from(page.Body.querySelectorAll("[role=tab]"));
     page.Apply([{ Kind: "SetSelected", Node: 7, Selected: false }, { Kind: "SetSelected", Node: 14, Selected: true }]);
-    Assert.deepEqual(TabListControls(page),
+    Assert.deepEqual(StripControls(page),
         ["tab Map false", "button Close tab", "tab Pals true", "button Close tab", "button New tab"]);
     const added = _nextNode + _entryOffset;
     page.Apply([
@@ -280,20 +282,20 @@ await test("the tabs keep their roles, names and one selected tab after select, 
         { Kind: "SetSelected", Node: 14, Selected: false },
         { Kind: "SetSelected", Node: added, Selected: true },
     ]);
-    Assert.deepEqual(TabListControls(page), ["tab Map false", "button Close tab", "tab Pals false", "button Close tab",
+    Assert.deepEqual(StripControls(page), ["tab Map false", "button Close tab", "tab Pals false", "button Close tab",
         "tab Items true", "button Close tab", "button New tab"]);
     page.Apply([{ Kind: "SetEntries", Node: 23, Entries: [20, 14, added, 16] }]);
-    Assert.deepEqual(TabListControls(page), ["button Undo", "tab Pals false", "button Close tab", "tab Items true",
+    Assert.deepEqual(StripControls(page), ["button Undo", "tab Pals false", "button Close tab", "tab Items true",
         "button Close tab", "button New tab"]);
     page.Apply([{ Kind: "SetEntries", Node: 23, Entries: [added, 7, 14, 16] }]);
-    Assert.deepEqual(TabListControls(page), ["tab Items true", "button Close tab", "tab Map false", "button Close tab",
+    Assert.deepEqual(StripControls(page), ["tab Items true", "button Close tab", "tab Map false", "button Close tab",
         "tab Pals false", "button Close tab", "button New tab"]);
     Assert.deepEqual(Array.from(page.Body.querySelectorAll("[role=tab]")).slice(1), [first, second]);
 });
 
 await test("the texts of another language rename the list of the tabs, a tab and the buttons in place", () => {
     const { Page: page } = new StripPage(_tabsWindow);
-    const list = page.Find(_tabListSelector);
+    const list = page.Find(_entryListSelector);
     const elements = Array.from(list.querySelectorAll("*"));
     page.Apply([
         { Kind: "SetAccessibleName", Node: 23, Name: "Offene Tabs" },
@@ -302,14 +304,14 @@ await test("the texts of another language rename the list of the tabs, a tab and
         { Kind: "SetAccessibleName", Node: 15, Name: "Neuer Tab" },
     ]);
     Assert.equal(list.getAttribute("aria-label"), "Offene Tabs");
-    Assert.deepEqual(TabListControls(page), ["tab Karte true", "button Tab <b>zu</b>", "tab Pals false",
+    Assert.deepEqual(StripControls(page), ["tab Karte true", "button Tab <b>zu</b>", "tab Pals false",
         "button Close tab", "button Neuer Tab"]);
     Assert.deepEqual(Array.from(list.querySelectorAll("*")), elements);
 });
 
 await test("SetEntries that adds one entry to a tab strip makes one new element and keeps its siblings", () => {
     const { Page: page } = new StripPage();
-    const list = page.Find(_tabListSelector);
+    const list = page.Find(_entryListSelector);
     const siblings = Array.from(list.children);
     const elementCount = page.Body.querySelectorAll("*").length;
     const observer = page.Observe();
