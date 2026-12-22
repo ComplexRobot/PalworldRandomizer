@@ -32,6 +32,7 @@ internal static class Probe {
         Worker app = new("app");
         Worker sender = new("sender");
         int answered = 0;
+        int reports = 0;
         string Answer(string query) {
             Interlocked.Increment(ref answered);
             Interlocked.Exchange(ref _lastProgress, _clock.ElapsedMilliseconds);
@@ -50,7 +51,13 @@ internal static class Probe {
         StartWatchdog();
 
         window.RegisterWebMessageReceivedHandler((_, message) => {
-            if (message.StartsWith("ping:", StringComparison.Ordinal)) {
+            if (message == "policy:request") {
+                app.Post(() => window.SendWebMessage("policy:" + PolicyJson));
+            } else if (message.StartsWith("report:", StringComparison.Ordinal)) {
+                app.Post(() => reports++);
+            } else if (message == "reports-done") {
+                app.Post(() => window.SendWebMessage("reports:" + reports));
+            } else if (message.StartsWith("ping:", StringComparison.Ordinal)) {
                 app.Post(() => window.SendWebMessage("pong:" + message[5..]));
             } else if (message == "kick:safe") {
                 Progress("contention-safe");
@@ -118,6 +125,9 @@ internal static class Probe {
     }
 
     private static string Page = "";
+
+    private const string PolicyJson =
+        "{\"Keys\":[\"Control|LetterT\",\"Control|LetterW\",\"Control,Shift|LetterT\",\"Alt|Left\"]}";
 
     private static void StartWatchdog() {
         Thread watchdog = new(() => {
@@ -224,10 +234,58 @@ const config = JSON.parse(document.getElementById("config").textContent);
 const host = window.external;
 const send = message => host.sendMessage(message);
 const waiting = new Map();
+const prefixWaiters = new Map();
 host.receiveMessage(message => {
     const resolve = waiting.get(message);
-    if (resolve) { waiting.delete(message); resolve(); }
+    if (resolve) { waiting.delete(message); resolve(); return; }
+    for (const [prefix, done] of prefixWaiters) {
+        if (message.startsWith(prefix)) { prefixWaiters.delete(prefix); done(message.slice(prefix.length)); return; }
+    }
 });
+const keyNames = { KeyT: "LetterT", KeyW: "LetterW", Tab: "Tab", ArrowLeft: "Left" };
+const chords = [["t", "KeyT", { ctrlKey: true }], ["q", "KeyQ", { ctrlKey: true }], ["Tab", "Tab", {}],
+    ["ArrowLeft", "ArrowLeft", { altKey: true }]];
+async function policyPhase(out) {
+    const policy = JSON.parse(await new Promise(resolve => {
+        prefixWaiters.set("policy:", resolve);
+        send("policy:request");
+    }));
+    const taken = new Set(policy.Keys);
+    const listener = event => {
+        const held = [event.ctrlKey && "Control", event.shiftKey && "Shift", event.altKey && "Alt",
+            event.metaKey && "Command"].filter(Boolean).join(",");
+        const chord = held + "|" + (keyNames[event.code] ?? "Other");
+        const cancels = taken.has(chord);
+        if (cancels) event.preventDefault();
+        send("report:" + chord + "|" + cancels);
+    };
+    document.addEventListener("keydown", listener, true);
+    let prevented = 0;
+    const times = [];
+    for (let i = 0; i < 200; i++) {
+        const [key, code, held] = chords[i % 4];
+        const event = new KeyboardEvent("keydown", { key, code, ...held, bubbles: true, cancelable: true });
+        const s = performance.now();
+        document.body.dispatchEvent(event);
+        times.push(performance.now() - s);
+        if (event.defaultPrevented) prevented++;
+    }
+    document.removeEventListener("keydown", listener, true);
+    const received = await new Promise(resolve => {
+        prefixWaiters.set("reports:", resolve);
+        send("reports-done");
+    });
+    const batchStart = performance.now();
+    for (let i = 0; i < 1000; i++) {
+        const [key, code, held] = chords[i % 4];
+        const event = new KeyboardEvent("keydown", { key, code, ...held, bubbles: true, cancelable: true });
+        const name = (event.ctrlKey ? "Control" : "") + "|" + (keyNames[event.code] ?? "Other");
+        if (taken.has(name)) event.preventDefault();
+    }
+    const decideMicroseconds = Math.round((performance.now() - batchStart) * 1000 / 1000 * 1000) / 1000;
+    out.policy = { ...stats(times), prevented, expectedPrevented: 100, reportsReceived: Number(received),
+        decideMicroseconds };
+}
 function ask(query) {
     const request = new XMLHttpRequest();
     if (config.ask === "post") {
@@ -260,6 +318,8 @@ async function main() {
     } catch (error) { out.atomicsWait = String(error); }
     try { out.moduleImport = (await import("./mod.js")).value; } catch (error) { out.moduleImport = String(error); }
     try { out.fetchStatus = (await fetch("mod.js")).status; } catch (error) { out.fetchStatus = String(error); }
+    send("phase:policy");
+    try { await policyPhase(out); } catch (error) { out.policyError = String(error) + " | " + String(error.stack); }
     send("phase:sync");
     try {
         for (let i = 0; i < 20; i++) ask(query);

@@ -16,7 +16,13 @@ jobs:
         include:
           - name: Windows
             os: windows-latest
-            run: python3 -B "$RUNNER" "$PROBE" listener-ip scheme-http listener listener-ip listener
+            run: python3 -B "$RUNNER" "$PROBE" scheme-http listener-ip
+          - name: Linux
+            os: ubuntu-latest
+            run: bash .github/checks/platform-tests/linux_session.sh xfwm4 python3 -B "$RUNNER" "$PROBE" scheme-app listener
+          - name: macOS
+            os: macos-latest
+            run: python3 -B "$RUNNER" "$PROBE" scheme-app listener-ip listener
     env:
       RUNNER: .github/checks/query-probe/run.py
       PROBE: ${{ github.workspace }}/qp/QueryProbe.dll
