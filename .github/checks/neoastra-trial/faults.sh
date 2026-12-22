@@ -22,6 +22,11 @@ expect() {
 
 live=("$1" -B ${PLACES:-} .github/checks/neoastra-trial/live_trial.py)
 own=("$1" -B ${PLACES:-} .github/checks/neoastra-trial/neoastra_live.py)
+# The first, because a fault that ends a test early leaves another window in the foreground.
+if [[ "$RUNNER_OS" == Windows ]]; then
+    expect no-snap "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
+fi
+
 expect silent-ends "Web end:" "${live[@]}" TrialTests.test_end_of_the_page_process_is_told
 expect open-port "Port:" "${own[@]}" NeoAstraTests.test_no_port_is_open
 
@@ -31,7 +36,6 @@ fi
 
 if [[ "$RUNNER_OS" == Windows ]]; then
     expect late-drag "Edges:" "${live[@]}" TrialTests.test_each_edge_resizes_the_window
-    expect no-snap "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
 fi
 
 # These two leave a window of the browser or of Windows open, which keeps the foreground from the start after them.
