@@ -179,7 +179,7 @@ internal sealed class WindowFrame(PhotinoWindow window) {
     /// The screen that shows the largest part of the window.
     /// </summary>
     private Monitor Screen() => window.Monitors.MaxBy(monitor => {
-        Rectangle shown = Rectangle.Intersect(monitor.MonitorArea, Bounds);
+        var shown = Rectangle.Intersect(monitor.MonitorArea, Bounds);
         return shown.Width * shown.Height;
     });
 }
