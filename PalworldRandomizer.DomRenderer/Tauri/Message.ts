@@ -48,6 +48,7 @@ export class Message implements IMessage {
     private async Open(dialog: HTMLDialogElement): Promise<void> {
         try {
             await this._view.Cover();
+            await this._view.Attach();
         } finally {
             dialog.showModal();
         }

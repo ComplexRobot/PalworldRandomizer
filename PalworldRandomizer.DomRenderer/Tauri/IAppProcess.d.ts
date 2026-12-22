@@ -5,9 +5,9 @@ export interface IAppProcess {
     /** Settles with how the process ended. */
     readonly Ended: Promise<TerminatedPayload>;
 
-    /** Settles once the process started, and rejects when it did not start. */
-    Started(): Promise<void>;
+    /** Starts the process unless it started before. Settles once it runs, and rejects when it did not start. */
+    Start(): Promise<void>;
 
-    /** Hands the process the text of an error of the page, which it adds to the error log. */
+    /** Hands the process the text of an error of the page, which it adds to the error log. Starts it when needed. */
     ReportError(text: string): void;
 }

@@ -14,10 +14,13 @@ export function AppCommand(): Command<string> {
     return Command.sidecar(_program, [], { env: { [_silentLauncher]: "1" } });
 }
 
-/** The app's .NET process, which starts with this object and ends with the host. */
+/** The app's .NET process, which ends with the host. */
 export class AppProcess implements IAppProcess {
-    /** Settles with the started process, and rejects when it did not start. */
-    private readonly _child: Promise<Child>;
+    /** The command that starts the process. */
+    private readonly _command: Command<string>;
+
+    /** Settles with the started process, and rejects when it did not start. Null before the start. */
+    private _child: Promise<Child> | null = null;
 
     /** Settles once every error so far is written. */
     private _written: Promise<void> = Promise.resolve();
@@ -25,8 +28,9 @@ export class AppProcess implements IAppProcess {
     /** Settles with how the process ended. */
     public readonly Ended: Promise<TerminatedPayload>;
 
-    /** Starts the process with the command. Logs what it writes to its standard error. */
+    /** Takes the command that starts the process. Logs what the process writes to its standard error. */
     public constructor(command: Command<string>) {
+        this._command = command;
         command.stderr.on("data", line => {
             LogError(line.trimEnd());
         });
@@ -34,12 +38,11 @@ export class AppProcess implements IAppProcess {
         this.Ended = new Promise(resolve => {
             command.on("close", resolve);
         });
-        this._child = command.spawn();
     }
 
-    /** Settles once the process started, and rejects when it did not start. */
-    public async Started(): Promise<void> {
-        await this._child;
+    /** Starts the process unless it started before. Settles once it runs, and rejects when it did not start. */
+    public async Start(): Promise<void> {
+        await this.Child();
     }
 
     /**
@@ -48,10 +51,16 @@ export class AppProcess implements IAppProcess {
      */
     public ReportError(text: string): void {
         this._written = this._written.then(async () => {
-            const child = await this._child;
+            const child = await this.Child();
             await child.write(`${JSON.stringify(text)}\n`);
         }).catch((failure: unknown) => {
             LogError(ErrorText(failure));
         });
+    }
+
+    /** The process, which starts now unless it started before. */
+    private Child(): Promise<Child> {
+        this._child ??= this._command.spawn();
+        return this._child;
     }
 }

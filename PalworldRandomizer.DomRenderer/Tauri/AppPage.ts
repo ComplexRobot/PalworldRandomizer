@@ -1,8 +1,6 @@
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
 import { StartUI } from "../UI/StartUI.tsx";
-import { LogPhase } from "./HostLog.ts";
 import type { IAppProcess } from "./IAppProcess.js";
-import type { IPageView } from "./IPageView.js";
 
 /** The keys that reload the page in WebView2. */
 const _reloadKeys: readonly string[] = ["F5", "BrowserRefresh"];
@@ -27,8 +25,8 @@ function CancelBrowserActions(): void {
     });
 }
 
-/** Draws the UI with the window and then puts it over the splash of the host. Hands the app each error of the page. */
-export async function StartAppPage(app: IAppProcess, view: IPageView, frame: IHostWindow): Promise<void> {
+/** Draws the UI, which controls the window and hands the app each error of the page. */
+export async function StartAppPage(app: IAppProcess, frame: IHostWindow): Promise<void> {
     CancelBrowserActions();
     await StartUI({
         BuildKind: "Desktop",
@@ -37,6 +35,4 @@ export async function StartAppPage(app: IAppProcess, view: IPageView, frame: IHo
             app.ReportError(text);
         },
     });
-    await view.Cover();
-    LogPhase("UIShown");
 }

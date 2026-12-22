@@ -16,9 +16,9 @@ function LanguageFiles(): Plugin {
     };
 }
 
-/** The options for the scripts and style sheets that a page loads. A host's script loads AppPage.js itself. */
+/** The options for the scripts and style sheets that a page loads. */
 function PageOptions(): BuildOptions {
-    return { target: "es2024", minify: true, external: ["*/AppPage.js"] };
+    return { target: "es2024", minify: true };
 }
 
 /** The options for the tests, modules that Node.js runs and that take each package from node_modules. */

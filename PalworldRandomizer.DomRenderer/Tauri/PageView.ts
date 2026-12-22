@@ -45,10 +45,14 @@ export class PageView implements IPageView {
         await this._webView.setPosition(new PhysicalPosition(size.width - 1, 0));
     }
 
-    /** Puts the page over the whole window, whose size it follows from then on, and gives it the keys. */
+    /** Puts the page over the splash and the whole window. */
     public async Cover(): Promise<void> {
-        await this._webView.setSize(await this._window.innerSize());
-        await this._webView.setPosition(new PhysicalPosition(0, 0));
+        const size = await this._window.innerSize();
+        await Promise.all([this._webView.setSize(size), this._webView.setPosition(new PhysicalPosition(0, 0))]);
+    }
+
+    /** Keeps the page over the whole window when the size of the window changes, and gives the page the keys. */
+    public async Attach(): Promise<void> {
         await this._webView.setAutoResize(true);
         await this._webView.setFocus();
     }
