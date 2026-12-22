@@ -9,6 +9,8 @@ import sys
 import time
 from pathlib import Path
 
+import psutil
+
 folder = Path(os.environ["PICTURES"])
 folder.mkdir(parents=True, exist_ok=True)
 
@@ -21,8 +23,8 @@ for number in range(8):
     while "Phase UIShown" not in output.read_text() and time.time() - started < 60:
         time.sleep(.05)
     time.sleep(.5)
-    subprocess.run(["pkill", "-KILL", "-f", sys.argv[1]], check=False)
-    subprocess.run(["pkill", "-KILL", "WebKit"], check=False)
+    for child in reversed(psutil.Process(process.pid).children(recursive=True)):
+        child.kill()
     process.wait()
     phases = {line.split()[1]: int(line.split()[2]) / 1000 for line in output.read_text().splitlines()
         if line.startswith("Phase ")}

@@ -13,7 +13,7 @@ import psutil
 from Xlib import X, display
 from Xlib.ext import xtest
 
-os.environ["TRIAL_PAGE"] = "app://localhost/scroll.html"
+os.environ["TRIAL_PAGE"] = "scroll.html"
 CENTER = (640, 400)
 WHEEL_DOWN = 5
 LIMIT_SECONDS = 60

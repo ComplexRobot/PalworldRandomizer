@@ -26,7 +26,13 @@ expect no-splash "Splash: a start showed" "$1" -B .github/checks/neoastra-trial/
 expect silent-ends "Web end:" "${live[@]}" TrialTests.test_end_of_the_page_process_is_told
 expect open-port "Port:" "${own[@]}" NeoAstraTests.test_no_port_is_open
 
+if [[ "${SESSION:-}" == *xfwm4 ]]; then
+    expect lost-release "Edges:" "${own[@]}" NeoAstraTests.test_each_edge_resizes
+fi
+
 if [[ "$RUNNER_OS" == Windows ]]; then
+    # The runner's own windows otherwise hold the foreground.
+    powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
     expect browser-keys "Browser keys:" "${live[@]}" TrialTests.test_keys_of_the_browser_do_nothing
     expect no-snap "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
 fi

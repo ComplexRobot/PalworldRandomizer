@@ -71,6 +71,15 @@ class WindowCamera:
         return None
 
 
+# Minimizes every window on Windows, where a window of the runner's own otherwise covers those of the later starts,
+# which the system opens behind it.
+def clear_screen():
+    if sys.platform == "win32":
+        subprocess.run(["powershell", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"],
+            check=True)
+        time.sleep(1)
+
+
 # What the picture shows.
 def kind(picture):
     values = picture.histogram()
@@ -85,6 +94,7 @@ def kind(picture):
 # Starts the host once. Returns the phases it wrote and the changes of the pictures.
 def start(name, executable, camera, label):
     changes, stop = [], threading.Event()
+    clear_screen()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         path = Path(folder, "output.txt")
         with open(path, "wb") as output:
@@ -153,15 +163,6 @@ def start(name, executable, camera, label):
     return phases
 
 
-# Prints the visible windows on Windows from the front to the back, to tell which one covers a splash.
-def save_window_order(name, number):
-    if sys.platform == "win32":
-        sys.path.insert(0, str(Path(__file__).parent.parent / "platform-tests"))
-        from windows import win32
-        print(f"ORDER after {name} {number}: "
-            + "; ".join(win32.describe(one) for one in win32.top_level_windows() if win32.is_visible(one)))
-
-
 def main(count, *hosts):
     hosts = [host.split("=", 1) for host in hosts]
     camera = WindowCamera() if sys.platform == "linux" else ScreenCamera()
@@ -175,7 +176,6 @@ def main(count, *hosts):
                 starts[name].append(phases)
             shown = phases["screen:splash"]
             if "WebViewOpened" in phases and (shown is None or "SplashDrawn" not in phases):
-                save_window_order(name, number)
                 faults.append(f"{name}, start {number}: {shown}")
     for name, _ in hosts:
         names = [phase for phase in starts[name][0]]

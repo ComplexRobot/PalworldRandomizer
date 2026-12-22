@@ -17,7 +17,7 @@ from cases.window_button import WindowButton
 from driver.key import Key
 from driver.point import Point
 from driver.show_state import ShowState
-from live_desktop import DesktopTests, MAC, MODIFIER, UI_SHOWN, WINDOWS
+from live_desktop import DRAG, EDGE_INSET, DesktopTests, MAC, MODIFIER, UI_SHOWN, WINDOWS
 
 WEB_NAMES = ("msedgewebview2", "WebKitWebProcess", "WebKitNetworkProcess", "com.apple.WebKit")
 APP_PROCESS = "PalworldRandomizer.AppProcess"
@@ -25,12 +25,18 @@ WAIT_SECONDS = 15
 SETTLE_SECONDS = 1.5
 CHANGED_SHARE = .01
 PICTURES = Path(os.environ["PICTURES"])
+HIT_TEST, MAXIMIZE_BUTTON = 0x84, 9
 F_KEYS = {"F3": 0x72, "F7": 0x76, "F12": 0x7B}
 
 
 # The processes of web views, by id.
 def web_processes():
     return {one.pid: one for one in psutil.process_iter(["name"]) if (one.info["name"] or "").startswith(WEB_NAMES)}
+
+
+# The place on an axis of the window to drag: the near edge for -1, the middle for 0 and the far edge for 1.
+def edge_point(start, size, side):
+    return start + (EDGE_INSET if side < 0 else size / 2 if side == 0 else size - EDGE_INSET - 1)
 
 
 # Saves a picture of the screen with the name.
@@ -187,6 +193,38 @@ class TrialTests(unittest.TestCase):
                 (PICTURES / f"{before}.png").unlink()
         self.assertEqual([], kept, "Browser keys: the web view acted on keys")
 
+    # A drag of each edge and each corner by DRAG pixels, outward and back, changes the size by that distance.
+    def test_each_edge_resizes_the_window(self):
+        wrong = []
+        with self.session() as session:
+            self.wait_for_ui(session)
+            window = session.read_window().bounds
+            # Makes room for the outward drags on a small screen.
+            for _ in range(2):
+                self.drag(session, Point(window.left + EDGE_INSET, window.top + EDGE_INSET), 1)
+                time.sleep(.5)
+                window = session.read_window().bounds
+            for across in (-1, 0, 1):
+                for down in (-1, 0, 1):
+                    if across == down == 0:
+                        continue
+                    for direction in (-1, 1):
+                        before = session.read_window().bounds
+                        start = Point(edge_point(before.left, before.width, across),
+                            edge_point(before.top, before.height, down))
+                        self.drag(session, start, direction)
+                        time.sleep(.5)
+                        after = session.read_window().bounds
+                        found = (after.width - before.width, after.height - before.height)
+                        expected = (across * direction * DRAG, down * direction * DRAG)
+                        is_right = all(abs(one - other) <= 2 for one, other in zip(found, expected))
+                        print(f"EDGE {across} {down} by {direction * DRAG}: {found}"
+                            + ("" if is_right else f", not {expected}"))
+                        if not is_right:
+                            wrong.append((across, down, direction, found))
+            print("\n".join(line for line in self.output().splitlines() if line.startswith(("Press", "Drag"))))
+        self.assertEqual([], wrong, "Edges: a drag did not resize the window")
+
     # A drag of the move area to the top of the screen maximizes the window, as the system does with every window.
     def test_a_drag_to_the_top_maximizes(self):
         with self.session() as session:
@@ -201,6 +239,28 @@ class TrialTests(unittest.TestCase):
             session.actions.release()
             self.wait_for_window(session, "drag to the top", "a maximized window",
                 lambda window: window.show_state is ShowState.MAXIMIZED)
+
+    # The page drag.html gets the drop of its left half on its right half, with the text that the drag carries.
+    @unittest.skipIf("Photino" in os.environ["DESKTOP_APP"], "only the Tauri host has the page drag.html")
+    def test_html_drag_and_drop_works_in_the_page(self):
+        os.environ["TRIAL_PAGE"] = "drag.html"
+        self.addCleanup(os.environ.pop, "TRIAL_PAGE")
+        with self.session() as session:
+            self.assertTrue(self.wait_until("the page", lambda: UI_SHOWN in self.output(), 60), "Drop: no page")
+            time.sleep(1)
+            window = session.read_window().bounds
+            middle = window.top + window.height / 2
+            session.actions.press(Point(window.left + window.width / 4, middle))
+            for step in range(1, 21):
+                session.actions.move(Point(window.left + window.width * (1 / 4 + step / 40), middle))
+                time.sleep(.05)
+            time.sleep(.5)
+            session.actions.release()
+            dropped = self.wait_until("the drop", lambda: "Phase Dropped_card" in self.output(), 5)
+            print("DRAG events: " + ", ".join(line.split()[1] for line in self.output().splitlines()
+                if line.startswith("Phase Dr")))
+            save_screen("drag-and-drop")
+        self.assertTrue(dropped, "Drop: the page got no drop of its own element")
 
     @unittest.skipUnless(sys.platform == WINDOWS, "Windows snaps by these keys")
     def test_windows_and_left_snaps_the_window(self):
@@ -228,6 +288,15 @@ class TrialTests(unittest.TestCase):
             session.actions.move(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
             time.sleep(3)
             save_screen("snap-hover")
+            button = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
+            user32 = ctypes.windll.user32
+            user32.WindowFromPoint.restype = ctypes.c_void_p
+            user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+            place = (round(button.top) << 16) | round(button.left)
+            under = user32.WindowFromPoint(ctypes.c_longlong((round(button.top) << 32) | round(button.left)))
+            answer = user32.SendMessageW(under, HIT_TEST, 0, place)
+            print(f"SNAP LAYOUTS Windows {sys.getwindowsversion().build}: the hit test of the maximize button is "
+                f"{answer}")
             shown["hover"] = [win32.describe(handle) for handle in win32.top_level_windows()
                 if win32.is_visible(handle) and handle not in before]
             session.actions.move(Point(5, 5))
@@ -238,6 +307,7 @@ class TrialTests(unittest.TestCase):
             shown["Win+Z"] = [win32.describe(handle) for handle in win32.top_level_windows()
                 if win32.is_visible(handle) and handle not in before]
             print(f"SNAP LAYOUTS new windows: {shown}")
+            self.assertEqual(MAXIMIZE_BUTTON, answer, "Snap layouts: Windows finds no maximize button")
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@
     <ItemGroup>
         <PackageReference Include="Photino.NET" />
         <Compile Include="..\..\bare-window\Program.cs" />
-        <EmbeddedResource Include="..\..\..\..\PalworldRandomizer.NeoHost\Scroll\scroll.html" LogicalName="index.html" />
+        <EmbeddedResource Include="..\..\..\..\PalworldRandomizer.NeoHost\TrialPages\scroll.html" LogicalName="index.html" />
     </ItemGroup>
 
     <Import Project="..\..\..\..\PalworldRandomizer.WebWindow\PhotinoHost.targets" />

@@ -157,6 +157,16 @@ internal static partial class Program {
         splash.Raise();
         EndPhase("WebViewOpened");
         sender.View = view;
+
+        if (OperatingSystem.IsLinux()) {
+            LinuxView.TurnOffDebugger(window.GetNativeHandle(NeoNativeHandleKind.GtkWindow).Value);
+
+            if (!HasFault("lost-release")) {
+                nint page = view.GetNativeHandle(NeoNativeHandleKind.WebKitGtkWebView).Value;
+                frame.DragStarted = () => LinuxView.EndPress(page);
+            }
+        }
+
         HostChannel channel = new(frame, sender, app, () => {
             splash.Remove();
             view.Focus();
@@ -171,8 +181,16 @@ internal static partial class Program {
         };
         _ = await view.AddScriptAsync(_bridge, new() { MainFrameOnly = !OperatingSystem.IsWindows() });
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
-        await view.NavigateAsync(new(Environment.GetEnvironmentVariable("TRIAL_PAGE") ?? $"{_pageAddress}{side}"));
+        await view.NavigateAsync(new(PageAddress(side)));
     }
+
+    /// <summary>
+    /// The address of the page with its window buttons at <paramref name="side"/>, or of the page of the trial that the
+    /// environment names.
+    /// </summary>
+    private static string PageAddress(WindowButtonSide side) =>
+        Environment.GetEnvironmentVariable("TRIAL_PAGE") is string page ? $"app://localhost/{page}"
+        : $"{_pageAddress}{side}";
 
     /// <summary>
     /// What the web view does itself: nothing that a browser does with its keys, its menus and its tools.

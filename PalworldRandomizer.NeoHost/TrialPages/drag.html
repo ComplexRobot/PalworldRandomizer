@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Drag</title>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="dark">
+    <style>
+        body {
+            display: flex;
+            height: 100vh;
+            margin: 0;
+        }
+
+        div {
+            flex: 1;
+        }
+    </style>
+</head>
+
+<body>
+    <div draggable="true">Card</div>
+    <div>Target</div>
+    <script>
+        // Writes the start of a drag of the left half and the text of its drop on the right half.
+        const post = text => window.external.sendMessage(`Phase:${text} ${Date.now()}`);
+        const [card, target] = document.querySelectorAll("div");
+        card.addEventListener("dragstart", event => {
+            event.dataTransfer.setData("text/plain", "card");
+            post("DragStarted");
+        });
+        target.addEventListener("dragover", event => event.preventDefault());
+        target.addEventListener("dragenter", () => post("DragEntered"));
+        target.addEventListener("drop", event => {
+            event.preventDefault();
+            post(`Dropped_${event.dataTransfer.getData("text/plain")}`);
+        });
+        requestAnimationFrame(() => post("UIShown"));
+    </script>
+</body>
+
+</html>

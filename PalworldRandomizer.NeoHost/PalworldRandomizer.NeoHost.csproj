@@ -43,7 +43,7 @@
         <Using Include="PalworldRandomizer.NeoHost" />
         <EmbeddedResource Include="Pictures\splash.png" LogicalName="splash.png" />
         <EmbeddedResource Include="Pictures\splash.bmp" LogicalName="splash.bmp" />
-        <EmbeddedResource Include="Scroll\scroll.html" LogicalName="scroll.html" />
+        <EmbeddedResource Include="TrialPages\*.html" LogicalName="%(Filename)%(Extension)" />
         <EmbeddedResource Include="..\PalworldRandomizer.Browser\wwwroot\NotoSans*-LICENSE.txt"
             LogicalName="$(RendererWebFolder)/Fonts/Noto/%(Filename)%(Extension)" />
     </ItemGroup>

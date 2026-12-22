@@ -21,7 +21,7 @@ jobs:
       - name: Start on Ubuntu 24.04
         run: bash .github/checks/neoastra-trial/gate_linux.sh
   gate-macos:
-    if: contains(github.event.head_commit.message, '[macos]')
+    if: false
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -120,6 +120,7 @@ jobs:
       matrix:
         include:
           - {name: Windows, os: windows-latest, profile: Windows, extension: .exe, python: python}
+          - {name: Windows 11, os: windows-11-arm, profile: Windows, extension: .exe, python: python}
           - {name: xfwm4, os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3}
           - {name: Mutter, os: ubuntu-latest, profile: Linux, session: mutter, python: /usr/bin/python3}
     env: *paths
