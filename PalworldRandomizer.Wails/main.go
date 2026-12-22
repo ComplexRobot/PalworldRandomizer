@@ -57,9 +57,11 @@ func windowOptions() application.WebviewWindowOptions {
 	}
 	// The mode in which Wails lets Windows offer its snap layouts at a button that the page draws.
 	snap := os.Getenv("TRIAL_SNAP") != ""
+	// On macOS the system resizes the window by its edges, without the page.
+	fixed := fault("no-snap") || isMac && fault("no-edges")
 	return application.WebviewWindowOptions{
 		Title: title, Width: 1000, Height: 700, MinWidth: 480, MinHeight: 360,
-		Frameless: true, Hidden: !isWindows, DisableResize: fault("no-snap"), DefaultContextMenuDisabled: true,
+		Frameless: true, Hidden: !isWindows, DisableResize: fixed, DefaultContextMenuDisabled: true,
 		URL: "/index.html?buttons=" + side, BackgroundColour: background,
 		Windows: application.WindowsWindow{
 			Theme: application.Dark, WebView2CompositionHosting: snap, NonClientRegionSupport: snap,

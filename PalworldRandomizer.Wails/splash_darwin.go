@@ -30,6 +30,11 @@ func call(target objc.ID, method string, arguments ...any) objc.ID {
 
 // showSplash lays the splash over the web view and shows the window.
 func showSplash(window application.Window, h *host) {
+	application.InvokeSync(func() {
+		// Wails sets no title on a frameless window.
+		name := call(class("NSString"), "stringWithUTF8String:", title)
+		call(objc.ID(window.NativeWindow()), "setTitle:", name)
+	})
 	if !fault("no-splash") {
 		application.InvokeSync(func() {
 			content := call(objc.ID(window.NativeWindow()), "contentView")
