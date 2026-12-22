@@ -6,7 +6,7 @@ from collections.abc import Callable
 from browsers.page_key_observer import PageKeyObserver
 from browsers.page_reports import PageReports
 from browsers.report_kind import ReportKind
-from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC
+from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, SAFARI_ON_MAC
 from case_fakes.reported_page import ReportedPage
 from case_fakes.simulated_target import SimulatedTarget
 from cases.catalog import cases_for
@@ -23,10 +23,11 @@ from fakes.page_messages import PageMessages
 
 NEW_TAB = (Key.CONTROL, "t")
 
-# The chords that the simulated browsers keep with nothing to show, since the page's tab is their only one.
-UNSEEN_CHORDS: frozenset[Chord] = frozenset({(Key.CONTROL, Key.TAB), (Key.CONTROL, Key.SHIFT, Key.TAB)})
+# The chords that the simulated Safari keeps with nothing to show, since they select the page's own tab, the last of
+# two.
+UNSEEN_CHORDS: frozenset[Chord] = frozenset({(Key.COMMAND, "2"), (Key.COMMAND, "9")})
 
-STATE = "1 browser tab"
+STATE = "2 browser tabs, 1 closed"
 
 
 # PageKeyObserver on scripted reports of a press of Control+T.
@@ -151,7 +152,7 @@ class CasesWithPageReportsTests(unittest.TestCase):
         def deliveries(presses: list[KeyPressRecord]) -> list[tuple[str, KeyDelivery]]:
             return [(press.chord, press.delivery) for press in presses]
 
-        for profile in (CHROME_ON_WINDOWS, FIREFOX_ON_MAC):
+        for profile in (CHROME_ON_WINDOWS, FIREFOX_ON_MAC, SAFARI_ON_MAC):
             for case in cases_for(profile):
                 with self.subTest(target=profile.name, case=case.name):
                     self.assertEqual(deliveries(SimulatedTarget(profile).run_case(case.name)),

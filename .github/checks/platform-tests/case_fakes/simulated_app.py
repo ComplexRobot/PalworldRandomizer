@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from case_fakes.fault import Fault
 from case_fakes.region import Region
@@ -48,6 +48,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._shortcuts = simulated_shortcuts(system, faults)
         self.running = False
         self.errors: list[str] = []
+        self._start_callbacks: list[Callable[[], None]] = []
         self._reset()
 
     # Starts with one tab, a normal window in the foreground and no input held.
@@ -68,14 +69,23 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._dragging = False
         self._window_drag: RegionKind | None = None
         self._window_drag_start = Point(0, 0)
+        self._cycled = False
+        self.canceled_key = False
         self._late_tab_at: float | None = None
         self._restore_at: float | None = None
+
+    # Calls the callback at each start of the app.
+    def when_started(self, callback: Callable[[], None]) -> None:
+        self._start_callbacks.append(callback)
 
     # AppProcess: starts the app afresh.
     def start(self) -> None:
         self._reset()
         self.errors = []
         self.running = True
+
+        for callback in self._start_callbacks:
+            callback()
 
     # AppProcess: whether the app runs.
     def is_running(self) -> bool:
@@ -170,8 +180,12 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._end_window_drag(self._window_drag, self._window_drag_start)
             self._window_drag = None
 
-    # InputDevice: presses the key, which runs a shortcut, moves the caret or types into the focused search box.
+    # InputDevice: presses the key, which runs a shortcut, moves the caret or types into the focused search box, and
+    # notes in canceled_key whether the app canceled the key's default action: it does for each of its shortcuts but
+    # back and forward, since no page has a history.
     def press_key(self, key: Key | str) -> None:
+        self.canceled_key = False
+
         if not self._foreground:
             return
 
@@ -184,6 +198,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         shortcut = None if Fault.SHORTCUTS_DO_NOTHING in self._faults else self._shortcuts.get((modifiers, key))
 
         if shortcut is not None:
+            self.canceled_key = (shortcut[0] not in (ShortcutAction.BACK, ShortcutAction.FORWARD)
+                and Fault.SHORTCUTS_KEEP_THEIR_DEFAULT not in self._faults)
             self._run(*shortcut)
 
             if Fault.SHORTCUT_TYPES_ITS_CHARACTER in self._faults and isinstance(key, str):
@@ -352,8 +368,6 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # Runs the shortcut's action.
     def _run(self, action: ShortcutAction, number: int | None) -> None:
         tabs = [entry for entry in self._entries if isinstance(entry, SimulatedTab)]
-        index = tabs.index(self._selected)
-        wraps = Fault.NEXT_TAB_STOPS_AT_THE_LAST not in self._faults
 
         match action:
             case ShortcutAction.NEW_TAB if Fault.EXITS_ON_A_NEW_TAB_KEY in self._faults:
@@ -371,12 +385,25 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 self._select(tabs[-1])
             case ShortcutAction.SELECT_TAB if number is not None and number <= len(tabs):
                 self._select(tabs[number - 1])
-            case ShortcutAction.NEXT_TAB if wraps or index + 1 < len(tabs):
-                self._select(tabs[(index + 1) % len(tabs)])
-            case ShortcutAction.PREVIOUS_TAB if wraps or index > 0:
-                self._select(tabs[(index - 1) % len(tabs)])
+            case ShortcutAction.NEXT_TAB:
+                self._cycle(tabs, 1)
+            case ShortcutAction.PREVIOUS_TAB:
+                self._cycle(tabs, -1)
             case ShortcutAction.BACK | ShortcutAction.FORWARD if Fault.HISTORY_KEY_MOVES_THE_CARET in self._faults:
                 self._selected.caret = 0
+
+    # Selects the tab one step on from the selected one, after the last the first and before the first the last. The
+    # matching faults ignore every cycling key after the first, step the other way or stop at both ends.
+    def _cycle(self, tabs: list[SimulatedTab], step: int) -> None:
+        if self._cycled and Fault.SECOND_CYCLING_KEY_DOES_NOTHING in self._faults:
+            return
+
+        self._cycled = True
+        direction = -1 if Fault.NEXT_AND_PREVIOUS_TAB_ARE_SWAPPED in self._faults else 1
+        place = tabs.index(self._selected) + direction * step
+
+        if 0 <= place < len(tabs) or Fault.NEXT_TAB_STOPS_AT_THE_LAST not in self._faults:
+            self._select(tabs[place % len(tabs)])
 
     # Moves the caret of the focused search box: by a word with Option on the Mac, by a character with no modifier.
     def _move_caret(self, key: Key, modifiers: frozenset[Key]) -> None:

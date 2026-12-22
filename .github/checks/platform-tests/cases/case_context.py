@@ -221,6 +221,14 @@ class CaseContext:
 
         return False
 
+    # Fails the step when the page received the last chord pressed and did not cancel it, so that the browser handled it
+    # as well. Passes in the desktop app, which measures no press, and for a chord the browser kept.
+    def require_canceled(self) -> None:
+        if self.key_presses and self.key_presses[-1].delivery == KeyDelivery.DELIVERED_AND_HANDLED:
+            press = self.key_presses[-1]
+            raise StepFailure(f"press {press.chord}", "the page to cancel the key, so that the browser leaves it alone",
+                press.text)
+
     # Presses the chord once through the observer and returns its observation and delivery. Fails the step unless the
     # browser kept a chord that KEPT_CHORDS lists for it, or the page received any other chord.
     def _observe(self, observer: KeyObserver, chord: Chord) -> tuple[KeyObservation, KeyDelivery]:
