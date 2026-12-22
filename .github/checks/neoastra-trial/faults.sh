@@ -20,8 +20,8 @@ expect() {
     fi
 }
 
-live=("$1" -B .github/checks/neoastra-trial/live_trial.py)
-own=("$1" -B .github/checks/neoastra-trial/neoastra_live.py)
+live=("$1" -B ${PLACES:-} .github/checks/neoastra-trial/live_trial.py)
+own=("$1" -B ${PLACES:-} .github/checks/neoastra-trial/neoastra_live.py)
 expect no-splash "Splash: a start showed" "$1" -B .github/checks/neoastra-trial/speed.py 1 "Neo=$DESKTOP_APP"
 expect silent-ends "Web end:" "${live[@]}" TrialTests.test_end_of_the_page_process_is_told
 expect open-port "Port:" "${own[@]}" NeoAstraTests.test_no_port_is_open

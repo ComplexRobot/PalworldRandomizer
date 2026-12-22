@@ -19,11 +19,10 @@
     <PropertyGroup Condition=" '$(PublishAot)' == 'true' ">
         <TrimMode>partial</TrimMode>
         <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+        <SharpYamlIsReflectionEnabledByDefault>true</SharpYamlIsReflectionEnabledByDefault>
     </PropertyGroup>
 
     <ItemGroup Condition=" '$(PublishAot)' == 'true' ">
-        <RuntimeHostConfigurationOption Include="SharpYaml.YamlSerializer.IsReflectionEnabledByDefault" Value="true"
-            Trim="true" />
         <TrimmerRootAssembly Include="SharpYaml" />
         <TrimmerRootAssembly Include="PalworldRandomizer.Core" />
         <TrimmerRootAssembly Include="PalworldRandomizer.Presentation" />

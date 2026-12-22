@@ -129,6 +129,7 @@ internal static partial class Program {
         }
 
         window.Show();
+        window.Activate();
         StartLog.End(StartPhase.WindowOpened);
 
         if (!HasFault("no-splash")) {
@@ -144,13 +145,14 @@ internal static partial class Program {
         NeoEnvironment environment = await application.CreateEnvironmentAsync(new() {
             UserDataRoot = OperatingSystem.IsWindows()
                 ? FreeFolder(FolderSettingsStorage.AppDataFolder(_webViewFolder)) : null,
+            BrowserRuntimePath = Environment.GetEnvironmentVariable("TRIAL_RUNTIME"),
             CustomSchemes = [NeoCustomScheme.Application("app", new PageProvider(new(typeof(Program).Assembly)))],
         });
         EndPhase("EnvironmentOpened");
         NeoAstra.NeoAstra view = await environment.CreateWebViewAsync(splash.Host(window), new() {
             ViewLabel = "page",
             BridgePolicy = NeoBridgePolicy.TrustEntireView,
-            BrowserFeatures = HasFault("browser-keys") ? new() : NeoBrowserFeatures.ApplicationShell(),
+            BrowserFeatures = BrowserFeatures(),
         });
         splash.Raise();
         EndPhase("WebViewOpened");
@@ -170,6 +172,19 @@ internal static partial class Program {
         _ = await view.AddScriptAsync(_bridge, new() { MainFrameOnly = !OperatingSystem.IsWindows() });
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         await view.NavigateAsync(new(Environment.GetEnvironmentVariable("TRIAL_PAGE") ?? $"{_pageAddress}{side}"));
+    }
+
+    /// <summary>
+    /// What the web view does itself: nothing that a browser does with its keys, its menus and its tools.
+    /// </summary>
+    private static NeoBrowserFeatures BrowserFeatures() {
+        if (HasFault("browser-keys")) {
+            return new();
+        }
+
+        var features = NeoBrowserFeatures.ApplicationShell();
+        features.DevTools = false;
+        return features;
     }
 
     /// <summary>

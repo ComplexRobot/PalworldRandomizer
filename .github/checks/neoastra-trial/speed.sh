@@ -11,7 +11,8 @@ if [[ "${2:-}" == true ]]; then
     hosts=("${hosts[1]}" "${hosts[0]}")
 fi
 
-"${speed[@]}" 10 "${hosts[@]}"
+status=0
+"${speed[@]}" 10 "${hosts[@]}" || status=1
 others=("Neo-two-files=$neo/two-files/PalworldRandomizer$EXTENSION"
     "Neo-compressed=$neo/inside-compressed/PalworldRandomizer$EXTENSION"
     "Neo-jit=$neo/inside-jit/PalworldRandomizer$EXTENSION"
@@ -23,7 +24,7 @@ if [[ "$RUNNER_OS" != macOS || -n "${DOTNET_ROOT:-}" ]]; then
         "Photino-shared=$photino/$PROFILE/PalworldRandomizer.Photino$EXTENSION")
 fi
 
-"${speed[@]}" 5 "${others[@]}"
+"${speed[@]}" 5 "${others[@]}" || status=1
 
 if [[ -f "$neo/native/PalworldRandomizer$EXTENSION" ]]; then
     "${speed[@]}" 5 "Neo-native=$neo/native/PalworldRandomizer$EXTENSION" ||
@@ -40,5 +41,8 @@ if [[ "$RUNNER_OS" == Linux ]]; then
         variants+=("${setting//=/-}=$RUNNER_TEMP/$setting")
     done
 
-    "${speed[@]}" 5 "Neo=$neo/inside/PalworldRandomizer" "${variants[@]}"
+    "${speed[@]}" 5 "Neo=$neo/inside/PalworldRandomizer" "${variants[@]}" || status=1
+    "$1" -B .github/checks/neoastra-trial/start_trace.py "$neo/inside/PalworldRandomizer"
 fi
+
+exit "$status"

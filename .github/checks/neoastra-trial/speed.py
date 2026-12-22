@@ -153,6 +153,15 @@ def start(name, executable, camera, label):
     return phases
 
 
+# Prints the visible windows on Windows from the front to the back, to tell which one covers a splash.
+def save_window_order(name, number):
+    if sys.platform == "win32":
+        sys.path.insert(0, str(Path(__file__).parent.parent / "platform-tests"))
+        from windows import win32
+        print(f"ORDER after {name} {number}: "
+            + "; ".join(win32.describe(one) for one in win32.top_level_windows() if win32.is_visible(one)))
+
+
 def main(count, *hosts):
     hosts = [host.split("=", 1) for host in hosts]
     camera = WindowCamera() if sys.platform == "linux" else ScreenCamera()
@@ -166,6 +175,7 @@ def main(count, *hosts):
                 starts[name].append(phases)
             shown = phases["screen:splash"]
             if "WebViewOpened" in phases and (shown is None or "SplashDrawn" not in phases):
+                save_window_order(name, number)
                 faults.append(f"{name}, start {number}: {shown}")
     for name, _ in hosts:
         names = [phase for phase in starts[name][0]]

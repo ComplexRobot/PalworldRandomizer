@@ -21,7 +21,7 @@ jobs:
       - name: Start on Ubuntu 24.04
         run: bash .github/checks/neoastra-trial/gate_linux.sh
   gate-macos:
-    if: contains(github.event.head_commit.message, '[gate]')
+    if: contains(github.event.head_commit.message, '[macos]')
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -84,12 +84,13 @@ jobs:
       PICTURES: ${{ github.workspace }}/pictures
       SESSION: ${{ matrix.session && format('bash .github/checks/platform-tests/linux_session.sh {0}', matrix.session) }}
       EXTENSION: ${{ matrix.extension }}
+      PLACES: ${{ matrix.session && '.github/checks/neoastra-trial/live_gtk4.py' }}
       PROFILE: ${{ matrix.profile }}
       DESKTOP_APP: .publish/NeoHost/inside/PalworldRandomizer${{ matrix.extension }}
       LINUX_PACKAGES: >-
         x11-utils x11-apps x11-xserver-utils xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 libgtk-4-1
         libwebkitgtk-6.0-4 python3-xlib python3-gi gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev
-        libcairo2-dev python3-dev python3-venv
+        libcairo2-dev python3-dev python3-venv strace
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -102,6 +103,13 @@ jobs:
         run: bash .github/checks/neoastra-trial/prepare.sh ${{ matrix.python }}
       - name: Speed
         run: $SESSION bash .github/checks/neoastra-trial/speed.sh ${{ matrix.python }} ${{ matrix.turned }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        with:
+          name: traces-${{ matrix.session }}
+          path: pictures
+          if-no-files-found: ignore
+          retention-days: 7
   live:
     needs: build
     if: contains(github.event.head_commit.message, '[live]')
@@ -130,12 +138,20 @@ jobs:
       - name: The ten live tests of the desktop host
         if: ${{ !cancelled() }}
         run: $SESSION ${{ matrix.python }} -B .github/checks/platform-tests/live_desktop.py
+      - name: The ten live tests with the places that GTK 4 gives
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/live_gtk4.py $LIVE
+        env:
+          LIVE: .github/checks/platform-tests/live_desktop.py
+      - name: Drags of Mutter's own pointer
+        if: ${{ !cancelled() && matrix.session == 'mutter' }}
+        run: $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/mutter_drag.py "$DESKTOP_APP"
       - name: The checks of the Tauri trial
         if: ${{ !cancelled() }}
-        run: $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/live_trial.py
+        run: $SESSION ${{ matrix.python }} -B $PLACES .github/checks/neoastra-trial/live_trial.py
       - name: The checks of this trial
         if: ${{ !cancelled() }}
-        run: $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/neoastra_live.py
+        run: $SESSION ${{ matrix.python }} -B $PLACES .github/checks/neoastra-trial/neoastra_live.py
       - name: The rate of the frames
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: >-

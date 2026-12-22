@@ -18,6 +18,9 @@ from live_desktop import EDGE_INSET, MODIFIER, TYPED, WINDOWS, place
 from live_trial import save_screen
 
 STEP = 20
+LOST = 6
+WM_NCHITTEST = 0x84
+HIT_BUTTONS = [8, 9, 20]  # HTMINBUTTON, HTMAXBUTTON, HTCLOSE
 EDGES = {"Left": (0, .5), "Top": (.5, 0), "Right": (1, .5), "Bottom": (.5, 1), "Left Top": (0, 0),
     "Right Top": (1, 0), "Left Bottom": (0, 1), "Right Bottom": (1, 1)}
 
@@ -38,7 +41,8 @@ class NeoAstraTests(live_trial.TrialTests):
         print(f"PORTS all: {held}")
         self.assertEqual([], [one for one in held if "LISTEN" in one], "Port: a process listens")
 
-    # Drags each edge and each corner inwards and checks that just those edges moved.
+    # Drags each edge and each corner inwards and checks that just those edges moved, by the distance of the drag or
+    # by up to LOST pixels less, which the pointer moves before the system takes over.
     def test_each_edge_resizes(self):
         failed = []
         with self.session() as session:
@@ -54,10 +58,12 @@ class NeoAstraTests(live_trial.TrialTests):
                     time.sleep(.05)
                 session.actions.release()
                 expected = (left + max(step_x, 0), top + max(step_y, 0), width - abs(step_x), height - abs(step_y))
-                held = self.wait_until(f"EDGE {name}", lambda: place(session.read_window()) == expected, 3)
-                if not held:
-                    failed.append(f"{name}: {place(session.read_window())}, not {expected}")
-                time.sleep(.5)
+                time.sleep(1)
+                found = place(session.read_window())
+                print(f"EDGE {name}: {(left, top, width, height)} -> {found}, exact {found == expected}")
+                if found == (left, top, width, height) or any(abs(one - other) > LOST for one, other
+                        in zip(found, expected)):
+                    failed.append(f"{name}: {found}, not {expected}")
         self.assertEqual([], failed, "Edges: an edge did not resize the window")
 
     def test_the_editing_keys_work(self):
@@ -65,6 +71,7 @@ class NeoAstraTests(live_trial.TrialTests):
             self.wait_for_ui(session)
             box, = self.controls(session, Role.TEXT_BOX)
             session.actions.click(box.bounds.center)
+            self.wait_for_search_box(session, "click", "with the keys", lambda box: box.focused)
             session.actions.type_text(TYPED)
             self.wait_for_search_box(session, "type", "with the text", lambda box: box.value == TYPED)
             session.actions.press_keys(MODIFIER, "a")
@@ -75,7 +82,13 @@ class NeoAstraTests(live_trial.TrialTests):
 
     @unittest.skipUnless(sys.platform == WINDOWS and "NeoHost" in os.environ["DESKTOP_APP"], "only for NeoAstra")
     def test_snap_layouts_of_the_drawn_buttons(self):
+        import ctypes
+        from ctypes import wintypes
         from windows import win32
+        user32 = ctypes.WinDLL("user32")
+        user32.WindowFromPoint.argtypes = [wintypes.POINT]
+        user32.WindowFromPoint.restype = wintypes.HWND
+        user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
         os.environ["TRIAL_BUTTONS"] = "system"
         self.addCleanup(os.environ.pop, "TRIAL_BUTTONS")
         with self.session() as session:
@@ -86,19 +99,25 @@ class NeoAstraTests(live_trial.TrialTests):
                 session.actions.move(Point(left + x, top + 16))
                 time.sleep(.2)
             print("SNAP under the pointer: " + win32.describe(win32.window_at(Point(left + width - 69, top + 16))))
+            hits = []
+            for x in (width - 115, width - 69, width - 23):
+                spot = wintypes.POINT(left + x, top + 16)
+                under = user32.WindowFromPoint(spot)
+                hits.append(user32.SendMessageW(under, WM_NCHITTEST, 0, spot.y << 16 | spot.x))
+            print(f"SNAP hit tests of the drawn buttons, from left to right: {hits}")
             time.sleep(3)
             save_screen("snap-hover-system-buttons")
             shown = [win32.describe(handle) for handle in win32.top_level_windows()
                 if win32.is_visible(handle) and handle not in before]
             print(f"SNAP LAYOUTS of the drawn buttons, new windows: {shown}")
-            self.assertTrue(shown, "Snap layouts: no window opened over the maximize button")
+            self.assertEqual(HIT_BUTTONS, hits, "Snap layouts: Windows is not told of the maximize button")
 
-    # Shows what a start does where WebView2 is missing, through the variable that names another folder for it.
+    # Shows what a start does where WebView2 is missing, through the variables that name an empty folder for it.
     @unittest.skipUnless(sys.platform == WINDOWS, "only Windows needs WebView2 apart")
     def test_start_without_webview2(self):
         from windows import win32
         with tempfile.TemporaryDirectory() as folder:
-            environment = {**os.environ, "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": folder}
+            environment = {**os.environ, "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": folder, "TRIAL_RUNTIME": folder}
             before = {handle for handle in win32.top_level_windows() if win32.is_visible(handle)}
             process = subprocess.Popen([str(Path(os.environ["DESKTOP_APP"]).resolve())], env=environment,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
