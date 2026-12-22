@@ -7,8 +7,8 @@
 # clean and an incremental publish, a publish after adding, renaming and deleting a renderer file and a style sheet
 # and after adding and deleting a browser script in a folder of its own under Browser/ with its own tsconfig.json,
 # and a parallel MSBuild build of the solution with BuildCheck. After each step the renderer output folder must hold
-# one JavaScript file for each renderer module, the TypeScript files outside Browser/, Lint/, WireTests/ and
-# RendererTests/ but eslint.config.ts, and the files that renderer_assets lists, the browser script folder of the
+# one JavaScript file for each renderer module, the TypeScript files outside Browser/, Lint/, PageReports/, WireTests/
+# and RendererTests/ but eslint.config.ts, and the files that renderer_assets lists, the browser script folder of the
 # renderer's output must hold one JavaScript file for each file under Browser/ but the .d.ts files, the page folder
 # of the renderer's output the page alone, none of them with a stale file, and the renderer must have checked and
 # compiled its files exactly as often as the step needs. After each publish the folder renderer/ of the published
@@ -63,8 +63,8 @@ write_style() {
 # Prints the renderer modules as the JavaScript files that the build makes of them, one relative path a line, sorted.
 renderer_scripts() {
     (cd "$renderer" && find . -name '*.ts' -not -path './node_modules/*' -not -path './Browser/*' \
-        -not -path './Lint/*' -not -path './WireTests/*' -not -path './RendererTests/*' -not -name '*.d.ts' \
-        -not -name eslint.config.ts |
+        -not -path './Lint/*' -not -path './PageReports/*' -not -path './WireTests/*' \
+        -not -path './RendererTests/*' -not -name '*.d.ts' -not -name eslint.config.ts |
         sed 's|^\./||; s|\.ts$|.js|' | sort)
 }
 

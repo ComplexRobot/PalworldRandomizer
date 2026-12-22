@@ -2,12 +2,13 @@ from collections.abc import Callable
 from typing import TextIO
 
 from driver.driver_error import DriverError
+from driver.step_failure import StepFailure
 from driver.target import Target
 
 
 # Prints why a case failed and what the target reports at that moment: an error annotation for GitHub, the app
 # window's controls and state, the app's uncaught errors and the output of every process the driver started. A part
-# that cannot be read prints the driver's error in its place.
+# that cannot be read prints the driver's error or failed step in its place.
 class EvidenceRecorder:
     # Reads from the target and prints to the output.
     def __init__(self, target: Target, output: TextIO) -> None:
@@ -32,11 +33,11 @@ class EvidenceRecorder:
         for name, text in logs.items():
             self._print(f"Output of {name}:\n{text}")
 
-    # Prints the heading and the text that read returns, or the driver's error when read fails.
+    # Prints the heading and the text that read returns, or the driver's error or failed step when read fails.
     def _print_part(self, heading: str, read: Callable[[], str]) -> None:
         try:
             text = read()
-        except DriverError as error:
+        except (DriverError, StepFailure) as error:
             self._print(f"{heading} could not be read: {error}")
             return
 

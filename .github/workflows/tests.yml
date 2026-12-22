@@ -27,6 +27,9 @@ jobs:
       - name: Renderer tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh RendererTests
+      - name: Page report script tests
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/typescript_tests.sh PageReports
       - name: C# naming, brace, declaration spacing and hash code cases
         run: bash .github/checks/csharp_style_cases.sh
       - name: Visual Studio build and publish
@@ -88,9 +91,19 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 1
+      - name: Upload the page report scripts for the browser tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-report-scripts
+          path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
       - name: Browser start under a subpath
         if: ${{ !cancelled() }}
         run: python3 -B .github/checks/browser_subpath.py
+        env:
+          PYTHONPATH: .github/checks/platform-tests
       - name: Upload the screenshots of the started app, its language list and the failed browser cases
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

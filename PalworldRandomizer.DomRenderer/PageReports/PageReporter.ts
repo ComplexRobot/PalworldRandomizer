@@ -1,0 +1,120 @@
+/** What happened in the page, with the kind of the event in the field Kind. */
+type PageEvent =
+    | { readonly Kind: "Started" | "FocusGained" | "FocusLost" }
+    | { readonly Kind: "KeyDown"; readonly Press: number; readonly Code: string }
+    | { readonly Kind: "KeyDecided"; readonly Press: number; readonly Canceled: boolean }
+    | { readonly Kind: "KeyUp"; readonly Code: string }
+    | { readonly Kind: "Error"; readonly Text: string };
+
+/** The text of an error with its stack. Some browsers start the stack with the text and some leave the text out. */
+function ErrorText(error: unknown): string {
+    const text = String(error);
+    const stack = error instanceof Error ? error.stack ?? "" : "";
+    return stack.startsWith(text) ? stack : `${text}\n${stack}`.trimEnd();
+}
+
+/**
+ * Reports to the platform tests what a page of the app sees: each keydown, whether the page canceled it, each keyup,
+ * the keyboard focus, uncaught errors, unhandled rejections and the entries of the app's error log. It only watches: it
+ * cancels no event, stops none and changes nothing in the page. The tests alone load it, and no host publishes it.
+ */
+export class PageReporter {
+    /** The window of the page. */
+    private readonly _view: Window;
+
+    /** Reads the app's error log. */
+    private readonly _readErrorLog: () => string;
+
+    /** Sends the text of a message to the tests. */
+    private readonly _send: (message: string) => void;
+
+    /** The number of the last message. */
+    private _sequence = 0;
+
+    /** The number of the last keydown. */
+    private _presses = 0;
+
+    /** The length of the part of the error log that needs no report. */
+    private _errorLogLength: number;
+
+    /** Watches the page of the document and sends its messages through the call, the first one at once. */
+    public constructor(document: Document, readErrorLog: () => string, send: (message: string) => void) {
+        const view = document.defaultView;
+
+        if (view === null) {
+            throw new Error("The document has no window to watch.");
+        }
+
+        this._view = view;
+        this._readErrorLog = readErrorLog;
+        this._send = send;
+        this._errorLogLength = readErrorLog().length;
+        this.WatchKeys(view);
+        this.WatchFocus(view);
+        this.WatchErrors(view);
+        this.Report({ Kind: "Started" });
+    }
+
+    /** Reports what the app added to its error log since the last call or the start. */
+    public ReportLoggedErrors(): void {
+        const log = this._readErrorLog();
+        const added = log.slice(this._errorLogLength).trim();
+        this._errorLogLength = log.length;
+
+        if (added !== "") {
+            this.Report({ Kind: "Error", Text: added });
+        }
+    }
+
+    /** Listens for keys on the window in the capture phase, before every listener of the page. */
+    private WatchKeys(view: Window): void {
+        const watching: AddEventListenerOptions = { capture: true, passive: true };
+        view.addEventListener("keydown", event => {
+            this.OnKeyDown(event);
+        }, watching);
+        view.addEventListener("keyup", event => {
+            this.Report({ Kind: "KeyUp", Code: event.code });
+        }, watching);
+    }
+
+    /** Listens for the focus of the window, not of its elements. A page that closes has lost the focus. */
+    private WatchFocus(view: Window): void {
+        view.addEventListener("focus", () => {
+            this.Report({ Kind: "FocusGained" });
+        });
+        ["blur", "pagehide"].forEach(type => {
+            view.addEventListener(type, () => {
+                this.Report({ Kind: "FocusLost" });
+            });
+        });
+    }
+
+    /** Listens for uncaught errors and unhandled rejections, which the browser still logs. */
+    private WatchErrors(view: Window): void {
+        view.addEventListener("error", event => {
+            this.Report({ Kind: "Error", Text: ErrorText(event.error ?? event.message) });
+        });
+        view.addEventListener("unhandledrejection", event => {
+            this.Report({ Kind: "Error", Text: `Unhandled rejection: ${ErrorText(event.reason)}` });
+        });
+    }
+
+    /**
+     * Reports a keydown at once, so that the tests know of it even when the browser then closes the page, and in the
+     * next task, after every listener of the page ran, whether the page canceled it.
+     */
+    private OnKeyDown(event: KeyboardEvent): void {
+        this._presses++;
+        const press = this._presses;
+        this.Report({ Kind: "KeyDown", Press: press, Code: event.code });
+        this._view.setTimeout(() => {
+            this.Report({ Kind: "KeyDecided", Press: press, Canceled: event.defaultPrevented });
+        });
+    }
+
+    /** Sends the event as the next message of this load of the page. */
+    private Report(event: PageEvent): void {
+        this._sequence++;
+        this._send(JSON.stringify({ Load: this._view.performance.timeOrigin, Sequence: this._sequence, ...event }));
+    }
+}

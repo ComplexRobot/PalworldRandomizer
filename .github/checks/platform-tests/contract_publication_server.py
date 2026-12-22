@@ -1,0 +1,110 @@
+# Contract tests of the server of the published browser app, alone and with the report script, on a small publication.
+import unittest
+
+from browsers.page_reports import PageReports
+from browsers.publication_server import PublicationServer
+from browsers.report_kind import ReportKind
+from browsers.reporting_server import reporting_server
+from driver.driver_error import DriverError
+from fakes.fake_publication import PAGE, FakePublication, request
+from fakes.page_messages import PageMessages
+
+# The page with the tag of the report script right after its head tag.
+REPORTED_PAGE = PAGE.replace(b"<head>", b'<head><script type="module" src="page-reports/ReportPage.js"></script>')
+
+
+# The two servers on a small publication.
+class PublicationServerTests(unittest.TestCase):
+    # Writes the publication.
+    def setUp(self) -> None:
+        self.files = FakePublication()
+        self.addCleanup(self.files.remove)
+        self.reports = PageReports()
+
+    # A server of the publication that refuses the file names.
+    def plain_server(self, refused: frozenset[str] = frozenset()) -> PublicationServer:
+        server = PublicationServer(self.files.publication, refused)
+        self.addCleanup(server.stop)
+        return server
+
+    # A server of the publication with the report script.
+    def server_with_reports(self) -> PublicationServer:
+        server = reporting_server(self.files.publication, self.files.scripts, self.reports)
+        self.addCleanup(server.stop)
+        return server
+
+    # The files lie under the subpath, each with the type a browser requires, and the page is the published one.
+    def test_the_publication_is_served_under_the_subpath(self) -> None:
+        server = self.plain_server()
+
+        self.assertEqual((200, "text/html", PAGE), request(server.address))
+        self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "host.js"))
+        self.assertEqual(["/PalworldRandomizer/", "/PalworldRandomizer/host.js"], server.paths)
+
+    # A path outside the subpath and a refused file name give 404 and are kept among the paths.
+    def test_a_path_outside_the_subpath_and_a_refused_file_give_404(self) -> None:
+        server = self.plain_server(frozenset({"host.js"}))
+
+        self.assertEqual(404, request(server.address.replace("PalworldRandomizer/", "host.js"))[0])
+        self.assertEqual(404, request(server.address + "host.js")[0])
+        self.assertEqual(["/host.js", "/PalworldRandomizer/host.js"], server.paths)
+
+    # The server without reports adds nothing: it serves no report script and takes no message.
+    def test_the_server_without_reports_takes_no_message(self) -> None:
+        server = self.plain_server()
+
+        self.assertEqual(404, request(server.address + "page-reports/ReportPage.js")[0])
+        self.assertEqual(501, request(server.address + "page-reports/reports", "")[0])
+
+    # The served copy of the page loads the report script first, and the published file stays as it was.
+    def test_the_report_script_is_added_to_the_served_page_alone(self) -> None:
+        server = self.server_with_reports()
+
+        self.assertEqual((200, "text/html", REPORTED_PAGE), request(server.address))
+        self.assertEqual((200, "text/html", REPORTED_PAGE), request(server.address + "index.html"))
+        self.assertEqual((200, "text/javascript", b"report();"),
+            request(server.address + "page-reports/ReportPage.js"))
+        self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "host.js"))
+        self.assertEqual(PAGE, (self.files.publication / "index.html").read_bytes())
+        self.assertEqual({"index.html", "host.js"}, {file.name for file in self.files.publication.iterdir()})
+
+    # Messages reach the reports, which put them in the order the page sent them.
+    def test_messages_reach_the_reports_in_the_order_of_the_page(self) -> None:
+        server = self.server_with_reports()
+        messages = PageMessages()
+        first = messages.next(ReportKind.KEY_UP, Code="KeyT")
+        second = messages.next(ReportKind.FOCUS_LOST)
+        reloaded = PageMessages(2.5).next(ReportKind.STARTED)
+
+        for message in (reloaded, second, first):
+            self.assertEqual(204, request(server.address + "page-reports/reports", message)[0])
+
+        self.assertEqual(["KeyT up", "focus lost", "page loaded"], [str(report) for report in self.reports.all()])
+        self.assertEqual((), self.reports.errors())
+
+    # A fault: messages that are no JSON, of an unknown kind, without a field and with a field of another type. The
+    # server refuses each, and each counts as an error of the page.
+    def test_a_message_that_is_no_report_is_refused_and_counts_as_an_error(self) -> None:
+        server = self.server_with_reports()
+        bad = ("no JSON", "[]", '{"Load": 1, "Sequence": 1, "Kind": "Other"}',
+            '{"Load": 1, "Sequence": 1, "Kind": "KeyUp"}', '{"Load": 1, "Sequence": 1, "Kind": "KeyUp", "Code": 1}')
+
+        for message in bad:
+            with self.subTest(message):
+                self.assertEqual(400, request(server.address + "page-reports/reports", message)[0])
+                self.assertIn(message, self.reports.errors()[-1])
+
+        self.assertEqual(len(bad), len(self.reports.errors()))
+        self.assertEqual((), self.reports.all())
+
+    # A fault: the compiled script is missing, or the page holds no head tag to add it to. The server does not start.
+    def test_a_page_that_cannot_report_starts_no_server(self) -> None:
+        (self.files.publication / "index.html").write_bytes(b"<html></html>")
+
+        with self.assertRaisesRegex(DriverError, "holds 0 <head> tags"):
+            self.server_with_reports()
+
+        (self.files.scripts / "ReportPage.js").unlink()
+
+        with self.assertRaisesRegex(DriverError, r"needs the file .*ReportPage\.js, which does not exist"):
+            self.server_with_reports()
