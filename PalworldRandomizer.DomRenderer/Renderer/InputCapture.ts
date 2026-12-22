@@ -68,7 +68,9 @@ function ModifiersOf(event: KeyboardEvent): readonly ShellKeyModifier[] {
 /** Cancels the default action of the event when told to, and returns whether it did. */
 function CancelDefault(event: Event, cancels: boolean): boolean {
     if (cancels) {
-        event.preventDefault();
+        if (!(event instanceof KeyboardEvent)) {
+            event.preventDefault();
+        }
     }
 
     return cancels && event.defaultPrevented;
