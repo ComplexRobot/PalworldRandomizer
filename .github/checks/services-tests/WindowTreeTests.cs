@@ -21,9 +21,8 @@ public sealed class WindowTreeTests {
     /// English texts for the tests.
     /// </summary>
     private const string _english = "WindowTitle: Palworld Randomizer\nNewTabPageName: New Tab\n"
-        + "SettingsPageName: Settings\nDesktopBuild: Desktop\nMinimizeButtonName: Minimize\n"
-        + "MaximizeButtonName: Maximize\nCloseWindowButtonName: Close\nBackButtonName: Back\n"
-        + "ForwardButtonName: Forward\nCloseToastButtonName: Close notification\n";
+        + "SettingsPageName: Settings\nDesktopBuild: Desktop\nBackButtonName: Back\nForwardButtonName: Forward\n"
+        + "CloseToastButtonName: Close notification\n";
 
     /// <summary>
     /// The code of German.
@@ -31,21 +30,15 @@ public sealed class WindowTreeTests {
     private const string _germanCode = "de";
 
     /// <summary>
-    /// The names of the window's buttons and of the tree's own buttons in German for the tests.
+    /// The names of the tree's own buttons in German for the tests.
     /// </summary>
-    private const string _german = "MinimizeButtonName: Minimieren\nMaximizeButtonName: Maximieren\n"
-        + "CloseWindowButtonName: Schließen\nBackButtonName: Zurück\nForwardButtonName: Vor\n"
-        + "CloseToastButtonName: Meldung schließen\n";
+    private const string _german =
+        "BackButtonName: Zurück\nForwardButtonName: Vor\nCloseToastButtonName: Meldung schließen\n";
 
     /// <summary>
     /// The version of the build in the tests, with build metadata after the plus sign.
     /// </summary>
     private const string _version = "1.2.3+abc";
-
-    /// <summary>
-    /// The settings that select the language.
-    /// </summary>
-    private readonly SetupSettings _settings = new();
 
     /// <summary>
     /// The symbol characters that the tree takes its symbols from.
@@ -86,16 +79,6 @@ public sealed class WindowTreeTests {
         _shell = new(texts, new LanguageSelectorViewModel(_settings, new LanguageList()), TimeProvider.System,
             _version, BuildKind.Desktop);
         _tree = new(_shell, _toasts, texts, _symbols, _header, page => new TextElement { Text = page.Title });
-    }
-
-    /// <summary>
-    /// The window names its buttons in the selected language.
-    /// </summary>
-    [Test]
-    public void TheNamesOfTheWindowButtonsFollowTheLanguage() {
-        Assert.That(ButtonNames(), Is.EqualTo((List<string>)["Minimize", "Maximize", "Close"]));
-        _settings.Language = "de";
-        Assert.That(ButtonNames(), Is.EqualTo((List<string>)["Minimieren", "Maximieren", "Schließen"]));
     }
 
     /// <summary>
@@ -196,12 +179,6 @@ public sealed class WindowTreeTests {
     /// The window's content: the header, the title row, the page area and the status bar.
     /// </summary>
     private ContainerElement Content() => (ContainerElement)_tree.Window.Content;
-
-    /// <summary>
-    /// The names of the window's buttons: minimize, maximize and close.
-    /// </summary>
-    private List<string> ButtonNames() =>
-        [_tree.Window.MinimizeButtonName, _tree.Window.MaximizeButtonName, _tree.Window.CloseButtonName];
 
     /// <summary>
     /// The title row.

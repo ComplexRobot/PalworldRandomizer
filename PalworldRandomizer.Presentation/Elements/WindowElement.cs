@@ -10,22 +10,6 @@ public sealed class WindowElement : Element {
     public string Title { get; set => Set(ref field, value); } = "";
 
     /// <summary>
-    /// The accessible name of the button that minimizes the window, for a host that draws the button itself.
-    /// </summary>
-    public string MinimizeButtonName { get; set => Set(ref field, value); } = "";
-
-    /// <summary>
-    /// The accessible name of the button that maximizes and restores the window, for a host that draws the button
-    /// itself.
-    /// </summary>
-    public string MaximizeButtonName { get; set => Set(ref field, value); } = "";
-
-    /// <summary>
-    /// The accessible name of the button that closes the window, for a host that draws the button itself.
-    /// </summary>
-    public string CloseButtonName { get; set => Set(ref field, value); } = "";
-
-    /// <summary>
     /// What the window shows.
     /// </summary>
     public required Element Content { get; init; }

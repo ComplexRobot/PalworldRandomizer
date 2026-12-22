@@ -1,13 +1,9 @@
 import { UIShownEvent } from "../Renderer/Splash.ts";
 import type { ApplyUpdate } from "../Renderer/RendererHost.js";
 import { StartRenderer } from "../Renderer/StartRenderer.ts";
-import { Loaded, Post, PostPhase, ReadMessage } from "./PhotinoExternal.ts";
-import type { HostMessageKind, IPhotinoExternal } from "./PhotinoExternal.ts";
+import { type IPhotinoExternal, Loaded, Post, PostPhase } from "./PhotinoExternal.ts";
 
-/** The kinds of the window buttons that this script draws, each the kind of the message that a press hands the app. */
-type WindowButtonKind = Extract<HostMessageKind, "Minimize" | "Maximize" | "Close">;
-
-/** The side of the window at which this script draws the move area and the window buttons. */
+/** The side of the window that holds the window buttons and, beside them, the move area. */
 type WindowButtonSide = "Left" | "Right";
 
 /** The key of the query of the page's address that names the side of the window buttons. */
@@ -16,20 +12,11 @@ const _sideKey = "buttons";
 /** The address, relative to the page, of the style sheet of the move area, the window buttons and the handles. */
 const _styleSheetAddress = "renderer/Photino/window-controls.css";
 
-/** The class of the element that holds the move area and the window buttons. */
-const _windowButtonsClass = "window-buttons";
+/** The class of the move area. */
+const _moveAreaClass = "move-area";
 
 /** An edge of the window, which a drag of a resize handle moves. */
 type WindowEdge = "Left" | "Top" | "Right" | "Bottom";
-
-/** The value of data-window-button of the move area. */
-const _moveArea = "Move";
-
-/** The window buttons in their order from the move area outward. */
-const _windowButtons: readonly WindowButtonKind[] = ["Minimize", "Maximize", "Close"];
-
-/** The attribute that holds the accessible name of an element. */
-const _nameAttribute = "aria-label";
 
 /** The class of each resize handle. */
 const _resizeHandleClass = "resize-handle";
@@ -115,7 +102,7 @@ function HandOverDrags(element: HTMLElement, external: IPhotinoExternal, edges: 
 /** The move area, a drag of which moves the window. */
 function MoveArea(document: Document, external: IPhotinoExternal): HTMLElement {
     const area = document.createElement("div");
-    area.dataset.windowButton = _moveArea;
+    area.className = _moveAreaClass;
     HandOverDrags(area, external, []);
     return area;
 }
@@ -129,58 +116,25 @@ function ResizeHandle(document: Document, edges: readonly WindowEdge[], external
     return handle;
 }
 
-/** The window button of the kind, which hands the app the message of its kind when it is pressed. */
-function WindowButton(document: Document, kind: WindowButtonKind, external: IPhotinoExternal): HTMLButtonElement {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.tabIndex = -1;
-    button.dataset.windowButton = kind;
-    button.addEventListener("click", () => {
-        Post(external, kind);
-    });
-    return button;
-}
-
 /**
- * Draws the move area and the window buttons at the side of the window, and the resize handles along its edges where
- * the buttons are on the right. The buttons are on the left on macOS alone, whose frameless windows the system resizes.
+ * Tells the style sheet the side of the window buttons, which the renderer draws, and draws the move area beside them,
+ * and the resize handles along the edges of the window where the buttons are on the right. The buttons are on the left
+ * on macOS alone, whose frameless windows the system resizes.
  */
 function DrawWindowControls(document: Document, side: WindowButtonSide, external: IPhotinoExternal): void {
-    const holder = document.createElement("div");
-    holder.className = _windowButtonsClass;
-    holder.dataset.side = side;
-    holder.append(MoveArea(document, external), ..._windowButtons.map(kind => WindowButton(document, kind, external)));
-    document.body.append(holder);
+    document.documentElement.dataset.windowButtons = side;
+    document.body.append(MoveArea(document, external));
 
     if (side === "Right") {
         document.body.append(..._handleEdges.map(edges => ResizeHandle(document, edges, external)));
     }
 }
 
-/** Gives the window button that the text of a ButtonName message names the name after it. Throws for any other text. */
-function NameWindowButton(text: string): void {
-    const kind = _windowButtons.find(button => text.startsWith(`${button} `));
-    const button = document.querySelector(`[data-window-button="${String(kind)}"]`);
-
-    if (kind === undefined || button === null) {
-        throw new Error(`The app named no window button: ${text}`);
-    }
-
-    button.setAttribute(_nameAttribute, text.slice(kind.length + 1));
-}
-
-/** Applies each update of the app and names the window buttons, and tells the app once the first update is applied. */
-function TakeMessages(external: IPhotinoExternal, apply: ApplyUpdate): void {
+/** Applies each update of the app, and tells the app once the first one is applied. */
+function TakeUpdates(external: IPhotinoExternal, apply: ApplyUpdate): void {
     let isFirst = true;
     external.receiveMessage(message => {
-        const { Kind: kind, Text: text } = ReadMessage(message);
-
-        if (kind === "ButtonName") {
-            NameWindowButton(text);
-            return;
-        }
-
-        apply(text);
+        apply(message);
 
         if (isFirst) {
             isFirst = false;
@@ -190,8 +144,8 @@ function TakeMessages(external: IPhotinoExternal, apply: ApplyUpdate): void {
 }
 
 /**
- * Draws the move area, the window buttons and the resize handles, starts the renderer with the app's calls, takes the
- * messages of the app and tells the app that it does. Tells the app each phase of the start that ends here.
+ * Draws the move area and the resize handles, starts the renderer with the app's calls, takes the updates of the app
+ * and tells the app that it does. Tells the app each phase of the start that ends here.
  */
 export async function StartAppPage(external: IPhotinoExternal): Promise<void> {
     CancelBrowserActions();
@@ -208,7 +162,7 @@ export async function StartAppPage(external: IPhotinoExternal): Promise<void> {
             Post(external, "Error", text);
         },
     });
-    TakeMessages(external, apply);
+    TakeUpdates(external, apply);
     PostPhase(external, "RendererStarted");
     Post(external, "Ready");
 }

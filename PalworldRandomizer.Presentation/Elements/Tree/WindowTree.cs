@@ -21,21 +21,6 @@ public sealed class WindowTree {
     private const string _windowTitleKey = "WindowTitle";
 
     /// <summary>
-    /// The key of the accessible name of the button that minimizes the window.
-    /// </summary>
-    private const string _minimizeButtonNameKey = "MinimizeButtonName";
-
-    /// <summary>
-    /// The key of the accessible name of the button that maximizes and restores the window.
-    /// </summary>
-    private const string _maximizeButtonNameKey = "MaximizeButtonName";
-
-    /// <summary>
-    /// The key of the accessible name of the button that closes the window.
-    /// </summary>
-    private const string _closeButtonNameKey = "CloseWindowButtonName";
-
-    /// <summary>
     /// The key of the accessible name of the back button.
     /// </summary>
     private const string _backButtonNameKey = "BackButtonName";
@@ -140,10 +125,11 @@ public sealed class WindowTree {
     /// <summary>
     /// Builds the tree of <paramref name="shell"/> with <paramref name="header"/> at the top, each page's element from
     /// <paramref name="pageContent"/>, the toasts of <paramref name="toasts"/>, the texts of <paramref name="texts"/>
-    /// and the symbols of <paramref name="symbols"/>.
+    /// and the symbols of <paramref name="symbols"/>. Puts <paramref name="windowButtons"/>, the window's own buttons,
+    /// last where the app draws them.
     /// </summary>
     public WindowTree(IShellViewModel shell, IToastList toasts, ILocalizedTexts texts, ISymbolCharacters symbols,
-        Element header, Func<IPageViewModel, Element> pageContent) {
+        Element header, Func<IPageViewModel, Element> pageContent, Element? windowButtons = null) {
         _shell = shell;
         _toasts = toasts;
         _texts = texts;
@@ -163,11 +149,10 @@ public sealed class WindowTree {
                     TitleRow(symbols),
                     PageArea(),
                     new ContainerElement { Role = ElementRole.StatusBar },
+                    .. windowButtons is null ? (Element[])[] : [windowButtons],
                 ],
             },
         };
-        ShowWindowTexts(texts);
-        texts.LanguageChanged += (_, _) => ShowWindowTexts(texts);
         texts.LanguageChanged += (_, _) => ShowTexts();
         shell.PropertyChanged += OnShellChanged;
         toasts.Changed += (_, _) => ShowToasts();
@@ -181,16 +166,6 @@ public sealed class WindowTree {
     /// The window, the root of the tree.
     /// </summary>
     public WindowElement Window { get; }
-
-    /// <summary>
-    /// Puts the title of the window and the names of its buttons into the window in the current language.
-    /// </summary>
-    private void ShowWindowTexts(ILocalizedTexts texts) {
-        Window.Title = texts[_windowTitleKey];
-        Window.MinimizeButtonName = texts[_minimizeButtonNameKey];
-        Window.MaximizeButtonName = texts[_maximizeButtonNameKey];
-        Window.CloseButtonName = texts[_closeButtonNameKey];
-    }
 
     /// <summary>
     /// The pop-up lists of the tree's own buttons: the right-click lists of the back and forward buttons.

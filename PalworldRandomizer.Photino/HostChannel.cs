@@ -1,19 +1,18 @@
 using System.Collections.Frozen;
 using PalworldRandomizer.WebWindow;
-using Photino.NET;
 
 namespace PalworldRandomizer.Photino;
 
 /// <summary>
 /// Takes the messages of the page's host script through Photino on the window's thread: starts the app once the page
 /// shows its splash, hands the renderer's reports and errors to the app's link on the app's thread, starts to send the
-/// app's updates once the page is ready, writes the phases of the start that end in the page, and minimizes, maximizes,
-/// closes, moves and resizes the window for its buttons, its move area and its resize handles.
+/// app's updates once the page is ready, writes the phases of the start that end in the page, and moves and resizes the
+/// window for its move area and its resize handles.
 /// </summary>
-/// <param name="window">The window that shows the page.</param>
+/// <param name="frame">The frame of the window that shows the page.</param>
 /// <param name="sender">The sender of the app's updates to the page.</param>
 /// <param name="app">The app, which starts when it is first asked for.</param>
-internal sealed class HostChannel(PhotinoWindow window, PageSender sender, Lazy<RunningApp> app) {
+internal sealed class HostChannel(WindowFrame frame, PageSender sender, Lazy<RunningApp> app) {
     /// <summary>
     /// The character between the tag of a message and its text.
     /// </summary>
@@ -24,11 +23,6 @@ internal sealed class HostChannel(PhotinoWindow window, PageSender sender, Lazy<
     /// </summary>
     private static readonly FrozenDictionary<string, HostMessageKind> _kinds =
         Enum.GetValues<HostMessageKind>().ToFrozenDictionary(static kind => kind.ToString());
-
-    /// <summary>
-    /// The frame that the page draws for the window.
-    /// </summary>
-    private readonly WindowFrame _frame = new(window);
 
     /// <summary>
     /// Handles the message, which starts with the tag of its kind. Reports a message with an unknown tag to the app's
@@ -60,20 +54,11 @@ internal sealed class HostChannel(PhotinoWindow window, PageSender sender, Lazy<
             case HostMessageKind.Phase:
                 StartLog.Write(text);
                 break;
-            case HostMessageKind.Minimize:
-                window.SetMinimized(true);
-                break;
-            case HostMessageKind.Maximize:
-                _frame.ToggleMaximized();
-                break;
-            case HostMessageKind.Close:
-                window.Close();
-                break;
             case HostMessageKind.DragStart:
-                _frame.StartDrag(text);
+                frame.StartDrag(text);
                 break;
             case HostMessageKind.DragTo:
-                _frame.DragTo(text);
+                frame.DragTo(text);
                 break;
         }
     }

@@ -5,8 +5,8 @@ namespace PalworldRandomizer.Photino;
 
 /// <summary>
 /// Sends messages to the page of <paramref name="window"/> in their order from a thread of the pool. The app's thread
-/// never sends one itself, because Photino's send waits for the thread of the window, which may be waiting for the
-/// app's thread.
+/// never sends one itself, because Photino's send waits for the thread of the window, and on Linux also until the
+/// page's script has ended.
 /// </summary>
 /// <param name="window">The window that shows the page.</param>
 internal sealed class PageSender(PhotinoWindow window) {
@@ -16,10 +16,9 @@ internal sealed class PageSender(PhotinoWindow window) {
     private readonly Channel<string> _messages = Channel.CreateUnbounded<string>();
 
     /// <summary>
-    /// Adds the message of <paramref name="kind"/> with <paramref name="text"/> to those that wait to be sent, and
-    /// returns at once.
+    /// Adds <paramref name="message"/> to those that wait to be sent, and returns at once.
     /// </summary>
-    public void Send(PageMessageKind kind, string text) => _ = _messages.Writer.TryWrite($"{kind}:{text}");
+    public void Send(string message) => _ = _messages.Writer.TryWrite(message);
 
     /// <summary>
     /// Starts to send the messages, those that already wait first. Is called once the page takes messages.

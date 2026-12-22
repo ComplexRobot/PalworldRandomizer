@@ -36,8 +36,9 @@ internal static class Program {
             FolderSettingsStorage.AppDataFolder(_webViewFolder));
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
         PageSender sender = new(window);
-        Lazy<RunningApp> app = new(() => new(sender));
-        _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, app).Receive);
+        WindowFrame frame = new(window);
+        Lazy<RunningApp> app = new(() => new(sender, frame));
+        _ = window.RegisterWebMessageReceivedHandler(new HostChannel(frame, sender, app).Receive);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         PageScheme.Serve(window, $"{_pageAddress}{side}", new PageFiles(typeof(Program).Assembly).Open);
         window.WaitForClose();

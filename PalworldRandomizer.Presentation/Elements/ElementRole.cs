@@ -65,6 +65,12 @@ public enum ElementRole {
     StripButton,
 
     /// <summary>
+    /// The row of the window's own buttons, which a UI whose system gives the window none puts over a corner of the
+    /// window.
+    /// </summary>
+    WindowButtons,
+
+    /// <summary>
     /// A row of buttons with little space between them.
     /// </summary>
     Toolbar,

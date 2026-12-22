@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Globalization;
+using PalworldRandomizer.Presentation.Startup;
 using Photino.NET;
 using Monitor = Photino.NET.Monitor;
 
@@ -7,10 +8,10 @@ namespace PalworldRandomizer.Photino;
 
 /// <summary>
 /// Does for the frameless window what the frame of the system would do: it moves and resizes the window along with a
-/// drag of the pointer, and maximizes and restores it.
+/// drag of the pointer, minimizes, maximizes, restores and closes it.
 /// </summary>
 /// <param name="window">The frameless window.</param>
-internal sealed class WindowFrame(PhotinoWindow window) {
+internal sealed class WindowFrame(PhotinoWindow window) : IHostWindow {
     /// <summary>
     /// The character between the parts of the text of a drag.
     /// </summary>
@@ -59,9 +60,25 @@ internal sealed class WindowFrame(PhotinoWindow window) {
     }
 
     /// <summary>
-    /// Whether the window is maximized.
+    /// Whether the window covers its screen. Is read on the window's thread.
     /// </summary>
-    private bool IsMaximized => OperatingSystem.IsMacOS() ? _restored is not null : window.Maximized;
+    private bool CoversScreen => OperatingSystem.IsMacOS() ? _restored is not null : window.Maximized;
+
+    /// <inheritdoc/>
+    public bool IsMaximized {
+        get {
+            bool coversScreen = false;
+            _ = window.Invoke(() => coversScreen = CoversScreen);
+            return coversScreen;
+        }
+        set => _ = window.Invoke(value ? Maximize : Restore);
+    }
+
+    /// <inheritdoc/>
+    public void Minimize() => window.Minimized = true;
+
+    /// <inheritdoc/>
+    public void Close() => window.Close();
 
     /// <summary>
     /// Starts the drag that <paramref name="text"/> describes: two whole numbers of CSS pixels, the point on the
@@ -81,7 +98,7 @@ internal sealed class WindowFrame(PhotinoWindow window) {
     /// window's screen there.
     /// </summary>
     public void DragTo(string text) {
-        if (IsMaximized) {
+        if (CoversScreen) {
             return;
         }
 
@@ -94,17 +111,6 @@ internal sealed class WindowFrame(PhotinoWindow window) {
             window.Location = _dragStart.Location + distance;
         } else {
             Bounds = Resized(distance);
-        }
-    }
-
-    /// <summary>
-    /// Maximizes the window over the part of its screen that the system leaves to windows, or restores it.
-    /// </summary>
-    public void ToggleMaximized() {
-        if (IsMaximized) {
-            Restore();
-        } else {
-            Maximize();
         }
     }
 

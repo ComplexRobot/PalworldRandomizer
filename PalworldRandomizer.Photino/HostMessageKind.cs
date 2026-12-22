@@ -31,21 +31,6 @@ internal enum HostMessageKind {
     Phase,
 
     /// <summary>
-    /// The minimize button was pressed.
-    /// </summary>
-    Minimize,
-
-    /// <summary>
-    /// The maximize button was pressed.
-    /// </summary>
-    Maximize,
-
-    /// <summary>
-    /// The close button was pressed.
-    /// </summary>
-    Close,
-
-    /// <summary>
     /// The left button went down on the move area or a resize handle. The point on the screen follows the tag, and then
     /// the names of the edges that the drag moves, none on the move area.
     /// </summary>
