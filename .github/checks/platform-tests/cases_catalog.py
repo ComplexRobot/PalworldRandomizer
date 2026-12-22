@@ -50,7 +50,7 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("Alt+Left and Alt+Right move the caret by a word", names(MAC_DESKTOP))
         self.assertNotIn("Alt+Left and Alt+Right move the caret by a word", names(WINDOWS_DESKTOP))
 
-    # Each next and previous tab key has a case that starts between two tabs and one that starts at the end of the strip.
+    # Each next and previous tab key has a case that starts on the middle tab and one that starts at an end.
     def test_each_cycling_key_has_a_case_inside_the_strip_and_one_at_its_end(self) -> None:
         keys = {CHROME_ON_WINDOWS: [("Control+Tab", "Control+Shift+Tab")],
             MAC_DESKTOP: [("Control+Tab", "Control+Shift+Tab"), ("Shift+Command+]", "Shift+Command+[")]}
