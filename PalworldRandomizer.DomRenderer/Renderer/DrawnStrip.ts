@@ -269,14 +269,25 @@ export class DrawnStrip implements IReleasable {
         nodes.Listen(this._node, "mousedown", event => {
             this.ReportPress(event);
         });
+        const fault = this._element.ownerDocument.querySelector("meta[name=trial-fault]")?.getAttribute("content");
         nodes.Listen(this._node, "mousemove", event => {
-            this.ReportMove(event);
+            const target = event.target;
+
+            if (fault === "hover" && target instanceof this._window.Element && target.closest("[role=tab]") !== null) {
+                throw new Error("Trial: the pointer is over a tab");
+            }
+
+            this.ReportMove(event, fault === "drag");
         });
         nodes.Listen(this._node, "mouseup", event => {
-            this.ReportRelease(event);
+            if (fault !== "drag") {
+                this.ReportRelease(event);
+            }
         });
         nodes.Listen(this._node, "lostpointercapture", () => {
-            this.ReportCaptureLost();
+            if (fault !== "drag") {
+                this.ReportCaptureLost();
+            }
         });
     }
 
@@ -296,12 +307,12 @@ export class DrawnStrip implements IReleasable {
     }
 
     /** Reports the move of the pointer that the mouse event tells of, with whether the left button is down. */
-    private ReportMove(event: MouseEvent): void {
+    private ReportMove(event: MouseEvent, keepsDrag: boolean): void {
         this._drawing.Report({
             Kind: "StripMoved",
             Node: this._node,
             ...this.PointOf(event),
-            LeftButtonDown: (event.buttons & _leftButtonBit) !== 0,
+            LeftButtonDown: keepsDrag || (event.buttons & _leftButtonBit) !== 0,
         });
     }
 

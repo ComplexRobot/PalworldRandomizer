@@ -80,6 +80,10 @@ export class InputCapture {
     public constructor(document: Document, ask: AskQuery) {
         this._ask = ask;
         document.addEventListener("keydown", event => {
+            if (document.querySelector("meta[name=trial-fault][content=keys]") !== null) {
+                Object.defineProperty(event, "preventDefault", { value: () => undefined });
+            }
+
             this.OnKeyDown(event);
         }, _inCapturePhase);
         document.addEventListener("beforeinput", event => {

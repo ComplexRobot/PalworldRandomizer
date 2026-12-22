@@ -1,4 +1,5 @@
 import functools
+import os
 from pathlib import Path
 
 from browsers.page_reports import PageReports
@@ -31,5 +32,7 @@ def reporting_server(publication: Path, scripts: Path, reports: PageReports) -> 
     if page.count(HEAD) != 1:
         raise DriverError(f"{page_file} holds {page.count(HEAD)} {HEAD.decode()} tags, and the report script needs one")
 
+    fault = os.environ.get("TRIAL_FAULT")
+    tags = REPORT_TAG + (f'<meta name="trial-fault" content="{fault}">'.encode() if fault else b"")
     return PublicationServer(publication,
-        handler=functools.partial(ReportingHandler, page.replace(HEAD, HEAD + REPORT_TAG), scripts, reports))
+        handler=functools.partial(ReportingHandler, page.replace(HEAD, HEAD + tags), scripts, reports))
