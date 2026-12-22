@@ -203,15 +203,13 @@ union of literal types. In C#, use an enum.
 
 ## User interface
 
+TypeScript owns the screen and the user interface's state, rules and commands. C# does the game work and never decides
+what is on the screen. The desktop host supplies what only the operating system can, such as the window.
+
+Keep TypeScript's state and rules in modules separate from the drawing code, so that tests can run them without a page.
 Logic code never touches a control, dialog or window: it takes its input as plain data and returns or reports its
-result. User interface code holds no rules, calculations or file work.
-
-Presentation defines the screen, application state and commands without framework types. The shared renderer owns
-browser behavior such as focus, pointer capture and control cleanup. It reports user actions to presentation. Hosts
-supply platform services. Define each behavior in one place.
-
-A user interface project only translates: it draws what presentation describes, hands over input as its framework
-reports it, and holds what belongs to its framework alone, such as the look of each role and the names of its keys.
+result. Drawing code holds no rules, calculations or file work. It draws what the state describes, reports user actions
+and owns browser behavior such as focus, pointer capture and control cleanup. Define each behavior in one place.
 
 ### Messages
 
@@ -239,7 +237,5 @@ when their owner is discarded.
 
 ### Threads
 
-Work that can take longer than a moment runs off the user interface thread. Only the user interface thread touches the
-user interface; background work reports progress and results back to it.
-
-Keep long-running work off the browser's main thread. Change the DOM only on that thread.
+Work that can take longer than a moment, game work included, never blocks the page or the window. It reports progress
+and results back, and only the page's main thread changes the DOM.
