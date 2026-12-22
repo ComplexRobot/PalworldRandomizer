@@ -1,7 +1,10 @@
 import type { NodeShape } from "../Wire/NodeLedger.ts";
 import type { IDrawing } from "./IDrawing.ts";
-import { AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, PlaceInOrder, TabRole } from "./NodeElements.ts";
+import {
+    AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, PlaceInOrder, TabRole, TabStop,
+} from "./NodeElements.ts";
 import type { OperationAppliers } from "./OperationAppliers.ts";
+import { IsByPointer } from "./PointerClicks.ts";
 
 /** The attribute that names the role of the node of an element, which gives the node its look. */
 const _roleAttribute = "data-role";
@@ -41,7 +44,10 @@ const _textTags: ReadonlyMap<string, string> = new Map([
     ["PageTitle", "h1"], ["Heading", "h2"], ["Paragraph", "p"], ["Description", "p"], ["Strong", "strong"],
 ]);
 
-/** The role to assistive technology of the element of a node in each role that has one. */
+/**
+ * The role to assistive technology of the element of a node in each role that has one. The user acts on such a node, so
+ * its element is a native button, which takes the keyboard focus and is clicked on Enter and Space.
+ */
 const _accessibleRoles: ReadonlyMap<string, string> = new Map([["Tab", TabRole], ["StripButton", "button"]]);
 
 /** The attribute that gives the name by which assistive technology calls an element, in place of the texts in it. */
@@ -56,17 +62,27 @@ const _nativeControlTags: readonly string[] = [_buttonTag, TextBoxTag];
 /** The pointer button whose press clicks a button that is clicked on a press, the primary one. */
 const _primaryButton = 0;
 
-/** The count of clicks of a click event that the keyboard started, which follows no press of a pointer. */
-const _keyboardClickDetail = 0;
+/**
+ * Makes a native button, which submits no form, for a node of the shape. The Tab key reaches it in WebKit too, which
+ * passes over a button without a tabIndex of its own.
+ */
+function MakeNativeButton(drawing: IDrawing, shape: NodeShape): HTMLElement {
+    const element = MakeElement(drawing, shape, _buttonTag);
+    element.setAttribute(_typeAttribute, _plainButtonType);
+    element.tabIndex = TabStop;
+    return element;
+}
 
 /**
- * Makes the element with the tag of the node in the shape and the role, with the role to assistive technology that the
- * role has, and adds the node.
+ * Makes the element of the node in the shape and the role, and adds the node. The element has the tag, or is a native
+ * button with the role to assistive technology that the role has.
  */
 export function AddElement(drawing: IDrawing, node: number, shape: NodeShape, tag: string, role: string): HTMLElement {
-    const element = MakeElement(drawing, shape, tag);
-    element.setAttribute(_roleAttribute, role);
     const accessibleRole = _accessibleRoles.get(role);
+    const element = accessibleRole === undefined
+        ? MakeElement(drawing, shape, tag)
+        : MakeNativeButton(drawing, shape);
+    element.setAttribute(_roleAttribute, role);
 
     if (accessibleRole !== undefined) {
         element.setAttribute(AccessibleRoleAttribute, accessibleRole);
@@ -86,7 +102,7 @@ function ReportClicks(drawing: IDrawing, node: number, activatesOnPress: boolean
         drawing.Report({ Kind: "Clicked", Node: node });
     };
     drawing.Nodes.Listen(node, "click", event => {
-        if (!activatesOnPress || event.detail === _keyboardClickDetail) {
+        if (!activatesOnPress || !IsByPointer(event)) {
             report();
         }
     });
@@ -106,8 +122,7 @@ function ReportClicks(drawing: IDrawing, node: number, activatesOnPress: boolean
  */
 export function AddButton(drawing: IDrawing, node: number, shape: NodeShape, content: number,
     activatesOnPress: boolean): HTMLElement {
-    const element = MakeElement(drawing, shape, _buttonTag);
-    element.setAttribute(_typeAttribute, _plainButtonType);
+    const element = MakeNativeButton(drawing, shape);
     element.append(ElementOf(drawing, content));
     drawing.Nodes.Add(node, element, element);
     ReportClicks(drawing, node, activatesOnPress);

@@ -4,11 +4,17 @@ import type { IDrawing } from "./IDrawing.ts";
 /** The attribute that names the shape of the node of an element, such as Button. */
 const _shapeAttribute = "data-shape";
 
+/** The selector of the element whose keyboard focus the browser shows. */
+const _focusVisibleSelector = ":focus-visible";
+
 /** The attribute that gives the role of an element to assistive technology. */
 export const AccessibleRoleAttribute = "role";
 
 /** The role of a tab in the list of the tabs. */
 export const TabRole = "tab";
+
+/** The tabIndex of an element that the Tab key reaches. */
+export const TabStop = 0;
 
 /** The tag of the elements of a window, a container, a tab strip, its list and entries, a pop-up list and a pop-up. */
 export const BoxTag = "div";
@@ -30,11 +36,24 @@ export function ShapeSelector(shapes: readonly NodeShape[]): string {
     return shapes.map(shape => `[${_shapeAttribute}=${shape}]`).join(",");
 }
 
+/** The element with the keyboard focus in the holder, or undefined while the focus is elsewhere. */
+function FocusedIn(holder: HTMLElement): HTMLElement | undefined {
+    const { activeElement: focused, defaultView: view } = holder.ownerDocument;
+    return view !== null && focused instanceof view.HTMLElement && holder.contains(focused) ? focused : undefined;
+}
+
 /**
- * Puts the elements into the holder in their order, in place of its children before. Moves only the elements that are
- * out of place and takes out the children that are not among the elements.
+ * Puts the elements into the holder in their order, in place of its children before. Takes out the children that are
+ * not among the elements first, and then moves only the elements that are out of place. An element that had the
+ * keyboard focus and lost it to such a move gets it back, and shows it only if it did before.
  */
 export function PlaceInOrder(holder: HTMLElement, elements: readonly HTMLElement[]): void {
+    const focused = FocusedIn(holder);
+    const focusVisible = focused?.matches(_focusVisibleSelector) ?? false;
+    const staying = new Set<Element>(elements);
+    Array.from(holder.children).filter(child => !staying.has(child)).forEach(child => {
+        child.remove();
+    });
     elements.forEach((element, index) => {
         const current = holder.children.item(index);
 
@@ -42,7 +61,8 @@ export function PlaceInOrder(holder: HTMLElement, elements: readonly HTMLElement
             holder.insertBefore(element, current);
         }
     });
-    Array.from(holder.children).slice(elements.length).forEach(child => {
-        child.remove();
-    });
+
+    if (focused?.isConnected === true && FocusedIn(holder) !== focused) {
+        focused.focus({ focusVisible, preventScroll: true });
+    }
 }

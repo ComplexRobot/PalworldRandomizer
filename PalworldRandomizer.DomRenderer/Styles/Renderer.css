@@ -192,6 +192,17 @@
         font-size: var(--small-text-size);
     }
 
+    /* The native buttons lose the look of the browser. A tab and a button of the strip keep the look of the strip. */
+    :is([data-shape="Button"], [data-shape="ListRow"], [data-role="Tab"], [data-role="StripButton"]) {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+    }
+
     /* Symbols and pictures. */
     [data-shape="Symbol"] {
         font-family: var(--symbol-font);
@@ -229,13 +240,8 @@
 
     /* Buttons. The plain button has a frame; the flat ones show a background only under the pointer. */
     :is([data-shape="Button"], [data-shape="ListRow"]) {
-        margin: 0;
         border: var(--line-width) solid transparent;
         border-radius: var(--radius-s);
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: start;
     }
 
     /*
@@ -464,9 +470,18 @@
         border-radius: var(--radius-m) var(--radius-m) 0 0;
     }
 
-    /* The symbol and the title are as high as the tab around them. */
+    /*
+        The symbol and the title are as high as the tab around them and take the space at its start, so that the outline
+        of the keyboard focus surrounds them.
+    */
+    [data-shape="StripEntry"] > :has(> [data-role="Tab"]) {
+        padding-inline-start: 0;
+    }
+
     [data-role="Tab"] {
         align-self: stretch;
+        padding-inline-start: var(--space-l);
+        border-radius: inherit;
     }
 
     [data-shape="StripEntry"]:hover > * {

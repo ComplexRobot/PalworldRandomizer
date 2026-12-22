@@ -14,7 +14,8 @@ namespace PalworldRandomizer.Presentation.Wire;
 /// </summary>
 public interface IRendererReports {
     /// <summary>
-    /// Takes a click on the button or the row of a pop-up list <paramref name="node"/>.
+    /// Takes a click on the button or the row of a pop-up list <paramref name="node"/>, or a click on the entry of a
+    /// tab strip <paramref name="node"/> that came without a press of the pointer.
     /// </summary>
     void Clicked(int node);
 

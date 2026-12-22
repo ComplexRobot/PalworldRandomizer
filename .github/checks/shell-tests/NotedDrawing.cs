@@ -81,7 +81,8 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
     }
 
     /// <inheritdoc/>
-    public Control MakeStripEntry(Control content) => Noted(_contents, drawing.MakeStripEntry(content), content);
+    public Control MakeStripEntry(Control content, Action choose) =>
+        Noted(_contents, drawing.MakeStripEntry(content, choose), content);
 
     /// <inheritdoc/>
     public void SetTitle(Control window, string title) => drawing.SetTitle(window, title);

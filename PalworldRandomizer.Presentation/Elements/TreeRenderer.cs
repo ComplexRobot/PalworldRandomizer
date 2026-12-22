@@ -147,11 +147,13 @@ public sealed class TreeRenderer<TDrawn>(IFrameworkDrawing<TDrawn> drawing) wher
 
     /// <summary>
     /// The drawn tab strip of <paramref name="strip"/>, with its drawn leading and trailing content and its drawn
-    /// entries, which follow the strip's entries on the UI thread after each change of the strip.
+    /// entries, which follow the strip's entries on the UI thread after each change of the strip. A choice of a drawn
+    /// entry without the pointer chooses its entry of the strip.
     /// </summary>
     private TDrawn DrawStrip(StripElement strip) {
         TDrawn drawn = drawing.MakeStrip(strip.Strip, Draw(strip.Leading), Draw(strip.Trailing));
-        DrawnStripEntries entries = new(drawing, strip, drawn, new(content => drawing.MakeStripEntry(Draw(content))));
+        DrawnStripEntries entries = new(drawing, strip, drawn,
+            new(content => drawing.MakeStripEntry(Draw(content), () => strip.Choose(content))));
         entries.Show();
         strip.Strip.Changed += (_, _) => drawing.RunOnUIThread(drawn, entries.Show);
         return drawn;

@@ -118,9 +118,25 @@ public sealed class TabStrip : ITabStrip {
         }
 
         if (EntryAt(point) is { } entry) {
-            Choose(entry, point);
+            Choose(entry);
+            NotePress(entry, point);
         } else if (clickCount % _doubleClickCount == 0 && !IsOnFirstRowEnds(point)) {
             SwitchWindow();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Choose(StripEntry entry) {
+        switch (entry) {
+            case { Tab: { } tab }:
+                _shell.SelectedTab = tab;
+                break;
+            case { ClosedTab: { } closedTab }:
+                _shell.RestoreTabCommand.Execute(closedTab);
+                break;
+            default:
+                _shell.NewTabCommand.Execute(null);
+                break;
         }
     }
 
@@ -246,22 +262,13 @@ public sealed class TabStrip : ITabStrip {
     }
 
     /// <summary>
-    /// Selects the tab of <paramref name="entry"/> and notes the press at <paramref name="point"/> as the possible
-    /// start of a drag, brings back the tab of an Undo item, or adds a tab for the plus.
+    /// Notes the press on <paramref name="entry"/> at <paramref name="point"/> as the possible start of a drag, which
+    /// only a tab takes.
     /// </summary>
-    private void Choose(StripEntry entry, StripPoint point) {
-        switch (entry) {
-            case { Tab: { } tab }:
-                _shell.SelectedTab = tab;
-                _pressedEntry = entry;
-                _pressPoint = point;
-                break;
-            case { ClosedTab: { } closedTab }:
-                _shell.RestoreTabCommand.Execute(closedTab);
-                break;
-            default:
-                _shell.NewTabCommand.Execute(null);
-                break;
+    private void NotePress(StripEntry entry, StripPoint point) {
+        if (entry.Tab is not null) {
+            _pressedEntry = entry;
+            _pressPoint = point;
         }
     }
 

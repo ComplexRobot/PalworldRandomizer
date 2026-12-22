@@ -2,6 +2,7 @@ import type { Report } from "../Wire/ReportWriter.ts";
 import type { InputPolicy } from "../Wire/UpdateOperations.ts";
 import { ShellKeyModifiers, type ShellKeys } from "../Wire/WireNames.ts";
 import { type PointerButton, PointerButtonOf } from "./PointerButtonNames.ts";
+import { IsByPointer } from "./PointerClicks.ts";
 
 /** A key as the shell input names it. */
 type ShellKey = (typeof ShellKeys)[number];
@@ -96,21 +97,34 @@ export class InputCapture {
     /** Whether the text that follows the last key press is dropped, decided when the key was pressed. */
     private _dropsNextText = false;
 
+    /** Whether the last press was of a pointer, and no click without a press of a pointer followed it. */
+    private _pointerPressedLast = false;
+
     /** Listens on the document for the events and reports them through the call. */
     public constructor(document: Document, report: (report: Report) => void) {
         this._report = report;
         document.addEventListener("keydown", event => {
+            this._pointerPressedLast = false;
             this.OnKeyDown(event);
         }, _inCapturePhase);
         document.addEventListener("beforeinput", event => {
             this.OnBeforeInput(event);
         }, _inCapturePhase);
         document.addEventListener("mousedown", event => {
+            this._pointerPressedLast = IsByPointer(event);
             this.OnMouseDown(event);
         }, _inCapturePhase);
         document.addEventListener("mouseup", event => {
             this.OnMouseUp(event);
         }, _inCapturePhase);
+        document.addEventListener("click", event => {
+            this._pointerPressedLast &&= IsByPointer(event);
+        }, _inCapturePhase);
+    }
+
+    /** Whether the user pressed a pointer last on the document, and not a key or a control by assistive technology. */
+    public get PointerPressedLast(): boolean {
+        return this._pointerPressedLast;
     }
 
     /** Goes by the policy from the next event on. */

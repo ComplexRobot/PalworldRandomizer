@@ -321,6 +321,29 @@ public sealed class TreeRendererTests {
     }
 
     /// <summary>
+    /// Choosing a drawn entry chooses the entry it was drawn for, also after a tab was added before the plus: the plus
+    /// adds and selects one tab and a tab's entry selects its tab. The drawn entry of a closed tab chooses nothing.
+    /// </summary>
+    [Test]
+    public void ChoosingADrawnEntryChoosesItsEntry() {
+        (ShellViewModel shell, StripElement strip) = NewStrip();
+        ITabViewModel first = shell.SelectedTab;
+        Drawn drawn = new TreeRenderer<Drawn>(new FakeDrawing()).Draw(strip);
+        IReadOnlyList<Drawn> entries = drawn.EntriesPutIn[^1];
+        entries[1].Click();
+        ITabViewModel second = shell.SelectedTab;
+        Assert.That(shell.Entries, Is.EqualTo((List<object>)[first, second]));
+        entries[0].Click();
+        Assert.That(shell.SelectedTab, Is.SameAs(first));
+        entries[1].Click();
+        ITabViewModel third = shell.SelectedTab;
+        Assert.That(shell.Entries, Is.EqualTo((List<object>)[first, second, third]));
+        shell.CloseTabCommand.Execute(first);
+        entries[0].Click();
+        Assert.That(shell.SelectedTab, Is.SameAs(third));
+    }
+
+    /// <summary>
     /// A new English desktop shell on the system clock, with the one tab it starts with, and the tab strip of its
     /// header.
     /// </summary>
@@ -501,7 +524,7 @@ public sealed class TreeRendererTests {
         public PopUpAlignment Alignment { get; set; }
 
         /// <summary>
-        /// What a click runs.
+        /// What a click runs, or for a strip entry a choice without the pointer.
         /// </summary>
         public Action Click { get; set; } = static () => { };
 
@@ -579,7 +602,11 @@ public sealed class TreeRendererTests {
         public Drawn MakeStrip(ITabStrip strip, Drawn leading, Drawn trailing) => Make("strip", leading, trailing);
 
         /// <inheritdoc/>
-        public Drawn MakeStripEntry(Drawn content) => Make("strip entry", content);
+        public Drawn MakeStripEntry(Drawn content, Action choose) {
+            Drawn entry = Make("strip entry", content);
+            entry.Click = choose;
+            return entry;
+        }
 
         /// <inheritdoc/>
         public void SetTitle(Drawn window, string title) => window.Value = title;
