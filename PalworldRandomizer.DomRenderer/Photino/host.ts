@@ -11,8 +11,8 @@ async function Run(): Promise<void> {
     try {
         await OpenPage(external);
         Post(external, "Shown");
-        const { StartAppPage } = await import("./AppPage.js");
-        await StartAppPage(external);
+        const page = await import("./AppPage.js");
+        await page.StartAppPage(external);
     } catch (error: unknown) {
         Post(external, "Error", ErrorText(error));
         throw error;
