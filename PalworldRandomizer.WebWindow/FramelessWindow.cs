@@ -90,7 +90,7 @@ public static partial class FramelessWindow {
     /// </summary>
     private static string FreeFolder(string folders) => Enumerable.Range(1, int.MaxValue)
         .Select(number => Path.Join(folders, number.ToString(CultureInfo.InvariantCulture)))
-        .First(static folder => !File.Exists(Path.Join(folder, _browserLock)));
+        .First(static folder => Environment.GetEnvironmentVariable("TRIAL_SHARED") == "1" || !File.Exists(Path.Join(folder, _browserLock)));
 
     /// <summary>
     /// Sets the environment variable of this process where its native libraries read it, which

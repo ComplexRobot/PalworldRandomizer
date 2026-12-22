@@ -50,10 +50,47 @@ internal static class Program {
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         window.WindowCreated += (_, _) => {
             StartLog.End(StartPhase.WindowOpened);
-            windowOpened.SetResult();
+
+            if (!Trial("request") && !Trial("shown")) {
+                _ = windowOpened.TrySetResult();
+            }
         };
-        _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, appThread, link).Receive);
-        PageScheme.Serve(window, $"{_pageAddress}{side}", files.Open);
+        HostChannel channel = new(window, sender, appThread, link);
+        _ = window.RegisterWebMessageReceivedHandler((from, message) => {
+            if (message.StartsWith("Phase:PageShown", StringComparison.Ordinal)) {
+                _ = windowOpened.TrySetResult();
+            }
+
+            channel.Receive(from, message);
+        });
+        PageScheme.Serve(window, $"{_pageAddress}{side}{(Trial("late") ? "&late" : "")}", address => {
+            if (Trial("request")) {
+                _ = windowOpened.TrySetResult();
+            }
+
+            PageFile file = files.Open(address);
+
+            if (!address.AbsolutePath.EndsWith("index.html", StringComparison.Ordinal)) {
+                return file;
+            }
+
+            using StreamReader reader = new(file.Content);
+            string page = reader.ReadToEnd();
+
+            if (Trial("late")) {
+                page = page.Replace("<link rel=\"stylesheet\" href=\"renderer/Fonts/fonts.css\">", "", StringComparison.Ordinal)
+                    .Replace("<link rel=\"stylesheet\" href=\"renderer/Styles/Renderer.css\">", "", StringComparison.Ordinal);
+            }
+
+            if (Trial("inline")) {
+                using MemoryStream icon = new();
+                files.Open(new(address, "renderer/Pictures/icon.ico")).Content.CopyTo(icon);
+                page = page.Replace("<link rel=\"icon\" type=\"image/x-icon\" href=\"renderer/Pictures/icon.ico\">", "", StringComparison.Ordinal)
+                    .Replace("src=\"renderer/Pictures/icon.ico\"", "src=\"data:image/x-icon;base64," + Convert.ToBase64String(icon.ToArray()) + "\"", StringComparison.Ordinal);
+            }
+
+            return new(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(page)), file.ContentType);
+        });
         window.WaitForClose();
     }
 
@@ -70,6 +107,12 @@ internal static class Program {
         StartLog.End(StartPhase.AppStarted);
         return link;
     }
+
+    /// <summary>
+    /// Whether the trial names <paramref name="part"/>.
+    /// </summary>
+    private static bool Trial(string part) =>
+        (Environment.GetEnvironmentVariable("TRIAL") ?? "").Contains(part, StringComparison.Ordinal);
 
     /// <summary>
     /// Hands the page through <paramref name="sender"/> the accessible name of each window button from

@@ -39,9 +39,23 @@ export async function CloseSplash(view: Window & typeof globalThis, mount: HTMLE
     splash: HTMLElement): Promise<void> {
     const document = mount.ownerDocument;
 
+    const started = performance.now();
+    const notes: string[] = [];
+
     do {
         await NextFrame(view);
+        const waits = [document.readyState, document.fonts.status,
+            Array.from(document.images).filter(image => !image.complete).map(image => image.src).join(),
+            String(document.querySelectorAll(_busySelector).length), document.visibilityState].join("|");
+        notes.push(`${String(Math.round(performance.now() - started))}:${waits}`);
     } while (!IsLoaded(document));
+
+    const resources = performance.getEntriesByType("resource").map(entry => entry.toJSON() as PerformanceResourceTiming)
+        .map(entry => [entry.name.split("/").pop(), Math.round(entry.startTime), Math.round(entry.responseEnd)].join());
+    const kept = notes.filter((note, index) => index === 0 || index === notes.length - 1
+        || note.split(":")[1] !== notes[index - 1]?.split(":")[1]);
+    const detail = [Math.round(started), notes.length, ...kept, "resources", ...resources].join(" ");
+    document.dispatchEvent(new view.CustomEvent("trialnotes", { detail }));
 
     splash.classList.add(_splashCloseClass);
     mount.removeAttribute(_inertAttribute);
