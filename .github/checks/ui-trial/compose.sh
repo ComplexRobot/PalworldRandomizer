@@ -19,7 +19,7 @@ elif [[ "$RUNNER_OS" == Windows ]]; then
 fi
 
 for target in "$@"; do
-    for version in react-flex plain; do
+    for version in plain react-flex; do
         echo "== $target with $version"
         "$python" -B .github/checks/ui-trial/compose.py "$target" "$version" pages "$output" || status=1
     done

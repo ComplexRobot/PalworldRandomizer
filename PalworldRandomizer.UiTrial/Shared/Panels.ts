@@ -38,6 +38,14 @@ export function NearerSide(element: Element | null): "left" | "right" {
     return bounds !== undefined && bounds.left + bounds.width / 2 < window.innerWidth / 2 ? "left" : "right";
 }
 
+/** Gives the tab of the panel the keys once the docking library drew the panel in its new place. */
+export function FocusTab(panel: PanelId): void {
+    requestAnimationFrame(() => {
+        const tabs = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
+        tabs.find(tab => tab.textContent.trim() === panelTitles[panel])?.focus();
+    });
+}
+
 /** The key of the saved layout of the docking library. */
 function LayoutKey(library: string): string {
     return `trial-layout-${library}`;

@@ -21,11 +21,14 @@ export function PlantFault(): void {
     switch (plantedFault) {
         case "drag":
             window.addEventListener("dragstart", Swallow, true);
-            window.addEventListener("pointermove", event => {
-                if (event.buttons !== 0) {
-                    event.stopImmediatePropagation();
-                }
-            }, true);
+            for (const name of ["pointermove", "mousemove"] as const) {
+                window.addEventListener(name, event => {
+                    if (event.buttons !== 0) {
+                        event.stopImmediatePropagation();
+                    }
+                }, true);
+            }
+
             break;
         case "keys":
             window.addEventListener("keydown", event => {

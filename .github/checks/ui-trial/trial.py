@@ -124,6 +124,7 @@ class Trial:
 
         self.check("drag docks beside another panel", self.drag_beside)
         self.check("drag docks as a tab", self.drag_into)
+        self.check("drag onto a tab docks as a tab", self.drag_onto_tab)
         self.check("layout survives a restart", self.restart)
         self.check("opens again", lambda: self.start("fresh=1")["marks"])
         self.check("click opens and hides a strip", self.strip_by_mouse)
@@ -133,6 +134,7 @@ class Trial:
         self.check("keyboard drives the tree", self.tree_by_keys)
         self.check("number field by keys and drag", self.number)
         self.check("color picker", self.color)
+        self.check("second column of switches", self.locks)
         self.check("editor shows, folds and completes", self.editor)
         self.check("tree scrolls without a long frame", self.scroll)
         self.check("search without a long frame", self.search)
@@ -159,11 +161,6 @@ class Trial:
         state = self.page.state()
         left, top, right, bottom = inner(state)
         across, down = (left + right) / 2, (top + bottom) / 2
-
-        if "flex" not in self.arguments[2]:
-            # The zones of dockview lie at the outer edges of the page, over the strips.
-            left, right = state["dock"][0], state["dock"][0] + state["dock"][2]
-
         end = {"left": (left + EDGE_INSET, down), "right": (right - EDGE_INSET, down),
             "top": (across, top + EDGE_INSET), "bottom": (across, bottom - EDGE_INSET - 1)}[side]
         return self.dragged("status", end, f"2-drag-{side}", f"the panel at the {side} edge",
@@ -204,20 +201,36 @@ class Trial:
             "the panel as a tab over the tree", lambda state: state["panels"]["controls"]
                 and state["panels"]["areas"] is None and state["tabs"]["areas"])
 
+    # Drags the panel Generation status onto the tab of the editor, at the top of the page.
+    def drag_onto_tab(self):
+        return self.dragged("status", middle(self.page.state()["tabs"]["editor"]), "4-drag-onto-tab",
+            "the panel as a tab over the editor", lambda state: state["panels"]["status"]
+                and state["panels"]["editor"] is None and state["tabs"]["editor"])
+
     # Starts the page again and compares the places of the panels.
     def restart(self):
         before = self.page.state()
         # Chromium writes the local storage to the disk some seconds after a change.
         self.clock.sleep(7)
         after = self.start("")
+        # A browser can show its bars in another size at the second start, which changes the size of the page.
+        across, down = after["dock"][2] / before["dock"][2], after["dock"][3] / before["dock"][3]
+        near = 3 if (across, down) == (1, 1) else 12
+
+        for panel, place in before["panels"].items():
+            if place:
+                top = before["dock"][1]
+                before["panels"][panel] = [place[0] * across, top + (place[1] - top) * down, place[2] * across,
+                    place[3] * down]
+
         moved = {panel: (before["panels"][panel], after["panels"][panel]) for panel in before["panels"]
             if (before["panels"][panel] is None) != (after["panels"][panel] is None) or before["panels"][panel]
-            and max(abs(a - b) for a, b in zip(before["panels"][panel], after["panels"][panel])) > 3}
+            and max(abs(a - b) for a, b in zip(before["panels"][panel], after["panels"][panel])) > near}
 
         if moved:
             raise Failed(f"these panels are elsewhere after the restart: {moved}")
 
-        fresh = {"areas", "editor", "status", "controls"}
+        fresh = ("areas", "editor", "status", "controls")
 
         if all(after["panels"][panel] for panel in fresh):
             raise Failed("the page shows the first layout, so the saved one proves nothing")
@@ -287,6 +300,7 @@ class Trial:
         self.page.press(Key.HOME)
         self.page.press(Key.ENTER)
         state = self.page.wait("the panel at the left", lambda state: at_side(state, "controls", "left"))
+        state = self.page.wait("the keys on the moved tab", lambda state: "tab|Level adjustment" in state["focus"])
         return {"place": state["panels"]["controls"], "focus after": state["focus"]}
 
     # Hides the panel through its menu, and opens it with its tab in the strip.
@@ -300,10 +314,13 @@ class Trial:
         self.page.click_control("search")
 
         for _ in range(45):
-            if "tab|Level adjustment" in self.page.state()["focus"]:
+            focus = self.page.state()["focus"]
+
+            if "tab|Level adjustment" in focus:
                 break
 
-            self.page.press(Key.TAB)
+            # Within a strip the arrows move from tab to tab.
+            self.page.press(Key.DOWN if "tab|Results" in focus else Key.TAB)
             self.clock.sleep(0.1)
         else:
             raise Failed("Tab never reached the tab in the strip")
@@ -332,6 +349,23 @@ class Trial:
         self.page.wait("the open category", lambda state: "1_plain_grass" in state["rows"])
         return {"first": first, "rows closed": state["rows"], "last": last["focus"]}
 
+    # Locks a whole category with a click, which leaves its other switch as it is.
+    def locks(self):
+        before = self.page.state()["controls"]
+
+        if before["lock-Overworld"]["checked"] != "mixed":
+            raise Failed(f"the lock of Overworld is {before['lock-Overworld']['checked']}")
+
+        self.page.click_control("lock-Overworld")
+        state = self.page.wait("the lock of every area in Overworld", lambda state: all(
+            state["controls"][name]["checked"] == "true" for name in ("lock-Overworld", "lock-5_plain_forest")))
+        kept = state["controls"]["switch-Overworld"]["checked"]
+
+        if kept != before["switch-Overworld"]["checked"]:
+            raise Failed(f"the other switch changed to {kept}")
+
+        return "locked"
+
     # Changes the number with an arrow key and by a drag of its label.
     def number(self):
         self.start("fresh=1")
@@ -339,7 +373,7 @@ class Trial:
         self.page.press(Key.UP)
         state = self.page.wait("101", lambda state: state["controls"]["number"]["value"] == "101")
         left, top = middle(state["controls"]["scrubber"]["place"])
-        self.page.drag((left, top), (left + 60, top))
+        self.page.drag((left, top), (left + 60, top), steps=12, locks=True)
         state = self.page.wait("a larger number", lambda state:
             float(state["controls"]["number"]["value"].replace(",", "")) > 110)
         return {"after a drag of 60": state["controls"]["number"]["value"]}

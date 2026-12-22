@@ -2,9 +2,6 @@ name: UI trial
 on:
   push:
     branches: [agent/161-trial-react]
-concurrency:
-  group: ui-trial
-  cancel-in-progress: true
 defaults:
   run:
     shell: bash
@@ -44,6 +41,7 @@ jobs:
           path: hosts.tar
           retention-days: 7
   repo-probe:
+    if: contains(github.event.head_commit.message, '[probe]')
     runs-on: ubuntu-latest
     name: The repo's checks on .tsx files
     steps:
@@ -62,7 +60,7 @@ jobs:
         run: bash .github/checks/ui-trial/repo_probe.sh
   trial:
     needs: [pages, host]
-    if: ${{ !cancelled() && needs.host.result == 'success' }}
+    if: ${{ !cancelled() && needs.host.result == 'success' && contains(github.event.head_commit.message, '[drives]') }}
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
     strategy:
@@ -76,6 +74,7 @@ jobs:
           - {name: "Chrome on Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: chrome}
           - {name: "Firefox on xfwm4", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4, targets: firefox}
           - {name: "Firefox on Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: firefox}
+    timeout-minutes: 45
     env: &paths
       PIP_VENV: ${{ github.workspace }}/.build/pip
       PACKAGES: ${{ github.workspace }}/.build/python-packages
@@ -115,7 +114,7 @@ jobs:
           retention-days: 7
   starts:
     needs: [pages, host]
-    if: ${{ !cancelled() && needs.host.result == 'success' }}
+    if: ${{ !cancelled() && needs.host.result == 'success' && contains(github.event.head_commit.message, '[starts]') }}
     runs-on: ${{ matrix.os }}
     name: Starts on ${{ matrix.name }}
     strategy:
@@ -124,6 +123,7 @@ jobs:
         include:
           - {name: "Linux", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4}
           - {name: "Windows", os: windows-latest, system: Windows, extension: .exe, python: python}
+    timeout-minutes: 45
     env: *paths
     steps:
       - uses: actions/checkout@v7
@@ -159,7 +159,7 @@ jobs:
           retention-days: 7
   compose:
     needs: [pages, host]
-    if: ${{ !cancelled() && needs.host.result == 'success' }}
+    if: ${{ !cancelled() && needs.host.result == 'success' && contains(github.event.head_commit.message, '[compose]') }}
     runs-on: ${{ matrix.os }}
     name: Composed text on ${{ matrix.name }}
     strategy:
@@ -168,6 +168,7 @@ jobs:
         include:
           - {name: "Linux", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4, targets: "photino chrome firefox"}
           - {name: "Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: "photino chrome firefox"}
+    timeout-minutes: 45
     env: *paths
     steps:
       - uses: actions/checkout@v7
@@ -201,7 +202,7 @@ jobs:
           retention-days: 7
   faults:
     needs: [pages, host]
-    if: ${{ !cancelled() && needs.host.result == 'success' }}
+    if: ${{ !cancelled() && needs.host.result == 'success' && contains(github.event.head_commit.message, '[faults]') }}
     runs-on: ${{ matrix.os }}
     name: Planted faults with ${{ matrix.name }}
     strategy:
@@ -211,6 +212,7 @@ jobs:
           - {name: "react-flex", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4}
           - {name: "react-dockview", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4}
           - {name: "plain", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4}
+    timeout-minutes: 45
     env: *paths
     steps:
       - uses: actions/checkout@v7
@@ -239,6 +241,50 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: faults ${{ matrix.name }}
+          path: results
+          if-no-files-found: ignore
+          retention-days: 7
+  drags:
+    needs: [pages, host]
+    if: ${{ !cancelled() && needs.host.result == 'success' && contains(github.event.head_commit.message, '[drags]') }}
+    runs-on: ${{ matrix.os }}
+    name: Repeated drags on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "xfwm4", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4, targets: "photino firefox"}
+          - {name: "Mutter", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: mutter, targets: photino}
+          - {name: "Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: "photino chrome firefox"}
+    timeout-minutes: 45
+    env: *paths
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts
+      - uses: actions/download-artifact@v8
+        with:
+          name: pages
+          path: pages
+      - name: Install the Linux desktop tools and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: >-
+            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
+            gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
+      - name: Prepare
+        run: tar -xf hosts.tar && bash .github/checks/ui-trial/prepare.sh ${{ matrix.python }}
+      - name: Widen the screen
+        if: runner.os == 'Windows'
+        run: powershell -File .github/checks/ui-trial/screen.ps1
+      - name: Repeated drags on
+        run: $SESSION bash .github/checks/ui-trial/drags.sh ${{ matrix.python }} results 30 ${{ matrix.targets }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: drags ${{ matrix.name }}
           path: results
           if-no-files-found: ignore
           retention-days: 7

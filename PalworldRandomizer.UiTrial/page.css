@@ -28,6 +28,7 @@ main > .dv-dockview, main > div { height: 100%; }
 .tree-line[data-selected] { background: #2f4152; }
 .tree-line.leaf { padding-left: 30px; }
 .tree-line .switch { margin-left: auto; }
+.tree-line .lock { margin-left: 6px; }
 .arrow { width: 14px; text-align: center; }
 .arrow[data-state="open"] { transform: rotate(90deg); }
 .switch { position: relative; width: 30px; height: 16px; border-radius: 8px; background: #4a5764; }

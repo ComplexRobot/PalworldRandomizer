@@ -1,6 +1,6 @@
 import { themeDark, type DockviewApi, type DockviewDndStrategy, type DockviewGroupPanel,
     type SerializedDockview } from "dockview-core";
-import { NearerSide, panelTitles, SavedLayout, SaveLayout, type IPanelMover, type PanelId }
+import { FocusTab, NearerSide, panelTitles, SavedLayout, SaveLayout, type IPanelMover, type PanelId }
     from "./Panels.ts";
 
 const _library = "dockview";
@@ -13,6 +13,10 @@ export const dockviewOptions = {
     dndStrategy: (new URLSearchParams(window.location.search).get("drag") ?? "pointer") as DockviewDndStrategy,
     theme: themeDark,
     disableFloatingGroups: true,
+
+    // The zone at each edge of the page reaches past the strip there, which is 35 pixels wide.
+    dndEdges: { activationSize: { type: "pixels" as const, value: 50 }, size: { type: "percentage" as const,
+        value: 25 } },
 };
 
 /** Opens the strip of the tab that Enter or Space activates, which dockview does only for a click. */
@@ -87,6 +91,7 @@ export function DockviewMover(api: DockviewApi): IPanelMover {
             const group = api.addGroup({ direction: _directions[side] });
             api.getPanel(panel)?.api.moveTo({ group });
             RemoveEmptyStrips(api);
+            FocusTab(panel);
         },
         Hide(panel) {
             const side = NearerSide(document.querySelector(`[data-panel="${panel}"]`));
@@ -97,6 +102,7 @@ export function DockviewMover(api: DockviewApi): IPanelMover {
             if (group !== undefined) {
                 api.getPanel(panel)?.api.moveTo({ group: group as DockviewGroupPanel });
                 strip?.collapse();
+                FocusTab(panel);
             }
         },
     };

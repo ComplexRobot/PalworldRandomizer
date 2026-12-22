@@ -18,7 +18,7 @@ for target in "${targets[@]}"; do
     for version in "$@"; do
         echo "== $target with $version"
 
-        if ! "$python" -B .github/checks/ui-trial/trial.py "$target" "$version" pages "$output"; then
+        if ! timeout 420 "$python" -B .github/checks/ui-trial/trial.py "$target" "$version" pages "$output"; then
             failed+=("$target with $version")
         fi
     done

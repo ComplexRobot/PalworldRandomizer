@@ -113,7 +113,7 @@ function Send(text: string): void {
     if (typeof host?.sendMessage === "function") {
         host.sendMessage(text);
     } else {
-        void fetch("report", { method: "POST", body: text, keepalive: true });
+        fetch("report", { method: "POST", body: text }).catch(() => null);
     }
 }
 

@@ -1,7 +1,7 @@
 import { Actions, BorderNode, DockLocation, Layout, Model, TabNode, TabSetNode, type IJsonModel }
     from "flexlayout-react";
 import { useState, type ReactNode } from "react";
-import { NearerSide, panelTitles, SavedLayout, SaveLayout, type IPanelMover, type PanelId, type Side }
+import { FocusTab, NearerSide, panelTitles, SavedLayout, SaveLayout, type IPanelMover, type PanelId, type Side }
     from "../Shared/Panels.ts";
 import { PanelButtons } from "./Controls.tsx";
 import { PanelContent } from "./PanelContent.tsx";
@@ -41,6 +41,7 @@ export function FlexDock(): ReactNode {
     const mover: IPanelMover = {
         Dock(panel, side) {
             model.doAction(Actions.moveNode(panel, model.getRootRow()?.getId() ?? "", _locations[side], -1, true));
+            FocusTab(panel);
         },
         Hide(panel) {
             const side = NearerSide(document.querySelector(`[data-panel="${panel}"]`));
@@ -51,6 +52,7 @@ export function FlexDock(): ReactNode {
                 }
             });
             model.doAction(Actions.moveNode(panel, border, DockLocation.CENTER, -1, false));
+            FocusTab(panel);
         },
     };
     return <Layout model={model} realtimeResize

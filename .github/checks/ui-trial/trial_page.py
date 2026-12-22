@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import systems
+from driver.driver_error import DriverError
 from driver.key import Key
 from driver.mouse_button import MouseButton
 from driver.point import Point
@@ -97,6 +98,9 @@ class TrialPage:
         self.clock.sleep(0.3)
 
         for step in range(20):
+            if step % 5 == 4:
+                systems.bring_to_front({process.pid for process in systems.tree_of(self.process.pid)})
+
             self.device.move_pointer(Point(left + step % 2, top))
             self.clock.sleep(0.2)
             state = self.state()
@@ -161,7 +165,8 @@ class TrialPage:
             ["controls"][name]["place"])
 
     # Drags from one point of the page to another in small steps, and calls middle before the release.
-    def drag(self, start, end, middle=None, steps=24):
+    # The page may lock the pointer in the meantime, which then does not follow the driver.
+    def drag(self, start, end, middle=None, steps=24, locks=False):
         self.device.move_pointer(self.point(*start))
         self.clock.sleep(0.2)
         self.device.press_button(MouseButton.LEFT)
@@ -169,9 +174,17 @@ class TrialPage:
 
         try:
             for step in range(1, steps + 1):
-                self.device.move_pointer(self.point(start[0] + (end[0] - start[0]) * step / steps,
-                    start[1] + (end[1] - start[1]) * step / steps))
+                try:
+                    self.device.move_pointer(self.point(start[0] + (end[0] - start[0]) * step / steps,
+                        start[1] + (end[1] - start[1]) * step / steps))
+                except DriverError:
+                    if not locks:
+                        raise
+
                 self.clock.sleep(0.03)
+
+            if locks:
+                return
 
             self.clock.sleep(0.3)
             self.device.move_pointer(self.point(end[0], end[1] + 1))

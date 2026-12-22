@@ -8,10 +8,10 @@ from pathlib import Path
 # The checks that each fault must fail, by the start of their names.
 FAULTS = {
     "drag": ("drag docks at the left", "drag docks at the right", "drag docks at the top", "drag docks at the bottom",
-        "drag docks beside", "drag docks as a tab", "number field"),
+        "drag docks beside", "drag docks as a tab", "drag onto a tab", "number field"),
     "persist": ("layout survives",),
     "keys": ("keyboard reaches", "keyboard docks", "keyboard hides", "keyboard drives", "editor shows"),
-    "mixed": ("tree shows mixed",),
+    "mixed": ("tree shows mixed", "second column"),
     "slow": ("tree scrolls", "search without"),
 }
 
