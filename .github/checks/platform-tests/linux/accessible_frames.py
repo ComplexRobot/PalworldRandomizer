@@ -73,6 +73,7 @@ def atspi_call(call: str) -> Iterator[None]:
     try:
         yield
     except GLib.Error as error:
+        print(f"TRIAL first error: code {error.code}: {error.message}", flush=True)
         kind = ControlLeftError if _tells_that_control_left(error) else DriverError
         raise kind(f"{call}: {error.message}") from error
 
@@ -85,6 +86,8 @@ def control_call(call: str, control: Atspi.Accessible) -> Iterator[None]:
         try:
             yield
         except GLib.Error as error:
+            print(f"TRIAL first error in a control: code {error.code}: {error.message}", flush=True)
+
             if _is_answer(error, NO_INTERFACE) and _has_left(control):
                 raise ControlLeftError(f"{call}: {error.message}") from error
 
@@ -94,10 +97,12 @@ def control_call(call: str, control: Atspi.Accessible) -> Iterator[None]:
 # Whether a call of the control fails now because its app no longer has it.
 def _has_left(control: Atspi.Accessible) -> bool:
     try:
-        control.get_role()
+        role = control.get_role()
     except GLib.Error as error:
+        print(f"TRIAL role asked again: code {error.code}: {error.message}", flush=True)
         return _tells_that_control_left(error)
 
+    print(f"TRIAL role asked again: {role}", flush=True)
     return False
 
 

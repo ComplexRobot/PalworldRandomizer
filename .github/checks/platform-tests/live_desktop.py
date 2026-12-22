@@ -166,6 +166,20 @@ class DesktopTests(unittest.TestCase):
             session.waits.wait_until("press the shortcut to close a tab", f"{before} tabs",
                 lambda: self.tab_count(session), lambda count: count == before, WAIT_SECONDS)
 
+    # Adds and closes a tab many times.
+    def test_trial_many_tabs(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            before = self.tab_count(session)
+
+            for _ in range(250):
+                session.actions.press_keys(MODIFIER, "t")
+                session.waits.wait_until("trial add", f"{before + 1} tabs", lambda: self.tab_count(session),
+                    lambda count: count == before + 1, WAIT_SECONDS)
+                session.actions.press_keys(MODIFIER, "w")
+                session.waits.wait_until("trial close", f"{before} tabs", lambda: self.tab_count(session),
+                    lambda count: count == before, WAIT_SECONDS)
+
     # Shift+Tab in the open language list moves the keys from the first row to the last. The web view's own action
     # would move them out of the list, and the app acts on the key only when the page canceled that action.
     def test_the_page_cancels_a_key_that_the_web_view_acts_on(self) -> None:
