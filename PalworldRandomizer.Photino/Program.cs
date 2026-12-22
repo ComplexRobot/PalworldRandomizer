@@ -40,6 +40,12 @@ internal static class Program {
     public static void Main() {
         StartTimeline timeline = new();
         timeline.Mark("Main");
+        string variant = Environment.GetEnvironmentVariable("PHOTINO_VARIANT") ?? "";
+
+        if (variant.Contains("prefetch", StringComparison.Ordinal)) {
+            RuntimePrefetch.Start(timeline);
+        }
+
         using AsyncContextThread appThread = new();
         PhotinoWindow window = new() {
             LogVerbosity = _silentLog,
@@ -50,9 +56,29 @@ internal static class Program {
             Width = _width,
             Height = _height,
             Centered = true,
-            ContextMenuEnabled = false,
-            DevToolsEnabled = false,
+            ContextMenuEnabled = variant.Contains("noreload", StringComparison.Ordinal),
+            DevToolsEnabled = variant.Contains("noreload", StringComparison.Ordinal),
+            NotificationsEnabled = !variant.Contains("nonotify", StringComparison.Ordinal),
         };
+
+        if (variant.Contains("args", StringComparison.Ordinal)) {
+            window.BrowserControlInitParameters = "--no-proxy-server --disable-background-networking "
+                + "--disable-component-update --no-first-run --disable-sync --disable-extensions "
+                + "--disable-features=msSmartScreenProtection";
+        }
+
+        if (variant.Contains("bare", StringComparison.Ordinal)) {
+            window.WindowCreating += (_, _) => timeline.Mark("window creating");
+            window.WindowCreated += (_, _) => timeline.Mark("window created and shown");
+            window.RegisterWebMessageReceivedHandler((_, message) => timeline.PageMark(message));
+            window.LoadRawString("<!DOCTYPE html><title>x</title><script type=\"module\">"
+                + "window.external.sendMessage(performance.timeOrigin + ' navigation start');"
+                + "requestAnimationFrame(() => setTimeout(() => window.external.sendMessage("
+                + "(performance.timeOrigin + performance.now()) + ' first frame drawn')));</script>");
+            window.WaitForClose();
+            return;
+        }
+
         timeline.Mark("window object made");
         Task<RendererLink> link = appThread.Factory.Run(() => {
             timeline.Mark("app start begins");
