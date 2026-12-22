@@ -40,11 +40,17 @@ class Session:
     def waits(self) -> Synchronizer:
         return self._waits
 
-    # Starts the app, and stops it again when the start fails.
+    # Starts the app. When the start fails, prints the evidence and stops the app again.
     def __enter__(self) -> Self:
         with ExitStack() as started:
             started.callback(self._target.app.stop)
-            self._target.app.start()
+
+            try:
+                self._target.app.start()
+            except Exception as failure:
+                self._recorder.report(self._case_name, failure)
+                raise
+
             self._cleanups.push(started.pop_all())
 
         return self

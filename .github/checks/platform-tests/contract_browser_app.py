@@ -14,6 +14,7 @@ from driver.session import Session
 from driver.step_failure import StepFailure
 from fakes.controls import button, content
 from fakes.fake_browser_launcher import FakeBrowserLauncher
+from fakes.fake_camera import FakeCamera
 from fakes.fake_publication import FakePublication, request
 from fakes.fake_target import FakeTarget
 from fakes.page_messages import PageMessages
@@ -35,7 +36,7 @@ class BrowserAppTests(unittest.TestCase):
         self.messages = PageMessages()
         self.launcher.show = self.load
         driver = BrowserDriver(self.launcher, self.fake.input_device, self.fake.window_reader,
-            self.fake.control_reader, lambda: "1 browser tab", frozenset())
+            self.fake.control_reader, FakeCamera(self.fake.events), lambda: "1 browser tab", frozenset())
         self.target = browser_target(driver, self.fake.clock, self.files.publication, self.files.scripts).target
 
     # Loads the page at the address, whose report script starts.

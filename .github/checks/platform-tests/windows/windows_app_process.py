@@ -8,6 +8,7 @@ from driver.app_process import AppProcess
 from driver.clock import Clock
 from driver.driver_error import DriverError
 from windows import win32
+from windows.shown_windows import shown_windows, window_titles
 
 APP_DATA_FOLDER = "Palworld-Randomizer"
 ERROR_LOG_NAME = "error-log.txt"
@@ -112,12 +113,10 @@ class WindowsAppProcess(AppProcess):
         if self._process is None or not self.is_running():
             raise DriverError(f"{self._executable} does not run")
 
-        handles = [handle for handle in win32.top_level_windows() if win32.window_process_id(handle) ==
-            self._process.pid and win32.is_visible(handle) and not win32.is_owned(handle)]
+        handles = shown_windows({self._process.pid})
 
         if len(handles) > 1:
-            titles = ", ".join(repr(win32.window_title(handle)) for handle in handles)
-            raise DriverError(f"{self._executable} shows {len(handles)} windows: {titles}")
+            raise DriverError(f"{self._executable} shows {len(handles)} windows: {window_titles(handles)}")
 
         return handles[0] if handles else None
 

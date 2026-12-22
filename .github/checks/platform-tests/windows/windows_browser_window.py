@@ -1,0 +1,25 @@
+from browsers.profile_processes import ProfileProcesses
+from driver.step_failure import StepFailure
+from windows import win32
+from windows.shown_windows import shown_windows, window_titles
+
+
+# The one window of a browser that runs in the processes.
+class WindowsBrowserWindow:
+    # Looks among the windows of the processes.
+    def __init__(self, processes: ProfileProcesses) -> None:
+        self._processes = processes
+
+    # The window's handle. Fails the step when the browser shows no window or several.
+    def handle(self) -> int:
+        handles = shown_windows(self._processes.ids())
+
+        if len(handles) != 1:
+            raise StepFailure("find the browser's window", "one window",
+                f"{len(handles)} windows {window_titles(handles)}".strip())
+
+        return handles[0]
+
+    # Asks the system to bring the window to the foreground.
+    def activate(self) -> None:
+        win32.request_foreground(self.handle())
