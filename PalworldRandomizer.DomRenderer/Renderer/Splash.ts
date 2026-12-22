@@ -52,7 +52,7 @@ export async function CloseSplash(view: Window & typeof globalThis, mount: HTMLE
 
     const resources = performance.getEntriesByType("resource").filter((entry): entry is PerformanceResourceTiming =>
         entry instanceof PerformanceResourceTiming).map(entry => `${entry.name.split("/").slice(-1).join()} `
-        + `${String(Math.round(entry.startTime))}-${String(Math.round(entry.responseEnd))}`);
+            + `${String(Math.round(entry.startTime))}-${String(Math.round(entry.responseEnd))}`);
     const navigation = performance.getEntriesByType("navigation").map(entry => JSON.stringify(entry));
     const kept = notes.filter((note, index) => index === 0 || index === notes.length - 1
         || note.split(":")[1] !== notes[index - 1]?.split(":")[1]);
