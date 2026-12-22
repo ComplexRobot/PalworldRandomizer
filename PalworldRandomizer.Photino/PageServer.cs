@@ -141,7 +141,10 @@ internal sealed class PageServer : IDisposable {
             return;
         }
 
-        using Stream? file = typeof(PageServer).Assembly.GetManifestResourceStream(path.TrimStart('/'));
+        using Stream? file = Environment.GetEnvironmentVariable("PHOTINO_NO_SYMBOL_FONT") is not null
+            && path.Contains("FluentSystemIcons", StringComparison.Ordinal)
+            ? null
+            : typeof(PageServer).Assembly.GetManifestResourceStream(path.TrimStart('/'));
 
         if (file is null || !_contentTypes.TryGetValue(Path.GetExtension(path), out string? contentType)) {
             response.StatusCode = (int)HttpStatusCode.NotFound;

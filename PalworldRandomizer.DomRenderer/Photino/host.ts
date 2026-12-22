@@ -205,8 +205,33 @@ function FontStates(document: Document): string {
     return states.join(", ");
 }
 
+/** Diagnostic only: marks each pause of the page's thread longer than 30 ms in the first 5 seconds. */
+function WatchPauses(external: IPhotinoExternal): void {
+    const last = { time: performance.now() };
+    const timer = setInterval(() => {
+        const now = performance.now();
+
+        if (now - last.time > 30) {
+            Mark(external, `the page's thread paused ${(now - last.time).toFixed(0)} ms`);
+        }
+
+        last.time = now;
+
+        if (now > 5000) {
+            clearInterval(timer);
+        }
+    }, 5);
+}
+
 /** Diagnostic only: marks the font loads, the load event, and the resources and the state later. */
 function WatchStart(external: IPhotinoExternal): void {
+    WatchPauses(external);
+    document.fonts.addEventListener("loadingdone", event => {
+        Mark(external, `font loading done: ${event.fontfaces.map(face => face.family).join(", ")}`);
+    });
+    document.fonts.addEventListener("loading", event => {
+        Mark(external, `font loading: ${event.fontfaces.map(face => face.family).join(", ")}`);
+    });
     Mark(external, `fonts at start: ${FontStates(document)}`);
     void document.fonts.ready.then(() => {
         Mark(external, `fonts ready: ${FontStates(document)}`);

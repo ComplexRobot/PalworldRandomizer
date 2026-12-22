@@ -1,4 +1,4 @@
-# Diagnostic only. Usage: python3 -B start_timing.py <executable> <runs> <folder> [uia]
+# Diagnostic only. Usage: python3 -B start_timing.py <executable> <runs> <folder> <label> [uia]
 # Launches the executable runs times, the first for 21 seconds and the rest for 5, and prints the timeline that each
 # run wrote to the file in PHOTINO_TIMELINE. With uia, it also reads the window's controls through the Windows driver
 # from the moment the window shows until a text box appears, and prints the time and the length of each read.
@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-FIRST_HOLD = 21
+FIRST_HOLD = 12
 HOLD = 5
 
 
@@ -49,28 +49,28 @@ def uia_reads(executable: Path, timeline: Path) -> None:
     print(timeline.read_text(encoding="utf-8") if timeline.exists() else "no timeline", flush=True)
 
 
-def main(executable: Path, runs: int, folder: Path, uia: bool) -> None:
+def main(executable: Path, runs: int, folder: Path, label: str, uia: bool) -> None:
     folder.mkdir(parents=True, exist_ok=True)
 
     for run in range(1, runs + 1):
-        timeline = folder / f"timeline-{run}.txt"
+        timeline = folder / f"timeline-{label}-{run}.txt"
         environment = dict(os.environ, PHOTINO_TIMELINE=str(timeline))
 
-        with (folder / f"output-{run}.txt").open("wb") as output:
+        with (folder / f"output-{label}-{run}.txt").open("wb") as output:
             launched = time.time()
             process = subprocess.Popen([str(executable)], stdout=output, stderr=subprocess.STDOUT, env=environment)
             time.sleep(FIRST_HOLD if run == 1 else HOLD)
             process.kill()
             process.wait()
 
-        print(f"=== run {run}, launched at {launched * 1000:.0f}", flush=True)
+        print(f"=== {label} run {run}, launched at {launched * 1000:.0f}", flush=True)
         print(timeline.read_text(encoding="utf-8") if timeline.exists() else "no timeline", flush=True)
         time.sleep(2)
 
     if uia:
         print("=== UI Automation run", flush=True)
-        uia_reads(executable, folder / "timeline-uia.txt")
+        uia_reads(executable, folder / f"timeline-{label}-uia.txt")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve(), int(sys.argv[2]), Path(sys.argv[3]), len(sys.argv) > 4)
+    main(Path(sys.argv[1]).resolve(), int(sys.argv[2]), Path(sys.argv[3]), sys.argv[4], len(sys.argv) > 5)

@@ -17,24 +17,26 @@ jobs:
           - name: Windows
             os: windows-latest
             profile: Windows
-            run: python3 -B "$TIMING" "$NEW.exe" 4 "$OUT" uia
+            run: bash "$DIAG" Windows python3
+          - name: Windows prewarmed
+            os: windows-latest
+            profile: Windows
+            run: bash "$DIAG" Windows-prewarmed python3
           - name: Linux under X11 with xfwm4
             os: ubuntu-latest
             profile: Linux
-            run: bash "$SESSION" xfwm4 /usr/bin/python3 -B "$TIMING" "$NEW" 4 "$OUT"
+            run: bash "$SESSION" xfwm4 bash "$DIAG" Linux /usr/bin/python3
           - name: Linux under Mutter with Xwayland
             os: ubuntu-latest
             profile: Linux
-            run: bash "$SESSION" mutter /usr/bin/python3 -B "$TIMING" "$NEW" 4 "$OUT"
+            run: bash "$SESSION" mutter bash "$DIAG" Linux /usr/bin/python3
           - name: macOS
             os: macos-latest
             profile: macOS
-            run: DOTNET_ROOT="$HOME/.dotnet" python3 -B "$TIMING" "$NEW" 4 "$OUT"
+            run: DOTNET_ROOT="$HOME/.dotnet" bash "$DIAG" macOS python3
     env:
-      TIMING: .github/checks/platform-tests/start_timing.py
+      DIAG: .github/checks/diag_timing.sh
       SESSION: .github/checks/platform-tests/linux_session.sh
-      NEW: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino
-      OUT: ${{ github.workspace }}/timing
     steps:
       - uses: actions/checkout@v7
       - name: Install the Linux desktop tools and WebKitGTK
