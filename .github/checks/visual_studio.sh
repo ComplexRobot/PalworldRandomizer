@@ -26,7 +26,6 @@ page_output=".build/Release/$renderer/page"
 page="index.html"
 bundle_output=".build/Release/$renderer/bundles"
 bundles=$'Photino/AppPage.js\nPhotino/host.js'
-avalonia_resources="PalworldRandomizer.Avalonia/Resources"
 language_fonts="PalworldRandomizer.Browser/Fonts"
 inter="$renderer/node_modules/@fontsource/inter"
 publication=".publish/Browser"
@@ -73,14 +72,12 @@ renderer_scripts() {
 }
 
 # Prints the files that the build copies beside the renderer modules, one relative path a line: each style sheet of the
-# renderer at its own path, the files of the Fonts folder of PalworldRandomizer.Avalonia's resources under Fonts/, its
-# other resources under Pictures/, the Noto Sans subsets of PalworldRandomizer.Browser/Fonts under Fonts/Noto/, and
-# under Fonts/Inter/ the license of Fontsource's Inter, each of its style sheets that Fonts/fonts.css imports and the
-# WOFF2 files that those style sheets name.
+# renderer and each file of its folders Fonts and Pictures at its own path, the Noto Sans subsets of
+# PalworldRandomizer.Browser/Fonts under Fonts/Noto/, and under Fonts/Inter/ the license of Fontsource's Inter, each of
+# its style sheets that Fonts/fonts.css imports and the WOFF2 files that those style sheets name.
 renderer_assets() {
     (cd "$renderer" && find . -name '*.css' -not -path './node_modules/*' | sed 's|^\./||')
-    (cd "$avalonia_resources" && find Fonts -type f)
-    (cd "$avalonia_resources" && find . -type f -not -path './Fonts/*' | sed 's|^\./|Pictures/|')
+    (cd "$renderer" && find Fonts Pictures -type f -not -name '*.css')
     (cd "$language_fonts" && find . -maxdepth 1 -name '*.ttf' | sed 's|^\./|Fonts/Noto/|')
     echo "Fonts/Inter/LICENSE"
     local sheet

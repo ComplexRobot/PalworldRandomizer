@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
-        <ApplicationIcon>..\PalworldRandomizer.Avalonia\Resources\icon.ico</ApplicationIcon>
+        <ApplicationIcon>..\PalworldRandomizer.DomRenderer\Pictures\icon.ico</ApplicationIcon>
         <HostName>Photino</HostName>
         <RendererWebFolder>renderer</RendererWebFolder>
     </PropertyGroup>
