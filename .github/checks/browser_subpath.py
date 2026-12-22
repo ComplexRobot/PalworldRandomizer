@@ -46,6 +46,9 @@ CLICK_SECONDS = 0.5
 # only ends a hang.
 CHROMIUM_START_SECONDS = 300
 
+# The message of the EOFError for a pipe that Chromium closed, found on reading or on writing.
+CLOSED_PIPE = "Chromium closed its pipe"
+
 # The size of the page in CSS pixels.
 PAGE_WIDTH = 1280
 PAGE_HEIGHT = 800
@@ -202,7 +205,11 @@ class Chromium:
         if session:
             command["sessionId"] = session
 
-        os.write(self._to_chromium, json.dumps(command).encode() + b"\0")
+        try:
+            os.write(self._to_chromium, json.dumps(command).encode() + b"\0")
+        except BrokenPipeError as error:
+            raise EOFError(CLOSED_PIPE) from error
+
         seconds = CHROMIUM_START_SECONDS if self._last_command == 1 else COMMAND_SECONDS
         deadline = time.monotonic() + seconds
 
@@ -228,7 +235,7 @@ class Chromium:
             chunk = os.read(self._from_chromium, 1 << 16)
 
             if not chunk:
-                raise EOFError("Chromium closed its pipe")
+                raise EOFError(CLOSED_PIPE)
 
             self._received += chunk
 
