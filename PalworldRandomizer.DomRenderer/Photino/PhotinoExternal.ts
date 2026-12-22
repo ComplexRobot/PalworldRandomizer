@@ -70,9 +70,25 @@ export function PostPhase(external: IPhotinoExternal, phase: PagePhase, time = p
     Post(external, "Phase", `${phase} ${String(Math.round(performance.timeOrigin + time))}`);
 }
 
-/** Tells the app that the page shows what it opens with, once its pictures are decoded and it drew the next frame. */
-export async function PostPageShown(external: IPhotinoExternal): Promise<void> {
-    await Promise.all(Array.from(document.images).map(image => image.decode()));
+/** Settles once the picture or the style sheet of the element loaded, and rejects when it did not. */
+export function Loaded(element: HTMLImageElement | HTMLLinkElement): Promise<void> {
+    return new Promise((resolve, reject) => {
+        element.addEventListener("load", () => {
+            resolve();
+        }, { once: true });
+        element.addEventListener("error", () => {
+            reject(new Error(`The page did not load ${element.outerHTML}.`));
+        }, { once: true });
+    });
+}
+
+/**
+ * Tells the app when the page opened, and then that it shows what it opens with, once its pictures loaded and it drew
+ * the next frame.
+ */
+export async function OpenPage(external: IPhotinoExternal): Promise<void> {
+    PostPhase(external, "PageOpened", 0);
+    await Promise.all(Array.from(document.images).filter(image => !image.complete).map(Loaded));
     await NextFrame(window);
     PostPhase(external, "PageShown");
 }

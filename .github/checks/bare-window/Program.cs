@@ -15,9 +15,10 @@ internal static class Program {
     private const string _title = "Bare window";
 
     /// <summary>
-    /// The name of the folder beside the executable that holds the folders of the web view on Windows.
+    /// The path in the user's folder for app data, where the app's own lies too, of the folder that holds the folders
+    /// of the web view on Windows.
     /// </summary>
-    private const string _webViewFolder = "WebView";
+    private const string _webViewFolder = @"PalworldRandomizerBareWindow\WebView";
 
     /// <summary>
     /// The address of the page, relative to its folder.
@@ -36,7 +37,8 @@ internal static class Program {
     public static void Main() {
         StartLog.End(StartPhase.MainStarted);
         PhotinoWindow window = FramelessWindow.Make(_title,
-            static () => Path.Join(AppContext.BaseDirectory, _webViewFolder));
+            static () => Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                _webViewFolder));
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
         _ = window.RegisterWebMessageReceivedHandler(
             static (_, message) => StartLog.Write(message[_phaseTag.Length..]));

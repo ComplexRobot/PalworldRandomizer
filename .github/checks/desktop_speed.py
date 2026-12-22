@@ -1,12 +1,13 @@
 # Usage: python3 -B desktop_speed.py <executable of the desktop app> <executable of the bare window>
 # Compares how fast the desktop app shows its splash with how fast the bare window, the least that an app on Photino can
-# start, shows its empty page. Starts each once to warm up, the app first, and then both in turn, PAIRS times. Reads the
-# phases of each start from the lines "Phase <name> <milliseconds since 1970>" that both write. The margin is the
-# interquartile range of the bare window's times. Fails only when the app is slower by more than the margin with 95
-# percent confidence, by the one-sided Wilcoxon signed-rank test of SciPy on the differences of the pairs less the
-# margin. Prints the phases of every start in milliseconds after its launch, the warm-up included, the margin, the
-# differences, the statistic, the p-value and the medians of all phases. Fails also when a start does not reach its last
-# phase within LIMIT_SECONDS. Needs SciPy and psutil from PyPI on the PYTHONPATH.
+# start, shows its empty page. Starts each once to warm up, the app first, and then both in turn, PAIRS times, with a
+# pause after each so that the end of one start takes no processor time from the next. Reads the phases of each start
+# from the lines "Phase <name> <milliseconds since 1970>" that both write. The margin is the interquartile range of the
+# bare window's times. Fails only when the app is slower by more than the margin with 95 percent confidence, by the
+# one-sided Wilcoxon signed-rank test of SciPy on the differences of the pairs less the margin. Prints the phases of
+# every start in milliseconds after its launch, the warm-up included, the margin, the differences, the statistic, the
+# p-value and the medians of all phases. Fails also when a start does not reach its last phase within LIMIT_SECONDS.
+# Needs SciPy and psutil from PyPI on the PYTHONPATH.
 import statistics
 import subprocess
 import sys
@@ -21,6 +22,7 @@ PAIRS = 10
 SIGNIFICANCE = 0.05
 LIMIT_SECONDS = 60
 STOP_SECONDS = 10
+PAUSE_SECONDS = 0.5
 POLL_SECONDS = 0.05
 PHASE = "Phase"
 PAGE_SHOWN = "PageShown"
@@ -40,7 +42,8 @@ class Host:
     # Starts the executable, waits for its last phase and stops it with every process it started. Prints the phases and
     # returns them, each as its milliseconds after the launch by its name.
     def start(self, label):
-        with tempfile.TemporaryFile() as output:
+        with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder,
+            open(Path(folder, "output.txt"), "wb") as output):
             launched = time.time()
             process = psutil.Popen([self._executable], stdin=subprocess.DEVNULL, stdout=output,
                 stderr=subprocess.STDOUT)
@@ -49,6 +52,7 @@ class Host:
                 phases = self._wait(process, output, launched)
             finally:
                 stop(process)
+                time.sleep(PAUSE_SECONDS)
 
         in_order = sorted(phases.items(), key=lambda phase: phase[1])
         print(f"{label} {self.name}: " + ", ".join(f"{name} {after:.0f}" for name, after in in_order), flush=True)
@@ -70,14 +74,10 @@ class Host:
             time.sleep(POLL_SECONDS)
 
 
-# What the process wrote so far. Leaves the place where the process writes next as it was.
+# What the process wrote so far to the file. Opens the file anew, because the place at which the process writes next
+# belongs to the open file, not to the reader.
 def read(output):
-    with open(output.fileno(), "rb", closefd=False, buffering=0) as raw:
-        size = raw.seek(0, 2)
-        raw.seek(0)
-        text = raw.read().decode("utf-8", errors="replace")
-        raw.seek(size)
-        return text
+    return Path(output.name).read_text("utf-8", errors="replace")
 
 
 # The name and the time of each whole phase line of the text.
