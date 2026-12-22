@@ -1,23 +1,30 @@
 # Usage: bash .github/checks/tauri-trial/stall.sh
-# Prints what the main thread of the Tauri host does during its start on Linux, from stacks taken every 40 ms, and then
-# the medians of the phases of five starts for each setting that could remove a stall. Judges nothing.
+# Prints who has the main thread of each host create a graphics context during the start on Linux: of the stacks taken
+# every 40 ms, the one deepest in Mesa, from the first frame outside of Mesa and LLVM. Judges nothing.
 set -uo pipefail
-host=.publish/Tauri/inside/PalworldRandomizer
-"$host" > "$RUNNER_TEMP/stall.txt" 2>&1 &
-process=$!
 
-for number in $(seq 1 24); do
-    echo "STACK $number at $(date +%s%3N)"
-    sudo eu-stack -1 -n 14 -p "$process" 2> /dev/null | sed -n '2,15p'
-    sleep .04
-done
+for host in .publish/Tauri/inside/PalworldRandomizer .publish/Photino/inside/PalworldRandomizer.Photino; do
+    "$host" > "$RUNNER_TEMP/stall.txt" 2>&1 &
+    process=$!
+    rm -f "$RUNNER_TEMP"/stack-*
 
-grep Phase "$RUNNER_TEMP/stall.txt"
-kill "$process"
-sleep 1
+    for number in $(seq 1 30); do
+        date +%s%3N > "$RUNNER_TEMP/stack-$number"
+        sudo eu-stack -1 -m -n 90 -p "$process" >> "$RUNNER_TEMP/stack-$number" 2> /dev/null
+        sleep .04
+    done
 
-for setting in PLAIN=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 TRIAL_FAULT=software-page \
-    TRIAL_FAULT=no-splash; do
-    echo "SETTING $setting"
-    env "$setting" /usr/bin/python3 -B .github/checks/tauri-trial/speed.py 5 "Tauri=$host" 2>&1 | grep MEDIAN
+    echo "HOST $host"
+    grep Phase "$RUNNER_TEMP/stall.txt"
+    kill "$process"
+    grep -lE "driCreateContext|libgallium" "$RUNNER_TEMP"/stack-* | while read -r stack; do
+        echo "GRAPHICS at $(sed -n 1p "$stack")"
+    done
+    stack=$(grep -lE "driCreateContext" "$RUNNER_TEMP"/stack-* | sed -n 1p)
+
+    if [[ -n "$stack" ]]; then
+        grep "^#" "$stack" | grep -vE "libgallium|libLLVM" | cut -c1-200 | sed 's/^/CALLER /'
+    fi
+
+    sleep 1
 done

@@ -11,7 +11,12 @@ mod splash;
 mod web_view;
 
 use app_process::{AppProcess, Frame};
-use std::{error::Error, sync::mpsc, thread, time::SystemTime};
+use std::{
+    error::Error,
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant, SystemTime},
+};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, State, Webview, WebviewUrl, WindowEvent,
     webview::WebviewBuilder, window::WindowBuilder,
@@ -29,6 +34,10 @@ const HEIGHT: f64 = 700.0;
 /// Where the page draws while the splash shows. One column of it stays visible, because WebKitGTK draws no frame of a
 /// page that lies wholly outside of the window.
 const ASIDE: f64 = WIDTH - 1.0;
+
+/// How long the host tries to open a web view that is busy, and how long it waits between.
+const BUSY_LIMIT: Duration = Duration::from_secs(20);
+const BUSY_PAUSE: Duration = Duration::from_millis(100);
 
 /// Gives the page the calls of window.external, which its host script expects. Hands over the messages in their order,
 /// those that wait while a hand-over runs together in the next one.
@@ -145,6 +154,11 @@ fn take_frame(app: &AppHandle, frame: &Frame) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Whether WebView2 refuses to open because the browser process of an earlier start still ends.
+fn is_busy(error: &tauri::Error) -> bool {
+    format!("{error:?}").contains("0x800700AA")
+}
+
 /// Opens the window with the splash and then, from another thread, so that the splash is drawn first, the page.
 fn open(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
     let window = WindowBuilder::new(app, "main")
@@ -166,18 +180,26 @@ fn open(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
             end_phase("SplashDrawn");
         }
         let side = if cfg!(target_os = "macos") { "Left" } else { "Right" };
-        // The trial's page of rows takes the place of the app's page when the environment names it.
+        // The trial's pages take the place of the app's page when the environment names one.
         let address = std::env::var("TRIAL_PAGE").unwrap_or(format!("index.html?buttons={side}"));
-        let page = WebviewBuilder::new(PAGE, WebviewUrl::App(address.into()))
-            .initialization_script(BRIDGE)
-            .background_color(splash::BACKGROUND)
-            .browser_accelerator_keys(fault("browser-keys"));
-        // Tauri's own handler for dropped files takes every drag from the page on Windows.
-        let page = if fault("file-drops") { page } else { page.disable_drag_drop_handler() };
         let aside = if fault("page-outside") { WIDTH } else { ASIDE };
-        let webview = window
-            .add_child(page, LogicalPosition::new(aside, 0.0), LogicalSize::new(WIDTH, HEIGHT))
-            .expect("The web view did not open.");
+        let started = Instant::now();
+        let webview = loop {
+            let page = WebviewBuilder::new(PAGE, WebviewUrl::App(address.clone().into()))
+                .initialization_script(BRIDGE)
+                .background_color(splash::BACKGROUND)
+                .browser_accelerator_keys(fault("browser-keys"));
+            // Tauri's own handler for dropped files takes every drag from the page on Windows.
+            let page = if fault("file-drops") { page } else { page.disable_drag_drop_handler() };
+            match window.add_child(page, LogicalPosition::new(aside, 0.0), LogicalSize::new(WIDTH, HEIGHT)) {
+                Ok(webview) => break webview,
+                Err(error) if is_busy(&error) && started.elapsed() < BUSY_LIMIT && !fault("one-try") => {
+                    end_phase("WebViewBusy");
+                    thread::sleep(BUSY_PAUSE);
+                }
+                Err(error) => panic!("The web view did not open: {error:?}"),
+            }
+        };
         end_phase("WebViewOpened");
         web_view::attach(&webview).expect("The web view takes no handler.");
     });

@@ -25,6 +25,7 @@ WAIT_SECONDS = 15
 SETTLE_SECONDS = 1.5
 CHANGED_SHARE = .01
 PICTURES = Path(os.environ["PICTURES"])
+HIT_TEST, MAXIMIZE_BUTTON = 0x84, 9
 F_KEYS = {"F3": 0x72, "F7": 0x76, "F12": 0x7B}
 
 
@@ -197,6 +198,12 @@ class TrialTests(unittest.TestCase):
         wrong = []
         with self.session() as session:
             self.wait_for_ui(session)
+            window = session.read_window().bounds
+            # Makes room for the outward drags on a small screen.
+            for _ in range(2):
+                self.drag(session, Point(window.left + EDGE_INSET, window.top + EDGE_INSET), 1)
+                time.sleep(.5)
+                window = session.read_window().bounds
             for across in (-1, 0, 1):
                 for down in (-1, 0, 1):
                     if across == down == 0:
@@ -210,10 +217,12 @@ class TrialTests(unittest.TestCase):
                         after = session.read_window().bounds
                         found = (after.width - before.width, after.height - before.height)
                         expected = (across * direction * DRAG, down * direction * DRAG)
-                        print(f"EDGE {across} {down} by {direction * DRAG}: size changed by {found}, not {expected}"
-                            if found != expected else f"EDGE {across} {down} by {direction * DRAG}: {found}")
-                        if any(abs(one - other) > 2 for one, other in zip(found, expected)):
+                        is_right = all(abs(one - other) <= 2 for one, other in zip(found, expected))
+                        print(f"EDGE {across} {down} by {direction * DRAG}: {found}"
+                            + ("" if is_right else f", not {expected}"))
+                        if not is_right:
                             wrong.append((across, down, direction, found))
+            print("\n".join(line for line in self.output().splitlines() if line.startswith(("Press", "Drag"))))
         self.assertEqual([], wrong, "Edges: a drag did not resize the window")
 
     # A drag of the move area to the top of the screen maximizes the window, as the system does with every window.
@@ -279,6 +288,15 @@ class TrialTests(unittest.TestCase):
             session.actions.move(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
             time.sleep(3)
             save_screen("snap-hover")
+            button = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
+            user32 = ctypes.windll.user32
+            user32.WindowFromPoint.restype = ctypes.c_void_p
+            user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+            place = (round(button.top) << 16) | round(button.left)
+            under = user32.WindowFromPoint(ctypes.c_longlong((round(button.top) << 32) | round(button.left)))
+            answer = user32.SendMessageW(under, HIT_TEST, 0, place)
+            print(f"SNAP LAYOUTS Windows {sys.getwindowsversion().build}: the hit test of the maximize button is "
+                f"{answer}")
             shown["hover"] = [win32.describe(handle) for handle in win32.top_level_windows()
                 if win32.is_visible(handle) and handle not in before]
             session.actions.move(Point(5, 5))
@@ -289,6 +307,7 @@ class TrialTests(unittest.TestCase):
             shown["Win+Z"] = [win32.describe(handle) for handle in win32.top_level_windows()
                 if win32.is_visible(handle) and handle not in before]
             print(f"SNAP LAYOUTS new windows: {shown}")
+            self.assertEqual(MAXIMIZE_BUTTON, answer, "Snap layouts: Windows finds no maximize button")
 
 
 if __name__ == "__main__":
