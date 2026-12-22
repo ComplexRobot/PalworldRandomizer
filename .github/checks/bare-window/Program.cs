@@ -35,7 +35,8 @@ internal static class Program {
     [STAThread]
     public static void Main() {
         StartLog.End(StartPhase.MainStarted);
-        PhotinoWindow window = FramelessWindow.Make(_title, Path.Join(AppContext.BaseDirectory, _webViewFolder));
+        PhotinoWindow window = FramelessWindow.Make(_title,
+            static () => Path.Join(AppContext.BaseDirectory, _webViewFolder));
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
         _ = window.RegisterWebMessageReceivedHandler(
             static (_, message) => StartLog.Write(message[_phaseTag.Length..]));

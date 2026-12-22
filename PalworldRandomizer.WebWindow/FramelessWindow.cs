@@ -51,11 +51,11 @@ public static partial class FramelessWindow {
 
     /// <summary>
     /// Makes the window with <paramref name="title"/>, which opens once it is told to wait for its close. On Windows
-    /// its web view keeps its files in a folder of its own in <paramref name="webViewFolders"/>. On Linux the window is
-    /// one of X11 unless the environment names another display system, because a window of Wayland cannot place itself,
-    /// so that a drag of the frameless window could not move it.
+    /// its web view keeps its files in a folder of its own in the one that <paramref name="webViewFolders"/> gives. On
+    /// Linux the window is one of X11 unless the environment names another display system, because a window of Wayland
+    /// cannot place itself, so that a drag of the frameless window could not move it.
     /// </summary>
-    public static PhotinoWindow Make(string title, string webViewFolders) {
+    public static PhotinoWindow Make(string title, Func<string> webViewFolders) {
         if (OperatingSystem.IsLinux()) {
             _ = SetVariable(_displaySystemsVariable, _displaySystems, 0);
         }
@@ -77,7 +77,7 @@ public static partial class FramelessWindow {
         };
 
         if (OperatingSystem.IsWindows()) {
-            window.TemporaryFilesPath = FreeFolder(webViewFolders);
+            window.TemporaryFilesPath = FreeFolder(webViewFolders());
         }
 
         if (OperatingSystem.IsMacOS()) {

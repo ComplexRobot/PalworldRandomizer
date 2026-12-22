@@ -191,9 +191,21 @@ class DesktopTests(unittest.TestCase):
             maximized = self.wait_for_window(session, "click the maximize button", "a maximized window",
                 lambda window: window.show_state is ShowState.MAXIMIZED)
             self.check_free_area(maximized)
+            self.wait_for_layout(session)
             session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
             self.wait_for_window(session, "click the maximize button again", f"a normal window at {place(before)}",
                 lambda window: window.show_state is ShowState.NORMAL and place(window) == place(before))
+
+    # Waits until the page is laid out for the size of the window: the close button is at an upper corner.
+    def wait_for_layout(self, session: Session) -> None:
+        def side_distance() -> float:
+            window = session.read_window().bounds
+            button = self.window_button(session, WindowButton.CLOSE).bounds
+            return button.left - window.left if sys.platform == MAC else \
+                window.left + window.width - button.left - button.width
+
+        session.waits.wait_until("lay out the page", "the close button at the side of the window", side_distance,
+            lambda distance: distance == 0, WAIT_SECONDS)
 
     # On Windows, checks that the maximized window leaves the taskbar free.
     def check_free_area(self, window: WindowState) -> None:

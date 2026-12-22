@@ -1,10 +1,12 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from driver.control_left_error import ControlLeftError
 from driver.driver_error import DriverError
 from linux.atspi import Atspi, GLib
 
 DESKTOP = 0
+LEFT_ERROR = ("atspi_error", 0)
 
 
 # Finds the window frames of a process on the AT-SPI accessibility bus: the controls that hold each of its top-level
@@ -52,10 +54,12 @@ def children(accessible: Atspi.Accessible) -> list[Atspi.Accessible]:
     return [child for child in found if child is not None]
 
 
-# Turns an error of the accessibility bus during the block into a DriverError that names the call.
+# Turns an error of the accessibility bus during the block into a DriverError that names the call, and the error that
+# libatspi gives for a control that its app no longer has into a ControlLeftError.
 @contextmanager
 def atspi_call(call: str) -> Iterator[None]:
     try:
         yield
     except GLib.Error as error:
-        raise DriverError(f"{call}: {error.message}") from error
+        kind = ControlLeftError if (error.domain, error.code) == LEFT_ERROR else DriverError
+        raise kind(f"{call}: {error.message}") from error
