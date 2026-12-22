@@ -1,12 +1,13 @@
 # Reads the prose that the writing checks judge: the comments in the files of files.txt, the tracked files that
 # .gitattributes declares text, and the text of the Markdown documents, the HTML files and the .txt files among them.
-# Leaves out the license files: the root LICENSE and every file whose name ends in LICENSE.txt. The rule comments of
-# the csharp-rules tool reads the comments of the C# files with Roslyn. READERS names the reader of each other file
-# type that the lexer of Pygments for its file name does not read: markdown-it-py reads the Markdown documents, html()
-# reads the HTML files, the lexer of Pygments for XML reads the XML types that Pygments knows no lexer for, the lexer
-# of Pygments for INI reads .gitmodules, and the files that no parser library reads are read line by line. In
-# .gitignore and .gitattributes a line that starts with # is a comment, and every line of a .txt file is prose. The
-# lexer of Pygments for the file name reads every other file.
+# Leaves out the license files: the root LICENSE and every file whose name ends in LICENSE.txt. The rule comments of the
+# csharp-rules tool reads the comments of the C# files with Roslyn. READERS names the reader of each other file type
+# that the lexer of Pygments for its file name does not read: markdown-it-py reads the Markdown documents, html() reads
+# the HTML files, the lexer of Pygments for XML reads the XML types that Pygments knows no lexer for, the lexer of
+# Pygments for INI reads .gitmodules, that for TOML reads the lockfile of Cargo, that for Rust reads the Rust files,
+# whose documentation comments it tells from other comments, and the files that no parser library reads are read line by
+# line. In .gitignore and .gitattributes a line that starts with # is a comment, and every line of a .txt file is prose.
+# The lexer of Pygments for the file name reads every other file.
 #
 # Each file becomes texts, each a pair of the line it starts on and its text. A text keeps the characters of the prose
 # and every line break. White space between comments stays, comment delimiters become spaces and code becomes CODE.
@@ -34,9 +35,10 @@ try:
     from markdown_it.rules_inline.image import image
     from markdown_it.rules_inline.link import link
     from pygments.lexers import get_lexer_for_filename
-    from pygments.lexers.configs import IniLexer
+    from pygments.lexers.configs import IniLexer, TOMLLexer
     from pygments.lexers.html import HtmlLexer, XmlLexer
-    from pygments.token import Comment, Text
+    from pygments.lexers.rust import RustLexer
+    from pygments.token import Comment, String, Text
     from pygments.util import ClassNotFound
 except ModuleNotFoundError as missing:
     not_installed(missing)
@@ -60,7 +62,7 @@ MARKED = re.compile(rf"`[^`\0\n]*`|{URL}|\"[^\"\n]*\"")
 
 # The delimiters of a comment that Pygments or the csharp-rules tool finds or of a line that starts with #: what starts
 # each of its lines and what ends it.
-DELIMITERS = re.compile(r"^[^\S\n]*(?:#+|/{2,}|/\*+|\*+(?!/)|<!--|;+)|(?:\*+/|-->)(?=\s*\Z)", re.MULTILINE)
+DELIMITERS = re.compile(r"^[^\S\n]*(?:#+|/{2,}!?|/\*+|\*+(?!/)|<!--|;+)|(?:\*+/|-->)(?=\s*\Z)", re.MULTILINE)
 
 # The token types of Pygments that derive from Comment but hold no comment: a doctype, an XML declaration or a
 # preprocessor line, and the first line of a script that names its interpreter.
@@ -140,6 +142,15 @@ def ini(path, text):
     return lexed(IniLexer(), path, text)
 
 
+def toml(path, text):
+    return lexed(TOMLLexer(), path, text)
+
+
+# The Rust file as one text, in which its documentation comments are prose like its other comments.
+def rust(path, text):
+    return [(1, blank_delimiters(lexed_text(RustLexer(), text, String.Doc)))]
+
+
 # The types of the tokens of markdown-it-py that markdown() and inline() read, and the key of the meta of a token
 # under which counting() notes line breaks.
 INLINE = "inline"
@@ -211,6 +222,8 @@ READERS = {
     ".gitattributes": hash_lines,
     ".gitignore": hash_lines,
     ".gitmodules": ini,
+    "Cargo.lock": toml,
+    ".rs": rust,
     ".md": markdown,
     ".html": html_file,
     **dict.fromkeys(XML_LANGUAGES, xml),

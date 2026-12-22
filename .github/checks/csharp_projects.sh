@@ -1,20 +1,20 @@
 # Usage: bash .github/checks/csharp_projects.sh <output folder> [publish folder]
 # Writes one JSON file per project into the output folder, with the items and properties the csharp-rules tool compiles
-# the project from: the seven C# projects that csharp_project_list.sh names, and into its subfolder scripts the
-# TypeScript renderer, which compiles no C#. The items also hold the embedded resources, which the rule layers reads to
-# tell what a project builds in, and the project references with the project files they name. Restores the solution, the
-# tool's project and the services tests first and asks MSBuild for the Debug configuration, so DEBUG is defined as in
-# the syntax rules. Builds nothing. Into its subfolder references it writes, for each of those projects and the
-# renderer, the project's full path and its ProjectReference items as MSBuild evaluates them, before a target adds the
-# projects that the referenced projects refer to.
+# the project from: the six C# projects that csharp_project_list.sh names, and into its subfolder scripts the TypeScript
+# renderer, which compiles no C#. The items also hold the embedded resources, which the rule layers reads to tell what a
+# project builds in, and the project references with the project files they name. Restores the solution, the tool's
+# project and the services tests first and asks MSBuild for the Debug configuration, so DEBUG is defined as in the
+# syntax rules. Builds nothing. Into its subfolder references it writes, for each of those projects and the renderer,
+# the project's full path and its ProjectReference items as MSBuild evaluates them, before a target adds the projects
+# that the referenced projects refer to.
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
-# workflows publish the app, which only layers reads: the core, presentation, the web window, the browser host and the
-# services tests in Release, and the desktop host once with each publish profile. The lists of the two hosts also hold
-# ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web assets. The
-# browser host reads both from what its build wrote, so it is built in Release first, which needs the WebAssembly build
-# tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder references of the publish folder it
-# writes the evaluated ProjectReference items of each of those projects and of the renderer in Release, and of the
-# desktop host with each publish profile.
+# workflows publish the app, which only layers reads: the core, presentation, the browser host and the services tests in
+# Release, and the app's process once with each publish profile. The lists of the browser host and the app's process
+# also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web assets.
+# The browser host reads both from what its build wrote, so it is built in Release first, which needs the WebAssembly
+# build tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder references of the publish
+# folder it writes the evaluated ProjectReference items of each of those projects and of the renderer in Release, and of
+# the app's process with each publish profile.
 set -euo pipefail
 source .github/checks/csharp_project_list.sh
 out="$1"
@@ -69,25 +69,23 @@ publish="$2"
 mkdir -p "$publish/references"
 dotnet build "$browser" -p:Configuration=Release "${quiet[@]}"
 
-for project in "$web_window" "$services_tests"; do
-    dotnet restore "$project" -p:Configuration=Release "${quiet[@]}"
-done
+dotnet restore "$services_tests" -p:Configuration=Release "${quiet[@]}"
 
-for project in "$core" "$presentation" "$web_window" "$services_tests"; do
+for project in "$core" "$presentation" "$services_tests"; do
     describe "$project" -p:Configuration=Release > "$publish/$(basename "$project" .csproj).json"
 done
 
 describe "$browser" -p:Configuration=Release "${publish_lists[@]}" -getItem:StaticWebAsset \
     > "$publish/$(basename "$browser" .csproj).json"
 
-for project in "$core" "$presentation" "$web_window" "$browser" "$services_tests" "$renderer"; do
+for project in "$core" "$presentation" "$browser" "$services_tests" "$renderer"; do
     evaluate_references "$project" -p:Configuration=Release > "$publish/references/$(basename "$project" .csproj).json"
 done
 
 for profile in "${publish_profiles[@]}"; do
     published=(-p:Configuration=Release "-p:PublishProfile=$profile")
-    name="$(basename "$photino" .csproj).$profile.json"
-    dotnet restore "$photino" "${published[@]}" "${quiet[@]}"
-    describe "$photino" "${published[@]}" "${publish_lists[@]}" > "$publish/$name"
-    evaluate_references "$photino" "${published[@]}" > "$publish/references/$name"
+    name="$(basename "$app_process" .csproj).$profile.json"
+    dotnet restore "$app_process" "${published[@]}" "${quiet[@]}"
+    describe "$app_process" "${published[@]}" "${publish_lists[@]}" > "$publish/$name"
+    evaluate_references "$app_process" "${published[@]}" > "$publish/references/$name"
 done

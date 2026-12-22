@@ -7,6 +7,7 @@ import { App } from "./App.tsx";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
+import { IsMac } from "./Shared/System.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
 import { TabShortcuts } from "./Tabs/TabShortcuts.ts";
@@ -22,9 +23,6 @@ const _mountSelector = "#app";
 
 /** The selector of the splash of the page, which covers the page until the whole UI is loaded. */
 const _splashSelector = ".splash";
-
-/** The words that the user agent of every browser and web view on a Mac holds. */
-const _macWords = "Mac OS X";
 
 /** The element of the page that the selector finds, which must exist. */
 function RequiredElement(selector: string): HTMLElement {
@@ -64,7 +62,7 @@ export const StartUI: UIStart = async host => {
     const mount = RequiredElement(_mountSelector);
     const splash = RequiredElement(_splashSelector);
     const tabs = new TabCommands();
-    const isMac = navigator.userAgent.includes(_macWords);
+    const isMac = IsMac();
     const tabShortcuts = TabShortcuts(tabs, isMac);
     ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]));
     flushSync(() => {

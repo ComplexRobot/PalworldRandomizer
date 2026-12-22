@@ -11,6 +11,7 @@ Thanks to the Palworld Modding Community Discord for giving me feedback and gett
 Made in C# with Visual Studio.
 
 ### Build Steps
-1. Right-click the Palworld Randomizer project in Solution Explorer and select `Publish...`
-2. Click the `Publish` button.
-3. After the build completes, the `Palworld Randomizer.exe` application will be in the subfolder `.publish`.
+1. Install [Node.js](https://nodejs.org/) and [Rust](https://rustup.rs/), which build the page and the window.
+2. Right-click the PalworldRandomizer.AppProcess project in Solution Explorer and select `Publish...`
+3. Choose the profile of your system and click the `Publish` button.
+4. After the build completes, `PalworldRandomizer.exe` will be in the subfolder `.publish/Tauri/Windows`.

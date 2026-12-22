@@ -1,0 +1,22 @@
+//! The folder for the data of the web view.
+
+use std::path::{Path, PathBuf};
+
+use crate::IDisk::IDisk;
+
+/// The file in the folder of a web view on Windows that exists while a browser process of WebView2 uses the folder.
+const _browserLock: &str = "EBWebView/lockfile";
+
+/// The first numbered folder in `folders` that no browser process of WebView2 uses. The browser process of a closed or
+/// killed app runs on for a moment, and a web view that joins it does not open or dies with it.
+pub(crate) fn FreeFolder(disk: &impl IDisk, folders: &Path) -> PathBuf {
+    let mut number = 1_u32;
+    let mut folder = folders.join(number.to_string());
+
+    while disk.Holds(&folder.join(_browserLock)) {
+        number += 1;
+        folder = folders.join(number.to_string());
+    }
+
+    folder
+}

@@ -4,9 +4,11 @@
 # need the session that linux_session.sh starts, on macOS the Accessibility permission.
 import os
 import sys
+import tempfile
 import unittest
 from collections.abc import Callable
 from pathlib import Path
+from unittest import mock
 
 from cases.locators import Locators
 from cases.window_button import WindowButton
@@ -24,6 +26,10 @@ WINDOWS = "win32"
 MAC = "darwin"
 TITLE = "Palworld Randomizer"
 UI_SHOWN = "Phase UIShown "
+DOTNET_FOLDER = "DOTNET_ROOT"
+INSTALL_HEADING = "Palworld Randomizer needs .NET 11"
+INSTALL_ADDRESS = "https://dotnet.microsoft.com/download/dotnet/11.0"
+CLOSE_MESSAGE = "Close"
 TYPED = "pal"
 
 # The names of the buttons of the New Tab page in their order, a search, and the one page whose name holds it.
@@ -271,6 +277,20 @@ class DesktopTests(unittest.TestCase):
             box, = self.controls(session, Role.TEXT_BOX)
             session.actions.click(box.bounds.center)
             self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
+
+    # Without .NET the app shows a message that says what to install and where, and closes with it. DOTNET_ROOT names
+    # the one folder in which the app then looks for .NET, and it is empty.
+    def test_a_start_without_dotnet_says_what_to_install(self) -> None:
+        with (tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}),
+            self.session() as session):
+            button, = session.waits.wait_until("start without .NET", f"a message with the button {CLOSE_MESSAGE!r}",
+                lambda: self.controls(session, Role.BUTTON), lambda buttons: len(buttons) == 1, START_SECONDS)
+            output = "".join(self.target.app.logs().values())
+            self.assertEqual(CLOSE_MESSAGE, button.name)
+            self.assertIn(INSTALL_HEADING, output)
+            self.assertIn(INSTALL_ADDRESS, output)
+            session.actions.click(button.bounds.center)
+            session.expect_clean_exit("click the button of the message", WAIT_SECONDS)
 
 
 if __name__ == "__main__":

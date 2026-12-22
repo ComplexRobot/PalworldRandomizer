@@ -29,7 +29,9 @@ PAUSE_SECONDS = 0.5
 POLL_SECONDS = 0.05
 PHASE = "Phase"
 # What the app shows at the end of each compared time, by the phase that ends then.
-SHOWN = {"PageShown": "splash", "UIShown": "whole UI"}
+SHOWN = {"SplashShown": "splash", "UIShown": "whole UI"}
+# The name that the app on Photino gives a phase, by which a base commit may still log it, and the name of that phase.
+RENAMED = {"PageShown": "SplashShown"}
 BASE = "base"
 CHANGED = "changed"
 MACOS = "darwin"
@@ -84,10 +86,10 @@ def read(output):
     return Path(output.name).read_text("utf-8", errors="replace")
 
 
-# The name and the time of each whole phase line of the text.
+# The name and the time of each whole phase line of the text, with the new name of a renamed phase.
 def phase_lines(text):
     lines = [line.split() for line in text.split("\n")[:-1]]
-    return [(line[1], line[2]) for line in lines if len(line) == 3 and line[0] == PHASE]
+    return [(RENAMED.get(line[1], line[1]), line[2]) for line in lines if len(line) == 3 and line[0] == PHASE]
 
 
 # Kills the process and the processes that it started, and waits until all are gone.

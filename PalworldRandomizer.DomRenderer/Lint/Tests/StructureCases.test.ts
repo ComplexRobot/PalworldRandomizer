@@ -349,7 +349,7 @@ const _drawingCases: readonly ILintCase[] = [
         "export function IdBox(): ReactNode {",
         "    return <TextBox Text={useId()} />;",
         "}"),
-    Case("Photino/AppPage.ts", [],
+    Case("Tauri/AppPage.ts", [],
         "import { createElement } from \"react\";",
         "import { createRoot } from \"react-dom/client\";",
         "import { TextBox } from \"../TagControl.tsx\";",

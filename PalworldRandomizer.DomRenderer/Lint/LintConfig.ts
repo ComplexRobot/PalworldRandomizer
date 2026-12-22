@@ -38,7 +38,7 @@ const _files: readonly string[] = _extensions.map(extension => `**/*${extension}
 const _nestingLimit = 3;
 
 /** The modules without JSX that start the page of a host and so load the drawing code. */
-const _pageStarts: readonly string[] = ["Photino/AppPage.ts"];
+const _pageStarts: readonly string[] = ["Tauri/AppPage.ts"];
 
 /** The modules of the packages of React and those with JSX, which draw. */
 const _drawingModules = "^react(?:-dom)?(?:/|$)|\\.tsx$";

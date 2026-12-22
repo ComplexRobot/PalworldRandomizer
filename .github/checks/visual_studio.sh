@@ -11,7 +11,7 @@
 # UI, which are bundles of the files in UI/ and the modules they import, and the files that renderer_assets lists, but
 # no other script, the browser script folder of the renderer's output must hold one JavaScript file for each file under
 # Browser/ but the .d.ts files, the page folder of the renderer's output the page alone, the bundle folder of the
-# renderer's output the scripts of the Photino host, none of them with a stale file, and the renderer must have checked
+# renderer's output the script of the desktop host, none of them with a stale file, and the renderer must have checked
 # and compiled its files exactly as often as the step needs. After each publish the folder renderer/ of the published
 # wwwroot must hold the same files as the renderer output folder, the root of the published wwwroot the same JavaScript
 # files as the browser script folder and no other file named after one, and the publication no TypeScript file. Visual
@@ -25,7 +25,7 @@ browser_output=".build/Release/$renderer/browser"
 page_output=".build/Release/$renderer/page"
 page="index.html"
 bundle_output=".build/Release/$renderer/bundles"
-bundles=$'Photino/AppPage.js\nPhotino/host.js'
+bundles="Tauri/host.js"
 ui_bundles=$'UI/StartUI.js\nUI/UI.css'
 language_fonts="PalworldRandomizer.Browser/Fonts"
 inter="$renderer/node_modules/@fontsource/inter"

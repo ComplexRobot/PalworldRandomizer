@@ -14,7 +14,7 @@ cases_folder="$RUNNER_TEMP/suppressions-cases"
 checked="the rule unnecessary-suppressions"
 source .github/checks/cases.sh
 core=PalworldRandomizer.Core/Localization/LocaleFiles.cs
-desktop=PalworldRandomizer.Photino/Program.cs
+desktop=PalworldRandomizer.AppProcess/Program.cs
 planted=("$core" "$desktop")
 check_command=(bash .github/checks/csharp_rules.sh unnecessary-suppressions)
 core_compiles="PalworldRandomizer.Core in Debug, PalworldRandomizer.Core in Release"

@@ -43,14 +43,9 @@ internal static class Layers {
     private const string _browser = "PalworldRandomizer.Browser";
 
     /// <summary>
-    /// The assembly name of the frameless window that every host on Photino opens.
+    /// The assembly name of the app's process, which the page of the desktop host on Tauri starts.
     /// </summary>
-    private const string _webWindow = "PalworldRandomizer.WebWindow";
-
-    /// <summary>
-    /// The assembly name of the desktop host on Photino, which shows the page of the DOM renderer.
-    /// </summary>
-    private const string _photino = "PalworldRandomizer.Photino";
+    private const string _appProcess = "PalworldRandomizer.AppProcess";
 
     /// <summary>
     /// The assembly name of the TypeScript renderer, a project without C#.
@@ -102,8 +97,7 @@ internal static class Layers {
             "SkiaSharp", "ZstdSharp.Port"]),
         new(_presentation, [_core], []),
         new(_browser, [_presentation, _domRenderer], []),
-        new(_webWindow, [], ["Photino.NET"]),
-        new(_photino, [_presentation, _webWindow, _domRenderer], ["Photino.NET"]),
+        new(_appProcess, [_presentation, _domRenderer], []),
     ];
 
     /// <summary>

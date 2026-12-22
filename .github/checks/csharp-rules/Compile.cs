@@ -72,7 +72,7 @@ internal sealed class Compile(string project, string name, CSharpParseOptions op
 
     /// <summary>
     /// The assembly name and the build, as in "PalworldRandomizer.Core in Debug" and
-    /// "PalworldRandomizer.Photino in Release-Windows", as the failure lines name the compile.
+    /// "PalworldRandomizer.AppProcess in Release-Windows", as the failure lines name the compile.
     /// </summary>
     public string Name { get; } = name;
 

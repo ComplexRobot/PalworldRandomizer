@@ -1,0 +1,5 @@
+disallowed-methods = [
+    { path = "tauri::Webview::eval", reason = "The page holds every script, and nothing else runs one in it." },
+    { path = "tauri::WebviewWindow::eval", reason = "The page holds every script, and nothing else runs one in it." },
+]
+disallowed-types = [{ path = "std::any::Any", reason = "Name the type." }]

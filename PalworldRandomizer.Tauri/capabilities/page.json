@@ -1,0 +1,30 @@
+{
+    "identifier": "page",
+    "description": "Lets the page start the app's process and no other program, write to it and use its window.",
+    "windows": ["main"],
+    "permissions": [
+        "core:menu:allow-new",
+        "core:menu:allow-set-as-app-menu",
+        "core:webview:allow-set-webview-auto-resize",
+        "core:webview:allow-set-webview-focus",
+        "core:webview:allow-set-webview-position",
+        "core:webview:allow-set-webview-size",
+        "core:window:allow-close",
+        "core:window:allow-inner-size",
+        "core:window:allow-is-maximized",
+        "core:window:allow-minimize",
+        "core:window:allow-outer-position",
+        "core:window:allow-scale-factor",
+        "core:window:allow-set-min-size",
+        "core:window:allow-set-position",
+        "core:window:allow-set-shadow",
+        "core:window:allow-set-size",
+        "core:window:allow-toggle-maximize",
+        "log:default",
+        "shell:allow-stdin-write",
+        {
+            "identifier": "shell:allow-spawn",
+            "allow": [{ "name": "gen/PalworldRandomizer.AppProcess", "sidecar": true }]
+        }
+    ]
+}

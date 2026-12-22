@@ -17,9 +17,9 @@ export const EntryPoints: readonly string[] = [
     "Lint/Tests/SyntaxCases.test.ts",
     "PageReports/PageReporter.test.ts",
     "PageReports/ReportPage.ts",
-    "Photino/host.ts",
     "RendererTests/ErrorText.test.ts",
     "RendererTests/Splash.test.ts",
+    "Tauri/host.ts",
     "UI/**/*.test.{ts,tsx}",
     "UI/StartUI.tsx",
 ];
