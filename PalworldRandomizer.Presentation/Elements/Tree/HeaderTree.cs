@@ -33,6 +33,11 @@ public sealed class HeaderTree {
     private const string _closeTabButtonNameKey = "CloseTabButtonName";
 
     /// <summary>
+    /// The key of the accessible name of the language button.
+    /// </summary>
+    private const string _languageButtonNameKey = "LanguageButtonName";
+
+    /// <summary>
     /// The name of the picture of the app icon.
     /// </summary>
     private const string _appIconName = "icon.ico";
@@ -236,6 +241,7 @@ public sealed class HeaderTree {
     /// </summary>
     private void ShowTexts() {
         Strip.AccessibleName = _texts[_tabListNameKey];
+        LanguageButton.AccessibleName = _texts[_languageButtonNameKey];
         SettingsButton.AccessibleName = _texts[AppPage.Settings.NameKey];
         _showEntryTexts.Values.ToList().ForEach(static showTexts => showTexts());
     }
