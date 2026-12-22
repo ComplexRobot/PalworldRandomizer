@@ -77,7 +77,7 @@ class PublicationServerTests(unittest.TestCase):
         reloaded = PageMessages(2.5).next(ReportKind.STARTED)
 
         for message in (reloaded, second, first):
-            self.assertEqual(204, request(server.address + "page-reports/reports", message)[0])
+            self.assertEqual(200, request(server.address + "page-reports/reports", message)[0])
 
         self.assertEqual(["KeyT up", "focus lost", "page loaded"], [str(report) for report in self.reports.all()])
         self.assertEqual((), self.reports.errors())

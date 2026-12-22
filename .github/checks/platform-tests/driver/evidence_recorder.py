@@ -7,8 +7,9 @@ from driver.target import Target
 
 
 # Prints why a case failed and what the target reports at that moment: an error annotation for GitHub, the app
-# window's controls and state, the app's uncaught errors and the output of every process the driver started. A part
-# that cannot be read prints the driver's error or failed step in its place.
+# window's controls and state, the app's uncaught errors, the path of a picture of the screen when the target has a
+# camera, and the output of every process the driver started. A part that cannot be read prints the driver's error or
+# failed step in its place.
 class EvidenceRecorder:
     # Reads from the target and prints to the output.
     def __init__(self, target: Target, output: TextIO) -> None:
@@ -19,6 +20,11 @@ class EvidenceRecorder:
     def report(self, case_name: str, failure: BaseException) -> None:
         title = _escape_property(case_name)
         self._print(f"::error title={title}::" + _escape_data(f"{type(failure).__name__}: {failure}"))
+        camera = self._target.camera
+
+        if camera is not None:
+            self._print_part("Picture of the screen", lambda: camera.save_picture(case_name))
+
         self._print_part("Controls of the app window",
             lambda: "\n".join(self._target.control_reader.read_controls().outline(0)))
         self._print_part("State of the app window", lambda: f"{self._target.window_reader.read_window()}")

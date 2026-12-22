@@ -26,7 +26,7 @@ class CaseRunnerTests(unittest.TestCase):
             output)
         self.assertIn("PASS Typed text goes into the search box", output)
         self.assertIn("PASS The window buttons maximize, restore and minimize", output)
-        self.assertNotIn("31 of 31 cases passed", output)
+        self.assertNotIn("34 of 34 cases passed", output)
 
     # A fault: the system refuses the Accessibility permission for every read during the first case's first run, and
     # grants it again on the retry. The case runs once more, the refusal is named on both runs, and every case passes.
@@ -38,8 +38,8 @@ class CaseRunnerTests(unittest.TestCase):
             "refused the permission Accessibility. Retrying the case once.\n", output)
         self.assertIn("PASS The plus adds one selected tab, on the one retry after the system refused the permission "
             "Accessibility\n", output)
-        self.assertEqual(41, starts)
-        self.assertIn("40 of 40 cases passed on macOS desktop.", output)
+        self.assertEqual(47, starts)
+        self.assertIn("46 of 46 cases passed on macOS desktop.", output)
 
     # A fault: the system refuses the Accessibility permission for every read on the first case's first run and on its
     # retry. The case fails under an annotation that names the refusal, after one retry and no second one.
@@ -52,8 +52,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("::error title=Permission refused::macOS desktop, The plus adds one selected tab: the system "
             "refused the permission Accessibility, also on the one retry.\n", output)
         self.assertEqual(1, output.count("Retrying the case once."))
-        self.assertEqual(41, starts)
-        self.assertIn("39 of 40 cases passed on macOS desktop.", output)
+        self.assertEqual(47, starts)
+        self.assertIn("45 of 46 cases passed on macOS desktop.", output)
 
     # A fault: every read during the first case's first run fails with a driver error that names no refusal. The case
     # fails at once, with no retry.
@@ -64,8 +64,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("FAIL The plus adds one selected tab: a planted read failure\n", output)
         self.assertNotIn("Retrying", output)
         self.assertNotIn("Permission refused", output)
-        self.assertEqual(40, starts)
-        self.assertIn("39 of 40 cases passed on macOS desktop.", output)
+        self.assertEqual(46, starts)
+        self.assertIn("45 of 46 cases passed on macOS desktop.", output)
 
     # A fault: the driver supplies no other window. The case of the release over another window fails and names it.
     def test_a_missing_other_window_fails_its_case(self) -> None:
@@ -77,11 +77,11 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("FAIL A release over another window ends a tab drag: open another window over the strip: "
             "expected another app's window from the driver; last observed the driver supplies none",
             simulated.output.getvalue())
-        self.assertIn("30 of 31 cases passed on Windows desktop.", simulated.output.getvalue())
+        self.assertIn("33 of 34 cases passed on Windows desktop.", simulated.output.getvalue())
 
     # The output tells which presses the browser kept, in the browser's state at each press, and which reached the
-    # app: a pass names the kept keys, and a line for each press follows its verdict. Chrome kept each of the two
-    # presses of the cycling keys, and had one more closed tab of its own once Control+W had closed the page's.
+    # app: a pass names the kept keys, and a line for each press follows its verdict. Chrome kept the cycling keys in
+    # each of their cases, and started each case with the same tabs, also after Control+W had closed the page's.
     def test_the_output_tells_kept_presses_from_delivered_ones(self) -> None:
         simulated = SimulatedTarget(CHROME_ON_WINDOWS)
 
@@ -90,16 +90,17 @@ class CaseRunnerTests(unittest.TestCase):
         lines = simulated.output.getvalue().splitlines()
         self.assertEqual(0, exit_code)
         self.assertIn("PASS Control+T adds a selected tab, with keys the browser kept: Control+T", lines)
-        self.assertIn("KEY Control+T adds a selected tab: Control+T kept by the browser with 1 closed browser tabs: "
+        self.assertIn("KEY Control+T adds a selected tab: Control+T kept by the browser with 2 browser tabs, 1 closed: "
             "keydown not seen in the page, browser handled the key; the headless tests "
             "CtrlKeysAddCloseAndRestoreTabs cover the app's reaction", lines)
-        self.assertIn("PASS Control+Tab selects the next tab, after the last the first, with keys the browser kept: "
-            "Control+Tab, Control+Tab", lines)
+        self.assertIn("PASS Control+Tab selects the next tab, with keys the browser kept: Control+Tab", lines)
+        self.assertIn("PASS Control+Tab on the last tab selects the first, with keys the browser kept: Control+Tab",
+            lines)
         self.assertIn("PASS Control+1 selects tab 1", lines)
-        self.assertIn("KEY Control+1 selects tab 1: Control+1 delivered to the page with 1 closed browser tabs: "
+        self.assertIn("KEY Control+1 selects tab 1: Control+1 delivered to the page with 2 browser tabs, 1 closed: "
             "keydown seen in the page, browser left the key", lines)
         self.assertTrue(any(line.startswith("KEY Control+Shift+T brings back the tab closed last: Control+Shift+T kept "
-            "by the browser with 2 closed browser tabs") for line in lines))
+            "by the browser with 2 browser tabs, 1 closed") for line in lines))
         self.assertEqual(7, sum(" kept by the browser " in line for line in lines if line.startswith("KEY ")))
         self.assertEqual(18, sum(line.startswith("KEY ") for line in lines))
 
@@ -114,7 +115,7 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertEqual(1, exit_code)
         self.assertIn("FAIL Control+T adds a selected tab: press Control+T: expected the browser driver's measure of "
             "where the key went; last observed no key observer", output)
-        self.assertIn("9 of 25 cases passed on Chrome on Windows.", output)
+        self.assertIn("9 of 27 cases passed on Chrome on Windows.", output)
 
     # A fault: no case applies to the target. The runner fails rather than passing on nothing.
     def test_a_target_with_no_case_fails(self) -> None:

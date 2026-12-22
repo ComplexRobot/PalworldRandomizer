@@ -1,11 +1,11 @@
 # Tests that a key the browser kept never leaves another key of the same case unpressed or unjudged: the Mac's
-# Command keys after their Control keys, the second word move after the first and each press of the tab cycling keys,
-# on the simulated browsers with chords kept as the tests choose. No live result counts on them.
+# Command keys after their Control keys, the second word move after the first and a second press of the tab cycling
+# keys, on the simulated browsers with chords kept as the tests choose. No live result counts on them.
 import unittest
 from unittest import mock
 
 from case_fakes.fault import Fault
-from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC
+from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, PROFILES
 from case_fakes.simulated_browser import BrowserKey, BrowserReaction
 from case_fakes.simulated_target import SimulatedTarget
 from cases.browser import Browser
@@ -13,6 +13,9 @@ from cases.kept_chords import KEPT_CHORDS
 from cases.key_delivery import KeyDelivery
 from cases.key_press_record import KeyPressRecord
 from cases.operating_system import OperatingSystem
+from cases.shortcut_action import ShortcutAction
+from cases.shortcut_cases import cycling_case
+from cases.shortcuts import shortcut_for
 from driver.key import Key
 from driver.step_failure import StepFailure
 
@@ -90,7 +93,7 @@ class KeyPairTests(unittest.TestCase):
     def test_a_kept_word_move_leaves_the_other_pressed_and_judged(self) -> None:
         presses = firefox_reacting(OPTION_LEFT, BrowserReaction.KEEP).run_case(WORD_MOVES)
 
-        self.assertEqual([("Alt+Left", KeyDelivery.INTERCEPTED), ("Alt+Right", KeyDelivery.DELIVERED)],
+        self.assertEqual([("Alt+Left", KeyDelivery.INTERCEPTED), ("Alt+Right", KeyDelivery.DELIVERED_AND_HANDLED)],
             deliveries(presses))
 
     # A fault: the app moves the caret by one character while the browser keeps Option+Left. Option+Right's wrong
@@ -103,9 +106,28 @@ class KeyPairTests(unittest.TestCase):
 
         self.assertIn("press Alt+Right: expected 'alpha betax' with the caret at 5 within", str(raised.exception))
 
-    # Chrome keeps Control+Tab. Both presses of the case are made and recorded, each kept with the strip unchanged.
-    def test_each_press_of_a_kept_cycling_key_is_made_and_recorded(self) -> None:
-        name = "Control+Tab selects the next tab, after the last the first"
-        presses = SimulatedTarget(CHROME_ON_WINDOWS).run_case(name)
+    # Every browser keeps Control+Tab and shows its other tab. A fault: a case presses the key a second time in the same
+    # browser. The second press cannot reach the page and fails, so each case of the key presses it once.
+    def test_a_second_press_of_a_kept_cycling_key_in_one_browser_fails(self) -> None:
+        for profile in PROFILES:
+            if profile.is_desktop:
+                continue
 
-        self.assertEqual([("Control+Tab", KeyDelivery.INTERCEPTED)] * 2, deliveries(presses))
+            with self.subTest(profile.name):
+                system = profile.operating_system
+                case = cycling_case(shortcut_for(system, ShortcutAction.NEXT_TAB),
+                    shortcut_for(system, ShortcutAction.PREVIOUS_TAB))
+
+                with self.assertRaises(StepFailure) as raised:
+                    SimulatedTarget(profile).run(case)
+
+                self.assertEqual("press Control+Tab: expected the page focused for the key; last observed the page "
+                    "lost the focus when the browser kept Control+Tab", str(raised.exception))
+
+    # Each case of a kept cycling key makes its press in a browser of its own, and the press is recorded.
+    def test_each_case_of_a_kept_cycling_key_presses_it_once(self) -> None:
+        simulated = SimulatedTarget(CHROME_ON_WINDOWS)
+
+        for name in ("Control+Tab selects the next tab", "Control+Tab on the last tab selects the first"):
+            with self.subTest(name):
+                self.assertEqual([("Control+Tab", KeyDelivery.INTERCEPTED)], deliveries(simulated.run_case(name)))

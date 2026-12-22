@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from driver.app_process import AppProcess
 from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
+from driver.screen_camera import ScreenCamera
 from driver.window_reader import WindowReader
 
 
@@ -13,3 +14,5 @@ class Target:
     control_reader: ControlReader
     window_reader: WindowReader
     app: AppProcess
+    # Takes the picture that the evidence of a failed case names, or None when the driver takes none.
+    camera: ScreenCamera | None = None

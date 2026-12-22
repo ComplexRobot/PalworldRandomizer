@@ -26,5 +26,5 @@ def browser_target(driver: BrowserDriver, clock: Clock, publication: Path = PUBL
     reports = PageReports()
     page_controls = PageControlReader(driver.window_controls)
     app = BrowserApp(driver.launcher, page_controls, reports, clock, publication, scripts)
-    return BrowserTarget(Target(driver.input_device, page_controls, driver.window_reader, app),
+    return BrowserTarget(Target(driver.input_device, page_controls, driver.window_reader, app, driver.camera),
         PageKeyObserver(reports, clock, driver.describe_state, driver.unseen_chords))

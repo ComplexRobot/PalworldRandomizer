@@ -10,7 +10,7 @@ from cases.shortcut import Chord
 class KeyObservation:
     # The chord the driver watched, which must be the chord pressed.
     chord: Chord
-    # The browser's own state when the chord was pressed, in words, such as "1 browser tab, no closed browser tab".
+    # The browser's own state when the chord was pressed, in words, such as "2 browser tabs, 1 closed".
     browser_state: str
     # Whether the page received the chord's last key, not only its modifiers.
     page_received: bool | None

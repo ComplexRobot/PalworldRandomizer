@@ -23,8 +23,8 @@ class KeyPressRecord:
     def kept(self) -> bool:
         return self.delivery == KeyDelivery.INTERCEPTED
 
-    # The press in words, such as "Control+T kept by the browser with 1 closed browser tabs: ...; the headless tests
-    # CtrlKeysAddCloseAndRestoreTabs cover the app's reaction".
+    # The press in words, such as "Control+T kept by the browser with 2 browser tabs, 1 closed: ...; the headless
+    # tests CtrlKeysAddCloseAndRestoreTabs cover the app's reaction".
     @property
     def text(self) -> str:
         measured = f"{self.chord} {self.delivery.value} with {self.browser_state}: {self.evidence}"

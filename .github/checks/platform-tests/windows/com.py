@@ -1,7 +1,7 @@
 import ctypes
 import uuid
 
-from driver.driver_error import DriverError
+from windows.com_error import ComError
 
 _ole32 = ctypes.WinDLL("ole32")
 _oleaut32 = ctypes.WinDLL("oleaut32")
@@ -23,10 +23,10 @@ _oleaut32.VariantClear.restype = ctypes.c_long
 _oleaut32.VariantClear.argtypes = (ctypes.c_void_p,)
 
 
-# Raises DriverError when the result of the call is a failure.
+# Raises ComError when the result of the call is a failure.
 def check(result: int, call: str) -> None:
     if result < 0:
-        raise DriverError(f"{call} failed with HRESULT 0x{result & 0xFFFFFFFF:08X}")
+        raise ComError(f"{call} failed with HRESULT 0x{result & 0xFFFFFFFF:08X}")
 
 
 # The GUID of the text, laid out as the system's GUID structure.
