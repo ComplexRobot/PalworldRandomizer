@@ -2,7 +2,7 @@ import { createTreeCollection, TreeView, useTreeView } from "@ark-ui/react/tree-
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Filtered, FirstSet, MakeAreas, NodesById, SwitchOf, Toggled, type IAreaNode } from "../Shared/Areas.ts";
+import { Filtered, FirstLocked, FirstSet, MakeAreas, NodesById, SwitchOf, Toggled, type IAreaNode } from "../Shared/Areas.ts";
 
 const _rowHeight = 30;
 const _root = MakeAreas();
@@ -12,6 +12,7 @@ const _nodes = NodesById(_root);
 export function SpawnTree(): ReactNode {
     const [text, setText] = useState("");
     const [on, setOn] = useState(() => FirstSet(_root));
+    const [locked, setLocked] = useState(() => FirstLocked(_root));
     const [expanded, setExpanded] = useState<string[]>(["Overworld"]);
     const wanted = useDeferredValue(text);
     const scroller = useRef<HTMLDivElement>(null);
@@ -51,14 +52,23 @@ export function SpawnTree(): ReactNode {
         }
     }
 
-    /** Lets Space press the switch of the row with the focus. */
+    /** Locks or unlocks the areas of the row, also those that the search hides. */
+    function ToggleLock(id: string): void {
+        const node = _nodes.get(id);
+
+        if (node !== undefined) {
+            setLocked(Toggled(node, locked));
+        }
+    }
+
+    /** Lets Space press the switch of the row with the focus, and Shift+Space its lock. */
     function PressSwitch(event: KeyboardEvent): void {
         const row = (event.target as Element).closest("[data-row]")?.getAttribute("data-row");
 
         if (event.key === " " && row != null) {
             event.preventDefault();
             event.stopPropagation();
-            Toggle(row);
+            (event.shiftKey ? ToggleLock : Toggle)(row);
         }
     }
 
@@ -78,7 +88,8 @@ export function SpawnTree(): ReactNode {
                             style={{ transform: `translateY(${String(item.start)}px)` }}>
                             <TreeView.NodeProvider node={row.node} indexPath={row.indexPath}>
                                 <AreaRow node={row.node} state={SwitchOf(_nodes.get(row.node.id) ?? row.node, on)}
-                                    onToggle={Toggle} />
+                                    lock={SwitchOf(_nodes.get(row.node.id) ?? row.node, locked)}
+                                    onToggle={Toggle} onToggleLock={ToggleLock} />
                             </TreeView.NodeProvider>
                         </div>;
                     })}
@@ -89,16 +100,25 @@ export function SpawnTree(): ReactNode {
 }
 
 /** A category or an area with its switch. */
-function AreaRow({ node, state, onToggle }: {
+function AreaRow({ node, state, lock, onToggle, onToggleLock }: {
     readonly node: IAreaNode;
     readonly state: string;
+    readonly lock: string;
     readonly onToggle: (id: string) => void;
+    readonly onToggleLock: (id: string) => void;
 }): ReactNode {
-    const toggle = <span className="switch" role="checkbox" aria-checked={state as "mixed"} aria-label={node.name}
-        data-control={`switch-${node.id}`} onClick={event => {
-            event.stopPropagation();
-            onToggle(node.id);
-        }} />;
+    const toggle = <>
+        <span className="switch" role="checkbox" aria-checked={state as "mixed"} aria-label={node.name}
+            data-control={`switch-${node.id}`} onClick={event => {
+                event.stopPropagation();
+                onToggle(node.id);
+            }} />
+        <span className="switch lock" role="checkbox" aria-checked={lock as "mixed"} aria-label={`Lock ${node.name}`}
+            data-control={`lock-${node.id}`} onClick={event => {
+                event.stopPropagation();
+                onToggleLock(node.id);
+            }} />
+    </>;
     return node.children === undefined
         ? <TreeView.Item className="tree-line leaf">
             <TreeView.ItemText>{node.name}</TreeView.ItemText>{toggle}
