@@ -4,6 +4,7 @@ from case_fakes.fault import Fault
 from case_fakes.simulated_app import SimulatedApp
 from case_fakes.simulated_browser import SimulatedBrowser
 from case_fakes.simulated_other_window import SimulatedOtherWindow
+from cases.case import Case
 from cases.case_context import CaseContext
 from cases.catalog import cases_for
 from cases.key_observer import KeyObserver
@@ -35,8 +36,10 @@ class SimulatedTarget:
     # Runs the case of the name in a session, as the runner does, lets its failure go on to the caller and returns the
     # key presses the simulated browser measured.
     def run_case(self, name: str) -> list[KeyPressRecord]:
-        case = next(case for case in cases_for(self.profile) if case.name == name)
+        return self.run(next(case for case in cases_for(self.profile) if case.name == name))
 
+    # Runs the case as run_case does, also one that the catalog leaves out for the target.
+    def run(self, case: Case) -> list[KeyPressRecord]:
         with Session(case.name, self.target, self.clock, self.output) as session:
             context = CaseContext(session, self.profile, self.other_window, self.key_observer)
             case.run(context)

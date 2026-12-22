@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -7,6 +8,13 @@ from linux.atspi import Atspi, GLib
 
 DESKTOP = 0
 LEFT_ERROR = ("atspi_error", 0)
+
+# The error of libatspi that holds an app's own answer, and the two answers that GDBus, which WebKitGTK answers with,
+# gives for a control that left: the first when the call came after the control left, the second when the control left
+# while the call waited. It gives the second also for a control that is there and lacks the interface.
+ANSWER_ERROR = ("atspi_error", 1)
+NO_CONTROL = re.compile("Object does not exist at path ")
+NO_INTERFACE = re.compile("No such interface .+ on object at path ")
 
 
 # Finds the window frames of a process on the AT-SPI accessibility bus: the controls that hold each of its top-level
@@ -29,9 +37,13 @@ class AccessibleFrames:
 
         return frames[0]
 
-    # Whether the process has exactly one frame on the bus.
+    # Whether the process has exactly one frame on the bus. False when a control left the bus during the search, which
+    # then tells no number of frames.
     def has_one(self, process_id: int) -> bool:
-        return len(self.of_process(process_id)) == 1
+        try:
+            return len(self.of_process(process_id)) == 1
+        except ControlLeftError:
+            return False
 
     # The applications on the bus that belong to the process. Skips an application that left the bus during the search.
     def _applications(self, process_id: int) -> Iterator[Atspi.Accessible]:
@@ -54,12 +66,46 @@ def children(accessible: Atspi.Accessible) -> list[Atspi.Accessible]:
     return [child for child in found if child is not None]
 
 
-# Turns an error of the accessibility bus during the block into a DriverError that names the call, and the error that
-# libatspi gives for a control that its app no longer has into a ControlLeftError.
+# Turns an error of the accessibility bus during the block into a DriverError that names the call, and an error that is
+# given only for a control that its app no longer has into a ControlLeftError.
 @contextmanager
 def atspi_call(call: str) -> Iterator[None]:
     try:
         yield
     except GLib.Error as error:
-        kind = ControlLeftError if (error.domain, error.code) == LEFT_ERROR else DriverError
+        kind = ControlLeftError if _tells_that_control_left(error) else DriverError
         raise kind(f"{call}: {error.message}") from error
+
+
+# Does what atspi_call does for a block that calls only the control. Turns the answer that the control lacks an
+# interface into a ControlLeftError too when the control has left, for which it asks the control's role.
+@contextmanager
+def control_call(call: str, control: Atspi.Accessible) -> Iterator[None]:
+    with atspi_call(call):
+        try:
+            yield
+        except GLib.Error as error:
+            if _is_answer(error, NO_INTERFACE) and _has_left(control):
+                raise ControlLeftError(f"{call}: {error.message}") from error
+
+            raise
+
+
+# Whether a call of the control fails now because its app no longer has it.
+def _has_left(control: Atspi.Accessible) -> bool:
+    try:
+        control.get_role()
+    except GLib.Error as error:
+        return _tells_that_control_left(error)
+
+    return False
+
+
+# Whether the error is given only for a control that its app no longer has.
+def _tells_that_control_left(error: GLib.Error) -> bool:
+    return (error.domain, error.code) == LEFT_ERROR or _is_answer(error, NO_CONTROL)
+
+
+# Whether the error holds an app's own answer that starts as the pattern says.
+def _is_answer(error: GLib.Error, pattern: re.Pattern[str]) -> bool:
+    return (error.domain, error.code) == ANSWER_ERROR and pattern.match(error.message) is not None

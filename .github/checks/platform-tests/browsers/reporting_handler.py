@@ -37,8 +37,8 @@ class ReportingHandler(PublicationHandler):
 
         return super().send_file()
 
-    # Takes a message of the report script, which the script sends with the method report. Answers 400 when the message
-    # is no report and 404 at every other address.
+    # Takes a message of the report script, which the script sends with the method report. Answers 200, since the app's
+    # service worker makes no response of a 204, 400 when the message is no report and 404 at every other address.
     def do_report(self) -> None:
         message = self.rfile.read(int(self.headers["Content-Length"]))
 
@@ -52,7 +52,8 @@ class ReportingHandler(PublicationHandler):
             self.send_error(400)
             return
 
-        self.send_response(204)
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
         self.end_headers()
 
     # Sends the headers of the page and returns it.

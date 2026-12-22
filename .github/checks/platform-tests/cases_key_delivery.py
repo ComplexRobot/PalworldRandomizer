@@ -25,7 +25,7 @@ from driver.step_failure import StepFailure
 SELECT_FIRST = (Key.CONTROL, "1")
 
 # A browser state for the scripted observations.
-STATE = "1 browser tab, no closed browser tab"
+STATE = "2 browser tabs, 1 closed"
 
 # The entry of KEPT_CHORDS for Chrome on Windows that lists SELECT_FIRST alone, for the tests of a kept key.
 SELECT_FIRST_KEPT = {(Browser.CHROME, OperatingSystem.WINDOWS): frozenset({"Control+1"})}
@@ -187,15 +187,15 @@ class KeyDeliveryTests(unittest.TestCase):
         with_closed_tab = SimulatedTarget(CHROME_ON_WINDOWS)
         without_closed_tab = SimulatedTarget(CHROME_ON_WINDOWS)
         assert without_closed_tab.browser is not None
-        without_closed_tab.browser.closed_tabs = 0
+        without_closed_tab.browser.closed_tabs_at_start = 0
 
-        with self.assertRaisesRegex(StepFailure, "last observed delivered to the page with 0 closed browser tabs"):
+        with self.assertRaisesRegex(StepFailure, "last observed delivered to the page with 2 browser tabs, 0 closed"):
             without_closed_tab.run_case(name)
 
         presses = with_closed_tab.run_case(name)
 
         self.assertEqual([KeyDelivery.INTERCEPTED], [press.delivery for press in presses])
-        self.assertIn("Control+Shift+T kept by the browser with 1 closed browser tabs", presses[0].text)
+        self.assertIn("Control+Shift+T kept by the browser with 2 browser tabs, 1 closed", presses[0].text)
         self.assertIn("CtrlKeysAddCloseAndRestoreTabs", presses[0].text)
 
     # Safari keeps Command+1, 2 and 9 and passes Command+3 and Command+Shift+T on, as its probe read; each key is
@@ -210,16 +210,22 @@ class KeyDeliveryTests(unittest.TestCase):
         self.assertEqual([KeyDelivery.DELIVERED],
             [press.delivery for press in simulated.run_case("Command+Shift+T brings back the tab closed last")])
 
-    # Firefox on the Mac handles Shift+Command+] and [ and passes them to the page as well. The app must still select
-    # the tab after each press, and each press is recorded as shared.
-    def test_a_key_the_browser_shares_still_requires_the_app_reaction(self) -> None:
-        name = "Shift+Command+] selects the next tab, after the last the first"
+    # Firefox on the Mac passes Shift+Command+] to the page first. The app cancels it, so Firefox leaves it alone, and
+    # the app must select the tab.
+    def test_a_key_the_page_gets_first_still_requires_the_app_reaction(self) -> None:
+        name = "Shift+Command+] selects the next tab"
         presses = SimulatedTarget(FIREFOX_ON_MAC).run_case(name)
 
-        self.assertEqual([KeyDelivery.DELIVERED_AND_HANDLED] * 2, [press.delivery for press in presses])
-        self.assertIn("Shift+Command+] delivered to the page and handled by the browser as well", presses[0].text)
+        self.assertEqual([KeyDelivery.DELIVERED], [press.delivery for press in presses])
 
         broken = SimulatedTarget(FIREFOX_ON_MAC, frozenset({Fault.SHORTCUTS_DO_NOTHING}))
 
         with self.assertRaises(StepFailure):
             broken.run_case(name)
+
+    # The app leaves Alt+Left to the browser while no page has a history. The press is recorded as handled by both.
+    def test_a_key_the_app_leaves_to_the_browser_is_recorded_as_handled_by_both(self) -> None:
+        presses = SimulatedTarget(CHROME_ON_WINDOWS).run_case("Alt+Left does nothing while no page has a history")
+
+        self.assertEqual([KeyDelivery.DELIVERED_AND_HANDLED], [press.delivery for press in presses])
+        self.assertIn("Alt+Left delivered to the page and handled by the browser as well", presses[0].text)

@@ -31,17 +31,17 @@ class KeptChordsTests(unittest.TestCase):
     # the key, and names the browser, its version, the system, the key and what was expected and seen.
     def test_a_key_that_the_browser_newly_keeps_fails_its_case(self) -> None:
         self.assertEqual("press Control+1: expected the key delivered to the page in Chrome 159.0 on Windows, as "
-            "KEPT_CHORDS says; last observed kept by the browser with 1 closed browser tabs: keydown not seen in the "
-            "page, browser handled the key", self.failure(CHROME_ON_WINDOWS, "Control+1 selects tab 1",
+            "KEPT_CHORDS says; last observed kept by the browser with 2 browser tabs, 1 closed: keydown not seen in "
+            "the page, browser handled the key", self.failure(CHROME_ON_WINDOWS, "Control+1 selects tab 1",
                 (frozenset({Key.CONTROL}), "1"), BrowserReaction.KEEP))
 
     # A fault: a key that the browser keeps starts to reach the page. The case fails although the app reacts to it.
     def test_a_kept_key_that_starts_to_reach_the_page_fails_its_case(self) -> None:
         self.assertEqual("press Control+T: expected the key kept by the browser in Firefox 162.0 on Linux, as "
-            "KEPT_CHORDS says; last observed delivered to the page and handled by the browser as well with 1 closed "
-            "browser tabs: keydown seen in the page, browser handled the key",
+            "KEPT_CHORDS says; last observed delivered to the page with 2 browser tabs, 1 closed: keydown seen in the "
+            "page, browser left the key",
             self.failure(FIREFOX_ON_LINUX, "Control+T adds a selected tab", (frozenset({Key.CONTROL}), "t"),
-                BrowserReaction.SHARE))
+                BrowserReaction.SWITCH_TAB_UNLESS_CANCELED))
 
     # A fault: the runner meets a difference. It fails the case and goes on with the others.
     def test_the_runner_fails_only_the_case_of_the_changed_key(self) -> None:

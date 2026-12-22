@@ -141,7 +141,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   macos:
-    needs: [merge-check, build, platform-checks, desktop-start, browser-start, services-tests, shell-tests, check]
+    needs: [merge-check, build, platform-checks, desktop-start, browser-start, windows-browser-cases, services-tests,
+      shell-tests, check]
     concurrency:
       group: macos-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -205,6 +206,46 @@ jobs:
           path: ${{ runner.temp }}/browser-screenshots
           if-no-files-found: ignore
           retention-days: 1
+  windows-browser-cases:
+    needs: browser-start
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    name: Shared cases in ${{ matrix.browser }} on Windows
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [Chrome, Firefox]
+    env:
+      PACKAGES: ${{ github.workspace }}/.build/python-packages
+      SCREENSHOTS: ${{ github.workspace }}/.build/case-screenshots
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the browser publication
+        uses: actions/download-artifact@v8
+        with:
+          name: browser-publication
+          path: .publish/Browser
+      - name: Download the page report scripts
+        uses: actions/download-artifact@v8
+        with:
+          name: page-report-scripts
+          path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
+      - name: Install psutil and Pillow from PyPI
+        run: python3 -m pip install --target "$PACKAGES" "psutil~=7.2.2" "Pillow~=13.0"
+      - name: Shared cases
+        run: python3 -B -u -W error .github/checks/platform-tests/windows_browser_cases.py "$BROWSER" "$SCREENSHOTS"
+        env:
+          BROWSER: ${{ matrix.browser }}
+          PYTHONPATH: ${{ env.PACKAGES }}
+      - name: Upload the screenshots of the failed cases
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: case-screenshots-${{ matrix.browser }}-Windows
+          path: ${{ env.SCREENSHOTS }}
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 7
   services-tests:
     runs-on: ubuntu-latest
     name: Services tests

@@ -5,7 +5,6 @@ from typing import Self, TextIO
 
 from driver.clock import Clock
 from driver.control import Control
-from driver.control_left_error import ControlLeftError
 from driver.evidence_recorder import EvidenceRecorder
 from driver.input_actions import InputActions
 from driver.step_failure import StepFailure
@@ -14,7 +13,6 @@ from driver.target import Target
 from driver.window_state import WindowState
 
 END_STEP = "the end of the case"
-READS = 5
 
 
 # One case's run on one target, used in a with statement. Entering starts the app. Leaving requires the app still
@@ -42,11 +40,17 @@ class Session:
     def waits(self) -> Synchronizer:
         return self._waits
 
-    # Starts the app, and stops it again when the start fails.
+    # Starts the app. When the start fails, prints the evidence and stops the app again.
     def __enter__(self) -> Self:
         with ExitStack() as started:
             started.callback(self._target.app.stop)
-            self._target.app.start()
+
+            try:
+                self._target.app.start()
+            except Exception as failure:
+                self._recorder.report(self._case_name, failure)
+                raise
+
             self._cleanups.push(started.pop_all())
 
         return self
@@ -69,23 +73,12 @@ class Session:
 
     # Returns the app window's controls. Fails when the window holds no control, so that an empty read never passes.
     def read_controls(self) -> Control:
-        root = self._read_whole_tree()
+        root = self._target.control_reader.read_controls()
 
         if not root.children:
             raise StepFailure("read the controls", "at least one control in the app window", "no control")
 
         return root
-
-    # Reads the controls again, up to READS times in all, when one of them left the window during the read, as those of
-    # a page do when another page takes its place.
-    def _read_whole_tree(self) -> Control:
-        for _ in range(READS - 1):
-            try:
-                return self._target.control_reader.read_controls()
-            except ControlLeftError:
-                continue
-
-        return self._target.control_reader.read_controls()
 
     # Returns the app window's state.
     def read_window(self) -> WindowState:

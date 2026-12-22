@@ -26,6 +26,14 @@ class PageControlReader(ControlReader):
         return documents[0]
 
 
+# The controls of the browser itself in the window, depth first: every control but the window and those of a page.
+def controls_outside_page(window: Control) -> Iterator[Control]:
+    for child in window.children:
+        if child.role != Role.DOCUMENT:
+            yield child
+            yield from controls_outside_page(child)
+
+
 # The outermost documents among the control and the controls it holds.
 def _documents(control: Control) -> Iterator[Control]:
     if control.role == Role.DOCUMENT:

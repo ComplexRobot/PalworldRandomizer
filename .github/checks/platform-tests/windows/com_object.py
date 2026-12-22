@@ -4,8 +4,8 @@ import ctypes
 from types import TracebackType
 from typing import Self
 
-from driver.driver_error import DriverError
 from windows import com
+from windows.com_error import ComError
 
 RELEASE = 2
 
@@ -58,7 +58,7 @@ class ComObject:
         found = self.get_optional_object(index, method, interface, *arguments)
 
         if found is None:
-            raise DriverError(f"{self._interface}.{method} gave no {interface}")
+            raise ComError(f"{self._interface}.{method} gave no {interface}")
 
         return found
 

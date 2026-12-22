@@ -1,6 +1,7 @@
 # Contract tests of Session: the start, the cleanup and the evidence of one case on one target.
 import io
 import unittest
+from dataclasses import replace
 from unittest import mock
 
 from driver.driver_error import DriverError
@@ -9,6 +10,7 @@ from driver.point import Point
 from driver.session import Session
 from driver.step_failure import StepFailure
 from fakes.controls import content, tab
+from fakes.fake_camera import FakeCamera
 from fakes.fake_target import FakeTarget
 
 CASE_NAME = "plus adds a tab"
@@ -146,7 +148,8 @@ class SessionTests(unittest.TestCase):
 
         self.assertEqual(["start", "third", "first", "stop"], self.fake.events)
 
-    # A fault: the app fails to start. The processes it started are stopped, and the case never runs.
+    # A fault: the app fails to start. The evidence is printed, the processes it started are stopped, and the case never
+    # runs.
     def test_a_failed_start_stops_the_app_and_runs_no_case(self) -> None:
         self.fake.app.start_error = DriverError("the app exited during its start")
 
@@ -154,7 +157,20 @@ class SessionTests(unittest.TestCase):
             with self.session():
                 self.fake.events.append("case")
 
-        self.assertEqual(["start", "stop"], self.fake.events)
+        self.assertEqual(["start", "read controls", "read window", "stop"], self.fake.events)
+        self.assertIn("::error title=plus adds a tab::DriverError: the app exited during its start\n",
+            self.output.getvalue())
+
+    # The evidence of a failed case names the picture of the screen, which is taken while the app still runs.
+    def test_a_failing_case_on_a_target_with_a_camera_names_its_picture(self) -> None:
+        self.fake.target = replace(self.fake.target, camera=FakeCamera(self.fake.events))
+
+        with self.assertRaises(StepFailure):
+            with self.session():
+                raise StepFailure("add a tab", "2 tabs", "1")
+
+        self.assertEqual(["start", "save picture", "read controls", "read window", "stop"], self.fake.events)
+        self.assertIn("Picture of the screen:\nplus adds a tab.png\n", self.output.getvalue())
 
     # A fault: the window holds no control. The read fails, so that an empty tree never passes a check.
     def test_a_window_with_no_control_fails_the_read(self) -> None:

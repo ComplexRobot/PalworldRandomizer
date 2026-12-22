@@ -1,0 +1,95 @@
+# Contract tests of the Linux driver's reads of the accessibility bus when a control leaves during a read and when a
+# control that stays answers with an error. They run the driver's own code on every system, on stand-ins for PyGObject
+# whose errors have the texts of GDBus.
+import importlib
+import sys
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+from driver.control_left_error import ControlLeftError
+from driver.driver_error import DriverError
+from fakes.fake_accessible import NO_CONTROL, FakeAccessible, no_interface
+from fakes.fake_atspi import Role, fake_bindings
+from fakes.fake_bus_error import GONE_CODE, FakeBusError
+
+PROCESS = 7
+READ = "read the controls of the app's frame"
+HUNG = "The process appears to be hung."
+
+
+# The Linux driver's reads of an app with one frame that holds a tab and a button.
+class AtspiControlReaderTests(unittest.TestCase):
+    # Loads the driver's modules on the stand-ins.
+    def setUp(self) -> None:
+        self.tab = FakeAccessible(Role.PAGE_TAB, "New Tab")
+        self.button = FakeAccessible(Role.PUSH_BUTTON, "New tab")
+        self.frame = FakeAccessible(Role.FRAME, "", self.tab, self.button)
+        desktop = FakeAccessible(None, "", FakeAccessible(None, "", self.frame, process_id=PROCESS))
+
+        with mock.patch.dict(sys.modules, fake_bindings(desktop)):
+            self.frames = importlib.import_module("linux.accessible_frames").AccessibleFrames()
+            reader = importlib.import_module("linux.atspi_control_reader").AtspiControlReader
+            self.reader = reader(self.frames, SimpleNamespace(process_id=PROCESS))
+
+    # The names of the controls that the frame holds in one read of the driver.
+    def names(self) -> list[str]:
+        return [control.name for control in self.reader.read_controls().children]
+
+    # The control is in the listing and leaves before its role or its place is read. GDBus answers that it does not
+    # exist, or, when the call already waited, that it lacks the interface, and libatspi may know that it is gone. The
+    # reader reads again and returns the controls that are left.
+    def test_a_control_that_leaves_between_the_listing_and_its_read_is_read_again(self) -> None:
+        for method, leaving in (("get_role", FakeBusError(no_interface("Accessible"))),
+            ("get_extents", FakeBusError(no_interface("Component"))), ("get_extents", FakeBusError(NO_CONTROL)),
+            ("get_name", FakeBusError("The application no longer exists", GONE_CODE))):
+            with self.subTest(method=method, leaving=leaving.message):
+                self.setUp()
+                self.tab.leaves_during = method
+                self.tab.leaving = leaving
+
+                self.assertEqual(["New tab"], self.names())
+                self.assertEqual(2, self.frame.calls.count("get_extents"))
+
+    # A fault: a control that stays lacks an interface. The read fails at once with the error's own text.
+    def test_a_control_that_stays_and_lacks_an_interface_fails_the_read(self) -> None:
+        for method, interface in (("get_extents", "Component"), ("get_role", "Accessible")):
+            with self.subTest(interface=interface):
+                self.setUp()
+                self.tab.errors[method] = FakeBusError(no_interface(interface))
+                self.check_failure(f"{READ}: {no_interface(interface)}")
+
+    # A fault: the bus reports another error. The read fails at once, also when the control leaves with that error.
+    def test_another_error_fails_the_read(self) -> None:
+        self.tab.errors["get_name"] = FakeBusError(HUNG)
+        self.check_failure(f"{READ}: {HUNG}")
+
+        self.setUp()
+        self.tab.leaves_during = "get_name"
+        self.tab.leaving = FakeBusError(HUNG)
+        self.check_failure(f"{READ}: {HUNG}")
+
+    # Checks that the read fails with the message after one read of the frame, and not as for a control that left.
+    def check_failure(self, message: str) -> None:
+        with self.assertRaises(DriverError) as raised:
+            self.reader.read_controls()
+
+        self.assertNotIsInstance(raised.exception, ControlLeftError)
+        self.assertEqual(message, str(raised.exception))
+        self.assertEqual(1, self.frame.calls.count("get_extents"))
+
+    # The app's frame leaves the bus while the start looks for it. The search says that the one frame is not there yet
+    # and finds it when it is back.
+    def test_a_frame_that_leaves_during_the_start_is_not_there_yet(self) -> None:
+        self.frame.errors["get_role"] = FakeBusError("The application no longer exists", GONE_CODE)
+        self.assertFalse(self.frames.has_one(PROCESS))
+
+        self.frame.errors.clear()
+        self.assertTrue(self.frames.has_one(PROCESS))
+
+    # A fault: the search for the frame meets another error. The start fails with it.
+    def test_another_error_during_the_start_fails_the_search(self) -> None:
+        self.frame.errors["get_role"] = FakeBusError(HUNG)
+
+        with self.assertRaisesRegex(DriverError, HUNG):
+            self.frames.has_one(PROCESS)
