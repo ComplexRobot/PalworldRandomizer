@@ -130,7 +130,7 @@ internal static class WireField {
     public const string Character = "Character";
 
     /// <summary>
-    /// The name of a picture, such as <c>Flags/DE.png</c>.
+    /// The name of a picture, such as <c>Flags/DE.png</c>, or the name by which assistive technology calls a node.
     /// </summary>
     public const string Name = "Name";
 

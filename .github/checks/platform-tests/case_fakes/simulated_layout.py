@@ -14,6 +14,7 @@ ICON_ROOM = 30
 TAB_WIDTH = 120
 UNDO_ITEM_WIDTH = 80
 PLUS_WIDTH = 30
+TRAILING_BUTTON_NAMES = ("Language", "Settings")
 TRAILING_BUTTON_WIDTH = 35
 WINDOW_BUTTON_WIDTH = 40
 CLOSE_BUTTON_SIZE = 16
@@ -30,7 +31,7 @@ class SimulatedLayout:
     def __init__(self, window: Rectangle, entries: list[SimulatedTab | SimulatedUndoItem],
         selected: SimulatedTab, search_focused: bool, window_buttons: bool, cover_buttons: bool) -> None:
         button_room = len(WindowButton) * WINDOW_BUTTON_WIDTH if window_buttons else 0
-        trailing_left = right(window) - button_room - 2 * TRAILING_BUTTON_WIDTH
+        trailing_left = right(window) - button_room - len(TRAILING_BUTTON_NAMES) * TRAILING_BUTTON_WIDTH
         widths = [TAB_WIDTH if isinstance(entry, SimulatedTab) else UNDO_ITEM_WIDTH for entry in entries]
         start = window.left + ICON_ROOM
         first_row_end = right(window) if cover_buttons and start + sum(widths) + PLUS_WIDTH > trailing_left \
@@ -42,8 +43,9 @@ class SimulatedLayout:
         entry_controls = self._entries(entries, places, selected)
         header = self._window_buttons(window, button_room) if window_buttons else []
         header += self._trailing_buttons(window, trailing_left)
-        tab_list = Control(Role.TAB_LIST, "", Rectangle(start, window.top, right(window) - start, strip_height), "",
-            None, False, False, (Control(Role.OTHER, "", window, "", None, False, False, tuple(entry_controls)),))
+        tab_list = Control(Role.TAB_LIST, "Open tabs",
+            Rectangle(start, window.top, right(window) - start, strip_height), "", None, False, False,
+            (Control(Role.OTHER, "", window, "", None, False, False, tuple(entry_controls)),))
         icon = Rectangle(window.left + 5, window.top + 5, 20, 20)
         self._regions.append(Region(RegionKind.ICON, icon))
         search = Rectangle(window.left + SEARCH_BOX.left, window.top + SEARCH_BOX.top, SEARCH_BOX.width,
@@ -89,11 +91,13 @@ class SimulatedLayout:
     # Adds the regions of the language button and the gear and returns their controls.
     def _trailing_buttons(self, window: Rectangle, trailing_left: float) -> list[Control]:
         areas = [Rectangle(trailing_left + index * TRAILING_BUTTON_WIDTH, window.top, TRAILING_BUTTON_WIDTH,
-            ROW_HEIGHT) for index in range(2)]
+            ROW_HEIGHT) for index in range(len(TRAILING_BUTTON_NAMES))]
         self._regions.extend(Region(RegionKind.TRAILING_BUTTON, area) for area in areas)
-        return [Control(Role.BUTTON, "", area, "", None, False, False, ()) for area in areas]
+        return [Control(Role.BUTTON, name, area, "", None, False, False, ())
+            for name, area in zip(TRAILING_BUTTON_NAMES, areas)]
 
-    # Adds the regions of the entries and their close buttons, the plus last, and returns their controls.
+    # Adds the regions of the entries and their close buttons, the plus last, and returns their controls. The control of
+    # a tab ends where that of its close button, right after it, starts, while the tab's region is the whole entry.
     def _entries(self, entries: list[SimulatedTab | SimulatedUndoItem], places: list[Rectangle],
         selected: SimulatedTab) -> list[Control]:
         controls = []
@@ -104,14 +108,15 @@ class SimulatedLayout:
                     CLOSE_BUTTON_SIZE)
                 self._regions.append(Region(RegionKind.CLOSE_BUTTON, close, entry))
                 self._regions.append(Region(RegionKind.TAB, place, entry))
-                controls.append(Control(Role.TAB, "New Tab", place, "", None, False, entry is selected,
-                    (Control(Role.BUTTON, "", close, "", None, False, False, ()),)))
+                tab = Rectangle(place.left, place.top, close.left - place.left, place.height)
+                controls.append(Control(Role.TAB, "New Tab", tab, "", None, False, entry is selected, ()))
+                controls.append(Control(Role.BUTTON, "Close tab", close, "", None, False, False, ()))
             else:
                 self._regions.append(Region(RegionKind.UNDO_ITEM, place, entry))
                 controls.append(Control(Role.BUTTON, "Undo", place, "", None, False, False, ()))
 
         self._regions.append(Region(RegionKind.PLUS, places[-1]))
-        controls.append(Control(Role.BUTTON, "", places[-1], "", None, False, False, ()))
+        controls.append(Control(Role.BUTTON, "New tab", places[-1], "", None, False, False, ()))
         return controls
 
 

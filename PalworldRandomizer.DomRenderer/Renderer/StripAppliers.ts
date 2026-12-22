@@ -1,19 +1,16 @@
 import { DrawnStrip, MakeMovable } from "./DrawnStrip.ts";
 import type { IDrawing } from "./IDrawing.ts";
-import { BoxTag, ElementOf, MakeElement } from "./NodeElements.ts";
+import { AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, TabRole } from "./NodeElements.ts";
 import type { OperationAppliers } from "./OperationAppliers.ts";
 
-/** The tag of the list that holds the entries of a tab strip. */
-const _entryListTag = "ul";
+/** The role to assistive technology of the list that holds the entries of a tab strip, the list of the tabs. */
+const _entryListRole = "tablist";
 
-/** The tag of the element of an entry of a tab strip. */
-const _entryTag = "li";
+/** The selector of the tab in an entry of a tab strip. */
+const _tabSelector = `[${AccessibleRoleAttribute}=${TabRole}]`;
 
-/** The attribute that marks the entry of the selected tab in a tab strip. */
-const _currentAttribute = "aria-current";
-
-/** The value of the attribute that marks the entry of the selected tab. */
-const _currentValue = "true";
+/** The attribute of a tab that says whether it is the selected tab. */
+const _selectedAttribute = "aria-selected";
 
 /** The drawn tab strip of the strip node. */
 function StripOf(drawing: IDrawing, node: number): DrawnStrip {
@@ -37,7 +34,8 @@ export const StripAppliers = {
      */
     MakeStrip: (operation, drawing) => {
         const element = MakeElement(drawing, "Strip", BoxTag);
-        const entries = drawing.Mount.ownerDocument.createElement(_entryListTag);
+        const entries = drawing.Mount.ownerDocument.createElement(BoxTag);
+        entries.setAttribute(AccessibleRoleAttribute, _entryListRole);
         const leading = ElementOf(drawing, operation.Leading);
         const trailing = ElementOf(drawing, operation.Trailing);
         element.append(leading, entries, trailing);
@@ -45,9 +43,9 @@ export const StripAppliers = {
         drawing.Nodes.Keep(operation.Node, new DrawnStrip(operation.Node, drawing, leading, trailing));
     },
 
-    /** Makes an item of the list of a tab strip for the entry, which shows the content and the strip moves. */
+    /** Makes a box in the list of a tab strip for the entry, which shows the content and the strip moves. */
     MakeStripEntry: (operation, drawing) => {
-        const element = MakeElement(drawing, "StripEntry", _entryTag);
+        const element = MakeElement(drawing, "StripEntry", BoxTag);
         MakeMovable(element);
         element.append(ElementOf(drawing, operation.Content));
         drawing.Nodes.Add(operation.Node, element, element);
@@ -58,15 +56,10 @@ export const StripAppliers = {
         StripOf(drawing, operation.Node).SetEntries(operation.Entries);
     },
 
-    /** Marks the entry as the current item of its list, or takes the mark off. */
+    /** Marks the tab in the entry as selected or not selected. An entry without a tab takes no mark. */
     SetSelected: (operation, drawing) => {
-        const element = ElementOf(drawing, operation.Node);
-
-        if (operation.Selected) {
-            element.setAttribute(_currentAttribute, _currentValue);
-        } else {
-            element.removeAttribute(_currentAttribute);
-        }
+        const tab = ElementOf(drawing, operation.Node).querySelector(_tabSelector);
+        tab?.setAttribute(_selectedAttribute, String(operation.Selected));
     },
 
     /** Puts the entries and the trailing node of the tab strip at their places and gives the strip its height. */

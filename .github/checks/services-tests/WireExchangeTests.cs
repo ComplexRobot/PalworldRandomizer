@@ -108,6 +108,7 @@ public sealed class WireExchangeTests {
         writer.MakeSymbol(Nodes.MenuSymbol, ElementRole.LargeSymbol);
         writer.SetCharacter(Nodes.MenuSymbol, "\u2261");
         writer.MakeButton(Nodes.MenuButton, ElementRole.FlatButton, Nodes.MenuSymbol, true);
+        writer.SetAccessibleName(Nodes.MenuButton, "Language");
         writer.MakeText(Nodes.LanguageText, ElementRole.Plain);
         writer.SetText(Nodes.LanguageText, "English");
         writer.MakeListRow(Nodes.LanguageRow, Nodes.LanguageText);

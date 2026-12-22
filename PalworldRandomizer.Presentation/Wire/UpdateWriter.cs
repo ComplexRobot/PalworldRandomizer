@@ -183,6 +183,12 @@ public sealed class UpdateWriter {
         Add(nameof(SetPlaceholder), node, writer => writer.WriteString(WireField.Placeholder, placeholder));
 
     /// <summary>
+    /// Sets the name by which assistive technology calls <paramref name="node"/> to <paramref name="name"/>.
+    /// </summary>
+    public void SetAccessibleName(int node, string name) =>
+        Add(nameof(SetAccessibleName), node, writer => writer.WriteString(WireField.Name, name));
+
+    /// <summary>
     /// Opens the pop-up <paramref name="node"/> when <paramref name="open"/> is true and closes it otherwise.
     /// </summary>
     public void SetOpen(int node, bool open) =>

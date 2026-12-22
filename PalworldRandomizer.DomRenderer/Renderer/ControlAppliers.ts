@@ -1,6 +1,6 @@
 import { AddButton, AddElement, TextBoxTag } from "./CoreAppliers.ts";
 import type { IDrawing } from "./IDrawing.ts";
-import { BoxTag, ElementOf, MakeElement, PlaceInOrder } from "./NodeElements.ts";
+import { AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, PlaceInOrder } from "./NodeElements.ts";
 import type { OperationAppliers } from "./OperationAppliers.ts";
 
 /** The tag of the element of a symbol, which shows one character of the symbol font. */
@@ -24,8 +24,11 @@ const _decorationText = "";
 /** The attribute that gives the text that a text box shows while it is empty. */
 const _placeholderAttribute = "placeholder";
 
-/** The attribute that gives the role of an element to assistive technology. */
-const _accessibleRoleAttribute = "role";
+/** The attribute that hides an element from assistive technology. */
+const _decorationAttribute = "aria-hidden";
+
+/** The value of the attribute that hides an element from assistive technology. */
+const _decorationValue = "true";
 
 /** The role of a pop-up list, a menu. */
 const _listRole = "menu";
@@ -89,9 +92,16 @@ function ReportClosingsByBrowser(drawing: IDrawing, node: number, popUp: HTMLEle
  * pop-ups that hold them.
  */
 export const ControlAppliers = {
-    /** Makes a span for the symbol, which shows one character of the symbol font. */
+    /**
+     * Makes a span for the symbol, which shows one character of the symbol font. The symbol only decorates, unless its
+     * role gives it a role to assistive technology.
+     */
     MakeSymbol: (operation, drawing) => {
-        AddElement(drawing, operation.Node, "Symbol", _symbolTag, operation.Role);
+        const element = AddElement(drawing, operation.Node, "Symbol", _symbolTag, operation.Role);
+
+        if (!element.hasAttribute(AccessibleRoleAttribute)) {
+            element.setAttribute(_decorationAttribute, _decorationValue);
+        }
     },
 
     /** Makes an image for the picture, which only decorates and which the pointer does not drag. */
@@ -110,7 +120,7 @@ export const ControlAppliers = {
     /** Makes a box with the role of a menu for the pop-up list, which shows its rows one under another. */
     MakePopUpList: (operation, drawing) => {
         const element = AddElement(drawing, operation.Node, "PopUpList", BoxTag, operation.Role);
-        element.setAttribute(_accessibleRoleAttribute, _listRole);
+        element.setAttribute(AccessibleRoleAttribute, _listRole);
     },
 
     /**
@@ -119,7 +129,7 @@ export const ControlAppliers = {
      */
     MakeListRow: (operation, drawing) => {
         const element = AddButton(drawing, operation.Node, "ListRow", operation.Content, _rowActivatesOnPress);
-        element.setAttribute(_accessibleRoleAttribute, _rowRole);
+        element.setAttribute(AccessibleRoleAttribute, _rowRole);
     },
 
     /**

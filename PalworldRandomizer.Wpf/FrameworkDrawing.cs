@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -211,6 +212,9 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
     /// <inheritdoc/>
     public void SetPlaceholder(FrameworkElement drawn, string placeholder) =>
         ((PlaceholderBox)drawn).ShowPlaceholder(placeholder);
+
+    /// <inheritdoc/>
+    public void SetAccessibleName(FrameworkElement drawn, string name) => AutomationProperties.SetName(drawn, name);
 
     /// <inheritdoc/>
     public void SetOpen(FrameworkElement popUp, bool open) => ((Popup)popUp).IsOpen = open;

@@ -17,32 +17,52 @@ def tab_list(*children: Control) -> Control:
 
 # Locators on trees built by hand.
 class LocatorsTests(unittest.TestCase):
-    # The tabs, then each button outside a tab as an Undo item, the last button as the plus.
+    # Each tab with the button right after it as its close button, then each other button as an Undo item, the last
+    # button as the plus.
     def test_the_strip_reads_tabs_undo_items_and_the_plus_in_order(self) -> None:
-        strip = Locators(content(tab_list(tab("New Tab", False), button("Undo"), tab("New Tab", True),
-            button("")))).strip()
+        close = button("Close tab")
+        locators = Locators(content(tab_list(tab("New Tab", False), close, button("Undo"), button("Undo"),
+            tab("New Tab", True), button("Close tab"), button("New tab"))))
+        strip = locators.strip()
 
-        self.assertEqual((EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKind.PLUS), strip.kinds)
+        self.assertEqual((EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKind.PLUS),
+            strip.kinds)
         self.assertEqual(1, strip.selected_index)
+        self.assertEqual("New tab", strip.plus.control.name)
+        self.assertIs(close, locators.close_button(strip.tab(0)))
+
+    # A fault: two tabs follow each other, so the first has no close button. Asking for it fails the step.
+    def test_a_tab_without_a_button_after_it_has_no_close_button(self) -> None:
+        locators = Locators(content(tab_list(tab("New Tab", False), tab("New Tab", True), button("Close tab"),
+            button("New tab"))))
+
+        with self.assertRaises(StepFailure) as raised:
+            locators.close_button(locators.strip().tab(0))
+
+        self.assertEqual("find the close button of a tab: expected a button right after the tab; last observed none",
+            str(raised.exception))
 
     # A fault: two tabs report themselves selected. No tab counts as the selected one.
     def test_two_selected_tabs_give_no_selected_tab(self) -> None:
-        strip = Locators(content(tab_list(tab("New Tab", True), tab("New Tab", True), button("")))).strip()
+        strip = Locators(content(tab_list(tab("New Tab", True), button("Close tab"), tab("New Tab", True),
+            button("Close tab"), button("New tab")))).strip()
 
         self.assertIsNone(strip.selected_index)
 
     # A fault: the strip holds no plus at its end. Reading it fails the step.
     def test_a_strip_without_the_plus_last_fails(self) -> None:
         with self.assertRaises(StepFailure) as raised:
-            Locators(content(tab_list(button(""), tab("New Tab", True)))).strip()
+            Locators(content(tab_list(button("Undo"), tab("New Tab", True), button("Close tab")))).strip()
 
-        self.assertIn("read the tab strip: expected at least one tab and the plus last; last observed button, tab",
+        self.assertIn(
+            "read the tab strip: expected at least one tab and the plus last; last observed button, tab, button",
             str(raised.exception))
 
     # A fault: two buttons outside the strip share the name Close, as when a driver names a button from its text. The
     # window buttons are refused rather than one picked.
     def test_two_buttons_of_one_window_button_name_fail(self) -> None:
-        locators = Locators(content(tab_list(tab("New Tab", True), button("")), button("Close"), button("Close")))
+        locators = Locators(content(tab_list(tab("New Tab", True), button("Close tab"), button("New tab")),
+            button("Close"), button("Close")))
 
         with self.assertRaises(StepFailure) as raised:
             locators.window_buttons()

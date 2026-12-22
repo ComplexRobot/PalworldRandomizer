@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from dataclasses import replace
 
 from cases.entry_kind import EntryKind
 from cases.geometry import bottom, overlaps, right
@@ -21,8 +22,9 @@ WINDOW_BUTTON_NAMES = frozenset(button.value for button in WindowButton)
 
 
 # Finds the app's controls in the tree a driver read, by role, order and place, never by a test id. The tab strip is
-# the one control with the role TAB_LIST. In it each control with the role TAB is a tab, and each BUTTON outside a tab
-# is an Undo item, except the last, which is the plus. A tab's own close button is a BUTTON inside the tab.
+# the one control with the role TAB_LIST. In it each control with the role TAB is a tab, and the BUTTON right after a
+# tab is the tab's close button, which lies beside the tab because WebKit gives a tab no controls inside it. Each other
+# BUTTON is an Undo item, except the last, which is the plus.
 class Locators:
     # Finds controls in the tree whose root holds the app window's content.
     def __init__(self, root: Control) -> None:
@@ -34,28 +36,33 @@ class Locators:
 
     # The strip's entries. Fails the step when the strip holds no tab or does not end in the plus.
     def strip(self) -> StripView:
-        tab_list = self.tab_list()
-        controls = list(_entry_controls(tab_list))
+        controls = list(_strip_controls(self.tab_list()))
+        entries: list[StripEntry] = []
 
-        if not controls or controls[-1].role != Role.BUTTON or all(control.role != Role.TAB for control in controls):
+        for control in controls:
+            if control.role == Role.TAB:
+                entries.append(StripEntry(EntryKind.TAB, control))
+            elif entries and entries[-1].kind == EntryKind.TAB and entries[-1].close_button is None:
+                entries[-1] = replace(entries[-1], close_button=control)
+            else:
+                entries.append(StripEntry(EntryKind.UNDO_ITEM, control))
+
+        if all(entry.kind != EntryKind.TAB for entry in entries) or entries[-1].kind == EntryKind.TAB:
             raise StepFailure("read the tab strip", "at least one tab and the plus last",
                 ", ".join(control.role.value for control in controls) or "no entry")
 
-        kinds = [EntryKind.TAB if control.role == Role.TAB else EntryKind.UNDO_ITEM for control in controls[:-1]]
-        return StripView(tuple(map(StripEntry, kinds + [EntryKind.PLUS], controls)))
+        return StripView((*entries[:-1], replace(entries[-1], kind=EntryKind.PLUS)))
 
     # The one text box, the search box of the selected tab's page. Fails the step unless the tree holds exactly one.
     def search_box(self) -> Control:
         return self._only(Role.TEXT_BOX, "the search box")
 
-    # The close button inside the tab. Fails the step unless the tab holds exactly one.
+    # The close button beside the tab. Fails the step when no button comes right after the tab.
     def close_button(self, tab: StripEntry) -> Control:
-        buttons = [control for control in tab.control.walk() if control.role == Role.BUTTON]
+        if tab.close_button is None:
+            raise StepFailure("find the close button of a tab", "a button right after the tab", "none")
 
-        if len(buttons) != 1:
-            raise StepFailure("find the close button of a tab", "one button in the tab", f"{len(buttons)} buttons")
-
-        return buttons[0]
+        return tab.close_button
 
     # The window buttons that the tree holds, by their names, outside the tab strip. Fails the step when two buttons
     # share a name, since the driver names each of the window's own buttons once, from the system's identity of it.
@@ -102,14 +109,14 @@ class Locators:
 
         return max(icons, key=lambda icon: icon.bounds.left)
 
-    # The middle of the empty strip space in the first row, between the last entry in that row and the next control
+    # The middle of the empty strip space in the first row, between the last strip control in that row and the next one
     # to its right outside the strip. Fails the step when that space is narrower than LEAST_EMPTY_WIDTH.
     def empty_strip_point(self) -> Point:
         first_tab = self.strip().tab(0).bounds
         row_top = first_tab.top
         row_bottom = bottom(first_tab)
-        row_entries = [entry.bounds for entry in self.strip().entries if row_top <= entry.bounds.top < row_bottom]
-        start = max(right(bounds) for bounds in row_entries)
+        start = max(right(control.bounds) for control in _strip_controls(self.tab_list())
+            if _in_row(control, row_top, row_bottom))
         ends = [control.bounds.left for control in self._outside_strip() if not control.children
             and control.bounds.left >= start and _in_row(control, row_top, row_bottom)]
         end = min(ends, default=start)
@@ -136,13 +143,13 @@ class Locators:
         return found[0]
 
 
-# The entries of the strip in their order: each tab, without the controls inside it, and each button outside a tab.
-def _entry_controls(control: Control) -> Iterator[Control]:
+# The tabs and the buttons of the strip in their order, without the controls inside a tab or a button.
+def _strip_controls(control: Control) -> Iterator[Control]:
     for child in control.children:
         if child.role in (Role.TAB, Role.BUTTON):
             yield child
         else:
-            yield from _entry_controls(child)
+            yield from _strip_controls(child)
 
 
 # The control and the controls it holds, depth first, without the left-out control and the controls it holds.

@@ -79,6 +79,26 @@ public sealed class TreeRendererTests {
     }
 
     /// <summary>
+    /// The accessible name of a button with a pop-up list reaches the button and not the container around the two, and
+    /// a new name follows. An element without an accessible name sets none.
+    /// </summary>
+    [Test]
+    public void AnAccessibleNameReachesTheButtonItself() {
+        FakeDrawing drawing = new();
+        ButtonElement button = new(static () => { }) {
+            Content = new TextElement(),
+            PopUp = new(static _ => { }),
+            AccessibleName = "Language",
+        };
+        _ = new TreeRenderer<Drawn>(drawing).Draw(button);
+        Drawn drawn = drawing.Made.Single(static made => made.Kind == "button Plain");
+        Assert.That(drawn.AccessibleName, Is.EqualTo("Language"));
+        button.AccessibleName = "Sprache";
+        Assert.That(drawn.AccessibleName, Is.EqualTo("Sprache"));
+        Assert.That(drawing.Made.Where(static made => made.AccessibleName is { }), Is.EqualTo((List<Drawn>)[drawn]));
+    }
+
+    /// <summary>
     /// A child that stays in a container keeps what was drawn for it, a new child is drawn, a child that left is
     /// removed, and a child that fills is put in as filling.
     /// </summary>
@@ -258,7 +278,7 @@ public sealed class TreeRendererTests {
         Assert.That(entries, Has.Count.EqualTo(strip.Strip.Entries.Count));
         Assert.That(entries.Select(static entry => entry.Kind), Has.All.EqualTo("strip entry"));
         Assert.That(entries.Select(static entry => entry.Children.Single().Kind),
-            Is.EqualTo((List<string>)["container Plain", "container Plain", "symbol Plain"]));
+            Is.EqualTo((List<string>)["container Plain", "container Plain", "symbol StripButton"]));
         Assert.That(entries[^1].Children.Single().Value, Is.EqualTo(new SymbolCharacters().Add));
     }
 
@@ -441,6 +461,11 @@ public sealed class TreeRendererTests {
         public string Placeholder { get; set; } = "";
 
         /// <summary>
+        /// The accessible name it was last set to, or null before the first.
+        /// </summary>
+        public string? AccessibleName { get; set; }
+
+        /// <summary>
         /// Whether it was last shown.
         /// </summary>
         public bool IsShown { get; set; }
@@ -590,6 +615,9 @@ public sealed class TreeRendererTests {
 
         /// <inheritdoc/>
         public void SetPlaceholder(Drawn drawn, string placeholder) => drawn.Placeholder = placeholder;
+
+        /// <inheritdoc/>
+        public void SetAccessibleName(Drawn drawn, string name) => drawn.AccessibleName = name;
 
         /// <inheritdoc/>
         public void SetOpen(Drawn popUp, bool open) => popUp.IsOpen = open;

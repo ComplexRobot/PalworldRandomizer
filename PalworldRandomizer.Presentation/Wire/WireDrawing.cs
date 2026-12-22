@@ -181,6 +181,10 @@ internal sealed class WireDrawing : IFrameworkDrawing<WireNode>, IRendererReport
         Write(() => _writer.SetPlaceholder(drawn.Number, placeholder));
 
     /// <inheritdoc/>
+    public void SetAccessibleName(WireNode drawn, string name) =>
+        Write(() => _writer.SetAccessibleName(drawn.Number, name));
+
+    /// <inheritdoc/>
     public void SetOpen(WireNode popUp, bool open) => Write(() => _writer.SetOpen(popUp.Number, open));
 
     /// <summary>
