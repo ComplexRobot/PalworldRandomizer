@@ -15,7 +15,8 @@ public sealed class ErrorLogTests {
         List<string> entries = [];
         IErrorLog log = new RecordedErrorLog(entries);
         log.AppendPageError("TypeError: no tab\n    at Tab.tsx:1");
-        Assert.That(entries.Single(), Does.Match(@"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ\n.*TypeError: no tab\n    at Tab\.tsx:1\n"));
+        Assert.That(entries.Single(),
+            Does.Match(@"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ\n.*TypeError: no tab\n    at Tab\.tsx:1\n"));
     }
 
     /// <summary>
