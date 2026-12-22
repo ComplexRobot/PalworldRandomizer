@@ -3,7 +3,7 @@ on:
   push:
     branches: [agent/161-trial-neoastra]
 concurrency:
-  group: neoastra-trial
+  group: neoastra-trial-${{ github.sha }}
   cancel-in-progress: true
 defaults:
   run:
@@ -41,4 +41,125 @@ jobs:
         with:
           name: native-macos
           path: native
+          retention-days: 7
+  build:
+    if: contains(github.event.head_commit.message, '[build]')
+    runs-on: ${{ matrix.os }}
+    name: Build on ${{ matrix.profile }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, profile: Windows}
+          - {os: ubuntu-latest, profile: Linux}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the hosts and measure the packages
+        run: bash .github/checks/neoastra-trial/build.sh ${{ matrix.profile }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: hosts-${{ matrix.profile }}
+          path: hosts.tar
+          retention-days: 3
+  speed:
+    needs: build
+    if: contains(github.event.head_commit.message, '[speed]')
+    runs-on: ${{ matrix.os }}
+    name: Speed on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "Windows, NeoAstra first", os: windows-latest, profile: Windows, extension: .exe, python: python}
+          - {name: "Windows, Photino first", os: windows-latest, profile: Windows, extension: .exe, python: python, turned: true}
+          - {name: "Windows, NeoAstra first again", os: windows-latest, profile: Windows, extension: .exe, python: python}
+          - {name: "Windows, Photino first again", os: windows-latest, profile: Windows, extension: .exe, python: python, turned: true}
+          - {name: xfwm4, os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3}
+          - {name: "Mutter, Photino first", os: ubuntu-latest, profile: Linux, session: mutter, python: /usr/bin/python3, turned: true}
+    env: &paths
+      PIP_VENV: ${{ github.workspace }}/.build/pip
+      PACKAGES: ${{ github.workspace }}/.build/python-packages
+      PYTHONPATH: ${{ github.workspace }}/.build/python-packages
+      PICTURES: ${{ github.workspace }}/pictures
+      SESSION: ${{ matrix.session && format('bash .github/checks/platform-tests/linux_session.sh {0}', matrix.session) }}
+      EXTENSION: ${{ matrix.extension }}
+      PROFILE: ${{ matrix.profile }}
+      DESKTOP_APP: .publish/NeoHost/inside/PalworldRandomizer${{ matrix.extension }}
+      LINUX_PACKAGES: >-
+        x11-utils x11-apps x11-xserver-utils xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 libgtk-4-1
+        libwebkitgtk-6.0-4 python3-xlib python3-gi gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev
+        libcairo2-dev python3-dev python3-venv
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts-${{ matrix.profile }}
+      - name: Install the Linux desktop tools and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+      - name: Prepare
+        run: bash .github/checks/neoastra-trial/prepare.sh ${{ matrix.python }}
+      - name: Speed
+        run: $SESSION bash .github/checks/neoastra-trial/speed.sh ${{ matrix.python }} ${{ matrix.turned }}
+  live:
+    needs: build
+    if: contains(github.event.head_commit.message, '[live]')
+    runs-on: ${{ matrix.os }}
+    name: Live on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Windows, os: windows-latest, profile: Windows, extension: .exe, python: python}
+          - {name: xfwm4, os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3}
+          - {name: Mutter, os: ubuntu-latest, profile: Linux, session: mutter, python: /usr/bin/python3}
+    env: *paths
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts-${{ matrix.profile }}
+      - name: Install the Linux desktop tools and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+      - name: Prepare
+        run: bash .github/checks/neoastra-trial/prepare.sh ${{ matrix.python }}
+      - name: Desktop start
+        run: $SESSION bash .github/checks/desktop_start.sh ${{ matrix.profile }} "$DESKTOP_APP"
+      - name: The ten live tests of the desktop host
+        if: ${{ !cancelled() }}
+        run: $SESSION ${{ matrix.python }} -B .github/checks/platform-tests/live_desktop.py
+      - name: The checks of the Tauri trial
+        if: ${{ !cancelled() }}
+        run: $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/live_trial.py
+      - name: The checks of this trial
+        if: ${{ !cancelled() }}
+        run: $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/neoastra_live.py
+      - name: The rate of the frames
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: >-
+          $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/scroll.py "NeoAstra=$DESKTOP_APP"
+          "Photino=.publish/ScrollPhotino/Linux/ScrollPhotino"
+      - name: Both checks on the Photino host
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/live_trial.py || true
+          $SESSION ${{ matrix.python }} -B .github/checks/neoastra-trial/neoastra_live.py
+        env:
+          DESKTOP_APP: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino${{ matrix.extension }}
+          PICTURES: ${{ github.workspace }}/pictures-photino
+      - name: Planted faults
+        if: ${{ !cancelled() }}
+        run: $SESSION bash .github/checks/neoastra-trial/faults.sh ${{ matrix.python }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: live-${{ matrix.name }}
+          path: |
+            pictures
+            pictures-photino
+            ${{ runner.temp }}/desktop-start
+          if-no-files-found: ignore
           retention-days: 7

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Scroll</title>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="dark">
+</head>
+
+<body>
+    <script>
+        // Draws 10,000 rows, and writes how evenly the frames come: for 3 seconds at rest and for 5 seconds from the
+        // first turn of the wheel on.
+        for (let row = 1; row <= 10000; row++) {
+            const line = document.createElement("div");
+            line.textContent = `Row ${row} with a name, a number ${row * 7} and a word`;
+            document.body.append(line);
+        }
+        const post = text => window.external.sendMessage(`Phase:${text}`);
+        const measure = (name, seconds) => {
+            const times = [], from = scrollY;
+            const step = time => {
+                times.push(time);
+                if (time - times[0] < seconds * 1000) {
+                    requestAnimationFrame(step);
+                    return;
+                }
+                const gaps = times.slice(1).map((one, index) => one - times[index]).sort((a, b) => a - b);
+                const at = share => gaps[Math.floor(share * (gaps.length - 1))].toFixed(1);
+                post(`Frames-${name} per-second=${(gaps.length / seconds).toFixed(1)} median=${at(.5)} p95=${at(.95)} `
+                    + `longest=${at(1)} scrolled=${Math.round(scrollY - from)}`);
+            };
+            requestAnimationFrame(step);
+        };
+        requestAnimationFrame(() => {
+            post(`UIShown ${Date.now()}`);
+            measure("at-rest", 3);
+        });
+        addEventListener("wheel", () => measure("wheel", 5), { once: true });
+    </script>
+</body>
+
+</html>

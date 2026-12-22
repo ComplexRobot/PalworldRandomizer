@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <OutputType>WinExe</OutputType>
+        <AssemblyName>PalworldRandomizer</AssemblyName>
+        <ApplicationIcon>..\PalworldRandomizer.Avalonia\Resources\icon.ico</ApplicationIcon>
+        <ApplicationManifest>..\PalworldRandomizer.Desktop\Windows\app.manifest</ApplicationManifest>
+        <ProfileFolder>..\PalworldRandomizer.Photino\Properties\PublishProfiles\</ProfileFolder>
+        <_PublishProfileRootFolder>$(MSBuildProjectDirectory)\$(ProfileFolder)</_PublishProfileRootFolder>
+        <HostName>NeoAstra</HostName>
+        <RendererWebFolder>renderer</RendererWebFolder>
+        <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <PublishReadyToRun Condition=" '$(PublishReadyToRun)' == '' ">true</PublishReadyToRun>
+        <PublishDocumentationFiles>false</PublishDocumentationFiles>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="NeoAstra.Core" />
+        <PackageReference Include="Nito.AsyncEx.Context" />
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
+        <Compile Include="..\PalworldRandomizer.Photino\HostMessageKind.cs" Link="Shared\HostMessageKind.cs" />
+        <Compile Include="..\PalworldRandomizer.Photino\RunningApp.cs" Link="Shared\RunningApp.cs" />
+        <Compile Include="..\PalworldRandomizer.Photino\WindowButtonSide.cs" Link="Shared\WindowButtonSide.cs" />
+        <Compile Include="..\PalworldRandomizer.WebWindow\PageFile.cs" Link="Shared\PageFile.cs" />
+        <Compile Include="..\PalworldRandomizer.WebWindow\PageFiles.cs" Link="Shared\PageFiles.cs" />
+        <Compile Include="..\PalworldRandomizer.WebWindow\StartLog.cs" Link="Shared\StartLog.cs" />
+        <Compile Include="..\PalworldRandomizer.WebWindow\StartPhase.cs" Link="Shared\StartPhase.cs" />
+        <Using Include="PalworldRandomizer.NeoHost" />
+        <EmbeddedResource Include="Pictures\splash.png" LogicalName="splash.png" />
+        <EmbeddedResource Include="Pictures\splash.bmp" LogicalName="splash.bmp" />
+        <EmbeddedResource Include="Scroll\scroll.html" LogicalName="scroll.html" />
+        <EmbeddedResource Include="..\PalworldRandomizer.Browser\wwwroot\NotoSans*-LICENSE.txt"
+            LogicalName="$(RendererWebFolder)/Fonts/Noto/%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <Target Name="EmbedPageFiles" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="AssignTargetPaths"
+        DependsOnTargets="ResolveProjectReferences">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetBundledScripts"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageScriptOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
+        </MSBuild>
+        <ItemGroup>
+            <EmbeddedResource Include="@(PageScriptOutput)" Condition=" '%(PageScriptOutput.Page)' == 'Photino' "
+                LogicalName="%(PageScriptOutput.Filename)%(PageScriptOutput.Extension)" />
+            <RendererFileOutput WebPath="$([System.String]::Copy('%(RendererPath)').Replace('\', '/'))" />
+            <EmbeddedResource Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
+                LogicalName="$(RendererWebFolder)/%(RendererFileOutput.WebPath)" />
+            <EmbeddedResource Include="@(PageFileOutput)"
+                LogicalName="%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="LeaveOutNativeSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition=" '%(Extension)' == '.pdb' " />
+        </ItemGroup>
+    </Target>
+
+</Project>

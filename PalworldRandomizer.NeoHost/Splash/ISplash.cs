@@ -1,0 +1,28 @@
+using NeoAstra;
+
+namespace PalworldRandomizer.NeoHost.Splash;
+
+/// <summary>
+/// The splash, a picture that the host draws into the window itself before the web view starts.
+/// </summary>
+internal interface ISplash {
+    /// <summary>
+    /// Puts the picture into <paramref name="window"/>, which is still hidden.
+    /// </summary>
+    void Draw(NeoWindow window);
+
+    /// <summary>
+    /// Ends once the shown window has drawn the picture.
+    /// </summary>
+    Task WaitUntilShown();
+
+    /// <summary>
+    /// Puts the picture above the web view, which has just opened.
+    /// </summary>
+    void Raise();
+
+    /// <summary>
+    /// Takes the picture out of the window.
+    /// </summary>
+    void Remove();
+}

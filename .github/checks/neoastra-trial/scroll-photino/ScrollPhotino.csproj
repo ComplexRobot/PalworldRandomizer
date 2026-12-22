@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net11.0</TargetFramework>
+        <ProfileFolder>..\..\..\..\PalworldRandomizer.Photino\Properties\PublishProfiles\</ProfileFolder>
+        <_PublishProfileRootFolder>$(MSBuildProjectDirectory)\$(ProfileFolder)</_PublishProfileRootFolder>
+        <HostName>ScrollPhotino</HostName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Photino.NET" />
+        <Compile Include="..\..\bare-window\Program.cs" />
+        <EmbeddedResource Include="..\..\..\..\PalworldRandomizer.NeoHost\Scroll\scroll.html" LogicalName="index.html" />
+    </ItemGroup>
+
+    <Import Project="..\..\..\..\PalworldRandomizer.WebWindow\PhotinoHost.targets" />
+
+</Project>
