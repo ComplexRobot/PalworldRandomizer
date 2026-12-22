@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/tauri-trial/build.sh <Windows, Linux or macOS>
 # Publishes the trial's hosts for the system, prints how long the Rust build takes and how large each form is, and
-# packs the published folders into hosts.tar in the runner's temporary folder.
+# packs the published folders into hosts.tar.
 set -euo pipefail
 publish=.publish/Tauri
 extension=""
@@ -59,4 +59,5 @@ done
 
 echo "SIZES in bytes:"
 find .publish -type f -exec wc -c {} + | sort -k 2
-tar -cf "$RUNNER_TEMP/hosts.tar" .publish
+# A relative name, because tar takes the drive of a Windows path for a host.
+tar -cf hosts.tar .publish

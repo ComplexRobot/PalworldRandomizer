@@ -45,11 +45,12 @@
             <StagedScript Include="@(PageScriptOutput)" Condition=" '%(PageScriptOutput.Page)' == 'Photino' " />
             <StagedAsset Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' " />
         </ItemGroup>
-        <RemoveDir Directories="$(PageStage)" />
-        <Copy SourceFiles="@(StagedScript);@(PageFileOutput)" DestinationFolder="$(PageStage)" />
+        <Copy SourceFiles="@(StagedScript);@(PageFileOutput)" DestinationFolder="$(PageStage)"
+            SkipUnchangedFiles="true" />
         <Copy SourceFiles="@(StagedAsset)"
-            DestinationFiles="@(StagedAsset->'$(PageStage)renderer/%(RendererPath)')" />
-        <Copy SourceFiles="@(NotoLicense)" DestinationFolder="$(PageStage)renderer/Fonts/Noto" />
+            DestinationFiles="@(StagedAsset->'$(PageStage)renderer/%(RendererPath)')" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(NotoLicense)" DestinationFolder="$(PageStage)renderer/Fonts/Noto"
+            SkipUnchangedFiles="true" />
     </Target>
 
     <Target Name="PublishHost" AfterTargets="Publish" DependsOnTargets="StagePageFiles"
