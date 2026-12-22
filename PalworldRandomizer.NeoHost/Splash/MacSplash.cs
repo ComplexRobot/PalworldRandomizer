@@ -6,7 +6,7 @@ namespace PalworldRandomizer.NeoHost.Splash;
 /// <summary>
 /// The splash on macOS: an image view over the content of the window.
 /// </summary>
-internal sealed unsafe partial class MacSplash : ISplash {
+internal sealed partial class MacSplash : ISplash {
     /// <summary>
     /// The library of the runtime of Objective-C.
     /// </summary>
@@ -23,7 +23,7 @@ internal sealed unsafe partial class MacSplash : ISplash {
     private nint _view;
 
     /// <inheritdoc/>
-    public void Draw(NeoWindow window) {
+    public unsafe void Draw(NeoWindow window) {
         nint handle = window.GetNativeHandle(NeoNativeHandleKind.CocoaNSWindow).Value;
         byte[] file = SplashPicture.Read("splash.png");
         nint data;
