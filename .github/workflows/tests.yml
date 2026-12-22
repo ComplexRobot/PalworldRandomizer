@@ -25,20 +25,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - mode: cold
-            repeat: 1
-            run: 8 cold bare-nonotify nonotify-noreload nonotify-noreload-args nonotify-noreload-prefetch nonotify-noreload-prefetch-args base
-          - mode: cold
-            repeat: 2
-            run: 8 cold base nonotify-noreload-prefetch-args nonotify-noreload-prefetch nonotify-noreload-args nonotify-noreload bare-nonotify
-          - mode: warm
-            repeat: 1
-            run: 15 warm bare-nonotify nonotify-noreload nonotify-reload1 nonotify nonotify-noreload-args nonotify-noreload-prefetch base
+        mode: [cold, warm]
+        repeat: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: host
           path: .publish/Photino/Windows
-      - run: python -B .github/checks/cold_launch.py .publish/Photino/Windows/PalworldRandomizer.Photino.exe ${{ matrix.run }}
+      - run: python -B .github/checks/cold_launch.py .publish/Photino/Windows/PalworldRandomizer.Photino.exe 8 ${{ matrix.mode }} none cancelnav inprocgpu nogpu nosmart nav-gpu nav-gpu-smart

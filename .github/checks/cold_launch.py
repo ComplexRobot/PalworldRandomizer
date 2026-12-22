@@ -39,9 +39,21 @@ def purge():
             print(f"purge {command}: {status & 0xffffffff:#x}")
 
 
+FLAGS = {
+    "none": "",
+    "cancelnav": "--enable-features=msWebView2CancelInitialNavigation",
+    "inprocgpu": "--in-process-gpu",
+    "nogpu": "--disable-gpu",
+    "nosmart": "--disable-features=msSmartScreenProtection",
+    "nav-gpu": "--enable-features=msWebView2CancelInitialNavigation --in-process-gpu",
+    "nav-gpu-smart": "--enable-features=msWebView2CancelInitialNavigation --in-process-gpu "
+        "--disable-features=msSmartScreenProtection --disable-background-networking --no-proxy-server",
+}
+
+
 def launch(executable, variant):
     timeline = Path(tempfile.mkdtemp()) / "timeline.txt"
-    environment = dict(os.environ, PHOTINO_TIMELINE=str(timeline), PHOTINO_VARIANT=variant)
+    environment = dict(os.environ, PHOTINO_TIMELINE=str(timeline), PHOTINO_VARIANT="nonotify-noreload", PHOTINO_FLAGS=FLAGS[variant])
     last = "first frame drawn" if "bare" in variant else "frame after the apply"
     launched = time.time()
     process = subprocess.Popen([executable], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment)

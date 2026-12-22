@@ -65,6 +65,12 @@ internal static class Program {
             window.ContextMenuEnabled = true;
         }
 
+        string flags = Environment.GetEnvironmentVariable("PHOTINO_FLAGS") ?? "";
+
+        if (flags.Length > 0) {
+            window.BrowserControlInitParameters = flags;
+        }
+
         if (variant.Contains("args", StringComparison.Ordinal)) {
             window.BrowserControlInitParameters = "--no-proxy-server --disable-background-networking "
                 + "--disable-component-update --no-first-run --disable-sync --disable-extensions "
