@@ -82,7 +82,9 @@ class TrialPage:
             self.command = profile[:-1] + [address] if profile else systems.browser_command(target, address)
 
         self.started = time.time()
-        self.process = subprocess.Popen(self.command, env=environment, stdin=subprocess.DEVNULL)
+        output = None if target == HOST else subprocess.DEVNULL
+        self.process = subprocess.Popen(self.command, env=environment, stdin=subprocess.DEVNULL, stdout=output,
+            stderr=output)
 
     # Waits until the page is usable and finds where it lies on the screen.
     def open(self):
@@ -214,7 +216,14 @@ class TrialPage:
         if self.target == "safari":
             subprocess.run(["osascript", "-e", 'quit app "Safari"'], check=False)
 
-        for process in processes:
+        systems.ask_to_close({process.pid for process in processes})
+
+        try:
+            self.process.wait(4 if systems.WINDOWS else 0.1)
+        except subprocess.TimeoutExpired:
+            pass
+
+        for process in processes[:1] if not systems.WINDOWS else processes:
             try:
                 process.terminate()
             except Exception:

@@ -1,4 +1,5 @@
-import { themeDark, type DockviewApi, type DockviewDndStrategy, type SerializedDockview } from "dockview-core";
+import { themeDark, type DockviewApi, type DockviewDndStrategy, type DockviewGroupPanel,
+    type SerializedDockview } from "dockview-core";
 import { NearerSide, panelTitles, SavedLayout, SaveLayout, type IPanelMover, type PanelId }
     from "./Panels.ts";
 
@@ -14,6 +15,17 @@ export const dockviewOptions = {
     disableFloatingGroups: true,
 };
 
+/** Opens the strip of the tab that Enter or Space activates, which dockview does only for a click. */
+function OpenStripByKey(event: KeyboardEvent, api: DockviewApi): void {
+    const isTab = event.target instanceof Element && event.target.matches('[role="tab"]');
+    const group = api.activePanel?.group.api;
+
+    if (isTab && (event.key === "Enter" || event.key === " ") && group?.location.type === "edge"
+        && group.isCollapsed()) {
+        group.expand();
+    }
+}
+
 /** Fills dockview with the saved layout or the first one, and saves each change. */
 export function OpenDockview(api: DockviewApi): void {
     const saved = SavedLayout(_library);
@@ -24,6 +36,9 @@ export function OpenDockview(api: DockviewApi): void {
         api.fromJSON(saved as SerializedDockview);
     }
 
+    document.addEventListener("keydown", event => {
+        OpenStripByKey(event, api);
+    });
     api.onDidLayoutChange(() => {
         SaveLayout(_library, api.toJSON());
     });
@@ -80,7 +95,7 @@ export function DockviewMover(api: DockviewApi): IPanelMover {
             const group = strip === undefined ? undefined : api.getGroup(strip.id);
 
             if (group !== undefined) {
-                api.getPanel(panel)?.api.moveTo({ group });
+                api.getPanel(panel)?.api.moveTo({ group: group as DockviewGroupPanel });
                 strip?.collapse();
             }
         },

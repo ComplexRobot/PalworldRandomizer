@@ -40,7 +40,7 @@ export function FlexDock(): ReactNode {
     const [model] = useState(() => Model.fromJson(SavedLayout(_library) as IJsonModel | null ?? _first));
     const mover: IPanelMover = {
         Dock(panel, side) {
-            model.doAction(Actions.moveNode(panel, model.getRoot().getId(), _locations[side], -1, true));
+            model.doAction(Actions.moveNode(panel, model.getRootRow()?.getId() ?? "", _locations[side], -1, true));
         },
         Hide(panel) {
             const side = NearerSide(document.querySelector(`[data-panel="${panel}"]`));

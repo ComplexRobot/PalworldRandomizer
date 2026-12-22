@@ -58,7 +58,7 @@ function ColorField(scope: Scope): HTMLElement {
 }
 
 /** Keeps the popup in the body of the page while the scope is open, and starts the control. */
-function ShowPopup(scope: Scope, control: Control<unknown>, popup: HTMLElement): void {
+function ShowPopup<Api>(scope: Scope, control: Control<Api>, popup: HTMLElement): void {
     document.body.append(popup);
     scope.Add(() => {
         popup.remove();

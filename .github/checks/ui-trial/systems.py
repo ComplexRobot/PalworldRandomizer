@@ -87,7 +87,7 @@ def take_screenshot(path):
         from PIL import ImageGrab
         ImageGrab.grab().save(path)
     else:
-        subprocess.run(["import", "-window", "root", str(path)], check=False, timeout=30)
+        subprocess.run(f'xwd -root -silent | convert xwd:- "png:{path}"', shell=True, check=False, timeout=30)
 
 
 # The command that opens the address in the browser with a new profile.
@@ -132,16 +132,33 @@ def screen_center():
     return 640, 400
 
 
-# On Windows, brings the window of one of the processes to the foreground.
+# On Windows, minimizes every other window, such as the console of the runner, and brings the window of one of the
+# processes to the foreground.
 def bring_to_front(process_ids):
     if WINDOWS:
         from windows import win32
+
+        for handle in win32.top_level_windows():
+            if win32.window_process_id(handle) not in process_ids and win32.is_visible(handle) \
+                and win32.window_title(handle) not in ("", "Program Manager", "Windows Input Experience"):
+                win32.show_window(handle, 6)
 
         for handle in win32.top_level_windows():
             if win32.window_process_id(handle) in process_ids and win32.is_visible(handle) \
                 and win32.window_title(handle) and win32.foreground_window() != handle:
                 win32.request_foreground(handle)
                 return
+
+
+# Asks the windows of the processes to close, as a user does, so that the web view saves what it holds.
+def ask_to_close(process_ids):
+    if WINDOWS:
+        from windows import win32
+
+        for handle in win32.top_level_windows():
+            if win32.window_process_id(handle) in process_ids and win32.is_visible(handle) \
+                and win32.window_title(handle):
+                win32.post_close(handle)
 
 
 # The process with every process below it, and on macOS each web content process that is not in the set before.

@@ -169,9 +169,12 @@ export function StartProbe(): void {
     }, _interval);
 }
 
-/** Notes that the page is usable once the tree and the editor are drawn and a frame passed. */
+/** Notes that the page is usable once the editor, and the tree when it is not behind another panel, are drawn and a frame passed. */
 export function WaitForUse(): void {
-    if (document.querySelector("[data-row]") === null || document.querySelector(".cm-line") === null) {
+    const isTreeShown = PlaceOf(document.querySelector('[data-panel="areas"]')) !== null;
+
+    if (document.querySelector(".cm-line") === null
+        || (isTreeShown && document.querySelector("[data-row]") === null)) {
         requestAnimationFrame(WaitForUse);
         return;
     }

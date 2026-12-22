@@ -159,6 +159,11 @@ class Trial:
         state = self.page.state()
         left, top, right, bottom = inner(state)
         across, down = (left + right) / 2, (top + bottom) / 2
+
+        if "flex" not in self.arguments[2]:
+            # The zones of dockview lie at the outer edges of the page, over the strips.
+            left, right = state["dock"][0], state["dock"][0] + state["dock"][2]
+
         end = {"left": (left + EDGE_INSET, down), "right": (right - EDGE_INSET, down),
             "top": (across, top + EDGE_INSET), "bottom": (across, bottom - EDGE_INSET - 1)}[side]
         return self.dragged("status", end, f"2-drag-{side}", f"the panel at the {side} edge",
@@ -202,7 +207,8 @@ class Trial:
     # Starts the page again and compares the places of the panels.
     def restart(self):
         before = self.page.state()
-        self.clock.sleep(1)
+        # Chromium writes the local storage to the disk some seconds after a change.
+        self.clock.sleep(7)
         after = self.start("")
         moved = {panel: (before["panels"][panel], after["panels"][panel]) for panel in before["panels"]
             if (before["panels"][panel] is None) != (after["panels"][panel] is None) or before["panels"][panel]
@@ -358,7 +364,7 @@ class Trial:
         if state["editor"]["marks"] != 1 or state["editor"]["chips"] < 1:
             raise Failed(f"marks and names are wrong: {state['editor']}")
 
-        self.page.click_control("editor")
+        self.page.click(state["panels"]["editor"])
         self.page.press(*((Key.COMMAND, Key.UP) if systems.MAC else (Key.CONTROL, Key.HOME)))
 
         for _ in range(6):

@@ -52,11 +52,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: "Window on xfwm4", os: ubuntu-latest, system: Linux, session: xfwm4, python: /usr/bin/python3, targets: photino}
-          - {name: "Window on Mutter", os: ubuntu-latest, system: Linux, session: mutter, python: /usr/bin/python3, targets: photino}
-          - {name: "Browsers on xfwm4", os: ubuntu-latest, system: Linux, session: xfwm4, python: /usr/bin/python3, targets: "chrome firefox"}
+          - {name: "Window on xfwm4", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4, targets: photino}
+          - {name: "Window on Mutter", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: mutter, targets: photino}
           - {name: "Window on Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: photino}
-          - {name: "Browsers on Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: "chrome firefox"}
+          - {name: "Chrome on xfwm4", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4, targets: chrome}
+          - {name: "Chrome on Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: chrome}
+          - {name: "Firefox on xfwm4", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4, targets: firefox}
+          - {name: "Firefox on Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: firefox}
     env: &paths
       PIP_VENV: ${{ github.workspace }}/.build/pip
       PACKAGES: ${{ github.workspace }}/.build/python-packages
@@ -82,12 +84,59 @@ jobs:
             gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
       - name: Prepare
         run: tar -xf hosts.tar && bash .github/checks/ui-trial/prepare.sh ${{ matrix.python }}
+      - name: Widen the screen
+        if: runner.os == 'Windows'
+        run: powershell -File .github/checks/ui-trial/screen.ps1
       - name: Checks
         run: $SESSION bash .github/checks/ui-trial/versions.sh ${{ matrix.python }} results ${{ matrix.targets }} -- $VERSIONS
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: results ${{ matrix.name }}
+          path: results
+          if-no-files-found: ignore
+          retention-days: 7
+  starts:
+    needs: [pages, host]
+    if: ${{ !cancelled() && needs.host.result == 'success' }}
+    runs-on: ${{ matrix.os }}
+    name: Starts on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "Linux", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4}
+          - {name: "Windows", os: windows-latest, system: Windows, extension: .exe, python: python}
+    env: *paths
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts
+      - uses: actions/download-artifact@v8
+        with:
+          name: pages
+          path: pages
+      - name: Install the Linux desktop tools and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: >-
+            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
+            gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
+      - name: Prepare
+        run: tar -xf hosts.tar && bash .github/checks/ui-trial/prepare.sh ${{ matrix.python }}
+      - name: Widen the screen
+        if: runner.os == 'Windows'
+        run: powershell -File .github/checks/ui-trial/screen.ps1
+      - name: Starts on
+        run: $SESSION ${{ matrix.python }} -B .github/checks/ui-trial/start_times.py pages results 8
+        env:
+          DESKTOP_APP: .publish/Photino/${{ matrix.system }}/PalworldRandomizer.Photino${{ matrix.extension }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: starts ${{ matrix.name }}
           path: results
           if-no-files-found: ignore
           retention-days: 7
