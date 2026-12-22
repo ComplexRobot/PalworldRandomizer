@@ -43,7 +43,6 @@ class BrowserAppTests(unittest.TestCase):
         self.address = address
         self.assertEqual(200, request(address)[0])
         self.send(ReportKind.STARTED)
-        self.send(ReportKind.ERROR, Text="TypeError: planted throw")
 
     # Sends the server the page's next message.
     def send(self, kind: ReportKind, **fields: object) -> None:

@@ -53,6 +53,6 @@ class PageKeyObserver(KeyObserver):
             return True
 
         if seen.received:
-            return seen.canceled
+            return not seen.canceled
 
         return True if chord in self._unseen_chords else None

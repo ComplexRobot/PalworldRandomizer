@@ -82,7 +82,7 @@ export class PageReporter {
         view.addEventListener("focus", () => {
             this.Report({ Kind: "FocusGained" });
         });
-        ["blur"].forEach(type => {
+        ["blur", "pagehide"].forEach(type => {
             view.addEventListener(type, () => {
                 this.Report({ Kind: "FocusLost" });
             });

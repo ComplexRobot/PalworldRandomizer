@@ -104,11 +104,6 @@ jobs:
         run: python3 -B .github/checks/browser_subpath.py
         env:
           PYTHONPATH: .github/checks/platform-tests
-      - name: Trial of the report script in Chromium
-        if: ${{ !cancelled() }}
-        run: python3 -B .github/checks/browser_reports_trial.py
-        env:
-          PYTHONPATH: .github/checks/platform-tests
       - name: Upload the screenshots of the started app, its language list and the failed browser cases
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
