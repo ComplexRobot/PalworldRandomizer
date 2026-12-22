@@ -49,7 +49,7 @@ internal sealed unsafe partial class Prewarm : IEnvironmentHandler, IControllerH
     private static readonly Prewarm _instance = new();
 
     [LibraryImport("WebView2Loader", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int CreateCoreWebView2EnvironmentWithOptions(string? runtime, string folder, IOptions options, IEnvironmentHandler handler);
+    private static partial int CreateCoreWebView2EnvironmentWithOptions(string? runtime, string folder, nint options, IEnvironmentHandler handler);
 
     [LibraryImport("ole32")]
     private static partial int CoInitializeEx(nint reserved, int kind);
@@ -64,7 +64,7 @@ internal sealed unsafe partial class Prewarm : IEnvironmentHandler, IControllerH
         Thread thread = new(() => {
             _ = CoInitializeEx(0, 2);
             StartLog.Write($"PrewarmStarted {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
-            int result = CreateCoreWebView2EnvironmentWithOptions(null, folder, new Options(), _instance);
+            int result = CreateCoreWebView2EnvironmentWithOptions(null, folder, 0, _instance);
             StartLog.Write($"PrewarmResult{result:x} {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
             byte* message = stackalloc byte[64];
 

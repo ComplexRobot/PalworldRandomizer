@@ -74,6 +74,11 @@ public static partial class FramelessWindow {
             ContextMenuEnabled = false,
             DevToolsEnabled = false,
             NotificationsEnabled = false,
+            UserAgent = "",
+            MediaAutoplayEnabled = false,
+            FileSystemAccessEnabled = false,
+            JavascriptClipboardAccessEnabled = false,
+            MediaStreamEnabled = false,
         };
 
         if (OperatingSystem.IsWindows()) {
