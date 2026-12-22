@@ -1,6 +1,6 @@
 from driver.control import Control
-from driver.control_reader import ControlReader
 from driver.rectangle import Rectangle
+from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
 from linux.accessible_frames import AccessibleFrames, atspi_call, children
 from linux.atspi import Atspi
@@ -20,14 +20,15 @@ WHOLE_TEXT = (0, -1)
 # Reads the app window's live controls from the AT-SPI accessibility bus: the frame of the app's process with every
 # control it holds, each with its role, name, place on the screen, focus and selection, and for a text box its text
 # and caret from the AT-SPI text interface.
-class AtspiControlReader(ControlReader):
+class AtspiControlReader(RepeatingControlReader):
     # Reads the frame of the app's process.
     def __init__(self, frames: AccessibleFrames, app: LinuxAppProcess) -> None:
         self._frames = frames
         self._app = app
 
-    # Returns the app's frame with its controls. Fails unless the app has exactly one frame on the bus.
-    def read_controls(self) -> Control:
+    # RepeatingControlReader: the app's frame with its controls. Fails unless the app has exactly one frame on the
+    # bus.
+    def _read_once(self) -> Control:
         frame = self._frames.only_frame(self._app.process_id)
 
         with atspi_call("read the controls of the app's frame"):

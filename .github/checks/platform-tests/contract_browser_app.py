@@ -17,6 +17,7 @@ from fakes.fake_browser_launcher import FakeBrowserLauncher
 from fakes.fake_camera import FakeCamera
 from fakes.fake_publication import FakePublication, request
 from fakes.fake_target import FakeTarget
+from fakes.leaving_control_reader import LeavingControlReader
 from fakes.page_messages import PageMessages
 
 SEARCH_BOX = Control(Role.TEXT_BOX, "Search", Rectangle(300, 100, 400, 30), "", 0, False, False, ())
@@ -35,8 +36,9 @@ class BrowserAppTests(unittest.TestCase):
         self.address = ""
         self.messages = PageMessages()
         self.launcher.show = self.load
+        self.window_controls = LeavingControlReader(self.fake.control_reader, 0)
         driver = BrowserDriver(self.launcher, self.fake.input_device, self.fake.window_reader,
-            self.fake.control_reader, FakeCamera(self.fake.events), lambda: "1 browser tab", frozenset())
+            self.window_controls, FakeCamera(self.fake.events), lambda: "1 browser tab", frozenset())
         self.target = browser_target(driver, self.fake.clock, self.files.publication, self.files.scripts).target
 
     # Loads the page at the address, whose report script starts.
@@ -64,6 +66,14 @@ class BrowserAppTests(unittest.TestCase):
 
         with self.assertRaises(OSError):
             request(self.address)
+
+    # A control leaves the window while the app's start, before the Session reads, looks for the text box. The start
+    # reads again.
+    def test_a_control_that_leaves_during_a_read_does_not_fail_the_start(self) -> None:
+        self.window_controls.leaving = 1
+
+        with self.session() as session:
+            self.assertEqual((SEARCH_BOX,), session.read_controls().children)
 
     # A fault: the page throws during a case that raised nothing. The case fails and names the error, and the evidence
     # holds the page's reports.

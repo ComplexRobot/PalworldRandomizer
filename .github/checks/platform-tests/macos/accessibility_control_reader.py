@@ -1,7 +1,7 @@
 from driver.control import Control
 from driver.control_left_error import ControlLeftError
-from driver.control_reader import ControlReader
 from driver.rectangle import Rectangle
+from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
 from macos.accessibility import Accessibility, Element
 from macos.app_window import AppWindow
@@ -42,15 +42,15 @@ NAMED_FROM_CONTENT = (Role.TAB, Role.BUTTON)
 # role that has no name, value or state of its own, such as a layout group, gives way to the elements it holds. A
 # static text is named by its text, and a tab or button with no name of its own by the texts it holds. A control is
 # focused when it says so or when the app names it as the element that has the keys.
-class AccessibilityControlReader(ControlReader):
+class AccessibilityControlReader(RepeatingControlReader):
     # Reads the window's elements through the accessibility calls.
     def __init__(self, accessibility: Accessibility, core: CoreFoundation, window: AppWindow) -> None:
         self._accessibility = accessibility
         self._core = core
         self._window = window
 
-    # The app window with the controls it holds, as the system reports them now.
-    def read_controls(self) -> Control:
+    # RepeatingControlReader: the app window with the controls it holds, as the system reports them now.
+    def _read_once(self) -> Control:
         with self._window.element() as window, self._window.focused_element() as focused:
             controls = self._controls(window, focused)
 

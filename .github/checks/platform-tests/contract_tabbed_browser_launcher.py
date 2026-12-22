@@ -11,6 +11,7 @@ from driver.key import Key
 from driver.step_failure import StepFailure
 from fakes.fake_tabbed_browser import FakeTabbedBrowser
 from fakes.fake_target import FakeTarget
+from fakes.leaving_control_reader import LeavingControlReader
 
 ADDRESS = "http://127.0.0.1:8000/PalworldRandomizer/"
 
@@ -22,7 +23,8 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.fake = FakeTarget()
         self.browser = FakeTabbedBrowser(self.fake.events)
         self.browser.titles[CLOSED_PAGE.as_uri()] = CLOSED_TITLE
-        self.launcher = TabbedBrowserLauncher(self.browser, self.browser, self.fake.window_reader,
+        self.window_controls = LeavingControlReader(self.browser, 0)
+        self.launcher = TabbedBrowserLauncher(self.browser, self.window_controls, self.fake.window_reader,
             InputActions(self.browser, self.fake.window_reader), (Key.CONTROL, "w"), self.activate, self.fake.clock)
 
     # Brings the browser's window to the foreground.
@@ -38,6 +40,14 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.assertEqual([CLOSED_TITLE], self.browser.closed)
         self.assertEqual("2 browser tabs, 1 closed", self.launcher.describe_state())
         self.assertNotIn("activate", self.fake.events)
+
+    # A control leaves the window while the launcher, which has no Session, reads the tabs. The start reads again.
+    def test_a_control_that_leaves_during_a_read_does_not_fail_the_start(self) -> None:
+        self.window_controls.leaving = 1
+
+        self.launcher.open(ADDRESS)
+
+        self.assertEqual([BLANK_PAGE, ADDRESS], self.browser.names)
 
     # The page to close holds the title that the launcher waits for.
     def test_the_page_to_close_holds_its_title(self) -> None:

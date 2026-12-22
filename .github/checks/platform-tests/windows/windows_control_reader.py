@@ -4,8 +4,8 @@ from ctypes import wintypes
 
 from driver.control import Control
 from driver.control_left_error import ControlLeftError
-from driver.control_reader import ControlReader
 from driver.rectangle import Rectangle
+from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
 from windows import com
 from windows.com_error import ComError
@@ -53,34 +53,28 @@ WHOLE_TEXT = -1
 TITLE_BAR = 50037
 ROLES = {50030: Role.DOCUMENT, 50000: Role.BUTTON, 50018: Role.TAB_LIST, 50019: Role.TAB, 50004: Role.TEXT_BOX}
 
-# The most reads of the tree in a row that fail before the reader does.
-READS = 5
-
 
 # Reads the app window's controls from UI Automation's raw view, the whole tree the app reports, in one cross-process
 # call per read. Leaves out the title bar that the system adds to every window's tree, whose buttons the app does not
 # draw. A document is one that the window shows and that has a name: a browser names its page's document after the page
 # and also reports the hidden pages of its other tabs and, as Chrome does, a holder of the page without a name. A
 # control's caret comes from its text pattern, and is None when the control offers none.
-class WindowsControlReader(ControlReader):
+class WindowsControlReader(RepeatingControlReader):
     # Reads the window that window_handle returns.
     def __init__(self, window_handle: Callable[[], int]) -> None:
         com.initialize()
         self._automation = ComObject.create(UI_AUTOMATION_CLASS, UI_AUTOMATION_INTERFACE, "IUIAutomation")
         self._window_handle = window_handle
 
-    # Returns the window's element, with every element below it. Reads again, up to READS times in all, when a call
-    # fails, as calls do while the app removes an element that is being read.
-    def read_controls(self) -> Control:
-        for _ in range(READS - 1):
-            try:
-                return self._read_tree()
-            except ComError:
-                continue
+    # RepeatingControlReader: the window's element, with every element below it. Turns the ComError of a call that fails
+    # into a ControlLeftError, because calls fail while the app removes an element that is being read.
+    def _read_once(self) -> Control:
+        try:
+            return self._read_tree()
+        except ComError as error:
+            raise ControlLeftError(f"a call failed, as when a control leaves the window: {error}") from error
 
-        return self._read_tree()
-
-    # Reads the tree once.
+    # The window's element, with every element below it.
     def _read_tree(self) -> Control:
         handle = ctypes.c_void_p(self._window_handle())
 
