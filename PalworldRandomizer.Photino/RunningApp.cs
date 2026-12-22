@@ -45,6 +45,7 @@ internal sealed class RunningApp : IDisposable {
     /// takes them.
     /// </summary>
     private static RendererLink Start(PageSender sender, IHostWindow window) {
+        Thread.Sleep(80);
         StartedApp started = new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog(), window);
         RendererLink link = new(started, sender.Send);
         link.Draw();
