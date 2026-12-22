@@ -4,14 +4,14 @@
 # - start: the app starts under the subpath of the first server, which shows usable controls and a closed splash within
 #   60 seconds with nothing in the error log, its accessibility tree starts with the tab strip's named tab list, tab and
 #   buttons, the page is cross-origin isolated, the service worker's scope is the subpath, an icon put into the icon
-#   store is still there after a reload, and the error log holds an entry after the browser refuses the settings write
-#   of a language chosen in the language list;
+#   store is still there after a reload, the error log holds an entry after the browser refuses the settings write of a
+#   language chosen in the language list, and the keyboard reaches and uses each control of the tab strip;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
 # - failed registration: the page on the second server shows the failed-registration message.
 # Then every request that reached a server or left a page lies under the subpath, and no page threw an uncaught error.
-# Runs every check, prints each failure by name, saves a screenshot of the started app, of its open language list and of
-# the page of each failed case to $RUNNER_TEMP/browser-screenshots and prints Chromium's log, and exits 1 when a check
-# failed.
+# Runs every check, prints each failure by name, saves a screenshot of the started app, of its open language list, of
+# each control of the tab strip with the keyboard focus and of the page of each failed case to
+# $RUNNER_TEMP/browser-screenshots and prints Chromium's log, and exits 1 when a check failed.
 import base64
 import fcntl
 import functools
@@ -83,6 +83,34 @@ STRIP_CONTROLS = [("tablist", "Open tabs", False, False), ("tab", "New Tab", Tru
     ("button", "Close tab", False, True), ("button", "New tab", False, True), ("button", "Language", False, False),
     ("button", "Settings", False, False)]
 CONTROL_ROLES = {role for role, _, _, _ in STRIP_CONTROLS}
+
+# The state of the tab strip: the place of the control with the keyboard focus among its tabs and buttons, how many tabs
+# it holds, the place of the selected tab, and whether the browser shows the focus.
+STRIP_STATE = """(() => {
+    const controls = [...document.querySelectorAll('[role="tablist"] button')];
+    const tabs = controls.filter(control => control.role === 'tab');
+    const focused = document.activeElement;
+    return [controls.indexOf(focused), tabs.length, tabs.findIndex(tab => tab.ariaSelected === 'true'),
+        focused.matches(':focus-visible')];
+})()"""
+
+# The plus, the last button of the tab strip.
+PLUS = "[...document.querySelectorAll('[role=\"tablist\"] button')].at(-1)"
+
+# The code and the text of each key that the keyboard case presses, and the modifier flag of the Shift key.
+KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "ArrowLeft": (37, ""), "Delete": (46, "")}
+SHIFT = 8
+
+# The key presses of the keyboard case, from a strip with one tab and no focus: the key, its modifier flags, the state
+# of the strip after it and the name of the screenshot of that state, if any. They pass the tab, its close button and
+# the plus, add a second tab, go back to the first one, select it and close it, which leaves an Undo item in its place.
+KEY_PRESSES = [("Tab", 0, [0, 1, 0, True], "Focused-tab"), ("Tab", 0, [1, 1, 0, True], "Focused-close-button"),
+    ("Tab", 0, [2, 1, 0, True], "Focused-plus"), ("Enter", 0, [4, 2, 1, True], None),
+    ("Tab", SHIFT, [3, 2, 1, True], None), ("Tab", SHIFT, [2, 2, 1, True], None),
+    ("ArrowLeft", 0, [0, 2, 1, True], None), ("Enter", 0, [0, 2, 0, True], None), ("Delete", 0, [1, 1, 0, True], None)]
+
+# The state of the strip after a click of the mouse on the plus that follows the key presses.
+STATE_AFTER_CLICK = [5, 2, 1, False]
 
 # The text of the heading of the splash screen, where the page shows a problem.
 SPLASH_HEADING = "document.querySelector('.splash h2')?.textContent ?? null"
@@ -319,6 +347,13 @@ class Page:
                 {"type": kind, "x": x, "y": y, "button": "left", "buttons": buttons, "clickCount": 1})
             time.sleep(CLICK_SECONDS)
 
+    # Presses and releases the key of KEYS with the modifier flags.
+    def press_key(self, key, modifiers):
+        code, text = KEYS[key]
+        event = {"key": key, "code": key, "windowsVirtualKeyCode": code, "modifiers": modifiers}
+        self.send("Input.dispatchKeyEvent", {**event, "type": "keyDown", "text": text})
+        self.send("Input.dispatchKeyEvent", {**event, "type": "keyUp"})
+
     # Clicks the middle of the element that the expression gives once it shows within the seconds, and gives whether it
     # showed.
     def click_element(self, element, seconds):
@@ -365,6 +400,7 @@ class Results:
 START_CHECK = "Browser start"
 ERROR_LOG_CHECK = "Error log entry from a reported error"
 ICONS_CHECK = "Icons survive a reload"
+KEYBOARD_CHECK = "Tab strip by keyboard"
 
 
 # The start case: starts the app under the subpath and checks the isolation and the service worker's scope, then the
@@ -384,7 +420,7 @@ def check_start(chromium, server, results):
         f"the scope is {scope}, and the subpath {server.address}")
 
     if not started:
-        for name in (ERROR_LOG_CHECK, ICONS_CHECK):
+        for name in (ERROR_LOG_CHECK, ICONS_CHECK, KEYBOARD_CHECK):
             results.check(name, False, "not run, because the app did not start")
 
         return page
@@ -395,6 +431,7 @@ def check_start(chromium, server, results):
         f"the accessibility tree holds {controls}")
     check_error_log(page, results)
     check_icons(page, server, results)
+    check_keyboard(page, results)
     return page
 
 
@@ -434,6 +471,72 @@ def check_icons(page, server, results):
     stored, names = page.value(GET_ICON)
     results.check(ICONS_CHECK, stored == ICON_DATA_URL and ICON_NAME in names.split("\n"),
         f"after the reload the store gives {stored} for {ICON_NAME}, and the names {names.split()}")
+
+
+# Prints what the strip does today with clicks that no press of the mouse starts, where the focus goes after a click of
+# the mouse on a tab while a text box has it, and saves a screenshot of the strip after each control was told to focus.
+def probe_strip(page, results):
+    tab = "document.querySelector('[role=\"tab\"]')"
+    count = "document.querySelectorAll('[role=\"tab\"]').length"
+    plus = "document.querySelector('[role=\"tablist\"] [data-role=\"StripButton\"]')"
+    dispatch = ("(control => { const box = control.getBoundingClientRect(); const place = { bubbles: true, "
+        "clientX: box.x + box.width / 2, clientY: box.y + box.height / 2, button: 0 }; "
+        "for (const [type, detail] of [['mousedown', 0], ['mouseup', 0], ['click', 1]]) "
+        "{ control.dispatchEvent(new MouseEvent(type, { ...place, detail })); } })")
+
+    for name, control in (("tab", tab), ("close-button", "document.querySelector('[role=\"tab\"] + button')"),
+            ("plus", plus)):
+        page.value(f"document.activeElement.blur(); {control}.focus()")
+        page.save_screenshot(f"Before-focused-{name}")
+        print(f"Probe: {name} takes the focus: {page.value(f'document.activeElement === {control}')}")
+
+    before = page.value(count)
+    page.value(f"{plus}.click()")
+    time.sleep(3)
+    print(f"Probe: tabs before and after click() on the plus: {before}, {page.value(count)}")
+    page.value(f"{dispatch}({plus})")
+    time.sleep(3)
+    print(f"Probe: tabs after the events of assistive technology in Chromium on the plus: {page.value(count)}")
+    print(f"Probe: error log: {page.value(ERROR_LOG)!r}")
+    page.value("document.body.append(Object.assign(document.createElement('input'), { id: 'probe' })); "
+        "document.querySelector('#probe').focus()")
+    print(f"Probe: focus before the click on the tab: {page.value('document.activeElement.id')!r}")
+    page.click_element(tab, MESSAGE_SECONDS)
+    print(f"Probe: focus after the click on the tab: {page.value('document.activeElement.outerHTML.slice(0, 80)')!r}")
+
+
+# Makes the key presses of KEY_PRESSES on the reloaded page and then clicks the plus with the mouse. Fails at the first
+# one that does not bring the strip into its state.
+def check_keyboard(page, results):
+    page.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
+    probe_strip(page, results)
+    page.value("document.querySelector('#probe').remove()")
+
+    for key, modifiers, state, screenshot in KEY_PRESSES:
+        page.press_key(key, modifiers)
+
+        if not strip_reaches(page, state, f"{'Shift+' if modifiers else ''}{key}", results):
+            return
+
+        if screenshot:
+            page.save_screenshot(screenshot)
+
+    page.click_element(PLUS, MESSAGE_SECONDS)
+
+    if strip_reaches(page, STATE_AFTER_CLICK, "the click on the plus", results):
+        results.check(KEYBOARD_CHECK, True, f"the strip went through each state up to {STATE_AFTER_CLICK}")
+
+
+# Whether the tab strip gets into the state, and a failed check that names the action before it when it does not.
+def strip_reaches(page, state, action, results):
+    reached = page.waits_for(f"JSON.stringify({STRIP_STATE})", json.dumps(state, separators=(",", ":")),
+        MESSAGE_SECONDS)
+
+    if not reached:
+        results.check(KEYBOARD_CHECK, False,
+            f"after {action} the strip is in the state {page.value_or_error(STRIP_STATE)} and not {state}")
+
+    return reached
 
 
 # Opens the language list, saves a screenshot of it, chooses its second language, whose settings write the browser

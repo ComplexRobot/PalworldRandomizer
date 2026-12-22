@@ -480,3 +480,14 @@ await test("Discard of the strip releases its resize observer, its font listener
     Assert.equal(strip.isConnected, false);
     Assert.deepEqual(page.Reports(), []);
 });
+
+await test("a click without a press of a pointer on a tab, on the Undo item and on the plus is reported", () => {
+    const stripPage = new StripPage([..._tabsWindow, { Kind: "SetEntries", Node: 23, Entries: [7, 14, 20, 16] }]);
+    const reported = ["[role=tab]", "[data-role=StripButton]:has([data-shape=Text])", "[aria-label='New tab']"]
+        .map(selector => {
+            const sent = stripPage.Page.Sent.length;
+            stripPage.Html(stripPage.Page.Find(selector)).click();
+            return stripPage.Page.Sent.length - sent;
+        });
+    Assert.deepEqual(reported, [1, 1, 1]);
+});
