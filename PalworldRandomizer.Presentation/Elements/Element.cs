@@ -32,6 +32,11 @@ public abstract class Element {
     public bool IsEnabled { get; set => Set(ref field, value); } = true;
 
     /// <summary>
+    /// The name by which assistive technology calls the element, or null when the texts in it name it.
+    /// </summary>
+    public string? AccessibleName { get; set => Set(ref field, value); }
+
+    /// <summary>
     /// Puts <paramref name="value"/> into <paramref name="backing"/> and raises <see cref="Changed"/> when it differs
     /// from the value there.
     /// </summary>

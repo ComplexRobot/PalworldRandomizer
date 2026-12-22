@@ -198,7 +198,8 @@ public sealed class DrawnWindowTests {
     private static List<string?> TabTitles(ShownWindow shown) => [.. shown.Entries
         .Where(entry => shown.EntryOf(entry) is ITabViewModel)
         .Select(entry => (ContainerElement)shown.Header.Strip.ContentOf(shown.StripEntryOf(entry)))
-        .Select(content => shown.TextOf(content.Children.OfType<TextElement>().Single()).Text)];
+        .Select(content => (ContainerElement)content.Children[0])
+        .Select(tab => shown.TextOf(tab.Children.OfType<TextElement>().Single()).Text)];
 
     /// <summary>
     /// A new English desktop shell.

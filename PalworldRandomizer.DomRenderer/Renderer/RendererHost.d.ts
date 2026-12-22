@@ -3,11 +3,8 @@
  * errors that the renderer met. Holds only standard types.
  */
 export interface IHostBridge {
-    /** Hands presentation the text of a report message. */
+    /** Hands presentation the text of a report message, after those before it and without waiting for presentation. */
     Send(message: string): void;
-
-    /** Hands presentation the text of a query message and returns the text of its decision in the same call. */
-    Ask(message: string): string;
 
     /** Takes an error of an update or of a script of the page, such as the InvalidMessageError of an update. */
     Fail(error: unknown): void;

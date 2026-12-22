@@ -1,16 +1,17 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using NUnit.Framework;
 using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Presentation.Storage;
 using PalworldRandomizer.Presentation.Wire;
+using static ServicesTests.WireMessages;
 
 namespace ServicesTests;
 
 /// <summary>
 /// Tests of the link of the started app to a renderer: the window goes out as one update at the end of a turn of the
 /// app's thread, each report reaches its element at the end of the turn in which it came, a tab strip sends its places
-/// once it was measured, and the errors of reports and of the renderer reach the error log.
+/// once it was measured, the input policy goes out at the start and when it changes, an input acts only when the
+/// renderer canceled its default action, and the errors of reports and of the renderer reach the error log.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class RendererLinkTests {
@@ -35,6 +36,16 @@ public sealed class RendererLinkTests {
     private const double _entryHeight = 36;
 
     /// <summary>
+    /// The key of new tab.
+    /// </summary>
+    private const string _newTabKey = "LetterT";
+
+    /// <summary>
+    /// The key that closes an open pop-up list.
+    /// </summary>
+    private const string _escapeKey = "Escape";
+
+    /// <summary>
     /// The thread of the app, whose posted work runs only when a test runs it.
     /// </summary>
     private readonly QueuedContext _context = new();
@@ -50,11 +61,6 @@ public sealed class RendererLinkTests {
     private readonly List<string> _loggedErrors = [];
 
     /// <summary>
-    /// The synchronization context of the test's thread before the test.
-    /// </summary>
-    private readonly SynchronizationContext? _earlierContext = SynchronizationContext.Current;
-
-    /// <summary>
     /// The link under test, made on the thread of the app with the started app.
     /// </summary>
     private readonly RendererLink _link;
@@ -63,7 +69,7 @@ public sealed class RendererLinkTests {
     /// Makes the thread of the test the thread of the app, starts the app and links it to the recorded updates.
     /// </summary>
     public RendererLinkTests() {
-        SynchronizationContext.SetSynchronizationContext(_context);
+        _context.Enter();
         StartedApp started = new AppStart().Start(new EmptySettingsStorage(), new RecordedErrorLog(_loggedErrors));
         _link = new(started, _updates.Add);
     }
@@ -72,7 +78,7 @@ public sealed class RendererLinkTests {
     /// Gives the test's thread back its synchronization context.
     /// </summary>
     [TearDown]
-    public void GiveBackTheContext() => SynchronizationContext.SetSynchronizationContext(_earlierContext);
+    public void GiveBackTheContext() => _context.Leave();
 
     /// <summary>
     /// Drawing the window hands the renderer nothing until the turn ends, and then one update that makes the window
@@ -93,10 +99,8 @@ public sealed class RendererLinkTests {
     [Test]
     public void AClickOnTheLanguageButtonOpensItsList() {
         List<JsonElement> drawn = DrawnOperations();
-        JsonElement popUp = drawn.Single(operation => Kind(operation) == "MakePopUp"
-            && drawn.Any(rows => Kind(rows) == "SetRows" && Node(rows) == Number(operation, "List")
-                && rows.GetProperty("Rows").GetArrayLength() > 0));
-        _link.Receive(Report(1, $$"""{"Kind":"Clicked","Node":{{Number(popUp, "Button")}}}"""));
+        JsonElement popUp = LanguagePopUp(drawn);
+        _link.Receive(Report(1, $$"""{"Kind":"Clicked","Node":{{LanguageButton(drawn)}}}"""));
         Assert.That(_updates, Has.Count.EqualTo(1));
         _context.RunAll();
         Assert.That(Operations(_updates[^1]).Any(operation => Kind(operation) == "SetOpen"
@@ -119,6 +123,43 @@ public sealed class RendererLinkTests {
         _link.Receive(Report(2, Measurement(strip, entries)));
         _context.RunAll();
         Assert.That(PlacesOf(strip), Is.EquivalentTo(entries));
+        Assert.That(_loggedErrors, Is.Empty);
+    }
+
+    /// <summary>
+    /// The first update carries one input policy, which names new tab. The update that opens the language list carries
+    /// a policy that names Escape too, and an update that changes nothing of the policy carries none.
+    /// </summary>
+    [Test]
+    public void TheInputPolicyGoesOutAtTheStartAndWhenItChanges() {
+        List<JsonElement> drawn = DrawnOperations();
+        List<string> first = KeysOf(drawn.Single(IsPolicy));
+        Assert.That(first, Does.Contain(_newTabKey).And.Not.Contain(_escapeKey));
+        _link.Receive(NewTabPress(1, drawn, true));
+        _context.RunAll();
+        Assert.That(_updates, Has.Count.EqualTo(2));
+        Assert.That(Operations(_updates[^1]).Any(IsPolicy), Is.False);
+        _link.Receive(Report(2, $$"""{"Kind":"Clicked","Node":{{LanguageButton(drawn)}}}"""));
+        _context.RunAll();
+        List<string> withOpenList = KeysOf(Operations(_updates[^1]).Single(IsPolicy));
+        Assert.That(withOpenList, Does.Contain(_newTabKey).And.Contain(_escapeKey));
+    }
+
+    /// <summary>
+    /// The key press of new tab opens a tab when the renderer canceled its default action, and does nothing when the
+    /// default action ran.
+    /// </summary>
+    [Test]
+    public void AKeyActsOnlyWhenTheRendererCanceledItsDefault() {
+        List<JsonElement> drawn = DrawnOperations();
+        _link.Receive(NewTabPress(1, drawn, false));
+        _context.RunAll();
+        Assert.That(_updates, Has.Count.EqualTo(1));
+        _link.Receive(NewTabPress(2, drawn, true));
+        _context.RunAll();
+        Assert.That(_updates, Has.Count.EqualTo(2));
+        Assert.That(Operations(_updates[^1]).Count(static operation => Kind(operation) == "MakeStripEntry"),
+            Is.EqualTo(1));
         Assert.That(_loggedErrors, Is.Empty);
     }
 
@@ -154,25 +195,39 @@ public sealed class RendererLinkTests {
     }
 
     /// <summary>
+    /// The operation of the first draw that makes the pop-up of the language list, the only list with rows then.
+    /// </summary>
+    private static JsonElement LanguagePopUp(List<JsonElement> drawn) => drawn.Single(operation =>
+        Kind(operation) == "MakePopUp" && drawn.Any(rows => Kind(rows) == "SetRows"
+            && Node(rows) == Number(operation, "List") && rows.GetProperty("Rows").GetArrayLength() > 0));
+
+    /// <summary>
+    /// The node of the language button.
+    /// </summary>
+    private static int LanguageButton(List<JsonElement> drawn) => Number(LanguagePopUp(drawn), "Button");
+
+    /// <summary>
+    /// The key of each key press that the input policy names, in its order.
+    /// </summary>
+    private static List<string> KeysOf(JsonElement policy) => [.. KeyPressesOf(policy).Select(KeyOf)];
+
+    /// <summary>
+    /// The report message of the first key press with T that the policy of the first draw names, which is new tab with
+    /// the modifier key of the system that the test runs on.
+    /// </summary>
+    private static string NewTabPress(int sequence, List<JsonElement> drawn, bool defaultCanceled) {
+        JsonElement keyPress = KeyPressesOf(drawn.Single(IsPolicy))
+            .First(static candidate => KeyOf(candidate) == _newTabKey);
+        return KeyPressReport(sequence, _newTabKey, ModifiersOf(keyPress), defaultCanceled);
+    }
+
+    /// <summary>
     /// The nodes that the places of the strip in the last update move, or none when it sets no places of the strip.
     /// </summary>
     private List<int> PlacesOf(int strip) => [.. Operations(_updates[^1])
         .Where(operation => Kind(operation) == "SetPlaces" && Node(operation) == strip)
         .SelectMany(static operation => operation.GetProperty("Places").EnumerateArray())
         .Select(static place => Node(place))];
-
-    /// <summary>
-    /// The operations of the update message, each cloned out of the parsed message.
-    /// </summary>
-    private static List<JsonElement> Operations(string update) {
-        using var message = JsonDocument.Parse(update);
-        return [.. message.RootElement.GetProperty("Operations").EnumerateArray().Select(static item => item.Clone())];
-    }
-
-    /// <summary>
-    /// The kind of the operation.
-    /// </summary>
-    private static string Kind(JsonElement operation) => operation.GetProperty("Kind").GetString() ?? "";
 
     /// <summary>
     /// The node of the operation or the place.
@@ -183,12 +238,6 @@ public sealed class RendererLinkTests {
     /// The number in the field of the operation.
     /// </summary>
     private static int Number(JsonElement operation, string field) => operation.GetProperty(field).GetInt32();
-
-    /// <summary>
-    /// The report message with the sequence and the report.
-    /// </summary>
-    private static string Report(int sequence, string report) =>
-        $$"""{"Kind":"Report","Version":1,"Sequence":{{sequence}},"Report":{{report}}}""";
 
     /// <summary>
     /// The report of a measurement of the strip that shows the entries, each of the same size, without room for window
@@ -204,28 +253,6 @@ public sealed class RendererLinkTests {
         LeadingWidth = _endWidth,
         TrailingWidth = _endWidth,
     });
-
-    /// <summary>
-    /// A synchronization context that keeps the work posted to it, from any thread, until the test runs it.
-    /// </summary>
-    private sealed class QueuedContext : SynchronizationContext {
-        /// <summary>
-        /// The posted work, in its order.
-        /// </summary>
-        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _work = new();
-
-        /// <inheritdoc/>
-        public override void Post(SendOrPostCallback callback, object? state) => _work.Enqueue((callback, state));
-
-        /// <summary>
-        /// Runs the posted work, and the work that it posts, until none is left.
-        /// </summary>
-        public void RunAll() {
-            while (_work.TryDequeue(out (SendOrPostCallback Callback, object? State) item)) {
-                item.Callback(item.State);
-            }
-        }
-    }
 
     /// <summary>
     /// A settings storage in which no settings file was ever written.

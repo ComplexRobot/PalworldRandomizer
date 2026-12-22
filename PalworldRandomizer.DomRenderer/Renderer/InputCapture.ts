@@ -1,15 +1,13 @@
-import { type AskQuery, CancelsDefault, type Query } from "../Wire/InputQueries.ts";
-import { ShellKeyModifiers } from "../Wire/WireNames.ts";
+import type { Report } from "../Wire/ReportWriter.ts";
+import type { InputPolicy } from "../Wire/UpdateOperations.ts";
+import { ShellKeyModifiers, type ShellKeys } from "../Wire/WireNames.ts";
 import { type PointerButton, PointerButtonOf } from "./PointerButtonNames.ts";
 
-/** The query about a key press. */
-type KeyPressedQuery = Extract<Query, { readonly Kind: "KeyPressed" }>;
-
 /** A key as the shell input names it. */
-type ShellKey = KeyPressedQuery["Key"];
+type ShellKey = (typeof ShellKeys)[number];
 
 /** A modifier key as the shell input names it. */
-type ShellKeyModifier = KeyPressedQuery["Modifiers"][number];
+type ShellKeyModifier = (typeof ShellKeyModifiers)[number];
 
 /** The flags of a keyboard event that tell whether a modifier key is held. */
 type ModifierFlag = "ctrlKey" | "shiftKey" | "altKey" | "metaKey";
@@ -46,6 +44,11 @@ const _modifierFlags: Readonly<Record<ShellKeyModifier, ModifierFlag>> = {
 /** The kind of input of the text that a key types, which a beforeinput event carries and which can be canceled. */
 const _typedText = "insertText";
 
+/** The input policy until presentation sent one, which cancels nothing and drops no text. */
+const _emptyPolicy: InputPolicy = {
+    Kind: "SetInputPolicy", KeyPresses: [], PointerButtons: [], TextDroppingModifiers: [], TextKeepingModifiers: [],
+};
+
 /** Whether the listeners run in the capture phase, before the listeners of the element that the event targets. */
 const _inCapturePhase = true;
 
@@ -62,23 +65,40 @@ function ModifiersOf(event: KeyboardEvent): readonly ShellKeyModifier[] {
     return ShellKeyModifiers.filter(modifier => event[_modifierFlags[modifier]]);
 }
 
+/** Cancels the default action of the event when told to, and returns whether it did. */
+function CancelDefault(event: Event, cancels: boolean): boolean {
+    if (cancels) {
+        event.preventDefault();
+    }
+
+    return cancels && event.defaultPrevented;
+}
+
 /**
  * Captures on the whole document each key press, the typed text that follows a key and each press of a pointer
- * button, asks presentation about each through the host's synchronous call and cancels the event's default action
- * before its listener returns when the decision says so. The release of a pointer button has its default action
- * canceled when the press of that button had. Keys pressed while an input method composes text, and the composed
- * text, stay with the input method. Decides nothing that presentation decides.
+ * button. It cancels the default action of an event before its listener returns when the input policy of presentation
+ * names the event, and reports each event with whether it did, so that presentation acts on the events whose default
+ * action it canceled and on no others. An event before the first policy keeps its default action, and an event before
+ * a new policy goes by the policy before. The release of a pointer button has its default action canceled when the
+ * press of that button had. Keys pressed while an input method composes text, and the composed text, stay with the
+ * input method. Holds the policy as data and decides nothing that presentation decides.
  */
 export class InputCapture {
-    /** The host's call that returns presentation's decision on a query. */
-    private readonly _ask: AskQuery;
+    /** Sends presentation the report of an event. */
+    private readonly _report: (report: Report) => void;
 
     /** The pointer buttons that are held after a press whose default action was canceled. */
     private readonly _canceledButtons = new Set<PointerButton>();
 
-    /** Listens on the document for the events and asks presentation about them through the host's call. */
-    public constructor(document: Document, ask: AskQuery) {
-        this._ask = ask;
+    /** The input policy that presentation sent last. */
+    private _policy = _emptyPolicy;
+
+    /** Whether the text that follows the last key press is dropped, decided when the key was pressed. */
+    private _dropsNextText = false;
+
+    /** Listens on the document for the events and reports them through the call. */
+    public constructor(document: Document, report: (report: Report) => void) {
+        this._report = report;
         document.addEventListener("keydown", event => {
             this.OnKeyDown(event);
         }, _inCapturePhase);
@@ -93,35 +113,52 @@ export class InputCapture {
         }, _inCapturePhase);
     }
 
-    /** Asks presentation the query about the event, cancels the event's default action if so and returns whether. */
-    private Answer(event: Event, query: Query): boolean {
-        const cancels = CancelsDefault(query, this._ask);
-
-        if (cancels) {
-            event.preventDefault();
-        }
-
-        return cancels;
+    /** Goes by the policy from the next event on. */
+    public Follow(policy: InputPolicy): void {
+        this._policy = policy;
     }
 
-    /** Asks about a key press, with its modifier keys, unless an input method is composing text. */
+    /** Whether the policy names the press of the key with exactly the modifier keys. */
+    private NamesKeyPress(key: ShellKey, modifiers: readonly ShellKeyModifier[]): boolean {
+        return this._policy.KeyPresses.some(keyPress => keyPress.Key === key
+            && keyPress.Modifiers.length === modifiers.length
+            && keyPress.Modifiers.every(modifier => modifiers.includes(modifier)));
+    }
+
+    /** Whether the policy drops the text that follows a key held with the modifier keys, whatever the key did. */
+    private DropsTextAfter(modifiers: readonly ShellKeyModifier[]): boolean {
+        return modifiers.some(modifier => this._policy.TextDroppingModifiers.includes(modifier))
+            && !modifiers.some(modifier => this._policy.TextKeepingModifiers.includes(modifier));
+    }
+
+    /**
+     * Cancels and reports a key press, with its modifier keys, and decides about the text that follows it, unless an
+     * input method is composing text.
+     */
     private OnKeyDown(event: KeyboardEvent): void {
         if (event.isComposing) {
             return;
         }
 
         const key = _keyNames.get(KeyCode(event)) ?? _otherKey;
-        this.Answer(event, { Kind: "KeyPressed", Key: key, Modifiers: ModifiersOf(event) });
+        const modifiers = ModifiersOf(event);
+        const canceled = CancelDefault(event, this.NamesKeyPress(key, modifiers));
+        this._dropsNextText = canceled || this.DropsTextAfter(modifiers);
+        this._report({ Kind: "KeyPressed", Key: key, Modifiers: modifiers, DefaultCanceled: canceled });
     }
 
-    /** Asks about the text that a key types. */
+    /** Cancels and reports the text that a key types, by what was decided when the key was pressed. */
     private OnBeforeInput(event: InputEvent): void {
-        if (event.inputType === _typedText) {
-            this.Answer(event, { Kind: "TextInput" });
+        if (event.inputType !== _typedText) {
+            return;
         }
+
+        const canceled = CancelDefault(event, this._dropsNextText);
+        this._dropsNextText = false;
+        this._report({ Kind: "TextInput", DefaultCanceled: canceled });
     }
 
-    /** Asks about a press of a pointer button that has a name, and keeps whether its default action was canceled. */
+    /** Cancels and reports a press of a pointer button that has a name, and keeps whether it was canceled. */
     private OnMouseDown(event: MouseEvent): void {
         const button = PointerButtonOf(event);
 
@@ -129,11 +166,15 @@ export class InputCapture {
             return;
         }
 
-        if (this.Answer(event, { Kind: "PointerButtonPressed", PointerButton: button })) {
+        const canceled = CancelDefault(event, this._policy.PointerButtons.includes(button));
+
+        if (canceled) {
             this._canceledButtons.add(button);
         } else {
             this._canceledButtons.delete(button);
         }
+
+        this._report({ Kind: "PointerButtonPressed", PointerButton: button, DefaultCanceled: canceled });
     }
 
     /** Cancels the default action of the release of a pointer button whose press had its default action canceled. */

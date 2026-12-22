@@ -16,6 +16,9 @@ const _pointer = 7;
 /** The selector of the strip. */
 const _stripSelector = "[data-shape=Strip]";
 
+/** The selector of the list of the entries in the strip, between its two ends. */
+const _entryListSelector = `${_stripSelector} > :nth-child(2)`;
+
 /** The custom properties of the root element that hold the room for the window buttons at each end of the strip. */
 const _windowButtonRoomProperties = { Left: "--window-button-room-left", Right: "--window-button-room-right" } as const;
 
@@ -38,6 +41,68 @@ const _stripWindow = [
     { Kind: "SetSelected", Node: 7, Selected: true },
     { Kind: "MakeWindow", Node: 10, Content: 9 },
 ] as const;
+
+/** How far the number of the entry of a tab lies above that of the first node of the tab. */
+const _entryOffset = 6;
+
+/**
+ * The operations that make a tab with the title and its close button beside it, as presentation draws them, with new
+ * nodes from the first up, the entry of the tab last.
+ */
+function MakeTab(first: number, title: string): readonly unknown[] {
+    const text = first + 1;
+    const tab = first + 2;
+    const cross = first + 3;
+    const close = first + 4;
+    const row = first + 5;
+    return [
+        { Kind: "MakeSymbol", Node: first, Role: "Plain" },
+        { Kind: "SetCharacter", Node: first, Character: "\uE0A1" },
+        { Kind: "MakeText", Node: text, Role: "Plain" },
+        { Kind: "SetText", Node: text, Text: title },
+        { Kind: "MakeContainer", Node: tab, Role: "Tab", Direction: "Horizontal", Scrolls: false },
+        { Kind: "SetChildren", Node: tab, Children: [{ Node: first, Fills: false }, { Node: text, Fills: false }] },
+        { Kind: "MakeSymbol", Node: cross, Role: "SmallSymbol" },
+        { Kind: "SetCharacter", Node: cross, Character: "\uE0A2" },
+        { Kind: "MakeButton", Node: close, Role: "SmallFlatButton", Content: cross, ActivatesOnPress: true },
+        { Kind: "SetAccessibleName", Node: close, Name: "Close tab" },
+        { Kind: "MakeContainer", Node: row, Role: "Plain", Direction: "Horizontal", Scrolls: false },
+        { Kind: "SetChildren", Node: row, Children: [{ Node: tab, Fills: false }, { Node: close, Fills: false }] },
+        { Kind: "MakeStripEntry", Node: first + _entryOffset, Content: row },
+    ];
+}
+
+/**
+ * A window that shows the tab strip 23 with the tabs Map and Pals, whose entries are 7 and 14, and the plus, whose
+ * symbol is 15 and whose entry is 16. The Undo item with the entry 20 is made and not shown. The tab Map is selected.
+ */
+const _tabsWindow = [
+    ...MakeTab(1, "Map"),
+    ...MakeTab(8, "Pals"),
+    { Kind: "MakeSymbol", Node: 15, Role: "StripButton" },
+    { Kind: "SetCharacter", Node: 15, Character: "\uE0A3" },
+    { Kind: "SetAccessibleName", Node: 15, Name: "New tab" },
+    { Kind: "MakeStripEntry", Node: 16, Content: 15 },
+    { Kind: "MakeSymbol", Node: 17, Role: "Plain" },
+    { Kind: "SetCharacter", Node: 17, Character: "\uE0A4" },
+    { Kind: "MakeText", Node: 18, Role: "Plain" },
+    { Kind: "SetText", Node: 18, Text: "Undo" },
+    { Kind: "MakeContainer", Node: 19, Role: "StripButton", Direction: "Horizontal", Scrolls: false },
+    { Kind: "SetChildren", Node: 19, Children: [{ Node: 17, Fills: false }, { Node: 18, Fills: false }] },
+    { Kind: "MakeStripEntry", Node: 20, Content: 19 },
+    { Kind: "MakeText", Node: 21, Role: "Plain" },
+    { Kind: "MakeText", Node: 22, Role: "Plain" },
+    { Kind: "MakeStrip", Node: 23, Leading: 21, Trailing: 22 },
+    { Kind: "SetAccessibleName", Node: 23, Name: "Open tabs" },
+    { Kind: "SetEntries", Node: 23, Entries: [7, 14, 16] },
+    { Kind: "SetSelected", Node: 7, Selected: true },
+    { Kind: "SetSelected", Node: 14, Selected: false },
+    { Kind: "SetSelected", Node: 16, Selected: false },
+    { Kind: "MakeWindow", Node: 24, Content: 23 },
+] as const;
+
+/** The first node that no operation of the window with the tabs makes. */
+const _nextNode = 25;
 
 /** A resize observer for jsdom, which lays out nothing, so that a test tells it when the observed elements resized. */
 class FakeResizeObserver implements ResizeObserver {
@@ -134,11 +199,11 @@ class StripPage {
     /** The page that shows the strip window. */
     public readonly Page: Page;
 
-    /** Makes the window with its layout and shows the strip window in it. */
-    public constructor() {
+    /** Makes the window with its layout and shows in it what the operations draw, the strip window unless given. */
+    public constructor(operations: readonly unknown[] = _stripWindow) {
         const window = NewWindow();
         this.Layout = new Layout(window);
-        this.Page = new Page(_stripWindow, window);
+        this.Page = new Page(operations, window);
     }
 
     /** The elements of the strip, which must be HTML elements. */
@@ -174,9 +239,79 @@ function SetBox(element: Element, box: DOMRect): void {
     element.getBoundingClientRect = () => box;
 }
 
+/** The name of the element to assistive technology: its label, or the texts in it that are not hidden from it. */
+function AccessibleName(element: Element): string {
+    const texts = Array.from(element.querySelectorAll(":not([aria-hidden=true])"))
+        .filter(part => part.childElementCount === 0).map(part => part.textContent);
+    return element.getAttribute("aria-label") ?? texts.join(" ");
+}
+
+/**
+ * The tabs and the buttons in the list of the entries in their order, each as its role and its name, a tab also with
+ * its selected state.
+ */
+function StripControls(page: Page): readonly string[] {
+    return Array.from(page.Find(_entryListSelector).querySelectorAll("[role], button")).map(control => {
+        const role = control.getAttribute("role") ?? control.localName;
+        const selected = control.getAttribute("aria-selected");
+        return [role, AccessibleName(control), ...selected === null ? [] : [selected]].join(" ");
+    });
+}
+
+await test("the strip is a named list of tabs with the close button beside each tab, and of named buttons", () => {
+    const { Page: page } = new StripPage(_tabsWindow);
+    const list = page.Find(_entryListSelector);
+    Assert.equal(list.getAttribute("role"), "tablist");
+    Assert.equal(page.Body.querySelectorAll("[role=tablist]").length, 1);
+    Assert.equal(list.getAttribute("aria-label"), "Open tabs");
+    Assert.deepEqual(StripControls(page),
+        ["tab Map true", "button Close tab", "tab Pals false", "button Close tab", "button New tab"]);
+    Assert.equal(page.Body.querySelector("[role=tab] button"), null);
+});
+
+await test("the tabs keep their roles, names and one selected tab after select, add, close and reorder", () => {
+    const { Page: page } = new StripPage(_tabsWindow);
+    const [first, second] = Array.from(page.Body.querySelectorAll("[role=tab]"));
+    page.Apply([{ Kind: "SetSelected", Node: 7, Selected: false }, { Kind: "SetSelected", Node: 14, Selected: true }]);
+    Assert.deepEqual(StripControls(page),
+        ["tab Map false", "button Close tab", "tab Pals true", "button Close tab", "button New tab"]);
+    const added = _nextNode + _entryOffset;
+    page.Apply([
+        ...MakeTab(_nextNode, "Items"),
+        { Kind: "SetEntries", Node: 23, Entries: [7, 14, added, 16] },
+        { Kind: "SetSelected", Node: 14, Selected: false },
+        { Kind: "SetSelected", Node: added, Selected: true },
+    ]);
+    Assert.deepEqual(StripControls(page), ["tab Map false", "button Close tab", "tab Pals false", "button Close tab",
+        "tab Items true", "button Close tab", "button New tab"]);
+    page.Apply([{ Kind: "SetEntries", Node: 23, Entries: [20, 14, added, 16] }]);
+    Assert.deepEqual(StripControls(page), ["button Undo", "tab Pals false", "button Close tab", "tab Items true",
+        "button Close tab", "button New tab"]);
+    page.Apply([{ Kind: "SetEntries", Node: 23, Entries: [added, 7, 14, 16] }]);
+    Assert.deepEqual(StripControls(page), ["tab Items true", "button Close tab", "tab Map false", "button Close tab",
+        "tab Pals false", "button Close tab", "button New tab"]);
+    Assert.deepEqual(Array.from(page.Body.querySelectorAll("[role=tab]")).slice(1), [first, second]);
+});
+
+await test("the texts of another language rename the list of the tabs, a tab and the buttons in place", () => {
+    const { Page: page } = new StripPage(_tabsWindow);
+    const list = page.Find(_entryListSelector);
+    const elements = Array.from(list.querySelectorAll("*"));
+    page.Apply([
+        { Kind: "SetAccessibleName", Node: 23, Name: "Offene Tabs" },
+        { Kind: "SetText", Node: 2, Text: "Karte" },
+        { Kind: "SetAccessibleName", Node: 5, Name: "Tab <b>zu</b>" },
+        { Kind: "SetAccessibleName", Node: 15, Name: "Neuer Tab" },
+    ]);
+    Assert.equal(list.getAttribute("aria-label"), "Offene Tabs");
+    Assert.deepEqual(StripControls(page), ["tab Karte true", "button Tab <b>zu</b>", "tab Pals false",
+        "button Close tab", "button Neuer Tab"]);
+    Assert.deepEqual(Array.from(list.querySelectorAll("*")), elements);
+});
+
 await test("SetEntries that adds one entry to a tab strip makes one new element and keeps its siblings", () => {
     const { Page: page } = new StripPage();
-    const list = page.Find("ul");
+    const list = page.Find(_entryListSelector);
     const siblings = Array.from(list.children);
     const elementCount = page.Body.querySelectorAll("*").length;
     const observer = page.Observe();
@@ -196,16 +331,6 @@ await test("SetEntries that adds one entry to a tab strip makes one new element 
     siblings.forEach((sibling, index) => {
         Assert.equal(list.children.item(index), sibling);
     });
-});
-
-await test("SetSelected marks the entry of the selected tab as the current item and takes the mark off", () => {
-    const { Page: page } = new StripPage();
-    const list = page.Find("ul");
-    /** The mark of each entry as the current item, in the order of the entries. */
-    const current = () => Array.from(list.children).map(entry => entry.getAttribute("aria-current"));
-    Assert.deepEqual(current(), ["true", null]);
-    page.Apply([{ Kind: "SetSelected", Node: 7, Selected: false }, { Kind: "SetSelected", Node: 8, Selected: true }]);
-    Assert.deepEqual(current(), [null, "true"]);
 });
 
 await test("a resize sends StripMeasured with the widths, each entry's size in entry order and the room", () => {

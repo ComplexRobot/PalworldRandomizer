@@ -6,13 +6,27 @@ namespace PalworldRandomizer.Presentation.Wire;
 
 /// <summary>
 /// Draws elements as nodes of a renderer that runs elsewhere, by writing each change as an operation of an update, and
-/// hands each report of the renderer to the element that it is of. Writes and reports run on <paramref name="thread"/>,
-/// and the operations that one turn of that thread writes go out as one update at its end.
+/// hands each report of the renderer to the element that it is of or to the shell input. The renderer decides by the
+/// input policy of the shell input which default actions it cancels, so the first update carries the policy, and so
+/// does the next update after each change of it. Writes and reports run on the thread that the app runs on, and the
+/// operations that one turn of that thread writes go out as one update at its end.
 /// </summary>
-/// <param name="apply">Hands the renderer the text of an update message, without waiting for it to apply it.</param>
-/// <param name="thread">The thread that the app runs on.</param>
-internal sealed class WireDrawing(Action<string> apply, AppThread thread)
-    : IFrameworkDrawing<WireNode>, IRendererReports {
+internal sealed class WireDrawing : IFrameworkDrawing<WireNode>, IRendererReports {
+    /// <summary>
+    /// Hands the renderer the text of an update message, without waiting for it to apply it.
+    /// </summary>
+    private readonly Action<string> _apply;
+
+    /// <summary>
+    /// The thread that the app runs on.
+    /// </summary>
+    private readonly AppThread _thread;
+
+    /// <summary>
+    /// The shell input, which takes the input that the renderer canceled the default action of.
+    /// </summary>
+    private readonly IShellInput _input;
+
     /// <summary>
     /// The writer of the operations that go out with the next update.
     /// </summary>
@@ -57,6 +71,22 @@ internal sealed class WireDrawing(Action<string> apply, AppThread thread)
     /// Whether the next update waits for the end of the turn of the thread of the app.
     /// </summary>
     private bool _updatePending;
+
+    /// <summary>
+    /// Whether the input policy goes out with the next update.
+    /// </summary>
+    private bool _policyPending = true;
+
+    /// <summary>
+    /// Draws for the renderer that <paramref name="apply"/> hands each update, on <paramref name="thread"/>, with the
+    /// input policy of <paramref name="input"/>.
+    /// </summary>
+    public WireDrawing(Action<string> apply, AppThread thread, IShellInput input) {
+        _apply = apply;
+        _thread = thread;
+        _input = input;
+        input.PolicyChanged += (_, _) => thread.Run(() => Write(() => _policyPending = true));
+    }
 
     /// <inheritdoc/>
     public WireNode MakeWindow(WireNode content) => Make(node => _writer.MakeWindow(node, content.Number));
@@ -151,6 +181,10 @@ internal sealed class WireDrawing(Action<string> apply, AppThread thread)
         Write(() => _writer.SetPlaceholder(drawn.Number, placeholder));
 
     /// <inheritdoc/>
+    public void SetAccessibleName(WireNode drawn, string name) =>
+        Write(() => _writer.SetAccessibleName(drawn.Number, name));
+
+    /// <inheritdoc/>
     public void SetOpen(WireNode popUp, bool open) => Write(() => _writer.SetOpen(popUp.Number, open));
 
     /// <summary>
@@ -175,7 +209,7 @@ internal sealed class WireDrawing(Action<string> apply, AppThread thread)
     /// <summary>
     /// Runs <paramref name="action"/> right away on the thread of the app, and from any other thread posts it there.
     /// </summary>
-    public void RunOnUIThread(WireNode drawn, Action action) => thread.Run(action);
+    public void RunOnUIThread(WireNode drawn, Action action) => _thread.Run(action);
 
     /// <inheritdoc/>
     public void Focus(WireNode drawn) => Write(() => _writer.Focus(drawn.Number));
@@ -210,6 +244,27 @@ internal sealed class WireDrawing(Action<string> apply, AppThread thread)
 
     /// <inheritdoc/>
     public void StripCaptureLost(int node) => Handler(_strips, node, nameof(StripCaptureLost)).Strip.LoseCapture();
+
+    /// <inheritdoc/>
+    public void KeyPressed(ShellKey key, ShellKeyModifiers modifiers, bool defaultCanceled) =>
+        ActWhenCanceled(defaultCanceled, () => _input.HandleKey(key, modifiers));
+
+    /// <inheritdoc/>
+    public void TextInput(bool defaultCanceled) => ActWhenCanceled(defaultCanceled, _input.HandleTextInput);
+
+    /// <inheritdoc/>
+    public void PointerButtonPressed(PointerButton button, bool defaultCanceled) =>
+        ActWhenCanceled(defaultCanceled, () => _input.HandleButton(button));
+
+    /// <summary>
+    /// Has the shell input take an input with <paramref name="act"/> when the renderer canceled the default action of
+    /// it. An input whose default action ran belongs to the browser alone, so that one input never does both.
+    /// </summary>
+    private static void ActWhenCanceled(bool defaultCanceled, Func<bool> act) {
+        if (defaultCanceled) {
+            _ = act();
+        }
+    }
 
     /// <summary>
     /// The numbers of <paramref name="nodes"/>, in their order.
@@ -246,16 +301,23 @@ internal sealed class WireDrawing(Action<string> apply, AppThread thread)
         }
 
         _updatePending = true;
-        thread.Post(SendUpdate);
+        _thread.Post(SendUpdate);
     }
 
     /// <summary>
-    /// Writes the places of the tab strips that changed and hands the renderer the update.
+    /// Writes the places of the tab strips that changed and an input policy that changed, and hands the renderer the
+    /// update.
     /// </summary>
     private void SendUpdate() {
         _updatePending = false;
         _stripsToPlace.ToList().ForEach(strip => strip.WritePlaces(_writer));
         _stripsToPlace.Clear();
-        apply(_writer.Take());
+
+        if (_policyPending) {
+            _writer.SetInputPolicy(_input.Policy);
+            _policyPending = false;
+        }
+
+        _apply(_writer.Take());
     }
 }

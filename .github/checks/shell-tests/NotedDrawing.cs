@@ -124,6 +124,9 @@ public sealed class NotedDrawing(IFrameworkDrawing<Control> drawing) : IFramewor
     public void SetPlaceholder(Control drawn, string placeholder) => drawing.SetPlaceholder(drawn, placeholder);
 
     /// <inheritdoc/>
+    public void SetAccessibleName(Control drawn, string name) => drawing.SetAccessibleName(drawn, name);
+
+    /// <inheritdoc/>
     public void SetOpen(Control popUp, bool open) => drawing.SetOpen(popUp, open);
 
     /// <inheritdoc/>

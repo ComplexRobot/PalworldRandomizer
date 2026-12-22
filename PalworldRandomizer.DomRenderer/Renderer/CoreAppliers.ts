@@ -1,6 +1,6 @@
 import type { NodeShape } from "../Wire/NodeLedger.ts";
 import type { IDrawing } from "./IDrawing.ts";
-import { BoxTag, ElementOf, MakeElement, PlaceInOrder } from "./NodeElements.ts";
+import { AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, PlaceInOrder, TabRole } from "./NodeElements.ts";
 import type { OperationAppliers } from "./OperationAppliers.ts";
 
 /** The attribute that names the role of the node of an element, which gives the node its look. */
@@ -41,6 +41,12 @@ const _textTags: ReadonlyMap<string, string> = new Map([
     ["PageTitle", "h1"], ["Heading", "h2"], ["Paragraph", "p"], ["Description", "p"], ["Strong", "strong"],
 ]);
 
+/** The role to assistive technology of the element of a node in each role that has one. */
+const _accessibleRoles: ReadonlyMap<string, string> = new Map([["Tab", TabRole], ["StripButton", "button"]]);
+
+/** The attribute that gives the name by which assistive technology calls an element, in place of the texts in it. */
+const _accessibleNameAttribute = "aria-label";
+
 /** The tag of the element of a text box, an input element of the default type text. */
 export const TextBoxTag = "input";
 
@@ -53,10 +59,19 @@ const _primaryButton = 0;
 /** The count of clicks of a click event that the keyboard started, which follows no press of a pointer. */
 const _keyboardClickDetail = 0;
 
-/** Makes the element with the tag of the node in the shape and the role, and adds the node. */
+/**
+ * Makes the element with the tag of the node in the shape and the role, with the role to assistive technology that the
+ * role has, and adds the node.
+ */
 export function AddElement(drawing: IDrawing, node: number, shape: NodeShape, tag: string, role: string): HTMLElement {
     const element = MakeElement(drawing, shape, tag);
     element.setAttribute(_roleAttribute, role);
+    const accessibleRole = _accessibleRoles.get(role);
+
+    if (accessibleRole !== undefined) {
+        element.setAttribute(AccessibleRoleAttribute, accessibleRole);
+    }
+
     drawing.Nodes.Add(node, element, element);
     return element;
 }
@@ -117,7 +132,7 @@ function DisablingAttribute(element: HTMLElement): string {
 
 /**
  * The appliers of the operations that the renderer core draws: the window, containers, texts and buttons, and the
- * changes that every node takes.
+ * changes that every node takes, and of the operation that sets the input policy.
  */
 export const CoreAppliers = {
     /** Makes a box for the window, which shows the content, and puts it into the element that holds the windows. */
@@ -141,8 +156,8 @@ export const CoreAppliers = {
     },
 
     /**
-     * Makes a native button that shows the content, whose text names it, and reports its clicks and the requests for
-     * its context.
+     * Makes a native button that shows the content, whose text names it until SetAccessibleName does, and reports its
+     * clicks and the requests for its context.
      */
     MakeButton: (operation, drawing) => {
         const element = AddButton(drawing, operation.Node, "Button", operation.Content, operation.ActivatesOnPress);
@@ -170,6 +185,11 @@ export const CoreAppliers = {
         ElementOf(drawing, operation.Node).textContent = operation.Text;
     },
 
+    /** Names the node for assistive technology, on the list of the tabs for a tab strip. */
+    SetAccessibleName: (operation, drawing) => {
+        drawing.Nodes.Get(operation.Node).Holder.setAttribute(_accessibleNameAttribute, operation.Name);
+    },
+
     /** Hides the element of the node, which stays drawn, or shows it again. */
     SetShown: (operation, drawing) => {
         ElementOf(drawing, operation.Node).toggleAttribute(_hiddenAttribute, !operation.Shown);
@@ -191,5 +211,10 @@ export const CoreAppliers = {
         operation.Nodes.forEach(node => {
             drawing.Nodes.Discard(node);
         });
+    },
+
+    /** Has the capture of the input follow the input policy. */
+    SetInputPolicy: (operation, drawing) => {
+        drawing.Input.Follow(operation);
     },
 } as const satisfies Partial<OperationAppliers>;

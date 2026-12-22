@@ -1,17 +1,18 @@
 using System.Text.Json;
 using PalworldRandomizer.Presentation.Elements;
+using PalworldRandomizer.Presentation.Input;
 
 namespace PalworldRandomizer.Presentation.Wire;
 
 /// <summary>
 /// Writes the updates that presentation sends a renderer, which make, change, focus and discard the renderer's drawn
-/// nodes. Each method adds one operation, whose tag is the method's name, to the update being written, and
-/// <see cref="Take"/> ends that update and starts the next. A node is named by a whole number from 1 up, and an
-/// operation that makes a node gives it a higher number than every node made before it. An operation may name a node
-/// that an earlier update made and no update discarded since, or that an earlier operation of its own update made. A
-/// renderer applies the updates in the order of their sequence, each one whole, and rejects an update that fails a
-/// check, repeats a sequence or skips one, before it changes anything. Hiding a node keeps it for later, and
-/// discarding it releases it for good.
+/// nodes and set the input policy that the renderer follows. Each method adds one operation, whose tag is the method's
+/// name, to the update being written, and <see cref="Take"/> ends that update and starts the next. A node is named by a
+/// whole number from 1 up, and an operation that makes a node gives it a higher number than every node made before it.
+/// An operation may name a node that an earlier update made and no update discarded since, or that an earlier operation
+/// of its own update made. A renderer applies the updates in the order of their sequence, each one whole, and rejects
+/// an update that fails a check, repeats a sequence or skips one, before it changes anything. Hiding a node keeps it
+/// for later, and discarding it releases it for good.
 /// </summary>
 public sealed class UpdateWriter {
     /// <summary>
@@ -182,6 +183,12 @@ public sealed class UpdateWriter {
         Add(nameof(SetPlaceholder), node, writer => writer.WriteString(WireField.Placeholder, placeholder));
 
     /// <summary>
+    /// Sets the name by which assistive technology calls <paramref name="node"/> to <paramref name="name"/>.
+    /// </summary>
+    public void SetAccessibleName(int node, string name) =>
+        Add(nameof(SetAccessibleName), node, writer => writer.WriteString(WireField.Name, name));
+
+    /// <summary>
     /// Opens the pop-up <paramref name="node"/> when <paramref name="open"/> is true and closes it otherwise.
     /// </summary>
     public void SetOpen(int node, bool open) =>
@@ -232,11 +239,20 @@ public sealed class UpdateWriter {
     /// Releases <paramref name="nodes"/> for good, with what the renderer holds for them. No later operation names
     /// them.
     /// </summary>
-    public void Discard(IReadOnlyList<int> nodes) => _operations.Add(writer => {
-        writer.WriteStartObject();
-        writer.WriteString(WireField.Kind, nameof(Discard));
-        WriteNodes(writer, WireField.Nodes, nodes);
-        writer.WriteEndObject();
+    public void Discard(IReadOnlyList<int> nodes) =>
+        Add(nameof(Discard), writer => WriteNodes(writer, WireField.Nodes, nodes));
+
+    /// <summary>
+    /// Has the renderer follow <paramref name="policy"/> in place of the input policy before, from the next input on.
+    /// </summary>
+    public void SetInputPolicy(InputPolicy policy) => Add(nameof(SetInputPolicy), writer => {
+        WriteList(writer, WireField.KeyPresses, policy.KeyPresses, static (item, keyPress) => {
+            item.WriteString(WireField.Key, WireNames.Keys.Name(keyPress.Key));
+            WriteModifiers(item, WireField.Modifiers, keyPress.Modifiers);
+        });
+        WriteNames(writer, WireField.PointerButtons, [.. policy.PointerButtons.Select(WireNames.PointerButtons.Name)]);
+        WriteModifiers(writer, WireField.TextDroppingModifiers, policy.TextDroppingModifiers);
+        WriteModifiers(writer, WireField.TextKeepingModifiers, policy.TextKeepingModifiers);
     });
 
     /// <summary>
@@ -265,6 +281,21 @@ public sealed class UpdateWriter {
     }
 
     /// <summary>
+    /// Writes the list <paramref name="name"/> of <paramref name="names"/>.
+    /// </summary>
+    private static void WriteNames(Utf8JsonWriter writer, string name, IReadOnlyList<string> names) {
+        writer.WriteStartArray(name);
+        names.ToList().ForEach(writer.WriteStringValue);
+        writer.WriteEndArray();
+    }
+
+    /// <summary>
+    /// Writes the list <paramref name="name"/> of the names of the modifier keys in <paramref name="modifiers"/>.
+    /// </summary>
+    private static void WriteModifiers(Utf8JsonWriter writer, string name, ShellKeyModifiers modifiers) =>
+        WriteNames(writer, name, WireNames.Modifiers.Names(modifier => modifiers.HasFlag(modifier)));
+
+    /// <summary>
     /// Writes the list <paramref name="name"/> of an object for each of <paramref name="items"/>, whose fields
     /// <paramref name="fields"/> writes.
     /// </summary>
@@ -289,10 +320,17 @@ public sealed class UpdateWriter {
     /// Adds the operation <paramref name="kind"/> on <paramref name="node"/>, with the other fields that
     /// <paramref name="fields"/> writes.
     /// </summary>
-    private void Add(string kind, int node, Action<Utf8JsonWriter> fields) => _operations.Add(writer => {
+    private void Add(string kind, int node, Action<Utf8JsonWriter> fields) => Add(kind, writer => {
+        writer.WriteNumber(WireField.Node, node);
+        fields(writer);
+    });
+
+    /// <summary>
+    /// Adds the operation <paramref name="kind"/> with the fields that <paramref name="fields"/> writes.
+    /// </summary>
+    private void Add(string kind, Action<Utf8JsonWriter> fields) => _operations.Add(writer => {
         writer.WriteStartObject();
         writer.WriteString(WireField.Kind, kind);
-        writer.WriteNumber(WireField.Node, node);
         fields(writer);
         writer.WriteEndObject();
     });

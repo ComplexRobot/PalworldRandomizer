@@ -196,7 +196,7 @@ class KeyDeliveryTests(unittest.TestCase):
 
         self.assertEqual([KeyDelivery.INTERCEPTED], [press.delivery for press in presses])
         self.assertIn("Control+Shift+T kept by the browser with 1 closed browser tabs", presses[0].text)
-        self.assertIn("CtrlWClosesTheSelectedTabAndCtrlShiftTBringsItBack", presses[0].text)
+        self.assertIn("CtrlKeysAddCloseAndRestoreTabs", presses[0].text)
 
     # Safari keeps Command+1, 2 and 9 and passes Command+3 and Command+Shift+T on, as its probe read; each key is
     # judged by its own measure.

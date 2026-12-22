@@ -2,11 +2,26 @@ import type * as entryModule from "./renderer/Renderer/StartRenderer.js";
 
 /** The calls of this script that the app's [JSImport] methods make. */
 interface IHostCalls {
-    /** Starts the renderer with the app's calls that take a report, answer a query and log an error of the renderer. */
-    Start(send: (message: string) => void, ask: (message: string) => string, fail: (text: string) => void): void;
+    /** Starts the renderer, whose reports and errors wait for the app. */
+    Start(): void;
+
+    /** Gives the text of the next report message of the renderer, once it sent one. */
+    NextReport(): Promise<string>;
+
+    /** Gives the text of the next error that the renderer met, once it met one. */
+    NextError(): Promise<string>;
 
     /** Applies the update in the text of an update message, and settles once it did. */
     Apply(message: string): Promise<void>;
+}
+
+/** Texts that the page adds without waiting and that the app takes one by one, in the same order. */
+interface ITextQueue {
+    /** Adds the text after the others. */
+    Add(text: string): void;
+
+    /** Takes the first text, once the queue holds one. */
+    Next(): Promise<string>;
 }
 
 /** The most times the page reloads to become cross-origin isolated before it gives up. */
@@ -26,12 +41,6 @@ const _millisecondsPerSecond = 1000;
 
 /** The number of Web Workers that the .NET runtime starts for its threads before the app runs. */
 const _threadPoolSize = 16;
-
-/**
- * The mode of the .NET runtime that lets this page's thread call C# and wait for the answer, as the renderer's queries
- * need, and throws on a blocking wait inside such a call.
- */
-const _threadBlockingMode = "ThrowWhenBlockingWait";
 
 /** The name of the module under which the app's [JSImport] methods find the calls of this script. */
 const _hostModule = "host";
@@ -110,23 +119,53 @@ function ErrorText(error: unknown): string {
     return error instanceof Error ? error.stack ?? String(error) : String(error);
 }
 
+/** Makes an empty queue of texts on a stream, which keeps each text until the app reads it. */
+function NewTextQueue(): ITextQueue {
+    let controller: ReadableStreamDefaultController<string> | undefined;
+    const reader = new ReadableStream<string>({
+        start(streamController) {
+            controller = streamController;
+        },
+    }).getReader();
+    return {
+        Add(text) {
+            controller?.enqueue(text);
+        },
+        async Next() {
+            const result = await reader.read();
+
+            if (result.done) {
+                throw new Error("The stream of texts for the app ended.");
+            }
+
+            return result.value;
+        },
+    };
+}
+
 /**
- * The calls of this script that the app makes: the start of the renderer in this page, whose errors the app logs, and
- * the update that the started renderer applies. The update returns a promise, which lets the app's thread go on before
- * it runs, so that the app may hand one over inside a call that this page's thread made to it.
+ * The calls of this script that the app makes: the start of the renderer in this page, the next report and the next
+ * error of the renderer, and the update that the started renderer applies. The app asks for each report and error, so
+ * that this page's thread never calls the app and never waits for it. The update returns a promise, which lets the
+ * app's thread go on before it runs.
  */
 function HostCalls(start: typeof entryModule.StartRenderer): IHostCalls {
+    const reports = NewTextQueue();
+    const errors = NewTextQueue();
     let apply: ReturnType<typeof entryModule.StartRenderer> | undefined;
     return {
-        Start(send, ask, fail) {
+        Start() {
             apply = start(document, {
-                Send: send,
-                Ask: ask,
+                Send(message) {
+                    reports.Add(message);
+                },
                 Fail(error) {
-                    fail(ErrorText(error));
+                    errors.Add(ErrorText(error));
                 },
             });
         },
+        NextReport: () => reports.Next(),
+        NextError: () => errors.Next(),
         Apply(message) {
             if (apply === undefined) {
                 return Promise.reject(new Error("The app applied an update before it started the renderer."));
@@ -148,7 +187,7 @@ async function RunDotnet(): Promise<void> {
     const runtime = await dotnet
         .withDiagnosticTracing(false)
         .withApplicationArgumentsFromQuery()
-        .withConfig({ pthreadPoolInitialSize: _threadPoolSize, jsThreadBlockingMode: _threadBlockingMode })
+        .withConfig({ pthreadPoolInitialSize: _threadPoolSize })
         .create();
     runtime.setModuleImports(_hostModule, HostCalls(renderer.StartRenderer));
     await runtime.runMain(runtime.getConfig().mainAssemblyName, [location.href]);

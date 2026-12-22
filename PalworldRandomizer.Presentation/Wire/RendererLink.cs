@@ -4,10 +4,11 @@ using PalworldRandomizer.Presentation.Startup;
 namespace PalworldRandomizer.Presentation.Wire;
 
 /// <summary>
-/// The link of the started app to a renderer that draws its window from update messages: draws the window through the
-/// host, takes the renderer's reports and queries, and logs the errors that the renderer met. Is made and used on the
-/// thread that the app runs on, whose synchronization context runs the work that each turn of the thread leaves. The
-/// reports and the errors wait for the end of the current turn, so that the caller does not wait for their work.
+/// The link of the started app to a renderer that draws its window from update messages: draws the window and sends the
+/// input policy through the host, takes the renderer's reports, and logs the errors that the renderer met. Is made and
+/// used on the thread that the app runs on, whose synchronization context runs the work that each turn of the thread
+/// leaves. The reports and the errors wait for the end of the current turn, so that the caller does not wait for their
+/// work.
 /// </summary>
 public sealed class RendererLink {
     /// <summary>
@@ -39,7 +40,7 @@ public sealed class RendererLink {
     public RendererLink(StartedApp started, Action<string> apply) {
         _started = started;
         _thread = new(started.ErrorReport);
-        _drawing = new(apply, _thread);
+        _drawing = new(apply, _thread, started.ShellInput);
     }
 
     /// <summary>
@@ -48,17 +49,12 @@ public sealed class RendererLink {
     public void Draw() => _ = new TreeRenderer<WireNode>(_drawing).Draw(_started.Window);
 
     /// <summary>
-    /// Hands the report in <paramref name="message"/> to the element that it is of at the end of the current turn of
-    /// the thread. Reports the error of a message that is no valid report, is stale or is of a node that takes no such
-    /// report, and every other error of the report's work, to the app's error report, which logs it.
+    /// Hands the report in <paramref name="message"/> to the element that it is of, or to the shell input, at the end
+    /// of the current turn of the thread. Reports the error of a message that is no valid report, is stale or is of a
+    /// node that takes no such report, and every other error of the report's work, to the app's error report, which
+    /// logs it.
     /// </summary>
     public void Receive(string message) => _thread.Post(() => _receiver.Receive(message, _drawing));
-
-    /// <summary>
-    /// The decision on the query in <paramref name="message"/>, which the shell input of the app makes.
-    /// </summary>
-    /// <exception cref="InvalidDataException">The message is no valid query.</exception>
-    public string Answer(string message) => QueryAnswerer.Answer(message, _started.ShellInput);
 
     /// <summary>
     /// Reports the error that the renderer met, given by its text, to the app's error report, which logs it, at the end
