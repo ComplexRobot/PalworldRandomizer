@@ -6,6 +6,9 @@
         <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
         <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
+        <ScriptBundler>node node_modules/esbuild/bin/esbuild</ScriptBundler>
+        <BundleArguments>--bundle --format=esm --target=es2024 --log-level=warning</BundleArguments>
+        <BundleArguments>$(BundleArguments) --external:*.js</BundleArguments>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
         <ScriptOutDir>$(ScriptCheckFolder)scripts</ScriptOutDir>
@@ -13,6 +16,9 @@
         <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
         <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
+        <BundleOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'bundles'))</BundleOutputPath>
+        <BundleArguments>$(BundleArguments) --outbase=.</BundleArguments>
+        <BundleArguments>$(BundleArguments) "--outdir=$(BundleOutputPath)."</BundleArguments>
         <PageOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'page'))</PageOutputPath>
         <AvaloniaResourceFolder>..\PalworldRandomizer.Avalonia\Resources\</AvaloniaResourceFolder>
         <LanguageFontFolder>..\PalworldRandomizer.Browser\Fonts\</LanguageFontFolder>
@@ -32,7 +38,10 @@
             CompileArguments="-p %(Identity) --outDir &quot;$(ScriptOutDir)/%(RelativeDir).&quot;" />
         <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
-        <RendererScript Include="@(TypeScriptSource)" Exclude="@(TypeScriptTool);Browser\**;**\*.d.ts" />
+        <RendererScript Include="@(TypeScriptSource)"
+            Exclude="@(TypeScriptTool);Browser\**;Photino\**;BareWindow\**;**\*.d.ts" />
+        <BundledScript Include="Photino\host.ts;Photino\AppPage.ts" Page="Photino" />
+        <BundledScript Include="BareWindow\host.ts" Page="BareWindow" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**" />
         <RendererAsset Include="$(AvaloniaResourceFolder)Fonts\**" LinkFolder="Fonts\" />
@@ -71,10 +80,11 @@
         DependsOnTargets="RequireTypeScript;RequireNode;InstallNodePackages;ListScripts"
         Inputs="@(TypeScriptSource);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);$(MSBuildProjectFullPath)"
         Outputs="$(ScriptCheckStamp);@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js');
-            @(BrowserScript->'%(ScriptOutput)')">
+            @(BrowserScript->'%(ScriptOutput)');@(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')">
         <Message Importance="high"
             Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
         <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath)" />
+        <RemoveDir Directories="$(BundleOutputPath)" />
         <Exec Command="$(TypeScriptCompiler) --version" />
         <Exec Command="$(TypeScriptCompiler) --pretty false %(TypeScriptProject.CompileArguments)" />
         <Exec Command="$(ScriptLinter) --version" />
@@ -83,6 +93,7 @@
             DestinationFiles="@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')" />
         <Copy SourceFiles="@(BrowserScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
+        <Exec Command="$(ScriptBundler) @(BundledScript, ' ') $(BundleArguments)" />
         <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
     </Target>
 
@@ -131,9 +142,16 @@
         </ItemGroup>
     </Target>
 
+    <Target Name="GetBundledScripts" Returns="@(BundledScriptOutput)">
+        <ItemGroup>
+            <BundledScriptOutput Include="@(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')" />
+        </ItemGroup>
+    </Target>
+
     <Target Name="CleanRendererOutput" AfterTargets="Clean">
         <RemoveDir
             Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath);$(PageOutputPath)" />
+        <RemoveDir Directories="$(BundleOutputPath)" />
         <Delete Files="$(ScriptListFile);$(ScriptCheckStamp)" />
     </Target>
 

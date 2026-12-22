@@ -125,10 +125,11 @@ public sealed class WindowTree {
     /// <summary>
     /// Builds the tree of <paramref name="shell"/> with <paramref name="header"/> at the top, each page's element from
     /// <paramref name="pageContent"/>, the toasts of <paramref name="toasts"/>, the texts of <paramref name="texts"/>
-    /// and the symbols of <paramref name="symbols"/>.
+    /// and the symbols of <paramref name="symbols"/>. Puts <paramref name="windowButtons"/>, the window's own buttons,
+    /// last where the app draws them.
     /// </summary>
     public WindowTree(IShellViewModel shell, IToastList toasts, ILocalizedTexts texts, ISymbolCharacters symbols,
-        Element header, Func<IPageViewModel, Element> pageContent) {
+        Element header, Func<IPageViewModel, Element> pageContent, Element? windowButtons = null) {
         _shell = shell;
         _toasts = toasts;
         _texts = texts;
@@ -148,6 +149,7 @@ public sealed class WindowTree {
                     TitleRow(symbols),
                     PageArea(),
                     new ContainerElement { Role = ElementRole.StatusBar },
+                    .. windowButtons is null ? (Element[])[] : [windowButtons],
                 ],
             },
         };

@@ -1,7 +1,7 @@
 import type { NodeShape } from "../Wire/NodeLedger.ts";
 import type { IDrawing } from "./IDrawing.ts";
 import {
-    AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, PlaceInOrder, TabRole, TabStop,
+    AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, NoTabStop, PlaceInOrder, TabRole, TabStop,
 } from "./NodeElements.ts";
 import type { OperationAppliers } from "./OperationAppliers.ts";
 import { IsByPointer } from "./PointerClicks.ts";
@@ -58,6 +58,9 @@ export const TextBoxTag = "input";
 
 /** The tags of the native controls, which take the attribute disabled. */
 const _nativeControlTags: readonly string[] = [_buttonTag, TextBoxTag];
+
+/** The role of the buttons of the window itself, which take no keyboard focus. */
+const _windowButtonRole = "WindowButton";
 
 /** The pointer button whose press clicks a button that is clicked on a press, the primary one. */
 const _primaryButton = 0;
@@ -145,6 +148,14 @@ function DisablingAttribute(element: HTMLElement): string {
     return _nativeControlTags.includes(element.localName) ? _disabledAttribute : _inertAttribute;
 }
 
+/** Takes the button node out of the order of the Tab key and leaves the focus where it is on a press on the button. */
+function KeepFocusAway(drawing: IDrawing, node: number): void {
+    ElementOf(drawing, node).tabIndex = NoTabStop;
+    drawing.Nodes.Listen(node, "mousedown", event => {
+        event.preventDefault();
+    });
+}
+
 /**
  * The appliers of the operations that the renderer core draws: the window, containers, texts and buttons, and the
  * changes that every node takes, and of the operation that sets the input policy.
@@ -172,12 +183,16 @@ export const CoreAppliers = {
 
     /**
      * Makes a native button that shows the content, whose text names it until SetAccessibleName does, and reports its
-     * clicks and the requests for its context.
+     * clicks and the requests for its context. A button of the window itself takes no keyboard focus.
      */
     MakeButton: (operation, drawing) => {
         const element = AddButton(drawing, operation.Node, "Button", operation.Content, operation.ActivatesOnPress);
         element.setAttribute(_roleAttribute, operation.Role);
         ReportContextRequests(drawing, operation.Node);
+
+        if (operation.Role === _windowButtonRole) {
+            KeepFocusAway(drawing, operation.Node);
+        }
     },
 
     /** Sets the title of the document. */

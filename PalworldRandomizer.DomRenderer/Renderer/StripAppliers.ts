@@ -1,6 +1,6 @@
 import { DrawnStrip, MakeMovable } from "./DrawnStrip.ts";
 import type { IDrawing } from "./IDrawing.ts";
-import { AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, TabStop } from "./NodeElements.ts";
+import { AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, NoTabStop, TabStop } from "./NodeElements.ts";
 import type { OperationAppliers } from "./OperationAppliers.ts";
 import { TabSelector } from "./StripKeyboard.ts";
 
@@ -9,9 +9,6 @@ const _entryListRole = "tablist";
 
 /** The attribute of a tab that says whether it is the selected tab. */
 const _selectedAttribute = "aria-selected";
-
-/** The tabIndex of a tab that is not selected, which the arrow keys reach from the selected one. */
-const _noTabStop = -1;
 
 /** The drawn tab strip of the strip node. */
 function StripOf(drawing: IDrawing, node: number): DrawnStrip {
@@ -58,15 +55,15 @@ export const StripAppliers = {
     },
 
     /**
-     * Marks the tab in the entry as selected, and lets the Tab key reach it, or as not selected. An entry without a tab
-     * takes no mark.
+     * Marks the tab in the entry as selected, and lets the Tab key reach it, or as not selected, and leaves it to the
+     * arrow keys. An entry without a tab takes no mark.
      */
     SetSelected: (operation, drawing) => {
         const tab = ElementOf(drawing, operation.Node).querySelector<HTMLElement>(TabSelector);
 
         if (tab !== null) {
             tab.setAttribute(_selectedAttribute, String(operation.Selected));
-            tab.tabIndex = operation.Selected ? TabStop : _noTabStop;
+            tab.tabIndex = operation.Selected ? TabStop : NoTabStop;
         }
     },
 

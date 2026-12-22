@@ -26,7 +26,7 @@ public sealed class SymbolCharactersTests {
     }
 
     /// <summary>
-    /// The 10 symbols that the markup fixes, each with the member that reads its character and the character expected.
+    /// The 12 symbols that the app fixes, each with the member that reads its character and the character expected.
     /// </summary>
     private static IEnumerable<TestCaseData> FixedSymbols() => [
         FixedSymbol(nameof(ISymbolCharacters.Add), characters => characters.Add, "\uF109"),
@@ -38,7 +38,9 @@ public sealed class SymbolCharactersTests {
         FixedSymbol(nameof(ISymbolCharacters.ChevronDown), characters => characters.ChevronDown, "\uF2A3"),
         FixedSymbol(nameof(ISymbolCharacters.Dismiss), characters => characters.Dismiss, "\uF369"),
         FixedSymbol(nameof(ISymbolCharacters.Grid), characters => characters.Grid, "\uF462"),
+        FixedSymbol(nameof(ISymbolCharacters.Maximize), characters => characters.Maximize, "\uE7EB"),
         FixedSymbol(nameof(ISymbolCharacters.Settings), characters => characters.Settings, "\uF6A9"),
+        FixedSymbol(nameof(ISymbolCharacters.Subtract), characters => characters.Subtract, "\uEBD0"),
     ];
 
     /// <summary>

@@ -1,8 +1,8 @@
 /** The roles of the elements, which give the looks of their nodes, as the messages name them. */
 export const ElementRoles = [
     "Plain", "AppIcon", "Flag", "SmallSymbol", "LargeSymbol", "Mark", "FlatButton", "SmallFlatButton", "LargeButton",
-    "Tab", "StripButton", "Toolbar", "TitleRow", "Badge", "Caption", "Paragraph", "Strong", "Heading", "Description",
-    "PageTitle", "PageColumn", "StatusBar", "ToastStack", "Toast",
+    "Tab", "StripButton", "WindowButtons", "WindowButton", "Toolbar", "TitleRow", "Badge", "Caption", "Paragraph",
+    "Strong", "Heading", "Description", "PageTitle", "PageColumn", "StatusBar", "ToastStack", "Toast",
 ] as const;
 
 /** The ways in which a container puts its children, as the messages name them. */

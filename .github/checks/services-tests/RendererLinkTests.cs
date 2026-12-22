@@ -147,6 +147,19 @@ public sealed class RendererLinkTests {
     }
 
     /// <summary>
+    /// The text of an edit does not go back to the box, where it would overwrite what the user typed since.
+    /// </summary>
+    [Test]
+    public void AnEditDoesNotGoBackToItsBox() {
+        int box = Node(DrawnOperations().Single(operation => Kind(operation) == "MakeTextBox"));
+        _link.Receive(Report(1, $$"""{"Kind":"Edited","Node":{{box}},"Text":"p"}"""));
+        _context.RunAll();
+        Assert.That(_updates.Skip(1).SelectMany(Operations).Where(operation => Kind(operation) == "SetBoxText"),
+            Is.Empty);
+        Assert.That(_loggedErrors, Is.Empty);
+    }
+
+    /// <summary>
     /// The first update carries one input policy, which names new tab. The update that opens the language list carries
     /// a policy that names Escape too, and an update that changes nothing of the policy carries none.
     /// </summary>

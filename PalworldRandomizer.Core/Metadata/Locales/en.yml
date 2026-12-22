@@ -1,5 +1,8 @@
 # The English interface texts.
 WindowTitle: Palworld Randomizer
+MinimizeButtonName: Minimize
+MaximizeButtonName: Maximize
+CloseWindowButtonName: Close
 UnhandledErrorTitle: Something went wrong
 UnreadableSettingsTitle: Settings could not be read
 UnreadableSettingsText: "{0} could not be read. Its settings start with their default values."

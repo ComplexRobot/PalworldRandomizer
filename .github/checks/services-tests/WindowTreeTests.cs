@@ -71,7 +71,7 @@ public sealed class WindowTreeTests {
     private readonly WindowTree _tree;
 
     /// <summary>
-    /// Builds the shell and its tree on the English test texts.
+    /// Builds the shell and its tree on the test texts, in English.
     /// </summary>
     public WindowTreeTests() {
         LocalizedTexts texts = new(new Texts(_settings,

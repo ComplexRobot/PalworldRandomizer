@@ -80,6 +80,9 @@ function PixelsOf(length: string): number {
     return trimmed === "" ? _noLength : Number.parseFloat(trimmed);
 }
 
+/** The attribute that marks a strip as busy until presentation has placed its entries at the sizes they have now. */
+const _busyAttribute = "aria-busy";
+
 /** Moves the element, which the strip took out of the flow, to the left and the top in the strip. */
 function MoveTo(element: HTMLElement, left: number, top: number): void {
     element.style.left = Pixels(left);
@@ -126,6 +129,9 @@ export class DrawnStrip implements IReleasable {
     /** The entry nodes in their order. */
     private _entries: readonly number[] = [];
 
+    /** The size of each entry in the place that presentation gave it last, by the number of the entry. */
+    private _placedSizes: ReadonlyMap<number, IOuterSize> = new Map<number, IOuterSize>();
+
     /** The pointer that went down in the strip last, or undefined before the first. */
     private _pointer: number | undefined;
 
@@ -168,6 +174,7 @@ export class DrawnStrip implements IReleasable {
             fonts.removeEventListener(_fontsLoaded, measure);
         };
         this.ListenToPointer();
+        this.MarkBusy();
         drawing.Nodes.Listen(node, "click", event => {
             this.ReportClick(event);
         });
@@ -186,6 +193,7 @@ export class DrawnStrip implements IReleasable {
         PlaceInOrder(this._drawing.Nodes.Get(this._node).Holder, elements);
         this._entries = entries;
         this.Observe();
+        this.MarkBusy();
 
         if (focused !== undefined && !entries.includes(focused)) {
             FocusNear(this._drawing, entries, place);
@@ -203,6 +211,8 @@ export class DrawnStrip implements IReleasable {
             MoveTo(ElementOf(this._drawing, place.Node), place.Left, place.Top);
         });
         this._trailing.style.left = Pixels(places.TrailingLeft);
+        this._placedSizes = new Map(places.Places.map(place => [place.Node, place]));
+        this.MarkBusy();
     }
 
     /**
@@ -232,6 +242,24 @@ export class DrawnStrip implements IReleasable {
         this._stopFollowingFonts();
     }
 
+    /**
+     * Marks the strip as busy while it has no entry or an entry has no place or another size than in its place, and
+     * takes the mark off otherwise.
+     */
+    private MarkBusy(): void {
+        const isPlaced = this._entries.length > 0 && this._entries.every(entry => {
+            const size = this.OuterSize(ElementOf(this._drawing, entry));
+            const placed = this._placedSizes.get(entry);
+            return placed?.Width === size.Width && placed.Height === size.Height;
+        });
+
+        if (isPlaced) {
+            this._element.removeAttribute(_busyAttribute);
+        } else {
+            this._element.setAttribute(_busyAttribute, "true");
+        }
+    }
+
     /** Observes the sizes of the strip, its ends and its entries, and no other element. */
     private Observe(): void {
         const entries = this._entries.map(entry => ElementOf(this._drawing, entry));
@@ -259,6 +287,7 @@ export class DrawnStrip implements IReleasable {
             LeadingWidth: leading.Width,
             TrailingWidth: trailing.Width,
         });
+        this.MarkBusy();
     }
 
     /** The width and the height of the element with its margins, which is the room that it takes in the strip. */
