@@ -19,6 +19,7 @@ export const EntryPoints: readonly string[] = [
     "RendererTests/InputCapture.test.ts",
     "RendererTests/StartRenderer.test.ts",
     "RendererTests/StripAppliers.test.ts",
+    "RendererTests/StripKeyboard.test.ts",
     "WireTests/Exchange.test.ts",
     "WireTests/ReportWriter.test.ts",
     "WireTests/UpdateReader.test.ts",

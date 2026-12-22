@@ -166,9 +166,10 @@ public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrame
     }
 
     /// <summary>
-    /// A drawn entry of a tab strip that shows <paramref name="content"/>.
+    /// A drawn entry of a tab strip that shows <paramref name="content"/>. The entry takes no keyboard focus, so
+    /// nothing runs <paramref name="choose"/>.
     /// </summary>
-    public Control MakeStripEntry(Control content) => new StripEntryView { Content = content };
+    public Control MakeStripEntry(Control content, Action choose) => new StripEntryView { Content = content };
 
     /// <summary>
     /// Sets the title of <paramref name="window"/> when it is a <see cref="Window"/>. The content that the browser

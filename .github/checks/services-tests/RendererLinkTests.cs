@@ -108,6 +108,27 @@ public sealed class RendererLinkTests {
     }
 
     /// <summary>
+    /// A click on the entry of the plus, which a renderer reports when no pointer pressed it, opens one tab, and a
+    /// click on the entry of the first tab then selects that tab again. The strip was never measured, so no point is
+    /// needed.
+    /// </summary>
+    [Test]
+    public void AClickOnAStripEntryChoosesTheEntry() {
+        List<JsonElement> drawn = DrawnOperations();
+        int strip = Node(drawn.Single(operation => Kind(operation) == "MakeStrip"));
+        List<int> entries = EntriesOf(drawn, strip);
+        _link.Receive(Report(1, $$"""{"Kind":"Clicked","Node":{{entries[^1]}}}"""));
+        _context.RunAll();
+        List<JsonElement> added = Operations(_updates[^1]);
+        Assert.That(EntriesOf(added, strip), Has.Count.EqualTo(entries.Count + 1));
+        Assert.That(SelectedEntries(added), Is.EqualTo((List<int>)[EntriesOf(added, strip)[^2]]));
+        _link.Receive(Report(2, $$"""{"Kind":"Clicked","Node":{{entries[0]}}}"""));
+        _context.RunAll();
+        Assert.That(SelectedEntries(Operations(_updates[^1])), Is.EqualTo((List<int>)[entries[0]]));
+        Assert.That(_loggedErrors, Is.Empty);
+    }
+
+    /// <summary>
     /// A measurement of the entries that the strip shows sends a place for each of them with the next update, and a
     /// measurement of other entries sends none and logs no error.
     /// </summary>
@@ -115,8 +136,7 @@ public sealed class RendererLinkTests {
     public void AMeasuredStripSendsThePlacesOfItsEntries() {
         List<JsonElement> drawn = DrawnOperations();
         int strip = Node(drawn.Single(operation => Kind(operation) == "MakeStrip"));
-        List<int> entries = [.. drawn.Last(operation => Kind(operation) == "SetEntries" && Node(operation) == strip)
-            .GetProperty("Entries").EnumerateArray().Select(static entry => entry.GetInt32())];
+        List<int> entries = EntriesOf(drawn, strip);
         _link.Receive(Report(1, Measurement(strip, [.. entries.Skip(1)])));
         _context.RunAll();
         Assert.That(PlacesOf(strip), Is.Empty);
@@ -193,6 +213,21 @@ public sealed class RendererLinkTests {
         _context.RunAll();
         return Operations(_updates.Single());
     }
+
+    /// <summary>
+    /// The entries that the last of the operations that sets the entries of the strip gives it.
+    /// </summary>
+    private static List<int> EntriesOf(List<JsonElement> operations, int strip) =>
+        [.. operations.Last(operation => Kind(operation) == "SetEntries" && Node(operation) == strip)
+            .GetProperty("Entries").EnumerateArray().Select(static entry => entry.GetInt32())];
+
+    /// <summary>
+    /// The entries whose last mark among the operations is that of the selected tab, in the order of the marks.
+    /// </summary>
+    private static List<int> SelectedEntries(List<JsonElement> operations) =>
+        [.. operations.Where(static operation => Kind(operation) == "SetSelected").GroupBy(Node)
+            .Where(static marks => marks.Last().GetProperty("Selected").GetBoolean())
+            .Select(static marks => marks.Key)];
 
     /// <summary>
     /// The operation of the first draw that makes the pop-up of the language list, the only list with rows then.
