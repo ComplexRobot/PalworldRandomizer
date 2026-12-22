@@ -1,6 +1,6 @@
 import type { DOMAttributes, KeyboardEvent, ReactNode } from "react";
 import { PressHandlers } from "../Shared/PressHandlers.ts";
-import { SymbolText } from "../Shared/SymbolText.tsx";
+import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { StripEntry } from "./StripEntry.tsx";
 import { CloseKey, FocusedPlace } from "./TabKeys.ts";
 
@@ -8,6 +8,9 @@ import { CloseKey, FocusedPlace } from "./TabKeys.ts";
 interface ITabProperties {
     /** The title of the tab. */
     readonly Title: string;
+
+    /** The name of the symbol of the tab. */
+    readonly Symbol: SymbolName;
 
     /** The accessible name of the close button. */
     readonly CloseName: string;
@@ -71,7 +74,7 @@ export function Tab(properties: ITabProperties): ReactNode {
             onKeyDown={event => {
                 OnTabKey(event, properties.OnClose);
             }}>
-            <SymbolText Name="Grid" />
+            <SymbolText Name={properties.Symbol} />
             <span className="tab-title">{properties.Title}</span>
         </button>
         <button type="button" className="close-tab" aria-label={properties.CloseName}

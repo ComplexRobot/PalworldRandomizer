@@ -30,22 +30,27 @@ function TestOptions(): BuildOptions {
 
 /**
  * Bundles each file that the arguments name, a path relative to the folder of the renderer, into the folder of the
- * option outdir, under the same path. The option tests bundles test files for Node.js.
+ * option outdir, under the same path. The option version gives the text that takes the place of the name AppVersion.
+ * The option tests bundles test files for Node.js.
  */
 async function Bundle(): Promise<void> {
     const config = {
         allowPositionals: true,
-        options: { outdir: { type: "string" }, tests: { type: "boolean", default: false } },
+        options: {
+            outdir: { type: "string" }, version: { type: "string" }, tests: { type: "boolean", default: false },
+        },
     } as const satisfies ParseArgsConfig;
     const { values, positionals } = parseArgs(config);
 
-    if (values.outdir === undefined || positionals.length === 0) {
-        throw new Error("Usage: node --import jiti/register Bundling/Bundle.ts [--tests] --outdir <folder> <file>...");
+    if (values.outdir === undefined || values.version === undefined || positionals.length === 0) {
+        throw new Error("Usage: node --import jiti/register Bundling/Bundle.ts [--tests] --version <version> "
+            + "--outdir <folder> <file>...");
     }
 
     const options: BuildOptions = {
         entryPoints: positionals, outdir: values.outdir, outbase: ".", bundle: true, format: "esm", logLevel: "warning",
-        plugins: [LanguageFiles()], ...values.tests ? TestOptions() : PageOptions(),
+        plugins: [LanguageFiles()], define: { AppVersion: JSON.stringify(values.version) },
+        ...values.tests ? TestOptions() : PageOptions(),
     };
     await build(options);
 }

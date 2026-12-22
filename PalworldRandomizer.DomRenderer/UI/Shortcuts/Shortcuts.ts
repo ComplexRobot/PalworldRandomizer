@@ -9,18 +9,21 @@ const _typedText = "insertText";
 /** Whether the listeners run before those of the element that has the keys. */
 const _inCapturePhase = true;
 
+/** The chord of each side button of a mouse, by the value of button of a mouse event. */
+const _sideButtonChords: ReadonlyMap<number, string> = new Map([[3, "MouseBack"], [4, "MouseForward"]]);
+
 /**
- * Does on the whole document what each pressed chord does and cancels what the browser would do on it, also the text
- * that the key types. Leaves the keys alone while an input method composes text.
+ * Does what the chord of each pressed key does and cancels what the browser would do on it, also the text that the key
+ * types. Leaves the keys alone while an input method composes text.
  */
-export function ListenToShortcuts(document: Document, shortcuts: Shortcuts): void {
+function ListenToKeys(document: Document, shortcuts: () => Shortcuts): void {
     let dropsText = false;
     document.addEventListener("keydown", event => {
         if (event.isComposing) {
             return;
         }
 
-        const act = shortcuts.get(ChordOf(event));
+        const act = shortcuts().get(ChordOf(event));
         dropsText = act !== undefined || DropsText(event);
 
         if (act !== undefined) {
@@ -34,4 +37,37 @@ export function ListenToShortcuts(document: Document, shortcuts: Shortcuts): voi
             dropsText = false;
         }
     }, _inCapturePhase);
+}
+
+/**
+ * Does what the chord of each pressed side button of the mouse does and cancels what the browser would do on the press
+ * and on its release.
+ */
+function ListenToSideButtons(document: Document, shortcuts: () => Shortcuts): void {
+    const canceledButtons = new Set<number>();
+    document.addEventListener("mousedown", event => {
+        const chord = _sideButtonChords.get(event.button);
+        const act = chord === undefined ? undefined : shortcuts().get(chord);
+        canceledButtons.delete(event.button);
+
+        if (act !== undefined) {
+            event.preventDefault();
+            canceledButtons.add(event.button);
+            act();
+        }
+    }, _inCapturePhase);
+    document.addEventListener("mouseup", event => {
+        if (canceledButtons.delete(event.button)) {
+            event.preventDefault();
+        }
+    }, _inCapturePhase);
+}
+
+/**
+ * Does on the whole document what the chord of each pressed key and side button does at the time of the press, and
+ * cancels what the browser would do on it. A press without a shortcut keeps what the browser does on it.
+ */
+export function ListenToShortcuts(document: Document, shortcuts: () => Shortcuts): void {
+    ListenToKeys(document, shortcuts);
+    ListenToSideButtons(document, shortcuts);
 }

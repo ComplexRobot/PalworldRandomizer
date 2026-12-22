@@ -16,6 +16,14 @@
     text-overflow: ellipsis;
 }
 
+.version {
+    padding: var(--space-xs) var(--space-m);
+    border-radius: var(--radius-s);
+    background: var(--color-accent-surface);
+    color: var(--color-accent-text);
+    font-size: var(--small-text-size);
+}
+
 .build-kind {
     color: var(--color-text-faint);
     font-size: var(--small-text-size);

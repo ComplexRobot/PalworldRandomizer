@@ -25,6 +25,12 @@ MAC = "darwin"
 TITLE = "Palworld Randomizer"
 UI_SHOWN = "Phase UIShown "
 TYPED = "pal"
+
+# The names of the buttons of the New Tab page in their order, a search, and the one page whose name holds it.
+PAGES = ["Pal Spawn Randomizer Settings", "Pal Spawn Randomizer Generate", "Pal Spawn Editor", "Settings"]
+SEARCH = "edit"
+FOUND_PAGE = "Pal Spawn Editor"
+
 START_SECONDS = 60
 WAIT_SECONDS = 10
 REOPENED_SECONDS = 3
@@ -93,6 +99,15 @@ class DesktopTests(unittest.TestCase):
     def controls(self, session: Session, role: Role) -> list[Control]:
         return [control for control in session.read_controls().walk() if control.role is role]
 
+    # The buttons of the New Tab page, in their order.
+    def page_buttons(self, session: Session) -> list[Control]:
+        return [button for button in self.controls(session, Role.BUTTON) if button.name in PAGES]
+
+    # Waits until the New Tab page holds the buttons of these names alone, and returns the buttons.
+    def wait_for_pages(self, session: Session, step: str, names: list[str]) -> list[Control]:
+        return session.waits.wait_until(step, f"the page buttons {names}", lambda: self.page_buttons(session),
+            lambda buttons: [button.name for button in buttons] == names, WAIT_SECONDS)
+
     # The number of tabs in the tab strip.
     def tab_count(self, session: Session) -> int:
         return len(Locators(session.read_controls()).strip().tabs)
@@ -141,6 +156,23 @@ class DesktopTests(unittest.TestCase):
             session.actions.press_keys(Key.LEFT)
             self.wait_for_search_box(session, "press Left", "with the caret one character back",
                 lambda box: (box.value, box.caret) == (TYPED, len(TYPED) - 1))
+
+    # The New Tab page offers every page of the app. A search keeps the page whose name holds it, and a click on its
+    # button opens the page in the same tab, in the place of the New Tab page.
+    def test_a_page_opens_from_the_new_tab_page(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.wait_for_pages(session, "show the New Tab page", PAGES)
+            box, = self.controls(session, Role.TEXT_BOX)
+            session.actions.click(box.bounds.center)
+            self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
+            session.actions.type_text(SEARCH)
+            button, = self.wait_for_pages(session, f"type {SEARCH!r}", [FOUND_PAGE])
+            session.actions.click(button.bounds.center)
+            session.waits.wait_until("click the page button", f"one tab named {FOUND_PAGE!r}",
+                lambda: [tab.name for tab in self.controls(session, Role.TAB)], lambda names: names == [FOUND_PAGE],
+                WAIT_SECONDS)
+            self.assertEqual([], self.controls(session, Role.TEXT_BOX))
 
     # The system's modifier with T adds a tab, and with W closes it.
     def test_the_shortcuts_add_and_close_a_tab(self) -> None:

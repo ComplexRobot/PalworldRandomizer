@@ -1,9 +1,10 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
+import { GoBack, Visit } from "../History/HistoryRules.ts";
 import type { ITabState } from "./ITabState.ts";
 import {
-    AddTab, CloseTab, FirstTab, ForgetTab, RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab,
-    SelectTabAt,
+    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, OpenPage, RestoreTab, SearchIn, SelectNextTab,
+    SelectPreviousTab, SelectTab, SelectTabAt,
 } from "./TabRules.ts";
 
 /** A change of the tabs. */
@@ -71,6 +72,23 @@ await test("a closed tab comes back to its place with its search text, selected"
     const state = After(before => SearchIn(before, 2, "pal"), On(CloseTab, 2), On(RestoreTab, 2));
     Assert.equal(Strip(state), "1 2* 3");
     Assert.deepEqual(state.Tabs.map(tab => tab.SearchText), ["", "pal", ""]);
+});
+
+await test("a page opens in its tab alone, in its place, with a new history", () => {
+    const state = After(before => ChangeHistory(before, 2, history => Visit(history, { Text: "Second" })),
+        before => OpenPage(before, 2, "SpawnEditor"));
+    Assert.equal(Strip(state), "1 2 3*");
+    Assert.deepEqual(state.Tabs.map(tab => tab.Page.Name), ["NewTab", "SpawnEditor", "NewTab"]);
+    Assert.deepEqual(state.Tabs[1]?.Page.History.Behind, []);
+});
+
+await test("a closed tab comes back with its page and its place in the history", () => {
+    const open = After(before => OpenPage(before, 2, "Settings"),
+        before => ChangeHistory(before, 2, history => GoBack(Visit(history, { Text: "Second" }))));
+    const state = RestoreTab(CloseTab(open, 2), 2);
+    Assert.equal(state.Tabs[1]?.Page.Name, "Settings");
+    Assert.deepEqual(state.Tabs[1].Page, open.Tabs[1]?.Page);
+    Assert.deepEqual(state.Tabs[1].Page.History.Ahead, [{ Text: "Second" }]);
 });
 
 await test("a forgotten tab does not come back, and an open tab is neither forgotten nor restored", () => {

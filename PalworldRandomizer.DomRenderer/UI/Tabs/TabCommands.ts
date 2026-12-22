@@ -1,9 +1,11 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { HistoryChange } from "../History/HistoryChange.ts";
+import type { PageName } from "../Pages/PageName.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
 import {
-    AddTab, CloseTab, FirstTab, ForgetTab, RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab,
-    SelectTabAt,
+    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, OpenPage, RestoreTab, SearchIn, SelectNextTab,
+    SelectPreviousTab, SelectTab, SelectTabAt,
 } from "./TabRules.ts";
 
 /** The milliseconds for which a closed tab can come back. */
@@ -68,6 +70,16 @@ export class TabCommands implements ITabCommands {
     /** Puts the text into the search box of the tab of the number. */
     public SearchIn(id: number, text: string): void {
         this._store.setState(state => SearchIn(state, id, text));
+    }
+
+    /** Opens the page in the tab of the number, in the place of the present page and its history. */
+    public OpenPage(id: number, page: PageName): void {
+        this._store.setState(state => OpenPage(state, id, page));
+    }
+
+    /** Changes the history of the page in the tab of the number. */
+    public ChangeHistory(id: number, change: HistoryChange): void {
+        this._store.setState(state => ChangeHistory(state, id, change));
     }
 
     /** Stops the timer of the closed tab of the number, if it has one. */

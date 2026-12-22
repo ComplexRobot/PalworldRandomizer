@@ -1,9 +1,18 @@
+import type { HistoryChange } from "../History/HistoryChange.ts";
+import { NewHistory } from "../History/HistoryRules.ts";
+import type { IPage } from "../Pages/IPage.ts";
+import type { PageName } from "../Pages/PageName.ts";
 import type { ITab } from "./ITab.ts";
 import type { ITabState } from "./ITabState.ts";
 
+/** The page of the name as it opens. */
+function NewPage(name: PageName): IPage {
+    return { Name: name, History: NewHistory() };
+}
+
 /** A new selected tab at the place among the tabs. */
 function WithNewTabAt(state: ITabState, place: number): ITabState {
-    const tab: ITab = { Id: state.NextId, SearchText: "" };
+    const tab: ITab = { Id: state.NextId, Page: NewPage("NewTab"), SearchText: "" };
     return { ...state, Tabs: state.Tabs.toSpliced(place, 0, tab), SelectedId: tab.Id, NextId: tab.Id + 1 };
 }
 
@@ -91,7 +100,22 @@ export function ForgetTab(state: ITabState, id: number): ITabState {
     } : state;
 }
 
+/** Makes the change to the tab of the number. */
+function ChangeTab(state: ITabState, id: number, change: (tab: ITab) => ITab): ITabState {
+    return { ...state, Tabs: state.Tabs.map(tab => tab.Id === id ? change(tab) : tab) };
+}
+
 /** Puts the text into the search box of the tab of the number. */
 export function SearchIn(state: ITabState, id: number, text: string): ITabState {
-    return { ...state, Tabs: state.Tabs.map(tab => tab.Id === id ? { ...tab, SearchText: text } : tab) };
+    return ChangeTab(state, id, tab => ({ ...tab, SearchText: text }));
+}
+
+/** Opens the page in the tab of the number, in the place of the present page and its history. */
+export function OpenPage(state: ITabState, id: number, page: PageName): ITabState {
+    return ChangeTab(state, id, tab => ({ ...tab, Page: NewPage(page) }));
+}
+
+/** Changes the history of the page in the tab of the number. */
+export function ChangeHistory(state: ITabState, id: number, change: HistoryChange): ITabState {
+    return ChangeTab(state, id, tab => ({ ...tab, Page: { ...tab.Page, History: change(tab.Page.History) } }));
 }

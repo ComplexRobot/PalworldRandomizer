@@ -1,0 +1,54 @@
+/* The toasts stack at the top right of the content, and only they take the pointer, not the space around them. */
+.toast-stack {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-l);
+    margin: var(--space-xl);
+    pointer-events: none;
+}
+
+.toast {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-m);
+    width: var(--toast-width);
+    padding: var(--space-l) var(--space-m) var(--space-l) var(--space-xl);
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-toast);
+    box-shadow: var(--shadow);
+    pointer-events: auto;
+}
+
+.toast-texts {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.toast-title {
+    font-weight: var(--strong-weight);
+}
+
+.close-toast {
+    flex: none;
+    display: flex;
+    padding: var(--space-s) var(--space-m);
+    border-radius: var(--radius-s);
+    color: var(--color-text-dim);
+}
+
+.close-toast > .symbol {
+    font-size: var(--small-symbol-size);
+}
+
+.close-toast:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+}

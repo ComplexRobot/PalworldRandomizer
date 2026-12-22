@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
+import type { AppPage } from "./AppPages.ts";
+import { MatchingPages } from "./MatchingPages.ts";
+import { PageButton } from "./PageButton.tsx";
 
 /** What the New Tab page shows and does. */
 interface INewTabPageProperties {
@@ -11,15 +14,26 @@ interface INewTabPageProperties {
 
     /** Takes the text that an edit leaves in the search box. */
     readonly OnSearch: (text: string) => void;
+
+    /** Opens the page that the user chose. */
+    readonly OnOpen: (page: AppPage) => void;
 }
 
-/** The New Tab page: its search box. */
+/** The New Tab page: its search box and a button for each page of the app that matches the search. */
 export function NewTabPage(properties: INewTabPageProperties): ReactNode {
-    const hint = TextOf(properties.Texts, "SearchPagesHint");
+    const texts = properties.Texts;
+    const hint = TextOf(texts, "SearchPagesHint");
+    const pages = MatchingPages(properties.SearchText, texts);
     return <div className="new-tab-page">
         <input type="text" className="search-box" aria-label={hint} placeholder={hint} value={properties.SearchText}
             onChange={event => {
                 properties.OnSearch(event.target.value);
             }} />
+        <div className="page-buttons">
+            {pages.map(page => <PageButton key={page} Page={page} Texts={texts} OnClick={() => {
+                properties.OnOpen(page);
+            }} />)}
+        </div>
+        {pages.length === 0 && <p className="no-matching-pages">{TextOf(texts, "NoMatchingPages")}</p>}
     </div>;
 }
