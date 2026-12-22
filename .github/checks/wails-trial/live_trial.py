@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import unittest
+from ctypes import wintypes
 from pathlib import Path
 
 import psutil
@@ -18,6 +19,10 @@ from driver.key import Key
 from driver.point import Point
 from driver.show_state import ShowState
 from live_desktop import DRAG, DesktopTests, MAC, MODIFIER, UI_SHOWN, WINDOWS, place
+
+if sys.platform == "linux":
+    from linux_variants import install
+    install()
 
 WEB_NAMES = ("msedgewebview2", "WebKitWebProcess", "WebKitNetworkProcess", "com.apple.WebKit")
 APP_PROCESS = "PalworldRandomizer.AppProcess"
@@ -34,8 +39,12 @@ def web_processes():
 
 
 # Saves a picture of the screen with the name.
-def save_screen(name):
+def save_screen(name, window=None):
     PICTURES.mkdir(parents=True, exist_ok=True)
+    if window:
+        # Xwayland has no picture of the whole screen.
+        subprocess.run(f"xwd -silent -id {window} | convert xwd:- 'png:{PICTURES / name}.png'", shell=True, check=True)
+        return
     subprocess.run([find_bash(), ".github/checks/screenshot.sh", str(PICTURES / f"{name}.png")], check=False)
 
 
@@ -165,7 +174,9 @@ class TrialTests(unittest.TestCase):
                 named += [(name, lambda code=code: press(code)) for name, code in F_KEYS.items()]
             for name, press_chord in named:
                 before, after = f"key-{name}-before", f"key-{name}"
-                save_screen(before)
+                window = sys.platform == "linux" and self.target.window_reader._windows.only_window(
+                    self.target.app.process_id)
+                save_screen(before, window)
                 try:
                     press_chord()
                 except Exception as error:
@@ -173,7 +184,7 @@ class TrialTests(unittest.TestCase):
                     print(f"KEY {name}: not sent, {error}")
                     break
                 time.sleep(SETTLE_SECONDS)
-                save_screen(after)
+                save_screen(after, window)
                 pictures = [Image.open(PICTURES / f"{one}.png").convert("L") for one in (before, after)]
                 changed = ImageChops.difference(*pictures).point(lambda level: 255 if level > 24 else 0)
                 share = changed.histogram()[255] / (changed.width * changed.height)
@@ -202,33 +213,36 @@ class TrialTests(unittest.TestCase):
         print(f"PORTS of {len(self.started) + 1} processes: {found}, not read: {unread}")
         self.assertEqual([], [one for one in found if one[3] == psutil.CONN_LISTEN], "Ports: a process listens")
 
-    # A drag of each edge and corner moves that edge alone.
+    # A drag of each edge and corner into the window moves that edge alone. The window may miss the way of the pointer's
+    # first step, because the page tells the host of the drag while the pointer moves on.
     def test_a_drag_of_each_edge_resizes(self):
         wrong = []
         with self.session() as session:
             self.wait_for_ui(session)
             for across, down in ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, -1), (-1, 1)):
                 left, top, width, height = place(session.read_window())
-                edge = Point(*(begin + size / 2 if side == 0 else begin + 2 if side < 0 else begin + size - 2
+                edge = Point(*(begin + size / 2 if side == 0 else begin + 2 if side < 0 else begin + size - 3
                     for begin, size, side in ((left, width, across), (top, height, down))))
-                self.drag(session, edge, 1)
-                wide, high = DRAG * abs(across), DRAG * abs(down)
-                expected = (left + wide if across < 0 else left, top + high if down < 0 else top,
-                    width + across * wide, height + down * high)
-                shown = None
-                for _ in range(30):
-                    shown = place(session.read_window())
-                    if shown == expected:
-                        break
-                    time.sleep(.1)
-                print(f"EDGE {across},{down}: from {(left, top, width, height)} to {shown}, expected {expected}")
-                if shown != expected:
+                session.actions.press(edge)
+                for step in range(1, 5):
+                    way = DRAG * step / 4
+                    session.actions.move(Point(edge.left - across * way, edge.top - down * way))
+                    time.sleep(.05)
+                session.actions.release()
+                expected = (left + DRAG if across < 0 else left, top + DRAG if down < 0 else top,
+                    width - DRAG * abs(across), height - DRAG * abs(down))
+                time.sleep(1)
+                shown = place(session.read_window())
+                if any(abs(one - other) > DRAG / 4 for one, other in zip(shown, expected)):
                     wrong.append((across, down))
-                time.sleep(.5)
+                print(f"EDGE {across},{down}: {'exact' if shown == expected else 'not exact'}, "
+                    f"from {(left, top, width, height)} to {shown}, expected {expected}")
+        print("EVENTS: " + " ".join(line.split()[1].removeprefix("Event_") for line in self.output().splitlines()
+            if line.startswith("Phase Event_")))
         self.assertEqual([], wrong, "Edges: a drag did not move its edge")
 
     # Without WebView2 the host names it in a message of the system.
-    @unittest.skipUnless(sys.platform == WINDOWS, "only Windows can lack its web view")
+    @unittest.skipIf(sys.platform != WINDOWS or "Photino" in os.environ["DESKTOP_APP"], "only for Wails on Windows")
     def test_missing_webview2_is_explained(self):
         from windows import win32
         fault = os.environ.get("TRIAL_FAULT", "no-webview2")
@@ -290,6 +304,11 @@ class TrialTests(unittest.TestCase):
             session.actions.move(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
             time.sleep(3)
             save_screen("snap-hover")
+            pointer = wintypes.POINT()
+            ctypes.windll.user32.GetCursorPos(ctypes.byref(pointer))
+            below = ctypes.windll.user32.WindowFromPoint(pointer)
+            hit = ctypes.windll.user32.SendMessageW(below, 0x0084, 0, pointer.y << 16 | pointer.x)
+            print(f"SNAP hit test of {win32.describe(below)} at the maximize button: {hit}, the button is 9")
             shown["hover"] = [win32.describe(handle) for handle in win32.top_level_windows()
                 if win32.is_visible(handle) and handle not in before]
             session.actions.move(Point(5, 5))
@@ -300,6 +319,8 @@ class TrialTests(unittest.TestCase):
             shown["Win+Z"] = [win32.describe(handle) for handle in win32.top_level_windows()
                 if win32.is_visible(handle) and handle not in before]
             print(f"SNAP LAYOUTS new windows: {shown}")
+            if os.environ.get("TRIAL_SNAP"):
+                self.assertEqual(9, hit, "Snap layouts: Windows finds no maximize button there")
 
 
 if __name__ == "__main__":

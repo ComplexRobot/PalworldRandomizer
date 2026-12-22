@@ -11,6 +11,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/w32"
+	"golang.org/x/sys/windows/registry"
 )
 
 const extension = ".exe"
@@ -26,8 +27,9 @@ func prepare(options *application.Options, startApp func()) {
 	var window w32.HWND
 	opening := false
 	options.Windows.WebviewUserDataPath = filepath.Join(os.Getenv("LOCALAPPDATA"), "Palworld-Randomizer", "WebViewWails")
-	if strings.HasPrefix(os.Getenv("TRIAL_FAULT"), "no-webview2") {
-		options.Windows.WebviewBrowserPath = `C:\no-webview2`
+	if !hasWebView() {
+		showFatal("")
+		os.Exit(1)
 	}
 	options.Windows.WndProcInterceptor = func(target uintptr, message uint32, first, second uintptr) (uintptr, bool) {
 		if message == w32.WM_CREATE && w32.GetWindowText(target) == title && !fault("no-splash") {
@@ -57,6 +59,27 @@ func prepare(options *application.Options, startApp func()) {
 		}
 		return 0, false
 	}
+}
+
+// hasWebView tells whether the WebView2 Runtime is installed, for all users or for this one. Wails ends without a message
+// when it is not.
+func hasWebView() bool {
+	if strings.HasPrefix(os.Getenv("TRIAL_FAULT"), "no-webview2") {
+		return false
+	}
+	const client = `Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
+	for path, root := range map[string]registry.Key{
+		`SOFTWARE\WOW6432Node\` + client: registry.LOCAL_MACHINE, `Software\` + client: registry.CURRENT_USER,
+	} {
+		if key, err := registry.OpenKey(root, path, registry.QUERY_VALUE); err == nil {
+			version, _, _ := key.GetStringValue("pv")
+			_ = key.Close()
+			if version != "" && version != "0.0.0.0" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // paintSplash fills the window with the color of the picture's edge and copies the picture into its middle, enlarged by

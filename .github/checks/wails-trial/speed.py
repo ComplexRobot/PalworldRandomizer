@@ -71,6 +71,15 @@ class WindowCamera:
         return None
 
 
+# Minimizes every window on Windows, where a window of the runner's own otherwise covers those of the later starts,
+# which the system opens behind it.
+def clear_screen():
+    if sys.platform == "win32":
+        subprocess.run(["powershell", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"],
+            check=True)
+        time.sleep(1)
+
+
 # What the picture shows.
 def kind(picture):
     values = picture.histogram()
@@ -85,6 +94,7 @@ def kind(picture):
 # Starts the host once. Returns the phases it wrote and the changes of the pictures.
 def start(name, executable, camera, label):
     changes, stop = [], threading.Event()
+    clear_screen()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         path = Path(folder, "output.txt")
         with open(path, "wb") as output:

@@ -10,6 +10,7 @@ void uncover(void);
 import "C"
 
 import (
+	"os"
 	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -22,7 +23,11 @@ var background = application.NewRGB(18, 18, 18)
 // reopenPage opens the page again in the window, whose web process ended.
 var reopenPage func()
 
-func prepare(*application.Options, func()) {}
+func prepare(*application.Options, func()) {
+	if os.Getenv("TRIAL_SANDBOX") == "off" {
+		_ = os.Setenv("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1")
+	}
+}
 
 // showSplash lays the splash over the web view and shows the window.
 func showSplash(window application.Window, h *host) {

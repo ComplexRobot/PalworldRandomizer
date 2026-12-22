@@ -46,6 +46,14 @@ const bridge = `<script>{
     Object.defineProperty(window, "external", { value: external });
 }</script>`
 
+// eventLog writes the pointer events of the page, for the search for a drag that does not start.
+const eventLog = `<script>
+    for (const kind of ["pointerdown", "pointerup", "pointercancel", "lostpointercapture"]) {
+        addEventListener(kind, event => external.sendMessage(
+            "Phase:Event_" + [kind, event.button, event.buttons].join("_") + " " + Date.now()), true);
+    }
+</script>`
+
 // Faults for the checks of the trial: a key that the page acts on as a browser would, and edges that do not move.
 const (
 	keyFault = `<script>addEventListener("keydown", event => {
@@ -68,6 +76,9 @@ func servePage() http.Handler {
 		panic(err)
 	}
 	head := "<head>" + bridge
+	if os.Getenv("TRIAL_EVENTS") != "" {
+		head += eventLog
+	}
 	if fault("browser-keys") {
 		head += keyFault
 	}
