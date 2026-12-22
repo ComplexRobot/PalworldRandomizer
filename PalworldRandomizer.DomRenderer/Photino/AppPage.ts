@@ -134,6 +134,7 @@ function DrawWindowControls(document: Document, side: WindowButtonSide, external
 function TakeUpdates(external: IPhotinoExternal, apply: ApplyUpdate): void {
     let isFirst = true;
     external.receiveMessage(message => {
+        Post(external, "Phase", `got:${String(message.length)} ${String(Math.round(performance.timeOrigin + performance.now()))}`);
         apply(message);
 
         if (isFirst) {
@@ -151,7 +152,12 @@ export async function StartAppPage(external: IPhotinoExternal): Promise<void> {
     CancelBrowserActions();
     document.addEventListener(UIShownEvent, () => {
         PostPhase(external, "UIShown");
+        const notes = performance.getEntriesByType("resource").map(entry => entry.toJSON() as PerformanceResourceTiming)
+            .map(entry => [entry.name.split("/").pop(), Math.round(entry.startTime), Math.round(entry.requestStart),
+                Math.round(entry.responseEnd)].join());
+        Post(external, "Phase", `Notes origin ${String(performance.timeOrigin)} ${notes.join(" ")}`);
     }, { once: true });
+    Post(external, "Phase", `pageScript ${String(Math.round(performance.timeOrigin + performance.now()))}`);
     await LoadStyleSheet(document);
     DrawWindowControls(document, ButtonSide(location.href), external);
     const apply = StartRenderer(document, {

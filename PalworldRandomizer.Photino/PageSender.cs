@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using PalworldRandomizer.WebWindow;
 using Photino.NET;
 
 namespace PalworldRandomizer.Photino;
@@ -25,7 +26,9 @@ internal sealed class PageSender(PhotinoWindow window) {
     /// </summary>
     public void Start() => _ = Task.Run(async () => {
         await foreach (string message in _messages.Reader.ReadAllAsync()) {
+            StartLog.Write($"send:{message.Length} {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
             window.SendWebMessage(message);
+            StartLog.Write($"sent:{message.Length} {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
         }
     });
 }

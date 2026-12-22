@@ -43,6 +43,7 @@ internal sealed class HostChannel(WindowFrame frame, PageSender sender, Lazy<Run
                 _ = app.Value;
                 break;
             case HostMessageKind.Ready:
+                StartLog.Write($"ready {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
                 sender.Start();
                 break;
             case HostMessageKind.Report:
