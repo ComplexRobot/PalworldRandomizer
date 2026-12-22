@@ -24,6 +24,12 @@ internal sealed class EnumNames<TEnum>(IReadOnlyDictionary<TEnum, string> names)
     public string Name(TEnum value) => _names[value];
 
     /// <summary>
+    /// The names of the values that <paramref name="includes"/> gives true for.
+    /// </summary>
+    public IReadOnlyList<string> Names(Func<TEnum, bool> includes) =>
+        [.. _names.Where(pair => includes(pair.Key)).Select(static pair => pair.Value)];
+
+    /// <summary>
     /// Whether a value has the name <paramref name="name"/>, and that value as <paramref name="value"/>.
     /// </summary>
     public bool TryValue(string name, out TEnum value) => _values.TryGetValue(name, out value);

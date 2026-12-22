@@ -2,9 +2,8 @@ import Assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import { test } from "node:test";
-import { CancelsDefault, type Query, QueryKinds } from "../Wire/InputQueries.ts";
 import { type Report, ReportKinds, ReportWriter } from "../Wire/ReportWriter.ts";
-import { type Operation, OperationKinds } from "../Wire/UpdateOperations.ts";
+import { type InputPolicy, type Operation, OperationKinds } from "../Wire/UpdateOperations.ts";
 import { UpdateReader } from "../Wire/UpdateReader.ts";
 import {
     ContainerDirections, ElementRoles, PointerButtons, PopUpAlignments, ShellKeyModifiers, ShellKeys,
@@ -27,6 +26,30 @@ type TextOperation = Extract<Operation, { readonly Kind: "SetText" | "SetCharact
 
 /** The operation that puts the entries of a tab strip at their places. */
 type PlacesOperation = Extract<Operation, { readonly Kind: "SetPlaces" }>;
+
+/** The input policy of a shell with one tab on Windows and Linux: Control with T, W, Shift+T, a digit and Tab. */
+const _shellPolicy: InputPolicy = {
+    Kind: "SetInputPolicy",
+    KeyPresses: [
+        { Key: "LetterT", Modifiers: ["Control"] },
+        { Key: "LetterW", Modifiers: ["Control"] },
+        { Key: "LetterT", Modifiers: ["Control", "Shift"] },
+        { Key: "Digit1", Modifiers: ["Control"] },
+        { Key: "Digit2", Modifiers: ["Control"] },
+        { Key: "Digit3", Modifiers: ["Control"] },
+        { Key: "Digit4", Modifiers: ["Control"] },
+        { Key: "Digit5", Modifiers: ["Control"] },
+        { Key: "Digit6", Modifiers: ["Control"] },
+        { Key: "Digit7", Modifiers: ["Control"] },
+        { Key: "Digit8", Modifiers: ["Control"] },
+        { Key: "Digit9", Modifiers: ["Control"] },
+        { Key: "Tab", Modifiers: ["Control"] },
+        { Key: "Tab", Modifiers: ["Control", "Shift"] },
+    ],
+    PointerButtons: [],
+    TextDroppingModifiers: ["Control", "Command"],
+    TextKeepingModifiers: ["Alt"],
+};
 
 /** The path of the file in the folder of the exchanged messages, which the environment variable must name. */
 function ExchangePath(file: string): string {
@@ -81,6 +104,17 @@ await test("the updates of C# pass every check in order and carry each kind of o
         new Set(PopUpAlignments));
 });
 
+await test("C# sends the input policy of its shell, and one that carries each key, modifier and pointer button", () => {
+    const policies = ReadUpdates().flat()
+        .filter((operation): operation is InputPolicy => operation.Kind === "SetInputPolicy");
+    Assert.deepEqual(policies[0], _shellPolicy);
+    const everyName = policies[1];
+    Assert.ok(everyName);
+    Assert.deepEqual(new Set(everyName.KeyPresses.map(keyPress => keyPress.Key)), new Set(ShellKeys));
+    Assert.deepEqual(everyName.KeyPresses[0]?.Modifiers, ShellKeyModifiers);
+    Assert.deepEqual(everyName.PointerButtons, PointerButtons);
+});
+
 await test("C# draws markup and symbols as text, then adds a tab without redrawing others and changes the page", () => {
     const [firstDraw = [], newTab, pageChange] = ReadUpdates();
     const texts = firstDraw.filter((operation): operation is TextOperation =>
@@ -112,13 +146,22 @@ await test("C# draws markup and symbols as text, then adds a tab without redrawi
     ]);
 });
 
-await test("the decisions of C# give the answers it took from the shell input", () => {
-    const textInput = { Kind: "TextInput" } as const;
-    const answers = ReadMessages("decisions.jsonl").map(decision => CancelsDefault(textInput, () => decision));
-    Assert.deepEqual(answers, [true, false]);
-});
+/**
+ * The reports of Control+T and the text after it, whose default actions were canceled, and of every key, modifier and
+ * pointer button, whose default actions stayed.
+ */
+function InputReports(): readonly Report[] {
+    return [
+        { Kind: "KeyPressed", Key: "LetterT", Modifiers: ["Control"], DefaultCanceled: true },
+        { Kind: "TextInput", DefaultCanceled: true },
+        ...ShellKeys.map(key => ({ Kind: "KeyPressed", Key: key, Modifiers: [], DefaultCanceled: false }) as const),
+        { Kind: "KeyPressed", Key: "Other", Modifiers: ShellKeyModifiers, DefaultCanceled: false },
+        ...PointerButtons.map(button =>
+            ({ Kind: "PointerButtonPressed", PointerButton: button, DefaultCanceled: false }) as const),
+    ];
+}
 
-await test("the renderer writes a report of each kind for C#, a press on the plus among them", () => {
+await test("the renderer writes a report of each kind for C#, a press on the plus and every input among them", () => {
     const plus = PlusMiddle();
     const entrySize = { Width: 100, Height: 36 } as const;
     const reports: readonly Report[] = [
@@ -140,27 +183,9 @@ await test("the renderer writes a report of each kind for C#, a press on the plu
         { Kind: "ContextRequested", Node: _nodes.MenuButton },
         { Kind: "Edited", Node: _nodes.Search, Text: "<img src=x onerror=alert(1)>" },
         { Kind: "PopUpClosed", Node: _nodes.LanguagePopUp },
+        ...InputReports(),
     ];
     Assert.deepEqual(new Set(reports.map(report => report.Kind)), new Set(ReportKinds));
     const writer = new ReportWriter();
     WriteMessages("reports.jsonl", reports.map(report => writer.Write(report)));
-});
-
-await test("the renderer writes for C# Control+T, the text after it and every key, modifier and pointer button", () => {
-    const queries: readonly Query[] = [
-        { Kind: "KeyPressed", Key: "LetterT", Modifiers: ["Control"] },
-        { Kind: "TextInput" },
-        ...ShellKeys.map(key => ({ Kind: "KeyPressed", Key: key, Modifiers: [] }) as const),
-        { Kind: "KeyPressed", Key: "Other", Modifiers: ShellKeyModifiers },
-        ...PointerButtons.map(button => ({ Kind: "PointerButtonPressed", PointerButton: button }) as const),
-    ];
-    Assert.deepEqual(new Set(queries.map(query => query.Kind)), new Set(QueryKinds));
-    const sent: string[] = [];
-    queries.forEach(query => {
-        CancelsDefault(query, message => {
-            sent.push(message);
-            return JSON.stringify({ Kind: "Decision", Version: 1, CancelsDefault: false });
-        });
-    });
-    WriteMessages("queries.jsonl", sent);
 });

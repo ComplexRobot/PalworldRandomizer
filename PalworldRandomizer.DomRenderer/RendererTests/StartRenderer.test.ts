@@ -6,9 +6,6 @@ import { StartRenderer } from "../Renderer/StartRenderer.ts";
 import { NewWindow } from "./NewWindow.ts";
 import { Messages, PrimaryButton, Update } from "./TestPage.ts";
 
-/** The decision that keeps the default action of an event. */
-const _keepDefault = JSON.stringify({ Kind: "Decision", Version: 1, CancelsDefault: false });
-
 /** The class that closes the splash. */
 const _splashCloseClass = "splash-close";
 
@@ -59,6 +56,22 @@ class IdleResizeObserver implements ResizeObserver {
     }
 }
 
+/** The operation that sets an input policy which names the press of the key with Control. */
+function PolicyOf(key: string): unknown {
+    return {
+        Kind: "SetInputPolicy",
+        KeyPresses: [{ Key: key, Modifiers: ["Control"] }],
+        PointerButtons: [],
+        TextDroppingModifiers: ["Control", "Command"],
+        TextKeepingModifiers: ["Alt"],
+    };
+}
+
+/** The report of a press of the key with Control. */
+function ControlPress(key: string, defaultCanceled: boolean): unknown {
+    return { Kind: "KeyPressed", Key: key, Modifiers: ["Control"], DefaultCanceled: defaultCanceled };
+}
+
 /**
  * The shared page with its mount element and its splash, and the renderer that StartRenderer started in it, with the
  * messages and the errors that the renderer handed its bridge.
@@ -75,9 +88,6 @@ class StartedPage {
 
     /** The report messages that the renderer sent, in their order. */
     public readonly Sent: string[] = [];
-
-    /** The query messages that the renderer asked, in their order. */
-    public readonly Asked: string[] = [];
 
     /** The texts of the errors that the renderer handed the sink, in their order. */
     public readonly Failed: string[] = [];
@@ -106,10 +116,6 @@ class StartedPage {
             Send: message => {
                 this.Sent.push(message);
             },
-            Ask: message => {
-                this.Asked.push(message);
-                return _keepDefault;
-            },
             Fail: text => {
                 this.Failed.push(text);
             },
@@ -128,6 +134,18 @@ class StartedPage {
         await NextFrame(this.Window);
         await NextFrame(this.Window);
         await NextFrame(this.Window);
+    }
+
+    /** Presses the letter with Control, and returns whether the default action of the key press was canceled. */
+    public PressControl(letter: string): boolean {
+        const event = new this.Window.KeyboardEvent("keydown",
+            { key: letter, code: `Key${letter.toUpperCase()}`, ctrlKey: true, bubbles: true, cancelable: true });
+        return !this.Window.document.body.dispatchEvent(event);
+    }
+
+    /** The messages that the renderer sent, read as JSON, in their order. */
+    public Reports(): readonly unknown[] {
+        return this.Sent.map((message): unknown => JSON.parse(message));
     }
 }
 
@@ -202,25 +220,51 @@ await test("an error of a script of the page goes to the sink of the bridge as i
     Assert.deepEqual(page.Failed, ["Error: A script of the page failed\nRun@app://localhost/host.js:1:2"]);
 });
 
-await test("the renderer sends its reports and asks its queries through the bridge", () => {
+await test("the renderer sends the reports of the input and of the nodes through the bridge in one order", () => {
     const page = new StartedPage();
     page.Apply(Update(1, _buttonWindow));
     const button = page.Mount.querySelector("button");
     Assert.ok(button);
     button.dispatchEvent(new page.Window.MouseEvent("mousedown", { bubbles: true, button: PrimaryButton }));
     button.click();
-    const reports = page.Sent.map((message): unknown => JSON.parse(message));
-    Assert.deepEqual(reports, Messages([{ Kind: "Clicked", Node: 2 }]));
-    Assert.deepEqual(page.Asked.map((message): unknown => JSON.parse(message)), [
-        { Kind: "Query", Version: 1, Query: { Kind: "PointerButtonPressed", PointerButton: "Left" } },
-    ]);
+    Assert.deepEqual(page.Reports(), Messages([
+        { Kind: "PointerButtonPressed", PointerButton: "Left", DefaultCanceled: false },
+        { Kind: "Clicked", Node: 2 },
+    ]));
+});
+
+await test("a key pressed before a new input policy arrives gets the decision of the policy before", () => {
+    const page = new StartedPage();
+    Assert.equal(page.PressControl("t"), false);
+    page.Apply(Update(1, [PolicyOf("LetterT")]));
+    Assert.equal(page.PressControl("t"), true);
+    page.Apply(Update(2, [PolicyOf("LetterW")]));
+    Assert.equal(page.PressControl("t"), false);
+    Assert.equal(page.PressControl("w"), true);
+    Assert.deepEqual(page.Reports(), Messages([
+        ControlPress("LetterT", false), ControlPress("LetterT", true), ControlPress("LetterT", false),
+        ControlPress("LetterW", true),
+    ]));
+});
+
+await test("a stale input policy is rejected and leaves the policy as it was", () => {
+    const page = new StartedPage();
+    const first = Update(1, [PolicyOf("LetterT")]);
+    page.Apply(first);
+    page.Apply(Update(2, [PolicyOf("LetterW")]));
+    page.Apply(first);
+    Assert.equal(page.Failed.length, 1);
+    const error = page.Failed[0];
+    Assert.ok(error instanceof InvalidMessageError);
+    Assert.match(error.message, /is stale/);
+    Assert.equal(page.PressControl("t"), false);
+    Assert.equal(page.PressControl("w"), true);
 });
 
 await test("StartRenderer throws when the page holds no mount element", () => {
     const document = NewWindow().document;
     Assert.throws(() => StartRenderer(document, {
         Send: () => undefined,
-        Ask: () => _keepDefault,
         Fail: () => undefined,
     }), /#app/);
 });

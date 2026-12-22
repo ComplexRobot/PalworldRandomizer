@@ -2,8 +2,8 @@
 # the npm packages of PalworldRandomizer.DomRenderer.
 # Runs the round trips of the messages between presentation and the TypeScript renderer through the folder
 # wire-exchange of the runner's temporary folder, which it empties first. Three steps follow each other, and a failure
-# of any stops the script: the C# test that writes updates and decisions, the TypeScript tests of the message types,
-# which read them, check malformed and stale messages and write reports and queries, and the C# test that reads those.
+# of any stops the script: the C# test that writes updates, the TypeScript tests of the message types, which read them,
+# check malformed and stale messages and write reports, and the C# test that reads those.
 # typescript_tests.sh runs the TypeScript tests of the folder WireTests.
 set -euo pipefail
 temp="$RUNNER_TEMP"
@@ -19,6 +19,6 @@ exchange_test() {
     dotnet test "$tests" --filter "FullyQualifiedName=$fixture.$1" -- RunConfiguration.TreatNoTestsAsError=true
 }
 
-exchange_test WritesUpdatesAndDecisionsForTheRenderer
+exchange_test WritesUpdatesForTheRenderer
 bash .github/checks/typescript_tests.sh WireTests
-exchange_test TakesTheReportsAndQueriesOfTheRenderer
+exchange_test TakesTheReportsOfTheRenderer
