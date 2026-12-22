@@ -9,24 +9,22 @@
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
 # - failed registration: the page on the second server shows the failed-registration message.
 # Then every request that reached a server or left a page lies under the subpath, and no page threw an uncaught error.
+# Runs with .github/checks/platform-tests on PYTHONPATH, whose package browsers holds the web server.
 # Runs every check, prints each failure by name, saves a screenshot of the started app, of its open language list and of
 # the page of each failed case to $RUNNER_TEMP/browser-screenshots and prints Chromium's log, and exits 1 when a check
 # failed.
 import base64
 import fcntl
-import functools
-import http.server
 import json
 import os
 import select
 import subprocess
 import sys
-import threading
 import time
 
-PUBLICATION = ".publish/Browser/wwwroot"
-SUBPATH = "/PalworldRandomizer/"
-HOST = "127.0.0.1"
+from browsers.publication_handler import SUBPATH
+from browsers.publication_server import PUBLICATION, PublicationServer
+
 SERVICE_WORKER = "isolation-sw.js"
 TEMP = os.environ["RUNNER_TEMP"]
 SCREENSHOTS = os.path.join(TEMP, "browser-screenshots")
@@ -133,42 +131,6 @@ SET_RELOAD_COUNT = f"sessionStorage.setItem({json.dumps(RELOAD_COUNT_KEY)}, {jso
 
 class DevToolsError(Exception):
     pass
-
-
-# A web server on 127.0.0.1 that serves the publication under the subpath and answers 404 for every other path and
-# for the file names it refuses. Keeps the path of every request.
-class PublicationServer:
-    def __init__(self, refused):
-        self.paths = []
-        handler = functools.partial(self._handler_type(refused), directory=PUBLICATION)
-        self._server = http.server.ThreadingHTTPServer((HOST, 0), handler)
-        threading.Thread(target=self._server.serve_forever, daemon=True).start()
-        self.address = f"http://{HOST}:{self._server.server_address[1]}{SUBPATH}"
-
-    def _handler_type(self, refused):
-        paths = self.paths
-
-        class Handler(http.server.SimpleHTTPRequestHandler):
-            # Keeps the request's path and maps it into the publication before the handler of GET and HEAD reads
-            # the file. Answers 404 when the path lies outside the subpath or names a refused file.
-            def send_head(self):
-                paths.append(self.path)
-                path = self.path.split("?", 1)[0]
-
-                if not path.startswith(SUBPATH) or os.path.basename(path) in refused:
-                    self.send_error(404)
-                    return None
-
-                self.path = "/" + self.path[len(SUBPATH):]
-                return super().send_head()
-
-            def log_message(self, message_format, *arguments):
-                pass
-
-        return Handler
-
-    def stop(self):
-        self._server.shutdown()
 
 
 # A file descriptor that the pipe end moves to, at FIRST_PIPE_DESCRIPTOR or above and closed on exec.
@@ -514,7 +476,7 @@ def run_case(name, case, results):
 
 
 def main():
-    servers = [PublicationServer(set()), PublicationServer({SERVICE_WORKER})]
+    servers = [PublicationServer(PUBLICATION), PublicationServer(PUBLICATION, frozenset({SERVICE_WORKER}))]
     chromium = Chromium()
     results = Results()
 

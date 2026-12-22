@@ -80,8 +80,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("30 of 31 cases passed on Windows desktop.", simulated.output.getvalue())
 
     # The output tells which presses the browser kept, in the browser's state at each press, and which reached the
-    # app: a pass names the kept keys, and a line for each press follows its verdict. Chrome kept the restore key only
-    # once Control+W had closed its own tab in an earlier case, and each of the two presses of the cycling keys.
+    # app: a pass names the kept keys, and a line for each press follows its verdict. Chrome kept each of the two
+    # presses of the cycling keys, and had one more closed tab of its own once Control+W had closed the page's.
     def test_the_output_tells_kept_presses_from_delivered_ones(self) -> None:
         simulated = SimulatedTarget(CHROME_ON_WINDOWS)
 
@@ -90,16 +90,16 @@ class CaseRunnerTests(unittest.TestCase):
         lines = simulated.output.getvalue().splitlines()
         self.assertEqual(0, exit_code)
         self.assertIn("PASS Control+T adds a selected tab, with keys the browser kept: Control+T", lines)
-        self.assertIn("KEY Control+T adds a selected tab: Control+T kept by the browser with 0 closed browser tabs: "
+        self.assertIn("KEY Control+T adds a selected tab: Control+T kept by the browser with 1 closed browser tabs: "
             "keydown not seen in the page, browser handled the key; the headless tests "
             "CtrlKeysAddCloseAndRestoreTabs cover the app's reaction", lines)
         self.assertIn("PASS Control+Tab selects the next tab, after the last the first, with keys the browser kept: "
             "Control+Tab, Control+Tab", lines)
         self.assertIn("PASS Control+1 selects tab 1", lines)
-        self.assertIn("KEY Control+1 selects tab 1: Control+1 delivered to the page with 0 closed browser tabs: "
+        self.assertIn("KEY Control+1 selects tab 1: Control+1 delivered to the page with 1 closed browser tabs: "
             "keydown seen in the page, browser left the key", lines)
         self.assertTrue(any(line.startswith("KEY Control+Shift+T brings back the tab closed last: Control+Shift+T kept "
-            "by the browser with 1 closed browser tabs") for line in lines))
+            "by the browser with 2 closed browser tabs") for line in lines))
         self.assertEqual(7, sum(" kept by the browser " in line for line in lines if line.startswith("KEY ")))
         self.assertEqual(18, sum(line.startswith("KEY ") for line in lines))
 

@@ -11,8 +11,24 @@ class TargetProfile:
     name: str
     operating_system: OperatingSystem
     browser: Browser | None
+    # The version of the browser, such as "159.0.7812.60", and None without a browser.
+    browser_version: str | None = None
+
+    # Refuses a browser without its version and a version without a browser.
+    def __post_init__(self) -> None:
+        if (self.browser is None) != (not self.browser_version):
+            raise ValueError(f"{self.name} needs a browser version exactly when it has a browser.")
 
     # Whether the target runs the desktop app rather than the browser build.
     @property
     def is_desktop(self) -> bool:
         return self.browser is None
+
+    # The browser with its version and its system, such as "Chrome 159.0.7812.60 on Windows". Fails with ValueError for
+    # the desktop app.
+    @property
+    def browser_text(self) -> str:
+        if self.browser is None:
+            raise ValueError(f"{self.name} has no browser.")
+
+        return f"{self.browser.value} {self.browser_version} on {self.operating_system.value}"

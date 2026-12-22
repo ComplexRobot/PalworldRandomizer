@@ -1,6 +1,7 @@
 # Contract tests of Session: the start, the cleanup and the evidence of one case on one target.
 import io
 import unittest
+from unittest import mock
 
 from driver.driver_error import DriverError
 from driver.permission_refused import PermissionRefused
@@ -180,6 +181,19 @@ class SessionTests(unittest.TestCase):
             "Accessibility\n", printed)
         self.assertIn("State of the app window:\nWindowState(", printed)
         self.assertIn("Output of app:\nstarted\n", printed)
+
+    # A fault: the driver finds no page when the case fails. The evidence names the failed step, prints the rest, and
+    # the case's own failure reaches the caller.
+    def test_evidence_whose_read_fails_its_step_leaves_the_failure_of_the_case(self) -> None:
+        missing = StepFailure("find the page", "one document", "none")
+
+        with mock.patch.object(self.fake.control_reader, "read_controls", side_effect=missing):
+            with self.assertRaisesRegex(StepFailure, "add a tab: expected 2 tabs; last observed 1"):
+                with self.session():
+                    raise StepFailure("add a tab", "2 tabs", "1")
+
+        self.assertIn("Controls of the app window could not be read: find the page: expected one document; last "
+            "observed none\nState of the app window:\n", self.output.getvalue())
 
     # A fault: the system refuses a permission during a case. The error annotation names the refused permission.
     def test_a_permission_refusal_is_named_in_the_error_annotation(self) -> None:

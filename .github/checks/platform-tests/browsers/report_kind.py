@@ -1,0 +1,19 @@
+from enum import Enum
+
+
+# What a report of the page is about, by the name that PageReporter.ts gives it.
+class ReportKind(Enum):
+    # The report script started in a new load of the page.
+    STARTED = "Started"
+    # A keydown reached the page.
+    KEY_DOWN = "KeyDown"
+    # Every listener of the page saw the keydown, which the page canceled or left to the browser.
+    KEY_DECIDED = "KeyDecided"
+    # A keyup reached the page.
+    KEY_UP = "KeyUp"
+    # The page got the keyboard focus.
+    FOCUS_GAINED = "FocusGained"
+    # The page lost the keyboard focus or was closed.
+    FOCUS_LOST = "FocusLost"
+    # A script of the page threw an uncaught error or left a rejection unhandled, or the app added to its error log.
+    ERROR = "Error"

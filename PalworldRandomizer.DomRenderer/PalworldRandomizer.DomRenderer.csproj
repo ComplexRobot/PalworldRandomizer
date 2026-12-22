@@ -26,6 +26,7 @@
 
     <ItemGroup>
         <TypeScriptTool Include="eslint.config.ts;Lint\**\*.ts;WireTests\**\*.ts;RendererTests\**\*.ts" />
+        <TypeScriptTool Include="PageReports\**\*.ts" />
         <TypeScriptSource Include="**\*.ts" Exclude="node_modules\**" />
         <TypeScriptProject Include="tsconfig.json;Browser\**\tsconfig.json"
             CompileArguments="-p %(Identity) --outDir &quot;$(ScriptOutDir)/%(RelativeDir).&quot;" />

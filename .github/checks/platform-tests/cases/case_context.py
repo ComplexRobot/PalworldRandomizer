@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
 from cases.entry_kind import EntryKind
+from cases.kept_chords import kept_chords
 from cases.key_delivery import KeyDelivery, delivery_of
 from cases.key_observation import KeyObservation
 from cases.key_observer import KeyObserver
@@ -26,6 +27,10 @@ SETTLE_SECONDS = 1.0
 
 # The word that prepare_tabs types into the search box of each tab, in the tabs' order, which tells the tabs apart.
 TAB_WORDS = ("one", "two", "three")
+
+# The deliveries of a chord that the browser keeps, and those of a chord that reaches the page.
+KEPT = (KeyDelivery.INTERCEPTED,)
+REACHED = (KeyDelivery.DELIVERED, KeyDelivery.DELIVERED_AND_HANDLED)
 
 
 # The steps that the cases share, on one case's session on one target: reads of the app's controls and window, waits
@@ -178,7 +183,8 @@ class CaseContext:
     # observer measures each press, and key_presses records it. A chord the browser kept returns False when a headless
     # test named covers the app's reaction, after the strip and the search box held unchanged while the page kept the
     # focus; when the page lost it, every later press of the case fails, so that no chord goes unpressed. No observer,
-    # an unknown delivery, a lost focus without a kept chord and a bad observation fail the step.
+    # an unknown delivery, a lost focus without a kept chord, a bad observation and a chord that went elsewhere than
+    # KEPT_CHORDS says fail the step.
     def press_shortcut(self, chord: Chord, headless_tests: tuple[str, ...]) -> bool:
         if self._profile.is_desktop:
             self.focus_search()
@@ -216,7 +222,7 @@ class CaseContext:
         return False
 
     # Presses the chord once through the observer and returns its observation and delivery. Fails the step unless the
-    # page received the chord or the browser kept it.
+    # browser kept a chord that KEPT_CHORDS lists for it, or the page received any other chord.
     def _observe(self, observer: KeyObserver, chord: Chord) -> tuple[KeyObservation, KeyDelivery]:
         presses: list[Chord] = []
 
@@ -227,7 +233,9 @@ class CaseContext:
         observation = observer.observe(chord, press)
         delivery = delivery_of(chord, observation, len(presses))
 
-        if delivery in (KeyDelivery.DELIVERED, KeyDelivery.DELIVERED_AND_HANDLED, KeyDelivery.INTERCEPTED):
+        kept = chord_text(chord) in kept_chords(self._profile)
+
+        if delivery in (KEPT if kept else REACHED):
             return observation, delivery
 
         measured = f"{delivery.value} with {observation.browser_state or 'no browser state'}: {observation.evidence}"
@@ -235,5 +243,6 @@ class CaseContext:
         if delivery == KeyDelivery.BAD_OBSERVATION:
             measured += f" (watched {chord_text(observation.chord)}, pressed {len(presses)} times)"
 
-        raise StepFailure(f"press {chord_text(chord)}", "the key delivered to the page or kept by the browser",
-            measured)
+        expected = KeyDelivery.INTERCEPTED if kept else KeyDelivery.DELIVERED
+        raise StepFailure(f"press {chord_text(chord)}",
+            f"the key {expected.value} in {self._profile.browser_text}, as KEPT_CHORDS says", measured)
