@@ -5,5 +5,10 @@ page=.build/Release/PalworldRandomizer.AppProcess/obj/page
 mkdir -p "$page"
 cp PalworldRandomizer.DomRenderer/Page/index.html "$page"
 rustup target add aarch64-apple-darwin
+# A check links nothing, so an empty object stands for the one Objective-C file of a dependency.
+compiler="$RUNNER_TEMP/empty-object"
+printf '#!/bin/bash\nwhile (($# > 0)); do if [[ $1 == -o ]]; then : > "$2"; fi; shift; done\n' > "$compiler"
+chmod +x "$compiler"
+export CC_aarch64_apple_darwin="$compiler"
 cd PalworldRandomizer.Tauri
 cargo check --locked --release --target aarch64-apple-darwin

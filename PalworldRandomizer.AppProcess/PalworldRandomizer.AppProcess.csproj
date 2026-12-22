@@ -48,7 +48,7 @@
         <RemoveDir Directories="$(PageStage)" />
         <Copy SourceFiles="@(StagedScript);@(PageFileOutput)" DestinationFolder="$(PageStage)" />
         <Copy SourceFiles="@(StagedAsset)"
-            DestinationFiles="@(StagedAsset->'$(PageStage)renderer/%(StagedAsset.RendererPath)')" />
+            DestinationFiles="@(StagedAsset->'$(PageStage)renderer/%(RendererPath)')" />
         <Copy SourceFiles="@(NotoLicense)" DestinationFolder="$(PageStage)renderer/Fonts/Noto" />
     </Target>
 
