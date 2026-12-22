@@ -139,6 +139,7 @@ class WindowsAppProcess(AppProcess):
                 return value
 
             if self._clock.now() >= deadline:
-                raise DriverError(f"{self._executable} did not {expected} within {limit_seconds} seconds")
+                raise DriverError(f"{self._executable} did not {expected} within {limit_seconds} seconds; "
+                    f"the foreground has {win32.describe(win32.foreground_window())}")
 
             self._clock.sleep(POLL_SECONDS)

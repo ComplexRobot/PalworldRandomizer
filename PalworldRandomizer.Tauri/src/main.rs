@@ -3,6 +3,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app_process;
+#[cfg(windows)]
+mod catch_up;
 #[cfg(target_os = "linux")]
 mod drag;
 #[cfg(windows)]
@@ -77,7 +79,8 @@ fn receive(webview: Webview, app_process: State<AppProcess>, messages: Vec<Strin
             ("Phase", text) => {
                 println!("Phase {text}");
                 let drawn_from = if fault("draw-at-shown") { "PageShown " } else { "PageOpened " };
-                if cfg!(target_os = "linux") && !fault("early-draw") && !fault("page-outside") && text.starts_with(drawn_from) {
+                let waits = cfg!(target_os = "linux") && !fault("early-draw") && !fault("page-outside");
+                if waits && text.starts_with(drawn_from) {
                     webview.set_position(LogicalPosition::new(ASIDE, 0.0))?;
                 }
                 if text.starts_with("UIShown ") {
@@ -126,15 +129,9 @@ fn start_drag(webview: &Webview, text: &str) -> tauri::Result<()> {
         });
     }
     #[cfg(windows)]
-    if edge.is_none() && !fault("late-drag") {
-        // Windows starts the drag where the pointer is now, so the window first goes the way since the press.
-        let mut places = text.split(',').map(|place| place.parse::<f64>().unwrap_or_default());
-        let scale = window.scale_factor()?;
-        let [left, top] = [0; 2].map(|_: i32| (places.next().unwrap_or_default() * scale).round() as i32);
-        let (pointer, place) = (window.cursor_position()?, window.outer_position()?);
-        let way = (pointer.x.round() as i32 - left, pointer.y.round() as i32 - top);
-        println!("The pointer went {way:?} before the drag");
-        window.set_position(tauri::PhysicalPosition::new(place.x + way.0, place.y + way.1))?;
+    if !fault("late-drag") {
+        let mut places = text.split(',').map(|place| place.parse().unwrap_or_default());
+        catch_up::catch_up(&window, [0; 2].map(|_| places.next().unwrap_or_default()), edge)?;
     }
     match edge {
         #[cfg(not(target_os = "linux"))]

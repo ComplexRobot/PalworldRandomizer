@@ -11,7 +11,9 @@ xprop -name "Palworld Randomizer" WM_NORMAL_HINTS _MOTIF_WM_HINTS _NET_WM_ALLOWE
 kill %1
 sleep 1
 
-for fault in none page-edges; do
+gsettings set org.gnome.mutter edge-tiling true
+
+for fault in none none none page-edges; do
     echo "PLANTED $fault"
     TRIAL_FAULT=$fault "$python" -B .github/checks/tauri-trial/mutter_drag.py
 done

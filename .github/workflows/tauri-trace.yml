@@ -9,12 +9,17 @@ jobs:
   trace:
     if: contains(github.event.head_commit.message, '[trace]')
     runs-on: ubuntu-latest
+    env:
+      PIP_VENV: ${{ github.workspace }}/.build/pip
+      PACKAGES: ${{ github.workspace }}/.build/python-packages
+      PYTHONPATH: ${{ github.workspace }}/.build/python-packages
+      PICTURES: ${{ github.workspace }}/pictures
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: hosts-Linux
-          run-id: 51086838092
+          run-id: 51097183955
           github-token: ${{ github.token }}
       - name: Install the Linux desktop tools and WebKitGTK
         run: |
@@ -23,7 +28,6 @@ jobs:
           x11-utils mutter xwayland imagemagick python3-xlib python3-gi gir1.2-gtk-3.0 \
           gir1.2-atspi-2.0 python3-venv python3-dev libgirepository-2.0-dev libcairo2-dev \
           libwebkit2gtk-4.1-0 libnotify4 at-spi2-core
-          tar -xf hosts.tar
       - run: bash .github/checks/tauri-trial/prepare.sh /usr/bin/python3
       - name: Edge drags on Mutter
         env:
