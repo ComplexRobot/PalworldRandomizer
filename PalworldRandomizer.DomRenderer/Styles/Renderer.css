@@ -227,8 +227,13 @@
         text-align: center;
     }
 
+    /*
+        The tab strip sets the width of its leading node to max-content, which WKWebView and WebKitGTK resolve for an
+        image to its natural width, 256px for icon.ico. The maximum width holds the icon at its size there.
+    */
     [data-role="AppIcon"] {
         width: var(--app-icon-size);
+        max-width: var(--app-icon-size);
         height: var(--app-icon-size);
         margin-inline: var(--space-l) var(--space-s);
     }
