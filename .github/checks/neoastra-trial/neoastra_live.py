@@ -66,6 +66,7 @@ class NeoAstraTests(live_trial.TrialTests):
                 if found == (left, top, width, height) or any(abs(one - other) > LOST for one, other
                         in zip(found, expected)):
                     failed.append(f"{name}: {found}, not {expected}")
+        print("\n".join(line for line in self.output().splitlines() if line.startswith("Press")))
         self.assertEqual([], failed, "Edges: an edge did not resize the window")
 
     # The first click after a drag of the window reaches the page.

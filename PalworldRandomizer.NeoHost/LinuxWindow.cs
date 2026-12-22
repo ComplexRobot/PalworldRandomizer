@@ -34,6 +34,16 @@ internal static unsafe partial class LinuxWindow {
     private const double _size = 46;
 
     /// <summary>
+    /// The bit of the left button among those that are held.
+    /// </summary>
+    private const uint _leftHeld = 1 << 8;
+
+    /// <summary>
+    /// Stands for a press at no edge. GTK numbers the edges by rows from the upper left corner.
+    /// </summary>
+    private const int _noEdge = -1;
+
+    /// <summary>
     /// The window whose drags start at the press.
     /// </summary>
     private static NeoWindow? _window;
@@ -75,33 +85,41 @@ internal static unsafe partial class LinuxWindow {
             return 0;
         }
 
+        nint surface = gtk_native_get_surface(_handle);
+        nint device = gdk_event_get_device(value);
+        uint time = gdk_event_get_time(value);
+        _ = gdk_surface_get_device_position(surface, device, out double leftNow, out double topNow, out uint held);
+        Console.WriteLine($"Press at {left:0},{top:0} taken {(uint)Environment.TickCount64 - time} ms after it, "
+            + $"the pointer now at {leftNow:0},{topNow:0}, held {(held & _leftHeld) != 0}");
+
+        // A drag that starts after the release would hold the window until the next click.
+        if ((held & _leftHeld) == 0) {
+            return 0;
+        }
+
         double fromRight = gtk_widget_get_width(_handle) - left;
         double fromBottom = gtk_widget_get_height(_handle) - top;
-        NeoWindowResizeEdge? edge = window.State == NeoWindowState.Maximized ? null
+        int edge = window.State == NeoWindowState.Maximized ? _noEdge
             : (left < _border, top < _border, fromRight <= _border, fromBottom <= _border) switch {
-                (true, true, _, _) => NeoWindowResizeEdge.TopLeft,
-                (_, true, true, _) => NeoWindowResizeEdge.TopRight,
-                (true, _, _, true) => NeoWindowResizeEdge.BottomLeft,
-                (_, _, true, true) => NeoWindowResizeEdge.BottomRight,
-                (true, _, _, _) => NeoWindowResizeEdge.Left,
-                (_, true, _, _) => NeoWindowResizeEdge.Top,
-                (_, _, true, _) => NeoWindowResizeEdge.Right,
-                (_, _, _, true) => NeoWindowResizeEdge.Bottom,
-                _ => null,
+                (true, true, _, _) => 0,
+                (_, true, true, _) => 2,
+                (true, _, _, true) => 5,
+                (_, _, true, true) => 7,
+                (_, true, _, _) => 1,
+                (true, _, _, _) => 3,
+                (_, _, true, _) => 4,
+                (_, _, _, true) => 6,
+                _ => _noEdge,
             };
 
-        try {
-            if (edge is { } pressed) {
-                window.BeginResize(pressed);
-                return 1;
-            }
+        if (edge != _noEdge) {
+            gdk_toplevel_begin_resize(surface, edge, device, 1, left, top, time);
+            return 1;
+        }
 
-            if (top < _size && fromRight > 3 * _size && fromRight <= 4 * _size) {
-                window.BeginDrag();
-                return 1;
-            }
-        } catch (InvalidOperationException error) {
-            Console.WriteLine($"Drag not started: {error.Message}");
+        if (top < _size && fromRight > 3 * _size && fromRight <= 4 * _size) {
+            gdk_toplevel_begin_move(surface, device, 1, left, top, time);
+            return 1;
         }
 
         return 0;
@@ -176,4 +194,43 @@ internal static unsafe partial class LinuxWindow {
     /// </summary>
     [LibraryImport(_gtk)]
     private static partial int gdk_event_get_position(nint value, out double left, out double top);
+
+    /// <summary>
+    /// The device of an event.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial nint gdk_event_get_device(nint value);
+
+    /// <summary>
+    /// The time of an event in milliseconds.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial uint gdk_event_get_time(nint value);
+
+    /// <summary>
+    /// The surface on which a window draws.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial nint gtk_native_get_surface(nint window);
+
+    /// <summary>
+    /// Gives the place of a device on a surface now, and the buttons and keys that are held.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial int gdk_surface_get_device_position(nint surface, nint device, out double left,
+        out double top, out uint held);
+
+    /// <summary>
+    /// Has the window manager move the window.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial void gdk_toplevel_begin_move(nint surface, nint device, int button, double left, double top,
+        uint time);
+
+    /// <summary>
+    /// Has the window manager resize the window at an edge.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial void gdk_toplevel_begin_resize(nint surface, int edge, nint device, int button, double left,
+        double top, uint time);
 }
