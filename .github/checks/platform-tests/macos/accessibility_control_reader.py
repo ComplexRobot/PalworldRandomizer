@@ -24,14 +24,15 @@ ATTRIBUTES = (ROLE, SUBROLE, TITLE, DESCRIPTION, VALUE, POSITION, SIZE, FOCUSED,
     ROLE_DESCRIPTION)
 STATIC_TEXT = "AXStaticText"
 UNKNOWN_SUBROLE = "AXUnknown"
-# The role of each accessibility role, and of a role with a subrole, that maps to one other than OTHER.
+# The role of each accessibility role that maps to one other than OTHER. A tab is a radio button to the system: AppKit
+# gives it the subrole AXTabButton and WebKit gives it none. The app has no radio buttons of its own.
 ROLES = {
-    ("AXWindow", None): Role.DOCUMENT,
-    ("AXButton", None): Role.BUTTON,
-    ("AXTabGroup", None): Role.TAB_LIST,
-    ("AXRadioButton", "AXTabButton"): Role.TAB,
-    ("AXTextField", None): Role.TEXT_BOX,
-    ("AXTextArea", None): Role.TEXT_BOX,
+    "AXWindow": Role.DOCUMENT,
+    "AXButton": Role.BUTTON,
+    "AXTabGroup": Role.TAB_LIST,
+    "AXRadioButton": Role.TAB,
+    "AXTextField": Role.TEXT_BOX,
+    "AXTextArea": Role.TEXT_BOX,
 }
 # The roles whose name comes from the texts they hold when the system gives them none.
 NAMED_FROM_CONTENT = (Role.TAB, Role.BUTTON)
@@ -83,7 +84,7 @@ class AccessibilityControlReader(ControlReader):
 # The control of the element with the attribute values, whether it has the keys and the controls it holds, or those
 # alone when it gives way.
 def _control(values: dict[str, object], focused: bool, held: tuple[Control, ...]) -> tuple[Control, ...]:
-    role = _role(values)
+    role = ROLES.get(values[ROLE], Role.OTHER)
     text = _text(values[VALUE])
     name = _name(values, role, held)
     selected = values[SELECTED] is True or (role == Role.TAB and values[VALUE] == 1)
@@ -95,11 +96,6 @@ def _control(values: dict[str, object], focused: bool, held: tuple[Control, ...]
     caret = int(text_range[0]) if role == Role.TEXT_BOX and isinstance(text_range, tuple) else None
     return (Control(role, name, _bounds(values), text if role == Role.TEXT_BOX else "", caret, focused, selected,
         held),)
-
-
-# The role of the element's accessibility role and subrole.
-def _role(values: dict[str, object]) -> Role:
-    return ROLES.get((values[ROLE], values[SUBROLE]), ROLES.get((values[ROLE], None), Role.OTHER))
 
 
 # The element's title or description; for a static text its text; for a tab or button with neither, the names of the
