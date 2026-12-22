@@ -207,15 +207,15 @@ function FontStates(document: Document): string {
 
 /** Diagnostic only: marks each pause of the page's thread longer than 30 ms in the first 5 seconds. */
 function WatchPauses(external: IPhotinoExternal): void {
-    const last = { time: performance.now() };
+    const last = { Time: performance.now() };
     const timer = setInterval(() => {
         const now = performance.now();
 
-        if (now - last.time > 30) {
-            Mark(external, `the page's thread paused ${(now - last.time).toFixed(0)} ms`);
+        if (now - last.Time > 30) {
+            Mark(external, `the page's thread paused ${(now - last.Time).toFixed(0)} ms`);
         }
 
-        last.time = now;
+        last.Time = now;
 
         if (now > 5000) {
             clearInterval(timer);
