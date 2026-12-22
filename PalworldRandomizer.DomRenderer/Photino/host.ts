@@ -10,6 +10,9 @@ async function Run(): Promise<void> {
 
     try {
         await OpenPage(external);
+        await new Promise(resolve => {
+            setTimeout(resolve, 80);
+        });
         Post(external, "Shown");
         const page = await import("./AppPage.js");
         await page.StartAppPage(external);
