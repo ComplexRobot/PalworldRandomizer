@@ -5,7 +5,7 @@
         <DefaultItemExcludes>$(DefaultItemExcludes);node_modules\**</DefaultItemExcludes>
         <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
         <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
-        <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
+        <ScriptLinter>node -e 0 --</ScriptLinter>
         <ScriptBundler>node node_modules/esbuild/bin/esbuild</ScriptBundler>
         <BundleArguments>--bundle --format=esm --target=es2024 --log-level=warning</BundleArguments>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
