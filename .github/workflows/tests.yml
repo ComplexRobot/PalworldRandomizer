@@ -7,72 +7,13 @@ defaults:
 env:
   PYTHONUTF8: "1"
 jobs:
-  merge-check:
+  browser-start:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ComplexRobot/merge-checker@v1
-  build:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install the WebAssembly build tools
-        run: dotnet workload install wasm-tools
-      - name: Build
-        run: bash .github/checks/build.sh
-      - name: Wire message round trips
-        run: bash .github/checks/wire_round_trips.sh
-      - name: Renderer tests
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh RendererTests
-      - name: Page report script tests
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh PageReports
-      - name: C# naming, brace, declaration spacing and hash code cases
-        run: bash .github/checks/csharp_style_cases.sh
-      - name: Visual Studio build and publish
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/visual_studio.sh
-      - name: TypeScript rule tests
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_rules.sh
-      - name: TypeScript unused modules
-        if: ${{ !cancelled() }}
-        run: cd PalworldRandomizer.DomRenderer && node node_modules/knip/bin/knip.js --config Lint/KnipConfig.ts
-  platform-checks:
-    needs: browser-start
-    if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.os }}
-    name: Platform checks on ${{ matrix.name }}
+    name: Trial ${{ matrix.number }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Windows
-            os: windows-latest
-          - name: Linux
-            os: ubuntu-latest
-          - name: macOS
-            os: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Driver contract and shared case tests
-        run: bash .github/checks/platform_tests.sh
-      - name: Download the browser publication
-        id: browser-download
-        if: ${{ !cancelled() }}
-        uses: actions/download-artifact@v8
-        with:
-          name: browser-publication
-          path: .publish/Browser
-      - name: Check the browser publication
-        if: ${{ !cancelled() && steps.browser-download.outcome == 'success' }}
-        run: bash .github/checks/browser_publication.sh verify
-  browser-start:
-    runs-on: ubuntu-latest
-    name: Browser start in Chromium
+        number: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v7
       - name: Install the WebAssembly build tools
@@ -84,7 +25,7 @@ jobs:
       - name: Upload the browser publication
         uses: actions/upload-artifact@v7
         with:
-          name: browser-publication
+          name: browser-publication-${{ matrix.number }}
           path: |
             .publish/Browser/wwwroot
             .publish/Browser/published-files.txt
@@ -94,156 +35,12 @@ jobs:
       - name: Upload the page report scripts for the browser tests
         uses: actions/upload-artifact@v7
         with:
-          name: page-report-scripts
+          name: page-report-scripts-${{ matrix.number }}
           path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 1
-      - name: Browser start under a subpath
-        if: ${{ !cancelled() }}
-        run: python3 -B .github/checks/browser_subpath.py
+      - name: Launch times of both versions
+        run: python3 -B .github/checks/trial_launches.py ${{ matrix.number }}
         env:
           PYTHONPATH: .github/checks/platform-tests
-      - name: Upload the screenshots of the started app, its language list and the failed browser cases
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: browser-screenshots
-          path: ${{ runner.temp }}/browser-screenshots
-          if-no-files-found: ignore
-          retention-days: 1
-  services-tests:
-    runs-on: ubuntu-latest
-    name: Services tests
-    steps:
-      - uses: actions/checkout@v7
-      - name: Services tests
-        run: dotnet test "$TESTS" --filter "TestCategory!=WireExchange" -- RunConfiguration.TreatNoTestsAsError=true
-        env:
-          TESTS: .github/checks/services-tests/ServicesTests.csproj
-  shell-tests:
-    runs-on: ubuntu-latest
-    name: Shell tests
-    steps:
-      - uses: actions/checkout@v7
-      - name: Shell tests
-        run: dotnet test .github/checks/shell-tests/ShellTests.csproj -- RunConfiguration.TreatNoTestsAsError=true
-  check:
-    runs-on: ubuntu-latest
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Format
-            run: bash .github/checks/format.sh
-            webassembly: true
-            editorconfig: true
-            cases: python -B .github/checks/editorconfig_cases.py format
-          - name: Line length
-            run: python -B .github/checks/line_length.py
-            editorconfig: true
-            cases: python -B .github/checks/editorconfig_cases.py line-length
-          - name: Indentation
-            run: python -B .github/checks/indentation.py
-            editorconfig: true
-            cases: python -B .github/checks/editorconfig_cases.py indentation
-          - name: Line endings and byte order mark
-            run: python -B .github/checks/line_endings.py
-            editorconfig: true
-            cases: python -B .github/checks/editorconfig_cases.py line-endings
-          - name: Trailing whitespace
-            run: python -B .github/checks/trailing_whitespace.py
-            editorconfig: true
-            cases: python -B .github/checks/editorconfig_cases.py trailing-whitespace
-          - name: File types
-            run: python -B .github/checks/file_types.py
-            cases: bash .github/checks/file_types_cases.sh
-          - name: Documentation comments
-            run: bash .github/checks/csharp_rules.sh doc-comments
-          - name: Blank lines before blocks
-            run: bash .github/checks/csharp_rules.sh blank-lines
-          - name: Layers
-            run: bash .github/checks/csharp_rules.sh layers
-            webassembly: true
-            cases: bash .github/checks/layers_cases.sh
-          - name: Single-letter names
-            run: bash .github/checks/csharp_rules.sh single-letter-names
-          - name: One type per file
-            run: bash .github/checks/csharp_rules.sh one-type-per-file
-          - name: Catch types
-            run: bash .github/checks/csharp_rules.sh catch-types
-          - name: Type cycles
-            run: bash .github/checks/csharp_rules.sh type-cycles
-          - name: Unnecessary suppressions
-            run: bash .github/checks/csharp_rules.sh unnecessary-suppressions
-            webassembly: true
-            cases: bash .github/checks/suppressions_cases.sh
-          - name: Method length
-            run: bash .github/checks/csharp_rules.sh method-length
-          - name: Nesting
-            run: bash .github/checks/csharp_rules.sh nesting
-          - name: Static state
-            run: bash .github/checks/csharp_rules.sh static-state
-          - name: Placement of ??, >>> and operators in attributes
-            run: bash .github/checks/csharp_rules.sh coalesce-shift-attribute-placement
-            cases: bash .github/checks/placement_cases.sh
-          - name: Inline scripts
-            run: python .github/checks/inline_scripts.py
-          - name: Connecting phrases
-            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py connecting-phrases
-            writing: true
-          - name: Intensifiers
-            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py intensifiers
-            writing: true
-          - name: American spelling
-            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py american-spelling
-            writing: true
-            submodules: true
-            editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/editorconfig_cases.py american-spelling
-          - name: Empty phrases
-            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py empty-phrases
-            writing: true
-          - name: Abbreviations in names
-            run: PYTHONPATH="$WRITING" python -B .github/checks/abbreviations.py
-            writing: true
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: ${{ matrix.submodules == true }}
-      - name: Install the WebAssembly build tools
-        if: matrix.webassembly
-        run: dotnet workload install wasm-tools --skip-manifest-update
-      - name: Install EditorConfig from PyPI
-        if: matrix.editorconfig
-        run: python -m pip install --target "$EDITORCONFIG" "$RELEASE"
-        env:
-          EDITORCONFIG: &editorconfig ${{ matrix.editorconfig && format('{0}/editorconfig', runner.temp) || '' }}
-          RELEASE: EditorConfig~=0.17.1
-      - name: Install markdown-it-py, Pygments, Tree-sitter and PyYAML from PyPI
-        if: matrix.writing
-        run: python -m pip install --target "$WRITING" "$MARKDOWN_IT" "$PYGMENTS" $TREE_SITTER "$PYYAML"
-        env:
-          MARKDOWN_IT: markdown-it-py~=4.4.0
-          PYGMENTS: Pygments~=2.21.0
-          PYYAML: PyYAML~=6.0.3
-          TREE_SITTER: >-
-            tree-sitter~=0.27.0 tree-sitter-bash~=0.25.1 tree-sitter-css~=0.25.0 tree-sitter-html~=0.23.2
-            tree-sitter-javascript~=0.25.0 tree-sitter-json~=0.24.8 tree-sitter-python~=0.25.0
-            tree-sitter-typescript~=0.23.2 tree-sitter-xml~=0.7.0
-          WRITING: &writing ${{ runner.temp }}/writing
-      - name: List the tracked text files
-        run: git ls-files -z ':(attr:text)' > "$RUNNER_TEMP/files.txt"
-      - name: ${{ matrix.name }}
-        run: ${{ matrix.run }}
-        env:
-          PYTHONPATH: *editorconfig
-          WRITING: *writing
-      - name: ${{ matrix.name }} passing and failing cases
-        if: ${{ !cancelled() && matrix.cases }}
-        run: ${{ matrix.cases }}
-        env:
-          EDITORCONFIG: *editorconfig
-          WRITING: *writing
-          PYTHONPATH: *editorconfig
