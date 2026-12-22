@@ -38,9 +38,17 @@ export class Message implements IMessage {
         dialog.ariaLabel = heading;
         dialog.append(TextElement("h2", heading), TextElement("p", text), button);
         document.body.append(dialog);
-        dialog.showModal();
-        this._view.Cover().catch((failure: unknown) => {
+        this.Open(dialog).catch((failure: unknown) => {
             LogError(ErrorText(failure));
         });
+    }
+
+    /** Puts the page over the splash and then opens the dialog in it, also when the page stays where it is. */
+    private async Open(dialog: HTMLDialogElement): Promise<void> {
+        try {
+            await this._view.Cover();
+        } finally {
+            dialog.showModal();
+        }
     }
 }

@@ -42,7 +42,7 @@ fn OpenWindow(app: &App, splash: &impl ISplash::ISplash, disk: &impl IDisk::IDis
         splash.Show(&window, &_splashPicture)?;
         let folder = WebViewFolder::FreeFolder(disk, &folders);
         let page = WebviewBuilder::from_config(config).data_directory(folder);
-        let outside = LogicalPosition::new(config.width, 0.0);
+        let outside = LogicalPosition::new(config.width, 0.0_f64);
         window.add_child(page, outside, LogicalSize::new(config.width, config.height))?;
     }
 
