@@ -91,8 +91,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertIn("PASS Control+T adds a selected tab, with keys the browser kept: Control+T", lines)
         self.assertIn("KEY Control+T adds a selected tab: Control+T kept by the browser with 1 closed browser tabs: "
-            "keydown not seen in the page, browser handled the key; the headless tests CtrlTAddsATab cover the app's "
-            "reaction", lines)
+            "keydown not seen in the page, browser handled the key; the headless tests "
+            "CtrlKeysAddCloseAndRestoreTabs cover the app's reaction", lines)
         self.assertIn("PASS Control+Tab selects the next tab, after the last the first, with keys the browser kept: "
             "Control+Tab, Control+Tab", lines)
         self.assertIn("PASS Control+1 selects tab 1", lines)

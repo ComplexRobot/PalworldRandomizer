@@ -1,9 +1,9 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using NUnit.Framework;
 using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Presentation.Storage;
 using PalworldRandomizer.Presentation.Wire;
+using static ServicesTests.WireMessages;
 
 namespace ServicesTests;
 
@@ -61,11 +61,6 @@ public sealed class RendererLinkTests {
     private readonly List<string> _loggedErrors = [];
 
     /// <summary>
-    /// The synchronization context of the test's thread before the test.
-    /// </summary>
-    private readonly SynchronizationContext? _earlierContext = SynchronizationContext.Current;
-
-    /// <summary>
     /// The link under test, made on the thread of the app with the started app.
     /// </summary>
     private readonly RendererLink _link;
@@ -74,7 +69,7 @@ public sealed class RendererLinkTests {
     /// Makes the thread of the test the thread of the app, starts the app and links it to the recorded updates.
     /// </summary>
     public RendererLinkTests() {
-        SynchronizationContext.SetSynchronizationContext(_context);
+        _context.Enter();
         StartedApp started = new AppStart().Start(new EmptySettingsStorage(), new RecordedErrorLog(_loggedErrors));
         _link = new(started, _updates.Add);
     }
@@ -83,7 +78,7 @@ public sealed class RendererLinkTests {
     /// Gives the test's thread back its synchronization context.
     /// </summary>
     [TearDown]
-    public void GiveBackTheContext() => SynchronizationContext.SetSynchronizationContext(_earlierContext);
+    public void GiveBackTheContext() => _context.Leave();
 
     /// <summary>
     /// Drawing the window hands the renderer nothing until the turn ends, and then one update that makes the window
@@ -212,34 +207,18 @@ public sealed class RendererLinkTests {
     private static int LanguageButton(List<JsonElement> drawn) => Number(LanguagePopUp(drawn), "Button");
 
     /// <summary>
-    /// Whether the operation sets the input policy.
-    /// </summary>
-    private static bool IsPolicy(JsonElement operation) => Kind(operation) == "SetInputPolicy";
-
-    /// <summary>
     /// The key of each key press that the input policy names, in its order.
     /// </summary>
-    private static List<string> KeysOf(JsonElement policy) =>
-        [.. policy.GetProperty("KeyPresses").EnumerateArray().Select(KeyOf)];
-
-    /// <summary>
-    /// The key of the key press.
-    /// </summary>
-    private static string KeyOf(JsonElement keyPress) => keyPress.GetProperty("Key").GetString() ?? "";
+    private static List<string> KeysOf(JsonElement policy) => [.. KeyPressesOf(policy).Select(KeyOf)];
 
     /// <summary>
     /// The report message of the first key press with T that the policy of the first draw names, which is new tab with
     /// the modifier key of the system that the test runs on.
     /// </summary>
     private static string NewTabPress(int sequence, List<JsonElement> drawn, bool defaultCanceled) {
-        JsonElement keyPress = drawn.Single(IsPolicy).GetProperty("KeyPresses").EnumerateArray()
+        JsonElement keyPress = KeyPressesOf(drawn.Single(IsPolicy))
             .First(static candidate => KeyOf(candidate) == _newTabKey);
-        return Report(sequence, JsonSerializer.Serialize(new {
-            Kind = "KeyPressed",
-            Key = _newTabKey,
-            Modifiers = keyPress.GetProperty("Modifiers"),
-            DefaultCanceled = defaultCanceled,
-        }));
+        return KeyPressReport(sequence, _newTabKey, ModifiersOf(keyPress), defaultCanceled);
     }
 
     /// <summary>
@@ -251,19 +230,6 @@ public sealed class RendererLinkTests {
         .Select(static place => Node(place))];
 
     /// <summary>
-    /// The operations of the update message, each cloned out of the parsed message.
-    /// </summary>
-    private static List<JsonElement> Operations(string update) {
-        using var message = JsonDocument.Parse(update);
-        return [.. message.RootElement.GetProperty("Operations").EnumerateArray().Select(static item => item.Clone())];
-    }
-
-    /// <summary>
-    /// The kind of the operation.
-    /// </summary>
-    private static string Kind(JsonElement operation) => operation.GetProperty("Kind").GetString() ?? "";
-
-    /// <summary>
     /// The node of the operation or the place.
     /// </summary>
     private static int Node(JsonElement item) => Number(item, "Node");
@@ -272,12 +238,6 @@ public sealed class RendererLinkTests {
     /// The number in the field of the operation.
     /// </summary>
     private static int Number(JsonElement operation, string field) => operation.GetProperty(field).GetInt32();
-
-    /// <summary>
-    /// The report message with the sequence and the report.
-    /// </summary>
-    private static string Report(int sequence, string report) =>
-        $$"""{"Kind":"Report","Version":1,"Sequence":{{sequence}},"Report":{{report}}}""";
 
     /// <summary>
     /// The report of a measurement of the strip that shows the entries, each of the same size, without room for window
@@ -293,28 +253,6 @@ public sealed class RendererLinkTests {
         LeadingWidth = _endWidth,
         TrailingWidth = _endWidth,
     });
-
-    /// <summary>
-    /// A synchronization context that keeps the work posted to it, from any thread, until the test runs it.
-    /// </summary>
-    private sealed class QueuedContext : SynchronizationContext {
-        /// <summary>
-        /// The posted work, in its order.
-        /// </summary>
-        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _work = new();
-
-        /// <inheritdoc/>
-        public override void Post(SendOrPostCallback callback, object? state) => _work.Enqueue((callback, state));
-
-        /// <summary>
-        /// Runs the posted work, and the work that it posts, until none is left.
-        /// </summary>
-        public void RunAll() {
-            while (_work.TryDequeue(out (SendOrPostCallback Callback, object? State) item)) {
-                item.Callback(item.State);
-            }
-        }
-    }
 
     /// <summary>
     /// A settings storage in which no settings file was ever written.
