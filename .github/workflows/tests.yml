@@ -112,6 +112,10 @@ jobs:
       - &desktop-publish
         name: Publish
         run: bash .github/checks/desktop_publish.sh "$RUNNER_OS"
+      - &desktop-publish-base
+        name: Publish the app of the base commit
+        id: base-publish
+        run: bash .github/checks/desktop_publish_base.sh "$RUNNER_OS" .build/base
       - &desktop-start
         name: Desktop start
         run: ${{ matrix.session }} bash .github/checks/desktop_start.sh "$RUNNER_OS"
@@ -122,12 +126,17 @@ jobs:
         env: &desktop-env
           DESKTOP_PYTHON: *desktop-python
           DESKTOP_APP: .publish/Photino/${{ runner.os }}/PalworldRandomizer.Photino${{ matrix.extension }}
-          BARE_WINDOW: .publish/BareWindow/${{ runner.os }}/BareWindow${{ matrix.extension }}
+          BASE_APP: .build/base/.publish/Photino/${{ runner.os }}/PalworldRandomizer.Photino${{ matrix.extension }}
           PYTHONPATH: *python-packages
-      - &desktop-speed
-        name: Desktop start speed against a bare window
+      - &desktop-speed-cases
+        name: Desktop start speed decision tests
         if: ${{ !cancelled() }}
-        run: ${{ matrix.session }} "$DESKTOP_PYTHON" -B .github/checks/desktop_speed.py "$DESKTOP_APP" "$BARE_WINDOW"
+        run: '"$DESKTOP_PYTHON" -B .github/checks/desktop_speed_cases.py'
+        env: *desktop-env
+      - &desktop-speed
+        name: Desktop start speed against the base commit
+        if: ${{ !cancelled() && steps.base-publish.outcome == 'success' }}
+        run: ${{ matrix.session }} "$DESKTOP_PYTHON" -B .github/checks/desktop_speed.py "$BASE_APP" "$DESKTOP_APP"
         env: *desktop-env
       - &desktop-upload
         name: Upload the output, the new errors, the session logs and the picture of the screen
@@ -153,12 +162,14 @@ jobs:
       - uses: actions/checkout@v7
       - *desktop-packages
       - *desktop-publish
+      - *desktop-publish-base
       - name: Name the .NET runtime of the macOS runner
         run: echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
       - name: Dismiss the Local Network alert
         run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
       - *desktop-start
       - *desktop-driver
+      - *desktop-speed-cases
       - *desktop-speed
       - *desktop-upload
       - *contract-tests

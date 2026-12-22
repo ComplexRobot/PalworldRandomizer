@@ -7,16 +7,16 @@
 # clean and an incremental publish, a publish after adding, renaming and deleting a renderer file and a style sheet
 # and after adding and deleting a browser script in a folder of its own under Browser/ with its own tsconfig.json,
 # and a parallel MSBuild build of the solution with BuildCheck. After each step the renderer output folder must hold
-# one JavaScript file for each renderer module, the TypeScript files outside Browser/, Photino/, BareWindow/, Lint/,
-# PageReports/, WireTests/ and RendererTests/ but eslint.config.ts, and the files that renderer_assets lists, the
-# browser script folder of the renderer's output must hold one JavaScript file for each file under Browser/ but the
-# .d.ts files, the page folder of the renderer's output the page alone, the bundle folder of the renderer's output the
-# scripts of the Photino host and of the bare window, none of them with a stale file, and the renderer must have checked
-# and compiled its files exactly as often as the step needs. After each publish the folder renderer/ of the published
-# wwwroot must hold the same files as the renderer output folder, the root of the published wwwroot the same
-# JavaScript files as the browser script folder and no other file named after one, and the publication no TypeScript
-# file. Visual Studio's design-time builds leave the renderer alone, so only the build itself runs it. Runs every step
-# even after a failure, prints each failure and exits 1 when there was one.
+# one JavaScript file for each renderer module, the TypeScript files outside Browser/, Photino/, Lint/, PageReports/,
+# WireTests/ and RendererTests/ but eslint.config.ts, and the files that renderer_assets lists, the browser script
+# folder of the renderer's output must hold one JavaScript file for each file under Browser/ but the .d.ts files, the
+# page folder of the renderer's output the page alone, the bundle folder of the renderer's output the scripts of the
+# Photino host, none of them with a stale file, and the renderer must have checked and compiled its files exactly as
+# often as the step needs. After each publish the folder renderer/ of the published wwwroot must hold the same files as
+# the renderer output folder, the root of the published wwwroot the same JavaScript files as the browser script folder
+# and no other file named after one, and the publication no TypeScript file. Visual Studio's design-time builds leave
+# the renderer alone, so only the build itself runs it. Runs every step even after a failure, prints each failure and
+# exits 1 when there was one.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 renderer=PalworldRandomizer.DomRenderer
@@ -25,7 +25,7 @@ browser_output=".build/Release/$renderer/browser"
 page_output=".build/Release/$renderer/page"
 page="index.html"
 bundle_output=".build/Release/$renderer/bundles"
-bundles=$'BareWindow/host.js\nPhotino/AppPage.js\nPhotino/host.js'
+bundles=$'Photino/AppPage.js\nPhotino/host.js'
 avalonia_resources="PalworldRandomizer.Avalonia/Resources"
 language_fonts="PalworldRandomizer.Browser/Fonts"
 inter="$renderer/node_modules/@fontsource/inter"
@@ -66,7 +66,7 @@ write_style() {
 # Prints the renderer modules as the JavaScript files that the build makes of them, one relative path a line, sorted.
 renderer_scripts() {
     (cd "$renderer" && find . -name '*.ts' -not -path './node_modules/*' -not -path './Browser/*' \
-        -not -path './Photino/*' -not -path './BareWindow/*' -not -path './Lint/*' -not -path './PageReports/*' \
+        -not -path './Photino/*' -not -path './Lint/*' -not -path './PageReports/*' \
         -not -path './WireTests/*' -not -path './RendererTests/*' -not -name '*.d.ts' \
         -not -name eslint.config.ts |
         sed 's|^\./||; s|\.ts$|.js|' | sort)

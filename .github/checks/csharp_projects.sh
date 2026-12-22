@@ -10,7 +10,7 @@
 # to.
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
 # workflows publish the app, which only layers reads: the core, presentation, the web window, the browser host and the
-# three test projects in Release, and both desktop hosts once with each publish profile. The lists of the three hosts
+# two test projects in Release, and both desktop hosts once with each publish profile. The lists of the three hosts
 # also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web
 # assets. The browser host reads both from what its build wrote, so it is built in Release first, which needs the
 # WebAssembly build tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder references of the
@@ -70,7 +70,7 @@ publish="$2"
 mkdir -p "$publish/references"
 dotnet build "$browser" -p:Configuration=Release "${quiet[@]}"
 
-for project in "${test_projects[@]}"; do
+for project in "$web_window" "${test_projects[@]}"; do
     dotnet restore "$project" -p:Configuration=Release "${quiet[@]}"
 done
 

@@ -105,7 +105,7 @@ internal static class Layers {
     /// <see cref="BrokenConditions"/>.
     /// </summary>
     private static readonly string[] _testFolders = [
-        ".github/checks/shell-tests/", ".github/checks/services-tests/", ".github/checks/bare-window/",
+        ".github/checks/shell-tests/", ".github/checks/services-tests/",
     ];
 
     /// <summary>

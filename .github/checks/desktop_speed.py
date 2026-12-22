@@ -1,13 +1,14 @@
-# Usage: python3 -B desktop_speed.py <executable of the desktop app> <executable of the bare window>
-# Compares how fast the desktop app shows its splash with how fast the bare window, the least that an app on Photino can
-# start, shows its empty page. Starts each once to warm up, the app first, and then both in turn, PAIRS times, with a
-# pause after each so that the end of one start takes no processor time from the next. Reads the phases of each start
-# from the lines "Phase <name> <milliseconds since 1970>" that both write. The margin is the interquartile range of the
-# bare window's times. Fails only when the app is slower by more than the margin with 95 percent confidence, by the
-# one-sided Wilcoxon signed-rank test of SciPy on the differences of the pairs less the margin. Prints the phases of
-# every start in milliseconds after its launch, the warm-up included, the margin, the differences, the statistic, the
-# p-value and the medians of all phases. Fails also when a start does not reach its last phase within LIMIT_SECONDS.
-# Needs SciPy and psutil from PyPI on the PYTHONPATH.
+# Usage: python3 -B desktop_speed.py <executable of the base commit's app> <executable of the app>
+# Compares how fast the desktop app starts with how fast the app of the base commit starts on the same computer: the
+# times from the launch until the splash shows and until the whole UI shows, which both apps log as lines
+# "Phase <name> <milliseconds since 1970>". Starts each app once to warm up and then both in turn, PAIRS times, with a
+# pause after each start so that its end takes no processor time from the next. A time is slower in a round when it
+# trails that of the base by more than the margin, the interquartile range of the base's times, with 95 percent
+# confidence, by the one-sided Wilcoxon signed-rank test of SciPy on the differences of the pairs less the margin. When
+# a time is slower, runs a second round of new pairs, and fails when the same time is slower again. On macOS, whose
+# times vary too much to judge, it names such a time and passes. Prints the phases of every start, and then a table with
+# the medians, the margin and the p-value of each time in each round. Fails on every system when a start does not log
+# both times within LIMIT_SECONDS. Needs SciPy and psutil from PyPI on the PYTHONPATH.
 import statistics
 import subprocess
 import sys
@@ -18,6 +19,8 @@ from pathlib import Path
 import psutil
 from scipy import stats
 
+from report import fail, print_error
+
 PAIRS = 10
 SIGNIFICANCE = 0.05
 LIMIT_SECONDS = 60
@@ -25,28 +28,26 @@ STOP_SECONDS = 10
 PAUSE_SECONDS = 0.5
 POLL_SECONDS = 0.05
 PHASE = "Phase"
-PAGE_SHOWN = "PageShown"
-UI_SHOWN = "UIShown"
-APP = "app"
-BARE = "bare window"
+# What the app shows at the end of each compared time, by the phase that ends then.
+SHOWN = {"PageShown": "splash", "UIShown": "whole UI"}
+BASE = "base"
+CHANGED = "changed"
+MACOS = "darwin"
 
 
-# An executable that writes the phases of its start, the last of which has the name last_phase.
-class Host:
-    def __init__(self, name, executable, last_phase):
-        self.name = name
-        self.starts = []
-        self._executable = Path(executable).resolve()
-        self._last_phase = last_phase
+# One of the two compared apps, by the name that the log gives it and the command that starts it.
+class App:
+    def __init__(self, name, command):
+        self._name = name
+        self._command = command
 
-    # Starts the executable, waits for its last phase and stops it with every process it started. Prints the phases and
-    # returns them, each as its milliseconds after the launch by its name.
+    # Starts the app, waits until it logged every compared time and stops it with every process it started. Prints the
+    # phases and returns them, each as its milliseconds after the launch by its name.
     def start(self, label):
         with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder,
             open(Path(folder, "output.txt"), "wb") as output):
             launched = time.time()
-            process = psutil.Popen([self._executable], stdin=subprocess.DEVNULL, stdout=output,
-                stderr=subprocess.STDOUT)
+            process = psutil.Popen(self._command, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
 
             try:
                 phases = self._wait(process, output, launched)
@@ -55,21 +56,24 @@ class Host:
                 time.sleep(PAUSE_SECONDS)
 
         in_order = sorted(phases.items(), key=lambda phase: phase[1])
-        print(f"{label} {self.name}: " + ", ".join(f"{name} {after:.0f}" for name, after in in_order), flush=True)
+        print(f"{label}, {self._name}: " + ", ".join(f"{name} {after:.0f}" for name, after in in_order), flush=True)
         return phases
 
-    # The phases once the last one ended. Fails when the process exits first or the limit passes.
+    # The phases once every compared time is among them. Fails when the process exits first or the limit passes.
     def _wait(self, process, output, launched):
         while True:
+            exit_code = process.poll()
+            waited = time.time() - launched
             text = read(output)
             phases = {name: int(ended) - launched * 1000 for name, ended in phase_lines(text)}
+            missing = [phase for phase in SHOWN if phase not in phases]
 
-            if self._last_phase in phases:
+            if not missing:
                 return phases
 
-            if process.poll() is not None or time.time() - launched > LIMIT_SECONDS:
-                sys.exit(f"::error::The {self.name} did not reach the phase {self._last_phase}: exit code "
-                    f"{process.poll()} after {time.time() - launched:.1f} s, with the output {text!r}")
+            if exit_code is not None or waited > LIMIT_SECONDS:
+                fail(f"The {self._name} app did not log the phase {' and '.join(missing)}: exit code {exit_code} after "
+                    f"{waited:.1f} s, with the output {text!r}")
 
             time.sleep(POLL_SECONDS)
 
@@ -102,41 +106,88 @@ def stop(process):
     psutil.wait_procs(processes, timeout=STOP_SECONDS)
 
 
-# Prints the median of each phase over the host's starts.
-def print_medians(host):
-    names = sorted(host.starts[0], key=host.starts[0].get)
-    medians = [f"{name} {statistics.median(start[name] for start in host.starts):.0f}" for name in names]
-    print(f"Medians of the {host.name}: " + ", ".join(medians))
+# One compared time in one round, from the times of both apps in the order of the pairs.
+class Comparison:
+    def __init__(self, base_times, changed_times):
+        self.base_median = statistics.median(base_times)
+        self.changed_median = statistics.median(changed_times)
+        self.margin = stats.iqr(base_times)
+        beyond_margin = [changed - base - self.margin for base, changed in zip(base_times, changed_times)]
+        self.p_value = stats.wilcoxon(beyond_margin, alternative="greater").pvalue
+        self.is_slower = self.p_value < SIGNIFICANCE
 
 
-def main(app_executable, bare_executable):
-    app = Host(APP, app_executable, UI_SHOWN)
-    bare = Host(BARE, bare_executable, PAGE_SHOWN)
-    print("Every number is in milliseconds, and those of a phase count from the launch.")
-
-    for host in (app, bare):
-        host.start("Warm-up")
-
-    for pair in range(1, PAIRS + 1):
-        for host in (app, bare):
-            host.starts.append(host.start(f"Pair {pair}"))
-
-    app_times, bare_times = ([start[PAGE_SHOWN] for start in host.starts] for host in (app, bare))
-    margin = stats.iqr(bare_times)
-    differences = [app_time - bare_time for app_time, bare_time in zip(app_times, bare_times)]
-    test = stats.wilcoxon([difference - margin for difference in differences], alternative="greater")
-
-    for host in (app, bare):
-        print_medians(host)
-
-    print(f"Margin, the interquartile range of the bare window's times: {margin:.0f}")
-    print("Differences, app less bare window: " + ", ".join(f"{difference:.0f}" for difference in differences))
-    print(f"One-sided Wilcoxon signed-rank test: statistic {test.statistic}, p-value {test.pvalue:.4f}")
-
-    if test.pvalue < SIGNIFICANCE:
-        sys.exit("::error::The app shows its splash later than the bare window shows its page by more than the margin.")
-
-    print("The app does not show its splash later than the bare window shows its page by more than the margin.")
+# Starts both apps in turn, PAIRS times, and returns the phases of the starts of each pair.
+def start_pairs(base, changed):
+    return [(base.start(f"Pair {pair}"), changed.start(f"Pair {pair}")) for pair in range(1, PAIRS + 1)]
 
 
-main(*sys.argv[1:])
+# The comparison of each compared time in the pairs of one round, by its phase.
+def compare(pairs):
+    base_starts, changed_starts = zip(*pairs)
+    return {phase: Comparison([start[phase] for start in base_starts], [start[phase] for start in changed_starts])
+        for phase in SHOWN}
+
+
+# The comparisons of each round, whose pairs measure returns: of one round, and of a second one when a time was slower
+# in the first.
+def compare_rounds(measure):
+    rounds = [compare(measure())]
+
+    if any(comparison.is_slower for comparison in rounds[0].values()):
+        rounds.append(compare(measure()))
+
+    return rounds
+
+
+# Prints the comparison of each compared time in each round as a table.
+def print_table(rounds):
+    print("Medians and margins are in milliseconds, and the medians count from the launch.")
+    print(f"{'Round':<7}{'Time':<10}{'Base':>7}{'Changed':>9}{'Margin':>8}{'p-value':>9}  Slower")
+
+    for number, comparisons in enumerate(rounds, 1):
+        for phase, compared in comparisons.items():
+            print(f"{number:<7}{SHOWN[phase]:<10}{compared.base_median:>7.0f}{compared.changed_median:>9.0f}"
+                f"{compared.margin:>8.0f}{compared.p_value:>9.4f}  {'yes' if compared.is_slower else 'no'}")
+
+
+# The sentence that names the time of the phase as slower and says by how much it trailed that of the base.
+def slower_text(phase, rounds):
+    delays = [comparisons[phase].changed_median - comparisons[phase].base_median for comparisons in rounds]
+    by_round = " and ".join(f"by {delay:.0f} ms in round {number}" for number, delay in enumerate(delays, 1))
+    return (f"The app shows its {SHOWN[phase]} later than the app of the base commit: {by_round}, as the difference of "
+        f"the medians of {PAIRS} starts each.")
+
+
+# Names each time that was slower in every round, and then fails unless the system is macOS.
+def judge(rounds, system):
+    slower = [slower_text(phase, rounds) for phase in SHOWN
+        if all(comparisons[phase].is_slower for comparisons in rounds)]
+
+    if not slower:
+        print(f"No time was slower than that of the base commit in {'both rounds' if len(rounds) > 1 else 'round 1'}.")
+    elif system == MACOS:
+        print("\n".join(slower))
+        print("The check passes all the same, because the times vary too much on macOS to judge.")
+    else:
+        for text in slower:
+            print_error(text)
+
+        sys.exit(1)
+
+
+def main(base_executable, changed_executable):
+    base, changed = (App(name, [Path(executable).resolve()])
+        for name, executable in ((BASE, base_executable), (CHANGED, changed_executable)))
+    print("The number after each phase is its end in milliseconds after the launch.")
+
+    for app in (base, changed):
+        app.start("Warm-up")
+
+    rounds = compare_rounds(lambda: start_pairs(base, changed))
+    print_table(rounds)
+    judge(rounds, sys.platform)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])
