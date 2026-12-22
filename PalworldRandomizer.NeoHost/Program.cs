@@ -147,7 +147,7 @@ internal static partial class Program {
             CustomSchemes = [NeoCustomScheme.Application("app", new PageProvider(new(typeof(Program).Assembly)))],
         });
         EndPhase("EnvironmentOpened");
-        NeoAstra.NeoAstra view = await environment.CreateWebViewAsync(NeoAstraHost.FillWindow(window), new() {
+        NeoAstra.NeoAstra view = await environment.CreateWebViewAsync(splash.Host(window), new() {
             ViewLabel = "page",
             BridgePolicy = NeoBridgePolicy.TrustEntireView,
             BrowserFeatures = HasFault("browser-keys") ? new() : NeoBrowserFeatures.ApplicationShell(),
@@ -167,7 +167,7 @@ internal static partial class Program {
                     + $"{failure.RecoveryAction}, code {failure.NativeCode}, {failure.ProcessDescription}");
             }
         };
-        _ = await view.AddScriptAsync(_bridge, new() { MainFrameOnly = true });
+        _ = await view.AddScriptAsync(_bridge, new() { MainFrameOnly = !OperatingSystem.IsWindows() });
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         await view.NavigateAsync(new(Environment.GetEnvironmentVariable("TRIAL_PAGE") ?? $"{_pageAddress}{side}"));
     }

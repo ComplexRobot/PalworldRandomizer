@@ -16,6 +16,19 @@
         <PublishDocumentationFiles>false</PublishDocumentationFiles>
     </PropertyGroup>
 
+    <PropertyGroup Condition=" '$(PublishAot)' == 'true' ">
+        <TrimMode>partial</TrimMode>
+        <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    </PropertyGroup>
+
+    <ItemGroup Condition=" '$(PublishAot)' == 'true' ">
+        <RuntimeHostConfigurationOption Include="SharpYaml.YamlSerializer.IsReflectionEnabledByDefault" Value="true"
+            Trim="true" />
+        <TrimmerRootAssembly Include="SharpYaml" />
+        <TrimmerRootAssembly Include="PalworldRandomizer.Core" />
+        <TrimmerRootAssembly Include="PalworldRandomizer.Presentation" />
+    </ItemGroup>
+
     <ItemGroup>
         <PackageReference Include="NeoAstra.Core" />
         <PackageReference Include="Nito.AsyncEx.Context" />

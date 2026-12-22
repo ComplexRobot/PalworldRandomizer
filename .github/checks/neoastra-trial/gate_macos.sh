@@ -30,7 +30,10 @@ cp -L "$built" native/
 wc -c native/*
 dotnet publish .github/checks/neoastra-trial/gate -c Release -r osx-arm64 -o "$RUNNER_TEMP/gate" || exit 1
 export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
-start "$RUNNER_TEMP/gate/Gate"
+used=$(find "$RUNNER_TEMP/gate" -name 'libneoastra_native.dylib')
+echo "GATE library of the package: least system $(least "$used"), same file as the shipped one: $(cmp "$used" "$shipped" &&
+    echo yes)"
+DYLD_PRINT_LIBRARIES=1 start "$RUNNER_TEMP/gate/Gate" 2>&1 | grep -E 'neoastra|Page loaded'
 echo "GATE start with the shipped library: exit code $?"
 NEOASTRA_NATIVE_LIBRARY="$PWD/native/libneoastra_native.dylib" start "$RUNNER_TEMP/gate/Gate"
 status=$?

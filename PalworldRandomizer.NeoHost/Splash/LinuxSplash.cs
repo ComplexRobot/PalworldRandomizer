@@ -5,8 +5,7 @@ using NeoAstra;
 namespace PalworldRandomizer.NeoHost.Splash;
 
 /// <summary>
-/// The splash on Linux: a picture of GTK 4 that is the window's child until the web view takes that place, and then lies
-/// over the web view.
+/// The splash on Linux: a picture of GTK 4 over the box that takes the web view, so that the web view never covers it.
 /// </summary>
 internal sealed unsafe partial class LinuxSplash : ISplash {
     /// <summary>
@@ -35,6 +34,16 @@ internal sealed unsafe partial class LinuxSplash : ISplash {
     private nint _window;
 
     /// <summary>
+    /// The container that lays the picture over the box.
+    /// </summary>
+    private nint _overlay;
+
+    /// <summary>
+    /// The box that takes the web view.
+    /// </summary>
+    private nint _box;
+
+    /// <summary>
     /// The picture.
     /// </summary>
     private nint _picture;
@@ -51,8 +60,16 @@ internal sealed unsafe partial class LinuxSplash : ISplash {
         nint style = gtk_css_provider_new();
         gtk_css_provider_load_from_string(style, ".splash, window { background: #121212; }");
         gtk_style_context_add_provider_for_display(gdk_display_get_default(), style, 600);
-        gtk_window_set_child(_window, _picture);
+        _overlay = gtk_overlay_new();
+        _box = gtk_box_new(1, 0);
+        gtk_overlay_set_child(_overlay, _box);
+        gtk_overlay_add_overlay(_overlay, _picture);
+        gtk_window_set_child(_window, _overlay);
     }
+
+    /// <inheritdoc/>
+    public NeoAstraHost Host(NeoWindow window) =>
+        _box == 0 ? NeoAstraHost.FillWindow(window) : NeoAstraHost.FromGtkWidget(_box);
 
     /// <inheritdoc/>
     public Task WaitUntilShown() {
@@ -69,15 +86,17 @@ internal sealed unsafe partial class LinuxSplash : ISplash {
 
     /// <inheritdoc/>
     public void Raise() {
-        if (_picture != 0) {
-            gtk_overlay_add_overlay(gtk_window_get_child(_window), _picture);
+        if (_box != 0) {
+            nint view = gtk_widget_get_first_child(_box);
+            gtk_widget_set_hexpand(view, 1);
+            gtk_widget_set_vexpand(view, 1);
         }
     }
 
     /// <inheritdoc/>
     public void Remove() {
         if (_picture != 0) {
-            gtk_overlay_remove_overlay(gtk_widget_get_parent(_picture), _picture);
+            gtk_overlay_remove_overlay(_overlay, _picture);
         }
     }
 
@@ -161,10 +180,34 @@ internal sealed unsafe partial class LinuxSplash : ISplash {
     private static partial void gtk_window_set_child(nint window, nint child);
 
     /// <summary>
-    /// The child of a window.
+    /// Makes a container that lays widgets over its child.
     /// </summary>
     [LibraryImport(_gtk)]
-    private static partial nint gtk_window_get_child(nint window);
+    private static partial nint gtk_overlay_new();
+
+    /// <summary>
+    /// Sets the widget below the others.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial void gtk_overlay_set_child(nint overlay, nint child);
+
+    /// <summary>
+    /// Makes a box.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial nint gtk_box_new(int orientation, int spacing);
+
+    /// <summary>
+    /// Lets a widget take the free width.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial void gtk_widget_set_hexpand(nint widget, int expand);
+
+    /// <summary>
+    /// Lets a widget take the free height.
+    /// </summary>
+    [LibraryImport(_gtk)]
+    private static partial void gtk_widget_set_vexpand(nint widget, int expand);
 
     /// <summary>
     /// The clock that times the frames of a widget.
@@ -173,10 +216,10 @@ internal sealed unsafe partial class LinuxSplash : ISplash {
     private static partial nint gtk_widget_get_frame_clock(nint widget);
 
     /// <summary>
-    /// The widget that holds another.
+    /// The first widget in another.
     /// </summary>
     [LibraryImport(_gtk)]
-    private static partial nint gtk_widget_get_parent(nint widget);
+    private static partial nint gtk_widget_get_first_child(nint widget);
 
     /// <summary>
     /// Lays a widget over the others.

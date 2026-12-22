@@ -17,6 +17,11 @@ internal interface ISplash {
     Task WaitUntilShown();
 
     /// <summary>
+    /// The place of the web view in <paramref name="window"/>.
+    /// </summary>
+    NeoAstraHost Host(NeoWindow window) => NeoAstraHost.FillWindow(window);
+
+    /// <summary>
     /// Puts the picture above the web view, which has just opened.
     /// </summary>
     void Raise();
