@@ -10,8 +10,15 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
+from cases.case_context import CaseContext
 from cases.locators import WINDOW_BUTTON_NAMES, Locators
+from cases.operating_system import OperatingSystem
+from cases.other_window import OtherWindow
+from cases.tab_cases import (drag_first_tab_after_second, dragging_a_tab_reorders_the_tabs,
+    release_over_another_window_ends_the_drag, sweep_over_tabs)
+from cases.target_profile import TargetProfile
 from cases.window_button import WindowButton
+from cases.window_cases import strip_leaves_the_window_buttons_clear
 from driver.clock import Clock
 from driver.control import Control
 from driver.key import Key
@@ -41,6 +48,10 @@ START_SECONDS = 60
 WAIT_SECONDS = 10
 REOPENED_SECONDS = 3
 MODIFIER = Key.COMMAND if sys.platform == MAC else Key.CONTROL
+
+# What the desktop app of this system is to the shared cases.
+SYSTEM = {WINDOWS: OperatingSystem.WINDOWS, MAC: OperatingSystem.MACOS}.get(sys.platform, OperatingSystem.LINUX)
+PROFILE = TargetProfile(f"{SYSTEM.value} desktop", SYSTEM, None)
 
 # The distance of a drag in both directions, and the distance from an edge of the window at which one takes hold.
 DRAG = 20
@@ -79,6 +90,11 @@ class DesktopTests(unittest.TestCase):
     # A session of the test on the target that prints its evidence to the output.
     def session(self) -> Session:
         return Session(self.id(), self.target, self.clock, sys.stdout)
+
+    # The steps of the shared cases in the session, once the whole UI shows, with the other window, if any.
+    def shared_steps(self, session: Session, other_window: OtherWindow | None = None) -> CaseContext:
+        self.wait_for_ui(session)
+        return CaseContext(session, PROFILE, other_window, None)
 
     # Waits until the app wrote that its whole UI shows and the accessibility interface lists its search box, which
     # WebKit does only after the first read, and returns the window's state then.
@@ -206,6 +222,40 @@ class DesktopTests(unittest.TestCase):
             session.actions.press_keys(MODIFIER, "w")
             session.waits.wait_until("press the shortcut to close a tab", f"{before} tabs",
                 lambda: self.tab_count(session), lambda count: count == before, WAIT_SECONDS)
+
+    # A drag moves a tab while the button is held, and the tab stays at its new place with its page.
+    def test_a_drag_reorders_the_tabs(self) -> None:
+        with self.session() as session:
+            dragging_a_tab_reorders_the_tabs(self.shared_steps(session))
+
+    # A release outside the window ends the drag of a tab: no later move across the strip moves a tab. The window first
+    # moves right and down, so that the screen has a point outside it, where its corner was.
+    def test_a_release_outside_the_window_ends_a_tab_drag(self) -> None:
+        with self.session() as session:
+            steps = self.shared_steps(session)
+            left, top, width, height = place(session.read_window())
+            self.drag(session, self.move_area(session), 1)
+            self.wait_for_window(session, "drag the move area", "the window moved",
+                lambda window: place(window) == (left + DRAG, top + DRAG, width, height))
+            steps.prepare_tabs()
+            steps.click_tab(0)
+            drag_first_tab_after_second(steps)
+            session.actions.move(Point(left + DRAG / 2, top + DRAG / 2))
+            session.actions.release()
+            sweep_over_tabs(steps)
+
+    # A release over another app's window ends the drag of a tab. Only the driver for Windows opens such a window.
+    @unittest.skipUnless(sys.platform == WINDOWS, "The driver of this system opens no window of another app.")
+    def test_a_release_over_another_window_ends_a_tab_drag(self) -> None:
+        from windows.windows_other_window import WindowsOtherWindow
+
+        with self.session() as session:
+            release_over_another_window_ends_the_drag(self.shared_steps(session, WindowsOtherWindow()))
+
+    # Tabs that do not fit wrap onto a second row, and none covers a window button.
+    def test_wrapped_tabs_leave_the_window_buttons_clear(self) -> None:
+        with self.session() as session:
+            strip_leaves_the_window_buttons_clear(self.shared_steps(session))
 
     # Shift+Tab in the open language list moves the keys from the first row to the last. The web view's own action
     # would move them out of the list, and the app acts on the key only when the page canceled that action.

@@ -1,9 +1,15 @@
 import Assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { TabCommands } from "./TabCommands.ts";
 import { TabStrip } from "./TabStrip.tsx";
+
+/** The width of each entry of the strip, which jsdom does not lay out. */
+const _entryWidth = 100;
+
+/** A place of the pointer, as user-event takes it. */
+type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | readonly unknown[]>;
 
 /** Draws the strip of a window with the tabs 1, 2 and 3, of which 3 is selected. */
 function DrawThreeTabs(onEmptySpaceDoubleClick = mock.fn()): TabCommands {
@@ -36,7 +42,25 @@ function FocusedPlace(): number {
     return screen.getAllByRole("tab").findIndex(tab => tab === document.activeElement);
 }
 
-afterEach(cleanup);
+/** Puts the entries of the strip side by side in one row, each at its place among the others. */
+function LayOutEntries(): void {
+    mock.method(Element.prototype, "getBoundingClientRect", function (this: Element) {
+        const place = Array.from(this.parentElement?.children ?? []).indexOf(this);
+        return new DOMRect(place * _entryWidth, 0, _entryWidth, _entryWidth);
+    });
+}
+
+/** The pointer on the entry at the place, at the fraction of its width. */
+function Over(place: number, across: number): PointerPlace {
+    const target = screen.getByRole("tablist").children[place];
+    Assert.ok(target);
+    return { target: target.querySelector("button") ?? target, coords: { clientX: (place + across) * _entryWidth } };
+}
+
+afterEach(() => {
+    cleanup();
+    mock.restoreAll();
+});
 
 await test("the strip shows each tab, and the Tab key reaches the selected one alone", () => {
     DrawThreeTabs();
@@ -115,13 +139,82 @@ await test("Delete, held down, closes the tab with the focus alone and leaves th
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3], 2]);
 });
 
-await test("a double-click counts on the empty space of the strip and not on a tab", async () => {
+await test("a double-click counts on the empty space of the strip and not on a tab or the app icon", async () => {
     const onDoubleClick = mock.fn();
     DrawThreeTabs(onDoubleClick);
     await userEvent.dblClick(TabAt(0));
     Assert.equal(onDoubleClick.mock.callCount(), 0);
-    const [space] = document.getElementsByClassName("empty-space");
-    Assert.ok(space);
-    await userEvent.dblClick(space);
-    Assert.equal(onDoubleClick.mock.callCount(), 1);
+    const list = screen.getByRole("tablist");
+    const strip = list.parentElement;
+    const [icon] = document.getElementsByClassName("app-icon");
+    Assert.ok(strip);
+    Assert.ok(icon);
+    await userEvent.dblClick(icon);
+    Assert.equal(onDoubleClick.mock.callCount(), 0);
+    await userEvent.dblClick(list);
+    await userEvent.dblClick(strip);
+    Assert.equal(onDoubleClick.mock.callCount(), 2);
+});
+
+await test("a dragged tab moves with the button down, keeps its element and stays after the release", async () => {
+    const tabs = DrawThreeTabs();
+    const user = userEvent.setup();
+    const dragged = TabAt(0);
+    LayOutEntries();
+    await user.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.75)]);
+    Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
+    Assert.equal(TabAt(1), dragged);
+    await user.pointer(["[/MouseLeft]", Over(2, 0.75)]);
+    Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
+});
+
+await test("a drag goes on when the pressed tab loses the capture, and ends when the strip loses it", async () => {
+    const tabs = DrawThreeTabs();
+    const user = userEvent.setup();
+    LayOutEntries();
+    await user.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.25)]);
+    fireEvent.lostPointerCapture(TabAt(0));
+    await user.pointer(Over(1, 0.75));
+    Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
+    fireEvent.lostPointerCapture(screen.getByRole("tablist"));
+    await user.pointer(Over(2, 0.75));
+    Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
+});
+
+await test("closing the dragged tab ends the drag without an error", async () => {
+    const tabs = DrawThreeTabs();
+    const user = userEvent.setup();
+    const onError = mock.fn();
+    window.addEventListener("error", onError);
+    LayOutEntries();
+    await user.pointer([{ keys: "[MouseLeft>]", ...Over(1, 0.5) }, Over(1, 0.75)]);
+    act(() => {
+        tabs.Close();
+    });
+    await user.pointer(Over(2, 0.75));
+    window.removeEventListener("error", onError);
+    Assert.deepEqual(OpenAndSelected(tabs), [[1, 3], 3]);
+    Assert.deepEqual(tabs.State.getState().Tabs.map(tab => tab.Id), [1, 2, 3]);
+    Assert.equal(onError.mock.callCount(), 0);
+    act(() => {
+        tabs.Restore();
+    });
+});
+
+await test("a drag from an Undo item brings its tab back and moves nothing", async () => {
+    const tabs = DrawThreeTabs();
+    act(() => {
+        tabs.Close(2);
+    });
+    LayOutEntries();
+    await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(1, 0.5) }, Over(0, 0.25), "[/MouseLeft]"]);
+    Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3], 2]);
+});
+
+await test("a drag from the plus adds one tab after the others and moves nothing", async () => {
+    const tabs = DrawThreeTabs();
+    LayOutEntries();
+    await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(3, 0.5) }, Over(0, 0.25), "[/MouseLeft]"]);
+    Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3, 4], 4]);
+    Assert.equal(screen.getByRole("tablist").lastElementChild, screen.getByRole("button", { name: "New tab" }));
 });

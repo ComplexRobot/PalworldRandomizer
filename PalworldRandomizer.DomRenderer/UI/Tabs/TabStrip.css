@@ -1,41 +1,53 @@
 /*
-    The first row of the window, between the rooms for the window buttons that a desktop window keeps at its ends. The
-    line along the bottom lies outside its height.
+    The strip along the top of the window. Its entries fill rows from the left, as words fill lines, so an entry that
+    does not fit goes on in the next row. The first row keeps clear of its two ends. The left end is the room for the
+    window buttons and the app icon. The right end is as wide as --strip-end-width, for the controls that sit there, and
+    the room for the window buttons.
 */
 .tab-strip {
+    --strip-end-width: 0px;
+
     flex: none;
-    display: flex;
-    box-sizing: content-box;
-    height: var(--strip-row-height);
-    padding-inline: var(--window-button-room-left) calc(var(--strip-end-width) + var(--window-button-room-right));
+    display: flow-root;
     border-bottom: var(--line-width) solid var(--color-line);
     background: var(--color-chrome);
     color: var(--color-text-dim);
+    -webkit-user-select: none;
+    user-select: none;
 }
 
+/* The right end of the first row. */
+.tab-strip::before {
+    content: "";
+    float: right;
+    width: calc(var(--strip-end-width) + var(--window-button-room-right));
+    height: var(--strip-row-height);
+}
+
+/* The left end of the first row, with margins that make it as high as the row. */
 .app-icon {
-    flex: none;
-    align-self: center;
+    float: left;
     width: var(--app-icon-size);
     height: var(--app-icon-size);
-    margin-inline: var(--space-l) var(--space-s);
+    margin-block: calc((var(--strip-row-height) - var(--app-icon-size)) / 2);
+    margin-inline: calc(var(--window-button-room-left) + var(--space-l)) var(--space-s);
 }
 
+/* The entries alone give each row its height. */
 .tab-list {
-    display: flex;
-    align-items: flex-end;
-    min-width: 0;
+    line-height: 0;
 }
 
-.empty-space {
-    flex: 1;
+.strip-entry,
+.tab-list > .strip-button {
+    display: inline-flex;
+    margin-top: calc(var(--strip-row-height) - var(--strip-tab-height));
+    line-height: var(--line-height);
+    vertical-align: top;
 }
 
-/* An entry shrinks when the row is full. */
 .strip-entry {
     position: relative;
-    display: flex;
-    min-width: 0;
     max-width: var(--tab-max-width);
 }
 
@@ -50,8 +62,12 @@
     border-radius: var(--radius-m) var(--radius-m) 0 0;
 }
 
-/* The tab takes the whole entry, and the close button lies over the room at its end. */
+/*
+    The tab takes the whole entry, and the close button lies over the room at its end. A finger that moves on it drags
+    it, as the mouse does, and scrolls nothing.
+*/
 .tab {
+    touch-action: none;
     padding-inline-end: calc(var(--space-l) + var(--close-tab-size) + var(--space-m));
 }
 

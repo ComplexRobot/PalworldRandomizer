@@ -16,6 +16,9 @@ ROLES = {
 }
 WHOLE_TEXT = (0, -1)
 
+# The offset that a text box reports in place of a caret's.
+NO_CARET = -1
+
 
 # Reads the app window's live controls from the AT-SPI accessibility bus: the frame of the app's process with every
 # control it holds, each with its role, name, place on the screen, focus and selection, and for a text box its text
@@ -32,6 +35,17 @@ class AtspiControlReader(RepeatingControlReader):
         return _control(self._frames.only_frame(self._app.process_id))
 
 
+# The place of the caret in the value of the text box, or None when the text box reports none. WebKitGTK also reports
+# none for an empty text box with the caret in it, where the caret has only one place.
+def _caret(text_box: Atspi.Accessible, value: str) -> int | None:
+    offset = Atspi.Text.get_caret_offset(text_box)
+
+    if offset != NO_CARET:
+        return offset
+
+    return None if value else 0
+
+
 # The control that the accessible reports now, with the controls it holds.
 def _control(accessible: Atspi.Accessible) -> Control:
     with control_call("read the controls of the app's frame", accessible):
@@ -41,7 +55,7 @@ def _control(accessible: Atspi.Accessible) -> Control:
         name = accessible.get_name()
         text_box = role is Role.TEXT_BOX
         value = Atspi.Text.get_text(accessible, *WHOLE_TEXT) if text_box else ""
-        caret = Atspi.Text.get_caret_offset(accessible) if text_box else None
+        caret = _caret(accessible, value) if text_box else None
         held = children(accessible)
 
     return Control(role, name, Rectangle(extents.x, extents.y, extents.width, extents.height), value, caret,

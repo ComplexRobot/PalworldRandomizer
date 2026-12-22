@@ -1,13 +1,15 @@
-import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { PageSymbol } from "../Pages/PageSymbol.ts";
 import { PageTitle } from "../Pages/PageTexts.ts";
 import { PressHandlers } from "../Shared/PressHandlers.ts";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
+import { StripDragHandlers, TabPressHandler } from "./DragHandlers.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import { StripEntry } from "./StripEntry.tsx";
 import { Tab } from "./Tab.tsx";
+import { TabDrag } from "./TabDrag.ts";
 
 /** What the tab strip shows and does. */
 interface ITabStripProperties {
@@ -31,13 +33,37 @@ function FocusNear(list: Element, place: number): void {
     near?.focus({ focusVisible: true });
 }
 
+/** What an Undo item shows and does. */
+interface IUndoItemProperties {
+    /** The text of the item. */
+    readonly Text: string;
+
+    /** Brings back the closed tab. */
+    readonly OnRestore: () => void;
+
+    /** Takes the entry of the item when it leaves the strip while the item shows the keyboard focus. */
+    readonly OnFocusedLeave: (entry: Element) => void;
+}
+
+/** The Undo item in the place of a closed tab. */
+function UndoItem(properties: IUndoItemProperties): ReactNode {
+    return <StripEntry IsSelected={false} OnFocusedLeave={properties.OnFocusedLeave}>
+        <button type="button" className="strip-button undo" {...PressHandlers(properties.OnRestore)}>
+            <SymbolText Name="ArrowUndo" />
+            <span className="tab-title">{properties.Text}</span>
+        </button>
+    </StripEntry>;
+}
+
 /**
  * The tab strip: the app icon, each open tab, an Undo item in the place of each closed tab that can still come back,
- * the plus and the empty space. The keyboard focus of an entry that leaves goes to a tab near its place.
+ * the plus and the empty space around them. The user drags a tab to another place. The keyboard focus of an entry that
+ * leaves goes to a tab near its place.
  */
 export function TabStrip(properties: ITabStripProperties): ReactNode {
     const { Tabs: tabs, Texts: texts } = properties;
     const state = useStore(tabs.State);
+    const drag = useMemo(() => new TabDrag(tabs), [tabs]);
     const list = useRef<HTMLDivElement>(null);
     const leftPlace = useRef<number | null>(null);
     const noteLeftPlace = useCallback((entry: Element) => {
@@ -49,21 +75,24 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
             leftPlace.current = null;
         }
     });
-    return <div className="tab-strip">
+    return <div className="tab-strip" role="presentation" onDoubleClick={event => {
+        if (event.target === event.currentTarget || event.target === list.current) {
+            properties.OnEmptySpaceDoubleClick();
+        }
+    }}>
         <img className="app-icon" src={_iconAddress} alt="" draggable={false} />
-        <div role="tablist" className="tab-list" aria-label={TextOf(texts, "TabListName")} ref={list}>
+        <div role="tablist" className="tab-list" aria-label={TextOf(texts, "TabListName")} ref={list}
+            {...StripDragHandlers(drag)}>
             {state.Tabs.map(({ Id: id, Page: page }) => state.ClosedIds.includes(id)
-                ? <StripEntry key={`Undo ${String(id)}`} IsSelected={false} OnFocusedLeave={noteLeftPlace}>
-                    <button type="button" className="strip-button undo" {...PressHandlers(() => {
+                ? <UndoItem key={`Undo ${String(id)}`} Text={TextOf(texts, "UndoClosedTab")}
+                    OnFocusedLeave={noteLeftPlace}
+                    OnRestore={() => {
                         tabs.Restore(id);
-                    })}>
-                        <SymbolText Name="ArrowUndo" />
-                        <span className="tab-title">{TextOf(texts, "UndoClosedTab")}</span>
-                    </button>
-                </StripEntry>
+                    }} />
                 : <Tab key={id} Title={PageTitle(page.Name, texts)} Symbol={PageSymbol(page.Name)}
                     CloseName={TextOf(texts, "CloseTabButtonName")}
                     IsSelected={id === state.SelectedId} OnFocusedLeave={noteLeftPlace}
+                    onPointerDown={TabPressHandler(drag, id)}
                     OnSelect={() => {
                         tabs.Select(id);
                     }}
@@ -77,6 +106,5 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
                 <SymbolText Name="Add" />
             </button>
         </div>
-        <div className="empty-space" role="presentation" onDoubleClick={properties.OnEmptySpaceDoubleClick} />
     </div>;
 }

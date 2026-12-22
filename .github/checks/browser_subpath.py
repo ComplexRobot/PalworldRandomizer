@@ -12,6 +12,8 @@
 #   language is still there after a reload, as browser_languages.py checks;
 # - pages: the New Tab page lists, searches and opens the pages, the app sets the title of the window, the title row
 #   follows the selected tab and shows the version, and the errors of the page show toasts, as browser_pages.py checks;
+# - tab strip: the tabs wrap onto more rows, a drag moves a tab across the rows and the first row keeps clear of its
+#   ends in a narrow window, as browser_strip.py checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
 #   on the plus, and once the server sends the script, the error log holds an error that the page met before;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
@@ -19,8 +21,8 @@
 # Then every request that reached a server or left a page lies under the subpath, and no page threw an uncaught error.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose package browsers holds the web server.
 # Runs every check, prints each failure by name, saves a screenshot of the started app, of each control of the tab strip
-# with the keyboard focus, of the New Tab page, of the toasts and of the page of each failed case to
-# $RUNNER_TEMP/browser-screenshots and prints Chromium's log, and exits 1 when a check failed.
+# with the keyboard focus, of the strip in rows, of the New Tab page, of the toasts and of the page of each failed case
+# to $RUNNER_TEMP/browser-screenshots and prints Chromium's log, and exits 1 when a check failed.
 import base64
 import fcntl
 import functools
@@ -34,6 +36,7 @@ import time
 
 import browser_languages
 import browser_pages
+import browser_strip
 from browsers.publication_handler import SUBPATH, PublicationHandler
 from browsers.publication_server import PUBLICATION, PublicationServer
 
@@ -299,13 +302,18 @@ class Page:
         for method in ("Runtime.enable", "Network.enable", "Page.enable"):
             self.send(method)
 
-        self.set_height()
+        self.set_size(PAGE_WIDTH, PAGE_HEIGHT)
 
         if script:
             self.send("Page.addScriptToEvaluateOnNewDocument", {"source": script})
 
     def send(self, method, params=None):
         return self._chromium.send(method, params, self.session)
+
+    # Gives the page the size in CSS pixels.
+    def set_size(self, width, height):
+        self.send("Emulation.setDeviceMetricsOverride",
+            {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
 
     def open(self, address):
         self.send("Page.navigate", {"url": address})
@@ -351,9 +359,13 @@ class Page:
     # to draw what the click changed.
     def click(self, x, y):
         for kind, buttons in (("mouseMoved", 0), ("mousePressed", 1), ("mouseReleased", 0)):
-            self.send("Input.dispatchMouseEvent",
-                {"type": kind, "x": x, "y": y, "button": "left", "buttons": buttons, "clickCount": 1})
+            self.send_mouse(kind, x, y, buttons)
             time.sleep(CLICK_SECONDS)
+
+    # Sends the event of the mouse at the point with its left button, where buttons is 1 while that button is down.
+    def send_mouse(self, kind, x, y, buttons):
+        self.send("Input.dispatchMouseEvent",
+            {"type": kind, "x": x, "y": y, "button": "left", "buttons": buttons, "clickCount": 1})
 
     # Presses and releases the key of KEYS with the modifier flags.
     def press_key(self, key, modifiers):
@@ -543,6 +555,19 @@ def check_logged(page, results, name, text):
     results.check(name, logged, f"the error log holds {json.dumps(page.value(ERROR_LOG))}")
 
 
+# The tab strip case: checks the rows of the strip and the dragging of tabs once the app runs.
+def check_tab_strip(chromium, server, results):
+    page = Page(chromium)
+    page.open(server.address)
+
+    if page.waits_for(STARTED, True, START_SECONDS):
+        browser_strip.check_strip(page, results)
+    else:
+        results.check("Tab strip", False, "not run, because the app did not start")
+
+    return page
+
+
 # The pages case: checks the New Tab page, the title of the window, the title row and the toasts once the app runs, on
 # a page whose title a script changed before the app started.
 def check_pages(chromium, server, results):
@@ -659,6 +684,7 @@ def main():
 
     try:
         run_case("Start case", lambda: check_start(chromium, servers[0], results), results)
+        run_case("Tab strip case", lambda: check_tab_strip(chromium, servers[0], results), results)
         run_case("Pages case", lambda: check_pages(chromium, servers[0], results), results)
         run_case("Start without .NET", lambda: check_without_dotnet(chromium, servers[2], dotnet_released, results),
             results)

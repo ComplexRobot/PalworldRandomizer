@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { GoBack, Visit } from "../History/HistoryRules.ts";
 import type { ITabState } from "./ITabState.ts";
 import {
-    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, OpenPage, RestoreTab, SearchIn, SelectNextTab,
+    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, MoveTab, OpenPage, RestoreTab, SearchIn, SelectNextTab,
     SelectPreviousTab, SelectTab, SelectTabAt,
 } from "./TabRules.ts";
 
@@ -94,4 +94,14 @@ await test("a closed tab comes back with its page and its place in the history",
 await test("a forgotten tab does not come back, and an open tab is neither forgotten nor restored", () => {
     Assert.equal(Strip(After(On(CloseTab, 2), On(ForgetTab, 2), On(RestoreTab, 2))), "1 3*");
     Assert.equal(Strip(After(On(ForgetTab, 2), On(RestoreTab, 2))), "1 2 3*");
+});
+
+await test("a tab moves to a place among the tabs and the closed ones, and the selection stays", () => {
+    Assert.equal(Strip(After(state => MoveTab(state, 1, 1))), "2 1 3*");
+    Assert.equal(Strip(After(On(CloseTab, 1), state => MoveTab(state, 3, 0))), "3* (1) 2");
+    Assert.equal(Strip(After(state => MoveTab(state, 1, 2))), "2 3* 1");
+});
+
+await test("a missing tab does not move", () => {
+    Assert.equal(Strip(After(state => MoveTab(state, 4, 0))), "1 2 3*");
 });

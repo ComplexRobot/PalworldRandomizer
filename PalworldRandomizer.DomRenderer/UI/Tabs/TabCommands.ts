@@ -5,7 +5,7 @@ import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
 import { OpenSettings } from "./OpenSettings.ts";
 import {
-    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, OpenPage, RestoreTab, SearchIn, SelectNextTab,
+    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, MoveTab, OpenPage, RestoreTab, SearchIn, SelectNextTab,
     SelectPreviousTab, SelectTab, SelectTabAt,
 } from "./TabRules.ts";
 
@@ -71,6 +71,11 @@ export class TabCommands implements ITabCommands {
             this.StopTimer(id);
             this._store.setState(state => RestoreTab(state, id));
         }
+    }
+
+    /** Moves the tab of the number to the place among the tabs of the strip, counted from 0. */
+    public Move(id: number, place: number): void {
+        this._store.setState(state => MoveTab(state, id, place));
     }
 
     /** Puts the text into the search box of the tab of the number. */

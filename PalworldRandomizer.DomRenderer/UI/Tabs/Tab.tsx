@@ -1,4 +1,4 @@
-import type { DOMAttributes, KeyboardEvent, ReactNode } from "react";
+import type { DOMAttributes, KeyboardEvent, PointerEventHandler, ReactNode } from "react";
 import { PressHandlers } from "../Shared/PressHandlers.ts";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { StripEntry } from "./StripEntry.tsx";
@@ -23,6 +23,9 @@ interface ITabProperties {
 
     /** Closes the tab. */
     readonly OnClose: () => void;
+
+    /** Takes each press of a pointer on the tab, but not on its close button. */
+    readonly onPointerDown: PointerEventHandler<HTMLElement>;
 
     /** Takes the entry of the tab when it leaves the strip while one of its controls shows the keyboard focus. */
     readonly OnFocusedLeave: (entry: Element) => void;
@@ -71,6 +74,7 @@ export function Tab(properties: ITabProperties): ReactNode {
     return <StripEntry IsSelected={properties.IsSelected} OnFocusedLeave={properties.OnFocusedLeave}>
         <button type="button" role="tab" className="tab" aria-selected={properties.IsSelected}
             tabIndex={properties.IsSelected ? 0 : -1} {...PressHandlers(properties.OnSelect)} {...middleClick}
+            onPointerDown={properties.onPointerDown}
             onKeyDown={event => {
                 OnTabKey(event, properties.OnClose);
             }}>

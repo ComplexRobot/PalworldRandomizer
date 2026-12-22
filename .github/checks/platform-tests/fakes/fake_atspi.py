@@ -24,7 +24,7 @@ def fake_bindings(desktop: FakeAccessible) -> dict[str, ModuleType]:
     bindings.require_version = lambda namespace, version: None
     bindings.repository = repository
     repository.GLib = SimpleNamespace(Error=FakeBusError)
-    repository.Atspi = SimpleNamespace(Accessible=FakeAccessible, Role=Role,
+    repository.Atspi = SimpleNamespace(Accessible=FakeAccessible, Text=FakeAccessible, Role=Role,
         CoordType=SimpleNamespace(SCREEN="screen"), StateType=SimpleNamespace(FOCUSED="focused", SELECTED="selected"),
         get_desktop=lambda index: desktop)
     return {"gi": bindings, "gi.repository": repository}

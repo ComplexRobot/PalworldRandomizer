@@ -100,6 +100,14 @@ export function ForgetTab(state: ITabState, id: number): ITabState {
     } : state;
 }
 
+/** Moves the tab of the number to the place among the tabs, counted from 0, or changes nothing for a missing tab. */
+export function MoveTab(state: ITabState, id: number, place: number): ITabState {
+    const from = state.Tabs.findIndex(tab => tab.Id === id);
+    const tab = state.Tabs[from];
+    return tab === undefined || from === place
+        ? state : { ...state, Tabs: state.Tabs.toSpliced(from, 1).toSpliced(place, 0, tab) };
+}
+
 /** Makes the change to the tab of the number. */
 function ChangeTab(state: ITabState, id: number, change: (tab: ITab) => ITab): ITabState {
     return { ...state, Tabs: state.Tabs.map(tab => tab.Id === id ? change(tab) : tab) };

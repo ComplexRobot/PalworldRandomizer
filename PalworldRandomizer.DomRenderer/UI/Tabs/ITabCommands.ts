@@ -32,6 +32,9 @@ export interface ITabCommands {
     /** Brings back the closed tab of the number, by default the one closed last. */
     Restore(id?: number): void;
 
+    /** Moves the tab of the number to the place among the tabs of the strip, counted from 0. */
+    Move(id: number, place: number): void;
+
     /** Puts the text into the search box of the tab of the number. */
     SearchIn(id: number, text: string): void;
 

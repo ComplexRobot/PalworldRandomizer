@@ -51,6 +51,18 @@ class AtspiControlReaderTests(unittest.TestCase):
                 self.assertEqual(["New tab"], self.names())
                 self.assertEqual(2, self.frame.calls.count("get_extents"))
 
+    # The caret of a text box is where the text box reports it. When it reports none, as WebKitGTK does for an empty
+    # one, the caret of an empty text box is at its start, and one that holds a text has none.
+    def test_a_text_box_without_a_reported_caret_has_one_only_while_it_is_empty(self) -> None:
+        for text, offset, caret in (("pal", 2, 2), ("pal", 0, 0), ("", 0, 0), ("", -1, 0), ("pal", -1, None)):
+            with self.subTest(text=text, offset=offset):
+                search = FakeAccessible(Role.ENTRY, "Search")
+                search.text = text
+                search.caret_offset = offset
+                self.frame.add_child(search)
+                box = self.reader.read_controls().children[-1]
+                self.assertEqual((text, caret), (box.value, box.caret))
+
     # A fault: a control that stays lacks an interface. The read fails at once with the error's own text.
     def test_a_control_that_stays_and_lacks_an_interface_fails_the_read(self) -> None:
         for method, interface in (("get_extents", "Component"), ("get_role", "Accessible")):

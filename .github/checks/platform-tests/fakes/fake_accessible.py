@@ -18,7 +18,8 @@ def no_interface(name: str) -> str:
 # errors names fails with that error, each time. A call of the method leaves_during fails with leaving, and from then on
 # the control has left: its parent lists it no more, and each call fails as for a control that is not there.
 class FakeAccessible:
-    # Holds the children. The process id is that of an application.
+    # Holds the children. The process id is that of an application. The text and the offset of the caret are those of a
+    # text box, which reports -1 for no caret.
     def __init__(self, role: enum.Enum | None = None, name: str = "", *children: FakeAccessible,
         process_id: int = 0) -> None:
         self._role = role
@@ -26,6 +27,8 @@ class FakeAccessible:
         self._children = list(children)
         self._process_id = process_id
         self._gone = False
+        self.text = ""
+        self.caret_offset = -1
         self.errors: dict[str, FakeBusError] = {}
         self.leaves_during = ""
         self.leaving = FakeBusError(NO_CONTROL)
@@ -59,6 +62,16 @@ class FakeAccessible:
     def get_state_set(self) -> SimpleNamespace:
         return SimpleNamespace(contains=lambda state: False)
 
+    # The text from the start offset to the end offset, or to the end of the text for -1.
+    def get_text(self, start: int, end: int) -> str:
+        self._answer("get_text")
+        return self.text[start:] if end == -1 else self.text[start:end]
+
+    # The offset of the caret.
+    def get_caret_offset(self) -> int:
+        self._answer("get_caret_offset")
+        return self.caret_offset
+
     # The number of children that have not left.
     def get_child_count(self) -> int:
         self._answer("get_child_count")
@@ -68,6 +81,10 @@ class FakeAccessible:
     def get_child_at_index(self, index: int) -> FakeAccessible:
         self._answer("get_child_at_index")
         return self._present()[index]
+
+    # Adds the child after the others.
+    def add_child(self, child: FakeAccessible) -> None:
+        self._children.append(child)
 
     # The children that have not left.
     def _present(self) -> list[FakeAccessible]:
