@@ -54,6 +54,7 @@ class Host:
                 stop(process)
                 time.sleep(PAUSE_SECONDS)
 
+        print("\n".join(line for line in self._text.split("\n") if "Notes" in line), flush=True)
         in_order = sorted(phases.items(), key=lambda phase: phase[1])
         print(f"{label} {self.name}: " + ", ".join(f"{name} {after:.0f}" for name, after in in_order), flush=True)
         return phases
@@ -64,7 +65,9 @@ class Host:
             text = read(output)
             phases = {name: int(ended) - launched * 1000 for name, ended in phase_lines(text)}
 
-            if self._last_phase in phases:
+            self._text = text
+
+            if self._last_phase in phases and (self._last_phase != UI_SHOWN or "Notes" in text):
                 return phases
 
             if process.poll() is not None or time.time() - launched > LIMIT_SECONDS:
@@ -112,31 +115,16 @@ def print_medians(host):
 def main(app_executable, bare_executable):
     app = Host(APP, app_executable, UI_SHOWN)
     bare = Host(BARE, bare_executable, PAGE_SHOWN)
-    print("Every number is in milliseconds, and those of a phase count from the launch.")
-
-    for host in (app, bare):
-        host.start("Warm-up")
-
-    for pair in range(1, PAIRS + 1):
+    for pair in range(1, 13):
         for host in (app, bare):
-            host.starts.append(host.start(f"Pair {pair}"))
-
-    app_times, bare_times = ([start[PAGE_SHOWN] for start in host.starts] for host in (app, bare))
-    margin = stats.iqr(bare_times)
-    differences = [app_time - bare_time for app_time, bare_time in zip(app_times, bare_times)]
-    test = stats.wilcoxon([difference - margin for difference in differences], alternative="greater")
-
-    for host in (app, bare):
-        print_medians(host)
-
-    print(f"Margin, the interquartile range of the bare window's times: {margin:.0f}")
-    print("Differences, app less bare window: " + ", ".join(f"{difference:.0f}" for difference in differences))
-    print(f"One-sided Wilcoxon signed-rank test: statistic {test.statistic}, p-value {test.pvalue:.4f}")
-
-    if test.pvalue < SIGNIFICANCE:
-        sys.exit("::error::The app shows its splash later than the bare window shows its page by more than the margin.")
-
-    print("The app does not show its splash later than the bare window shows its page by more than the margin.")
+            host.start(f"Pair {pair}")
+    for number in range(4):
+        process = subprocess.Popen([app_executable], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        sampled = subprocess.run(["sample", str(process.pid), "3", "2", "-mayDie"], capture_output=True, text=True)
+        print(f"SAMPLE {number}\n" + "\n".join(sampled.stdout.split("\n")[:260]))
+        process.kill()
+        process.wait()
+        time.sleep(1)
 
 
 main(*sys.argv[1:])

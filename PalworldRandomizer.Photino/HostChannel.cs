@@ -49,6 +49,7 @@ internal sealed class HostChannel(PhotinoWindow window, PageSender sender, Lazy<
                 _ = app.Value;
                 break;
             case HostMessageKind.Ready:
+                StartLog.Write($"ready {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
                 sender.Start();
                 break;
             case HostMessageKind.Report:

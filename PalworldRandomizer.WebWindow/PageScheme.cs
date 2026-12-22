@@ -23,7 +23,10 @@ public static class PageScheme {
         _ = window.Load(new Uri(_root, address));
 
         Stream Answer(object sender, string scheme, string url, out string contentType) {
-            PageFile file = open(new(url));
+            Uri address = new(url);
+            StartLog.Write($"ask:{address.AbsolutePath} {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
+            PageFile file = open(address);
+            StartLog.Write($"given:{address.AbsolutePath}:{file.Content.Length} {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
             contentType = file.ContentType;
             return file.Content;
         }
