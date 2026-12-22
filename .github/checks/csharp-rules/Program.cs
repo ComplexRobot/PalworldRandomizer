@@ -97,6 +97,7 @@ internal static class Program {
             ["nesting"] = new("statements", "deeper than three levels", Nesting.Check, null, []),
             ["static-state"] = new("static and constant fields and static properties", "that can be assigned",
                 StaticState.Check, null, []),
+            ["unsafe-code"] = new("keywords", "that allow unsafe code", UnsafeCode.Check, null, []),
             ["catch-types"] = new("catch clauses", "without a type, of type System.Exception or with an empty block",
                 null, CatchTypes.Check, projects),
             ["type-cycles"] = new("types", "in a cycle of references", null, TypeCycles.Check, projects),
