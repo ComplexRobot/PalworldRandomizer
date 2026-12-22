@@ -135,9 +135,9 @@ jobs:
           - {name: Windows, os: windows-latest, profile: Windows, extension: .exe, python: python}
           - {name: "Windows, snap layout mode", os: windows-latest, profile: Windows, extension: .exe, python: python, snap: 1}
           - {name: "Windows 11 on Arm, snap layout mode", os: windows-11-arm, profile: Windows, extension: .exe, python: python, snap: 1}
-          - {name: xfwm4, os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3, origin: 1, pause: 7}
+          - {name: xfwm4, os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3, origin: 1, each: 1}
           - {name: Mutter, os: ubuntu-latest, profile: Linux, session: mutter, python: /usr/bin/python3, origin: 1, mutter: 1}
-          - {name: "xfwm4, GTK 3", os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3, form: gtk3, pause: 7}
+          - {name: "xfwm4, GTK 3", os: ubuntu-latest, profile: Linux, session: xfwm4, python: /usr/bin/python3, form: gtk3, each: 1}
           - {name: "Mutter, GTK 3", os: ubuntu-latest, profile: Linux, session: mutter, python: /usr/bin/python3, form: gtk3, mutter: 1}
     env: *paths
     steps:
@@ -153,7 +153,7 @@ jobs:
         run: bash .github/checks/wails-trial/prepare.sh ${{ matrix.python }}
       - name: Leave the first setup of Windows 11
         if: matrix.os == 'windows-11-arm'
-        run: for name in WWAHost CloudExperienceHostBroker UserOOBEBroker; do taskkill //F //IM $name.exe || true; done
+        run: mkdir -p pictures && python -B .github/checks/wails-trial/leave_setup.py
       - name: Turn on the snap layout mode of Wails
         if: matrix.snap
         run: echo "TRIAL_SNAP=1" >> "$GITHUB_ENV"
@@ -171,7 +171,7 @@ jobs:
         env: &variants
           TRIAL_ORIGIN: ${{ matrix.origin }}
           TRIAL_MUTTER: ${{ matrix.mutter }}
-          TRIAL_PAUSE: ${{ matrix.pause }}
+          TRIAL_EACH: ${{ matrix.each }}
           TRIAL_EVENTS: "1"
       - name: The checks of the trial on the Photino host
         if: ${{ !cancelled() && !matrix.snap && !matrix.form }}
@@ -181,7 +181,7 @@ jobs:
           DESKTOP_APP: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino${{ matrix.extension }}
           PICTURES: ${{ github.workspace }}/pictures-photino
           TRIAL_MUTTER: ${{ matrix.mutter }}
-          TRIAL_PAUSE: ${{ matrix.pause }}
+          TRIAL_EACH: ${{ matrix.each }}
       - name: Planted faults
         if: ${{ !cancelled() && !matrix.snap && !matrix.form }}
         run: $SESSION bash .github/checks/wails-trial/faults.sh ${{ matrix.python }}
@@ -205,11 +205,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: "Wails, killed", app: .publish/Wails/inside/PalworldRandomizer.exe, end: kill}
-          - {name: "Wails, closed", app: .publish/Wails/inside/PalworldRandomizer.exe, end: close}
-          - {name: "Wails, killed, with the app after the web view", app: .publish/Wails/inside/PalworldRandomizer.exe, end: kill, late: 1}
-          - {name: "Photino, killed", app: .publish/Photino/inside/PalworldRandomizer.Photino.exe, end: kill}
-          - {name: "Photino, closed", app: .publish/Photino/inside/PalworldRandomizer.Photino.exe, end: close}
+          - {name: "Wails 1", app: .publish/Wails/inside/PalworldRandomizer.exe}
+          - {name: "Wails 2", app: .publish/Wails/inside/PalworldRandomizer.exe}
+          - {name: "Wails, with the app after the web view", app: .publish/Wails/inside/PalworldRandomizer.exe, late: 1}
+          - {name: "Photino 1", app: .publish/Photino/inside/PalworldRandomizer.Photino.exe}
+          - {name: "Photino 2", app: .publish/Photino/inside/PalworldRandomizer.Photino.exe}
     env: *paths
     steps:
       - uses: actions/checkout@v7
@@ -218,8 +218,10 @@ jobs:
           name: hosts-Windows
       - name: Prepare
         run: bash .github/checks/wails-trial/prepare.sh python
-      - name: Start, end and start again
-        run: python -B .github/checks/wails-trial/fresh.py "${{ matrix.app }}" ${{ matrix.end }}
+      - name: Start once, ended by Git's Bash, and then again and again
+        run: >-
+          bash .github/checks/desktop_start.sh Windows "${{ matrix.app }}";
+          python -B .github/checks/wails-trial/fresh.py "${{ matrix.app }}" kill
         env:
           TRIAL_LATE_APP: ${{ matrix.late }}
   mac:

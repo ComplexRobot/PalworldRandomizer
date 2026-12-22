@@ -1,6 +1,5 @@
 # Usage: python -B fresh.py <executable> <kill or close>
-# On a Windows machine that never showed a web view, starts the host, ends it 5 seconds after its UI, and starts it again
-# at once and then again and again for two minutes. Prints what came of each start and the web view processes that ran
+# On a Windows machine, starts the host, ends it 5 seconds after its UI, and starts it again, and so on for two minutes. Prints what came of each start and the web view processes that ran
 # before it. Judges nothing. Needs psutil.
 import subprocess
 import sys
@@ -14,10 +13,12 @@ LIMIT_SECONDS = 25
 STARTS = 8
 
 
-# Describes each web view process: its number, its parent, its kind and its age.
+# Describes each process of the hosts and each web view process: its number, its parent, its kind and its age.
 def web_views():
     found = []
     for one in psutil.process_iter(["name", "pid", "ppid", "cmdline", "create_time"]):
+        if one.info["name"].startswith("PalworldRandomizer"):
+            found.append(f"{one.info['name']} {one.info['pid']} for {time.time() - one.info['create_time']:.0f} s")
         if one.info["name"] == "msedgewebview2.exe":
             line = one.info["cmdline"] or []
             kind = next((part.removeprefix("--type=") for part in line if part.startswith("--type=")), "browser")

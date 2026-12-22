@@ -220,37 +220,37 @@ class TrialTests(unittest.TestCase):
     # A drag of each edge and corner into the window moves that edge alone. The window may miss the way of the pointer's
     # first step, because the page tells the host of the drag while the pointer moves on.
     def test_a_drag_of_each_edge_resizes(self):
+        sides = ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, -1), (-1, 1))
+        # Under xfwm4 a window of any host ignores most drags after the first, so each gets a window of its own.
+        groups = [[side] for side in sides] if os.environ.get("TRIAL_EACH") else [sides]
         wrong = []
-        with self.session() as session:
-            self.wait_for_ui(session)
-            if sys.platform == WINDOWS:
-                # Away from the task bar, which would cover the lower edge.
-                ctypes.windll.user32.SetWindowPos(self.target.app.window_handle(), 0, 10, 5, 1000, 700, 0x14)
-            for across, down in ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, -1), (-1, 1)):
-                left, top, width, height = place(session.read_window())
-                edge = Point(*(begin + size / 2 if side == 0 else begin + 2 if side < 0 else begin + size - 3
-                    for begin, size, side in ((left, width, across), (top, height, down))))
-                session.actions.press(edge)
-                for step in range(1, 5):
-                    way = DRAG * step / 4
-                    session.actions.move(Point(edge.left - across * way, edge.top - down * way))
-                    time.sleep(.05)
-                session.actions.release()
-                expected = (left + DRAG if across < 0 else left, top + DRAG if down < 0 else top,
-                    width - DRAG * abs(across), height - DRAG * abs(down))
-                time.sleep(float(os.environ.get("TRIAL_PAUSE") or 1))
-                try:
-                    shown = place(session.read_window())
-                except Exception as error:
-                    wrong.append(f"{across},{down}: {error}")
-                    break
-                if any(abs(one - other) > DRAG / 4 for one, other in zip(shown, expected)):
-                    wrong.append((across, down))
-                print(f"EDGE {across},{down}: {'exact' if shown == expected else 'not exact'}, "
-                    f"from {(left, top, width, height)} to {shown}, expected {expected}")
-        print("EVENTS: " + " ".join(line.split()[1].removeprefix("Event_") for line in self.output().splitlines()
-            if line.startswith("Phase Event_")))
+        for group in groups:
+            with self.session() as session:
+                self.wait_for_ui(session)
+                if sys.platform == WINDOWS:
+                    # Away from the task bar, which would cover the lower edge.
+                    ctypes.windll.user32.SetWindowPos(self.target.app.window_handle(), 0, 10, 5, 1000, 700, 0x14)
+                wrong += [side for side in group if not (wrong and "TRIAL_FAULT" in os.environ)
+                    and not self.is_resized_by_drag(session, *side)]
         self.assertEqual([], wrong, "Edges: a drag did not move its edge")
+
+    def is_resized_by_drag(self, session, across, down):
+        left, top, width, height = place(session.read_window())
+        edge = Point(*(begin + size / 2 if side == 0 else begin + 2 if side < 0 else begin + size - 3
+            for begin, size, side in ((left, width, across), (top, height, down))))
+        session.actions.press(edge)
+        for step in range(1, 5):
+            way = DRAG * step / 4
+            session.actions.move(Point(edge.left - across * way, edge.top - down * way))
+            time.sleep(.05)
+        session.actions.release()
+        time.sleep(1)
+        shown = place(session.read_window())
+        expected = (left + DRAG if across < 0 else left, top + DRAG if down < 0 else top,
+            width - DRAG * abs(across), height - DRAG * abs(down))
+        most = max(abs(one - other) for one, other in zip(shown, expected))
+        print(f"EDGE {across},{down}: {most} pixels off, from {(left, top, width, height)} to {shown}")
+        return most <= DRAG / 4
 
     # Without WebView2 the host names it in a message of the system.
     @unittest.skipIf(sys.platform != WINDOWS or "Photino" in os.environ["DESKTOP_APP"], "only for Wails on Windows")
