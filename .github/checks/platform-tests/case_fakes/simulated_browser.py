@@ -133,9 +133,11 @@ def _reactions(browser: Browser, system: OperatingSystem) -> dict[BrowserKey, Br
 
     match browser:
         case Browser.CHROME:
+            reactions[(frozenset({Key.CONTROL}), "1")] = BrowserReaction.KEEP
             reactions[(frozenset({modifier, Key.SHIFT}), "t")] = BrowserReaction.RESTORE_TAB
             reactions.update(dict.fromkeys(brackets, BrowserReaction.KEEP))
         case Browser.FIREFOX:
+            reactions[(frozenset({modifier}), "t")] = BrowserReaction.SHARE
             reactions.update(dict.fromkeys(brackets, BrowserReaction.SHARE))
         case Browser.SAFARI:
             reactions.update(dict.fromkeys(brackets, BrowserReaction.KEEP))

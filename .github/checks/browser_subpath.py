@@ -486,4 +486,5 @@ def main():
     print("The browser app ran under a subpath and passed every check.")
 
 
-main()
+if __name__ == "__main__":
+    main()

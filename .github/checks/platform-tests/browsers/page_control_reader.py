@@ -23,7 +23,7 @@ class PageControlReader(ControlReader):
             raise StepFailure("find the page", "exactly one document in the browser window",
                 f"{len(documents)} documents in\n" + "\n".join(window.outline(0)))
 
-        return documents[0]
+        return window
 
 
 # The outermost documents among the control and the controls it holds.
