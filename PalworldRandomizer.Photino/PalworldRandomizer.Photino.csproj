@@ -37,7 +37,7 @@
         </MSBuild>
         <ItemGroup>
             <RendererFileOutput WebPath="$([System.String]::Copy('%(RendererPath)').Replace('\', '/'))" />
-            <EmbeddedResource Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
+            <EmbeddedResource Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' And ('$(TrialNoFonts)' != 'true' Or '%(RendererFileOutput.Extension)' != '.ttf') "
                 LogicalName="$(RendererWebFolder)/%(RendererFileOutput.WebPath)" />
             <EmbeddedResource Include="@(PageFileOutput)"
                 LogicalName="%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />

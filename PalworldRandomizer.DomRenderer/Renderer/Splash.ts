@@ -39,9 +39,25 @@ export async function CloseSplash(view: Window & typeof globalThis, mount: HTMLE
     splash: HTMLElement): Promise<void> {
     const document = mount.ownerDocument;
 
+    const started = performance.now();
+    document.body.getBoundingClientRect();
+    const notes: string[] = [`layout ${String(Math.round(performance.now() - started))}`];
+
     do {
-        await NextFrame(view);
+        await new Promise<void>(resolve => {
+            view.requestAnimationFrame(() => {
+                notes.push(`raf ${String(Math.round(performance.now() - started))}`);
+                view.setTimeout(resolve);
+            });
+        });
+        const waits = [document.readyState, document.fonts.status,
+            Array.from(document.images).filter(image => !image.complete).map(image => image.src).join(),
+            String(document.querySelectorAll(_busySelector).length), document.visibilityState].join("|");
+        notes.push(`${String(Math.round(performance.now() - started))}:${waits}`);
     } while (!IsLoaded(document));
+
+    const detail = [Math.round(started), ...notes].join(" ");
+    document.dispatchEvent(new view.CustomEvent("trialnotes", { detail }));
 
     splash.classList.add(_splashCloseClass);
     mount.removeAttribute(_inertAttribute);

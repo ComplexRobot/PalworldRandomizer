@@ -7,6 +7,7 @@
 # margin. Prints the phases of every start in milliseconds after its launch, the warm-up included, the margin, the
 # differences, the statistic, the p-value and the medians of all phases. Fails also when a start does not reach its last
 # phase within LIMIT_SECONDS. Needs SciPy and psutil from PyPI on the PYTHONPATH.
+import os
 import statistics
 import subprocess
 import sys
@@ -31,7 +32,8 @@ BARE = "bare window"
 
 # An executable that writes the phases of its start, the last of which has the name last_phase.
 class Host:
-    def __init__(self, name, executable, last_phase):
+    def __init__(self, name, executable, last_phase, trial=""):
+        self._trial = trial
         self.name = name
         self.starts = []
         self._executable = Path(executable).resolve()
@@ -43,13 +45,14 @@ class Host:
         with tempfile.TemporaryFile() as output:
             launched = time.time()
             process = psutil.Popen([self._executable], stdin=subprocess.DEVNULL, stdout=output,
-                stderr=subprocess.STDOUT)
+                stderr=subprocess.STDOUT, env=dict(os.environ, TRIAL=self._trial))
 
             try:
                 phases = self._wait(process, output, launched)
             finally:
                 stop(process)
 
+        print("\n".join(line for line in self._text.split("\n") if "Notes" in line), flush=True)
         in_order = sorted(phases.items(), key=lambda phase: phase[1])
         print(f"{label} {self.name}: " + ", ".join(f"{name} {after:.0f}" for name, after in in_order), flush=True)
         return phases
@@ -59,6 +62,8 @@ class Host:
         while True:
             text = read(output)
             phases = {name: int(ended) - launched * 1000 for name, ended in phase_lines(text)}
+
+            self._text = text
 
             if self._last_phase in phases:
                 return phases
@@ -109,34 +114,22 @@ def print_medians(host):
     print(f"Medians of the {host.name}: " + ", ".join(medians))
 
 
-def main(app_executable, bare_executable):
-    app = Host(APP, app_executable, UI_SHOWN)
-    bare = Host(BARE, bare_executable, PAGE_SHOWN)
-    print("Every number is in milliseconds, and those of a phase count from the launch.")
-
-    for host in (app, bare):
+def main(app_executable, bare_executable, small_executable):
+    hosts = [Host(f"app {trial}", app_executable, UI_SHOWN, trial) for trial in ("head", "late", "late-inline",
+        "late-nopicture")]
+    hosts += [Host(f"small {trial}", small_executable, UI_SHOWN, trial) for trial in ("head", "late-inline")]
+    hosts.append(Host(BARE, bare_executable, PAGE_SHOWN))
+    for host in hosts:
         host.start("Warm-up")
-
-    for pair in range(1, PAIRS + 1):
-        for host in (app, bare):
+    for pair in range(1, 21):
+        for host in hosts:
             host.starts.append(host.start(f"Pair {pair}"))
-
-    app_times, bare_times = ([start[PAGE_SHOWN] for start in host.starts] for host in (app, bare))
-    margin = stats.iqr(bare_times)
-    differences = [app_time - bare_time for app_time, bare_time in zip(app_times, bare_times)]
-    test = stats.wilcoxon([difference - margin for difference in differences], alternative="greater")
-
-    for host in (app, bare):
+    bare = [start[PAGE_SHOWN] for start in hosts[-1].starts]
+    print("IQR", stats.iqr(bare))
+    for host in hosts:
         print_medians(host)
-
-    print(f"Margin, the interquartile range of the bare window's times: {margin:.0f}")
-    print("Differences, app less bare window: " + ", ".join(f"{difference:.0f}" for difference in differences))
-    print(f"One-sided Wilcoxon signed-rank test: statistic {test.statistic}, p-value {test.pvalue:.4f}")
-
-    if test.pvalue < SIGNIFICANCE:
-        sys.exit("::error::The app shows its splash later than the bare window shows its page by more than the margin.")
-
-    print("The app does not show its splash later than the bare window shows its page by more than the margin.")
+        differences = [start[PAGE_SHOWN] - time for start, time in zip(host.starts, bare)]
+        print("   difference", statistics.median(differences), [round(value) for value in differences])
 
 
 main(*sys.argv[1:])

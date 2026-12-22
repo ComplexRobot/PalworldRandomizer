@@ -39,11 +39,45 @@ internal static class Program {
         Lazy<RunningApp> app = new(() => new(sender));
         _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, app).Receive);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
-        PageScheme.Serve(window, $"{_pageAddress}{side}", new PageFiles(typeof(Program).Assembly).Open);
+        PageFiles files = new(typeof(Program).Assembly);
+        PageScheme.Serve(window, $"{_pageAddress}{side}{(Trial("late") ? "&late" : "")}", address => {
+            PageFile file = files.Open(address);
+
+            if (!address.AbsolutePath.EndsWith("index.html", StringComparison.Ordinal)) {
+                return file;
+            }
+
+            using StreamReader reader = new(file.Content);
+            string page = reader.ReadToEnd();
+
+            if (Trial("late")) {
+                page = page.Replace("<link rel=\"stylesheet\" href=\"renderer/Fonts/fonts.css\">", "", StringComparison.Ordinal)
+                    .Replace("<link rel=\"stylesheet\" href=\"renderer/Styles/Renderer.css\">", "", StringComparison.Ordinal);
+            }
+
+            if (Trial("inline")) {
+                using MemoryStream icon = new();
+                files.Open(new(address, "renderer/Pictures/icon.ico")).Content.CopyTo(icon);
+                page = page.Replace("<link rel=\"icon\" type=\"image/x-icon\" href=\"renderer/Pictures/icon.ico\">", "", StringComparison.Ordinal)
+                    .Replace("src=\"renderer/Pictures/icon.ico\"", "src=\"data:image/x-icon;base64," + Convert.ToBase64String(icon.ToArray()) + "\"", StringComparison.Ordinal);
+            }
+
+            if (Trial("nopicture")) {
+                page = page.Replace("<img src=\"renderer/Pictures/icon.ico\" alt=\"\">", "", StringComparison.Ordinal);
+            }
+
+            return new(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(page)), file.ContentType);
+        });
         window.WaitForClose();
 
         if (app.IsValueCreated) {
             app.Value.Dispose();
         }
     }
+
+    /// <summary>
+    /// Whether the trial names <paramref name="part"/>.
+    /// </summary>
+    private static bool Trial(string part) =>
+        (Environment.GetEnvironmentVariable("TRIAL") ?? "").Contains(part, StringComparison.Ordinal);
 }

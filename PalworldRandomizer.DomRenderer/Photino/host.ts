@@ -205,11 +205,24 @@ function TakeMessages(external: IPhotinoExternal, apply: ApplyUpdate): void {
 async function Start(external: IPhotinoExternal): Promise<void> {
     PostPhase(external, "PageOpened", 0);
     CancelBrowserActions();
+    document.addEventListener("trialnotes", event => {
+        Post(external, "Phase", `Notes ${String(Reflect.get(event, "detail"))}`);
+    }, { once: true });
     document.addEventListener(UIShownEvent, () => {
         PostPhase(external, "UIShown");
     }, { once: true });
     await PostPageShown(external);
     Post(external, "Shown");
+
+    if (location.search.includes("late")) {
+        for (const address of ["renderer/Fonts/fonts.css", "renderer/Styles/Renderer.css"]) {
+            const link = document.createElement("link");
+            link.rel = "stylesheet";
+            link.href = address;
+            document.head.append(link);
+        }
+    }
+
     await LoadStyleSheet(document);
     DrawWindowControls(document, ButtonSide(location.href), external);
     const apply = StartRenderer(document, {
