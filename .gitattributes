@@ -29,3 +29,6 @@ LICENSE text eol=lf
 *.png binary
 *.ttf binary
 *.usmap binary
+*.lock text eol=lf
+*.rs text eol=lf
+*.toml text eol=lf

@@ -1,0 +1,42 @@
+[package]
+name = "palworld-randomizer"
+version = "3.0.0"
+edition = "2024"
+publish = false
+
+[features]
+# Packs the app's .NET process, whose path APP_PROCESS names during the build, into the executable.
+one-file = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The feature unstable lets a window open before its web view and hold it as a child.
+tauri = { version = "=2.13.1", default-features = false, features = [
+    "compression", "custom-protocol", "unstable", "wry", "x11",
+] }
+tauri-runtime = "=2.13.1"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+softbuffer = { version = "0.4", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+webkit2gtk = "3"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+
+[build-dependencies]
+tauri-build = { version = "2", default-features = false }
+
+[[bin]]
+name = "PalworldRandomizer"
+path = "src/main.rs"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

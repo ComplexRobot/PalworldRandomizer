@@ -1,0 +1,8 @@
+{
+    "bundle": {
+        "active": true,
+        "externalBin": ["../.build/sidecar/PalworldRandomizer.AppProcess"],
+        "macOS": { "signingIdentity": "-" },
+        "windows": { "webviewInstallMode": { "type": "downloadBootstrapper" } }
+    }
+}

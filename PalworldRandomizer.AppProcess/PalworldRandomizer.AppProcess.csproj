@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <OutputType>WinExe</OutputType>
+        <HostName>Tauri</HostName>
+        <ProfileFolder>..\PalworldRandomizer.Photino\Properties\PublishProfiles\</ProfileFolder>
+        <_PublishProfileRootFolder>$(MSBuildProjectDirectory)\$(ProfileFolder)</_PublishProfileRootFolder>
+        <ApplicationIcon>..\PalworldRandomizer.Avalonia\Resources\icon.ico</ApplicationIcon>
+        <PublishReadyToRun>true</PublishReadyToRun>
+        <PublishDocumentationFiles>false</PublishDocumentationFiles>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <DomRendererFolder>..\PalworldRandomizer.DomRenderer\</DomRendererFolder>
+        <DomRendererProject>$(DomRendererFolder)PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+        <HostFolder>$(MSBuildProjectDirectory)\..\PalworldRandomizer.Tauri</HostFolder>
+        <PageStage>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'page'))</PageStage>
+        <CargoTarget>$([MSBuild]::NormalizePath('$(BaseIntermediateOutputPath)', 'cargo'))</CargoTarget>
+        <HostExecutable>PalworldRandomizer</HostExecutable>
+        <HostExecutable Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">$(HostExecutable).exe</HostExecutable>
+        <CargoMissing>The desktop host is a Rust program. Install Rust from https://rustup.rs/, then</CargoMissing>
+        <CargoMissing>$(CargoMissing) restart Visual Studio or the command prompt and publish again.</CargoMissing>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Nito.AsyncEx.Context" />
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
+        <NotoLicense Include="..\PalworldRandomizer.Browser\wwwroot\NotoSans*-LICENSE.txt" />
+    </ItemGroup>
+
+    <Target Name="StagePageFiles">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetBundledScripts"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageScriptOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
+        </MSBuild>
+        <ItemGroup>
+            <StagedScript Include="@(PageScriptOutput)" Condition=" '%(PageScriptOutput.Page)' == 'Photino' " />
+            <StagedAsset Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' " />
+        </ItemGroup>
+        <RemoveDir Directories="$(PageStage)" />
+        <Copy SourceFiles="@(StagedScript);@(PageFileOutput)" DestinationFolder="$(PageStage)" />
+        <Copy SourceFiles="@(StagedAsset)"
+            DestinationFiles="@(StagedAsset->'$(PageStage)renderer/%(StagedAsset.RendererPath)')" />
+        <Copy SourceFiles="@(NotoLicense)" DestinationFolder="$(PageStage)renderer/Fonts/Noto" />
+    </Target>
+
+    <Target Name="PublishHost" AfterTargets="Publish" DependsOnTargets="StagePageFiles"
+        Condition=" '$(PublishHost)' != 'false' ">
+        <Exec Command="cargo --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+            <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
+        </Exec>
+        <Error Condition=" '$(CargoExitCode)' != '0' " Text="$(CargoMissing)" />
+        <Exec WorkingDirectory="$(HostFolder)" IgnoreStandardErrorWarningFormat="true"
+            Command="cargo build --release --locked --target-dir &quot;$(CargoTarget)&quot;" />
+        <Copy SourceFiles="$(CargoTarget)/release/$(HostExecutable)" DestinationFolder="$(PublishDir)" />
+    </Target>
+
+    <Target Name="LeaveOutNativeSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition=" '%(Extension)' == '.pdb' " />
+        </ItemGroup>
+    </Target>
+
+</Project>

@@ -1,0 +1,46 @@
+name: Tauri trial
+on:
+  push:
+    branches: [agent/161-trial-tauri]
+concurrency:
+  group: tauri-trial
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+env:
+  PYTHONUTF8: "1"
+jobs:
+  mac-check:
+    if: contains(github.event.head_commit.message, '[check]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the Rust code for macOS
+        run: bash .github/checks/tauri-trial/mac_check.sh
+  build:
+    if: contains(github.event.head_commit.message, '[build]')
+    runs-on: ${{ matrix.os }}
+    name: Build on ${{ matrix.profile }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            profile: Windows
+          - os: ubuntu-22.04
+            profile: Linux
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install what the Linux build needs
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes libwebkit2gtk-4.1-dev libnotify4
+      - name: Build the hosts and measure the packages
+        run: bash .github/checks/tauri-trial/build.sh ${{ matrix.profile }}
+      - name: Upload the hosts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: hosts-${{ matrix.profile }}
+          path: ${{ runner.temp }}/hosts.tar
+          retention-days: 3
