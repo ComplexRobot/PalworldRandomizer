@@ -84,10 +84,10 @@ internal static class Probe {
         string askKind;
         string start;
 
-        if (mode == "listener") {
+        if (mode.StartsWith("listener", StringComparison.Ordinal)) {
             askKind = "post";
             int port = FreePort();
-            string root = $"http://localhost:{port}/";
+            string root = $"http://{(mode == "listener-ip" ? "127.0.0.1" : "localhost")}:{port}/";
             HttpListener listener = new();
             listener.Prefixes.Add(root);
             listener.Start();
@@ -291,7 +291,7 @@ async function main() {
         }
         document.removeEventListener("keydown", listener, true);
         out.inEvent = { ...stats(eventTimes), prevented };
-    } catch (error) { out.syncError = String(error && error.stack || error); }
+    } catch (error) { out.syncError = String(error) + " | " + String(error && error.stack); }
     send("phase:async");
     const trips = [];
     for (let i = 0; i < 100; i++) {
@@ -326,7 +326,7 @@ async function main() {
     }
     send("done");
 }
-main().catch(error => send("fail:" + String(error && error.stack || error)));
+main().catch(error => send("fail:" + String(error) + " | " + String(error && error.stack)));
 </script></body></html>
 """;
 }
