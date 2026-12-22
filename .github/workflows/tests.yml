@@ -281,6 +281,8 @@ jobs:
           - name: Placement of ??, >>> and operators in attributes
             run: bash .github/checks/csharp_rules.sh coalesce-shift-attribute-placement
             cases: bash .github/checks/placement_cases.sh
+          - name: Re-run of unstarted jobs
+            run: bash .github/checks/rerun_unstarted_cases.sh
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
           - name: One macOS job, after every other job
