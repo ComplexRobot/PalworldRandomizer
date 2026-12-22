@@ -1,7 +1,7 @@
 import { elementScroll, observeElementOffset, observeElementRect, Virtualizer } from "@tanstack/virtual-core";
 import * as treeView from "@zag-js/tree-view";
 import { normalizeProps, spreadProps } from "@zag-js/vanilla";
-import { Filtered, FirstSet, MakeAreas, NodesById, SwitchOf, Toggled, type IAreaNode } from "../Shared/Areas.ts";
+import { Filtered, FirstLocked, FirstSet, MakeAreas, NodesById, SwitchOf, Toggled, type IAreaNode } from "../Shared/Areas.ts";
 import { Control, NextId } from "./General/Control.ts";
 import { KeyedList, type IRow } from "./General/KeyedList.ts";
 import { Make } from "./General/Make.ts";
@@ -24,6 +24,7 @@ interface ITreeRow {
 /** The search box over the tree of the areas, with a switch on each row. */
 export function SpawnTree(scope: Scope): HTMLElement {
     let on = FirstSet(_root);
+    let locked = FirstLocked(_root);
     let expanded = ["Overworld"];
     let text = "";
     const search = Make("input", "search", { "type": "search", "placeholder": "Search areas",
@@ -89,6 +90,16 @@ export function SpawnTree(scope: Scope): HTMLElement {
         }
     }
 
+    /** Locks or unlocks the areas of the row, also those that the search hides. */
+    function ToggleLock(id: string): void {
+        const node = _nodes.get(id);
+
+        if (node !== undefined) {
+            locked = Toggled(node, locked);
+            DrawRows();
+        }
+    }
+
     /** Makes the row of a category or an area. */
     function MakeRow(first: IAreaNode): IRow<ITreeRow> {
         const isBranch = first.children !== undefined;
@@ -96,13 +107,19 @@ export function SpawnTree(scope: Scope): HTMLElement {
         const arrow = Make("div", "arrow", {}, "\u203a");
         const toggle = Make("span", "switch", { "role": "checkbox", "aria-label": first.name,
             "data-control": `switch-${first.id}` });
+        const lock = Make("span", "switch lock", { "role": "checkbox", "aria-label": `Lock ${first.name}`,
+            "data-control": `lock-${first.id}` });
         const line = Make("div", isBranch ? "tree-line" : "tree-line leaf", {},
-            ...isBranch ? [arrow] : [], name, toggle);
+            ...isBranch ? [arrow] : [], name, toggle, lock);
         const branch = isBranch ? Make("div", "", {}, line) : line;
         const element = Make("div", "tree-row", { "role": "presentation", "data-row": first.id }, branch);
         toggle.addEventListener("click", event => {
             event.stopPropagation();
             Toggle(first.id);
+        });
+        lock.addEventListener("click", event => {
+            event.stopPropagation();
+            ToggleLock(first.id);
         });
         return {
             element,
@@ -111,6 +128,7 @@ export function SpawnTree(scope: Scope): HTMLElement {
                 const place = { node, indexPath };
                 element.style.transform = `translateY(${String(top)}px)`;
                 toggle.setAttribute("aria-checked", SwitchOf(_nodes.get(node.id) ?? node, on));
+                lock.setAttribute("aria-checked", SwitchOf(_nodes.get(node.id) ?? node, locked));
 
                 if (isBranch) {
                     spreadProps(branch, api.getBranchProps(place));
@@ -143,7 +161,7 @@ export function SpawnTree(scope: Scope): HTMLElement {
         if (event.key === " " && row != null) {
             event.preventDefault();
             event.stopPropagation();
-            Toggle(row);
+            (event.shiftKey ? ToggleLock : Toggle)(row);
         }
     }, true);
     requestAnimationFrame(() => {
