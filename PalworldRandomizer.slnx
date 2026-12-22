@@ -1,7 +1,6 @@
 <Solution>
     <Project Path="PalworldRandomizer.Browser\PalworldRandomizer.Browser.csproj" />
     <Project Path="PalworldRandomizer.Core\PalworldRandomizer.Core.csproj" />
-    <Project Path="PalworldRandomizer.Desktop\PalworldRandomizer.Desktop.csproj" />
     <Project Path="PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj" />
     <Project Path="PalworldRandomizer.Photino\PalworldRandomizer.Photino.csproj" />
     <Project Path="PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />

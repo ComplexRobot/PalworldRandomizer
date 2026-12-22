@@ -18,8 +18,12 @@ namespace PalworldRandomizer.Presentation.Startup;
 /// runs as, the window's tree with the header's tab strip at the top and each page's element from the page tree, and
 /// the shell input with the keys of the system the app runs on.
 /// </summary>
-public sealed class AppStart : IAppStart {
-    /// <inheritdoc/>
+public sealed class AppStart {
+    /// <summary>
+    /// Builds the core's services and the shell on <paramref name="settingsStorage"/> and <paramref name="errorLog"/>,
+    /// and returns the parts that a UI shows and reports to. The window's tree holds buttons for
+    /// <paramref name="hostWindow"/> when the host hands one in, and a double-click on empty strip space maximizes it.
+    /// </summary>
     public StartedApp Start(Storage.ISettingsStorage settingsStorage, IErrorLog errorLog,
         IHostWindow? hostWindow = null) {
         TimeProvider clock = TimeProvider.System;

@@ -9,6 +9,4 @@
 # "place <file> <Type.Member>: <reason>" excuses every read in one accepted member of one file.
 # A line that excuses no condition fails, so a line goes once the code it excused has gone.
 
-drawing ElementRole: a role picks the look of an element and nothing else
-drawing ContainerDirection: a direction picks the way a container lays out its children
 place PalworldRandomizer.Browser/BrowserIconStore.cs BrowserIconStore.Exists: presentation's list of names decides

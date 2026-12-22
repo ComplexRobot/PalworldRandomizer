@@ -3,54 +3,22 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
 /// The check of the rule layers that a UI knows no page. Code in a tracked file of a UI project names only the types of
-/// presentation in <see cref="_drawingContracts"/> and <see cref="_hostContracts"/>: what a UI implements, calls or
-/// receives to draw the window's tree, connect the tab strip and hand over input, and what a host needs to start the
-/// app below the UI. A name or an expression fails when the symbol it resolves to, its type or its converted type is
-/// another type of presentation, element types and type arguments included, or a namespace of presentation that holds
-/// none of the allowed types. A reference of the UI projects' markup fails in the same way when a namespace, type or
-/// member it resolves to does. So naming a view model, a page, the texts, an element kind that the tree renderer draws
-/// for the UI or a class that fills the window's tree fails, in code and in markup.
+/// presentation in <see cref="_hostContracts"/>: what a host needs to start the app below the UI and to link it to a
+/// renderer. A name or an expression fails when the symbol it resolves to, its type or its converted type is another
+/// type of presentation, element types and type arguments included, or a namespace of presentation that holds none of
+/// the allowed types. So naming a view model, a page, the texts, an element, the tab strip or the shell input fails.
 /// </summary>
 internal static class UIParts {
     /// <summary>
-    /// The types of presentation, below its root namespace, that a UI names to draw: the drawing interface it
-    /// implements, the tree renderer that calls it, the window element it draws from, the element base type and the
-    /// values the calls carry; the tab strip's model with its points, sizes, places and the window it connects to; and
-    /// the shell input with its keys, modifiers and pointer buttons.
-    /// </summary>
-    private static readonly string[] _drawingContracts = [
-        "Elements.IFrameworkDrawing",
-        "Elements.TreeRenderer",
-        "Elements.WindowElement",
-        "Elements.Element",
-        "Elements.ElementRole",
-        "Elements.ContainerDirection",
-        "Elements.PopUpAlignment",
-        "Strip.ITabStrip",
-        "Strip.StripPoint",
-        "Strip.StripMeasurement",
-        "Strip.EntrySize",
-        "Strip.EntryPlace",
-        "Strip.IMaximizableWindow",
-        "Input.IShellInput",
-        "Input.ShellKey",
-        "Input.ShellKeyModifiers",
-        "Input.PointerButton",
-    ];
-
-    /// <summary>
     /// The types of presentation, below its root namespace, that a host names to start the app: the start and its
-    /// result, the window that a host hands to the start, the error report of the started app, the storage interfaces
-    /// that the start takes, the storage types that the desktop hosts hand to it, the icon store with its list of
-    /// names that the browser host builds on, and the link of the started app to a renderer that draws from update
-    /// messages.
+    /// result, the window that a host hands to the start, the storage interfaces that the start takes, the storage
+    /// types that the desktop host hands to it, the icon store with its list of names that the browser host builds on,
+    /// and the link of the started app to a renderer that draws from update messages.
     /// </summary>
     private static readonly string[] _hostContracts = [
-        "Startup.IAppStart",
         "Startup.AppStart",
         "Startup.StartedApp",
         "Startup.IHostWindow",
-        "Errors.IErrorReport",
         "Storage.ISettingsStorage",
         "Storage.IErrorLog",
         "Storage.FolderSettingsStorage",
@@ -61,22 +29,19 @@ internal static class UIParts {
     ];
 
     /// <summary>
-    /// Yields each name and expression of the UI files and each reference of the UI markup once, with its file, line
-    /// and text, and whether it names only allowed parts of the presentation assembly named
-    /// <paramref name="presentation"/>. A shared file that several UI projects compile yields each of its verdicts
-    /// once.
+    /// Yields each name and expression of the UI files once, with its file, line and text, and whether it names only
+    /// allowed parts of the presentation assembly named <paramref name="presentation"/>. A shared file that several UI
+    /// projects compile yields each of its verdicts once.
     /// </summary>
-    public static IEnumerable<Verdict> Check(IEnumerable<TrackedTree> files, IEnumerable<MarkupReference> markup,
-        string presentation) => files
+    public static IEnumerable<Verdict> Check(IEnumerable<TrackedTree> files, string presentation) => files
         .SelectMany(file => file.Tree.GetRoot().DescendantNodes().OfType<ExpressionSyntax>()
             .Select(node => Judge($"{Lines.Location(node)}: {Lines.FirstLine(node)}",
                 [Symbols.Named(file.Model, node), .. Symbols.Types(file.Model, node)], presentation)))
-        .Concat(markup.Select(reference => Judge(reference.Location, reference.Symbols, presentation)))
         .Distinct();
 
     /// <summary>
-    /// The failure line of a name, expression or markup reference, given as <paramref name="text"/> with the symbols
-    /// it resolves to, which lists the parts of presentation it names that a UI may not, and whether it names none.
+    /// The failure line of a name or expression, given as <paramref name="text"/> with the symbols it resolves to,
+    /// which lists the parts of presentation it names that a UI may not, and whether it names none.
     /// </summary>
     private static Verdict Judge(string text, IEnumerable<ISymbol?> resolved, string presentation) {
         List<string> forbidden = [.. resolved.SelectMany(Parts)
@@ -126,7 +91,7 @@ internal static class UIParts {
         }
 
         string space = Relative(outermost.ContainingNamespace.ToDisplayString(), presentation);
-        return AllowedTypes().Contains(space.Length == 0 ? outermost.Name : $"{space}.{outermost.Name}");
+        return _hostContracts.Contains(space.Length == 0 ? outermost.Name : $"{space}.{outermost.Name}");
     }
 
     /// <summary>
@@ -134,12 +99,7 @@ internal static class UIParts {
     /// it. The root namespace and those above it are given as the empty text.
     /// </summary>
     private static bool HoldsAllowedPart(string space) => space.Length == 0
-        || AllowedTypes().Any(part => part.StartsWith(space + ".", StringComparison.Ordinal));
-
-    /// <summary>
-    /// The types of presentation, below its root namespace, that a UI may name.
-    /// </summary>
-    private static IEnumerable<string> AllowedTypes() => _drawingContracts.Concat(_hostContracts);
+        || _hostContracts.Any(part => part.StartsWith(space + ".", StringComparison.Ordinal));
 
     /// <summary>
     /// The full name of a namespace or type of presentation below its root namespace, which is the assembly's name.

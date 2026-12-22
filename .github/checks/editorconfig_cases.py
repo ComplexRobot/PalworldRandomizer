@@ -29,7 +29,8 @@ WIRE_PROTOCOL_FILE = "PalworldRandomizer.DomRenderer/Wire/WireProtocol.ts"
 WORKFLOW = ".github/workflows/tests.yml"
 JSON_FILE = "global.json"
 INDENTED = [CSHARP_FILE, JSON_FILE, "PalworldRandomizer.Core/Metadata/Languages.yml",
-    "PalworldRandomizer.Avalonia/App.axaml", ".github/checks/prose.py", ".github/checks/format.sh", MARKDOWN]
+    "PalworldRandomizer.Core/PalworldRandomizer.Core.csproj", ".github/checks/prose.py", ".github/checks/format.sh",
+    MARKDOWN]
 TAB_LINE = "\tindented"
 TWO_SPACES_LINE = "  two spaces"
 LIMIT = 120

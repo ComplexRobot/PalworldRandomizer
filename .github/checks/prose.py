@@ -200,11 +200,8 @@ def inline(children):
 
 # The XML file types by extension, which prose.py reads with the lexer of Pygments for XML, with the language that
 # names.py counts each under.
-AXAML_EXTENSION = ".axaml"
 XML_LANGUAGES = {
-    AXAML_EXTENSION: "AXAML",
     **dict.fromkeys((".csproj", ".props", ".pubxml", ".targets"), "MSBuild"),
-    ".manifest": "application manifest",
     ".slnx": "solution",
 }
 

@@ -10,7 +10,7 @@ namespace ServicesTests;
 /// </summary>
 public sealed class SymbolCharactersTests {
     /// <summary>
-    /// Each symbol that the markup fixes takes the code point of its glyph in the font.
+    /// Each symbol that the app fixes takes the code point of its glyph in the font.
     /// </summary>
     [TestCaseSource(nameof(FixedSymbols))]
     public void FixedSymbolTakesItsCharacter(Func<ISymbolCharacters, string> readCharacter, string expected) =>

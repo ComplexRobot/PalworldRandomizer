@@ -21,8 +21,7 @@ using Microsoft.CodeAnalysis.Text;
 /// projects that csharp_projects.sh described in its publish folder are only read, not compiled, and so are the
 /// projects without C# that it described in the folder <see cref="ScriptProjectsFolder"/> below its projects folder.
 /// The project references that it evaluated in the folder <see cref="_evaluatedReferencesFolder"/> below each folder
-/// are only read. Each tracked markup file that a project compiles as Avalonia markup is kept with that project's
-/// compilation.
+/// are only read.
 /// </summary>
 /// <param name="compilations">The compilations, each after the compilations it references.</param>
 /// <param name="trackedFiles">The paths of the file list.</param>
@@ -35,11 +34,6 @@ using Microsoft.CodeAnalysis.Text;
 /// <param name="compiled">
 /// Each compiled project's name, the path of the assets file its restore wrote and where its references came from.
 /// </param>
-/// <param name="trackedMarkup">
-/// Each tracked markup file that a project compiles as Avalonia markup, by the path of the file list, with the
-/// project's compilation, once for each project that compiles it.
-/// </param>
-/// <param name="markupFiles">The paths of the tracked markup files of the file list.</param>
 /// <param name="scriptProjects">
 /// Each project without C# with the path of the assets file its restore wrote and the number of tracked files among
 /// its Compile items.
@@ -51,7 +45,6 @@ using Microsoft.CodeAnalysis.Text;
 internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles,
     IReadOnlyList<string> problems, IReadOnlyList<ProjectDescription> descriptions,
     IReadOnlyList<ProjectDescription> publishDescriptions, IReadOnlyList<CompiledProject> compiled,
-    IReadOnlyList<(string Path, Compilation Compilation)> trackedMarkup, IReadOnlyList<string> markupFiles,
     IReadOnlyList<ScriptProject> scriptProjects, IReadOnlyList<EvaluatedProject> evaluatedProjects) {
     /// <summary>
     /// The folder below the projects folder where csharp_projects.sh describes the projects without C#.
@@ -85,11 +78,6 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     private const string _compileItem = "Compile";
 
     /// <summary>
-    /// The item type of the Avalonia markup files a project compiles.
-    /// </summary>
-    private const string _avaloniaXamlItem = "AvaloniaXaml";
-
-    /// <summary>
     /// The item type of the assemblies a project references, with reference assemblies where they exist.
     /// </summary>
     private const string _referenceItem = "ReferencePathWithRefAssemblies";
@@ -103,11 +91,6 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     /// The metadata of an item that holds its full path.
     /// </summary>
     private const string _fullPathMetadata = "FullPath";
-
-    /// <summary>
-    /// The metadata of an AdditionalFiles item that names the item group it came from.
-    /// </summary>
-    private const string _sourceItemGroupMetadata = "SourceItemGroup";
 
     /// <summary>
     /// The metadata of a reference that names the package it came from.
@@ -145,17 +128,6 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     public IReadOnlyList<CompiledProject> Compiled { get; } = compiled;
 
     /// <summary>
-    /// Each tracked markup file that a project compiles as Avalonia markup, by the path of the file list, with the
-    /// project's compilation, once for each project that compiles it.
-    /// </summary>
-    public IReadOnlyList<(string Path, Compilation Compilation)> TrackedMarkup { get; } = trackedMarkup;
-
-    /// <summary>
-    /// The paths of the tracked markup files of the file list, whether a project compiles them or not.
-    /// </summary>
-    public IReadOnlyList<string> MarkupFiles { get; } = markupFiles;
-
-    /// <summary>
     /// Each project without C# that csharp_projects.sh described in <see cref="ScriptProjectsFolder"/>: its assembly
     /// name, the path of the assets file its restore wrote and the number of tracked files among its Compile items.
     /// </summary>
@@ -170,19 +142,15 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     public IReadOnlyList<EvaluatedProject> EvaluatedProjects { get; } = evaluatedProjects;
 
     /// <summary>
-    /// Reads the JSON files in the folder and compiles each project after the projects it references, and keeps the
-    /// tracked markup files among its Avalonia markup with its compilation. Reads the JSON files in the publish
-    /// folder, when one is given, without compiling them.
+    /// Reads the JSON files in the folder and compiles each project after the projects it references. Reads the JSON
+    /// files in the publish folder, when one is given, without compiling them.
     /// </summary>
-    public static Projects Load(string folder, IReadOnlyCollection<string> files,
-        IReadOnlyList<string> markupFiles, string? publishFolder) {
+    public static Projects Load(string folder, IReadOnlyCollection<string> files, string? publishFolder) {
         var tracked = files.ToDictionary(Path.GetFullPath, file => file);
-        var trackedMarkup = markupFiles.ToDictionary(Path.GetFullPath, file => file);
         List<string> problems = [];
         Dictionary<string, CSharpCompilation> byTarget = [];
         List<CSharpCompilation> compilations = [];
         List<CompiledProject> compiled = [];
-        List<(string Path, Compilation Compilation)> markup = [];
         List<JsonElement> projects = ReadProjectFiles(folder, problems);
 
         foreach (JsonElement project in InReferenceOrder(projects)) {
@@ -191,8 +159,6 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
             byTarget[Property(project, _targetPathProperty)] = compilation;
             compilations.Add(compilation);
             compiled.Add(ReferenceSources(project, compilation.AssemblyName ?? ""));
-            markup.AddRange(Items(project, _avaloniaXamlItem).Where(trackedMarkup.ContainsKey)
-                .Select(path => (trackedMarkup[path], (Compilation)compilation)));
         }
 
         problems.AddRange(Errors(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
@@ -202,7 +168,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         List<EvaluatedProject> evaluated = [.. ReadEvaluatedProjects(folder, problems),
             .. publishFolder == null ? [] : ReadEvaluatedProjects(publishFolder, problems)];
         return new(compilations, files.ToHashSet(), problems, [.. projects.Select(Describe)],
-            [.. published.Select(Describe)], compiled, markup, markupFiles,
+            [.. published.Select(Describe)], compiled,
             [.. scripts.Select(project => DescribeScriptProject(project, tracked))], evaluated);
     }
 
@@ -374,11 +340,10 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         AssemblyLoader loader = new();
         List<ISourceGenerator> generators = [.. Items(project, "Analyzer")
             .SelectMany(path => new AnalyzerFileReference(path, loader).GetGenerators(LanguageNames.CSharp))];
-        var itemGroups = ItemElements(project, _additionalFilesItem)
-            .ToDictionary(ItemPath, item => Metadata(item, _sourceItemGroupMetadata));
         string configPath = Property(project, "GeneratedMSBuildEditorConfigFile");
-        OptionsProvider provider = new(File.Exists(configPath) ? File.ReadAllText(configPath) : "", itemGroups);
-        IEnumerable<AdditionalText> additionalFiles = itemGroups.Keys.Select(path => new AdditionalFile(path));
+        OptionsProvider provider = new(File.Exists(configPath) ? File.ReadAllText(configPath) : "");
+        IEnumerable<AdditionalText> additionalFiles =
+            Items(project, _additionalFilesItem).Distinct().Select(path => new AdditionalFile(path));
         CSharpGeneratorDriver.Create(generators, additionalFiles, ParseOptions(project), provider)
             .RunGeneratorsAndUpdateCompilation(compilation, out Compilation updated, out var diagnostics);
         problems.AddRange(Errors(diagnostics));
@@ -469,14 +434,11 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     }
 
     /// <summary>
-    /// The options the source generators read: every key of the generated editor config for the whole compilation,
-    /// and the SourceItemGroup metadata of each AdditionalFiles item, which tells the Avalonia generator which files
-    /// hold markup.
+    /// The options the source generators read: every key of the generated editor config for the whole compilation, and
+    /// none for a single file.
     /// </summary>
     /// <param name="config">The text of the editor config that MSBuild generated.</param>
-    /// <param name="itemGroups">The SourceItemGroup of each AdditionalFiles item, by full path.</param>
-    private sealed class OptionsProvider(string config, IReadOnlyDictionary<string, string> itemGroups)
-        : AnalyzerConfigOptionsProvider {
+    private sealed class OptionsProvider(string config) : AnalyzerConfigOptionsProvider {
         /// <inheritdoc/>
         public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(config.Split('\n')
             .Where(line => !line.StartsWith('[') && line.IndexOf('=') > 0)
@@ -488,10 +450,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Options([]);
 
         /// <inheritdoc/>
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Options(
-            itemGroups.TryGetValue(textFile.Path, out string? group) && group.Length > 0
-                ? new() { [$"build_metadata.{_additionalFilesItem}.{_sourceItemGroupMetadata}"] = group }
-                : []);
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Options([]);
 
         /// <summary>
         /// Options read from a dictionary.

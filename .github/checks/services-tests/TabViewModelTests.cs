@@ -3,10 +3,10 @@ using NUnit.Framework;
 using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.ViewModels;
 
-namespace ShellTests;
+namespace ServicesTests;
 
 /// <summary>
-/// Plain tests of a tab's title and symbol.
+/// Tests of a tab's title and symbol.
 /// </summary>
 public sealed class TabViewModelTests {
     /// <summary>

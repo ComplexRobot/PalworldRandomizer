@@ -4,10 +4,10 @@ using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
 
-namespace ShellTests;
+namespace ServicesTests;
 
 /// <summary>
-/// Plain tests of the language selector's view model and its language rows on the real language list.
+/// Tests of the language selector's view model and its language rows on the real language list.
 /// </summary>
 public sealed class LanguageSelectorViewModelTests {
     /// <summary>

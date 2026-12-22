@@ -34,12 +34,12 @@ internal static class Program {
     /// none. Checks every .cs file named in the list, each path followed by a NUL character as git ls-files -z writes
     /// it, with the rule named by the first argument. A syntax rule parses the files with DEBUG defined, as the Debug
     /// build compiles them. A compilation rule reads the projects folder that csharp_projects.sh wrote, and judges the
-    /// files in the compilations of those projects. layers also reads the publish folder that the script wrote, and
-    /// judges the markup files named in the list as well. unnecessary-suppressions also reads the logs folder that
-    /// compiler_logs.sh wrote. The syntax rules comments and names judge nothing. Each needs an output file in place of
-    /// the folders, and appends the comments, or the declared names and string literals, of each file to it for the
-    /// writing checks. Prints each failure as "file(line): ..." and exits 1 on any failure, on a syntax or compile
-    /// error in a file and on a run that checks nothing. Exits 2 on an unknown rule or a missing argument.
+    /// files in the compilations of those projects. layers also reads the publish folder that the script wrote.
+    /// unnecessary-suppressions also reads the logs folder that compiler_logs.sh wrote. The syntax rules comments and
+    /// names judge nothing. Each needs an output file in place of the folders, and appends the comments, or the
+    /// declared names and string literals, of each file to it for the writing checks. Prints each failure as
+    /// "file(line): ..." and exits 1 on any failure, on a syntax or compile error in a file and on a run that checks
+    /// nothing. Exits 2 on an unknown rule or a missing argument.
     /// </summary>
     private static int Main(string[] args) {
         // The writer of the output file for the rules comments and names. Lazy reads the path from the arguments when
@@ -68,8 +68,7 @@ internal static class Program {
         if (compiled == null) {
             CheckSyntax(files, syntax!, errors, verdicts);
         } else {
-            var projects = Projects.Load(args[2], files, [.. listed.Where(Markup.IsMarkup)],
-                folders.Contains(_publishFolder) ? args[3] : null);
+            var projects = Projects.Load(args[2], files, folders.Contains(_publishFolder) ? args[3] : null);
             errorKind = "errors";
             errors.AddRange(projects.Problems);
             verdicts.AddRange(compiled(projects));

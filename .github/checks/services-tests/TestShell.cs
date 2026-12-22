@@ -3,7 +3,7 @@ using PalworldRandomizer.Core.Localization;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
 
-namespace ShellTests;
+namespace ServicesTests;
 
 /// <summary>
 /// A shell made for a test, the fake clock it runs on and the texts it shows.

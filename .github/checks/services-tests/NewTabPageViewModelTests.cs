@@ -4,10 +4,10 @@ using NUnit.Framework;
 using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.ViewModels;
 
-namespace ShellTests;
+namespace ServicesTests;
 
 /// <summary>
-/// Plain tests of the New Tab page and its search.
+/// Tests of the New Tab page and its search.
 /// </summary>
 public sealed class NewTabPageViewModelTests {
     /// <summary>

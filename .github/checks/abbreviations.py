@@ -1,16 +1,14 @@
 # Usage: python -B .github/checks/abbreviations.py
 # Fails on each declared name that writes an abbreviation against the names rule of CODING_STANDARDS.md. Judges the
-# names that names.py reads as declared in C#, Python, JavaScript, TypeScript and shell, and the values of Name and
-# x:Name in AXAML. Judges no string literal, no environment variable that a file assigns, no x:Key of AXAML and no name
-# of HTML, CSS, YAML, MSBuild, the solution or the manifest. Run it with -B, so that importing names.py and prose.py
-# writes no cache folder into the repo.
+# names that names.py reads as declared in C#, Python, JavaScript, TypeScript and shell. Judges no string literal, no
+# environment variable that a file assigns and no name of HTML, CSS, YAML, MSBuild or the solution. Run it with -B, so
+# that importing names.py and prose.py writes no cache folder into the repo.
 #
-# The check strips the quotes from the ends of each name, such as those around a value of AXAML. The words of a name
-# are its runs of letters, so underscores, hyphens and digits split it. A run of capitals in a word holds an
-# abbreviation. When a lowercase letter follows the run, its last capital starts the next word and the rest is the
-# abbreviation, so HTMLParser holds HTML and UIColor holds UI. A run that ends the word is an abbreviation whole, and so
-# is a run that a lone s follows at the end of the word or before a capital, the plural of an abbreviation, as in IDs,
-# unless the run is one capital that spells an abbreviation of TWO_LETTERS with the s.
+# The words of a name are its runs of letters, so underscores, hyphens and digits split it. A run of capitals in a word
+# holds an abbreviation. When a lowercase letter follows the run, its last capital starts the next word and the rest is
+# the abbreviation, so HTMLParser holds HTML and UIColor holds UI. A run that ends the word is an abbreviation whole,
+# and so is a run that a lone s follows at the end of the word or before a capital, the plural of an abbreviation, as in
+# IDs, unless the run is one capital that spells an abbreviation of TWO_LETTERS with the s.
 # An abbreviation fails when it has more than MOST_LETTERS letters, and when it is ID or OK, which the rule writes Id
 # and Ok.
 #
@@ -25,14 +23,13 @@
 # IO, while APIsLoaded holds the plural of API.
 #
 # A name with a lowercase letter is judged in each of these languages. A name without one is judged only where its
-# language writes that kind of name in camelCase or PascalCase: every name of C# and AXAML, a JavaScript or TypeScript
+# language writes that kind of name in camelCase or PascalCase: every name of C#, a JavaScript or TypeScript
 # name that is no constant of names.py, a TypeScript interface and a Python class. Such a name is one abbreviation of
 # all its letters, so NPCID fails as a C# property. The other Python names, which are lowercase or, for constants, all
 # capitals, the JavaScript and TypeScript constants, such as MAX_RELOADS, and the shell names may be all capitals.
 #
 # A prefix that a convention sets before a kind of name is no part of its words: the I of a C# or TypeScript interface
-# and the T of a C# type parameter before a capital, and the PART_ that Avalonia sets before the name of a template
-# part, which its control looks up by that name. A one-letter word before an abbreviation of two letters, as in
+# and the T of a C# type parameter before a capital. A one-letter word before an abbreviation of two letters, as in
 # ShowsAUIButton, reads as one abbreviation of three letters and fails.
 #
 # Prints the counts of names.py and the number of names judged. Exits 1 on any failure and when names.py fails.
@@ -59,39 +56,36 @@ MOST_LETTERS = 2
 TWO_LETTERS = {"AI", "DB", "HP", "IO", "IP", "JS", "OS", "PC", "UI", "UX", "VM"}
 WORDS_WITH_S = {"Is", "As"}
 
-# The kinds of declaration whose names the check judges in each language, and those that each language writes in
-# camelCase or PascalCase, where None stands for every kind. The kind of a Python name is the type of the node of the
-# ast module that declares it, and the kind of an AXAML name is the attribute that holds it.
+# The languages whose names the check judges, and the kinds of declaration that each language writes in camelCase or
+# PascalCase, where None stands for every kind. The kind of a Python name is the type of the node of the ast module that
+# declares it.
 JUDGED = {
-    names.CSHARP: None,
-    names.PYTHON_LANGUAGE: None,
-    names.JAVASCRIPT_LANGUAGE: None,
-    names.TYPESCRIPT_LANGUAGE: None,
-    names.SHELL_LANGUAGE: None,
-    names.AXAML_LANGUAGE: names.AXAML_NAMES,
+    names.CSHARP,
+    names.PYTHON_LANGUAGE,
+    names.JAVASCRIPT_LANGUAGE,
+    names.TYPESCRIPT_LANGUAGE,
+    names.SHELL_LANGUAGE,
 }
 CAMEL_OR_PASCAL_CASE = {
     names.CSHARP: None,
     names.JAVASCRIPT_LANGUAGE: {names.NAME},
     names.TYPESCRIPT_LANGUAGE: {names.NAME, names.INTERFACE},
-    names.AXAML_LANGUAGE: None,
     names.PYTHON_LANGUAGE: {"ClassDef"},
 }
 
 # The prefix before the words of a name, by its language and the kind of its declaration.
-TEMPLATE_PART = re.compile(r"PART_")
 INTERFACE_PREFIX = re.compile(r"I(?=[A-Z])")
 PREFIXES = {
     (names.CSHARP, names.INTERFACE): INTERFACE_PREFIX,
     (names.TYPESCRIPT_LANGUAGE, names.INTERFACE): INTERFACE_PREFIX,
     (names.CSHARP, "type parameter"): re.compile(r"T(?=[A-Z])"),
-    **{(names.AXAML_LANGUAGE, kind): TEMPLATE_PART for kind in names.AXAML_NAMES},
 }
 
 
-# Whether the table holds the kind of declaration for the language.
-def listed(table, language, kind):
-    return language in table and (table[language] is None or kind in table[language])
+# Whether the language writes the kind of name in camelCase or PascalCase.
+def is_camel_or_pascal_case(language, kind):
+    kinds = CAMEL_OR_PASCAL_CASE.get(language, ())
+    return kinds is None or kind in kinds
 
 
 # The abbreviation of each run of capitals in the word, with the word in word case that its last capital starts. When
@@ -139,18 +133,15 @@ def wrong_abbreviations(name, language, kind):
     if prose.has_lowercase(rest):
         return [part for word in words for part in wrong_parts(word)]
     letters = "".join(words)
-    return [letters] if listed(CAMEL_OR_PASCAL_CASE, language, kind) and is_wrong(letters) else []
+    return [letters] if is_camel_or_pascal_case(language, kind) and is_wrong(letters) else []
 
 
-# The quotes around a value of AXAML.
-QUOTES = "\"'"
-
-judged = [declared for declared in names.declared() if listed(JUDGED, *declared[3:])]
+judged = [(path, line, name, language, kind) for path, line, name, language, kind in names.declared()
+    if language in JUDGED]
 if not judged:
     report.fail("No declared name of a judged language read")
 wrong = []
-for path, line, text, language, kind in judged:
-    name = text.strip(QUOTES)
+for path, line, name, language, kind in judged:
     found = wrong_abbreviations(name, language, kind)
     if found:
         wrong.append(report.at_line(path, line, f"{name} ({language} {kind}): {', '.join(found)}"))

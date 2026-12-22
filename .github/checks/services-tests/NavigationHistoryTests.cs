@@ -1,10 +1,10 @@
 using NUnit.Framework;
 using PalworldRandomizer.Presentation.ViewModels;
 
-namespace ShellTests;
+namespace ServicesTests;
 
 /// <summary>
-/// Plain tests of a page's navigation history.
+/// Tests of a page's navigation history.
 /// </summary>
 public sealed class NavigationHistoryTests {
     /// <summary>

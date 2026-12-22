@@ -14,24 +14,19 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// ProjectReference items name as MSBuild evaluates them in each configuration that csharp_projects.sh evaluated,
 /// whatever their ReferenceOutputAssembly, each reference judged once. A name or an expression fails when the symbol it
 /// resolves to, or its type or converted type, lies in an assembly off the list, element types and type arguments
-/// included. A namespace passes when an assembly on the list declares it. Each reference of the tracked markup that a
-/// project compiles as Avalonia markup, as <see cref="Markup"/> reads it, is judged with the project's names, and fails
-/// when it resolves to nothing.
-/// A tracked markup file that no project compiles as Avalonia markup fails, since the rule cannot judge it, and so does
-/// tracked markup without a single reference. The tracked files and markup of the UI projects are also held to
-/// <see cref="UIParts"/>, the parts of presentation that a UI may name, and the tracked files to
-/// <see cref="UIConditions"/>, which fails a condition that reads a member of a presentation type. Code of the C# rules
-/// tool's own project fails when it resolves to a namespace, type or member in the Avalonia namespace or one below it.
-/// A test folder fails unless its code cannot ship with the app: it lies below .github/checks/, no project with another
-/// folder names a file in it as an item, no project outside the test folders references the output of a project in
-/// it, and it holds a tracked C# file. The items and references of the test folders are judged on the lists of the
-/// projects in Debug and on the lists of the projects as the workflows publish them. A project in no layer, not the
-/// tool and not in a test folder fails, and so does a layer's project whose code resolves nothing into its list, since
-/// then a pass would mean nothing. The TypeScript renderer is a project without C#: it fails when csharp_projects.sh
-/// did not describe it, when it compiles a tracked C# file and when it refers to any project, package or framework.
-/// The browser UI may refer to it. The solution file names exactly the project files of the layers' projects and of
-/// the projects without C#, compared as full paths: a project of the solution file that is none of them fails, and so
-/// does one of them that the solution file leaves out or whose project file csharp_projects.sh did not evaluate.
+/// included. A namespace passes when an assembly on the list declares it. The tracked files of the UI projects are also
+/// held to <see cref="UIParts"/>, the parts of presentation that a UI may name, and to <see cref="UIConditions"/>,
+/// which fails a condition that reads a member of a presentation type. A test folder fails unless its code cannot ship
+/// with the app: it lies below .github/checks/, no project with another folder names a file in it as an item, no
+/// project outside the test folders references the output of a project in it, and it holds a tracked C# file. The items
+/// and references of the test folders are judged on the lists of the projects in Debug and on the lists of the projects
+/// as the workflows publish them. A project in no layer, not the tool and not in a test folder fails, and so does a
+/// layer's project whose code resolves nothing into its list, since then a pass would mean nothing. The TypeScript
+/// renderer is a project without C#: it fails when csharp_projects.sh did not describe it, when it compiles a tracked
+/// C# file and when it refers to any project, package or framework. The browser UI may refer to it. The solution file
+/// names exactly the project files of the layers' projects and of the projects without C#, compared as full paths: a
+/// project of the solution file that is none of them fails, and so does one of them that the solution file leaves out
+/// or whose project file csharp_projects.sh did not evaluate.
 /// </summary>
 internal static class Layers {
     /// <summary>
@@ -43,11 +38,6 @@ internal static class Layers {
     /// The assembly name of presentation.
     /// </summary>
     private const string _presentation = "PalworldRandomizer.Presentation";
-
-    /// <summary>
-    /// The assembly name of the Avalonia UI on the desktop.
-    /// </summary>
-    private const string _desktop = "PalworldRandomizer.Desktop";
 
     /// <summary>
     /// The assembly name of the browser UI, which draws through the DOM renderer.
@@ -91,11 +81,6 @@ internal static class Layers {
     private const string _dotNetFramework = "Microsoft.NETCore.App";
 
     /// <summary>
-    /// The outermost namespace of everything that Avalonia declares, which the tool's code may not name.
-    /// </summary>
-    private const string _avaloniaNamespace = "Avalonia";
-
-    /// <summary>
     /// The folder that every test folder lies below.
     /// </summary>
     private const string _checksFolder = ".github/checks/";
@@ -104,15 +89,12 @@ internal static class Layers {
     /// The test folders, whose projects are in no layer, when each folder meets the conditions of
     /// <see cref="BrokenConditions"/>.
     /// </summary>
-    private static readonly string[] _testFolders = [
-        ".github/checks/shell-tests/", ".github/checks/services-tests/",
-    ];
+    private static readonly string[] _testFolders = [".github/checks/services-tests/"];
 
     /// <summary>
-    /// The UI projects, whose tracked files, the Avalonia views that the desktop UI compiles included, the checks of UI
-    /// code judge.
+    /// The UI projects, whose tracked files the checks of UI code judge.
     /// </summary>
-    private static readonly string[] _uiProjects = [_desktop, _browser, _webWindow, _photino];
+    private static readonly string[] _uiProjects = [_browser, _webWindow, _photino];
 
     /// <summary>
     /// The projects without C#, which may refer to no project, package or framework.
@@ -126,9 +108,6 @@ internal static class Layers {
         new(_core, [], ["AssetRipper.TextureDecoder", "CUE4Parse", "ini-parser", "Newtonsoft.Json", "SharpYaml",
             "SkiaSharp", "ZstdSharp.Port"]),
         new(_presentation, [_core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"]),
-        new(_desktop, [_presentation], [
-            "Avalonia", "Avalonia.Desktop", "Avalonia.Fonts.Inter", "Avalonia.Themes.Fluent", "FluentIcons.Avalonia",
-        ]),
         new(_browser, [_presentation, _domRenderer], []),
         new(_webWindow, [], ["Photino.NET"]),
         new(_photino, [_presentation, _webWindow, _domRenderer], ["Nito.AsyncEx.Context", "Photino.NET"]),
@@ -162,19 +141,14 @@ internal static class Layers {
 
     /// <summary>
     /// Yields each project, package and framework reference and each name and expression of the layers' projects, the
-    /// verdicts of the checks of UI code on the UI projects' tracked files and markup, the verdicts on the tracked
-    /// markup, each name and expression of the tool's project and each project the Debug lists describe, with its
-    /// file, line and text, and whether it keeps to the rule. Yields one failing item for each condition a test folder
-    /// breaks, and one more when no project has a list as the workflows publish it.
+    /// verdicts of the checks of UI code on the UI projects' tracked files and each project the Debug lists describe,
+    /// with its file, line and text, and whether it keeps to the rule. Yields one failing item for each condition a
+    /// test folder breaks, and one more when no project has a list as the workflows publish it.
     /// </summary>
     public static IEnumerable<Verdict> Check(Projects projects) {
         List<TrackedTree> files = [.. projects.TrackedTrees()];
         ILookup<string, TrackedTree> byProject = files.ToLookup(file => file.Model.Compilation.AssemblyName ?? "");
         List<TrackedTree> uiFiles = [.. _uiProjects.SelectMany(project => byProject[project])];
-        List<MarkupReference> markup = [.. projects.TrackedMarkup
-            .SelectMany(file => Markup.References(file.Path, file.Compilation))];
-        ILookup<string, MarkupReference> markupByProject =
-            markup.ToLookup(reference => reference.Compilation.AssemblyName ?? "");
         var compiled = projects.Compiled.ToDictionary(project => project.Name);
         ILookup<string, EvaluatedProject> evaluated =
             projects.EvaluatedProjects.ToLookup(project => Path.GetFileNameWithoutExtension(project.ProjectFile));
@@ -188,12 +162,9 @@ internal static class Layers {
         ];
         return [
             .. _layerProjects.SelectMany(layer => layer.Judge(compiled, byProject[layer.Project],
-                markupByProject[layer.Project], ReferencedProjects(evaluated[layer.Project]), globalPackages)),
-            .. UIParts.Check(uiFiles, _uiProjects.SelectMany(project => markupByProject[project]), _presentation),
+                ReferencedProjects(evaluated[layer.Project]), globalPackages)),
+            .. UIParts.Check(uiFiles, _presentation),
             .. UIConditions.Check(uiFiles, _presentation),
-            .. MarkupVerdicts(projects, markup),
-            .. byProject[_tool].SelectMany(file => Judged(file.Tree)
-                .Select(node => ($"{Describe(node)} resolves to Avalonia", !UsesAvalonia(file.Model, node)))),
             .. compiled.Keys.Order(StringComparer.Ordinal)
                 .Select(name => ($"{name}: a project in no layer, not the C# rules tool and not in a test folder",
                     known.Contains(name))),
@@ -281,29 +252,6 @@ internal static class Layers {
                 $"{_solutionFile}: no entry for {Relative(path)}, a project of the layers or without C#",
                 listed.Contains(path))),
         ];
-    }
-
-    /// <summary>
-    /// Prints how many references the rule read in how many tracked markup files. Yields each reference once with
-    /// whether it resolves to a namespace, type or member, each tracked markup file with whether a project compiles it
-    /// as Avalonia markup, and one failing item when tracked markup files exist but hold no reference.
-    /// </summary>
-    private static List<Verdict> MarkupVerdicts(Projects projects, IReadOnlyList<MarkupReference> markup) {
-        HashSet<string> judged = [.. projects.TrackedMarkup.Select(file => file.Path)];
-        Console.WriteLine($"{markup.Count} references of markup read in {judged.Count} of "
-            + $"{projects.MarkupFiles.Count} tracked markup files.");
-        List<Verdict> verdicts = [
-            .. markup.Select(reference => ($"{reference.Location} resolves to no namespace, type or member",
-                reference.Symbols.Count > 0)).Distinct(),
-            .. projects.MarkupFiles.Select(file => ($"{file}: markup that no project compiles as Avalonia markup, so "
-                + "the rule cannot judge it", judged.Contains(file))),
-        ];
-
-        if (projects.MarkupFiles.Count > 0 && markup.Count == 0) {
-            verdicts.Add(("No reference in the tracked markup, so a pass on markup would mean nothing", false));
-        }
-
-        return verdicts;
     }
 
     /// <summary>
@@ -406,37 +354,6 @@ internal static class Layers {
         $"{Lines.Location(node)}: {Lines.FirstLine(node)}";
 
     /// <summary>
-    /// True when the symbol a name resolves to, or the type or converted type of an expression, is in Avalonia.
-    /// </summary>
-    private static bool UsesAvalonia(SemanticModel model, ExpressionSyntax node) {
-        ISymbol?[] resolved = [Symbols.Named(model, node), .. Symbols.Types(model, node)];
-        return resolved.Any(InAvalonia);
-    }
-
-    /// <summary>
-    /// True when the symbol is a namespace, type or member in Avalonia, or an array or generic type built from a type
-    /// in Avalonia.
-    /// </summary>
-    private static bool InAvalonia(ISymbol? symbol) => symbol switch {
-        null => false,
-        IArrayTypeSymbol array => InAvalonia(array.ElementType),
-        INamedTypeSymbol named when named.TypeArguments.Any(InAvalonia) => true,
-        _ => OutermostNamespace(symbol as INamespaceSymbol ?? symbol.ContainingNamespace) == _avaloniaNamespace,
-    };
-
-    /// <summary>
-    /// The name of the namespace below the global namespace that holds the given one, or the empty text for the global
-    /// namespace and for no namespace.
-    /// </summary>
-    private static string OutermostNamespace(INamespaceSymbol? space) {
-        while (space is { ContainingNamespace.IsGlobalNamespace: false }) {
-            space = space.ContainingNamespace;
-        }
-
-        return space?.Name ?? "";
-    }
-
-    /// <summary>
     /// The assemblies a symbol lies in: that of the symbol, and those of the element type of an array or pointer and of
     /// the type arguments of a generic type or method. None for no symbol.
     /// </summary>
@@ -463,16 +380,15 @@ internal static class Layers {
 
         /// <summary>
         /// Yields each project, package and framework reference of the project and each name and expression of its
-        /// tracked files and each reference of its tracked markup, with its file, line and text, and whether it keeps
-        /// to the list. The project references are those of its assets file and the given projects that its evaluated
-        /// ProjectReference items name, each once. Prints the projects it refers to and how many names, expressions
-        /// and references resolve into the list, and yields one more failing item when none does. Yields one failing
-        /// item alone when csharp_projects.sh did not describe the project or its restore wrote no assets file. The
-        /// package references leave out the given global packages.
+        /// tracked files, with its file, line and text, and whether it keeps to the list. The project references are
+        /// those of its assets file and the given projects that its evaluated ProjectReference items name, each once.
+        /// Prints the projects it refers to and how many names and expressions resolve into the list, and yields one
+        /// more failing item when none does. Yields one failing item alone when csharp_projects.sh did not describe the
+        /// project or its restore wrote no assets file. The package references leave out the given global packages.
         /// </summary>
         public IEnumerable<Verdict> Judge(IReadOnlyDictionary<string, CompiledProject> compiled,
-            IEnumerable<TrackedTree> files, IEnumerable<MarkupReference> markup,
-            IEnumerable<string> referencedProjects, IReadOnlySet<string> globalPackages) {
+            IEnumerable<TrackedTree> files, IEnumerable<string> referencedProjects,
+            IReadOnlySet<string> globalPackages) {
             if (!compiled.TryGetValue(Project, out CompiledProject described)) {
                 return [($"{Project}: a project of the layers that csharp_projects.sh did not describe", false)];
             }
@@ -490,11 +406,9 @@ internal static class Layers {
             List<(string Text, List<(string Name, Reach Reach)> Origins)> names = [.. files
                 .SelectMany(file => Judged(file.Tree)
                     .Select(node => (Describe(node), allowed.Origins(file.Model.Compilation,
-                        [Symbols.Named(file.Model, node), .. Symbols.Types(file.Model, node)]).Distinct().ToList())))
-                .Concat(markup.Select(reference => (reference.Location,
-                    allowed.Origins(reference.Compilation, reference.Symbols).Distinct().ToList())))];
+                        [Symbols.Named(file.Model, node), .. Symbols.Types(file.Model, node)]).Distinct().ToList())))];
             int listed = names.Count(name => name.Origins.Any(origin => origin.Reach == Reach.Listed));
-            Console.WriteLine($"{listed} names, expressions and markup references of {Project} resolve into its list.");
+            Console.WriteLine($"{listed} names and expressions of {Project} resolve into its list.");
             string projectFile = Relative(assets.ProjectFile);
             List<Verdict> verdicts = [
                 .. referenced.Select(name => (
@@ -539,8 +453,8 @@ internal static class Layers {
     private sealed class AllowedAssemblies(IReadOnlyList<string> projects, IReadOnlySet<string> packages,
         CompiledProject described) {
         /// <summary>
-        /// Where the symbols lie that a name, expression or markup reference resolves to, such as the symbol of a name
-        /// and the type and converted type of an expression, each with how the project compiled in
+        /// Where the symbols lie that a name or expression resolves to, such as the symbol of a name and the type and
+        /// converted type of an expression, each with how the project compiled in
         /// <paramref name="compilation"/> reaches it. A namespace lies in the assembly of the best reach among those
         /// that declare it.
         /// </summary>

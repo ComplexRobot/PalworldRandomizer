@@ -3,10 +3,10 @@ using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.Localization;
 using PalworldRandomizer.Presentation.ViewModels;
 
-namespace ShellTests;
+namespace ServicesTests;
 
 /// <summary>
-/// Plain tests of the shell's tabs, Undo items, commands and title row values.
+/// Tests of the shell's tabs, Undo items, commands and title row values.
 /// </summary>
 public sealed class ShellViewModelTests {
     /// <summary>

@@ -1,28 +1,27 @@
 # Usage: bash .github/checks/csharp_projects.sh <output folder> [publish folder]
 # Writes one JSON file per project into the output folder, with the items and properties the csharp-rules tool compiles
-# the project from: the ten projects that csharp_project_list.sh names, and into its subfolder scripts the TypeScript
-# renderer, which compiles no C#. The items also hold the embedded and Avalonia resources, which the rule layers reads
-# to tell what a project builds in, the Avalonia markup, whose references to the code the rule judges, and the project
-# references with the project files they name. Restores the solution, the tool's project and the test projects first and
-# asks MSBuild for the Debug configuration, so DEBUG is defined as in the syntax rules. Builds nothing. Into its
-# subfolder references it writes, for each of those projects and the renderer, the project's full path and its
-# ProjectReference items as MSBuild evaluates them, before a target adds the projects that the referenced projects refer
-# to.
+# the project from: the seven C# projects that csharp_project_list.sh names, and into its subfolder scripts the
+# TypeScript renderer, which compiles no C#. The items also hold the embedded resources, which the rule layers reads to
+# tell what a project builds in, and the project references with the project files they name. Restores the solution, the
+# tool's project and the services tests first and asks MSBuild for the Debug configuration, so DEBUG is defined as in
+# the syntax rules. Builds nothing. Into its subfolder references it writes, for each of those projects and the
+# renderer, the project's full path and its ProjectReference items as MSBuild evaluates them, before a target adds the
+# projects that the referenced projects refer to.
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
 # workflows publish the app, which only layers reads: the core, presentation, the web window, the browser host and the
-# two test projects in Release, and both desktop hosts once with each publish profile. The lists of the three hosts
-# also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web
-# assets. The browser host reads both from what its build wrote, so it is built in Release first, which needs the
-# WebAssembly build tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder references of the
-# publish folder it writes the evaluated ProjectReference items of each of those projects and of the renderer in
-# Release, and of both desktop hosts with each publish profile.
+# services tests in Release, and the desktop host once with each publish profile. The lists of the two hosts also hold
+# ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static web assets. The
+# browser host reads both from what its build wrote, so it is built in Release first, which needs the WebAssembly build
+# tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder references of the publish folder it
+# writes the evaluated ProjectReference items of each of those projects and of the renderer in Release, and of the
+# desktop host with each publish profile.
 set -euo pipefail
 source .github/checks/csharp_project_list.sh
 out="$1"
 mkdir -p "$out"
 publish_lists=(-t:ComputeResolvedFilesToPublishList -getItem:ResolvedFileToPublish)
 
-for project in "$solution" "$tool" "${test_projects[@]}"; do
+for project in "$solution" "$tool" "$services_tests"; do
     dotnet restore "$project" -p:Configuration=Debug "${quiet[@]}"
 done
 
@@ -35,7 +34,7 @@ describe() {
     dotnet msbuild "$project" -nologo -p:BuildProjectReferences=false \
         "-t:ResolveReferences;FindReferenceAssembliesForReferences;GenerateMSBuildEditorConfigFile" \
         -getItem:Compile -getItem:ReferencePathWithRefAssemblies -getItem:Analyzer -getItem:AdditionalFiles \
-        -getItem:EmbeddedResource -getItem:AvaloniaResource -getItem:AvaloniaXaml -getItem:ProjectReference \
+        -getItem:EmbeddedResource -getItem:ProjectReference \
         -getProperty:MSBuildProjectDirectory -getProperty:TargetPath -getProperty:DefineConstants \
         -getProperty:OutputType -getProperty:AllowUnsafeBlocks -getProperty:LangVersion \
         -getProperty:GeneratedMSBuildEditorConfigFile -getProperty:Configuration -getProperty:WebPublishProfileFile \
@@ -70,27 +69,25 @@ publish="$2"
 mkdir -p "$publish/references"
 dotnet build "$browser" -p:Configuration=Release "${quiet[@]}"
 
-for project in "$web_window" "${test_projects[@]}"; do
+for project in "$web_window" "$services_tests"; do
     dotnet restore "$project" -p:Configuration=Release "${quiet[@]}"
 done
 
-for project in "$core" "$presentation" "$web_window" "${test_projects[@]}"; do
+for project in "$core" "$presentation" "$web_window" "$services_tests"; do
     describe "$project" -p:Configuration=Release > "$publish/$(basename "$project" .csproj).json"
 done
 
 describe "$browser" -p:Configuration=Release "${publish_lists[@]}" -getItem:StaticWebAsset \
     > "$publish/$(basename "$browser" .csproj).json"
 
-for project in "$core" "$presentation" "$web_window" "$browser" "${test_projects[@]}" "$renderer"; do
+for project in "$core" "$presentation" "$web_window" "$browser" "$services_tests" "$renderer"; do
     evaluate_references "$project" -p:Configuration=Release > "$publish/references/$(basename "$project" .csproj).json"
 done
 
-for host in "$desktop" "$photino"; do
-    for profile in "${publish_profiles[@]}"; do
-        published=(-p:Configuration=Release "-p:PublishProfile=$profile")
-        name="$(basename "$host" .csproj).$profile.json"
-        dotnet restore "$host" "${published[@]}" "${quiet[@]}"
-        describe "$host" "${published[@]}" "${publish_lists[@]}" > "$publish/$name"
-        evaluate_references "$host" "${published[@]}" > "$publish/references/$name"
-    done
+for profile in "${publish_profiles[@]}"; do
+    published=(-p:Configuration=Release "-p:PublishProfile=$profile")
+    name="$(basename "$photino" .csproj).$profile.json"
+    dotnet restore "$photino" "${published[@]}" "${quiet[@]}"
+    describe "$photino" "${published[@]}" "${publish_lists[@]}" > "$publish/$name"
+    evaluate_references "$photino" "${published[@]}" > "$publish/references/$name"
 done

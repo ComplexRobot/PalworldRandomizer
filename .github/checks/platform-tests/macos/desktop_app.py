@@ -10,6 +10,7 @@ from macos.error_log import ErrorLog
 from macos.launched_process import LaunchedProcess
 from macos.no_answer import NoAnswer
 
+OUTPUT_NAME = "app"
 OPEN_LIMIT_SECONDS = 60
 FRONT_LIMIT_SECONDS = 10
 POLL_SECONDS = 0.2
@@ -46,7 +47,7 @@ class DesktopApp(AppProcess):
 
     # The app's output.
     def logs(self) -> Mapping[str, str]:
-        return {"PalworldRandomizer.Desktop": self._process.output()}
+        return {OUTPUT_NAME: self._process.output()}
 
     # Stops the app.
     def stop(self) -> None:

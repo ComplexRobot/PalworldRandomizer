@@ -44,14 +44,13 @@ run_case "Renderer to the core with its output assembly" fail "$renderer_to_core
 add_item "$core" "<ProjectReference Include=\"$renderer_reference\" ReferenceOutputAssembly=\"false\" />"
 run_case "Core to the renderer without its output assembly" fail \
     "$core: a reference to the project PalworldRandomizer.DomRenderer, off the list of PalworldRandomizer.Core"
-add_item "$renderer" '<PackageReference Include="Avalonia" />'
-run_case "Renderer to a package" fail "$renderer: a reference to Avalonia in a project without C#"
+add_item "$renderer" '<PackageReference Include="SharpYaml" />'
+run_case "Renderer to a package" fail "$renderer: a reference to SharpYaml in a project without C#"
 sed -i '/PalworldRandomizer\.DomRenderer\.csproj/d' "$solution"
 run_case "Solution without the renderer" fail "$solution: no entry for $renderer, a project of the layers or without C#"
-sed -i 's|^</Solution>$|    <Project Path=".github\\checks\\shell-tests\\ShellTests.csproj" />\n</Solution>|' \
-    "$solution"
+sed -i 's|^</Solution>$|    <Project Path=".github\\checks\\services-tests\\ServicesTests.csproj" />\n&|' "$solution"
 run_case "Solution with a test project" fail \
-    "$solution: the project .github/checks/shell-tests/ShellTests.csproj, in no layer and not a project without C#"
+    "$solution: the project $services_tests, in no layer and not a project without C#"
 sed -i 's|Core\\PalworldRandomizer\.Core\.csproj"|Core/PalworldRandomizer.Core.csproj"|' "$solution"
 run_case "Solution with forward slashes" pass "$browser_references"
 

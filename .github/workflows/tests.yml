@@ -156,7 +156,7 @@ jobs:
           retention-days: 7
   macos:
     needs: [merge-check, build, platform-checks, desktop-start, browser-start, windows-browser-cases, services-tests,
-      shell-tests, check]
+      check]
     runs-on: macos-latest
     name: Checks on macOS
     # The desktop start comes first, because its steps without an if run only while no earlier step failed.
@@ -268,13 +268,6 @@ jobs:
         run: dotnet test "$TESTS" --filter "TestCategory!=WireExchange" -- RunConfiguration.TreatNoTestsAsError=true
         env:
           TESTS: .github/checks/services-tests/ServicesTests.csproj
-  shell-tests:
-    runs-on: ubuntu-latest
-    name: Shell tests
-    steps:
-      - uses: actions/checkout@v7
-      - name: Shell tests
-        run: dotnet test .github/checks/shell-tests/ShellTests.csproj -- RunConfiguration.TreatNoTestsAsError=true
   check:
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}

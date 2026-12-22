@@ -2,10 +2,10 @@ using NUnit.Framework;
 using PalworldRandomizer.Core.Settings;
 using PalworldRandomizer.Presentation.ViewModels;
 
-namespace ShellTests;
+namespace ServicesTests;
 
 /// <summary>
-/// Plain tests of what every page has besides its title and symbol.
+/// Tests of what every page has besides its title and symbol.
 /// </summary>
 public sealed class PageViewModelTests {
     /// <summary>
