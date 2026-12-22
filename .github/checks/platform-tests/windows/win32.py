@@ -176,6 +176,13 @@ def is_visible(handle: int) -> bool:
     return bool(_is_window_visible(handle))
 
 
+# The name of the window's class.
+def window_class(handle: int) -> str:
+    class_name = ctypes.create_unicode_buffer(CLASS_NAME_LENGTH)
+    _get_class_name(handle, class_name, CLASS_NAME_LENGTH)
+    return class_name.value
+
+
 # Whether another window owns the window, as a window owns its pop-ups.
 def is_owned(handle: int) -> bool:
     return bool(_get_window(handle, OWNER))
@@ -213,9 +220,7 @@ def describe(handle: int) -> str:
     if not handle:
         return "none"
 
-    class_name = ctypes.create_unicode_buffer(CLASS_NAME_LENGTH)
-    _get_class_name(handle, class_name, CLASS_NAME_LENGTH)
-    return f"window 0x{handle:X} of class {class_name.value} in {_image_name(window_process_id(handle))}"
+    return f"window 0x{handle:X} of class {window_class(handle)} in {_image_name(window_process_id(handle))}"
 
 
 # The id of the thread that calls this.

@@ -1,0 +1,112 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <OutputType>WinExe</OutputType>
+        <ApplicationIcon>..\PalworldRandomizer.Avalonia\Resources\icon.ico</ApplicationIcon>
+        <SelfContained>false</SelfContained>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <PublishReadyToRun>true</PublishReadyToRun>
+        <PublishDocumentationFiles>false</PublishDocumentationFiles>
+        <HostName>Tauri</HostName>
+        <HostFolder>..\PalworldRandomizer.Tauri\</HostFolder>
+        <DomRendererFolder>..\PalworldRandomizer.DomRenderer\</DomRendererFolder>
+        <DomRendererProject>$(DomRendererFolder)PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+        <OtherSystem>The desktop app is published with the publish profile of the present system,</OtherSystem>
+        <CargoMissing>The desktop host is a Rust program, and Cargo is missing from the PATH. Install</CargoMissing>
+        <CargoMissing>$(CargoMissing) Rust from https://rustup.rs/, then restart Visual Studio or the</CargoMissing>
+        <CargoMissing>$(CargoMissing) command prompt and publish again.</CargoMissing>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">
+        <PresentSystem>win-x64</PresentSystem>
+        <RustSystem>x86_64-pc-windows-msvc</RustSystem>
+        <ExecutableEnding>.exe</ExecutableEnding>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" $([MSBuild]::IsOSPlatform('Linux')) ">
+        <PresentSystem>linux-x64</PresentSystem>
+        <RustSystem>x86_64-unknown-linux-gnu</RustSystem>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" $([MSBuild]::IsOSPlatform('OSX')) ">
+        <PresentSystem>osx-arm64</PresentSystem>
+        <RustSystem>aarch64-apple-darwin</RustSystem>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Nito.AsyncEx.Context" />
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
+        <NotoLicense Include="..\PalworldRandomizer.Browser\wwwroot\NotoSans*-LICENSE.txt" />
+    </ItemGroup>
+
+    <Target Name="LeaveOutNativeSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition=" '%(Extension)' == '.pdb' " />
+        </ItemGroup>
+    </Target>
+
+    <!-- Cargo puts the program beside the host, and both go into the publish folder together. -->
+    <Target Name="StageProgram" BeforeTargets="PrepareForPublish">
+        <PropertyGroup>
+            <HostPublishDir>$(PublishDir)</HostPublishDir>
+            <PublishDir>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'program'))</PublishDir>
+        </PropertyGroup>
+    </Target>
+
+    <Target Name="StagePage" DependsOnTargets="ResolveProjectReferences">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetBundledScripts"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageScriptOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
+        </MSBuild>
+        <PropertyGroup>
+            <PageStage>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'page'))</PageStage>
+        </PropertyGroup>
+        <ItemGroup>
+            <PageFile Include="@(PageScriptOutput)"
+                StagePath="$(PageStage)%(PageScriptOutput.Filename)%(PageScriptOutput.Extension)" />
+            <PageFile Include="@(PageFileOutput)"
+                StagePath="$(PageStage)%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />
+            <PageFile Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
+                StagePath="$(PageStage)renderer\%(RendererFileOutput.RendererPath)" />
+            <PageFile Include="@(NotoLicense)"
+                StagePath="$(PageStage)renderer\Fonts\Noto\%(NotoLicense.Filename)%(NotoLicense.Extension)" />
+            <StalePageFile Include="$(PageStage)**" Exclude="@(PageFile->'%(StagePath)')" />
+        </ItemGroup>
+        <Delete Files="@(StalePageFile)" />
+        <Copy SourceFiles="@(PageFile)" DestinationFiles="@(PageFile->'%(StagePath)')" SkipUnchangedFiles="true" />
+    </Target>
+
+    <!-- Builds the host with the page in it. The property PublishHost leaves it out when false. -->
+    <Target Name="PublishHost" AfterTargets="Publish" DependsOnTargets="StagePage"
+        Condition=" '$(PublishHost)' != 'false' ">
+        <PropertyGroup>
+            <HostBuild>$([MSBuild]::NormalizePath('$(BaseIntermediateOutputPath)', 'cargo'))</HostBuild>
+        </PropertyGroup>
+        <Error Condition=" '$(RuntimeIdentifier)' != '$(PresentSystem)' "
+            Text="$(OtherSystem) $(PresentSystem), not for '$(RuntimeIdentifier)'." />
+        <Exec Command="cargo --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+            <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
+        </Exec>
+        <Error Condition=" '$(CargoExitCode)' != '0' " Text="$(CargoMissing)" />
+        <Copy SourceFiles="$(PublishDir)$(AssemblyName)$(ExecutableEnding)" SkipUnchangedFiles="true"
+            DestinationFiles="$(HostFolder)gen\$(AssemblyName)-$(RustSystem)$(ExecutableEnding)" />
+        <Exec WorkingDirectory="$(HostFolder)" IgnoreStandardErrorWarningFormat="true"
+            Command="cargo build --release --locked --target-dir &quot;$(HostBuild)&quot;" />
+        <ItemGroup>
+            <HostFile Include="$(HostBuild)\release\PalworldRandomizer$(ExecutableEnding)" />
+            <HostFile Include="$(HostBuild)\release\$(AssemblyName)$(ExecutableEnding)" />
+        </ItemGroup>
+        <Copy SourceFiles="@(HostFile)" DestinationFolder="$(HostPublishDir)" SkipUnchangedFiles="true" />
+    </Target>
+
+</Project>

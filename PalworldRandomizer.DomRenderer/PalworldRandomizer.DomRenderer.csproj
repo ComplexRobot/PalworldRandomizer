@@ -8,7 +8,7 @@
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
         <ScriptBundler>node node_modules/esbuild/bin/esbuild</ScriptBundler>
         <BundleArguments>--bundle --format=esm --target=es2024 --log-level=warning</BundleArguments>
-        <BundleArguments>$(BundleArguments) --external:*.js</BundleArguments>
+        <BundleArguments>$(BundleArguments) --external:./AppPage.js</BundleArguments>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
         <ScriptOutDir>$(ScriptCheckFolder)scripts</ScriptOutDir>
@@ -39,8 +39,8 @@
         <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
         <RendererScript Include="@(TypeScriptSource)"
-            Exclude="@(TypeScriptTool);Browser\**;Photino\**;**\*.d.ts" />
-        <BundledScript Include="Photino\host.ts;Photino\AppPage.ts" />
+            Exclude="@(TypeScriptTool);Browser\**;Tauri\**;**\*.d.ts" />
+        <BundledScript Include="Tauri\host.ts;Tauri\AppPage.ts" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**" />
         <RendererAsset Include="$(AvaloniaResourceFolder)Fonts\**" LinkFolder="Fonts\" />

@@ -3,7 +3,10 @@
     "private": true,
     "type": "module",
     "dependencies": {
-        "@fontsource/inter": "5.3.2"
+        "@fontsource/inter": "5.3.2",
+        "@tauri-apps/api": "2.13.0",
+        "@tauri-apps/plugin-log": "2.10.2",
+        "@tauri-apps/plugin-shell": "2.6.0"
     },
     "devDependencies": {
         "@stylistic/eslint-plugin": "6.1.0",

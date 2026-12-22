@@ -14,6 +14,9 @@ APP_DATA_FOLDER = "Palworld-Randomizer"
 ERROR_LOG_NAME = "error-log.txt"
 ENTRY_SEPARATOR = "\n\n\n"
 OUTPUT_NAME = "app"
+# The class of the window in which Tao, the window library of the desktop host, takes the messages of its threads. The
+# system counts it as visible, but it is transparent and off the taskbar.
+MESSAGE_WINDOW_CLASS = "Tao Thread Event Target"
 WINDOW_LIMIT_SECONDS = 60
 FOREGROUND_LIMIT_SECONDS = 5
 STOP_LIMIT_SECONDS = 10
@@ -107,13 +110,14 @@ class WindowsAppProcess(AppProcess):
 
         return handle
 
-    # The handle of the one visible window of the process that no other window owns, None when it shows none. Fails
-    # when the process does not run or shows several such windows.
+    # The handle of the one visible window of the process that no other window owns, None when it shows none. Passes
+    # over the message window of Tao. Fails when the process does not run or shows several such windows.
     def _shown_window(self) -> int | None:
         if self._process is None or not self.is_running():
             raise DriverError(f"{self._executable} does not run")
 
-        handles = shown_windows({self._process.pid})
+        handles = [handle for handle in shown_windows({self._process.pid})
+            if win32.window_class(handle) != MESSAGE_WINDOW_CLASS]
 
         if len(handles) > 1:
             raise DriverError(f"{self._executable} shows {len(handles)} windows: {window_titles(handles)}")

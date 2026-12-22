@@ -1,0 +1,29 @@
+{
+    "productName": "Palworld Randomizer",
+    "mainBinaryName": "PalworldRandomizer",
+    "version": "3.0.0",
+    "identifier": "com.complexrobot.palworld-randomizer",
+    "build": {
+        "frontendDist": "../.build/Release/PalworldRandomizer.AppProcess/obj/page"
+    },
+    "app": {
+        "windows": [
+            {
+                "title": "Palworld Randomizer",
+                "width": 1000,
+                "height": 700,
+                "minWidth": 480,
+                "minHeight": 360,
+                "center": true,
+                "decorations": false,
+                "shadow": false,
+                "dragDropEnabled": false,
+                "backgroundColor": "#121212"
+            }
+        ]
+    },
+    "bundle": {
+        "externalBin": ["gen/PalworldRandomizer.AppProcess"],
+        "icon": ["../PalworldRandomizer.Avalonia/Resources/icon.ico", "Pictures/icon.png"]
+    }
+}

@@ -22,7 +22,7 @@ ui_shown="Phase UIShown "
 poll=0.25
 # The exit code of mac_window_title.py when the system refuses it the Accessibility permission.
 refused=3
-executable="${2:-.publish/Photino/$1/PalworldRandomizer.Photino}"
+executable="${2:-.publish/Tauri/$1/PalworldRandomizer}"
 logs="$RUNNER_TEMP/desktop-start"
 mkdir -p "$logs"
 output="$logs/output.txt"
