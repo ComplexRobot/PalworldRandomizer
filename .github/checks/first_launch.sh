@@ -11,7 +11,7 @@ if [[ "$1" == files ]]; then
         echo "cold read of $file: $(stat -c %s "$folder/$file") bytes in $((($(date +%s%N) - started) / 1000000)) ms"
     done
 fi
-typeperf "\\\\PhysicalDisk(_Total)\\\\Disk Read Bytes/sec" "\\\\PhysicalDisk(_Total)\\\\Disk Reads/sec" "\\\\PhysicalDisk(_Total)\\\\Avg. Disk sec/Read" "\\\\Processor(_Total)\\\\% Processor Time" -si 1 -sc 60 > disk.csv &
+typeperf '\PhysicalDisk(_Total)\Disk Read Bytes/sec' '\PhysicalDisk(_Total)\Disk Reads/sec' '\PhysicalDisk(_Total)\Avg. Disk sec/Read' '\Processor(_Total)\% Processor Time' -si 1 -sc 60 > disk.csv &
 sleep 3
 for run in 1 2 3; do
     export PHOTINO_TIMELINE="$PWD/timeline-$run.txt"
