@@ -1,4 +1,4 @@
-# Usage: bash .github/checks/tauri-trial/faults.sh <Python>
+# Usage: bash .github/checks/wails-trial/faults.sh <Python>
 # Plants each fault in the host that DESKTOP_APP names and passes when the check that watches for it fails by its name.
 set -uo pipefail
 status=0
@@ -20,15 +20,19 @@ expect() {
     fi
 }
 
-live=("$1" -B .github/checks/tauri-trial/live_trial.py)
-expect no-splash "Splash: a start showed" "$1" -B .github/checks/tauri-trial/speed.py 1 "Tauri=$DESKTOP_APP"
+live=("$1" -B .github/checks/wails-trial/live_trial.py)
+expect no-splash "Splash: a start showed" "$1" -B .github/checks/wails-trial/speed.py 1 "Wails=$DESKTOP_APP"
 expect silent-ends "Web end:" "${live[@]}" TrialTests.test_end_of_the_page_process_is_told
 expect silent-ends "App end:" "${live[@]}" TrialTests.test_end_of_the_app_process_ends_the_host
 expect app-process-stays "Leftover:" "${live[@]}" TrialTests.test_no_process_stays_after_the_host_was_killed
+expect open-port "Ports:" "${live[@]}" TrialTests.test_no_port_is_open
+expect no-edges "Edges:" "${live[@]}" TrialTests.test_a_drag_of_each_edge_resizes
 
 if [[ "$RUNNER_OS" == Windows ]]; then
     expect browser-keys "Browser keys:" "${live[@]}" TrialTests.test_keys_of_the_browser_do_nothing
     expect no-snap "Snap:" "${live[@]}" TrialTests.test_windows_and_left_snaps_the_window
+    expect no-webview2-silent "WebView2 message:" "${live[@]}" \
+        TrialTests.test_missing_webview2_is_explained
 fi
 
 exit "$status"

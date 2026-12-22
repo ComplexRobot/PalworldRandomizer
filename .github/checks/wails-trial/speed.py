@@ -3,7 +3,7 @@
 # figure with a black edge in its middle, and when the splash gives way to the UI. Starts each host once in the given
 # order, which on a fresh machine is its first launch, and then all in turn. Prints for each start the pictures of the
 # middle of the window and the phases that the host writes, in milliseconds after the launch, and the medians. Fails,
-# with the word Splash, when a start of a Tauri host shows no splash before its web view opened. Needs Pillow and psutil,
+# with the word Splash, when a start of a Wails host shows no splash before its web view opened. Needs Pillow and psutil,
 # and python-xlib on Linux.
 import statistics
 import subprocess
@@ -175,7 +175,7 @@ def main(count, *hosts):
             + ", ".join(f"{phase} {at:.0f}" for phase, at in sorted(medians.items(), key=lambda one: one[1])))
     if faults:
         sys.exit("::error::Splash: a start showed no splash of the host's own: " + "; ".join(faults))
-    print("Splash: every start of a Tauri host showed the splash that the host draws.")
+    print("Splash: every start of a Wails host showed the splash that the host draws.")
 
 
 main(*sys.argv[1:])

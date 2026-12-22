@@ -17,7 +17,7 @@ from cases.window_button import WindowButton
 from driver.key import Key
 from driver.point import Point
 from driver.show_state import ShowState
-from live_desktop import DesktopTests, MAC, MODIFIER, UI_SHOWN, WINDOWS
+from live_desktop import DRAG, DesktopTests, MAC, MODIFIER, UI_SHOWN, WINDOWS, place
 
 WEB_NAMES = ("msedgewebview2", "WebKitWebProcess", "WebKitNetworkProcess", "com.apple.WebKit")
 APP_PROCESS = "PalworldRandomizer.AppProcess"
@@ -95,8 +95,10 @@ class TrialTests(unittest.TestCase):
         for one in victims:
             one.kill()
         told = self.wait_until("The host told of the end", lambda: "Ended web view process" in self.output())
-        time.sleep(2)
+        back = self.wait_until("The UI showed again", lambda: self.output().count(UI_SHOWN) > 1)
+        time.sleep(1)
         save_screen(self.id().split(".")[-1])
+        print("Back: " + ("the page draws its UI again" if back else "the page does not come back"))
         print("The host runs on" if self.host.is_running() else "The host ended")
         print("Told: " + "; ".join(line for line in self.output().splitlines() if line.startswith("Ended")))
         self.assertTrue(told, "Web end: the host wrote no line about the ended web process")
@@ -186,6 +188,66 @@ class TrialTests(unittest.TestCase):
                     (PICTURES / f"{after}.png").unlink()
                 (PICTURES / f"{before}.png").unlink()
         self.assertEqual([], kept, "Browser keys: the web view acted on keys")
+
+    # Neither the host nor a process that came with it listens on a port.
+    def test_no_port_is_open(self):
+        self.start()
+        found, unread = [], []
+        for one in [self.host, *self.started.values()]:
+            try:
+                found += [(one.name(), link.type.name, link.laddr, link.status)
+                    for link in one.net_connections(kind="inet")]
+            except psutil.Error as error:
+                unread.append(f"{error}")
+        print(f"PORTS of {len(self.started) + 1} processes: {found}, not read: {unread}")
+        self.assertEqual([], [one for one in found if one[3] == psutil.CONN_LISTEN], "Ports: a process listens")
+
+    # A drag of each edge and corner moves that edge alone.
+    def test_a_drag_of_each_edge_resizes(self):
+        wrong = []
+        with self.session() as session:
+            self.wait_for_ui(session)
+            for across, down in ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, -1), (-1, 1)):
+                left, top, width, height = place(session.read_window())
+                edge = Point(*(begin + size / 2 if side == 0 else begin + 2 if side < 0 else begin + size - 2
+                    for begin, size, side in ((left, width, across), (top, height, down))))
+                self.drag(session, edge, 1)
+                wide, high = DRAG * abs(across), DRAG * abs(down)
+                expected = (left + wide if across < 0 else left, top + high if down < 0 else top,
+                    width + across * wide, height + down * high)
+                shown = None
+                for _ in range(30):
+                    shown = place(session.read_window())
+                    if shown == expected:
+                        break
+                    time.sleep(.1)
+                print(f"EDGE {across},{down}: from {(left, top, width, height)} to {shown}, expected {expected}")
+                if shown != expected:
+                    wrong.append((across, down))
+                time.sleep(.5)
+        self.assertEqual([], wrong, "Edges: a drag did not move its edge")
+
+    # Without WebView2 the host names it in a message of the system.
+    @unittest.skipUnless(sys.platform == WINDOWS, "only Windows can lack its web view")
+    def test_missing_webview2_is_explained(self):
+        from windows import win32
+        fault = os.environ.get("TRIAL_FAULT", "no-webview2")
+        host = subprocess.Popen([os.environ["DESKTOP_APP"]], env=os.environ | {"TRIAL_FAULT": fault})
+        self.addCleanup(host.kill)
+        time.sleep(6)
+        save_screen("missing-webview2")
+        shown = [win32.describe(handle) for handle in win32.top_level_windows()
+            if win32.is_visible(handle) and win32.window_process_id(handle) == host.pid]
+        texts = []
+        for handle in win32.top_level_windows():
+            if win32.window_process_id(handle) == host.pid and win32.is_visible(handle):
+                child = 0
+                while child := ctypes.windll.user32.FindWindowExW(handle, child, "Static", None):
+                    text = ctypes.create_unicode_buffer(2000)
+                    ctypes.windll.user32.GetWindowTextW(child, text, 2000)
+                    texts.append(text.value)
+        print(f"WITHOUT WEBVIEW2 windows {shown}, texts {texts}, exit code {host.poll()}")
+        self.assertTrue(any("WebView2 Runtime" in text for text in texts), "WebView2 message: the host shows none")
 
     # A drag of the move area to the top of the screen maximizes the window, as the system does with every window.
     def test_a_drag_to_the_top_maximizes(self):

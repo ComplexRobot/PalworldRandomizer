@@ -3,7 +3,7 @@
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <OutputType>WinExe</OutputType>
-        <HostName>Tauri</HostName>
+        <HostName>Wails</HostName>
         <ProfileFolder>..\PalworldRandomizer.Photino\Properties\PublishProfiles\</ProfileFolder>
         <_PublishProfileRootFolder>$(MSBuildProjectDirectory)\$(ProfileFolder)</_PublishProfileRootFolder>
         <ApplicationIcon>..\PalworldRandomizer.Avalonia\Resources\icon.ico</ApplicationIcon>
@@ -12,13 +12,15 @@
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
         <DomRendererFolder>..\PalworldRandomizer.DomRenderer\</DomRendererFolder>
         <DomRendererProject>$(DomRendererFolder)PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
-        <HostFolder>$(MSBuildProjectDirectory)\..\PalworldRandomizer.Tauri</HostFolder>
-        <PageStage>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'page'))</PageStage>
-        <CargoTarget>$([MSBuild]::NormalizePath('$(BaseIntermediateOutputPath)', 'cargo'))</CargoTarget>
+        <HostFolder>$(MSBuildProjectDirectory)\..\PalworldRandomizer.Wails</HostFolder>
+        <PageStage>$([MSBuild]::NormalizeDirectory('$(HostFolder)', 'Page'))</PageStage>
         <HostExecutable>PalworldRandomizer</HostExecutable>
         <HostExecutable Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">$(HostExecutable).exe</HostExecutable>
-        <CargoMissing>The desktop host is a Rust program. Install Rust from https://rustup.rs/, then</CargoMissing>
-        <CargoMissing>$(CargoMissing) restart Visual Studio or the command prompt and publish again.</CargoMissing>
+        <GoMissing>The desktop host is a Go program. Install Go from https://go.dev/dl/, then restart Visual</GoMissing>
+        <GoMissing>$(GoMissing) Studio or the command prompt and publish again.</GoMissing>
+        <GoLinkFlags>-s -w</GoLinkFlags>
+        <GoLinkFlags Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">$(GoLinkFlags) -H windowsgui</GoLinkFlags>
+        <GoTags Condition=" '$(GoTags)' == '' ">production</GoTags>
     </PropertyGroup>
 
     <ItemGroup>
@@ -55,13 +57,16 @@
 
     <Target Name="PublishHost" AfterTargets="Publish" DependsOnTargets="StagePageFiles"
         Condition=" '$(PublishHost)' != 'false' ">
-        <Exec Command="cargo --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
-            <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
+        <Exec Command="go version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+            <Output TaskParameter="ExitCode" PropertyName="GoExitCode" />
         </Exec>
-        <Error Condition=" '$(CargoExitCode)' != '0' " Text="$(CargoMissing)" />
+        <Error Condition=" '$(GoExitCode)' != '0' " Text="$(GoMissing)" />
+        <!-- Makes the resources that give the executable its icon and its manifest, which the Go build then links. -->
         <Exec WorkingDirectory="$(HostFolder)" IgnoreStandardErrorWarningFormat="true"
-            Command="cargo build --release --locked --target-dir &quot;$(CargoTarget)&quot;" />
-        <Copy SourceFiles="$(CargoTarget)/release/$(HostExecutable)" DestinationFolder="$(PublishDir)" />
+            Condition=" $([MSBuild]::IsOSPlatform('Windows')) "
+            Command="go run github.com/tc-hib/go-winres@v0.3.3 simply --icon Pictures/icon.png --manifest gui" />
+        <Exec WorkingDirectory="$(HostFolder)" IgnoreStandardErrorWarningFormat="true"
+            Command="go build -trimpath -tags $(GoTags) -ldflags &quot;$(GoLinkFlags)&quot; -o &quot;$(PublishDir)/$(HostExecutable)&quot;" />
     </Target>
 
     <Target Name="LeaveOutNativeSymbols" AfterTargets="ComputeResolvedFilesToPublishList">

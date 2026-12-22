@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Rows</title>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="dark">
+    <style>
+        body { margin: 0; font: 14px sans-serif; }
+        div { height: 24px; border-bottom: 1px solid #333333; }
+    </style>
+</head>
+
+<body>
+    <script>
+        /* Shows 10,000 rows, scrolls them by itself at first and tells every second how many frames it drew. */
+        for (let row = 0; row < 10000; row++) {
+            document.body.append(Object.assign(document.createElement("div"), { textContent: `Row ${row}` }));
+        }
+        const post = text => window.external.sendMessage(`Phase:${text}`);
+        const scriptSeconds = 6;
+        let last = 0, start = 0, place = 0, intervals = [];
+        const drawn = now => {
+            if (last !== 0) intervals.push(now - last);
+            last = now;
+            const isMovedByScript = now < scriptSeconds * 1000;
+            if (isMovedByScript) scrollBy({ top: 7, behavior: "instant" });
+            if (now - start >= 1000) {
+                const sorted = intervals.toSorted((one, other) => one - other);
+                const at = share => sorted[Math.floor(share * (sorted.length - 1))]?.toFixed(1);
+                post(`Frames by the ${isMovedByScript ? "script" : "wheel"}: ${intervals.length} in ${Math.round(now - start)} ms, interval median ${at(.5)} `
+                    + `95% ${at(.95)} most ${at(1)} ms, scrolled ${Math.round(scrollY - place)}`);
+                [start, place, intervals] = [now, scrollY, []];
+            }
+            requestAnimationFrame(drawn);
+        };
+        requestAnimationFrame(now => {
+            start = now;
+            post(`UIShown ${Math.round(performance.timeOrigin + now)}`);
+            drawn(now);
+        });
+    </script>
+</body>
+
+</html>

@@ -70,7 +70,7 @@ case "$session" in
         xfwm4 --compositor=off > "$logs/xfwm4.txt" 2>&1 &
         ;;
     mutter)
-        mutter --headless --wayland --virtual-monitor 1280x800 > "$logs/mutter.txt" 2>&1 &
+        mutter --headless --wayland --virtual-monitor "${MONITOR:-1280x800}" > "$logs/mutter.txt" 2>&1 &
         wait_for "Xwayland's display" xwayland_ready
         DISPLAY=$(mutter_display)
         XAUTHORITY=$(compgen -G "$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*")
