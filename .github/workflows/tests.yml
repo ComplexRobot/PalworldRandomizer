@@ -116,12 +116,11 @@ jobs:
     needs: browser-start
     if: ${{ !cancelled() }}
     runs-on: windows-latest
-    name: Shared cases in ${{ matrix.browser }} on Windows, fault ${{ matrix.fault }}
+    name: Shared cases in ${{ matrix.browser }} on Windows
     strategy:
       fail-fast: false
       matrix:
         browser: [Chrome, Firefox]
-        fault: [keys, hover, drag]
     env:
       PACKAGES: ${{ github.workspace }}/.build/python-packages
       SCREENSHOTS: ${{ github.workspace }}/.build/case-screenshots
@@ -143,13 +142,12 @@ jobs:
         run: python3 -B -u -W error .github/checks/platform-tests/windows_browser_cases.py "$BROWSER" "$SCREENSHOTS"
         env:
           BROWSER: ${{ matrix.browser }}
-          TRIAL_FAULT: ${{ matrix.fault }}
           PYTHONPATH: ${{ env.PACKAGES }}
       - name: Upload the screenshots of the failed cases
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: case-screenshots-${{ matrix.browser }}-Windows-${{ matrix.fault }}
+          name: case-screenshots-${{ matrix.browser }}-Windows
           path: ${{ env.SCREENSHOTS }}
           if-no-files-found: ignore
           include-hidden-files: true
