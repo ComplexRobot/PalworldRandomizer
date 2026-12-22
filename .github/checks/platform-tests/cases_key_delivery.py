@@ -30,6 +30,9 @@ STATE = "2 browser tabs, 1 closed"
 # The entry of KEPT_CHORDS for Chrome on Windows that lists SELECT_FIRST alone, for the tests of a kept key.
 SELECT_FIRST_KEPT = {(Browser.CHROME, OperatingSystem.WINDOWS): frozenset({"Control+1"})}
 
+# The entry of KEPT_CHORDS for Chrome on Windows that lists SELECT_FIRST alone, for the tests of a kept key.
+SELECT_FIRST_KEPT = {(Browser.CHROME, OperatingSystem.WINDOWS): frozenset({"Control+1"})}
+
 
 # An observation of SELECT_FIRST with the facts given.
 def observed(received: bool | None, handled: bool | None, focused: bool | None) -> KeyObservation:

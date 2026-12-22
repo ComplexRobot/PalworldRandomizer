@@ -1,27 +1,34 @@
-# Contract tests of PageControlReader, which roots the controls of a browser window at its page, on trees built by hand.
+# Contract tests of PageControlReader, which roots the controls of a browser window at its page, on trees built by hand
+# and on the simulated app's page.
 import unittest
 
 from browsers.page_control_reader import PageControlReader
+from case_fakes.simulated_layout import SimulatedLayout
+from case_fakes.simulated_tab import SimulatedTab
 from cases.locators import Locators
 from driver.control import Control
 from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.step_failure import StepFailure
-from fakes.controls import button, content, tab
+from fakes.controls import button, content
 from fakes.fake_control_reader import FakeControlReader
+
+WINDOW = Rectangle(0, 0, 1000, 700)
 
 
 # A control of the role that holds the children.
 def holder(role: Role, *children: Control) -> Control:
-    return Control(role, "", Rectangle(0, 0, 1000, 700), "", None, False, False, children)
+    return Control(role, "", WINDOW, "", None, False, False, children)
 
 
-# A text box of the name and value.
-def text_box(name: str, value: str) -> Control:
-    return Control(Role.TEXT_BOX, name, Rectangle(100, 100, 300, 30), value, None, False, False, ())
+# The page of the simulated app with the number of tabs, the last one selected with the text in its search box.
+def app_page(tab_count: int, text: str) -> Control:
+    tabs = [SimulatedTab() for _ in range(tab_count)]
+    tabs[-1].text = text
+    return SimulatedLayout(WINDOW, tabs, tabs[-1], False, False, False).root
 
 
-# PageControlReader on browser windows built by hand.
+# PageControlReader on browser windows that hold these controls.
 class PageControlReaderTests(unittest.TestCase):
     # Reads the page of a window of the role that holds the children.
     def read(self, *children: Control, window: Role = Role.OTHER) -> Control:
@@ -29,12 +36,11 @@ class PageControlReaderTests(unittest.TestCase):
         reader.root = holder(window, *children)
         return PageControlReader(reader).read_controls()
 
-    # The browser's own tab strip, address bar and button carry the roles and names of the app's. The cases find the
+    # The browser's own tab strip, address bar and buttons carry the roles and names of the app's. The cases find the
     # app's alone.
     def test_a_toolbar_control_named_like_one_of_the_page_is_not_read(self) -> None:
-        page = content(holder(Role.TAB_LIST, tab("New Tab", True), button("New tab")), text_box("Search", "pal"))
-        toolbar = holder(Role.OTHER, holder(Role.TAB_LIST, tab("New Tab", False), tab("New Tab", True),
-            button("New tab")), text_box("Search", "http://127.0.0.1/"))
+        page = app_page(1, "pal")
+        toolbar = holder(Role.OTHER, *app_page(2, "http://127.0.0.1/").children)
 
         root = self.read(toolbar, holder(Role.OTHER, page))
 
