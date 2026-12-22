@@ -17,7 +17,7 @@ const _loaded = "loaded";
 const _busySelector = "[aria-busy=\"true\"]";
 
 /** Settles after the page drew its next frame, whose styles, layout and resize observers have run by then. */
-export function NextFrame(view: Window): Promise<void> {
+export function NextFrame(view: Pick<Window, "requestAnimationFrame" | "setTimeout">): Promise<void> {
     return new Promise(resolve => {
         view.requestAnimationFrame(() => {
             view.setTimeout(resolve);

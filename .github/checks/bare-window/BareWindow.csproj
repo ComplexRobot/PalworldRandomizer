@@ -11,8 +11,9 @@
 
     <ItemGroup>
         <PackageReference Include="Photino.NET" />
-        <Compile Include="$(PhotinoFolder)FramelessWindow.cs;$(PhotinoFolder)PageFile.cs;$(PhotinoFolder)PageFiles.cs" />
-        <Compile Include="$(PhotinoFolder)PageScheme.cs;$(PhotinoFolder)StartLog.cs;$(PhotinoFolder)StartPhase.cs" />
+        <Compile Include="$(PhotinoFolder)FramelessWindow.cs;$(PhotinoFolder)PageFile.cs" />
+        <Compile Include="$(PhotinoFolder)PageFiles.cs;$(PhotinoFolder)PageScheme.cs" />
+        <Compile Include="$(PhotinoFolder)StartLog.cs;$(PhotinoFolder)StartPhase.cs" />
         <EmbeddedResource Include="index.html" LogicalName="index.html" />
     </ItemGroup>
 

@@ -25,7 +25,7 @@ internal sealed class PageSender(PhotinoWindow window) {
     /// </summary>
     public void Start() => _ = Task.Run(async () => {
         await foreach (string message in _messages.Reader.ReadAllAsync()) {
-            _ = window.SendWebMessage(message);
+            window.SendWebMessage(message);
         }
     });
 }
