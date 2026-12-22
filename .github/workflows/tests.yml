@@ -141,7 +141,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   macos:
-    needs: [merge-check, build, platform-checks, desktop-start, browser-start, services-tests, shell-tests, check]
+    needs: [merge-check, build, platform-checks, desktop-start, browser-start, windows-browser-cases, services-tests,
+      shell-tests, check]
     concurrency:
       group: macos-${{ github.event.pull_request.number }}
       cancel-in-progress: true
