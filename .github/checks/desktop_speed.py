@@ -111,24 +111,25 @@ def print_medians(host):
 
 
 def main(app_executable, bare_executable):
-    hosts = [Host(f"app {trial}", app_executable, UI_SHOWN, trial) for trial in ("head", "split", "split-late",
-        "split-late-nofavicon", "split-late-nofavicon-notext", "split-late-nofavicon-nopicture",
-        "split-late-nofavicon-nopicture-notext")]
-    hosts.append(Host(BARE, bare_executable, PAGE_SHOWN))
+    import json
+    import random
+    order = random.Random(161)
+    hosts = [Host(f"app {trial}", app_executable, UI_SHOWN, trial) for trial in ("head", "split-late",
+        "split-late-inline", "split-late-nofavicon-nopicture-notext")]
+    hosts += [Host(BARE, bare_executable, PAGE_SHOWN), Host("bare again", bare_executable, PAGE_SHOWN),
+        Host("bare appdata", bare_executable, PAGE_SHOWN, "appdata")]
     for host in hosts:
         host.start("Warm-up")
-    for pair in range(1, 21):
+        time.sleep(1)
+    last = ""
+    for pair in range(1, 41):
+        order.shuffle(hosts)
         for host in hosts:
-            host.starts.append(host.start(f"Pair {pair}"))
-    bare = [start[PAGE_SHOWN] for start in hosts[-1].starts]
-    print("IQR", stats.iqr(bare))
-    for host in hosts:
-        print_medians(host)
-        for phase in ("WindowOpened", "PageOpened", PAGE_SHOWN):
-            differences = [start[phase] - other[phase] for start, other in zip(host.starts, hosts[-1].starts)
-                if phase in start and phase in other]
-            print("   difference", phase, round(statistics.median(differences), 1),
-                [round(value) for value in differences])
+            start = host.start(f"Pair {pair}")
+            print("ROW", json.dumps([pair, host.name, last, start]))
+            last = host.name
+            if pair <= 20:
+                time.sleep(1)
 
 
 main(*sys.argv[1:])

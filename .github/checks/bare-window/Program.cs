@@ -36,7 +36,7 @@ internal static class Program {
     public static void Main() {
         StartLog.End(StartPhase.MainStarted);
         PhotinoWindow window = FramelessWindow.Make(_title,
-            static () => Path.Join(AppContext.BaseDirectory, _webViewFolder));
+            static () => Environment.GetEnvironmentVariable("TRIAL") == "appdata" ? Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BareTrial", _webViewFolder) : Path.Join(AppContext.BaseDirectory, _webViewFolder));
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
         _ = window.RegisterWebMessageReceivedHandler(
             static (_, message) => StartLog.Write(message[_phaseTag.Length..]));
