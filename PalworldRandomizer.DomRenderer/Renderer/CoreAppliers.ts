@@ -117,7 +117,7 @@ function DisablingAttribute(element: HTMLElement): string {
 
 /**
  * The appliers of the operations that the renderer core draws: the window, containers, texts and buttons, and the
- * changes that every node takes.
+ * changes that every node takes, and of the operation that sets the input policy.
  */
 export const CoreAppliers = {
     /** Makes a box for the window, which shows the content, and puts it into the element that holds the windows. */
@@ -191,5 +191,10 @@ export const CoreAppliers = {
         operation.Nodes.forEach(node => {
             drawing.Nodes.Discard(node);
         });
+    },
+
+    /** Has the capture of the input follow the input policy. */
+    SetInputPolicy: (operation, drawing) => {
+        drawing.Input.Follow(operation);
     },
 } as const satisfies Partial<OperationAppliers>;

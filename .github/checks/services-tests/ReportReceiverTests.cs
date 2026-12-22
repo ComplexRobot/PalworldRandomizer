@@ -44,6 +44,22 @@ public sealed class ReportReceiverTests {
     }
 
     /// <summary>
+    /// A key press with its modifier keys together, a text input and a press of a pointer button each reach their
+    /// member once, with whether the renderer canceled their default action.
+    /// </summary>
+    [Test]
+    public void EachInputReachesItsMemberWithWhetherItsDefaultWasCanceled() {
+        _receiver.Receive(Report(1, """{"Kind":"KeyPressed","Key":"LetterT","Modifiers":["Control","Shift"]"""
+            + ""","DefaultCanceled":true}"""), _reports);
+        _receiver.Receive(Report(2, """{"Kind":"TextInput","DefaultCanceled":false}"""), _reports);
+        _receiver.Receive(Report(3, """{"Kind":"PointerButtonPressed","DefaultCanceled":true"""
+            + ""","PointerButton":"Back"}"""), _reports);
+        Assert.That(_reports.Calls, Is.EqualTo((List<string>)[
+            "KeyPressed LetterT Control, Shift True", "TextInput False", "PointerButtonPressed Back True",
+        ]));
+    }
+
+    /// <summary>
     /// A malformed message is rejected and changes nothing: no member is called, and a valid report with the sequence
     /// 1 is still taken after it.
     /// </summary>
@@ -71,6 +87,19 @@ public sealed class ReportReceiverTests {
         + ""","PointerButton":"Left","Left":1,"Top":1,"ClickCount":0}}""")]
     [TestCase("""{"Kind":"Report","Version":1,"Sequence":1,"Report":{"Kind":"StripMeasured","Node":3,"Width":-1"""
         + ""","Entries":[],"WindowButtonsLeft":0,"WindowButtonsRight":0,"LeadingWidth":0,"TrailingWidth":0}}""")]
+    [TestCase("""{"Kind":"Report","Version":1,"Sequence":1,"Report":{"Kind":"KeyReleased"}}""")]
+    [TestCase("""{"Kind":"Report","Version":1,"Sequence":1,"Report":{"Kind":"TextInput"}}""")]
+    [TestCase("""{"Kind":"Report","Version":1,"Sequence":1,"Report":{"Kind":"TextInput","DefaultCanceled":"true"}}""")]
+    [TestCase("""{"Kind":"Report","Version":1,"Sequence":1,"Report":{"Kind":"TextInput","DefaultCanceled":true"""
+        + ""","Text":"a"}}""")]
+    [TestCase("""{"Kind":"Report","Version":1,"Sequence":1,"Report":{"Kind":"KeyPressed","Key":"F5","Modifiers":[]"""
+        + ""","DefaultCanceled":true}}""")]
+    [TestCase("""{"Kind":"Report","Version":1,"Sequence":1"""
+        + ""","Report":{"Kind":"KeyPressed","Key":"Tab","Modifiers":"Control","DefaultCanceled":true}}""")]
+    [TestCase("""{"Kind":"Report","Version":1,"Sequence":1"""
+        + ""","Report":{"Kind":"KeyPressed","Key":"Tab","Modifiers":["Control","Control"],"DefaultCanceled":true}}""")]
+    [TestCase("""{"Kind":"Report","Version":1,"Sequence":1,"Report":{"Kind":"PointerButtonPressed","PointerButton":3"""
+        + ""","DefaultCanceled":true}}""")]
     public void AMalformedMessageIsRejectedAndChangesNothing(string message) {
         Assert.Throws<InvalidDataException>(() => _receiver.Receive(message, _reports));
         Assert.That(_reports.Calls, Is.Empty);
@@ -140,6 +169,17 @@ public sealed class ReportReceiverTests {
 
         /// <inheritdoc/>
         public void StripCaptureLost(int node) => Calls.Add($"{nameof(StripCaptureLost)} {node}");
+
+        /// <inheritdoc/>
+        public void KeyPressed(ShellKey key, ShellKeyModifiers modifiers, bool defaultCanceled) =>
+            Calls.Add($"{nameof(KeyPressed)} {key} {modifiers} {defaultCanceled}");
+
+        /// <inheritdoc/>
+        public void TextInput(bool defaultCanceled) => Calls.Add($"{nameof(TextInput)} {defaultCanceled}");
+
+        /// <inheritdoc/>
+        public void PointerButtonPressed(PointerButton button, bool defaultCanceled) =>
+            Calls.Add($"{nameof(PointerButtonPressed)} {button} {defaultCanceled}");
 
         /// <summary>
         /// The node and the size of <paramref name="entry"/>.

@@ -1,3 +1,4 @@
+import { type Report, ReportWriter } from "../Wire/ReportWriter.ts";
 import { ControlAppliers } from "./ControlAppliers.ts";
 import { CoreAppliers } from "./CoreAppliers.ts";
 import { DomRenderer } from "./DomRenderer.ts";
@@ -32,15 +33,19 @@ function RequiredElement(document: Document, selector: string): HTMLElement {
 
 /**
  * Starts the renderer in the document of the shared page: it draws each update into the mount element, captures the
- * input of the whole document and closes the splash once it applied an update. Hands the bridge each report, each query
- * and each error of an update, which leaves the splash as it was, and of a script of the page.
+ * input of the whole document and closes the splash once it applied an update. Hands the bridge each report, of the
+ * drawn nodes and of the input alike, numbered in one order, and each error of an update, which leaves the splash as it
+ * was, and of a script of the page.
  */
 export const StartRenderer: RendererStart = (document, bridge) => {
-    const renderer = new DomRenderer(RequiredElement(document, _mountSelector), RendererAppliers, message => {
-        bridge.Send(message);
-    });
+    const mount = RequiredElement(document, _mountSelector);
     const splash = RequiredElement(document, _splashSelector);
-    new InputCapture(document, message => bridge.Ask(message));
+    const writer = new ReportWriter();
+    /** Sends presentation the report as the next report message. */
+    const send = (report: Report): void => {
+        bridge.Send(writer.Write(report));
+    };
+    const renderer = new DomRenderer(mount, RendererAppliers, new InputCapture(document, send), send);
     document.defaultView?.addEventListener("error", event => {
         bridge.Fail(event.error ?? event.message);
     });

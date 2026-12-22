@@ -4,11 +4,13 @@ using PalworldRandomizer.Presentation.Strip;
 namespace PalworldRandomizer.Presentation.Wire;
 
 /// <summary>
-/// The user's acts on its drawn nodes that a renderer reports, each with the node it happened on.
-/// <see cref="ReportReceiver"/> calls one member for each report that passed every check, and the name of the member
-/// is the tag of the report. An implementation rejects a report on a node that it does not hold, or that is not of the
-/// kind the report is about, and a measurement of entries that the strip does not show in that order, by throwing an
-/// <see cref="InvalidDataException"/> before it changes anything.
+/// What a renderer reports: the user's acts on its drawn nodes, each with the node it happened on, and every key press,
+/// typed text and press of a pointer button in its window, each with whether the renderer canceled the default action
+/// of the browser event by the input policy that it followed then. <see cref="ReportReceiver"/> calls one member for
+/// each report that passed every check, and the name of the member is the tag of the report. An implementation rejects
+/// a report on a node that it does not hold, or that is not of the kind the report is about, and a measurement of
+/// entries that the strip does not show in that order, by throwing an <see cref="InvalidDataException"/> before it
+/// changes anything.
 /// </summary>
 public interface IRendererReports {
     /// <summary>
@@ -60,4 +62,20 @@ public interface IRendererReports {
     /// Takes the loss of the pointer capture that the tab strip <paramref name="node"/> took.
     /// </summary>
     void StripCaptureLost(int node);
+
+    /// <summary>
+    /// Takes a press of <paramref name="key"/> with <paramref name="modifiers"/> held.
+    /// </summary>
+    void KeyPressed(ShellKey key, ShellKeyModifiers modifiers, bool defaultCanceled);
+
+    /// <summary>
+    /// Takes the input of text that a key typed.
+    /// </summary>
+    void TextInput(bool defaultCanceled);
+
+    /// <summary>
+    /// Takes a press of <paramref name="button"/> anywhere in the window. A press in a tab strip is reported here and,
+    /// after that, by <see cref="StripPressed"/>.
+    /// </summary>
+    void PointerButtonPressed(PointerButton button, bool defaultCanceled);
 }

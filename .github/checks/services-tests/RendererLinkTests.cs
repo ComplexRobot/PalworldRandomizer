@@ -10,7 +10,8 @@ namespace ServicesTests;
 /// <summary>
 /// Tests of the link of the started app to a renderer: the window goes out as one update at the end of a turn of the
 /// app's thread, each report reaches its element at the end of the turn in which it came, a tab strip sends its places
-/// once it was measured, and the errors of reports and of the renderer reach the error log.
+/// once it was measured, the input policy goes out at the start and when it changes, an input acts only when the
+/// renderer canceled its default action, and the errors of reports and of the renderer reach the error log.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class RendererLinkTests {
@@ -33,6 +34,16 @@ public sealed class RendererLinkTests {
     /// The measured height of each entry.
     /// </summary>
     private const double _entryHeight = 36;
+
+    /// <summary>
+    /// The key of new tab.
+    /// </summary>
+    private const string _newTabKey = "LetterT";
+
+    /// <summary>
+    /// The key that closes an open pop-up list.
+    /// </summary>
+    private const string _escapeKey = "Escape";
 
     /// <summary>
     /// The thread of the app, whose posted work runs only when a test runs it.
@@ -93,10 +104,8 @@ public sealed class RendererLinkTests {
     [Test]
     public void AClickOnTheLanguageButtonOpensItsList() {
         List<JsonElement> drawn = DrawnOperations();
-        JsonElement popUp = drawn.Single(operation => Kind(operation) == "MakePopUp"
-            && drawn.Any(rows => Kind(rows) == "SetRows" && Node(rows) == Number(operation, "List")
-                && rows.GetProperty("Rows").GetArrayLength() > 0));
-        _link.Receive(Report(1, $$"""{"Kind":"Clicked","Node":{{Number(popUp, "Button")}}}"""));
+        JsonElement popUp = LanguagePopUp(drawn);
+        _link.Receive(Report(1, $$"""{"Kind":"Clicked","Node":{{LanguageButton(drawn)}}}"""));
         Assert.That(_updates, Has.Count.EqualTo(1));
         _context.RunAll();
         Assert.That(Operations(_updates[^1]).Any(operation => Kind(operation) == "SetOpen"
@@ -119,6 +128,43 @@ public sealed class RendererLinkTests {
         _link.Receive(Report(2, Measurement(strip, entries)));
         _context.RunAll();
         Assert.That(PlacesOf(strip), Is.EquivalentTo(entries));
+        Assert.That(_loggedErrors, Is.Empty);
+    }
+
+    /// <summary>
+    /// The first update carries one input policy, which names new tab. The update that opens the language list carries
+    /// a policy that names Escape too, and an update that changes nothing of the policy carries none.
+    /// </summary>
+    [Test]
+    public void TheInputPolicyGoesOutAtTheStartAndWhenItChanges() {
+        List<JsonElement> drawn = DrawnOperations();
+        List<string> first = KeysOf(drawn.Single(IsPolicy));
+        Assert.That(first, Does.Contain(_newTabKey).And.Not.Contain(_escapeKey));
+        _link.Receive(NewTabPress(1, drawn, true));
+        _context.RunAll();
+        Assert.That(_updates, Has.Count.EqualTo(2));
+        Assert.That(Operations(_updates[^1]).Any(IsPolicy), Is.False);
+        _link.Receive(Report(2, $$"""{"Kind":"Clicked","Node":{{LanguageButton(drawn)}}}"""));
+        _context.RunAll();
+        List<string> withOpenList = KeysOf(Operations(_updates[^1]).Single(IsPolicy));
+        Assert.That(withOpenList, Does.Contain(_newTabKey).And.Contain(_escapeKey));
+    }
+
+    /// <summary>
+    /// The key press of new tab opens a tab when the renderer canceled its default action, and does nothing when the
+    /// default action ran.
+    /// </summary>
+    [Test]
+    public void AKeyActsOnlyWhenTheRendererCanceledItsDefault() {
+        List<JsonElement> drawn = DrawnOperations();
+        _link.Receive(NewTabPress(1, drawn, false));
+        _context.RunAll();
+        Assert.That(_updates, Has.Count.EqualTo(1));
+        _link.Receive(NewTabPress(2, drawn, true));
+        _context.RunAll();
+        Assert.That(_updates, Has.Count.EqualTo(2));
+        Assert.That(Operations(_updates[^1]).Count(static operation => Kind(operation) == "MakeStripEntry"),
+            Is.EqualTo(1));
         Assert.That(_loggedErrors, Is.Empty);
     }
 
@@ -151,6 +197,49 @@ public sealed class RendererLinkTests {
         _link.Draw();
         _context.RunAll();
         return Operations(_updates.Single());
+    }
+
+    /// <summary>
+    /// The operation of the first draw that makes the pop-up of the language list, the only list with rows then.
+    /// </summary>
+    private static JsonElement LanguagePopUp(List<JsonElement> drawn) => drawn.Single(operation =>
+        Kind(operation) == "MakePopUp" && drawn.Any(rows => Kind(rows) == "SetRows"
+            && Node(rows) == Number(operation, "List") && rows.GetProperty("Rows").GetArrayLength() > 0));
+
+    /// <summary>
+    /// The node of the language button.
+    /// </summary>
+    private static int LanguageButton(List<JsonElement> drawn) => Number(LanguagePopUp(drawn), "Button");
+
+    /// <summary>
+    /// Whether the operation sets the input policy.
+    /// </summary>
+    private static bool IsPolicy(JsonElement operation) => Kind(operation) == "SetInputPolicy";
+
+    /// <summary>
+    /// The key of each key press that the input policy names, in its order.
+    /// </summary>
+    private static List<string> KeysOf(JsonElement policy) =>
+        [.. policy.GetProperty("KeyPresses").EnumerateArray().Select(KeyOf)];
+
+    /// <summary>
+    /// The key of the key press.
+    /// </summary>
+    private static string KeyOf(JsonElement keyPress) => keyPress.GetProperty("Key").GetString() ?? "";
+
+    /// <summary>
+    /// The report message of the first key press with T that the policy of the first draw names, which is new tab with
+    /// the modifier key of the system that the test runs on.
+    /// </summary>
+    private static string NewTabPress(int sequence, List<JsonElement> drawn, bool defaultCanceled) {
+        JsonElement keyPress = drawn.Single(IsPolicy).GetProperty("KeyPresses").EnumerateArray()
+            .First(static candidate => KeyOf(candidate) == _newTabKey);
+        return Report(sequence, JsonSerializer.Serialize(new {
+            Kind = "KeyPressed",
+            Key = _newTabKey,
+            Modifiers = keyPress.GetProperty("Modifiers"),
+            DefaultCanceled = defaultCanceled,
+        }));
     }
 
     /// <summary>

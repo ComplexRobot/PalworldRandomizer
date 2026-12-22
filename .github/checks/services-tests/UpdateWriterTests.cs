@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using PalworldRandomizer.Presentation.Elements;
+using PalworldRandomizer.Presentation.Input;
 using PalworldRandomizer.Presentation.Wire;
 
 namespace ServicesTests;
@@ -41,5 +42,22 @@ public sealed class UpdateWriterTests {
             + """{"Kind":"SetPlaces","Node":3,"Places":["""
             + """{"Node":4,"Left":40,"Top":0,"Width":100.5,"Height":36}],"Height":36,"TrailingLeft":540},"""
             + """{"Kind":"SetText","Node":5,"Text":"\u003Cb\u003E"}]}"""));
+    }
+
+    /// <summary>
+    /// An input policy names each key press with its modifier keys, each pointer button and the modifier keys of the
+    /// rule for text, and no node.
+    /// </summary>
+    [Test]
+    public void AnInputPolicyNamesItsKeysButtonsAndModifiers() {
+        UpdateWriter writer = new();
+        writer.SetInputPolicy(new([
+            new(ShellKey.LetterT, ShellKeyModifiers.Shift | ShellKeyModifiers.Control),
+            new(ShellKey.Escape, ShellKeyModifiers.None),
+        ], [PointerButton.Back], ShellKeyModifiers.Control | ShellKeyModifiers.Command, ShellKeyModifiers.Alt));
+        Assert.That(writer.Take(), Is.EqualTo("""{"Kind":"Update","Version":1,"Sequence":1,"Operations":["""
+            + """{"Kind":"SetInputPolicy","KeyPresses":[{"Key":"LetterT","Modifiers":["Control","Shift"]},"""
+            + """{"Key":"Escape","Modifiers":[]}],"PointerButtons":["Back"]"""
+            + ""","TextDroppingModifiers":["Control","Command"],"TextKeepingModifiers":["Alt"]}]}"""));
     }
 }
