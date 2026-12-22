@@ -36,8 +36,8 @@
         <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
         <RendererScript Include="@(TypeScriptSource)"
-            Exclude="@(TypeScriptTool);Browser\**;Photino\**;UI\**;**\*.d.ts" />
-        <BundledScript Include="Photino\host.ts;Photino\AppPage.ts" />
+            Exclude="@(TypeScriptTool);Browser\**;Tauri\**;UI\**;**\*.d.ts" />
+        <BundledScript Include="Tauri\host.ts;Tauri\AppPage.ts" />
         <UIEntry Include="UI\StartUI.tsx" BundlePath="UI\StartUI.js" />
         <UIEntry Include="UI\UI.css" BundlePath="UI\UI.css" />
         <UIInput Include="UI\**\*.css;$(LanguageFileFolder)en.yml" />

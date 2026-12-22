@@ -8,11 +8,11 @@
 # renaming and deleting a renderer file and a style sheet and after adding and deleting a browser script in a folder of
 # its own under Browser/ with its own tsconfig.json, and a parallel MSBuild build of the solution with BuildCheck. After
 # each step the renderer output folder must hold one JavaScript file for each renderer module, the TypeScript files
-# outside Browser/, Photino/, UI/, Bundling/, Lint/, PageReports/, WireTests/ and RendererTests/ but eslint.config.ts,
+# outside Browser/, Tauri/, UI/, Bundling/, Lint/, PageReports/, WireTests/ and RendererTests/ but eslint.config.ts,
 # the script and the style sheet of the UI, which are bundles of the files in UI/, and the files that renderer_assets
 # lists, the browser script folder of the renderer's output must hold one JavaScript file for each file under Browser/
 # but the .d.ts files, the page folder of the renderer's output the page alone, the bundle folder of the renderer's
-# output the scripts of the Photino host, none of them with a stale file, and the renderer must have checked and
+# output the scripts of the desktop host, none of them with a stale file, and the renderer must have checked and
 # compiled its files exactly as often as the step needs. After each publish the folder renderer/ of the published
 # wwwroot must hold the same files as the renderer output folder, the root of the published wwwroot the same JavaScript
 # files as the browser script folder and no other file named after one, and the publication no TypeScript file. Visual
@@ -26,7 +26,7 @@ browser_output=".build/Release/$renderer/browser"
 page_output=".build/Release/$renderer/page"
 page="index.html"
 bundle_output=".build/Release/$renderer/bundles"
-bundles=$'Photino/AppPage.js\nPhotino/host.js'
+bundles=$'Tauri/AppPage.js\nTauri/host.js'
 ui_bundles=$'UI/StartUI.js\nUI/UI.css'
 avalonia_resources="PalworldRandomizer.Avalonia/Resources"
 language_fonts="PalworldRandomizer.Browser/Fonts"
@@ -70,7 +70,7 @@ write_style() {
 # Prints the renderer modules as the JavaScript files that the build makes of them, one relative path a line, sorted.
 renderer_scripts() {
     (cd "$renderer" && find . -name '*.ts' -not -path './node_modules/*' -not -path './Browser/*' \
-        -not -path './Photino/*' -not -path './UI/*' -not -path './Bundling/*' \
+        -not -path './Tauri/*' -not -path './UI/*' -not -path './Bundling/*' \
         -not -path './Lint/*' -not -path './PageReports/*' \
         -not -path './WireTests/*' -not -path './RendererTests/*' -not -name '*.d.ts' \
         -not -name eslint.config.ts |

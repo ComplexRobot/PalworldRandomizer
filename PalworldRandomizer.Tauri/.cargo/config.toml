@@ -1,0 +1,3 @@
+# Fails each build and each run of Clippy that has a warning.
+[build]
+warnings = "deny"

@@ -98,13 +98,13 @@ jobs:
     # The job macos runs the steps with an anchor too, without a matrix, where each value of matrix is empty.
     steps:
       - uses: actions/checkout@v7
-      - name: Install the Linux desktop tools, WebKitGTK and the PyGObject build tools
+      - name: Install the Linux desktop tools, the build tools of WebKitGTK and PyGObject, and libnotify for the base
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
         env:
           LINUX_PACKAGES: >-
-            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
-            gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
+            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-dev libnotify4 python3-xlib
+            python3-gi gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
       - &desktop-packages
         name: Install SciPy and psutil, and on Linux PyGObject, from PyPI
         run: bash .github/checks/desktop_packages.sh "$DESKTOP_PYTHON"
@@ -112,9 +112,30 @@ jobs:
           DESKTOP_PYTHON: &desktop-python ${{ matrix.python || 'python3' }}
           PIP_VENV: ${{ github.workspace }}/.build/pip
           PACKAGES: &python-packages ${{ github.workspace }}/.build/python-packages
+      - &rust-version
+        name: Name the Rust version for the cache
+        run: echo "RUST_VERSION=$(rustc --version)" >> "$GITHUB_ENV"
+      - &rust-restore
+        name: Restore the Rust packages and what Cargo compiled
+        id: rust-cache
+        uses: actions/cache/restore@v6
+        with: &rust-cache
+          path: |
+            ~/.cargo/registry
+            .build/Release/PalworldRandomizer.AppProcess/obj/cargo
+          key: cargo-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('PalworldRandomizer.Tauri/Cargo.*') }}
       - &desktop-publish
         name: Publish
         run: bash .github/checks/desktop_publish.sh "$RUNNER_OS"
+      - &rust-lint
+        name: Rust lint
+        working-directory: PalworldRandomizer.Tauri
+        run: cargo clippy --release --locked --target-dir ../.build/Release/PalworldRandomizer.AppProcess/obj/cargo
+      - &rust-save
+        name: Save the Rust packages and what Cargo compiled
+        if: ${{ !cancelled() && steps.rust-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with: *rust-cache
       - &desktop-publish-base
         name: Publish the app of the base commit
         id: base-publish
@@ -128,8 +149,7 @@ jobs:
         run: ${{ matrix.session }} "$DESKTOP_PYTHON" -B .github/checks/platform-tests/live_desktop.py
         env: &desktop-env
           DESKTOP_PYTHON: *desktop-python
-          DESKTOP_APP: .publish/Photino/${{ runner.os }}/PalworldRandomizer.Photino${{ matrix.extension }}
-          BASE_APP: .build/base/.publish/Photino/${{ runner.os }}/PalworldRandomizer.Photino${{ matrix.extension }}
+          DESKTOP_APP: .publish/Tauri/${{ runner.os }}/PalworldRandomizer${{ matrix.extension }}
           PYTHONPATH: *python-packages
       - &desktop-speed-cases
         name: Desktop start speed decision tests
@@ -164,7 +184,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - *desktop-packages
+      - *rust-version
+      - *rust-restore
       - *desktop-publish
+      - *rust-lint
+      - *rust-save
       - *desktop-publish-base
       - name: Name the .NET runtime of the macOS runner
         run: echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
@@ -288,6 +312,10 @@ jobs:
             webassembly: true
             editorconfig: true
             cases: python -B .github/checks/editorconfig_cases.py format
+          - name: Rust format
+            run: python -B .github/checks/rust_format.py
+            editorconfig: true
+            cases: python -B .github/checks/editorconfig_cases.py rust-format
           - name: Line length
             run: python -B .github/checks/line_length.py
             editorconfig: true
@@ -384,8 +412,8 @@ jobs:
           PYYAML: PyYAML~=6.0.3
           TREE_SITTER: >-
             tree-sitter~=0.27.0 tree-sitter-bash~=0.25.1 tree-sitter-css~=0.25.0 tree-sitter-html~=0.23.2
-            tree-sitter-javascript~=0.25.0 tree-sitter-json~=0.24.8 tree-sitter-python~=0.25.0
-            tree-sitter-typescript~=0.23.2 tree-sitter-xml~=0.7.0
+            tree-sitter-javascript~=0.25.0 tree-sitter-json~=0.24.8 tree-sitter-python~=0.25.0 tree-sitter-rust~=0.24.2
+            tree-sitter-toml~=0.7.0 tree-sitter-typescript~=0.23.2 tree-sitter-xml~=0.7.0
           WRITING: &writing ${{ runner.temp }}/writing
       - name: List the tracked text files
         run: git ls-files -z ':(attr:text)' > "$RUNNER_TEMP/files.txt"

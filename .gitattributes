@@ -11,9 +11,11 @@
 *.pubxml text eol=lf
 *.py text eol=lf
 *.resx text eol=lf
+*.rs text eol=lf
 *.sh text eol=lf
 *.slnx text eol=lf
 *.targets text eol=lf
+*.toml text eol=lf
 *.ts text eol=lf
 *.tsx text eol=lf
 *.txt text eol=lf
@@ -22,6 +24,7 @@
 *.yml text eol=lf
 .editorconfig text eol=lf
 .gitattributes text eol=lf
+Cargo.lock text eol=lf
 .gitignore text eol=lf
 .gitmodules text eol=lf
 LICENSE text eol=lf
