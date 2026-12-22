@@ -1,7 +1,11 @@
-/* The first row of the window, between the rooms for the window buttons that a desktop window keeps at its ends. */
+/*
+    The first row of the window, between the rooms for the window buttons that a desktop window keeps at its ends. The
+    line along the bottom lies outside its height.
+*/
 .tab-strip {
     flex: none;
     display: flex;
+    box-sizing: content-box;
     height: var(--strip-row-height);
     padding-inline: var(--window-button-room-left) var(--window-button-room-right);
     border-bottom: var(--line-width) solid var(--color-line);
