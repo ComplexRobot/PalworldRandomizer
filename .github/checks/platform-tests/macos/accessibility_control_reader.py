@@ -1,10 +1,12 @@
 from driver.control import Control
+from driver.control_left_error import ControlLeftError
 from driver.control_reader import ControlReader
 from driver.rectangle import Rectangle
 from driver.role import Role
 from macos.accessibility import Accessibility, Element
 from macos.app_window import AppWindow
 from macos.core_foundation import CoreFoundation
+from macos.no_answer import NoAnswer
 
 ROLE = "AXRole"
 SUBROLE = "AXSubrole"
@@ -63,10 +65,19 @@ class AccessibilityControlReader(ControlReader):
 
             children = values[CHILDREN]
             held = tuple(control for child in (children if isinstance(children, list) else [])
-                for control in self._controls(child, focused))
+                for control in self._child(element, child, focused))
             has_keys = values[FOCUSED] is True or (focused is not None and self._core.equal(element, focused))
 
         return _control(values, has_keys, held)
+
+    # The controls of the child of the element. Fails with a ControlLeftError when the child gives no answer and the
+    # element still does, as when the page replaced the child after the element was read.
+    def _child(self, element: Element, child: Element, focused: Element | None) -> tuple[Control, ...]:
+        try:
+            return self._controls(child, focused)
+        except NoAnswer as silence:
+            with self._accessibility.attributes(element, (ROLE,)):
+                raise ControlLeftError("a control left the window while it was read") from silence
 
 
 # The control of the element with the attribute values, whether it has the keys and the controls it holds, or those
