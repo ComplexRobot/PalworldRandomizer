@@ -27,7 +27,8 @@ probe() {
     local output code=0
     output=$("$@" 2>&1) || code=$?
     echo "== $name: exit $code"
-    grep -E "Probe|tsx|TypeError|KeyError|Error:|rror TS|problems" <<< "$output" | head -25
+    grep -E "Probe|tsx|TypeError|KeyError|Error:|rror TS|problems" <<< "$output" | head -25 ||
+        { ((code == 0)) || tail -12 <<< "$output"; }
 }
 
 # Runs every check.
@@ -46,7 +47,7 @@ checks() {
     node -e 'const c = {}; for (const f of JSON.parse(require("fs").readFileSync(process.argv[1]))) for (const m of
         f.messages) c[m.ruleId] = (c[m.ruleId] ?? 0) + 1; console.log("lint by rule", c)' "$RUNNER_TEMP/lint.json"
     probe "Node test runner through jiti" node --import jiti/register --test Probe/SpawnTree.test.tsx
-    probe "the same with JSX turned on" env JITI_JSX=1 node --import jiti/register --test Probe/SpawnTree.test.tsx
+    probe "the same with JSX turned on" env 'JITI_JSX={"runtime":"automatic"}' node --import jiti/register --test Probe/SpawnTree.test.tsx
     probe "knip" node node_modules/knip/bin/knip.js --config Lint/KnipConfig.ts
     probe "esbuild with the arguments of the build" node node_modules/esbuild/bin/esbuild Probe/SpawnTree.tsx --bundle \
         --format=esm --target=es2024 --log-level=warning "--external:*.js" --outdir=/tmp/bundle --jsx=automatic

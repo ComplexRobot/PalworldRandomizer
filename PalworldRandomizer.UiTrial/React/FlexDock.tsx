@@ -44,11 +44,13 @@ export function FlexDock(): ReactNode {
         },
         Hide(panel) {
             const side = NearerSide(document.querySelector(`[data-panel="${panel}"]`));
-            const border = model.getBorderSet().getBorders().find(node => node.getLocation() === _locations[side]);
-
-            if (border !== undefined) {
-                model.doAction(Actions.moveNode(panel, border.getId(), DockLocation.CENTER, -1, false));
-            }
+            let border = "";
+            model.visitNodes(node => {
+                if (node instanceof BorderNode && node.getLocation() === _locations[side]) {
+                    border = node.getId();
+                }
+            });
+            model.doAction(Actions.moveNode(panel, border, DockLocation.CENTER, -1, false));
         },
     };
     return <Layout model={model} realtimeResize
