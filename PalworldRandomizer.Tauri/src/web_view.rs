@@ -10,7 +10,7 @@ pub fn report_end(kind: &str) {
 
 /// Reports each end of a process of WebView2.
 #[cfg(windows)]
-pub fn report_ends(webview: &Webview) -> tauri::Result<()> {
+pub fn attach(webview: &Webview) -> tauri::Result<()> {
     use webview2_com::{Microsoft::Web::WebView2::Win32::COREWEBVIEW2_PROCESS_FAILED_KIND, ProcessFailedEventHandler};
     webview.with_webview(|platform| unsafe {
         let handler = ProcessFailedEventHandler::create(Box::new(|_, failure| {
@@ -26,18 +26,26 @@ pub fn report_ends(webview: &Webview) -> tauri::Result<()> {
     })
 }
 
-/// Reports each end of the web process of WebKitGTK.
+/// Reports each end of the web process of WebKitGTK and remembers the presses for the drags of the window.
 #[cfg(target_os = "linux")]
-pub fn report_ends(webview: &Webview) -> tauri::Result<()> {
-    use webkit2gtk::WebViewExt;
+pub fn attach(webview: &Webview) -> tauri::Result<()> {
+    use webkit2gtk::{HardwareAccelerationPolicy, SettingsExt, WebViewExt};
     webview.with_webview(|platform| {
-        platform.inner().connect_web_process_terminated(|_, reason| report_end(&format!("WebKitGTK {reason:?}")));
+        let page = platform.inner();
+        page.connect_web_process_terminated(|_, reason| report_end(&format!("WebKitGTK {reason:?}")));
+        crate::drag::watch(&page);
+        // A trial of the start without the graphics card, not a fault.
+        if crate::fault("software-page")
+            && let Some(settings) = WebViewExt::settings(&page)
+        {
+            settings.set_hardware_acceleration_policy(HardwareAccelerationPolicy::Never);
+        }
     })
 }
 
 /// Does nothing, because the builder of the app takes the handler on macOS.
 #[cfg(target_os = "macos")]
-pub fn report_ends(_: &Webview) -> tauri::Result<()> {
+pub fn attach(_: &Webview) -> tauri::Result<()> {
     Ok(())
 }
 

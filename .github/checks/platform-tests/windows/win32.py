@@ -16,6 +16,7 @@ SCREEN_TOP = 77
 SCREEN_WIDTH = 78
 SCREEN_HEIGHT = 79
 OWNER = 4
+EXTENDED_STYLE = -20
 ROOT = 2
 ROOT_OWNER = 3
 EXTENDED_FRAME_BOUNDS = 9
@@ -69,6 +70,7 @@ _get_window_text = _declare(_user32.GetWindowTextW, ctypes.c_int, wintypes.HWND,
 _is_window_visible = _declare(_user32.IsWindowVisible, wintypes.BOOL, wintypes.HWND)
 _get_window = _declare(_user32.GetWindow, wintypes.HWND, wintypes.HWND, wintypes.UINT)
 _get_ancestor = _declare(_user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT)
+_get_window_long = _declare(_user32.GetWindowLongW, wintypes.LONG, wintypes.HWND, ctypes.c_int)
 _is_zoomed = _declare(_user32.IsZoomed, wintypes.BOOL, wintypes.HWND)
 _is_iconic = _declare(_user32.IsIconic, wintypes.BOOL, wintypes.HWND)
 _get_foreground_window = _declare(_user32.GetForegroundWindow, wintypes.HWND)
@@ -179,6 +181,11 @@ def is_visible(handle: int) -> bool:
 # Whether another window owns the window, as a window owns its pop-ups.
 def is_owned(handle: int) -> bool:
     return bool(_get_window(handle, OWNER))
+
+
+# Whether the window has the style of a tool window, which keeps it off the taskbar.
+def is_tool_window(handle: int) -> bool:
+    return bool(_get_window_long(handle, EXTENDED_STYLE) & TOOL_WINDOW)
 
 
 # Whether the window is maximized.

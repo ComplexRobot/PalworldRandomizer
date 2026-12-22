@@ -3,6 +3,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app_process;
+#[cfg(target_os = "linux")]
+mod drag;
 #[cfg(windows)]
 mod snap_layouts;
 mod splash;
@@ -14,7 +16,10 @@ use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, State, Webview, WebviewUrl, WindowEvent,
     webview::WebviewBuilder, window::WindowBuilder,
 };
-use tauri_runtime::ResizeDirection;
+#[cfg(target_os = "linux")]
+use gtk::gdk::WindowEdge as Edge;
+#[cfg(not(target_os = "linux"))]
+use tauri_runtime::ResizeDirection as Edge;
 
 const TITLE: &str = "Palworld Randomizer";
 const PAGE: &str = "page";
@@ -99,18 +104,28 @@ fn reveal(webview: &Webview) -> tauri::Result<()> {
 /// Lets the system move the window, or resize it at the edges that follow the point in the text of the drag.
 fn start_drag(webview: &Webview, text: &str) -> tauri::Result<()> {
     let window = webview.window();
-    let edges: Vec<&str> = text.split(',').skip(2).collect();
-    window.start_resize_dragging(match edges[..] {
-        ["Left"] => ResizeDirection::West,
-        ["Top"] => ResizeDirection::North,
-        ["Right"] => ResizeDirection::East,
-        ["Bottom"] => ResizeDirection::South,
-        ["Left", "Top"] => ResizeDirection::NorthWest,
-        ["Right", "Top"] => ResizeDirection::NorthEast,
-        ["Left", "Bottom"] => ResizeDirection::SouthWest,
-        ["Right", "Bottom"] => ResizeDirection::SouthEast,
-        _ => return window.start_dragging(),
-    })
+    let edge = match text.split(',').skip(2).collect::<Vec<_>>()[..] {
+        ["Left"] => Some(Edge::West),
+        ["Top"] => Some(Edge::North),
+        ["Right"] => Some(Edge::East),
+        ["Bottom"] => Some(Edge::South),
+        ["Left", "Top"] => Some(Edge::NorthWest),
+        ["Right", "Top"] => Some(Edge::NorthEast),
+        ["Left", "Bottom"] => Some(Edge::SouthWest),
+        ["Right", "Bottom"] => Some(Edge::SouthEast),
+        _ => None,
+    };
+    #[cfg(target_os = "linux")]
+    if !fault("late-drag") {
+        return webview.with_webview(move |page| {
+            drag::start(&window, &page.inner(), edge).expect("The window takes no drag.");
+        });
+    }
+    match edge {
+        #[cfg(not(target_os = "linux"))]
+        Some(edge) => window.start_resize_dragging(edge),
+        _ => window.start_dragging(),
+    }
 }
 
 /// Does what a frame of the app asks for, unless the page has closed.
@@ -142,11 +157,14 @@ fn open(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
         .center()
         .build()?;
     end_phase("WindowOpened");
+    let (drawn, is_drawn) = mpsc::channel();
     if !fault("no-splash") {
-        splash::draw(&window)?;
-        end_phase("SplashDrawn");
+        splash::draw(&window, drawn)?;
     }
     thread::spawn(move || {
+        if is_drawn.recv().is_ok() {
+            end_phase("SplashDrawn");
+        }
         let side = if cfg!(target_os = "macos") { "Left" } else { "Right" };
         // The trial's page of rows takes the place of the app's page when the environment names it.
         let address = std::env::var("TRIAL_PAGE").unwrap_or(format!("index.html?buttons={side}"));
@@ -156,11 +174,12 @@ fn open(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
             .browser_accelerator_keys(fault("browser-keys"));
         // Tauri's own handler for dropped files takes every drag from the page on Windows.
         let page = if fault("file-drops") { page } else { page.disable_drag_drop_handler() };
+        let aside = if fault("page-outside") { WIDTH } else { ASIDE };
         let webview = window
-            .add_child(page, LogicalPosition::new(if fault("page-outside") { WIDTH } else { ASIDE }, 0.0), LogicalSize::new(WIDTH, HEIGHT))
+            .add_child(page, LogicalPosition::new(aside, 0.0), LogicalSize::new(WIDTH, HEIGHT))
             .expect("The web view did not open.");
         end_phase("WebViewOpened");
-        web_view::report_ends(&webview).expect("The web view takes no handler.");
+        web_view::attach(&webview).expect("The web view takes no handler.");
     });
     Ok(())
 }

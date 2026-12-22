@@ -106,8 +106,8 @@ class WindowsAppProcess(AppProcess):
 
         return handle
 
-    # The handle of the one visible window of the process that no other window owns, None when it shows none. Passes over
-    # a window without a size, in which a host takes the messages of its threads. Fails when the process does not run or
+    # The handle of the one visible window of the process that no other window owns, None when it shows none. Passes
+    # over a tool window, in which a host takes the messages of its threads. Fails when the process does not run or
     # shows several such windows.
     def _shown_window(self) -> int | None:
         if self._process is None or not self.is_running():
@@ -115,7 +115,7 @@ class WindowsAppProcess(AppProcess):
 
         handles = [handle for handle in win32.top_level_windows() if win32.window_process_id(handle) ==
             self._process.pid and win32.is_visible(handle) and not win32.is_owned(handle)
-            and win32.frame_bounds(handle).width > 0]
+            and not win32.is_tool_window(handle)]
 
         if len(handles) > 1:
             titles = ", ".join(repr(win32.window_title(handle)) for handle in handles)

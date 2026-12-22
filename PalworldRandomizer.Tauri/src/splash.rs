@@ -1,5 +1,5 @@
 //! The splash, a picture that the host draws into the window itself before the web view opens over it.
-use std::error::Error;
+use std::{error::Error, sync::mpsc::Sender};
 use tauri::{Window, image::Image};
 
 /// The icon and the name of the app on the color that the page has at first.
@@ -8,9 +8,9 @@ static PICTURE: Image<'static> = tauri::include_image!("Pictures/splash.png");
 /// The color of the picture's edge.
 pub const BACKGROUND: tauri::window::Color = tauri::window::Color(18, 18, 18, 255);
 
-/// Puts the picture in the middle of the container that holds the web view.
+/// Puts the picture in the middle of the container that holds the web view. Sends drawn each time GTK draws it.
 #[cfg(target_os = "linux")]
-pub fn draw(window: &Window) -> Result<(), Box<dyn Error>> {
+pub fn draw(window: &Window, drawn: Sender<()>) -> Result<(), Box<dyn Error>> {
     use gtk::{gdk_pixbuf::*, prelude::*};
     let (width, height) = (PICTURE.width() as i32, PICTURE.height() as i32);
     let pixels = gtk::glib::Bytes::from_static(PICTURE.rgba());
@@ -23,13 +23,17 @@ pub fn draw(window: &Window) -> Result<(), Box<dyn Error>> {
         (size.width - width) / 2,
         (size.height - height) / 2,
     );
+    image.connect_draw(move |_, _| {
+        _ = drawn.send(());
+        gtk::glib::Propagation::Proceed
+    });
     image.show();
     Ok(())
 }
 
-/// Fills the window with the color of the picture's edge and copies the picture into its middle.
+/// Fills the window with the color of the picture's edge, copies the picture into its middle and sends drawn.
 #[cfg(not(target_os = "linux"))]
-pub fn draw(window: &Window) -> Result<(), Box<dyn Error>> {
+pub fn draw(window: &Window, drawn: Sender<()>) -> Result<(), Box<dyn Error>> {
     let size = window.inner_size()?;
     let scale = window.scale_factor()?.round().max(1.0) as usize;
     let (width, height) = (size.width as usize, size.height as usize);
@@ -54,5 +58,6 @@ pub fn draw(window: &Window) -> Result<(), Box<dyn Error>> {
     pixels.present()?;
     // The window shows the surface as long as it exists.
     std::mem::forget(surface);
+    drawn.send(())?;
     Ok(())
 }
