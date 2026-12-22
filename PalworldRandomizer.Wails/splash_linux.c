@@ -6,6 +6,10 @@ extern void webProcessEnded(void);
 static GtkWidget *splash;
 static GtkWidget *web_view;
 
+static gboolean taken(void) {
+    return TRUE;
+}
+
 // Lays the picture over the content of the window, and gives the window its title, which Wails sets on none without a
 // title bar.
 void cover(void *window, const char *title, const void *picture, int size) {
@@ -23,7 +27,7 @@ void cover(void *window, const char *title, const void *picture, int size) {
     g_list_free(children);
 #endif
     // GTK opens its inspector by keys of its own, Control+Shift+I and Control+Shift+D, unless a handler takes them.
-    g_signal_connect(window, "enable-debugging", G_CALLBACK(gtk_true), NULL);
+    g_signal_connect(window, "enable-debugging", G_CALLBACK(taken), NULL);
     g_signal_connect_swapped(web_view, "web-process-terminated", G_CALLBACK(webProcessEnded), NULL);
 
     if (picture == NULL) {
