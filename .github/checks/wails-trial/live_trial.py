@@ -225,6 +225,9 @@ class TrialTests(unittest.TestCase):
         groups = [[side] for side in sides] if os.environ.get("TRIAL_EACH") else [sides]
         wrong = []
         for group in groups:
+            if wrong and "TRIAL_FAULT" in os.environ:
+                # The press at a later corner would reach the close button.
+                break
             with self.session() as session:
                 self.wait_for_ui(session)
                 if sys.platform == WINDOWS:
@@ -234,7 +237,6 @@ class TrialTests(unittest.TestCase):
                     if not self.is_resized_by_drag(session, *side):
                         wrong.append(side)
                         if "TRIAL_FAULT" in os.environ:
-                            # The press at a later corner would reach the close button.
                             break
         self.assertEqual([], wrong, "Edges: a drag did not move its edge")
 
