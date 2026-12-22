@@ -8,6 +8,11 @@ expect() {
     local fault=$1 text=$2 output
     shift 2
 
+    if [[ "$RUNNER_OS" == Windows ]]; then
+        # This dialog of the hosted machine opens by itself and keeps the foreground.
+        taskkill //F //IM SystemPropertiesPerformance.exe > /dev/null 2>&1
+    fi
+
     if output=$(TRIAL_FAULT="$fault" "$@" 2>&1); then
         echo "::error::Fault $fault: the check passed."
         status=1
