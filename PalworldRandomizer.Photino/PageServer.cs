@@ -52,6 +52,11 @@ internal sealed class PageServer : IDisposable {
     private readonly Func<string, string> _answer;
 
     /// <summary>
+    /// The timeline of the start.
+    /// </summary>
+    private readonly StartTimeline _timeline;
+
+    /// <summary>
     /// The address of the folder that the server serves.
     /// </summary>
     private readonly Uri _root = new($"http://localhost:{FreePort()}/");
@@ -59,8 +64,9 @@ internal sealed class PageServer : IDisposable {
     /// <summary>
     /// Starts serving, with <paramref name="answer"/> making the app's decision on each query.
     /// </summary>
-    public PageServer(Func<string, string> answer) {
+    public PageServer(Func<string, string> answer, StartTimeline timeline) {
         _answer = answer;
+        _timeline = timeline;
         _listener.Prefixes.Add(_root.ToString());
         _listener.Start();
         _ = ServeAsync();
@@ -112,8 +118,23 @@ internal sealed class PageServer : IDisposable {
     /// with 404 when no resource has that name.
     /// </summary>
     private void Respond(HttpListenerContext context) {
-        using HttpListenerResponse response = context.Response;
+        long before = System.Diagnostics.Stopwatch.GetTimestamp();
         string path = context.Request.Url?.AbsolutePath ?? "";
+        _timeline.Mark($"request {path}");
+
+        try {
+            RespondTo(context, path);
+        } finally {
+            _timeline.Mark($"answered {path} in "
+                + $"{System.Diagnostics.Stopwatch.GetElapsedTime(before).TotalMilliseconds:F1} ms");
+        }
+    }
+
+    /// <summary>
+    /// Answers the request for <paramref name="path"/>.
+    /// </summary>
+    private void RespondTo(HttpListenerContext context, string path) {
+        using HttpListenerResponse response = context.Response;
 
         if (path == _askPath) {
             Answer(context.Request, response);

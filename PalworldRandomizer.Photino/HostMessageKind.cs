@@ -44,4 +44,9 @@ internal enum HostMessageKind {
     /// The pointer that went down on the move area moved to the point on the screen that follows the tag.
     /// </summary>
     MoveTo,
+
+    /// <summary>
+    /// Diagnostic only: a step of the page's start, whose milliseconds since 1970 and name follow the tag.
+    /// </summary>
+    Timing,
 }

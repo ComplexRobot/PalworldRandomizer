@@ -1,5 +1,6 @@
 /** The kinds of the messages that this script hands the app, each named by the tag that starts its message. */
-type HostMessageKind = "Ready" | "Report" | "Error" | "Minimize" | "Maximize" | "Close" | "MoveStart" | "MoveTo";
+type HostMessageKind = "Ready" | "Report" | "Error" | "Minimize" | "Maximize" | "Close" | "MoveStart" | "MoveTo"
+    | "Timing";
 
 /** The kinds of the window buttons that this script draws, each the kind of the message that a press hands the app. */
 type WindowButtonKind = Extract<HostMessageKind, "Minimize" | "Maximize" | "Close">;
@@ -161,13 +162,81 @@ function DrawWindowButtons(document: Document, side: WindowButtonSide, external:
     document.body.append(holder);
 }
 
+/** Diagnostic only: hands the app the step of the page's start with the milliseconds since 1970. */
+function Mark(external: IPhotinoExternal, step: string): void {
+    Post(external, "Timing", `${String(performance.timeOrigin + performance.now())} ${step}`);
+}
+
+/** Diagnostic only: the state of the search box and the splash. */
+function UiState(document: Document): string {
+    const box = document.querySelector("input");
+    const splash = document.querySelector(".splash");
+    const rectangle = box === null ? "none" : JSON.stringify(box.getBoundingClientRect());
+    return `input ${String(box !== null)} disabled ${String(box?.disabled)} rectangle ${rectangle} splash `
+        + (splash?.className ?? "none");
+}
+
+/** Diagnostic only: the line of the performance entry. */
+function EntryLine(entry: PerformanceEntry): string {
+    const size = entry instanceof PerformanceResourceTiming
+        ? ` size ${String(entry.encodedBodySize)} request ${entry.requestStart.toFixed(0)} response `
+            + `${entry.responseStart.toFixed(0)}-${entry.responseEnd.toFixed(0)}`
+        : "";
+    return `${entry.entryType} ${entry.name} start ${entry.startTime.toFixed(0)} duration ${entry.duration.toFixed(0)}`
+        + size;
+}
+
+/** Diagnostic only: the family and status of each font face of the document. */
+function FontStates(document: Document): string {
+    const states: string[] = [];
+    document.fonts.forEach(face => {
+        states.push(`${face.family} ${face.weight} ${face.status}`);
+    });
+    return states.join(", ");
+}
+
+/** Diagnostic only: marks the font loads, the load event, and the resources and the state later. */
+function WatchStart(external: IPhotinoExternal): void {
+    Mark(external, `fonts at start: ${FontStates(document)}`);
+    void document.fonts.ready.then(() => {
+        Mark(external, `fonts ready: ${FontStates(document)}`);
+    });
+    addEventListener("load", () => {
+        Mark(external, "load event");
+    });
+    [3000, 10000, 20000].forEach(delay => {
+        setTimeout(() => {
+            Mark(external, `entries at ${String(delay)} ms:\n${performance.getEntries().map(EntryLine).join("\n")}`);
+            Mark(external, `state at ${String(delay)} ms: ${UiState(document)}; fonts: ${FontStates(document)}`);
+        }, delay);
+    });
+}
+
+/** Diagnostic only: the call that applies an update and marks its size, its time and the state after it. */
+function TimedApply(external: IPhotinoExternal, apply: (message: string) => void): (message: string) => void {
+    return message => {
+        const before = performance.now();
+        apply(message);
+        Mark(external, `applied ${String(message.length)} chars in ${(performance.now() - before).toFixed(1)} ms; `
+            + UiState(document));
+        requestAnimationFrame(() => {
+            Mark(external, `frame after the apply; ${UiState(document)}`);
+        });
+    };
+}
+
 /**
  * Draws the move area and the window buttons, starts the renderer with the app's calls, hands the renderer each update
  * of the app and tells the app that the page takes updates.
  */
 async function Start(external: IPhotinoExternal): Promise<void> {
+    Post(external, "Timing", `${String(performance.timeOrigin)} navigation start`);
+    Mark(external, "host script runs");
+    WatchStart(external);
     const renderer = await import("./renderer/Renderer/StartRenderer.js");
+    Mark(external, "renderer modules imported");
     await LoadStyleSheet(document);
+    Mark(external, "window button style sheet loaded");
     DrawWindowButtons(document, ButtonSide(location.href), external);
     const apply = renderer.StartRenderer(document, {
         Send(message) {
@@ -178,7 +247,8 @@ async function Start(external: IPhotinoExternal): Promise<void> {
             Post(external, "Error", ErrorText(error));
         },
     });
-    external.receiveMessage(apply);
+    external.receiveMessage(TimedApply(external, apply));
+    Mark(external, "renderer started");
     Post(external, "Ready");
 }
 

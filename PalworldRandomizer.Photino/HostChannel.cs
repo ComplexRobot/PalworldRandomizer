@@ -15,7 +15,9 @@ namespace PalworldRandomizer.Photino;
 /// <param name="window">The window that shows the page.</param>
 /// <param name="appThread">The thread that the app runs on.</param>
 /// <param name="link">The link of the app to the renderer, which the app's thread makes.</param>
-internal sealed class HostChannel(PhotinoWindow window, AsyncContextThread appThread, Task<RendererLink> link) {
+/// <param name="timeline">The timeline of the start.</param>
+internal sealed class HostChannel(PhotinoWindow window, AsyncContextThread appThread, Task<RendererLink> link,
+    StartTimeline timeline) {
     /// <summary>
     /// The character between the tag of a message and its text.
     /// </summary>
@@ -61,9 +63,20 @@ internal sealed class HostChannel(PhotinoWindow window, AsyncContextThread appTh
             return;
         }
 
+        if (kind != HostMessageKind.Timing) {
+            timeline.Mark($"received {kind} of {text.Length} chars");
+        }
+
         switch (kind) {
+            case HostMessageKind.Timing:
+                timeline.PageMark(text);
+                break;
             case HostMessageKind.Ready:
-                OnAppThread(static started => started.Draw());
+                OnAppThread(started => {
+                    timeline.Mark("draw begins");
+                    started.Draw();
+                    timeline.Mark("draw returned");
+                });
                 break;
             case HostMessageKind.Report:
                 OnAppThread(started => started.Receive(text));

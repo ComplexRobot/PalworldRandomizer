@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Nito.AsyncEx;
 using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Presentation.Storage;
@@ -37,6 +38,8 @@ internal static class Program {
     /// </summary>
     [STAThread]
     public static void Main() {
+        StartTimeline timeline = new();
+        timeline.Mark("Main");
         using AsyncContextThread appThread = new();
         PhotinoWindow window = new() {
             LogVerbosity = _silentLog,
@@ -50,11 +53,25 @@ internal static class Program {
             ContextMenuEnabled = false,
             DevToolsEnabled = false,
         };
-        Task<RendererLink> link = appThread.Factory.Run(() => new RendererLink(
-            new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog()), window.SendWebMessage));
-        using PageServer server = new(message => Answer(appThread, link, message));
-        window.RegisterWebMessageReceivedHandler(new HostChannel(window, appThread, link).Receive);
+        timeline.Mark("window object made");
+        Task<RendererLink> link = appThread.Factory.Run(() => {
+            timeline.Mark("app start begins");
+            StartedApp started = new AppStart().Start(FolderSettingsStorage.InAppData(), new AppDataErrorLog());
+            timeline.Mark("app started");
+            return new RendererLink(started, message => {
+                long before = Stopwatch.GetTimestamp();
+                window.SendWebMessage(message);
+                timeline.Mark($"sent update of {message.Length} chars in "
+                    + $"{Stopwatch.GetElapsedTime(before).TotalMilliseconds:F1} ms");
+            });
+        });
+        using PageServer server = new(message => Answer(appThread, link, message), timeline);
+        timeline.Mark("page server started");
+        window.RegisterWebMessageReceivedHandler(new HostChannel(window, appThread, link, timeline).Receive);
+        window.WindowCreating += (_, _) => timeline.Mark("window creating");
+        window.WindowCreated += (_, _) => timeline.Mark("window created and shown");
         window.Load(server.PageAddress(OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right));
+        timeline.Mark("wait for close");
         window.WaitForClose();
     }
 
