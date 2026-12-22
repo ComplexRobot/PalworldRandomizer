@@ -64,6 +64,12 @@ public interface ITabStrip {
     void Press(PointerButton button, StripPoint point, int clickCount);
 
     /// <summary>
+    /// Does what a left press on <paramref name="entry"/> does, but starts no drag: selects its tab, brings back the
+    /// tab of an Undo item or adds a tab for the plus.
+    /// </summary>
+    void Choose(StripEntry entry);
+
+    /// <summary>
     /// Takes a press on the close button of <paramref name="entry"/>.
     /// </summary>
     void PressCloseButton(StripEntry entry);

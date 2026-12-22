@@ -168,8 +168,11 @@ internal sealed class FrameworkDrawing : IFrameworkDrawing<FrameworkElement> {
     public FrameworkElement MakeStrip(ITabStrip strip, FrameworkElement leading, FrameworkElement trailing) =>
         new StripView(strip, leading, trailing);
 
-    /// <inheritdoc/>
-    public FrameworkElement MakeStripEntry(FrameworkElement content) => StripView.EntryFrame(content);
+    /// <summary>
+    /// A drawn entry of a tab strip that shows <paramref name="content"/>. The entry takes no keyboard focus, so
+    /// nothing runs <paramref name="choose"/>.
+    /// </summary>
+    public FrameworkElement MakeStripEntry(FrameworkElement content, Action choose) => StripView.EntryFrame(content);
 
     /// <inheritdoc/>
     public void SetTitle(FrameworkElement window, string title) => ((Window)window).Title = title;

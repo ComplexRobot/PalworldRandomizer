@@ -104,6 +104,28 @@ public sealed class TabStripTests {
     }
 
     /// <summary>
+    /// Choosing an entry without a point does what a left press on it does: it selects a tab, brings back the tab of an
+    /// Undo item and adds one tab for the plus. It starts no drag, so a later move with the button down moves no tab.
+    /// </summary>
+    [Test]
+    public void ChoosingAnEntryDoesWhatALeftPressDoesWithoutADrag() {
+        var first = (ITabViewModel)_shell.Entries[0];
+        var second = (ITabViewModel)_shell.Entries[1];
+        _strip.Choose(_strip.Entries[0]);
+        Assert.That(_shell.SelectedTab, Is.SameAs(first));
+        _strip.Move(CenterOf(1), true);
+        _strip.Move(new(CenterOf(1).Left + _pastTheDragThreshold, _rowHeight / 2), true);
+        Assert.That(_shell.Entries, Is.EqualTo((List<object>)[first, second]));
+        _shell.CloseTabCommand.Execute(second);
+        _strip.Choose(_strip.Entries[1]);
+        Assert.That(_shell.Entries, Is.EqualTo((List<object>)[first, second]));
+        Assert.That(_shell.SelectedTab, Is.SameAs(second));
+        _strip.Choose(_strip.Entries[^1]);
+        Assert.That(_shell.Entries, Has.Count.EqualTo(3));
+        Assert.That(_shell.SelectedTab, Is.SameAs(_shell.Entries[^1]));
+    }
+
+    /// <summary>
     /// A release of the middle button over a tab closes it and leaves its Undo item, and a release of the left button
     /// over a tab closes nothing.
     /// </summary>

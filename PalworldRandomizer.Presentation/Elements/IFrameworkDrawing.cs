@@ -72,9 +72,11 @@ public interface IFrameworkDrawing<TDrawn> where TDrawn : class {
     TDrawn MakeStrip(ITabStrip strip, TDrawn leading, TDrawn trailing);
 
     /// <summary>
-    /// Makes an entry of a tab strip that shows <paramref name="content"/>.
+    /// Makes an entry of a tab strip that shows <paramref name="content"/>, and runs <paramref name="choose"/> each
+    /// time the user chooses the entry without the pointer, by the keyboard or by assistive technology. The pointer's
+    /// presses on the entry go to the strip.
     /// </summary>
-    TDrawn MakeStripEntry(TDrawn content);
+    TDrawn MakeStripEntry(TDrawn content, Action choose);
 
     /// <summary>
     /// Sets the title of <paramref name="window"/> to <paramref name="title"/>.

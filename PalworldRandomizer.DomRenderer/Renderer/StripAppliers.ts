@@ -1,16 +1,17 @@
 import { DrawnStrip, MakeMovable } from "./DrawnStrip.ts";
 import type { IDrawing } from "./IDrawing.ts";
-import { AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, TabRole } from "./NodeElements.ts";
+import { AccessibleRoleAttribute, BoxTag, ElementOf, MakeElement, TabStop } from "./NodeElements.ts";
 import type { OperationAppliers } from "./OperationAppliers.ts";
+import { TabSelector } from "./StripKeyboard.ts";
 
 /** The role to assistive technology of the list that holds the entries of a tab strip, the list of the tabs. */
 const _entryListRole = "tablist";
 
-/** The selector of the tab in an entry of a tab strip. */
-const _tabSelector = `[${AccessibleRoleAttribute}=${TabRole}]`;
-
 /** The attribute of a tab that says whether it is the selected tab. */
 const _selectedAttribute = "aria-selected";
+
+/** The tabIndex of a tab that is not selected, which the arrow keys reach from the selected one. */
+const _noTabStop = -1;
 
 /** The drawn tab strip of the strip node. */
 function StripOf(drawing: IDrawing, node: number): DrawnStrip {
@@ -56,10 +57,17 @@ export const StripAppliers = {
         StripOf(drawing, operation.Node).SetEntries(operation.Entries);
     },
 
-    /** Marks the tab in the entry as selected or not selected. An entry without a tab takes no mark. */
+    /**
+     * Marks the tab in the entry as selected, and lets the Tab key reach it, or as not selected. An entry without a tab
+     * takes no mark.
+     */
     SetSelected: (operation, drawing) => {
-        const tab = ElementOf(drawing, operation.Node).querySelector(_tabSelector);
-        tab?.setAttribute(_selectedAttribute, String(operation.Selected));
+        const tab = ElementOf(drawing, operation.Node).querySelector<HTMLElement>(TabSelector);
+
+        if (tab !== null) {
+            tab.setAttribute(_selectedAttribute, String(operation.Selected));
+            tab.tabIndex = operation.Selected ? TabStop : _noTabStop;
+        }
     },
 
     /** Puts the entries and the trailing node of the tab strip at their places and gives the strip its height. */

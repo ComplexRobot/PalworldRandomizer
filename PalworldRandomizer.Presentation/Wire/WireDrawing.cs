@@ -33,7 +33,7 @@ internal sealed class WireDrawing : IFrameworkDrawing<WireNode>, IRendererReport
     private readonly UpdateWriter _writer = new();
 
     /// <summary>
-    /// The click of each button and list row, by the number of its node.
+    /// The click of each button, list row and entry of a tab strip, by the number of its node.
     /// </summary>
     private readonly Dictionary<int, Action> _clicks = [];
 
@@ -138,7 +138,11 @@ internal sealed class WireDrawing : IFrameworkDrawing<WireNode>, IRendererReport
     }
 
     /// <inheritdoc/>
-    public WireNode MakeStripEntry(WireNode content) => Make(node => _writer.MakeStripEntry(node, content.Number));
+    public WireNode MakeStripEntry(WireNode content, Action choose) {
+        WireNode entry = Make(node => _writer.MakeStripEntry(node, content.Number));
+        _clicks[entry.Number] = choose;
+        return entry;
+    }
 
     /// <inheritdoc/>
     public void SetTitle(WireNode window, string title) => Write(() => _writer.SetTitle(window.Number, title));

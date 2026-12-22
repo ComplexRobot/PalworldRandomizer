@@ -3,6 +3,8 @@ import type { IReleasable } from "./DrawnNodes.ts";
 import type { IDrawing } from "./IDrawing.ts";
 import { ElementOf, PlaceInOrder, ShapeSelector } from "./NodeElements.ts";
 import { PointerButtonOf } from "./PointerButtonNames.ts";
+import { IsByPointer } from "./PointerClicks.ts";
+import { FocusNear, ListenToKeys } from "./StripKeyboard.ts";
 
 /** The operation that gives the place of each entry of a tab strip, the height of the strip and its trailing node. */
 type PlacesOperation = Extract<Operation, { readonly Kind: "SetPlaces" }>;
@@ -93,7 +95,8 @@ export function MakeMovable(element: HTMLElement): void {
 /**
  * The drawn tab strip of a node. It puts the entries, the leading node and the trailing node at the places that
  * presentation gives, measures them again whenever the strip, an entry or an end resizes, the entries change or fonts
- * finish loading, and reports the presses, moves and releases of the pointer in the strip.
+ * finish loading, and reports the presses, moves and releases of the pointer in the strip and the clicks on an entry
+ * that came without a press of the pointer.
  */
 export class DrawnStrip implements IReleasable {
     /** The number of the strip node. */
@@ -126,9 +129,12 @@ export class DrawnStrip implements IReleasable {
     /** The pointer that went down in the strip last, or undefined before the first. */
     private _pointer: number | undefined;
 
+    /** Whether a pointer made the last press in the strip, which acts on the press and not on the click after it. */
+    private _pressedByPointer = false;
+
     /**
      * Lays out the drawn strip node with its leading and trailing elements as a box from which the places count,
-     * observes their sizes and the fonts, and listens to the pointer in the strip.
+     * observes their sizes and the fonts, and listens to the pointer, the clicks and the keys in the strip.
      */
     public constructor(node: number, drawing: IDrawing, leading: HTMLElement, trailing: HTMLElement) {
         const element = ElementOf(drawing, node);
@@ -162,14 +168,28 @@ export class DrawnStrip implements IReleasable {
             fonts.removeEventListener(_fontsLoaded, measure);
         };
         this.ListenToPointer();
+        drawing.Nodes.Listen(node, "click", event => {
+            this.ReportClick(event);
+        });
+        ListenToKeys(drawing, node);
     }
 
-    /** Puts the entries into the strip in their order and observes their sizes. */
+    /**
+     * Puts the entries into the strip in their order and observes their sizes. When the entry with the keyboard focus
+     * is not among them, the focus moves to a neighbor of it.
+     */
     public SetEntries(entries: readonly number[]): void {
+        const place = this._entries.findIndex(entry =>
+            ElementOf(this._drawing, entry).contains(this._element.ownerDocument.activeElement));
+        const focused = this._entries[place];
         const elements = entries.map(entry => ElementOf(this._drawing, entry));
         PlaceInOrder(this._drawing.Nodes.Get(this._node).Holder, elements);
         this._entries = entries;
         this.Observe();
+
+        if (focused !== undefined && !entries.includes(focused)) {
+            FocusNear(this._drawing, entries, place);
+        }
     }
 
     /**
@@ -280,11 +300,15 @@ export class DrawnStrip implements IReleasable {
         });
     }
 
-    /** Reports the press of a pointer button that the mouse event tells of, unless a control in the strip takes it. */
+    /**
+     * Notes whether a pointer made the press that the mouse event tells of, and reports such a press of a pointer
+     * button, unless a control in the strip takes it.
+     */
     private ReportPress(event: MouseEvent): void {
         const button = PointerButtonOf(event);
+        this._pressedByPointer = IsByPointer(event);
 
-        if (button !== undefined && !this.IsOnControl(event)) {
+        if (this._pressedByPointer && button !== undefined && !this.IsOnControl(event)) {
             this._drawing.Report({
                 Kind: "StripPressed",
                 Node: this._node,
@@ -292,6 +316,23 @@ export class DrawnStrip implements IReleasable {
                 ...this.PointOf(event),
                 ClickCount: event.detail,
             });
+        }
+    }
+
+    /**
+     * Reports the click on an entry by the keyboard or by assistive technology, unless a control in the strip takes it.
+     * A click by the pointer follows the press that ReportPress reported.
+     */
+    private ReportClick(event: MouseEvent): void {
+        if ((this._pressedByPointer && IsByPointer(event)) || this.IsOnControl(event)) {
+            return;
+        }
+
+        const path = event.composedPath();
+        const entry = this._entries.find(candidate => path.includes(ElementOf(this._drawing, candidate)));
+
+        if (entry !== undefined) {
+            this._drawing.Report({ Kind: "Clicked", Node: entry });
         }
     }
 

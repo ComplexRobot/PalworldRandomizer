@@ -104,7 +104,7 @@ jobs:
         run: python3 -B .github/checks/browser_subpath.py
         env:
           PYTHONPATH: .github/checks/platform-tests
-      - name: Upload the screenshots of the started app, its language list and the failed browser cases
+      - name: Upload the screenshots of the browser cases
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
