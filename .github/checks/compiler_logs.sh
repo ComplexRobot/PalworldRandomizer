@@ -1,16 +1,15 @@
 # Usage: bash .github/checks/compiler_logs.sh <logs folder>
-# Builds the eleven projects that csharp_project_list.sh names, in Debug as csharp_projects.sh restores and describes
+# Builds the ten projects that csharp_project_list.sh names, in Debug as csharp_projects.sh restores and describes
 # them and in Release as the workflows build them, and then publishes both desktop hosts with each publish profile as
 # the workflows publish them. Imports compiler_logs.props into each project, so that every compile writes its SARIF 2.1
 # log into the logs folder. Empties the folder and writes the file started into it before the first build, so the
 # csharp-rules tool can tell a log of these builds from an older one. In each configuration it builds the solution, with
-# its seven C# projects and its TypeScript renderer, without reusing earlier output, then the services tests, the shell
-# tests and the bare window, whose builds find the projects they reference already built and newer than their own
-# output, and the tool's own project, which refers to no project, without reusing earlier output. Each publish compiles
-# only the host itself and takes the projects it references from the Release build. Then writes the description of each
-# of those compiles into the logs folder, one JSON file each: what MSBuild evaluates, with compiler_logs.props imported,
-# for the project's assembly name, build and log path, its language version and preprocessor symbols, and its Compile
-# items.
+# its seven C# projects and its TypeScript renderer, without reusing earlier output, then the services tests and the
+# shell tests, whose builds find the projects they reference already built and newer than their own output, and the
+# tool's own project, which refers to no project, without reusing earlier output. Each publish compiles only the host
+# itself and takes the projects it references from the Release build. Then writes the description of each of those
+# compiles into the logs folder, one JSON file each: what MSBuild evaluates, with compiler_logs.props imported, for the
+# project's assembly name, build and log path, its language version and preprocessor symbols, and its Compile items.
 set -euo pipefail
 source .github/checks/csharp_project_list.sh
 logs="$1"

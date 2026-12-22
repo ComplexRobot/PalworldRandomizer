@@ -1,9 +1,8 @@
 # Sourced by csharp_projects.sh, compiler_logs.sh, format.sh and layers_cases.sh, which take every project path and
 # publish profile they name from here. Sets solution to the solution file, one variable to each of its seven C# projects
-# and to its TypeScript renderer, tool to the csharp-rules tool's own project, test_projects to the services tests, the
-# shell tests and the bare window, csharp_projects to the eleven C# projects that the checks judge, publish_profiles to
-# the names of the publish profiles that both desktop hosts have, and quiet to the options that keep a restore or a
-# build quiet.
+# and to its TypeScript renderer, tool to the csharp-rules tool's own project, test_projects to the services tests and
+# the shell tests, csharp_projects to the ten C# projects that the checks judge, publish_profiles to the names of the
+# publish profiles that both desktop hosts have, and quiet to the options that keep a restore or a build quiet.
 solution=PalworldRandomizer.slnx
 core=PalworldRandomizer.Core/PalworldRandomizer.Core.csproj
 presentation=PalworldRandomizer.Presentation/PalworldRandomizer.Presentation.csproj
@@ -14,8 +13,7 @@ web_window=PalworldRandomizer.WebWindow/PalworldRandomizer.WebWindow.csproj
 photino=PalworldRandomizer.Photino/PalworldRandomizer.Photino.csproj
 renderer=PalworldRandomizer.DomRenderer/PalworldRandomizer.DomRenderer.csproj
 tool=.github/checks/csharp-rules/CSharpRules.csproj
-test_projects=(.github/checks/services-tests/ServicesTests.csproj .github/checks/shell-tests/ShellTests.csproj
-    .github/checks/bare-window/BareWindow.csproj)
+test_projects=(.github/checks/services-tests/ServicesTests.csproj .github/checks/shell-tests/ShellTests.csproj)
 csharp_projects=("$core" "$presentation" "$desktop" "$browser" "$wpf" "$web_window" "$photino" "$tool"
     "${test_projects[@]}")
 publish_profiles=()

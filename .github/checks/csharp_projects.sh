@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/csharp_projects.sh <output folder> [publish folder]
 # Writes one JSON file per project into the output folder, with the items and properties the csharp-rules tool compiles
-# the project from: the eleven projects that csharp_project_list.sh names, and into its subfolder scripts the TypeScript
+# the project from: the ten projects that csharp_project_list.sh names, and into its subfolder scripts the TypeScript
 # renderer, which compiles no C#. The items also hold the embedded and Avalonia resources, which the rule layers reads
 # to tell what a project builds in, the Avalonia markup, whose references to the code the rule judges, and the project
 # references with the project files they name. Restores the solution, the tool's project and the test projects first and
@@ -10,7 +10,7 @@
 # to.
 # Given a publish folder, also writes one JSON file per project into it with the same items and properties as the
 # workflows publish the app, which only layers reads: the core, presentation, the web window, the browser host, the WPF
-# host and the three test projects in Release, and both desktop hosts once with each publish profile. The lists of the
+# host and the two test projects in Release, and both desktop hosts once with each publish profile. The lists of the
 # four hosts also hold ResolvedFileToPublish, the files that publishing copies, and the browser host's list its static
 # web assets. The browser host reads both from what its build wrote, so it is built in Release first, which needs the
 # WebAssembly build tools and, for the TypeScript renderer it refers to, Node.js. Into the subfolder references of the

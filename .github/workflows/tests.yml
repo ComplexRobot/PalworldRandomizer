@@ -100,7 +100,7 @@ jobs:
             python: python3
     env:
       DESKTOP_APP: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino${{ matrix.extension }}
-      BARE_WINDOW: .publish/BareWindow/${{ matrix.profile }}/BareWindow${{ matrix.extension }}
+      BASE_FOLDER: .build/base
       PIP_VENV: ${{ github.workspace }}/.build/pip
       PACKAGES: ${{ github.workspace }}/.build/python-packages
     steps:
@@ -116,6 +116,9 @@ jobs:
         run: bash .github/checks/desktop_packages.sh ${{ matrix.python }}
       - name: Publish
         run: bash .github/checks/desktop_publish.sh ${{ matrix.profile }}
+      - name: Publish the app of the base commit
+        id: base-publish
+        run: bash .github/checks/desktop_publish_base.sh ${{ matrix.profile }} "$BASE_FOLDER"
       - name: Name the .NET runtime of the macOS runner
         if: runner.os == 'macOS'
         run: echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
@@ -129,10 +132,16 @@ jobs:
         run: ${{ matrix.session }} ${{ matrix.python }} -B .github/checks/platform-tests/live_desktop.py
         env:
           PYTHONPATH: ${{ github.workspace }}/.build/python-packages
-      - name: Desktop start speed against a bare window
+      - name: Desktop start speed decision tests
         if: ${{ !cancelled() }}
-        run: ${{ matrix.session }} ${{ matrix.python }} -B .github/checks/desktop_speed.py "$DESKTOP_APP" "$BARE_WINDOW"
+        run: ${{ matrix.python }} -B .github/checks/desktop_speed_cases.py
         env:
+          PYTHONPATH: ${{ github.workspace }}/.build/python-packages
+      - name: Desktop start speed against the base commit
+        if: ${{ !cancelled() && steps.base-publish.outcome == 'success' }}
+        run: ${{ matrix.session }} ${{ matrix.python }} -B .github/checks/desktop_speed.py "$BASE_APP" "$DESKTOP_APP"
+        env:
+          BASE_APP: ${{ env.BASE_FOLDER }}/${{ env.DESKTOP_APP }}
           PYTHONPATH: ${{ github.workspace }}/.build/python-packages
       - name: Upload the output, the new errors, the session logs and the picture of the screen
         if: ${{ !cancelled() }}
