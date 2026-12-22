@@ -114,10 +114,12 @@ def main(app_executable, bare_executable):
     import json
     import random
     order = random.Random(161)
-    hosts = [Host(f"app {trial}", app_executable, UI_SHOWN, trial) for trial in ("head", "split-late",
-        "split-late-inline", "split-late-nofavicon-nopicture-notext")]
-    hosts += [Host(BARE, bare_executable, PAGE_SHOWN), Host("bare again", bare_executable, PAGE_SHOWN),
-        Host("bare appdata", bare_executable, PAGE_SHOWN, "appdata")]
+    hosts = [Host(f"app {trial}", app_executable, UI_SHOWN, trial) for trial in ("split-late", "split-late-sync",
+        "split-late-inline-sync", "split-late-nofavicon-nopicture-notext")]
+    hosts += [Host(BARE, bare_executable, PAGE_SHOWN, "appdata"), Host("bare again", bare_executable, PAGE_SHOWN, "appdata")]
+    if sys.platform == "win32":
+        hosts += [Host("app split-late-prewarm", app_executable, UI_SHOWN, "split-late-prewarm"),
+            Host("bare prewarm", bare_executable, PAGE_SHOWN, "appdata-prewarm")]
     for host in hosts:
         host.start("Warm-up")
         time.sleep(1)
@@ -128,8 +130,7 @@ def main(app_executable, bare_executable):
             start = host.start(f"Pair {pair}")
             print("ROW", json.dumps([pair, host.name, last, start]))
             last = host.name
-            if pair <= 20:
-                time.sleep(1)
+            time.sleep(0.5)
 
 
 main(*sys.argv[1:])

@@ -40,7 +40,7 @@ internal static class Program {
         _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, app).Receive);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         PageFiles files = new(typeof(Program).Assembly);
-        PageScheme.Serve(window, $"{_pageAddress}{side}{(Trial("late") ? "&late" : "")}", address => {
+        PageScheme.Serve(window, $"{_pageAddress}{side}{(Trial("late") ? "&late" : "")}{(Trial("sync") ? "&sync" : "")}", address => {
             PageFile file = files.Open(address);
 
             if (!address.AbsolutePath.EndsWith("index.html", StringComparison.Ordinal)) {
@@ -72,6 +72,10 @@ internal static class Program {
 
             if (Trial("notext")) {
                 page = page.Replace("<h2>Palworld Randomizer</h2>", "", StringComparison.Ordinal);
+            }
+
+            if (Trial("sync")) {
+                page = page.Replace("<img src", "<img decoding=\"sync\" src", StringComparison.Ordinal);
             }
 
             if (Trial("nopicture")) {

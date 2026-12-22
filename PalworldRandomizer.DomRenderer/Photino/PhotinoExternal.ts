@@ -72,7 +72,13 @@ export function PostPhase(external: IPhotinoExternal, phase: PagePhase, time = p
 
 /** Tells the app that the page shows what it opens with, once its pictures are decoded and it drew the next frame. */
 export async function PostPageShown(external: IPhotinoExternal): Promise<void> {
-    await Promise.all(Array.from(document.images).map(image => image.decode()));
+    if (location.search.includes("sync")) {
+        await Promise.all(Array.from(document.images).filter(image => !image.complete).map(image =>
+            new Promise(resolve => { image.addEventListener("load", resolve); })));
+    } else {
+        await Promise.all(Array.from(document.images).map(image => image.decode()));
+    }
+
     await NextFrame(window);
     PostPhase(external, "PageShown");
 }

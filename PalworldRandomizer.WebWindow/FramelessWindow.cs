@@ -78,6 +78,10 @@ public static partial class FramelessWindow {
 
         if (OperatingSystem.IsWindows()) {
             window.TemporaryFilesPath = FreeFolder(webViewFolders());
+
+            if ((Environment.GetEnvironmentVariable("TRIAL") ?? "").Contains("prewarm", StringComparison.Ordinal)) {
+                Prewarm.Start(window.TemporaryFilesPath);
+            }
         }
 
         if (OperatingSystem.IsMacOS()) {
