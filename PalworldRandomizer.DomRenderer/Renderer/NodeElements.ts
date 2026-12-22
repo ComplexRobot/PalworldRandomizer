@@ -16,6 +16,9 @@ export const TabRole = "tab";
 /** The tabIndex of an element that the Tab key reaches. */
 export const TabStop = 0;
 
+/** The tabIndex of an element that the Tab key passes over and that a script can give the focus. */
+export const NoTabStop = -1;
+
 /** The tag of the elements of a window, a container, a tab strip, its list and entries, a pop-up list and a pop-up. */
 export const BoxTag = "div";
 

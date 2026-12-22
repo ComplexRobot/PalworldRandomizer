@@ -114,11 +114,6 @@ async function ReloadIsolated(): Promise<void> {
     location.reload();
 }
 
-/** The text of an error for the app's error log: its stack where it has one, and otherwise its text. */
-function ErrorText(error: unknown): string {
-    return error instanceof Error ? error.stack ?? String(error) : String(error);
-}
-
 /** Makes an empty queue of texts on a stream, which keeps each text until the app reads it. */
 function NewTextQueue(): ITextQueue {
     let controller: ReadableStreamDefaultController<string> | undefined;
@@ -159,8 +154,8 @@ function HostCalls(start: typeof entryModule.StartRenderer): IHostCalls {
                 Send(message) {
                     reports.Add(message);
                 },
-                Fail(error) {
-                    errors.Add(ErrorText(error));
+                Fail(text) {
+                    errors.Add(text);
                 },
             });
         },

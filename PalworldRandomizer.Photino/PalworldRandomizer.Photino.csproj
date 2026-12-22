@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ApplicationIcon>..\PalworldRandomizer.Avalonia\Resources\icon.ico</ApplicationIcon>
+        <HostName>Photino</HostName>
+        <RendererWebFolder>renderer</RendererWebFolder>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+        <OutputType>WinExe</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Nito.AsyncEx.Context" />
+        <PackageReference Include="Photino.NET" />
+        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <EmbeddedResource Include="..\PalworldRandomizer.Browser\wwwroot\NotoSans*-LICENSE.txt"
+            LogicalName="$(RendererWebFolder)/Fonts/Noto/%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <Import Project="..\PalworldRandomizer.WebWindow\PhotinoHost.targets" />
+
+    <Target Name="EmbedPageFiles" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="AssignTargetPaths"
+        DependsOnTargets="ResolveProjectReferences">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
+        </MSBuild>
+        <ItemGroup>
+            <RendererFileOutput WebPath="$([System.String]::Copy('%(RendererPath)').Replace('\', '/'))" />
+            <EmbeddedResource Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
+                LogicalName="$(RendererWebFolder)/%(RendererFileOutput.WebPath)" />
+            <EmbeddedResource Include="@(PageFileOutput)"
+                LogicalName="%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="LeaveOutNativeSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition=" '%(Extension)' == '.pdb' " />
+        </ItemGroup>
+    </Target>
+
+</Project>

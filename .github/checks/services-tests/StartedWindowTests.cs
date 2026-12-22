@@ -95,6 +95,21 @@ public sealed class StartedWindowTests {
     }
 
     /// <summary>
+    /// The started window holds no window buttons by itself. For a host that hands its window in, it holds them, and a
+    /// double-click on empty strip space maximizes that window.
+    /// </summary>
+    [Test]
+    public void TheWindowOfAHostGetsItsButtonsAndTheDoubleClick() {
+        Assert.That(WindowButtonRows(Start()), Is.Empty);
+        RecordedWindow window = new();
+        StartedApp started = Start(window);
+        Assert.That(WindowButtonRows(started).Single().Children, Has.Count.EqualTo(3));
+        ITabStrip strip = Descendants(started.Window).OfType<StripElement>().Single().Strip;
+        strip.Press(PointerButton.Left, new(0, 0), 2);
+        Assert.That(window.IsMaximized, Is.True);
+    }
+
+    /// <summary>
     /// An exception handed to the started app's error report shows its message in a toast of the started window.
     /// </summary>
     [Test]
@@ -108,9 +123,16 @@ public sealed class StartedWindowTests {
     }
 
     /// <summary>
-    /// Starts the app with no settings files and an error log that drops each entry.
+    /// Starts the app with no settings files, an error log that drops each entry and the window of the host, if any.
     /// </summary>
-    private static StartedApp Start() => new AppStart().Start(new EmptySettingsStorage(), new IgnoredErrorLog());
+    private static StartedApp Start(IHostWindow? window = null) =>
+        new AppStart().Start(new EmptySettingsStorage(), new IgnoredErrorLog(), window);
+
+    /// <summary>
+    /// The containers of window buttons in the window of <paramref name="started"/>.
+    /// </summary>
+    private static List<ContainerElement> WindowButtonRows(StartedApp started) => [.. Descendants(started.Window)
+        .OfType<ContainerElement>().Where(static container => container.Role == ElementRole.WindowButtons)];
 
     /// <summary>
     /// The pop-up lists of the buttons in the window of <paramref name="started"/>.

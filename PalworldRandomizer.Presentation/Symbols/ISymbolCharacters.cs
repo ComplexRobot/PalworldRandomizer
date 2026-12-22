@@ -53,9 +53,19 @@ public interface ISymbolCharacters {
     string Grid { get; }
 
     /// <summary>
+    /// The character of the symbol Maximize.
+    /// </summary>
+    string Maximize { get; }
+
+    /// <summary>
     /// The character of the symbol Settings.
     /// </summary>
     string Settings { get; }
+
+    /// <summary>
+    /// The character of the symbol Subtract.
+    /// </summary>
+    string Subtract { get; }
 
     /// <summary>
     /// The character of the symbol of <paramref name="page"/>.

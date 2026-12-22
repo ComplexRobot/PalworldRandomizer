@@ -20,7 +20,8 @@ namespace PalworldRandomizer.Presentation.Startup;
 /// </summary>
 public sealed class AppStart : IAppStart {
     /// <inheritdoc/>
-    public StartedApp Start(Storage.ISettingsStorage settingsStorage, IErrorLog errorLog) {
+    public StartedApp Start(Storage.ISettingsStorage settingsStorage, IErrorLog errorLog,
+        IHostWindow? hostWindow = null) {
         TimeProvider clock = TimeProvider.System;
         List<string> unreadableFiles = [];
         SettingsStore store = new(new CoreSettingsStorage(settingsStorage));
@@ -39,7 +40,13 @@ public sealed class AppStart : IAppStart {
         SymbolCharacters symbolCharacters = new();
         HeaderTree header = new(shell, localizedTexts, symbolCharacters);
         PageTree pages = new(localizedTexts, symbolCharacters);
-        WindowTree tree = new(shell, toasts, localizedTexts, symbolCharacters, header.Strip, pages.ElementOf);
+        WindowTree tree = new(shell, toasts, localizedTexts, symbolCharacters, header.Strip, pages.ElementOf,
+            hostWindow is null ? null : new WindowButtons(hostWindow, localizedTexts, symbolCharacters).Row);
+
+        if (hostWindow is not null) {
+            shell.TabStrip.Connect(hostWindow);
+        }
+
         return new() {
             ErrorReport = new ErrorReport(errors),
             Toasts = toasts,

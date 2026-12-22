@@ -3,6 +3,7 @@ from collections.abc import Callable
 from ctypes import wintypes
 
 from driver.control import Control
+from driver.control_left_error import ControlLeftError
 from driver.control_reader import ControlReader
 from driver.rectangle import Rectangle
 from driver.role import Role
@@ -161,12 +162,17 @@ class WindowsControlReader(ControlReader):
         return self._property(element, property_id).take_flag()
 
     # The caret's place in the element's text: the length of the text before the end of the first selected range,
-    # which is empty where only the caret is. None when the element reports no selected range.
+    # which is empty where only the caret is. None when the element reports no selected range. Fails with a
+    # ControlLeftError when the element, which had a text pattern when the tree was read, gives none now.
     def _caret(self, element: ComObject) -> int | None:
         interface = ctypes.byref(com.guid(TEXT_PATTERN_INTERFACE))
+        pattern = element.get_optional_object(GET_CURRENT_PATTERN_AS, "GetCurrentPatternAs", "IUIAutomationTextPattern",
+            (ctypes.c_int, TEXT_PATTERN), (ctypes.c_void_p, interface))
 
-        with (element.get_object(GET_CURRENT_PATTERN_AS, "GetCurrentPatternAs", "IUIAutomationTextPattern",
-                (ctypes.c_int, TEXT_PATTERN), (ctypes.c_void_p, interface)) as text,
+        if pattern is None:
+            raise ControlLeftError("the text box left the window while it was read")
+
+        with (pattern as text,
             text.get_object(GET_SELECTION, "GetSelection", "IUIAutomationTextRangeArray") as selection,
             text.get_object(DOCUMENT_RANGE, "get_DocumentRange", "IUIAutomationTextRange") as before_caret):
             if selection.get_value(ARRAY_LENGTH, "get_Length", ctypes.c_int).value == 0:

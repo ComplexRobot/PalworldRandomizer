@@ -19,8 +19,10 @@
         <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
         <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageVersion Include="Newtonsoft.Json" Version="13.0.5-beta1" />
+        <PackageVersion Include="Nito.AsyncEx.Context" Version="5.1.2" />
         <PackageVersion Include="NUnit" Version="4.5.1" />
         <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
+        <PackageVersion Include="Photino.NET" Version="4.0.16" />
         <PackageVersion Include="Sarif.Sdk" Version="5.10.0" />
         <PackageVersion Include="SharpYaml" Version="3.18.0" />
         <PackageVersion Include="SkiaSharp" Version="3.119.4" />

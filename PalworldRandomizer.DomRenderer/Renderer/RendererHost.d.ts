@@ -6,8 +6,8 @@ export interface IHostBridge {
     /** Hands presentation the text of a report message, after those before it and without waiting for presentation. */
     Send(message: string): void;
 
-    /** Takes an error of an update or of a script of the page, such as the InvalidMessageError of an update. */
-    Fail(error: unknown): void;
+    /** Takes the text of an error of an update or of a script of the page, such as an InvalidMessageError. */
+    Fail(text: string): void;
 }
 
 /** Applies the update in the text of an update message to the page. */

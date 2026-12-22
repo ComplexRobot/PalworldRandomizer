@@ -1,14 +1,16 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from driver.control_left_error import ControlLeftError
 from driver.driver_error import DriverError
 from linux.atspi import Atspi, GLib
 
 DESKTOP = 0
+LEFT_ERROR = ("atspi_error", 0)
 
 
 # Finds the window frames of a process on the AT-SPI accessibility bus: the controls that hold each of its top-level
-# windows, not counting its pop-ups. Reads every value from the process itself each time, with no cache, so that a
+# windows, not counting its pop-ups. Each read asks the process itself, because atspi.py turns off the cache, so that a
 # read never returns a state that has changed since.
 class AccessibleFrames:
     # The frames of the process, in the order the process lists them. Empty while it has none on the bus.
@@ -31,8 +33,7 @@ class AccessibleFrames:
     def has_one(self, process_id: int) -> bool:
         return len(self.of_process(process_id)) == 1
 
-    # The applications on the bus that belong to the process, set to read every value from the process. Skips an
-    # application that left the bus during the search.
+    # The applications on the bus that belong to the process. Skips an application that left the bus during the search.
     def _applications(self, process_id: int) -> Iterator[Atspi.Accessible]:
         desktop = Atspi.get_desktop(DESKTOP)
         desktop.clear_cache()
@@ -44,7 +45,6 @@ class AccessibleFrames:
                 continue
 
             if belongs:
-                application.set_cache_mask(Atspi.Cache.NONE)
                 yield application
 
 
@@ -54,10 +54,12 @@ def children(accessible: Atspi.Accessible) -> list[Atspi.Accessible]:
     return [child for child in found if child is not None]
 
 
-# Turns an error of the accessibility bus during the block into a DriverError that names the call.
+# Turns an error of the accessibility bus during the block into a DriverError that names the call, and the error that
+# libatspi gives for a control that its app no longer has into a ControlLeftError.
 @contextmanager
 def atspi_call(call: str) -> Iterator[None]:
     try:
         yield
     except GLib.Error as error:
-        raise DriverError(f"{call}: {error.message}") from error
+        kind = ControlLeftError if (error.domain, error.code) == LEFT_ERROR else DriverError
+        raise kind(f"{call}: {error.message}") from error

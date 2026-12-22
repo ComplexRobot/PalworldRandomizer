@@ -154,6 +154,23 @@ await test("a button that is clicked on a press reports a press of the primary b
     ]);
 });
 
+await test("the Tab key and a press on a button of the window itself leave the keyboard focus where it is", () => {
+    const page = new Page([
+        { Kind: "MakeText", Node: 1, Role: "Plain" },
+        { Kind: "MakeButton", Node: 2, Role: "FlatButton", Content: 1, ActivatesOnPress: false },
+        { Kind: "MakeText", Node: 3, Role: "Plain" },
+        { Kind: "MakeButton", Node: 4, Role: "WindowButton", Content: 3, ActivatesOnPress: false },
+        { Kind: "MakeContainer", Node: 5, Role: "Plain", Direction: "Horizontal", Scrolls: false },
+        { Kind: "SetChildren", Node: 5, Children: [Child(2, false), Child(4, false)] },
+        { Kind: "MakeWindow", Node: 6, Content: 5 },
+    ]);
+    const buttons = ["[data-role=FlatButton]", "[data-role=WindowButton]"].map(selector => page.Find(selector));
+    const pressesTaken = buttons.map(button =>
+        button.dispatchEvent(new page.Window.MouseEvent("mousedown", { bubbles: true, cancelable: true })));
+    Assert.equal(page.Find("[data-role=WindowButton]").getAttribute("tabindex"), "-1");
+    Assert.deepEqual(pressesTaken, [true, false]);
+});
+
 await test("SetAccessibleName names a button in place of its text, and names it again without a new element", () => {
     const page = new Page(_buttonWindow);
     const button = page.Button();

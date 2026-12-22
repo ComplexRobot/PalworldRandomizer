@@ -3,6 +3,7 @@
  * Lint/KnipConfig.ts, which knip counts as an entry point itself.
  */
 export const EntryPoints: readonly string[] = [
+    "BareWindow/host.ts",
     "Browser/host.ts",
     "Browser/icon-store.ts",
     "Browser/ServiceWorker/isolation-sw.ts",
@@ -14,6 +15,7 @@ export const EntryPoints: readonly string[] = [
     "Lint/Tests/SyntaxCases.test.ts",
     "PageReports/PageReporter.test.ts",
     "PageReports/ReportPage.ts",
+    "Photino/host.ts",
     "Renderer/StartRenderer.ts",
     "RendererTests/DomRenderer.test.ts",
     "RendererTests/InputCapture.test.ts",

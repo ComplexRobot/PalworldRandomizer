@@ -37,7 +37,13 @@ public sealed class SymbolCharacters : ISymbolCharacters {
     public string Grid => Character(Symbol.Grid);
 
     /// <inheritdoc/>
+    public string Maximize => Character(Symbol.Maximize);
+
+    /// <inheritdoc/>
     public string Settings => Character(Symbol.Settings);
+
+    /// <inheritdoc/>
+    public string Subtract => Character(Symbol.Subtract);
 
     /// <inheritdoc/>
     public string PageCharacter(IPageViewModel page) => Character(page.Symbol);
@@ -65,8 +71,10 @@ public sealed class SymbolCharacters : ISymbolCharacters {
         Symbol.Code => "\uF2EF",
         Symbol.Dismiss => "\uF369",
         Symbol.Grid => "\uF462",
+        Symbol.Maximize => "\uE7EB",
         Symbol.Options => "\uF587",
         Symbol.Settings => "\uF6A9",
+        Symbol.Subtract => "\uEBD0",
         _ => throw new ArgumentOutOfRangeException(nameof(symbol), symbol, null),
     };
 }
