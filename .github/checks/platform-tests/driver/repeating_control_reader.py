@@ -13,12 +13,6 @@ class RepeatingControlReader(ControlReader):
     # ControlReader: the first read that no control left, of up to READS in a row. Fails with the ControlLeftError of
     # the last one.
     def read_controls(self) -> Control:
-        for _ in range(READS - 1):
-            try:
-                return self._read_once()
-            except ControlLeftError:
-                continue
-
         return self._read_once()
 
     # Reads the controls once, as read_controls returns them. Fails with a ControlLeftError when one of them left the
