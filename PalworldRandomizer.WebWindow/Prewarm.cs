@@ -73,6 +73,7 @@ internal sealed unsafe partial class Prewarm : IEnvironmentHandler, IControllerH
             }
         });
         thread.IsBackground = true;
+        thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
     }
 

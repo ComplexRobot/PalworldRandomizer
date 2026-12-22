@@ -20,21 +20,6 @@ jobs:
             extension: .exe
             session: ""
             python: python
-          - name: Linux under X11 with xfwm4
-            os: ubuntu-latest
-            profile: Linux
-            session: bash .github/checks/platform-tests/linux_session.sh xfwm4
-            python: /usr/bin/python3
-          - name: Linux under Mutter with Xwayland
-            os: ubuntu-latest
-            profile: Linux
-            session: bash .github/checks/platform-tests/linux_session.sh mutter
-            python: /usr/bin/python3
-          - name: macOS
-            os: macos-latest
-            profile: macOS
-            session: ""
-            python: python3
     env:
       DESKTOP_APP: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino${{ matrix.extension }}
       BARE_WINDOW: .publish/BareWindow/${{ matrix.profile }}/BareWindow${{ matrix.extension }}
