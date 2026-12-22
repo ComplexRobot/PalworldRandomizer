@@ -1,0 +1,32 @@
+name: Tauri trace
+on:
+  push:
+    branches: [agent/161-trial-tauri]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  trace:
+    if: contains(github.event.head_commit.message, '[trace]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts-Linux
+          run-id: 51086838092
+          github-token: ${{ github.token }}
+      - name: Install the Linux desktop tools and WebKitGTK
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes x11-utils xfwm4 strace libwebkit2gtk-4.1-0 libnotify4 at-spi2-core
+          tar -xf hosts.tar
+      - name: Trace
+        run: >-
+          bash .github/checks/platform-tests/linux_session.sh xfwm4 bash .github/checks/tauri-trial/trace.sh
+      - run: tar -cJf traces.tar.xz traces
+      - uses: actions/upload-artifact@v7
+        with:
+          name: traces
+          path: traces.tar.xz
+          retention-days: 3

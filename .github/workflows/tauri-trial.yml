@@ -193,6 +193,9 @@ jobs:
       - name: The checks of the trial
         if: ${{ !cancelled() }}
         run: $SESSION ${{ matrix.python }} -B .github/checks/tauri-trial/live_trial.py
+      - name: Planted faults
+        if: ${{ !cancelled() }}
+        run: $SESSION bash .github/checks/tauri-trial/faults.sh ${{ matrix.python }}
       - name: The checks of the trial on the Photino host
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -209,9 +212,6 @@ jobs:
         run: $SESSION ${{ matrix.python }} -B .github/checks/tauri-trial/mutter_drag.py
         env:
           DESKTOP_APP: .publish/Photino/${{ matrix.profile }}/PalworldRandomizer.Photino${{ matrix.extension }}
-      - name: Planted faults
-        if: ${{ !cancelled() }}
-        run: $SESSION bash .github/checks/tauri-trial/faults.sh ${{ matrix.python }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

@@ -9,8 +9,6 @@ mod drag;
 mod snap_layouts;
 mod splash;
 mod web_view;
-#[cfg(windows)]
-mod windows_drag;
 
 use app_process::{AppProcess, Frame};
 use std::{error::Error, path::PathBuf, sync::mpsc, thread, time::SystemTime};
@@ -122,12 +120,6 @@ fn start_drag(webview: &Webview, text: &str) -> tauri::Result<()> {
         return webview.with_webview(move |page| {
             drag::start(&window, &page.inner(), edge).expect("The window takes no drag.");
         });
-    }
-    #[cfg(windows)]
-    if !fault("late-drag") {
-        let mut places = text.split(',').map(|place| place.parse().unwrap_or_default());
-        let point = (places.next().unwrap_or_default(), places.next().unwrap_or_default());
-        return windows_drag::start(&window, point, edge);
     }
     match edge {
         #[cfg(not(target_os = "linux"))]
