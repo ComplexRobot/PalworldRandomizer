@@ -1,5 +1,5 @@
 # Usage: bash .github/checks/desktop_packages.sh <Python>
-# Installs the packages that the desktop jobs use from PyPI for the given Python into the folder PACKAGES: SciPy and
+# Installs the packages of the desktop start's steps from PyPI for the given Python into the folder PACKAGES: SciPy and
 # psutil for desktop_speed.py, and on Linux PyGObject for the driver. Installs them with the pip of a virtual
 # environment that it makes in the folder PIP_VENV, because the Pythons of the systems take no packages themselves.
 set -euo pipefail
