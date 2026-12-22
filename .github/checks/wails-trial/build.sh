@@ -37,7 +37,7 @@ build_host() {
 }
 
 bash .github/checks/desktop_publish.sh "$profile"
-dotnet publish .github/checks/wails-trial/rows-window -p:PublishProfile="$profile"
+dotnet publish .github/checks/wails-trial/rows-window -p:PublishProfile="$profile" --self-contained true
 # The app's process first, so that the time of the whole host below holds little else than the Go build.
 publish_app app-shared
 timed "publish with the Go build, with the caches as the runner restored them" dotnet publish \

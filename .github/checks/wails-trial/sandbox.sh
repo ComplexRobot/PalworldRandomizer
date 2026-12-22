@@ -34,7 +34,7 @@ try "GTK 4, restricted" "$gtk4"
 sudo dmesg | grep -i 'apparmor.*userns\|apparmor.*bwrap' | tail -n 5
 try "GTK 4, restricted, sandbox off" "$gtk4" WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
 try "GTK 3, restricted" .publish/Wails/gtk3/PalworldRandomizer
-try "Photino, restricted" .publish/Photino/Linux/PalworldRandomizer.Photino
+try "Photino, restricted" .publish/Photino/inside/PalworldRandomizer.Photino
 sudo tee /etc/apparmor.d/palworld-randomizer > /dev/null << PROFILE
 abi <abi/4.0>,
 include <tunables/global>

@@ -6,7 +6,6 @@
         <ProfileFolder>..\..\..\..\PalworldRandomizer.Photino\Properties\PublishProfiles\</ProfileFolder>
         <_PublishProfileRootFolder>$(MSBuildProjectDirectory)\$(ProfileFolder)</_PublishProfileRootFolder>
         <HostName>RowsWindow</HostName>
-        <SelfContained>true</SelfContained>
     </PropertyGroup>
 
     <ItemGroup>
