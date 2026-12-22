@@ -162,6 +162,9 @@ jobs:
         run: echo "DESKTOP_APP=.publish/Wails/${{ matrix.form }}/PalworldRandomizer" >> "$GITHUB_ENV"
       - name: Desktop start
         run: $SESSION bash .github/checks/desktop_start.sh ${{ matrix.profile }} "$DESKTOP_APP"
+      - name: End what Git's kill left hanging
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: for name in PalworldRandomizer msedgewebview2; do taskkill //F //T //IM $name.exe || true; done
       - name: The ten live tests of the desktop host
         if: ${{ !cancelled() }}
         run: $SESSION ${{ matrix.python }} -B .github/checks/platform-tests/live_desktop.py

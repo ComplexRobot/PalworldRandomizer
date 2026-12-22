@@ -230,8 +230,12 @@ class TrialTests(unittest.TestCase):
                 if sys.platform == WINDOWS:
                     # Away from the task bar, which would cover the lower edge.
                     ctypes.windll.user32.SetWindowPos(self.target.app.window_handle(), 0, 10, 5, 1000, 700, 0x14)
-                wrong += [side for side in group if not (wrong and "TRIAL_FAULT" in os.environ)
-                    and not self.is_resized_by_drag(session, *side)]
+                for side in group:
+                    if not self.is_resized_by_drag(session, *side):
+                        wrong.append(side)
+                        if "TRIAL_FAULT" in os.environ:
+                            # The press at a later corner would reach the close button.
+                            break
         self.assertEqual([], wrong, "Edges: a drag did not move its edge")
 
     def is_resized_by_drag(self, session, across, down):
