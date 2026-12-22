@@ -43,6 +43,23 @@ jobs:
           name: hosts
           path: hosts.tar
           retention-days: 7
+  repo-probe:
+    runs-on: ubuntu-latest
+    name: The repo's checks on .tsx files
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install the packages of the checks
+        run: python -m pip install $PACKAGES EditorConfig~=0.17.1
+        env:
+          PACKAGES: >-
+            markdown-it-py~=4.4.0 Pygments~=2.21.0 PyYAML~=6.0.3 tree-sitter~=0.27.0 tree-sitter-bash~=0.25.1
+            tree-sitter-css~=0.25.0 tree-sitter-html~=0.23.2 tree-sitter-javascript~=0.25.0 tree-sitter-json~=0.24.8
+            tree-sitter-python~=0.25.0 tree-sitter-typescript~=0.23.2 tree-sitter-xml~=0.7.0
+      - name: Probe
+        run: bash .github/checks/ui-trial/repo_probe.sh
   trial:
     needs: [pages, host]
     if: ${{ !cancelled() && needs.host.result == 'success' }}
@@ -137,6 +154,91 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: starts ${{ matrix.name }}
+          path: results
+          if-no-files-found: ignore
+          retention-days: 7
+  compose:
+    needs: [pages, host]
+    if: ${{ !cancelled() && needs.host.result == 'success' }}
+    runs-on: ${{ matrix.os }}
+    name: Composed text on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "Linux", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4, targets: "photino chrome firefox"}
+          - {name: "Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: "photino chrome firefox"}
+    env: *paths
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts
+      - uses: actions/download-artifact@v8
+        with:
+          name: pages
+          path: pages
+      - name: Install the Linux desktop tools and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: >-
+            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
+            gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv ibus ibus-libpinyin ibus-gtk3 x11-xkb-utils
+      - name: Prepare
+        run: tar -xf hosts.tar && bash .github/checks/ui-trial/prepare.sh ${{ matrix.python }}
+      - name: Widen the screen
+        if: runner.os == 'Windows'
+        run: powershell -File .github/checks/ui-trial/screen.ps1
+      - name: Composed text on
+        run: $SESSION bash .github/checks/ui-trial/compose.sh ${{ matrix.python }} results ${{ matrix.targets }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: compose ${{ matrix.name }}
+          path: results
+          if-no-files-found: ignore
+          retention-days: 7
+  faults:
+    needs: [pages, host]
+    if: ${{ !cancelled() && needs.host.result == 'success' }}
+    runs-on: ${{ matrix.os }}
+    name: Planted faults with ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "react-flex", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4}
+          - {name: "react-dockview", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4}
+          - {name: "plain", os: ubuntu-latest, system: Linux, python: /usr/bin/python3, session: xfwm4}
+    env: *paths
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts
+      - uses: actions/download-artifact@v8
+        with:
+          name: pages
+          path: pages
+      - name: Install the Linux desktop tools and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: >-
+            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
+            gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
+      - name: Prepare
+        run: tar -xf hosts.tar && bash .github/checks/ui-trial/prepare.sh ${{ matrix.python }}
+      - name: Widen the screen
+        if: runner.os == 'Windows'
+        run: powershell -File .github/checks/ui-trial/screen.ps1
+      - name: Planted faults with
+        run: $SESSION ${{ matrix.python }} -B .github/checks/ui-trial/faults.py photino ${{ matrix.name }} pages results
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: faults ${{ matrix.name }}
           path: results
           if-no-files-found: ignore
           retention-days: 7
