@@ -1,0 +1,93 @@
+name: UI trial
+on:
+  push:
+    branches: [agent/161-trial-react]
+concurrency:
+  group: ui-trial
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+env:
+  PYTHONUTF8: "1"
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    name: Bundle the pages
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install the packages
+        run: cd PalworldRandomizer.UiTrial && npm ci --no-audit --no-fund
+      - name: Bundle and measure the sizes
+        run: cd PalworldRandomizer.UiTrial && node build.ts ../pages
+      - name: Upload the pages
+        uses: actions/upload-artifact@v7
+        with:
+          name: pages
+          path: pages
+          retention-days: 7
+      - name: Check the types with TypeScript 7
+        run: cd PalworldRandomizer.UiTrial && npx tsc --version && npx tsc -p . --pretty false
+  host:
+    runs-on: ubuntu-latest
+    name: Publish the hosts
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish the trial window and the app of today for each system
+        run: bash .github/checks/ui-trial/publish.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hosts
+          path: hosts.tar
+          retention-days: 7
+  trial:
+    needs: [pages, host]
+    if: ${{ !cancelled() && needs.host.result == 'success' }}
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "Window on xfwm4", os: ubuntu-latest, system: Linux, session: xfwm4, python: /usr/bin/python3, targets: photino}
+          - {name: "Window on Mutter", os: ubuntu-latest, system: Linux, session: mutter, python: /usr/bin/python3, targets: photino}
+          - {name: "Browsers on xfwm4", os: ubuntu-latest, system: Linux, session: xfwm4, python: /usr/bin/python3, targets: "chrome firefox"}
+          - {name: "Window on Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: photino}
+          - {name: "Browsers on Windows", os: windows-latest, system: Windows, extension: .exe, python: python, targets: "chrome firefox"}
+    env: &paths
+      PIP_VENV: ${{ github.workspace }}/.build/pip
+      PACKAGES: ${{ github.workspace }}/.build/python-packages
+      PYTHONPATH: ${{ github.workspace }}/.build/python-packages
+      SESSION: ${{ matrix.session && format('bash .github/checks/platform-tests/linux_session.sh {0}', matrix.session) }}
+      TRIAL_WINDOW: ${{ github.workspace }}/.publish/TrialWindow/${{ matrix.system }}/TrialWindow${{ matrix.extension }}
+      VERSIONS: react-flex react-dockview plain preact-flex preact-dockview
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts
+      - uses: actions/download-artifact@v8
+        with:
+          name: pages
+          path: pages
+      - name: Install the Linux desktop tools and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: >-
+            x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-0 libnotify4 python3-xlib python3-gi
+            gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
+      - name: Prepare
+        run: tar -xf hosts.tar && bash .github/checks/ui-trial/prepare.sh ${{ matrix.python }}
+      - name: Checks
+        run: $SESSION bash .github/checks/ui-trial/versions.sh ${{ matrix.python }} results ${{ matrix.targets }} -- $VERSIONS
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: results ${{ matrix.name }}
+          path: results
+          if-no-files-found: ignore
+          retention-days: 7

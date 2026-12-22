@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net11.0</TargetFramework>
+        <ProfileFolder>..\..\..\..\PalworldRandomizer.Photino\Properties\PublishProfiles\</ProfileFolder>
+        <_PublishProfileRootFolder>$(MSBuildProjectDirectory)\$(ProfileFolder)</_PublishProfileRootFolder>
+        <HostName>TrialWindow</HostName>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <PublishReadyToRun>true</PublishReadyToRun>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Photino.NET" />
+        <ProjectReference Include="..\..\..\..\PalworldRandomizer.WebWindow\PalworldRandomizer.WebWindow.csproj" />
+    </ItemGroup>
+
+</Project>

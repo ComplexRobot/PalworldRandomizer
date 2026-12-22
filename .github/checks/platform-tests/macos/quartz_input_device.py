@@ -24,6 +24,15 @@ KEY_CODES = {
     Key.TAB: (48, 0),
     Key.LEFT: (123, 0),
     Key.RIGHT: (124, 0),
+    Key.UP: (126, 0),
+    Key.DOWN: (125, 0),
+    Key.ENTER: (36, 0),
+    Key.ESCAPE: (53, 0),
+    Key.HOME: (115, 0),
+    Key.END: (119, 0),
+    Key.F6: (97, 0),
+    Key.F8: (100, 0),
+    Key.F10: (109, 0),
 }
 # The key code of the key that types each character without Shift on the US keyboard layout the runner uses.
 CHARACTER_CODES = {

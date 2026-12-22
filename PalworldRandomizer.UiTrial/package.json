@@ -1,0 +1,37 @@
+{
+    "name": "palworld-randomizer-ui-trial",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@ark-ui/react": "5.40.3",
+        "@codemirror/autocomplete": "6.20.4",
+        "@codemirror/commands": "6.11.2",
+        "@codemirror/lang-yaml": "6.1.4",
+        "@codemirror/language": "6.13.1",
+        "@codemirror/lint": "6.9.8",
+        "@codemirror/state": "6.7.6",
+        "@codemirror/view": "6.44.4",
+        "@tanstack/react-virtual": "3.15.4",
+        "@tanstack/virtual-core": "3.22.2",
+        "@zag-js/color-picker": "1.49.2",
+        "@zag-js/menu": "1.49.2",
+        "@zag-js/number-input": "1.49.2",
+        "@zag-js/tree-view": "1.49.2",
+        "@zag-js/vanilla": "1.49.2",
+        "dockview": "8.11.1",
+        "dockview-core": "8.11.1",
+        "dockview-react": "8.11.1",
+        "flexlayout-react": "0.11.2",
+        "preact": "11.3.0",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "@lezer/highlight": "1.2.5"
+    },
+    "devDependencies": {
+        "@types/react": "19.3.4",
+        "@types/react-dom": "19.3.0",
+        "@fontsource/inter": "5.3.2",
+        "esbuild": "0.28.2",
+        "typescript": "7.0.2"
+    }
+}

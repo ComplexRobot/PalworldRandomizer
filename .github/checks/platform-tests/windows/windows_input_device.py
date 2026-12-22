@@ -18,7 +18,9 @@ POINTER_LIMIT_SECONDS = 2
 POLL_SECONDS = 0.01
 BUTTON_FLAGS = {MouseButton.LEFT: (0x0002, 0x0004), MouseButton.MIDDLE: (0x0020, 0x0040)}
 KEYS = {Key.CONTROL: (0x11, False), Key.SHIFT: (0x10, False), Key.ALT: (0x12, False), Key.COMMAND: (0x5B, True),
-    Key.TAB: (0x09, False), Key.LEFT: (0x25, True), Key.RIGHT: (0x27, True)}
+    Key.TAB: (0x09, False), Key.LEFT: (0x25, True), Key.RIGHT: (0x27, True), Key.UP: (0x26, True),
+    Key.DOWN: (0x28, True), Key.ENTER: (0x0D, False), Key.ESCAPE: (0x1B, False), Key.HOME: (0x24, True),
+    Key.END: (0x23, True), Key.F6: (0x75, False), Key.F8: (0x77, False), Key.F10: (0x79, False)}
 
 
 # Sends real input through SendInput, the system's input stream that a mouse and keyboard feed, so that it reaches
