@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import enum
+from types import SimpleNamespace
+
+from fakes.fake_bus_error import FakeBusError
+
+PATH = "/org/a11y/atspi/accessible/93cdc622_700a_4da4_8ee2_a0f31d88abf2"
+NO_CONTROL = f"Object does not exist at path \u201c{PATH}\u201d"
+
+
+# The text of GDBus for a control that left while a call of the interface waited, or that lacks the interface.
+def no_interface(name: str) -> str:
+    return f"No such interface \u201corg.a11y.atspi.{name}\u201d on object at path {PATH}"
+
+
+# A control on the accessibility bus with the calls of libatspi that the Linux driver makes. A call of a method that
+# errors names fails with that error, each time. A call of the method leaves_during fails with leaving, and from then on
+# the control has left: its parent lists it no more, and each call fails as for a control that is not there.
+class FakeAccessible:
+    # Holds the children. The process id is that of an application.
+    def __init__(self, role: enum.Enum | None = None, name: str = "", *children: FakeAccessible,
+        process_id: int = 0) -> None:
+        self._role = role
+        self._name = name
+        self._children = list(children)
+        self._process_id = process_id
+        self._gone = False
+        self.errors: dict[str, FakeBusError] = {}
+        self.leaves_during = ""
+        self.leaving = FakeBusError(NO_CONTROL)
+        self.calls: list[str] = []
+
+    # Does nothing, since the control keeps no cache.
+    def clear_cache(self) -> None:
+        pass
+
+    # The id of the application's process.
+    def get_process_id(self) -> int:
+        self._answer("get_process_id")
+        return self._process_id
+
+    # The role.
+    def get_role(self) -> enum.Enum | None:
+        self._answer("get_role")
+        return self._role
+
+    # The name.
+    def get_name(self) -> str:
+        self._answer("get_name")
+        return self._name
+
+    # The place on the screen.
+    def get_extents(self, kind: str) -> SimpleNamespace:
+        self._answer("get_extents")
+        return SimpleNamespace(x=0, y=0, width=10, height=10)
+
+    # The states, of which the control has none. Never fails, as in libatspi.
+    def get_state_set(self) -> SimpleNamespace:
+        return SimpleNamespace(contains=lambda state: False)
+
+    # The number of children that have not left.
+    def get_child_count(self) -> int:
+        self._answer("get_child_count")
+        return len(self._present())
+
+    # The child at the index among those that have not left.
+    def get_child_at_index(self, index: int) -> FakeAccessible:
+        self._answer("get_child_at_index")
+        return self._present()[index]
+
+    # The children that have not left.
+    def _present(self) -> list[FakeAccessible]:
+        return [child for child in self._children if not child._gone]
+
+    # Notes the call of the method and fails when the method or the control does.
+    def _answer(self, method: str) -> None:
+        self.calls.append(method)
+
+        if self._gone:
+            raise FakeBusError(NO_CONTROL)
+
+        if method == self.leaves_during:
+            self._gone = True
+            raise self.leaving
+
+        if method in self.errors:
+            raise self.errors[method]

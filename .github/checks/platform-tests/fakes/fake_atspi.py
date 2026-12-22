@@ -1,0 +1,30 @@
+import enum
+from types import ModuleType, SimpleNamespace
+
+from fakes.fake_accessible import FakeAccessible
+from fakes.fake_bus_error import FakeBusError
+
+
+# The roles that the Linux driver names.
+class Role(enum.Enum):
+    FRAME = enum.auto()
+    DOCUMENT_FRAME = enum.auto()
+    PUSH_BUTTON = enum.auto()
+    TOGGLE_BUTTON = enum.auto()
+    PAGE_TAB_LIST = enum.auto()
+    PAGE_TAB = enum.auto()
+    ENTRY = enum.auto()
+
+
+# The modules by name that stand in for PyGObject, so that the Linux driver loads without it. The accessibility bus
+# holds the desktop.
+def fake_bindings(desktop: FakeAccessible) -> dict[str, ModuleType]:
+    bindings = ModuleType("gi")
+    repository = ModuleType("gi.repository")
+    bindings.require_version = lambda namespace, version: None
+    bindings.repository = repository
+    repository.GLib = SimpleNamespace(Error=FakeBusError)
+    repository.Atspi = SimpleNamespace(Accessible=FakeAccessible, Role=Role,
+        CoordType=SimpleNamespace(SCREEN="screen"), StateType=SimpleNamespace(FOCUSED="focused", SELECTED="selected"),
+        get_desktop=lambda index: desktop)
+    return {"gi": bindings, "gi.repository": repository}
