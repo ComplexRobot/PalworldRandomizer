@@ -9,8 +9,8 @@ namespace PalworldRandomizer.Photino;
 /// page asks for, logs the errors of the page and writes the phases of the start that end in the page.
 /// </summary>
 /// <param name="frame">The frame of the window that shows the page.</param>
-/// <param name="errors">The log of the page's errors.</param>
-internal sealed class HostChannel(WindowFrame frame, PageErrorLog errors) {
+/// <param name="errors">The error log of the app.</param>
+internal sealed class HostChannel(WindowFrame frame, IErrorLog errors) {
     /// <summary>
     /// The character between the tag of a message and its text.
     /// </summary>
@@ -31,13 +31,13 @@ internal sealed class HostChannel(WindowFrame frame, PageErrorLog errors) {
         string text = parts.ElementAtOrDefault(1) ?? "";
 
         if (!_kinds.TryGetValue(parts[0], out HostMessageKind kind)) {
-            errors.Report("The page handed the host a message of no known kind: " + message);
+            errors.AppendPageError("The page handed the host a message of no known kind: " + message);
             return;
         }
 
         switch (kind) {
             case HostMessageKind.Error:
-                errors.Report(text);
+                errors.AppendPageError(text);
                 break;
             case HostMessageKind.Phase:
                 StartLog.Write(text);

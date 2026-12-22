@@ -78,8 +78,8 @@ class CaseRunnerTests(unittest.TestCase):
             self.assertRaises(StepFailure) as raised):
             CaseContext(session, WINDOWS_DESKTOP, None, None).other_window("open another window over the strip")
 
-        self.assertIn("open another window over the strip: expected another app's window from the driver; last observed "
-            "the driver supplies none", str(raised.exception))
+        self.assertIn("open another window over the strip: expected another app's window from the driver; last "
+            "observed the driver supplies none", str(raised.exception))
 
     # The output tells which presses the browser kept, in the browser's state at each press, and which reached the
     # app: a pass names the kept keys, and a line for each press follows its verdict. Chrome kept the cycling keys in

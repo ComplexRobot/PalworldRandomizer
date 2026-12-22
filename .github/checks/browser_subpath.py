@@ -503,8 +503,8 @@ def check_without_dotnet(chromium, server, released, results):
     added = clicked and page.waits_for(f"{STRIP_STATE}[1]", 2, MESSAGE_SECONDS)
     held = [path for path in server.paths if os.path.basename(path.split("?", 1)[0]) == DOTNET_SCRIPT]
     results.check("Usable before .NET has loaded", added and len(held) > 0,
-        f"the strip is in the state {page.value_or_error(STRIP_STATE)} after a click on the plus, while the server holds "
-        f"back {held}")
+        f"the strip is in the state {page.value_or_error(STRIP_STATE)} after a click on the plus, while the server "
+        f"holds back {held}")
     page.value(MEET_ERROR)
     released.set()
     check_logged(page, results, "Error log entry from an error before .NET has loaded")

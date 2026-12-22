@@ -12,7 +12,7 @@ export interface ITabCommands {
     /** Selects the tab of the number. */
     Select(id: number): void;
 
-    /** Selects the open tab at the place, counted from 0, if there is one. */
+    /** Selects the open tab at the place, counted from 0, or does nothing when fewer are open. */
     SelectAt(place: number): void;
 
     /** Selects the open tab after the selected one, and after the last one the first. */

@@ -15,10 +15,10 @@ internal static class Program {
     /// </summary>
     private static async Task Main(string[] _) {
         await BrowserIconStore.ImportAsync();
-        PageErrorLog errors = new(new LocalStorage());
+        IErrorLog errors = new LocalStorage();
 
         while (true) {
-            errors.Report(await HostScript.NextErrorAsync());
+            errors.AppendPageError(await HostScript.NextErrorAsync());
         }
     }
 }

@@ -32,7 +32,7 @@ export class TabCommands implements ITabCommands {
         this._store.setState(state => SelectTab(state, id));
     }
 
-    /** Selects the open tab at the place, counted from 0, if there is one. */
+    /** Selects the open tab at the place, counted from 0, or does nothing when fewer are open. */
     public SelectAt(place: number): void {
         this._store.setState(state => SelectTabAt(state, place));
     }

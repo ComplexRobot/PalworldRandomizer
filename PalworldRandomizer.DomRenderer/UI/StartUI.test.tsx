@@ -4,8 +4,8 @@ import { act, screen } from "@testing-library/react";
 import { StartUI } from "./StartUI.tsx";
 
 /**
- * Adds the splash and the element for the UI to the page, as the shared page holds them. Lets the fonts and each picture
- * count as loaded, since jsdom loads neither.
+ * Adds the splash and the element for the UI to the page, as the shared page holds them. Lets the fonts and each
+ * picture count as loaded, since jsdom loads neither.
  */
 function AddPageElements(): void {
     const splash = document.createElement("div");

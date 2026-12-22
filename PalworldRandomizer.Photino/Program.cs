@@ -33,7 +33,7 @@ internal static class Program {
         PhotinoWindow window = FramelessWindow.Make(_title, static () =>
             FolderSettingsStorage.AppDataFolder(_webViewFolder));
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
-        HostChannel channel = new(new(window), new(new AppDataErrorLog()));
+        HostChannel channel = new(new(window), new AppDataErrorLog());
         _ = window.RegisterWebMessageReceivedHandler(channel.Receive);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         PageScheme.Serve(window, $"{_pageAddress}{side}", new PageFiles(typeof(Program).Assembly).Open);

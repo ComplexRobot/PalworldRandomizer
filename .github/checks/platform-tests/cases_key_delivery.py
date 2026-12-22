@@ -159,7 +159,8 @@ class KeyDeliveryTests(unittest.TestCase):
 
         self.assertFalse(received)
         self.assertEqual([f"Control+1 kept by the browser with {STATE}: scripted; the headless tests "
-            "Control and a digit select the tab at that place cover the app's reaction"], [press.text for press in presses])
+            "Control and a digit select the tab at that place cover the app's reaction"],
+            [press.text for press in presses])
 
     # A fault: the observer reports a key kept while the page kept the focus, but the app received it and selected
     # tab 1. The strip must hold unchanged after a kept key, so the press fails.

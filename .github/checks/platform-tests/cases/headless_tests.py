@@ -1,14 +1,15 @@
 from cases.operating_system import OperatingSystem
 from cases.shortcut_action import ShortcutAction
 
-# The headless tests in PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.ts that cover the app's reaction to each
-# action's keys on Windows and Linux, for a key a browser keeps.
+# The headless tests in PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.ts that cover the app's reaction to
+# each action's keys on Windows and Linux, for a key a browser keeps.
 CONTROL_TESTS: dict[ShortcutAction, tuple[str, ...]] = {
     ShortcutAction.NEW_TAB: ("Control keys add, close and bring back tabs",),
     ShortcutAction.CLOSE_TAB: ("Control keys add, close and bring back tabs",),
     ShortcutAction.RESTORE_TAB: ("Control keys add, close and bring back tabs",),
     ShortcutAction.SELECT_TAB: ("Control and a digit select the tab at that place",),
-    ShortcutAction.NEXT_TAB: ("Control+Tab and Control+Shift+Tab select the next and the previous tab on every system",),
+    ShortcutAction.NEXT_TAB: (
+        "Control+Tab and Control+Shift+Tab select the next and the previous tab on every system",),
     ShortcutAction.PREVIOUS_TAB: (
         "Control+Tab and Control+Shift+Tab select the next and the previous tab on every system",),
     ShortcutAction.BACK: ("the keys of back and forward keep their default while no page has a history",),

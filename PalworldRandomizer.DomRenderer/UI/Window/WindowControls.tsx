@@ -54,8 +54,7 @@ function WindowButton(properties: IWindowButtonProperties): ReactNode {
 
 /**
  * The buttons that minimize, maximize and close the window, the move area beside them and the handles along the edges.
- * There are handles only where the buttons are on the right, since macOS, where they are on the left, resizes the
- * window itself.
+ * The handles are left out where the buttons are on the left, since that is macOS, which resizes the window itself.
  */
 export function WindowControls(properties: IWindowControlsProperties): ReactNode {
     const { Window: frame, Texts: texts } = properties;

@@ -12,7 +12,7 @@ function OpenTabs(state: ITabState): readonly ITab[] {
     return state.Tabs.filter(tab => !state.ClosedIds.includes(tab.Id));
 }
 
-/** Selects the tab, or changes nothing when there is none. */
+/** Selects the tab, or changes nothing for a missing one. */
 function Select(state: ITabState, tab: ITab | undefined): ITabState {
     return tab === undefined ? state : { ...state, SelectedId: tab.Id };
 }
@@ -39,7 +39,7 @@ export function SelectTab(state: ITabState, id: number): ITabState {
     return Select(state, OpenTabs(state).find(tab => tab.Id === id));
 }
 
-/** Selects the open tab at the place, counted from 0, or changes nothing when there are fewer. */
+/** Selects the open tab at the place, counted from 0, or changes nothing when fewer are open. */
 export function SelectTabAt(state: ITabState, place: number): ITabState {
     return Select(state, OpenTabs(state)[place]);
 }

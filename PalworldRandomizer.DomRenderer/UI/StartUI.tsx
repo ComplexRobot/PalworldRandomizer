@@ -16,8 +16,8 @@ const _mountSelector = "#app";
 /** The selector of the splash of the page, which covers the page until the whole UI is loaded. */
 const _splashSelector = ".splash";
 
-/** The word that the user agent of every browser and web view on a Mac holds. */
-const _macWord = "Macintosh";
+/** The words that the user agent of every browser and web view on a Mac holds. */
+const _macWords = "Mac OS X";
 
 /** The element of the page that the selector finds, which must exist. */
 function RequiredElement(selector: string): HTMLElement {
@@ -46,7 +46,7 @@ export const StartUI: UIStart = async host => {
     const mount = RequiredElement(_mountSelector);
     const splash = RequiredElement(_splashSelector);
     const tabs = new TabCommands();
-    ListenToShortcuts(document, TabShortcuts(tabs, navigator.userAgent.includes(_macWord)));
+    ListenToShortcuts(document, TabShortcuts(tabs, navigator.userAgent.includes(_macWords)));
     flushSync(() => {
         createRoot(mount).render(<App Host={host} Tabs={tabs} Texts={EnglishTexts} />);
     });

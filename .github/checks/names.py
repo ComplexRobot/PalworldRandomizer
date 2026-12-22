@@ -219,8 +219,8 @@ RAW_TAG = b"String.raw"
 PLAIN_NODES = {"regex_pattern", "jsx_text"}
 
 
-# The escapes that a JavaScript or TypeScript text takes: none in a node of PLAIN_NODES and in a template that String.raw
-# tags.
+# The escapes that a JavaScript or TypeScript text takes: none in a node of PLAIN_NODES and in a template that
+# String.raw tags.
 def javascript_escapes(node):
     tag = node.parent.child_by_field_name("function") if node.parent.type == "call_expression" else None
     return None if node.type in PLAIN_NODES or (tag and tag.text == RAW_TAG) else JAVASCRIPT_ESCAPES
