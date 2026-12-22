@@ -1,9 +1,24 @@
-import { LogicalPosition, type Window } from "@tauri-apps/api/window";
+import { LogicalPosition, type PhysicalPosition } from "@tauri-apps/api/dpi";
+
+/** What a move needs of Tauri's window. Tauri's own declaration loses the type of the place. */
+export declare interface IMovableWindow {
+    /** Whether the window is maximized. */
+    isMaximized(): Promise<boolean>;
+
+    /** The place of the window in the pixels of the screen. */
+    outerPosition(): Promise<PhysicalPosition>;
+
+    /** The number of pixels of the screen for each pixel of the page. */
+    scaleFactor(): Promise<number>;
+
+    /** Moves the window to the place. */
+    setPosition(place: LogicalPosition): Promise<void>;
+}
 
 /** A move of the window along with the pointer, from the press of the left button on an element until its release. */
 export class WindowMove {
     /** The window. */
-    private readonly _window: Window;
+    private readonly _window: IMovableWindow;
 
     /** The press of the button. */
     private readonly _press: PointerEvent;
@@ -17,12 +32,14 @@ export class WindowMove {
     /** Whether the window is on its way to the pointer. */
     private _isMoving = false;
 
-    /** Starts the move of the window at the press on the element. */
-    public constructor(window: Window, press: PointerEvent, element: Element) {
+    /** Starts the move of the window at the press on the element. Hands fail each error of the move. */
+    public constructor(window: IMovableWindow, press: PointerEvent, element: Element,
+        fail: (error: unknown) => void) {
         this._window = window;
         this._press = press;
         this._pointer = press;
         this._start = this.Place();
+        this.Follow().catch(fail);
         const released = new AbortController();
         element.setPointerCapture(press.pointerId);
         element.addEventListener("lostpointercapture", () => {
@@ -31,7 +48,7 @@ export class WindowMove {
         element.addEventListener("pointermove", event => {
             if (event instanceof PointerEvent) {
                 this._pointer = event;
-                void this.Follow();
+                this.Follow().catch(fail);
             }
         }, { signal: released.signal });
     }

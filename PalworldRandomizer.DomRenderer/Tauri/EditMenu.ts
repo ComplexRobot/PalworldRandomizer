@@ -1,4 +1,4 @@
-import { Menu } from "@tauri-apps/api/menu";
+import { Menu } from "@tauri-apps/api/menu/menu";
 
 /** The name of the app in its menu. */
 const _appName = "Palworld Randomizer";

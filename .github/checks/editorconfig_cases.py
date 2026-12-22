@@ -15,6 +15,7 @@ import format_settings
 import indentation
 import line_endings
 import line_length
+import rust_format
 import trailing_whitespace
 from editorconfig_settings import CONFIG
 from file_kinds import NPM_LOCKFILE
@@ -28,7 +29,9 @@ TYPESCRIPT_FILE = "PalworldRandomizer.DomRenderer/Lint/TypedRules.ts"
 WIRE_PROTOCOL_FILE = "PalworldRandomizer.DomRenderer/Wire/WireProtocol.ts"
 WORKFLOW = ".github/workflows/tests.yml"
 JSON_FILE = "global.json"
-INDENTED = [CSHARP_FILE, JSON_FILE, "PalworldRandomizer.Tauri/build.rs", "PalworldRandomizer.Tauri/Cargo.toml",
+RUST_FILE = "PalworldRandomizer.Tauri/build.rs"
+RUSTFMT_CONFIG = "PalworldRandomizer.Tauri/rustfmt.toml"
+INDENTED = [CSHARP_FILE, JSON_FILE, RUST_FILE, RUSTFMT_CONFIG,
     "PalworldRandomizer.Core/Metadata/Languages.yml",
     "PalworldRandomizer.Avalonia/App.axaml", ".github/checks/prose.py", ".github/checks/format.sh", MARKDOWN]
 TAB_LINE = "\tindented"
@@ -36,6 +39,7 @@ TWO_SPACES_LINE = "  two spaces"
 LIMIT = 120
 LIMIT_SETTING = f"max_line_length = {LIMIT}\n"
 CSHARP_NEWLINE = "# New line preferences\ninsert_final_newline = false\n"
+RUST_NEWLINE = "[*.rs]\ninsert_final_newline = false\n"
 SPELLING_PASSED = ("No British spellings in comments, Markdown documents, HTML files, .txt files, declared names, "
     "string literals and regex patterns.")
 LOCKFILE_VERSION = '"lockfileVersion": 3,'
@@ -96,6 +100,26 @@ def format_cases():
         Case("insert_final_newline true for C# files", False,
             [replace(CONFIG, CSHARP_NEWLINE, CSHARP_NEWLINE.replace("false", "true"))], [changed]),
         Case("A C# file that ends in a newline", False, [append([CSHARP_FILE], "\n")[0]], [changed]),
+    ]
+
+
+def rust_format_cases():
+    return [
+        Case("Clean tree", True, [], [rust_format.PASSED]),
+        Case("insert_final_newline left out for Rust files", False, [replace(CONFIG, RUST_NEWLINE, "[*.rs]\n")],
+            [f"{RUST_FILE}: insert_final_newline is missing, not false"]),
+        Case("insert_final_newline true for Rust files", False,
+            [replace(CONFIG, RUST_NEWLINE, RUST_NEWLINE.replace("false", "true"))],
+            [f"{RUST_FILE}: insert_final_newline is 'true', not false"]),
+        Case("max_width 100 for rustfmt", False,
+            [replace(RUSTFMT_CONFIG, f"max_width = {LIMIT}\n", "max_width = 100\n")],
+            [f"{RUST_FILE}: max_width of rustfmt is 100, and .editorconfig asks for {LIMIT}"]),
+        Case("tab_spaces 2 for rustfmt", False, [replace(RUSTFMT_CONFIG, "tab_spaces = 4\n", "tab_spaces = 2\n")],
+            [f"{RUST_FILE}: tab_spaces of rustfmt is 2, and .editorconfig asks for 4"]),
+        Case("A Rust file that ends in a newline", False, [append([RUST_FILE], "\n")[0]],
+            ["::error::1 Rust files that rustfmt formats otherwise", RUST_FILE]),
+        Case("A brace on a line of its own", False, [replace(RUST_FILE, "fn main() {", "fn main()\n{")],
+            ["::error::1 Rust files that rustfmt formats otherwise", RUST_FILE]),
     ]
 
 
@@ -210,6 +234,7 @@ def python_command(module):
 # Each check by its name: the command that runs it and the function that returns its cases.
 CHECKS = {
     "format": (["bash", ".github/checks/format.sh"], format_cases),
+    "rust-format": (python_command(rust_format), rust_format_cases),
     "line-length": (python_command(line_length), line_length_cases),
     "indentation": (python_command(indentation), indentation_cases),
     "line-endings": (python_command(line_endings), line_endings_cases),

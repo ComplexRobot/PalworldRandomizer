@@ -1,5 +1,5 @@
-import { error } from "@tauri-apps/plugin-log";
-import type { HostWindow } from "./HostWindow.ts";
+import type { IHostWindow } from "./DesktopHost.ts";
+import { LogError } from "./HostLog.ts";
 
 /** The element of the kind with the text. */
 function TextElement(kind: "button" | "h2" | "p", text: string): HTMLElement {
@@ -9,11 +9,10 @@ function TextElement(kind: "button" | "h2" | "p", text: string): HTMLElement {
 }
 
 /**
- * Shows the heading and the text over the page until the user closes them, which closes the window. Writes them to the
- * standard output of the host too.
+ * Shows the heading and the text over the page until the user closes them, which closes the window. Logs them too.
  */
-export function ShowMessage(window: HostWindow, heading: string, text: string): void {
-    void error(`${heading}: ${text}`);
+export function ShowMessage(window: IHostWindow, heading: string, text: string): void {
+    LogError(`${heading}: ${text}`);
     const dialog = document.createElement("dialog");
     const button = TextElement("button", "Close");
     button.addEventListener("click", () => {

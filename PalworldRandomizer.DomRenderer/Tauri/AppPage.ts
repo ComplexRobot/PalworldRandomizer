@@ -2,10 +2,10 @@ import type { ApplyUpdate } from "../Renderer/RendererHost.js";
 import { UIShownEvent } from "../Renderer/Splash.ts";
 import { StartRenderer } from "../Renderer/StartRenderer.ts";
 import { type IAppFrame, ReadFrame } from "./AppFrame.ts";
-import type { AppProcess } from "./AppProcess.ts";
+import type { IAppProcess, IHostWindow } from "./DesktopHost.ts";
 import { SetEditMenu } from "./EditMenu.ts";
-import type { HostWindow } from "./HostWindow.ts";
-import { EndPhase, Loaded } from "./StartLog.ts";
+import { LogPhase } from "./HostLog.ts";
+import { Loaded } from "./PageOpening.ts";
 
 /** The address, relative to the page, of the style sheet of the move area and the window buttons. */
 const _styleSheetAddress = "renderer/Tauri/window-controls.css";
@@ -50,7 +50,7 @@ async function LoadStyleSheet(document: Document): Promise<void> {
  * Tells the style sheet the side of the window buttons, which the renderer draws, and draws the move area beside them,
  * a drag of which moves the window.
  */
-function DrawMoveArea(document: Document, window: HostWindow): void {
+function DrawMoveArea(document: Document, window: IHostWindow): void {
     document.documentElement.dataset.windowButtons = window.ButtonSide;
     const area = document.createElement("div");
     area.className = _moveAreaClass;
@@ -61,15 +61,15 @@ function DrawMoveArea(document: Document, window: HostWindow): void {
 }
 
 /** Gives the app and its window what only macOS lacks without them: a menu that edits text and a shadow. */
-function CompleteMacApp(window: HostWindow): void {
+async function CompleteMacApp(window: IHostWindow): Promise<void> {
     if (window.ButtonSide === "Left") {
         window.AddShadow();
-        void SetEditMenu();
+        await SetEditMenu();
     }
 }
 
 /** Does what the frame of the app's process asks for. */
-function TakeFrame(frame: IAppFrame, window: HostWindow, apply: ApplyUpdate): void {
+function TakeFrame(frame: IAppFrame, window: IHostWindow, apply: ApplyUpdate): void {
     switch (frame.Kind) {
         case "Update":
             apply(frame.Text);
@@ -90,14 +90,14 @@ function TakeFrame(frame: IAppFrame, window: HostWindow, apply: ApplyUpdate): vo
 }
 
 /** Does what each frame of the app's process asks for, and logs when the first one is done. */
-function TakeFrames(app: AppProcess, window: HostWindow, apply: ApplyUpdate): void {
+function TakeFrames(app: IAppProcess, window: IHostWindow, apply: ApplyUpdate): void {
     let isFirst = true;
     app.TakeLines(line => {
         TakeFrame(ReadFrame(line), window, apply);
 
         if (isFirst) {
             isFirst = false;
-            EndPhase("FirstUpdateApplied");
+            LogPhase("FirstUpdateApplied");
         }
     });
 }
@@ -106,11 +106,11 @@ function TakeFrames(app: AppProcess, window: HostWindow, apply: ApplyUpdate): vo
  * Draws the move area, starts the renderer, which reports to the app's process, and then takes the frames of that
  * process. Logs each phase of the start that ends here.
  */
-export async function StartAppPage(app: AppProcess, window: HostWindow): Promise<void> {
+export async function StartAppPage(app: IAppProcess, window: IHostWindow): Promise<void> {
     CancelBrowserActions();
-    CompleteMacApp(window);
+    await CompleteMacApp(window);
     document.addEventListener(UIShownEvent, () => {
-        EndPhase("UIShown");
+        LogPhase("UIShown");
     }, { once: true });
     await LoadStyleSheet(document);
     DrawMoveArea(document, window);
@@ -125,6 +125,6 @@ export async function StartAppPage(app: AppProcess, window: HostWindow): Promise
             app.Send("Error", text);
         },
     });
-    EndPhase("RendererStarted");
+    LogPhase("RendererStarted");
     TakeFrames(app, window, apply);
 }

@@ -3,6 +3,7 @@ RENDERER = "PalworldRandomizer.DomRenderer"
 NPM_LOCKFILE = f"{RENDERER}/package-lock.json"
 CARGO_LOCKFILE = "PalworldRandomizer.Tauri/Cargo.lock"
 CSHARP = (".cs",)
+RUST = (".rs",)
 JAVASCRIPT = (".js", ".mjs", ".cjs")
 TYPESCRIPT = (".ts", ".mts", ".cts", ".tsx")
 

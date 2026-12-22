@@ -1,6 +1,9 @@
-# The settings of rustfmt that match those of .editorconfig for .rs files.
+# The keys of .editorconfig for Rust files, which rustfmt does not read there. rust_format.py holds both to one value.
 edition = "2024"
+style_edition = "2024"
 max_width = 120
-newline_style = "Unix"
+hard_tabs = false
 tab_spaces = 4
-use_small_heuristics = "Max"
+newline_style = "Unix"
+use_field_init_shorthand = true
+use_try_shorthand = true

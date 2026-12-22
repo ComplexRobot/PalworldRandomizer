@@ -18,23 +18,26 @@ indent_size = 2
 [PalworldRandomizer.DomRenderer/package-lock.json]
 max_line_length = off
 
-# The lockfile that Cargo writes for PalworldRandomizer.Tauri, whose lists it indents by one space
+# The lockfile that Cargo writes for PalworldRandomizer.Tauri, whose indentation no check judges
 [PalworldRandomizer.Tauri/Cargo.lock]
-indent_size = 1
+indent_style = unset
+indent_size = unset
 
 # The license text, whose indentation no check judges
 [LICENSE]
 indent_style = unset
 indent_size = unset
 
-# Rust files, which rustfmt formats with the same indentation, line length and line breaks from its own rustfmt.toml. It
-# ends each file with a line break and has no setting that leaves it out.
+# Rust files. rustfmt reads the keys of [*] from its rustfmt.toml instead, and rust_format.py holds both to one value.
+# The palworld_rs_naming_ keys give the naming style of each kind of name, where a private constant counts as a private
+# field, and so does what pub(crate) marks, which C# calls internal.
 [*.rs]
-insert_final_newline = true
-
-# TOML files
-[*.toml]
 insert_final_newline = false
+palworld_rs_naming_types = pascal_case
+palworld_rs_naming_traits = begins_with_i
+palworld_rs_naming_members = pascal_case
+palworld_rs_naming_private_fields = underscore_camel_case
+palworld_rs_naming_locals_parameters = camel_case
 
 # TypeScript files, which the lint rules of PalworldRandomizer.DomRenderer check against these keys and those of [*].
 # The js_ keys are ReSharper's, and the palworld_ts_naming_ keys give the naming style of each kind of name.

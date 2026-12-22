@@ -1,5 +1,5 @@
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
-import type { HostWindow } from "./HostWindow.ts";
+import type { IHostWindow } from "./DesktopHost.ts";
 import { ShowMessage } from "./Message.ts";
 
 /**
@@ -17,7 +17,7 @@ function IsRuntimeMissing(end: TerminatedPayload): boolean {
 }
 
 /** Tells the user why the app's process ended by itself, and what to do. */
-export function ShowEnd(window: HostWindow, end: TerminatedPayload): void {
+export function ShowEnd(window: IHostWindow, end: TerminatedPayload): void {
     if (IsRuntimeMissing(end)) {
         ShowMessage(window, "Palworld Randomizer needs .NET 11", "Install the .NET Runtime 11 from "
             + "https://dotnet.microsoft.com/download/dotnet/11.0 and then start Palworld Randomizer again.");

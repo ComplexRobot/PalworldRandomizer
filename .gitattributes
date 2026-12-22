@@ -5,7 +5,6 @@
 *.html text eol=lf
 *.js text eol=lf
 *.json text eol=lf
-*.lock text eol=lf
 *.manifest text eol=lf
 *.md text eol=lf
 *.props text eol=lf
@@ -24,6 +23,7 @@
 *.yml text eol=lf
 .editorconfig text eol=lf
 .gitattributes text eol=lf
+Cargo.lock text eol=lf
 .gitignore text eol=lf
 .gitmodules text eol=lf
 LICENSE text eol=lf

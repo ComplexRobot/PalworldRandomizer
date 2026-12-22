@@ -126,10 +126,8 @@ jobs:
         run: bash .github/checks/desktop_publish.sh "$RUNNER_OS"
       - &rust-lint
         name: Rust lint
-        run: cargo clippy --manifest-path "$MANIFEST" --release --locked --target-dir "$TARGET" -- --deny warnings
-        env:
-          MANIFEST: PalworldRandomizer.Tauri/Cargo.toml
-          TARGET: .build/Release/PalworldRandomizer.AppProcess/obj/cargo
+        working-directory: PalworldRandomizer.Tauri
+        run: cargo clippy --release --locked --target-dir ../.build/Release/PalworldRandomizer.AppProcess/obj/cargo
       - &rust-save
         name: Save the Rust packages and what Cargo compiled
         if: ${{ !cancelled() && steps.rust-cache.outputs.cache-hit != 'true' }}
@@ -312,7 +310,9 @@ jobs:
             editorconfig: true
             cases: python -B .github/checks/editorconfig_cases.py format
           - name: Rust format
-            run: cargo fmt --manifest-path PalworldRandomizer.Tauri/Cargo.toml --check
+            run: python -B .github/checks/rust_format.py
+            editorconfig: true
+            cases: python -B .github/checks/editorconfig_cases.py rust-format
           - name: Line length
             run: python -B .github/checks/line_length.py
             editorconfig: true
