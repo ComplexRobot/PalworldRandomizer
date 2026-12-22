@@ -1,3 +1,4 @@
+import ctypes
 import os
 import subprocess
 import tempfile
@@ -48,6 +49,13 @@ class WindowsAppProcess(AppProcess):
 
         if win32.foreground_window() != handle:
             win32.request_foreground(handle)
+
+        if "CLICK_TO_FOREGROUND" in os.environ and win32.foreground_window() != handle:
+            bounds = win32.frame_bounds(handle)
+            user32 = ctypes.windll.user32
+            user32.SetCursorPos(bounds.left + bounds.width // 2, bounds.top + 8)
+            user32.mouse_event(2, 0, 0, 0, 0)
+            user32.mouse_event(4, 0, 0, 0, 0)
 
         self._wait_for("come to the foreground", lambda: win32.foreground_window() == handle,
             FOREGROUND_LIMIT_SECONDS)
