@@ -2,13 +2,17 @@
 # Command keys after their Control keys, the second word move after the first and each press of the tab cycling keys,
 # on the simulated browsers with chords kept as the tests choose. No live result counts on them.
 import unittest
+from unittest import mock
 
 from case_fakes.fault import Fault
 from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC
 from case_fakes.simulated_browser import BrowserKey, BrowserReaction
 from case_fakes.simulated_target import SimulatedTarget
+from cases.browser import Browser
+from cases.kept_chords import KEPT_CHORDS
 from cases.key_delivery import KeyDelivery
 from cases.key_press_record import KeyPressRecord
+from cases.operating_system import OperatingSystem
 from driver.key import Key
 from driver.step_failure import StepFailure
 
@@ -47,6 +51,14 @@ def deliveries(presses: list[KeyPressRecord]) -> list[tuple[str, KeyDelivery]]:
 
 # Cases with more than one key in a browser that kept one of them.
 class KeyPairTests(unittest.TestCase):
+    # Lists the chords that the tests make Firefox on the Mac keep among those it is expected to keep.
+    def setUp(self) -> None:
+        firefox = (Browser.FIREFOX, OperatingSystem.MACOS)
+        kept = KEPT_CHORDS[firefox] | {"Control+Shift+T", "Control+T", "Alt+Left"}
+        patch = mock.patch.dict(KEPT_CHORDS, {firefox: kept})
+        patch.start()
+        self.addCleanup(patch.stop)
+
     # The browser keeps Control+Shift+T. Command+Shift+T is still pressed, reaches the app and brings the tab back.
     def test_a_kept_control_key_leaves_its_command_key_pressed_and_judged(self) -> None:
         presses = firefox_reacting(CONTROL_SHIFT_T, BrowserReaction.KEEP).run_case(RESTORE_PAIR)

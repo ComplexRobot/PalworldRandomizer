@@ -34,12 +34,12 @@ class BrowserReaction(Enum):
 # its own closed tabs for the restore key, and measures each press as a browser driver's KeyObserver does. Its
 # chords are written for these tests after the probes' reads; no live result counts on it.
 class SimulatedBrowser(InputDevice, KeyObserver):
-    # Holds the app's page in the browser on the system, with one browser tab and none closed.
+    # Holds the app's page in the browser on the system, with one browser tab and one closed.
     def __init__(self, browser: Browser, system: OperatingSystem, app: SimulatedApp) -> None:
         self._app = app
         self._reactions = _reactions(browser, system)
         self._held: set[Key] = set()
-        self.closed_tabs = 0
+        self.closed_tabs = 1
         self._received: bool | None = None
         self._handled: bool | None = None
 

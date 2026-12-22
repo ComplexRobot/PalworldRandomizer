@@ -18,6 +18,7 @@ class BrowserDriver:
     window_controls: ControlReader
     # The browser's own state in words, such as "2 browser tabs, 1 closed".
     describe_state: Callable[[], str]
-    # The chords that the browser keeps with nothing to show in the state the launcher starts it in, such as Control+Tab
-    # with one browser tab. Every other chord that the browser keeps must take the focus from the page.
+    # The chords that the browser keeps with nothing to show in the state the launcher starts it in, such as Command+9
+    # in Safari, which selects the last tab, the app's own. Every other chord that the browser keeps must take the focus
+    # from the page.
     unseen_chords: frozenset[Chord]
