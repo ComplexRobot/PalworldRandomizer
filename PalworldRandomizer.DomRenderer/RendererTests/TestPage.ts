@@ -1,7 +1,9 @@
 import Assert from "node:assert/strict";
 import type * as jsdom from "jsdom";
 import { DomRenderer } from "../Renderer/DomRenderer.ts";
+import { InputCapture } from "../Renderer/InputCapture.ts";
 import { RendererAppliers } from "../Renderer/StartRenderer.ts";
+import { ReportWriter } from "../Wire/ReportWriter.ts";
 import { NewWindow } from "./NewWindow.ts";
 
 /** The pointer button that a plain press uses, the primary one. */
@@ -17,7 +19,10 @@ export function Messages(reports: readonly unknown[]): readonly unknown[] {
     return reports.map((report, index) => ({ Kind: "Report", Version: 1, Sequence: index + 1, Report: report }));
 }
 
-/** A renderer that draws into the body of a fresh document, with the report messages that it sends. */
+/**
+ * A renderer that draws into the body of a fresh document, with the messages of the reports of the drawn nodes. The
+ * reports of the input capture go nowhere.
+ */
 export class Page {
     /** The window of the document. */
     public readonly Window: jsdom.DOMWindow;
@@ -38,8 +43,10 @@ export class Page {
     public constructor(operations: readonly unknown[], window: jsdom.DOMWindow = NewWindow()) {
         this.Window = window;
         this.Body = this.Window.document.body;
-        this.Renderer = new DomRenderer(this.Body, RendererAppliers, message => {
-            this.Sent.push(message);
+        const writer = new ReportWriter();
+        const input = new InputCapture(this.Window.document, () => undefined);
+        this.Renderer = new DomRenderer(this.Body, RendererAppliers, input, report => {
+            this.Sent.push(writer.Write(report));
         });
         this.Apply(operations);
     }

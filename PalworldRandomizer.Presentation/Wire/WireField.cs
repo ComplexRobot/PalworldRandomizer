@@ -5,7 +5,7 @@ namespace PalworldRandomizer.Presentation.Wire;
 /// </summary>
 internal static class WireField {
     /// <summary>
-    /// The tag of a message, of an operation, of a report or of a query.
+    /// The tag of a message, of an operation or of a report.
     /// </summary>
     public const string Kind = "Kind";
 
@@ -28,16 +28,6 @@ internal static class WireField {
     /// The report of a report message.
     /// </summary>
     public const string Report = "Report";
-
-    /// <summary>
-    /// The query of a query message.
-    /// </summary>
-    public const string Query = "Query";
-
-    /// <summary>
-    /// Whether a renderer cancels the default action of the browser event that it asked about.
-    /// </summary>
-    public const string CancelsDefault = "CancelsDefault";
 
     /// <summary>
     /// A node of a renderer, by its number.
@@ -238,4 +228,29 @@ internal static class WireField {
     /// The modifier keys held with a key, each once.
     /// </summary>
     public const string Modifiers = "Modifiers";
+
+    /// <summary>
+    /// Whether the renderer canceled the default action of the browser event that a report tells of.
+    /// </summary>
+    public const string DefaultCanceled = "DefaultCanceled";
+
+    /// <summary>
+    /// The key presses that an input policy names, each a key with its modifier keys.
+    /// </summary>
+    public const string KeyPresses = "KeyPresses";
+
+    /// <summary>
+    /// The pointer buttons that an input policy names, each once.
+    /// </summary>
+    public const string PointerButtons = "PointerButtons";
+
+    /// <summary>
+    /// The modifier keys of which each one drops the text that follows a key.
+    /// </summary>
+    public const string TextDroppingModifiers = "TextDroppingModifiers";
+
+    /// <summary>
+    /// The modifier keys of which each one keeps the text that follows a key all the same.
+    /// </summary>
+    public const string TextKeepingModifiers = "TextKeepingModifiers";
 }

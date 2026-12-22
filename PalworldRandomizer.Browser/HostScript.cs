@@ -12,18 +12,26 @@ internal static partial class HostScript {
     private const string _moduleName = "host";
 
     /// <summary>
-    /// Starts the renderer of the page, which hands <paramref name="send"/> each report, <paramref name="ask"/> each
-    /// query and <paramref name="fail"/> the text of each error that it met. The page's thread calls each of them and
-    /// waits for it to return.
+    /// Starts the renderer of the page, whose reports and errors the page keeps until the app takes them.
     /// </summary>
     [JSImport("Start", _moduleName)]
-    public static partial void Start([JSMarshalAs<JSType.Function<JSType.String>>] Action<string> send,
-        [JSMarshalAs<JSType.Function<JSType.String, JSType.String>>] Func<string, string> ask,
-        [JSMarshalAs<JSType.Function<JSType.String>>] Action<string> fail);
+    public static partial void Start();
 
     /// <summary>
-    /// Hands the renderer the text of an update message, without waiting for it to apply it, so that the app may hand
-    /// it one inside a call that the page's thread waits for.
+    /// Takes the text of the next report message of the renderer, in the order in which it sent them. The task ends
+    /// once the renderer sent one, and the page's thread never waits for the app.
+    /// </summary>
+    [JSImport("NextReport", _moduleName)]
+    public static partial Task<string> NextReportAsync();
+
+    /// <summary>
+    /// Takes the text of the next error that the renderer met, in their order. The task ends once it met one.
+    /// </summary>
+    [JSImport("NextError", _moduleName)]
+    public static partial Task<string> NextErrorAsync();
+
+    /// <summary>
+    /// Hands the renderer the text of an update message, without waiting for it to apply it.
     /// </summary>
     public static void Apply(string message) => _ = ApplyAsync(message);
 
