@@ -18,7 +18,9 @@ const _undoItem = "[data-role=StripButton]:has([data-shape=Text])";
 const _plus = "[aria-label='New tab']";
 
 /** The properties of the mouse events of one click by the primary pointer button. */
-const _oneClick: MouseEventInit = { button: PrimaryButton, detail: 1 };
+function OneClick(): MouseEventInit {
+    return { button: PrimaryButton, detail: 1 };
+}
 
 /** The report of a click on the node. */
 function Clicked(node: number): unknown {
@@ -56,7 +58,7 @@ await test("a click of the mouse acts once on each control of the strip, on the 
         const control = page.Find(selector);
         const sent = page.Sent.length;
         ["pointerdown", "mousedown", "mouseup", "click"].forEach(type => {
-            stripPage.Mouse(control, type, _oneClick);
+            stripPage.Mouse(control, type, OneClick());
         });
         return page.Sent.slice(sent).map(message => (JSON.parse(message) as { readonly Report: unknown }).Report)
             .filter(report => !IsRelease(report));
@@ -67,10 +69,10 @@ await test("a click of the mouse acts once on each control of the strip, on the 
 await test("the press and the click of assistive technology in Chromium act once on a tab, as a click", () => {
     const stripPage = new StripPage(TabsWindow);
     const tab = stripPage.Page.Find(TabAt(2));
-    stripPage.Mouse(stripPage.Page.Find(TabAt(1)), "mousedown", _oneClick);
+    stripPage.Mouse(stripPage.Page.Find(TabAt(1)), "mousedown", OneClick());
     const sent = stripPage.Page.Sent.length;
     stripPage.Mouse(tab, "mousedown", { button: PrimaryButton, detail: 0 });
-    stripPage.Mouse(tab, "click", _oneClick);
+    stripPage.Mouse(tab, "click", OneClick());
     Assert.deepEqual(stripPage.Page.Reports().slice(sent), Messages([{}, Clicked(14)]).slice(1));
 });
 
@@ -157,7 +159,7 @@ await test("a tab that comes back in the place of its Undo item takes the focus 
 
 await test("a close by the mouse moves the focus nowhere", () => {
     const stripPage = new StripPage(TabsWindow);
-    stripPage.Mouse(stripPage.Focus(_closeButton), "mousedown", _oneClick);
+    stripPage.Mouse(stripPage.Focus(_closeButton), "mousedown", OneClick());
     stripPage.Page.Apply([SetEntries(14, 16)]);
     Assert.equal(stripPage.Focused(), stripPage.Page.Body);
 });
