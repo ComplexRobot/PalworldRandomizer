@@ -2,6 +2,7 @@ using Nito.AsyncEx;
 using PalworldRandomizer.Presentation.Startup;
 using PalworldRandomizer.Presentation.Storage;
 using PalworldRandomizer.Presentation.Wire;
+using PalworldRandomizer.WebWindow;
 using Photino.NET;
 
 namespace PalworldRandomizer.Photino;
@@ -40,11 +41,12 @@ internal static class Program {
         _ = link.ContinueWith(static failed => Environment.FailFast("The app did not start.", failed.Exception),
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         QueryRequests queries = new(appThread, link);
+        PageFiles files = new(typeof(Program).Assembly);
         WindowButtonSide side = OperatingSystem.IsMacOS() ? WindowButtonSide.Left : WindowButtonSide.Right;
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
         _ = window.RegisterWebMessageReceivedHandler(new HostChannel(window, sender, appThread, link).Receive);
         PageScheme.Serve(window, $"{_pageAddress}{side}",
-            address => QueryRequests.Holds(address) ? queries.Answer(address) : PageFiles.Open(address));
+            address => QueryRequests.Holds(address) ? queries.Answer(address) : files.Open(address));
         window.WaitForClose();
     }
 

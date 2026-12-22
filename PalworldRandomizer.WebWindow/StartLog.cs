@@ -1,10 +1,10 @@
-namespace PalworldRandomizer.Photino;
+namespace PalworldRandomizer.WebWindow;
 
 /// <summary>
 /// Writes each phase of the start to standard output as one line: <c>Phase</c>, the name of the phase and the time at
 /// which it ended, in milliseconds since 1970.
 /// </summary>
-internal static class StartLog {
+public static class StartLog {
     /// <summary>
     /// Writes <paramref name="phase"/> as ended now.
     /// </summary>

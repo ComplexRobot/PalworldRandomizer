@@ -1,4 +1,4 @@
-using PalworldRandomizer.Photino;
+using PalworldRandomizer.WebWindow;
 using Photino.NET;
 
 namespace BareWindow;
@@ -39,7 +39,7 @@ internal static class Program {
         window.WindowCreated += static (_, _) => StartLog.End(StartPhase.WindowOpened);
         _ = window.RegisterWebMessageReceivedHandler(
             static (_, message) => StartLog.Write(message[_phaseTag.Length..]));
-        PageScheme.Serve(window, _pageAddress, PageFiles.Open);
+        PageScheme.Serve(window, _pageAddress, new PageFiles(typeof(Program).Assembly).Open);
         window.WaitForClose();
     }
 }

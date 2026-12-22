@@ -1,13 +1,13 @@
 using Photino.NET;
 
-namespace PalworldRandomizer.Photino;
+namespace PalworldRandomizer.WebWindow;
 
 /// <summary>
 /// Hands the page of a window its files inside the process, through a custom scheme of Photino, so that no port opens.
 /// On Windows the scheme is http with a host that no server has, whose requests Photino answers before they leave the
 /// web view, because WebView2 loads no page from a scheme that is not registered with it.
 /// </summary>
-internal static class PageScheme {
+public static class PageScheme {
     /// <summary>
     /// The address of the folder of the page.
     /// </summary>

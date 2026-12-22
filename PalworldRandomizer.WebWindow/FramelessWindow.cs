@@ -1,13 +1,13 @@
 using System.Runtime.InteropServices;
 using Photino.NET;
 
-namespace PalworldRandomizer.Photino;
+namespace PalworldRandomizer.WebWindow;
 
 /// <summary>
 /// Makes the window of the desktop app: frameless, in the middle of the screen and without Photino's notifications,
 /// which take time to set up at the start.
 /// </summary>
-internal static partial class FramelessWindow {
+public static partial class FramelessWindow {
     /// <summary>
     /// The width of the window when it opens, in pixels.
     /// </summary>

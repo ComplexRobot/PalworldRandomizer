@@ -23,7 +23,7 @@
             LogicalName="$(RendererWebFolder)/Fonts/Noto/%(Filename)%(Extension)" />
     </ItemGroup>
 
-    <Import Project="PhotinoHost.targets" />
+    <Import Project="..\PalworldRandomizer.WebWindow\PhotinoHost.targets" />
 
     <Target Name="EmbedPageFiles" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="AssignTargetPaths"
         DependsOnTargets="ResolveProjectReferences">

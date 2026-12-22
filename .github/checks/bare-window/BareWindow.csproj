@@ -3,20 +3,16 @@
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net11.0</TargetFramework>
-        <PhotinoFolder>..\..\..\PalworldRandomizer.Photino\</PhotinoFolder>
-        <ProfileFolder>$(PhotinoFolder)Properties\PublishProfiles\</ProfileFolder>
+        <ProfileFolder>..\..\..\PalworldRandomizer.Photino\Properties\PublishProfiles\</ProfileFolder>
         <_PublishProfileRootFolder>$(MSBuildProjectDirectory)\$(ProfileFolder)</_PublishProfileRootFolder>
         <HostName>BareWindow</HostName>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="Photino.NET" />
-        <Compile Include="$(PhotinoFolder)FramelessWindow.cs;$(PhotinoFolder)PageFile.cs" />
-        <Compile Include="$(PhotinoFolder)PageFiles.cs;$(PhotinoFolder)PageScheme.cs" />
-        <Compile Include="$(PhotinoFolder)StartLog.cs;$(PhotinoFolder)StartPhase.cs" />
         <EmbeddedResource Include="index.html" LogicalName="index.html" />
     </ItemGroup>
 
-    <Import Project="$(PhotinoFolder)PhotinoHost.targets" />
+    <Import Project="..\..\..\PalworldRandomizer.WebWindow\PhotinoHost.targets" />
 
 </Project>

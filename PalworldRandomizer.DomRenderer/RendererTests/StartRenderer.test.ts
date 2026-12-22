@@ -38,12 +38,6 @@ const _placedEntry = [
     },
 ] as const;
 
-/** The font set of a document in a test, which tells the status that the test gives it. */
-interface IFontStatus {
-    /** The status of the font set. */
-    status: FontFaceSetLoadStatus;
-}
-
 /** A resize observer for jsdom, which lays out nothing, that never tells of a new size. */
 class IdleResizeObserver implements ResizeObserver {
     /** The elements that the observer observes. */
@@ -88,8 +82,8 @@ class StartedPage {
     /** The texts of the errors that the renderer handed the sink, in their order. */
     public readonly Failed: string[] = [];
 
-    /** The font set of the document. */
-    public readonly Fonts: IFontStatus;
+    /** The status that the font set of the document tells. */
+    public FontStatus: FontFaceSetLoadStatus = "loaded";
 
     /** The call that applies an update, which StartRenderer returned. */
     public readonly Apply: (message: string) => void;
@@ -98,8 +92,9 @@ class StartedPage {
     public constructor() {
         this.Window = NewWindow();
         const document = this.Window.document;
-        this.Fonts = Object.assign(new this.Window.EventTarget(), { status: "loaded" as const });
-        Object.defineProperty(document, "fonts", { value: this.Fonts });
+        const fonts = new this.Window.EventTarget();
+        Object.defineProperty(fonts, "status", { get: () => this.FontStatus });
+        Object.defineProperty(document, "fonts", { value: fonts });
         Object.defineProperty(this.Window, "ResizeObserver", { value: IdleResizeObserver });
         this.Mount = document.createElement("div");
         this.Mount.id = "app";
@@ -155,11 +150,11 @@ await test("StartRenderer draws an update, closes the splash and tells that the 
 
 await test("the splash stays until the fonts are loaded", async () => {
     const page = new StartedPage();
-    page.Fonts.status = "loading";
+    page.FontStatus = "loading";
     page.Apply(Update(1, _buttonWindow));
     await page.DrawFrames();
     Assert.equal(page.IsShown(), false);
-    page.Fonts.status = "loaded";
+    page.FontStatus = "loaded";
     await page.DrawFrames();
     Assert.equal(page.IsShown(), true);
 });

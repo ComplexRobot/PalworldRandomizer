@@ -1,9 +1,9 @@
-namespace PalworldRandomizer.Photino;
+namespace PalworldRandomizer.WebWindow;
 
 /// <summary>
 /// The phases of the start that end outside the page. The host script names those that end in the page.
 /// </summary>
-internal enum StartPhase {
+public enum StartPhase {
     /// <summary>
     /// The runtime started and runs the entry point.
     /// </summary>
