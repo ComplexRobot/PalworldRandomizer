@@ -18,7 +18,7 @@ const _undoItem = "[data-role=StripButton]:has([data-shape=Text])";
 const _plus = "[aria-label='New tab']";
 
 /** The properties of the mouse events of one click by the primary pointer button. */
-const _oneClick = { button: PrimaryButton, detail: 1 } as const;
+const _oneClick: MouseEventInit = { button: PrimaryButton, detail: 1 };
 
 /** The report of a click on the node. */
 function Clicked(node: number): unknown {
