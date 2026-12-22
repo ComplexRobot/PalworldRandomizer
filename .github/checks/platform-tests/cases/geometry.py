@@ -12,6 +12,13 @@ def bottom(area: Rectangle) -> float:
     return area.top + area.height
 
 
+# The smallest area that holds both areas.
+def union(first: Rectangle, second: Rectangle) -> Rectangle:
+    left = min(first.left, second.left)
+    top = min(first.top, second.top)
+    return Rectangle(left, top, max(right(first), right(second)) - left, max(bottom(first), bottom(second)) - top)
+
+
 # Whether the two areas share any point inside both, edges that only touch left out.
 def overlaps(first: Rectangle, second: Rectangle) -> bool:
     return (first.left < right(second) and second.left < right(first) and first.top < bottom(second)

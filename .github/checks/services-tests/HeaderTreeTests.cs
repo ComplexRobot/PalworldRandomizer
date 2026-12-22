@@ -20,6 +20,13 @@ public sealed class HeaderTreeTests {
     private const string _german = "de";
 
     /// <summary>
+    /// The texts of the header in a made-up German.
+    /// </summary>
+    private const string _germanTexts = "TabListName: Offene Tabs\nLanguageButtonName: Sprache\n"
+        + "SettingsPageName: Einstellungen\nUndoClosedTab: Zurück\nCloseTabButtonName: Tab zu\n"
+        + "NewTabButtonName: Neuer Tab\n";
+
+    /// <summary>
     /// The character of each symbol, as the header gets them.
     /// </summary>
     private static readonly SymbolCharacters _characters = new();
@@ -32,7 +39,7 @@ public sealed class HeaderTreeTests {
     public void ANewShellShowsItsTabThePlusAndTheButtons() {
         TestHeader header = new();
         Assert.That(EntryContents(header.Tree.Strip),
-            Is.EqualTo((List<string>)[$"[{_characters.Grid} New Tab ({_characters.Dismiss})]", _characters.Add]));
+            Is.EqualTo((List<string>)[$"[[{_characters.Grid} New Tab] ({_characters.Dismiss})]", _characters.Add]));
         Assert.That(Describe(header.Tree.Strip.Leading), Is.EqualTo("icon.ico"));
         Assert.That(Describe(header.Tree.Strip.Trailing),
             Is.EqualTo($"[([Flags/US.png {_characters.ChevronDown}]) ({_characters.Settings})]"));
@@ -109,13 +116,12 @@ public sealed class HeaderTreeTests {
     public void TheCloseButtonLeavesTheUndoItem() {
         TestHeader header = new();
         StripElement strip = header.Tree.Strip;
-        var tabContent = (ContainerElement)strip.ContentOf(strip.Strip.Entries[0]);
-        var closeButton = (ButtonElement)tabContent.Children[2];
+        ButtonElement closeButton = CloseButtonOf(strip.ContentOf(strip.Strip.Entries[0]));
         Assert.That(closeButton.ActivatesOnPress, Is.True);
         closeButton.Activate();
         Assert.That(EntryContents(strip), Is.EqualTo((List<string>)[
             $"[{_characters.ArrowUndo} Undo]",
-            $"[{_characters.Grid} New Tab ({_characters.Dismiss})]",
+            $"[[{_characters.Grid} New Tab] ({_characters.Dismiss})]",
             _characters.Add,
         ]));
     }
@@ -142,9 +148,61 @@ public sealed class HeaderTreeTests {
     }
 
     /// <summary>
+    /// The tab in the content of a tab's entry holds the symbol and the title and no button, and an Undo item and the
+    /// plus have the role of a button.
+    /// </summary>
+    [Test]
+    public void TheEntriesHaveTheRolesOfATabAndOfButtons() {
+        TestHeader header = new();
+        StripElement strip = header.Tree.Strip;
+        ContainerElement tab = TabOf(strip.ContentOf(strip.Strip.Entries[0]));
+        Assert.That(tab.Role, Is.EqualTo(ElementRole.Tab));
+        Assert.That(tab.Children.OfType<ButtonElement>(), Is.Empty);
+        header.Shell.CloseTabCommand.Execute(header.Shell.SelectedTab);
+        Assert.That(strip.Strip.Entries.Select(entry => strip.ContentOf(entry).Role),
+            Is.EqualTo((List<ElementRole>)[ElementRole.StripButton, ElementRole.Plain, ElementRole.StripButton]));
+    }
+
+    /// <summary>
+    /// The list of tabs, each button that shows only a symbol or a picture, and the Undo item have a name in the
+    /// selected language, which follows another language on the same elements.
+    /// </summary>
+    [Test]
+    public void TheNamesFollowTheLanguage() {
+        TestHeader header = new();
+        header.Shell.CloseTabCommand.Execute(header.Shell.SelectedTab);
+        StripElement strip = header.Tree.Strip;
+        List<Element> contents = [.. strip.Strip.Entries.Select(strip.ContentOf)];
+        var undoText = (TextElement)((ContainerElement)contents[0]).Children[1];
+        List<Element> named = [
+            strip, CloseButtonOf(contents[1]), contents[2], header.Tree.LanguageButton, header.Tree.SettingsButton,
+        ];
+        Assert.That(named.Select(static element => element.AccessibleName),
+            Is.EqualTo((List<string>)["Open tabs", "Close tab", "New tab", "Language", "Settings"]));
+        Assert.That(undoText.Text, Is.EqualTo("Undo"));
+        header.Settings.Language = _german;
+        Assert.That(named.Select(static element => element.AccessibleName),
+            Is.EqualTo((List<string>)["Offene Tabs", "Tab zu", "Neuer Tab", "Sprache", "Einstellungen"]));
+        Assert.That(undoText.Text, Is.EqualTo("Zurück"));
+        Assert.That(strip.Strip.Entries.Select(strip.ContentOf), Is.EqualTo(contents));
+    }
+
+    /// <summary>
+    /// The tab in the content of a tab's entry.
+    /// </summary>
+    private static ContainerElement TabOf(Element tabContent) =>
+        (ContainerElement)((ContainerElement)tabContent).Children[0];
+
+    /// <summary>
+    /// The close button beside the tab in the content of a tab's entry.
+    /// </summary>
+    private static ButtonElement CloseButtonOf(Element tabContent) =>
+        (ButtonElement)((ContainerElement)tabContent).Children[1];
+
+    /// <summary>
     /// The title in the content of a tab's entry.
     /// </summary>
-    private static TextElement TitleOf(Element tabContent) => (TextElement)((ContainerElement)tabContent).Children[1];
+    private static TextElement TitleOf(Element tabContent) => (TextElement)TabOf(tabContent).Children[1];
 
     /// <summary>
     /// The content of each entry of <paramref name="strip"/> in the strip's order, as <see cref="Describe"/> writes
@@ -168,7 +226,7 @@ public sealed class HeaderTreeTests {
     };
 
     /// <summary>
-    /// A shell in the app's own texts on settings of its own, and its header.
+    /// A shell in the app's own texts and the made-up German on settings of its own, and its header.
     /// </summary>
     private sealed class TestHeader {
         /// <summary>
@@ -181,7 +239,8 @@ public sealed class HeaderTreeTests {
         /// header.
         /// </summary>
         public TestHeader() {
-            LocalizedTexts texts = new(new Texts(Settings, LocaleFiles.Read()));
+            LocalizedTexts texts = new(new Texts(Settings,
+                LocaleFiles.Read().Append(new(_german, _germanTexts)).ToDictionary()));
             Shell = new(texts, new LanguageSelectorViewModel(Settings, new LanguageList()), TimeProvider.System,
                 _version, BuildKind.Desktop);
             Tree = new(Shell, texts, _characters);

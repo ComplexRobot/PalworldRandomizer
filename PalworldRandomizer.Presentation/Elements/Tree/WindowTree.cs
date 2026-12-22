@@ -36,6 +36,21 @@ public sealed class WindowTree {
     private const string _closeButtonNameKey = "CloseWindowButtonName";
 
     /// <summary>
+    /// The key of the accessible name of the back button.
+    /// </summary>
+    private const string _backButtonNameKey = "BackButtonName";
+
+    /// <summary>
+    /// The key of the accessible name of the forward button.
+    /// </summary>
+    private const string _forwardButtonNameKey = "ForwardButtonName";
+
+    /// <summary>
+    /// The key of the accessible name of a toast's close button.
+    /// </summary>
+    private const string _closeToastButtonNameKey = "CloseToastButtonName";
+
+    /// <summary>
     /// The text of a toast's close button.
     /// </summary>
     private const string _toastCloseText = "×";
@@ -49,6 +64,11 @@ public sealed class WindowTree {
     /// The toasts that the tree lays over the page.
     /// </summary>
     private readonly IToastList _toasts;
+
+    /// <summary>
+    /// The interface texts in the selected language.
+    /// </summary>
+    private readonly ILocalizedTexts _texts;
 
     /// <summary>
     /// Gives the element of a page.
@@ -103,6 +123,11 @@ public sealed class WindowTree {
     private readonly ConditionalWeakTable<Toast, Element> _toastElements = [];
 
     /// <summary>
+    /// The close button of each toast in <see cref="_toastElements"/>.
+    /// </summary>
+    private readonly ConditionalWeakTable<Toast, ButtonElement> _toastCloseButtons = [];
+
+    /// <summary>
     /// The selected tab, whose changes the tree follows.
     /// </summary>
     private ITabViewModel _selectedTab;
@@ -121,6 +146,7 @@ public sealed class WindowTree {
         Element header, Func<IPageViewModel, Element> pageContent) {
         _shell = shell;
         _toasts = toasts;
+        _texts = texts;
         _pageContent = pageContent;
         _selectedTab = shell.SelectedTab;
         _shownPage = _selectedTab.Page;
@@ -142,11 +168,13 @@ public sealed class WindowTree {
         };
         ShowWindowTexts(texts);
         texts.LanguageChanged += (_, _) => ShowWindowTexts(texts);
+        texts.LanguageChanged += (_, _) => ShowTexts();
         shell.PropertyChanged += OnShellChanged;
         toasts.Changed += (_, _) => ShowToasts();
         _buildKind.Text = shell.BuildKindText;
         ShowSelectedTab();
         ShowToasts();
+        ShowTexts();
     }
 
     /// <summary>
@@ -282,11 +310,36 @@ public sealed class WindowTree {
     }
 
     /// <summary>
-    /// Puts an element for each toast on screen into the toast stack, oldest first. A toast keeps its element while it
-    /// stays on screen.
+    /// Puts an element for each toast on screen into the toast stack, oldest first, and names its close button. A toast
+    /// keeps its element while it stays on screen.
     /// </summary>
-    private void ShowToasts() =>
+    private void ShowToasts() {
         _toastStack.Children = [.. _toasts.Toasts.Select(toast => _toastElements.GetValue(toast, ToastElement))];
+        NameToastCloseButtons();
+    }
+
+    /// <summary>
+    /// Gives the close button of each toast on screen its accessible name in the current language.
+    /// </summary>
+    private void NameToastCloseButtons() => _toasts.Toasts.ToList()
+        .ForEach(toast => CloseButtonOf(toast).AccessibleName = _texts[_closeToastButtonNameKey]);
+
+    /// <summary>
+    /// Puts the texts in the current language into the tree: the window's title and the accessible names of the back
+    /// button, the forward button and the close button of each toast on screen.
+    /// </summary>
+    private void ShowTexts() {
+        Window.Title = _texts[_windowTitleKey];
+        _backButton.AccessibleName = _texts[_backButtonNameKey];
+        _forwardButton.AccessibleName = _texts[_forwardButtonNameKey];
+        NameToastCloseButtons();
+    }
+
+    /// <summary>
+    /// The button that closes <paramref name="toast"/>, the same one each time while the toast lives.
+    /// </summary>
+    private ButtonElement CloseButtonOf(Toast toast) => _toastCloseButtons.GetValue(toast, _ =>
+        new(() => _toasts.Close(toast)) { Content = new TextElement { Text = _toastCloseText } });
 
     /// <summary>
     /// The element of <paramref name="toast"/>: its title and text, and the button that closes it.
@@ -303,7 +356,7 @@ public sealed class WindowTree {
                     new TextElement { Role = ElementRole.Paragraph, Text = toast.Text },
                 ],
             },
-            new ButtonElement(() => _toasts.Close(toast)) { Content = new TextElement { Text = _toastCloseText } },
+            CloseButtonOf(toast),
         ],
     };
 }

@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -244,6 +245,11 @@ public sealed class FrameworkDrawing(Func<Control, Control> showWindow) : IFrame
     /// <paramref name="placeholder"/>.
     /// </summary>
     public void SetPlaceholder(Control drawn, string placeholder) => ((TextBox)drawn).PlaceholderText = placeholder;
+
+    /// <summary>
+    /// Sets the name by which assistive technology calls <paramref name="drawn"/> to <paramref name="name"/>.
+    /// </summary>
+    public void SetAccessibleName(Control drawn, string name) => AutomationProperties.SetName(drawn, name);
 
     /// <summary>
     /// Opens <paramref name="popUp"/> when <paramref name="open"/> is true and closes it otherwise.

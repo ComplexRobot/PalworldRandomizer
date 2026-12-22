@@ -21,6 +21,8 @@ internal static class WireNames {
         [ElementRole.FlatButton] = nameof(ElementRole.FlatButton),
         [ElementRole.SmallFlatButton] = nameof(ElementRole.SmallFlatButton),
         [ElementRole.LargeButton] = nameof(ElementRole.LargeButton),
+        [ElementRole.Tab] = nameof(ElementRole.Tab),
+        [ElementRole.StripButton] = nameof(ElementRole.StripButton),
         [ElementRole.Toolbar] = nameof(ElementRole.Toolbar),
         [ElementRole.TitleRow] = nameof(ElementRole.TitleRow),
         [ElementRole.Badge] = nameof(ElementRole.Badge),

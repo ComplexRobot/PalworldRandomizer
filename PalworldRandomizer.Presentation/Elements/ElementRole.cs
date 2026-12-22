@@ -1,7 +1,8 @@
 namespace PalworldRandomizer.Presentation.Elements;
 
 /// <summary>
-/// The looks of the elements. Each UI holds the colors, fonts and sizes of each look.
+/// The looks of the elements. Each UI holds the colors, fonts and sizes of each look. Some looks also say what the
+/// element is to assistive technology.
 /// </summary>
 public enum ElementRole {
     /// <summary>
@@ -50,6 +51,18 @@ public enum ElementRole {
     /// A button over the whole width of its container, with generous padding and its content at the left.
     /// </summary>
     LargeButton,
+
+    /// <summary>
+    /// The symbol and the title of a tab in the tab strip, which assistive technology takes as the tab. The close
+    /// button lies beside it, since a tab hides the controls inside it from assistive technology.
+    /// </summary>
+    Tab,
+
+    /// <summary>
+    /// The content of an entry of the tab strip that acts as a button, an Undo item or the plus, which assistive
+    /// technology takes as a button.
+    /// </summary>
+    StripButton,
 
     /// <summary>
     /// A row of buttons with little space between them.

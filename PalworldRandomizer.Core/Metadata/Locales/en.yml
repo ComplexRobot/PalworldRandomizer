@@ -13,6 +13,13 @@ SpawnEditorPageName: Pal Spawn Editor
 SettingsPageName: Settings
 SearchPagesHint: Search pages
 UndoClosedTab: Undo
+TabListName: Open tabs
+NewTabButtonName: New tab
+CloseTabButtonName: Close tab
+LanguageButtonName: Language
+BackButtonName: Back
+ForwardButtonName: Forward
+CloseToastButtonName: Close notification
 RandomizerSettingsPageDescription: Choose areas and configure a randomization template.
 RandomizerGeneratePageDescription: Order templates, resolve overlaps and generate PalSchema files.
 SpawnEditorPageDescription: Inspect and edit spawn tables as YAML or JSON.

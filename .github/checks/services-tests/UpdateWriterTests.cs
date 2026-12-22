@@ -19,11 +19,13 @@ public sealed class UpdateWriterTests {
         writer.MakeText(1, ElementRole.Heading);
         writer.SetText(1, "Tab");
         writer.MakeStripEntry(2, 1);
+        writer.SetAccessibleName(2, "New tab");
         writer.SetChildren(3, [(1, false), (2, true)]);
         writer.Discard([1, 2]);
         Assert.That(writer.Take(), Is.EqualTo("""{"Kind":"Update","Version":1,"Sequence":1,"Operations":["""
             + """{"Kind":"MakeText","Node":1,"Role":"Heading"},{"Kind":"SetText","Node":1,"Text":"Tab"},"""
             + """{"Kind":"MakeStripEntry","Node":2,"Content":1},"""
+            + """{"Kind":"SetAccessibleName","Node":2,"Name":"New tab"},"""
             + """{"Kind":"SetChildren","Node":3,"Children":[{"Node":1,"Fills":false},{"Node":2,"Fills":true}]},"""
             + """{"Kind":"Discard","Nodes":[1,2]}]}"""));
         Assert.That(writer.Take(), Is.EqualTo("""{"Kind":"Update","Version":1,"Sequence":2,"Operations":[]}"""));
