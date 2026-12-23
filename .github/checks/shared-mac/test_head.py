@@ -1,9 +1,10 @@
-# Usage: python3 -B test_head.py <log file>, in a job with a Mac after wait_task.py, with GH_TOKEN, which may only read,
-# and the variables of GitHub Actions in the environment. Merges the head in TASK into its base branch and runs the Mac
-# tests of that checkout, which get neither the token nor the files of GitHub Actions. Ends them with every process of
-# their group after TEST_MINUTES, and as soon as the Linux side takes the head back. Writes the result to RESULT, and
-# the output with the result above it to the log file.
-import json
+# Usage: python3 -B test_head.py, in a job with a Mac, with GH_TOKEN, which may only read, and the variables of GitHub
+# Actions in the environment.
+# Waits for the next head, merges it into its base branch and runs the Mac tests of that checkout, which get neither the
+# token nor the files of GitHub Actions. Ends them with every process of their group after TEST_MINUTES, and as soon as
+# the coordinator takes the head back. Writes the result to RESULT, and the output with the result above it to the log.
+# Sets the outputs name, which no other test has, log, the path of the log, and pictures, the folder with the picture of
+# the screen. Without a head it sets SHARED_MAC_DONE for the rest of the job instead.
 import os
 import signal
 import subprocess
@@ -12,13 +13,14 @@ import time
 from pathlib import Path
 
 import context
-import crates
 from checkout import Conflict, check_out
 from github_hub import GitHubHub
-from kind import Kind
-from task import Task
+from mark import Mark
+from next_head import is_late, wait
+from pull_request import PullRequest
+from result import write_result
 
-LOOK_SECONDS = 60
+LOOK_SECONDS = 90
 POLL_SECONDS = 1
 RETRY_SECONDS = 60
 SPARE_MINUTES = 4
@@ -29,57 +31,58 @@ PUBLICATION = "browser-publication"
 HIDDEN = ("ACTIONS_", "GH_", "GITHUB_", "RUNNER_", "SHARED_MAC_")
 
 
-# The tests ended before their end, with the kind of the result and its description.
+# The tests ended before their end, with the mark of the result and its description.
 class Stopped(Exception):
-    def __init__(self, kind: Kind, description: str) -> None:
+    def __init__(self, mark: Mark, description: str) -> None:
         super().__init__(description)
-        self.kind = kind
+        self.mark = mark
         self.description = description
 
 
-# The test of one head, whose output goes to the log file and to the output of the step.
+# The test of the head of one pull request, whose output goes to the log and to the output of the step.
 class HeadTest:
-    def __init__(self, hub: GitHubHub, task: Task, log: Path) -> None:
+    def __init__(self, hub: GitHubHub, pull_request: PullRequest, log: Path) -> None:
         self._hub = hub
-        self._task = task
+        self._pull_request = pull_request
         self._log = log
         self._ends = time.monotonic() + context.TEST_MINUTES * 60
         self._next_look = time.monotonic() + LOOK_SECONDS
         self._steps = context.TEMP / "system-checks.txt"
 
-    # Runs the tests and returns the kind and the description of the result. A failed step counts, whatever stopped the
-    # tests after it. Without one, a fault of GitHub, the network or this computer is no result of the head.
-    def run(self) -> tuple[Kind, str]:
-        started = time.monotonic()
-
+    # Runs the tests and returns the mark and the description of the result. A failed step counts, whatever stopped the
+    # tests after it, unless PyPI did not give the packages. Without one, a fault of GitHub, the network or this
+    # computer is no result of the head.
+    def run(self) -> tuple[Mark, str]:
         try:
             self._run_all()
-            kind, description = Kind.PASSED, f"Passed after {(time.monotonic() - started) / 60:.0f} min"
+            mark, description = Mark.PASSED, "Passed"
         except Stopped as stop:
-            kind, description = stop.kind, stop.description
+            mark, description = stop.mark, stop.description
         except Conflict:
-            kind = Kind.INCOMPLETE
-            description = f"Not tested: conflicts with the newest {self._task.entry.base}. Merge that and push"
+            mark = Mark.INCOMPLETE
+            description = f"Not tested: conflicts with the newest {self._pull_request.base}. Merge that and push"
         except (subprocess.SubprocessError, OSError) as failure:
             print(f"::warning::{failure}", flush=True)
-            kind, description = Kind.FAULT, "A command outside the tests failed"
+            mark, description = Mark.LOST, "A command outside the tests failed"
+
+        if self._names("unavailable"):
+            return Mark.LOST, "PyPI did not give the packages of the tests"
 
         failed = self._names("failed")
 
-        if failed and kind is not Kind.FAILED:
-            return Kind.FAILED, f"Failed: {', '.join(failed)}"
+        if failed and mark is not Mark.FAILED:
+            return Mark.FAILED, f"Failed: {', '.join(failed)}"
 
-        return kind, description
+        return mark, description
 
     # Checks the head out and runs both parts of its tests.
     def _run_all(self) -> None:
-        check_out(self._task.head, self._task.entry.base, context.CHECKOUT)
+        check_out(self._pull_request.head, self._pull_request.base, context.CHECKOUT)
 
         if not (context.CHECKOUT / CHECKS).exists():
-            raise Stopped(Kind.INCOMPLETE, f"Not tested: {CHECKS} is missing. Merge the newest default branch")
+            raise Stopped(Mark.INCOMPLETE, f"Not tested: {CHECKS} is missing. Merge the newest default branch")
 
         context.TEMP.mkdir()
-        crates.bring(context.CHECKOUT, context.CRATES)
         self._run_checks("desktop")
         self._download_publication()
         self._run_checks("platform")
@@ -103,7 +106,7 @@ class HeadTest:
             end_group(process)
 
         if process.returncode and not self._names("failed"):
-            raise Stopped(Kind.FAILED, f"Failed: {CHECKS} {part} ended with exit code {process.returncode}")
+            raise Stopped(Mark.FAILED, f"Failed: {CHECKS} {part} ended with exit code {process.returncode}")
 
     # Copies the output to the step while the process runs. Raises Stopped when the time is over or the head was taken
     # back.
@@ -123,29 +126,32 @@ class HeadTest:
     def _check_time(self) -> None:
         if time.monotonic() > self._ends:
             step = (self._names("started") or ["The checkout"])[-1]
-            raise Stopped(Kind.FAILED, f"Failed: {step} ran into the limit of {context.TEST_MINUTES} minutes")
+            raise Stopped(Mark.FAILED, f"Failed: {step} ran into the limit of {context.TEST_MINUTES:g} minutes")
 
-    # Looks every LOOK_SECONDS whether this job still has the head, and raises Stopped when it does not. A look that
+    # Looks every LOOK_SECONDS whether this Mac still has the head, and raises Stopped when it does not. A look that
     # fails says nothing.
     def _check_need(self) -> None:
         if time.monotonic() < self._next_look:
             return
 
-        try:
-            is_current = self._task.is_current(self._hub.logs())
-        except subprocess.SubprocessError as failure:
-            print(f"::warning::The logs could not be read during the test: {failure}", flush=True)
-            is_current = True
-
         self._next_look = time.monotonic() + LOOK_SECONDS
 
-        if not is_current:
-            raise Stopped(Kind.FAULT, "The Linux side took the head back")
+        mine = self._pull_request
+
+        try:
+            is_needed = any(found.status == mine.status and found.test_name == mine.test_name
+                for found in self._hub.pull_requests())
+        except subprocess.SubprocessError as failure:
+            print(f"::warning::GitHub did not answer during the test: {failure}", flush=True)
+            is_needed = True
+
+        if not is_needed:
+            raise Stopped(Mark.LOST, "The coordinator took the head back")
 
     # Downloads the browser publication of the head's Tests run into the checkout. Waits for it while that run goes on,
     # and ends at once when the run ended without it.
     def _download_publication(self) -> None:
-        run = self._task.entry.tests_run
+        run = self._pull_request.tests_run
 
         while True:
             has_ended = self._hub.has_ended(run)
@@ -155,11 +161,11 @@ class HeadTest:
                 return
 
             if has_ended:
-                raise Stopped(Kind.INCOMPLETE,
+                raise Stopped(Mark.INCOMPLETE,
                     f"Not tested: the Tests run holds no artifact {PUBLICATION}. Run all of its jobs again")
 
             if time.monotonic() > self._ends:
-                raise Stopped(Kind.FAULT, "The Tests run did not upload the browser publication in time")
+                raise Stopped(Mark.LOST, "The Tests run did not upload the browser publication in time")
 
             self._check_need()
             time.sleep(RETRY_SECONDS)
@@ -188,24 +194,40 @@ def end_group(process: subprocess.Popen) -> None:
     process.wait()
 
 
-# Writes the result.
-def write_result(kind: Kind, description: str) -> None:
-    context.RESULT.write_text(json.dumps({"kind": kind.value, "description": description}), encoding="utf-8")
+# Hands the value with the name to the later steps, through the file that the variable of GitHub Actions names.
+def hand_over(variable: str, name: str, value: object) -> None:
+    with open(os.environ[variable], "a", encoding="utf-8") as file:
+        file.write(f"{name}={value}\n")
 
 
-# Tests the head in TASK and writes the result. An alarm ends this process when a call outside the tests hangs, and
-# leaves the fault that stands in RESULT from the start.
-def main(log: Path) -> None:
-    write_result(Kind.FAULT, "The script that runs the tests on the Mac ended early")
+# Tests the next head, if any. An alarm ends this process when a call outside the tests hangs, and leaves the result
+# that stands in RESULT from the start.
+def main() -> None:
+    hub = GitHubHub(os.environ["GITHUB_REPOSITORY"])
+    tested = context.TESTED.read_text(encoding="utf-8")
+    pull_request = wait(hub, int(os.environ["GITHUB_RUN_ID"]), tested, context.WAIT_MINUTES * 60)
+
+    if pull_request is None:
+        hand_over("GITHUB_ENV", "SHARED_MAC_DONE", "yes")
+        return
+
+    name = pull_request.test_name
+    title = f"#{pull_request.number} at {pull_request.head}"
+    print(f"This Mac tests {title}.", flush=True)
+    context.TESTED.write_text(name, encoding="utf-8")
+    context.RESULT.write_text(write_result(Mark.LOST, "The script that runs the tests ended early", False))
+    log = context.FOLDER / f"checks-macOS-{name}.txt"
     log.touch()
-    signal.alarm((context.TEST_MINUTES + SPARE_MINUTES) * 60)
-    task = Task.load(context.TASK)
-    kind, description = HeadTest(context.hub(), task, log).run()
-    write_result(kind, description)
-    summary = f"Checks on macOS of #{task.entry.number} at {task.head}\n{description}\n\n"
+    hand_over("GITHUB_OUTPUT", "name", name)
+    hand_over("GITHUB_OUTPUT", "log", log)
+    hand_over("GITHUB_OUTPUT", "pictures", context.TEMP / "desktop-start")
+    signal.alarm(int((context.TEST_MINUTES + SPARE_MINUTES) * 60))
+    mark, description = HeadTest(hub, pull_request, log).run()
+    context.RESULT.write_text(write_result(mark, description, is_late()))
+    summary = f"Checks on macOS of {title}\n{mark.value}: {description}\n\n"
     log.write_bytes(summary.encode() + log.read_bytes())
     print(summary)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main()

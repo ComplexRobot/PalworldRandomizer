@@ -1,8 +1,8 @@
 # Asks for one Mac for each new head of a pull request, at the moment at which its Tests run starts. The job that gets a
-# Mac tests every pull request that waits for one, each by itself. serve-mac.yml runs beside it on Linux, hands it the
-# pull requests and shows each result as the check Checks on macOS of that pull request. GitHub runs this file and its
-# scripts as they stand on the default branch. The run belongs to no pull request, so it does not appear among the
-# checks of one.
+# Mac tests every pull request that waits for one, each by itself. share-macs.yml coordinates all Macs from Linux: it
+# hands them the pull requests and shows each result as the check Checks on macOS of that pull request. GitHub runs this
+# file and its scripts as they stand on the default branch. The run belongs to no pull request, so it does not appear
+# among the checks of one.
 #
 # A tested pull request can become root on the Mac. The job's token may only read, so that such code cannot write to the
 # repo. It can forge its own result and those of the pull requests that the same Mac tests after it. That is accepted,
@@ -21,7 +21,10 @@ on:
         type: string
 permissions:
   actions: read
+  checks: read
   contents: read
+  pull-requests: read
+  statuses: read
 cache-mode: none
 defaults:
   run:
@@ -38,10 +41,13 @@ jobs:
     # Each pair of steps tests one pull request, with scripts from a checkout of its own. The job ends when none waits,
     # and a pull request past the last pair still has the Mac that its own run asked for.
     steps:
+      - name: Install psutil for the cleaning from PyPI
+        run: python3 -m pip install --target "$HOME/shared-mac/packages" psutil~=7.2.2
       - &checkout
         if: env.SHARED_MAC_DONE != 'yes'
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - &next-pull-request
         name: Test the next pull request

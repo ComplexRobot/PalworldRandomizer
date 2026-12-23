@@ -4,9 +4,9 @@
 # tests, the shared case tests and the check of the browser publication in .publish/Browser. tests.yml runs both parts
 # on Windows and Linux, and mac-tests.yml on macOS. A step that needs the ones before it runs only while none failed,
 # and every other step runs in any case. Prints each step's output in a group of its own, notes the start and the end of
-# each in the file system-checks.txt of RUNNER_TEMP, and exits 1 when a step failed. BASH_PROGRAM is the Bash that runs
-# the scripts, by default the first on the PATH, DESKTOP_PYTHON the Python with the packages of the system, by default
-# python3, and WINDOW_MANAGER the one of linux_session.sh in which the app runs.
+# each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable, and exits 1 when a step failed.
+# BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, DESKTOP_PYTHON the Python with the
+# packages of the system, by default python3, and WINDOW_MANAGER the one of linux_session.sh in which the app runs.
 import os
 import subprocess
 import sys
@@ -38,8 +38,8 @@ VARIABLES = Path(os.environ["RUNNER_TEMP"], "system-checks-variables.txt")
 
 
 # One step: its name, its command, the part and the systems to which it belongs, whether it needs that no step before it
-# failed, or that a certain one passed, whether it runs in the desktop session of Linux, the folder in which it runs and
-# the variables that it gets. An argument may name a variable of an earlier step as ${NAME}.
+# failed, or that a certain one passed, whether it only downloads, whether it runs in the desktop session of Linux, the
+# folder in which it runs and the variables that it gets. An argument may name a variable of an earlier step as ${NAME}.
 @dataclass(frozen=True)
 class Step:
     name: str
@@ -48,6 +48,7 @@ class Step:
     systems: tuple[str, ...] = SYSTEMS
     needs_all: bool = False
     needs: str | None = None
+    is_download: bool = False
     in_session: bool = False
     folder: str = "."
     environment: dict[str, str] = field(default_factory=dict)
@@ -62,7 +63,7 @@ def steps(system: str) -> list[Step]:
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
     return [
         Step("Install SciPy, psutil and Tree-sitter, and on Linux PyGObject, from PyPI",
-            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True,
+            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
         Step("Publish", [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True),
         Step("Rust lint", ["cargo", "clippy", "--release", "--locked", "--target-dir", f"../{RUST_TARGET}"],
@@ -129,7 +130,7 @@ def run_part(system: str, part: str, notes) -> list[str]:
         print("::endgroup::", flush=True)
         word = "failed" if exit_code else "passed"
         (failed if exit_code else passed).append(step.name)
-        print(f"{word}\t{step.name}", file=notes, flush=True)
+        print(f"{'unavailable' if exit_code and step.is_download else word}\t{step.name}", file=notes, flush=True)
         print(f"{step.name}: {word} after {time.monotonic() - started:.0f} s.", flush=True)
 
         if exit_code:

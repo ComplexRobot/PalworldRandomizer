@@ -1,0 +1,365 @@
+# The cases of the list that all Macs share: its order, the hand-over between the coordinator and the Macs, the end of
+# either side, what a failed head does to those above it, the requests for a Mac and what the pull requests show. They
+# run on a stand-in for GitHub.
+import subprocess
+import time
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from unittest import mock
+
+import context
+import coordinator
+import next_head
+from board import Board
+from coordinator import ASK_SECONDS, LOST_SECONDS, Coordinator
+from mac_run import COMPLETED, IN_PROGRESS, MacRun
+from mark import Mark
+from pull_request import PullRequest
+from result import read_result, write_result
+from status import Status
+from tests_state import TestsState
+
+QUEUED = "queued"
+OUTAGE = subprocess.CalledProcessError(1, "gh", "", "HTTP 502")
+
+# The state and the text that a pull request shows at the end of its way through the Macs.
+GREEN = ("success", "Passed")
+
+
+# Holds what the coordinator and the Macs read and write. Contains names the numbers of the pull requests whose heads
+# each number contains.
+class FakeHub:
+    run_url = "https://github.com/owner/repo/actions/runs"
+
+    def __init__(self, *found: PullRequest, contains: dict[int, set[int]] | None = None) -> None:
+        self.found = {each.head: each for each in found}
+        self.mac_runs: dict[int, MacRun] = {}
+        self.results: dict[str, tuple[Mark, bool]] = {}
+        self.shown: list[tuple[str, Status]] = []
+        self.canceled: list[int] = []
+        self.asked: list[str] = []
+        self._contains = contains or {}
+
+    # Adds a run that asks for a Mac for the pull request, which is as old as the seconds say.
+    def request(self, number: int, status: str = QUEUED, age: float = 0, is_asked_for: bool = False) -> None:
+        run = 100 + len(self.mac_runs)
+        self.mac_runs[run] = MacRun(run, f"head{number}", status, time.time() - age, is_asked_for)
+
+    # Adds the Macs of the runs.
+    def add_macs(self, *runs: int) -> None:
+        self.mac_runs |= {run: MacRun(run, "", IN_PROGRESS, 0) for run in runs}
+
+    # Ends the run.
+    def end(self, run: int) -> None:
+        self.mac_runs[run] = replace(self.mac_runs[run], status=COMPLETED)
+
+    # Changes the pull request with the number.
+    def change(self, number: int, **fields: object) -> None:
+        self.found[f"head{number}"] = replace(self.found[f"head{number}"], **fields)
+
+    # What the pull request with the number shows: the state and the text.
+    def text(self, number: int) -> tuple[str, str]:
+        status = self.found[f"head{number}"].status
+        return status.state, status.description
+
+    # The number of the pull request that the Mac of the run tests, or None.
+    def tested_by(self, run: int) -> int | None:
+        return next((each.number for each in self.found.values() if each.is_tested_by(run)), None)
+
+    # Lets the Mac of the run hand over the result of the head that it tests.
+    def hand_over(self, run: int, mark: Mark = Mark.PASSED, is_last: bool = False) -> None:
+        self.results[f"head{self.tested_by(run)}"] = mark, is_last
+
+    # The rest are the methods of GitHubHub.
+    def runs(self) -> list[MacRun]:
+        return list(self.mac_runs.values())
+
+    def pull_requests(self) -> list[PullRequest]:
+        return list(self.found.values())
+
+    def board(self) -> Board:
+        return Board(dict(self.found), {each.head: {f"head{number}" for number in self._contains.get(each.number, ())}
+            for each in self.found.values()})
+
+    def has_ended(self, run: int) -> bool:
+        return self.mac_runs[run].has_ended
+
+    def result(self, found: PullRequest) -> tuple[Status, bool] | None:
+        handed = self.results.pop(found.head, None)
+        address = f"{self.run_url}/{found.status.run}/artifacts/1"
+        return read_result(write_result(handed[0], handed[0].value, handed[1]), address) if handed else None
+
+    def show(self, head: str, status: Status) -> None:
+        self.shown.append((head, status))
+        self.found[head] = replace(self.found[head], status=Status.read(status.state, status.description, status.url,
+            time.time()))
+
+    def cancel(self, run: int) -> None:
+        self.canceled.append(run)
+        self.end(run)
+
+    def ask(self, head: str, _: MacRun | None) -> None:
+        self.asked.append(head)
+
+
+# The pull request with the number.
+def waiting(number: int, tests: TestsState = TestsState.GREEN, **fields: object) -> PullRequest:
+    return PullRequest(number, f"head{number}", "main", number, **{"tests": tests, "tests_changed": 0,
+        "status": Status(), **fields})
+
+
+# Lets the Mac of the run test every head that it gets, and returns their numbers in order. Those in failing fail.
+def work(hub: FakeHub, run: int, failing: tuple[int, ...] = ()) -> list[int]:
+    hub.add_macs(run)
+    macs = Coordinator(hub)
+    macs.look()
+    numbers = []
+
+    while (number := hub.tested_by(run)) is not None:
+        numbers.append(number)
+        hub.hand_over(run, Mark.FAILED if number in failing else Mark.PASSED)
+        macs.look()
+
+    hub.end(run)
+    return numbers
+
+
+class OrderCases(unittest.TestCase):
+    def test_green_goes_before_running_and_no_other_is_tested(self) -> None:
+        hub = FakeHub(waiting(1, TestsState.RUNNING), waiting(2, TestsState.RED), waiting(3),
+            waiting(4, TestsState.CANCELED), waiting(5, TestsState.MISSING), waiting(6))
+        self.assertEqual([3, 6, 1], work(hub, 1))
+        self.assertEqual({1: GREEN, 2: ("error", "Not tested: another test failed")},
+            {number: hub.text(number) for number in (1, 2)})
+
+    def test_those_that_others_contain_go_first(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2), waiting(3), waiting(4), contains={1: {2, 3}, 2: {3}})
+        self.assertEqual([3, 2, 1, 4], work(hub, 1))
+
+    def test_macs_share_the_list_and_take_what_comes_later(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2), waiting(3))
+        hub.add_macs(1, 2)
+        macs = Coordinator(hub)
+        macs.look()
+        self.assertEqual((1, 2), (hub.tested_by(1), hub.tested_by(2)))
+        hub.found["head4"] = waiting(4)
+        hub.hand_over(2)
+        macs.look()
+        self.assertEqual((1, 3), (hub.tested_by(1), hub.tested_by(2)))
+        hub.hand_over(1)
+        macs.look()
+        self.assertEqual((4, 3, GREEN), (hub.tested_by(1), hub.tested_by(2), hub.text(1)))
+
+    def test_a_mac_without_time_gets_no_further_head(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2))
+        hub.add_macs(1)
+        macs = Coordinator(hub)
+        macs.look()
+        hub.hand_over(1, is_last=True)
+        macs.look()
+        self.assertEqual((None, GREEN), (hub.tested_by(1), hub.text(1)))
+
+
+# The end of one side while the other goes on, and faults of GitHub or the Mac.
+class DeathCases(unittest.TestCase):
+    def test_the_next_coordinator_goes_on_from_the_statuses(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2), waiting(3))
+        hub.add_macs(1, 2)
+        Coordinator(hub).look()
+        before = len(hub.shown)
+        Coordinator(hub).look()
+        self.assertEqual(before, len(hub.shown))
+        hub.hand_over(1)
+        Coordinator(hub).look()
+        self.assertEqual((3, 2, GREEN), (hub.tested_by(1), hub.tested_by(2), hub.text(1)))
+
+    def test_the_head_of_a_mac_that_dies_goes_to_another(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2))
+        hub.add_macs(1)
+        Coordinator(hub).look()
+        hub.end(1)
+        self.assertFalse(Coordinator(hub).look())
+        self.assertEqual(("pending", "Waits for a Mac. The last one gave no result"), hub.text(1))
+        self.assertEqual([2, 1], work(hub, 2))
+        self.assertEqual(GREEN, hub.text(1))
+
+    def test_a_fault_is_no_result_and_leaves_the_head_to_another_mac(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2))
+        hub.add_macs(1)
+        macs = Coordinator(hub)
+        macs.look()
+        hub.hand_over(1, Mark.LOST)
+        macs.look()
+        self.assertEqual((2, "pending"), (hub.tested_by(1), hub.text(1)[0]))
+        hub.hand_over(1)
+        macs.look()
+        self.assertIsNone(hub.tested_by(1))
+        self.assertEqual([1], work(hub, 2))
+
+    def test_an_outage_is_waited_out(self) -> None:
+        macs = Coordinator(FakeHub())
+
+        with mock.patch.object(coordinator, "LOOK_SECONDS", 0), \
+            mock.patch.object(macs, "look", side_effect=[True, OUTAGE, OUTAGE, True, False]) as look:
+            self.assertFalse(macs.work(time.time() + 60))
+
+        self.assertEqual(5, look.call_count)
+
+    def test_a_coordinator_at_its_limit_says_that_a_mac_works(self) -> None:
+        self.assertTrue(Coordinator(FakeHub()).work(0))
+
+
+# How a Mac gets its next head.
+class NextCases(unittest.TestCase):
+    # Gives each case a Mac that just started and no pause between two looks.
+    def setUp(self) -> None:
+        state = NamedTemporaryFile()
+        self.addCleanup(state.close)
+
+        for patch in (mock.patch.object(context, "STATE", Path(state.name)),
+            mock.patch.object(next_head, "POLL_SECONDS", 0.01)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_a_mac_gets_only_what_names_its_run(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2))
+        hub.add_macs(1, 2)
+        Coordinator(hub).look()
+        found = next_head.wait(hub, 2, "", 1)
+        self.assertEqual(2, found.number)
+        self.assertIsNone(next_head.wait(hub, 2, found.test_name, 0.05))
+
+    def test_a_mac_ends_when_no_head_waits_or_no_time_is_left(self) -> None:
+        contains_failed = waiting(2, status=Status("error", "Contains the head of #1, which failed on macOS"))
+        self.assertIsNone(next_head.wait(FakeHub(waiting(1, TestsState.RED), contains_failed), 1, "", 60))
+
+        with mock.patch.object(context, "LAST_START_MINUTES", -1):
+            self.assertIsNone(next_head.wait(FakeHub(waiting(1)), 1, "", 60))
+
+    def test_a_mac_without_a_coordinator_ends_and_waits_out_an_outage(self) -> None:
+        failures = iter([OUTAGE] * 10)
+
+        def answer() -> list[PullRequest]:
+            time.sleep(0.01)
+
+            if (failure := next(failures, None)) is not None:
+                raise failure
+
+            return [waiting(1)]
+
+        self.assertIsNone(next_head.wait(mock.Mock(pull_requests=answer), 1, "", 0.05))
+        self.assertIsNone(next(failures, None))
+
+
+class FailureCases(unittest.TestCase):
+    def test_those_above_a_failed_head_name_it_until_it_turns_green(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2), waiting(3), waiting(4), contains={2: {1}, 3: {2, 1}})
+        self.assertEqual([1, 4], work(hub, 1, failing=(1,)))
+        contains = ("error", "Contains the head of #1, which failed on macOS")
+        self.assertEqual([("failure", "failed"), contains, contains, GREEN],
+            [hub.text(number) for number in range(1, 5)])
+        hub.request(1, is_asked_for=True)
+        self.assertEqual([1, 2, 3], work(hub, 2))
+        self.assertEqual([GREEN] * 4, [hub.text(number) for number in range(1, 5)])
+
+    def test_a_passed_head_waits_for_the_one_below_and_keeps_its_result(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2), contains={2: {1}})
+        hub.add_macs(1, 2)
+        macs = Coordinator(hub)
+        macs.look()
+        hub.hand_over(2)
+        macs.look()
+        self.assertEqual(("pending", "Passed. Waits for #1, whose head it contains"), hub.text(2))
+        hub.hand_over(1, Mark.FAILED)
+        macs.look()
+        self.assertEqual("error", hub.text(2)[0])
+        hub.end(1)
+        hub.end(2)
+        hub.request(1, is_asked_for=True)
+        self.assertEqual([1], work(hub, 3))
+        self.assertEqual(GREEN, hub.text(2))
+
+    def test_a_test_stops_when_another_is_red_or_a_head_below_failed(self) -> None:
+        for number, change in ((1, {"tests": TestsState.RED}), (2, {})):
+            hub = FakeHub(waiting(1), waiting(2), waiting(3), contains={2: {1}})
+            hub.add_macs(1, 2)
+            macs = Coordinator(hub)
+            macs.look()
+            self.assertEqual(number, hub.tested_by(number))
+            hub.change(1, **change or {"status": Status("failure", "failed", f"{hub.run_url}/1", Mark.FAILED)})
+            macs.look()
+            self.assertIn(3, (hub.tested_by(1), hub.tested_by(2)))
+            self.assertEqual("error", hub.text(number)[0])
+
+    def test_a_result_from_before_the_end_of_the_other_tests_stays(self) -> None:
+        hub = FakeHub(waiting(1, TestsState.RUNNING))
+        work(hub, 1)
+        hub.change(1, tests=TestsState.GREEN, tests_changed=time.time() + 1)
+        self.assertEqual([], work(hub, 2))
+        self.assertEqual(GREEN, hub.text(1))
+
+    def test_a_head_that_lacks_something_is_tested_after_its_tests_ran_again(self) -> None:
+        hub = FakeHub(waiting(1))
+        hub.add_macs(1)
+        macs = Coordinator(hub)
+        macs.look()
+        hub.hand_over(1, Mark.INCOMPLETE)
+        macs.look()
+        self.assertEqual(("error", "incomplete"), hub.text(1))
+        hub.end(1)
+        self.assertEqual([], work(hub, 2))
+        hub.change(1, tests_changed=time.time())
+        self.assertEqual([1], work(hub, 3))
+
+    def test_no_head_is_green_without_a_result(self) -> None:
+        for tests in TestsState:
+            for mark in set(Mark) - {Mark.PASSED}:
+                hub = FakeHub(waiting(1, tests, status=Status("pending", "", f"{FakeHub.run_url}/1", mark)))
+                hub.add_macs(1)
+                Coordinator(hub).look()
+                self.assertNotEqual("success", hub.text(1)[0])
+
+
+# The requests for a Mac.
+class RequestCases(unittest.TestCase):
+    def test_a_request_is_canceled_only_after_the_result_or_a_red_test(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2, TestsState.RED), waiting(3, TestsState.RUNNING))
+
+        for number in (1, 2, 3, 3, 4):
+            hub.request(number)
+
+        hub.add_macs(1)
+        macs = Coordinator(hub)
+        macs.look()
+        self.assertEqual([101, 102, 104], sorted(hub.canceled))
+        hub.hand_over(1)
+        macs.look()
+        self.assertEqual([100, 101, 102, 104], sorted(hub.canceled))
+
+    def test_an_ended_request_is_replaced_without_a_limit(self) -> None:
+        for status, age, asked in ((COMPLETED, ASK_SECONDS + 1, ["head1"]), (COMPLETED, 0, []),
+            (QUEUED, ASK_SECONDS + 1, [])):
+            hub = FakeHub(waiting(1), waiting(2, TestsState.RED, tests_changed=time.time()))
+            hub.request(1, status, age)
+            hub.request(2, status, age)
+            Coordinator(hub).look()
+            self.assertEqual(asked, hub.asked)
+
+    def test_a_head_without_a_request_gets_one(self) -> None:
+        for changed, asked in ((time.time(), []), (0, ["head1"])):
+            hub = FakeHub(waiting(1, tests_changed=changed))
+            Coordinator(hub).look()
+            self.assertEqual(asked, hub.asked)
+
+    def test_a_lost_test_is_asked_for_after_a_pause(self) -> None:
+        for age, asked in ((0, []), (LOST_SECONDS + 1, ["head1"])):
+            hub = FakeHub(waiting(1, status=Status("pending", "", f"{FakeHub.run_url}/1", Mark.LOST,
+                time.time() - age)))
+            Coordinator(hub).look()
+            self.assertEqual(asked, hub.asked)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,26 +1,20 @@
 name: Re-run unstarted jobs
 on:
   workflow_run:
-    workflows: [Tests, Mac tests]
-    types: [requested, completed]
-  # Repairs what no event does: a draft that became ready, a pause that is over, or a run of this file that failed.
-  schedule:
-    - cron: "13,43 * * * *"
-permissions: {}
+    workflows: [Tests]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+  contents: read
+  pull-requests: read
 jobs:
   rerun:
     if: >-
-      github.event.workflow_run.name == 'Tests' &&
-      github.event.action == 'completed' &&
       github.event.workflow_run.conclusion != 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-slim
     timeout-minutes: 15
-    permissions:
-      actions: write
-      checks: read
-      contents: read
-      pull-requests: read
     steps:
       - uses: actions/checkout@v7
       - name: Re-run a job that got no machine
@@ -31,27 +25,3 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-  # Looks at every open pull request, so one waiting job replaces another that waits.
-  mac-requests:
-    if: >-
-      github.event_name == 'schedule' ||
-      github.event.workflow_run.name == 'Tests' ||
-      github.event.action == 'completed'
-    runs-on: ubuntu-slim
-    timeout-minutes: 15
-    concurrency:
-      group: mac-requests
-    permissions:
-      actions: write
-      checks: read
-      contents: write
-      pull-requests: read
-      statuses: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Bring the checks on macOS and the requests for a Mac in line
-        run: python3 -B .github/checks/shared-mac/settle_all.py
-        env:
-          GH_TOKEN: ${{ github.token }}

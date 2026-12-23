@@ -1,5 +1,4 @@
-# Sourced by csharp_style_cases.sh, suppressions_cases.sh, file_types_cases.sh, inline_scripts_cases.sh,
-# layers_cases.sh, placement_cases.sh,
+# Sourced by csharp_style_cases.sh, suppressions_cases.sh, file_types_cases.sh, layers_cases.sh, placement_cases.sh,
 # unsafe_code_cases.sh, macos_jobs_cases.sh, rerun_unstarted_cases.sh, linux_packages_cases.sh, npm_faults_cases.sh,
 # nuget_faults_cases.sh, rust_unused_cases.sh and crates_cases.sh, for what their cases share. Before it sources this
 # file, a script sets cases_folder to the folder of its runs' logs, and before its first case checked to what its cases

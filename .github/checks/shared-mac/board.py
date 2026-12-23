@@ -1,0 +1,76 @@
+# The open pull requests at one moment, and what follows from them for the Macs.
+from collections.abc import Mapping, Set
+from dataclasses import dataclass, replace
+
+from mark import Mark
+from pull_request import PullRequest
+from status import ERROR, PENDING, Status
+from tests_state import TestsState
+
+RESULTS = (Mark.PASSED, Mark.FAILED, Mark.INCOMPLETE)
+
+# The texts of a head that no Mac had yet, by the state of its other tests.
+WAITING_TEXTS = {
+    TestsState.GREEN: "Waits for a Mac",
+    TestsState.RUNNING: "Waits for a Mac, while the other tests run",
+    TestsState.MISSING: "Waits until the other tests start",
+    TestsState.CANCELED: "Waits until the canceled tests run again",
+}
+
+
+# The pull requests by their heads, and for each head those of the others that it contains.
+@dataclass(frozen=True)
+class Board:
+    pull_requests: Mapping[str, PullRequest]
+    below: Mapping[str, Set[str]]
+
+    # The same board with another status of the head.
+    def with_status(self, head: str, status: Status) -> "Board":
+        changed = replace(self.pull_requests[head], status=status)
+        return replace(self, pull_requests={**self.pull_requests, head: changed})
+
+    # The pull requests whose heads the pull request contains.
+    def lower(self, upper: PullRequest) -> list[PullRequest]:
+        return [found for head, found in self.pull_requests.items() if head in self.below[upper.head]]
+
+    # The first pull request that failed on a Mac and whose head the pull request contains, or None.
+    def failed_below(self, upper: PullRequest) -> PullRequest | None:
+        return next((found for found in self.lower(upper) if found.status.mark is Mark.FAILED), None)
+
+    # Whether the head still needs the result of a Mac, also while one tests it.
+    def needs_mac(self, found: PullRequest) -> bool:
+        return (found.tests is not TestsState.RED and found.status.mark not in RESULTS
+            and self.failed_below(found) is None)
+
+    # The pull requests that the Mac of the run may test, in their order: first those whose other tests are all green,
+    # and among these and the rest first those that no Mac gave back, then the one that the most others contain.
+    def waiting(self, run: int = 0) -> list[PullRequest]:
+        containing = [head for heads in self.below.values() for head in heads]
+        return sorted((found for found in self.pull_requests.values() if found.is_open_to(run)
+            and self.needs_mac(found)), key=lambda found: (found.tests is not TestsState.GREEN,
+            found.status.mark is Mark.LOST, -containing.count(found.head), found.number))
+
+    # The status that the head must show. It is green only when the head and every head that it contains passed.
+    def shown(self, found: PullRequest, run_url: str) -> Status:
+        own = found.status
+        failed = self.failed_below(found)
+
+        if own.mark in (Mark.TESTING, Mark.FAILED, Mark.INCOMPLETE):
+            return own
+
+        if failed is not None:
+            text = f"Contains the head of #{failed.number}, which failed on macOS"
+            return Status(ERROR, text, own.address, own.mark) if own.mark is Mark.PASSED else Status(ERROR, text)
+
+        if own.mark is Mark.PASSED:
+            untested = next((lower.number for lower in self.lower(found) if self.needs_mac(lower)), None)
+            return Status("success", "Passed", own.address, own.mark) if untested is None else Status(PENDING,
+                f"Passed. Waits for #{untested}, whose head it contains", own.address, own.mark)
+
+        if found.tests is TestsState.RED:
+            return Status(ERROR, "Not tested: another test failed", f"{run_url}/{found.tests_run}")
+
+        if own.mark is Mark.LOST:
+            return Status(PENDING, "Waits for a Mac. The last one gave no result", own.address, own.mark)
+
+        return Status(PENDING, WAITING_TEXTS[found.tests])

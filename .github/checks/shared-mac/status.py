@@ -1,10 +1,36 @@
-# The commit status in which a pull request shows its Mac tests.
-from dataclasses import dataclass
+# The commit status Checks on macOS of a head, which is the only place that holds the state of its Mac tests.
+import re
+import time
+from dataclasses import dataclass, field
+
+from mark import Mark
+
+PENDING = "pending"
+ERROR = "error"
 
 
-# A commit status: GitHub's state, which is pending, success, failure or error, a text and an address, or none.
+# GitHub's state, which is pending, success, failure or error, a text, the address to which a click leads, the mark, and
+# when the status was written, in seconds since 1970. GitHub keeps the mark as the fragment of the address.
 @dataclass(frozen=True)
 class Status:
-    state: str
-    description: str
-    url: str = ""
+    state: str = ""
+    description: str = ""
+    address: str = ""
+    mark: Mark = Mark.WAITING
+    written: float = field(default_factory=time.time, compare=False)
+
+    # The address with the mark.
+    @property
+    def url(self) -> str:
+        return f"{self.address}#{self.mark.value}" if self.mark.value else self.address
+
+    # The status that has the url.
+    @staticmethod
+    def read(state: str, description: str, url: str, written: float) -> "Status":
+        address, _, mark = url.partition("#")
+        return Status(state, description, address, Mark(mark), written)
+
+    # The ID of the run in the address, whose Mac tests or tested the head.
+    @property
+    def run(self) -> int:
+        return int(re.search(r"/runs/(\d+)", self.address)[1])

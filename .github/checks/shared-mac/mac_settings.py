@@ -4,7 +4,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from processes import running
+from processes import key, running
 
 DOCK = "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock"
 DOCK_SECONDS = 30
@@ -74,4 +74,4 @@ def restart_programs() -> bool:
 
 # The keys of the running processes of the Dock.
 def _docks() -> set[str]:
-    return {process.key for process in running() if process.command.startswith(DOCK)}
+    return {key(process) for process in running() if process.info["exe"] == DOCK}

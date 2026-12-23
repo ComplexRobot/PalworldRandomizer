@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -16,9 +17,10 @@ import context
 import processes
 import test_head
 from checkout import Conflict
-from entry import Entry
-from kind import Kind
-from task import Task
+from mark import Mark
+from pull_request import PullRequest
+from status import Status
+from tests_state import TestsState
 
 FOLDER = Path(__file__).resolve().parent
 sys.path.insert(0, str(FOLDER.parent))
@@ -37,12 +39,12 @@ time.sleep(987)
 # Whether a process of this user runs with the command, a second after a kill took effect.
 def runs(command: str) -> bool:
     time.sleep(1)
-    return any(process.command == command for process in processes.running())
+    return any(processes.command(process) == command for process in processes.running())
 
 
-# The task to test the head of pull request 1.
-def task_of(head: str = "head1", base: str = "main") -> Task:
-    return Task(head, 1, Entry(Kind.TAKEN, 5, 1, 0, number=1, base=base, tests_run=7))
+# Pull request 1, whose head the Mac of run 5 tests.
+TESTED = PullRequest(1, "head1", "main", 7, TestsState.GREEN, 0,
+    Status("pending", "", "https://x/runs/5", Mark.TESTING, 0))
 
 
 # The test of one head by test_head.py, with folders of its own in the place of those of the Mac.
@@ -52,24 +54,23 @@ class HeadCases(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
-        self.hub = mock.Mock(logs=lambda: {"head1": (task_of().entry,)})
+        self.hub = mock.Mock(pull_requests=lambda: [TESTED])
         checks = self.folder / "checkout" / test_head.CHECKS
         checks.parent.mkdir(parents=True)
         checks.write_text("")
 
         for patch in (mock.patch.object(context, "CHECKOUT", self.folder / "checkout"),
             mock.patch.object(context, "TEMP", self.folder / "temp"), mock.patch.object(test_head, "copy"),
-            mock.patch.object(test_head, "RETRY_SECONDS", 0), mock.patch.object(test_head, "check_out"),
-            mock.patch.object(test_head.crates, "bring")):
+            mock.patch.object(test_head, "RETRY_SECONDS", 0), mock.patch.object(test_head, "check_out")):
             patch.start()
             self.addCleanup(patch.stop)
 
-    # The kind and the description of the result, with the limit in minutes.
-    def result(self, minutes: float = 1) -> tuple[Kind, str]:
+    # The mark and the description of the result, with the limit in minutes.
+    def result(self, minutes: float = 1) -> tuple[Mark, str]:
         with mock.patch.object(context, "TEST_MINUTES", minutes):
             log = self.folder / "log.txt"
             log.touch()
-            return test_head.HeadTest(self.hub, task_of(), log).run()
+            return test_head.HeadTest(self.hub, TESTED, log).run()
 
     # Lets the checkout's system_checks.py be the script.
     def write_checks(self, script: str) -> None:
@@ -79,9 +80,9 @@ class HeadCases(unittest.TestCase):
         self.write_checks(HANGING)
 
         with mock.patch.dict(os.environ, {"GH_TOKEN": "secret", "ACTIONS_RUNTIME_TOKEN": "secret"}):
-            kind, description = self.result(0.05)
+            mark, description = self.result(0.05)
 
-        self.assertEqual((Kind.FAILED, "Failed: Hanging step ran into the limit of 0.05 minutes"), (kind, description))
+        self.assertEqual((Mark.FAILED, "Failed: Hanging step ran into the limit of 0.05 minutes"), (mark, description))
         self.assertFalse(runs("sleep 987"))
         log = (self.folder / "log.txt").read_text()
         self.assertIn("RUNNER_TEMP", log)
@@ -90,46 +91,52 @@ class HeadCases(unittest.TestCase):
     def test_the_wait_for_the_browser_publication_ends_with_the_tests_run(self) -> None:
         self.hub.artifact.return_value = None
         self.hub.has_ended.side_effect = [False, False, True]
-        kind, description = self.result()
-        self.assertIs(Kind.INCOMPLETE, kind)
+        mark, description = self.result()
+        self.assertIs(Mark.INCOMPLETE, mark)
         self.assertIn("browser-publication", description)
         self.hub.download.assert_not_called()
 
     def test_a_publication_that_comes_late_is_used(self) -> None:
         self.hub.artifact.side_effect = [None, 5]
         self.hub.has_ended.return_value = False
-        self.assertIs(Kind.PASSED, self.result()[0])
+        self.assertIs(Mark.PASSED, self.result()[0])
 
     def test_a_fault_outside_the_tests_is_no_result(self) -> None:
         failure = subprocess.CalledProcessError(128, "git")
         test_head.check_out.side_effect = failure
-        self.assertIs(Kind.FAULT, self.result()[0])
+        self.assertIs(Mark.LOST, self.result()[0])
         test_head.check_out.side_effect = None
         self.hub.has_ended.side_effect = failure
-        self.assertIs(Kind.FAULT, self.result()[0])
+        self.assertIs(Mark.LOST, self.result()[0])
 
-    def test_a_failed_step_counts_whatever_comes_after_it(self) -> None:
-        self.write_checks("import os, sys; open(os.path.join(os.environ['RUNNER_TEMP'], 'system-checks.txt'), 'w')"
-            ".write('failed\\tPublish\\n'); sys.exit(1)")
+    def test_a_failed_step_counts_and_a_failed_download_does_not(self) -> None:
         self.hub.artifact.return_value = None
-        self.assertEqual((Kind.FAILED, "Failed: Publish"), self.result())
+
+        for notes, expected in (("failed\\tPublish\\n", (Mark.FAILED, "Failed: Publish")),
+            ("unavailable\\tPackages\\nfailed\\tDriver\\n",
+            (Mark.LOST, "PyPI did not give the packages of the tests"))):
+            self.write_checks("import os, sys; open(os.path.join(os.environ['RUNNER_TEMP'], 'system-checks.txt'), 'w')"
+                f".write('{notes}'); sys.exit(1)")
+            self.assertEqual(expected, self.result())
+            test_head.context.TEMP.joinpath("system-checks.txt").unlink()
+            test_head.context.TEMP.rmdir()
 
     def test_a_conflict_and_a_missing_script_say_so_and_are_no_failure(self) -> None:
         test_head.check_out.side_effect = Conflict
-        self.assertEqual((Kind.INCOMPLETE, "Not tested: conflicts with the newest main. Merge that and push"),
+        self.assertEqual((Mark.INCOMPLETE, "Not tested: conflicts with the newest main. Merge that and push"),
             self.result())
         test_head.check_out.side_effect = None
         (self.folder / "checkout" / test_head.CHECKS).unlink()
-        kind, description = self.result()
-        self.assertIs(Kind.INCOMPLETE, kind)
+        mark, description = self.result()
+        self.assertIs(Mark.INCOMPLETE, mark)
         self.assertIn("system_checks.py is missing", description)
 
     def test_a_test_ends_when_the_head_was_taken_back(self) -> None:
         self.write_checks("import time; time.sleep(60)")
-        self.hub.logs = lambda: {"head1": (task_of().entry,) * 2}
+        self.hub.pull_requests = lambda: [replace(TESTED, status=replace(TESTED.status, written=9))]
 
         with mock.patch.object(test_head, "LOOK_SECONDS", 0):
-            self.assertIs(Kind.FAULT, self.result()[0])
+            self.assertIs(Mark.LOST, self.result()[0])
 
 
 class MergeCases(unittest.TestCase):
@@ -226,10 +233,11 @@ class StepCases(unittest.TestCase):
         failed, notes = self.run_steps(("First", "exit 1", {}), ("Needs all", "exit 0", {"needs_all": True}),
             ("Needs the first", "exit 0", {"needs": "First"}), ("Always", "exit 0", {}),
             ("Needs the one before", "exit 3", {"needs": "Always"}), ("Mac only", "exit 1", {"systems": ("macOS",)}),
-            ("Other part", "exit 1", {"part": "platform"}))
-        self.assertEqual(["First", "Needs the one before"], failed)
+            ("Other part", "exit 1", {"part": "platform"}), ("Download", "exit 1", {"is_download": True}))
+        self.assertEqual(["First", "Needs the one before", "Download"], failed)
         self.assertEqual(["started\tFirst", "failed\tFirst", "started\tAlways", "passed\tAlways",
-            "started\tNeeds the one before", "failed\tNeeds the one before"], notes)
+            "started\tNeeds the one before", "failed\tNeeds the one before", "started\tDownload",
+            "unavailable\tDownload"], notes)
 
     def test_a_part_or_a_system_without_a_step_fails(self) -> None:
         for system, part in (("macOS", "unknown"), ("Mac", "desktop")):
