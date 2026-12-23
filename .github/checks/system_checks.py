@@ -94,6 +94,7 @@ def steps(system: str) -> list[Step]:
             environment={**packages, **runtime}),
         Step("Driver contract and shared case tests", [BASH, f"{CHECKS}/platform_tests.sh"], PLATFORM),
         Step("Check the browser publication", [BASH, f"{CHECKS}/browser_publication.sh", "verify"], PLATFORM),
+        Step("TRIAL leave", [BASH, "-c", "python3 -B trial_leave.py || true"], PLATFORM, systems=(MACOS,)),
     ]
 
 
