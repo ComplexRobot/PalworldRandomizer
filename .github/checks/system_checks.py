@@ -62,6 +62,7 @@ def steps(system: str) -> list[Step]:
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
     return [
         Step("TRIAL look", [PYTHON, "-B", "trial_look.py"], systems=(MACOS,)),
+        Step("TRIAL hang", [BASH, "-c", "sleep 98765 & sleep 98766"], systems=(MACOS,)),
         Step("Install SciPy, psutil and Tree-sitter, and on Linux PyGObject, from PyPI",
             [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
