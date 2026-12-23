@@ -3,13 +3,11 @@
 # Runs the tests of the files *.test.ts in the folder and the folders in it with the test runner of Node.js, which loads
 # them through jiti, the version that package-lock.json locks. Then runs those of the files *.test.tsx, if the
 # folder holds any, in a page of jsdom, from bundles that the bundler of the project makes, since jiti cannot load the
-# JSX of React's present runtime. The bundles give the app a version of their own, with build metadata. Writes the TAP
-# summary of each kind to <folder>.<ts or tsx>.tap in the runner's temporary folder. Fails when a test fails, and when a
-# TAP summary counts no test or a failed one.
+# JSX of React's present runtime. Writes the TAP summary of each kind to <folder>.<ts or tsx>.tap in the runner's
+# temporary folder. Fails when a test fails, and when a TAP summary counts no test or a failed one.
 set -euo pipefail
 folder="$1"
 bundles="node_modules/.cache/component-tests"
-version="1.2.3-test+0123abcd"
 cd PalworldRandomizer.DomRenderer
 
 # Runs the test files after the first two arguments, the kind of the files and the module that Node.js loads before
@@ -31,7 +29,7 @@ run_tests ts jiti/register "${modules[@]}"
 
 if [ "${#components[@]}" -gt 0 ]; then
     rm -rf "$bundles"
-    node --import jiti/register Bundling/Bundle.ts --tests --version "$version" --outdir "$bundles" "${components[@]}"
+    node --import jiti/register Bundling/Bundle.ts --tests --outdir "$bundles" "${components[@]}"
     # The test runner finds no file by a path that names node_modules.
     cd "$bundles"
     run_tests tsx global-jsdom/register "${components[@]/%.tsx/.mjs}"

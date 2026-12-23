@@ -4,3 +4,4 @@
 /PalworldRandomizer.Tauri/gen/
 *.user
 /*.txt
+.worktrees/

@@ -7,7 +7,7 @@
         <PublishTrimmed>false</PublishTrimmed>
         <WasmEnableThreads>true</WasmEnableThreads>
         <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
-        <RendererWebFolder>renderer</RendererWebFolder>
+        <RendererWebFolder>Assets</RendererWebFolder>
         <RendererPublishFolder>wwwroot\$(RendererWebFolder)\</RendererPublishFolder>
         <ResolveStaticWebAssetsInputsDependsOn>
             $(ResolveStaticWebAssetsInputsDependsOn);RegisterWebFiles
@@ -26,6 +26,8 @@
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
     </ItemGroup>
+
+    <Import Project="..\PalworldRandomizer.DomRenderer\Notices.targets" />
 
     <Target Name="ResolveBrowserScripts">
         <MSBuild Projects="$(DomRendererProject)" Targets="GetBrowserScripts"
@@ -51,7 +53,7 @@
     </Target>
 
     <Target Name="RegisterWebFiles" Condition=" '$(DesignTimeBuild)' != 'true' "
-        DependsOnTargets="ResolveBrowserScripts;ResolveRendererFiles;ResolveRendererPage">
+        DependsOnTargets="ResolveBrowserScripts;ResolveRendererFiles;ResolveRendererPage;MakeNotices">
         <ItemGroup>
             <WebFileCandidate Include="@(BrowserScriptOutput)" RelativePath="%(Filename)%(Extension)"
                 ContentRoot="$(BrowserScriptFolder)" />
@@ -60,6 +62,8 @@
             <WebFileCandidate Include="@(RendererFileOutput)"
                 RelativePath="$(RendererWebFolder)/%(RendererFileOutput.RendererPath)"
                 ContentRoot="%(RendererFileOutput.OutputFolder)" />
+            <WebFileCandidate Include="$(NoticesFile)" RelativePath="$(RendererWebFolder)/Notices.txt"
+                ContentRoot="$(NoticesFolder)" />
         </ItemGroup>
         <DefineStaticWebAssets CandidateAssets="@(WebFileCandidate)" SourceType="Computed"
             SourceId="$(PackageId)" BasePath="$(StaticWebAssetBasePath)" AssetMode="CurrentProject"
@@ -95,8 +99,10 @@
     </Target>
 
     <Target Name="PublishRendererFiles" AfterTargets="ComputeResolvedFilesToPublishList"
-        DependsOnTargets="ResolveRendererFiles">
+        DependsOnTargets="ResolveRendererFiles;MakeNotices">
         <ItemGroup>
+            <ResolvedFileToPublish Include="$(NoticesFile)" RelativePath="$(RendererPublishFolder)Notices.txt"
+                CopyToPublishDirectory="PreserveNewest" />
             <ResolvedFileToPublish Include="@(RendererFileOutput)"
                 RelativePath="$(RendererPublishFolder)%(RendererFileOutput.RendererPath)"
                 CopyToPublishDirectory="PreserveNewest" />

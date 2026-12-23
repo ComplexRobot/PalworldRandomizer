@@ -4,7 +4,7 @@ using PalworldRandomizer.Presentation.Storage;
 namespace PalworldRandomizer.Browser;
 
 /// <summary>
-/// Keeps each icon PNG file as one entry of the browser's IndexedDB through the module <c>icon-store.js</c>, under
+/// Keeps each icon PNG file as one entry of the browser's IndexedDB through the module <c>IconStore.js</c>, under
 /// the icon's name. <see cref="ImportAsync"/> imports the module before any other member is called.
 /// </summary>
 internal sealed partial class BrowserIconStore : IIconStore {
@@ -16,7 +16,7 @@ internal sealed partial class BrowserIconStore : IIconStore {
     /// <summary>
     /// The address of the module, relative to the .NET runtime's script in <c>_framework</c>.
     /// </summary>
-    private const string _moduleUrl = "../icon-store.js";
+    private const string _moduleUrl = "../IconStore.js";
 
     /// <summary>
     /// The character between two names in the text that <see cref="NamesAsync"/> returns.
@@ -34,7 +34,7 @@ internal sealed partial class BrowserIconStore : IIconStore {
     private readonly KnownIconNames _names = new(ReadNames);
 
     /// <summary>
-    /// Imports the module <c>icon-store.js</c>.
+    /// Imports the module <c>IconStore.js</c>.
     /// </summary>
     public static Task ImportAsync() => JSHost.ImportAsync(_moduleName, _moduleUrl);
 

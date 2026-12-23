@@ -1,4 +1,4 @@
-import { ChordOf, DropsText } from "./KeyChord.ts";
+import { ChordOf, DropsText } from "./KeyPress.ts";
 
 /** What each chord does. */
 export type Shortcuts = ReadonlyMap<string, () => void>;

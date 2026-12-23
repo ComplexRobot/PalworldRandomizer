@@ -2,7 +2,7 @@
 # the Noto Sans font from Google's fonts repo at COMMIT, sets it to regular weight, cuts it to the characters of the
 # language's name in PalworldRandomizer.Core/Metadata/Languages.yml and writes it beside this script, keeping the
 # source font's time stamp so that a run on unchanged names writes the same bytes. It writes the license
-# text from the same folder of the fonts repo into the browser host's wwwroot, and fails when two fonts that share a
+# text from the same folder of the fonts repo beside this script too, and fails when two fonts that share a
 # license file come with different texts. The cut fonts keep every English name record, the copyright and license
 # fields among them. Prints each font's characters, size and family name. Needs the network and the Python packages
 # fonttools and pyyaml, and runs by hand only: python3 -B PalworldRandomizer.Browser/Fonts/make_fonts.py
@@ -25,7 +25,6 @@ COPYRIGHT_NAME_ID = 0
 LICENSE_NAME_ID = 13
 RESERVED_NAME = "Source"
 FONTS_FOLDER = Path(__file__).resolve().parent
-WEB_ROOT = FONTS_FOLDER.parent / "wwwroot"
 LANGUAGES = FONTS_FOLDER.parents[1] / "PalworldRandomizer.Core" / "Metadata" / "Languages.yml"
 
 # Language code, folder and file in the fonts repo, the cut font's file name and its license text's file name.
@@ -61,7 +60,7 @@ def write_license(folder, file_name, written):
     text = download(f"{folder}/OFL.txt")
     if written.setdefault(file_name, text) != text:
         sys.exit(f"{folder}/OFL.txt differs from the text already written to {file_name}")
-    (WEB_ROOT / file_name).write_bytes(text)
+    (FONTS_FOLDER / file_name).write_bytes(text)
 
 
 names = {language["code"]: language["name"] for language in yaml.safe_load(LANGUAGES.read_text(encoding="utf-8"))}
@@ -82,4 +81,4 @@ for code, folder, source_file, font_file, license_file in FONTS:
         f"{(FONTS_FOLDER / font_file).stat().st_size} bytes, family {family}, "
         f"copyright field {has_copyright}, license field {has_license}")
 for license_file in written:
-    print(f"{license_file}: {(WEB_ROOT / license_file).stat().st_size} bytes")
+    print(f"{license_file}: {(FONTS_FOLDER / license_file).stat().st_size} bytes")

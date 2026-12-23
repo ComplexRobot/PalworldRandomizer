@@ -3,11 +3,11 @@ using System.Runtime.InteropServices.JavaScript;
 namespace PalworldRandomizer.Browser;
 
 /// <summary>
-/// The calls of the page's script host.js, which it gives the app under the module name <see cref="_moduleName"/>.
+/// The calls of the page's script Host.js, which it gives the app under the module name <see cref="_moduleName"/>.
 /// </summary>
 internal static partial class HostScript {
     /// <summary>
-    /// The name of the module under which host.js gives the app its calls.
+    /// The name of the module under which Host.js gives the app its calls.
     /// </summary>
     private const string _moduleName = "host";
 

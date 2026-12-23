@@ -20,7 +20,7 @@ const _maximumReloads = 3;
 const _reloadCountKey = "isolationReloads";
 
 /** The address of the service worker that makes the page cross-origin isolated, relative to the page. */
-const _isolationWorkerUrl = "./isolation-sw.js";
+const _isolationWorkerUrl = "./IsolationWorker.js";
 
 /** The seconds the page waits for the service worker to become active. */
 const _activationSeconds = 15;
@@ -133,9 +133,8 @@ function NewTextQueue(): ITextQueue {
 
 /** Shows the UI, whose errors go to the queue. */
 async function ShowUI(errors: ITextQueue): Promise<void> {
-    const { StartUI: start } = await import("./renderer/UI/StartUI.js");
+    const { StartUI: start } = await import("./Assets/UI/StartUI.js");
     await start({
-        BuildKind: "Browser",
         Window: null,
         DotNet: null,
 

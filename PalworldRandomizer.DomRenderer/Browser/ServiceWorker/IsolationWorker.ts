@@ -8,7 +8,7 @@ const _isolationHeaders: readonly (readonly [string, string])[] = [
 /** The global scope of the service worker. Throws when the script runs anywhere else. */
 function ServiceWorkerScope(): ServiceWorkerGlobalScope {
     if (!(self instanceof ServiceWorkerGlobalScope)) {
-        throw new Error("isolation-sw.js runs only as a service worker.");
+        throw new Error("IsolationWorker.js runs only as a service worker.");
     }
 
     return self;

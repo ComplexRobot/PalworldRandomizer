@@ -1,7 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import type { Texts } from "../Texts/Texts.ts";
-import type { AppPage } from "./AppPages.ts";
+import type { AppPage } from "./AppPage.ts";
 import { PageSymbol } from "./PageSymbol.ts";
 import { PageDescription, PageTitle } from "./PageTexts.ts";
 

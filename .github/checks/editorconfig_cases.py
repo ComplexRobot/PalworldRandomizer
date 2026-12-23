@@ -31,7 +31,7 @@ JSON_FILE = "global.json"
 RUST_FILE = "PalworldRandomizer.Tauri/build.rs"
 RUSTFMT_CONFIG = "PalworldRandomizer.Tauri/rustfmt.toml"
 RUST_TRAIT_FILE = "PalworldRandomizer.Tauri/src/IDisk.rs"
-RUST_FUNCTION_FILE = "PalworldRandomizer.Tauri/src/WebViewFolder.rs"
+RUST_FUNCTION_FILE = "PalworldRandomizer.Tauri/src/PageWatch.rs"
 INDENTED = [CSHARP_FILE, JSON_FILE, RUST_FILE, RUSTFMT_CONFIG,
     "PalworldRandomizer.Core/Metadata/Languages.yml",
     "PalworldRandomizer.Core/PalworldRandomizer.Core.csproj", ".github/checks/prose.py", ".github/checks/format.sh",

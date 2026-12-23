@@ -29,7 +29,6 @@ function CancelBrowserActions(): void {
 export async function StartAppPage(app: IAppProcess, frame: IHostWindow): Promise<void> {
     CancelBrowserActions();
     await StartUI({
-        BuildKind: "Desktop",
         Window: frame,
         DotNet: app.DotNet,
 

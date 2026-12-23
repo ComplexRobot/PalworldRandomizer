@@ -1,12 +1,9 @@
-# The checks of the New Tab page, the title of the window, the title row, the toasts, the status bar and the symbols of
-# the strip in a real browser, for browser_subpath.py. They run on a started page with one tab whose title CHANGE_TITLE
-# changed before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
+# The checks of the New Tab page, the title of the window, the page of the selected tab, the toasts, the status bar, the
+# symbols of the strip and the licenses of the Settings page in a real browser, for browser_subpath.py. They run on a
+# started page with one tab whose title CHANGE_TITLE changed before the start, click and type with the real mouse and
+# keyboard of the browser and read what it draws.
 import json
 import time
-from xml.etree import ElementTree
-
-# The file of the build that gives the version of the app.
-BUILD_SETTINGS = "Directory.Build.props"
 
 # The seconds to wait for the page to show a state, and between two looks.
 STATE_SECONDS = 10
@@ -41,6 +38,16 @@ PLUS = "document.querySelector('[role=\"tablist\"]').lastElementChild"
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
 FIRST_CLOSE = "document.querySelector('.toast .close-toast')"
 
+# The section with the licenses on the Settings page: its name, which opens it, whether the page asked for the file with
+# the licenses so far, and whether the open section shows a text that names a package of the UI and can scroll.
+LICENSES = "document.querySelector('.licenses > summary')"
+ASKED_FOR_LICENSES = """performance.getEntriesByType('resource')
+    .some(entry => entry.name.endsWith('/Assets/Notices.txt'))"""
+SHOWS_LICENSES = """(() => {
+    const box = document.querySelector('.licenses[open] > .licenses-text');
+    return box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.test(box.value) && box.scrollHeight > box.clientHeight;
+})()"""
+
 # The character of the symbol of each page, by its title, and the family name in the file of the symbol font.
 SYMBOLS = {NEW_TAB: "\uF462", "Pal Spawn Randomizer Settings": "\uF587", "Pal Spawn Randomizer Generate": "\uEF36",
     "Pal Spawn Editor": "\uF2EF", "Settings": "\uF6A9"}
@@ -62,31 +69,32 @@ STATUS_BAR = """(() => {
     return [place.height > 0, place.bottom === innerHeight, place.top >= above.bottom, bar.textContent];
 })()"""
 
-# What the page draws: the title of the window, the titles of the tabs and the place of the selected one, the texts of
-# the title row and whether it lies below the strip, the titles of the page buttons and how many have their description
-# below the title, whether the text for a search without a match shows, the title of an opened page, how many history
-# buttons show, and the title and the text of each toast with how many of them lie over the page. Leaves out what the
-# pages of other tabs hold.
+# What the page draws: the title of the window, the titles of the tabs and the place of the selected one, whether the
+# page area lies below the strip, the title of the tab that names it and the text that it shows, the titles of the page
+# buttons and how many have their description below the title, whether the text for a search without a match shows, how
+# many history buttons show, and the title and the text of each toast with how many of them lie over the page. Leaves
+# out what the pages of other tabs hold.
 STATE = """(() => {
     const shown = selector => [...document.querySelectorAll(selector)].filter(part => part.getClientRects().length > 0);
     const textsOf = selector => shown(selector).map(part => part.textContent);
     const areaOf = part => part.getBoundingClientRect();
     const isBelow = (lower, upper) => areaOf(lower).height > 0 && areaOf(upper).height > 0
         && areaOf(lower).top >= areaOf(upper).bottom;
-    const [row] = shown('.title-row');
     const [strip] = shown('.tab-strip');
-    const page = areaOf(shown('.page-area')[0]);
+    const [pageArea] = shown('.page-area');
+    const page = areaOf(pageArea);
     return {
         window_title: document.title,
         tabs: textsOf('[role="tab"] .tab-title'),
         selected: shown('[role="tab"]').findIndex(tab => tab.ariaSelected === 'true'),
-        title_row: [...row.children].slice(1).map(part => part.textContent),
-        row_below_strip: isBelow(row, strip),
+        page_below_strip: isBelow(pageArea, strip),
+        page_name: document.getElementById(pageArea.getAttribute('aria-labelledby'))
+            ?.querySelector('.tab-title').textContent ?? null,
+        page_text: pageArea.innerText.trim(),
         pages: textsOf('.page-button-title'),
         described: shown('.page-button').filter(button => isBelow(button.querySelector('.page-button-description'),
             button.querySelector('.page-button-title'))).length,
         no_match: shown('.no-matching-pages').some(text => areaOf(text).height > 0),
-        opened: textsOf('.page-title'),
         history_buttons: shown('.history-buttons button').length,
         toasts: shown('.toast').map(toast => ['.toast-title', '.toast-text']
             .map(part => toast.querySelector(part).textContent)),
@@ -137,20 +145,19 @@ def check_new_tab_page(page, results):
     check_state(page, results, "Search that finds a page", pages=[FOUND_PAGE], no_match=False)
 
 
-# Checks that a click on the button of the found page opens the page in the same tab, and that the title row follows the
-# selected tab.
+# Checks that a click on the button of the found page, which is empty, opens the page in the same tab, and that the page
+# below the strip is that of the selected tab.
 def check_opened_page(page, results):
-    row_end = [ElementTree.parse(BUILD_SETTINGS).findtext(".//Version"), "Browser"]
     page.click_element(PAGE_BUTTON, STATE_SECONDS)
-    check_state(page, results, "Page opened in the same tab", tabs=[FOUND_PAGE], selected=0, opened=[FOUND_PAGE],
-        pages=[], title_row=[FOUND_PAGE, *row_end], history_buttons=0)
-    check_state(page, results, "Window title with an opened page", window_title=WINDOW_TITLE, opened=[FOUND_PAGE])
+    check_state(page, results, "Page opened in the same tab", tabs=[FOUND_PAGE], selected=0,
+        page_name=FOUND_PAGE, page_text="", pages=[], history_buttons=0)
+    check_state(page, results, "Window title with an opened page", window_title=WINDOW_TITLE, page_name=FOUND_PAGE)
     page.click_element(PLUS, STATE_SECONDS)
-    check_state(page, results, "Title row of a new tab", tabs=[FOUND_PAGE, NEW_TAB], selected=1, opened=[], pages=PAGES,
-        title_row=[NEW_TAB, *row_end], row_below_strip=True)
+    check_state(page, results, "Page of a new tab", tabs=[FOUND_PAGE, NEW_TAB], selected=1, page_name=NEW_TAB,
+        pages=PAGES, page_below_strip=True)
     page.click_element(FIRST_TAB, STATE_SECONDS)
-    check_state(page, results, "Title row of the clicked tab", selected=0, opened=[FOUND_PAGE],
-        title_row=[FOUND_PAGE, *row_end], row_below_strip=True)
+    check_state(page, results, "Page of the clicked tab", tabs=[FOUND_PAGE, NEW_TAB], selected=0,
+        page_name=FOUND_PAGE, page_text="", pages=[], page_below_strip=True)
 
 
 # Checks that each error of the page shows a toast over the page, and that the X of the first one closes it alone.
@@ -189,6 +196,20 @@ def check_symbols(page, results):
         f"the family and whether the page brings the font, for each symbol: {fonts}")
 
 
+# Checks that the page loads the licenses only when the user opens their section on the Settings page, the page of the
+# selected tab.
+def check_licenses(page, results):
+    early = page.value(ASKED_FOR_LICENSES)
+    results.check("Licenses not loaded before the user opens them", early is False,
+        f"the page asked for Assets/Notices.txt already: {early}")
+    page.click_element(LICENSES, STATE_SECONDS)
+    shown = page.waits_for(SHOWS_LICENSES, True, STATE_SECONDS)
+    asked = page.value(ASKED_FOR_LICENSES)
+    results.check("Licenses in the open section", shown and asked,
+        f"the section shows the licenses as a text that scrolls: {shown}, the page asked for them: {asked}")
+    page.save_screenshot("Licenses")
+
+
 # The fonts in which the browser drew each symbol of the strip, each font as its family name and whether the page
 # brought it.
 def symbol_fonts(page):
@@ -208,3 +229,4 @@ def check_pages(page, results):
     check_opened_page(page, results)
     check_toasts(page, results)
     check_symbols(page, results)
+    check_licenses(page, results)

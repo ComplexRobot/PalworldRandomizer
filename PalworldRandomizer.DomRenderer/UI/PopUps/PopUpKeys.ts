@@ -1,4 +1,4 @@
-import type { KeyPress } from "../Shortcuts/KeyChord.ts";
+import type { KeyPress } from "../Shortcuts/KeyPress.ts";
 
 /** The number of rows by which the key moves the focus down, below 0 for up, or null when it moves no focus. */
 function StepOf(press: KeyPress): number | null {

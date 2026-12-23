@@ -15,8 +15,8 @@ SHIFT = 8
 LANGUAGE_BUTTON = "document.querySelector('#app button[aria-label=\"Language\"]')"
 SECOND_LANGUAGE = "document.querySelectorAll('[role=\"menu\"]:popover-open [role=\"menuitemradio\"]')[1]"
 
-# The title in the title row, which lies outside the open list.
-TITLE = "document.querySelector('.title')"
+# The page area, whose middle lies outside the open list.
+PAGE_AREA = "document.querySelector('.page-area')"
 
 # The parts of the language list that the expressions below name.
 LANGUAGE_LIST = f"""const button = {LANGUAGE_BUTTON};
@@ -111,12 +111,12 @@ def check_list_keys(page, results):
 def check_click_outside(page, results):
     states = []
 
-    for element in (LANGUAGE_BUTTON, TITLE, LANGUAGE_BUTTON):
+    for element in (LANGUAGE_BUTTON, PAGE_AREA, LANGUAGE_BUTTON):
         page.click_element(element, STATE_SECONDS)
         states.append(page.value(LIST_STATE)[0])
 
     results.check("Click outside the open language list", states == [True, False, True],
-        f"open after a click on the button, one on the title and another one on the button: {states}")
+        f"open after a click on the button, one on the page and another one on the button: {states}")
     page.press_key("Escape", 0)
     page.waits_for(f"{LIST_STATE}[0]", False, STATE_SECONDS)
 
@@ -144,6 +144,7 @@ def check_settings_button(page, results):
     page.press_key("Enter", 0)
     opened = page.waits_for(TABS, [2, "Settings"], STATE_SECONDS)
     results.check("Settings button by keyboard", opened, f"the strip holds {page.value_or_error(TABS)}")
+    page.save_screenshot("Settings-page")
 
 
 # Runs every check of this file on the started page. Reloads the page with the function restarts, which tells whether

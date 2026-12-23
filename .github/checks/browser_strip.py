@@ -26,6 +26,9 @@ WINDOW_BUTTON_ROOM = 184
 SPACE_BEFORE_ICON = 12
 STRIP_END_WIDTH = 116
 
+# The space between the strip and the page below it, in CSS pixels.
+SPACE_ABOVE_PAGE = 4
+
 # The width and the height of the largest picture in the file of the app icon, in pixels.
 LARGEST_ICON = [256, 256]
 
@@ -89,7 +92,6 @@ LAYOUT = f"""(() => {{
         end: [stripLeft + stripWidth - endWidth, stripTop, endWidth, Number.parseFloat(height)],
         controls: areaOf(document.querySelector('.strip-end')),
         entries: [...{LIST}.children].map(areaOf),
-        title_row: areaOf(document.querySelector('.title-row')),
         page: areaOf(document.querySelector('.page-area')),
         scrolling: parts.filter(part => isScrolling(getComputedStyle(part).overflowX)
             || isScrolling(getComputedStyle(part).overflowY)).length + Number(strip.scrollWidth > strip.clientWidth),
@@ -109,7 +111,6 @@ class StripLayout:
     end: Rectangle
     controls: Rectangle
     entries: list[Rectangle]
-    title_row: Rectangle
     page: Rectangle
     scrolling: int
     tooltips: int
@@ -138,6 +139,11 @@ class StripLayout:
     def is_clear_of_the_ends(self):
         return not any(overlaps(entry, end) for entry in self.entries for end in (self.icon, self.end))
 
+    # Whether nothing stands between the strip and the page.
+    @property
+    def is_page_next(self):
+        return self.page.height > 0 and abs(self.page.top - bottom(self.strip) - SPACE_ABOVE_PAGE) <= TOLERANCE
+
     # The places of what the ends of the first row show.
     @property
     def ends(self):
@@ -153,7 +159,7 @@ class StripLayout:
 # The layout of the page now.
 def layout_of(page):
     read = page.value(LAYOUT)
-    areas = {name: Rectangle(*read[name]) for name in ("strip", "icon", "end", "controls", "title_row", "page")}
+    areas = {name: Rectangle(*read[name]) for name in ("strip", "icon", "end", "controls", "page")}
     counts = {name: read[name] for name in ("scrolling", "tooltips", "bare_tabs")}
     return StripLayout(entries=[Rectangle(*entry) for entry in read["entries"]], **areas, **counts)
 
@@ -196,7 +202,8 @@ def check_first_row(page, layout, results):
 
 
 # Checks that the tabs wrap onto more rows with nothing cut, no scroll bar and the plus right after the last tab, that
-# the title row and the page below give way, and that a click selects a tab of the first row.
+# the page gives way and follows the last row with nothing between, as it follows one row, and that a click selects a
+# tab of the first row.
 def check_rows(page, one_row, results):
     page.save_screenshot("Tabs-in-rows")
     layout = layout_of(page)
@@ -211,9 +218,10 @@ def check_rows(page, one_row, results):
     results.check("Each tab shows a symbol", layout.bare_tabs == 0, f"{layout.bare_tabs} tabs show none")
     click(page, middle_of(layout.entries[0]))
     selected = page.waits_for(SELECTED, 0, STATE_SECONDS)
-    title_row = layout_of(page).title_row
-    results.check("The title row lies below the last row", selected and title_row.top >= bottom(layout.strip),
-        f"after a click on the first tab, entry {page.value(SELECTED)} is selected and the title row at {title_row}")
+    clicked = layout_of(page)
+    results.check("Nothing between the tabs and the page", selected and one_row.is_page_next and clicked.is_page_next,
+        f"under one row at {one_row.strip} the page is at {one_row.page}, and after a click on the first tab, entry "
+        f"{page.value(SELECTED)} is selected and the page at {clicked.page} under the rows at {clicked.strip}")
 
 
 # Checks that the entries stay in their order over the rows with an Undo item among them, that nothing shows a tooltip,

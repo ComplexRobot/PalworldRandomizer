@@ -1,6 +1,8 @@
+/* The space at the top keeps the first content of every page away from the tabs. */
 .page-area {
     flex: 1;
     min-height: 0;
+    padding-top: var(--space-3xl);
     overflow: hidden auto;
     scrollbar-color: var(--color-line-strong) transparent;
 }

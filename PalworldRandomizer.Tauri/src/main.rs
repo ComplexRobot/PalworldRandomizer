@@ -29,11 +29,14 @@ use crate::NativeQuestion::NativeQuestion as Question;
 #[cfg(not(target_os = "linux"))]
 use crate::SurfaceSplash::SurfaceSplash as Splash;
 use std::error::Error;
+use std::path::Path;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::image::Image;
+use tauri::utils::config::WindowConfig;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
-use tauri::{App, LogicalPosition, LogicalSize, Manager};
+use tauri::{App, LogicalPosition, LogicalSize, Manager, Window, WindowEvent};
 use tauri_plugin_log::log::{LevelFilter, info};
 use tauri_plugin_log::{Target, TargetKind};
 
@@ -41,39 +44,60 @@ use tauri_plugin_log::{Target, TargetKind};
 const _webViewFolders: &str = "WebView";
 
 /// The icon and the name of the app on the color that the window has at first.
-static _splashPicture: Image<'static> = tauri::include_image!("Pictures/splash.png");
+static _splashPicture: Image<'static> = tauri::include_image!("Pictures/Splash.png");
 
-/// Opens the window with the splash and then its web view, outside of the window, so that it does not cover the splash
+/// Opens the window with the splash. Logs the time at which the splash shows, in milliseconds since 1970, as the page
+/// logs the phases after it.
+fn OpenWindow(app: &App, config: &WindowConfig, splash: &impl ISplash::ISplash) -> Result<Window, Box<dyn Error>> {
+    let window = WindowBuilder::from_config(app, config)?.build()?;
+    window.show()?;
+    splash.Show(&window, &_splashPicture)?;
+    let shown = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
+    info!("Phase SplashShown {shown}");
+    Ok(window)
+}
+
+/// Opens the web view with its data in the folder. It lies outside of the window, so that it does not cover the splash
 /// before the page is ready. GTK would also stand still for half a second if it had to draw a page without a picture.
-/// The web view keeps its data in a folder that no other one uses. Logs the time at which the splash shows, in
-/// milliseconds since 1970, as the page logs the phases after it.
-fn OpenWindow(app: &App, splash: &impl ISplash::ISplash, disk: &impl IDisk::IDisk) -> Result<(), Box<dyn Error>> {
-    let folders = app.path().app_local_data_dir()?.join(_webViewFolders);
-
-    for config in &app.config().app.windows {
-        let window = WindowBuilder::from_config(app, config)?.build()?;
-        window.show()?;
-        splash.Show(&window, &_splashPicture)?;
-        let shown = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
-        info!("Phase SplashShown {shown}");
-        let folder = WebViewFolder::FreeFolder(disk, &folders);
-        let page = WebviewBuilder::from_config(config).data_directory(folder);
-        let outside = LogicalPosition::new(config.width, 0.0_f64);
-        window.add_child(page, outside, LogicalSize::new(config.width, config.height))?;
-    }
-
+fn OpenPage(window: &Window, config: &WindowConfig, folder: &Path) -> tauri::Result<()> {
+    let page = WebviewBuilder::from_config(config).data_directory(folder.to_path_buf());
+    let outside = LogicalPosition::new(config.width, 0.0_f64);
+    window.add_child(page, outside, LogicalSize::new(config.width, config.height))?;
     Ok(())
 }
 
-/// Opens the window and watches its page. Watches none on Windows without WebView2, where Tauri shows a message that
-/// says so and waits until the user closes it.
+/// Opens the window and its page, and watches the page. Watches none on Windows without WebView2, where Tauri shows a
+/// message that says so and waits until the user closes it. The watch starts once the folder of the web view is free,
+/// so that the wait for the folder takes no time from the start of the page. The folder is free for the next app as
+/// soon as the window is gone.
 fn Start(app: &App) -> Result<(), Box<dyn Error>> {
-    if tauri::webview_version().is_ok() {
-        let handle = app.handle().clone();
-        PageWatch::WatchPage(handle.clone(), Question, ErrorLog { _app: handle });
+    let folders = app.path().app_local_data_dir()?.join(_webViewFolders);
+    let handle = app.handle();
+    let log = ErrorLog { _app: handle.clone() };
+
+    for config in &app.config().app.windows {
+        let window = OpenWindow(app, config, &Splash)?;
+        let folder = Arc::new(WebViewFolder::WebViewFolder::Take(
+            &SystemDisk::SystemDisk,
+            &log,
+            &folders,
+        )?);
+        let closedFolder = Arc::clone(&folder);
+        window.on_window_event(move |event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                closedFolder.Release();
+            }
+        });
+
+        if tauri::webview_version().is_ok() {
+            let watchLog = ErrorLog { _app: handle.clone() };
+            PageWatch::WatchPage(handle.clone(), Question, watchLog, Arc::clone(&folder));
+        }
+
+        OpenPage(&window, config, folder.Path())?;
     }
 
-    OpenWindow(app, &Splash, &SystemDisk::SystemDisk)
+    Ok(())
 }
 
 /// Opens the window with the plugins through which its page starts the app's process and writes to the standard output.

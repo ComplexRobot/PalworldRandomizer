@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Texts } from "../Texts/Texts.ts";
 import type { ILanguage } from "./ILanguage.ts";
-import { CurrentLanguage, type LanguageTexts, TextsIn } from "./LanguageRules.ts";
+import { CurrentLanguage, type LanguageTexts, TextsIn } from "./LanguageTexts.ts";
 
 /** German, the first of the languages of the tests. */
 const _german: ILanguage = { code: "de", country: "DE", name: "Deutsch" };

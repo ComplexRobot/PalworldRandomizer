@@ -3,7 +3,7 @@
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <OutputType>WinExe</OutputType>
-        <ApplicationIcon>..\PalworldRandomizer.DomRenderer\Pictures\icon.ico</ApplicationIcon>
+        <ApplicationIcon>..\PalworldRandomizer.DomRenderer\Pictures\Icon.ico</ApplicationIcon>
         <SelfContained>false</SelfContained>
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
         <PublishReadyToRun>true</PublishReadyToRun>
@@ -12,6 +12,9 @@
         <HostFolder>..\PalworldRandomizer.Tauri\</HostFolder>
         <DomRendererFolder>..\PalworldRandomizer.DomRenderer\</DomRendererFolder>
         <DomRendererProject>$(DomRendererFolder)PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+        <HostManifest>$(MSBuildProjectDirectory)\$(HostFolder)Cargo.toml</HostManifest>
+        <HostManifest>$([MSBuild]::NormalizePath('$(HostManifest)'))</HostManifest>
+        <ShipsHostScript>true</ShipsHostScript>
         <OtherSystem>The desktop app is published with the publish profile of the present system,</OtherSystem>
         <CargoMissing>The desktop host is a Rust program, and Cargo is missing from the PATH. Install</CargoMissing>
         <CargoMissing>$(CargoMissing) Rust from https://rustup.rs/, then restart Visual Studio or the</CargoMissing>
@@ -34,10 +37,17 @@
         <RustSystem>aarch64-apple-darwin</RustSystem>
     </PropertyGroup>
 
+    <PropertyGroup>
+        <NoticeOptions>"--manifest=$(HostManifest)" "--target=$(RustSystem)"</NoticeOptions>
+    </PropertyGroup>
+
+    <Import Project="$(DomRendererFolder)Notices.targets" />
+
     <ItemGroup>
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
-        <NotoLicense Include="..\PalworldRandomizer.Browser\wwwroot\NotoSans*-LICENSE.txt" />
+        <ShippedAsset Include="DotNetHost\LICENSE.txt" License="MIT" Covers=".NET app host" />
+        <NoticeInput Include="$(HostFolder)Cargo.toml;$(HostFolder)Cargo.lock" />
     </ItemGroup>
 
     <Target Name="LeaveOutNativeSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
@@ -54,7 +64,7 @@
         </PropertyGroup>
     </Target>
 
-    <Target Name="StagePage" DependsOnTargets="ResolveProjectReferences">
+    <Target Name="StagePage" DependsOnTargets="ResolveProjectReferences;MakeNotices">
         <MSBuild Projects="$(DomRendererProject)" Targets="GetBundledScripts"
             Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="PageScriptOutput" />
@@ -76,28 +86,33 @@
             <PageFile Include="@(PageFileOutput)"
                 StagePath="$(PageStage)%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />
             <PageFile Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
-                StagePath="$(PageStage)renderer\%(RendererFileOutput.RendererPath)" />
-            <PageFile Include="@(NotoLicense)"
-                StagePath="$(PageStage)renderer\Fonts\Noto\%(NotoLicense.Filename)%(NotoLicense.Extension)" />
+                StagePath="$(PageStage)Assets\%(RendererFileOutput.RendererPath)" />
+            <PageFile Include="$(NoticesFile)" StagePath="$(PageStage)Assets\Notices.txt" />
             <StalePageFile Include="$(PageStage)**" Exclude="@(PageFile->'%(StagePath)')" />
         </ItemGroup>
         <Delete Files="@(StalePageFile)" />
         <Copy SourceFiles="@(PageFile)" DestinationFiles="@(PageFile->'%(StagePath)')" SkipUnchangedFiles="true" />
     </Target>
 
-    <!-- Builds the host with the page in it. The property PublishHost leaves it out when false. -->
-    <Target Name="PublishHost" AfterTargets="Publish" DependsOnTargets="StagePage"
-        Condition=" '$(PublishHost)' != 'false' ">
-        <PropertyGroup>
-            <HostBuild>$([MSBuild]::NormalizePath('$(BaseIntermediateOutputPath)', 'cargo'))</HostBuild>
-            <HostSettings>{"version":"$(Version)"}</HostSettings>
-        </PropertyGroup>
+    <Target Name="RequireCargo">
         <Error Condition=" '$(RuntimeIdentifier)' != '$(PresentSystem)' "
             Text="$(OtherSystem) $(PresentSystem), not for '$(RuntimeIdentifier)'." />
         <Exec Command="cargo --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
             <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
         </Exec>
         <Error Condition=" '$(CargoExitCode)' != '0' " Text="$(CargoMissing)" />
+    </Target>
+
+    <!--
+        Builds the host with the page in it, for which Cargo first names the crates whose notices the page shows. The
+        property PublishHost leaves it out when false.
+    -->
+    <Target Name="PublishHost" AfterTargets="Publish" DependsOnTargets="RequireCargo;StagePage"
+        Condition=" '$(PublishHost)' != 'false' ">
+        <PropertyGroup>
+            <HostBuild>$([MSBuild]::NormalizePath('$(BaseIntermediateOutputPath)', 'cargo'))</HostBuild>
+            <HostSettings>{"version":"$(Version)"}</HostSettings>
+        </PropertyGroup>
         <Copy SourceFiles="$(PublishDir)$(AssemblyName)$(ExecutableEnding)" SkipUnchangedFiles="true"
             DestinationFiles="$(HostFolder)gen\$(AssemblyName)-$(RustSystem)$(ExecutableEnding)" />
         <!-- Tauri adds the settings in TAURI_CONFIG to those of tauri.conf.json. -->

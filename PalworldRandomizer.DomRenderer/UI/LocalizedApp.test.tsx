@@ -5,9 +5,9 @@ import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { GoBack, Visit } from "./History/HistoryRules.ts";
 import type { IHostWindow } from "./Host/IHostWindow.js";
-import type { LanguageTexts } from "./Languages/LanguageRules.ts";
+import type { LanguageTexts } from "./Languages/LanguageTexts.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
-import { AppPages } from "./Pages/AppPages.ts";
+import { AppPages } from "./Pages/AppPage.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { LanguagesOf, NewSettings } from "./Settings/TestSettings.ts";
@@ -19,7 +19,7 @@ import { ToastCommands } from "./Toasts/ToastCommands.ts";
 const _languageTexts: LanguageTexts = Object.fromEntries<Texts>([
     ["en", EnglishTexts],
     ["de", {
-        NewTabPageName: "Neuer Tab", BrowserBuild: "Webseite", SearchPagesHint: "Seiten suchen",
+        NewTabPageName: "Neuer Tab", SearchPagesHint: "Seiten suchen",
         MinimizeButtonName: "Minimieren", MaximizeButtonName: "Maximieren", CloseWindowButtonName: "Fenster zu",
         BackButtonName: "Vorige", ForwardButtonName: "Folgende", CloseTabButtonName: "Tab zu",
     }],
@@ -36,10 +36,10 @@ interface IDrawnApp {
 
 /** Draws the whole UI in English and with one tab, in the window of a host or in the browser. */
 function DrawApp(frame: IHostWindow | null = null): IDrawnApp {
-    const host = { BuildKind: "Browser", Window: frame, DotNet: null, ReportError: () => undefined } as const;
+    const host = { Window: frame, DotNet: null, ReportError: () => undefined } as const;
     const tabs = new TabCommands();
     const settings = NewSettings("en");
-    render(<LocalizedApp Host={host} Version="1.2.3" Tabs={tabs} Toasts={new ToastCommands()}
+    render(<LocalizedApp Host={host} Tabs={tabs} Toasts={new ToastCommands()}
         Settings={settings} Languages={LanguagesOf("en", "fr", "de")} LanguageTexts={_languageTexts} />);
     return { Tabs: tabs, Settings: settings };
 }
@@ -82,9 +82,9 @@ function TabNames(): readonly string[] {
         .map(tab => `${tab.querySelector(".tab-title")?.textContent ?? ""}${tab.ariaSelected === "true" ? "*" : ""}`);
 }
 
-/** The title of the page and the kind of the build, as the title row shows them. */
-function TitleRowTexts(): readonly (string | undefined)[] {
-    return [".title", ".build-kind"].map(selector => document.querySelector(selector)?.textContent);
+/** The accessible name of the search box of the page. */
+function SearchBoxName(): string | null {
+    return screen.getByRole("textbox").getAttribute("aria-label");
 }
 
 AddPopovers();
@@ -92,10 +92,10 @@ afterEach(cleanup);
 
 await test("a choice in the language list changes every text at once, and English fills the gaps", async () => {
     DrawApp();
-    Assert.deepEqual([TabNames(), TitleRowTexts()], [["New Tab*"], ["New Tab", "Browser"]]);
+    Assert.deepEqual([TabNames(), SearchBoxName()], [["New Tab*"], "Search pages"]);
     await userEvent.click(screen.getByText("Language de"));
-    Assert.deepEqual([TabNames(), TitleRowTexts()], [["Neuer Tab*"], ["Neuer Tab", "Webseite"]]);
-    Assert.ok(screen.getByRole("textbox", { name: "Seiten suchen" }));
+    Assert.deepEqual([TabNames(), SearchBoxName()], [["Neuer Tab*"], "Seiten suchen"]);
+    Assert.ok(screen.getByRole("tabpanel", { name: "Neuer Tab" }));
     Assert.ok(screen.getByRole("button", { name: "Pal Spawn Editor" }));
 });
 
@@ -103,10 +103,11 @@ await test("the settings button opens one tab with the Settings page and then se
     DrawApp();
     await ClickGear();
     Assert.deepEqual(TabNames(), ["New Tab", "Settings*"]);
-    Assert.equal(TitleRowTexts()[0], "Settings");
-    Assert.equal(screen.getByRole("heading").textContent, "Settings");
+    Assert.ok(screen.getByRole("tabpanel", { name: "Settings" }));
+    Assert.equal(screen.queryByRole("textbox"), null);
     await userEvent.click(screen.getByRole("button", { name: "New tab" }));
     Assert.deepEqual(TabNames(), ["New Tab", "Settings", "New Tab*"]);
+    Assert.ok(screen.getByRole("tabpanel", { name: "New Tab" }));
     await ClickGear();
     Assert.deepEqual(TabNames(), ["New Tab", "Settings*", "New Tab"]);
 });

@@ -11,8 +11,8 @@ import { TabCommands } from "./Tabs/TabCommands.ts";
 import type { Texts } from "./Texts/Texts.ts";
 import { ToastCommands } from "./Toasts/ToastCommands.ts";
 
-/** The parts of the window whose order the tests check. */
-const _parts = ".tab-strip, .title-row, .history-buttons, .page-area, .toast-stack, .status-bar";
+/** The selector of every part of the window and of its content. */
+const _parts = ".window > *, .content > *";
 
 /** The title of the window in English. */
 const _englishTitle = "Palworld Randomizer";
@@ -41,7 +41,6 @@ function TitledWindow(titles: string[]): IHostWindow {
 /** Makes a host with the window, or without one, which fails the test on an error. */
 function NewHost(frame: IHostWindow | null): IUIHost {
     return {
-        BuildKind: "Browser",
         Window: frame,
         DotNet: null,
 
@@ -54,25 +53,25 @@ function NewHost(frame: IHostWindow | null): IUIHost {
 
 /** The UI of the host with the tabs and the texts. */
 function DrawnApp(host: IUIHost, tabs: TabCommands, texts: Texts): ReactNode {
-    return <App Host={host} Version="1.2.3" Tabs={tabs} Toasts={new ToastCommands()} Texts={texts} />;
+    return <App Host={host} Tabs={tabs} Toasts={new ToastCommands()} Texts={texts} />;
 }
 
-/** The class names of the parts that the window holds, from the top. */
+/** The class name of each part of the window, before those of the parts in it, from the top. */
 function PartNames(): readonly string[] {
     return Array.from(document.querySelectorAll(_parts), part => part.className);
 }
 
 afterEach(cleanup);
 
-await test("the history buttons come between the title row and the page once the history holds a second entry", () => {
+await test("only the history buttons of a history with two entries stand between the tabs and the page", () => {
     const tabs = new TabCommands();
     render(DrawnApp(NewHost(null), tabs, EnglishTexts));
-    Assert.deepEqual(PartNames(), ["tab-strip", "title-row", "page-area", "toast-stack", "status-bar"]);
+    Assert.deepEqual(PartNames(), ["tab-strip", "content", "page-area", "toast-stack", "status-bar"]);
     act(() => {
         tabs.ChangeHistory(1, history => Visit(history, { Text: "Second" }));
     });
     Assert.deepEqual(PartNames(),
-        ["tab-strip", "title-row", "history-buttons", "page-area", "toast-stack", "status-bar"]);
+        ["tab-strip", "content", "history-buttons", "page-area", "toast-stack", "status-bar"]);
 });
 
 await test("the page and the window have the title of the language file, whichever page is open", () => {

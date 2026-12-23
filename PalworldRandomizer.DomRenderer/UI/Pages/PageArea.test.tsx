@@ -107,12 +107,12 @@ await test("a change of the language searches the pages again by their titles in
 
 await test("a click on a page button opens its page in the same tab, with no way back", async () => {
     const tabs = DrawPages();
-    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pal Spawn Editor" }));
     const state = tabs.State.getState();
     Assert.equal(state.Tabs.length, 1);
     Assert.equal(state.SelectedId, 1);
-    Assert.equal(SelectedTab(state).Page.Name, "Settings");
+    Assert.equal(SelectedTab(state).Page.Name, "SpawnEditor");
     Assert.deepEqual(SelectedTab(state).Page.History.Behind, []);
-    Assert.equal(screen.getByRole("heading").textContent, "Settings");
+    Assert.equal(screen.getByRole("tabpanel").textContent, "");
     Assert.equal(screen.queryByRole("textbox"), null);
 });

@@ -17,7 +17,7 @@ from driver.window_reader import WindowReader
 BLANK_PAGE = "about:blank"
 
 # The page of the tab that the launcher closes, and its title. A browser keeps no closed tab that showed a blank page.
-CLOSED_PAGE = Path(__file__).resolve().with_name("closed_page.html")
+CLOSED_PAGE = Path(__file__).resolve().with_name("ClosedPage.html")
 CLOSED_TITLE = "Closed tab"
 
 TAB_LIMIT_SECONDS = 60

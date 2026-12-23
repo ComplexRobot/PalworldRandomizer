@@ -6,7 +6,7 @@
         <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
         <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
-        <ScriptBundler>node --import jiti/register Bundling/Bundle.ts --version=$(Version)</ScriptBundler>
+        <ScriptBundler>node --import jiti/register Bundling/Bundle.ts</ScriptBundler>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
         <ScriptOutDir>$(ScriptCheckFolder)scripts</ScriptOutDir>
@@ -15,6 +15,10 @@
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
         <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
         <BundleOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'bundles'))</BundleOutputPath>
+        <HostBundleList>$(ScriptCheckFolder)HostBundle.json</HostBundleList>
+        <UIBundleList>$(ScriptCheckFolder)UIBundle.json</UIBundleList>
+        <HostBundleOptions>"--outdir=$(BundleOutputPath)." "--list=$(HostBundleList)"</HostBundleOptions>
+        <UIBundleOptions>"--outdir=$(ScriptOutputPath)." "--list=$(UIBundleList)"</UIBundleOptions>
         <PageOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'page'))</PageOutputPath>
         <LanguageFileFolder>..\PalworldRandomizer.Core\Metadata\Locales\</LanguageFileFolder>
         <LanguageFontFolder>..\PalworldRandomizer.Browser\Fonts\</LanguageFontFolder>
@@ -32,16 +36,29 @@
             CompileArguments="-p %(Identity) --outDir &quot;$(ScriptOutDir)/%(RelativeDir).&quot;" />
         <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
-        <BundledScript Include="Tauri\host.ts" />
+        <BundledScript Include="Tauri\Host.ts" />
         <UIEntry Include="UI\StartUI.tsx" BundlePath="UI\StartUI.js" />
         <UIEntry Include="UI\UI.css" BundlePath="UI\UI.css" />
         <UIInput Include="UI\**\*.css;$(LanguageFileFolder)*.yml;$(LanguageFileFolder)..\Languages.yml" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
-        <ScriptSetting Include="..\Directory.Build.props" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**;UI\**" />
-        <RendererAsset Include="Fonts\**" Exclude="Fonts\**\*.css" LinkFolder="Fonts\" />
+        <RendererAsset Include="Fonts\**" Exclude="Fonts\**\*.css;Fonts\*LICENSE.txt" LinkFolder="Fonts\" />
         <RendererAsset Include="$(LanguageFontFolder)*.ttf" LinkFolder="Fonts\Noto\" />
-        <RendererAsset Include="Pictures\**" LinkFolder="Pictures\" />
+        <RendererAsset Include="Pictures\**" Exclude="Pictures\**\LICENSE.txt" LinkFolder="Pictures\" />
+        <AssetLicense Include="$(LanguageFontFolder)NotoSansCJK-LICENSE.txt" License="OFL-1.1"
+            Covers="Fonts/Noto/NotoSansJP.ttf" />
+        <AssetLicense Include="$(LanguageFontFolder)NotoSansCJK-LICENSE.txt" License="OFL-1.1"
+            Covers="Fonts/Noto/NotoSansKR.ttf" />
+        <AssetLicense Include="$(LanguageFontFolder)NotoSansCJK-LICENSE.txt" License="OFL-1.1"
+            Covers="Fonts/Noto/NotoSansSC.ttf" />
+        <AssetLicense Include="$(LanguageFontFolder)NotoSansCJK-LICENSE.txt" License="OFL-1.1"
+            Covers="Fonts/Noto/NotoSansTC.ttf" />
+        <AssetLicense Include="$(LanguageFontFolder)NotoSansThai-LICENSE.txt" License="OFL-1.1"
+            Covers="Fonts/Noto/NotoSansThai.ttf" />
+        <AssetLicense Include="$(InterFolder)LICENSE" License="OFL-1.1" Covers="Fonts/Inter" />
+        <AssetLicense Include="Fonts\FluentSystemIcons-Regular-LICENSE.txt" License="MIT"
+            Covers="Fonts/FluentSystemIcons-Regular.ttf" />
+        <AssetLicense Include="Pictures\Flags\LICENSE.txt" License="MIT" Covers="Pictures/Flags" />
         <InterWeight Include="400;600" />
         <RendererPage Include="Page\index.html" />
     </ItemGroup>
@@ -76,7 +93,7 @@
             $(MSBuildProjectFullPath)"
         Outputs="$(ScriptCheckStamp);@(BrowserScript->'%(ScriptOutput)');
             @(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js');
-            @(UIEntry->'$(ScriptOutputPath)%(BundlePath)')">
+            @(UIEntry->'$(ScriptOutputPath)%(BundlePath)');$(HostBundleList);$(UIBundleList)">
         <Message Importance="high"
             Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
         <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath)" />
@@ -87,14 +104,13 @@
         <Exec Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
         <Copy SourceFiles="@(BrowserScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
-        <Exec Command="$(ScriptBundler) &quot;--outdir=$(BundleOutputPath).&quot; @(BundledScript, ' ')" />
-        <Exec Command="$(ScriptBundler) &quot;--outdir=$(ScriptOutputPath).&quot; @(UIEntry, ' ')" />
+        <Exec Command="$(ScriptBundler) $(HostBundleOptions) @(BundledScript, ' ')" />
+        <Exec Command="$(ScriptBundler) $(UIBundleOptions) @(UIEntry, ' ')" />
         <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
     </Target>
 
     <Target Name="CollectRendererAssets" DependsOnTargets="InstallNodePackages">
         <ItemGroup>
-            <RendererAsset Include="$(InterFolder)LICENSE" LinkFolder="$(InterLinkFolder)" />
             <RendererAsset Include="$(InterFolder)%(InterWeight.Identity).css" LinkFolder="$(InterLinkFolder)" />
             <RendererAsset Include="$(InterFolder)**\inter-*-%(InterWeight.Identity)-normal.woff2"
                 LinkFolder="$(InterLinkFolder)" />
@@ -140,11 +156,23 @@
         </ItemGroup>
     </Target>
 
+    <!-- The licenses of the fonts and pictures, each with the asset that it covers. -->
+    <Target Name="GetAssetLicenses" DependsOnTargets="InstallNodePackages" KeepDuplicateOutputs="true"
+        Returns="@(AssetLicense->'%(FullPath)')" />
+
+    <!-- The lists of the bundler with the modules in the script of the desktop host and in those of the UI. -->
+    <Target Name="GetBundleLists" Returns="@(BundleList)">
+        <ItemGroup>
+            <BundleList Include="$(UIBundleList)" Script="UI" />
+            <BundleList Include="$(HostBundleList)" Script="Host" />
+        </ItemGroup>
+    </Target>
+
     <Target Name="CleanRendererOutput" AfterTargets="Clean">
         <RemoveDir
             Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath);$(PageOutputPath)" />
         <RemoveDir Directories="$(BundleOutputPath)" />
-        <Delete Files="$(ScriptListFile);$(ScriptCheckStamp)" />
+        <Delete Files="$(ScriptListFile);$(ScriptCheckStamp);$(HostBundleList);$(UIBundleList)" />
     </Target>
 
 </Project>

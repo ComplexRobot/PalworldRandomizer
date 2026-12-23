@@ -3,7 +3,7 @@ import { useStore } from "zustand";
 import { App } from "./App.tsx";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { ILanguage } from "./Languages/ILanguage.ts";
-import { type LanguageTexts, TextsIn } from "./Languages/LanguageRules.ts";
+import { type LanguageTexts, TextsIn } from "./Languages/LanguageTexts.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { StripEnd } from "./StripEnd/StripEnd.tsx";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
@@ -13,9 +13,6 @@ import type { IToastCommands } from "./Toasts/IToastCommands.ts";
 interface ILocalizedAppProperties {
     /** The host that shows the UI. */
     readonly Host: IUIHost;
-
-    /** The version of the app. */
-    readonly Version: string;
 
     /** The tabs of the window. */
     readonly Tabs: ITabCommands;
@@ -38,8 +35,7 @@ export function LocalizedApp(properties: ILocalizedAppProperties): ReactNode {
     const { Tabs: tabs, Settings: settings, LanguageTexts: languageTexts } = properties;
     const { Language: code } = useStore(settings.State);
     const texts = useMemo(() => TextsIn(languageTexts, code), [languageTexts, code]);
-    return <App Host={properties.Host} Version={properties.Version} Tabs={tabs} Toasts={properties.Toasts}
-        Texts={texts}>
+    return <App Host={properties.Host} Tabs={tabs} Toasts={properties.Toasts} Texts={texts}>
         <StripEnd Tabs={tabs} Settings={settings} Languages={properties.Languages} Texts={texts} />
     </App>;
 }

@@ -5,7 +5,6 @@ import { PageArea } from "./Pages/PageArea.tsx";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
 import { TabStrip } from "./Tabs/TabStrip.tsx";
 import { TextOf, type Texts } from "./Texts/Texts.ts";
-import { TitleRow } from "./TitleRow/TitleRow.tsx";
 import type { IToastCommands } from "./Toasts/IToastCommands.ts";
 import { ToastStack } from "./Toasts/ToastStack.tsx";
 import { WindowControls } from "./Window/WindowControls.tsx";
@@ -18,9 +17,6 @@ interface IAppProperties {
 
     /** The host that shows the UI. */
     readonly Host: IUIHost;
-
-    /** The version of the app. */
-    readonly Version: string;
 
     /** The tabs of the window. */
     readonly Tabs: ITabCommands;
@@ -42,7 +38,6 @@ export function App(properties: IAppProperties): ReactNode {
             frame?.ToggleMaximized();
         }} />
         {properties.children}
-        <TitleRow Tabs={tabs} Version={properties.Version} BuildKind={host.BuildKind} Texts={texts} />
         <div className="content">
             <HistoryButtons Tabs={tabs} Texts={texts} />
             <PageArea Tabs={tabs} Texts={texts} />

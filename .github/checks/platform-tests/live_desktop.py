@@ -58,6 +58,10 @@ PAGES = ["Pal Spawn Randomizer Settings", "Pal Spawn Randomizer Generate", "Pal 
 SEARCH = "edit"
 FOUND_PAGE = "Pal Spawn Editor"
 
+# The name of the section with the licenses on the Settings page, and the start of the line of a crate in them.
+LICENSES = "Licenses"
+LICENSED_CRATE = "\ntauri 2."
+
 START_SECONDS = 60
 INSTALL_SECONDS = 180
 
@@ -73,7 +77,7 @@ MODIFIER = Key.COMMAND if sys.platform == MAC else Key.CONTROL
 SYSTEM = {WINDOWS: OperatingSystem.WINDOWS, MAC: OperatingSystem.MACOS}.get(sys.platform, OperatingSystem.LINUX)
 PROFILE = TargetProfile(f"{SYSTEM.value} desktop", SYSTEM, None)
 
-# The names of the buttons at the end of the title row in their order, the space between the last one and the room for
+# The names of the buttons at the end of the tab strip in their order, the space between the last one and the room for
 # the move area and the window buttons, and how far a measured place may lie from the expected one.
 STRIP_END = ["Language", "Settings"]
 STRIP_END_SPACE = 8
@@ -181,7 +185,7 @@ class DesktopTests(unittest.TestCase):
         maximize = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
         return Point(2 * minimize.left - maximize.left, minimize.top)
 
-    # The button of the language list and the settings button, the last two of the title row's buttons beside the window
+    # The button of the language list and the settings button, the last two of the tab strip's buttons beside the window
     # buttons.
     def strip_end(self, session: Session) -> list[Control]:
         row = self.window_button(session, WindowButton.CLOSE).bounds
@@ -245,6 +249,21 @@ class DesktopTests(unittest.TestCase):
                 WAIT_SECONDS)
             self.assertEqual([], self.controls(session, Role.TEXT_BOX))
             self.assertEqual(TITLE, session.read_window().title)
+
+    # The Settings page shows the licenses, those of the crates of the host among them, once the user opens their
+    # section.
+    @unittest.skipIf(sys.platform == MAC, "No run has shown yet how macOS lists the section.")
+    def test_the_settings_page_shows_the_licenses(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            _, settings = self.strip_end(session)
+            session.actions.click(settings.bounds.center)
+            sections = session.waits.wait_until("click the settings button", f"a section {LICENSES!r}",
+                lambda: [control for control in session.read_controls().walk() if control.name == LICENSES], bool,
+                WAIT_SECONDS)
+            session.actions.click(sections[0].bounds.center)
+            self.wait_for_search_box(session, "open the licenses", f"holding {LICENSED_CRATE!r}",
+                lambda box: LICENSED_CRATE in box.value)
 
     # The system's modifier with T adds a tab, and with W closes it.
     def test_the_shortcuts_add_and_close_a_tab(self) -> None:

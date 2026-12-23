@@ -31,7 +31,6 @@ function AddPageElements(): void {
 /** Makes the host of the browser, which adds each error that the UI reports to the list. */
 function HostWith(errors: string[]): IUIHost {
     return {
-        BuildKind: "Browser",
         Window: null,
         DotNet: null,
 
@@ -91,10 +90,9 @@ await test("the splash closes once the whole UI shows, and the UI then takes inp
     Assert.equal(screen.getAllByRole("tab").length, 1);
 });
 
-await test("the title row names the page, the version and the build in the texts of the language file", () => {
-    Assert.equal(document.querySelector(".title")?.textContent, "New Tab");
-    Assert.equal(document.querySelector(".version")?.textContent, "1.2.3-test");
-    Assert.equal(document.querySelector(".build-kind")?.textContent, "Browser");
+await test("the tab and the search box have the texts of the language file", () => {
+    Assert.equal(document.querySelector(".tab-title")?.textContent, "New Tab");
+    Assert.equal(screen.getByRole("textbox").getAttribute("aria-label"), "Search pages");
 });
 
 await test("a shortcut acts and is canceled, and another key is not", () => {
@@ -142,9 +140,9 @@ await test("the host gets the text of an error that no code handles, and a toast
 });
 
 await test("the UI starts in the language that the page saved, and saves a choice", async () => {
-    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/FR.png");
+    Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/FR.png");
     await userEvent.click(screen.getByText("Deutsch"));
-    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/DE.png");
+    Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/DE.png");
     Assert.equal(window.localStorage.getItem(SettingsKey), SavedText("de"));
 });
 
@@ -155,7 +153,7 @@ await test("the host gets the error of a write that the browser refuses, and the
     });
     await userEvent.click(screen.getByText("Italiano"));
     refused.mock.restore();
-    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/IT.png");
+    Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/IT.png");
     Assert.equal(_errors.length, reported + 1);
     Assert.match(_errors.at(-1) ?? "", /^Error: refused/);
 });

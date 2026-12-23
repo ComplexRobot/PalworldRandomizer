@@ -1,7 +1,7 @@
 import { error, info } from "@tauri-apps/plugin-log";
 
 /** The phases of the start that end in the page. The last one ends with the first line of the app's program. */
-export type PagePhase = "PageOpened" | "UIShown" | "AppAnswered";
+type PagePhase = "PageOpened" | "UIShown" | "AppAnswered";
 
 /** Writes why the host wrote no line to the console of the web view. */
 function WriteToConsole(failure: unknown): void {

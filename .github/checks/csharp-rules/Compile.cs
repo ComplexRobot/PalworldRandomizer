@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.Text;
 
 /// <summary>
 /// One compile of a project in the builds that compiler_logs.sh ran, read from its description and its log. The
-/// description is the JSON that MSBuild gave for the project with compiler_logs.props imported: the assembly name, the
+/// description is the JSON that MSBuild gave for the project with CompilerLogs.props imported: the assembly name, the
 /// build, the path of the log, the language version, the preprocessor symbols and the Compile items. The log is the
 /// SARIF 2.1 log that the compiler wrote, read with the SARIF SDK.
 /// </summary>
