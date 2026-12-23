@@ -83,8 +83,9 @@ class OrderCases(unittest.TestCase):
         self.assertEqual(2, job.take()[0].number)
 
     def test_a_head_whose_request_got_no_mac_is_tested_by_the_mac_of_another(self) -> None:
-        hub = FakeHub([waiting(1), waiting(2, request=MacRequest(2, COMPLETED, WITHDRAWN)), waiting(3, request=None)])
-        self.assertEqual([1, 2, 3], work(hub, 1))
+        hub = FakeHub([waiting(1), waiting(2, request=MacRequest(2, COMPLETED, WITHDRAWN)), waiting(3, request=None),
+            waiting(4, request=MacRequest(4, COMPLETED, CANCELED))])
+        self.assertEqual([1, 2, 3, 4], work(hub, 1))
 
     def test_a_job_without_time_takes_nothing(self) -> None:
         self.assertIsNone(MacJob(FakeHub([waiting(1)]), (1, 1), time.time() - 1).take())
@@ -232,16 +233,15 @@ class RequestCases(unittest.TestCase):
             self.assertLessEqual(len(snapshot.waiting_runs), len(snapshot.waiting()))
 
     def test_a_lost_request_is_made_again(self) -> None:
-        ended = [MacRequest(1, COMPLETED, WITHDRAWN), MacRequest(1, COMPLETED, SUCCESS), None]
+        ended = [*(MacRequest(1, COMPLETED, conclusion) for conclusion in (WITHDRAWN, CANCELED, SUCCESS)), None]
 
         for request in ended:
             self.assertEqual(["head1"], self.settled(waiting(1, request=request)).asked)
 
-    def test_a_request_that_a_person_canceled_or_that_failed_at_once_is_not_made_again(self) -> None:
-        for conclusion in (CANCELED, "failure"):
-            hub = self.settled(waiting(1, request=MacRequest(1, COMPLETED, conclusion)))
-            self.assertEqual([], hub.asked)
-            self.assertEqual("error", shown(hub)[1][0])
+    def test_a_request_that_failed_at_once_is_not_made_again(self) -> None:
+        hub = self.settled(waiting(1, request=MacRequest(1, COMPLETED, "failure")))
+        self.assertEqual([], hub.asked)
+        self.assertEqual("error", shown(hub)[1][0])
 
     def test_a_head_with_a_result_or_a_red_test_is_not_asked_for(self) -> None:
         ended = MacRequest(1, COMPLETED, WITHDRAWN)

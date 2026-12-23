@@ -6,7 +6,7 @@ name: Mac tests
 run-name: Mac tests asked for by ${{ github.event.head_commit.message }}
 on:
   push:
-    branches: ['trial/161-macrequest-*']
+    branches: ['trial/161-request-*']
 permissions:
   actions: write
   checks: read
@@ -18,12 +18,11 @@ defaults:
     shell: bash
 env:
   BASE: trial/161-base
-  TEST_MINUTES: "18"
+  TEST_MINUTES: "2"
   PYTHONUTF8: "1"
 jobs:
   macos:
-    runs-on: macos-latest
-    timeout-minutes: 60
+    runs-on: ${{ contains(github.ref_name, '-wait-') && 'no-such-mac' || 'ubuntu-latest' }}
     name: Mac for the waiting pull requests
     steps:
       - uses: actions/checkout@v7

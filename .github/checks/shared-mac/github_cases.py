@@ -13,8 +13,6 @@ from tests_state import TestsState
 
 HEAD = "a" * 40
 NO_MAC = "The job was not acquired by Runner of type hosted even after multiple attempts"
-BY_WORKFLOW = "The run was canceled by @github-actions[bot]."
-BY_PERSON = "The run was canceled by @someone."
 
 
 # A run of the workflow as GitHub lists it.
@@ -34,16 +32,12 @@ class RequestCases(unittest.TestCase):
             hub = GitHubHub("owner/repo", "main", Path(folder, "repo.git"), "")
             return hub._with_cause(MacRequest(1, COMPLETED, concluded), log).conclusion
 
-    def test_a_request_without_a_mac_is_withdrawn_whatever_github_calls_its_run(self) -> None:
-        for concluded in ("failure", CANCELED):
-            self.assertEqual(WITHDRAWN, self.conclusion(concluded, NO_MAC))
-
-    def test_a_request_that_a_workflow_canceled_is_withdrawn(self) -> None:
-        self.assertEqual(WITHDRAWN, self.conclusion(CANCELED, BY_WORKFLOW))
-
-    def test_a_request_that_a_person_canceled_or_that_failed_keeps_its_conclusion(self) -> None:
-        self.assertEqual(CANCELED, self.conclusion(CANCELED, BY_PERSON))
+    def test_a_failed_request_is_withdrawn_only_when_github_had_no_mac(self) -> None:
+        self.assertEqual(WITHDRAWN, self.conclusion("failure", NO_MAC))
         self.assertEqual("failure", self.conclusion("failure", "Process completed with exit code 1."))
+
+    def test_a_canceled_request_keeps_its_conclusion(self) -> None:
+        self.assertEqual(CANCELED, self.conclusion(CANCELED, "The run was canceled by @someone."))
 
     def test_the_newest_request_counts_and_a_skipped_one_does_not(self) -> None:
         runs = [run(3, conclusion="skipped"), run(2, "queued"), run(1)]
