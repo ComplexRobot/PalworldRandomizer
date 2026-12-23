@@ -1,8 +1,9 @@
 import { parseTarGzip } from "nanotar";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import { DotNetVersion } from "./DotNetVersion.ts";
+import type { FetchFile } from "./FetchFile.js";
 import type { IDotNetFile } from "./IDotNetFile.js";
-import { type FetchFile, LoadFile } from "./LoadFile.ts";
+import { LoadFile } from "./LoadFile.ts";
 import { NewestRuntime } from "./NewestRuntime.ts";
 
 /** The address of Microsoft's list of the releases of the version. */

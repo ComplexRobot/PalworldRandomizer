@@ -1,7 +1,5 @@
 import { DotNetSetupError } from "./DotNetSetupError.ts";
-
-/** Asks a server for the file at the address, as the function fetch of the browser and that of Tauri's plugin do. */
-export type FetchFile = (address: string, options: RequestInit) => Promise<Response>;
+import type { FetchFile } from "./FetchFile.js";
 
 /** The milliseconds without any data after which a download counts as cut off. */
 export const LongestSilence = 30_000;

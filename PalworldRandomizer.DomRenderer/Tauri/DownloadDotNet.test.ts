@@ -4,7 +4,8 @@ import { once } from "node:events";
 import { test } from "node:test";
 import { createTarGzip } from "nanotar";
 import { DownloadDotNet } from "./DownloadDotNet.ts";
-import { type FetchFile, LongestSilence } from "./LoadFile.ts";
+import type { FetchFile } from "./FetchFile.js";
+import { LongestSilence } from "./LoadFile.ts";
 
 /** The folder of Microsoft's server that holds what the tests ask for. */
 const _server = "https://builds.dotnet.microsoft.com/dotnet";
