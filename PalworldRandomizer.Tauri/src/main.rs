@@ -2,10 +2,18 @@
 //! and then opens the page, which does the rest, in PalworldRandomizer.DomRenderer/Tauri.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod FileErrorLog;
+#[cfg(target_os = "linux")]
+mod GtkQuestion;
 #[cfg(target_os = "linux")]
 mod GtkSplash;
 mod IDisk;
+mod IErrorLog;
+mod IQuestion;
 mod ISplash;
+#[cfg(not(target_os = "linux"))]
+mod NativeQuestion;
+mod PageWatch;
 #[cfg(not(target_os = "linux"))]
 mod SurfaceSplash;
 mod SystemDisk;
@@ -21,8 +29,13 @@ use tauri::{App, LogicalPosition, LogicalSize, Manager};
 use tauri_plugin_log::log::{LevelFilter, info};
 use tauri_plugin_log::{Target, TargetKind};
 
+use crate::FileErrorLog::FileErrorLog as ErrorLog;
+#[cfg(target_os = "linux")]
+use crate::GtkQuestion::GtkQuestion as Question;
 #[cfg(target_os = "linux")]
 use crate::GtkSplash::GtkSplash as Splash;
+#[cfg(not(target_os = "linux"))]
+use crate::NativeQuestion::NativeQuestion as Question;
 #[cfg(not(target_os = "linux"))]
 use crate::SurfaceSplash::SurfaceSplash as Splash;
 
@@ -54,6 +67,17 @@ fn OpenWindow(app: &App, splash: &impl ISplash::ISplash, disk: &impl IDisk::IDis
     Ok(())
 }
 
+/// Opens the window and watches its page. Watches none on Windows without WebView2, where Tauri shows a message that
+/// says so and waits until the user closes it.
+fn Start(app: &App) -> Result<(), Box<dyn Error>> {
+    if tauri::webview_version().is_ok() {
+        let handle = app.handle().clone();
+        PageWatch::WatchPage(handle.clone(), Question, ErrorLog { App: handle });
+    }
+
+    OpenWindow(app, &Splash, &SystemDisk::SystemDisk)
+}
+
 /// Opens the window with the plugins through which its page starts the app's process and writes to the standard output.
 fn main() -> tauri::Result<()> {
     // A window of Wayland cannot place itself, so that a drag of the page could not move it. A Wayland session offers
@@ -65,9 +89,14 @@ fn main() -> tauri::Result<()> {
         .level(LevelFilter::Info)
         .targets([Target::new(TargetKind::Stdout)])
         .build();
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(log)
-        .setup(|app| OpenWindow(app, &Splash, &SystemDisk::SystemDisk))
-        .run(tauri::generate_context!())
+        .setup(|app| Start(app));
+    #[cfg(target_os = "macos")]
+    let app = app.on_web_content_process_terminate(|page| {
+        let handle = page.app_handle().clone();
+        PageWatch::LoadAgain(page, &ErrorLog { App: handle });
+    });
+    app.run(tauri::generate_context!())
 }

@@ -1,8 +1,10 @@
 {
     "identifier": "page",
-    "description": "Lets the page start the app's process and no other program, write to it and use its window.",
+    "description": "Lets the page start the app's process alone, write to it, use its window and answer the host.",
     "windows": ["main"],
     "permissions": [
+        "core:event:allow-emit",
+        "core:event:allow-listen",
         "core:menu:allow-new",
         "core:menu:allow-set-as-app-menu",
         "core:webview:allow-set-webview-auto-resize",

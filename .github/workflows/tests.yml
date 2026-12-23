@@ -160,6 +160,10 @@ jobs:
           DESKTOP_PYTHON: *desktop-python
           DESKTOP_APP: .publish/Tauri/${{ runner.os }}/PalworldRandomizer${{ matrix.extension }}
           PYTHONPATH: *python-packages
+      - name: Desktop recovery steps
+        if: ${{ !cancelled() }}
+        run: ${{ matrix.session }} "$DESKTOP_PYTHON" -B .github/checks/platform-tests/live_recovery.py
+        env: *desktop-env
       - &desktop-speed-cases
         name: Desktop start speed decision tests
         if: ${{ !cancelled() }}

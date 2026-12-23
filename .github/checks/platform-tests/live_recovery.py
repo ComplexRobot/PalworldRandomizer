@@ -1,0 +1,333 @@
+# Live tests of what the published desktop app does once its page cannot go on. A test ends the process of the page, as
+# a crash does, or freezes it, as an endless loop does, or takes the web view from the app before its start. Each starts
+# the app that DESKTOP_APP names and reads and answers the message that the app then shows outside of its page. They run
+# on Windows and Linux, on Linux in the session that linux_session.sh starts, and need psutil from PyPI.
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from collections.abc import Callable
+from pathlib import Path
+from unittest import mock
+
+import psutil
+
+from driver.clock import Clock
+from driver.control import Control
+from driver.driver_error import DriverError
+from driver.mouse_button import MouseButton
+from driver.role import Role
+from driver.synchronizer import wait_until
+
+WINDOWS = "win32"
+UI_SHOWN = "Phase UIShown "
+NO_ANSWER = "Palworld Randomizer does not respond."
+RESTART = "Restart"
+WAIT = "Wait"
+OK = "OK"
+
+# The process that runs a page and, on Windows, its argument, which the other processes of WebView2 lack.
+PAGE_PROCESS = "msedgewebview2.exe" if sys.platform == WINDOWS else "WebKitWebProcess"
+PAGE_ARGUMENT = "--type=renderer"
+
+# The argument of a process of WebView2 that names the folder with the storage of its page.
+FOLDER_ARGUMENT = "--user-data-dir="
+
+# The environment variable that names the one folder in which WebView2 is looked for, and what the message of Tauri
+# without WebView2 says.
+WEBVIEW_FOLDER = "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"
+WEBVIEW_NAME = "WebView2 Runtime"
+WEBVIEW_ADDRESS = "https://developer.microsoft.com/en-us/microsoft-edge/webview2"
+
+START_SECONDS = 60
+WAIT_SECONDS = 10
+STOP_SECONDS = 10
+# The host waits 10 seconds for the answer of a page that ran, and 60 for the UI of one that starts.
+MESSAGE_SECONDS = 25
+START_MESSAGE_SECONDS = 75
+# Longer than the host waits for the UI.
+READ_SECONDS = 65
+# A window manager can still move a message that just opened, and a click would miss its button then.
+STILL_SECONDS = 0.5
+POLL_SECONDS = 0.01
+
+
+# The messages of the app on Windows, which are dialogs of the system.
+class WindowsMessages:
+    DIALOG_CLASS = "#32770"
+
+    # Reads and answers the messages of the app with the process id.
+    def __init__(self, process_id: int, clock: Clock) -> None:
+        from windows import win32
+        from windows.windows_control_reader import WindowsControlReader
+        from windows.windows_input_device import WindowsInputDevice
+        win32.use_physical_pixels()
+        self._process_id = process_id
+        self._reader = WindowsControlReader(self._dialog)
+        self.input_device = WindowsInputDevice(clock)
+
+    # The message with its controls. Fails unless the app shows one.
+    def read(self) -> Control:
+        return self._reader.read_controls()
+
+    # The handle of the one dialog of the app.
+    def _dialog(self) -> int:
+        from windows import win32
+        from windows.shown_windows import shown_windows
+        dialogs = [handle for handle in shown_windows({self._process_id})
+            if win32.window_class(handle) == self.DIALOG_CLASS]
+
+        if len(dialogs) != 1:
+            raise DriverError(f"the app shows {len(dialogs)} messages")
+
+        return dialogs[0]
+
+
+# The messages of the app on Linux, which are alerts of GTK.
+class LinuxMessages:
+    # Reads and answers the messages of the app with the process id.
+    def __init__(self, process_id: int, _: Clock) -> None:
+        from linux.accessible_frames import AccessibleFrames
+        from linux.atspi import Atspi
+        from linux.atspi_control_reader import AtspiControlReader
+        from linux.x_server import XServer
+        from linux.xtest_input_device import XTestInputDevice
+        self.process_id = process_id
+        self._reader = AtspiControlReader(AccessibleFrames(Atspi.Role.ALERT), self)
+        self.input_device = XTestInputDevice(XServer())
+
+    # The message with its controls. Fails unless the app shows one.
+    def read(self) -> Control:
+        return self._reader.read_controls()
+
+
+# The error log of the app.
+def error_log() -> Path:
+    if sys.platform == WINDOWS:
+        return Path(os.environ["LOCALAPPDATA"], "Palworld-Randomizer", "error-log.txt")
+
+    from linux.linux_target import error_log_path
+    return error_log_path()
+
+
+# Whether the process runs a page.
+def runs_page(process: psutil.Process) -> bool:
+    try:
+        return process.name() == PAGE_PROCESS and (sys.platform != WINDOWS or PAGE_ARGUMENT in process.cmdline())
+    except psutil.Error:
+        return False
+
+
+# The processes among those that the app started which run its pages.
+def page_processes(app: psutil.Process) -> list[psutil.Process]:
+    try:
+        return [process for process in app.children(recursive=True) if runs_page(process)]
+    except psutil.NoSuchProcess:
+        return []
+
+
+# The folders with the storage of the running pages on Windows. The storage holds the settings of the UI.
+def page_folders() -> set[str]:
+    return {argument for process in psutil.process_iter() if runs_page(process) for argument in process.cmdline()
+        if argument.startswith(FOLDER_ARGUMENT)}
+
+
+# Whether the process belongs to an app of the executable or to a web view of any app.
+def belongs(process: psutil.Process, executable: Path) -> bool:
+    try:
+        return process.name() == PAGE_PROCESS or process.exe() == str(executable)
+    except psutil.Error:
+        return False
+
+
+# The desktop app without a page that goes on.
+class RecoveryTests(unittest.TestCase):
+    # Chooses a new file for the output of the app and notes how long the error log is.
+    def setUp(self) -> None:
+        self.clock = Clock()
+        self.executable = Path(os.environ["DESKTOP_APP"]).resolve()
+        self.output = Path(tempfile.mkdtemp(prefix="recovery-"), "output.txt")
+        self.log = error_log()
+        self.logged_before = self.log.stat().st_size if self.log.exists() else 0
+        self.addCleanup(self.stop_all)
+
+    # Ends every process of the app, also of one that the app started in its place, and waits until all are gone.
+    def stop_all(self) -> None:
+        print(f"Output of the app:\n{self.output.read_text('utf-8', errors='replace')}", flush=True)
+        running = [process for process in psutil.process_iter() if belongs(process, self.executable)]
+
+        for process in running:
+            try:
+                process.kill()
+            except psutil.NoSuchProcess:
+                pass
+
+        _, left = psutil.wait_procs(running, timeout=STOP_SECONDS)
+        self.assertEqual([], left)
+
+    # Starts the app with its output in the file.
+    def start(self) -> psutil.Popen:
+        with self.output.open("wb") as output:
+            return psutil.Popen([self.executable], stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
+
+    # Reads until accept takes the value, and returns it. Counts a read that fails as one of a state to come.
+    def wait_until[Value](self, step: str, expected: str, read: Callable[[], Value], accept: Callable[[Value], bool],
+        limit_seconds: float) -> Value:
+        return wait_until(self.clock, step, expected, read, accept, limit_seconds, lambda: None)
+
+    # How often an app wrote to the output that its whole UI shows.
+    def shown_times(self) -> int:
+        return self.output.read_text("utf-8", errors="replace").count(UI_SHOWN)
+
+    # Waits until the whole UI of the app and of each one started in its place has shown.
+    def wait_for_ui(self, times: int) -> None:
+        self.wait_until("show the UI", f"{times} times the line {UI_SHOWN!r}", self.shown_times,
+            lambda shown: shown == times, START_SECONDS)
+
+    # The controls of the message, none while the app shows no message.
+    def controls(self) -> list[Control]:
+        try:
+            return list(self.messages.read().walk())
+        except DriverError:
+            return []
+
+    # The controls of the message once it stands still, and none before that.
+    def still_controls(self) -> list[Control]:
+        before = self.controls()
+        self.clock.sleep(STILL_SECONDS)
+        after = self.controls()
+        return after if after == before else []
+
+    # Waits until the app shows a message that stands still, and returns its texts and its buttons by their names.
+    def wait_for_message(self, app: psutil.Popen, limit_seconds: float) -> tuple[str, dict[str, Control]]:
+        self.messages = (WindowsMessages if sys.platform == WINDOWS else LinuxMessages)(app.pid, self.clock)
+        started = self.clock.now()
+        found = self.wait_until("show a message", "a message with buttons", self.still_controls,
+            lambda controls: any(control.role is Role.BUTTON for control in controls), limit_seconds)
+        print(f"The message showed {self.clock.now() - started:.1f} s after the test began to wait for it.", flush=True)
+        return " ".join(control.name for control in found), {control.name: control for control in found
+            if control.role is Role.BUTTON}
+
+    # Clicks the button of the message.
+    def click(self, button: Control) -> None:
+        self.messages.input_device.move_pointer(button.bounds.center)
+        self.messages.input_device.click(MouseButton.LEFT, 1)
+
+    # What the apps added to the error log.
+    def new_errors(self) -> str:
+        if not self.log.exists():
+            return ""
+
+        with self.log.open("rb") as log:
+            log.seek(self.logged_before)
+            return log.read().decode("utf-8", errors="replace")
+
+    # Waits until the error log holds a new entry with the text.
+    def wait_for_error(self, text: str) -> None:
+        self.wait_until("log the error", f"an entry with {text!r}", self.new_errors, lambda added: text in added,
+            WAIT_SECONDS)
+
+    # Waits until the app says that it does not respond and logs it, chooses the restart and waits until the app is
+    # gone and the one in its place shows its whole UI, as the time of this number, with the storage of the old page.
+    def check_restart(self, app: psutil.Popen, limit_seconds: float, times: int, folders: set[str]) -> None:
+        text, buttons = self.wait_for_message(app, limit_seconds)
+        self.assertIn(NO_ANSWER, text)
+        self.assertEqual({RESTART, WAIT}, buttons.keys())
+        self.wait_for_error(NO_ANSWER)
+        self.click(buttons[RESTART])
+        self.assertEqual(0, app.wait(WAIT_SECONDS))
+        self.wait_for_ui(times)
+        self.assertEqual(folders, page_folders())
+
+    # An app whose page ended offers a restart, which brings a working page.
+    def test_an_ended_page_leads_to_a_restart(self) -> None:
+        app = self.start()
+        self.wait_for_ui(1)
+        pages = page_processes(app)
+        folders = page_folders()
+        self.assertNotEqual([], pages)
+
+        for page in pages:
+            page.kill()
+
+        self.check_restart(app, MESSAGE_SECONDS, 2, folders)
+
+    # An app whose page hangs offers a restart, which brings a working page.
+    def test_a_frozen_page_leads_to_a_restart(self) -> None:
+        app = self.start()
+        self.wait_for_ui(1)
+        pages = page_processes(app)
+        folders = page_folders()
+        self.assertNotEqual([], pages)
+
+        for page in pages:
+            page.suspend()
+
+        self.check_restart(app, MESSAGE_SECONDS, 2, folders)
+
+    # An app whose page hangs stays when the user waits, and shows no further message once the page goes on.
+    def test_a_page_that_goes_on_stays(self) -> None:
+        app = self.start()
+        self.wait_for_ui(1)
+        pages = page_processes(app)
+
+        for page in pages:
+            page.suspend()
+
+        _, buttons = self.wait_for_message(app, MESSAGE_SECONDS)
+
+        for page in pages:
+            page.resume()
+
+        self.click(buttons[WAIT])
+        self.clock.sleep(MESSAGE_SECONDS)
+        self.assertRaises(DriverError, self.messages.read)
+        self.assertIsNone(app.poll())
+        self.assertEqual(1, self.new_errors().count(NO_ANSWER))
+
+    # An app whose page hangs before its UI shows does not keep its splash, but offers a restart.
+    def test_a_frozen_start_leads_to_a_restart(self) -> None:
+        app = self.start()
+        shown = threading.Event()
+        frozen: set[psutil.Process] = set()
+
+        # Freezes each page of the app as soon as its process runs.
+        def freeze() -> None:
+            while not shown.wait(POLL_SECONDS):
+                for page in set(page_processes(app)) - frozen:
+                    page.suspend()
+                    frozen.add(page)
+
+        freezer = threading.Thread(target=freeze)
+        freezer.start()
+
+        try:
+            self.wait_until("freeze the page", "a frozen page", lambda: len(frozen), lambda count: count > 0,
+                START_SECONDS)
+            self.clock.sleep(1)
+        finally:
+            shown.set()
+            freezer.join()
+
+        self.assertEqual(0, self.shown_times())
+        self.check_restart(app, START_MESSAGE_SECONDS, 1, page_folders())
+
+    # On Windows without WebView2 the app says what is missing and where to get it. No other message joins this one
+    # while the user reads it, and the app ends with it.
+    @unittest.skipUnless(sys.platform == WINDOWS, "Linux and macOS bring their web view with the system.")
+    def test_a_start_without_webview2_says_what_to_install(self) -> None:
+        with (tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {WEBVIEW_FOLDER: empty})):
+            app = self.start()
+            text, buttons = self.wait_for_message(app, WAIT_SECONDS)
+            self.assertIn(WEBVIEW_NAME, text)
+            self.assertIn(WEBVIEW_ADDRESS, text)
+            self.clock.sleep(READ_SECONDS)
+            self.messages.read()
+            self.click(buttons[OK])
+            self.assertNotEqual(0, app.wait(WAIT_SECONDS))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

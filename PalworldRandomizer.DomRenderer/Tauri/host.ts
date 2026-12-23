@@ -5,15 +5,30 @@ import { ShowEnd } from "./AppEnd.ts";
 import { StartAppPage } from "./AppPage.ts";
 import { AppCommand, AppProcess } from "./AppProcess.ts";
 import { LogPhase } from "./HostLog.ts";
+import { AnswerHost } from "./HostWatch.ts";
 import { HostWindow } from "./HostWindow.ts";
 import { Message } from "./Message.ts";
 import { PageView } from "./PageView.ts";
 import { SetUpWindow } from "./WindowSetup.ts";
 
 /**
- * Draws the UI beside the splash of the host and then puts it over the splash. The app's process, which would take
- * processor time from the UI, and what the window needs only once the user can reach it follow. Hands the app each
- * error of the start before it throws it again, and shows it to the user, as it shows why the process ended by itself.
+ * Draws the UI beside the splash of the host and then puts it over the splash. From then on the page answers the host,
+ * also after an error, because the page can still show that. Hands fail each error of an answer.
+ */
+async function ShowUI(app: AppProcess, frame: HostWindow, view: PageView,
+    fail: (error: unknown) => void): Promise<void> {
+    try {
+        await Promise.all([view.StepAside(), StartAppPage(app, frame)]);
+        await view.Cover();
+    } finally {
+        await AnswerHost(fail);
+    }
+}
+
+/**
+ * Shows the UI. The app's process, which would take processor time from the UI, and what the window needs only once the
+ * user can reach it follow. Hands the app each error of the start before it throws it again, and shows it to the user,
+ * as it shows why the process ended by itself.
  */
 async function Run(): Promise<void> {
     const app = new AppProcess(AppCommand());
@@ -33,8 +48,7 @@ async function Run(): Promise<void> {
     }).catch(Fail);
 
     try {
-        await Promise.all([view.StepAside(), StartAppPage(app, frame)]);
-        await view.Cover();
+        await ShowUI(app, frame, view, Fail);
         LogPhase("UIShown");
         await Promise.all([app.Start(), view.Attach(), SetUpWindow(window)]);
     } catch (error: unknown) {

@@ -27,8 +27,15 @@ logs="$RUNNER_TEMP/desktop-start"
 mkdir -p "$logs"
 output="$logs/output.txt"
 
+# Stops the executable.
+stop() {
+    kill "$host"
+}
+
 case "$1" in
     Windows) titles() { powershell -NoProfile -Command "(Get-Process).MainWindowTitle"; }
+        # The kill of Git Bash ends the web view of the app and leaves the app itself running for a while.
+        stop() { taskkill //F //T //PID "$(cat "/proc/$host/winpid")" > /dev/null; }
         app_data="$LOCALAPPDATA" ;;
     Linux) titles() { xwininfo -root -tree | awk '$1 ~ /^0x/ { print $1 }' | xargs -r -n 1 xwininfo -id |
         awk '/Window id:/ { name = $0 } /Map State: IsViewable/ { print name }'; }
@@ -52,7 +59,7 @@ now() {
 started=$(now)
 "$executable" > "$output" 2>&1 &
 host=$!
-trap 'kill "$host" 2> /dev/null || true' EXIT
+trap 'stop 2> /dev/null || true' EXIT
 listed=""
 opened=""
 settled=""

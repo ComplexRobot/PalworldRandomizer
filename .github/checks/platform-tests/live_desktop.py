@@ -48,6 +48,8 @@ FOUND_PAGE = "Pal Spawn Editor"
 START_SECONDS = 60
 WAIT_SECONDS = 10
 REOPENED_SECONDS = 3
+# Longer than the host waits for the answer of a page before it shows a message.
+MINIMIZED_SECONDS = 15
 MODIFIER = Key.COMMAND if sys.platform == MAC else Key.CONTROL
 
 # What the desktop app of this system is to the shared cases.
@@ -343,13 +345,16 @@ class DesktopTests(unittest.TestCase):
             from windows import win32
             self.assertEqual(win32.work_area(), window.bounds)
 
-    # A click on the minimize button minimizes the window and takes the keys from it.
+    # A click on the minimize button minimizes the window and takes the keys from it. Its page still answers the host
+    # then, so that no message shows, which would be a second window.
     def test_the_minimize_button_minimizes_the_window(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
             session.actions.click(self.window_button(session, WindowButton.MINIMIZE).bounds.center)
             self.wait_for_window(session, "click the minimize button", "a minimized window without the keys",
                 lambda window: window.show_state is ShowState.MINIMIZED and not window.foreground)
+            session.waits.hold("leave the window minimized", "one minimized window", session.read_window,
+                lambda window: window.show_state is ShowState.MINIMIZED, MINIMIZED_SECONDS)
 
     # A drag of the move area moves the window by the distance of the drag and keeps its size.
     def test_a_drag_of_the_move_area_moves_the_window(self) -> None:

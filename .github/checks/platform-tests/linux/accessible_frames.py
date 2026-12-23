@@ -21,11 +21,15 @@ NO_INTERFACE = re.compile("No such interface .+ on object at path ")
 # windows, not counting its pop-ups. Each read asks the process itself, because atspi.py turns off the cache, so that a
 # read never returns a state that has changed since.
 class AccessibleFrames:
+    # Finds the windows of the role, such as the messages of GTK, which have the role of an alert.
+    def __init__(self, role: Atspi.Role = Atspi.Role.FRAME) -> None:
+        self._role = role
+
     # The frames of the process, in the order the process lists them. Empty while it has none on the bus.
     def of_process(self, process_id: int) -> list[Atspi.Accessible]:
         with atspi_call(f"list the frames of process {process_id} on the accessibility bus"):
             return [frame for application in self._applications(process_id)
-                for frame in children(application) if frame.get_role() == Atspi.Role.FRAME]
+                for frame in children(application) if frame.get_role() == self._role]
 
     # The one frame of the process. Fails when it has none or more than one on the bus.
     def only_frame(self, process_id: int) -> Atspi.Accessible:
