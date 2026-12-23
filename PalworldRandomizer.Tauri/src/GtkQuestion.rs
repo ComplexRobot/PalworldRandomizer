@@ -1,14 +1,12 @@
 //! The messages on Linux.
 
-use std::error::Error;
-use std::sync::mpsc::channel;
-
+use crate::IQuestion::{_title, IQuestion};
 use gtk::glib::idle_add_once;
 use gtk::prelude::*;
 use gtk::{ButtonsType, DialogFlags, MessageDialog, MessageType, ResponseType, Window};
+use std::error::Error;
+use std::sync::mpsc::channel;
 use tauri_plugin_log::log::error;
-
-use crate::IQuestion::{_title, IQuestion};
 
 /// The messages of GTK, which draws the windows of Tauri on Linux.
 pub(crate) struct GtkQuestion;

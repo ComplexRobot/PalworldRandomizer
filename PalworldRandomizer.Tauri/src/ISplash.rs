@@ -1,7 +1,6 @@
 //! What the window shows before its page can.
 
 use std::error::Error;
-
 use tauri::Window;
 use tauri::image::Image;
 

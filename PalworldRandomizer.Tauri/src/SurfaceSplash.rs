@@ -1,14 +1,12 @@
 //! The splash on Windows and macOS.
 
-use std::error::Error;
-
+use crate::ISplash::ISplash;
 #[cfg(target_os = "macos")]
 use objc2_quartz_core::CATransaction;
 use softbuffer::{Context, Surface};
+use std::error::Error;
 use tauri::Window;
 use tauri::image::Image;
-
-use crate::ISplash::ISplash;
 
 /// The bytes of a pixel of the picture: its red, its green, its blue and its opacity.
 const _bytesPerPixel: usize = 4;

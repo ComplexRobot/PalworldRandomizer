@@ -1,15 +1,13 @@
 //! The error log as a file.
 
+use crate::IErrorLog::IErrorLog;
 use std::error::Error;
 use std::fs::{OpenOptions, create_dir_all};
 use std::io::Write;
-
 use tauri::{AppHandle, Manager};
 use tauri_plugin_log::log::error;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
-
-use crate::IErrorLog::IErrorLog;
 
 /// The folder for the data of the app's process, in the folder that the system keeps for the data of all apps.
 const _folder: &str = "Palworld-Randomizer";

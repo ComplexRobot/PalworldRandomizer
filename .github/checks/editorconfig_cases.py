@@ -417,16 +417,21 @@ def run_case(command, base, case):
         if printed.count(line) != 1]
 
 
+# Runs the command for each case. Fails when one did not end as it must.
+def run_cases(check, command, cases):
+    base = git("rev-parse", "HEAD").decode(ENCODING).strip()
+    failures = [failure for case in cases for failure in run_case(command, base, case)]
+    fail_on_any(failures, f"cases of the check {check} did not end as they must")
+    print(f"Every case of the check {check} passed or failed as it must, with each of its lines once.")
+
+
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in CHECKS:
         fail(f"Usage: python -B .github/checks/editorconfig_cases.py <check>, where <check> is one of "
             f"{', '.join(CHECKS)}")
     check = sys.argv[1]
     command, cases = CHECKS[check]
-    base = git("rev-parse", "HEAD").decode(ENCODING).strip()
-    failures = [failure for case in cases() for failure in run_case(command, base, case)]
-    fail_on_any(failures, f"cases of the check {check} did not end as they must")
-    print(f"Every case of the check {check} passed or failed as it must, with each of its lines once.")
+    run_cases(check, command, cases())
 
 
 if __name__ == "__main__":

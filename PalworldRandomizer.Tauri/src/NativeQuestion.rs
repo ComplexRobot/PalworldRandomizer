@@ -1,10 +1,8 @@
 //! The messages on Windows and macOS.
 
-use std::error::Error;
-
-use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
-
 use crate::IQuestion::{_title, IQuestion};
+use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
+use std::error::Error;
 
 /// The messages of the system. They belong to no window, because a message waits for the thread of its window, which
 /// can hang.

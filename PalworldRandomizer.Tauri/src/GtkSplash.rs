@@ -1,16 +1,14 @@
 //! The splash on Linux.
 
-use std::cell::Cell;
-use std::error::Error;
-use std::rc::Rc;
-
+use crate::ISplash::ISplash;
 use gtk::gdk_pixbuf::{Colorspace, Pixbuf};
 use gtk::glib::{Bytes, Propagation};
 use gtk::prelude::*;
+use std::cell::Cell;
+use std::error::Error;
+use std::rc::Rc;
 use tauri::Window;
 use tauri::image::Image;
-
-use crate::ISplash::ISplash;
 
 /// The bits of each of the four values of a pixel: its red, its green, its blue and its opacity.
 const _bitsPerValue: i32 = 8;

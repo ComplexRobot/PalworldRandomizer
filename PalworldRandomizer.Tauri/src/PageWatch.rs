@@ -1,15 +1,13 @@
 //! The watch over the page, which cannot help itself once its process ended or hangs, or when it never opened.
 
+use crate::IErrorLog::IErrorLog;
+use crate::IQuestion::IQuestion;
 use std::error::Error;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::Duration;
-
 use tauri::{AppHandle, Emitter, Listener, Manager};
 use tauri_plugin_log::log::error;
-
-use crate::IErrorLog::IErrorLog;
-use crate::IQuestion::IQuestion;
 
 /// The event with which the host asks the page whether it still runs.
 const _question: &str = "PageAsked";

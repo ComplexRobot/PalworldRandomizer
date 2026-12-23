@@ -1,8 +1,7 @@
 //! The computer's files through the system.
 
-use std::path::Path;
-
 use crate::IDisk::IDisk;
+use std::path::Path;
 
 /// The files of the computer, as the system lists them.
 pub(crate) struct SystemDisk;

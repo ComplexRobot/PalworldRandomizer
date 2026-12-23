@@ -322,6 +322,11 @@ jobs:
             run: python -B .github/checks/rust_format.py
             editorconfig: true
             cases: python -B .github/checks/editorconfig_cases.py rust-format
+          - name: Rust rules
+            run: PYTHONPATH="$WRITING" python -B .github/checks/rust_rules.py
+            writing: true
+            editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/rust_rules_cases.py
           - name: Line length
             run: python -B .github/checks/line_length.py
             editorconfig: true

@@ -1,10 +1,9 @@
 //! The folder for the data of the web view.
 
+use crate::IDisk::IDisk;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
-
-use crate::IDisk::IDisk;
 
 /// The file in the folder of a web view on Windows that exists while a browser process of WebView2 uses the folder.
 const _browserLock: &str = "EBWebView/lockfile";

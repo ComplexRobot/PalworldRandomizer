@@ -19,16 +19,6 @@ mod SurfaceSplash;
 mod SystemDisk;
 mod WebViewFolder;
 
-use std::error::Error;
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use tauri::image::Image;
-use tauri::webview::WebviewBuilder;
-use tauri::window::WindowBuilder;
-use tauri::{App, LogicalPosition, LogicalSize, Manager};
-use tauri_plugin_log::log::{LevelFilter, info};
-use tauri_plugin_log::{Target, TargetKind};
-
 use crate::FileErrorLog::FileErrorLog as ErrorLog;
 #[cfg(target_os = "linux")]
 use crate::GtkQuestion::GtkQuestion as Question;
@@ -38,6 +28,14 @@ use crate::GtkSplash::GtkSplash as Splash;
 use crate::NativeQuestion::NativeQuestion as Question;
 #[cfg(not(target_os = "linux"))]
 use crate::SurfaceSplash::SurfaceSplash as Splash;
+use std::error::Error;
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::image::Image;
+use tauri::webview::WebviewBuilder;
+use tauri::window::WindowBuilder;
+use tauri::{App, LogicalPosition, LogicalSize, Manager};
+use tauri_plugin_log::log::{LevelFilter, info};
+use tauri_plugin_log::{Target, TargetKind};
 
 /// The folder in the app's data folder that holds the folders of the web views.
 const _webViewFolders: &str = "WebView";
