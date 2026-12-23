@@ -8,17 +8,10 @@
 # repo. It can forge its own result and those of the pull requests that the same Mac tests after it. That is accepted,
 # because only branches of this repo are tested, which nobody can push without write access, and never a fork.
 name: Mac tests
-run-name: Mac tests asked for by ${{ inputs.head || github.event.workflow_run.head_sha }}
+run-name: Mac tests asked for by ${{ github.event.head_commit.message }}
 on:
-  workflow_run:
-    workflows: [Tests]
-    types: [requested]
-  workflow_dispatch:
-    inputs:
-      head:
-        description: The full SHA of the head commit of a pull request
-        required: true
-        type: string
+  push:
+    branches: ['trial/161-request-*']
 permissions:
   actions: read
   contents: read
@@ -28,16 +21,25 @@ defaults:
     shell: bash
 env:
   PYTHONUTF8: "1"
+  WAIT_MINUTES: "4"
+  TEST_MINUTES: "2"
 jobs:
   macos:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: macos-latest
+    runs-on: ${{ contains(github.ref_name, '-wait-') && 'no-such-mac' || 'ubuntu-latest' }}
     name: Mac for the waiting pull requests
     # Each pair of steps tests one pull request, with scripts from a checkout of its own. The job ends when none waits,
     # and a pull request past the last pair still has the Mac that its own run asked for.
     steps:
+      - name: Try to write with the token of the Mac
+        run: |
+          try() { echo "PROBE write $1: $(gh api -X POST "repos/$GITHUB_REPOSITORY/$1" "${@:2}" 2>&1 | grep -o 'HTTP [0-9]*' || echo WRITTEN)"; }
+          try git/refs -f ref=refs/shared-mac/probe/1 -f sha="$GITHUB_SHA"
+          try "statuses/$GITHUB_SHA" -f state=success -f context=probe
+          try "actions/runs/$GITHUB_RUN_ID/cancel"
+          try actions/workflows/tests.yml/dispatches -f ref=3.0
+          try "check-runs" -f name=probe -f head_sha="$GITHUB_SHA"
+          try "issues/451/comments" -f body=probe
+        env: {GH_TOKEN: "${{ github.token }}"}
       - &checkout
         if: env.SHARED_MAC_DONE != 'yes'
         uses: actions/checkout@v7
