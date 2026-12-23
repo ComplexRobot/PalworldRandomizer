@@ -1,9 +1,9 @@
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { DotNetState } from "../UI/Host/DotNetState.js";
-import type { DotNetDownload } from "./DotNetDownload.js";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import { DotNetVersion } from "./DotNetVersion.ts";
 import type { IDotNetFolders } from "./IDotNetFolders.js";
+import type { IDotNetServer } from "./IDotNetServer.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
 
 /** Finds .NET for the app's program, and installs it when no other one fits. */
@@ -11,8 +11,8 @@ export class DotNetSetup implements IDotNetSource {
     /** The folders with a .NET that the app installed. */
     private readonly _folders: IDotNetFolders;
 
-    /** Downloads .NET. */
-    private readonly _download: DotNetDownload;
+    /** Offers .NET. */
+    private readonly _server: IDotNetServer;
 
     /** Opens the page of the address in the user's browser. */
     private readonly _openPage: (address: string) => Promise<void>;
@@ -32,11 +32,11 @@ export class DotNetSetup implements IDotNetSource {
     /** The address of Microsoft's page for downloading .NET. */
     public readonly DownloadPage = `https://dotnet.microsoft.com/download/dotnet/${DotNetVersion}`;
 
-    /** Installs what the download brings into a new one of the folders. */
-    public constructor(folders: IDotNetFolders, download: DotNetDownload,
+    /** Installs what the server offers into a new one of the folders. */
+    public constructor(folders: IDotNetFolders, server: IDotNetServer,
         openPage: (address: string) => Promise<void>, log: (text: string) => void) {
         this._folders = folders;
-        this._download = download;
+        this._server = server;
         this._openPage = openPage;
         this._log = log;
     }
@@ -92,7 +92,8 @@ export class DotNetSetup implements IDotNetSource {
         this.Progress(null);
 
         try {
-            const files = await this._download(percent => {
+            const release = await this._server.Newest();
+            const files = await this._server.Load(release, percent => {
                 this.Progress(percent);
             });
             return await this._folders.Add(files);

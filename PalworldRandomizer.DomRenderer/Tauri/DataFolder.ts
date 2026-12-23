@@ -29,7 +29,7 @@ export class DataFolder implements IDataFolder {
         return exists(path, _place);
     }
 
-    /** The milliseconds since the folder changed. */
+    /** The milliseconds since the file or the folder changed. */
     public async Age(path: string): Promise<number> {
         const { mtime: changed } = await stat(path, _place);
 
@@ -40,10 +40,10 @@ export class DataFolder implements IDataFolder {
         return Date.now() - changed.getTime();
     }
 
-    /** Writes a new file, and makes the folders above it that are missing. */
+    /** Writes the file, in place of one that exists, and makes the folders above it that are missing. */
     public async Write(path: string, data: Uint8Array): Promise<void> {
         await mkdir(path.slice(0, path.lastIndexOf("/")), { ..._place, recursive: true });
-        await writeFile(path, data, { ..._place, createNew: true });
+        await writeFile(path, data, _place);
     }
 
     /** Removes the folder with everything in it. */

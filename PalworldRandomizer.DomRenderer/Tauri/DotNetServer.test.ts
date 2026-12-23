@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
 import { createTarGzip } from "nanotar";
-import { DownloadDotNet } from "./DownloadDotNet.ts";
+import { DotNetServer } from "./DotNetServer.ts";
 import type { FetchFile } from "./FetchFile.js";
+import type { IDotNetFile } from "./IDotNetFile.js";
 import { LongestSilence } from "./LoadFile.ts";
 
 /** The folder of Microsoft's server that holds what the tests ask for. */
@@ -80,16 +81,18 @@ async function StaySilent(...request: Parameters<FetchFile>): Promise<Response> 
     throw new Error("Request cancelled");
 }
 
-/** Downloads from the server and returns nothing, so that only an error tells something. */
-async function Download(server: FetchFile): Promise<void> {
-    await DownloadDotNet(server, _runtimeId, () => undefined);
+/** Loads the newest patch for the system from the server, and tells the part that arrived. */
+async function Download(fetchFile: FetchFile, runtimeId = _runtimeId,
+    progressed: (percent: number | null) => void = () => undefined): Promise<readonly IDotNetFile[]> {
+    const server = new DotNetServer(fetchFile, runtimeId);
+    return server.Load(await server.Newest(), progressed);
 }
 
 await test("the files of the newest patch arrive with their paths, and the progress ends at the whole", async () => {
     const archive = await Archive();
     const progress: (number | null)[] = [];
     const answer = new Response(archive, { headers: { "content-length": String(archive.byteLength) } });
-    const files = await DownloadDotNet(Server(List(archive), () => answer), _runtimeId, percent => {
+    const files = await Download(Server(List(archive), () => answer), _runtimeId, percent => {
         progress.push(percent);
     });
     Assert.deepEqual(files.map(file => [file.Path, new TextDecoder().decode(file.Data)]),
@@ -122,6 +125,6 @@ await test("an answer with an error, one that is no list and a list without the 
     await Assert.rejects(Download(refusing), { Reason: "BadAnswer" });
     await Assert.rejects(Download(Server("<html>", () => new Response(archive))), { Reason: "BadAnswer" });
     await Assert.rejects(Download(Server("{}", () => new Response(archive))), { Reason: "BadAnswer" });
-    const other = DownloadDotNet(Server(List(archive), () => new Response(archive)), "osx-arm64", () => undefined);
+    const other = Download(Server(List(archive), () => new Response(archive)), "osx-arm64");
     await Assert.rejects(other, { Reason: "BadAnswer" });
 });

@@ -11,6 +11,7 @@ import { Message } from "./Message.ts";
 import { NewDotNetSetup } from "./NewDotNetSetup.ts";
 import { PageView } from "./PageView.ts";
 import { StartProgram } from "./StartProgram.ts";
+import { UpdateDotNet } from "./UpdateDotNet.ts";
 import { SetUpWindow } from "./WindowSetup.ts";
 
 /**
@@ -52,7 +53,7 @@ async function Run(): Promise<void> {
     try {
         await ShowUI(app, frame, view, Fail);
         LogPhase("UIShown");
-        await Promise.all([app.Start(), view.Attach(), SetUpWindow(window)]);
+        await Promise.all([app.Start(), view.Attach(), SetUpWindow(window), UpdateDotNet(app)]);
     } catch (error: unknown) {
         Fail(error);
         message.Show("Palworld Randomizer did not start", ErrorText(error));

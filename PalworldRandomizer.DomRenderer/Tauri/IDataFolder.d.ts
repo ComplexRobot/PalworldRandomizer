@@ -9,10 +9,10 @@ export interface IDataFolder {
     /** Whether the path names a file or a folder. */
     Holds(path: string): Promise<boolean>;
 
-    /** The milliseconds since the folder changed. */
+    /** The milliseconds since the file or the folder changed. */
     Age(path: string): Promise<number>;
 
-    /** Writes a new file, and makes the folders above it that are missing. */
+    /** Writes the file, in place of one that exists, and makes the folders above it that are missing. */
     Write(path: string, data: Uint8Array): Promise<void>;
 
     /** Removes the folder with everything in it. */

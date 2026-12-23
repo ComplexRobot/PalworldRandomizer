@@ -4,6 +4,8 @@ import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { AppProcess } from "./AppProcess.ts";
 import { DotNetSetup } from "./DotNetSetup.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
+import type { IDotNetFolders } from "./IDotNetFolders.js";
+import type { IDotNetServer } from "./IDotNetServer.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
 import { MissingDotNetError } from "./MissingDotNetError.ts";
 import type { ProgramStart } from "./ProgramStart.js";
@@ -58,6 +60,7 @@ function StartIn(fitting: Folder, lines: string[] = [], lastLine = 0): ProgramSt
         }
 
         return Promise.resolve({
+            DotNetFolder: folder,
             Ended: ended,
 
             /** Adds the line to the list. */
@@ -77,6 +80,13 @@ await test("the program starts with the first folder that fits, and no further o
     const app = new AppProcess(Source(asked, null, "/data/old", "/data/new"), StartIn("/data/old"));
     Assert.deepEqual(await RunToEnd(app), _end);
     Assert.deepEqual(asked, [null, "/data/old", "fits"]);
+});
+
+await test("the process tells whether it runs on a .NET that the app installed", async () => {
+    const own = new AppProcess(Source([], null, "/data/own"), StartIn("/data/own"));
+    Assert.equal(await own.RunsOnOwnDotNet(), true);
+    const other = new AppProcess(Source([], null, "/data/own"), StartIn(null));
+    Assert.equal(await other.RunsOnOwnDotNet(), false);
 });
 
 await test("the errors of the page wait for the program and reach it once, in their order", async () => {
@@ -102,9 +112,18 @@ await test("the start fails when no folder fits, and at once with any other erro
 
 await test("another try after a failed installation takes the .NET that the user installed meanwhile", async () => {
     let isInstalled = false;
-    const noFolder = { Complete: () => Promise.resolve([]), Add: () => Assert.fail() };
-    const setup = new DotNetSetup(noFolder, () => Promise.reject(new DotNetSetupError("NoConnection", "planted")),
-        Assert.fail, () => undefined);
+    const noFolder: IDotNetFolders = {
+        Complete: () => Promise.resolve([]),
+        Add: () => Assert.fail(),
+        Lacks: Assert.fail,
+        LookedToday: Assert.fail,
+        NoteLook: Assert.fail,
+    };
+    const offline: IDotNetServer = {
+        Newest: () => Promise.reject(new DotNetSetupError("NoConnection", "planted")),
+        Load: () => Assert.fail(),
+    };
+    const setup = new DotNetSetup(noFolder, offline, Assert.fail, () => undefined);
     const kinds: string[] = [];
     setup.Watch(state => {
         kinds.push(state.Kind);

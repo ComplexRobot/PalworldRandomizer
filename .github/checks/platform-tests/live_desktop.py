@@ -40,6 +40,7 @@ TITLE = "Palworld Randomizer"
 UI_SHOWN = "Phase UIShown "
 DOTNET_FOLDER = "DOTNET_ROOT"
 APP_ANSWERED = "Phase AppAnswered "
+INSTALLED_MARK = "complete.txt"
 TRY_AGAIN = "Try again"
 OPEN_PAGE = "Open download page"
 DOWNLOAD_PAGE = "https://dotnet.microsoft.com/download/dotnet/11.0"
@@ -439,6 +440,17 @@ class DesktopTests(unittest.TestCase):
 
         return data / "com.complexrobot.palworld-randomizer" / "DotNet"
 
+    # Puts a .NET of an older patch where the app keeps those that it installed, and returns its folder.
+    def install_older_dotnet(self) -> Path:
+        folder = self.install_folder() / "11.0" / "older"
+        unpack_dotnet("11.0.0", folder)
+        (folder / INSTALLED_MARK).touch()
+        return folder
+
+    # The folders that hold a complete .NET that the app installed.
+    def installed_folders(self) -> list[Path]:
+        return [mark.parent for mark in self.install_folder().glob(f"*/*/{INSTALLED_MARK}")]
+
     # Removes each .NET that the app installed, now and after the test.
     def remove_installed_dotnet(self) -> None:
         shutil.rmtree(self.install_folder(), ignore_errors=True)
@@ -517,6 +529,27 @@ class DesktopTests(unittest.TestCase):
             with mock.patch.dict(os.environ, OFFLINE), self.session() as session:
                 self.wait_for_ui(session)
                 self.wait_for_answer(session, "start without the internet", WAIT_SECONDS)
+
+    # An app that runs on a .NET of an older patch that it installed puts the newest one beside it and leaves its own in
+    # place. The next start runs on the newest one and removes the older one.
+    def test_a_start_updates_the_dotnet_of_the_app(self) -> None:
+        self.remove_installed_dotnet()
+        older = self.install_older_dotnet()
+
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}):
+            with self.session() as session:
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "start with the older patch", WAIT_SECONDS)
+                folders = session.waits.wait_until("update .NET", "a second complete .NET", self.installed_folders,
+                    lambda found: len(found) > 1, INSTALL_SECONDS)
+                self.assertIn(older, folders)
+
+            with self.session() as session:
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "start with the newest patch", WAIT_SECONDS)
+                session.waits.wait_until("remove the older patch", "no folder of the older patch", older.exists,
+                    lambda exists: not exists, WAIT_SECONDS)
+                self.assertEqual(1, len(self.installed_folders()))
 
 
 if __name__ == "__main__":
