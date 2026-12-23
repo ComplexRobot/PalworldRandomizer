@@ -10,8 +10,8 @@
 #   the error log an entry after the browser refuses the settings write of a language chosen in the language list;
 # - languages: the language list and the settings button work by keyboard, the open list has its layout, and a chosen
 #   language is still there after a reload, as browser_languages.py checks;
-# - pages: the New Tab page lists, searches and opens the pages, the title row follows the selected tab and shows the
-#   version, and the errors of the page show toasts, as browser_pages.py checks;
+# - pages: the New Tab page lists, searches and opens the pages, the app sets the title of the window, the title row
+#   follows the selected tab and shows the version, and the errors of the page show toasts, as browser_pages.py checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
 #   on the plus, and once the server sends the script, the error log holds an error that the page met before;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
@@ -543,9 +543,10 @@ def check_logged(page, results, name, text):
     results.check(name, logged, f"the error log holds {json.dumps(page.value(ERROR_LOG))}")
 
 
-# The pages case: checks the New Tab page, the title row and the toasts once the app runs.
+# The pages case: checks the New Tab page, the title of the window, the title row and the toasts once the app runs, on
+# a page whose title a script changed before the app started.
 def check_pages(chromium, server, results):
-    page = Page(chromium)
+    page = Page(chromium, browser_pages.CHANGE_TITLE)
     page.open(server.address)
 
     if page.waits_for(STARTED, True, START_SECONDS):

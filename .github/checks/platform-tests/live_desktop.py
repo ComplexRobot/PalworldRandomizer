@@ -178,7 +178,7 @@ class DesktopTests(unittest.TestCase):
                 lambda box: (box.value, box.caret) == (TYPED, len(TYPED) - 1))
 
     # The New Tab page offers every page of the app. A search keeps the page whose name holds it, and a click on its
-    # button opens the page in the same tab, in the place of the New Tab page.
+    # button opens the page in the same tab, in the place of the New Tab page. The window keeps the title of the app.
     def test_a_page_opens_from_the_new_tab_page(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
@@ -193,6 +193,7 @@ class DesktopTests(unittest.TestCase):
                 lambda: [tab.name for tab in self.controls(session, Role.TAB)], lambda names: names == [FOUND_PAGE],
                 WAIT_SECONDS)
             self.assertEqual([], self.controls(session, Role.TEXT_BOX))
+            self.assertEqual(TITLE, session.read_window().title)
 
     # The system's modifier with T adds a tab, and with W closes it.
     def test_the_shortcuts_add_and_close_a_tab(self) -> None:

@@ -4,11 +4,12 @@ import type { IUIHost } from "./Host/IUIHost.js";
 import { PageArea } from "./Pages/PageArea.tsx";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
 import { TabStrip } from "./Tabs/TabStrip.tsx";
-import type { Texts } from "./Texts/Texts.ts";
+import { TextOf, type Texts } from "./Texts/Texts.ts";
 import { TitleRow } from "./TitleRow/TitleRow.tsx";
 import type { IToastCommands } from "./Toasts/IToastCommands.ts";
 import { ToastStack } from "./Toasts/ToastStack.tsx";
 import { WindowControls } from "./Window/WindowControls.tsx";
+import { WindowTitle } from "./Window/WindowTitle.tsx";
 
 /** What the UI shows and does. */
 interface IAppProperties {
@@ -36,6 +37,7 @@ export function App(properties: IAppProperties): ReactNode {
     const { Host: host, Tabs: tabs, Texts: texts } = properties;
     const frame = host.Window;
     return <div className="window" data-window-buttons={frame?.ButtonSide}>
+        <WindowTitle Title={TextOf(texts, "WindowTitle")} Window={frame} />
         <TabStrip Tabs={tabs} Texts={texts} OnEmptySpaceDoubleClick={() => {
             frame?.ToggleMaximized();
         }} />

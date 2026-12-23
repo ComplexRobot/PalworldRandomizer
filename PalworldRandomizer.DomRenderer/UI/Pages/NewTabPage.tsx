@@ -26,7 +26,7 @@ export function NewTabPage(properties: INewTabPageProperties): ReactNode {
     const pages = MatchingPages(properties.SearchText, texts);
     return <div className="new-tab-page">
         <input type="text" className="search-box" aria-label={hint} placeholder={hint} value={properties.SearchText}
-            onChange={event => {
+            spellCheck={false} autoCorrect="off" autoComplete="off" onChange={event => {
                 properties.OnSearch(event.target.value);
             }} />
         <div className="page-buttons">

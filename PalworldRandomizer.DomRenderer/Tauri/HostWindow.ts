@@ -21,6 +21,11 @@ export class HostWindow implements IHostWindow {
         this._fail = fail;
     }
 
+    /** Gives the window the title, which the system shows for it. */
+    public SetTitle(title: string): void {
+        this._window.setTitle(title).catch(this._fail);
+    }
+
     /** Minimizes the window. */
     public Minimize(): void {
         this._window.minimize().catch(this._fail);

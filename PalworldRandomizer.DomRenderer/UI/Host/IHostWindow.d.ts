@@ -1,9 +1,12 @@
 import type { WindowEdge } from "./WindowEdge.js";
 
-/** The window of a desktop host, whose buttons, move area and edges the UI draws. */
+/** The window of a desktop host, whose title the UI sets and whose buttons, move area and edges it draws. */
 export interface IHostWindow {
     /** The side of the window that holds its buttons. */
     readonly ButtonSide: "Left" | "Right";
+
+    /** Gives the window the title, which the system shows for it. */
+    SetTitle(title: string): void;
 
     /** Minimizes the window. */
     Minimize(): void;

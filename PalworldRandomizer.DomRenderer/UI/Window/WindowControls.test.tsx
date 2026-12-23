@@ -10,6 +10,7 @@ function DrawControls(side: IHostWindow["ButtonSide"]): readonly string[] {
     const asked: string[] = [];
     const frame: IHostWindow = {
         ButtonSide: side,
+        SetTitle: title => asked.push(`Title ${title}`),
         Minimize: () => asked.push("Minimize"),
         ToggleMaximized: () => asked.push("ToggleMaximized"),
         Close: () => asked.push("Close"),

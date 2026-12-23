@@ -19,6 +19,7 @@
         "core:window:allow-set-position",
         "core:window:allow-set-shadow",
         "core:window:allow-set-size",
+        "core:window:allow-set-title",
         "core:window:allow-toggle-maximize",
         "log:default",
         "shell:allow-stdin-write",

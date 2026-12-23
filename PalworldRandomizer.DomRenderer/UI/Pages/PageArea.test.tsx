@@ -80,6 +80,14 @@ await test("a click gives the search box the focus, and typing narrows the butto
     Assert.deepEqual(ButtonTitles(), _titles);
 });
 
+await test("the search box asks for no spelling check, no corrections and no completions", () => {
+    DrawPages();
+    const box = SearchBox();
+    Assert.equal(box.getAttribute("spellcheck"), "false");
+    Assert.equal(box.getAttribute("autocorrect"), "off");
+    Assert.equal(box.getAttribute("autocomplete"), "off");
+});
+
 await test("a search that no page matches shows a text that says so and no button", async () => {
     DrawPages();
     Assert.equal(screen.queryByText("No page matches the search."), null);

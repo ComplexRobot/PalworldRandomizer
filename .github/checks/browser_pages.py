@@ -1,5 +1,6 @@
-# The checks of the New Tab page, the title row and the toasts in a real browser, for browser_subpath.py. They run on a
-# started page with one tab, click and type with the real mouse and keyboard of the browser and read what it draws.
+# The checks of the New Tab page, the title of the window, the title row and the toasts in a real browser, for
+# browser_subpath.py. They run on a started page with one tab whose title CHANGE_TITLE changed before the start, click
+# and type with the real mouse and keyboard of the browser and read what it draws.
 import json
 import time
 from xml.etree import ElementTree
@@ -18,6 +19,16 @@ SEARCH = "edit"
 FOUND_PAGE = "Pal Spawn Editor"
 UNKNOWN_SEARCH = "no such page"
 
+# The title of the window, and a script that gives each document another one before the app starts, so that only the app
+# can bring the title of the window back.
+WINDOW_TITLE = "Palworld Randomizer"
+CHANGE_TITLE = """new MutationObserver((_, observer) => {
+    if (document.title !== '') {
+        observer.disconnect();
+        document.title = 'Title before the start';
+    }
+}).observe(document, { childList: true, subtree: true });"""
+
 # The title of the toast of an error, and the messages of the errors that the checks make the page meet.
 ERROR_TITLE = "Something went wrong"
 FIRST_ERROR = "The first error of the browser check."
@@ -30,10 +41,11 @@ PLUS = "document.querySelector('[role=\"tablist\"]').lastElementChild"
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
 FIRST_CLOSE = "document.querySelector('.toast .close-toast')"
 
-# What the page draws: the titles of the tabs and the place of the selected one, the texts of the title row and whether
-# it lies below the strip, the titles of the page buttons and how many have their description below the title, whether
-# the text for a search without a match shows, the title of an opened page, how many history buttons show, and the title
-# and the text of each toast with how many of them lie over the page. Leaves out what the pages of other tabs hold.
+# What the page draws: the title of the window, the titles of the tabs and the place of the selected one, the texts of
+# the title row and whether it lies below the strip, the titles of the page buttons and how many have their description
+# below the title, whether the text for a search without a match shows, the title of an opened page, how many history
+# buttons show, and the title and the text of each toast with how many of them lie over the page. Leaves out what the
+# pages of other tabs hold.
 STATE = """(() => {
     const shown = selector => [...document.querySelectorAll(selector)].filter(part => part.getClientRects().length > 0);
     const textsOf = selector => shown(selector).map(part => part.textContent);
@@ -44,6 +56,7 @@ STATE = """(() => {
     const [strip] = shown('.tab-strip');
     const page = areaOf(shown('.page-area')[0]);
     return {
+        window_title: document.title,
         tabs: textsOf('[role="tab"] .tab-title'),
         selected: shown('[role="tab"]').findIndex(tab => tab.ariaSelected === 'true'),
         title_row: [...row.children].slice(1).map(part => part.textContent),
@@ -87,6 +100,7 @@ def check_state(page, results, name, **expected):
 def check_new_tab_page(page, results):
     check_state(page, results, "Page buttons with the description below the title", tabs=[NEW_TAB], pages=PAGES,
         described=len(PAGES), no_match=False, history_buttons=0)
+    check_state(page, results, "Window title from the app", window_title=WINDOW_TITLE, pages=PAGES)
     page.save_screenshot("New-Tab-page")
     page.click_element(SEARCH_BOX, STATE_SECONDS)
     page.send("Input.insertText", {"text": UNKNOWN_SEARCH})
@@ -103,6 +117,7 @@ def check_opened_page(page, results):
     page.click_element(PAGE_BUTTON, STATE_SECONDS)
     check_state(page, results, "Page opened in the same tab", tabs=[FOUND_PAGE], selected=0, opened=[FOUND_PAGE],
         pages=[], title_row=[FOUND_PAGE, *row_end], history_buttons=0)
+    check_state(page, results, "Window title with an opened page", window_title=WINDOW_TITLE, opened=[FOUND_PAGE])
     page.click_element(PLUS, STATE_SECONDS)
     check_state(page, results, "Title row of a new tab", tabs=[FOUND_PAGE, NEW_TAB], selected=1, opened=[], pages=PAGES,
         title_row=[NEW_TAB, *row_end], row_below_strip=True)
