@@ -44,6 +44,11 @@ jobs:
       - name: TypeScript rule tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_rules.sh
+      # Runs in PowerShell, because a script in Git Bash can end in success before its first line ran.
+      - name: TAP summaries of all TypeScript tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: python -B .github/checks/typescript_summaries.py
       - name: TypeScript unused modules
         if: ${{ !cancelled() }}
         run: cd PalworldRandomizer.DomRenderer && node node_modules/knip/bin/knip.js --config Lint/KnipConfig.ts

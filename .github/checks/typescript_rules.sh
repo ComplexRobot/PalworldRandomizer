@@ -1,11 +1,11 @@
 # Usage: bash .github/checks/typescript_rules.sh. Installs the node_modules of PalworldRandomizer.DomRenderer from its
 # lock file when no build has installed them yet. Then runs the tests of the TypeScript lint rules,
-# Lint/Tests/*.test.ts, with the test runner of Node.js, which strips the types itself. Fails when a test
-# fails, when the runner ran no test and when a test file registered none, which the runner counts as one passing test
-# named for the file.
+# Lint/Tests/*.test.ts, with the test runner of Node.js, which strips the types itself. Writes their TAP summary to
+# Lint.ts.tap in the runner's temporary folder. Fails when a test fails, when the runner ran no test and when a test
+# file registered none, which the runner counts as one passing test named for the file.
 set -euo pipefail
 cd PalworldRandomizer.DomRenderer
-report="$RUNNER_TEMP/typescript-rules.tap"
+report="$RUNNER_TEMP/Lint.ts.tap"
 node --version
 
 if [ ! -d node_modules ]; then
