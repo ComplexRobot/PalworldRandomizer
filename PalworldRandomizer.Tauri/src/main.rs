@@ -38,12 +38,16 @@ use tauri::image::Image;
 use tauri::utils::config::WindowConfig;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
-use tauri::{App, LogicalPosition, LogicalSize, Manager, Window, WindowEvent};
+use tauri::{App, LogicalPosition, LogicalSize, Manager, Theme, Window, WindowEvent};
 use tauri_plugin_log::log::{LevelFilter, info};
 use tauri_plugin_log::{Target, TargetKind};
 
 /// The folder in the app's data folder that holds the folders of the web views.
 const _webViewFolders: &str = "WebView";
+
+/// Whether the window has the frame of the system, with its buttons over the page and its shadow. On the other systems
+/// the page draws the buttons.
+const _hasSystemFrame: bool = cfg!(target_os = "macos");
 
 /// The icon and the name of the app on the color that the window has at first.
 static _splashPicture: Image<'static> = tauri::include_image!("Pictures/Splash.png");
@@ -51,7 +55,10 @@ static _splashPicture: Image<'static> = tauri::include_image!("Pictures/Splash.p
 /// Opens the window with the splash. Logs the time at which the splash shows, in milliseconds since 1970, as the page
 /// logs the phases after it.
 fn OpenWindow(app: &App, config: &WindowConfig, splash: &impl ISplash::ISplash) -> Result<Window, Box<dyn Error>> {
-    let window = WindowBuilder::from_config(app, config)?.build()?;
+    // The page is dark, and so are the buttons and the title bar of macOS with this theme.
+    let theme = _hasSystemFrame.then_some(Theme::Dark);
+    let builder = WindowBuilder::from_config(app, config)?.theme(theme);
+    let window = builder.decorations(_hasSystemFrame).shadow(_hasSystemFrame).build()?;
     window.show()?;
     splash.Show(&window, &_splashPicture)?;
     let shown = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();

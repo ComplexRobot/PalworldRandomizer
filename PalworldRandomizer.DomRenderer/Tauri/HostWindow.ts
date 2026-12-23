@@ -26,8 +26,8 @@ export class HostWindow implements IHostWindow {
     /** The last press on the move area. */
     private _lastPress: MouseEvent | null = null;
 
-    /** The side of the window that holds its buttons. */
-    public readonly ButtonSide: IHostWindow["ButtonSide"] = IsMac() ? "Left" : "Right";
+    /** Whether the system shows the buttons of the window or the UI draws them. */
+    public readonly Buttons: IHostWindow["Buttons"] = IsMac() ? "System" : "Drawn";
 
     /** Whether the UI shows the cursors over the edges that resize the window. */
     public readonly NeedsEdgeCursors = IsLinux();
@@ -56,6 +56,18 @@ export class HostWindow implements IHostWindow {
     /** Closes the window, which ends the app. */
     public Close(): void {
         this._window.close().catch(this._fail);
+    }
+
+    /**
+     * Calls changed with whether the window is in full screen after each change of its size on macOS. The other systems
+     * offer the window no full screen.
+     */
+    public WatchFullScreen(changed: (isFullScreen: boolean) => void): void {
+        if (IsMac()) {
+            this._window.onResized(() => {
+                this._window.isFullscreen().then(changed).catch(this._fail);
+            }).catch(this._fail);
+        }
     }
 
     /**

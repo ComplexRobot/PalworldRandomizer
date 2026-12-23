@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { HistoryButtons } from "./History/HistoryButtons.tsx";
 import type { IUIHost } from "./Host/IUIHost.js";
 import { PageArea } from "./Pages/PageArea.tsx";
@@ -32,7 +32,11 @@ interface IAppProperties {
 export function App(properties: IAppProperties): ReactNode {
     const { Host: host, Tabs: tabs, Texts: texts } = properties;
     const frame = host.Window;
-    return <div className="window" data-window-buttons={frame?.ButtonSide}>
+    const [isFullScreen, setIsFullScreen] = useState(false);
+    useEffect(() => {
+        frame?.WatchFullScreen(setIsFullScreen);
+    }, [frame]);
+    return <div className="window" data-window-buttons={frame?.Buttons} data-full-screen={isFullScreen}>
         <WindowTitle Title={TextOf(texts, "WindowTitle")} Window={frame} />
         <TabStrip Tabs={tabs} Texts={texts} OnEmptySpaceDoubleClick={() => {
             frame?.ToggleMaximized();

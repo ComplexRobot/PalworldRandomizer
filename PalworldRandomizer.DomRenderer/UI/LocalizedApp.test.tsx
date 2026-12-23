@@ -44,10 +44,10 @@ function DrawApp(frame: IHostWindow | null = null): IDrawnApp {
     return { Tabs: tabs, Settings: settings };
 }
 
-/** Makes a window with its buttons on the right that adds the name of each command it gets to the list. */
+/** Makes a window whose buttons the UI draws that adds the name of each command it gets to the list. */
 function RecordingWindow(asked: string[]): IHostWindow {
-    return new Proxy({ ButtonSide: "Right" } as IHostWindow, {
-        get: (target, name) => name === "ButtonSide" ? target.ButtonSide : () => asked.push(String(name)),
+    return new Proxy({ Buttons: "Drawn" } as IHostWindow, {
+        get: (target, name) => name === "Buttons" ? target.Buttons : () => asked.push(String(name)),
     });
 }
 

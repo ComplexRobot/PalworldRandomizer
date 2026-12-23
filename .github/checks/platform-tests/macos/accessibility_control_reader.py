@@ -34,6 +34,14 @@ ROLES = {
     "AXTextField": Role.TEXT_BOX,
     "AXTextArea": Role.TEXT_BOX,
 }
+# The name that the driver gives each button of the window by its subrole. The green button is one for full screen, or
+# one that zooms while Option is down and in a window without full screen.
+WINDOW_BUTTONS = {
+    "AXCloseButton": "Close",
+    "AXMinimizeButton": "Minimize",
+    "AXFullScreenButton": "Maximize",
+    "AXZoomButton": "Maximize",
+}
 # The roles whose name comes from the texts they hold when the system gives them none.
 NAMED_FROM_CONTENT = (Role.TAB, Role.BUTTON)
 
@@ -99,10 +107,11 @@ def _control(values: dict[str, object], focused: bool, held: tuple[Control, ...]
         held),)
 
 
-# The element's title or description; for a static text its text; for a tab or button with neither, the names of the
-# static texts it holds; for a system control with a subrole, such as a window's close button, its role description.
+# The driver's name for a button of the window; for others the element's title or description; for a static text its
+# text; for a tab or button with neither, the names of the static texts it holds; for another system control with a
+# subrole, its role description.
 def _name(values: dict[str, object], role: Role, held: tuple[Control, ...]) -> str:
-    own = _text(values[TITLE]) or _text(values[DESCRIPTION])
+    own = WINDOW_BUTTONS.get(values[SUBROLE]) or _text(values[TITLE]) or _text(values[DESCRIPTION])
 
     if own:
         return own

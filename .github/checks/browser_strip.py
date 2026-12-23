@@ -1,7 +1,7 @@
 # The checks of the layout of the tab strip and of the dragging of its tabs in a real browser, for browser_subpath.py.
 # They run on a started page with one tab, read the places of the drawn elements and drag with the real mouse of the
-# browser. The width of the page stands for that of the window. For the narrow desktop windows the page gets the room of
-# the window buttons, as the desktop app marks its window.
+# browser. The width of the page stands for that of the window. For the desktop windows the page gets the mark of the
+# desktop app and the parts that this one draws for its window, which the style of the page then places.
 import json
 import time
 from dataclasses import dataclass
@@ -20,9 +20,8 @@ PAGE_HEIGHT = 800
 # How many tabs the checks add to the first one.
 ADDED_TABS = 9
 
-# The room for the window buttons and the move area, the space before the app icon, and the room for the language button
-# and the settings button at the end of the strip, in CSS pixels.
-WINDOW_BUTTON_ROOM = 184
+# The space before the app icon, and the room for the language button and the settings button at the end of the strip,
+# in CSS pixels.
 SPACE_BEFORE_ICON = 12
 STRIP_END_WIDTH = 116
 
@@ -65,7 +64,28 @@ SELECTED = f"[...{LIST}.children].findIndex(entry => entry.querySelector('[aria-
 ICON_PICTURE = "(icon => [icon.naturalWidth, icon.naturalHeight])(document.querySelector('.app-icon'))"
 
 # The parts that the page draws for the window of a desktop app.
-WINDOW_PARTS = "document.querySelectorAll('.window-buttons, .move-area').length"
+WINDOW_PARTS = "[...document.querySelectorAll('.window-buttons, .move-area')]"
+
+# Marks the window with the kind of its buttons, as App.tsx does, and gives it the move area and, for the kind Drawn,
+# the three buttons, as WindowControls.tsx does. The system shows those of the kind System.
+SHOW_WINDOW = f"""(kind => {{
+    const owner = document.querySelector('.window');
+    const add = (parent, name) => {{
+        const part = document.createElement('div');
+        part.className = name;
+        parent.append(part);
+        return part;
+    }};
+    {WINDOW_PARTS}.forEach(part => {{ part.remove(); }});
+    owner.dataset.windowButtons = kind;
+
+    if (kind === 'Drawn') {{
+        const buttons = add(owner, 'window-buttons');
+        [1, 2, 3].forEach(() => {{ add(buttons, 'window-button'); }});
+    }}
+
+    add(owner, 'move-area');
+}})"""
 
 # The X of the first entry, which holds a tab, whether it shows the keyboard focus, and whether no control of the page
 # has the focus.
@@ -93,6 +113,7 @@ LAYOUT = f"""(() => {{
         controls: areaOf(document.querySelector('.strip-end')),
         entries: [...{LIST}.children].map(areaOf),
         page: areaOf(document.querySelector('.page-area')),
+        window_parts: {WINDOW_PARTS}.map(areaOf),
         scrolling: parts.filter(part => isScrolling(getComputedStyle(part).overflowX)
             || isScrolling(getComputedStyle(part).overflowY)).length + Number(strip.scrollWidth > strip.clientWidth),
         tooltips: document.querySelectorAll('[title], svg title').length,
@@ -111,6 +132,7 @@ class StripLayout:
     end: Rectangle
     controls: Rectangle
     entries: list[Rectangle]
+    window_parts: list[Rectangle]
     page: Rectangle
     scrolling: int
     tooltips: int
@@ -139,6 +161,30 @@ class StripLayout:
     def is_clear_of_the_ends(self):
         return not any(overlaps(entry, end) for entry in self.entries for end in (self.icon, self.end))
 
+    # The areas of the window buttons and of the move area, from the left, or none in a browser. The page draws no part
+    # for the buttons of the system, to which it leaves the space before the move area.
+    @property
+    def window_areas(self):
+        if len(self.window_parts) != 1:
+            return sorted(self.window_parts, key=lambda part: part.left)
+
+        move_area, = self.window_parts
+        left = self.strip.left
+        return [Rectangle(left, move_area.top, move_area.left - left, move_area.height), move_area]
+
+    # Whether the entries, the app icon and the controls leave the window buttons and the move area clear.
+    @property
+    def is_clear_of_the_window(self):
+        return not any(overlaps(part, area) for part in (*self.entries, self.icon, self.controls)
+            for area in self.window_areas)
+
+    # Whether each row below the first goes on until the next entry has no room in it.
+    @property
+    def fills_the_later_rows(self):
+        return all(right(before) + entry.width > right(self.strip)
+            for before, entry in zip(self.entries, self.entries[1:])
+            if entry.top > before.top >= bottom(self.end))
+
     # Whether nothing stands between the strip and the page.
     @property
     def is_page_next(self):
@@ -161,7 +207,8 @@ def layout_of(page):
     read = page.value(LAYOUT)
     areas = {name: Rectangle(*read[name]) for name in ("strip", "icon", "end", "controls", "page")}
     counts = {name: read[name] for name in ("scrolling", "tooltips", "bare_tabs")}
-    return StripLayout(entries=[Rectangle(*entry) for entry in read["entries"]], **areas, **counts)
+    lists = {name: [Rectangle(*area) for area in read[name]] for name in ("entries", "window_parts")}
+    return StripLayout(**areas, **lists, **counts)
 
 
 # Gives the page the width and waits until it has it.
@@ -195,7 +242,7 @@ def check_first_row(page, layout, results):
     results.check("The app icon before the first tab", picture == LARGEST_ICON and icon.width > 0
         and right(icon) <= first.left and icon.top >= first.top and bottom(icon) <= bottom(first),
         f"the icon at {icon} draws a picture of {picture} pixels, and the first tab is at {first}")
-    parts = page.value(WINDOW_PARTS)
+    parts = len(layout.window_parts)
     results.check("No room for window buttons in a browser", parts == 0 and icon.left == SPACE_BEFORE_ICON
         and layout.end.width == STRIP_END_WIDTH and layout.controls_end_at(0),
         f"the page shows {parts} parts of a window in the layout {layout}")
@@ -282,34 +329,42 @@ def check_lost_capture(page, results):
         f"the strip {'had' if captured else 'did not have'} the capture, and the entries are then {names}")
 
 
-# Checks the strip of a desktop window with its buttons on either side: the ends of the first row sit beside the room
-# for the buttons, a narrow window cuts no tab and covers no end, and the later rows use the whole width.
+# Checks the strip of a desktop window with the buttons of the system at its left, as on macOS, and with those that the
+# page draws at its right: the buttons and the move area fill the room at that side alone, the ends of the first row sit
+# beside it, a narrow window cuts no tab and covers no end, and the later rows use the whole width.
 def check_desktop_window(page, results):
-    for side, room_left, room_right in (("Left", WINDOW_BUTTON_ROOM, 0), ("Right", 0, WINDOW_BUTTON_ROOM)):
-        page.value(f"document.querySelector('.window').dataset.windowButtons = '{side}'")
+    for kind, is_left in (("System", True), ("Drawn", False)):
+        page.value(f"{SHOW_WINDOW}('{kind}')")
         set_width(page, WIDE)
         wide = layout_of(page)
+        first, second = wide.window_areas
+        room = first.width + second.width
+        rooms = (room, 0) if is_left else (0, room)
+        filled = (min(first.width, second.width) > 0 and first.left == (0 if is_left else WIDE - room)
+            and second.left == right(first))
         ends = (wide.icon.left - SPACE_BEFORE_ICON, wide.end.width - STRIP_END_WIDTH)
-        results.check(f"The ends of the first row with the window buttons on the {side.lower()}",
-            ends == (room_left, room_right) and wide.controls_end_at(room_right) and wide.is_clear_of_the_ends
-            and wide.is_in_order,
-            f"the ends keep {ends} free, and the layout is {wide}")
-        check_narrow_windows(page, side, wide, results)
+        results.check(f"The ends of the first row with the window buttons of the kind {kind}",
+            filled and ends == rooms and wide.controls_end_at(rooms[1]) and wide.is_clear_of_the_ends
+            and wide.is_clear_of_the_window and wide.is_in_order,
+            f"the window buttons and the move area are at {wide.window_areas}, the ends keep {ends} free, and the "
+            f"layout is {wide}")
+        check_narrow_windows(page, kind, wide, results)
 
 
-# Checks the narrow windows with the buttons on the side against the layout of the wide one.
-def check_narrow_windows(page, side, wide, results):
+# Checks the narrow windows with the buttons of the kind against the layout of the wide one.
+def check_narrow_windows(page, kind, wide, results):
     for width, most_in_first_row in ((NO_TAB_IN_THE_FIRST_ROW, 0), (ONE_TAB_IN_THE_FIRST_ROW, 1)):
         set_width(page, width)
-        page.save_screenshot(f"Window-{width}-{side}")
+        page.save_screenshot(f"Window-{width}-{kind}")
         narrow = layout_of(page)
         in_first_row = sum(entry.top < bottom(narrow.end) for entry in narrow.entries)
         kept = all(abs(entry.width - before.width) <= TOLERANCE
             for entry, before in zip(narrow.entries, wide.entries))
         reach = max(right(entry) for entry in narrow.entries if entry.top >= bottom(narrow.end))
-        results.check(f"A window {width} wide with its buttons on the {side.lower()}",
-            kept and in_first_row <= most_in_first_row and reach > narrow.end.left and narrow.is_whole
-            and narrow.is_in_order and narrow.is_clear_of_the_ends,
+        results.check(f"A window {width} wide with buttons of the kind {kind}",
+            kept and in_first_row <= most_in_first_row and reach > narrow.end.left and narrow.fills_the_later_rows
+            and narrow.is_whole and narrow.is_in_order and narrow.is_clear_of_the_ends
+            and narrow.is_clear_of_the_window,
             f"{in_first_row} entries are in the first row, the later rows reach {reach}, the tabs "
             f"{'keep' if kept else 'do not keep'} their width, and the layout is {narrow}")
 

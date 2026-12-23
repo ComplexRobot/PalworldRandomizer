@@ -10,15 +10,13 @@ const _leastWidth = 480;
 const _leastHeight = 360;
 
 /**
- * Gives the window its least size, on macOS the shadow and the menu of the app that it lacks without them, and on
- * Windows the edges that resize it. Tauri lays those over a web view that opened later than its window only when it is
- * told that the window is resizable.
+ * Gives the window its least size, the app on macOS its menu and the window on Windows the edges that resize it. Tauri
+ * lays those over a web view that opened later than its window only when it is told that the window is resizable.
  */
 export async function SetUpWindow(window: TauriWindow): Promise<void> {
     await window.setMinSize(new LogicalSize(_leastWidth, _leastHeight));
 
     if (IsMac()) {
-        await window.setShadow(true);
         await SetEditMenu();
     }
 

@@ -131,6 +131,26 @@ SNAP_LAYOUTS_CLASS = "Xaml_WindowedPopupClass"
 
 windows_only = unittest.skipUnless(sys.platform == WINDOWS, "Only Windows has snap layouts.")
 
+# On macOS, the width of the room at the left of the window that the page leaves to the buttons of the system, the
+# height of the row of tabs, how far into the window the middle of the move area lies, and the most points between the
+# middle of the buttons and that of the row.
+BUTTON_ROOM = 84
+ROW_HEIGHT = 46
+MOVE_AREA = BUTTON_ROOM + 23
+LEVEL_ERROR = 1
+
+# How far the first tab lies to the right of that room, and how far below its upper edge a test presses, where the
+# title bar of macOS lies over the page.
+TAB_DISTANCE = 82
+TITLE_BAR_INSET = 4
+
+# The middle of the green button in the title bar that macOS lays over a window in full screen while the pointer is at
+# the top of the screen. The accessibility interface does not list that title bar with the window.
+FULL_SCREEN_BUTTON = Point(62, 46)
+
+# The tabs that a test adds, more than fit side by side at their full width.
+MANY_TABS = 8
+
 # On macOS, the size of the window for drags with an exact end, ROOM more than its least width and height, and the least
 # distance that such a drag keeps from the menu bar, the Dock and the edges of the screen. The system holds each window
 # there for a while.
@@ -266,13 +286,17 @@ class DesktopTests(unittest.TestCase):
     def tab_count(self, session: Session) -> int:
         return len(Locators(session.read_controls()).strip().tabs)
 
-    # The window button that the app draws, found by its accessible name.
+    # The window button, found by its accessible name.
     def window_button(self, session: Session, button: WindowButton) -> Control:
         return Locators(session.read_controls()).window_button(button)
 
-    # The middle of the move area, which is as wide as a window button and lies beside the minimize button, on the side
-    # away from the close button.
+    # The middle of the move area, which is as wide as a drawn window button and lies beside the minimize button, on the
+    # side away from the close button, and on macOS beside the room for the buttons of the system.
     def move_area(self, session: Session) -> Point:
+        if sys.platform == MAC:
+            window = session.read_window().bounds
+            return Point(window.left + MOVE_AREA, window.top + ROW_HEIGHT / 2)
+
         minimize = self.window_button(session, WindowButton.MINIMIZE).bounds.center
         maximize = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
         return Point(2 * minimize.left - maximize.left, minimize.top)
@@ -564,9 +588,12 @@ class DesktopTests(unittest.TestCase):
             self.assertLessEqual(right(language), settings.left)
             self.assertAlmostEqual(room - STRIP_END_SPACE, right(settings), delta=TOLERANCE)
 
+            top = window.top if sys.platform == MAC else minimize.top
+            end = window.top + ROW_HEIGHT if sys.platform == MAC else bottom(minimize)
+
             for bounds in (language, settings):
-                self.assertGreaterEqual(bounds.top, minimize.top)
-                self.assertLessEqual(bottom(bounds), bottom(minimize))
+                self.assertGreaterEqual(bounds.top, top)
+                self.assertLessEqual(bottom(bounds), end)
 
     # Shift+Tab in the open language list moves the keys from the first row to the last. The web view's own action
     # would move them out of the list, and the app acts on the key only when the page canceled that action.
@@ -585,6 +612,7 @@ class DesktopTests(unittest.TestCase):
                     and rows[0].bounds.left == first.bounds.left, WAIT_SECONDS)
 
     # A click on the maximize button maximizes the window, and a second click restores its place and size.
+    @unittest.skipIf(sys.platform == MAC, "The button of macOS enters full screen, which has a test of its own.")
     def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:
         with self.session() as session:
             before = self.wait_for_ui(session)
@@ -609,17 +637,38 @@ class DesktopTests(unittest.TestCase):
             self.wait_for_window(session, "double-click the strip again", f"a normal window at {place(before)}",
                 lambda window: window.show_state is ShowState.NORMAL and place(window) == place(before))
 
-    # Waits until the page is laid out for the size of the window: the close button is at an upper corner, to within the
-    # pixels by which its place may be rounded.
+    # Waits until the page is laid out for the size of the window: the close button is at the upper right corner, to
+    # within the pixels by which its place may be rounded. On macOS, where all that a test takes hold of lies at the
+    # left, the first tab is beside the room for the buttons.
     def wait_for_layout(self, session: Session, rounding: int = 0) -> None:
         def side_distance() -> float:
             window = session.read_window().bounds
             button = self.window_button(session, WindowButton.CLOSE).bounds
-            return button.left - window.left if sys.platform == MAC else \
-                window.left + window.width - button.left - button.width
+            return window.left + window.width - button.left - button.width
+
+        if sys.platform == MAC:
+            self.wait_for_tabs(session, "lay out the page", BUTTON_ROOM)
+            return
 
         session.waits.wait_until("lay out the page", "the close button at the side of the window", side_distance,
             lambda distance: abs(distance) <= rounding, WAIT_SECONDS)
+
+    # Waits until the first tab lies beside a room of the width at the left of the window.
+    def wait_for_tabs(self, session: Session, step: str, room: float) -> None:
+        session.waits.wait_until(step, f"the first tab {room + TAB_DISTANCE} points into the window",
+            lambda: self.controls(session, Role.TAB)[0].bounds.left - session.read_window().bounds.left,
+            lambda distance: round(distance) == room + TAB_DISTANCE, WAIT_SECONDS)
+
+    # Maximizes the window, with its maximize button or on macOS, where that button enters full screen, with a double
+    # click on the move area, and returns its state then.
+    def maximize(self, session: Session) -> WindowState:
+        if sys.platform == MAC:
+            session.actions.click(self.move_area(session), count=2)
+        else:
+            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
+
+        return self.wait_for_window(session, "maximize the window", "a maximized window",
+            lambda window: window.show_state is ShowState.MAXIMIZED)
 
     # On Windows, waits until the maximized window fills all but the taskbar, once the system ended its animation.
     def wait_for_free_area(self, session: Session) -> None:
@@ -679,6 +728,18 @@ class DesktopTests(unittest.TestCase):
                     self.check_edge_drag(session, across, down, DRAG)
                     self.check_edge_drag(session, across, down, -DRAG)
 
+    # On macOS, a drag of the bottom right corner resizes the window by its exact distance in both directions. There, a
+    # press on the bottom edge between the corners moves each window with a title bar.
+    @unittest.skipUnless(sys.platform == MAC, "The repeated drags take hold of each corner on the other systems.")
+    def test_drags_of_the_bottom_right_corner_resize_the_window_exactly(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.make_room(session)
+
+            for _ in range(ROUNDS):
+                for distance in (DRAG, -DRAG):
+                    self.check_edge_drag(session, 1, 1, distance)
+
     # The window fills the left half of the screen after a drag to its left edge, as each window of the system does, and
     # has its size back after a drag away from there.
     def test_a_drag_to_the_left_edge_fills_the_left_half(self) -> None:
@@ -705,9 +766,7 @@ class DesktopTests(unittest.TestCase):
     def test_a_drag_from_the_maximized_state_restores_the_window(self) -> None:
         with self.session() as session:
             before = self.wait_for_ui(session)
-            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
-            maximized = self.wait_for_window(session, "click the maximize button", "a maximized window",
-                lambda window: window.show_state is ShowState.MAXIMIZED)
+            maximized = self.maximize(session)
             self.wait_for_layout(session)
             size = place(session.read_window() if sys.platform == MAC else before)[2:]
             end = maximized.bounds.center
@@ -728,6 +787,89 @@ class DesktopTests(unittest.TestCase):
             session.actions.click(self.move_area(session), count=2)
             self.wait_for_window(session, "double-click the move area again", f"a normal window at {before}",
                 lambda window: window.show_state is ShowState.NORMAL and place(window) == before)
+
+    # The green button of macOS gives the window the whole screen, where the system hides the buttons and the tabs take
+    # their room. The pointer at the top of the screen shows them again, and the green one then ends the full screen,
+    # which gives the window its place and the buttons their room back.
+    @unittest.skipUnless(sys.platform == MAC, "Only macOS has a button for full screen.")
+    def test_the_green_button_enters_and_leaves_full_screen(self) -> None:
+        from macos.app_kit import AppKit
+        screen = AppKit().screen_frame()
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
+            self.wait_for_window(session, "click the green button", f"the window at {screen}",
+                lambda window: window.bounds == screen)
+            self.wait_for_tabs(session, "enter full screen", 0)
+            session.actions.move(Point(screen.center.left, 0))
+            self.clock.sleep(REST_SECONDS)
+            session.actions.click(FULL_SCREEN_BUTTON)
+            self.wait_for_window(session, "click the green button again", f"the window at {before}",
+                lambda window: place(window) == before)
+            self.wait_for_tabs(session, "leave full screen", BUTTON_ROOM)
+            self.check_system_buttons(session)
+
+    # Checks that the buttons of the system lie in the room that the page leaves them, level with the row of tabs, and
+    # that no tab, button or text box lies under them.
+    def check_system_buttons(self, session: Session) -> None:
+        self.wait_for_layout(session)
+        window = session.read_window().bounds
+        locators = Locators(session.read_controls())
+        buttons = [locators.window_button(button).bounds for button in WindowButton]
+        self.assertGreater(min(button.left for button in buttons), window.left)
+        self.assertLess(max(button.left + button.width for button in buttons), window.left + BUTTON_ROOM)
+        self.assertGreater(min(button.top for button in buttons), window.top)
+        self.assertLess(max(button.top + button.height for button in buttons), window.top + ROW_HEIGHT)
+
+        for button in buttons:
+            self.assertAlmostEqual(window.top + ROW_HEIGHT / 2, button.center.top, delta=LEVEL_ERROR)
+
+        self.assertEqual([], locators.window_button_overlaps())
+
+    # The buttons of macOS keep their place and nothing lies under them: in the started window, in the maximized one,
+    # and with many tabs in one of the least width.
+    @unittest.skipUnless(sys.platform == MAC, "Only macOS shows its own buttons over the page.")
+    def test_the_system_buttons_lie_in_the_room_beside_the_tabs(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.check_system_buttons(session)
+            self.maximize(session)
+            self.check_system_buttons(session)
+            session.actions.click(self.move_area(session), count=2)
+            self.wait_for_window(session, "double-click the move area again", "a normal window",
+                lambda window: window.show_state is ShowState.NORMAL)
+
+            for _ in range(MANY_TABS):
+                session.actions.press_keys(MODIFIER, "t")
+
+            self.make_room(session)
+            window = session.read_window().bounds
+            edge = Point(right(window) - EDGE_INSET, window.center.top)
+            self.check_drag(session, "the right edge past the least width", edge, -2 * ROOM, 0, (0, 0, -ROOM, 0))
+            self.check_system_buttons(session)
+
+    # The title bar of macOS over the page takes no press from the page: a drag from a tab and from the plus leaves the
+    # window in its place, and the plus still adds a tab. A double click on the empty part of the row maximizes the
+    # window once.
+    @unittest.skipUnless(sys.platform == MAC, "Only macOS has a title bar over the page.")
+    def test_the_title_bar_takes_no_press_from_the_tabs(self) -> None:
+        with self.session() as session:
+            before = self.wait_for_ui(session)
+            strip = Locators(session.read_controls()).strip()
+            tabs = len(strip.tabs)
+
+            for entry in (strip.tab(0), strip.plus):
+                self.drag_by(session, Point(entry.bounds.center.left, entry.bounds.top + TITLE_BAR_INSET), DRAG, DRAG)
+                session.waits.hold(f"drag {entry}", f"the window at {before.bounds}", session.read_window,
+                    lambda window: window.bounds == before.bounds, REST_SECONDS)
+
+            self.assertEqual(tabs + 1, self.tab_count(session))
+            plus = Locators(session.read_controls()).strip().plus.bounds
+            session.actions.click(Point(plus.left + ROOM, plus.top + TITLE_BAR_INSET), count=2)
+            self.wait_for_window(session, "double-click the empty part of the row", "a maximized window",
+                lambda window: window.show_state is ShowState.MAXIMIZED)
+            session.waits.hold("double-click the empty part of the row", "the window maximized", session.read_window,
+                lambda window: window.show_state is ShowState.MAXIMIZED, REST_SECONDS)
 
     # Windows finds the maximize button where the page draws it. Windows 11 shows its snap layouts over the place that
     # answers as this button.

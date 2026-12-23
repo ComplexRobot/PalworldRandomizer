@@ -60,13 +60,13 @@ function WindowButton(properties: IWindowButtonProperties): ReactNode {
 }
 
 /**
- * The buttons that minimize, maximize and close the window, the move area beside them and, where the window needs them,
- * the cursors over its edges.
+ * The buttons that minimize, maximize and close the window, unless the system shows its own, the move area beside them
+ * and, where the window needs them, the cursors over its edges.
  */
 export function WindowControls(properties: IWindowControlsProperties): ReactNode {
     const { Window: frame, Texts: texts } = properties;
     return <>
-        <div className="window-buttons">
+        {frame.Buttons === "Drawn" && <div className="window-buttons">
             <WindowButton Name={TextOf(texts, "MinimizeButtonName")} Symbol="Subtract" OnClick={() => {
                 frame.Minimize();
             }} />
@@ -77,7 +77,7 @@ export function WindowControls(properties: IWindowControlsProperties): ReactNode
             <WindowButton Name={TextOf(texts, "CloseWindowButtonName")} Symbol="Dismiss" OnClick={() => {
                 frame.Close();
             }} />
-        </div>
+        </div>}
         <div className="move-area" role="presentation" onMouseDown={MoveHandler(frame)}>
             <SymbolText Name="ArrowMove" />
         </div>

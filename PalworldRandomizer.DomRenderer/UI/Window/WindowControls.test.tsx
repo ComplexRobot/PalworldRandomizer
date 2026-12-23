@@ -5,16 +5,20 @@ import { userEvent } from "@testing-library/user-event";
 import type { IHostWindow } from "../Host/IHostWindow.js";
 import { WindowControls } from "./WindowControls.tsx";
 
-/** Draws the controls of a window with or without cursors over its edges, and returns what they ask the host for. */
-function DrawControls(needsEdgeCursors: boolean): readonly string[] {
+/**
+ * Draws the controls of a window with or without cursors over its edges, and with buttons of the UI or the system, and
+ * returns what they ask the host for.
+ */
+function DrawControls(needsEdgeCursors: boolean, buttons: IHostWindow["Buttons"] = "Drawn"): readonly string[] {
     const asked: string[] = [];
     const frame: IHostWindow = {
-        ButtonSide: "Right",
+        Buttons: buttons,
         NeedsEdgeCursors: needsEdgeCursors,
         SetTitle: title => asked.push(`Title ${title}`),
         Minimize: () => asked.push("Minimize"),
         ToggleMaximized: () => asked.push("ToggleMaximized"),
         Close: () => asked.push("Close"),
+        WatchFullScreen: () => asked.push("WatchFullScreen"),
         StartMove: press => asked.push(`Move ${press.type}`),
     };
     const texts = { MinimizeButtonName: "Minimize", MaximizeButtonName: "Maximize", CloseWindowButtonName: "Close" };
@@ -40,6 +44,13 @@ await test("each window button asks for its own action once", async () => {
     const asked = DrawControls(false);
     await ClickEach(["Minimize", "Maximize", "Close"].map(name => screen.getByRole("button", { name })), "[MouseLeft]");
     Assert.deepEqual(asked, ["Minimize", "ToggleMaximized", "Close"]);
+});
+
+await test("a window with the buttons of the system gets a move area and no button of the UI", async () => {
+    const asked = DrawControls(false, "System");
+    Assert.deepEqual(screen.queryAllByRole("button"), []);
+    await ClickEach(OfClass("move-area"), "[MouseLeft]");
+    Assert.deepEqual(asked, ["Move mousedown"]);
 });
 
 await test("neither the Tab key nor a click gives a window button the keyboard focus", async () => {

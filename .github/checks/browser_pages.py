@@ -197,14 +197,14 @@ def check_symbols(page, results):
 
 
 # Checks that the page loads the licenses only when the user opens their section on the Settings page, the page of the
-# selected tab.
+# selected tab. The browser may list a request only after the page has its answer.
 def check_licenses(page, results):
     early = page.value(ASKED_FOR_LICENSES)
     results.check("Licenses not loaded before the user opens them", early is False,
         f"the page asked for Assets/Notices.txt already: {early}")
     page.click_element(LICENSES, STATE_SECONDS)
     shown = page.waits_for(SHOWS_LICENSES, True, STATE_SECONDS)
-    asked = page.value(ASKED_FOR_LICENSES)
+    asked = page.waits_for(ASKED_FOR_LICENSES, True, STATE_SECONDS)
     results.check("Licenses in the open section", shown and asked,
         f"the section shows the licenses as a text that scrolls: {shown}, the page asked for them: {asked}")
     page.save_screenshot("Licenses")

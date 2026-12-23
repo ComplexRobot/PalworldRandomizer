@@ -4,14 +4,21 @@
 */
 .window[data-window-buttons] {
     --window-control-width: 46px;
-    --window-buttons-width: calc(3 * var(--window-control-width));
 }
 
-.window[data-window-buttons="Left"] {
+/* The room for the buttons of macOS, whose place in it trafficLightPosition in tauri.conf.json sets. */
+.window[data-window-buttons="System"] {
+    --window-buttons-width: 84px;
     --window-button-room-left: calc(var(--window-buttons-width) + var(--window-control-width));
 }
 
-.window[data-window-buttons="Right"] {
+/* The system hides its buttons in full screen. */
+.window[data-window-buttons="System"][data-full-screen="true"] {
+    --window-buttons-width: 0px;
+}
+
+.window[data-window-buttons="Drawn"] {
+    --window-buttons-width: calc(3 * var(--window-control-width));
     --window-button-room-right: calc(var(--window-buttons-width) + var(--window-control-width));
 }
 
@@ -25,12 +32,7 @@
     color: var(--color-text-dim);
 }
 
-[data-window-buttons="Left"] > .window-buttons {
-    left: 0;
-    flex-direction: row-reverse;
-}
-
-[data-window-buttons="Right"] > .window-buttons {
+.window-buttons {
     right: 0;
 }
 
@@ -63,11 +65,11 @@
     touch-action: none;
 }
 
-[data-window-buttons="Left"] > .move-area {
+[data-window-buttons="System"] > .move-area {
     left: var(--window-buttons-width);
 }
 
-[data-window-buttons="Right"] > .move-area {
+[data-window-buttons="Drawn"] > .move-area {
     right: var(--window-buttons-width);
 }
 

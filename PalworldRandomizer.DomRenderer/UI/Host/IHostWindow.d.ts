@@ -1,7 +1,10 @@
-/** The window of a desktop host, whose title the UI sets and whose buttons and move area it draws. */
+/** The window of a desktop host, whose title the UI sets and whose move area it draws. */
 export interface IHostWindow {
-    /** The side of the window that holds its buttons. */
-    readonly ButtonSide: "Left" | "Right";
+    /**
+     * Whether the system shows the buttons of the window, over the left end of the tab strip, or the UI draws them at
+     * its right end.
+     */
+    readonly Buttons: "System" | "Drawn";
 
     /** Whether the UI shows the cursors over the edges that resize the window, because the system does not. */
     readonly NeedsEdgeCursors: boolean;
@@ -17,6 +20,12 @@ export interface IHostWindow {
 
     /** Closes the window, which ends the app. */
     Close(): void;
+
+    /**
+     * Calls changed, after each change of it, with whether the window is in full screen, where the system hides its
+     * buttons.
+     */
+    WatchFullScreen(changed: (isFullScreen: boolean) => void): void;
 
     /**
      * Has the system move the window with the pointer from the press of the left button until its release. The second

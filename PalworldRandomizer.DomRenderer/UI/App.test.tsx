@@ -28,13 +28,14 @@ function FailOnUse(): void {
 /** Makes a window that adds each title it gets to the list. */
 function TitledWindow(titles: string[]): IHostWindow {
     return {
-        ButtonSide: "Right",
+        Buttons: "Drawn",
         NeedsEdgeCursors: false,
         SetTitle: title => titles.push(title),
         Minimize: FailOnUse,
         ToggleMaximized: FailOnUse,
         Close: FailOnUse,
         StartMove: FailOnUse,
+        WatchFullScreen: () => undefined,
     };
 }
 
@@ -98,4 +99,31 @@ await test("the title of the page changes without a window of the host, and the 
     drawAgain(DrawnApp(host, tabs, { ...EnglishTexts, WindowTitle: _otherTitle }));
     Assert.equal(document.title, _otherTitle);
     Assert.deepEqual(PartNames(), parts);
+});
+
+await test("the UI notes for its style whether a window with the buttons of the system is in full screen", () => {
+    const watchers: ((isFullScreen: boolean) => void)[] = [];
+    const frame: IHostWindow = {
+        Buttons: "System",
+        NeedsEdgeCursors: false,
+        SetTitle: () => undefined,
+        Minimize: Assert.fail,
+        ToggleMaximized: Assert.fail,
+        Close: Assert.fail,
+        StartMove: () => Assert.fail(),
+        WatchFullScreen: changed => watchers.push(changed),
+    };
+    render(DrawnApp(NewHost(frame), new TabCommands(), EnglishTexts));
+
+    for (const isFullScreen of [true, false]) {
+        act(() => {
+            watchers.forEach(changed => {
+                changed(isFullScreen);
+            });
+        });
+        const element = document.querySelector("[data-window-buttons=System]");
+        Assert.equal(element?.getAttribute("data-full-screen"), String(isFullScreen));
+    }
+
+    Assert.equal(watchers.length, 1);
 });
