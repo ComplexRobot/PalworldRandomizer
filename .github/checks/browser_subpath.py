@@ -13,7 +13,8 @@
 # - history: a right-click on the back or the forward button lists the entries that way, and the lists work by mouse and
 #   keyboard, as browser_history.py checks;
 # - pages: the New Tab page lists, searches and opens the pages, the app sets the title of the window, the title row
-#   follows the selected tab and shows the version, and the errors of the page show toasts, as browser_pages.py checks;
+#   follows the selected tab and shows the version, the errors of the page show toasts, and the Settings page loads the
+#   licenses once the user opens them, as browser_pages.py checks;
 # - tab strip: the tabs wrap onto more rows, a drag moves a tab across the rows, the first row keeps clear of its ends
 #   in a narrow window, and a close by the mouse gives the focus to no other control, as browser_strip.py checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click

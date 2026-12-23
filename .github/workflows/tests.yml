@@ -30,6 +30,9 @@ jobs:
       - name: Renderer tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh RendererTests
+      - name: License notice tests
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/typescript_tests.sh Notices
       - name: Page report script tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh PageReports
@@ -139,6 +142,16 @@ jobs:
       - &desktop-publish
         name: Publish
         run: bash .github/checks/desktop_publish.sh "$RUNNER_OS"
+      - &desktop-notices
+        name: Licenses of everything in the desktop app
+        run: '"$DESKTOP_PYTHON" -B .github/checks/notices.py desktop'
+        env:
+          DESKTOP_PYTHON: *desktop-python
+      - name: Licenses of everything in the desktop app, failing cases
+        if: runner.os == 'Linux'
+        run: bash .github/checks/notices_cases.sh desktop "$DESKTOP_PYTHON"
+        env:
+          DESKTOP_PYTHON: *desktop-python
       - &rust-lint
         name: Rust lint
         working-directory: PalworldRandomizer.Tauri
@@ -213,6 +226,7 @@ jobs:
       - *rust-version
       - *rust-restore
       - *desktop-publish
+      - *desktop-notices
       - *rust-lint
       - *rust-save
       - *rust-unused
@@ -238,6 +252,10 @@ jobs:
         run: dotnet workload install wasm-tools
       - name: Publish
         run: dotnet publish PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -c Release
+      - name: Licenses of everything in the browser app
+        run: python3 -B .github/checks/notices.py browser
+      - name: Licenses of everything in the browser app, failing cases
+        run: bash .github/checks/notices_cases.sh browser
       - name: List the browser publication
         run: bash .github/checks/browser_publication.sh record
       - name: Upload the browser publication

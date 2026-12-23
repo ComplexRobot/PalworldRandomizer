@@ -27,6 +27,9 @@ SettingsPageDescription: Set up game files, language, appearance and the text ed
 DesktopBuild: Desktop
 BrowserBuild: Browser
 NoMatchingPages: No page matches the search.
+LicensesSectionName: Licenses
+LicensesLoadingText: Loading the licenses.
+LicensesFailedText: The licenses could not be loaded. Close this section and open it again to try once more.
 DotNetInstallingTitle: Installing .NET
 DotNetInstallingText: Palworld Randomizer needs .NET from Microsoft to work on the game files. The rest works meanwhile.
 DotNetInstalledTitle: .NET is installed

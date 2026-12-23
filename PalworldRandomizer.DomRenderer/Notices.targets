@@ -1,0 +1,57 @@
+<Project>
+
+    <!--
+        Makes the file Notices.txt with the licenses and notices of everything of others that an app ships, which the
+        Settings page shows. The project of an app imports this file. It adds what it ships beside its packages to
+        ShippedAsset, each with its License and what it Covers, sets ShipsHostScript when its page loads the script of
+        the desktop host, and gives the options for its Rust program in NoticeOptions.
+    -->
+    <PropertyGroup>
+        <NoticesFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'notices'))</NoticesFolder>
+        <NoticesFile>$(NoticesFolder)Notices.txt</NoticesFile>
+        <ShippedPackageList>$(NoticesFolder)Packages.txt</ShippedPackageList>
+        <ShippedAssetList>$(NoticesFolder)Assets.txt</ShippedAssetList>
+        <NoticeLists>"--packages=$(ShippedPackageList)" "--assets=$(ShippedAssetList)"</NoticeLists>
+        <NoticeMaker>node --import jiti/register Notices/MakeNotices.ts "--out=$(NoticesFile)"</NoticeMaker>
+    </PropertyGroup>
+
+    <!--
+        A package counts when a file of it goes into the app, after the SDK dropped those that .NET has newer. The
+        projects of the app are no packages.
+    -->
+    <Target Name="ListShippedFiles" Condition=" '$(DesignTimeBuild)' != 'true' "
+        DependsOnTargets="ResolveReferences;ResolveRuntimePackAssets">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetAssetLicenses"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="ShippedAsset" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetBundleLists" Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="BundleList" />
+        </MSBuild>
+        <ItemGroup>
+            <BundleList Remove="@(BundleList)"
+                Condition=" '%(BundleList.Script)' == 'Host' and '$(ShipsHostScript)' != 'true' " />
+            <ShippedPackageFile Include="@(ReferenceCopyLocalPaths)"
+                Condition=" '%(ReferenceCopyLocalPaths.NuGetPackageId)' != '' " />
+            <ShippedPackageFile Remove="@(ShippedPackageFile)"
+                Condition=" '%(ShippedPackageFile.ReferenceSourceTarget)' == 'ProjectReference' " />
+            <NoticeInput Include="$(MSBuildThisFileDirectory)Notices\*.ts" />
+            <NoticeInput Include="$(MSBuildThisFileDirectory)package-lock.json;$(MSBuildThisFileFullPath)" />
+            <NoticeInput Include="@(BundleList);@(ShippedAsset);$(ShippedPackageList);$(ShippedAssetList)" />
+        </ItemGroup>
+        <WriteLinesToFile File="$(ShippedPackageList)" Lines="@(ShippedPackageFile->'%(FullPath)')" Overwrite="true"
+            WriteOnlyWhenDifferent="true" />
+        <WriteLinesToFile File="$(ShippedAssetList)" Lines="@(ShippedAsset->'%(FullPath)|%(License)|%(Covers)')"
+            Overwrite="true" WriteOnlyWhenDifferent="true" />
+    </Target>
+
+    <Target Name="MakeNotices" Condition=" '$(DesignTimeBuild)' != 'true' " DependsOnTargets="ListShippedFiles"
+        Inputs="@(NoticeInput)" Outputs="$(NoticesFile)">
+        <PropertyGroup>
+            <NoticeBundles>@(BundleList->'"--bundles=%(FullPath)"', ' ')</NoticeBundles>
+        </PropertyGroup>
+        <Exec WorkingDirectory="$(MSBuildThisFileDirectory)" IgnoreStandardErrorWarningFormat="true"
+            Command="$(NoticeMaker) $(NoticeLists) $(NoticeBundles) $(NoticeOptions)" />
+    </Target>
+
+</Project>

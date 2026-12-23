@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import { build, type BuildOptions, type Plugin, type PluginBuild } from "esbuild";
@@ -58,28 +58,34 @@ function TestOptions(): BuildOptions {
 /**
  * Bundles each file that the arguments name, a path relative to the folder of the renderer, into the folder of the
  * option outdir, under the same path. The option version gives the text that takes the place of the name AppVersion.
- * The option tests bundles test files for Node.js.
+ * The option tests bundles test files for Node.js, and the option list names a file for the bundler's list of the
+ * modules in each bundle.
  */
 async function Bundle(): Promise<void> {
     const config = {
         allowPositionals: true,
         options: {
-            outdir: { type: "string" }, version: { type: "string" }, tests: { type: "boolean", default: false },
+            outdir: { type: "string" }, version: { type: "string" }, list: { type: "string" },
+            tests: { type: "boolean", default: false },
         },
     } as const satisfies ParseArgsConfig;
     const { values, positionals } = parseArgs(config);
 
     if (values.outdir === undefined || values.version === undefined || positionals.length === 0) {
-        throw new Error("Usage: node --import jiti/register Bundling/Bundle.ts [--tests] --version <version> "
-            + "--outdir <folder> <file>...");
+        throw new Error("Usage: node --import jiti/register Bundling/Bundle.ts [--tests] [--list <file>] "
+            + "--version <version> --outdir <folder> <file>...");
     }
 
     const options: BuildOptions = {
         entryPoints: positionals, outdir: values.outdir, outbase: ".", bundle: true, format: "esm", logLevel: "warning",
-        plugins: [LanguageFiles()], define: { AppVersion: JSON.stringify(values.version) },
+        metafile: true, plugins: [LanguageFiles()], define: { AppVersion: JSON.stringify(values.version) },
         ...values.tests ? TestOptions() : PageOptions(),
     };
-    await build(options);
+    const { metafile } = await build(options);
+
+    if (values.list !== undefined) {
+        await writeFile(values.list, JSON.stringify(metafile));
+    }
 }
 
 await Bundle();

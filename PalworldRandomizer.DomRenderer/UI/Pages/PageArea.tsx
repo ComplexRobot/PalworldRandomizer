@@ -5,6 +5,7 @@ import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import { NewTabPage } from "./NewTabPage.tsx";
 import { PageTitle } from "./PageTexts.ts";
+import { SettingsPage } from "./SettingsPage.tsx";
 import { TitlePage } from "./TitlePage.tsx";
 
 /** What the page area shows. */
@@ -25,6 +26,10 @@ interface ITabPageProperties extends IPageAreaProperties {
 /** The page that is open in the tab. */
 function TabPage(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
+
+    if (tab.Page.Name === "Settings") {
+        return <SettingsPage Texts={texts} />;
+    }
 
     if (tab.Page.Name !== "NewTab") {
         return <TitlePage Title={PageTitle(tab.Page.Name, texts)} />;

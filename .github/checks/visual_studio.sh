@@ -13,10 +13,10 @@
 # Browser/ but the .d.ts files, the page folder of the renderer's output the page alone, the bundle folder of the
 # renderer's output the script of the desktop host, none of them with a stale file, and the renderer must have checked
 # and compiled its files exactly as often as the step needs. After each publish the folder renderer/ of the published
-# wwwroot must hold the same files as the renderer output folder, the root of the published wwwroot the same JavaScript
-# files as the browser script folder and no other file named after one, and the publication no TypeScript file. Visual
-# Studio's design-time builds leave the renderer alone, so only the build itself runs it. Runs every step even after a
-# failure, prints each failure and exits 1 when there was one.
+# wwwroot must hold the same files as the renderer output folder and Notices.txt, the root of the published wwwroot the
+# same JavaScript files as the browser script folder and no other file named after one, and the publication no
+# TypeScript file. Visual Studio's design-time builds leave the renderer alone, so only the build itself runs it. Runs
+# every step even after a failure, prints each failure and exits 1 when there was one.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 renderer=PalworldRandomizer.DomRenderer
@@ -66,15 +66,14 @@ write_style() {
 }
 
 # Prints the files that the build copies beside the bundles of the UI, one relative path a line: each style sheet of the
-# renderer outside UI/ and each file of its folders Fonts and Pictures at its own path, the Noto Sans subsets of
-# PalworldRandomizer.Browser/Fonts under Fonts/Noto/, and under Fonts/Inter/ the license of Fontsource's Inter, each of
-# its style sheets that Fonts/Fonts.css imports and the WOFF2 files that those style sheets name.
+# renderer outside UI/ and each file of its folders Fonts and Pictures but the licenses at its own path, the Noto Sans
+# subsets of PalworldRandomizer.Browser/Fonts under Fonts/Noto/, and under Fonts/Inter/ each style sheet of Fontsource's
+# Inter that Fonts/Fonts.css imports and the WOFF2 files that those style sheets name.
 renderer_assets() {
     (cd "$renderer" && find . -name '*.css' -not -path './node_modules/*' -not -path './UI/*' |
         sed 's|^\./||')
-    (cd "$renderer" && find Fonts Pictures -type f -not -name '*.css')
+    (cd "$renderer" && find Fonts Pictures -type f -not -name '*.css' -not -name '*LICENSE.txt')
     (cd "$language_fonts" && find . -maxdepth 1 -name '*.ttf' | sed 's|^\./|Fonts/Noto/|')
-    echo "Fonts/Inter/LICENSE"
     local sheet
 
     for sheet in $(grep -o 'Inter/[^"]*\.css' "$renderer/Fonts/Fonts.css"); do
@@ -86,6 +85,12 @@ renderer_assets() {
 # Prints the files that the renderer output folder must hold, one relative path a line, sorted.
 renderer_files() {
     { renderer_assets; echo "$ui_bundles"; } | sort
+}
+
+# Prints the files that the folder renderer/ of the publication must hold, one relative path a line, sorted: those of
+# the renderer output folder and the file with the licenses, which the build of the browser app makes.
+published_files() {
+    { renderer_files; echo "Notices.txt"; } | sort
 }
 
 # Prints the browser scripts as the JavaScript files that the build makes of them, one file name a line, sorted.
@@ -162,7 +167,7 @@ step() {
 # root of the published wwwroot as well, and fails when the publication holds a TypeScript file.
 publish_step() {
     step "$@"
-    compare_files "$1" "$published" "$(files_below "$published")" "$(renderer_files)"
+    compare_files "$1" "$published" "$(files_below "$published")" "$(published_files)"
     compare_files "$1" "the root of $browser_published" "$(published_root_scripts)" "$(browser_scripts)"
     local typescript
     typescript="$(cd "$publication" && find . -type f \( -name '*.ts' -o -name '*.tsx' \) | sort)"

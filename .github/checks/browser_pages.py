@@ -1,6 +1,7 @@
-# The checks of the New Tab page, the title of the window, the title row, the toasts, the status bar and the symbols of
-# the strip in a real browser, for browser_subpath.py. They run on a started page with one tab whose title CHANGE_TITLE
-# changed before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
+# The checks of the New Tab page, the title of the window, the title row, the toasts, the status bar, the symbols of the
+# strip and the licenses of the Settings page in a real browser, for browser_subpath.py. They run on a started page with
+# one tab whose title CHANGE_TITLE changed before the start, click and type with the real mouse and keyboard of the
+# browser and read what it draws.
 import json
 import time
 from xml.etree import ElementTree
@@ -40,6 +41,16 @@ PAGE_BUTTON = "[...document.querySelectorAll('.page-button')].find(button => but
 PLUS = "document.querySelector('[role=\"tablist\"]').lastElementChild"
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
 FIRST_CLOSE = "document.querySelector('.toast .close-toast')"
+
+# The section with the licenses on the Settings page: its name, which opens it, whether the page asked for the file with
+# the licenses so far, and whether the open section shows a text that names a package of the UI and can scroll.
+LICENSES = "document.querySelector('.licenses > summary')"
+ASKED_FOR_LICENSES = """performance.getEntriesByType('resource')
+    .some(entry => entry.name.endsWith('/renderer/Notices.txt'))"""
+SHOWS_LICENSES = """(() => {
+    const box = document.querySelector('.licenses[open] > .licenses-text');
+    return box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.test(box.value) && box.scrollHeight > box.clientHeight;
+})()"""
 
 # The character of the symbol of each page, by its title, and the family name in the file of the symbol font.
 SYMBOLS = {NEW_TAB: "\uF462", "Pal Spawn Randomizer Settings": "\uF587", "Pal Spawn Randomizer Generate": "\uEF36",
@@ -189,6 +200,20 @@ def check_symbols(page, results):
         f"the family and whether the page brings the font, for each symbol: {fonts}")
 
 
+# Checks that the page loads the licenses only when the user opens their section on the Settings page, the page of the
+# selected tab.
+def check_licenses(page, results):
+    early = page.value(ASKED_FOR_LICENSES)
+    results.check("Licenses not loaded before the user opens them", early is False,
+        f"the page asked for renderer/Notices.txt already: {early}")
+    page.click_element(LICENSES, STATE_SECONDS)
+    shown = page.waits_for(SHOWS_LICENSES, True, STATE_SECONDS)
+    asked = page.value(ASKED_FOR_LICENSES)
+    results.check("Licenses in the open section", shown and asked,
+        f"the section shows the licenses as a text that scrolls: {shown}, the page asked for them: {asked}")
+    page.save_screenshot("Licenses")
+
+
 # The fonts in which the browser drew each symbol of the strip, each font as its family name and whether the page
 # brought it.
 def symbol_fonts(page):
@@ -208,3 +233,4 @@ def check_pages(page, results):
     check_opened_page(page, results)
     check_toasts(page, results)
     check_symbols(page, results)
+    check_licenses(page, results)
