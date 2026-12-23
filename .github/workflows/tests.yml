@@ -344,6 +344,7 @@ jobs:
             cases: bash .github/checks/nuget_faults_cases.sh
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
+            cases: bash .github/checks/inline_scripts_cases.sh
           - name: Shared Mac
             run: python -B -m unittest discover -v -s .github/checks/shared-mac -p '*_cases.py'
           - name: One macOS job per run
