@@ -30,7 +30,11 @@
         "fs:allow-write-file",
         {
             "identifier": "fs:scope",
-            "allow": [{ "path": "$APPLOCALDATA/DotNet" }, { "path": "$APPLOCALDATA/DotNet/**" }]
+            "allow": [
+                { "path": "$APPLOCALDATA/DotNet" },
+                { "path": "$APPLOCALDATA/DotNet/**" },
+                { "path": "$APPLOCALDATA/DotNet/**/.version" }
+            ]
         },
         {
             "identifier": "http:default",
