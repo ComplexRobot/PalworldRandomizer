@@ -90,6 +90,7 @@ class GitHubHub:
         answer = _gh("graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}", "-f", f"name={name}", "-f",
             f"check={CHECK}", "-F", f"app={ACTIONS_APP}")
         nodes = answer["data"]["repository"]["pullRequests"]["nodes"]
+        nodes = [node for node in nodes if node["baseRefName"].startswith("trial/161-")]
         return list({node["headRefOid"]: read_pull_request(node) for node in nodes
             if not node["isCrossRepository"]}.values())
 
