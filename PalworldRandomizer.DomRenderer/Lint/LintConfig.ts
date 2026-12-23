@@ -9,7 +9,7 @@ import Accessibility from "eslint-plugin-jsx-a11y-x";
 import ReactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import { CreateCommentGapRule } from "./CommentGapRule.ts";
-import { DocumentationConfig, DocumentedDeclarations, DocumentedInReplacedFiles } from "./DocumentationConfig.ts";
+import { DocumentationConfig } from "./DocumentationConfig.ts";
 import { CreateEditorConfigRules } from "./EditorConfigRules.ts";
 import { CreateMethodLengthRule } from "./MethodLengthRule.ts";
 import { CreateModuleStateRule } from "./ModuleStateRule.ts";
@@ -42,10 +42,6 @@ const _pageStarts: readonly string[] = ["Tauri/AppPage.ts"];
 
 /** The modules of the packages of React and those with JSX, which draw. */
 const _drawingModules = "^react(?:-dom)?(?:/|$)|\\.tsx$";
-
-/** The files of the UI that C# describes, which the UI in TypeScript replaces. */
-const _replacedFiles: readonly string[] = ["Renderer", "RendererTests", "Wire", "WireTests"]
-    .map(folder => `${folder}/**/*.ts`);
 
 /** Turns each rule on as an error under the prefix of its plugin. */
 function AsErrors(prefix: string, rules: Readonly<Record<string, Rule.RuleModule>>): Linter.RulesRecord {
@@ -138,14 +134,6 @@ function LogicConfig(): Linter.Config {
     return { files: ["**/*.ts"], ignores: [..._pageStarts], rules };
 }
 
-/** The configuration that leaves out of the replaced files the rules that came after them. */
-function ReplacedFilesConfig(): Linter.Config {
-    return {
-        files: [..._replacedFiles],
-        rules: { "func-style": "off", "max-nested-callbacks": "off", [`${_projectPrefix}/one-public-type`]: "off" },
-    };
-}
-
 /** Creates the lint configuration of the TypeScript files in the folder. */
 export function CreateLintConfig(folder: string) {
     const editorConfigRules = CreateEditorConfigRules(parseSync);
@@ -180,6 +168,5 @@ export function CreateLintConfig(folder: string) {
             ...AsErrors(_editorConfigPrefix, editorConfigRules),
             ...AsErrors(_projectPrefix, projectRules),
         },
-    }, DrawingConfig(), LogicConfig(), ReplacedFilesConfig(), DocumentationConfig(_files, DocumentedDeclarations),
-    DocumentationConfig(_replacedFiles, DocumentedInReplacedFiles));
+    }, DrawingConfig(), LogicConfig(), DocumentationConfig(_files));
 }
