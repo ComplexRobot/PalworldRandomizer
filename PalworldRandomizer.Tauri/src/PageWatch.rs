@@ -2,7 +2,9 @@
 
 use crate::IErrorLog::IErrorLog;
 use crate::IQuestion::IQuestion;
+use crate::WebViewFolder::WebViewFolder;
 use std::error::Error;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::Duration;
@@ -30,8 +32,14 @@ const _endLimit: Duration = Duration::from_secs(5);
 /// What the user reads when the page does not answer.
 const _noAnswer: &str = "Palworld Randomizer does not respond. Restart it, or wait until it responds again.";
 
-/// Watches the page on a thread of its own, because the main thread stands still while a web view hangs that opens.
-pub(crate) fn WatchPage(app: AppHandle, user: impl IQuestion + Send + 'static, log: impl IErrorLog + Send + 'static) {
+/// Watches the page on a thread of its own, because the main thread stands still while a web view hangs that opens. A
+/// restart releases the folder of the page.
+pub(crate) fn WatchPage(
+    app: AppHandle,
+    user: impl IQuestion + Send + 'static,
+    log: impl IErrorLog + Send + 'static,
+    folder: Arc<WebViewFolder>,
+) {
     let (sender, answers) = channel();
     app.listen(_answer, move |_| {
         if let Err(failure) = sender.send(()) {
@@ -39,7 +47,7 @@ pub(crate) fn WatchPage(app: AppHandle, user: impl IQuestion + Send + 'static, l
         }
     });
     thread::spawn(move || {
-        if let Err(failure) = Watch(&app, &user, &log, &answers) {
+        if let Err(failure) = Watch(&app, &user, &log, &answers, &folder) {
             log.Append(&failure.to_string());
         }
     });
@@ -51,6 +59,7 @@ fn Watch(
     user: &impl IQuestion,
     log: &impl IErrorLog,
     answers: &Receiver<()>,
+    folder: &WebViewFolder,
 ) -> Result<(), Box<dyn Error>> {
     let mut limit = _startLimit;
 
@@ -62,7 +71,7 @@ fn Watch(
             log.Append(_noAnswer);
 
             if user.Ask(_noAnswer, "Restart", "Wait")? {
-                Restart(app);
+                Restart(app, folder);
             }
         }
 
@@ -80,8 +89,10 @@ pub(crate) fn LoadAgain(page: &tauri::Webview, log: &impl IErrorLog) {
     }
 }
 
-/// Starts the app again and ends this one, also when its main thread hangs.
-fn Restart(app: &AppHandle) -> ! {
+/// Starts the app again and ends this one, also when its main thread hangs. The new app takes the folder of this one,
+/// and so finds what the page stored.
+fn Restart(app: &AppHandle, folder: &WebViewFolder) -> ! {
+    folder.Release();
     app.request_restart();
     thread::sleep(_endLimit);
     tauri::process::restart(&app.env())
