@@ -6,7 +6,8 @@ import context
 from pull_request import PullRequest
 from status import ERROR
 
-POLL_SECONDS = 10
+# A look takes 2 of the 1,000 points that GitHub gives the tokens of all workflows of the repo per hour.
+POLL_SECONDS = 20
 
 
 # Whether no time is left for one more test on this Mac.

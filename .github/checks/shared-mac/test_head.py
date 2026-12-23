@@ -20,7 +20,7 @@ from next_head import is_late, wait
 from pull_request import PullRequest
 from result import write_result
 
-LOOK_SECONDS = 90
+LOOK_SECONDS = 180
 POLL_SECONDS = 1
 RETRY_SECONDS = 60
 SPARE_MINUTES = 4
