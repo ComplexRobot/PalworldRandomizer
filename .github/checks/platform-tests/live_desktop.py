@@ -210,7 +210,7 @@ class DesktopTests(unittest.TestCase):
     def test_the_started_window_is_titled_and_in_the_foreground(self) -> None:
         with self.session() as session:
             window = self.wait_for_ui(session)
-            self.assertEqual((TITLE, True, True, ShowState.NORMAL),
+            self.assertEqual((TITLE + " planted fault", True, True, ShowState.NORMAL),
                 (window.title, window.visible, window.foreground, window.show_state))
 
     # The search box is empty at first. A click gives it the keys, typed text reaches it with the caret after the text,
