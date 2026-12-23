@@ -1,7 +1,7 @@
 # The checks of the layout of the tab strip and of the dragging of its tabs in a real browser, for browser_subpath.py.
 # They run on a started page with one tab, read the places of the drawn elements and drag with the real mouse of the
 # browser. The width of the page stands for that of the window. For the narrow desktop windows the page gets the room of
-# the window buttons, as the desktop app marks its window, and room for controls at the end of the strip.
+# the window buttons, as the desktop app marks its window.
 import json
 import time
 from dataclasses import dataclass
@@ -13,18 +13,21 @@ from driver.rectangle import Rectangle
 # tab at most beside its two ends, and one whose first row holds none.
 WIDE = 1280
 NARROW = 640
-ONE_TAB_IN_THE_FIRST_ROW = 460
+ONE_TAB_IN_THE_FIRST_ROW = 490
 NO_TAB_IN_THE_FIRST_ROW = 360
 PAGE_HEIGHT = 800
 
 # How many tabs the checks add to the first one.
 ADDED_TABS = 9
 
-# The room for the window buttons and the move area, the space before the app icon, and the width that the checks give
-# the controls at the end of the strip, in CSS pixels.
+# The room for the window buttons and the move area, the space before the app icon, and the room for the language button
+# and the settings button at the end of the strip, in CSS pixels.
 WINDOW_BUTTON_ROOM = 184
 SPACE_BEFORE_ICON = 12
-STRIP_END_WIDTH = 92
+STRIP_END_WIDTH = 116
+
+# The width and the height of the largest picture in the file of the app icon, in pixels.
+LARGEST_ICON = [256, 256]
 
 # How far a measured place may lie from the expected one, in CSS pixels.
 TOLERANCE = 1
@@ -55,6 +58,18 @@ KINDS = f"""[...{LIST}.children].map(entry =>
 # The place of the selected tab among the entries.
 SELECTED = f"[...{LIST}.children].findIndex(entry => entry.querySelector('[aria-selected=\"true\"]') !== null)"
 
+# The size of the picture that the app icon draws, or zeros while it is not loaded.
+ICON_PICTURE = "(icon => [icon.naturalWidth, icon.naturalHeight])(document.querySelector('.app-icon'))"
+
+# The parts that the page draws for the window of a desktop app.
+WINDOW_PARTS = "document.querySelectorAll('.window-buttons, .move-area').length"
+
+# The X of the first entry, which holds a tab, whether it shows the keyboard focus, and whether no control of the page
+# has the focus.
+FIRST_CLOSE = f"{LIST}.firstElementChild.querySelector('.close-tab')"
+FIRST_CLOSE_FOCUSED = f"{FIRST_CLOSE}.matches(':focus-visible')"
+NOTHING_FOCUSED = "document.activeElement === document.body"
+
 # What the page draws: the left, the top, the width and the height of its parts, how many parts of the strip can show a
 # scroll bar or lie past its sides, how many elements of the page have a tooltip, and how many tabs show no symbol.
 LAYOUT = f"""(() => {{
@@ -72,6 +87,7 @@ LAYOUT = f"""(() => {{
         strip: areaOf(strip),
         icon: areaOf(strip.querySelector('.app-icon')),
         end: [stripLeft + stripWidth - endWidth, stripTop, endWidth, Number.parseFloat(height)],
+        controls: areaOf(document.querySelector('.strip-end')),
         entries: [...{LIST}.children].map(areaOf),
         title_row: areaOf(document.querySelector('.title-row')),
         page: areaOf(document.querySelector('.page-area')),
@@ -84,12 +100,14 @@ LAYOUT = f"""(() => {{
 }})()"""
 
 
-# What LAYOUT read, with the entries in the order of the strip, the plus last.
+# What LAYOUT read, with the entries in the order of the strip, the plus last. The end is the room at the right of the
+# first row, and the controls are the area of the language button and the settings button in it.
 @dataclass(frozen=True)
 class StripLayout:
     strip: Rectangle
     icon: Rectangle
     end: Rectangle
+    controls: Rectangle
     entries: list[Rectangle]
     title_row: Rectangle
     page: Rectangle
@@ -120,11 +138,22 @@ class StripLayout:
     def is_clear_of_the_ends(self):
         return not any(overlaps(entry, end) for entry in self.entries for end in (self.icon, self.end))
 
+    # The places of what the ends of the first row show.
+    @property
+    def ends(self):
+        return self.icon, self.end, self.controls
+
+    # Whether the controls lie in the first row and end at the room for the window buttons of the width at the right.
+    def controls_end_at(self, room):
+        return (0 < self.controls.width <= STRIP_END_WIDTH and self.controls.top == self.strip.top
+            and self.controls.height == self.end.height
+            and abs(right(self.controls) - (right(self.strip) - room)) <= TOLERANCE)
+
 
 # The layout of the page now.
 def layout_of(page):
     read = page.value(LAYOUT)
-    areas = {name: Rectangle(*read[name]) for name in ("strip", "icon", "end", "title_row", "page")}
+    areas = {name: Rectangle(*read[name]) for name in ("strip", "icon", "end", "controls", "title_row", "page")}
     counts = {name: read[name] for name in ("scrolling", "tooltips", "bare_tabs")}
     return StripLayout(entries=[Rectangle(*entry) for entry in read["entries"]], **areas, **counts)
 
@@ -139,6 +168,7 @@ def set_width(page, width):
 def check_strip(page, results):
     set_width(page, NARROW)
     one_row = layout_of(page)
+    check_first_row(page, one_row, results)
     page.value(ADD_TABS)
     page.waits_for(f"{LIST}.children.length", ADDED_TABS + 2, STATE_SECONDS)
     page.value(NAME_ENTRIES)
@@ -148,6 +178,21 @@ def check_strip(page, results):
     check_lost_capture(page, results)
     check_desktop_window(page, results)
     check_added_and_closed_tabs(page, results)
+    check_focus_after_close(page, results)
+
+
+# Checks the ends of the first row in a browser: the app icon lies before the first tab, within its height, and draws
+# the largest picture of its file, and neither end keeps room for window buttons, which the page does not show.
+def check_first_row(page, layout, results):
+    icon, first = layout.icon, layout.entries[0]
+    picture = page.value(ICON_PICTURE)
+    results.check("The app icon before the first tab", picture == LARGEST_ICON and icon.width > 0
+        and right(icon) <= first.left and icon.top >= first.top and bottom(icon) <= bottom(first),
+        f"the icon at {icon} draws a picture of {picture} pixels, and the first tab is at {first}")
+    parts = page.value(WINDOW_PARTS)
+    results.check("No room for window buttons in a browser", parts == 0 and icon.left == SPACE_BEFORE_ICON
+        and layout.end.width == STRIP_END_WIDTH and layout.controls_end_at(0),
+        f"the page shows {parts} parts of a window in the layout {layout}")
 
 
 # Checks that the tabs wrap onto more rows with nothing cut, no scroll bar and the plus right after the last tab, that
@@ -198,8 +243,8 @@ def check_drag_across_rows(page, results):
     results.check("A drag moves a tab across rows", first and layout.entries[last].top >= bottom(layout.entries[0]),
         f"the entries are {page.value(NAMES)}, and the dragged tab came from {layout.entries[last]}")
     moved = layout_of(page)
-    results.check("The app icon keeps its place", (moved.icon, moved.end) == (layout.icon, layout.end),
-        f"the ends were at {layout.icon} and {layout.end} and are at {moved.icon} and {moved.end}")
+    results.check("The app icon and the controls keep their places", moved.ends == layout.ends,
+        f"the ends were at {layout.ends} and are at {moved.ends}")
     press(page, middle_of(moved.entries[0]))
     move(page, middle_of(moved.entries[-1]))
     release(page, middle_of(moved.entries[-1]))
@@ -232,15 +277,14 @@ def check_lost_capture(page, results):
 # Checks the strip of a desktop window with its buttons on either side: the ends of the first row sit beside the room
 # for the buttons, a narrow window cuts no tab and covers no end, and the later rows use the whole width.
 def check_desktop_window(page, results):
-    page.value(f"document.querySelector('.tab-strip').style.setProperty('--strip-end-width', '{STRIP_END_WIDTH}px')")
-
     for side, room_left, room_right in (("Left", WINDOW_BUTTON_ROOM, 0), ("Right", 0, WINDOW_BUTTON_ROOM)):
         page.value(f"document.querySelector('.window').dataset.windowButtons = '{side}'")
         set_width(page, WIDE)
         wide = layout_of(page)
         ends = (wide.icon.left - SPACE_BEFORE_ICON, wide.end.width - STRIP_END_WIDTH)
         results.check(f"The ends of the first row with the window buttons on the {side.lower()}",
-            ends == (room_left, room_right) and wide.is_clear_of_the_ends and wide.is_in_order,
+            ends == (room_left, room_right) and wide.controls_end_at(room_right) and wide.is_clear_of_the_ends
+            and wide.is_in_order,
             f"the ends keep {ends} free, and the layout is {wide}")
         check_narrow_windows(page, side, wide, results)
 
@@ -279,11 +323,23 @@ def check_added_and_closed_tabs(page, results):
 # Checks that the entries kept their elements after the change, and the ends of the first row their places from before.
 def check_kept_strip(page, change, kept, before, results):
     layout = layout_of(page)
-    ends_stay = (layout.icon, layout.end) == (before.icon, before.end)
-    results.check(f"{change} leaves the other entries and the ends alone", kept and ends_stay and layout.is_whole
-        and layout.is_in_order and layout.is_clear_of_the_ends,
-        f"the entries are {page.value(NAMES)}, the ends were at {before.icon} and {before.end}, and the layout is "
-        f"{layout}")
+    results.check(f"{change} leaves the other entries and the ends alone", kept and layout.ends == before.ends
+        and layout.is_whole and layout.is_in_order and layout.is_clear_of_the_ends,
+        f"the entries are {page.value(NAMES)}, the ends were at {before.ends}, and the layout is {layout}")
+
+
+# Checks that a click of the mouse on the X of the first tab, which has the keyboard focus, closes the tab and gives the
+# focus to no other control.
+def check_focus_after_close(page, results):
+    page.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
+    page.value(f"{FIRST_CLOSE}.focus({{ focusVisible: true }})")
+    focused = page.value(FIRST_CLOSE_FOCUSED)
+    page.click_element(FIRST_CLOSE, STATE_SECONDS)
+    closed = page.waits_for(f"{KINDS}[0]", "undo", STATE_SECONDS)
+    left = page.value(NOTHING_FOCUSED)
+    results.check("A close by the mouse gives the focus to no other control", focused and closed and left,
+        f"the X {'had' if focused else 'did not have'} the focus, the entries are {page.value(KINDS)}, and "
+        f"{'no control' if left else 'another control'} has the focus then")
 
 
 # Whether the entries get the names in this order.

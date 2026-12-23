@@ -51,3 +51,18 @@ await test("a toast that is not important does not interrupt a screen reader", c
     Assert.equal(screen.getByRole("status").querySelector(".toast-title")?.textContent, "Minor");
     Assert.deepEqual(ToastTexts(), []);
 });
+
+await test("a toast that stays keeps its element when the one above it closes and another one comes", () => {
+    const toasts = DrawToasts("First", "Second");
+    const second = screen.getAllByRole("alert").at(-1);
+    Assert.ok(second);
+    act(() => {
+        toasts.Close(1);
+    });
+    act(() => {
+        toasts.Show({ Title: "Third", Text: "Text", Important: true });
+    });
+    const shown = screen.getAllByRole("alert");
+    Assert.equal(shown.length, 2);
+    Assert.ok(shown[0] === second);
+});

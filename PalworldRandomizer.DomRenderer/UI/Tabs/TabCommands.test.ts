@@ -1,5 +1,6 @@
 import Assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { GoBack, Visit } from "../History/HistoryRules.ts";
 import { ClosedTabMilliseconds, TabCommands } from "./TabCommands.ts";
 
 /** Makes a window with the tabs 1, 2 and 3 whose time passes only when the test says so. */
@@ -14,6 +15,11 @@ function ThreeTabs(context: TestContext): TabCommands {
 /** The numbers of the tabs that closed and can still come back. */
 function ClosedIds(tabs: TabCommands): readonly number[] {
     return tabs.State.getState().ClosedIds;
+}
+
+/** The numbers of all tabs of the strip, in their order. */
+function Ids(tabs: TabCommands): readonly number[] {
+    return tabs.State.getState().Tabs.map(tab => tab.Id);
 }
 
 await test("without a number the selected tab closes and the tab closed last comes back", context => {
@@ -40,7 +46,7 @@ await test("a closed tab can come back until its time is over", context => {
     Assert.deepEqual(ClosedIds(tabs), [2]);
     context.mock.timers.tick(1);
     Assert.deepEqual(ClosedIds(tabs), []);
-    Assert.deepEqual(tabs.State.getState().Tabs.map(tab => tab.Id), [1, 3]);
+    Assert.deepEqual(Ids(tabs), [1, 3]);
 });
 
 await test("a tab that came back and closed again has its whole time anew", context => {
@@ -51,4 +57,45 @@ await test("a tab that came back and closed again has its whole time anew", cont
     tabs.Close(2);
     context.mock.timers.tick(ClosedTabMilliseconds - 1);
     Assert.deepEqual(ClosedIds(tabs), [2]);
+});
+
+await test("each closed tab can come back for 30 seconds after its own close", context => {
+    const tabs = ThreeTabs(context);
+    tabs.Close(1);
+    context.mock.timers.tick(10_000);
+    tabs.Close(2);
+    context.mock.timers.tick(19_999);
+    Assert.deepEqual(ClosedIds(tabs), [1, 2]);
+    context.mock.timers.tick(1);
+    Assert.deepEqual(ClosedIds(tabs), [2]);
+    context.mock.timers.tick(10_000);
+    Assert.deepEqual(ClosedIds(tabs), []);
+});
+
+await test("a tab comes back as it was to its present place once an earlier closed tab is forgotten", context => {
+    const tabs = ThreeTabs(context);
+    tabs.OpenPage(2, "Settings");
+    tabs.ChangeHistory(2, history => GoBack(Visit(history, { Text: "Second" })));
+    const page = tabs.State.getState().Tabs[1]?.Page;
+    tabs.Close(1);
+    context.mock.timers.tick(10_000);
+    tabs.Close(2);
+    context.mock.timers.tick(20_000);
+    Assert.deepEqual(ClosedIds(tabs), [2]);
+    tabs.Restore();
+    Assert.deepEqual(Ids(tabs), [2, 3]);
+    Assert.equal(tabs.State.getState().SelectedId, 2);
+    Assert.ok(page);
+    Assert.deepEqual(tabs.State.getState().Tabs[0]?.Page, page);
+});
+
+await test("bringing back twice brings back the tab closed last and then the one closed before it", context => {
+    const tabs = ThreeTabs(context);
+    tabs.Close(1);
+    tabs.Close(2);
+    tabs.Restore();
+    Assert.deepEqual([ClosedIds(tabs), tabs.State.getState().SelectedId], [[1], 2]);
+    tabs.Restore();
+    Assert.deepEqual([ClosedIds(tabs), tabs.State.getState().SelectedId], [[], 1]);
+    Assert.deepEqual(Ids(tabs), [1, 2, 3]);
 });

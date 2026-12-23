@@ -28,6 +28,11 @@ function Strip(state: ITabState): string {
     }).join(" ");
 }
 
+/** The names of the pages of the tabs, in the strip's order. */
+function PageNames(state: ITabState): readonly string[] {
+    return state.Tabs.map(tab => tab.Page.Name);
+}
+
 await test("a new window holds one selected tab with an empty search box", () => {
     Assert.equal(Strip(FirstTab()), "1*");
     Assert.deepEqual(FirstTab().Tabs.map(tab => tab.SearchText), [""]);
@@ -35,6 +40,12 @@ await test("a new window holds one selected tab with an empty search box", () =>
 
 await test("a new tab goes after the others and is selected", () => {
     Assert.equal(Strip(After(On(SelectTab, 1), AddTab)), "1 2 3 4*");
+});
+
+await test("a new tab goes after a closed one at the end of the strip and shows the New Tab page", () => {
+    const state = After(before => OpenPage(before, 3, "Settings"), On(CloseTab, 3), AddTab);
+    Assert.equal(Strip(state), "1 2 (3) 4*");
+    Assert.deepEqual(PageNames(state), ["NewTab", "NewTab", "Settings", "NewTab"]);
 });
 
 await test("a tab is selected by its number and by its place among the open tabs", () => {
@@ -59,8 +70,10 @@ await test("closing the selected tab selects the next one, else the one before i
     Assert.equal(Strip(After(On(CloseTab, 3))), "1 2* (3)");
 });
 
-await test("closing the only open tab adds a tab right after it", () => {
-    Assert.equal(Strip(After(On(CloseTab, 1), On(CloseTab, 3), On(CloseTab, 2))), "(1) (2) 4* (3)");
+await test("closing the only open tab adds a tab with the New Tab page right after it", () => {
+    const state = After(before => OpenPage(before, 2, "Settings"), On(CloseTab, 1), On(CloseTab, 3), On(CloseTab, 2));
+    Assert.equal(Strip(state), "(1) (2) 4* (3)");
+    Assert.deepEqual(PageNames(state), ["NewTab", "Settings", "NewTab", "NewTab"]);
 });
 
 await test("closing another tab keeps the selected one, and a closed tab does not close again", () => {
@@ -78,7 +91,7 @@ await test("a page opens in its tab alone, in its place, with a new history", ()
     const state = After(before => ChangeHistory(before, 2, history => Visit(history, { Text: "Second" })),
         before => OpenPage(before, 2, "SpawnEditor"));
     Assert.equal(Strip(state), "1 2 3*");
-    Assert.deepEqual(state.Tabs.map(tab => tab.Page.Name), ["NewTab", "SpawnEditor", "NewTab"]);
+    Assert.deepEqual(PageNames(state), ["NewTab", "SpawnEditor", "NewTab"]);
     Assert.deepEqual(state.Tabs[1]?.Page.History.Behind, []);
 });
 

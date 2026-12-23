@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from cases.case_context import CaseContext
+from cases.geometry import bottom, right
 from cases.locators import WINDOW_BUTTON_NAMES, Locators
 from cases.operating_system import OperatingSystem
 from cases.other_window import OtherWindow
@@ -52,6 +53,12 @@ MODIFIER = Key.COMMAND if sys.platform == MAC else Key.CONTROL
 # What the desktop app of this system is to the shared cases.
 SYSTEM = {WINDOWS: OperatingSystem.WINDOWS, MAC: OperatingSystem.MACOS}.get(sys.platform, OperatingSystem.LINUX)
 PROFILE = TargetProfile(f"{SYSTEM.value} desktop", SYSTEM, None)
+
+# The names of the buttons at the end of the title row in their order, the space between the last one and the room for
+# the move area and the window buttons, and how far a measured place may lie from the expected one.
+STRIP_END = ["Language", "Settings"]
+STRIP_END_SPACE = 8
+TOLERANCE = 1
 
 # The distance of a drag in both directions, and the distance from an edge of the window at which one takes hold.
 DRAG = 20
@@ -147,12 +154,13 @@ class DesktopTests(unittest.TestCase):
         maximize = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
         return Point(2 * minimize.left - maximize.left, minimize.top)
 
-    # The button of the language list, which is the last but one of the title row's buttons beside the window buttons.
-    def language_button(self, session: Session) -> Control:
+    # The button of the language list and the settings button, the last two of the title row's buttons beside the window
+    # buttons.
+    def strip_end(self, session: Session) -> list[Control]:
         row = self.window_button(session, WindowButton.CLOSE).bounds
         buttons = [button for button in self.controls(session, Role.BUTTON) if button.name not in WINDOW_BUTTON_NAMES
             and row.top < button.bounds.center.top < row.top + row.height]
-        return sorted(buttons, key=lambda button: button.bounds.left)[-2]
+        return sorted(buttons, key=lambda button: button.bounds.left)[-2:]
 
     # The controls with the keys that hold no other control with the keys.
     def focused(self, session: Session) -> list[Control]:
@@ -257,12 +265,32 @@ class DesktopTests(unittest.TestCase):
         with self.session() as session:
             strip_leaves_the_window_buttons_clear(self.shared_steps(session))
 
+    # The language button and the settings button lie in the first row in this order, right of the plus. They end at the
+    # room for the move area and the window buttons. On macOS, whose window buttons are at the left, they end at the
+    # right edge of the window.
+    def test_the_first_row_ends_with_the_language_and_the_settings_button(self) -> None:
+        with self.session() as session:
+            window = self.wait_for_ui(session).bounds
+            plus = Locators(session.read_controls()).strip().plus.bounds
+            minimize = self.window_button(session, WindowButton.MINIMIZE).bounds
+            buttons = self.strip_end(session)
+            language, settings = (button.bounds for button in buttons)
+            room = right(window) if sys.platform == MAC else minimize.left - minimize.width
+            self.assertEqual(STRIP_END, [button.name for button in buttons])
+            self.assertLess(right(plus), language.left)
+            self.assertLessEqual(right(language), settings.left)
+            self.assertAlmostEqual(room - STRIP_END_SPACE, right(settings), delta=TOLERANCE)
+
+            for bounds in (language, settings):
+                self.assertGreaterEqual(bounds.top, minimize.top)
+                self.assertLessEqual(bottom(bounds), bottom(minimize))
+
     # Shift+Tab in the open language list moves the keys from the first row to the last. The web view's own action
     # would move them out of the list, and the app acts on the key only when the page canceled that action.
     def test_the_page_cancels_a_key_that_the_web_view_acts_on(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
-            button = self.language_button(session)
+            button, _ = self.strip_end(session)
             session.actions.click(button.bounds.center)
             below = button.bounds.top + button.bounds.height
             first, = session.waits.wait_until("open the language list", "one row with the keys below the button",
@@ -284,6 +312,18 @@ class DesktopTests(unittest.TestCase):
             self.wait_for_layout(session)
             session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
             self.wait_for_window(session, "click the maximize button again", f"a normal window at {place(before)}",
+                lambda window: window.show_state is ShowState.NORMAL and place(window) == place(before))
+
+    # A double-click on empty space of the strip maximizes the window, and a second one restores its place and size.
+    def test_a_double_click_on_the_strip_maximizes_and_restores_the_window(self) -> None:
+        with self.session() as session:
+            before = self.wait_for_ui(session)
+            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            self.wait_for_window(session, "double-click the strip", "a maximized window",
+                lambda window: window.show_state is ShowState.MAXIMIZED)
+            self.wait_for_layout(session)
+            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            self.wait_for_window(session, "double-click the strip again", f"a normal window at {place(before)}",
                 lambda window: window.show_state is ShowState.NORMAL and place(window) == place(before))
 
     # Waits until the page is laid out for the size of the window: the close button is at an upper corner.
@@ -365,9 +405,9 @@ class DesktopTests(unittest.TestCase):
         with (tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}),
             self.session() as session):
             button, = session.waits.wait_until("start without .NET", f"a message with the button {CLOSE_MESSAGE!r}",
-                lambda: self.controls(session, Role.BUTTON), lambda buttons: len(buttons) == 1, START_SECONDS)
+                lambda: self.controls(session, Role.BUTTON),
+                lambda buttons: [button.name for button in buttons] == [CLOSE_MESSAGE], START_SECONDS)
             output = "".join(self.target.app.logs().values())
-            self.assertEqual(CLOSE_MESSAGE, button.name)
             self.assertIn(INSTALL_HEADING, output)
             self.assertIn(INSTALL_ADDRESS, output)
             session.actions.click(button.bounds.center)

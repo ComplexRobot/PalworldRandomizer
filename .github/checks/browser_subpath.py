@@ -12,8 +12,8 @@
 #   language is still there after a reload, as browser_languages.py checks;
 # - pages: the New Tab page lists, searches and opens the pages, the app sets the title of the window, the title row
 #   follows the selected tab and shows the version, and the errors of the page show toasts, as browser_pages.py checks;
-# - tab strip: the tabs wrap onto more rows, a drag moves a tab across the rows and the first row keeps clear of its
-#   ends in a narrow window, as browser_strip.py checks;
+# - tab strip: the tabs wrap onto more rows, a drag moves a tab across the rows, the first row keeps clear of its ends
+#   in a narrow window, and a close by the mouse gives the focus to no other control, as browser_strip.py checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
 #   on the plus, and once the server sends the script, the error log holds an error that the page met before;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
@@ -125,10 +125,14 @@ SHIFT = 8
 # The key presses of the keyboard case, from a strip with one tab and no focus: the key, its modifier flags, the state
 # of the strip after it and the name of the screenshot of that state, if any. They pass the tab, its close button and
 # the plus, add a second tab, go back to the first one, select it and close it, which leaves an Undo item in its place.
+# Then they bring the tab back with that item, which gives the tab the focus, and close the second tab with its close
+# button, which gives the focus to the tab before it.
 KEY_PRESSES = [("Tab", 0, [0, 1, 0, True], "Focused-tab"), ("Tab", 0, [1, 1, 0, True], "Focused-close-button"),
     ("Tab", 0, [2, 1, 0, True], "Focused-plus"), ("Enter", 0, [4, 2, 1, True], None),
     ("Tab", SHIFT, [3, 2, 1, True], None), ("Tab", SHIFT, [2, 2, 1, True], None),
-    ("ArrowLeft", 0, [0, 2, 1, True], None), ("Enter", 0, [0, 2, 0, True], None), ("Delete", 0, [1, 1, 0, True], None)]
+    ("ArrowLeft", 0, [0, 2, 1, True], None), ("Enter", 0, [0, 2, 0, True], None), ("Delete", 0, [1, 1, 0, True], None),
+    ("Tab", SHIFT, [0, 1, 0, True], None), ("Enter", 0, [0, 2, 0, True], None), ("ArrowLeft", 0, [2, 2, 0, True], None),
+    ("Tab", 0, [3, 2, 0, True], None), ("Enter", 0, [0, 1, 0, True], None)]
 
 # The state of the strip after a click of the mouse on the plus that follows the key presses.
 STATE_AFTER_CLICK = [5, 2, 1, False]

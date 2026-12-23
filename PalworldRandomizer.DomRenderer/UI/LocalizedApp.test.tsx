@@ -1,11 +1,15 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import { GoBack, Visit } from "./History/HistoryRules.ts";
+import type { IHostWindow } from "./Host/IHostWindow.js";
 import type { LanguageTexts } from "./Languages/LanguageRules.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
+import { AppPages } from "./Pages/AppPages.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
+import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { LanguagesOf, NewSettings } from "./Settings/TestSettings.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
 import type { Texts } from "./Texts/Texts.ts";
@@ -14,14 +18,48 @@ import { ToastCommands } from "./Toasts/ToastCommands.ts";
 /** The texts of the languages of the tests, of which German lacks most. */
 const _languageTexts: LanguageTexts = Object.fromEntries<Texts>([
     ["en", EnglishTexts],
-    ["de", { NewTabPageName: "Neuer Tab", BrowserBuild: "Webseite", SearchPagesHint: "Seiten suchen" }],
+    ["de", {
+        NewTabPageName: "Neuer Tab", BrowserBuild: "Webseite", SearchPagesHint: "Seiten suchen",
+        MinimizeButtonName: "Minimieren", MaximizeButtonName: "Maximieren", CloseWindowButtonName: "Fenster zu",
+        BackButtonName: "Vorige", ForwardButtonName: "Folgende", CloseTabButtonName: "Tab zu",
+    }],
 ]);
 
-/** Draws the whole UI in the browser, in English and with one tab. */
-function DrawApp(): void {
-    const host = { BuildKind: "Browser", Window: null, ReportError: () => undefined } as const;
-    render(<LocalizedApp Host={host} Version="1.2.3" Tabs={new TabCommands()} Toasts={new ToastCommands()}
-        Settings={NewSettings("en")} Languages={LanguagesOf("en", "fr", "de")} LanguageTexts={_languageTexts} />);
+/** What the tests change in the drawn UI. */
+interface IDrawnApp {
+    /** The tabs of the window. */
+    readonly Tabs: TabCommands;
+
+    /** The settings, which hold the chosen language. */
+    readonly Settings: ISettingsCommands;
+}
+
+/** Draws the whole UI in English and with one tab, in the window of a host or in the browser. */
+function DrawApp(frame: IHostWindow | null = null): IDrawnApp {
+    const host = { BuildKind: "Browser", Window: frame, ReportError: () => undefined } as const;
+    const tabs = new TabCommands();
+    const settings = NewSettings("en");
+    render(<LocalizedApp Host={host} Version="1.2.3" Tabs={tabs} Toasts={new ToastCommands()}
+        Settings={settings} Languages={LanguagesOf("en", "fr", "de")} LanguageTexts={_languageTexts} />);
+    return { Tabs: tabs, Settings: settings };
+}
+
+/** Makes a window with its buttons on the right that adds the name of each command it gets to the list. */
+function RecordingWindow(asked: string[]): IHostWindow {
+    return new Proxy({ ButtonSide: "Right" } as IHostWindow, {
+        get: (target, name) => name === "ButtonSide" ? target.ButtonSide : () => asked.push(String(name)),
+    });
+}
+
+/** The accessible names of the buttons of the class, in their order. */
+function ButtonNames(className: string): readonly (string | null)[] {
+    return Array.from(document.getElementsByClassName(className), button => button.getAttribute("aria-label"));
+}
+
+/** The title and the character of the symbol of the first tab. */
+function FirstTabLook(): readonly (string | undefined)[] {
+    const [tab] = screen.getAllByRole("tab");
+    return [".tab-title", ".symbol"].map(selector => tab?.querySelector(selector)?.textContent);
 }
 
 /** The buttons at the end of the strip. */
@@ -80,4 +118,82 @@ await test("the language button and the settings button follow the strip, in thi
     const [first] = buttons;
     Assert.ok(first);
     Assert.equal(screen.getByRole("tablist").compareDocumentPosition(first), Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+await test("a tab shows the title and the symbol of its page, also after the user chose another page", async () => {
+    const { Tabs: tabs } = DrawApp();
+    Assert.deepEqual(FirstTabLook(), ["New Tab", "\uF462"]);
+    await userEvent.click(screen.getByRole("button", { name: "Pal Spawn Editor" }));
+    Assert.deepEqual(FirstTabLook(), ["Pal Spawn Editor", "\uF2EF"]);
+    const looks = AppPages.map(page => {
+        act(() => {
+            tabs.OpenPage(1, page);
+        });
+        return FirstTabLook();
+    });
+    Assert.deepEqual(looks, [
+        ["Pal Spawn Randomizer Settings", "\uF587"], ["Pal Spawn Randomizer Generate", "\uEF36"],
+        ["Pal Spawn Editor", "\uF2EF"], ["Settings", "\uF6A9"],
+    ]);
+});
+
+await test("a tab that came back follows the language after the time of its Undo item is over", context => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { Tabs: tabs, Settings: settings } = DrawApp();
+    act(() => {
+        tabs.Close(1);
+    });
+    act(() => {
+        tabs.Restore(1);
+        context.mock.timers.tick(30_000);
+    });
+    Assert.deepEqual(TabNames(), ["New Tab*", "New Tab"]);
+    act(() => {
+        settings.ChooseLanguage("de");
+    });
+    Assert.deepEqual(TabNames(), ["Neuer Tab*", "Neuer Tab"]);
+});
+
+await test("a change of the language renames the window buttons, the history buttons and the X of a tab", () => {
+    const { Tabs: tabs, Settings: settings } = DrawApp(RecordingWindow([]));
+    act(() => {
+        tabs.ChangeHistory(1, history => GoBack(Visit(history, { Text: "Second" })));
+    });
+    const classNames = ["window-button", "history-button", "close-tab"];
+    Assert.deepEqual(classNames.map(ButtonNames),
+        [["Minimize", "Maximize", "Close"], ["Back", "Forward"], ["Close tab"]]);
+    act(() => {
+        settings.ChooseLanguage("de");
+    });
+    Assert.deepEqual(classNames.map(ButtonNames),
+        [["Minimieren", "Maximieren", "Fenster zu"], ["Vorige", "Folgende"], ["Tab zu"]]);
+});
+
+await test("each double-click on the empty space of the strip asks the window once to change its size", async () => {
+    const asked: string[] = [];
+    DrawApp(RecordingWindow(asked));
+    await userEvent.dblClick(screen.getByRole("tablist"));
+    Assert.equal(asked.filter(name => name === "ToggleMaximized").length, 1);
+    await userEvent.dblClick(screen.getByRole("tablist"));
+    Assert.equal(asked.filter(name => name === "ToggleMaximized").length, 2);
+});
+
+await test("the window has buttons to minimize, maximize and close it alone, which act on the release", async () => {
+    const asked: string[] = [];
+    DrawApp(RecordingWindow(asked));
+    const [group] = document.getElementsByClassName("window-buttons");
+    Assert.ok(group instanceof HTMLElement);
+    const buttons = within(group).getAllByRole("button");
+    Assert.deepEqual(buttons.map(button => button.getAttribute("aria-label")), ["Minimize", "Maximize", "Close"]);
+    const user = userEvent.setup();
+
+    for (const [place, command] of ["Minimize", "ToggleMaximized", "Close"].entries()) {
+        const before = asked.length;
+        const button = buttons[place];
+        Assert.ok(button);
+        await user.pointer({ keys: "[MouseLeft>]", target: button });
+        Assert.deepEqual(asked.slice(before), []);
+        await user.pointer({ keys: "[/MouseLeft]", target: button });
+        Assert.deepEqual(asked.slice(before), [command]);
+    }
 });

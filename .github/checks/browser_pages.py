@@ -1,6 +1,6 @@
-# The checks of the New Tab page, the title of the window, the title row and the toasts in a real browser, for
-# browser_subpath.py. They run on a started page with one tab whose title CHANGE_TITLE changed before the start, click
-# and type with the real mouse and keyboard of the browser and read what it draws.
+# The checks of the New Tab page, the title of the window, the title row, the toasts, the status bar and the symbols of
+# the strip in a real browser, for browser_subpath.py. They run on a started page with one tab whose title CHANGE_TITLE
+# changed before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
 import json
 import time
 from xml.etree import ElementTree
@@ -41,6 +41,27 @@ PLUS = "document.querySelector('[role=\"tablist\"]').lastElementChild"
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
 FIRST_CLOSE = "document.querySelector('.toast .close-toast')"
 
+# The character of the symbol of each page, by its title, and the family name in the file of the symbol font.
+SYMBOLS = {NEW_TAB: "\uF462", "Pal Spawn Randomizer Settings": "\uF587", "Pal Spawn Randomizer Generate": "\uEF36",
+    "Pal Spawn Editor": "\uF2EF", "Settings": "\uF6A9"}
+SYMBOL_FONT = "FluentSystemIcons-Regular"
+
+# The symbols of the strip and of the buttons at its end, without those of the closed language list.
+STRIP_SYMBOLS = ".tab-strip .symbol, .strip-end button > .symbol"
+
+# The title of each tab, the character of its symbol and whether the symbol has a width.
+TAB_LOOKS = """[...document.querySelectorAll('[role="tab"]')].map(tab => {
+    const symbol = tab.querySelector('.symbol');
+    return [tab.querySelector('.tab-title').textContent, symbol.textContent, symbol.getBoundingClientRect().width > 0];
+})"""
+
+# Whether the status bar has a height, ends at the bottom edge of the window and lies below the page, and its text.
+STATUS_BAR = """(() => {
+    const [bar, page] = ['.status-bar', '.page-area'].map(selector => document.querySelector(selector));
+    const [place, above] = [bar, page].map(part => part.getBoundingClientRect());
+    return [place.height > 0, place.bottom === innerHeight, place.top >= above.bottom, bar.textContent];
+})()"""
+
 # What the page draws: the title of the window, the titles of the tabs and the place of the selected one, the texts of
 # the title row and whether it lies below the strip, the titles of the page buttons and how many have their description
 # below the title, whether the text for a search without a match shows, the title of an opened page, how many history
@@ -73,6 +94,12 @@ STATE = """(() => {
             && toast.right <= page.right && toast.top >= page.top && toast.bottom <= page.bottom).length,
     };
 })()"""
+
+
+# The button of the New Tab page that shows and has the title.
+def page_button(title):
+    return (f"[...document.querySelectorAll('.page-button')].find(button => button.getClientRects().length > 0 "
+        f"&& button.querySelector('.page-button-title').textContent === {json.dumps(title)})")
 
 
 # Makes the page meet an error with the message that no script handled, which Chromium does not log.
@@ -137,8 +164,47 @@ def check_toasts(page, results):
     check_state(page, results, "Toast closed by its X", toasts=[[ERROR_TITLE, SECOND_ERROR]], toasts_over_page=1)
 
 
+# Checks the status bar.
+def check_status_bar(page, results):
+    status_bar = page.value(STATUS_BAR)
+    results.check("Status bar without text at the bottom edge", status_bar == [True, True, True, ""],
+        f"height above 0, at the bottom edge, below the page, text: {status_bar}")
+
+
+# Opens the pages that no tab shows yet, each in a new tab, and checks the symbol of each tab and that the browser draws
+# every symbol of the strip in the symbol font of the app. The strip holds a tab with FOUND_PAGE and a new tab.
+def check_symbols(page, results):
+    others = [title for title in PAGES if title != FOUND_PAGE]
+
+    for title in others:
+        page.click_element(PLUS, STATE_SECONDS)
+        page.click_element(page_button(title), STATE_SECONDS)
+
+    looks = [[title, SYMBOLS[title], True] for title in (FOUND_PAGE, NEW_TAB, *others)]
+    shown = page.waits_for(TAB_LOOKS, looks, STATE_SECONDS)
+    results.check("Symbol of the page on each tab", shown, f"the tabs show {page.value(TAB_LOOKS)}, expected {looks}")
+    fonts = symbol_fonts(page)
+    results.check("Symbols in the symbol font", len(fonts) > len(looks)
+        and all(font == [(SYMBOL_FONT, True)] for font in fonts),
+        f"the family and whether the page brings the font, for each symbol: {fonts}")
+
+
+# The fonts in which the browser drew each symbol of the strip, each font as its family name and whether the page
+# brought it.
+def symbol_fonts(page):
+    for domain in ("DOM", "CSS"):
+        page.send(f"{domain}.enable")
+
+    document = page.send("DOM.getDocument", {"depth": 0})["root"]["nodeId"]
+    symbols = page.send("DOM.querySelectorAll", {"nodeId": document, "selector": STRIP_SYMBOLS})["nodeIds"]
+    drawn = [page.send("CSS.getPlatformFontsForNode", {"nodeId": symbol})["fonts"] for symbol in symbols]
+    return [[(font["familyName"], font["isCustomFont"]) for font in fonts] for fonts in drawn]
+
+
 # Runs every check of this file on the started page.
 def check_pages(page, results):
+    check_status_bar(page, results)
     check_new_tab_page(page, results)
     check_opened_page(page, results)
     check_toasts(page, results)
+    check_symbols(page, results)

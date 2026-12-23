@@ -1,5 +1,5 @@
 import type { DOMAttributes, KeyboardEvent, PointerEventHandler, ReactNode } from "react";
-import { PressHandlers } from "../Shared/PressHandlers.ts";
+import { PressButton } from "../Shared/PressButton.tsx";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { StripEntry } from "./StripEntry.tsx";
 import { CloseKey, FocusedPlace } from "./TabKeys.ts";
@@ -72,18 +72,18 @@ function MiddleClickHandler(close: () => void): Pick<DOMAttributes<HTMLElement>,
 export function Tab(properties: ITabProperties): ReactNode {
     const middleClick = MiddleClickHandler(properties.OnClose);
     return <StripEntry IsSelected={properties.IsSelected} OnFocusedLeave={properties.OnFocusedLeave}>
-        <button type="button" role="tab" className="tab" aria-selected={properties.IsSelected}
-            tabIndex={properties.IsSelected ? 0 : -1} {...PressHandlers(properties.OnSelect)} {...middleClick}
+        <PressButton role="tab" className="tab" aria-selected={properties.IsSelected}
+            tabIndex={properties.IsSelected ? 0 : -1} OnPress={properties.OnSelect} {...middleClick}
             onPointerDown={properties.onPointerDown}
             onKeyDown={event => {
                 OnTabKey(event, properties.OnClose);
             }}>
             <SymbolText Name={properties.Symbol} />
             <span className="tab-title">{properties.Title}</span>
-        </button>
-        <button type="button" className="close-tab" aria-label={properties.CloseName}
-            {...PressHandlers(properties.OnClose)} {...middleClick}>
+        </PressButton>
+        <PressButton className="close-tab" aria-label={properties.CloseName} OnPress={properties.OnClose}
+            {...middleClick}>
             <SymbolText Name="Dismiss" />
-        </button>
+        </PressButton>
     </StripEntry>;
 }

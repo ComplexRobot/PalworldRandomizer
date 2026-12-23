@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from "r
 import { useStore } from "zustand";
 import { PageSymbol } from "../Pages/PageSymbol.ts";
 import { PageTitle } from "../Pages/PageTexts.ts";
-import { PressHandlers } from "../Shared/PressHandlers.ts";
+import { PressButton } from "../Shared/PressButton.tsx";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { StripDragHandlers, TabPressHandler } from "./DragHandlers.ts";
@@ -48,10 +48,10 @@ interface IUndoItemProperties {
 /** The Undo item in the place of a closed tab. */
 function UndoItem(properties: IUndoItemProperties): ReactNode {
     return <StripEntry IsSelected={false} OnFocusedLeave={properties.OnFocusedLeave}>
-        <button type="button" className="strip-button undo" {...PressHandlers(properties.OnRestore)}>
+        <PressButton className="strip-button undo" OnPress={properties.OnRestore}>
             <SymbolText Name="ArrowUndo" />
             <span className="tab-title">{properties.Text}</span>
-        </button>
+        </PressButton>
     </StripEntry>;
 }
 
@@ -99,12 +99,11 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
                     OnClose={() => {
                         tabs.Close(id);
                     }} />)}
-            <button type="button" className="strip-button" aria-label={TextOf(texts, "NewTabButtonName")}
-                {...PressHandlers(() => {
-                    tabs.Add();
-                })}>
+            <PressButton className="strip-button" aria-label={TextOf(texts, "NewTabButtonName")} OnPress={() => {
+                tabs.Add();
+            }}>
                 <SymbolText Name="Add" />
-            </button>
+            </PressButton>
         </div>
     </div>;
 }

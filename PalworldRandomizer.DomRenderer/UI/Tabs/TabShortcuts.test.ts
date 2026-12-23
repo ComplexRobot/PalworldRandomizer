@@ -61,3 +61,10 @@ await test("the Control keys of the other systems do nothing on a Mac", () => {
     const otherChords = [...TabShortcuts(new TabCommands(), false).keys()];
     Assert.deepEqual(otherChords.filter(chord => macChords.has(chord)), ["Control+Tab", "Control+Shift+Tab"]);
 });
+
+await test("the keys of a Mac do nothing with the Windows or Super key of the other systems", context => {
+    ["Meta+KeyT", "Meta+KeyW", "Shift+Meta+KeyT", "Meta+Digit1", "Shift+Meta+BracketLeft", "Shift+Meta+BracketRight"]
+        .forEach(chord => {
+            Assert.deepEqual(After(context, false, "Control+KeyW", chord), [3, [2]], chord);
+        });
+});

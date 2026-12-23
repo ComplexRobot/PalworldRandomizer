@@ -2,6 +2,7 @@ import Assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { act, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import type { IUIHost } from "./Host/IUIHost.js";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
 import { SettingsKey } from "./Settings/SettingsCommands.ts";
 import { SavedText } from "./Settings/TestSettings.ts";
@@ -27,11 +28,9 @@ function AddPageElements(): void {
     });
 }
 
-/** Starts the UI in the page as the browser's host does, and returns the list of the errors that it reports. */
-async function StartInPage(): Promise<readonly string[]> {
-    const errors: string[] = [];
-    AddPageElements();
-    await act(() => StartUI({
+/** Makes the host of the browser, which adds each error that the UI reports to the list. */
+function HostWith(errors: string[]): IUIHost {
+    return {
         BuildKind: "Browser",
         Window: null,
 
@@ -39,7 +38,14 @@ async function StartInPage(): Promise<readonly string[]> {
         ReportError(text) {
             errors.push(text);
         },
-    }));
+    };
+}
+
+/** Starts the UI in the page as the browser's host does, and returns the list of the errors that it reports. */
+async function StartInPage(): Promise<readonly string[]> {
+    const errors: string[] = [];
+    AddPageElements();
+    await act(() => StartUI(HostWith(errors)));
     return errors;
 }
 
@@ -67,6 +73,10 @@ function TypedText(): Event {
 function ButtonFlag(): string | null | undefined {
     return screen.getByRole("button", { name: "Language" }).querySelector("img")?.getAttribute("src");
 }
+
+await test("the start in a page without the element for the UI fails with an error that names it", async () => {
+    await Assert.rejects(StartUI(HostWith([])), /#app/);
+});
 
 AddPopovers();
 window.localStorage.setItem(SettingsKey, SavedText("fr"));
@@ -106,8 +116,11 @@ await test("the text of a key with Control is dropped, and that of a plain key i
     Assert.equal(KeepsDefault(TypedText()), true);
 });
 
-await test("Escape with no list open keeps its default", () => {
-    Assert.equal(KeepsDefault(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })), true);
+await test("Escape, Down and Up in the search box with no list open keep their default", () => {
+    ["Escape", "ArrowDown", "ArrowUp"].forEach(key => {
+        const press = new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true });
+        Assert.equal(KeepsDefault(press), true, key);
+    });
 });
 
 await test("a key that an input method takes is no shortcut", () => {

@@ -15,6 +15,9 @@ SHIFT = 8
 LANGUAGE_BUTTON = "document.querySelector('#app button[aria-label=\"Language\"]')"
 SECOND_LANGUAGE = "document.querySelectorAll('[role=\"menu\"]:popover-open [role=\"menuitemradio\"]')[1]"
 
+# The title in the title row, which lies outside the open list.
+TITLE = "document.querySelector('.title')"
+
 # The parts of the language list that the expressions below name.
 LANGUAGE_LIST = f"""const button = {LANGUAGE_BUTTON};
     const list = document.getElementById(button.getAttribute('popovertarget'));
@@ -104,6 +107,20 @@ def check_list_keys(page, results):
         f"the list went through each state up to {LIST_KEY_PRESSES[-1][-1]}")
 
 
+# Checks that a click outside the open language list closes it, and that the next click on the button opens it again.
+def check_click_outside(page, results):
+    states = []
+
+    for element in (LANGUAGE_BUTTON, TITLE, LANGUAGE_BUTTON):
+        page.click_element(element, STATE_SECONDS)
+        states.append(page.value(LIST_STATE)[0])
+
+    results.check("Click outside the open language list", states == [True, False, True],
+        f"open after a click on the button, one on the title and another one on the button: {states}")
+    page.press_key("Escape", 0)
+    page.waits_for(f"{LIST_STATE}[0]", False, STATE_SECONDS)
+
+
 # Opens the language list in a page with room for every row and checks its layout, and again once the page is too low.
 # Then makes the page as high as before.
 def check_list_layout(page, results):
@@ -138,6 +155,7 @@ def check_languages(page, results, restarts):
     page.value(f"{LANGUAGE_BUTTON}.focus()")
     check_list_keys(page, results)
     check_settings_button(page, results)
+    check_click_outside(page, results)
     check_list_layout(page, results)
     restarted = restarts(page)
     second_flag = page.value_or_error(BUTTON_FLAG)
