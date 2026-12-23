@@ -17,18 +17,20 @@ import { SetUpWindow } from "./WindowSetup.ts";
  */
 async function Run(): Promise<void> {
     const app = new AppProcess(AppCommand());
-    /** Hands the app the error, which logs it. */
-    const fail = (error: unknown): void => {
+
+    /** Hands the app's process the text of the error, which it adds to the error log. */
+    function Fail(error: unknown): void {
         app.ReportError(ErrorText(error));
-    };
+    }
+
     const window = getCurrentWindow();
     const view = new PageView(getCurrentWebview(), window);
-    const frame = new HostWindow(window, fail);
+    const frame = new HostWindow(window, Fail);
     const message = new Message(view, frame);
     LogPhase("PageOpened", 0);
     app.Ended.then(end => {
         ShowEnd(message, end);
-    }).catch(fail);
+    }).catch(Fail);
 
     try {
         await Promise.all([view.StepAside(), StartAppPage(app, frame)]);
@@ -36,7 +38,7 @@ async function Run(): Promise<void> {
         LogPhase("UIShown");
         await Promise.all([app.Start(), view.Attach(), SetUpWindow(window)]);
     } catch (error: unknown) {
-        fail(error);
+        Fail(error);
         message.Show("Palworld Randomizer did not start", ErrorText(error));
         throw error;
     }

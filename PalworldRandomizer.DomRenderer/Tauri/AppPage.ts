@@ -31,6 +31,8 @@ export async function StartAppPage(app: IAppProcess, frame: IHostWindow): Promis
     await StartUI({
         BuildKind: "Desktop",
         Window: frame,
+
+        /** Hands the app's process the text, which it adds to the error log. */
         ReportError(text) {
             app.ReportError(text);
         },
