@@ -1,0 +1,82 @@
+# Asks for one Mac for each new head of a pull request, at the moment at which its Tests run starts. The job that gets a
+# Mac tests every pull request that waits for one, each by itself, and shows each result as the check Checks on macOS of
+# that pull request. GitHub runs this file and its scripts as they stand on the default branch. The run belongs to no
+# pull request, so it does not appear among the checks of one.
+name: Mac tests
+run-name: Mac tests asked for by ${{ inputs.head || github.event.workflow_run.head_sha }}
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [requested]
+  workflow_dispatch:
+    inputs:
+      head:
+        description: The full SHA of the head commit of a pull request
+        required: true
+        type: string
+permissions:
+  actions: write
+  checks: read
+  contents: write
+  pull-requests: read
+  statuses: write
+defaults:
+  run:
+    shell: bash
+env:
+  BASE: ${{ github.event.repository.default_branch }}
+  PYTHONUTF8: "1"
+jobs:
+  macos:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: macos-latest
+    name: Mac for the waiting pull requests
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Name the compiled crates for the cache
+        run: python3 -B .github/checks/shared-mac/crates.py
+      - name: Restore the compiled crates
+        id: crates
+        uses: actions/cache/restore@v6
+        with: &crates-cache
+          path: ${{ env.CRATES_SET }}
+          key: shared-mac-crates-${{ env.CRATES_KEY }}
+      - name: Note the state of the Mac
+        run: python3 -B .github/checks/shared-mac/clean_mac.py note
+      # Each of these steps tests one pull request. The job ends when none waits, and a pull request past the last step
+      # still has the Mac that its own run asked for.
+      - &next-pull-request
+        name: Test the next pull request
+        if: env.SHARED_MAC_DONE != 'yes'
+        uses: ./.github/actions/mac-test
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - name: Save the compiled crates
+        if: ${{ !cancelled() && steps.crates.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with: *crates-cache

@@ -2,8 +2,8 @@
 # Fails when a run of a workflow in .github/workflows can start more than one macOS job. GitHub starts one job per
 # combination of a matrix, so a macOS runner may stand only in the runs-on of one job without a matrix. The check counts
 # no combinations: a job with a matrix fails when its runs-on or a value of the matrix that its runs-on reads names a
-# macOS runner, also when exclude removes that value or one combination is left. Fails also when the needs of the macOS
-# job leaves out another job of its workflow, so that a Mac is requested only once every other job ended.
+# macOS runner, also when exclude removes that value or one combination is left. Fails also when a workflow other than
+# MAC_WORKFLOW has a macOS job, because the job of that one tests every pull request that waits for a Mac.
 #
 # Reads each workflow with PyYAML, which replaces each alias with the value of its anchor. A runs-on is a label, a list
 # of labels or a group with labels, or it reads one key of the job's matrix, from the key's list and the rows of
@@ -21,6 +21,7 @@ from report import fail, fail_on_any
 WORKFLOWS = pathlib.Path(".github", "workflows")
 SUFFIXES = {".yml", ".yaml"}
 LIMIT = 1
+MAC_WORKFLOW = "mac-tests.yml"
 
 # The starts of the labels of GitHub's macOS runners, whose images with a beta of Xcode are named xcode, of the label
 # macOS of a self-hosted runner, and of the labels of the other systems.
@@ -78,24 +79,18 @@ def system_of(job):
     return System.MAC if System.MAC in systems else System.OTHER
 
 
-# The names of the other jobs of the workflow that the needs of the job, one name or a list, leaves out.
-def left_out(name, jobs):
-    needs = jobs[name].get("needs", [])
-    return [other for other in jobs if other != name and other not in (needs if isinstance(needs, list) else [needs])]
-
-
 # What the jobs of the workflow at the path break: each runner of an unknown system, more macOS jobs than LIMIT, and
-# within the limit each job that the macOS job does not need.
+# within the limit a macOS job outside MAC_WORKFLOW.
 def broken_rules(path, jobs):
-    broken = [f"{path}: job {name}: cannot tell the system of its runner, runs-on: {job.get('runs-on')}"
+    broken = [f"{path.as_posix()}: job {name}: cannot tell the system of its runner, runs-on: {job.get('runs-on')}"
         for name, job in jobs.items() if system_of(job) == System.UNKNOWN]
     mac_jobs = {name: matrix_of(job) is not None for name, job in jobs.items() if system_of(job) == System.MAC}
     if len(mac_jobs) > LIMIT or any(mac_jobs.values()):
         named = ", ".join(f"{name} with a matrix" if has_matrix else name for name, has_matrix in mac_jobs.items())
-        broken.append(f"{path}: macOS jobs: {named}. The limit is {LIMIT} macOS job per run, without a matrix.")
-    else:
-        broken += [f"{path}: macOS job {name}: its needs leaves out {', '.join(left_out(name, jobs))}."
-            for name in mac_jobs if left_out(name, jobs)]
+        broken.append(f"{path.as_posix()}: macOS jobs: {named}. "
+            f"The limit is {LIMIT} macOS job per run, without a matrix.")
+    elif path.name != MAC_WORKFLOW:
+        broken += [f"{path.as_posix()}: macOS job {name}: only {MAC_WORKFLOW} may ask for a Mac." for name in mac_jobs]
     return broken
 
 
@@ -107,8 +102,8 @@ for workflow in paths:
     found = yaml.safe_load(workflow.read_text(encoding="utf-8")).get("jobs")
     if not found:
         fail(f"No job found in {workflow.as_posix()}")
-    offenders += broken_rules(workflow.as_posix(), found)
+    offenders += broken_rules(workflow, found)
 print(f"{len(paths)} workflows checked for macOS jobs.")
 fail_on_any(offenders, "breaks of the rules for macOS jobs",
-    "GitHub has few free macOS runners. Add the work as steps of the one macOS job, name every other job in its needs "
-    "and name each runner by a label of its system.")
+    "GitHub has few free macOS runners. Add the work as a step of system_checks.py, which the one macOS job runs, and "
+    "name each runner by a label of its system.")

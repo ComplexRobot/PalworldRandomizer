@@ -1,0 +1,151 @@
+# Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop or platform>
+# Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
+# app, starts and drives it and compares its start with that of the base commit, and platform runs the driver contract
+# tests, the shared case tests and the check of the browser publication in .publish/Browser. tests.yml runs both parts
+# on Windows and Linux, and mac-tests.yml on macOS. A step that needs the ones before it runs only while none failed,
+# and every other step runs in any case. Prints each step's output in a group of its own, notes the start and the end of
+# each in the file system-checks.txt of RUNNER_TEMP, and exits 1 when a step failed. BASH_PROGRAM is the Bash that runs
+# the scripts, by default the first on the PATH, DESKTOP_PYTHON the Python with the packages of the system, by default
+# python3, and WINDOW_MANAGER the one of linux_session.sh in which the app runs.
+import os
+import subprocess
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from string import Template
+
+WINDOWS = "Windows"
+LINUX = "Linux"
+MACOS = "macOS"
+SYSTEMS = (WINDOWS, LINUX, MACOS)
+DESKTOP = "desktop"
+PLATFORM = "platform"
+
+CHECKS = ".github/checks"
+PLATFORM_TESTS = f"{CHECKS}/platform-tests"
+BUILD = Path(".build").resolve().as_posix()
+RUST_PROJECT = "PalworldRandomizer.Tauri"
+RUST_TARGET = ".build/Release/PalworldRandomizer.AppProcess/obj/cargo"
+PUBLISH_BASE = "Publish the app of the base commit"
+BASH = os.environ.get("BASH_PROGRAM", "bash")
+PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
+
+# The files of RUNNER_TEMP that note the steps and take the variables that a step hands to the later ones through
+# GITHUB_ENV.
+NOTES = Path(os.environ["RUNNER_TEMP"], "system-checks.txt")
+VARIABLES = Path(os.environ["RUNNER_TEMP"], "system-checks-variables.txt")
+
+
+# One step: its name, its command, the part and the systems to which it belongs, whether it needs that no step before it
+# failed, or that a certain one passed, whether it runs in the desktop session of Linux, the folder in which it runs and
+# the variables that it gets. An argument may name a variable of an earlier step as ${NAME}.
+@dataclass(frozen=True)
+class Step:
+    name: str
+    command: list[str]
+    part: str = DESKTOP
+    systems: tuple[str, ...] = SYSTEMS
+    needs_all: bool = False
+    needs: str | None = None
+    in_session: bool = False
+    folder: str = "."
+    environment: dict[str, str] = field(default_factory=dict)
+
+
+# The steps of all systems in their order, for the system with the given name.
+def steps(system: str) -> list[Step]:
+    app = f".publish/Tauri/{system}/PalworldRandomizer{'.exe' if system == WINDOWS else ''}"
+    packages = {"PYTHONPATH": f"{BUILD}/python-packages"}
+    driver = {**packages, "DESKTOP_APP": app}
+    # The folder in which the app finds .NET on a Mac of GitHub.
+    runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
+    return [
+        Step("Install SciPy, psutil and Tree-sitter, and on Linux PyGObject, from PyPI",
+            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True,
+            environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
+        Step("Publish", [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True),
+        Step("Rust lint", ["cargo", "clippy", "--release", "--locked", "--target-dir", f"../{RUST_TARGET}"],
+            needs_all=True, folder=RUST_PROJECT),
+        Step("Unused private Rust names",
+            [PYTHON, "-B", f"{CHECKS}/rust_unused.py", RUST_PROJECT, RUST_TARGET], needs_all=True,
+            environment=packages),
+        Step("Unused private Rust names passing and failing cases", [BASH, f"{CHECKS}/rust_unused_cases.sh", PYTHON],
+            systems=(LINUX,), environment=packages),
+        Step(PUBLISH_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base"], needs_all=True),
+        Step("Dismiss the Local Network alert",
+            [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_network_alert.py"], systems=(MACOS,), needs_all=True),
+        Step("Desktop start", [BASH, f"{CHECKS}/desktop_start.sh", system], needs_all=True, in_session=True,
+            environment=runtime),
+        Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], in_session=True,
+            environment={**driver, **runtime}),
+        Step("Desktop recovery steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_recovery.py"],
+            systems=(WINDOWS, LINUX), in_session=True, environment=driver),
+        Step("Desktop start speed decision tests", [PYTHON, "-B", f"{CHECKS}/desktop_speed_cases.py"],
+            environment=packages),
+        Step("Desktop start speed against the base commit",
+            [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", app], needs=PUBLISH_BASE, in_session=True,
+            environment={**packages, **runtime}),
+        Step("Driver contract and shared case tests", [BASH, f"{CHECKS}/platform_tests.sh"], PLATFORM),
+        Step("Check the browser publication", [BASH, f"{CHECKS}/browser_publication.sh", "verify"], PLATFORM),
+    ]
+
+
+# Runs the step and returns its exit code, after the desktop session's when it runs in one.
+def run(step: Step, system: str) -> int:
+    session = []
+
+    if step.in_session and system == LINUX:
+        session = [BASH, f"{PLATFORM_TESTS}/linux_session.sh", os.environ["WINDOW_MANAGER"]]
+
+    environment = {**os.environ, "GITHUB_ENV": str(VARIABLES), **handed_variables(), **step.environment}
+    command = [Template(argument).safe_substitute(environment) for argument in (*session, *step.command)]
+    return subprocess.run(command, cwd=step.folder, env=environment).returncode
+
+
+# The variables that earlier steps wrote to VARIABLES, each on a line of its own.
+def handed_variables() -> dict[str, str]:
+    lines = VARIABLES.read_text(encoding="utf-8").splitlines() if VARIABLES.exists() else []
+    return dict(line.split("=", 1) for line in lines)
+
+
+# Runs the steps of the part on the system, and returns the names of those that failed.
+def run_part(system: str, part: str, notes) -> list[str]:
+    passed = []
+    failed = []
+
+    for step in steps(system):
+        if step.part != part or system not in step.systems:
+            continue
+
+        if (step.needs_all and failed) or (step.needs is not None and step.needs not in passed):
+            print(f"{step.name}: left out, because a step before it failed.", flush=True)
+            continue
+
+        print(f"started\t{step.name}", file=notes, flush=True)
+        print(f"::group::{step.name}", flush=True)
+        started = time.monotonic()
+        exit_code = run(step, system)
+        print("::endgroup::", flush=True)
+        word = "failed" if exit_code else "passed"
+        (failed if exit_code else passed).append(step.name)
+        print(f"{word}\t{step.name}", file=notes, flush=True)
+        print(f"{step.name}: {word} after {time.monotonic() - started:.0f} s.", flush=True)
+
+        if exit_code:
+            print(f"::error::{step.name} failed with exit code {exit_code}.", flush=True)
+
+    return failed
+
+
+# Runs the part on the system, and exits 1 when a step failed.
+def main(system: str, part: str) -> None:
+    with open(NOTES, "a", encoding="utf-8") as notes:
+        failed = run_part(system, part, notes)
+
+    print(f"Failed: {', '.join(failed)}" if failed else f"Every step of the part {part} passed on {system}.")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

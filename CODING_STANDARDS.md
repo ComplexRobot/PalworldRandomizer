@@ -23,8 +23,8 @@ meaning breaks.
 
 ### Indentation
 
-Indent with four spaces, two in workflow files. In a TypeScript documentation comment that spans several lines, the
-star that starts each further line may sit one column right of the comment's opening slash.
+Indent with four spaces, two in workflow and action files. In a TypeScript documentation comment that spans several
+lines, the star that starts each further line may sit one column right of the comment's opening slash.
 
 ### Line endings
 
