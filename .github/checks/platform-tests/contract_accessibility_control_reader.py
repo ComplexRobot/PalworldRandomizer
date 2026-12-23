@@ -1,5 +1,5 @@
-# Contract tests of the macOS driver's reads of a page whose controls give no answer. They run the driver's own code on
-# every system, on a stand-in for the accessibility calls.
+# Contract tests of the macOS driver's reads of a page whose controls give no answer, and of one with a closed section.
+# They run the driver's own code on every system, on a stand-in for the accessibility calls.
 import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
@@ -7,7 +7,8 @@ from unittest import mock
 
 from driver.control_left_error import ControlLeftError
 from driver.repeating_control_reader import READS
-from macos.accessibility_control_reader import ATTRIBUTES, CHILDREN, ROLE, TITLE, AccessibilityControlReader
+from macos.accessibility_control_reader import (ATTRIBUTES, CHILDREN, ROLE, ROLE_DESCRIPTION, SUBROLE, TITLE,
+    AccessibilityControlReader)
 from macos.no_answer import NoAnswer
 
 WINDOW = 1
@@ -16,6 +17,16 @@ SILENCE = "the app gave no answer when asked to read the button, for 5.0 seconds
 ELEMENTS = {
     WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [BUTTON]},
     BUTTON: {ROLE: "AXButton", TITLE: "New tab"},
+}
+
+# A window with a closed section, the HTML element details, as the layout test details-summary.html of WebKit says that
+# macOS lists it: a group that holds a triangle with the name of the section.
+SECTION = 3
+SECTION_NAME = 4
+SECTION_ELEMENTS = {
+    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [SECTION]},
+    SECTION: {ROLE: "AXGroup", SUBROLE: "AXDetails", ROLE_DESCRIPTION: "details", CHILDREN: [SECTION_NAME]},
+    SECTION_NAME: {ROLE: "AXDisclosureTriangle", SUBROLE: "AXSummary", TITLE: "Licenses"},
 }
 
 
@@ -57,3 +68,10 @@ class AccessibilityControlReaderTests(unittest.TestCase):
             self.reader.read_controls()
 
         self.assertEqual(READS, self.button_reads)
+
+    # The driver lists the name of a closed section as a control, which a test can click to open the section.
+    def test_the_name_of_a_section_is_a_control(self) -> None:
+        with mock.patch.dict(ELEMENTS, SECTION_ELEMENTS):
+            names = [control.name for control in self.reader.read_controls().walk()]
+
+        self.assertEqual(["App", "details", "Licenses"], names)

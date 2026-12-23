@@ -29,6 +29,41 @@
 
     <Import Project="..\PalworldRandomizer.DomRenderer\Notices.targets" />
 
+    <!--
+        The code of others in dotnet.native.wasm and the scripts of .NET that the notices of .NET 11.0.1 leave out, or
+        as for musl name without all its authors: first what Emscripten links, whose package has the license files, then
+        what Mono and the scripts contain.
+    -->
+    <Target Name="ListRuntimeParts" BeforeTargets="ListShippedFiles" Condition=" '$(DesignTimeBuild)' != 'true' ">
+        <PropertyGroup>
+            <EmscriptenFolder>$([MSBuild]::NormalizeDirectory('$(EmscriptenUpstreamEmscriptenPath)'))</EmscriptenFolder>
+            <EmscriptenLibraries>$(EmscriptenFolder)system/lib/</EmscriptenLibraries>
+            <CollectorAuthors>1994 Xerox Corporation, 1996 Silicon Graphics, 1998 Fergus Henderson</CollectorAuthors>
+        </PropertyGroup>
+        <ItemGroup>
+            <ShippedPart Include="Emscripten $(EmscriptenVersion)" License="MIT OR NCSA"
+                File="$(EmscriptenFolder)LICENSE" />
+            <ShippedPart Include="musl" License="MIT" File="$(EmscriptenLibraries)libc/musl/COPYRIGHT" />
+            <ShippedPart Include="compiler-rt" License="Apache-2.0 WITH LLVM-exception"
+                File="$(EmscriptenLibraries)compiler-rt/LICENSE.TXT" />
+            <ShippedPart Include="libc++" License="Apache-2.0 WITH LLVM-exception"
+                File="$(EmscriptenLibraries)libcxx/LICENSE.TXT" />
+            <ShippedPart Include="libc++abi" License="Apache-2.0 WITH LLVM-exception"
+                File="$(EmscriptenLibraries)libcxxabi/LICENSE.TXT" />
+            <ShippedPart Include="libunwind" License="Apache-2.0 WITH LLVM-exception"
+                File="$(EmscriptenLibraries)libunwind/LICENSE.TXT" />
+            <ShippedPart Include="dlmalloc 2.8.6" License="CC0-1.0" Copyright="written by Doug Lea" />
+            <ShippedPart Include="NetBSD bsearch" License="BSD-3-Clause"
+                Copyright="Copyright (c) 1990, 1993 The Regents of the University of California" />
+            <ShippedPart Include="Boehm GC" License="Boehm-GC"
+                Copyright="Copyright (c) $(CollectorAuthors), 2000-2004 Hewlett-Packard Company" />
+            <ShippedPart Include="giconv of Mono" License="MIT" Copyright="Copyright (C) 2011 Jeffrey Stedfast" />
+            <ShippedPart Include="JSIL" License="MIT" Copyright="Copyright (c) 2011-2015 Katelyn Gadd" />
+            <ShippedPart Include="wasm-feature-detect 1.8.0" License="Apache-2.0"
+                Copyright="Copyright 2017 Google Inc." />
+        </ItemGroup>
+    </Target>
+
     <Target Name="ResolveBrowserScripts">
         <MSBuild Projects="$(DomRendererProject)" Targets="GetBrowserScripts"
             Properties="Configuration=$(Configuration)">

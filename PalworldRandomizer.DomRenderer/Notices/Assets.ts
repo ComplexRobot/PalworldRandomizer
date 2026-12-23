@@ -2,16 +2,17 @@ import type { ILibrary } from "./ILibrary.ts";
 import { ReadText } from "./LicenseFiles.ts";
 
 /**
- * The fonts, pictures and programs whose license the project names itself. Each line of the list holds the path of the
- * license file, the license and what it covers, with a bar between them.
+ * The fonts, pictures, programs and parts of programs whose license the project names itself. Each line of the list
+ * holds the path of the license file, the license, what it covers and who holds the copyright, with a bar between them.
+ * What has no license file has an empty path, and a license file names the holder itself.
  */
 export async function ReadAssets(list: string): Promise<readonly ILibrary[]> {
     const lines = (await ReadText(list)).split("\n").map(line => line.split("|"));
-    return Promise.all(lines.map(async ([file = "", license = "", title = ""]) => ({
+    return Promise.all(lines.map(async ([file = "", license = "", title = "", copyright = ""]) => ({
         Title: title,
         License: license,
-        Copyright: "",
+        Copyright: copyright,
         Source: "",
-        Files: [{ Name: "LICENSE", Text: await ReadText(file) }],
+        Files: file === "" ? [] : [{ Name: "LICENSE", Text: await ReadText(file) }],
     })));
 }

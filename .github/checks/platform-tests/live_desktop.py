@@ -62,6 +62,9 @@ FOUND_PAGE = "Pal Spawn Editor"
 LICENSES = "Licenses"
 LICENSED_CRATE = "\ntauri 2."
 
+# The most characters of a control's line in the message of a failed step.
+LISTED_WIDTH = 200
+
 START_SECONDS = 60
 INSTALL_SECONDS = 180
 
@@ -154,6 +157,18 @@ class DesktopTests(unittest.TestCase):
         accept: Callable[[Control], bool]) -> Control:
         return session.waits.wait_until(step, f"one text box {expected}", lambda: self.controls(session, Role.TEXT_BOX),
             lambda boxes: len(boxes) == 1 and accept(boxes[0]), WAIT_SECONDS)[0]
+
+    # Waits until the window lists a control that accept takes, and returns the first one. A failure names every control
+    # that the system lists instead.
+    def wait_for_control(self, session: Session, step: str, expected: str,
+        accept: Callable[[Control], bool]) -> Control:
+        def read() -> tuple[list[Control], list[str]]:
+            root = session.read_controls()
+            return [control for control in root.walk() if accept(control)], \
+                [line[:LISTED_WIDTH] for line in root.outline(0)]
+
+        accepted, _ = session.waits.wait_until(step, expected, read, lambda state: bool(state[0]), WAIT_SECONDS)
+        return accepted[0]
 
     # The window's controls with the role.
     def controls(self, session: Session, role: Role) -> list[Control]:
@@ -252,18 +267,16 @@ class DesktopTests(unittest.TestCase):
 
     # The Settings page shows the licenses, those of the crates of the host among them, once the user opens their
     # section.
-    @unittest.skipIf(sys.platform == MAC, "No run has shown yet how macOS lists the section.")
     def test_the_settings_page_shows_the_licenses(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
             _, settings = self.strip_end(session)
             session.actions.click(settings.bounds.center)
-            sections = session.waits.wait_until("click the settings button", f"a section {LICENSES!r}",
-                lambda: [control for control in session.read_controls().walk() if control.name == LICENSES], bool,
-                WAIT_SECONDS)
-            session.actions.click(sections[0].bounds.center)
-            self.wait_for_search_box(session, "open the licenses", f"holding {LICENSED_CRATE!r}",
-                lambda box: LICENSED_CRATE in box.value)
+            section = self.wait_for_control(session, "click the settings button", f"a section {LICENSES!r}",
+                lambda control: control.name == LICENSES)
+            session.actions.click(section.bounds.center)
+            self.wait_for_control(session, "open the licenses", f"a text box holding {LICENSED_CRATE!r}",
+                lambda control: control.role is Role.TEXT_BOX and LICENSED_CRATE in control.value)
 
     # The system's modifier with T adds a tab, and with W closes it.
     def test_the_shortcuts_add_and_close_a_tab(self) -> None:

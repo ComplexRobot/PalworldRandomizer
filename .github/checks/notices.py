@@ -7,7 +7,7 @@
 # - an npm package that a script of the page imports, or one that such a package needs, as package-lock.json says;
 # - in the desktop app a crate that Cargo links into the host, the standard library of Rust, and the part of .NET that
 #   starts the app's process;
-# - in the browser app .NET itself.
+# - in the browser app .NET itself and the parts of its runtime that the notices of .NET leave out.
 # Fails too when the page holds a license file of its own. Prints how large the file is, and how large when compressed.
 import json
 import re
@@ -32,7 +32,9 @@ APPS = {
 
 # The parts of Rust and .NET that each app ships beside its crates and packages.
 PARTS = {
-    "browser": ["Microsoft.NETCore.App.Runtime.Mono.multithread.browser-wasm"],
+    "browser": ["Microsoft.NETCore.App.Runtime.Mono.multithread.browser-wasm", "Emscripten", "musl", "compiler-rt",
+        "libc++", "libc++abi", "libunwind", "dlmalloc", "NetBSD bsearch", "Boehm GC",
+        "giconv of Mono", "JSIL", "wasm-feature-detect"],
     "desktop": ["Rust standard library", ".NET app host"],
 }
 

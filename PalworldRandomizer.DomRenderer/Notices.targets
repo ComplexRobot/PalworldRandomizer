@@ -3,8 +3,10 @@
     <!--
         Makes the file Notices.txt with the licenses and notices of everything of others that an app ships, which the
         Settings page shows. The project of an app imports this file. It adds what it ships beside its packages to
-        ShippedAsset, each with its License and what it Covers, sets ShipsHostScript when its page loads the script of
-        the desktop host, and gives the options for its Rust program in NoticeOptions.
+        ShippedAsset, each with its License and what it Covers, and the parts of a package that the notices of the
+        package leave out to ShippedPart, each with its License and either its license File or its Copyright. It sets
+        ShipsHostScript when its page loads the script of the desktop host, and gives the options for its Rust program
+        in NoticeOptions.
     -->
     <PropertyGroup>
         <NoticesFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'notices'))</NoticesFolder>
@@ -41,8 +43,9 @@
         </ItemGroup>
         <WriteLinesToFile File="$(ShippedPackageList)" Lines="@(ShippedPackageFile->'%(FullPath)')" Overwrite="true"
             WriteOnlyWhenDifferent="true" />
-        <WriteLinesToFile File="$(ShippedAssetList)" Lines="@(ShippedAsset->'%(FullPath)|%(License)|%(Covers)')"
-            Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <WriteLinesToFile File="$(ShippedAssetList)" Overwrite="true" WriteOnlyWhenDifferent="true"
+            Lines="@(ShippedAsset->'%(FullPath)|%(License)|%(Covers)');
+                @(ShippedPart->'%(File)|%(License)|%(Identity)|%(Copyright)')" />
     </Target>
 
     <Target Name="MakeNotices" Condition=" '$(DesignTimeBuild)' != 'true' " DependsOnTargets="ListShippedFiles"
