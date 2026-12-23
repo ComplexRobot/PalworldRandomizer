@@ -76,7 +76,7 @@ class StateCases(unittest.TestCase):
             suite = {"status": status, "conclusion": conclusion, "checkRuns": {"totalCount": failed}}
             self.assertIs(expected, github_hub._tests_state(suite))
 
-        self.assertIs(TestsState.RUNNING, github_hub._tests_state(None))
+        self.assertIs(TestsState.MISSING, github_hub._tests_state(None))
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ ERROR = "error"
 WAITING_TEXTS = {
     TestsState.GREEN: "Waits for a Mac",
     TestsState.RUNNING: "Waits for a Mac, while the other tests run",
+    TestsState.MISSING: "Waits until the other tests start",
     TestsState.CANCELED: "Waits until the canceled tests run again",
 }
 

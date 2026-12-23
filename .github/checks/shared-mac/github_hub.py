@@ -274,10 +274,10 @@ def _request(run: dict) -> MacRequest:
         datetime.fromisoformat(run["run_started_at"].replace("Z", "+00:00")).timestamp(), is_by_hand)
 
 
-# The state of the Tests run whose check suite GraphQL gives, or that of a run that has not begun without one.
+# The state of the Tests run whose check suite GraphQL gives, if any.
 def _tests_state(suite: dict | None) -> TestsState:
     if suite is None:
-        return TestsState.RUNNING
+        return TestsState.MISSING
 
     if suite["checkRuns"]["totalCount"]:
         return TestsState.RED
