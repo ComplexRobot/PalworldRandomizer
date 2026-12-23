@@ -29,8 +29,9 @@ indent_style = unset
 indent_size = unset
 
 # Rust files. rustfmt reads the keys of [*] from its rustfmt.toml instead, and rust_format.py holds both to one value.
-# The palworld_rs_naming_ keys give the naming style of each kind of name, where a private constant counts as a private
-# field, and so does what pub(crate) marks, which C# calls internal.
+# rust_names.py checks the names against the palworld_rs_naming_ keys, which give the naming style of each kind of name.
+# A private constant counts as a private field, and so does a field or constant that pub(crate) marks, which C# calls
+# internal.
 [*.rs]
 insert_final_newline = false
 palworld_rs_naming_types = pascal_case

@@ -21,13 +21,13 @@ const _file: &str = "error-log.txt";
 /// that reaches the process does not run, and because a computer can lack the .NET that a process needs.
 pub(crate) struct FileErrorLog {
     /// The app.
-    pub(crate) App: AppHandle,
+    pub(crate) _app: AppHandle,
 }
 
 impl FileErrorLog {
     /// Adds the entry to the file in the form that the app's process gives it: the time, the text and empty lines.
     fn Write(&self, text: &str) -> Result<(), Box<dyn Error>> {
-        let folder = self.App.path().local_data_dir()?.join(_folder);
+        let folder = self._app.path().local_data_dir()?.join(_folder);
         create_dir_all(&folder)?;
         let time = OffsetDateTime::now_utc().format(&Rfc3339)?;
         let mut file = OpenOptions::new().create(true).append(true).open(folder.join(_file))?;

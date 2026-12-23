@@ -407,6 +407,13 @@ jobs:
           - name: Abbreviations in names
             run: PYTHONPATH="$WRITING" python -B .github/checks/abbreviations.py
             writing: true
+            editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/editorconfig_cases.py abbreviations
+          - name: Rust names
+            run: PYTHONPATH="$PYTHONPATH:$WRITING" python -B .github/checks/rust_names.py
+            writing: true
+            editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/editorconfig_cases.py rust-names
     steps:
       - uses: actions/checkout@v7
         with:

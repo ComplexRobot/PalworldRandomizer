@@ -17,8 +17,8 @@ const _bytesPerPixel: usize = 4;
 pub(crate) struct SurfaceSplash;
 
 /// The color of the pixel of the picture, in the form that a surface takes.
-fn ColorAt(picture: &Image<'_>, x: usize, y: usize) -> u32 {
-    let start = _bytesPerPixel * (y * picture.width() as usize + x);
+fn ColorAt(picture: &Image<'_>, column: usize, row: usize) -> u32 {
+    let start = _bytesPerPixel * (row * picture.width() as usize + column);
     let pixel = &picture.rgba()[start..start + _bytesPerPixel];
     u32::from_be_bytes([0, pixel[0], pixel[1], pixel[2]])
 }

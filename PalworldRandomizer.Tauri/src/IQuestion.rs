@@ -3,7 +3,7 @@
 use std::error::Error;
 
 /// The title of each message, which is the name of the app.
-pub(crate) const Title: &str = "Palworld Randomizer";
+pub(crate) const _title: &str = "Palworld Randomizer";
 
 /// The questions of the host to the user.
 pub(crate) trait IQuestion {

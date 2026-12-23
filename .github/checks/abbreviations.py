@@ -1,8 +1,8 @@
 # Usage: python -B .github/checks/abbreviations.py
 # Fails on each declared name that writes an abbreviation against the names rule of CODING_STANDARDS.md. Judges the
-# names that names.py reads as declared in C#, Python, JavaScript, TypeScript and shell. Judges no string literal, no
-# environment variable that a file assigns and no name of HTML, CSS, YAML, MSBuild or the solution. Run it with -B, so
-# that importing names.py and prose.py writes no cache folder into the repo.
+# names that names.py reads as declared in C#, Python, JavaScript, TypeScript, Rust and shell. Judges no string literal,
+# no environment variable that a file assigns and no name of HTML, CSS, YAML, MSBuild or the solution. Run it with -B,
+# so that importing names.py and prose.py writes no cache folder into the repo.
 #
 # The words of a name are its runs of letters, so underscores, hyphens and digits split it. A run of capitals in a word
 # holds an abbreviation. When a lowercase letter follows the run, its last capital starts the next word and the rest is
@@ -23,14 +23,14 @@
 # IO, while APIsLoaded holds the plural of API.
 #
 # A name with a lowercase letter is judged in each of these languages. A name without one is judged only where its
-# language writes that kind of name in camelCase or PascalCase: every name of C#, a JavaScript or TypeScript
+# language writes that kind of name in camelCase or PascalCase: every name of C# and Rust, a JavaScript or TypeScript
 # name that is no constant of names.py, a TypeScript interface and a Python class. Such a name is one abbreviation of
 # all its letters, so NPCID fails as a C# property. The other Python names, which are lowercase or, for constants, all
 # capitals, the JavaScript and TypeScript constants, such as MAX_RELOADS, and the shell names may be all capitals.
 #
 # A prefix that a convention sets before a kind of name is no part of its words: the I of a C# or TypeScript interface
-# and the T of a C# type parameter before a capital. A one-letter word before an abbreviation of two letters, as in
-# ShowsAUIButton, reads as one abbreviation of three letters and fails.
+# or a Rust trait and the T of a C# or Rust type parameter before a capital. A one-letter word before an abbreviation of
+# two letters, as in ShowsAUIButton, reads as one abbreviation of three letters and fails.
 #
 # Prints the counts of names.py and the number of names judged. Exits 1 on any failure and when names.py fails.
 import re
@@ -38,6 +38,7 @@ import re
 import names
 import prose
 import report
+import rust_declarations
 
 # A word of a name: a run of letters.
 WORD = re.compile(prose.LETTER_RUN)
@@ -64,21 +65,26 @@ JUDGED = {
     names.PYTHON_LANGUAGE,
     names.JAVASCRIPT_LANGUAGE,
     names.TYPESCRIPT_LANGUAGE,
+    names.RUST_LANGUAGE,
     names.SHELL_LANGUAGE,
 }
 CAMEL_OR_PASCAL_CASE = {
     names.CSHARP: None,
     names.JAVASCRIPT_LANGUAGE: {names.NAME},
     names.TYPESCRIPT_LANGUAGE: {names.NAME, names.INTERFACE},
+    names.RUST_LANGUAGE: None,
     names.PYTHON_LANGUAGE: {"ClassDef"},
 }
 
 # The prefix before the words of a name, by its language and the kind of its declaration.
 INTERFACE_PREFIX = re.compile(r"I(?=[A-Z])")
+TYPE_PARAMETER_PREFIX = re.compile(r"T(?=[A-Z])")
 PREFIXES = {
     (names.CSHARP, names.INTERFACE): INTERFACE_PREFIX,
     (names.TYPESCRIPT_LANGUAGE, names.INTERFACE): INTERFACE_PREFIX,
-    (names.CSHARP, "type parameter"): re.compile(r"T(?=[A-Z])"),
+    (names.RUST_LANGUAGE, rust_declarations.TRAIT): INTERFACE_PREFIX,
+    (names.CSHARP, "type parameter"): TYPE_PARAMETER_PREFIX,
+    (names.RUST_LANGUAGE, rust_declarations.TYPE_PARAMETER): TYPE_PARAMETER_PREFIX,
 }
 
 

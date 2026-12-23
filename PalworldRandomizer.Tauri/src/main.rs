@@ -72,7 +72,7 @@ fn OpenWindow(app: &App, splash: &impl ISplash::ISplash, disk: &impl IDisk::IDis
 fn Start(app: &App) -> Result<(), Box<dyn Error>> {
     if tauri::webview_version().is_ok() {
         let handle = app.handle().clone();
-        PageWatch::WatchPage(handle.clone(), Question, ErrorLog { App: handle });
+        PageWatch::WatchPage(handle.clone(), Question, ErrorLog { _app: handle });
     }
 
     OpenWindow(app, &Splash, &SystemDisk::SystemDisk)
@@ -100,7 +100,7 @@ fn main() -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let app = app.on_web_content_process_terminate(|page| {
         let handle = page.app_handle().clone();
-        PageWatch::LoadAgain(page, &ErrorLog { App: handle });
+        PageWatch::LoadAgain(page, &ErrorLog { _app: handle });
     });
     app.run(tauri::generate_context!())
 }

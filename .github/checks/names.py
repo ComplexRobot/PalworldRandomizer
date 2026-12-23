@@ -1,6 +1,7 @@
 # Reads the names that the tracked files declare and the text of their string literals, for the check American
-# spelling of writing.py, and the declared names with the kinds of their declarations, for abbreviations.py. Reads the
-# files that prose.py reads, and leaves out the same license files and the lockfiles, which npm and Cargo generate.
+# spelling of writing.py, and the declared names with the kinds of their declarations, for abbreviations.py and
+# rust_names.py. Reads the files that prose.py reads, and leaves out the same license files and the lockfiles, which npm
+# and Cargo generate.
 #
 # A declared name is a name that a declaration in the file introduces, in the file's own language. A name that the file
 # only uses is not read as a declared name, such as a method that a call names or a key that a framework defines. The
@@ -12,15 +13,15 @@
 # names of the members of classes, interfaces and object types are declared names, as are the names of the types and the
 # other declarations that TYPESCRIPT_QUERY lists, and a template literal type and the text between two tags of JSX are
 # string literals. Tree-sitter also reads the ids that HTML declares, every other attribute value of HTML as a string
-# literal, every string of JSON, the keys and the values, and every string of TOML. In Rust it reads the names of the
-# items, such as functions, types, fields and constants, the names that patterns bind and the string literals. In the
-# XML of MSBuild and the solution, Tree-sitter reads the name of each element as a declared name, which takes in the
-# names that the SDK defines, and each attribute value and each element text as a string literal. In shell, the
-# variables that read, mapfile, readarray and printf -v assign are declared names, and each word without quotes that a
-# command takes as an argument is a string literal, except an option and a declared name. PyYAML reads the YAML files:
-# every scalar value is a string literal, and a workflow declares the ids of its jobs and steps and the names of its
-# inputs, outputs and matrix variables. The other file types that prose.py reads give no text: Markdown, plain text and
-# the Git and EditorConfig files have no string literals.
+# literal, every string of JSON, the keys and the values, and every string of TOML. In Rust it reads the string literals
+# and the declared names, which rust_declarations.py tells from the names that Rust or a library dictates. In the XML of
+# MSBuild and the solution, Tree-sitter reads the name of each element as a declared name, which takes in the names that
+# the SDK defines, and each attribute value and each element text as a string literal. In shell, the variables that
+# read, mapfile, readarray and printf -v assign are declared names, and each word without quotes that a command takes as
+# an argument is a string literal, except an option and a declared name. PyYAML reads the YAML files: every scalar value
+# is a string literal, and a workflow declares the ids of its jobs and steps and the names of its inputs, outputs and
+# matrix variables. The other file types that prose.py reads give no text: Markdown, plain text and the Git and
+# EditorConfig files have no string literals.
 #
 # An environment variable that a shell script or the env of a workflow assigns is a declared name only when a file of
 # the repo reads it from the environment, and is otherwise declared outside the repo, such as DISPLAY. Python reads
@@ -59,6 +60,7 @@ import sys
 
 import prose
 import report
+import rust_declarations
 from file_kinds import CARGO_LOCKFILE, NPM_LOCKFILE
 
 try:
@@ -108,8 +110,8 @@ OUTSIDE_KEYS = dict(
 # name the type of the node of the ast module that declares it. A JavaScript or TypeScript name has the kind CONSTANT
 # when a const declaration binds it and it has no lowercase letter, as in MAX_RELOADS, the name of a TypeScript
 # interface has the kind INTERFACE, which is the kind that the rule names gives a C# interface, and the other JavaScript
-# and TypeScript names have the kind NAME. The other names have the kind NAME, because their readers tell no kinds
-# apart.
+# and TypeScript names have the kind NAME. The kind of a Rust name is the one that rust_declarations.py gives. The other
+# names have the kind NAME, because their readers tell no kinds apart.
 Found = collections.namedtuple("Found", ("line", "text", "declaration"), defaults=(None,))
 
 # The node types of Tree-sitter that a string literal holds as code: interpolations and expansions.
@@ -329,6 +331,13 @@ def rust_escape(escape):
 
 
 RUST_ESCAPES = Escapes(r"\\(?:x[0-7][0-9a-fA-F]|u\{[0-9a-fA-F_]+\}|\n\s*|.)", rust_escape)
+# The mark before a Rust name that is also a keyword, which is no part of the name.
+RUST_RAW_NAME = Escapes(r"^r#", lambda mark: "")
+
+
+# The escapes that a Rust text takes: none in a raw string, and the mark of a raw name in a name.
+def rust_escapes(node):
+    return {"string_literal": RUST_ESCAPES, "raw_string_literal": None}.get(node.type, RUST_RAW_NAME)
 
 
 # A language that Tree-sitter reads: its parser, the query that captures its texts by their kind, the function that
@@ -509,21 +518,8 @@ XML = Grammar(tree_sitter_xml.language_xml(), r"""
 JSON = Grammar(tree_sitter_json.language(), "(string) @string", lambda node: JSON_ESCAPES)
 TOML = Grammar(tree_sitter_toml.language(), "(string) @string",
     lambda node: TOML_ESCAPES if node.text.startswith(b'"') else None)
-# The declarations of Rust whose field name holds the name that they declare, and the patterns whose identifiers bind
-# names. The first identifier of a pattern of a tuple struct is the type.
-RUST_ITEMS = ("function_item", "function_signature_item", "const_item", "static_item", "mod_item", "struct_item",
-    "enum_item", "enum_variant", "union_item", "type_item", "associated_type", "trait_item", "field_declaration",
-    "type_parameter", "const_parameter", "macro_definition")
-RUST_PATTERNS = ("tuple_pattern", "slice_pattern", "reference_pattern", "ref_pattern", "mut_pattern",
-    "captured_pattern", "closure_parameters")
-RUST = Grammar(tree_sitter_rust.language(), f"""
-    {" ".join(f"({item} name: _ @name)" for item in RUST_ITEMS)}
-    {" ".join(f"({pattern} (identifier) @name)" for pattern in RUST_PATTERNS)}
-    [(parameter pattern: (identifier) @name) (let_declaration pattern: (identifier) @name)
-        (for_expression pattern: (identifier) @name) (tuple_struct_pattern type: _ (identifier) @name)
-        (use_as_clause alias: (identifier) @name)]
-    [(string_literal) (raw_string_literal)] @string
-""", lambda node: RUST_ESCAPES if node.type == "string_literal" else None)
+RUST = Grammar(tree_sitter_rust.language(),
+    rust_declarations.QUERY + "[(string_literal) (raw_string_literal)] @string", rust_escapes, rust_declarations.kind)
 # A string that a function of the module re takes as its first argument or as its argument pattern is a regex pattern,
 # also as a part of strings that are written one after the other.
 REGEX_CALL = """function: (attribute object: (identifier) @module attribute: (identifier) @function) (#eq? @module "re")
@@ -646,6 +642,15 @@ def shell_texts(path, text):
     reads = [node for node in captures.get(READ, []) if node.start_byte < first[node.text]]
     found[READ] = texts_of(SHELL, reads, READ)
     return found
+
+
+# The texts of a Rust file by their kind, without the captured names that the file does not declare itself.
+def rust_texts(path, text):
+    captures = RUST.captured(path, text)
+    in_scope = captures.get(rust_declarations.IN_SCOPE, [])
+    captures[NAME] = [
+        name for name in captures.get(NAME, []) if rust_declarations.declares(name, path, in_scope)]
+    return by_kind(RUST, captures)
 
 
 # The names that a Python module declares, each as a Found: the names of functions, classes, parameters and assigned
@@ -773,6 +778,7 @@ PYTHON_LANGUAGE = "Python"
 JAVASCRIPT_LANGUAGE = "JavaScript"
 TYPESCRIPT_LANGUAGE = "TypeScript"
 SHELL_LANGUAGE = "shell"
+RUST_LANGUAGE = "Rust"
 
 # The language and the reader of each file type by file name and by extension. A reader takes the path and the text
 # of a file and returns its texts by their kind, each as a list of Found. The XML file types and their languages are
@@ -790,7 +796,7 @@ READERS = {
     ".json": ("JSON", functools.partial(parsed, JSON)),
     **{extension: (language, functools.partial(parsed, XML))
         for extension, language in prose.XML_LANGUAGES.items()},
-    ".rs": ("Rust", functools.partial(parsed, RUST)),
+    ".rs": (RUST_LANGUAGE, rust_texts),
     ".toml": ("TOML", functools.partial(parsed, TOML)),
     ".txt": ("plain text", nothing),
     ".editorconfig": ("EditorConfig", nothing),
