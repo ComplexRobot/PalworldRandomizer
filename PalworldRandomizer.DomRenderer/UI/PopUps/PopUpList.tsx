@@ -41,15 +41,17 @@ function RowRole(row: IPopUpRow): Pick<HTMLAttributes<HTMLElement>, "role" | "ar
 /**
  * A button and the list that it opens below itself, a menu in a popover of the browser. The browser shows the list
  * above the page, closes it on Escape and on a click outside it and gives the focus back to the button when the list
- * closes with the focus in it. The list opens with the focus on its first row, and a pick closes it and then acts.
+ * closes with the focus in it. The list opens with the focus on its first row, and a pick closes it and then acts. The
+ * page holds no list without rows, so that an open list closes when it loses its last row.
  */
 export function PopUpList(properties: IPopUpListProperties): ReactNode {
     const { Rows: rows } = properties;
+    const [firstRow] = rows;
     const list = useRef<HTMLDivElement>(null);
     return <div className="pop-up-place">
         {properties.children}
-        <div id={properties.Id} className="pop-up" popover="auto" role="menu" aria-label={properties.Name}
-            data-alignment={properties.Alignment} ref={list} onToggle={event => {
+        {firstRow !== undefined && <div id={properties.Id} className="pop-up" popover="auto" role="menu"
+            aria-label={properties.Name} data-alignment={properties.Alignment} ref={list} onToggle={event => {
                 if (event.newState === _openState) {
                     FocusRow(event.currentTarget, _firstPlace);
                 }
@@ -70,6 +72,6 @@ export function PopUpList(properties: IPopUpListProperties): ReactNode {
                 {row.IsCurrent !== undefined && <span className="pop-up-mark"><SymbolText Name="Checkmark" /></span>}
                 {row.Content}
             </button>)}
-        </div>
+        </div>}
     </div>;
 }

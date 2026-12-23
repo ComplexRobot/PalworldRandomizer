@@ -10,6 +10,8 @@
 #   the error log an entry after the browser refuses the settings write of a language chosen in the language list;
 # - languages: the language list and the settings button work by keyboard, the open list has its layout, and a chosen
 #   language is still there after a reload, as browser_languages.py checks;
+# - history: a right-click on the back or the forward button lists the entries that way, and the lists work by mouse and
+#   keyboard, as browser_history.py checks;
 # - pages: the New Tab page lists, searches and opens the pages, the app sets the title of the window, the title row
 #   follows the selected tab and shows the version, and the errors of the page show toasts, as browser_pages.py checks;
 # - tab strip: the tabs wrap onto more rows, a drag moves a tab across the rows, the first row keeps clear of its ends
@@ -34,6 +36,7 @@ import sys
 import threading
 import time
 
+import browser_history
 import browser_languages
 import browser_pages
 import browser_strip
@@ -586,6 +589,19 @@ def check_pages(chromium, server, results):
     return page
 
 
+# The history case: checks the back and forward buttons and their lists once the app runs.
+def check_history(chromium, server, results):
+    page = Page(chromium)
+    page.open(server.address)
+
+    if page.waits_for(STARTED, True, START_SECONDS):
+        browser_history.check_history(page, results)
+    else:
+        results.check("History", False, "not run, because the app did not start")
+
+    return page
+
+
 # The languages case: checks the language list, the settings button and the saved language once the app runs.
 def check_languages(chromium, server, results):
     page = Page(chromium)
@@ -693,6 +709,7 @@ def main():
         run_case("Start without .NET", lambda: check_without_dotnet(chromium, servers[2], dotnet_released, results),
             results)
         run_case("Languages case", lambda: check_languages(chromium, servers[0], results), results)
+        run_case("History case", lambda: check_history(chromium, servers[0], results), results)
         run_case("Reload-limit case", reload_limit, results)
         run_case("Failed-registration case", failed_registration, results)
         check_requests(chromium, servers, results)

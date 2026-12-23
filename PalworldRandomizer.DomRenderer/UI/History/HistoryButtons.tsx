@@ -1,10 +1,16 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { useStore } from "zustand";
-import { SymbolText } from "../Shared/SymbolText.tsx";
+import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
+import { PopUpList } from "../PopUps/PopUpList.tsx";
+import { OpensOnRightClick } from "../PopUps/PopUpOpeners.ts";
+import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
-import { CanGoBack, CanGoForward, GoBack, GoForward } from "./HistoryRules.ts";
+import { EntryTitle } from "./EntryTitle.ts";
+import type { HistoryChange } from "./HistoryChange.ts";
+import { CanGoBack, CanGoForward, GoBack, GoForward, GoTo } from "./HistoryRules.ts";
+import type { IHistoryEntry } from "./IHistoryEntry.ts";
 
 /** What the back and forward buttons act on. */
 interface IHistoryButtonsProperties {
@@ -15,24 +21,67 @@ interface IHistoryButtonsProperties {
     readonly Texts: Texts;
 }
 
+/** What the button of one way through a history shows and does. */
+interface IHistoryButtonProperties {
+    /** The accessible name of the button and of its list. */
+    readonly Name: string;
+
+    /** The name of the symbol of the button. */
+    readonly Symbol: SymbolName;
+
+    /** Whether an entry lies that way. */
+    readonly IsEnabled: boolean;
+
+    /** The entries that way, nearest first. */
+    readonly Entries: readonly IHistoryEntry[];
+
+    /** The title of the entry in the list. */
+    readonly TitleOf: (entry: IHistoryEntry) => string;
+
+    /** The change that goes one entry that way. */
+    readonly Step: HistoryChange;
+
+    /** Makes the change to the history. */
+    readonly OnChange: (change: HistoryChange) => void;
+}
+
+/** The button of one way through a history. A click goes one entry that way, and a right-click lists the entries. */
+function HistoryButton(properties: IHistoryButtonProperties): ReactNode {
+    const { Name: name, OnChange: onChange } = properties;
+    const listId = useId();
+    const rows = properties.Entries.map((entry, place): IPopUpRow => ({
+        Key: place,
+        Content: properties.TitleOf(entry),
+        OnPick: () => {
+            onChange(history => GoTo(history, entry));
+        },
+    }));
+    const opener = OpensOnRightClick(listId, () => {
+        onChange(properties.Step);
+    });
+    return <PopUpList Id={listId} Name={name} Alignment="Left" Rows={rows}>
+        <button type="button" className="history-button" aria-label={name} disabled={!properties.IsEnabled} {...opener}>
+            <SymbolText Name={properties.Symbol} />
+        </button>
+    </PopUpList>;
+}
+
 /** The back and forward buttons of the page of the selected tab, which show once its history holds a second entry. */
 export function HistoryButtons(properties: IHistoryButtonsProperties): ReactNode {
     const { Tabs: tabs, Texts: texts } = properties;
     const { Id: id, Page: page } = SelectedTab(useStore(tabs.State));
     const canGoBack = CanGoBack(page.History);
     const canGoForward = CanGoForward(page.History);
+    const shared: Pick<IHistoryButtonProperties, "TitleOf" | "OnChange"> = {
+        TitleOf: entry => EntryTitle(entry, page.Name, texts),
+        OnChange: change => {
+            tabs.ChangeHistory(id, change);
+        },
+    };
     return (canGoBack || canGoForward) && <div className="history-buttons">
-        <button type="button" className="history-button" aria-label={TextOf(texts, "BackButtonName")}
-            disabled={!canGoBack} onClick={() => {
-                tabs.ChangeHistory(id, GoBack);
-            }}>
-            <SymbolText Name="ArrowLeft" />
-        </button>
-        <button type="button" className="history-button" aria-label={TextOf(texts, "ForwardButtonName")}
-            disabled={!canGoForward} onClick={() => {
-                tabs.ChangeHistory(id, GoForward);
-            }}>
-            <SymbolText Name="ArrowRight" />
-        </button>
+        <HistoryButton Name={TextOf(texts, "BackButtonName")} Symbol="ArrowLeft" IsEnabled={canGoBack}
+            Entries={page.History.Behind} Step={GoBack} {...shared} />
+        <HistoryButton Name={TextOf(texts, "ForwardButtonName")} Symbol="ArrowRight" IsEnabled={canGoForward}
+            Entries={page.History.Ahead} Step={GoForward} {...shared} />
     </div>;
 }

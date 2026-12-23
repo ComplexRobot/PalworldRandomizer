@@ -1,12 +1,13 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import { HistoryButtons } from "./HistoryButtons.tsx";
-import { Visit } from "./HistoryRules.ts";
+import { GoBack, Visit } from "./HistoryRules.ts";
 
 /** Draws the buttons of a window with one tab, whose page then visits an entry with each of the texts. */
 function DrawButtons(...visited: readonly string[]): TabCommands {
@@ -36,6 +37,29 @@ async function Click(name: string): Promise<void> {
     await userEvent.click(screen.getByRole("button", { name }));
 }
 
+/** Clicks the right mouse button on the button of the name. */
+async function RightClick(name: string): Promise<void> {
+    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name }) });
+}
+
+/** Goes back one entry in the page of the first tab, as a shortcut does while a list is open. */
+function StepBack(tabs: TabCommands): void {
+    act(() => {
+        tabs.ChangeHistory(1, GoBack);
+    });
+}
+
+/** The rows of the open list, or none while no list is open. */
+function OpenRows(): readonly HTMLElement[] {
+    return screen.queryAllByRole("menu").flatMap(list => within(list).getAllByRole("menuitem"));
+}
+
+/** The titles of the rows of the open list. */
+function OpenTitles(): readonly (string | null)[] {
+    return OpenRows().map(row => row.textContent);
+}
+
+AddPopovers();
 afterEach(cleanup);
 
 await test("neither button shows while the history holds one entry", () => {
@@ -73,4 +97,69 @@ await test("each tab has a history of its own", async () => {
     });
     Assert.equal(CurrentText(tabs), "Third");
     Assert.deepEqual(ButtonStates(), [["Back", true], ["Forward", false]]);
+});
+
+await test("a right-click on back lists the entries behind, nearest first, and a click on one goes there", async () => {
+    const tabs = DrawButtons("Second", "Third");
+    await RightClick("Back");
+    Assert.equal(screen.getByRole("menu").getAttribute("aria-label"), "Back");
+    Assert.deepEqual(OpenTitles(), ["Second", "New Tab"]);
+    Assert.equal(CurrentText(tabs), "Third");
+    await userEvent.click(screen.getByText("New Tab"));
+    Assert.deepEqual(OpenTitles(), []);
+    Assert.equal(CurrentText(tabs), null);
+    Assert.deepEqual(ButtonStates(), [["Back", false], ["Forward", true]]);
+});
+
+await test("a right-click on forward does the same with the entries ahead", async () => {
+    const tabs = DrawButtons("Second", "Third");
+    StepBack(tabs);
+    StepBack(tabs);
+    await RightClick("Forward");
+    Assert.equal(screen.getByRole("menu").getAttribute("aria-label"), "Forward");
+    Assert.deepEqual(OpenTitles(), ["Second", "Third"]);
+    await userEvent.click(screen.getByText("Third"));
+    Assert.deepEqual(OpenTitles(), []);
+    Assert.equal(CurrentText(tabs), "Third");
+});
+
+await test("of two entries with the same text, the chosen one is current", async () => {
+    const tabs = DrawButtons("Same", "Same", "Last");
+    await RightClick("Back");
+    Assert.deepEqual(OpenTitles(), ["Same", "Same", "New Tab"]);
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    const { Behind: behind, Ahead: ahead } = SelectedTab(tabs.State.getState()).Page.History;
+    Assert.deepEqual([behind.length, ahead.length], [1, 2]);
+});
+
+await test("the list of back opens with the focus on its first row, and Down moves it to the next", async () => {
+    DrawButtons("Second", "Third");
+    await RightClick("Back");
+    Assert.equal(document.activeElement, OpenRows()[0]);
+    await userEvent.keyboard("{ArrowDown}");
+    Assert.equal(document.activeElement, OpenRows()[1]);
+});
+
+await test("the first entry goes by the title of its page in the chosen language", async () => {
+    const tabs = new TabCommands();
+    const { rerender } = render(<HistoryButtons Tabs={tabs} Texts={EnglishTexts} />);
+    act(() => {
+        tabs.OpenPage(1, "Settings");
+        tabs.ChangeHistory(1, history => Visit(history, { Text: "Second" }));
+    });
+    await RightClick("Back");
+    Assert.deepEqual(OpenTitles(), ["Settings"]);
+    rerender(<HistoryButtons Tabs={tabs} Texts={{ ...EnglishTexts, SettingsPageName: "Einstellungen" }} />);
+    Assert.deepEqual(OpenTitles(), ["Einstellungen"]);
+});
+
+await test("an open list follows the history and closes when no entry is left in it", async () => {
+    const tabs = DrawButtons("Second", "Third");
+    await RightClick("Back");
+    StepBack(tabs);
+    Assert.deepEqual(OpenTitles(), ["New Tab"]);
+    StepBack(tabs);
+    Assert.equal(screen.queryByRole("menu"), null);
+    await RightClick("Forward");
+    Assert.deepEqual(OpenTitles(), ["Second", "Third"]);
 });
