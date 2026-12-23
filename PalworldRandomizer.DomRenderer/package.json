@@ -40,5 +40,10 @@
         "typescript-7": "npm:typescript@7.0.2",
         "typescript-eslint": "8.76.0",
         "yaml": "2.9.1"
+    },
+    "overrides": {
+        "eslint-plugin-functional": {
+            "deepmerge-ts": "8.0.3"
+        }
     }
 }

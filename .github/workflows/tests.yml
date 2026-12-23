@@ -373,6 +373,9 @@ jobs:
           - name: Known faults of the npm packages
             run: bash .github/checks/npm_faults.sh
             cases: bash .github/checks/npm_faults_cases.sh
+          - name: Known faults of the NuGet packages
+            run: bash .github/checks/nuget_faults.sh
+            cases: bash .github/checks/nuget_faults_cases.sh
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
           - name: One macOS job, after every other job
