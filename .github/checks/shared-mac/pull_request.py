@@ -6,16 +6,18 @@ from status import Status
 from tests_state import TestsState
 
 
-# One pull request with its head commit, the ID and the state of the newest Tests run of the head, the head's request
-# for a Mac and the status that the head shows.
+# One pull request with its head commit and its base branch, the ID, the state and the last change, in seconds since
+# 1970, of the newest Tests run of the head, the head's request for a Mac and the status that the head shows.
 @dataclass(frozen=True)
 class PullRequest:
     number: int
     head: str
+    base: str = ""
     is_draft: bool = False
     is_fork: bool = False
     tests_run: int = 0
     tests: TestsState = TestsState.GREEN
+    tests_changed: float = 0
     request: MacRequest | None = None
     shown: Status | None = None
 

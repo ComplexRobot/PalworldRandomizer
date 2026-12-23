@@ -1,20 +1,22 @@
-# GitHub as the scripts of the shared Mac use it, through its command line program gh and git.
+# GitHub as the scripts of the shared Mac use it, through its command line program gh and git. gh takes the token from
+# GH_TOKEN. The Linux side has one that may write, and the Mac one that may only read.
 import json
-import os
 import re
 import subprocess
-import time
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import commands
 from entry import Entry
 from head_logs import PREFIX, HeadLogs
-from kind import Kind
-from mac_request import CANCELED, COMPLETED, QUEUED, SUCCESS, WITHDRAWN, MacRequest
+from mac_request import COMPLETED, QUEUED, WITHDRAWN, MacRequest
 from pull_request import PullRequest
+from result import read_result
 from snapshot import RESULTS, Snapshot
 from status import Status
+from task import Task
 from tests_state import TestsState
 
 CHECK = "Checks on macOS"
@@ -34,13 +36,13 @@ EXISTS = "Reference already exists"
 # The head at the end of the title of a run of WORKFLOW.
 HEAD = re.compile(r"[0-9a-f]{40}$")
 
-TRIES = 3
-TRY_AGAIN_SECONDS = 10
 REQUEST_SECONDS = 120
 DOWNLOAD_SECONDS = 600
+RESULT_FILE = "result.json"
+MOST_RESULT_CHARACTERS = 10_000
 
 # What a pull request is read from, all open ones at once or one by its number. The numbers of entries keep the cost of
-# all at 3 of the 1,000 points that GitHub gives the token of a workflow per hour.
+# all at 3 of the 1,000 points that GitHub gives the tokens of all workflows of the repo per hour.
 FIELDS = """
 fragment fields on PullRequest {
     number state isDraft isCrossRepository baseRefName headRefOid
@@ -51,7 +53,7 @@ fragment fields on PullRequest {
                 status { context(name: $check) { state description targetUrl } }
                 checkSuites(last: 5, filterBy: {appId: $app}) {
                     nodes {
-                        status conclusion workflowRun { databaseId event workflow { name } }
+                        status conclusion workflowRun { databaseId event updatedAt workflow { name } }
                         checkRuns(first: 1, filterBy: {checkType: LATEST, conclusions: [FAILURE, TIMED_OUT]}) {
                             totalCount
                         }
@@ -63,74 +65,113 @@ fragment fields on PullRequest {
 }
 """
 ALL_OPEN = FIELDS + """
-query($owner: String!, $name: String!, $check: String!, $app: Int!, $base: String!) {
+query($owner: String!, $name: String!, $check: String!, $app: Int!) {
     repository(owner: $owner, name: $name) {
-        pullRequests(states: OPEN, baseRefName: $base, first: 40, orderBy: {field: CREATED_AT, direction: DESC}) {
-            nodes { ...fields }
-        }
+        pullRequests(states: OPEN, first: 40, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ...fields } }
     }
 }
 """
 ONE = FIELDS + """
-query($owner: String!, $name: String!, $check: String!, $app: Int!, $number: Int!) {
+query($owner: String!, $name: String!, $check: String!, $app: Int!, $number: Int!, $run: URI!) {
     repository(owner: $owner, name: $name) { pullRequest(number: $number) { ...fields } }
+    resource(url: $run) {
+        ... on WorkflowRun {
+            checkSuite { checkRuns(first: 1, filterBy: {checkType: LATEST}) { nodes { status } } }
+        }
+    }
 }
 """
 OPEN = "OPEN"
+IN_PROGRESS = "IN_PROGRESS"
 
 
-# The repo, in which the pull requests into the base branch share the Macs. Keeps a copy of the logs and the branches in
-# the folder. Hands the token to gh alone.
+# The repo, whose open pull requests share the Macs. Keeps a copy of the logs and the branches in the folder, and counts
+# what it sends to each of GitHub's two APIs.
 class GitHubHub:
-    def __init__(self, repository: str, base: str, folder: Path, token: str) -> None:
+    def __init__(self, repository: str, folder: Path) -> None:
         url = f"https://github.com/{repository}"
         self.run_url = f"{url}/actions/runs"
+        self.requests = 0
+        self.queries = 0
         self._repository = repository
-        self._base = base
-        self._token = token
         self._logs = HeadLogs(f"{url}.git", folder)
 
     # What GitHub says now. Reads the runs before the pull requests, so that each request belongs to a head that is
-    # known, and before the logs, so that the logs hold all that a job wrote whose run ended.
+    # known, and before the logs, so that the logs hold all that was written for a job whose run ended. Of several pull
+    # requests with the same head it holds one, first of all one that the Macs test.
     def snapshot(self) -> Snapshot:
         runs = self._api(f"actions/workflows/{WORKFLOW}/runs?per_page=100")["workflow_runs"]
         requests = _requests(runs)
-        nodes = self._open_pull_requests()
-        self._logs.fetch()
+        nodes = self._graphql(ALL_OPEN)["repository"]["pullRequests"]["nodes"]
+        self._logs.fetch(with_branches=True)
         logs = self._logs.read()
         known = self._logs.branch_heads()
-        heads = [(node, node["headRefOid"]) for node in nodes]
-        pull_requests = tuple(self._read(node, self._with_cause(requests.get(head), logs.get(head, ())))
-            for node, head in heads if node["isCrossRepository"] or head in known)
+        nodes.sort(key=lambda node: (node["isCrossRepository"], node["isDraft"], node["number"]), reverse=True)
+        by_head = {node["headRefOid"]: node for node in nodes
+            if node["isCrossRepository"] or node["headRefOid"] in known}
+        pull_requests = tuple(_read(node, self._with_cause(requests.get(head), logs.get(head, ())))
+            for head, node in by_head.items())
         inside = {found.head: found for found in pull_requests if not found.is_fork}
-        below = {head: tuple(inside[lower] for lower in self._logs.below(head, inside, self._base)) for head in inside}
-        takers = {logs[head][-1].job for head in inside if head in logs and logs[head][-1].kind is Kind.TAKEN}
-        live_jobs = frozenset(job for job in takers if not self._has_ended(job, runs))
+        below = {head: tuple(inside[lower] for lower in self._logs.below(head, inside)) for head in inside}
+        live_jobs = frozenset((run["id"], run["run_attempt"]) for run in runs if run["status"] != COMPLETED)
         waiting_runs = frozenset(run["id"] for run in runs if run["status"] == QUEUED)
         return Snapshot(pull_requests, logs, below, live_jobs, waiting_runs)
 
-    # What GitHub says now about the one pull request and the results of the ones below it, given by number and head.
-    # This costs two requests, so that a job can look often during a test. Holds no requests and no jobs.
-    def look(self, number: int, lower: list[tuple[int, str]]) -> Snapshot:
-        node = self._graphql(ONE, "-F", f"number={number}")["pullRequest"]
+    # What GitHub says now about the pull request of the task, the Mac that has it and the results of the pull requests
+    # below, given by number and head. The snapshot holds no requests for a Mac.
+    def look(self, task: Task, lower: list[tuple[int, str]]) -> Snapshot:
+        answer = self._graphql(ONE, "-F", f"number={task.entry.number}", "-f", f"run={self.run_url}/{task.entry.run}")
+        node = answer["repository"]["pullRequest"]
+        jobs = answer["resource"]["checkSuite"]["checkRuns"]["nodes"]
+        found = (_read(node, None),) if node["state"] == OPEN else ()
+        below = {task.head: tuple(PullRequest(number, head) for number, head in lower)}
+        live_jobs = frozenset({task.entry.job} if any(job["status"] == IN_PROGRESS for job in jobs) else ())
+        return Snapshot(found, self.logs(), below, live_jobs, frozenset())
+
+    # The logs as they are now. This takes no request of the API.
+    def logs(self) -> dict[str, tuple[Entry, ...]]:
         self._logs.fetch()
-        is_known = node["state"] == OPEN and node["baseRefName"] == self._base
-        found = (self._read(node, None),) if is_known else ()
-        below = {pull_request.head: tuple(PullRequest(below_number, head) for below_number, head in lower)
-            for pull_request in found}
-        return Snapshot(found, self._logs.read(), below, frozenset(), frozenset())
+        return self._logs.read()
 
-    # Downloads the artifact with the name of the run into the folder, and returns whether it is there.
-    def download(self, run: int, name: str, folder: Path) -> bool:
-        command = ["gh", "run", "download", str(run), "--repo", self._repository, "--name", name, "--dir", str(folder)]
-        return subprocess.run(command, env=self._environment(), timeout=DOWNLOAD_SECONDS).returncode == 0
+    # The result that the Mac handed over for the task, or None. Takes only what the run of the task uploaded after it
+    # got the head.
+    def result(self, task: Task) -> Entry | None:
+        run = task.entry.run
 
-    # Writes the entry at the place of the head's log, and returns whether this call wrote it. GitHub creates a
+        if self.artifact(run, task.result_name, task.entry.written) is None:
+            return None
+
+        log = self.artifact(run, task.log_name, task.entry.written)
+
+        with TemporaryDirectory() as folder:
+            self.download(run, task.result_name, Path(folder))
+
+            with open(Path(folder, RESULT_FILE), encoding="utf-8", errors="replace") as file:
+                text = file.read(MOST_RESULT_CHARACTERS)
+
+        return read_result(text, f"{self.run_url}/{run}" + (f"/artifacts/{log}" if log is not None else ""))
+
+    # The ID of the run's artifact with the name that was uploaded after the time and that GitHub still has, or None.
+    def artifact(self, run: int, name: str, since: float = 0) -> int | None:
+        found = self._api(f"actions/runs/{run}/artifacts?name={name}")["artifacts"]
+        return max((artifact["id"] for artifact in found
+            if not artifact["expired"] and _seconds(artifact["created_at"]) >= int(since)), default=None)
+
+    # Downloads the run's artifact with the name into the folder.
+    def download(self, run: int, name: str, folder: Path) -> None:
+        commands.run(["gh", "run", "download", str(run), "--repo", self._repository, "--name", name, "--dir",
+            str(folder)], DOWNLOAD_SECONDS)
+
+    # Whether the run ended.
+    def has_ended(self, run: int) -> bool:
+        return self._api(f"actions/runs/{run}")["status"] == COMPLETED
+
+    # Writes the entry at the place of the log with the name, and returns whether this call wrote it. GitHub creates a
     # reference only when none has its name, so one of several calls for the same place succeeds. A call whose answer
     # got lost finds its own entry there when it is repeated.
-    def append(self, head: str, place: int, entry: Entry) -> bool:
+    def append(self, name: str, place: int, entry: Entry) -> bool:
         blob = self._api("-X", "POST", "git/blobs", "-f", f"content={entry.to_json()}", "-f", "encoding=utf-8")["sha"]
-        reference = f"{PREFIX}{head}/{place}"
+        reference = f"{PREFIX}{name}/{place}"
 
         try:
             self._api("-X", "POST", "git/refs", "-f", f"ref={reference}", "-f", f"sha={blob}")
@@ -141,12 +182,14 @@ class GitHubHub:
 
         return self._api(reference.replace("refs/", "git/ref/", 1))["object"]["sha"] == blob
 
-    # Deletes the logs of all heads but the given ones and those that a job still tests.
-    def forget_all_but(self, heads: set[str]) -> None:
-        for head, entries in self._logs.read().items():
-            if head not in heads and (entries[-1].kind is not Kind.TAKEN or self._has_ended(entries[-1].job, [])):
+    # Deletes each log that is neither that of a pull request's head nor the last word of a job that goes on.
+    def forget_old_logs(self, snapshot: Snapshot) -> None:
+        heads = {pull_request.head for pull_request in snapshot.pull_requests}
+
+        for name, entries in snapshot.logs.items():
+            if name not in heads and entries[-1].job not in snapshot.live_jobs:
                 for place in range(len(entries), 0, -1):
-                    self._api("-X", "DELETE", f"git/{PREFIX}{head}/{place}")
+                    self._api("-X", "DELETE", f"git/{PREFIX}{name}/{place}")
 
     # Shows the status at the head.
     def show(self, head: str, status: Status) -> None:
@@ -165,29 +208,14 @@ class GitHubHub:
         except subprocess.CalledProcessError as refusal:
             print(f"GitHub did not cancel run {run}: {refusal.stderr.strip()}", flush=True)
 
-    # Asks for a Mac for the head: runs its ended request again, or starts a run of WORKFLOW when it has none or GitHub
-    # refuses, which it does after 50 times. Only a run that is run again starts rerun-unstarted.yml at its end, because
-    # GitHub starts nothing after a run that the token of a workflow dispatched.
-    def ask(self, head: str, request: MacRequest | None) -> None:
-        if request is not None:
-            try:
-                self._api("-X", "POST", f"actions/runs/{request.run}/rerun")
-                print(f"Ran run {request.run} again, which asks for a Mac for {head}.", flush=True)
-                return
-            except subprocess.CalledProcessError as refusal:
-                print(f"GitHub did not run run {request.run} again: {refusal.stderr.strip()}", flush=True)
-
-        self._api("-X", "POST", f"actions/workflows/{WORKFLOW}/dispatches", "-f", f"ref={self._base}", "-f",
-            f"inputs[head]={head}")
-        print(f"Started a run that asks for a Mac for {head}.", flush=True)
-
-    # Whether the job of a run of WORKFLOW ended, by the listed runs or, for an attempt that they do not know, by a
-    # request. A run of WORKFLOW has one job, and an attempt has ended when a later one exists.
-    def _has_ended(self, job: tuple[int, int], runs: list[dict]) -> bool:
-        number, attempt = job
-        listed = (run for run in runs if run["id"] == number and run["run_attempt"] >= attempt)
-        run = next(listed, None) or self._api(f"actions/runs/{number}")
-        return run["run_attempt"] > attempt or run["status"] == COMPLETED
+    # Asks for a Mac for the head by running its ended request again. GitHub refuses that after a month, and the head
+    # then waits for the Mac of another one. A new run that the token starts would start no serve-mac.yml.
+    def ask(self, head: str, request: MacRequest) -> None:
+        try:
+            self._api("-X", "POST", f"actions/runs/{request.run}/rerun")
+            print(f"Ran run {request.run} again, which asks for a Mac for {head}.", flush=True)
+        except subprocess.CalledProcessError as refusal:
+            print(f"::warning::GitHub did not run run {request.run} again: {refusal.stderr.strip()}", flush=True)
 
     # The request of the head with the log, with the conclusion WITHDRAWN when GitHub had no Mac for it. GitHub may call
     # such a run failed, and only the annotation of its job tells the cause. Asks for that only when the run counts as
@@ -195,7 +223,7 @@ class GitHubHub:
     def _with_cause(self, request: MacRequest | None, log: tuple[Entry, ...]) -> MacRequest | None:
         has_result = bool(log) and log[-1].kind in RESULTS
 
-        if request is None or not request.has_ended or request.conclusion in (SUCCESS, CANCELED) or has_result:
+        if request is None or not request.has_failed or has_result:
             return request
 
         jobs = self._api(f"actions/runs/{request.run}/jobs")["jobs"]
@@ -204,53 +232,46 @@ class GitHubHub:
         is_withdrawn = any(NO_MAC in message for message in messages)
         return replace(request, conclusion=WITHDRAWN) if is_withdrawn else request
 
-    # The 40 newest open pull requests into the base branch, as GraphQL gives them.
-    def _open_pull_requests(self) -> list[dict]:
-        return self._graphql(ALL_OPEN, "-f", f"base={self._base}")["pullRequests"]["nodes"]
-
-    # What GraphQL gives for the repo in the query with the further fields.
+    # What GraphQL gives for the query with the further fields.
     def _graphql(self, query: str, *fields: str) -> dict:
         owner, name = self._repository.split("/")
-        return self._gh("graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}", "-f",
-            f"check={CHECK}", "-F", f"app={ACTIONS_APP}", *fields)["data"]["repository"]
-
-    # The pull request that GraphQL gives as the node, with the request of its head.
-    def _read(self, node: dict, request: MacRequest | None) -> PullRequest:
-        head = node["headRefOid"]
-        commit = next((found["commit"] for found in node["commits"]["nodes"] if found["commit"]["oid"] == head), {})
-        shown = (commit.get("status") or {}).get("context")
-        suites = [suite for suite in commit.get("checkSuites", {}).get("nodes", []) if suite["workflowRun"]
-            and suite["workflowRun"]["event"] == "pull_request" and suite["workflowRun"]["workflow"]["name"] == TESTS]
-        newest = max(suites, key=lambda suite: suite["workflowRun"]["databaseId"], default=None)
-        status = Status(shown["state"].lower(), shown["description"] or "", shown["targetUrl"] or "") if shown else None
-        return PullRequest(node["number"], head, node["isDraft"], node["isCrossRepository"],
-            newest["workflowRun"]["databaseId"] if newest else 0, _tests_state(newest), request, status)
+        self.queries += 1
+        return _gh("graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}", "-f",
+            f"check={CHECK}", "-F", f"app={ACTIONS_APP}", *fields)["data"]
 
     # The answer of the repo's REST API to the arguments of gh api: the path within the repo, before it -X and a method
     # when it is not GET, and after it the fields.
     def _api(self, *arguments: str):
         place = 2 if arguments[0] == "-X" else 0
         path = f"repos/{self._repository}/{arguments[place]}"
-        return self._gh(*arguments[:place], path, *arguments[place + 1:])
+        self.requests += 1
+        return _gh(*arguments[:place], path, *arguments[place + 1:])
 
-    # The JSON that gh api prints for the arguments, or None when it prints nothing. Tries again after a failure of the
-    # server or the connection.
-    def _gh(self, *arguments: str):
-        for tried in range(1, TRIES + 1):
-            answer = subprocess.run(["gh", "api", *arguments], capture_output=True, text=True, timeout=REQUEST_SECONDS,
-                env=self._environment())
 
-            if answer.returncode == 0:
-                return json.loads(answer.stdout) if answer.stdout.strip() else None
+# The JSON that gh api prints for the arguments, or None when it prints nothing.
+def _gh(*arguments: str):
+    answer = commands.run(["gh", "api", *arguments], REQUEST_SECONDS, _is_refusal)
+    return json.loads(answer) if answer.strip() else None
 
-            if re.search(r"HTTP 4\d\d", answer.stderr) or tried == TRIES:
-                raise subprocess.CalledProcessError(answer.returncode, answer.args, answer.stdout, answer.stderr)
 
-            time.sleep(TRY_AGAIN_SECONDS)
+# Whether GitHub refused a request for good, and not because of too many requests.
+def _is_refusal(failure: Exception) -> bool:
+    text = str(failure.stderr)
+    return re.search(r"HTTP 4\d\d", text) is not None and "rate limit" not in text.lower()
 
-    # The environment of gh.
-    def _environment(self) -> dict[str, str]:
-        return {**os.environ, "GH_TOKEN": self._token}
+
+# The pull request that GraphQL gives as the node, with the request of its head.
+def _read(node: dict, request: MacRequest | None) -> PullRequest:
+    head = node["headRefOid"]
+    commit = next((found["commit"] for found in node["commits"]["nodes"] if found["commit"]["oid"] == head), {})
+    shown = (commit.get("status") or {}).get("context")
+    suites = [suite for suite in commit.get("checkSuites", {}).get("nodes", []) if suite["workflowRun"]
+        and suite["workflowRun"]["event"] == "pull_request" and suite["workflowRun"]["workflow"]["name"] == TESTS]
+    newest = max(suites, key=lambda suite: suite["workflowRun"]["databaseId"], default=None)
+    run = newest["workflowRun"] if newest else {"databaseId": 0, "updatedAt": "1970-01-01T00:00:00Z"}
+    status = Status(shown["state"].lower(), shown["description"] or "", shown["targetUrl"] or "") if shown else None
+    return PullRequest(node["number"], head, node["baseRefName"], node["isDraft"], node["isCrossRepository"],
+        run["databaseId"], _tests_state(newest), _seconds(run["updatedAt"]), request, status)
 
 
 # The newest request of each head among the runs of WORKFLOW, without those whose job was skipped. A head whose request
@@ -271,8 +292,12 @@ def _requests(runs: list[dict]) -> dict[str, MacRequest]:
 def _request(run: dict) -> MacRequest:
     is_by_hand = run["triggering_actor"]["login"] != ACTIONS_ACTOR and (run["run_attempt"] > 1
         or run["event"] == "workflow_dispatch")
-    return MacRequest(run["id"], run["status"], run["conclusion"] or "",
-        datetime.fromisoformat(run["run_started_at"].replace("Z", "+00:00")).timestamp(), is_by_hand)
+    return MacRequest(run["id"], run["status"], run["conclusion"] or "", _seconds(run["run_started_at"]), is_by_hand)
+
+
+# The seconds since 1970 of the time as GitHub writes it.
+def _seconds(moment: str) -> float:
+    return datetime.fromisoformat(moment.replace("Z", "+00:00")).timestamp()
 
 
 # The state of the Tests run whose check suite GraphQL gives, if any.

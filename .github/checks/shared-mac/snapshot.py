@@ -4,19 +4,17 @@ from dataclasses import dataclass
 
 from entry import Entry
 from kind import Kind
-from mac_request import CANCELED, SUCCESS, WITHDRAWN
 from pull_request import PullRequest
 from tests_state import TestsState
 
-RESULTS = {Kind.PASSED, Kind.FAILED, Kind.CONTAINS_FAILED}
-FAILURES = {Kind.FAILED, Kind.CONTAINS_FAILED}
+RESULTS = {Kind.PASSED, Kind.FAILED, Kind.INCOMPLETE}
 
-# The number of jobs in a row that may end during the test of a head before no other one takes it.
-MOST_LOST_JOBS = 3
+# The shortest pause before a Mac is asked for again after two tries without a result.
+PAUSE_SECONDS = 1800
 
 
-# The open pull requests, the log of each head, the pull requests whose heads lie below each head, the jobs that have
-# not ended among those that took a head last, and the runs that wait for a Mac.
+# The open pull requests, the log of each head, the pull requests whose heads lie below each head, the jobs with a Mac
+# that have not ended, and the runs that wait for a Mac.
 @dataclass(frozen=True)
 class Snapshot:
     pull_requests: tuple[PullRequest, ...]
@@ -29,72 +27,71 @@ class Snapshot:
     def log(self, head: str) -> tuple[Entry, ...]:
         return self.logs.get(head, ())
 
-    # The last entry of the head's log, or None when the log is empty or the entry freed the head.
-    def last(self, head: str) -> Entry | None:
-        entry = self.log(head)[-1] if self.log(head) else None
-        return None if entry is None or entry.kind is Kind.FREED else entry
-
     # The last entry of the head's log when it is a result, and None otherwise.
     def result(self, head: str) -> Entry | None:
-        entry = self.last(head)
-        return entry if entry is not None and entry.kind in RESULTS else None
+        log = self.log(head)
+        return log[-1] if log and log[-1].kind in RESULTS else None
 
     # Whether a job that has not ended tests the head.
     def is_in_test(self, head: str) -> bool:
-        entry = self.last(head)
-        return entry is not None and entry.kind is Kind.TAKEN and entry.job in self.live_jobs
+        log = self.log(head)
+        return bool(log) and log[-1].kind is Kind.TAKEN and log[-1].job in self.live_jobs
 
-    # The number of jobs in a row that ended during the test of the head, up to the end of its log.
-    def lost_jobs(self, head: str) -> int:
-        entries = self.log(head)
-        others = [place for place, entry in enumerate(entries, 1) if entry.kind is not Kind.TAKEN]
-        return len(entries) - max(others, default=0) - self.is_in_test(head)
+    # The number of times in a row that a Mac had the head and gave no result, up to the end of its log.
+    def lost_tries(self, head: str) -> int:
+        count = 0
 
-    # Whether a job may take the head: it has no result, is not in test, contains no failed one and has not lost too
-    # many jobs.
-    def may_be_taken(self, head: str) -> bool:
-        return (self.result(head) is None and not self.is_in_test(head) and self.failed_below(head) is None
-            and self.lost_jobs(head) < MOST_LOST_JOBS)
+        for entry in reversed(self.log(head)):
+            if entry.kind in RESULTS or entry.kind is Kind.FREED:
+                break
 
-    # The number of the failed pull request that the head contains, or None. A pull request below that contains a failed
-    # one itself names that one.
+            count += entry.kind is Kind.TAKEN
+
+        return count - self.is_in_test(head)
+
+    # The number of the first failed pull request that the head contains, or None.
     def failed_below(self, head: str) -> int | None:
-        for lower in self.below.get(head, ()):
-            result = self.result(lower.head)
+        return next((lower.number for lower in self.below.get(head, ())
+            if (result := self.result(lower.head)) is not None and result.kind is Kind.FAILED), None)
 
-            if result is not None and result.kind in FAILURES:
-                return result.failed_below or lower.number
-
-        return None
+    # Whether the head still needs a Mac: it has no result, no other test of it is red and it contains no failed head.
+    def needs_mac(self, pull_request: PullRequest) -> bool:
+        head = pull_request.head
+        return (pull_request.is_eligible and pull_request.tests is not TestsState.RED and self.result(head) is None
+            and self.failed_below(head) is None)
 
     # Whether the pull request waits for a test on a Mac. That does not depend on its own request, so that a Mac that is
     # there also tests a head for which GitHub had none.
     def is_waiting(self, pull_request: PullRequest) -> bool:
-        return pull_request.is_ready and self.may_be_taken(pull_request.head) and not self.is_given_up(pull_request)
+        return pull_request.is_ready and self.needs_mac(pull_request) and not self.is_in_test(pull_request.head)
 
-    # Whether the head has neither a result nor a chance of one, because no new request would help: too many jobs ended
-    # during its test, or the job of its request failed before it took any head. A canceled request stands.
-    def is_given_up(self, pull_request: PullRequest) -> bool:
-        head = pull_request.head
+    # When a Mac may be asked for again for the pull request, in seconds since 1970: at once after the first try without
+    # a result, and after a pause that grows with each further one. A request that failed before it had the head pauses
+    # as well. A Mac that is there takes the head without a pause.
+    def next_request(self, pull_request: PullRequest) -> float:
         request = pull_request.request
-        has_failed = (request is not None and request.has_ended
-            and request.conclusion not in (SUCCESS, CANCELED, WITHDRAWN))
-        has_worked = has_failed and any(entry.run == request.run for entries in self.logs.values() for entry in entries)
-        return (self.result(head) is None and not self.is_in_test(head)
-            and (self.lost_jobs(head) >= MOST_LOST_JOBS or has_failed and not has_worked))
+        log = self.log(pull_request.head)
+        tries = self.lost_tries(pull_request.head)
+
+        if tries == 0 and (request is None or not request.has_failed):
+            return 0
+
+        last = max(request.started if request is not None else 0, log[-1].written if log else 0)
+        return last + PAUSE_SECONDS * (tries - 1) ** 2
 
     # The pull requests below the head that wait for a Mac or are in test.
     def untested_below(self, head: str) -> list[PullRequest]:
         return [lower for lower in self.below.get(head, ()) if self.is_waiting(lower) or self.is_in_test(lower.head)]
 
-    # The pull requests that wait for a Mac, in the order of their tests: first those whose other tests are all green.
-    # Among these and among the rest first those above no untested one, then the one that contains the fewest others,
-    # then the one that the most others contain.
-    def waiting(self) -> list[PullRequest]:
+    # The pull requests that wait for a Mac, in the order in which the job tests them: first those whose other tests are
+    # all green. Among these and among the rest first those with the fewest tries without a result, then those above no
+    # untested one, then the one that the most others contain. A head that this job failed to test is left to another.
+    def waiting(self, job: tuple[int, int]) -> list[PullRequest]:
         above = [lower.head for lowers in self.below.values() for lower in lowers]
-        return sorted((candidate for candidate in self.pull_requests if self.is_waiting(candidate)),
-            key=lambda candidate: (candidate.tests is not TestsState.GREEN, bool(self.untested_below(candidate.head)),
-                len(self.below.get(candidate.head, ())), -above.count(candidate.head), candidate.number))
+        candidates = (found for found in self.pull_requests if self.is_waiting(found)
+            and not any(entry.kind is Kind.FAULT and entry.job == job for entry in self.log(found.head)[-1:]))
+        return sorted(candidates, key=lambda found: (found.tests is not TestsState.GREEN, self.lost_tries(found.head),
+            bool(self.untested_below(found.head)), -above.count(found.head), found.number))
 
     # Why the test of the head must stop before its end, or None: the head is no longer that of an open pull request
     # that the Macs test, another test of it failed, or a head below it did.
@@ -102,7 +99,7 @@ class Snapshot:
         found = next((found for found in self.pull_requests if found.head == head and found.is_eligible), None)
 
         if found is None:
-            return "The pull request has another head or is closed."
+            return "The pull request has another head, is closed or is a draft."
 
         if found.tests is TestsState.RED:
             return "Another test of the pull request failed."

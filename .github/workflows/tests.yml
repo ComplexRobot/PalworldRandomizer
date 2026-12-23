@@ -14,23 +14,11 @@ env:
 jobs:
   merge-check:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      statuses: write
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          persist-credentials: false
       - uses: ComplexRobot/merge-checker@v1
-      # The result comes from mac-tests.yml. The step stands in this job, because the job runs no code that it builds.
-      - name: Show the checks on macOS as waiting
-        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
-        run: bash .github/checks/shared-mac/show_waiting.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
   build:
     runs-on: windows-latest
     steps:
@@ -177,7 +165,7 @@ jobs:
             .publish/Browser/published-files.txt
           if-no-files-found: error
           include-hidden-files: true
-          retention-days: 1
+          retention-days: 7
       - name: Upload the page report scripts for the browser tests
         uses: actions/upload-artifact@v7
         with:

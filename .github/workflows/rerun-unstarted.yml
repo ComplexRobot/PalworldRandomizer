@@ -3,6 +3,9 @@ on:
   workflow_run:
     workflows: [Tests, Mac tests]
     types: [requested, completed]
+  # Repairs what no event does: a draft that became ready, a pause that is over, or a run of this file that failed.
+  schedule:
+    - cron: "13,43 * * * *"
 permissions: {}
 jobs:
   rerun:
@@ -30,7 +33,10 @@ jobs:
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
   # Looks at every open pull request, so one waiting job replaces another that waits.
   mac-requests:
-    if: github.event.workflow_run.name == 'Tests' || github.event.action == 'completed'
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event.workflow_run.name == 'Tests' ||
+      github.event.action == 'completed'
     runs-on: ubuntu-slim
     timeout-minutes: 15
     concurrency:
@@ -49,5 +55,3 @@ jobs:
         run: python3 -B .github/checks/shared-mac/settle_all.py
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.repository.default_branch }}
-          ACTION: ${{ github.event.action }}

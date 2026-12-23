@@ -1,15 +1,17 @@
-# A stand-in for GitHub in the cases of the shared Mac.
+# A stand-in for GitHub and the Macs in the cases of the shared Mac.
 import random
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import replace
 
 from entry import Entry
 from kind import Kind
-from mac_request import COMPLETED, QUEUED, SUCCESS, WITHDRAWN, MacRequest
+from mac_request import CANCELED, COMPLETED, QUEUED, SUCCESS, MacRequest
 from pull_request import PullRequest
 from snapshot import Snapshot
 from status import Status
+from task import Task
 
 IN_PROGRESS = "in_progress"
 
@@ -17,20 +19,27 @@ IN_PROGRESS = "in_progress"
 DELAY_SECONDS = 0.002
 
 
+# A result as a Mac hands it over.
+def result_of(kind: Kind, description: str = "text") -> Entry:
+    return Entry(kind, 0, 0, 0, description, "https://log")
+
+
 # Holds what the scripts read and write. Several threads may use it at once. Contains names the numbers of the pull
 # requests whose heads each number contains. With has_claims false, a second entry at a place replaces the first, as
-# when jobs read and then write.
+# when jobs read and then write. The function mac gives the result of each task that a Mac gets, or None.
 class FakeHub:
     run_url = "https://runs"
 
     def __init__(self, pull_requests: list[PullRequest], contains: dict[int, list[int]] | None = None,
         has_claims: bool = True) -> None:
         self.pull_requests = {found.number: found for found in pull_requests}
-        self.logs: dict[str, list[Entry]] = {}
-        self.ended_jobs: set[tuple[int, int]] = set()
+        self.log_entries: dict[str, list[Entry]] = {}
+        self.live_jobs: set[tuple[int, int]] = set()
         self.canceled: list[int] = []
         self.asked: list[str] = []
+        self.tested: list[int] = []
         self.other_waiting_runs: set[int] = set()
+        self.mac: Callable[[Task], Entry | None] = lambda _: result_of(Kind.PASSED)
         self._contains = contains or {}
         self._has_claims = has_claims
         self._lock = threading.Lock()
@@ -39,20 +48,36 @@ class FakeHub:
     def snapshot(self) -> Snapshot:
         with self._lock:
             found = tuple(self.pull_requests.values())
-            logs = {head: tuple(entries) for head, entries in self.logs.items()}
+            logs = {name: tuple(entries) for name, entries in self.log_entries.items()}
             below = {upper.head: tuple(self.pull_requests[number] for number in self._contains.get(upper.number, []))
                 for upper in found}
-            live_jobs = frozenset(entries[-1].job for entries in logs.values() if entries[-1].kind is Kind.TAKEN
-                and entries[-1].job not in self.ended_jobs)
             waiting = {upper.request.run for upper in found if upper.request and upper.request.is_waiting}
+            live_jobs = frozenset(self.live_jobs)
 
         time.sleep(random.uniform(0, DELAY_SECONDS))
         return Snapshot(found, logs, below, live_jobs, frozenset(waiting | self.other_waiting_runs))
 
+    # The same as snapshot, whatever the task is.
+    def look(self, _: Task, __: list[tuple[int, str]]) -> Snapshot:
+        return self.snapshot()
+
+    # The logs as they are now.
+    def logs(self) -> dict[str, tuple[Entry, ...]]:
+        return dict(self.snapshot().logs)
+
+    # The result of the task from the Mac, whose number counts as tested when it gives one.
+    def result(self, task: Task) -> Entry | None:
+        found = self.mac(task)
+
+        if found is not None:
+            self.tested.append(task.entry.number)
+
+        return found
+
     # Writes the entry when the place is free, and returns whether it did.
-    def append(self, head: str, place: int, entry: Entry) -> bool:
+    def append(self, name: str, place: int, entry: Entry) -> bool:
         with self._lock:
-            entries = self.logs.setdefault(head, [])
+            entries = self.log_entries.setdefault(name, [])
 
             if len(entries) >= place and self._has_claims:
                 return False
@@ -71,16 +96,16 @@ class FakeHub:
 
         for found in list(self.pull_requests.values()):
             if found.request and found.request.run == run:
-                self._change(found.head, request=MacRequest(run, COMPLETED, WITHDRAWN))
+                self._change(found.head, request=MacRequest(run, COMPLETED, CANCELED))
 
-    # Makes a request for the head that waits.
-    def ask(self, head: str, request: MacRequest | None) -> None:
+    # Runs the ended request of the head again.
+    def ask(self, head: str, request: MacRequest) -> None:
         self.asked.append(head)
-        self._change(head, request=MacRequest(request.run if request else 1000, QUEUED))
+        self._change(head, request=MacRequest(request.run, QUEUED))
 
     # Ends the job, with the conclusion of its run.
     def end(self, job: tuple[int, int], conclusion: str = SUCCESS) -> None:
-        self.ended_jobs.add(job)
+        self.live_jobs.discard(job)
 
         for found in list(self.pull_requests.values()):
             if found.request and found.request.run == job[0]:

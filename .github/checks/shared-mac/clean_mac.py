@@ -1,9 +1,9 @@
-# Usage: python3 -B clean_mac.py <note or clean>, in a job with a Mac.
-# note writes down the start of the job and the state of the computer before the first test: the processes, the entries
-# of the folders in which apps keep their data, and copies of the settings, the permissions and the installed .NET.
-# clean brings the computer back to that state after a test: it ends each process and removes each file that came since,
-# and restores what changed. It keeps the tools, crates and packages of KEPT. Prints what it does, and exits 1 when
-# something stays, which ends the job, so that no pull request is tested on a computer that another one changed.
+# Usage: python3 -B clean_mac.py, in a job with a Mac before each pull request.
+# Before the first one it writes down the state of the computer: the processes, the entries of the folders in which apps
+# keep their data, and copies of the settings, the permissions and the installed .NET. Before each further one it brings
+# the computer back to that state: it ends each process and removes each file that came since, and restores what
+# changed. It keeps the tools, crates and packages of KEPT. Prints what it does, and exits 1 when something stays, which
+# ends the job, so that no pull request is tested on a computer that another one changed.
 import json
 import shutil
 import sys
@@ -47,8 +47,7 @@ def home_files() -> list[Path]:
 
 # Writes down the state of the computer.
 def note() -> None:
-    context.note_start()
-    NOTED.mkdir()
+    NOTED.mkdir(parents=True)
 
     for folder in RESTORED:
         if folder.exists():
@@ -106,12 +105,13 @@ def clean() -> list[object]:
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "note":
+    if not NOTED.exists():
         note()
-    else:
-        remaining = clean()
+        sys.exit()
 
-        for item in remaining:
-            print(f"::error::The cleaning after a pull request left {item}")
+    remaining = clean()
 
-        sys.exit(1 if remaining else 0)
+    for item in remaining:
+        print(f"::error::The cleaning after a pull request left {item}")
+
+    sys.exit(1 if remaining else 0)

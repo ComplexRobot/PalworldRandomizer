@@ -4,10 +4,13 @@ import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 
+import commands
 from entry import Entry
 
 PREFIX = "refs/shared-mac/"
+DEFAULT_BRANCH = "refs/default"
 NOT_BELOW = 1
+GIT_SECONDS = 120
 
 
 # A copy of the repo's references and of the commits of its branches in a folder, fetched without a token.
@@ -20,31 +23,32 @@ class HeadLogs:
         if not folder.exists():
             subprocess.run(["git", "init", "--quiet", "--bare", str(folder)], check=True)
 
-    # Fetches the entries and the branches as they are now.
-    def fetch(self) -> None:
-        self._git("fetch", "--quiet", "--prune", "--no-tags", "--filter=tree:0", self._url, f"+{PREFIX}*:{PREFIX}*",
-            "+refs/heads/*:refs/heads/*")
+    # Fetches the logs as they are now, and with_branches also the branches.
+    def fetch(self, with_branches: bool = False) -> None:
+        branches = ["+refs/heads/*:refs/heads/*", f"+HEAD:{DEFAULT_BRANCH}"] if with_branches else []
+        commands.run(["git", "-C", str(self._folder), "fetch", "--quiet", "--prune", "--no-tags", "--filter=tree:0",
+            self._url, f"+{PREFIX}*:{PREFIX}*", *branches], GIT_SECONDS)
 
-    # The log of each head that has one, in the order of the places.
+    # The log of each name that has one, in the order of the places.
     def read(self) -> dict[str, tuple[Entry, ...]]:
         lines = self._git("for-each-ref", "--format=%(refname) %(objectname)", PREFIX).splitlines()
         blobs: dict[str, dict[int, str]] = {}
 
         for reference, blob in (line.split() for line in lines):
-            head, place = reference.removeprefix(PREFIX).split("/")
-            blobs.setdefault(head, {})[int(place)] = blob
+            name, place = reference.removeprefix(PREFIX).split("/")
+            blobs.setdefault(name, {})[int(place)] = blob
 
-        return {head: tuple(Entry.from_json(self._git("cat-file", "blob", places[place])) for place in sorted(places))
-            for head, places in blobs.items()}
+        return {name: tuple(Entry.from_json(self._git("cat-file", "blob", places[place])) for place in sorted(places))
+            for name, places in blobs.items()}
 
     # The commits of the branches.
     def branch_heads(self) -> set[str]:
         return set(self._git("for-each-ref", "--format=%(objectname)", "refs/heads/").split())
 
-    # Those of the heads that the head contains and the branch does not, without the head itself.
-    def below(self, head: str, heads: Iterable[str], branch: str) -> list[str]:
+    # Those of the heads that the head contains and the default branch does not, without the head itself.
+    def below(self, head: str, heads: Iterable[str]) -> list[str]:
         return [lower for lower in heads if lower != head and self._contains(head, lower)
-            and not self._contains(f"refs/heads/{branch}", lower)]
+            and not self._contains(DEFAULT_BRANCH, lower)]
 
     # Whether the upper commit contains the lower one.
     def _contains(self, upper: str, lower: str) -> bool:

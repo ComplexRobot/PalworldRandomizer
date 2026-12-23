@@ -1,52 +1,53 @@
 name: Test the next pull request on this Mac
 description: >-
-  Takes the next pull request that waits for a Mac, runs the Mac tests of its own checkout, shows their result at its
-  head and cleans the Mac. Sets SHARED_MAC_DONE when none waits. Needs BASE in the environment, the branch whose pull
-  requests share the Macs, and the checkout of that branch as the working folder.
+  Cleans the Mac, waits for the next pull request that serve-mac.yml hands it, runs the Mac tests of its own checkout
+  and uploads their log and result, from which serve-mac.yml writes the status. Sets SHARED_MAC_DONE when none is left.
+  Needs a new checkout of the default branch as the working folder and removes the repo in it, so that the next checkout
+  starts from nothing.
 runs:
   using: composite
   steps:
-    - name: Take the next pull request
-      id: take
+    - name: Note the state of the Mac or bring it back
       shell: bash
-      run: python3 -B .github/checks/shared-mac/take_head.py
-      env:
-        GH_TOKEN: ${{ github.token }}
-    # The test gets the token through its input, and the shell that holds it in its environment ends before it starts.
+      run: python3 -B .github/checks/shared-mac/clean_mac.py
+    - name: Wait for the next pull request
+      id: task
+      shell: bash
+      run: python3 -B .github/checks/shared-mac/wait_task.py
     - name: Run the Mac tests of the pull request
-      if: steps.take.outputs.number
+      if: steps.task.outputs.name
       continue-on-error: true
       shell: bash
-      run: exec env -u GH_TOKEN python3 -B .github/checks/shared-mac/test_head.py "$LOG" <<< "$GH_TOKEN"
+      run: python3 -B .github/checks/shared-mac/test_head.py "$LOG"
       env:
         GH_TOKEN: ${{ github.token }}
-        LOG: ${{ steps.take.outputs.log }}
+        LOG: ${{ steps.task.outputs.log }}
     - name: Upload the log of the pull request
-      id: log
-      if: ${{ !cancelled() && steps.take.outputs.number }}
+      if: steps.task.outputs.name
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
-        path: ${{ steps.take.outputs.log }}
+        path: ${{ steps.task.outputs.log }}
         archive: false
         retention-days: 7
     - name: Upload the output, the new errors and the picture of the screen
-      if: ${{ !cancelled() && steps.take.outputs.number }}
+      if: steps.task.outputs.name
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
-        name: desktop-start-${{ steps.take.outputs.name }}
-        path: ${{ steps.take.outputs.pictures }}
+        name: desktop-start-${{ steps.task.outputs.name }}
+        path: ${{ steps.task.outputs.pictures }}
         if-no-files-found: ignore
         retention-days: 7
-    - name: Show the result at the pull request
-      if: ${{ !cancelled() && steps.take.outputs.number }}
+    - name: Hand the result over
+      if: steps.task.outputs.name
+      uses: actions/upload-artifact@v7
+      with:
+        name: result-${{ steps.task.outputs.name }}
+        path: ~/shared-mac/result.json
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 7
+    - name: Remove the repo of the scripts
       shell: bash
-      run: python3 -B .github/checks/shared-mac/report_head.py "$LOG_URL"
-      env:
-        GH_TOKEN: ${{ github.token }}
-        LOG_URL: ${{ steps.log.outputs.artifact-url }}
-    - name: Clean the Mac
-      if: ${{ !cancelled() && steps.take.outputs.number }}
-      shell: bash
-      run: python3 -B .github/checks/shared-mac/clean_mac.py clean
+      run: sudo rm -rf .git

@@ -20,17 +20,24 @@ WAITING_TEXTS = {
 # The status that the head of the pull request must show. It is never green before the head has passed, so that the pull
 # request does not look finished. The run_url is the address of the repo's runs.
 def status_of(snapshot: Snapshot, pull_request: PullRequest, run_url: str) -> Status:
-    entry = snapshot.last(pull_request.head)
+    result = snapshot.result(pull_request.head)
+    failed = snapshot.failed_below(pull_request.head)
 
-    if entry is None or entry.kind is Kind.TAKEN:
+    if result is not None and result.kind is Kind.FAILED:
+        return Status("failure", result.description, result.url)
+
+    if failed is not None:
+        return Status(ERROR, f"Contains the head of #{failed}, which failed on macOS", result.url if result else "")
+
+    if result is None:
         return _status_without_result(snapshot, pull_request, run_url)
 
-    if entry.kind is Kind.PASSED:
-        lower = snapshot.untested_below(pull_request.head)
-        return (Status(PENDING, f"Passed. Waits for #{lower[0].number}, whose head it contains", entry.url) if lower
-            else Status("success", entry.description, entry.url))
+    if result.kind is Kind.INCOMPLETE:
+        return Status(ERROR, result.description, result.url)
 
-    return Status("failure" if entry.kind is Kind.FAILED else ERROR, entry.description, entry.url)
+    lower = snapshot.untested_below(pull_request.head)
+    return (Status(PENDING, f"Passed. Waits for #{lower[0].number}, whose head it contains", result.url) if lower
+        else Status("success", result.description, result.url))
 
 
 # The status of a head without a result.
@@ -47,11 +54,9 @@ def _status_without_result(snapshot: Snapshot, pull_request: PullRequest, run_ur
     if not pull_request.is_eligible:
         return Status(PENDING, "Not tested: the pull request is a draft")
 
-    if snapshot.is_given_up(pull_request):
-        return Status(ERROR, "Not tested: the job on the Mac ended early. Run it again",
-            f"{run_url}/{pull_request.request.run}" if pull_request.request else "")
-
-    return Status(PENDING, WAITING_TEXTS[pull_request.tests])
+    tries = snapshot.lost_tries(pull_request.head)
+    lost = f". Tries without a result: {tries}" if tries else ""
+    return Status(PENDING, f"{WAITING_TEXTS[pull_request.tests]}{lost}")
 
 
 # The status of a head that the job of the run tests.

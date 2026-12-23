@@ -138,8 +138,11 @@ def run_part(system: str, part: str, notes) -> list[str]:
     return failed
 
 
-# Runs the part on the system, and exits 1 when a step failed.
+# Runs the part on the system, and exits 1 when a step failed or none belongs to them.
 def main(system: str, part: str) -> None:
+    if not any(step.part == part and system in step.systems for step in steps(system)):
+        sys.exit(f"::error::No step belongs to the part {part} on {system}.")
+
     with open(NOTES, "a", encoding="utf-8") as notes:
         failed = run_part(system, part, notes)
 

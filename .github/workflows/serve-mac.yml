@@ -1,0 +1,31 @@
+# Serves each Mac of mac-tests.yml from the moment at which it starts to work: hands it one pull request after the
+# other, writes the results and cancels the requests for a Mac that no pull request needs any more. This job may write
+# to the repo and therefore runs no code of a pull request, which the Mac does.
+name: Serve a Mac
+on:
+  workflow_run:
+    workflows: [Mac tests]
+    types: [in_progress]
+permissions: {}
+jobs:
+  serve:
+    runs-on: ubuntu-latest
+    name: Hand pull requests to the Mac
+    concurrency:
+      group: serve-mac-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Hand over the pull requests and write their results
+        run: python3 -B .github/checks/shared-mac/serve_mac.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAC_RUN: ${{ github.event.workflow_run.id }}
+          MAC_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}

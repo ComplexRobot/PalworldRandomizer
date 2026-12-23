@@ -1,7 +1,3 @@
-# Usage: python3 -B crates.py, in the checkout of the base branch in a job with a Mac.
-# Hands the later steps the variable CRATES_SET, the folder of the store with the set that fits the checkout, and
-# CRATES_KEY, its name.
-#
 # What Cargo compiled of the packages from other authors, kept between two pull requests on one Mac. Each set belongs to
 # one version of Rust and one content of Cargo.toml and Cargo.lock, so that a changed lock file compiles anew.
 import hashlib
@@ -52,14 +48,3 @@ def keep(checkout: Path, store: Path) -> None:
     if cleaned.returncode == 0:
         store.mkdir(parents=True, exist_ok=True)
         shutil.move(target, kept)
-
-
-if __name__ == "__main__":
-    import os
-
-    import context
-
-    fitting = place_of(Path.cwd(), context.CRATES)
-
-    with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as variables:
-        variables.write(f"CRATES_SET={fitting}\nCRATES_KEY={fitting.name}\n")

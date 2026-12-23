@@ -29,3 +29,8 @@ class MacRequest:
     @property
     def has_ended(self) -> bool:
         return self.status == COMPLETED
+
+    # Whether the run got a Mac and ended with an error.
+    @property
+    def has_failed(self) -> bool:
+        return self.has_ended and self.conclusion not in (SUCCESS, CANCELED, WITHDRAWN)

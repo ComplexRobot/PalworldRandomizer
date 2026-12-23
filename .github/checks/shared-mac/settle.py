@@ -5,7 +5,7 @@ from display import status_of
 from entry import Entry
 from kind import Kind
 from pull_request import PullRequest
-from snapshot import FAILURES, Snapshot
+from snapshot import Snapshot
 from tests_state import TestsState
 
 # The most passes of settle. Each ends with a new look at GitHub, so that a status that another job wrote from an older
@@ -13,78 +13,55 @@ from tests_state import TestsState
 MOST_PASSES = 5
 
 
-# Writes the entries that follow from what is known and each status that differs from what its head must show, until
-# neither changes anything. Then cancels each run that waits for a Mac that no head needs, and returns the last
-# snapshot. The job is the run and the attempt that write.
+# Frees each head that needs a new test and writes each status that differs from what its head must show, until neither
+# changes anything. Then cancels each run that waits for a Mac that no head needs, and returns the last snapshot. The
+# entries name the job, a run and its attempt.
 def settle(hub, job: tuple[int, int]) -> Snapshot:
     snapshot = hub.snapshot()
 
     for _ in range(MOST_PASSES):
-        if not any([write_entries(hub, snapshot, job), show(hub, snapshot)]):
+        if not any([free_heads(hub, snapshot, job), show(hub, snapshot)]):
             break
 
         snapshot = hub.snapshot()
 
-    for run in sorted(snapshot.waiting_runs - needed_runs(snapshot)):
+    needed = {found.request.run for found in snapshot.pull_requests
+        if found.request is not None and snapshot.needs_mac(found)}
+
+    for run in sorted(snapshot.waiting_runs - needed):
         hub.cancel(run)
 
     return snapshot
 
 
-# Asks for a Mac for each head whose request ended without a result for it.
+# Asks again for a Mac for each head whose request ended without a result for it. A head without a request that GitHub
+# still lists waits for the Mac of another one.
 def ask_again(hub, snapshot: Snapshot) -> None:
-    for pull_request in snapshot.pull_requests:
-        has_ended = pull_request.request is None or pull_request.request.has_ended
-
-        if has_ended and snapshot.is_waiting(pull_request):
-            hub.ask(pull_request.head, pull_request.request)
-
-
-# The newest request of each head that may still need a Mac: it has no result, and no other test of it is red.
-def needed_runs(snapshot: Snapshot) -> set[int]:
-    return {found.request.run for found in snapshot.pull_requests if found.request is not None and found.is_eligible
-        and found.tests is not TestsState.RED and snapshot.result(found.head) is None}
+    for found in snapshot.pull_requests:
+        if snapshot.is_waiting(found) and found.request is not None and found.request.has_ended \
+            and time.time() >= snapshot.next_request(found):
+            hub.ask(found.head, found.request)
 
 
-# Writes the entry that each head's log lacks, and returns whether it wrote any.
-def write_entries(hub, snapshot: Snapshot, job: tuple[int, int]) -> bool:
-    written = False
-
-    for pull_request in snapshot.pull_requests:
-        entry = missing_entry(snapshot, pull_request, job)
-
-        if entry is not None:
-            place = len(snapshot.log(pull_request.head)) + 1
-            written = hub.append(pull_request.head, place, entry) or written
-
-    return written
+# Frees each head whose result a newer request or run replaces, and returns whether it freed any.
+def free_heads(hub, snapshot: Snapshot, job: tuple[int, int]) -> bool:
+    outdated = [found.head for found in snapshot.pull_requests if is_outdated(snapshot, found)]
+    return any([hub.append(head, len(snapshot.log(head)) + 1, Entry(Kind.FREED, *job, time.time()))
+        for head in outdated])
 
 
-# The entry that the log of the pull request's head lacks, or None. A head that contains a failed one gets that as its
-# result, also when it passed before. A request that a person made after the last entry frees the head. A head in test
-# is left to its job.
-def missing_entry(snapshot: Snapshot, pull_request: PullRequest, job: tuple[int, int]) -> Entry | None:
-    head = pull_request.head
-
-    if pull_request.is_fork or snapshot.is_in_test(head):
-        return None
-
-    last = snapshot.last(head)
-    failed = snapshot.failed_below(head)
-
-    if failed is not None:
-        return None if last is not None and last.kind in FAILURES else contains_failed(failed, job, last)
-
+# Whether the head has a result, and a person asked for a Mac since, or the head lacked something and its Tests run
+# ended green since.
+def is_outdated(snapshot: Snapshot, pull_request: PullRequest) -> bool:
+    result = snapshot.result(pull_request.head)
     request = pull_request.request
-    is_asked = request is not None and request.is_by_hand and last is not None and last.written < request.started
-    return Entry(Kind.FREED, *job, time.time()) if is_asked else None
 
+    if result is None or pull_request.is_fork:
+        return False
 
-# The result of a head that contains the failed head of the pull request with the number. Keeps the address of the log
-# that the entry before it names, if any.
-def contains_failed(number: int, job: tuple[int, int], before: Entry | None) -> Entry:
-    return Entry(Kind.CONTAINS_FAILED, *job, time.time(), f"Contains the head of #{number}, which failed on macOS",
-        before.url if before is not None else "", number)
+    is_asked = request is not None and request.is_by_hand and result.written < request.started
+    has_new_tests = pull_request.tests is TestsState.GREEN and result.written < pull_request.tests_changed
+    return is_asked or result.kind is Kind.INCOMPLETE and has_new_tests
 
 
 # Writes each status that differs from what its head must show, and returns whether it wrote any.
