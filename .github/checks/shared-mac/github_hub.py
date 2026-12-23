@@ -107,6 +107,7 @@ class GitHubHub:
     def snapshot(self) -> Snapshot:
         runs = self._newest_runs()
         nodes = self._graphql(ALL_OPEN)["repository"]["pullRequests"]["nodes"]
+        nodes = [node for node in nodes if node["baseRefName"].startswith("trial/161-")]
         self._logs.fetch(with_branches=True)
         logs = self._logs.read()
         known = self._logs.branch_heads()

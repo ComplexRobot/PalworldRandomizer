@@ -3,16 +3,15 @@
 # to the repo and therefore runs no code of a pull request, which the Mac does.
 name: Serve a Mac
 on:
-  workflow_run:
-    workflows: [Mac tests]
-    types: [in_progress]
+  push:
+    branches: ['trial/161-serve-*']
 permissions: {}
 jobs:
   serve:
     runs-on: ubuntu-latest
     name: Hand pull requests to the Mac
     concurrency:
-      group: serve-mac-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+      group: serve-mac-${{ github.event.head_commit.message }}
     permissions:
       actions: write
       checks: read
@@ -24,8 +23,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Hand over the pull requests and write their results
-        run: python3 -B .github/checks/shared-mac/serve_mac.py
+        run: read -r MAC_RUN MAC_ATTEMPT <<< "$JOB" && export MAC_RUN MAC_ATTEMPT && python3 -B .github/checks/shared-mac/serve_mac.py
         env:
           GH_TOKEN: ${{ github.token }}
-          MAC_RUN: ${{ github.event.workflow_run.id }}
-          MAC_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          JOB: ${{ github.event.head_commit.message }}
+          WAIT_MINUTES: "20"
+          TEST_MINUTES: "45"
+      - name: RATE
+        if: ${{ always() }}
+        run: gh api rate_limit --jq '"PROBE rate " + (.resources|{core,graphql}|tostring)'
+        env: {GH_TOKEN: "${{ github.token }}"}

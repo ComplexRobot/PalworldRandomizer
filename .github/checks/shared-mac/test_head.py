@@ -79,6 +79,9 @@ class HeadTest:
             raise Stopped(Kind.INCOMPLETE, f"Not tested: {CHECKS} is missing. Merge the newest default branch")
 
         context.TEMP.mkdir()
+        if (context.CHECKOUT / "trial-hang.txt").exists():
+            context.TEST_MINUTES = 3
+            self._ends = time.monotonic() + 180
         crates.bring(context.CHECKOUT, context.CRATES)
         self._run_checks("desktop")
         self._download_publication()
