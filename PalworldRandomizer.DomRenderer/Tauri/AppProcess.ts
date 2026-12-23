@@ -36,6 +36,15 @@ export class AppProcess implements IAppProcess {
     }
 
     /**
+     * Settles once the process runs with whether it runs on a .NET that the app installed. Starts it when needed, and
+     * rejects when it did not start.
+     */
+    public async RunsOnOwnDotNet(): Promise<boolean> {
+        const program = await this.Program();
+        return program.DotNetFolder !== null;
+    }
+
+    /**
      * Writes the text of an error of the page to the standard input of the process, after the errors before it, as a
      * line that holds a JSON string. Logs why the process got none.
      */

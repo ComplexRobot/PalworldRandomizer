@@ -1,3 +1,4 @@
+import { CompareVersions } from "./CompareVersions.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import { DotNetVersion } from "./DotNetVersion.ts";
 import type { IDataFolder } from "./IDataFolder.js";
@@ -9,6 +10,15 @@ const _root = `DotNet/${DotNetVersion}`;
 
 /** The name of the file that the app adds to a folder once every file of .NET is in it. */
 const _mark = "complete.txt";
+
+/** The folder in a .NET that holds a folder for each of its runtimes, with the version as its name. */
+const _runtimes = "shared/Microsoft.NETCore.App";
+
+/** The file whose time tells when the app last looked for a newer patch. */
+const _look = `${_root}/last-look.txt`;
+
+/** The milliseconds of a day. */
+const _day = 86_400_000;
 
 /** The milliseconds after which the app takes an incomplete folder for the remains of an app that was ended. */
 const _remainsAge = 3_600_000;
@@ -34,10 +44,15 @@ export class DotNetFolders implements IDotNetFolders {
         this._data = data;
     }
 
-    /** The whole paths of the folders with a complete .NET. */
+    /** The whole paths of the folders with a complete .NET, the newest patch first. */
     public async Complete(): Promise<readonly string[]> {
         const folders = await this.FoldersWhere(true);
-        return Promise.all(folders.map(folder => this._data.Locate(folder)));
+        const versions = await Promise.all(folders.map(async folder => ({
+            Path: await this._data.Locate(folder),
+            Version: await this.VersionIn(folder),
+        })));
+        return versions.toSorted((first, second) => CompareVersions(second.Version, first.Version))
+            .map(version => version.Path);
     }
 
     /**
@@ -61,6 +76,31 @@ export class DotNetFolders implements IDotNetFolders {
         }
 
         return this._data.Locate(folder);
+    }
+
+    /** Whether the version is a newer patch than each complete .NET. */
+    public async Lacks(version: string): Promise<boolean> {
+        const folders = await this.FoldersWhere(true);
+        const versions = await Promise.all(folders.map(folder => this.VersionIn(folder)));
+        return versions.every(present => CompareVersions(present, version) < 0);
+    }
+
+    /** Whether the app noted within the last day that it looked for a newer patch. A time to come does not count. */
+    public async LookedToday(): Promise<boolean> {
+        const age = await this._data.Holds(_look) ? await this._data.Age(_look) : _day;
+        return age >= 0 && age < _day;
+    }
+
+    /** Notes that the app looked for a newer patch now. */
+    public async NoteLook(): Promise<void> {
+        const text = "The app looked for a newer .NET at the time of this file.\n";
+        await this._data.Write(_look, new TextEncoder().encode(text));
+    }
+
+    /** The version of the .NET in the folder, or an empty text when it holds no runtime. */
+    private async VersionIn(folder: string): Promise<string> {
+        const versions = await this._data.FoldersIn(`${folder}/${_runtimes}`);
+        return versions.toSorted(CompareVersions).at(-1) ?? "";
     }
 
     /** The folders that have the mark of a complete one, or those that lack it. */

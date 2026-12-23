@@ -59,6 +59,7 @@ export async function StartProgram(dotNetFolder: string | null): Promise<IAppPro
     }
 
     return {
+        DotNetFolder: dotNetFolder,
         Ended: ended,
 
         /** Writes the line to the standard input of the process. */

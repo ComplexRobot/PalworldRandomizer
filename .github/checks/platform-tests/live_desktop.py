@@ -5,8 +5,10 @@
 import os
 import shutil
 import sys
+import tarfile
 import tempfile
 import unittest
+import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
@@ -30,6 +32,9 @@ UI_SHOWN = "Phase UIShown "
 DOTNET_FOLDER = "DOTNET_ROOT"
 APP_ANSWERED = "Phase AppAnswered "
 INSTALL_FOLDER = Path("com.complexrobot.palworld-randomizer", "DotNet")
+INSTALLED_MARK = "complete.txt"
+OLDER_DOTNET = "https://builds.dotnet.microsoft.com/dotnet/Runtime/11.0.0/dotnet-runtime-11.0.0-{0}.tar.gz"
+DOTNET_SYSTEMS = {WINDOWS: "win-x64", MAC: "osx-arm64"}
 TRY_AGAIN = "Try again"
 
 # An environment in which each request of the app for the internet fails at once: nothing listens on the port 9.
@@ -77,6 +82,23 @@ def install_folder() -> Path:
         return Path.home() / "Library" / "Application Support" / INSTALL_FOLDER
 
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / INSTALL_FOLDER
+
+
+# Puts a .NET of an older patch where the app keeps those that it installed, and returns its folder.
+def install_older_dotnet() -> Path:
+    folder = install_folder() / "11.0" / "older"
+    address = OLDER_DOTNET.format(DOTNET_SYSTEMS.get(sys.platform, "linux-x64"))
+
+    with urllib.request.urlopen(address) as answer, tarfile.open(fileobj=answer, mode="r|gz") as archive:
+        archive.extractall(folder, filter="data")
+
+    (folder / INSTALLED_MARK).touch()
+    return folder
+
+
+# The folders that hold a complete .NET that the app installed.
+def installed_folders() -> list[Path]:
+    return [mark.parent for mark in install_folder().glob(f"*/*/{INSTALLED_MARK}")]
 
 
 # The left, top, width and height of the window's place, rounded to whole points.
@@ -301,12 +323,16 @@ class DesktopTests(unittest.TestCase):
             lambda: "".join(self.target.app.logs().values()), lambda output: APP_ANSWERED in output, limit_seconds)
         print(f"The .NET program answered {self.clock.now() - started:.2f} s after the UI showed: {step}.")
 
+    # Removes each .NET that the app installed, now and after the test.
+    def remove_installed_dotnet(self) -> None:
+        shutil.rmtree(install_folder(), ignore_errors=True)
+        self.addCleanup(shutil.rmtree, install_folder(), ignore_errors=True)
+
     # Without .NET on the computer, the app says that the download failed and offers another try while its UI works. A
     # start with the internet installs .NET, and a later one uses that .NET without the internet. DOTNET_ROOT names the
     # one folder in which the launcher of the .NET program then looks for .NET, and it is empty.
     def test_a_start_without_dotnet_installs_it(self) -> None:
-        shutil.rmtree(install_folder(), ignore_errors=True)
-        self.addCleanup(shutil.rmtree, install_folder(), ignore_errors=True)
+        self.remove_installed_dotnet()
 
         with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}):
             with mock.patch.dict(os.environ, OFFLINE), self.session() as session:
@@ -323,6 +349,27 @@ class DesktopTests(unittest.TestCase):
             with mock.patch.dict(os.environ, OFFLINE), self.session() as session:
                 self.wait_for_ui(session)
                 self.wait_for_answer(session, "start without the internet", WAIT_SECONDS)
+
+    # An app that runs on a .NET of an older patch that it installed puts the newest one beside it and leaves its own in
+    # place. The next start runs on the newest one and removes the older one.
+    def test_a_start_updates_the_dotnet_of_the_app(self) -> None:
+        self.remove_installed_dotnet()
+        older = install_older_dotnet()
+
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}):
+            with self.session() as session:
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "start with the older patch", WAIT_SECONDS)
+                folders = session.waits.wait_until("update .NET", "a second complete .NET", installed_folders,
+                    lambda found: len(found) > 1, INSTALL_SECONDS)
+                self.assertIn(older, folders)
+
+            with self.session() as session:
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "start with the newest patch", WAIT_SECONDS)
+                session.waits.wait_until("remove the older patch", "no folder of the older patch", older.exists,
+                    lambda exists: not exists, WAIT_SECONDS)
+                self.assertEqual(1, len(installed_folders()))
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using PalworldRandomizer.Presentation.Storage;
 
@@ -9,14 +10,16 @@ namespace PalworldRandomizer.AppProcess;
 /// </summary>
 internal static class Program {
     /// <summary>
-    /// Writes one line to the standard output, which tells the host that .NET runs the program. Then appends each error
+    /// Holds the .NET that the app installed, if the process runs on one, and writes one line to the standard output,
+    /// which tells the host that .NET runs the program. Then removes the .NET of older patches and appends each error
     /// of the page to <c>error-log.txt</c> until the host closes the standard input, which it also does when it is
     /// killed. Each line of the input is the text of one error as a JSON string.
     /// </summary>
     private static async Task Main() {
+        using InstalledDotNet? dotNet = InstalledDotNet.Hold(RuntimeEnvironment.GetRuntimeDirectory());
         Console.OpenStandardOutput().Write("Ready\n"u8);
         AppDataErrorLog errors = new();
-        await LogErrors(Console.OpenStandardInput(), errors);
+        await Task.WhenAll(Task.Run(() => dotNet?.RemoveOlder()), LogErrors(Console.OpenStandardInput(), errors));
     }
 
     /// <summary>

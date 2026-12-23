@@ -1,13 +1,5 @@
 import { DotNetSetupError } from "./DotNetSetupError.ts";
-
-/** A download of .NET as Microsoft's list of releases gives it. */
-interface IRuntimeDownload {
-    /** The address of the archive. */
-    readonly Address: string;
-
-    /** The SHA-512 hash of the archive, in hexadecimal digits. */
-    readonly Hash: string;
-}
+import type { IDotNetRelease } from "./IDotNetRelease.js";
 
 /** The member of the value, or undefined when the value is no object or lacks it. */
 function Member(value: unknown, name: string): unknown {
@@ -24,7 +16,7 @@ function Items(value: unknown, name: string): readonly unknown[] {
  * The archive with the runtime of the newest patch for the system, from the text of the file releases.json that
  * Microsoft publishes for each version of .NET. Throws a DotNetSetupError when the text names none.
  */
-export function NewestRuntime(releases: string, runtimeId: string): IRuntimeDownload {
+export function NewestRuntime(releases: string, runtimeId: string): IDotNetRelease {
     let list: unknown;
 
     try {
@@ -41,9 +33,9 @@ export function NewestRuntime(releases: string, runtimeId: string): IRuntimeDown
     const address = Member(file, "url");
     const hash = Member(file, "hash");
 
-    if (typeof address !== "string" || typeof hash !== "string") {
+    if (typeof version !== "string" || typeof address !== "string" || typeof hash !== "string") {
         throw new DotNetSetupError("BadAnswer", `The list of releases has no ${name} for ${String(version)}`);
     }
 
-    return { Address: address, Hash: hash };
+    return { Version: version, Address: address, Hash: hash };
 }

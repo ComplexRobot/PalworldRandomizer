@@ -33,6 +33,7 @@ function StartIn(fitting: Folder, lines: string[] = [], lastLine = 0): ProgramSt
         }
 
         return Promise.resolve({
+            DotNetFolder: folder,
             Ended: ended,
 
             /** Adds the line to the list. */
@@ -52,6 +53,13 @@ await test("the program starts with the first folder that fits, and no further o
     const app = new AppProcess(Folders(asked, null, "/data/old", "/data/new"), StartIn("/data/old"));
     Assert.deepEqual(await app.Run(), _end);
     Assert.deepEqual(asked, [null, "/data/old"]);
+});
+
+await test("the process tells whether it runs on a .NET that the app installed", async () => {
+    const own = new AppProcess(Folders([], null, "/data/own"), StartIn("/data/own"));
+    Assert.equal(await own.RunsOnOwnDotNet(), true);
+    const other = new AppProcess(Folders([], null, "/data/own"), StartIn(null));
+    Assert.equal(await other.RunsOnOwnDotNet(), false);
 });
 
 await test("the errors of the page wait for the program and reach it once, in their order", async () => {

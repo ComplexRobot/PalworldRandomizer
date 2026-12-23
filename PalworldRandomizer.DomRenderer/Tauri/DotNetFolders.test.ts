@@ -16,7 +16,7 @@ class MemoryFolder implements IDataFolder {
     /** The paths of the files. */
     public readonly Files = new Set<string>();
 
-    /** The milliseconds since every folder changed. */
+    /** The milliseconds since every file and folder changed. */
     private readonly _age: number;
 
     /** The error of each write once the folder holds as many files as it has room for. */
@@ -49,7 +49,7 @@ class MemoryFolder implements IDataFolder {
         return Promise.resolve(this.Files.has(path));
     }
 
-    /** The age that all folders have. */
+    /** The age that all files and folders have. */
     public Age(): Promise<number> {
         return Promise.resolve(this._age);
     }
@@ -117,4 +117,31 @@ await test("a new installation removes old remains, but not the files that anoth
     await new DotNetFolders(old).Add(_files);
     Assert.equal(old.Files.has(remains), false);
     Assert.ok(complete.every(file => old.Files.has(file)));
+});
+
+/** The files of a complete .NET of the version in the folder. */
+function Complete(folder: string, version: string): readonly string[] {
+    return ["complete.txt", `shared/Microsoft.NETCore.App/${version}/.version`]
+        .map(file => `${_root}/${folder}/${file}`);
+}
+
+await test("the newest patch comes first, and the numbers of its version count", async () => {
+    const files = [...Complete("a", "11.0.9"), ...Complete("b", "11.0.10"), ...Complete("c", "11.0.1")];
+    const folders = new DotNetFolders(new MemoryFolder(files));
+    Assert.deepEqual(await folders.Complete(), ["b", "a", "c"].map(name => `/data/${_root}/${name}`));
+    Assert.equal(await folders.Lacks("11.0.11"), true);
+    Assert.equal(await folders.Lacks("11.0.10"), false);
+    Assert.equal(await folders.Lacks("11.0.9"), false);
+});
+
+await test("a look for a newer patch counts for a day", async () => {
+    const hour = 3_600_000;
+    Assert.equal(await new DotNetFolders(new MemoryFolder()).LookedToday(), false);
+
+    for (const [age, expected] of [[0, true], [23 * hour, true], [25 * hour, false], [-hour, false]] as const) {
+        const folders = new DotNetFolders(new MemoryFolder([], age));
+        await folders.NoteLook();
+        Assert.equal(await folders.LookedToday(), expected);
+        Assert.deepEqual(await folders.Complete(), []);
+    }
 });
