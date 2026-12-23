@@ -1,5 +1,4 @@
 using NUnit.Framework;
-using PalworldRandomizer.Core.Localization;
 using SkiaSharp;
 
 namespace ServicesTests;
@@ -25,7 +24,7 @@ public sealed class BrowserFontsTests {
     [TestCase("ko", "NotoSansKR.ttf")]
     [TestCase("th", "NotoSansThai.ttf")]
     public void FontHoldsEveryCharacterOfTheName(string code, string fontFile) {
-        string name = new LanguageList().Read().Single(choice => choice.Code == code).Name;
+        string name = LanguageList.Read().Single(choice => choice.Code == code).Name;
         using SKTypeface typeface = LoadFont(fontFile);
         string missing = string.Concat(name.EnumerateRunes()
             .Where(character => !typeface.ContainsGlyph(character.Value)));

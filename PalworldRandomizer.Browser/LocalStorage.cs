@@ -4,24 +4,13 @@ using PalworldRandomizer.Presentation.Storage;
 namespace PalworldRandomizer.Browser;
 
 /// <summary>
-/// Keeps each settings file and the error log as one entry each of the browser's <c>localStorage</c>.
+/// Keeps the error log as one entry of the browser's <c>localStorage</c>.
 /// </summary>
-internal sealed partial class LocalStorage : ISettingsStorage, IErrorLog {
-    /// <summary>
-    /// The start of the key of each settings entry, the path the file has on desktop.
-    /// </summary>
-    private const string _prefix = "Palworld-Randomizer/" + ISettingsStorage.FolderName + "/";
-
+internal sealed partial class LocalStorage : IErrorLog {
     /// <summary>
     /// The key of the error log, the path the file has on desktop.
     /// </summary>
     private const string _errorLogKey = "Palworld-Randomizer/error-log.txt";
-
-    /// <inheritdoc/>
-    public string? Read(string name) => GetItem(_prefix + name);
-
-    /// <inheritdoc/>
-    public void Write(string name, string text) => SetItem(_prefix + name, text);
 
     /// <inheritdoc/>
     public void Append(string entry) => SetItem(_errorLogKey, GetItem(_errorLogKey) + entry);

@@ -1,20 +1,21 @@
-using System.IO;
 using SharpYaml.Model;
 
-namespace PalworldRandomizer.Core.Localization;
+namespace ServicesTests;
 
 /// <summary>
-/// Reads the languages from <c>Metadata/Languages.yml</c>, which the build embeds in the assembly. The file is a list
-/// with one entry per language, holding its code, the country of its flag and its name.
+/// Reads the languages from <c>Metadata/Languages.yml</c>, which the services tests embed. The file is a list with one
+/// entry per language, holding its code, the country of its flag and its name.
 /// </summary>
-public sealed class LanguageList : ILanguageList {
+internal static class LanguageList {
     /// <summary>
     /// The name of the embedded resource that holds <c>Metadata/Languages.yml</c>.
     /// </summary>
-    private const string _resourceName = "PalworldRandomizer.Core.Metadata.Languages.yml";
+    private const string _resourceName = "Languages.yml";
 
-    /// <inheritdoc/>
-    public IReadOnlyList<LanguageChoice> Read() {
+    /// <summary>
+    /// Reads every language of <c>Metadata/Languages.yml</c>, in the order of the file.
+    /// </summary>
+    public static IReadOnlyList<LanguageChoice> Read() {
         using StreamReader reader = new(typeof(LanguageList).Assembly.GetManifestResourceStream(_resourceName)!);
         return ((YamlSequence)YamlStream.Load(reader)[0].Contents!)
             .Cast<YamlMapping>()

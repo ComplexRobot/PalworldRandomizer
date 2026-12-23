@@ -1,11 +1,11 @@
-namespace PalworldRandomizer.Core.Localization;
+namespace ServicesTests;
 
 /// <summary>
-/// One language that the language selector offers.
+/// One language of the language list in <c>Metadata/Languages.yml</c>.
 /// </summary>
-public sealed class LanguageChoice(string code, string name, string countryCode) {
+internal sealed class LanguageChoice(string code, string name, string countryCode) {
     /// <summary>
-    /// The code of the language, which <see cref="Settings.SetupSettings.Language"/> holds when it is selected.
+    /// The code of the language.
     /// </summary>
     public string Code { get; } = code;
 
