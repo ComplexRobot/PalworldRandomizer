@@ -1,0 +1,258 @@
+# The cases of what happens on the computer: the limit of a test and its environment, the cleaning after it, and the
+# steps of system_checks.py. They run on Linux with folders of their own in the place of the user's.
+import contextlib
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from unittest import mock
+
+import checkout
+import context
+import processes
+import test_head
+from checkout import Conflict
+from mark import Mark
+from pull_request import PullRequest
+from status import Status
+from tests_state import TestsState
+
+FOLDER = Path(__file__).resolve().parent
+sys.path.insert(0, str(FOLDER.parent))
+
+# A checkout's system_checks.py that notes the start of a step, prints its environment and starts a process that stays.
+HANGING = """
+import os, subprocess, time
+from pathlib import Path
+Path(os.environ["RUNNER_TEMP"], "system-checks.txt").write_text("started\\tHanging step\\n")
+print(sorted(os.environ), flush=True)
+subprocess.Popen(["sleep", "987"])
+time.sleep(987)
+"""
+
+
+# Whether a process of this user runs with the command, a second after a kill took effect.
+def runs(command: str) -> bool:
+    time.sleep(1)
+    return any(processes.command(process) == command for process in processes.running())
+
+
+# Pull request 1, whose head the Mac of run 5 tests.
+TESTED = PullRequest(1, "head1", "main", 7, TestsState.GREEN, 0,
+    Status("pending", "", "https://x/runs/5", Mark.TESTING, 0))
+
+
+# The test of one head by test_head.py, with folders of its own in the place of those of the Mac.
+class HeadCases(unittest.TestCase):
+    # Gives each case a checkout with a system_checks.py that passes, and a test with a stand-in for GitHub.
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.hub = mock.Mock(pull_requests=lambda: [TESTED])
+        checks = self.folder / "checkout" / test_head.CHECKS
+        checks.parent.mkdir(parents=True)
+        checks.write_text("")
+
+        for patch in (mock.patch.object(context, "CHECKOUT", self.folder / "checkout"),
+            mock.patch.object(context, "TEMP", self.folder / "temp"), mock.patch.object(test_head, "copy"),
+            mock.patch.object(test_head, "RETRY_SECONDS", 0), mock.patch.object(test_head, "check_out")):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    # The mark and the description of the result, with the limit in minutes.
+    def result(self, minutes: float = 1) -> tuple[Mark, str]:
+        with mock.patch.object(context, "TEST_MINUTES", minutes):
+            log = self.folder / "log.txt"
+            log.touch()
+            return test_head.HeadTest(self.hub, TESTED, log).run()
+
+    # Lets the checkout's system_checks.py be the script.
+    def write_checks(self, script: str) -> None:
+        (self.folder / "checkout" / test_head.CHECKS).write_text(script)
+
+    def test_a_hanging_test_ends_at_its_limit_with_its_processes(self) -> None:
+        self.write_checks(HANGING)
+
+        with mock.patch.dict(os.environ, {"GH_TOKEN": "secret", "ACTIONS_RUNTIME_TOKEN": "secret"}):
+            mark, description = self.result(0.05)
+
+        self.assertEqual((Mark.FAILED, "Failed: Hanging step ran into the limit of 0.05 minutes"), (mark, description))
+        self.assertFalse(runs("sleep 987"))
+        log = (self.folder / "log.txt").read_text()
+        self.assertIn("RUNNER_TEMP", log)
+        self.assertNotIn("TOKEN", log)
+
+    def test_the_wait_for_the_browser_publication_ends_with_the_tests_run(self) -> None:
+        self.hub.artifact.return_value = None
+        self.hub.has_ended.side_effect = [False, False, True]
+        mark, description = self.result()
+        self.assertIs(Mark.INCOMPLETE, mark)
+        self.assertIn("browser-publication", description)
+        self.hub.download.assert_not_called()
+
+    def test_a_publication_that_comes_late_is_used(self) -> None:
+        self.hub.artifact.side_effect = [None, 5]
+        self.hub.has_ended.return_value = False
+        self.assertIs(Mark.PASSED, self.result()[0])
+
+    def test_a_fault_outside_the_tests_is_no_result(self) -> None:
+        failure = subprocess.CalledProcessError(128, "git")
+        test_head.check_out.side_effect = failure
+        self.assertIs(Mark.LOST, self.result()[0])
+        test_head.check_out.side_effect = None
+        self.hub.has_ended.side_effect = failure
+        self.assertIs(Mark.LOST, self.result()[0])
+
+    def test_a_failed_step_counts_and_a_failed_download_does_not(self) -> None:
+        self.hub.artifact.return_value = None
+
+        for notes, expected in (("failed\\tPublish\\n", (Mark.FAILED, "Failed: Publish")),
+            ("unavailable\\tPackages\\nfailed\\tDriver\\n",
+            (Mark.LOST, "PyPI did not give the packages of the tests"))):
+            self.write_checks("import os, sys; open(os.path.join(os.environ['RUNNER_TEMP'], 'system-checks.txt'), 'w')"
+                f".write('{notes}'); sys.exit(1)")
+            self.assertEqual(expected, self.result())
+            test_head.context.TEMP.joinpath("system-checks.txt").unlink()
+            test_head.context.TEMP.rmdir()
+
+    def test_a_conflict_and_a_missing_script_say_so_and_are_no_failure(self) -> None:
+        test_head.check_out.side_effect = Conflict
+        self.assertEqual((Mark.INCOMPLETE, "Not tested: conflicts with the newest main. Merge that and push"),
+            self.result())
+        test_head.check_out.side_effect = None
+        (self.folder / "checkout" / test_head.CHECKS).unlink()
+        mark, description = self.result()
+        self.assertIs(Mark.INCOMPLETE, mark)
+        self.assertIn("system_checks.py is missing", description)
+
+    def test_a_test_ends_when_the_head_was_taken_back(self) -> None:
+        self.write_checks("import time; time.sleep(60)")
+        self.hub.pull_requests = lambda: [replace(TESTED, status=replace(TESTED.status, written=9))]
+
+        with mock.patch.object(test_head, "LOOK_SECONDS", 0):
+            self.assertIs(Mark.LOST, self.result()[0])
+
+
+class MergeCases(unittest.TestCase):
+    # Commits the text as the one file of the repo.
+    def commit(self, folder: Path, text: str) -> str:
+        (folder / "file.txt").write_text(text)
+        checkout.git(folder, "add", "file.txt")
+        checkout.git(folder, *checkout.AUTHOR, "commit", "--quiet", "-m", "text")
+        return checkout.git(folder, "rev-parse", "HEAD")
+
+    def test_the_head_is_merged_into_the_newest_base_and_a_conflict_is_told(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            checkout.git(folder, "init", "--quiet")
+            start = self.commit(folder, "1\n2\n3\n4\n5\n6\n")
+            head = self.commit(folder, "one\n2\n3\n4\n5\n6\n")
+            checkout.git(folder, "checkout", "--quiet", start)
+            base = self.commit(folder, "1\n2\n3\n4\n5\nsix\n")
+            checkout.merge(head, base, folder)
+            self.assertEqual("one\n2\n3\n4\n5\nsix\n", (folder / "file.txt").read_text())
+            self.assertEqual(f"{base} {head}", checkout.git(folder, "log", "-1", "--format=%P"))
+            checkout.git(folder, "checkout", "--quiet", start)
+            other = self.commit(folder, "uno\n2\n3\n4\n5\n6\n")
+
+            with self.assertRaises(checkout.Conflict):
+                checkout.merge(head, other, folder)
+
+            with self.assertRaises(subprocess.CalledProcessError):
+                checkout.merge("0" * 40, base, folder)
+
+
+class CleaningCases(unittest.TestCase):
+    # Runs clean_mac.py with the home and the temporary folder in the folder, and returns what it printed.
+    def clean_mac(self, folder: Path) -> str:
+        environment = {**os.environ, "HOME": str(folder / "home"), "TMPDIR": str(folder / "T")}
+        ended = subprocess.run([sys.executable, "-B", str(FOLDER / "clean_mac.py")], env=environment,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.assertEqual(0, ended.returncode, ended.stdout)
+        return ended.stdout
+
+    def test_nothing_of_a_pull_request_stays(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name).resolve()
+            home = folder / "home"
+            settings = home / "Library/Preferences/com.example.app.plist"
+            runtime = home / ".dotnet/dotnet"
+            shell = home / ".gitconfig"
+            known = {settings: "known", runtime: "runtime", shell: "git", home / "Library/WebKit/other/data": "web",
+                home / ".cargo/bin/cargo": "cargo", folder / "T/other": "other"}
+
+            for path, text in known.items():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+
+            self.clean_mac(folder)
+            settings.write_text("changed")
+            runtime.unlink()
+            shell.write_text("changed")
+            left = [home / "Library/WebKit/com.app/data", home / "Library/Application Support/App/DotNet/file",
+                home / "Library/Preferences/com.app.plist", home / ".cargo/config.toml", folder / "T/leftover",
+                home / "shared-mac/checkout/file", home / "shared-mac/temp/file"]
+            crate = home / ".cargo/registry/crate"
+
+            for path in [*left, crate]:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("left behind")
+
+            subprocess.Popen(["setsid", "--fork", "sleep", "986"], stdin=subprocess.DEVNULL).wait()
+            self.assertTrue(runs("sleep 986"))
+            self.clean_mac(folder)
+            self.assertFalse(runs("sleep 986"))
+            self.assertEqual([], [path for path in left if path.exists()])
+            self.assertEqual(known, {path: path.read_text() for path in known})
+            self.assertTrue(crate.exists())
+
+
+class StepCases(unittest.TestCase):
+    # Runs the part of the steps, whose names tell what each does, and returns the names that failed and the notes.
+    def run_steps(self, *planted: tuple[str, str, dict]) -> tuple[list[str], list[str]]:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"RUNNER_TEMP": folder}):
+            sys.modules.pop("system_checks", None)
+            import system_checks
+
+            steps = [system_checks.Step(name, ["bash", "-c", script], **fields) for name, script, fields in planted]
+            notes = io.StringIO()
+
+            with (mock.patch.object(system_checks, "steps", lambda _: steps),
+                contextlib.redirect_stdout(io.StringIO())):
+                failed = system_checks.run_part("Linux", "desktop", notes)
+
+            return failed, notes.getvalue().splitlines()
+
+    def test_steps_run_as_their_rules_say(self) -> None:
+        failed, notes = self.run_steps(("First", "exit 1", {}), ("Needs all", "exit 0", {"needs_all": True}),
+            ("Needs the first", "exit 0", {"needs": "First"}), ("Always", "exit 0", {}),
+            ("Needs the one before", "exit 3", {"needs": "Always"}), ("Mac only", "exit 1", {"systems": ("macOS",)}),
+            ("Other part", "exit 1", {"part": "platform"}), ("Download", "exit 1", {"is_download": True}))
+        self.assertEqual(["First", "Needs the one before", "Download"], failed)
+        self.assertEqual(["started\tFirst", "failed\tFirst", "started\tAlways", "passed\tAlways",
+            "started\tNeeds the one before", "failed\tNeeds the one before", "started\tDownload",
+            "unavailable\tDownload"], notes)
+
+    def test_a_part_or_a_system_without_a_step_fails(self) -> None:
+        for system, part in (("macOS", "unknown"), ("Mac", "desktop")):
+            with tempfile.TemporaryDirectory() as folder:
+                ended = subprocess.run([sys.executable, "-B", str(FOLDER.parent / "system_checks.py"), system, part],
+                    env={**os.environ, "RUNNER_TEMP": folder}, capture_output=True, text=True)
+
+            self.assertEqual(1, ended.returncode)
+            self.assertIn(f"No step belongs to the part {part} on {system}.", ended.stderr)
+
+    def test_a_step_hands_a_variable_to_a_later_one(self) -> None:
+        failed, _ = self.run_steps(("Hand", 'echo "BASE_APP=some path" >> "$GITHUB_ENV"', {}),
+            ("Use", 'test "${BASE_APP}" = "some path"', {}))
+        self.assertEqual([], failed)
+
+
+if __name__ == "__main__":
+    unittest.main()

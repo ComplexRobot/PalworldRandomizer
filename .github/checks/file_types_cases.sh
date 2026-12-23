@@ -208,6 +208,7 @@ name_cases "Cargo path outside its folder" "$tauri" Cargo.toml config.toml
 name_cases "Dictated assembly name" "" PalworldRandomizer.Core.csproj PalworldRandomizer.core.csproj
 name_cases "Dictated language code" "${metadata}Locales/" zh-Hans.yml chinese.yml
 name_cases "Language code outside its folder" "$metadata" Languages.yml en.yml
+name_cases "Dictated action name" .github/actions/case-names/ action.yml actions.yml
 folder_cases "Folder in a project" CaseNames.css "${renderer}CaseNames/" "${renderer}case-names/"
 folder_cases "Folder outside the projects" CaseNames.props .github/checks/case-names/ .github/checks/CaseNames/ \
     kebab-case

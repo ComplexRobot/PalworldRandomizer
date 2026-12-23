@@ -1,0 +1,47 @@
+name: Test the next pull request on this Mac
+description: >-
+  Cleans the Mac, waits for the next pull request that share-macs.yml hands it, runs the Mac tests of its own checkout
+  and uploads their log and result, from which share-macs.yml writes the status. Sets SHARED_MAC_DONE when none is
+  left. Needs a new checkout of the default branch as the working folder and removes the repo in it, so that the next
+  checkout starts from nothing.
+runs:
+  using: composite
+  steps:
+    - name: Note the state of the Mac or bring it back
+      shell: bash
+      run: PYTHONPATH="$HOME/shared-mac/packages" python3 -B .github/checks/shared-mac/clean_mac.py
+    - name: Run the Mac tests of the next pull request
+      id: test
+      continue-on-error: true
+      shell: bash
+      run: python3 -B .github/checks/shared-mac/test_head.py
+      env:
+        GH_TOKEN: ${{ github.token }}
+    - name: Upload the log of the pull request
+      if: steps.test.outputs.name
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        path: ${{ steps.test.outputs.log }}
+        archive: false
+        retention-days: 7
+    - name: Upload the output, the new errors and the picture of the screen
+      if: steps.test.outputs.name
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        name: desktop-start-${{ steps.test.outputs.name }}
+        path: ${{ steps.test.outputs.pictures }}
+        if-no-files-found: ignore
+        retention-days: 7
+    - name: Hand the result over
+      if: steps.test.outputs.name
+      uses: actions/upload-artifact@v7
+      with:
+        name: result-${{ steps.test.outputs.name }}
+        path: ~/shared-mac/result.json
+        if-no-files-found: error
+        retention-days: 7
+    - name: Remove the repo of the scripts
+      shell: bash
+      run: sudo rm -rf .git

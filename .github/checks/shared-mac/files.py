@@ -1,0 +1,73 @@
+# The files of this user: which entries the watched folders hold, and copies of the settings.
+import contextlib
+import filecmp
+import os
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
+MACOS = "darwin"
+
+# macOS keeps files of its own under names that start so, some of which nobody else may remove.
+SYSTEM_NAME = "com.apple."
+
+
+# The names of the entries of each folder that exists and that macOS lets this user read.
+def entries(folders: list[Path]) -> dict[str, list[str]]:
+    found = {}
+
+    for folder in folders:
+        with contextlib.suppress(OSError):
+            found[str(folder)] = os.listdir(folder)
+
+    return found
+
+
+# Removes each entry that is not among the known ones of its folder and has no path among the kept, and prints it.
+# Returns those that are still there, without the ones of macOS.
+def remove_new(known: dict[str, list[str]], kept: set[Path]) -> list[Path]:
+    new = [Path(folder, name) for folder, names in entries([Path(folder) for folder in known]).items()
+        for name in sorted(set(names) - set(known[folder])) if Path(folder, name) not in kept]
+
+    for path in new:
+        print(f"Removing {path}", flush=True)
+        subprocess.run(["sudo", "rm", "-rf", str(path)], stderr=subprocess.DEVNULL)
+
+    return [path for path in new if os.path.lexists(path) and not path.name.startswith(SYSTEM_NAME)]
+
+
+# Copies the file or folder to the place with the times of its files. On macOS the copy shares the storage until one of
+# the two changes.
+def copy(source: Path, place: Path) -> None:
+    place.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["cp", "-cRp" if sys.platform == MACOS else "-Rp", str(source), str(place)])
+
+
+# Gives the file or folder what its copy holds, and prints each path that differs. Returns those that still do, without
+# the ones of macOS.
+def restore(path: Path, original: Path) -> list[Path]:
+    for changed in differences(path, original):
+        print(f"Restoring {changed}", flush=True)
+
+    end = "/" if original.is_dir() else ""
+    subprocess.run(["rsync", "-a", "--delete", f"{original}{end}", f"{path}{end}"])
+    return [changed for changed in differences(path, original) if not changed.name.startswith(SYSTEM_NAME)]
+
+
+# The paths in the folder, or the path of the file itself, that hold something else than the copy.
+def differences(path: Path, original: Path) -> Iterator[Path]:
+    if not path.exists() or original.is_file():
+        if not path.is_file() or not filecmp.cmp(path, original, shallow=False):
+            yield path
+
+        return
+
+    # macOS refuses to list some of its folders.
+    with contextlib.suppress(PermissionError):
+        found = filecmp.dircmp(path, original, ignore=[], hide=[])
+        yield from (path / name for name in (*found.left_only, *found.right_only, *found.common_funny,
+            *found.diff_files, *found.funny_files))
+
+        for name in found.common_dirs:
+            yield from differences(path / name, original / name)

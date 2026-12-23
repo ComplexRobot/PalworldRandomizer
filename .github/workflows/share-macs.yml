@@ -1,0 +1,35 @@
+# Coordinates the Macs of mac-tests.yml: hands each one pull request after the other, writes every result as the status
+# Checks on macOS, and asks for the Macs that are missing. One run works at a time and is the only writer. It ends when
+# no Mac works, and the next one goes on from the statuses alone. This job may write to the repo and therefore runs no
+# code of a pull request, which the Mac does.
+name: Share the Macs
+on:
+  workflow_run:
+    workflows: [Tests, Mac tests]
+    types: [in_progress, completed]
+  # Repairs what no event does: a run of this file that failed, a pause that is over, or a new request that this file
+  # made. The time between two runs is shorter than a Mac waits for its first pull request.
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: share-macs
+permissions:
+  actions: write
+  checks: read
+  contents: read
+  pull-requests: read
+  statuses: write
+jobs:
+  share:
+    runs-on: ubuntu-latest
+    name: Hand pull requests to the Macs
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Hand over the pull requests, show their results and ask for Macs
+        run: python3 -B .github/checks/shared-mac/share_macs.py
+        env:
+          GH_TOKEN: ${{ github.token }}

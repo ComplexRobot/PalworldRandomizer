@@ -57,6 +57,8 @@ DICTATED_PATHS = [
     re.compile(r"(?:.+/)?PalworldRandomizer\.[A-Z][A-Za-z0-9]*\.csproj"),
     # The texts of a language under its code: the language, with its script or its region where it needs one.
     re.compile(r"PalworldRandomizer\.Core/Metadata/Locales/[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?\.yml"),
+    # The definition of an action in its own folder.
+    re.compile(r"\.github/actions/[a-z][a-z0-9]*(?:-[a-z0-9]+)*/action\.yml"),
 ]
 
 DICTATED_FOLDERS = {
