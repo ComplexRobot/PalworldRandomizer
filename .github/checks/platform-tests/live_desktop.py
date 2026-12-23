@@ -3,6 +3,7 @@
 # what the system reports: the window's state and the controls that the accessibility interface lists. On Linux they
 # need the session that linux_session.sh starts, on macOS the Accessibility permission.
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -27,9 +28,12 @@ MAC = "darwin"
 TITLE = "Palworld Randomizer"
 UI_SHOWN = "Phase UIShown "
 DOTNET_FOLDER = "DOTNET_ROOT"
-INSTALL_HEADING = "Palworld Randomizer needs .NET 11"
-INSTALL_ADDRESS = "https://dotnet.microsoft.com/download/dotnet/11.0"
-CLOSE_MESSAGE = "Close"
+APP_ANSWERED = "Phase AppAnswered "
+INSTALL_FOLDER = Path("com.complexrobot.palworld-randomizer", "DotNet")
+TRY_AGAIN = "Try again"
+
+# An environment in which each request of the app for the internet fails at once: nothing listens on the port 9.
+OFFLINE = {"HTTPS_PROXY": "http://127.0.0.1:9"}
 TYPED = "pal"
 
 # The names of the buttons of the New Tab page in their order, a search, and the one page whose name holds it.
@@ -38,6 +42,7 @@ SEARCH = "edit"
 FOUND_PAGE = "Pal Spawn Editor"
 
 START_SECONDS = 60
+INSTALL_SECONDS = 180
 WAIT_SECONDS = 10
 REOPENED_SECONDS = 3
 MODIFIER = Key.COMMAND if sys.platform == MAC else Key.CONTROL
@@ -61,6 +66,17 @@ def target_of(executable: Path, clock: Clock) -> Target:
     from linux.linux_target import linux_target
     from linux.x_server import XServer
     return linux_target(XServer(), executable, clock)
+
+
+# The folder in which the app keeps the .NET that it installed.
+def install_folder() -> Path:
+    if sys.platform == WINDOWS:
+        return Path(os.environ["LOCALAPPDATA"]) / INSTALL_FOLDER
+
+    if sys.platform == MAC:
+        return Path.home() / "Library" / "Application Support" / INSTALL_FOLDER
+
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / INSTALL_FOLDER
 
 
 # The left, top, width and height of the window's place, rounded to whole points.
@@ -278,19 +294,35 @@ class DesktopTests(unittest.TestCase):
             session.actions.click(box.bounds.center)
             self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
 
-    # Without .NET the app shows a message that says what to install and where, and closes with it. DOTNET_ROOT names
-    # the one folder in which the app then looks for .NET, and it is empty.
-    def test_a_start_without_dotnet_says_what_to_install(self) -> None:
-        with (tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}),
-            self.session() as session):
-            button, = session.waits.wait_until("start without .NET", f"a message with the button {CLOSE_MESSAGE!r}",
-                lambda: self.controls(session, Role.BUTTON), lambda buttons: len(buttons) == 1, START_SECONDS)
-            output = "".join(self.target.app.logs().values())
-            self.assertEqual(CLOSE_MESSAGE, button.name)
-            self.assertIn(INSTALL_HEADING, output)
-            self.assertIn(INSTALL_ADDRESS, output)
-            session.actions.click(button.bounds.center)
-            session.expect_clean_exit("click the button of the message", WAIT_SECONDS)
+    # Waits until the app wrote that its .NET program answered, and prints how long that took.
+    def wait_for_answer(self, session: Session, step: str, limit_seconds: float) -> None:
+        started = self.clock.now()
+        session.waits.wait_until(step, f"the line {APP_ANSWERED!r} in the app's output",
+            lambda: "".join(self.target.app.logs().values()), lambda output: APP_ANSWERED in output, limit_seconds)
+        print(f"The .NET program answered {self.clock.now() - started:.2f} s after the UI showed: {step}.")
+
+    # Without .NET on the computer, the app says that the download failed and offers another try while its UI works. A
+    # start with the internet installs .NET, and a later one uses that .NET without the internet. DOTNET_ROOT names the
+    # one folder in which the launcher of the .NET program then looks for .NET, and it is empty.
+    def test_a_start_without_dotnet_installs_it(self) -> None:
+        shutil.rmtree(install_folder(), ignore_errors=True)
+        self.addCleanup(shutil.rmtree, install_folder(), ignore_errors=True)
+
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}):
+            with mock.patch.dict(os.environ, OFFLINE), self.session() as session:
+                self.wait_for_ui(session)
+                session.waits.wait_until("start without .NET and the internet", f"a button {TRY_AGAIN!r}",
+                    lambda: [button.name for button in self.controls(session, Role.BUTTON)],
+                    lambda names: TRY_AGAIN in names, START_SECONDS)
+                self.assertNotIn(APP_ANSWERED, "".join(self.target.app.logs().values()))
+
+            with self.session() as session:
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "install .NET", INSTALL_SECONDS)
+
+            with mock.patch.dict(os.environ, OFFLINE), self.session() as session:
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "start without the internet", WAIT_SECONDS)
 
 
 if __name__ == "__main__":

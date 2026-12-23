@@ -4,6 +4,7 @@ import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml"
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { CloseSplash } from "../Renderer/Splash.ts";
 import { App } from "./App.tsx";
+import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
@@ -55,10 +56,18 @@ function ReportErrors(host: IUIHost, toasts: IToastCommands): void {
     });
 }
 
-/** Draws the UI into the page, does what its shortcuts ask and closes the splash once the UI is loaded. */
+/**
+ * Draws the UI into the page, shows how an installation of .NET goes, does what the shortcuts ask and closes the splash
+ * once the UI is loaded.
+ */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
     ReportErrors(host, toasts);
+
+    if (host.DotNet !== null) {
+        ShowDotNetSetup(host.DotNet, toasts, EnglishTexts);
+    }
+
     const mount = RequiredElement(_mountSelector);
     const splash = RequiredElement(_splashSelector);
     const tabs = new TabCommands();

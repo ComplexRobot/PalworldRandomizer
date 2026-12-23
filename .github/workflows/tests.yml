@@ -36,6 +36,9 @@ jobs:
       - name: UI tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh UI
+      - name: Desktop host script tests
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/typescript_tests.sh Tauri
       - name: C# naming, brace, declaration spacing and hash code cases
         run: bash .github/checks/csharp_style_cases.sh
       - name: Visual Studio build and publish

@@ -1,3 +1,4 @@
+import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
 import { StartUI } from "../UI/StartUI.tsx";
 import type { IAppProcess } from "./IAppProcess.js";
@@ -25,12 +26,13 @@ function CancelBrowserActions(): void {
     });
 }
 
-/** Draws the UI, which controls the window and hands the app each error of the page. */
-export async function StartAppPage(app: IAppProcess, frame: IHostWindow): Promise<void> {
+/** Draws the UI, which controls the window, shows the installation of .NET and hands the app each error of the page. */
+export async function StartAppPage(app: IAppProcess, frame: IHostWindow, dotNet: IDotNetSetup): Promise<void> {
     CancelBrowserActions();
     await StartUI({
         BuildKind: "Desktop",
         Window: frame,
+        DotNet: dotNet,
 
         /** Hands the app's process the text, which it adds to the error log. */
         ReportError(text) {

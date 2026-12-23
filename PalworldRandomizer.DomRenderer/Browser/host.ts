@@ -137,6 +137,7 @@ async function ShowUI(errors: ITextQueue): Promise<void> {
     await start({
         BuildKind: "Browser",
         Window: null,
+        DotNet: null,
 
         /** Adds the text to the queue. */
         ReportError(text) {

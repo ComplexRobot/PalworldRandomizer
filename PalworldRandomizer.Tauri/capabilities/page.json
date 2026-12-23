@@ -1,10 +1,12 @@
 {
     "identifier": "page",
-    "description": "Lets the page start the app's process and no other program, write to it and use its window.",
+    "description": "Lets the page start and write to the app's process alone, install .NET for it and use its window.",
     "windows": ["main"],
     "permissions": [
         "core:menu:allow-new",
         "core:menu:allow-set-as-app-menu",
+        "core:path:allow-join",
+        "core:path:allow-resolve-directory",
         "core:webview:allow-set-webview-auto-resize",
         "core:webview:allow-set-webview-focus",
         "core:webview:allow-set-webview-position",
@@ -20,6 +22,20 @@
         "core:window:allow-set-shadow",
         "core:window:allow-set-size",
         "core:window:allow-toggle-maximize",
+        "fs:allow-exists",
+        "fs:allow-mkdir",
+        "fs:allow-read-dir",
+        "fs:allow-remove",
+        "fs:allow-stat",
+        "fs:allow-write-file",
+        {
+            "identifier": "fs:scope",
+            "allow": [{ "path": "$APPLOCALDATA/DotNet" }, { "path": "$APPLOCALDATA/DotNet/**" }]
+        },
+        {
+            "identifier": "http:default",
+            "allow": [{ "url": "https://builds.dotnet.microsoft.com/dotnet/*" }]
+        },
         "log:default",
         "shell:allow-stdin-write",
         {

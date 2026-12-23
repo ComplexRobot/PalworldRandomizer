@@ -16,6 +16,7 @@ function NewHost(): IUIHost {
     return {
         BuildKind: "Browser",
         Window: null,
+        DotNet: null,
 
         /** Fails the test with the text. */
         ReportError(text) {

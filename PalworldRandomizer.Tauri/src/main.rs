@@ -54,7 +54,8 @@ fn OpenWindow(app: &App, splash: &impl ISplash::ISplash, disk: &impl IDisk::IDis
     Ok(())
 }
 
-/// Opens the window with the plugins through which its page starts the app's process and writes to the standard output.
+/// Opens the window with the plugins through which its page starts the app's process, installs .NET for it and writes
+/// to the standard output.
 fn main() -> tauri::Result<()> {
     // A window of Wayland cannot place itself, so that a drag of the page could not move it. A Wayland session offers
     // X11 too.
@@ -66,6 +67,8 @@ fn main() -> tauri::Result<()> {
         .build();
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_http::init())
         .plugin(log)
         .setup(|app| OpenWindow(app, &Splash, &SystemDisk::SystemDisk))
         .run(tauri::generate_context!())

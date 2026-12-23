@@ -22,6 +22,10 @@
             }
         ]
     },
+    "plugins": {
+        "fs": { "requireLiteralLeadingDot": false },
+        "http": { "scopeRedirects": true }
+    },
     "bundle": {
         "externalBin": ["gen/PalworldRandomizer.AppProcess"],
         "icon": ["../PalworldRandomizer.DomRenderer/Pictures/icon.ico", "Pictures/icon.png"]

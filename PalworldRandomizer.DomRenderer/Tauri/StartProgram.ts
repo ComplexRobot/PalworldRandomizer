@@ -1,0 +1,67 @@
+import { Command, type TerminatedPayload } from "@tauri-apps/plugin-shell";
+import { DotNetSystem } from "./DotNetSystem.ts";
+import { LogError, LogPhase } from "./HostLog.ts";
+import type { IAppProgram } from "./IAppProgram.js";
+import { MissingDotNetError } from "./MissingDotNetError.ts";
+
+/** The app's program, as tauri.conf.json and the capability of the page name it. */
+const _program = "gen/PalworldRandomizer.AppProcess";
+
+/** The environment variable that keeps the launcher of a .NET program on Windows from showing a message of its own. */
+const _silentLauncher = "DOTNET_DISABLE_GUI_ERRORS";
+
+/**
+ * The last byte of the exit codes 0x80008083 and 0x80008096, with which the launcher of a .NET program ends on a system
+ * without .NET and on one without the version that the program needs. Linux and macOS keep that byte alone.
+ */
+const _missingDotNetCodes: readonly number[] = [0x83, 0x96];
+
+/** The bits of the last byte of an exit code. */
+const _lastByte = 0xFF;
+
+/** Whether the process ended because its launcher found no .NET for it. */
+function LacksDotNet(end: TerminatedPayload): boolean {
+    return end.code !== null && _missingDotNetCodes.includes(end.code & _lastByte);
+}
+
+/** The command that starts the program with the .NET in the folder, or with one that the launcher finds for null. */
+function ProgramCommand(dotNetFolder: string | null): Command<string> {
+    const folder = dotNetFolder === null ? {} : { [DotNetSystem().FolderVariable]: dotNetFolder };
+    return Command.sidecar(_program, [], { env: { [_silentLauncher]: "1", ...folder } });
+}
+
+/**
+ * Starts the app's program, which ends with the host, with the .NET in the folder, or for null with one that its
+ * launcher finds in the places that Microsoft documents. Settles once the program wrote its first line or ended. Throws
+ * a MissingDotNetError when its launcher found no fitting .NET. Logs what the process writes to its standard error.
+ */
+export async function StartProgram(dotNetFolder: string | null): Promise<IAppProgram> {
+    const command = ProgramCommand(dotNetFolder);
+    command.stderr.on("data", line => {
+        LogError(line.trimEnd());
+    });
+    command.on("error", LogError);
+    const ended = new Promise<TerminatedPayload>(resolve => {
+        command.on("close", resolve);
+    });
+    const answered = new Promise<null>(resolve => {
+        command.stdout.once("data", () => {
+            resolve(null);
+        });
+    });
+    const child = await command.spawn();
+    const end = await Promise.race([answered, ended]);
+
+    if (end === null) {
+        LogPhase("AppAnswered");
+    } else if (LacksDotNet(end)) {
+        throw new MissingDotNetError();
+    }
+
+    return {
+        Ended: ended,
+
+        /** Writes the line to the standard input of the process. */
+        WriteLine: line => child.write(`${line}\n`),
+    };
+}

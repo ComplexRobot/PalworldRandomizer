@@ -1,0 +1,75 @@
+import Assert from "node:assert/strict";
+import { test } from "node:test";
+import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
+import { AppProcess, type ProgramStart } from "./AppProcess.ts";
+import { MissingDotNetError } from "./MissingDotNetError.ts";
+
+/** A folder to try for .NET, or null for the places of the computer. */
+type Folder = string | null;
+
+/** How the program of the tests ends. */
+const _end: TerminatedPayload = { code: 0, signal: null };
+
+/** Gives the folders one after the other and adds each to the list of those that were asked for. */
+async function* Folders(asked: Folder[], ...folders: readonly Folder[]): AsyncGenerator<Folder, void> {
+    for (const folder of folders) {
+        asked.push(folder);
+        yield await Promise.resolve(folder);
+    }
+}
+
+/** Starts a program that finds .NET in the one folder alone, adds each line to the list and ends after that many. */
+function StartIn(fitting: Folder, lines: string[] = [], lastLine = 0): ProgramStart {
+    return folder => {
+        if (folder !== fitting) {
+            return Promise.reject(new MissingDotNetError());
+        }
+
+        const { promise: ended, resolve: end } = Promise.withResolvers<TerminatedPayload>();
+
+        if (lastLine === 0) {
+            end(_end);
+        }
+
+        return Promise.resolve({
+            Ended: ended,
+
+            /** Adds the line to the list. */
+            WriteLine(line: string) {
+                if (lines.push(line) === lastLine) {
+                    end(_end);
+                }
+
+                return Promise.resolve();
+            },
+        });
+    };
+}
+
+await test("the program starts with the first folder that fits, and no further one is asked for", async () => {
+    const asked: Folder[] = [];
+    const app = new AppProcess(Folders(asked, null, "/data/old", "/data/new"), StartIn("/data/old"));
+    Assert.deepEqual(await app.Run(), _end);
+    Assert.deepEqual(asked, [null, "/data/old"]);
+});
+
+await test("the errors of the page wait for the program and reach it once, in their order", async () => {
+    const asked: Folder[] = [];
+    const lines: string[] = [];
+    const app = new AppProcess(Folders(asked, null, "/data/new"), StartIn("/data/new", lines, 2));
+    app.ReportError("first\nline");
+    app.ReportError("second");
+    Assert.deepEqual(await app.Run(), _end);
+    Assert.deepEqual(lines, ["\"first\\nline\"", "\"second\""]);
+    Assert.deepEqual(asked, [null, "/data/new"]);
+});
+
+await test("the start fails when no folder fits, and at once with any other error", async () => {
+    const asked: Folder[] = [];
+    await Assert.rejects(new AppProcess(Folders(asked, null, "/data/new"), StartIn("/data/other")).Run(),
+        MissingDotNetError);
+    Assert.deepEqual(asked, [null, "/data/new"]);
+    const broken = new AppProcess(Folders(asked, null, "/data/new"), () => Promise.reject(new TypeError("planted")));
+    await Assert.rejects(broken.Run(), TypeError);
+    Assert.deepEqual(asked, [null, "/data/new", null]);
+});
