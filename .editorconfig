@@ -10,8 +10,8 @@ indent_size = 4
 max_line_length = 120
 trim_trailing_whitespace = true
 
-# Workflow files
-[.github/workflows/**]
+# Workflow and action files
+[.github/{workflows,actions}/**]
 indent_size = 2
 
 # The lockfile that npm writes for PalworldRandomizer.DomRenderer

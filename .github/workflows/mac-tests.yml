@@ -1,0 +1,72 @@
+# Asks for one Mac for each new head of a pull request, at the moment at which its Tests run starts. The job that gets a
+# Mac tests every pull request that waits for one, each by itself, and shows each result as the check Checks on macOS of
+# that pull request. GitHub runs this file and its scripts as they stand on the default branch. The run belongs to no
+# pull request, so it does not appear among the checks of one.
+name: Mac tests
+run-name: Mac tests asked for by ${{ github.event.head_commit.message }}
+on:
+  push:
+    branches: ['trial/161-request-*']
+permissions:
+  actions: write
+  checks: read
+  contents: write
+  pull-requests: read
+  statuses: write
+defaults:
+  run:
+    shell: bash
+env:
+  BASE: trial/161-base
+  PYTHONUTF8: "1"
+jobs:
+  macos:
+    runs-on: ${{ contains(github.ref_name, '-wait-') && 'no-such-mac' || 'ubuntu-latest' }}
+    name: Mac for the waiting pull requests
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Name the compiled crates for the cache
+        run: python3 -B .github/checks/shared-mac/crates.py
+      - name: Restore the compiled crates
+        id: crates
+        uses: actions/cache/restore@v6
+        with: &crates-cache
+          path: ${{ env.CRATES_SET }}
+          key: shared-mac-crates-${{ env.CRATES_KEY }}
+      - name: Note the state of the Mac
+        run: python3 -B .github/checks/shared-mac/clean_mac.py note
+      # Each of these steps tests one pull request. The job ends when none waits, and a pull request past the last step
+      # still has the Mac that its own run asked for.
+      - &next-pull-request
+        name: Test the next pull request
+        if: env.SHARED_MAC_DONE != 'yes'
+        uses: ./.github/actions/mac-test
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - *next-pull-request
+      - name: Save the compiled crates
+        if: ${{ !cancelled() && steps.crates.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with: *crates-cache
