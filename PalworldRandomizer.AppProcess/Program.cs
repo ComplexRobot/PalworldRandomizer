@@ -16,7 +16,7 @@ internal static class Program {
     /// killed. Each line of the input is the text of one error as a JSON string.
     /// </summary>
     private static async Task Main() {
-        using InstalledDotNet? dotNet = InstalledDotNet.Hold(RuntimeEnvironment.GetRuntimeDirectory());
+        using var dotNet = InstalledDotNet.Hold(RuntimeEnvironment.GetRuntimeDirectory());
         Console.OpenStandardOutput().Write("Ready\n"u8);
         AppDataErrorLog errors = new();
         await Task.WhenAll(Task.Run(() => dotNet?.RemoveOlder()), LogErrors(Console.OpenStandardInput(), errors));

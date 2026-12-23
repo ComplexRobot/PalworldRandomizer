@@ -33,7 +33,7 @@ public sealed class InstalledDotNetTests {
         _ = Install("older", "11.0.9");
         _ = Install("same", "11.0.10");
         _ = Install("newer", "11.0.11");
-        using InstalledDotNet? dotNet = InstalledDotNet.Hold(runtime);
+        using var dotNet = InstalledDotNet.Hold(runtime);
         dotNet?.RemoveOlder();
         Assert.That(FolderNames(), Is.EqualTo(["newer", "own", "same"]));
     }
@@ -45,7 +45,7 @@ public sealed class InstalledDotNetTests {
     public void AnOlderPatchInUseStaysUntilItIsFree() {
         string runtime = Install("own", "11.0.2");
         string older = Install("older", "11.0.1");
-        using InstalledDotNet? dotNet = InstalledDotNet.Hold(runtime);
+        using var dotNet = InstalledDotNet.Hold(runtime);
 
         using (InstalledDotNet.Hold(older)) {
             dotNet?.RemoveOlder();
@@ -65,7 +65,7 @@ public sealed class InstalledDotNetTests {
         string runtime = Install("own", "11.0.2");
         string filling = Install("filling", "11.0.1");
         File.Delete(Path.Combine(_folder, "filling", "complete.txt"));
-        using InstalledDotNet? dotNet = InstalledDotNet.Hold(runtime);
+        using var dotNet = InstalledDotNet.Hold(runtime);
         dotNet?.RemoveOlder();
         Assert.That(File.Exists(Path.Combine(filling, "library.dll")));
     }
@@ -77,7 +77,7 @@ public sealed class InstalledDotNetTests {
     public void ADotNetWithoutTheMarkIsNotHeld() {
         string runtime = Install("dotnet", "11.0.2");
         File.Delete(Path.Combine(_folder, "dotnet", "complete.txt"));
-        using InstalledDotNet? dotNet = InstalledDotNet.Hold(runtime);
+        using var dotNet = InstalledDotNet.Hold(runtime);
         Assert.That(dotNet, Is.Null);
     }
 
