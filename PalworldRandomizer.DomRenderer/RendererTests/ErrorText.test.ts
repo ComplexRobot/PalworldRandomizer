@@ -10,10 +10,10 @@ function ErrorWithStack(message: string, stack: string): Error {
 }
 
 await test("the stack of an error follows its text, which a stack that starts with it does not repeat", () => {
-    Assert.equal(ErrorText(ErrorWithStack("planted", "Run@app://localhost/host.js:1:2")),
-        "Error: planted\nRun@app://localhost/host.js:1:2");
-    Assert.equal(ErrorText(ErrorWithStack("planted", "Error: planted\n    at Run (host.js:1:2)")),
-        "Error: planted\n    at Run (host.js:1:2)");
+    Assert.equal(ErrorText(ErrorWithStack("planted", "Run@app://localhost/Host.js:1:2")),
+        "Error: planted\nRun@app://localhost/Host.js:1:2");
+    Assert.equal(ErrorText(ErrorWithStack("planted", "Error: planted\n    at Run (Host.js:1:2)")),
+        "Error: planted\n    at Run (Host.js:1:2)");
 });
 
 await test("a thrown value that is no error goes as its text", () => {

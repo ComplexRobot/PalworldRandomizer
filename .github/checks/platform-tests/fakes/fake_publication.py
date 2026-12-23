@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-PAGE = b"<!DOCTYPE html>\n<html>\n<head>\n<title>App</title>\n</head>\n<body><script src=\"host.js\"></script></body>\n"
+PAGE = b"<!DOCTYPE html>\n<html>\n<head>\n<title>App</title>\n</head>\n<body><script src=\"Host.js\"></script></body>\n"
 
 
 # A small publication of a browser app and a folder with a report script, in a temporary folder until it is removed. A
@@ -17,7 +17,7 @@ class FakePublication:
         self.publication.mkdir()
         self.scripts.mkdir()
         (self.publication / "index.html").write_bytes(PAGE)
-        (self.publication / "host.js").write_bytes(b"start();")
+        (self.publication / "Host.js").write_bytes(b"start();")
         (self.scripts / "ReportPage.js").write_bytes(b"report();")
 
     # Deletes the files.

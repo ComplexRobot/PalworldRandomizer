@@ -396,6 +396,7 @@ jobs:
             run: bash .github/checks/csharp_rules.sh single-letter-names
           - name: One type per file
             run: bash .github/checks/csharp_rules.sh one-type-per-file
+            cases: bash .github/checks/one_type_per_file_cases.sh
           - name: Catch types
             run: bash .github/checks/csharp_rules.sh catch-types
           - name: Type cycles

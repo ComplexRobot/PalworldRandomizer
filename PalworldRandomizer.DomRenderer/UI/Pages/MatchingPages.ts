@@ -1,5 +1,5 @@
 import type { Texts } from "../Texts/Texts.ts";
-import { type AppPage, AppPages } from "./AppPages.ts";
+import { type AppPage, AppPages } from "./AppPage.ts";
 import { PageTitle } from "./PageTexts.ts";
 
 /**

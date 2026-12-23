@@ -43,7 +43,7 @@ import browser_strip
 from browsers.publication_handler import SUBPATH, PublicationHandler
 from browsers.publication_server import PUBLICATION, PublicationServer
 
-SERVICE_WORKER = "isolation-sw.js"
+SERVICE_WORKER = "IsolationWorker.js"
 DOTNET_SCRIPT = "dotnet.js"
 TEMP = os.environ["RUNNER_TEMP"]
 SCREENSHOTS = os.path.join(TEMP, "browser-screenshots")
@@ -147,7 +147,7 @@ SPLASH_HEADING = "document.querySelector('.splash h2')?.textContent ?? null"
 SERVICE_WORKER_SCOPE = "navigator.serviceWorker.getRegistration().then(registration => registration?.scope ?? null)"
 
 # The icon store module of the page, which the app imports from the same address.
-ICON_STORE = "import(new URL('icon-store.js', document.baseURI).href)"
+ICON_STORE = "import(new URL('IconStore.js', document.baseURI).href)"
 PUT_ICON = (f"{ICON_STORE}.then(store => store.Put({json.dumps(ICON_NAME)}, "
     f"{{ slice: () => new Uint8Array({json.dumps(list(ICON_BYTES))}), dispose: () => {{}} }}))")
 GET_ICON = f"{ICON_STORE}.then(store => Promise.all([store.Get({json.dumps(ICON_NAME)}), store.Names()]))"

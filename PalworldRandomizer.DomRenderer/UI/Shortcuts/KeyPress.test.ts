@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
-import { ChordOf, DropsText, type KeyPress } from "./KeyChord.ts";
+import { ChordOf, DropsText, type KeyPress } from "./KeyPress.ts";
 
 /** The press of the key with the modifier keys that are held. */
 function Press(key: string, code: string, held: Partial<KeyPress> = {}): KeyPress {

@@ -130,6 +130,8 @@ Every member of a class serves that class's one purpose. A member that doesn't m
 ### Files
 
 - Give each file one responsibility and at most one public type.
+- Name each file after its public type or its content, in PascalCase, or in snake_case for Python and shell scripts and
+    kebab-case for GitHub workflows.
 - Keep a helper type private to its file unless another file needs that type.
 - Split a class when it has taken on a second responsibility.
 

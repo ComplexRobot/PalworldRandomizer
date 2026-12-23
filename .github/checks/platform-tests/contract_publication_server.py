@@ -38,16 +38,16 @@ class PublicationServerTests(unittest.TestCase):
         server = self.plain_server()
 
         self.assertEqual((200, "text/html", PAGE), request(server.address))
-        self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "host.js"))
-        self.assertEqual(["/PalworldRandomizer/", "/PalworldRandomizer/host.js"], server.paths)
+        self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "Host.js"))
+        self.assertEqual(["/PalworldRandomizer/", "/PalworldRandomizer/Host.js"], server.paths)
 
     # A path outside the subpath and a refused file name give 404 and are kept among the paths.
     def test_a_path_outside_the_subpath_and_a_refused_file_give_404(self) -> None:
-        server = self.plain_server(frozenset({"host.js"}))
+        server = self.plain_server(frozenset({"Host.js"}))
 
-        self.assertEqual(404, request(server.address.replace("PalworldRandomizer/", "host.js"))[0])
-        self.assertEqual(404, request(server.address + "host.js")[0])
-        self.assertEqual(["/host.js", "/PalworldRandomizer/host.js"], server.paths)
+        self.assertEqual(404, request(server.address.replace("PalworldRandomizer/", "Host.js"))[0])
+        self.assertEqual(404, request(server.address + "Host.js")[0])
+        self.assertEqual(["/Host.js", "/PalworldRandomizer/Host.js"], server.paths)
 
     # The server without reports adds nothing: it serves no report script and takes no message.
     def test_the_server_without_reports_takes_no_message(self) -> None:
@@ -64,9 +64,9 @@ class PublicationServerTests(unittest.TestCase):
         self.assertEqual((200, "text/html", REPORTED_PAGE), request(server.address + "index.html"))
         self.assertEqual((200, "text/javascript", b"report();"),
             request(server.address + "page-reports/ReportPage.js"))
-        self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "host.js"))
+        self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "Host.js"))
         self.assertEqual(PAGE, (self.files.publication / "index.html").read_bytes())
-        self.assertEqual({"index.html", "host.js"}, {file.name for file in self.files.publication.iterdir()})
+        self.assertEqual({"index.html", "Host.js"}, {file.name for file in self.files.publication.iterdir()})
 
     # Messages reach the reports, which put them in the order the page sent them.
     def test_messages_reach_the_reports_in_the_order_of_the_page(self) -> None:

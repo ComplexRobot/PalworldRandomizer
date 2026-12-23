@@ -25,7 +25,7 @@ browser_output=".build/Release/$renderer/browser"
 page_output=".build/Release/$renderer/page"
 page="index.html"
 bundle_output=".build/Release/$renderer/bundles"
-bundles="Tauri/host.js"
+bundles="Tauri/Host.js"
 ui_bundles=$'UI/StartUI.js\nUI/UI.css'
 language_fonts="PalworldRandomizer.Browser/Fonts"
 inter="$renderer/node_modules/@fontsource/inter"
@@ -40,7 +40,7 @@ ui_component="$renderer/UI/TitleRow/TitleRow.tsx"
 style_probe="$renderer/BuildProbe.css"
 style_renamed="$renderer/BuildProbeRenamed.css"
 browser_probe_folder="$renderer/Browser/BuildProbe"
-browser_probe="$browser_probe_folder/build-probe.ts"
+browser_probe="$browser_probe_folder/BrowserProbe.ts"
 logs="$RUNNER_TEMP/visual-studio"
 vswhere="C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
 devenv="$("$vswhere" -latest -property productPath | tr -d '\r')"
@@ -68,7 +68,7 @@ write_style() {
 # Prints the files that the build copies beside the bundles of the UI, one relative path a line: each style sheet of the
 # renderer outside UI/ and each file of its folders Fonts and Pictures at its own path, the Noto Sans subsets of
 # PalworldRandomizer.Browser/Fonts under Fonts/Noto/, and under Fonts/Inter/ the license of Fontsource's Inter, each of
-# its style sheets that Fonts/fonts.css imports and the WOFF2 files that those style sheets name.
+# its style sheets that Fonts/Fonts.css imports and the WOFF2 files that those style sheets name.
 renderer_assets() {
     (cd "$renderer" && find . -name '*.css' -not -path './node_modules/*' -not -path './UI/*' |
         sed 's|^\./||')
@@ -77,7 +77,7 @@ renderer_assets() {
     echo "Fonts/Inter/LICENSE"
     local sheet
 
-    for sheet in $(grep -o 'Inter/[^"]*\.css' "$renderer/Fonts/fonts.css"); do
+    for sheet in $(grep -o 'Inter/[^"]*\.css' "$renderer/Fonts/Fonts.css"); do
         echo "Fonts/$sheet"
         grep -o 'files/[^)]*\.woff2' "$inter/${sheet#Inter/}" | sed 's|^|Fonts/Inter/|'
     done
@@ -251,7 +251,7 @@ printf '{ "extends": "../tsconfig.json", "compilerOptions": { "rootDir": "." }, 
 write_module "$browser_probe" browser
 publish_step "Publish after adding a browser script" 1 visual_studio_publish
 
-expect_text "Publish after adding a browser script" "$browser_published/build-probe.js" browser new
+expect_text "Publish after adding a browser script" "$browser_published/BrowserProbe.js" browser new
 
 rm -r "$browser_probe_folder"
 publish_step "Publish after deleting a browser script" 1 visual_studio_publish

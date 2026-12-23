@@ -1,7 +1,7 @@
 import type { DotNetFailure } from "../Host/DotNetFailure.js";
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
-import { type LanguageTexts, TextsIn } from "../Languages/LanguageRules.ts";
+import { type LanguageTexts, TextsIn } from "../Languages/LanguageTexts.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { IToastAction } from "../Toasts/IToastAction.ts";

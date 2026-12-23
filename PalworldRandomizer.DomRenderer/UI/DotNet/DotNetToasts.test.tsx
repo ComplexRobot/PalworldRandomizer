@@ -6,7 +6,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import type { DotNetFailure } from "../Host/DotNetFailure.js";
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
-import type { LanguageTexts } from "../Languages/LanguageRules.ts";
+import type { LanguageTexts } from "../Languages/LanguageTexts.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import { ToastCommands } from "../Toasts/ToastCommands.ts";

@@ -1,5 +1,5 @@
 import { TextOf, type Texts } from "../Texts/Texts.ts";
-import type { AppPage } from "./AppPages.ts";
+import type { AppPage } from "./AppPage.ts";
 import type { PageName } from "./PageName.ts";
 
 /** The title of the page. */

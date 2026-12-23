@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
-import type { KeyPress } from "../Shortcuts/KeyChord.ts";
+import type { KeyPress } from "../Shortcuts/KeyPress.ts";
 import { RowAfterKey } from "./PopUpKeys.ts";
 
 /** The places to which the key moves the focus from each row of a list of three. */

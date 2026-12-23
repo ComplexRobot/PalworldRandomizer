@@ -41,7 +41,7 @@ use tauri_plugin_log::{Target, TargetKind};
 const _webViewFolders: &str = "WebView";
 
 /// The icon and the name of the app on the color that the window has at first.
-static _splashPicture: Image<'static> = tauri::include_image!("Pictures/splash.png");
+static _splashPicture: Image<'static> = tauri::include_image!("Pictures/Splash.png");
 
 /// Opens the window with the splash and then its web view, outside of the window, so that it does not cover the splash
 /// before the page is ready. GTK would also stand still for half a second if it had to draw a page without a picture.

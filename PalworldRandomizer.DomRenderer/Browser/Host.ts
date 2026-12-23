@@ -20,7 +20,7 @@ const _maximumReloads = 3;
 const _reloadCountKey = "isolationReloads";
 
 /** The address of the service worker that makes the page cross-origin isolated, relative to the page. */
-const _isolationWorkerUrl = "./isolation-sw.js";
+const _isolationWorkerUrl = "./IsolationWorker.js";
 
 /** The seconds the page waits for the service worker to become active. */
 const _activationSeconds = 15;

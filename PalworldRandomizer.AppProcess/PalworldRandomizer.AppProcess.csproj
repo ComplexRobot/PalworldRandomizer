@@ -3,7 +3,7 @@
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <OutputType>WinExe</OutputType>
-        <ApplicationIcon>..\PalworldRandomizer.DomRenderer\Pictures\icon.ico</ApplicationIcon>
+        <ApplicationIcon>..\PalworldRandomizer.DomRenderer\Pictures\Icon.ico</ApplicationIcon>
         <SelfContained>false</SelfContained>
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
         <PublishReadyToRun>true</PublishReadyToRun>

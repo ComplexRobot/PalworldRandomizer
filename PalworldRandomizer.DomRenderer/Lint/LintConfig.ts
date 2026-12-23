@@ -3,6 +3,7 @@ import { parseSync } from "editorconfig";
 import type { Linter, Rule } from "eslint";
 import { defineConfig } from "eslint/config";
 import type { ESLintRules } from "eslint/rules";
+import checkFile from "eslint-plugin-check-file";
 import Functional from "eslint-plugin-functional";
 import { createNodeResolver, importX, type rules as ImportRules } from "eslint-plugin-import-x";
 import Accessibility from "eslint-plugin-jsx-a11y-x";
@@ -13,7 +14,7 @@ import { DocumentationConfig } from "./DocumentationConfig.ts";
 import { CreateEditorConfigRules } from "./EditorConfigRules.ts";
 import { CreateMethodLengthRule } from "./MethodLengthRule.ts";
 import { CreateModuleStateRule } from "./ModuleStateRule.ts";
-import { CreatePublicTypeRule } from "./PublicTypeRule.ts";
+import { CreateFileNameRule, CreatePublicTypeRule } from "./PublicTypeRule.ts";
 import { RestrictedEverywhere, RestrictedInDrawing } from "./RestrictedSyntax.ts";
 
 /** The options of no-let of eslint-plugin-functional, as its rule module types them. */
@@ -33,6 +34,15 @@ const _extensions: readonly string[] = [".ts", ".tsx"];
 
 /** The files that the lint checks. */
 const _files: readonly string[] = _extensions.map(extension => `**/*${extension}`);
+
+/** The names of files in PascalCase, with .test or .d before the extension of the files of tests and declarations. */
+const _fileNames = "[A-Z]*([a-zA-Z0-9])?(.test|.d)";
+
+/** The rule of eslint-plugin-check-file that checks the names of files. */
+const _fileNameCasing = "check-file/filename-naming-convention";
+
+/** The files whose names a tool dictates: the configuration of ESLint and the declarations of the .NET runtime. */
+const _dictatedFiles: readonly string[] = ["eslint.config.ts", "Browser/_framework/dotnet.d.ts"];
 
 /** The most levels that a function may nest, of blocks as well as of callbacks. */
 const _nestingLimit = 3;
@@ -114,6 +124,16 @@ function ModuleRules(): Linter.RulesRecord {
     };
 }
 
+/** The rule of eslint-plugin-check-file that fails a file whose name is not in PascalCase. */
+function FileNameRules(): Linter.RulesRecord {
+    return { [_fileNameCasing]: ["error", Object.fromEntries(_files.map(files => [files, _fileNames] as const))] };
+}
+
+/** The configuration that allows the names of files that a tool dictates. */
+function DictatedFilesConfig(): Linter.Config {
+    return { files: [..._dictatedFiles], rules: { [_fileNameCasing]: "off" } };
+}
+
 /** The configuration that keeps rules and calculations out of the conditions of drawing code. */
 function DrawingConfig(): Linter.Config {
     return {
@@ -139,6 +159,7 @@ export function CreateLintConfig(folder: string) {
     const editorConfigRules = CreateEditorConfigRules(parseSync);
     const projectRules = {
         "comment-gap": CreateCommentGapRule(),
+        "file-name": CreateFileNameRule(),
         "method-length": CreateMethodLengthRule(),
         "no-module-state": CreateModuleStateRule(),
         "one-public-type": CreatePublicTypeRule(),
@@ -151,6 +172,7 @@ export function CreateLintConfig(folder: string) {
         languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: folder } },
         plugins: {
             "@stylistic": Stylistic,
+            "check-file": checkFile,
             functional: Functional,
             "import-x": importX,
             [_editorConfigPrefix]: { rules: editorConfigRules },
@@ -165,8 +187,9 @@ export function CreateLintConfig(folder: string) {
             ...SyntaxRules(),
             ...StylisticRules(),
             ...ModuleRules(),
+            ...FileNameRules(),
             ...AsErrors(_editorConfigPrefix, editorConfigRules),
             ...AsErrors(_projectPrefix, projectRules),
         },
-    }, DrawingConfig(), LogicConfig(), DocumentationConfig(_files));
+    }, DictatedFilesConfig(), DrawingConfig(), LogicConfig(), DocumentationConfig(_files));
 }

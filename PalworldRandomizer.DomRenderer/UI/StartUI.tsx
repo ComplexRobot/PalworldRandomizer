@@ -8,7 +8,7 @@ import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
-import { TextsIn } from "./Languages/LanguageRules.ts";
+import { TextsIn } from "./Languages/LanguageTexts.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { PageStorage } from "./Settings/PageStorage.ts";

@@ -1,7 +1,7 @@
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ILanguage } from "../Languages/ILanguage.ts";
-import { English } from "../Languages/LanguageRules.ts";
+import { English } from "../Languages/LanguageTexts.ts";
 import type { ISettings } from "./ISettings.ts";
 import type { ISettingsCommands } from "./ISettingsCommands.ts";
 

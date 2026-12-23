@@ -6,7 +6,7 @@ import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { ILanguage } from "./ILanguage.ts";
-import { CurrentLanguage } from "./LanguageRules.ts";
+import { CurrentLanguage } from "./LanguageTexts.ts";
 
 /** What the language button shows and does. */
 interface ILanguageButtonProperties {

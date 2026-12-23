@@ -3,7 +3,7 @@ import { useStore } from "zustand";
 import { App } from "./App.tsx";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { ILanguage } from "./Languages/ILanguage.ts";
-import { type LanguageTexts, TextsIn } from "./Languages/LanguageRules.ts";
+import { type LanguageTexts, TextsIn } from "./Languages/LanguageTexts.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { StripEnd } from "./StripEnd/StripEnd.tsx";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";

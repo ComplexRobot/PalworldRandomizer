@@ -3,9 +3,9 @@
  * except Lint/KnipConfig.ts, which knip counts as an entry point itself.
  */
 export const EntryPoints: readonly string[] = [
-    "Browser/host.ts",
-    "Browser/icon-store.ts",
-    "Browser/ServiceWorker/isolation-sw.ts",
+    "Browser/Host.ts",
+    "Browser/IconStore.ts",
+    "Browser/ServiceWorker/IsolationWorker.ts",
     "Bundling/Bundle.ts",
     "eslint.config.ts",
     "Lint/Tests/CompilerCases.test.ts",
@@ -20,7 +20,7 @@ export const EntryPoints: readonly string[] = [
     "RendererTests/ErrorText.test.ts",
     "RendererTests/Splash.test.ts",
     "Tauri/**/*.test.ts",
-    "Tauri/host.ts",
+    "Tauri/Host.ts",
     "UI/**/*.test.{ts,tsx}",
     "UI/StartUI.tsx",
 ];

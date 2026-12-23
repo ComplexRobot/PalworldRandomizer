@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
-import type { AppPage } from "./AppPages.ts";
+import type { AppPage } from "./AppPage.ts";
 import { MatchingPages } from "./MatchingPages.ts";
 import { PageButton } from "./PageButton.tsx";
 
