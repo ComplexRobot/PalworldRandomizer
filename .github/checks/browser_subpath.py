@@ -6,17 +6,19 @@
 #   buttons, the page is cross-origin isolated, the service worker's scope is the subpath, the error log holds an entry
 #   after the page met an error, an icon put into the icon store is still there after a reload, and the keyboard reaches
 #   and uses each control of the tab strip;
-# - start, also: the tree holds the language button and the settings button after the tab strip's list, and
-#   the error log an entry after the browser refuses the settings write of a language chosen in the language list;
+# - start, also: the tree holds the language button and the settings button after the tab strip's list, then the page as
+#   a tab panel with the name of its tab, and the error log an entry after the browser refuses the settings write of a
+#   language chosen in the language list;
 # - languages: the language list and the settings button work by keyboard, the open list has its layout, and a chosen
 #   language is still there after a reload, as browser_languages.py checks;
 # - history: a right-click on the back or the forward button lists the entries that way, and the lists work by mouse and
 #   keyboard, as browser_history.py checks;
-# - pages: the New Tab page lists, searches and opens the pages, the app sets the title of the window, the title row
-#   follows the selected tab and shows the version, the errors of the page show toasts, and the Settings page loads the
-#   licenses once the user opens them, as browser_pages.py checks;
-# - tab strip: the tabs wrap onto more rows, a drag moves a tab across the rows, the first row keeps clear of its ends
-#   in a narrow window, and a close by the mouse gives the focus to no other control, as browser_strip.py checks;
+# - pages: the New Tab page lists, searches and opens the pages, the app sets the title of the window, the page below
+#   the tabs is that of the selected one, the errors of the page show toasts, and the Settings page loads the licenses
+#   once the user opens them, as browser_pages.py checks;
+# - tab strip: the tabs wrap onto more rows right above the page, a drag moves a tab across the rows, the first row
+#   keeps clear of its ends in a narrow window, and a close by the mouse gives the focus to no other control, as
+#   browser_strip.py checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
 #   on the plus, and once the server sends the script, the error log holds an error that the page met before;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
@@ -105,7 +107,7 @@ STARTED = ("document.querySelector('.splash.splash-close') !== null && [...docum
 # the selected tab, and whether it lies in the tab list, but not in a tab.
 STRIP_CONTROLS = [("tablist", "Open tabs", False, False), ("tab", "New Tab", True, True),
     ("button", "Close tab", False, True), ("button", "New tab", False, True), ("button", "Language", False, False),
-    ("button", "Settings", False, False)]
+    ("button", "Settings", False, False), ("tabpanel", "New Tab", False, False)]
 CONTROL_ROLES = {role for role, _, _, _ in STRIP_CONTROLS}
 
 # The state of the tab strip: the place of the control with the keyboard focus among its tabs and buttons, how many tabs
@@ -457,7 +459,7 @@ def check_start(chromium, server, results):
 
     page.save_screenshot("Started")
     controls = accessible_controls(page)
-    results.check("Accessible tab strip", controls[:len(STRIP_CONTROLS)] == STRIP_CONTROLS,
+    results.check("Accessible tab strip and page", controls[:len(STRIP_CONTROLS)] == STRIP_CONTROLS,
         f"the accessibility tree holds {controls}")
     check_error_log(page, results)
     check_refused_write(page, results)
@@ -475,7 +477,8 @@ def accessible_controls(page):
         role = None if node["ignored"] else node["role"]["value"]
 
         if role in CONTROL_ROLES:
-            selected = any(state["name"] == "selected" and state["value"]["value"] for state in node["properties"])
+            selected = any(state["name"] == "selected" and state["value"]["value"]
+                for state in node.get("properties", []))
             yield role, node["name"]["value"], selected, parent_role == "tablist"
 
         for child in node.get("childIds", []):
@@ -576,8 +579,8 @@ def check_tab_strip(chromium, server, results):
     return page
 
 
-# The pages case: checks the New Tab page, the title of the window, the title row and the toasts once the app runs, on
-# a page whose title a script changed before the app started.
+# The pages case: checks the New Tab page, the title of the window, the opened pages and the toasts once the app runs,
+# on a page whose title a script changed before the app started.
 def check_pages(chromium, server, results):
     page = Page(chromium, browser_pages.CHANGE_TITLE)
     page.open(server.address)

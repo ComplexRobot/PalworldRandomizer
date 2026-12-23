@@ -6,7 +6,7 @@
         <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
         <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
-        <ScriptBundler>node --import jiti/register Bundling/Bundle.ts --version=$(Version)</ScriptBundler>
+        <ScriptBundler>node --import jiti/register Bundling/Bundle.ts</ScriptBundler>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
         <ScriptOutDir>$(ScriptCheckFolder)scripts</ScriptOutDir>
@@ -41,7 +41,6 @@
         <UIEntry Include="UI\UI.css" BundlePath="UI\UI.css" />
         <UIInput Include="UI\**\*.css;$(LanguageFileFolder)*.yml;$(LanguageFileFolder)..\Languages.yml" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
-        <ScriptSetting Include="..\Directory.Build.props" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**;UI\**" />
         <RendererAsset Include="Fonts\**" Exclude="Fonts\**\*.css;Fonts\*LICENSE.txt" LinkFolder="Fonts\" />
         <RendererAsset Include="$(LanguageFontFolder)*.ttf" LinkFolder="Fonts\Noto\" />

@@ -1,4 +1,5 @@
 import type { DOMAttributes, KeyboardEvent, PointerEventHandler, ReactNode } from "react";
+import { PageAreaId } from "../Pages/PageAreaId.ts";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { StripEntry } from "./StripEntry.tsx";
@@ -6,6 +7,9 @@ import { CloseKey, FocusedPlace } from "./TabKeys.ts";
 
 /** What a tab shows and does. */
 interface ITabProperties {
+    /** The id of the element of the tab. */
+    readonly ElementId: string;
+
     /** The title of the tab. */
     readonly Title: string;
 
@@ -72,8 +76,9 @@ function MiddleClickHandler(close: () => void): Pick<DOMAttributes<HTMLElement>,
 export function Tab(properties: ITabProperties): ReactNode {
     const middleClick = MiddleClickHandler(properties.OnClose);
     return <StripEntry IsSelected={properties.IsSelected} OnFocusedLeave={properties.OnFocusedLeave}>
-        <PressButton role="tab" className="tab" aria-selected={properties.IsSelected}
-            tabIndex={properties.IsSelected ? 0 : -1} OnPress={properties.OnSelect} {...middleClick}
+        <PressButton id={properties.ElementId} role="tab" className="tab" aria-controls={PageAreaId}
+            aria-selected={properties.IsSelected} tabIndex={properties.IsSelected ? 0 : -1}
+            OnPress={properties.OnSelect} {...middleClick}
             onPointerDown={properties.onPointerDown}
             onKeyDown={event => {
                 OnTabKey(event, properties.OnClose);

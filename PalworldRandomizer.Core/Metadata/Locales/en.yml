@@ -24,8 +24,6 @@ RandomizerSettingsPageDescription: Choose areas and configure a randomization te
 RandomizerGeneratePageDescription: Order templates, resolve overlaps and generate PalSchema files.
 SpawnEditorPageDescription: Inspect and edit spawn tables as YAML or JSON.
 SettingsPageDescription: Set up game files, language, appearance and the text editor.
-DesktopBuild: Desktop
-BrowserBuild: Browser
 NoMatchingPages: No page matches the search.
 LicensesSectionName: Licenses
 LicensesLoadingText: Loading the licenses.

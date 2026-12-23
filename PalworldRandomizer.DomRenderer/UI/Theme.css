@@ -4,7 +4,6 @@
     --symbol-font: "Fluent System Icons", sans-serif;
 
     --color-chrome: #121519;
-    --color-bar: #1d2228;
     --color-page: #16191d;
     --color-tab: #262d35;
     --color-toast: #2c3036;
@@ -25,7 +24,6 @@
     --text-size: 13px;
     --small-text-size: 12px;
     --heading-size: 17px;
-    --page-title-size: 28px;
     --line-height: 1.4;
     --strong-weight: 600;
     --symbol-size: 16px;
@@ -44,7 +42,6 @@
     --space-2xl: 24px;
     --space-3xl: 32px;
     --text-box-padding: 10px var(--space-l);
-    --title-row-padding: 14px 20px;
     --list-row-padding: 6px var(--space-m);
     --line-width: 1px;
     --focus-width: 2px;

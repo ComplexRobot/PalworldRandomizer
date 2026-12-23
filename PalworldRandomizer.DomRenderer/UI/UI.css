@@ -8,11 +8,9 @@
 @import "./Licenses/LicensesSection.css";
 @import "./StripEnd/StripEnd.css";
 @import "./Tabs/TabStrip.css";
-@import "./TitleRow/TitleRow.css";
 @import "./History/HistoryButtons.css";
 @import "./Pages/PageArea.css";
 @import "./Pages/NewTabPage.css";
 @import "./Pages/PageButton.css";
-@import "./Pages/TitlePage.css";
 @import "./Toasts/ToastStack.css";
 @import "./Window/WindowControls.css";

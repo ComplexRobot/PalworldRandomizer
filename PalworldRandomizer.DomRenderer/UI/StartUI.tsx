@@ -21,9 +21,6 @@ import { TextOf } from "./Texts/Texts.ts";
 import type { IToastCommands } from "./Toasts/IToastCommands.ts";
 import { ToastCommands } from "./Toasts/ToastCommands.ts";
 
-/** The version of the app, which the bundler puts in the place of this name. */
-declare const AppVersion: string;
-
 /** The selector of the element of the page that holds the UI. */
 const _mountSelector = "#app";
 
@@ -91,8 +88,8 @@ export const StartUI: UIStart = async host => {
     const tabShortcuts = TabShortcuts(tabs, isMac);
     ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]));
     flushSync(() => {
-        createRoot(mount).render(<LocalizedApp Host={host} Version={AppVersion} Tabs={tabs} Toasts={toasts}
-            Settings={settings} Languages={Languages} LanguageTexts={LanguageTexts} />);
+        createRoot(mount).render(<LocalizedApp Host={host} Tabs={tabs} Toasts={toasts} Settings={settings}
+            Languages={Languages} LanguageTexts={LanguageTexts} />);
     });
     await CloseSplash(window, mount, splash);
 };

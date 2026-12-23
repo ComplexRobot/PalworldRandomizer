@@ -40,12 +40,12 @@ WATCH_RIGHT_CLICKS = """(() => {
 })()"""
 RIGHT_CLICKS = "globalThis.browserCheckRightClicks"
 
-# Whether each button has a height and lies below the title row and above the page.
+# Whether each button has a height and lies below the tab strip and above the page.
 BUTTON_PLACES = """(() => {
     const areaOf = part => part.getBoundingClientRect();
-    const [row, page] = ['.title-row', '.page-area'].map(selector => areaOf(document.querySelector(selector)));
+    const [strip, page] = ['.tab-strip', '.page-area'].map(selector => areaOf(document.querySelector(selector)));
     return [...document.querySelectorAll('.history-button')].map(areaOf)
-        .map(button => button.height > 0 && button.top >= row.bottom && button.bottom <= page.top);
+        .map(button => button.height > 0 && button.top >= strip.bottom && button.bottom <= page.top);
 })()"""
 
 # The state of the lists: the name of the open one or null, the titles of its rows, and the control with the focus, by
@@ -141,7 +141,7 @@ def check_history(page, results):
     page.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
     page.value(WATCH_RIGHT_CLICKS)
     page.value(SET_HISTORY)
-    check_value(page, results, "History buttons between the title row and the page", BUTTON_PLACES, [True, True])
+    check_value(page, results, "History buttons between the tabs and the page", BUTTON_PLACES, [True, True])
     check_back_list(page, results)
     check_forward_list(page, results)
     check_value(page, results, "No menu of the browser on the history buttons", RIGHT_CLICKS, [True] * 4)

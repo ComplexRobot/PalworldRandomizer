@@ -135,7 +135,6 @@ function NewTextQueue(): ITextQueue {
 async function ShowUI(errors: ITextQueue): Promise<void> {
     const { StartUI: start } = await import("./renderer/UI/StartUI.js");
     await start({
-        BuildKind: "Browser",
         Window: null,
         DotNet: null,
 

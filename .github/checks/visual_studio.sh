@@ -36,7 +36,7 @@ browser_published="$publication/wwwroot"
 probe="$renderer/BuildProbe.ts"
 renamed="$renderer/BuildProbeRenamed.ts"
 ui_style="$renderer/UI/App.css"
-ui_component="$renderer/UI/TitleRow/TitleRow.tsx"
+ui_component="$renderer/UI/Tabs/TabStrip.tsx"
 style_probe="$renderer/BuildProbe.css"
 style_renamed="$renderer/BuildProbeRenamed.css"
 browser_probe_folder="$renderer/Browser/BuildProbe"
@@ -211,7 +211,7 @@ write_style "$ui_style" bundled
 step "Build after editing a style sheet of the UI" 1 visual_studio_build
 expect_text "Build after editing a style sheet of the UI" "$output/UI/UI.css" bundled edited
 git checkout --quiet -- "$ui_style"
-sed -i 's/"title-row"/"build-probe"/' "$ui_component"
+sed -i 's/"tab-strip"/"build-probe"/' "$ui_component"
 step "Build after editing a component of the UI" 1 visual_studio_build
 expect_text "Build after editing a component of the UI" "$output/UI/StartUI.js" build-probe edited
 git checkout --quiet -- "$ui_component"

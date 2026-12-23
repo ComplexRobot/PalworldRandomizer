@@ -10,6 +10,7 @@ import type { ITabCommands } from "./ITabCommands.ts";
 import { StripEntry } from "./StripEntry.tsx";
 import { Tab } from "./Tab.tsx";
 import { TabDrag } from "./TabDrag.ts";
+import { TabElementId } from "./TabElementId.ts";
 
 /** What the tab strip shows and does. */
 interface ITabStripProperties {
@@ -89,8 +90,8 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
                     OnRestore={() => {
                         tabs.Restore(id);
                     }} />
-                : <Tab key={id} Title={PageTitle(page.Name, texts)} Symbol={PageSymbol(page.Name)}
-                    CloseName={TextOf(texts, "CloseTabButtonName")}
+                : <Tab key={id} ElementId={TabElementId(id)} Title={PageTitle(page.Name, texts)}
+                    Symbol={PageSymbol(page.Name)} CloseName={TextOf(texts, "CloseTabButtonName")}
                     IsSelected={id === state.SelectedId} OnFocusedLeave={noteLeftPlace}
                     onPointerDown={TabPressHandler(drag, id)}
                     OnSelect={() => {

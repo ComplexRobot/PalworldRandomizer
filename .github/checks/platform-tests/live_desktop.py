@@ -77,7 +77,7 @@ MODIFIER = Key.COMMAND if sys.platform == MAC else Key.CONTROL
 SYSTEM = {WINDOWS: OperatingSystem.WINDOWS, MAC: OperatingSystem.MACOS}.get(sys.platform, OperatingSystem.LINUX)
 PROFILE = TargetProfile(f"{SYSTEM.value} desktop", SYSTEM, None)
 
-# The names of the buttons at the end of the title row in their order, the space between the last one and the room for
+# The names of the buttons at the end of the tab strip in their order, the space between the last one and the room for
 # the move area and the window buttons, and how far a measured place may lie from the expected one.
 STRIP_END = ["Language", "Settings"]
 STRIP_END_SPACE = 8
@@ -185,7 +185,7 @@ class DesktopTests(unittest.TestCase):
         maximize = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
         return Point(2 * minimize.left - maximize.left, minimize.top)
 
-    # The button of the language list and the settings button, the last two of the title row's buttons beside the window
+    # The button of the language list and the settings button, the last two of the tab strip's buttons beside the window
     # buttons.
     def strip_end(self, session: Session) -> list[Control]:
         row = self.window_button(session, WindowButton.CLOSE).bounds
