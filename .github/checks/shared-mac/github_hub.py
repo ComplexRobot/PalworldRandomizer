@@ -11,9 +11,9 @@ from pathlib import Path
 from entry import Entry
 from head_logs import PREFIX, HeadLogs
 from kind import Kind
-from mac_request import CANCELED, COMPLETED, QUEUED, WITHDRAWN, MacRequest
+from mac_request import COMPLETED, QUEUED, SUCCESS, WITHDRAWN, MacRequest
 from pull_request import PullRequest
-from snapshot import Snapshot
+from snapshot import RESULTS, Snapshot
 from status import Status
 from tests_state import TestsState
 
@@ -40,7 +40,8 @@ TRY_AGAIN_SECONDS = 10
 REQUEST_SECONDS = 120
 DOWNLOAD_SECONDS = 600
 
-# What a pull request is read from, all open ones at once or one by its number.
+# What a pull request is read from, all open ones at once or one by its number. The numbers of entries keep the cost of
+# all at 3 of the 1,000 points that GitHub gives the token of a workflow per hour.
 FIELDS = """
 fragment fields on PullRequest {
   number state isDraft isCrossRepository baseRefName headRefOid
@@ -49,7 +50,7 @@ fragment fields on PullRequest {
       commit {
         oid
         status { context(name: $check) { state description targetUrl } }
-        checkSuites(last: 10, filterBy: {appId: $app}) {
+        checkSuites(last: 5, filterBy: {appId: $app}) {
           nodes {
             status conclusion workflowRun { databaseId event workflow { name } }
             checkRuns(first: 1, filterBy: {checkType: LATEST, conclusions: [FAILURE, TIMED_OUT]}) { totalCount }
@@ -63,7 +64,7 @@ fragment fields on PullRequest {
 ALL_OPEN = FIELDS + """
 query($owner: String!, $name: String!, $check: String!, $app: Int!, $base: String!) {
   repository(owner: $owner, name: $name) {
-    pullRequests(states: OPEN, baseRefName: $base, first: 50, orderBy: {field: CREATED_AT, direction: DESC}) {
+    pullRequests(states: OPEN, baseRefName: $base, first: 40, orderBy: {field: CREATED_AT, direction: DESC}) {
       nodes { ...fields }
     }
   }
@@ -88,20 +89,23 @@ class GitHubHub:
         self._token = token
         self._logs = HeadLogs(f"{url}.git", folder)
 
-    # What GitHub says now. Reads the requests before the pull requests, so that each request belongs to a head that is
-    # known, and the logs before it asks whether their jobs ended, so that a job that ended wrote nothing after them.
+    # What GitHub says now. Reads the runs before the pull requests, so that each request belongs to a head that is
+    # known, and before the logs, so that the logs hold all that a job wrote whose run ended.
     def snapshot(self) -> Snapshot:
-        requests, waiting_runs = self._requests()
+        runs = self._api(f"actions/workflows/{WORKFLOW}/runs?per_page=100")["workflow_runs"]
+        requests = _requests(runs)
         nodes = self._open_pull_requests()
         self._logs.fetch()
         logs = self._logs.read()
         known = self._logs.branch_heads()
-        pull_requests = tuple(self._read(node, requests.get(node["headRefOid"])) for node in nodes
-            if node["isCrossRepository"] or node["headRefOid"] in known)
+        heads = [(node, node["headRefOid"]) for node in nodes]
+        pull_requests = tuple(self._read(node, self._with_cause(requests.get(head), logs.get(head, ())))
+            for node, head in heads if node["isCrossRepository"] or head in known)
         inside = {found.head: found for found in pull_requests if not found.is_fork}
         below = {head: tuple(inside[lower] for lower in self._logs.below(head, inside, self._base)) for head in inside}
         takers = {logs[head][-1].job for head in inside if head in logs and logs[head][-1].kind is Kind.TAKEN}
-        live_jobs = frozenset(job for job in takers if not self._has_ended(job))
+        live_jobs = frozenset(job for job in takers if not self._has_ended(job, runs))
+        waiting_runs = frozenset(run["id"] for run in runs if run["status"] == QUEUED)
         return Snapshot(pull_requests, logs, below, live_jobs, waiting_runs)
 
     # What GitHub says now about the one pull request and the results of the ones below it, given by number and head.
@@ -139,7 +143,7 @@ class GitHubHub:
     # Deletes the logs of all heads but the given ones and those that a job still tests.
     def forget_all_but(self, heads: set[str]) -> None:
         for head, entries in self._logs.read().items():
-            if head not in heads and (entries[-1].kind is not Kind.TAKEN or self._has_ended(entries[-1].job)):
+            if head not in heads and (entries[-1].kind is not Kind.TAKEN or self._has_ended(entries[-1].job, [])):
                 for place in range(len(entries), 0, -1):
                     self._api("-X", "DELETE", f"git/{PREFIX}{head}/{place}")
 
@@ -176,33 +180,29 @@ class GitHubHub:
             f"inputs[head]={head}")
         print(f"Started a run that asks for a Mac for {head}.", flush=True)
 
-    # Whether the job of a run of WORKFLOW ended. Such a run has one job.
-    def _has_ended(self, job: tuple[int, int]) -> bool:
-        run, attempt = job
-        return self._api(f"actions/runs/{run}/attempts/{attempt}")["status"] == COMPLETED
+    # Whether the job of a run of WORKFLOW ended, by the listed runs or, for an attempt that they do not know, by a
+    # request. A run of WORKFLOW has one job, and an attempt has ended when a later one exists.
+    def _has_ended(self, job: tuple[int, int], runs: list[dict]) -> bool:
+        number, attempt = job
+        listed = (run for run in runs if run["id"] == number and run["run_attempt"] >= attempt)
+        run = next(listed, None) or self._api(f"actions/runs/{number}")
+        return run["run_attempt"] > attempt or run["status"] == COMPLETED
 
-    # The newest request of each head, without the runs whose job was skipped, and the IDs of all runs that wait for a
-    # Mac, among the 100 newest runs of WORKFLOW. A head whose request is older counts as one without a request.
-    def _requests(self) -> tuple[dict[str, MacRequest], frozenset[int]]:
-        runs = self._api(f"actions/workflows/{WORKFLOW}/runs?per_page=100")["workflow_runs"]
-        newest = {}
+    # The request of the head with the log, with the conclusion WITHDRAWN when GitHub had no Mac for it or a workflow
+    # canceled it. GitHub calls such a run failed or canceled, and only the annotation of its job tells the cause. Asks
+    # for that only when the head has no result, because the cause matters for no other.
+    def _with_cause(self, request: MacRequest | None, log: tuple[Entry, ...]) -> MacRequest | None:
+        has_result = bool(log) and log[-1].kind in RESULTS
 
-        for run in sorted(runs, key=lambda run: run["id"]):
-            head = HEAD.search(run["display_title"])
+        if request is None or not request.has_ended or request.conclusion == SUCCESS or has_result:
+            return request
 
-            if head and run["conclusion"] != "skipped":
-                newest[head[0]] = _request(run)
-
-        return newest, frozenset(run["id"] for run in runs if run["status"] == QUEUED)
-
-    # The request with the conclusion WITHDRAWN when GitHub had no Mac for it or a workflow canceled it.
-    def _with_cause(self, request: MacRequest) -> MacRequest:
         job = self._api(f"actions/runs/{request.run}/jobs")["jobs"][0]["id"]
         messages = [annotation["message"] for annotation in self._api(f"check-runs/{job}/annotations")]
         is_withdrawn = any(cause in message for message in messages for cause in (NO_MAC, CANCELED_BY_WORKFLOW))
         return replace(request, conclusion=WITHDRAWN) if is_withdrawn else request
 
-    # The 50 newest open pull requests into the base branch, as GraphQL gives them.
+    # The 40 newest open pull requests into the base branch, as GraphQL gives them.
     def _open_pull_requests(self) -> list[dict]:
         return self._graphql(ALL_OPEN, "-f", f"base={self._base}")["pullRequests"]["nodes"]
 
@@ -219,10 +219,6 @@ class GitHubHub:
         shown = (commit.get("status") or {}).get("context")
         suites = [suite for suite in commit.get("checkSuites", {}).get("nodes", []) if suite["workflowRun"]
             and suite["workflowRun"]["event"] == "pull_request" and suite["workflowRun"]["workflow"]["name"] == TESTS]
-
-        if request is not None and request.conclusion == CANCELED:
-            request = self._with_cause(request)
-
         newest = max(suites, key=lambda suite: suite["workflowRun"]["databaseId"], default=None)
         status = Status(shown["state"].lower(), shown["description"] or "", shown["targetUrl"] or "") if shown else None
         return PullRequest(node["number"], head, node["isDraft"], node["isCrossRepository"],
@@ -253,6 +249,20 @@ class GitHubHub:
     # The environment of gh.
     def _environment(self) -> dict[str, str]:
         return {**os.environ, "GH_TOKEN": self._token}
+
+
+# The newest request of each head among the runs of WORKFLOW, without those whose job was skipped. A head whose request
+# is older than the listed runs counts as one without a request.
+def _requests(runs: list[dict]) -> dict[str, MacRequest]:
+    newest = {}
+
+    for run in sorted(runs, key=lambda run: run["id"]):
+        head = HEAD.search(run["display_title"])
+
+        if head and run["conclusion"] != "skipped":
+            newest[head[0]] = _request(run)
+
+    return newest
 
 
 # The request that the run of WORKFLOW is. A person asked for it who ran it again or started it for a head.
