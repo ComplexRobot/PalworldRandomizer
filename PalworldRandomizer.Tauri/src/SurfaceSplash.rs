@@ -2,6 +2,8 @@
 
 use std::error::Error;
 
+#[cfg(target_os = "macos")]
+use objc2_quartz_core::CATransaction;
 use softbuffer::{Context, Surface};
 use tauri::Window;
 use tauri::image::Image;
@@ -45,6 +47,9 @@ impl ISplash for SurfaceSplash {
         }
 
         pixels.present()?;
+        // macOS puts new pixels on the screen only once the event loop goes on, which is after the web view opened.
+        #[cfg(target_os = "macos")]
+        CATransaction::flush();
         Ok(())
     }
 }

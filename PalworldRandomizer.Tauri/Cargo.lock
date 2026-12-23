@@ -2075,6 +2075,7 @@ name = "palworld-randomizer"
 version = "3.0.0"
 dependencies = [
  "gtk",
+ "objc2-quartz-core",
  "softbuffer",
  "tauri",
  "tauri-build",

@@ -21,6 +21,9 @@ gtk = "0.19"
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 softbuffer = { version = "0.4.8", default-features = false }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CATransaction"] }
+
 [build-dependencies]
 tauri-build = "2.8.1"
 
