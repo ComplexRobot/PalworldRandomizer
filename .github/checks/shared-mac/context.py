@@ -25,10 +25,10 @@ WAIT_MINUTES = int(os.environ.get("WAIT_MINUTES", "20"))
 TEST_MINUTES = int(os.environ.get("TEST_MINUTES", "45"))
 
 
-# The repo in which the scripts run.
-def hub() -> GitHubHub:
+# The repo in which the scripts run, with the further arguments of GitHubHub.
+def hub(**arguments: int) -> GitHubHub:
     FOLDER.mkdir(exist_ok=True)
-    return GitHubHub(os.environ["GITHUB_REPOSITORY"], FOLDER / "repo.git")
+    return GitHubHub(os.environ["GITHUB_REPOSITORY"], FOLDER / "repo.git", **arguments)
 
 
 # The run and the attempt of this job.

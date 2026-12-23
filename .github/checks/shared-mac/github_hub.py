@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import commands
 from entry import Entry
 from head_logs import PREFIX, HeadLogs
+from kind import Kind
 from mac_request import COMPLETED, QUEUED, WITHDRAWN, MacRequest
 from pull_request import PullRequest
 from result import read_result
@@ -40,6 +41,7 @@ REQUEST_SECONDS = 120
 DOWNLOAD_SECONDS = 600
 RESULT_FILE = "result.json"
 MOST_RESULT_CHARACTERS = 10_000
+PAGE_RUNS = 100
 
 # What a pull request is read from, all open ones at once or one by its number. The numbers of entries keep the cost of
 # all at 3 of the 1,000 points that GitHub gives the tokens of all workflows of the repo per hour.
@@ -86,26 +88,32 @@ IN_PROGRESS = "IN_PROGRESS"
 
 
 # The repo, whose open pull requests share the Macs. Keeps a copy of the logs and the branches in the folder, and counts
-# what it sends to each of GitHub's two APIs.
+# what it sends to each of GitHub's two APIs. Reads the number of pages of the runs of WORKFLOW, newest first, and the
+# run of the Mac that it serves, if any, however old that is.
 class GitHubHub:
-    def __init__(self, repository: str, folder: Path) -> None:
+    def __init__(self, repository: str, folder: Path, pages: int = 1, served_run: int | None = None) -> None:
         url = f"https://github.com/{repository}"
         self.run_url = f"{url}/actions/runs"
         self.requests = 0
         self.queries = 0
         self._repository = repository
+        self._pages = pages
+        self._served_run = served_run
         self._logs = HeadLogs(f"{url}.git", folder)
 
     # What GitHub says now. Reads the runs before the pull requests, so that each request belongs to a head that is
     # known, and before the logs, so that the logs hold all that was written for a job whose run ended. Of several pull
     # requests with the same head it holds one, first of all one that the Macs test.
     def snapshot(self) -> Snapshot:
-        runs = self._api(f"actions/workflows/{WORKFLOW}/runs?per_page=100")["workflow_runs"]
-        requests = _requests(runs)
+        runs = self._newest_runs()
         nodes = self._graphql(ALL_OPEN)["repository"]["pullRequests"]["nodes"]
         self._logs.fetch(with_branches=True)
         logs = self._logs.read()
         known = self._logs.branch_heads()
+        working = {log[-1].run for log in logs.values() if log[-1].kind in (Kind.TAKEN, Kind.ENDED)}
+        listed = {run["id"] for run in runs}
+        runs += [self._api(f"actions/runs/{run}") for run in sorted((working | {self._served_run}) - listed - {None})]
+        requests = _requests(runs)
         nodes.sort(key=lambda node: (node["isCrossRepository"], node["isDraft"], node["number"]), reverse=True)
         by_head = {node["headRefOid"]: node for node in nodes
             if node["isCrossRepository"] or node["headRefOid"] in known}
@@ -116,6 +124,20 @@ class GitHubHub:
         live_jobs = frozenset((run["id"], run["run_attempt"]) for run in runs if run["status"] != COMPLETED)
         waiting_runs = frozenset(run["id"] for run in runs if run["status"] == QUEUED)
         return Snapshot(pull_requests, logs, below, live_jobs, waiting_runs)
+
+    # The newest runs of WORKFLOW. A run that is run again keeps its place in GitHub's list, so an old one that works
+    # may be missing.
+    def _newest_runs(self) -> list[dict]:
+        runs = []
+
+        for page in range(1, self._pages + 1):
+            found = self._api(f"actions/workflows/{WORKFLOW}/runs?per_page={PAGE_RUNS}&page={page}")["workflow_runs"]
+            runs += found
+
+            if len(found) < PAGE_RUNS:
+                break
+
+        return runs
 
     # What GitHub says now about the pull request of the task, the Mac that has it and the results of the pull requests
     # below, given by number and head. The snapshot holds no requests for a Mac.

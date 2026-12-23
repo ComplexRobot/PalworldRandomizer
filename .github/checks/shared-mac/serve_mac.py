@@ -14,9 +14,9 @@ MAC_MINUTES = 350 - context.WAIT_MINUTES
 # The minutes that the Mac may need for one head beyond the tests themselves.
 SPARE_MINUTES = 15
 
-hub = context.hub()
-last_start = time.time() + (MAC_MINUTES - context.TEST_MINUTES) * 60
 job = int(os.environ["MAC_RUN"]), int(os.environ["MAC_ATTEMPT"])
+hub = context.hub(served_run=job[0])
+last_start = time.time() + (MAC_MINUTES - context.TEST_MINUTES) * 60
 
 try:
     MacJob(hub, job, last_start, (context.TEST_MINUTES + SPARE_MINUTES) * 60).work()

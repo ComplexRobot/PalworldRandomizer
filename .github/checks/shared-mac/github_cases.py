@@ -93,6 +93,34 @@ class HubCases(unittest.TestCase):
         self.assertEqual({(2, 2), (3, 1)}, found.live_jobs)
         self.assertEqual({3}, found.waiting_runs)
 
+    def test_an_old_run_that_works_is_found(self) -> None:
+        taken = Entry(Kind.TAKEN, 5, 2, 0)
+        old = {number: run(number, "in_progress", 2) for number in (5, 6)}
+        asked = []
+
+        def answer(path: str) -> dict:
+            asked.append(path)
+            return {"workflow_runs": [run(900)]} if "?" in path else old[int(path.rsplit("/", 1)[1])]
+
+        logs = mock.Mock(read=lambda: {OTHER_HEAD: (taken,)}, branch_heads=lambda: {OTHER_HEAD}, below=lambda *_: [])
+        self.hub._served_run = 6
+
+        with (mock.patch.object(self.hub, "_api", answer), mock.patch.object(self.hub, "_logs", logs),
+            mock.patch.object(self.hub, "_graphql",
+                return_value={"repository": {"pullRequests": {"nodes": [node(1, OTHER_HEAD)]}}})):
+            found = self.hub.snapshot()
+
+        self.assertEqual({(5, 2), (6, 2)}, found.live_jobs)
+        self.assertTrue(found.is_in_test(OTHER_HEAD))
+        self.assertEqual(3, len(asked))
+
+    def test_further_pages_of_runs_are_read_until_one_is_not_full(self) -> None:
+        pages = {1: [run(9)] * github_hub.PAGE_RUNS, 2: [run(8)]}
+        self.hub._pages = 10
+
+        with mock.patch.object(self.hub, "_api", lambda path: {"workflow_runs": pages[int(path.rsplit("=", 1)[1])]}):
+            self.assertEqual(github_hub.PAGE_RUNS + 1, len(self.hub._newest_runs()))
+
     def test_of_pull_requests_with_one_head_the_tested_one_counts(self) -> None:
         nodes = [node(1, HEAD, isCrossRepository=True), node(2, HEAD, isDraft=True), node(3, HEAD), node(4, HEAD)]
         self.assertEqual([3], [found.number for found in self.snapshot(nodes, []).pull_requests])
