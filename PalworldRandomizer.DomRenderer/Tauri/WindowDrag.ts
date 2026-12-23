@@ -1,13 +1,6 @@
-import { LogicalPosition, LogicalSize, type PhysicalPosition, type PhysicalSize } from "@tauri-apps/api/dpi";
-import type { WindowEdge } from "../UI/Host/WindowEdge.js";
+import { LogicalPosition, type PhysicalPosition } from "@tauri-apps/api/dpi";
 
-/** The least width of the window, in pixels of the page. */
-export const LeastWidth = 480;
-
-/** The least height of the window, in pixels of the page. */
-export const LeastHeight = 360;
-
-/** What a drag needs of Tauri's window. Tauri's own declaration loses the types of the place and the size. */
+/** What a drag needs of Tauri's window. Tauri's own declaration loses the type of the place. */
 declare interface IDraggedWindow {
     /** Whether the window is maximized. */
     isMaximized(): Promise<boolean>;
@@ -15,123 +8,80 @@ declare interface IDraggedWindow {
     /** The place of the window in the pixels of the screen. */
     outerPosition(): Promise<PhysicalPosition>;
 
-    /** The size of the window in the pixels of the screen. */
-    innerSize(): Promise<PhysicalSize>;
-
     /** The number of pixels of the screen for each pixel of the page. */
     scaleFactor(): Promise<number>;
 
     /** Moves the window to the place. */
     setPosition(place: LogicalPosition): Promise<void>;
 
-    /** Gives the window the size. */
-    setSize(size: LogicalSize): Promise<void>;
-}
-
-/** The place of each edge of the window on the screen, in pixels of the page. */
-type Edges = Readonly<Record<WindowEdge, number>>;
-
-/** The edges once the drag moved those among them by the distance, none closer to the opposite one than allowed. */
-function Resized(start: Edges, dragged: readonly WindowEdge[], right: number, down: number): Edges {
-    return {
-        Left: dragged.includes("Left") ? Math.min(start.Left + right, start.Right - LeastWidth) : start.Left,
-        Top: dragged.includes("Top") ? Math.min(start.Top + down, start.Bottom - LeastHeight) : start.Top,
-        Right: dragged.includes("Right") ? Math.max(start.Right + right, start.Left + LeastWidth) : start.Right,
-        Bottom: dragged.includes("Bottom") ? Math.max(start.Bottom + down, start.Top + LeastHeight) : start.Bottom,
-    };
+    /** Has the system move the window with the pointer until the release of the button. */
+    startDragging(): Promise<void>;
 }
 
 /**
- * A drag that moves the window, or some of its edges, along with the pointer, from the press of the left button on an
- * element until its release.
+ * A drag of the window that the window manager of Linux takes over from the page at the first move of the pointer. If
+ * it took over at the press, it would miss the release of a short click and move the window until the next one. It
+ * counts the distance from where the pointer is when it takes over, so the page first moves the window as far as the
+ * pointer went.
  */
 export class WindowDrag {
     /** The window. */
     private readonly _window: IDraggedWindow;
 
     /** The press of the button. */
-    private readonly _press: PointerEvent;
+    private readonly _press: MouseEvent;
 
-    /** The edges that the drag moves, none for the whole window. */
-    private readonly _dragged: readonly WindowEdge[];
-
-    /** Settles with the edges of the window at the press, or with null for a maximized window, which stays. */
-    private readonly _start: Promise<Edges | null>;
+    /** Ends the part of the page in the drag, at the release of the button or when the window manager takes over. */
+    private readonly _end = new AbortController();
 
     /** The last event of the pointer. */
-    private _pointer: PointerEvent;
+    private _pointer: MouseEvent;
 
-    /** Whether the window is on its way to the pointer. */
-    private _isMoving = false;
-
-    /** Starts the drag of the edges, or of the whole window, at the press. Hands fail each error of the drag. */
-    public constructor(window: IDraggedWindow, press: PointerEvent, dragged: readonly WindowEdge[],
-        fail: (error: unknown) => void) {
+    /** Starts the drag at the press. Hands fail each error of the drag. */
+    public constructor(window: IDraggedWindow, press: MouseEvent, fail: (error: unknown) => void) {
         this._window = window;
         this._press = press;
-        this._dragged = dragged;
         this._pointer = press;
-        this._start = this.Edges();
-        this.Follow().catch(fail);
-
-        if (press.target instanceof HTMLElement) {
-            this.Listen(press.target, fail);
-        }
+        document.addEventListener("mouseup", () => {
+            this._end.abort();
+        }, { signal: this._end.signal });
+        document.addEventListener("mousemove", move => {
+            this.Follow(move, fail);
+        }, { signal: this._end.signal });
     }
 
-    /** Follows the pointer over the whole screen until the release, from the element that got the press. */
-    private Listen(element: HTMLElement, fail: (error: unknown) => void): void {
-        const released = new AbortController();
-        element.setPointerCapture(this._press.pointerId);
-        element.addEventListener("lostpointercapture", () => {
-            released.abort();
-        }, { once: true });
-        element.addEventListener("pointermove", event => {
-            this._pointer = event;
-            this.Follow().catch(fail);
-        }, { signal: released.signal });
-    }
+    /** Notes where the pointer is, and hands the drag over at its first move. */
+    private Follow(move: MouseEvent, fail: (error: unknown) => void): void {
+        const last = this._pointer;
 
-    /** The edges of the window, or null when it is maximized. */
-    private async Edges(): Promise<Edges | null> {
-        if (await this._window.isMaximized()) {
-            return null;
-        }
-
-        const scale = await this._window.scaleFactor();
-        const place = (await this._window.outerPosition()).toLogical(scale);
-        const size = (await this._window.innerSize()).toLogical(scale);
-        return { Left: place.x, Top: place.y, Right: place.x + size.width, Bottom: place.y + size.height };
-    }
-
-    /** Moves the window by the distance of the pointer from the press, and again when the pointer moved meanwhile. */
-    private async Follow(): Promise<void> {
-        const start = await this._start;
-
-        if (start === null || this._isMoving) {
+        if (move.screenX === last.screenX && move.screenY === last.screenY) {
             return;
         }
 
-        this._isMoving = true;
-        let reached = this._press;
+        this._pointer = move;
 
-        while (reached !== this._pointer) {
-            reached = this._pointer;
-            await this.Move(start, reached.screenX - this._press.screenX, reached.screenY - this._press.screenY);
+        if (last === this._press) {
+            this.HandOver().catch(fail);
         }
-
-        this._isMoving = false;
     }
 
-    /** Moves the window, or the dragged edges, by the distance from where they were at the start. */
-    private async Move(start: Edges, right: number, down: number): Promise<void> {
-        if (this._dragged.length === 0) {
-            await this._window.setPosition(new LogicalPosition(start.Left + right, start.Top + down));
-            return;
+    /**
+     * Moves the window to the pointer and lets the window manager go on from there, unless the button is released by
+     * then. Leaves the place of a maximized window to the window manager.
+     */
+    private async HandOver(): Promise<void> {
+        const [isMaximized, scale, position] = await Promise.all([this._window.isMaximized(),
+            this._window.scaleFactor(), this._window.outerPosition()]);
+
+        if (!isMaximized) {
+            const start = position.toLogical(scale);
+            await this._window.setPosition(new LogicalPosition(start.x + this._pointer.screenX - this._press.screenX,
+                start.y + this._pointer.screenY - this._press.screenY));
         }
 
-        const edges = Resized(start, this._dragged, right, down);
-        await this._window.setSize(new LogicalSize(edges.Right - edges.Left, edges.Bottom - edges.Top));
-        await this._window.setPosition(new LogicalPosition(edges.Left, edges.Top));
+        if (!this._end.signal.aborted) {
+            this._end.abort();
+            await this._window.startDragging();
+        }
     }
 }

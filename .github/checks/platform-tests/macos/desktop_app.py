@@ -4,6 +4,7 @@ from pathlib import Path
 from driver.app_process import AppProcess
 from driver.clock import Clock
 from driver.driver_error import DriverError
+from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 from macos.app_window import AppWindow
 from macos.error_log import ErrorLog
@@ -48,6 +49,10 @@ class DesktopApp(AppProcess):
     # The app's output.
     def logs(self) -> Mapping[str, str]:
         return {OUTPUT_NAME: self._process.output()}
+
+    # Gives the app's window the bounds.
+    def place_window(self, bounds: Rectangle) -> None:
+        self._window.set_bounds(bounds)
 
     # Stops the app.
     def stop(self) -> None:

@@ -4,6 +4,8 @@
 
 mod FileErrorLog;
 #[cfg(target_os = "linux")]
+mod GtkEdges;
+#[cfg(target_os = "linux")]
 mod GtkQuestion;
 #[cfg(target_os = "linux")]
 mod GtkSplash;
@@ -63,6 +65,8 @@ fn OpenPage(window: &Window, config: &WindowConfig, folder: &Path) -> tauri::Res
     let page = WebviewBuilder::from_config(config).data_directory(folder.to_path_buf());
     let outside = LogicalPosition::new(config.width, 0.0_f64);
     window.add_child(page, outside, LogicalSize::new(config.width, config.height))?;
+    #[cfg(target_os = "linux")]
+    window.webviews().iter().try_for_each(GtkEdges::Watch)?;
     Ok(())
 }
 
@@ -100,10 +104,11 @@ fn Start(app: &App) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Opens the window with the plugins through which its page starts the app's process and writes to the standard output.
+/// Opens the window with the plugins through which its page starts the app's process and writes to the standard output,
+/// and with the one through which it tells Windows 11 where it draws the maximize button.
 fn main() -> tauri::Result<()> {
-    // A window of Wayland cannot place itself, so that a drag of the page could not move it. A Wayland session offers
-    // X11 too.
+    // A window of Wayland cannot place itself, so the page could not move it to the pointer at the start of a drag. A
+    // Wayland session offers X11 too.
     #[cfg(target_os = "linux")]
     gtk::gdk::set_allowed_backends("x11,wayland");
     let log = tauri_plugin_log::Builder::new()
@@ -118,6 +123,7 @@ fn main() -> tauri::Result<()> {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(log)
+        .plugin(tauri_plugin_snap_layout::init().build())
         .setup(|app| Start(app));
     #[cfg(target_os = "macos")]
     let app = app.on_web_content_process_terminate(|page| {

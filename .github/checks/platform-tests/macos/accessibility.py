@@ -47,6 +47,7 @@ class Accessibility:
             ctypes.POINTER(c_void_p))
         declare(library.AXUIElementGetPid, c_int32, c_void_p, ctypes.POINTER(c_int32))
         declare(library.AXUIElementPerformAction, c_int32, c_void_p, c_void_p)
+        declare(library.AXValueCreate, c_void_p, c_uint32, c_void_p)
         declare(library.AXValueGetTypeID, c_ulong)
         declare(library.AXValueGetType, c_uint32, c_void_p)
         declare(library.AXValueGetValue, c_bool, c_void_p, c_uint32, c_void_p)
@@ -128,6 +129,17 @@ class Accessibility:
         truth = self._core.true if value else self._core.false
         self._named_call(name, lambda attribute: self._library.AXUIElementSetAttributeValue(element, attribute, truth),
             f"set {name}")
+
+    # Sets the attribute of the element to the two numbers of a value of the kind, such as VALUE_POINT or VALUE_SIZE.
+    def set_numbers(self, element: Element, name: str, kind: int, numbers: tuple[float, float]) -> None:
+        number, count = self._decoders[kind]
+        value = self._library.AXValueCreate(kind, ctypes.byref((number * count)(*numbers)))
+
+        try:
+            self._named_call(name, lambda attribute: self._library.AXUIElementSetAttributeValue(element, attribute,
+                value), f"set {name} to {numbers}")
+        finally:
+            self._core.release(value)
 
     # The element that the call made, with the messaging timeout set, released when the block ends.
     @contextmanager

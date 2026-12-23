@@ -3,8 +3,9 @@ from contextlib import ExitStack, contextmanager
 
 from driver.clock import Clock
 from driver.driver_error import DriverError
+from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
-from macos.accessibility import Accessibility, Element
+from macos.accessibility import VALUE_POINT, VALUE_SIZE, Accessibility, Element
 from macos.core_foundation import CoreFoundation
 from macos.no_answer import NoAnswer
 from macos.window_owner import WindowOwner
@@ -18,6 +19,8 @@ FOCUSED_WINDOW = "AXFocusedWindow"
 FRONTMOST = "AXFrontmost"
 FOCUSED_ELEMENT = "AXFocusedUIElement"
 MINIMIZED = "AXMinimized"
+POSITION = "AXPosition"
+SIZE = "AXSize"
 FIND_STEP = "find the app window"
 EXPECTED_WINDOW = "a standard window of the app"
 
@@ -108,6 +111,13 @@ class AppWindow:
     def set_minimized(self, minimized: bool) -> None:
         with self.element() as window:
             self._accessibility.set_boolean(window, MINIMIZED, minimized)
+
+    # Asks the system to give the window the bounds, which it does without the hold that a drag meets at the Dock and at
+    # the edges of the screen.
+    def set_bounds(self, bounds: Rectangle) -> None:
+        with self.element() as window:
+            self._accessibility.set_numbers(window, SIZE, VALUE_SIZE, (bounds.width, bounds.height))
+            self._accessibility.set_numbers(window, POSITION, VALUE_POINT, (bounds.left, bounds.top))
 
     # Fails with DriverError once the app exited.
     def _require_running(self) -> None:

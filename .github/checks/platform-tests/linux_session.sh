@@ -1,9 +1,11 @@
 # Usage: bash .github/checks/platform-tests/linux_session.sh <xfwm4 or mutter> <command> [argument...]
 # Runs the command in a desktop session of its own: Xvfb with the window manager xfwm4, or GNOME's compositor mutter,
-# headless, with its Xwayland. GDK_BACKEND makes GTK apps X11 clients in both. Starts a D-Bus session bus, turns
-# accessibility on, which starts the AT-SPI bus, hands the bus the display for the services it starts, waits until the
-# window manager has claimed the X screen and runs the command with DISPLAY set. Prints the output of the X server and
-# the window manager when the session does not come up or the command fails, and stops them either way.
+# headless, with its Xwayland. In both, a window that is dragged to the left or right edge of the screen fills that half
+# of it: xfwm4 does so only while it moves no window to the next workspace there, and mutter once a setting turns it on,
+# as GNOME does. GDK_BACKEND makes GTK apps X11 clients in both. Starts a D-Bus session bus, turns accessibility on,
+# which starts the AT-SPI bus, hands the bus the display for the services it starts, waits until the window manager has
+# claimed the X screen and runs the command with DISPLAY set. Prints the output of the X server and the window manager
+# when the session does not come up or the command fails, and stops them either way.
 set -euo pipefail
 limit=30
 
@@ -67,9 +69,11 @@ case "$session" in
         Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp 3> "$logs/display" > "$logs/Xvfb.txt" 2>&1 &
         wait_for "The X server" test -s "$logs/display"
         export DISPLAY=":$(< "$logs/display")"
+        xfconf-query --channel xfwm4 --property /general/wrap_windows --create --type bool --set false
         xfwm4 --compositor=off > "$logs/xfwm4.txt" 2>&1 &
         ;;
     mutter)
+        gsettings set org.gnome.mutter edge-tiling true
         mutter --headless --wayland --virtual-monitor 1280x800 > "$logs/mutter.txt" 2>&1 &
         wait_for "Xwayland's display" xwayland_ready
         DISPLAY=$(mutter_display)

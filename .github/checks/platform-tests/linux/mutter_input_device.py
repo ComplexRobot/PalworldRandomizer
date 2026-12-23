@@ -1,0 +1,100 @@
+from gi.repository import Gio, GLib
+
+from driver.clock import Clock
+from driver.driver_error import DriverError
+from driver.mouse_button import MouseButton
+from driver.point import Point
+from linux.x_server import XServer
+from linux.xtest_input_device import XTestInputDevice
+
+NAME = "org.gnome.Mutter.RemoteDesktop"
+PATH = "/org/gnome/Mutter/RemoteDesktop"
+SESSION = f"{NAME}.Session"
+LIMIT_MILLISECONDS = 5000
+POINTER_LIMIT_SECONDS = 5
+POLL_SECONDS = 0.05
+# The buttons by the numbers that Linux gives them.
+BUTTONS = {MouseButton.LEFT: 0x110, MouseButton.MIDDLE: 0x112}
+# A way that is longer than any screen.
+FAR = -10000.0
+
+
+# Whether the session runs Mutter, which offers a pointer of its own on the session bus.
+def has_mutter_pointer() -> bool:
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    owned, = _call(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+        GLib.Variant("(s)", (NAME,)))
+    return owned
+
+
+# Sends the keys through XTEST and the pointer through Mutter's interface for remote desktops, which Mutter handles as
+# a mouse of its own. The pointer of XTEST reaches only the X clients of Xwayland, so that Mutter knows of no pressed
+# button and takes no drag of a window that a client hands to it.
+class MutterInputDevice(XTestInputDevice):
+    # Sends the keys through the X server, opens the pointer and waits for it with the clock.
+    def __init__(self, server: XServer, clock: Clock) -> None:
+        super().__init__(server, clock)
+        self._x_server = server
+        self._bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        self._session, = _call(self._bus, NAME, PATH, NAME, "CreateSession")
+        self._is_held = False
+        self._pointer = Point(0, 0)
+        self._send("Start")
+
+    # Moves the pointer to the point, rounded to whole pixels. The interface takes only distances: a move without a held
+    # button starts in the corner of the screen, and one with a held button where the last one ended. The first one is
+    # repeated until the X server has the pointer there, because Xwayland knows a new pointer only after a moment.
+    def move_pointer(self, point: Point) -> None:
+        target = Point(round(point.left), round(point.top))
+
+        if self._is_held:
+            self._move_by(target.left - self._pointer.left, target.top - self._pointer.top)
+        else:
+            self._move_from_corner(target)
+
+        self._pointer = target
+
+    # Presses the button.
+    def press_button(self, button: MouseButton) -> None:
+        self._is_held = True
+        self._send("NotifyPointerButton", GLib.Variant("(ib)", (BUTTONS[button], True)))
+
+    # Releases the button.
+    def release_button(self, button: MouseButton) -> None:
+        self._is_held = False
+        self._send("NotifyPointerButton", GLib.Variant("(ib)", (BUTTONS[button], False)))
+
+    # Moves the pointer through the corner of the screen to the point until the X server has it there.
+    def _move_from_corner(self, target: Point) -> None:
+        started = self._clock.now()
+
+        while True:
+            self._move_by(FAR, FAR)
+            self._move_by(target.left, target.top)
+            self._clock.sleep(POLL_SECONDS)
+            found = self._x_server.pointer_position()
+
+            if found == (target.left, target.top):
+                return
+
+            if self._clock.now() - started > POINTER_LIMIT_SECONDS:
+                raise DriverError(f"the pointer is at {found}, not at {target}, {POINTER_LIMIT_SECONDS} seconds after "
+                    "the first move")
+
+    # Moves the pointer by the distance.
+    def _move_by(self, right: float, down: float) -> None:
+        self._send("NotifyPointerMotionRelative", GLib.Variant("(dd)", (right, down)))
+
+    # Calls the method of the open pointer.
+    def _send(self, method: str, arguments: GLib.Variant | None = None) -> None:
+        _call(self._bus, NAME, self._session, SESSION, method, arguments)
+
+
+# Calls the method of the object on the bus and returns the values of its answer.
+def _call(bus: Gio.DBusConnection, name: str, path: str, interface: str, method: str,
+    arguments: GLib.Variant | None = None) -> tuple:
+    try:
+        return bus.call_sync(name, path, interface, method, arguments, None, Gio.DBusCallFlags.NONE,
+            LIMIT_MILLISECONDS, None).unpack()
+    except GLib.Error as error:
+        raise DriverError(f"{interface}.{method}: {error.message}") from error

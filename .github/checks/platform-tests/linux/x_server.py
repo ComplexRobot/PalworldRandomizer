@@ -92,6 +92,13 @@ class XServer:
 
         return Rectangle(place.x, place.y, size.width, size.height)
 
+    # Where the pointer is on the screen.
+    def pointer_position(self) -> tuple[int, int]:
+        with _x_call("read the place of the pointer"):
+            pointer = self._root.query_pointer()
+
+        return pointer.root_x, pointer.root_y
+
     # Sends one input event through XTEST and waits until the X server handled it: a button or key by its number,
     # or a pointer move to the point on the screen.
     def fake_input(self, event_type: int, detail: int = 0, left: int = 0, top: int = 0) -> None:

@@ -1,9 +1,9 @@
-import type { PointerEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { IHostWindow } from "../Host/IHostWindow.js";
-import type { WindowEdge } from "../Host/WindowEdge.js";
 import { LeftButton } from "../Shared/PressHandlers.ts";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
+import { MaximizeButtonId } from "./MaximizeButtonId.ts";
 
 /** What the controls of the window act on. */
 interface IWindowControlsProperties {
@@ -16,6 +16,9 @@ interface IWindowControlsProperties {
 
 /** What a window button shows and does. */
 interface IWindowButtonProperties {
+    /** The id of its element, if the host looks for it. */
+    readonly Id?: string;
+
     /** The accessible name of the button. */
     readonly Name: string;
 
@@ -26,24 +29,28 @@ interface IWindowButtonProperties {
     readonly OnClick: () => void;
 }
 
-/** The edges that each resize handle moves, those of a side first, so that a corner lies over the sides it joins. */
-const _handleEdges: readonly (readonly WindowEdge[])[] = [
-    ["Left"], ["Top"], ["Right"], ["Bottom"],
-    ["Left", "Top"], ["Right", "Top"], ["Left", "Bottom"], ["Right", "Bottom"],
+/** The sides and corners of the window, the sides first, so that a corner lies over the sides that it joins. */
+const _edges: readonly string[] = [
+    "Left", "Top", "Right", "Bottom", "Left Top", "Right Top", "Left Bottom", "Right Bottom",
 ];
 
-/** The handler that starts the drag on a press of the left button. */
-function DragHandler(start: (press: globalThis.PointerEvent) => void): (event: PointerEvent) => void {
+/**
+ * The handler of the move area, which starts to move the window on a press of the left button and leaves the keyboard
+ * focus where it is. It takes the mouse event, because WebKitGTK sends no pointer event for the first press after a
+ * drag of the window manager.
+ */
+function MoveHandler(frame: IHostWindow): (event: MouseEvent) => void {
     return event => {
         if (event.button === LeftButton) {
-            start(event.nativeEvent);
+            event.preventDefault();
+            frame.StartMove(event.nativeEvent);
         }
     };
 }
 
 /** A button of the window, which leaves the keyboard focus where it is, as the buttons of a system do. */
 function WindowButton(properties: IWindowButtonProperties): ReactNode {
-    return <button type="button" className="window-button" aria-label={properties.Name} tabIndex={-1}
+    return <button type="button" id={properties.Id} className="window-button" aria-label={properties.Name} tabIndex={-1}
         onMouseDown={event => {
             event.preventDefault();
         }}
@@ -53,8 +60,8 @@ function WindowButton(properties: IWindowButtonProperties): ReactNode {
 }
 
 /**
- * The buttons that minimize, maximize and close the window, the move area beside them and the handles along the edges.
- * The handles are left out where the buttons are on the left, since that is macOS, which resizes the window itself.
+ * The buttons that minimize, maximize and close the window, the move area beside them and, where the window needs them,
+ * the cursors over its edges.
  */
 export function WindowControls(properties: IWindowControlsProperties): ReactNode {
     const { Window: frame, Texts: texts } = properties;
@@ -63,21 +70,17 @@ export function WindowControls(properties: IWindowControlsProperties): ReactNode
             <WindowButton Name={TextOf(texts, "MinimizeButtonName")} Symbol="Subtract" OnClick={() => {
                 frame.Minimize();
             }} />
-            <WindowButton Name={TextOf(texts, "MaximizeButtonName")} Symbol="Maximize" OnClick={() => {
-                frame.ToggleMaximized();
-            }} />
+            <WindowButton Id={MaximizeButtonId} Name={TextOf(texts, "MaximizeButtonName")} Symbol="Maximize"
+                OnClick={() => {
+                    frame.ToggleMaximized();
+                }} />
             <WindowButton Name={TextOf(texts, "CloseWindowButtonName")} Symbol="Dismiss" OnClick={() => {
                 frame.Close();
             }} />
         </div>
-        <div className="move-area" onPointerDown={DragHandler(press => {
-            frame.StartMove(press);
-        })}>
+        <div className="move-area" role="presentation" onMouseDown={MoveHandler(frame)}>
             <SymbolText Name="ArrowMove" />
         </div>
-        {frame.ButtonSide === "Right" && _handleEdges.map(edges => <div key={edges.join(" ")} className="resize-handle"
-            data-edges={edges.join(" ")} onPointerDown={DragHandler(press => {
-                frame.StartResize(press, edges);
-            })} />)}
+        {frame.NeedsEdgeCursors && _edges.map(edge => <div key={edge} className="window-edge" data-edge={edge} />)}
     </>;
 }

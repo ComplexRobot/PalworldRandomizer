@@ -108,7 +108,7 @@ class WindowsMessages:
 # The messages of the app on Linux, which are alerts of GTK.
 class LinuxMessages:
     # Reads and answers the messages of the app with the process id.
-    def __init__(self, process_id: int, _: Clock) -> None:
+    def __init__(self, process_id: int, clock: Clock) -> None:
         from linux.accessible_frames import AccessibleFrames
         from linux.atspi import Atspi
         from linux.atspi_control_reader import AtspiControlReader
@@ -116,7 +116,7 @@ class LinuxMessages:
         from linux.xtest_input_device import XTestInputDevice
         self.process_id = process_id
         self._reader = AtspiControlReader(AccessibleFrames(Atspi.Role.ALERT), self)
-        self.input_device = XTestInputDevice(XServer())
+        self.input_device = XTestInputDevice(XServer(), clock)
 
     # The message with its controls. Fails unless the app shows one.
     def read(self) -> Control:

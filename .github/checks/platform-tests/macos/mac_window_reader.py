@@ -4,14 +4,12 @@ from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 from macos.accessibility import Accessibility
 from macos.app_kit import AppKit
-from macos.app_window import AppWindow
+from macos.app_window import MINIMIZED, POSITION, SIZE, AppWindow
 from macos.core_graphics import OWNER_ID, CoreGraphics
+from macos.visible_area import read_visible_area
 from macos.window_owner import WindowOwner
 
 TITLE = "AXTitle"
-POSITION = "AXPosition"
-SIZE = "AXSize"
-MINIMIZED = "AXMinimized"
 LAYER = "kCGWindowLayer"
 BOUNDS = "kCGWindowBounds"
 APP_LAYER = 0
@@ -55,7 +53,8 @@ class MacWindowReader(WindowReader):
         if minimized:
             return ShowState.MINIMIZED
 
-        return ShowState.MAXIMIZED if _same(bounds, self._app_kit.visible_area()) else ShowState.NORMAL
+        fills = bounds.width >= self._app_kit.visible_area().width and _same(bounds, read_visible_area())
+        return ShowState.MAXIMIZED if fills else ShowState.NORMAL
 
 
 # The rectangle of an accessibility position and size, empty when either is missing.

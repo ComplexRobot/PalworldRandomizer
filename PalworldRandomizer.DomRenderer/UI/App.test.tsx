@@ -29,12 +29,12 @@ function FailOnUse(): void {
 function TitledWindow(titles: string[]): IHostWindow {
     return {
         ButtonSide: "Right",
+        NeedsEdgeCursors: false,
         SetTitle: title => titles.push(title),
         Minimize: FailOnUse,
         ToggleMaximized: FailOnUse,
         Close: FailOnUse,
         StartMove: FailOnUse,
-        StartResize: FailOnUse,
     };
 }
 

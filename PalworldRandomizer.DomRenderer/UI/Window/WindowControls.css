@@ -1,6 +1,6 @@
 /*
     The window buttons and the move area beside them, both at one end of the tab strip, in the room that it keeps there,
-    and the resize handles along the edges of the window.
+    and the cursors over the edges of the window.
 */
 .window[data-window-buttons] {
     --window-control-width: 46px;
@@ -42,7 +42,9 @@
     width: var(--window-control-width);
 }
 
+/* The host gives the maximize button the class is-hovered while the pointer is on its place in the snap layouts. */
 .window-button:hover,
+.window-button.is-hovered,
 .move-area:hover {
     background: var(--color-hover);
     color: var(--color-text);
@@ -54,7 +56,9 @@
     color: #ffffff;
 }
 
+/* The property app-region makes the move area a title bar of the system in WebView2, and no other web view knows it. */
 .move-area {
+    app-region: drag;
     cursor: move;
     touch-action: none;
 }
@@ -67,44 +71,43 @@
     right: var(--window-buttons-width);
 }
 
-/* Each handle is a strip of 5 pixels along its edge, and one of two edges a square in the corner where they meet. */
-.resize-handle {
+/* A side is a strip of 5 pixels, and a corner the square where two meet. The host takes the presses there. */
+.window-edge {
     position: fixed;
     inset: 0;
     z-index: 3;
-    touch-action: none;
 }
 
-.resize-handle[data-edges~="Left"] {
+.window-edge[data-edge~="Left"] {
     right: auto;
     width: 5px;
     cursor: ew-resize;
 }
 
-.resize-handle[data-edges~="Right"] {
+.window-edge[data-edge~="Right"] {
     left: auto;
     width: 5px;
     cursor: ew-resize;
 }
 
-.resize-handle[data-edges~="Top"] {
+.window-edge[data-edge~="Top"] {
     bottom: auto;
     height: 5px;
     cursor: ns-resize;
 }
 
-.resize-handle[data-edges~="Bottom"] {
+.window-edge[data-edge~="Bottom"] {
     top: auto;
     height: 5px;
     cursor: ns-resize;
 }
 
-.resize-handle[data-edges="Left Top"],
-.resize-handle[data-edges="Right Bottom"] {
+.window-edge[data-edge="Left Top"],
+.window-edge[data-edge="Right Bottom"] {
     cursor: nwse-resize;
 }
 
-.resize-handle[data-edges="Right Top"],
-.resize-handle[data-edges="Left Bottom"] {
+.window-edge[data-edge="Right Top"],
+.window-edge[data-edge="Left Bottom"] {
     cursor: nesw-resize;
 }

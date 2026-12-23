@@ -28,9 +28,11 @@ from driver.clock import Clock
 from driver.control import Control
 from driver.key import Key
 from driver.point import Point
+from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.session import Session
 from driver.show_state import ShowState
+from driver.step_failure import StepFailure
 from driver.target import Target
 from driver.window_state import WindowState
 
@@ -90,6 +92,54 @@ TOLERANCE = 1
 DRAG = 20
 EDGE_INSET = 2
 
+# The seconds for which the pointer rests after the press on an edge, as a hand does. On Windows, Tauri counts the way
+# of the edge from where the pointer is once the press has reached it, a moment after the press.
+EDGE_HOLD = 0.05 if sys.platform == WINDOWS else 0
+
+# The steps of a drag across the screen, the seconds that the pointer rests at its end, where the system shows a
+# preview, the distance by which a window gets smaller and then moves up and left for drags in every direction, and the
+# rounds of such drags.
+LONG_DRAG_STEPS = 15
+REST_SECONDS = 1.5
+ROOM = 100
+UP_AND_LEFT = -60
+ROUNDS = 3
+
+# The codes by which a window tells Windows that the pointer is on its maximize button and on the edge at its top.
+MAXIMIZE_BUTTON = 9
+TOP_EDGE = 12
+
+# The height of the edge at the top of a window that is not maximized, and the pixels by which UI Automation may miss a
+# side of a button once the text size or the display scale is not 100 percent.
+TOP_EDGE_HEIGHT = 4
+ROUNDING = 2
+
+# The text sizes of Windows in percent, the last one its default, and the one at which the live tests click.
+TEXT_SIZES = (150, 109, 225, 100)
+LARGE_TEXT = 150
+
+# The seconds for which a click must not change the window.
+UNCHANGED_SECONDS = 1
+
+# The step from the scale of the display that Windows recommends on the hosted machines, 100 percent, to the next one,
+# and that scale.
+NEXT_SCALE_STEP = 1
+NEXT_SCALE = 1.25
+
+# The class of the window of Windows that holds the snap layouts.
+SNAP_LAYOUTS_CLASS = "Xaml_WindowedPopupClass"
+
+windows_only = unittest.skipUnless(sys.platform == WINDOWS, "Only Windows has snap layouts.")
+
+# On macOS, the size of the window for drags with an exact end, ROOM more than its least width and height, and the least
+# distance that such a drag keeps from the menu bar, the Dock and the edges of the screen. The system holds each window
+# there for a while.
+DRAG_SIZE = (580, 460)
+CLEARANCE = 20
+
+# The points by which macOS misses each side of the half of the screen that it gives to a window.
+HALF_ERROR = 1 if sys.platform == MAC else 0
+
 
 # The driver of the system for the executable.
 def target_of(executable: Path, clock: Clock) -> Target:
@@ -107,6 +157,20 @@ def target_of(executable: Path, clock: Clock) -> Target:
     return linux_target(XServer(), executable, clock)
 
 
+# The area of the screen that the system leaves to windows.
+def free_area() -> Rectangle:
+    if sys.platform == WINDOWS:
+        from windows import win32
+        return win32.work_area()
+
+    if sys.platform == MAC:
+        from macos.visible_area import read_visible_area
+        return read_visible_area()
+
+    from linux.x_server import XServer
+    return Rectangle(*XServer().values("_NET_WORKAREA")[:4])
+
+
 # Unpacks the .NET of the version into the folder, as a user can who installs it by hand.
 def unpack_dotnet(version: str, folder: Path) -> None:
     address = DOTNET_ARCHIVE.format(version, DOTNET_SYSTEMS.get(sys.platform, "linux-x64"))
@@ -119,6 +183,19 @@ def unpack_dotnet(version: str, folder: Path) -> None:
 def place(window: WindowState) -> tuple[int, int, int, int]:
     bounds = window.bounds
     return round(bounds.left), round(bounds.top), round(bounds.width), round(bounds.height)
+
+
+# Where a drag takes hold on one axis of the window: at its near edge for the side -1, at its far edge for 1 and in the
+# middle for 0.
+def edge_place(start: int, size: int, side: int) -> float:
+    return {-1: start + EDGE_INSET, 0: start + size / 2, 1: start + size - EDGE_INSET - 1}[side]
+
+
+# The runs of numbers without a gap in the sorted numbers, each as its first and its last one.
+def runs(numbers: list[int]) -> list[tuple[int, int]]:
+    starts = [number for number in numbers if number - 1 not in numbers]
+    ends = [number for number in numbers if number + 1 not in numbers]
+    return list(zip(starts, ends, strict=True))
 
 
 # The desktop app, started once for each test.
@@ -213,17 +290,165 @@ class DesktopTests(unittest.TestCase):
         return [control for control in session.read_controls().walk()
             if control.focused and not any(held.focused for held in list(control.walk())[1:])]
 
-    # Presses the left button at the point, moves the pointer DRAG points to the right and down by direction and
-    # releases the button there.
-    def drag(self, session: Session, start: Point, direction: int) -> None:
+    # Presses the left button at the point, holds it there, moves the pointer by the distances in steps, lets it rest
+    # and releases the button.
+    def drag_by(self, session: Session, start: Point, right: float, down: float, steps: int = 4, hold: float = 0,
+        rest: float = 0) -> None:
         session.actions.press(start)
+        self.clock.sleep(hold)
 
-        for step in range(1, 5):
-            distance = direction * DRAG * step / 4
-            session.actions.move(Point(start.left + distance, start.top + distance))
+        for step in range(1, steps + 1):
+            session.actions.move(Point(start.left + right * step / steps, start.top + down * step / steps))
             self.clock.sleep(0.05)
 
+        self.clock.sleep(rest)
         session.actions.release()
+
+    # Drags the move area by the distances once the page is laid out for the window, and waits until the window moved by
+    # them.
+    def check_window_drag(self, session: Session, right: int, down: int) -> None:
+        self.wait_for_layout(session)
+        self.check_drag(session, "the move area", self.move_area(session), right, down, (right, down, 0, 0))
+
+    # On macOS, puts the window with DRAG_SIZE into the middle of the area that the menu bar and the Dock leave free, so
+    # that no drag of a test ends where the system holds a window.
+    def make_room(self, session: Session) -> None:
+        if sys.platform != MAC:
+            return
+
+        from macos.desktop_app import DesktopApp
+
+        if not isinstance(self.target.app, DesktopApp):
+            self.fail(f"Only the desktop app of macOS gets its place from a test, not {self.target.app}.")
+
+        width, height = DRAG_SIZE
+        center = free_area().center
+        goal = (round(center.left - width / 2), round(center.top - height / 2), width, height)
+        self.target.app.place_window(Rectangle(*goal))
+        self.wait_for_window(session, "place the window", f"the window at {goal}",
+            lambda window: place(window) == goal)
+        self.wait_for_layout(session)
+
+    # On macOS, fails the step before its drag when the window comes closer than CLEARANCE to an edge of the free area
+    # at one of the two places, each a left, top, width and height.
+    def check_room(self, step: str, before: tuple[float, ...], after: tuple[float, ...]) -> None:
+        if sys.platform != MAC:
+            return
+
+        area = free_area()
+
+        for left, top, width, height in (before, after):
+            distance = min(left - area.left, top - area.top, right(area) - left - width, bottom(area) - top - height)
+
+            if distance < CLEARANCE:
+                raise StepFailure(step, f"{CLEARANCE} points between the window and the edges of the free area {area}, "
+                    "at which macOS holds a window, before and after the drag",
+                    f"{distance} points for the window at {(left, top, width, height)}, so no drag started")
+
+    # Drags the move area across the screen to the point.
+    def drag_window_to(self, session: Session, end: Point) -> None:
+        start = self.move_area(session)
+        self.drag_by(session, start, end.left - start.left, end.top - start.top, LONG_DRAG_STEPS,
+            rest=REST_SECONDS)
+
+    # Drags the point, on the named part of the window, by the distances, and waits until the window's left, top, width
+    # and height changed by exactly those of the change.
+    def check_drag(self, session: Session, part: str, start: Point, right: float, down: float,
+        change: tuple[float, float, float, float], hold: float = 0) -> None:
+        step = f"drag {part} by {right}, {down}"
+        before = place(session.read_window())
+        expected = tuple(now + by for now, by in zip(before, change, strict=True))
+        self.check_room(step, before, expected)
+        self.drag_by(session, start, right, down, hold=hold)
+        self.wait_for_window(session, step, f"the window at {expected}", lambda window: place(window) == expected)
+
+    # Drags the edges on the sides, each -1 for the left or top one, 1 for the right or bottom one and 0 for none, by
+    # the distances, and waits until the window changed by them.
+    def check_edge_drag(self, session: Session, across: int, down: int, distance: int) -> None:
+        left, top, width, height = place(session.read_window())
+        start = Point(edge_place(left, width, across), edge_place(top, height, down))
+        self.check_drag(session, f"the edges {across}, {down}", start, distance, distance, (distance * (across < 0),
+            distance * (down < 0), distance * across, distance * down), EDGE_HOLD)
+
+    # Sets the text size of Windows in percent until the end of the test, also after a failure.
+    def set_text_size(self, percent: int) -> None:
+        from windows.text_size import set_text_size
+        self.addCleanup(set_text_size, set_text_size(percent))
+
+    # Sets the scale of the display, in steps from the one that Windows recommends, until the end of the test, also
+    # after a failure.
+    def set_display_scale(self, step: int) -> None:
+        from windows.display_scale import set_display_scale
+        self.addCleanup(set_display_scale, set_display_scale(step))
+
+    # Moves the pointer to the lower half of the window, away from the maximize button, over which Windows 11 shows its
+    # snap layouts while the pointer rests there.
+    def leave_buttons(self, session: Session) -> None:
+        bounds = session.read_window().bounds
+        session.actions.move(Point(bounds.center.left, bounds.top + bounds.height * 3 / 4))
+
+    # Waits until the maximize button has the width.
+    def wait_for_button_width(self, session: Session, width: float) -> None:
+        session.waits.wait_until("change the size of the page", f"a maximize button {width} wide",
+            lambda: self.window_button(session, WindowButton.MAXIMIZE).bounds.width,
+            lambda found: abs(found - width) <= ROUNDING, WAIT_SECONDS)
+
+    # The pixels in the row and in the column through the middle of the page's maximize button at which Windows finds
+    # its maximize button but the page does not draw it, or the other way round, and those at the top at which Windows
+    # does not find the edge that resizes a window that is not maximized. Leaves out as many pixels on both sides of
+    # each border as the rounding says.
+    def wrong_places(self, session: Session, rounding: int) -> dict[str, list[tuple[int, int]]]:
+        from windows import win32
+        window = session.read_window()
+        area, button = window.bounds, self.window_button(session, WindowButton.MAXIMIZE).bounds
+        edge = area.top if window.show_state is ShowState.MAXIMIZED else area.top + TOP_EDGE_HEIGHT
+
+        def wrong(points: dict[int, Point], code: int, start: float, end: float) -> list[tuple[int, int]]:
+            return runs([place for place, point in points.items()
+                if (win32.hit_test(point) == code) != (start <= place < end)
+                and min(abs(place + 0.5 - start), abs(place + 0.5 - end)) > rounding])
+
+        row = {left: Point(left, button.center.top) for left in range(round(area.left), round(right(area)))}
+        column = {top: Point(button.center.left, top) for top in range(round(area.top), round(bottom(area)))}
+        return {"row": wrong(row, MAXIMIZE_BUTTON, button.left, right(button)),
+            "column": wrong(column, MAXIMIZE_BUTTON, edge, bottom(button)),
+            "edge": wrong(column, TOP_EDGE, area.top, edge)}
+
+    # Waits until Windows finds its maximize button in the place of the page's one and nowhere else, to within the
+    # rounding.
+    def wait_for_maximize_place(self, session: Session, step: str, rounding: int = 0) -> None:
+        self.leave_buttons(session)
+        session.waits.wait_until(step, "Windows to find the maximize button where the page draws it",
+            lambda: self.wrong_places(session, rounding), lambda wrong: not any(wrong.values()), WAIT_SECONDS)
+
+    # Clicks the point, and fails when the window changes its place, its size or its state within a second.
+    def check_click_keeps_window(self, session: Session, step: str, point: Point) -> None:
+        before = session.read_window()
+        session.actions.click(point)
+        session.waits.hold(step, f"the window {before}", session.read_window, lambda window: window == before,
+            UNCHANGED_SECONDS)
+
+    # Clicks the maximize button twice, and checks its place after each click to within the rounding.
+    def check_maximize_button(self, session: Session, rounding: int = 0) -> None:
+        before = place(session.read_window())
+        session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
+        self.wait_for_window(session, "click the maximize button", "a maximized window",
+            lambda window: window.show_state is ShowState.MAXIMIZED)
+        self.wait_for_layout(session, rounding)
+        self.wait_for_maximize_place(session, "maximize the window", rounding)
+        session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
+        self.wait_for_window(session, "click the maximize button again", f"a normal window at {before}",
+            lambda window: window.show_state is ShowState.NORMAL and place(window) == before)
+        self.wait_for_layout(session, rounding)
+        self.wait_for_maximize_place(session, "restore the window", rounding)
+
+    # Shows the minimized window again with a click on its button in the taskbar, which also brings it in front of the
+    # other windows.
+    def show_minimized_window(self, session: Session) -> None:
+        from windows.taskbar import taskbar_button
+        session.actions.click(taskbar_button(TITLE).bounds.center)
+        self.wait_for_window(session, "click the app in the taskbar", "a normal window with the keys",
+            lambda window: window.show_state is ShowState.NORMAL and window.foreground)
 
     # The started app shows one window with the app's title in the foreground, neither maximized nor minimized.
     def test_the_started_window_is_titled_and_in_the_foreground(self) -> None:
@@ -300,10 +525,9 @@ class DesktopTests(unittest.TestCase):
     def test_a_release_outside_the_window_ends_a_tab_drag(self) -> None:
         with self.session() as session:
             steps = self.shared_steps(session)
-            left, top, width, height = place(session.read_window())
-            self.drag(session, self.move_area(session), 1)
-            self.wait_for_window(session, "drag the move area", "the window moved",
-                lambda window: place(window) == (left + DRAG, top + DRAG, width, height))
+            self.make_room(session)
+            left, top, _, _ = place(session.read_window())
+            self.check_window_drag(session, DRAG, DRAG)
             steps.prepare_tabs()
             steps.click_tab(0)
             drag_first_tab_after_second(steps)
@@ -365,9 +589,9 @@ class DesktopTests(unittest.TestCase):
         with self.session() as session:
             before = self.wait_for_ui(session)
             session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
-            maximized = self.wait_for_window(session, "click the maximize button", "a maximized window",
+            self.wait_for_window(session, "click the maximize button", "a maximized window",
                 lambda window: window.show_state is ShowState.MAXIMIZED)
-            self.check_free_area(maximized)
+            self.wait_for_free_area(session)
             self.wait_for_layout(session)
             session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
             self.wait_for_window(session, "click the maximize button again", f"a normal window at {place(before)}",
@@ -385,8 +609,9 @@ class DesktopTests(unittest.TestCase):
             self.wait_for_window(session, "double-click the strip again", f"a normal window at {place(before)}",
                 lambda window: window.show_state is ShowState.NORMAL and place(window) == place(before))
 
-    # Waits until the page is laid out for the size of the window: the close button is at an upper corner.
-    def wait_for_layout(self, session: Session) -> None:
+    # Waits until the page is laid out for the size of the window: the close button is at an upper corner, to within the
+    # pixels by which its place may be rounded.
+    def wait_for_layout(self, session: Session, rounding: int = 0) -> None:
         def side_distance() -> float:
             window = session.read_window().bounds
             button = self.window_button(session, WindowButton.CLOSE).bounds
@@ -394,13 +619,14 @@ class DesktopTests(unittest.TestCase):
                 window.left + window.width - button.left - button.width
 
         session.waits.wait_until("lay out the page", "the close button at the side of the window", side_distance,
-            lambda distance: distance == 0, WAIT_SECONDS)
+            lambda distance: abs(distance) <= rounding, WAIT_SECONDS)
 
-    # On Windows, checks that the maximized window leaves the taskbar free.
-    def check_free_area(self, window: WindowState) -> None:
+    # On Windows, waits until the maximized window fills all but the taskbar, once the system ended its animation.
+    def wait_for_free_area(self, session: Session) -> None:
         if sys.platform == WINDOWS:
-            from windows import win32
-            self.assertEqual(win32.work_area(), window.bounds)
+            area = free_area()
+            self.wait_for_window(session, "maximize the window", f"the window at {area}",
+                lambda window: window.bounds == area)
 
     # A click on the minimize button minimizes the window and takes the keys from it. Its page still answers the host
     # then, so that no message shows, which would be a second window.
@@ -416,29 +642,210 @@ class DesktopTests(unittest.TestCase):
     # A drag of the move area moves the window by the distance of the drag and keeps its size.
     def test_a_drag_of_the_move_area_moves_the_window(self) -> None:
         with self.session() as session:
-            left, top, width, height = place(self.wait_for_ui(session))
-            self.drag(session, self.move_area(session), 1)
-            moved = (left + DRAG, top + DRAG, width, height)
-            self.wait_for_window(session, "drag the move area", f"the window at {moved}",
-                lambda window: place(window) == moved)
+            self.wait_for_ui(session)
+            self.make_room(session)
+            self.check_window_drag(session, DRAG, DRAG)
 
-    # A drag of an edge resizes the window: of the top left corner, for which the page draws a handle, and on macOS,
-    # where the system resizes a frameless window, of the right edge.
+    # A drag of an edge resizes the window: of the top left corner, and on macOS of the right edge.
     def test_a_drag_of_an_edge_resizes_the_window(self) -> None:
         with self.session() as session:
-            window = self.wait_for_ui(session)
-            left, top, width, height = place(window)
+            self.wait_for_ui(session)
+            self.make_room(session)
 
             if sys.platform == MAC:
-                edge = Point(left + width - EDGE_INSET, window.bounds.center.top)
-                direction, resized = -1, (left, top, width - DRAG, height)
+                self.check_edge_drag(session, 1, 0, -DRAG)
             else:
-                edge = Point(left + EDGE_INSET, top + EDGE_INSET)
-                direction, resized = 1, (left + DRAG, top + DRAG, width - DRAG, height - DRAG)
+                self.check_edge_drag(session, -1, -1, DRAG)
 
-            self.drag(session, edge, direction)
-            self.wait_for_window(session, "drag an edge", f"the window at {resized}",
-                lambda window: place(window) == resized)
+    # Repeated drags of the move area and of each edge and corner move and resize the window by their exact distance,
+    # back and forth. On macOS the only edge is the right one.
+    def test_repeated_drags_move_and_resize_the_window_exactly(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+
+            if sys.platform == MAC:
+                sides = [(1, 0)]
+                self.make_room(session)
+            else:
+                sides = [(across, down) for across in (-1, 0, 1) for down in (-1, 0, 1) if across or down]
+                self.check_edge_drag(session, -1, -1, ROOM)
+                self.check_window_drag(session, UP_AND_LEFT, UP_AND_LEFT)
+
+            for _ in range(ROUNDS):
+                for distance in (DRAG, -DRAG):
+                    self.check_window_drag(session, distance, distance)
+
+                for across, down in sides:
+                    self.check_edge_drag(session, across, down, DRAG)
+                    self.check_edge_drag(session, across, down, -DRAG)
+
+    # The window fills the left half of the screen after a drag to its left edge, as each window of the system does, and
+    # has its size back after a drag away from there.
+    def test_a_drag_to_the_left_edge_fills_the_left_half(self) -> None:
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            area = free_area()
+
+            # The place of the window and the left half of the free area, both as they are now.
+            def read_places() -> tuple[tuple[float, ...], tuple[float, ...]]:
+                free = free_area()
+                return place(session.read_window()), (free.left, free.top, free.width // 2, free.height)
+
+            self.drag_window_to(session, Point(area.left, area.center.top))
+            session.waits.wait_until("drag to the left edge", "the window at the left half of the free area",
+                read_places, lambda places: all(abs(now - goal) <= HALF_ERROR
+                    for now, goal in zip(places[0], places[1], strict=True)), WAIT_SECONDS)
+            self.wait_for_layout(session)
+            self.drag_window_to(session, area.center)
+            self.wait_for_window(session, "drag away from the edge", f"a window of the size {before[2:]}",
+                lambda window: place(window)[2:] == before[2:])
+
+    # A drag of the maximized window moves it along with the pointer and gives it its size back. On macOS it keeps the
+    # size of the maximized window, as each window of the system does.
+    def test_a_drag_from_the_maximized_state_restores_the_window(self) -> None:
+        with self.session() as session:
+            before = self.wait_for_ui(session)
+            session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
+            maximized = self.wait_for_window(session, "click the maximize button", "a maximized window",
+                lambda window: window.show_state is ShowState.MAXIMIZED)
+            self.wait_for_layout(session)
+            size = place(session.read_window() if sys.platform == MAC else before)[2:]
+            end = maximized.bounds.center
+            self.drag_window_to(session, end)
+            restored = self.wait_for_window(session, "drag the maximized window", f"a window of the size {size}",
+                lambda window: window.show_state is ShowState.NORMAL and place(window)[2:] == size)
+            self.assertTrue(restored.bounds.left <= end.left <= restored.bounds.left + restored.bounds.width,
+                f"The window at {place(restored)} is not at the pointer at {end}.")
+
+    # A double click on the move area maximizes the window, and a second one restores its place and size.
+    def test_a_double_click_on_the_move_area_maximizes_and_restores_the_window(self) -> None:
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            session.actions.click(self.move_area(session), count=2)
+            self.wait_for_window(session, "double-click the move area", "a maximized window",
+                lambda window: window.show_state is ShowState.MAXIMIZED)
+            self.wait_for_layout(session)
+            session.actions.click(self.move_area(session), count=2)
+            self.wait_for_window(session, "double-click the move area again", f"a normal window at {before}",
+                lambda window: window.show_state is ShowState.NORMAL and place(window) == before)
+
+    # Windows finds the maximize button where the page draws it. Windows 11 shows its snap layouts over the place that
+    # answers as this button.
+    @windows_only
+    def test_windows_finds_the_maximize_button_for_its_snap_layouts(self) -> None:
+        from windows import win32
+        with self.session() as session:
+            self.wait_for_ui(session)
+            button = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
+            session.waits.wait_until("ask for the part of the window under the pointer", "the maximize button",
+                lambda: win32.hit_test(button), lambda found: found == MAXIMIZE_BUTTON, WAIT_SECONDS)
+
+    # Windows finds the maximize button in the place of the page's one and nowhere else at each text size that the user
+    # chooses while the app runs, also in a maximized window.
+    @windows_only
+    def test_the_maximize_button_keeps_its_place_at_each_text_size(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.wait_for_maximize_place(session, "start the app")
+            width = self.window_button(session, WindowButton.MAXIMIZE).bounds.width
+
+            for percent in TEXT_SIZES:
+                self.set_text_size(percent)
+                self.wait_for_button_width(session, width * percent / 100)
+                rounding = 0 if percent == 100 else ROUNDING
+                self.wait_for_maximize_place(session, f"set the text size to {percent} %", rounding)
+                self.check_maximize_button(session, rounding)
+
+    # In an app that starts with a large text, a click on the tab strip in the place that the maximize button would have
+    # without it, one on the move area and one on the plus leave the window as it is. A drag of the move area moves the
+    # window, the minimize button minimizes it and the maximize button maximizes it.
+    @windows_only
+    def test_clicks_beside_the_maximize_button_do_not_maximize_at_a_large_text_size(self) -> None:
+        self.set_text_size(LARGE_TEXT)
+
+        with self.session() as session:
+            window = self.wait_for_ui(session).bounds
+            self.leave_buttons(session)
+            button = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
+            unscaled = window.left + (button.left - window.left) * 100 / LARGE_TEXT
+            self.check_click_keeps_window(session, "click the tab strip", Point(unscaled, button.top))
+            self.check_click_keeps_window(session, "click the move area", self.move_area(session))
+            tabs = self.tab_count(session)
+            self.check_click_keeps_window(session, "click the plus",
+                Locators(session.read_controls()).strip().plus.bounds.center)
+            session.waits.wait_until("click the plus", f"{tabs + 1} tabs", lambda: self.tab_count(session),
+                lambda count: count == tabs + 1, WAIT_SECONDS)
+            self.check_drag(session, "the move area", self.move_area(session), DRAG, DRAG, (DRAG, DRAG, 0, 0))
+            session.actions.click(self.window_button(session, WindowButton.MINIMIZE).bounds.center)
+            self.wait_for_window(session, "click the minimize button", "a minimized window",
+                lambda window: window.show_state is ShowState.MINIMIZED)
+            self.show_minimized_window(session)
+            self.wait_for_layout(session, ROUNDING)
+            self.wait_for_maximize_place(session, "show the window again", ROUNDING)
+            self.check_maximize_button(session, ROUNDING)
+
+    # Windows finds the maximize button in its place at another scale of the display, also with a large text. The window
+    # gets smaller first, so that the larger one still fits the screen.
+    @windows_only
+    def test_the_maximize_button_keeps_its_place_at_another_display_scale(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.check_edge_drag(session, 1, 1, -3 * ROOM)
+            self.wait_for_layout(session)
+            width = self.window_button(session, WindowButton.MAXIMIZE).bounds.width
+            self.set_display_scale(NEXT_SCALE_STEP)
+            self.wait_for_button_width(session, width * NEXT_SCALE)
+            self.wait_for_maximize_place(session, f"set the display scale to {NEXT_SCALE}", ROUNDING)
+            self.check_maximize_button(session, ROUNDING)
+            self.set_text_size(LARGE_TEXT)
+            self.wait_for_button_width(session, width * NEXT_SCALE * LARGE_TEXT / 100)
+            self.wait_for_maximize_place(session, f"set the text size to {LARGE_TEXT} %", ROUNDING)
+            self.check_maximize_button(session, ROUNDING)
+
+    # Windows shows its snap layouts below the pointer that rests on the maximize button, also with a large text.
+    @windows_only
+    def test_windows_shows_its_snap_layouts_at_a_large_text_size(self) -> None:
+        from windows import win32
+        self.set_text_size(LARGE_TEXT)
+
+        with self.session() as session:
+            self.wait_for_ui(session)
+            button = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
+            session.actions.move(button)
+            session.waits.wait_until("rest on the maximize button", f"a window of the class {SNAP_LAYOUTS_CLASS}",
+                lambda: win32.window_class(win32.window_at(Point(button.left, button.top + ROOM))),
+                lambda found: found == SNAP_LAYOUTS_CLASS, WAIT_SECONDS)
+
+    # Each click of a fast series on the maximize button counts, so two leave the window as it was and three maximize
+    # it. The window lies in the corner of the screen, where the button stays under the pointer.
+    @windows_only
+    def test_each_click_of_a_fast_series_on_the_maximize_button_counts(self) -> None:
+        with self.session() as session:
+            before = self.wait_for_ui(session).bounds
+            area = free_area()
+            self.check_window_drag(session, round(right(area) - right(before)), round(area.top - before.top))
+            button = self.window_button(session, WindowButton.MAXIMIZE).bounds
+            point = Point(button.left + button.width / 4, button.center.top)
+            corner = place(session.read_window())
+            session.actions.click(point, count=2)
+            self.clock.sleep(UNCHANGED_SECONDS)
+            window = session.read_window()
+            self.assertEqual((ShowState.NORMAL, corner), (window.show_state, place(window)))
+            self.wait_for_maximize_place(session, "click the maximize button twice")
+            session.actions.click(point, count=3)
+            self.clock.sleep(UNCHANGED_SECONDS)
+            self.assertEqual(ShowState.MAXIMIZED, session.read_window().show_state)
+            self.wait_for_maximize_place(session, "click the maximize button three times")
+
+    # The edge above the maximize button still resizes the window after the window was maximized and restored.
+    @windows_only
+    def test_the_edge_above_the_maximize_button_resizes_the_window(self) -> None:
+        with self.session() as session:
+            top = self.wait_for_ui(session).bounds.top
+            self.check_maximize_button(session)
+            button = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
+            self.check_drag(session, "the edge above the maximize button", Point(button.left, top + EDGE_INSET), 0,
+                DRAG, (0, DRAG, 0, -DRAG), EDGE_HOLD)
 
     # A click on the close button ends the app without an error.
     def test_the_close_button_ends_the_app(self) -> None:

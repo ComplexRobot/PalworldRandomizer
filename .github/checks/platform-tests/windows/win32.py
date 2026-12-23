@@ -39,6 +39,7 @@ WINDOW_BACKGROUND_BRUSH = 6
 CLOSE = 0x0010
 QUIT = 0x0012
 MESSAGE_FAILED = -1
+HIT_TEST = 0x0084
 
 _WINDOW_CALLBACK = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
@@ -96,6 +97,8 @@ _get_message = _declare(_user32.GetMessageW, wintypes.BOOL, ctypes.c_void_p, win
 _translate_message = _declare(_user32.TranslateMessage, wintypes.BOOL, ctypes.c_void_p)
 _dispatch_message = _declare(_user32.DispatchMessageW, ctypes.c_ssize_t, ctypes.c_void_p)
 _post_message = _declare(_user32.PostMessageW, wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
+    wintypes.LPARAM)
+_send_message = _declare(_user32.SendMessageW, ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
     wintypes.LPARAM)
 _post_thread_message = _declare(_user32.PostThreadMessageW, wintypes.BOOL, wintypes.DWORD, wintypes.UINT,
     wintypes.WPARAM, wintypes.LPARAM)
@@ -213,6 +216,13 @@ def request_foreground(handle: int) -> None:
 def window_at(point: Point) -> int:
     found = _window_from_point(wintypes.POINT(round(point.left), round(point.top)))
     return (_get_ancestor(found, ROOT) or 0) if found else 0
+
+
+# What the window at the point on the screen says is there, as a code of WM_NCHITTEST. The system asks the same before
+# it acts on the pointer.
+def hit_test(point: Point) -> int:
+    left, top = round(point.left), round(point.top)
+    return _send_message(_window_from_point(wintypes.POINT(left, top)), HIT_TEST, 0, top << 16 | left)
 
 
 # The window's handle, class and process image, which name it in a message without its text; none for 0.

@@ -1,5 +1,6 @@
 from Xlib import X, XK
 
+from driver.clock import Clock
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.mouse_button import MouseButton
@@ -12,21 +13,29 @@ KEYSYM_NAMES = {Key.CONTROL: "Control_L", Key.SHIFT: "Shift_L", Key.ALT: "Alt_L"
 LATIN_1 = (range(0x20, 0x7F), range(0xA0, 0x100))
 UNICODE_KEYSYM = 0x01000000
 
+# The seconds between two clicks of a series. Under xfwm4, a click a millisecond after another one sometimes does not
+# reach the page. No hand clicks that fast.
+CLICK_PAUSE_SECONDS = 0.05
+
 
 # Sends input through the X server's XTEST extension, which the X server handles as input of its own keyboard and
 # pointer and sends to the window that has the focus or lies under the pointer. COMMAND is the Super key.
 class XTestInputDevice(InputDevice):
-    # Sends through the X server.
-    def __init__(self, server: XServer) -> None:
+    # Sends through the X server and pauses with the clock.
+    def __init__(self, server: XServer, clock: Clock) -> None:
         self._server = server
+        self._clock = clock
 
     # Moves the pointer to the point, rounded to whole pixels.
     def move_pointer(self, point: Point) -> None:
         self._server.fake_input(X.MotionNotify, left=round(point.left), top=round(point.top))
 
-    # Presses and releases the button count times in a row.
+    # Presses and releases the button count times, with a pause before each time but the first.
     def click(self, button: MouseButton, count: int) -> None:
-        for _ in range(count):
+        for index in range(count):
+            if index > 0:
+                self._clock.sleep(CLICK_PAUSE_SECONDS)
+
             self.press_button(button)
             self.release_button(button)
 
