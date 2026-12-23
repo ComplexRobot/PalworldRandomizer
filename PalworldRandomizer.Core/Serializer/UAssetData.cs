@@ -27,11 +27,12 @@ public static class UAssetData {
         AppendToErrorLog(ErrorLogEntry(DateTime.Now.ToString(), exception));
 
     /// <summary>
-    /// Appends <paramref name="entry"/>, one finished entry, to error-log.txt in the app data folder. A file error
-    /// while writing goes to standard error.
+    /// Appends <paramref name="entry"/>, one finished entry, to error-log.txt in the app data folder, which it creates
+    /// when it is missing. A file error while writing goes to standard error.
     /// </summary>
     public static void AppendToErrorLog(string entry) {
         try {
+            Directory.CreateDirectory(AppDataPath());
             File.AppendAllText(AppDataPath(_errorLogFile), entry);
         } catch (IOException writeFailure) {
             Console.Error.WriteLine(writeFailure.Message);
