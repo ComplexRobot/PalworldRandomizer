@@ -370,6 +370,9 @@ jobs:
             run: bash .github/checks/rerun_unstarted_cases.sh
           - name: Linux package download
             run: bash .github/checks/linux_packages_cases.sh
+          - name: Known faults of the npm packages
+            run: bash .github/checks/npm_faults.sh
+            cases: bash .github/checks/npm_faults_cases.sh
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
           - name: One macOS job, after every other job
