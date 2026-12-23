@@ -27,3 +27,16 @@ SettingsPageDescription: Set up game files, language, appearance and the text ed
 DesktopBuild: Desktop
 BrowserBuild: Browser
 NoMatchingPages: No page matches the search.
+DotNetInstallingTitle: Installing .NET
+DotNetInstallingText: Palworld Randomizer needs .NET from Microsoft to work on the game files. The rest works meanwhile.
+DotNetInstalledTitle: .NET is installed
+DotNetInstalledText: Palworld Randomizer can now work on the game files.
+DotNetFailedTitle: .NET could not be installed
+DotNetRetryButtonName: Try again
+DotNetDownloadPageButtonName: Open download page
+DotNetByHandText: "If that does not help, install the .NET Runtime from {0} by hand and then choose Try again."
+DotNetNoConnectionText: Microsoft's server could not be reached. Check the internet connection and try again.
+DotNetBadAnswerText: Microsoft's server did not offer the download. Try again later.
+DotNetWrongHashText: The download was damaged on its way and was thrown away. Try again.
+DotNetFullDiskText: The disk is full. Free at least 100 MB and try again.
+DotNetNotSavedText: The files of .NET could not be saved in the app's data folder. Try again.

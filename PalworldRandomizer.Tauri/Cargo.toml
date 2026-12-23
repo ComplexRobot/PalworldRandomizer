@@ -2,7 +2,7 @@
 # The version of the app stands in Directory.Build.props, from where the publish hands it to Tauri.
 name = "palworld-randomizer"
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.94"
 publish = false
 
 [[bin]]
@@ -12,7 +12,14 @@ path = "src/main.rs"
 [dependencies]
 # The feature unstable lets the window open and show the splash before its web view exists.
 tauri = { version = "2.13.1", features = ["custom-protocol", "unstable"] }
+tauri-plugin-fs = "2.8.0"
+# The certificates of the system include those that a company adds for its own network.
+tauri-plugin-http = { version = "2.10.0", default-features = false, features = [
+    "rustls-tls-native-roots",
+    "system-proxy",
+] }
 tauri-plugin-log = "2.10.2"
+tauri-plugin-opener = "2.7.3"
 tauri-plugin-shell = "2.6.0"
 time = { version = "0.3.55", default-features = false, features = ["formatting"] }
 

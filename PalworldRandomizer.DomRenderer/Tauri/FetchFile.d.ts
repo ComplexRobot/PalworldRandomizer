@@ -1,0 +1,2 @@
+/** Asks a server for the file at the address, as the function fetch of the browser and that of Tauri's plugin do. */
+export type FetchFile = (address: string, options: RequestInit) => Promise<Response>;

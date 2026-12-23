@@ -36,7 +36,7 @@ interface IDrawnApp {
 
 /** Draws the whole UI in English and with one tab, in the window of a host or in the browser. */
 function DrawApp(frame: IHostWindow | null = null): IDrawnApp {
-    const host = { BuildKind: "Browser", Window: frame, ReportError: () => undefined } as const;
+    const host = { BuildKind: "Browser", Window: frame, DotNet: null, ReportError: () => undefined } as const;
     const tabs = new TabCommands();
     const settings = NewSettings("en");
     render(<LocalizedApp Host={host} Version="1.2.3" Tabs={tabs} Toasts={new ToastCommands()}

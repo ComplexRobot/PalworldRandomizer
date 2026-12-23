@@ -4,6 +4,7 @@ import Languages from "../../PalworldRandomizer.Core/Metadata/Languages.yml";
 import LanguageTexts from "../../PalworldRandomizer.Core/Metadata/Locales";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { CloseSplash } from "../Renderer/Splash.ts";
+import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
@@ -70,11 +71,19 @@ function SavedSettings(host: IUIHost): ISettingsCommands {
     return new SettingsCommands(PageStorage(window, LogError), Languages, LogError);
 }
 
-/** Draws the UI into the page, does what its shortcuts ask and closes the splash once the UI is loaded. */
+/**
+ * Draws the UI into the page, shows how an installation of .NET goes, does what the shortcuts ask and closes the splash
+ * once the UI is loaded.
+ */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
     const settings = SavedSettings(host);
     ReportErrors(host, toasts, settings);
+
+    if (host.DotNet !== null) {
+        ShowDotNetSetup(host.DotNet, toasts, settings, LanguageTexts);
+    }
+
     const mount = RequiredElement(_mountSelector);
     const splash = RequiredElement(_splashSelector);
     const tabs = new TabCommands();

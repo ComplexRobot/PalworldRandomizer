@@ -20,18 +20,27 @@ export class ToastCommands implements IToastCommands {
     }
 
     /**
-     * Shows a toast below the others and closes the oldest one when they are more than MostToasts. Closes a toast that
-     * is not important after MinorToastMilliseconds.
+     * Shows a toast below the others, returns its number and closes the oldest one when they are more than MostToasts.
+     * Closes a toast that is not important and has no progress after MinorToastMilliseconds.
      */
-    public Show(content: IToastContent): void {
+    public Show(content: IToastContent): number {
         const { Toasts: toasts, NextId: id } = this._store.getState();
         this._store.setState({ Toasts: [...toasts, { ...content, Id: id }].slice(-MostToasts), NextId: id + 1 });
 
-        if (!content.Important) {
+        if (!content.Important && content.Progress === undefined) {
             setTimeout(() => {
                 this.Close(id);
             }, MinorToastMilliseconds);
         }
+
+        return id;
+    }
+
+    /** Gives the toast of the number other content in its place, or does nothing when it is closed already. */
+    public Replace(id: number, content: IToastContent): void {
+        this._store.setState(state => ({
+            Toasts: state.Toasts.map(toast => toast.Id === id ? { ...content, Id: id } : toast),
+        }));
     }
 
     /** Closes the toast of the number, or does nothing when it is closed already. */

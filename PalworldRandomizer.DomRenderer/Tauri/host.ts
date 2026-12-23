@@ -3,12 +3,14 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { ShowEnd } from "./AppEnd.ts";
 import { StartAppPage } from "./AppPage.ts";
-import { AppCommand, AppProcess } from "./AppProcess.ts";
+import { AppProcess } from "./AppProcess.ts";
 import { LogPhase } from "./HostLog.ts";
 import { AnswerHost } from "./HostWatch.ts";
 import { HostWindow } from "./HostWindow.ts";
 import { Message } from "./Message.ts";
+import { NewDotNetSetup } from "./NewDotNetSetup.ts";
 import { PageView } from "./PageView.ts";
+import { StartProgram } from "./StartProgram.ts";
 import { SetUpWindow } from "./WindowSetup.ts";
 
 /**
@@ -31,7 +33,7 @@ async function ShowUI(app: AppProcess, frame: HostWindow, view: PageView,
  * as it shows why the process ended by itself.
  */
 async function Run(): Promise<void> {
-    const app = new AppProcess(AppCommand());
+    const app = new AppProcess(NewDotNetSetup(), StartProgram);
 
     /** Hands the app's process the text of the error, which it adds to the error log. */
     function Fail(error: unknown): void {

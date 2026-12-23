@@ -33,6 +33,7 @@ function HostWith(errors: string[]): IUIHost {
     return {
         BuildKind: "Browser",
         Window: null,
+        DotNet: null,
 
         /** Adds the text to the list. */
         ReportError(text) {

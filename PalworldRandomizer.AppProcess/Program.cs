@@ -9,10 +9,12 @@ namespace PalworldRandomizer.AppProcess;
 /// </summary>
 internal static class Program {
     /// <summary>
-    /// Appends each error of the page to <c>error-log.txt</c> until the host closes the standard input, which it also
-    /// does when it is killed. Each line is the text of one error as a JSON string.
+    /// Writes one line to the standard output, which tells the host that .NET runs the program. Then appends each error
+    /// of the page to <c>error-log.txt</c> until the host closes the standard input, which it also does when it is
+    /// killed. Each line of the input is the text of one error as a JSON string.
     /// </summary>
     private static async Task Main() {
+        Console.OpenStandardOutput().Write("Ready\n"u8);
         AppDataErrorLog errors = new();
         await LogErrors(Console.OpenStandardInput(), errors);
     }

@@ -36,6 +36,33 @@
     font-weight: var(--strong-weight);
 }
 
+.toast-text {
+    white-space: pre-line;
+}
+
+.toast-progress {
+    width: 100%;
+    accent-color: var(--color-accent);
+}
+
+.toast-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-m);
+}
+
+.toast-action {
+    padding: var(--space-s) var(--space-l);
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-s);
+    background: var(--color-accent-surface);
+    color: var(--color-accent-text);
+}
+
+.toast-action:hover {
+    background: var(--color-hover);
+}
+
 .close-toast {
     flex: none;
     display: flex;

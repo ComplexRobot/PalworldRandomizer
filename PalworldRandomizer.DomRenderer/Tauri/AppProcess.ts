@@ -1,48 +1,52 @@
-import { type Child, Command, type TerminatedPayload } from "@tauri-apps/plugin-shell";
+import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { ErrorText } from "../Renderer/ErrorText.ts";
+import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import { LogError } from "./HostLog.ts";
 import type { IAppProcess } from "./IAppProcess.js";
-
-/** The app's program, as tauri.conf.json and the capability of the page name it. */
-const _program = "gen/PalworldRandomizer.AppProcess";
-
-/** The environment variable that keeps the launcher of a .NET program on Windows from showing a message of its own. */
-const _silentLauncher = "DOTNET_DISABLE_GUI_ERRORS";
-
-/** The command that starts the app's program. */
-export function AppCommand(): Command<string> {
-    return Command.sidecar(_program, [], { env: { [_silentLauncher]: "1" } });
-}
+import type { IAppProgram } from "./IAppProgram.js";
+import type { IDotNetSource } from "./IDotNetSource.js";
+import { MissingDotNetError } from "./MissingDotNetError.ts";
+import type { ProgramStart } from "./ProgramStart.js";
 
 /** The app's .NET process, which ends with the host. */
 export class AppProcess implements IAppProcess {
-    /** The command that starts the process. */
-    private readonly _command: Command<string>;
+    /** Gives the folders to try for .NET. */
+    private readonly _dotNet: IDotNetSource;
 
-    /** Settles with the started process, and rejects when it did not start. Null before the start. */
-    private _child: Promise<Child> | null = null;
+    /** Starts the program. */
+    private readonly _start: ProgramStart;
+
+    /** Settles with how the process ended, once it does. */
+    private readonly _ended = Promise.withResolvers<TerminatedPayload>();
+
+    /** Settles with the running program, and rejects when it did not start. Null before the start. */
+    private _program: Promise<IAppProgram> | null = null;
 
     /** Settles once every error so far is written. */
     private _written: Promise<void> = Promise.resolve();
 
-    /** Settles with how the process ended. */
-    public readonly Ended: Promise<TerminatedPayload>;
-
-    /** Takes the command that starts the process. Logs what the process writes to its standard error. */
-    public constructor(command: Command<string>) {
-        this._command = command;
-        command.stderr.on("data", line => {
-            LogError(line.trimEnd());
-        });
-        command.on("error", LogError);
-        this.Ended = new Promise(resolve => {
-            command.on("close", resolve);
-        });
+    /** Starts the program with the first .NET of the source that fits. */
+    public constructor(dotNet: IDotNetSource, start: ProgramStart) {
+        this._dotNet = dotNet;
+        this._start = start;
     }
 
-    /** Starts the process unless it started before. Settles once it runs, and rejects when it did not start. */
+    /** The installation of the .NET that the process needs. */
+    public get DotNet(): IDotNetSetup {
+        return this._dotNet;
+    }
+
+    /** Settles with how the process ended. */
+    public get Ended(): Promise<TerminatedPayload> {
+        return this._ended.promise;
+    }
+
+    /**
+     * Starts the process unless it started before. Settles once it runs, which can take until .NET is installed, and
+     * rejects when it did not start.
+     */
     public async Start(): Promise<void> {
-        await this.Child();
+        await this.Program();
     }
 
     /**
@@ -51,16 +55,34 @@ export class AppProcess implements IAppProcess {
      */
     public ReportError(text: string): void {
         this._written = this._written.then(async () => {
-            const child = await this.Child();
-            await child.write(`${JSON.stringify(text)}\n`);
+            const program = await this.Program();
+            await program.WriteLine(JSON.stringify(text));
         }).catch((failure: unknown) => {
             LogError(ErrorText(failure));
         });
     }
 
-    /** The process, which starts now unless it started before. */
-    private Child(): Promise<Child> {
-        this._child ??= this._command.spawn();
-        return this._child;
+    /** The running program, which starts now unless it started before. */
+    private Program(): Promise<IAppProgram> {
+        this._program ??= this.Launch();
+        return this._program;
+    }
+
+    /** Starts the program with each folder until one has a .NET that fits. */
+    private async Launch(): Promise<IAppProgram> {
+        for await (const folder of this._dotNet.Candidates()) {
+            try {
+                const program = await this._start(folder);
+                this._dotNet.Fits();
+                this._ended.resolve(program.Ended);
+                return program;
+            } catch (error: unknown) {
+                if (!(error instanceof MissingDotNetError)) {
+                    throw error;
+                }
+            }
+        }
+
+        throw new MissingDotNetError();
     }
 }

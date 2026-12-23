@@ -43,6 +43,7 @@ function NewHost(frame: IHostWindow | null): IUIHost {
     return {
         BuildKind: "Browser",
         Window: frame,
+        DotNet: null,
 
         /** Fails the test with the text. */
         ReportError(text) {

@@ -25,12 +25,13 @@ function CancelBrowserActions(): void {
     });
 }
 
-/** Draws the UI, which controls the window and hands the app each error of the page. */
+/** Draws the UI, which controls the window, shows the installation of .NET and hands the app each error of the page. */
 export async function StartAppPage(app: IAppProcess, frame: IHostWindow): Promise<void> {
     CancelBrowserActions();
     await StartUI({
         BuildKind: "Desktop",
         Window: frame,
+        DotNet: app.DotNet,
 
         /** Hands the app's process the text, which it adds to the error log. */
         ReportError(text) {

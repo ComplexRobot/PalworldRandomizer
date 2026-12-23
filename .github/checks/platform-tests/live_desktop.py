@@ -2,10 +2,14 @@
 # that DESKTOP_APP names, waits until its whole UI shows, which is after the splash closed, sends real input and judges
 # what the system reports: the window's state and the controls that the accessibility interface lists. On Linux they
 # need the session that linux_session.sh starts, on macOS the Accessibility permission.
+import faulthandler
 import os
+import shutil
 import sys
+import tarfile
 import tempfile
 import unittest
+import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
@@ -35,9 +39,17 @@ MAC = "darwin"
 TITLE = "Palworld Randomizer"
 UI_SHOWN = "Phase UIShown "
 DOTNET_FOLDER = "DOTNET_ROOT"
-INSTALL_HEADING = "Palworld Randomizer needs .NET 11"
-INSTALL_ADDRESS = "https://dotnet.microsoft.com/download/dotnet/11.0"
-CLOSE_MESSAGE = "Close"
+APP_ANSWERED = "Phase AppAnswered "
+TRY_AGAIN = "Try again"
+OPEN_PAGE = "Open download page"
+DOWNLOAD_PAGE = "https://dotnet.microsoft.com/download/dotnet/11.0"
+
+# The archive of a version of .NET for a system, and the name of each system in it.
+DOTNET_ARCHIVE = "https://builds.dotnet.microsoft.com/dotnet/Runtime/{0}/dotnet-runtime-{0}-{1}.tar.gz"
+DOTNET_SYSTEMS = {WINDOWS: "win-x64", MAC: "osx-arm64"}
+
+# An environment in which each request of the app for the internet fails at once: nothing listens on the port 9.
+OFFLINE = {"HTTPS_PROXY": "http://127.0.0.1:9"}
 TYPED = "pal"
 
 # The names of the buttons of the New Tab page in their order, a search, and the one page whose name holds it.
@@ -46,6 +58,10 @@ SEARCH = "edit"
 FOUND_PAGE = "Pal Spawn Editor"
 
 START_SECONDS = 60
+INSTALL_SECONDS = 180
+
+# The seconds after which the run counts as stuck. It then ends as failed and prints the line on which it stands.
+RUN_SECONDS = 900
 WAIT_SECONDS = 10
 REOPENED_SECONDS = 3
 # Longer than the host waits for the answer of a page before it shows a message.
@@ -81,6 +97,14 @@ def target_of(executable: Path, clock: Clock) -> Target:
     from linux.linux_target import linux_target
     from linux.x_server import XServer
     return linux_target(XServer(), executable, clock)
+
+
+# Unpacks the .NET of the version into the folder, as a user can who installs it by hand.
+def unpack_dotnet(version: str, folder: Path) -> None:
+    address = DOTNET_ARCHIVE.format(version, DOTNET_SYSTEMS.get(sys.platform, "linux-x64"))
+
+    with urllib.request.urlopen(address) as answer, tarfile.open(fileobj=answer, mode="r|gz") as archive:
+        archive.extractall(folder, filter="data")
 
 
 # The left, top, width and height of the window's place, rounded to whole points.
@@ -404,20 +428,97 @@ class DesktopTests(unittest.TestCase):
             session.actions.click(box.bounds.center)
             self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
 
-    # Without .NET the app shows a message that says what to install and where, and closes with it. DOTNET_ROOT names
-    # the one folder in which the app then looks for .NET, and it is empty.
-    def test_a_start_without_dotnet_says_what_to_install(self) -> None:
-        with (tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}),
-            self.session() as session):
-            button, = session.waits.wait_until("start without .NET", f"a message with the button {CLOSE_MESSAGE!r}",
-                lambda: self.controls(session, Role.BUTTON),
-                lambda buttons: [button.name for button in buttons] == [CLOSE_MESSAGE], START_SECONDS)
-            output = "".join(self.target.app.logs().values())
-            self.assertIn(INSTALL_HEADING, output)
-            self.assertIn(INSTALL_ADDRESS, output)
-            session.actions.click(button.bounds.center)
-            session.expect_clean_exit("click the button of the message", WAIT_SECONDS)
+    # The folder in which the app keeps the .NET that it installs.
+    def install_folder(self) -> Path:
+        if sys.platform == WINDOWS:
+            data = Path(os.environ["LOCALAPPDATA"])
+        elif sys.platform == MAC:
+            data = Path.home() / "Library" / "Application Support"
+        else:
+            data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+
+        return data / "com.complexrobot.palworld-randomizer" / "DotNet"
+
+    # Removes each .NET that the app installed, now and after the test.
+    def remove_installed_dotnet(self) -> None:
+        shutil.rmtree(self.install_folder(), ignore_errors=True)
+        self.addCleanup(shutil.rmtree, self.install_folder(), ignore_errors=True)
+
+    # What the app wrote to its output.
+    def output(self) -> str:
+        return "".join(self.target.app.logs().values())
+
+    # Waits until the app wrote that its .NET program answered, and prints how long that took.
+    def wait_for_answer(self, session: Session, step: str, limit_seconds: float) -> None:
+        started = self.clock.now()
+        session.waits.wait_until(step, f"the line {APP_ANSWERED!r} in the app's output", self.output,
+            lambda output: APP_ANSWERED in output, limit_seconds)
+        print(f"The .NET program answered after {self.clock.now() - started:.2f} s: {step}.")
+
+    # The buttons with the name.
+    def named_buttons(self, session: Session, name: str) -> list[Control]:
+        return [button for button in self.controls(session, Role.BUTTON) if button.name == name]
+
+    # Clicks the button that opens Microsoft's page. A program in the place of xdg-open, which opens pages on Linux,
+    # writes down the address that it gets.
+    def check_download_page(self, session: Session, opened: Path) -> None:
+        button, = self.named_buttons(session, OPEN_PAGE)
+        session.actions.click(button.bounds.center)
+        session.waits.wait_until("click the button for the download page", f"the opened address {DOWNLOAD_PAGE}",
+            lambda: opened.read_text() if opened.exists() else "", lambda address: address.strip() == DOWNLOAD_PAGE,
+            WAIT_SECONDS)
+
+    # Puts the program in the place of xdg-open into the folder, and returns the environment that finds it there.
+    def recorder(self, folder: Path) -> dict[str, str]:
+        program = folder / "xdg-open"
+        program.write_text(f"#!/bin/sh\necho \"$1\" > '{folder}/opened'\n")
+        program.chmod(0o755)
+        return {"PATH": f"{folder}{os.pathsep}{os.environ['PATH']}"}
+
+    # Without .NET and the internet, the app offers another try and Microsoft's page, and its UI works. Once the user
+    # installed .NET by hand, another try takes it without a new start, and the app installs none. DOTNET_ROOT names the
+    # one folder in which the launcher of the .NET program looks for .NET. Only Linux lets the test see which page the
+    # app opens.
+    def test_a_failed_installation_offers_dotnet_by_hand(self) -> None:
+        self.remove_installed_dotnet()
+
+        with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dotnet,
+            tempfile.TemporaryDirectory() as programs):
+            environment = {DOTNET_FOLDER: dotnet, **OFFLINE, **self.recorder(Path(programs))}
+
+            with mock.patch.dict(os.environ, environment), self.session() as session:
+                self.wait_for_ui(session)
+                session.waits.wait_until("start without .NET and the internet", f"a button {TRY_AGAIN!r}",
+                    lambda: self.named_buttons(session, TRY_AGAIN), lambda buttons: len(buttons) == 1, START_SECONDS)
+
+                if sys.platform not in (WINDOWS, MAC):
+                    self.check_download_page(session, Path(programs, "opened"))
+
+                self.assertNotIn(APP_ANSWERED, self.output())
+
+                with mock.patch.dict(os.environ):
+                    del os.environ["HTTPS_PROXY"]
+                    unpack_dotnet("11.0.0", Path(dotnet))
+
+                button, = self.named_buttons(session, TRY_AGAIN)
+                session.actions.click(button.bounds.center)
+                self.wait_for_answer(session, "try again with a .NET installed by hand", WAIT_SECONDS)
+                self.assertFalse(self.install_folder().exists())
+
+    # A start without .NET installs it, and a later start uses that .NET without the internet.
+    def test_a_start_without_dotnet_installs_it(self) -> None:
+        self.remove_installed_dotnet()
+
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}):
+            with self.session() as session:
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "install .NET", INSTALL_SECONDS)
+
+            with mock.patch.dict(os.environ, OFFLINE), self.session() as session:
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "start without the internet", WAIT_SECONDS)
 
 
 if __name__ == "__main__":
+    faulthandler.dump_traceback_later(RUN_SECONDS, exit=True)
     unittest.main(verbosity=2)
