@@ -9,9 +9,10 @@ STOP_SECONDS = 10
 
 # One executable started with its output, standard output and standard error together, in a file of its own.
 class LaunchedProcess:
-    # Starts the executable at the path when start is called.
-    def __init__(self, executable: Path) -> None:
+    # Starts the executable at the path with the arguments when start is called.
+    def __init__(self, executable: Path, arguments: tuple[str, ...]) -> None:
         self._executable = executable
+        self._arguments = arguments
         self._process: subprocess.Popen[bytes] | None = None
         self._output = Path(tempfile.mkdtemp()) / "output.txt"
 
@@ -21,8 +22,8 @@ class LaunchedProcess:
             raise DriverError(f"no executable at {self._executable}")
 
         with self._output.open("wb") as output:
-            self._process = subprocess.Popen([str(self._executable)], cwd=self._executable.parent, stdout=output,
-                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            self._process = subprocess.Popen([str(self._executable), *self._arguments], cwd=self._executable.parent,
+                stdout=output, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
     # The process id.
     @property

@@ -108,7 +108,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install the Linux desktop tools, the build tools of WebKitGTK and PyGObject, and libnotify for the base
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --yes $LINUX_PACKAGES
+        timeout-minutes: 15
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
         env:
           LINUX_PACKAGES: >-
             x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-dev libnotify4 python3-xlib
@@ -367,6 +368,8 @@ jobs:
             cases: bash .github/checks/placement_cases.sh
           - name: Re-run of unstarted jobs
             run: bash .github/checks/rerun_unstarted_cases.sh
+          - name: Linux package download
+            run: bash .github/checks/linux_packages_cases.sh
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
           - name: One macOS job, after every other job

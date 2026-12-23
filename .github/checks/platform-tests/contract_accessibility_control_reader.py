@@ -1,0 +1,59 @@
+# Contract tests of the macOS driver's reads of a page whose controls give no answer. They run the driver's own code on
+# every system, on a stand-in for the accessibility calls.
+import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager, nullcontext
+from unittest import mock
+
+from driver.control_left_error import ControlLeftError
+from driver.repeating_control_reader import READS
+from macos.accessibility_control_reader import ATTRIBUTES, CHILDREN, ROLE, TITLE, AccessibilityControlReader
+from macos.no_answer import NoAnswer
+
+WINDOW = 1
+BUTTON = 2
+SILENCE = "the app gave no answer when asked to read the button, for 5.0 seconds"
+ELEMENTS = {
+    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [BUTTON]},
+    BUTTON: {ROLE: "AXButton", TITLE: "New tab"},
+}
+
+
+# The macOS driver's reads of a window with one button.
+class AccessibilityControlReaderTests(unittest.TestCase):
+    # Builds the reader of the window, whose button answers.
+    def setUp(self) -> None:
+        self.silent_reads = 0
+        self.button_reads = 0
+        window = mock.Mock()
+        window.element.side_effect = lambda: nullcontext(WINDOW)
+        window.focused_element.side_effect = lambda: nullcontext(None)
+        accessibility = mock.Mock(attributes=self.attributes)
+        self.reader = AccessibilityControlReader(accessibility, mock.Mock(), window)
+
+    # The attributes of the element. The button gives no answer to as many of its first reads as silent_reads counts.
+    @contextmanager
+    def attributes(self, element: int, names: tuple[str, ...]) -> Iterator[dict[str, object]]:
+        if element == BUTTON:
+            self.button_reads += 1
+
+            if self.button_reads <= self.silent_reads:
+                raise NoAnswer(SILENCE)
+
+        yield dict.fromkeys(ATTRIBUTES) | ELEMENTS[element]
+
+    # The button gives no answer to every read but the last one allowed. That one returns the button.
+    def test_a_control_without_an_answer_is_read_again(self) -> None:
+        self.silent_reads = READS - 1
+
+        self.assertEqual(["New tab"], [control.name for control in self.reader.read_controls().children])
+        self.assertEqual(READS, self.button_reads)
+
+    # A fault: the button never gives an answer. The read fails and names the call without an answer.
+    def test_a_control_that_never_answers_fails_the_read_with_its_call(self) -> None:
+        self.silent_reads = READS
+
+        with self.assertRaisesRegex(ControlLeftError, SILENCE):
+            self.reader.read_controls()
+
+        self.assertEqual(READS, self.button_reads)

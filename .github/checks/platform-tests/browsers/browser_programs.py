@@ -5,9 +5,15 @@ from pathlib import Path
 from browsers.browser_program import BrowserProgram
 from cases.browser import Browser
 
-# The arguments of Chrome beside its profile. The last one makes it write CHROME_LOG in the profile.
+# The features of Chrome that it runs without. TcpPortRandomizationWin asks Windows for a random port for each
+# connection. Windows then refuses about one connection in 16,384 with error 10055, when it picks port 65535, and Chrome
+# 159 does not try again: https://chromium.googlesource.com/chromium/src/+/4282d704504f75375d1947ad7c0d79ab7ebd41be
+CHROME_FEATURES_OFF = ("Translate", "TcpPortRandomizationWin")
+
+# The arguments of Chrome beside its profile. Chrome reads only the last --disable-features. The last argument makes it
+# write CHROME_LOG in the profile.
 CHROME_ARGUMENTS = ("--no-first-run", "--no-default-browser-check", "--disable-search-engine-choice-screen",
-    "--disable-features=Translate", "--enable-logging")
+    f"--disable-features={','.join(CHROME_FEATURES_OFF)}", "--enable-logging")
 CHROME_LOG = "chrome_debug.log"
 
 # The preferences of Firefox that make its new windows and tabs blank and turn off its welcome pages, its terms and

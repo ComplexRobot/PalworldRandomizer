@@ -1,4 +1,5 @@
 import ctypes
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from ctypes import c_bool, c_double, c_float, c_int32, c_long, c_uint32, c_ulong, c_void_p
@@ -103,6 +104,7 @@ class Accessibility:
     def attributes(self, element: Element, names: tuple[str, ...]) -> Iterator[dict[str, object] | None]:
         array = self._core.string_array(names)
         values = c_void_p()
+        started = time.monotonic()
 
         try:
             error = self._library.AXUIElementCopyMultipleAttributeValues(element, array, 0, ctypes.byref(values))
@@ -113,7 +115,8 @@ class Accessibility:
             yield None
             return
 
-        self._check(error, "read the attributes " + ", ".join(names))
+        seconds = time.monotonic() - started
+        self._check(error, f"read the attributes {', '.join(names)}, for {seconds:.1f} seconds")
 
         try:
             yield {name: self._value(item) for name, item in zip(names, self._core.items(values.value))}

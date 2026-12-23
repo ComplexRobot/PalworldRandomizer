@@ -1,8 +1,8 @@
 # Sourced by csharp_style_cases.sh, suppressions_cases.sh, file_types_cases.sh, layers_cases.sh, placement_cases.sh,
-# unsafe_code_cases.sh, macos_jobs_cases.sh and rerun_unstarted_cases.sh, for what their cases share. Before it sources
-# this file, a script sets cases_folder to the folder of its runs' logs and checked to what its cases run, as the lines
-# below name it. Creates that folder. The functions record each case that does not end as it must, and end_cases
-# reports them last.
+# unsafe_code_cases.sh, macos_jobs_cases.sh, rerun_unstarted_cases.sh and linux_packages_cases.sh, for what their cases
+# share. Before it sources this file, a script sets cases_folder to the folder of its runs' logs and checked to what its
+# cases run, as the lines below name it. Creates that folder. The functions record each case that does not end as it
+# must, and end_cases reports them last.
 failures=()
 mkdir -p "$cases_folder"
 

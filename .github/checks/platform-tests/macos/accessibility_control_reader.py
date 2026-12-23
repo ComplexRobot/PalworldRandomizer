@@ -71,14 +71,15 @@ class AccessibilityControlReader(RepeatingControlReader):
 
         return _control(values, has_keys, held)
 
-    # The controls of the child of the element. Fails with a ControlLeftError when the child gives no answer and the
-    # element still does, as when the page replaced the child after the element was read.
+    # The controls of the child of the element. Fails with a ControlLeftError that names the unanswered call when the
+    # child gives no answer and the element still does, as when the page replaced the child after the element was read
+    # or while the web process, which answers for the page, is busy.
     def _child(self, element: Element, child: Element, focused: Element | None) -> tuple[Control, ...]:
         try:
             return self._controls(child, focused)
         except NoAnswer as silence:
             with self._accessibility.attributes(element, (ROLE,)):
-                raise ControlLeftError("a control left the window while it was read") from silence
+                raise ControlLeftError(f"a control left the window or its process was busy: {silence}") from silence
 
 
 # The control of the element with the attribute values, whether it has the keys and the controls it holds, or those

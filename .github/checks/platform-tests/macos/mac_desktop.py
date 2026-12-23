@@ -15,6 +15,14 @@ from macos.error_log import ErrorLog
 from macos.launched_process import LaunchedProcess
 from macos.mac_window_reader import MacWindowReader
 
+# The user defaults with which WebKit corrects and replaces typed text. With one of them on, a letter typed into a page
+# makes the web process wait for the system's spelling check, and until that ends it answers no accessibility call.
+TEXT_CHECKS = ("WebAutomaticSpellingCorrectionEnabled", "WebAutomaticTextReplacementEnabled",
+    "WebAutomaticQuoteSubstitutionEnabled", "WebAutomaticDashSubstitutionEnabled")
+
+# The arguments that turn the text checks off for one start of the app. macOS reads user defaults from arguments.
+TEXT_CHECKS_OFF = tuple(part for name in TEXT_CHECKS for part in (f"-{name}", "NO"))
+
 
 # The macOS driver for the published desktop app: the target a case runs on, with the parts of it that the driver's
 # own tests also read and set directly.
@@ -36,7 +44,7 @@ def mac_desktop(executable: Path, clock: Clock) -> MacDesktop:
     accessibility = Accessibility(core)
     graphics = CoreGraphics(core)
     app_kit = AppKit()
-    process = LaunchedProcess(executable)
+    process = LaunchedProcess(executable, TEXT_CHECKS_OFF)
     window = AppWindow(accessibility, core, process, clock)
     error_log = desktop_error_log()
     input_device = AppOnlyInputDevice(graphics, clock, accessibility, process)
