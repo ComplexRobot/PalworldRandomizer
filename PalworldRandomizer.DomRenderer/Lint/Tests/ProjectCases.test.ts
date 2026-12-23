@@ -5,7 +5,9 @@ import Path from "node:path";
 import Test from "node:test";
 import type { JSONReport } from "knip";
 import { KnipConfigOf } from "../KnipConfig.ts";
-import { Case, type CheckMessage, type ILintCase, InFolder, TestCases, TestExpected, WriteFile } from "./LintFolder.ts";
+import type { CheckMessage } from "./CheckMessage.ts";
+import type { ILintCase } from "./ILintCase.ts";
+import { Case, InFolder, TestCases, TestExpected, WriteFile } from "./LintFolder.ts";
 
 /** The result of a run of knip: its exit status and what it wrote. */
 interface IKnipRun {

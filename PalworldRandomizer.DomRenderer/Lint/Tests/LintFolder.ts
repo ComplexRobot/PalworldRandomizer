@@ -8,21 +8,8 @@ import Test from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint, type Linter } from "eslint";
 import { CreateLintConfig } from "../LintConfig.ts";
-
-/** A file of a test folder that a check must pass, or fail with the messages expected. */
-export interface ILintCase {
-    /** The path of the file in the test folder, with forward slashes. */
-    readonly Path: string;
-
-    /** The text of the file. */
-    readonly Text: string;
-
-    /** Each message that the check must give the file, as its rule or issue type and line, such as curly:3. */
-    readonly Expected: readonly string[];
-}
-
-/** A message that a check gave a file, as its rule or issue type and line, with the text that explains it. */
-export type CheckMessage = readonly [described: string, detail: string];
+import type { CheckMessage } from "./CheckMessage.ts";
+import type { ILintCase } from "./ILintCase.ts";
 
 /** The folder of the renderer, whose compiler options the test folders take. */
 const _rendererFolder = Path.resolve(Path.dirname(fileURLToPath(import.meta.url)), "..", "..");

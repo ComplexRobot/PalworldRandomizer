@@ -1,8 +1,16 @@
 from cases.operating_system import OperatingSystem
 from cases.shortcut_action import ShortcutAction
 
-# The headless tests in PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.ts that cover the app's reaction to
-# each action's keys on Windows and Linux, for a key a browser keeps.
+# The headless tests in PalworldRandomizer.DomRenderer/UI/History/HistoryShortcuts.test.ts of the keys of back and
+# forward: with nowhere to go, and with an entry to go to on Windows and Linux and on the Mac.
+NOWHERE_TO_GO = "the keys of back and forward keep their default while the history leads nowhere"
+CONTROL_HISTORY_TESTS = (
+    "Alt and an arrow, the Back and Forward keys and the side buttons go back and forward", NOWHERE_TO_GO)
+MAC_HISTORY_TESTS = (
+    "Command and a bracket, the Back and Forward keys and the side buttons go back and forward on a Mac", NOWHERE_TO_GO)
+
+# The headless tests in that file and in PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.ts that cover the
+# app's reaction to each action's keys on Windows and Linux, for a key a browser keeps.
 CONTROL_TESTS: dict[ShortcutAction, tuple[str, ...]] = {
     ShortcutAction.NEW_TAB: ("Control keys add, close and bring back tabs",),
     ShortcutAction.CLOSE_TAB: ("Control keys add, close and bring back tabs",),
@@ -12,8 +20,8 @@ CONTROL_TESTS: dict[ShortcutAction, tuple[str, ...]] = {
         "Control+Tab and Control+Shift+Tab select the next and the previous tab on every system",),
     ShortcutAction.PREVIOUS_TAB: (
         "Control+Tab and Control+Shift+Tab select the next and the previous tab on every system",),
-    ShortcutAction.BACK: ("the keys of back and forward keep their default while no page has a history",),
-    ShortcutAction.FORWARD: ("the keys of back and forward keep their default while no page has a history",),
+    ShortcutAction.BACK: CONTROL_HISTORY_TESTS,
+    ShortcutAction.FORWARD: CONTROL_HISTORY_TESTS,
 }
 
 # The same on the Mac.
@@ -24,8 +32,8 @@ MAC_TESTS: dict[ShortcutAction, tuple[str, ...]] = {
     ShortcutAction.SELECT_TAB: ("Command and a digit select the tab at that place on a Mac",),
     ShortcutAction.NEXT_TAB: ("Shift+Command and a bracket select the next and the previous tab on a Mac",),
     ShortcutAction.PREVIOUS_TAB: ("Shift+Command and a bracket select the next and the previous tab on a Mac",),
-    ShortcutAction.BACK: ("the keys of back and forward keep their default while no page has a history",),
-    ShortcutAction.FORWARD: ("the keys of back and forward keep their default while no page has a history",),
+    ShortcutAction.BACK: MAC_HISTORY_TESTS,
+    ShortcutAction.FORWARD: MAC_HISTORY_TESTS,
     ShortcutAction.MOVE_WORD_LEFT: ("the word moves of a Mac keep their default",),
     ShortcutAction.MOVE_WORD_RIGHT: ("the word moves of a Mac keep their default",),
 }

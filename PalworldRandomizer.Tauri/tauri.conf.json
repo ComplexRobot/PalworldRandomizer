@@ -24,6 +24,6 @@
     },
     "bundle": {
         "externalBin": ["gen/PalworldRandomizer.AppProcess"],
-        "icon": ["../PalworldRandomizer.Avalonia/Resources/icon.ico", "Pictures/icon.png"]
+        "icon": ["../PalworldRandomizer.DomRenderer/Pictures/icon.ico", "Pictures/icon.png"]
     }
 }

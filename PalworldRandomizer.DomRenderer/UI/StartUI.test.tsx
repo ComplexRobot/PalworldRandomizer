@@ -25,6 +25,8 @@ async function StartInPage(): Promise<readonly string[]> {
     await act(() => StartUI({
         BuildKind: "Browser",
         Window: null,
+
+        /** Adds the text to the list. */
         ReportError(text) {
             errors.push(text);
         },
@@ -61,8 +63,9 @@ await test("the splash closes once the whole UI shows, and the UI then takes inp
     Assert.equal(screen.getAllByRole("tab").length, 1);
 });
 
-await test("the title row names the page and the build in the texts of the language file", () => {
+await test("the title row names the page, the version and the build in the texts of the language file", () => {
     Assert.equal(document.querySelector(".title")?.textContent, "New Tab");
+    Assert.equal(document.querySelector(".version")?.textContent, "1.2.3-test");
     Assert.equal(document.querySelector(".build-kind")?.textContent, "Browser");
 });
 
@@ -70,6 +73,13 @@ await test("a shortcut acts and is canceled, and another key is not", () => {
     Assert.equal(KeepsDefault(Press("t")), false);
     Assert.equal(screen.getAllByRole("tab").length, 2);
     Assert.equal(KeepsDefault(Press("c")), true);
+});
+
+await test("a key of back and a side button of the mouse keep their default with no way back", () => {
+    const options: EventInit = { bubbles: true, cancelable: true };
+    Assert.equal(KeepsDefault(new KeyboardEvent("keydown", { code: "ArrowLeft", altKey: true, ...options })), true);
+    Assert.equal(KeepsDefault(new MouseEvent("mousedown", { button: 3, ...options })), true);
+    Assert.equal(KeepsDefault(new MouseEvent("mouseup", { button: 3, ...options })), true);
 });
 
 await test("the text of a key with Control is dropped, and that of a plain key is not", () => {
@@ -84,8 +94,14 @@ await test("a key that an input method takes is no shortcut", () => {
     Assert.equal(screen.getAllByRole("tab").length, 2);
 });
 
-await test("the host gets the text of an error that no code handles", () => {
-    window.dispatchEvent(new ErrorEvent("error", { error: new Error("planted"), message: "planted" }));
+await test("the host gets the text of an error that no code handles, and a toast shows its message", () => {
+    Assert.equal(screen.queryByRole("alert"), null);
+    act(() => {
+        window.dispatchEvent(new ErrorEvent("error", { error: new Error("planted"), message: "planted" }));
+    });
     Assert.equal(_errors.length, 1);
     Assert.match(_errors[0] ?? "", /^Error: planted/);
+    const toast = screen.getByRole("alert");
+    Assert.equal(toast.querySelector(".toast-title")?.textContent, "Something went wrong");
+    Assert.equal(toast.querySelector(".toast-text")?.textContent, "planted");
 });

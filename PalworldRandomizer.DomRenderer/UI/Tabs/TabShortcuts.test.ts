@@ -21,12 +21,6 @@ function After(context: TestContext, isMac: boolean,
     return [state.SelectedId, state.ClosedIds];
 }
 
-/** Whether a chord is a shortcut of the tabs on a Mac or on another system. */
-function IsShortcut(isMac: boolean): (chord: string) => boolean {
-    const shortcuts = TabShortcuts(new TabCommands(), isMac);
-    return chord => shortcuts.has(chord);
-}
-
 await test("Control keys add, close and bring back tabs", context => {
     Assert.deepEqual(After(context, false, "Control+KeyT"), [4, []]);
     Assert.deepEqual(After(context, false, "Control+KeyW"), [3, [2]]);
@@ -66,13 +60,4 @@ await test("the Control keys of the other systems do nothing on a Mac", () => {
     const macChords = TabShortcuts(new TabCommands(), true);
     const otherChords = [...TabShortcuts(new TabCommands(), false).keys()];
     Assert.deepEqual(otherChords.filter(chord => macChords.has(chord)), ["Control+Tab", "Control+Shift+Tab"]);
-});
-
-await test("the keys of back and forward keep their default while no page has a history", () => {
-    Assert.deepEqual(["Meta+BracketLeft", "Meta+BracketRight"].filter(IsShortcut(true)), []);
-    Assert.deepEqual(["Alt+ArrowLeft", "Alt+ArrowRight"].filter(IsShortcut(false)), []);
-});
-
-await test("the word moves of a Mac keep their default", () => {
-    Assert.deepEqual(["Alt+ArrowLeft", "Alt+ArrowRight"].filter(IsShortcut(true)), []);
 });

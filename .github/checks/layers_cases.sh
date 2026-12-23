@@ -2,7 +2,7 @@
 # tracked text files are listed. Runs the rule layers on the clean tree and once for each case below, each planted alone
 # in a tracked project or solution file and undone with git before the next, and keeps each run's log apart. A case
 # that must pass exits 0, and a case that must fail exits nonzero, and each prints each of its lines exactly once:
-# - the clean tree passes and the browser UI refers to the renderer and presentation;
+# - the clean tree passes and the browser host refers to the renderer and presentation;
 # - the renderer refers to the core with ReferenceOutputAssembly left out, which its SDK sets to false;
 # - the renderer refers to the core with ReferenceOutputAssembly true, which its assets file also holds;
 # - the core refers to the renderer with ReferenceOutputAssembly false;
@@ -44,14 +44,13 @@ run_case "Renderer to the core with its output assembly" fail "$renderer_to_core
 add_item "$core" "<ProjectReference Include=\"$renderer_reference\" ReferenceOutputAssembly=\"false\" />"
 run_case "Core to the renderer without its output assembly" fail \
     "$core: a reference to the project PalworldRandomizer.DomRenderer, off the list of PalworldRandomizer.Core"
-add_item "$renderer" '<PackageReference Include="Avalonia" />'
-run_case "Renderer to a package" fail "$renderer: a reference to Avalonia in a project without C#"
+add_item "$renderer" '<PackageReference Include="SharpYaml" />'
+run_case "Renderer to a package" fail "$renderer: a reference to SharpYaml in a project without C#"
 sed -i '/PalworldRandomizer\.DomRenderer\.csproj/d' "$solution"
 run_case "Solution without the renderer" fail "$solution: no entry for $renderer, a project of the layers or without C#"
-sed -i 's|^</Solution>$|    <Project Path=".github\\checks\\shell-tests\\ShellTests.csproj" />\n</Solution>|' \
-    "$solution"
+sed -i 's|^</Solution>$|    <Project Path=".github\\checks\\services-tests\\ServicesTests.csproj" />\n&|' "$solution"
 run_case "Solution with a test project" fail \
-    "$solution: the project .github/checks/shell-tests/ShellTests.csproj, in no layer and not a project without C#"
+    "$solution: the project $services_tests, in no layer and not a project without C#"
 sed -i 's|Core\\PalworldRandomizer\.Core\.csproj"|Core/PalworldRandomizer.Core.csproj"|' "$solution"
 run_case "Solution with forward slashes" pass "$browser_references"
 

@@ -1,8 +1,7 @@
 namespace PalworldRandomizer.Presentation.Storage;
 
 /// <summary>
-/// The place the settings files are kept, which a UI hands in: a folder on desktop, the browser's storage in the
-/// browser.
+/// The place the settings files are kept: a folder on desktop, the browser's storage in the browser.
 /// </summary>
 public interface ISettingsStorage {
     /// <summary>

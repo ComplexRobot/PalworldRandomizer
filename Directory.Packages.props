@@ -5,18 +5,8 @@
 
     <ItemGroup>
         <PackageVersion Include="AssetRipper.TextureDecoder" Version="2.7.0" />
-        <PackageVersion Include="Avalonia" Version="12.2.1" />
-        <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
-        <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.1" />
-        <PackageVersion Include="Avalonia.Headless.NUnit" Version="12.2.1" />
-        <PackageVersion Include="Avalonia.Skia" Version="12.2.1" />
-        <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
-        <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageVersion Include="CUE4Parse" Version="1.2.2.202607" />
-        <PackageVersion Include="FluentIcons.Avalonia" Version="2.1.345" />
-        <PackageVersion Include="FluentIcons.Common" Version="2.1.345" />
         <PackageVersion Include="ini-parser" Version="3.4.0" />
-        <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
         <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageVersion Include="Newtonsoft.Json" Version="13.0.5-beta1" />
         <PackageVersion Include="NUnit" Version="4.5.1" />
@@ -24,6 +14,7 @@
         <PackageVersion Include="Sarif.Sdk" Version="5.10.0" />
         <PackageVersion Include="SharpYaml" Version="3.18.0" />
         <PackageVersion Include="SkiaSharp" Version="3.119.4" />
+        <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
         <PackageVersion Include="ZstdSharp.Port" Version="0.8.8" />
     </ItemGroup>
 

@@ -1,6 +1,11 @@
 name: Tests
 on:
   pull_request:
+# A new push cancels the older run of its pull request. A run that is run again by hand cancels no run in progress and
+# waits until that run ended.
+concurrency:
+  group: tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 defaults:
   run:
     shell: bash
@@ -22,8 +27,6 @@ jobs:
         run: dotnet workload install wasm-tools
       - name: Build
         run: bash .github/checks/build.sh
-      - name: Wire message round trips
-        run: bash .github/checks/wire_round_trips.sh
       - name: Renderer tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh RendererTests
@@ -174,10 +177,7 @@ jobs:
           retention-days: 7
   macos:
     needs: [merge-check, build, platform-checks, desktop-start, browser-start, windows-browser-cases, services-tests,
-      shell-tests, check]
-    concurrency:
-      group: macos-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+      check]
     runs-on: macos-latest
     name: Checks on macOS
     # The desktop start comes first, because its steps without an if run only while no earlier step failed.
@@ -290,16 +290,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Services tests
-        run: dotnet test "$TESTS" --filter "TestCategory!=WireExchange" -- RunConfiguration.TreatNoTestsAsError=true
+        run: dotnet test "$TESTS" -- RunConfiguration.TreatNoTestsAsError=true
         env:
           TESTS: .github/checks/services-tests/ServicesTests.csproj
-  shell-tests:
-    runs-on: ubuntu-latest
-    name: Shell tests
-    steps:
-      - uses: actions/checkout@v7
-      - name: Shell tests
-        run: dotnet test .github/checks/shell-tests/ShellTests.csproj -- RunConfiguration.TreatNoTestsAsError=true
   check:
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}
@@ -361,6 +354,9 @@ jobs:
             run: bash .github/checks/csharp_rules.sh nesting
           - name: Static state
             run: bash .github/checks/csharp_rules.sh static-state
+          - name: Unsafe code
+            run: bash .github/checks/csharp_rules.sh unsafe-code
+            cases: bash .github/checks/unsafe_code_cases.sh
           - name: Placement of ??, >>> and operators in attributes
             run: bash .github/checks/csharp_rules.sh coalesce-shift-attribute-placement
             cases: bash .github/checks/placement_cases.sh

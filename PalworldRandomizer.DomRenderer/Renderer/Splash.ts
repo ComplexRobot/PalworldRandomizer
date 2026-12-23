@@ -1,5 +1,5 @@
-/** The event that the document dispatches once the splash closed and the whole UI shows. */
-export const UIShownEvent = "uishown";
+/** The calls of a window that wait for its next frame. */
+type FrameView = Pick<Window, "requestAnimationFrame" | "setTimeout">;
 
 /** The class that closes the splash. */
 const _splashCloseClass = "splash-close";
@@ -13,11 +13,8 @@ const _complete = "complete";
 /** The status of a font set that waits for no font. */
 const _loaded = "loaded";
 
-/** The selector of an element that waits for presentation to place its parts, such as a measured tab strip. */
-const _busySelector = "[aria-busy=\"true\"]";
-
 /** Settles after the page drew its next frame, whose styles, layout and resize observers have run by then. */
-export function NextFrame(view: Pick<Window, "requestAnimationFrame" | "setTimeout">): Promise<void> {
+export function NextFrame(view: FrameView): Promise<void> {
     return new Promise(resolve => {
         view.requestAnimationFrame(() => {
             view.setTimeout(resolve);
@@ -25,18 +22,17 @@ export function NextFrame(view: Pick<Window, "requestAnimationFrame" | "setTimeo
     });
 }
 
-/** Whether the document has loaded its style sheets, its fonts and its pictures and none of its elements is busy. */
+/** Whether the document has loaded its style sheets, its fonts and its pictures. */
 function IsLoaded(document: Document): boolean {
     return document.readyState === _complete && document.fonts.status === _loaded
-        && Array.from(document.images).every(image => image.complete) && document.querySelector(_busySelector) === null;
+        && Array.from(document.images).every(image => image.complete);
 }
 
 /**
- * Closes the splash after the first frame in which the UI of the mount element is loaded and placed, lets the mount
- * element take input and then dispatches the event that says so on the document.
+ * Closes the splash after the first frame in which the document of the mount element is loaded, and lets the mount
+ * element take input.
  */
-export async function CloseSplash(view: Window & typeof globalThis, mount: HTMLElement,
-    splash: HTMLElement): Promise<void> {
+export async function CloseSplash(view: FrameView, mount: HTMLElement, splash: HTMLElement): Promise<void> {
     const document = mount.ownerDocument;
 
     do {
@@ -45,5 +41,4 @@ export async function CloseSplash(view: Window & typeof globalThis, mount: HTMLE
 
     splash.classList.add(_splashCloseClass);
     mount.removeAttribute(_inertAttribute);
-    document.dispatchEvent(new view.CustomEvent(UIShownEvent));
 }

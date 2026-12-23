@@ -7,6 +7,7 @@
     --color-bar: #1d2228;
     --color-page: #16191d;
     --color-tab: #262d35;
+    --color-toast: #2c3036;
     --color-input: #151a1f;
     --color-hover: #2f3741;
     --color-line: #343c46;
@@ -15,17 +16,27 @@
     --color-text-dim: #a8b3c0;
     --color-text-faint: #7f8b99;
     --color-accent: #86b4df;
+    --color-accent-text: #a7c8e4;
+    --color-accent-surface: #273849;
+    --shadow: 0 8px 24px rgb(0 0 0 / 45%);
 
     --text-size: 13px;
     --small-text-size: 12px;
+    --heading-size: 17px;
+    --page-title-size: 28px;
     --line-height: 1.4;
+    --strong-weight: 600;
     --symbol-size: 16px;
     --small-symbol-size: 12px;
+    --large-symbol-size: 28px;
     --app-icon-size: 20px;
 
+    --space-xs: 2px;
     --space-s: 4px;
     --space-m: 8px;
     --space-l: 12px;
+    --space-xl: 16px;
+    --space-2xl: 24px;
     --space-3xl: 32px;
     --text-box-padding: 10px var(--space-l);
     --title-row-padding: 14px 20px;
@@ -33,6 +44,7 @@
     --focus-width: 2px;
     --radius-s: 4px;
     --radius-m: 6px;
+    --disabled-opacity: 0.4;
 
     --strip-row-height: 46px;
     --strip-tab-height: 40px;
@@ -40,4 +52,5 @@
     --close-tab-size: 18px;
     --status-bar-height: 26px;
     --page-column-width: 1024px;
+    --toast-width: 350px;
 }

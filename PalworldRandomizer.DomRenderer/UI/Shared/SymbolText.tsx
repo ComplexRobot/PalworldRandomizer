@@ -3,11 +3,17 @@ import type { ReactNode } from "react";
 /** The character of each symbol in the font Fluent System Icons, by the name of the symbol in the font. */
 const _characters = {
     Add: "\uF109",
+    ArrowLeft: "\uF15B",
     ArrowMove: "\uF8E5",
+    ArrowRight: "\uF181",
+    ArrowShuffle: "\uEF36",
     ArrowUndo: "\uF199",
+    Code: "\uF2EF",
     Dismiss: "\uF369",
     Grid: "\uF462",
     Maximize: "\uE7EB",
+    Options: "\uF587",
+    Settings: "\uF6A9",
     Subtract: "\uEBD0",
 } as const;
 

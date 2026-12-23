@@ -4,8 +4,8 @@ import {
 import type { Rule } from "eslint";
 import ts from "typescript";
 
-/** A check of one file, with the TypeScript program that typescript-eslint built for it and the file's syntax tree. */
-type ProgramCheck = (program: ts.Program, file: ts.SourceFile) => void;
+/** A check of one file, with its syntax tree and the TypeScript program that typescript-eslint built for it. */
+type ProgramCheck = (file: ts.SourceFile, program: ts.Program) => void;
 
 /** The parser services of typescript-eslint for the file that the rule checks, which hold its TypeScript program. */
 function ServicesOf(context: Rule.RuleContext): ParserServicesWithTypeInformation {
@@ -23,7 +23,7 @@ export function ProgramListener(context: Rule.RuleContext, check: ProgramCheck):
                 throw new Error(`The TypeScript program of ${context.id} does not hold ${context.physicalFilename}`);
             }
 
-            check(program, file);
+            check(file, program);
         },
     };
 }

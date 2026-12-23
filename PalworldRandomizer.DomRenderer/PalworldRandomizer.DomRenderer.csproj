@@ -6,7 +6,7 @@
         <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
         <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
-        <ScriptBundler>node --import jiti/register Bundling/Bundle.ts</ScriptBundler>
+        <ScriptBundler>node --import jiti/register Bundling/Bundle.ts --version=$(Version)</ScriptBundler>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
         <ScriptOutDir>$(ScriptCheckFolder)scripts</ScriptOutDir>
@@ -16,7 +16,6 @@
         <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
         <BundleOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'bundles'))</BundleOutputPath>
         <PageOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'page'))</PageOutputPath>
-        <AvaloniaResourceFolder>..\PalworldRandomizer.Avalonia\Resources\</AvaloniaResourceFolder>
         <LanguageFileFolder>..\PalworldRandomizer.Core\Metadata\Locales\</LanguageFileFolder>
         <LanguageFontFolder>..\PalworldRandomizer.Browser\Fonts\</LanguageFontFolder>
         <InterFolder>node_modules\@fontsource\inter\</InterFolder>
@@ -28,25 +27,21 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <TypeScriptTool Include="eslint.config.ts;Lint\**\*.ts;WireTests\**\*.ts;RendererTests\**\*.ts" />
-        <TypeScriptTool Include="PageReports\**\*.ts;Bundling\**\*.ts" />
         <TypeScriptSource Include="**\*.ts;**\*.tsx" Exclude="node_modules\**" />
         <TypeScriptProject Include="tsconfig.json;Browser\**\tsconfig.json"
             CompileArguments="-p %(Identity) --outDir &quot;$(ScriptOutDir)/%(RelativeDir).&quot;" />
         <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
-        <RendererScript Include="@(TypeScriptSource)"
-            Exclude="@(TypeScriptTool);Browser\**;Tauri\**;UI\**;**\*.d.ts" />
         <BundledScript Include="Tauri\host.ts" />
         <UIEntry Include="UI\StartUI.tsx" BundlePath="UI\StartUI.js" />
         <UIEntry Include="UI\UI.css" BundlePath="UI\UI.css" />
         <UIInput Include="UI\**\*.css;$(LanguageFileFolder)en.yml" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
+        <ScriptSetting Include="..\Directory.Build.props" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**;UI\**" />
-        <RendererAsset Include="$(AvaloniaResourceFolder)Fonts\**" LinkFolder="Fonts\" />
+        <RendererAsset Include="Fonts\**" Exclude="Fonts\**\*.css" LinkFolder="Fonts\" />
         <RendererAsset Include="$(LanguageFontFolder)*.ttf" LinkFolder="Fonts\Noto\" />
-        <RendererAsset Include="$(AvaloniaResourceFolder)**" Exclude="$(AvaloniaResourceFolder)Fonts\**"
-            LinkFolder="Pictures\" />
+        <RendererAsset Include="Pictures\**" LinkFolder="Pictures\" />
         <InterWeight Include="400;600" />
         <RendererPage Include="Page\index.html" />
     </ItemGroup>
@@ -79,8 +74,8 @@
         DependsOnTargets="RequireTypeScript;RequireNode;InstallNodePackages;ListScripts"
         Inputs="@(TypeScriptSource);@(UIInput);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);
             $(MSBuildProjectFullPath)"
-        Outputs="$(ScriptCheckStamp);@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js');
-            @(BrowserScript->'%(ScriptOutput)');@(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js');
+        Outputs="$(ScriptCheckStamp);@(BrowserScript->'%(ScriptOutput)');
+            @(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js');
             @(UIEntry->'$(ScriptOutputPath)%(BundlePath)')">
         <Message Importance="high"
             Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
@@ -90,8 +85,6 @@
         <Exec Command="$(TypeScriptCompiler) --pretty false %(TypeScriptProject.CompileArguments)" />
         <Exec Command="$(ScriptLinter) --version" />
         <Exec Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
-        <Copy SourceFiles="@(RendererScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
-            DestinationFiles="@(RendererScript->'$(ScriptOutputPath)%(RelativeDir)%(Filename).js')" />
         <Copy SourceFiles="@(BrowserScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
         <Exec Command="$(ScriptBundler) &quot;--outdir=$(BundleOutputPath).&quot; @(BundledScript, ' ')" />
@@ -110,11 +103,6 @@
     </Target>
 
     <Target Name="GetRendererFiles" DependsOnTargets="CollectRendererAssets" Returns="@(RendererFileOutput)">
-        <ItemGroup Condition=" '@(RendererScript)' != '' ">
-            <RendererFileOutput
-                Include="$(ScriptOutputPath)%(RendererScript.RelativeDir)%(RendererScript.Filename).js"
-                RendererPath="%(RendererScript.RelativeDir)%(RendererScript.Filename).js" />
-        </ItemGroup>
         <ItemGroup>
             <RendererFileOutput Include="$(ScriptOutputPath)%(UIEntry.BundlePath)"
                 RendererPath="%(UIEntry.BundlePath)" />

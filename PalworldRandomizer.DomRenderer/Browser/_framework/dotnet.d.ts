@@ -1,14 +1,5 @@
-/** A view of .NET memory that .NET hands to a script, valid until it is disposed. */
-export declare interface IMemoryView {
-    /** Copies the viewed bytes into a new array. */
-    slice(): Uint8Array<ArrayBuffer>;
-
-    /** Releases the view. */
-    dispose(): void;
-}
-
 /** The settings of the .NET runtime that the scripts read or set. */
-export declare interface IMonoConfig {
+declare interface IMonoConfig {
     /** The name of the assembly whose entry point starts the app. */
     mainAssemblyName?: string;
 
@@ -17,7 +8,7 @@ export declare interface IMonoConfig {
 }
 
 /** The .NET runtime once it is created. */
-export declare interface IRuntimeApi {
+declare interface IRuntimeApi {
     /** The settings that the runtime runs with. */
     getConfig(): IMonoConfig;
 
@@ -29,7 +20,7 @@ export declare interface IRuntimeApi {
 }
 
 /** Configures and creates the .NET runtime. */
-export declare interface IDotnetHostBuilder {
+declare interface IDotnetHostBuilder {
     /** Turns the runtime's diagnostic tracing on or off. */
     withDiagnosticTracing(enabled: boolean): IDotnetHostBuilder;
 
@@ -44,4 +35,6 @@ export declare interface IDotnetHostBuilder {
 }
 
 /** The builder of the .NET runtime, which the module _framework/dotnet.js of the published app exports. */
-export declare const dotnet: IDotnetHostBuilder;
+declare const dotnet: IDotnetHostBuilder;
+
+export { dotnet };

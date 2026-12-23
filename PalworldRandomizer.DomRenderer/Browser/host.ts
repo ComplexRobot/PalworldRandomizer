@@ -107,14 +107,18 @@ async function ReloadIsolated(): Promise<void> {
 function NewTextQueue(): ITextQueue {
     let controller: ReadableStreamDefaultController<string> | undefined;
     const reader = new ReadableStream<string>({
+        /** Keeps the controller, through which the queue adds its texts to the stream. */
         start(streamController) {
             controller = streamController;
         },
     }).getReader();
     return {
+        /** Adds the text to the stream. */
         Add(text) {
             controller?.enqueue(text);
         },
+
+        /** Reads the first text from the stream. Throws when the stream ended. */
         async Next() {
             const result = await reader.read();
 
@@ -133,6 +137,8 @@ async function ShowUI(errors: ITextQueue): Promise<void> {
     await start({
         BuildKind: "Browser",
         Window: null,
+
+        /** Adds the text to the queue. */
         ReportError(text) {
             errors.Add(text);
         },

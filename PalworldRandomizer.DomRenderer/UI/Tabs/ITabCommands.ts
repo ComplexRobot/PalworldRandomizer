@@ -1,4 +1,6 @@
 import type { StoreApi } from "zustand/vanilla";
+import type { HistoryChange } from "../History/HistoryChange.ts";
+import type { PageName } from "../Pages/PageName.ts";
 import type { ITabState } from "./ITabState.ts";
 
 /** The tabs of the window, as components follow them, and what the user can do to them. */
@@ -29,4 +31,10 @@ export interface ITabCommands {
 
     /** Puts the text into the search box of the tab of the number. */
     SearchIn(id: number, text: string): void;
+
+    /** Opens the page in the tab of the number, in the place of the present page and its history. */
+    OpenPage(id: number, page: PageName): void;
+
+    /** Changes the history of the page in the tab of the number. */
+    ChangeHistory(id: number, change: HistoryChange): void;
 }

@@ -1,4 +1,4 @@
-import type { IMemoryView } from "./_framework/dotnet.js";
+import type { IMemoryView } from "./IMemoryView.js";
 
 /** The name of the IndexedDB database that holds the icons. */
 const _databaseName = "Palworld-Randomizer";

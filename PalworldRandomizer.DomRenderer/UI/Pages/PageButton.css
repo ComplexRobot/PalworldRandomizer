@@ -1,0 +1,41 @@
+/* The buttons are the rows of a list, with a line above each and below the last one. */
+.page-button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xl);
+    width: 100%;
+    padding: var(--space-2xl) var(--space-xl);
+    border-top: var(--line-width) solid var(--color-line);
+}
+
+.page-button:last-child {
+    border-bottom: var(--line-width) solid var(--color-line);
+}
+
+.page-button:hover {
+    background: var(--color-hover);
+}
+
+.page-button > .symbol {
+    color: var(--color-accent-text);
+    font-size: var(--large-symbol-size);
+}
+
+.page-button-texts {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.page-button-title {
+    font-size: var(--heading-size);
+    font-weight: var(--strong-weight);
+}
+
+.page-button-description {
+    color: var(--color-text-dim);
+    font-size: var(--small-text-size);
+}

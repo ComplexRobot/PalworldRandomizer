@@ -14,8 +14,9 @@ from cases.shortcuts import inert_shortcuts, shortcut_for, shortcuts
 from driver.key import Key
 
 # The headless tests of the app's key handling, which a key a browser keeps falls back on.
-TAB_SHORTCUT_TESTS = Path(__file__).resolve().parents[3].joinpath("PalworldRandomizer.DomRenderer", "UI", "Tabs",
-    "TabShortcuts.test.ts")
+UI_FOLDER = Path(__file__).resolve().parents[3].joinpath("PalworldRandomizer.DomRenderer", "UI")
+SHORTCUT_TESTS = (UI_FOLDER.joinpath("Tabs", "TabShortcuts.test.ts"),
+    UI_FOLDER.joinpath("History", "HistoryShortcuts.test.ts"))
 
 
 # The texts of the system's shortcuts of the action, in the table's order.
@@ -79,10 +80,10 @@ class ShortcutTableTests(unittest.TestCase):
         self.assertEqual(checked_shortcuts(MAC_DESKTOP), checked_shortcuts(FIREFOX_ON_MAC))
 
     # Every key a case presses names at least one headless test for a browser that keeps it, and each name is a test
-    # in TabShortcuts.test.ts, so that a kept key never passes on a test that does not exist.
+    # in one of the files of SHORTCUT_TESTS, so that a kept key never passes on a test that does not exist.
     def test_every_pressed_key_names_headless_tests_that_exist(self) -> None:
-        declared = set(re.findall(r'^await test\("([^"]+)", ', TAB_SHORTCUT_TESTS.read_text(encoding="utf-8"),
-            re.MULTILINE))
+        declared = {name for file in SHORTCUT_TESTS
+            for name in re.findall(r'^await test\("([^"]+)", ', file.read_text(encoding="utf-8"), re.MULTILINE)}
         actions = {*CHECKS, ShortcutAction.MOVE_WORD_LEFT, ShortcutAction.MOVE_WORD_RIGHT}
 
         for system in OperatingSystem:

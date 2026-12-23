@@ -12,16 +12,15 @@
 # names of the members of classes, interfaces and object types are declared names, as are the names of the types and the
 # other declarations that TYPESCRIPT_QUERY lists, and a template literal type and the text between two tags of JSX are
 # string literals. Tree-sitter also reads the ids that HTML declares, every other attribute value of HTML as a string
-# literal, the Name, x:Name and x:Key values of AXAML, every string of JSON, the keys and the values, and every string
-# of TOML. In Rust it reads the names of the items, such as functions, types, fields and constants, the names that
-# patterns bind and the string literals. In the XML of MSBuild, the solution and the manifest, Tree-sitter reads the
-# name of each element as a declared name, which takes in the names that the SDK and Windows define, and each attribute
-# value and each element text as a string literal. In shell, the variables that read, mapfile, readarray and printf -v
-# assign are declared names, and each word without quotes that a command takes as an argument is a string literal,
-# except an option and a declared name. PyYAML reads the YAML files: every scalar value is a string literal, and a
-# workflow declares the ids of its jobs and steps and the names of its inputs, outputs and matrix variables. The other
-# file types that prose.py reads give no text: Markdown, plain text and the Git and EditorConfig files have no string
-# literals.
+# literal, every string of JSON, the keys and the values, and every string of TOML. In Rust it reads the names of the
+# items, such as functions, types, fields and constants, the names that patterns bind and the string literals. In the
+# XML of MSBuild and the solution, Tree-sitter reads the name of each element as a declared name, which takes in the
+# names that the SDK defines, and each attribute value and each element text as a string literal. In shell, the
+# variables that read, mapfile, readarray and printf -v assign are declared names, and each word without quotes that a
+# command takes as an argument is a string literal, except an option and a declared name. PyYAML reads the YAML files:
+# every scalar value is a string literal, and a workflow declares the ids of its jobs and steps and the names of its
+# inputs, outputs and matrix variables. The other file types that prose.py reads give no text: Markdown, plain text and
+# the Git and EditorConfig files have no string literals.
 #
 # An environment variable that a shell script or the env of a workflow assigns is a declared name only when a file of
 # the repo reads it from the environment, and is otherwise declared outside the repo, such as DISPLAY. Python reads
@@ -105,12 +104,12 @@ OUTSIDE_KEYS = dict(
 )
 
 # A text that a reader finds: the line it starts on, its text and, for a declared name, the kind of its declaration,
-# which is None for every other text. The kind of a C# name is the one that the rule names hands over, of a Python name
-# the type of the node of the ast module that declares it and of an AXAML name the attribute that holds it. A
-# JavaScript or TypeScript name has the kind CONSTANT when a const declaration binds it and it has no lowercase letter,
-# as in MAX_RELOADS, the name of a TypeScript interface has the kind INTERFACE, which is the kind that the rule names
-# gives a C# interface, and the other JavaScript and TypeScript names have the kind NAME. The other names have the kind
-# NAME, because their readers tell no kinds apart.
+# which is None for every other text. The kind of a C# name is the one that the rule names hands over and of a Python
+# name the type of the node of the ast module that declares it. A JavaScript or TypeScript name has the kind CONSTANT
+# when a const declaration binds it and it has no lowercase letter, as in MAX_RELOADS, the name of a TypeScript
+# interface has the kind INTERFACE, which is the kind that the rule names gives a C# interface, and the other JavaScript
+# and TypeScript names have the kind NAME. The other names have the kind NAME, because their readers tell no kinds
+# apart.
 Found = collections.namedtuple("Found", ("line", "text", "declaration"), defaults=(None,))
 
 # The node types of Tree-sitter that a string literal holds as code: interpolations and expansions.
@@ -500,15 +499,7 @@ HTML = Grammar(tree_sitter_html.language(), """
     (attribute (attribute_name) @key [(attribute_value) @string (quoted_attribute_value (attribute_value) @string)]
         (#not-eq? @key "id"))
 """)
-# The attributes of AXAML whose values are declared names: AXAML_NAMES and x:Key. A value in braces is a markup
-# extension, which uses names. The kind of declaration of a name is the attribute that holds it.
-AXAML_NAMES = ("Name", "x:Name")
-AXAML_DECLARING = (*AXAML_NAMES, "x:Key")
-AXAML = Grammar(tree_sitter_xml.language_xml(), f"""
-    (Attribute (Name) @key (AttValue) @name (#any-of? @key {quoted(AXAML_DECLARING)}) (#not-match? @name "^.[{{]"))
-""", declaration=lambda node: node.prev_named_sibling.text.decode())
-# The XML of MSBuild, the solution and the manifest. The text between two tags is read when it holds more than white
-# space.
+# The XML of MSBuild and the solution. The text between two tags is read when it holds more than white space.
 XML = Grammar(tree_sitter_xml.language_xml(), r"""
     [(STag (Name) @name) (EmptyElemTag (Name) @name)]
     (AttValue) @string
@@ -782,11 +773,10 @@ PYTHON_LANGUAGE = "Python"
 JAVASCRIPT_LANGUAGE = "JavaScript"
 TYPESCRIPT_LANGUAGE = "TypeScript"
 SHELL_LANGUAGE = "shell"
-AXAML_LANGUAGE = prose.XML_LANGUAGES[prose.AXAML_EXTENSION]
 
 # The language and the reader of each file type by file name and by extension. A reader takes the path and the text
 # of a file and returns its texts by their kind, each as a list of Found. The XML file types and their languages are
-# those of prose.XML_LANGUAGES, and AXAML has a grammar of its own. The C# files are read with the csharp-rules tool.
+# those of prose.XML_LANGUAGES. The C# files are read with the csharp-rules tool.
 READERS = {
     ".py": (PYTHON_LANGUAGE, python_texts),
     ".js": (JAVASCRIPT_LANGUAGE, functools.partial(parsed, JAVASCRIPT)),
@@ -800,7 +790,6 @@ READERS = {
     ".json": ("JSON", functools.partial(parsed, JSON)),
     **{extension: (language, functools.partial(parsed, XML))
         for extension, language in prose.XML_LANGUAGES.items()},
-    prose.AXAML_EXTENSION: (AXAML_LANGUAGE, functools.partial(parsed, AXAML)),
     ".rs": ("Rust", functools.partial(parsed, RUST)),
     ".toml": ("TOML", functools.partial(parsed, TOML)),
     ".txt": ("plain text", nothing),

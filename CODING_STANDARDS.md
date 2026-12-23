@@ -9,17 +9,17 @@ JavaScript out of source control.
 
 ### Build
 
-Fail Build and Publish on a TypeScript error, a lint warning or a violation of the applicable EditorConfig rules.
-Install npm packages exactly as `package-lock.json` locks them.
+Fail Build and Publish on a compiler error, a lint warning or a violation of the applicable EditorConfig rules. Install
+packages exactly as the lock files lock them.
 
 ## Style
 
-`.editorconfig` holds the formatting rules.
+`.editorconfig` holds the formatting and naming rules.
 
 ### Line length
 
-Lines in every text file are 120 characters at most, except in `package-lock.json`. In C#, split a long string with
-`+` where its meaning breaks.
+Lines in every text file are 120 characters at most, except in `package-lock.json`. Split a long string where its
+meaning breaks.
 
 ### Indentation
 
@@ -32,9 +32,8 @@ Line endings are LF. No byte order mark.
 
 ### Documentation comments
 
-- Every C# type and member has a `///` comment with a summary, private ones too.
-- Give every TypeScript class, interface, type alias, named function and member a TSDoc summary, including private
-    members.
+Give every type, member and named function a documentation comment with a summary, private ones included, where the
+language allows one.
 
 ### Comments
 
@@ -42,18 +41,14 @@ A comment states only what the code does. Read the code before writing it.
 
 ### Empty lines
 
-- In C#, put an empty line before a statement that opens a block (`if`, `for`, `foreach`, `while`, `do`, `switch`,
-    `try`, `using`, `lock`, `fixed`, `checked`, `unchecked` or a bare `{ }` block).
-    - Not when it is first in its block, follows a `case` or `default` label or is an `else if`.
-    - A comment above the statement stays with it, below the empty line.
-- In TypeScript, put a blank line before `if`, `for`, `while`, `do`, `switch`, `try` and standalone blocks. Keep
-    leading comments with the statement. Skip the first statement in a block or case and the `if` in `else if`.
+- Put an empty line before a statement that opens a block, such as an `if`, a loop or a `try`.
+    - Leave the empty line out when the statement is first in its block, follows a `case` or `default` label or is an
+        `else if`.
+    - A comment above the statement stays below the empty line.
 
 ### Collections
 
-- In C#, use LINQ for work on collections. Write a loop only where LINQ cannot express the work.
-- In TypeScript, prefer array methods for transforming and filtering collections. Use a loop when it expresses the
-    operation more clearly.
+Use LINQ, array methods or iterators for work on collections. Write a loop only where none of them can express the work.
 
 ### Names
 
@@ -62,8 +57,9 @@ A comment states only what the code does. Read the code before writing it.
 - Case an abbreviation in a camelCase or PascalCase name as a word, as in `HtmlTag` and `XmlParser`. Keep both capitals
     of a two-letter abbreviation, as in `UIColor` and `IOStream`, and write it all lowercase at the start of a camelCase
     name, as in `ioStream`. Write ID and OK as `Id` and `Ok`.
-- In C#, no single letters except loop counters, lambda parameters, type parameters and pattern variables.
-- In TypeScript, allow single letters only for loop counters, arrow function parameters and type parameters.
+- Use a single letter only for a loop counter, a lambda parameter, a generic parameter or a pattern variable.
+- Keep the form of a name that a language or library dictates, such as `main`, the `use` prefix of a React hook or a
+    method of a library's trait.
 
 ## Scope
 
@@ -86,6 +82,8 @@ design is simpler when a change touches fewer places, a reader must know fewer o
 fewer facts it does not show.
 
 ## Classes
+
+The rules for classes also apply to components, modules and structs, and the rules for interfaces also apply to traits.
 
 ### Single-responsibility principle (SRP)
 
@@ -127,13 +125,12 @@ Every member of a class serves that class's one purpose. A member that doesn't m
 - A class uses other classes through their public methods and keeps its own fields and working details private.
 - It does not set another class's data or reach through one object to get at another.
 - Two classes never depend on each other in both directions.
-- TypeScript modules must not depend on each other in a cycle, including through type-only imports.
+- Modules must not depend on each other in a cycle, including through type-only imports.
 
 ### Files
 
-- In C#, a file holds one top-level type, and a small helper type that only that type uses is nested in it.
-- Give each TypeScript module one responsibility. Keep helper types private to their module unless another module needs
-    them.
+- Give each file one responsibility and at most one public type.
+- Keep a helper type private to its file unless another file needs that type.
 - Split a class when it has taken on a second responsibility.
 
 ### Events
@@ -151,8 +148,7 @@ Every member of a class serves that class's one purpose. A member that doesn't m
 ## Methods
 
 A method does one job. Split it when it needs comments to mark off its parts, nests more than three levels deep or runs
-past 50 lines. Keep 50 as the target and 60 as the hard limit for both languages. Count from the declaration through
-the closing line, including blank lines and comments inside.
+past about 50 lines. Count from the declaration through the closing line, including blank lines and comments inside.
 
 ### State
 
@@ -162,12 +158,12 @@ service instance.
 
 ### Constants and choices
 
-A number or string that carries a meaning gets a named constant. In TypeScript, represent a fixed set of choices with a
-union of literal types. In C#, use an enum.
+A number or string that carries a meaning gets a named constant. Represent a fixed set of choices with an enum, or in
+TypeScript with a union of literal types.
 
 ### Errors
 
-- Signal a failure with an exception, never with null or a special return value.
+- Signal a failure with an exception or an `Err`, never with null or a special return value.
 - Catch an exception only where the code can do something about it. In C#, catch its specific type.
 - Never leave a catch empty.
 - In TypeScript, throw `Error` objects. Treat caught values as `unknown`, handle only the cases the code can resolve and
@@ -203,15 +199,13 @@ union of literal types. In C#, use an enum.
 
 ## User interface
 
+TypeScript owns the screen and the user interface's state, rules and commands. C# does the game work and never decides
+what is on the screen. The desktop host supplies what only the operating system can, such as the window.
+
+Keep TypeScript's state and rules in modules separate from the drawing code, so that tests can run them without a page.
 Logic code never touches a control, dialog or window: it takes its input as plain data and returns or reports its
-result. User interface code holds no rules, calculations or file work.
-
-Presentation defines the screen, application state and commands without framework types. The shared renderer owns
-browser behavior such as focus, pointer capture and control cleanup. It reports user actions to presentation. Hosts
-supply platform services. Define each behavior in one place.
-
-A user interface project only translates: it draws what presentation describes, hands over input as its framework
-reports it, and holds what belongs to its framework alone, such as the look of each role and the names of its keys.
+result. Drawing code holds no rules, calculations or file work. It draws what the state describes, reports user actions
+and owns browser behavior such as focus, pointer capture and control cleanup. Define each behavior in one place.
 
 ### Messages
 
@@ -239,7 +233,5 @@ when their owner is discarded.
 
 ### Threads
 
-Work that can take longer than a moment runs off the user interface thread. Only the user interface thread touches the
-user interface; background work reports progress and results back to it.
-
-Keep long-running work off the browser's main thread. Change the DOM only on that thread.
+Work that can take longer than a moment, game work included, never blocks the page or the window. It reports progress
+and results back, and only the page's main thread changes the DOM.

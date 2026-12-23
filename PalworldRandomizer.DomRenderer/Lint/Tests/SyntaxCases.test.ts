@@ -1,11 +1,5 @@
-import { Case, type ILintCase, TestCases } from "./LintFolder.ts";
-
-/** The lines of a documented function named as given that spans the number of lines given, end lines included. */
-function FunctionOfLength(name: string, length: number): readonly string[] {
-    const additions = Array.from({ length: length - 4 }, () => "    total += 1;");
-    return [`/** Counts up to the length of ${name}. */`, `export function ${name}(): number {`, "    let total = 0;",
-        ...additions, "    return total;", "}"];
-}
+import type { ILintCase } from "./ILintCase.ts";
+import { Case, TestCases } from "./LintFolder.ts";
 
 /**
  * The files of the rules of single modules: syntax, naming, documentation, empty catches and blank lines before blocks,
@@ -21,7 +15,7 @@ const _cases: readonly ILintCase[] = [
     Case("SideEffect.ts", [],
         "/** The number that the import tests import. */",
         "export const Seven = 7;"),
-    Case("DomStandIn.ts", [],
+    Case("ElementStandIn.ts", [],
         "/** An element of a page, as a test stands it in. */",
         "export declare interface IElement {",
         "    /** The markup inside the element. */",
@@ -32,8 +26,8 @@ const _cases: readonly ILintCase[] = [
         "",
         "    /** Inserts markup at the position. */",
         "    insertAdjacentHTML(position: string, text: string): void;",
-        "}",
-        "",
+        "}"),
+    Case("DocumentStandIn.ts", [],
         "/** The document of a page, as a test stands it in. */",
         "export declare interface IDocument {",
         "    /** Writes markup into the document. */",
@@ -41,7 +35,7 @@ const _cases: readonly ILintCase[] = [
         "}"),
     Case("NamingControl.ts", [],
         "/** A point on the screen. */",
-        "export interface IPoint {",
+        "interface IPoint {",
         "    /** The distance from the left edge. */",
         "    readonly Left: number;",
         "}",
@@ -184,13 +178,13 @@ const _cases: readonly ILintCase[] = [
         "/** The number of steps in a lap. */",
         "export const LapSteps = 4;",
         "",
-        "/** A number of steps. */",
-        "export type StepCount = number;",
-        "",
         "export default StepCounter;"),
+    Case("AliasTypeSource.ts", [],
+        "/** A number of steps. */",
+        "export type StepCount = number;"),
     Case("AliasControl.ts", [],
         "import Counter, { LapSteps as StepsPerLap, StepCounter as NamedCounter } from \"./AliasSource.ts\";",
-        "import type { StepCount as Count } from \"./AliasSource.ts\";",
+        "import type { StepCount as Count } from \"./AliasTypeSource.ts\";",
         "",
         "/** The steps of the laps plus the steps that two new counters count. */",
         "export function StepsOf(laps: number): Count {",
@@ -211,7 +205,7 @@ const _cases: readonly ILintCase[] = [
         "    return laps * stepsPerLap;",
         "}"),
     Case("AliasType.ts", ["editorconfig/naming:1"],
-        "import type { StepCount as stepCount } from \"./AliasSource.ts\";",
+        "import type { StepCount as stepCount } from \"./AliasTypeSource.ts\";",
         "",
         "/** The steps of two laps of the length. */",
         "export function TwoLaps(length: number): stepCount {",
@@ -610,28 +604,28 @@ const _cases: readonly ILintCase[] = [
         "    new Function(code);",
         "}"),
     Case("InnerHtml.ts", ["no-restricted-syntax:5"],
-        "import type { IElement } from \"./DomStandIn.ts\";",
+        "import type { IElement } from \"./ElementStandIn.ts\";",
         "",
         "/** Shows the text in the element. */",
         "export function Show(element: IElement, text: string): void {",
         "    element.innerHTML = text;",
         "}"),
     Case("TextContent.ts", [],
-        "import type { IElement } from \"./DomStandIn.ts\";",
+        "import type { IElement } from \"./ElementStandIn.ts\";",
         "",
         "/** Shows the text in the element as text. */",
         "export function ShowText(element: IElement, text: string): void {",
         "    element.textContent = text;",
         "}"),
     Case("InsertHtml.ts", ["no-restricted-syntax:5"],
-        "import type { IElement } from \"./DomStandIn.ts\";",
+        "import type { IElement } from \"./ElementStandIn.ts\";",
         "",
         "/** Adds the text at the end of the element. */",
         "export function Append(element: IElement, text: string): void {",
         "    element.insertAdjacentHTML(\"beforeend\", text);",
         "}"),
     Case("DocumentWrite.ts", ["no-restricted-syntax:5"],
-        "import type { IDocument } from \"./DomStandIn.ts\";",
+        "import type { IDocument } from \"./DocumentStandIn.ts\";",
         "",
         "/** Writes the text into the document. */",
         "export function Write(document: IDocument, text: string): void {",
@@ -642,8 +636,6 @@ const _cases: readonly ILintCase[] = [
         "export function ThreeDescriptor(): PropertyDescriptor {",
         "    return { \"value\": 3 };",
         "}"),
-    Case("FunctionOf60Lines.ts", [], ...FunctionOfLength("CountTo60", 60)),
-    Case("FunctionOf61Lines.ts", ["max-lines-per-function:2"], ...FunctionOfLength("CountTo61", 61)),
 ];
 
 await TestCases(_cases);

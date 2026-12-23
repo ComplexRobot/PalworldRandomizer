@@ -1,8 +1,8 @@
 namespace PalworldRandomizer.Presentation.Storage;
 
 /// <summary>
-/// Keeps the icon PNG files of the game, which a UI hands in. A name is the path of an icon below the images folder,
-/// built with <see cref="System.IO.Path.Combine(string, string)"/>.
+/// Keeps the icon PNG files of the game. A name is the path of an icon below the images folder, built with
+/// <see cref="System.IO.Path.Combine(string, string)"/>.
 /// </summary>
 public interface IIconStore {
     /// <summary>

@@ -6,6 +6,8 @@
 #   buttons, the page is cross-origin isolated, the service worker's scope is the subpath, the error log holds an entry
 #   after the page met an error, an icon put into the icon store is still there after a reload, and the keyboard reaches
 #   and uses each control of the tab strip;
+# - pages: the New Tab page lists, searches and opens the pages, the title row follows the selected tab and shows the
+#   version, and the errors of the page show toasts, as browser_pages.py checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
 #   on the plus, and once the server sends the script, the error log holds an error that the page met before;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
@@ -13,8 +15,8 @@
 # Then every request that reached a server or left a page lies under the subpath, and no page threw an uncaught error.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose package browsers holds the web server.
 # Runs every check, prints each failure by name, saves a screenshot of the started app, of each control of the tab strip
-# with the keyboard focus and of the page of each failed case to $RUNNER_TEMP/browser-screenshots and prints Chromium's
-# log, and exits 1 when a check failed.
+# with the keyboard focus, of the New Tab page, of the toasts and of the page of each failed case to
+# $RUNNER_TEMP/browser-screenshots and prints Chromium's log, and exits 1 when a check failed.
 import base64
 import fcntl
 import functools
@@ -26,6 +28,7 @@ import sys
 import threading
 import time
 
+import browser_pages
 from browsers.publication_handler import SUBPATH, PublicationHandler
 from browsers.publication_server import PUBLICATION, PublicationServer
 
@@ -493,6 +496,19 @@ def check_logged(page, results, name):
     results.check(name, logged, f"the error log holds {json.dumps(page.value(ERROR_LOG))}")
 
 
+# The pages case: checks the New Tab page, the title row and the toasts once the app runs.
+def check_pages(chromium, server, results):
+    page = Page(chromium)
+    page.open(server.address)
+
+    if page.waits_for(STARTED, True, START_SECONDS):
+        browser_pages.check_pages(page, results)
+    else:
+        results.check("Pages", False, "not run, because the app did not start")
+
+    return page
+
+
 # The case of the start without .NET: checks on the server, which holds back the script that starts .NET until released
 # is set, that the page adds a tab all the same, and that the error log then holds an error the page met before.
 def check_without_dotnet(chromium, server, released, results):
@@ -582,6 +598,7 @@ def main():
 
     try:
         run_case("Start case", lambda: check_start(chromium, servers[0], results), results)
+        run_case("Pages case", lambda: check_pages(chromium, servers[0], results), results)
         run_case("Start without .NET", lambda: check_without_dotnet(chromium, servers[2], dotnet_released, results),
             results)
         run_case("Reload-limit case", reload_limit, results)

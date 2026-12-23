@@ -5,8 +5,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="CommunityToolkit.Mvvm" />
-        <PackageReference Include="FluentIcons.Common" />
         <ProjectReference Include="..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj" />
     </ItemGroup>
 

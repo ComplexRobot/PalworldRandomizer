@@ -1,5 +1,7 @@
 import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import { useStore } from "zustand";
+import { PageSymbol } from "../Pages/PageSymbol.ts";
+import { PageTitle } from "../Pages/PageTexts.ts";
 import { PressHandlers } from "../Shared/PressHandlers.ts";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
@@ -50,7 +52,7 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
     return <div className="tab-strip">
         <img className="app-icon" src={_iconAddress} alt="" draggable={false} />
         <div role="tablist" className="tab-list" aria-label={TextOf(texts, "TabListName")} ref={list}>
-            {state.Tabs.map(({ Id: id }) => state.ClosedIds.includes(id)
+            {state.Tabs.map(({ Id: id, Page: page }) => state.ClosedIds.includes(id)
                 ? <StripEntry key={`Undo ${String(id)}`} IsSelected={false} OnFocusedLeave={noteLeftPlace}>
                     <button type="button" className="strip-button undo" {...PressHandlers(() => {
                         tabs.Restore(id);
@@ -59,7 +61,8 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
                         <span className="tab-title">{TextOf(texts, "UndoClosedTab")}</span>
                     </button>
                 </StripEntry>
-                : <Tab key={id} Title={TextOf(texts, "NewTabPageName")} CloseName={TextOf(texts, "CloseTabButtonName")}
+                : <Tab key={id} Title={PageTitle(page.Name, texts)} Symbol={PageSymbol(page.Name)}
+                    CloseName={TextOf(texts, "CloseTabButtonName")}
                     IsSelected={id === state.SelectedId} OnFocusedLeave={noteLeftPlace}
                     OnSelect={() => {
                         tabs.Select(id);
