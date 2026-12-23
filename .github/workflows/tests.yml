@@ -118,7 +118,7 @@ jobs:
             x11-utils x11-apps xfwm4 mutter xwayland imagemagick libwebkit2gtk-4.1-dev libnotify4 python3-xlib
             python3-gi gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
       - &desktop-packages
-        name: Install SciPy and psutil, and on Linux PyGObject, from PyPI
+        name: Install SciPy, psutil and Tree-sitter, and on Linux PyGObject, from PyPI
         run: bash .github/checks/desktop_packages.sh "$DESKTOP_PYTHON"
         env:
           DESKTOP_PYTHON: &desktop-python ${{ matrix.python || 'python3' }}
@@ -148,6 +148,19 @@ jobs:
         if: ${{ !cancelled() && steps.rust-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with: *rust-cache
+      - &rust-unused
+        name: Unused private Rust names
+        run: '"$DESKTOP_PYTHON" -B .github/checks/rust_unused.py PalworldRandomizer.Tauri "$RUST_TARGET"'
+        env:
+          RUST_TARGET: .build/Release/PalworldRandomizer.AppProcess/obj/cargo
+          DESKTOP_PYTHON: *desktop-python
+          PYTHONPATH: *python-packages
+      - name: Unused private Rust names passing and failing cases
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: bash .github/checks/rust_unused_cases.sh "$DESKTOP_PYTHON"
+        env:
+          DESKTOP_PYTHON: *desktop-python
+          PYTHONPATH: *python-packages
       - &desktop-publish-base
         name: Publish the app of the base commit
         id: base-publish
@@ -190,7 +203,7 @@ jobs:
           retention-days: 7
   macos:
     needs: [merge-check, build, platform-checks, desktop-start, browser-start, windows-browser-cases, services-tests,
-      check]
+      crates, check]
     runs-on: macos-latest
     name: Checks on macOS
     # The desktop start comes first, because its steps without an if run only while no earlier step failed.
@@ -202,6 +215,7 @@ jobs:
       - *desktop-publish
       - *rust-lint
       - *rust-save
+      - *rust-unused
       - *desktop-publish-base
       - name: Name the .NET runtime of the macOS runner
         run: echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
@@ -306,6 +320,30 @@ jobs:
         run: dotnet test "$TESTS" -- RunConfiguration.TreatNoTestsAsError=true
         env:
           TESTS: .github/checks/services-tests/ServicesTests.csproj
+  crates:
+    runs-on: ubuntu-latest
+    name: Rust crates
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install cargo-shear and cargo-deny
+        uses: taiki-e/install-action@v2.91.7
+        with:
+          tool: cargo-shear@1.14.1,cargo-deny@0.22.3
+          fallback: none
+      - name: Unused crates
+        working-directory: PalworldRandomizer.Tauri
+        run: cargo shear --locked --deny-warnings
+      - name: Licenses of the crates
+        if: ${{ !cancelled() }}
+        working-directory: PalworldRandomizer.Tauri
+        run: cargo deny --locked check licenses
+      - name: Known faults of the crates
+        if: ${{ !cancelled() }}
+        working-directory: PalworldRandomizer.Tauri
+        run: bash ../.github/checks/crate_faults.sh
+      - name: Rust crates passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/crates_cases.sh
   check:
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}
