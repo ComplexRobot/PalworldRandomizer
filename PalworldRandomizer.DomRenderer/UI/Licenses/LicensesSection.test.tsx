@@ -49,7 +49,7 @@ await test("the open section shows the licenses as text that nobody can change, 
     Assert.deepEqual([IsOpen(), box.value, box.readOnly], [true, _notices, true]);
     await ClickName();
     await ClickName();
-    Assert.deepEqual(asked, ["renderer/Notices.txt"]);
+    Assert.deepEqual(asked, ["Assets/Notices.txt"]);
 });
 
 await test("a failed load says so, and the section loads the licenses when the user opens it again", async () => {

@@ -3,15 +3,18 @@
 # one commit holds a .gitattributes and the TypeScript files Case.ts, Case.d.ts, Case.mts, Case.cts and Case.tsx in one
 # folder, in some cases with the JavaScript files Case.js, Case.mjs and Case.cjs in another, and keeps each run's log
 # apart. A case that must pass exits 0 and prints no error annotation, and a case that must fail exits nonzero and
-# prints no error annotation but the one it names. The cases of file names commit other files in place of the modules.
+# prints no error annotation but the one it names. The cases of names commit other files in place of the modules.
 # Each case prints each line it names exactly once:
 # - the files in PalworldRandomizer.DomRenderer/ pass;
 # - the files in PalworldRandomizer.Presentation/ fail, each named;
 # - the files in PalworldRandomizer.DomRenderer.Tests/, whose name starts with the renderer's, fail, each named;
-# - JavaScript files in PalworldRandomizer.Browser/wwwroot/ and in PalworldRandomizer.DomRenderer/ fail, each named;
+# - JavaScript files in PalworldRandomizer.Browser/Scripts/ and in PalworldRandomizer.DomRenderer/ fail, each named;
 # - a file of each kind that file_names.py judges passes under a name in the casing of its kind and fails under a name
 #     in another casing;
-# - names that file_names.py allows pass, and a name close to each fails.
+# - a folder inside a project, one outside the projects, a Python package, a folder of scripts that is no package and
+#     the folder of a project each pass in the casing of their kind and fail in another casing, once for two files;
+# - names that file_names.py allows pass, and a name close to each fails;
+# - folders that file_names.py allows pass, and a folder with the same name in another place fails.
 # Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
 set -uo pipefail
 check="$PWD/.github/checks/file_types.py"
@@ -22,6 +25,7 @@ source .github/checks/cases.sh
 renderer=PalworldRandomizer.DomRenderer/
 tauri=PalworldRandomizer.Tauri/
 metadata=PalworldRandomizer.Core/Metadata/
+profiles=PalworldRandomizer.AppProcess/Properties/PublishProfiles/
 identity=(-c user.name="File types cases" -c user.email=file-types-cases@users.noreply.github.com)
 attributes='.gitattributes text eol=lf\n*.ts text eol=lf\n*.mts text eol=lf\n*.cts text eol=lf\n*.tsx text eol=lf\n'
 attributes+='*.js text eol=lf\n*.mjs text eol=lf\n*.cjs text eol=lf\n'
@@ -127,16 +131,35 @@ javascript_case() {
 # file in the fourth, each in the folder in the second and beside the .gitattributes, which the check judges too. The
 # fifth argument is the casing that the kind must have, PascalCase when the call gives none.
 name_cases() {
-    local passing="$1 in its casing" failing="$1 in another casing"
-    local count="2 files checked for the casing of their names."
+    local passing="$1 in its casing" failing="$1 in another casing" slashes="${2//[!\/]/}"
+    local count="2 files and ${#slashes} folders checked for the casing of their names."
     start_repo "$passing"
     write_modules "$2" "$3"
     commit_repo "$passing"
-    run_case "$passing" pass "$count" "Every file name has the casing of its kind."
+    run_case "$passing" pass "$count" "Every name of a file or folder has the casing of its kind."
     start_repo "$failing"
     write_modules "$2" "$4"
     commit_repo "$failing"
-    run_case "$failing" fail "$count" "::error::1 file names in the wrong casing" "$2$4: not in ${5:-PascalCase}"
+    run_case "$failing" fail "$count" "::error::1 names of files and folders in the wrong casing" \
+        "$2$4: not in ${5:-PascalCase}"
+}
+
+# Runs a passing case of the kind of folder in the first argument, with the folder in the third, and a failing case with
+# the folder in the fourth. Each holds the file in the second argument and the file CaseNames.json, and the failing case
+# names the folder once. The fifth argument is the casing that the kind must have, PascalCase when the call gives none.
+folder_cases() {
+    local passing="$1 in its place and casing" failing="$1 in another place or casing" slashes="${3//[!\/]/}"
+    start_repo "$passing"
+    write_modules "$3" "$2" CaseNames.json
+    commit_repo "$passing"
+    run_case "$passing" pass "3 files and ${#slashes} folders checked for the casing of their names." \
+        "Every name of a file or folder has the casing of its kind."
+    slashes="${4//[!\/]/}"
+    start_repo "$failing"
+    write_modules "$4" "$2" CaseNames.json
+    commit_repo "$failing"
+    run_case "$failing" fail "3 files and ${#slashes} folders checked for the casing of their names." \
+        "::error::1 names of files and folders in the wrong casing" "$4: not in ${5:-PascalCase}"
 }
 
 plant "TypeScript in the renderer" "$renderer"
@@ -145,7 +168,7 @@ run_case "TypeScript in the renderer" pass "6 files checked: 6 declared text, 0 
     "No TypeScript file lies outside $renderer."
 outside_case "TypeScript in presentation" PalworldRandomizer.Presentation/
 outside_case "TypeScript in a folder named like the renderer" PalworldRandomizer.DomRenderer.Tests/
-javascript_case "JavaScript in the browser project" PalworldRandomizer.Browser/wwwroot/
+javascript_case "JavaScript in the browser project" PalworldRandomizer.Browser/Scripts/
 javascript_case "JavaScript in the renderer" "$renderer"
 name_cases "Python script" .github/checks/ case_names.py CaseNames.py snake_case
 name_cases "Shell script" .github/checks/ case_names.sh case-names.sh snake_case
@@ -158,7 +181,7 @@ name_cases "TOML file" "$tauri" CaseNames.toml case-names.toml
 name_cases "Lock file" "$tauri" Cargo.lock cargo.lock
 name_cases "YAML file" "$metadata" CaseNames.yml case-names.yml
 name_cases "MSBuild file" .github/checks/ CaseNames.props case_names.props
-name_cases "Publish profile" Properties/PublishProfiles/ Linux.pubxml linux.pubxml
+name_cases "Publish profile" "$profiles" Linux.pubxml linux.pubxml
 name_cases "Project file" .github/checks/case-names/ CaseNames.csproj case-names.csproj
 name_cases "Solution file" "" CaseNames.slnx case-names.slnx
 name_cases "Document" "" README.md read-me.md
@@ -176,7 +199,7 @@ name_cases "Dictated Rust name" "${tauri}src/" main.rs mains.rs
 name_cases "Dictated Rust tool name" "$tauri" clippy.toml clippy-case.toml
 name_cases "Dictated Tauri name" "$tauri" tauri.conf.json tauri.case.json
 name_cases "Dictated page name" "${renderer}Page/" index.html indexes.html
-name_cases "Dictated system name" Properties/PublishProfiles/ macOS.pubxml macos.pubxml
+name_cases "Dictated system name" "$profiles" macOS.pubxml macos.pubxml
 name_cases "Dictated font name" "${renderer}Fonts/" FluentSystemIcons-Regular.ttf FluentSystemIcons-Case.ttf
 name_cases "Dictated license name" "${renderer}Fonts/" NotoSansThai-LICENSE.txt NotoSansThai-Case.txt
 name_cases "Dictated document name" "" CODING_STANDARDS.md CODING_CASES.md
@@ -185,6 +208,17 @@ name_cases "Cargo path outside its folder" "$tauri" Cargo.toml config.toml
 name_cases "Dictated assembly name" "" PalworldRandomizer.Core.csproj PalworldRandomizer.core.csproj
 name_cases "Dictated language code" "${metadata}Locales/" zh-Hans.yml chinese.yml
 name_cases "Language code outside its folder" "$metadata" Languages.yml en.yml
+folder_cases "Folder in a project" CaseNames.css "${renderer}CaseNames/" "${renderer}case-names/"
+folder_cases "Folder outside the projects" CaseNames.props .github/checks/case-names/ .github/checks/CaseNames/ \
+    kebab-case
+folder_cases "Python package" __init__.py .github/checks/case_names/ .github/checks/case-names/ snake_case
+folder_cases "Folder of scripts" case_names.py .github/checks/case-names/ .github/checks/case_names/ kebab-case
+folder_cases "Folder of a project" CaseNames.css PalworldRandomizer.CaseNames/ PalworldRandomizer.caseNames/
+folder_cases "Dictated GitHub folder" CaseNames.props .github/ case-names/.github/ kebab-case
+folder_cases "Dictated Cargo folder" config.toml "${tauri}.cargo/" "${renderer}.cargo/"
+folder_cases "Dictated source folder" main.rs "${tauri}src/" "${renderer}src/"
+folder_cases "Dictated Tauri folder" CaseNames.toml "${tauri}capabilities/" "${renderer}capabilities/"
+folder_cases "Dictated .NET folder" CaseNames.css "${renderer}Browser/_framework/" "${renderer}_framework/"
 
 end_cases "cases of file_types.py" \
     "Every case of file_types.py passed or failed as it must, with each of its lines once."

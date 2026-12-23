@@ -32,7 +32,7 @@ interface IFlagProperties {
 /** The flag of a country, which only decorates. */
 function Flag(properties: IFlagProperties): ReactNode {
     return <img className="flag" loading={properties.Loading} alt="" draggable={false}
-        src={`renderer/Pictures/Flags/${properties.Country}.png`} />;
+        src={`Assets/Pictures/Flags/${properties.Country}.png`} />;
 }
 
 /**

@@ -19,7 +19,7 @@ from pathlib import Path
 from file_kinds import NPM_LOCKFILE, RENDERER
 from report import exit_if_any, fail, report_any
 
-NOTICES = "renderer/Notices.txt"
+NOTICES = "Assets/Notices.txt"
 BUILD = Path(".build/Release")
 HOST = Path("PalworldRandomizer.Tauri")
 
@@ -51,9 +51,9 @@ IMPORT = re.compile(r'^(?:import (?!type )|\} )[^"]*"((?:@[^/"]+/)?[^./"@][^/":]
 LINKED_CRATE = re.compile(r"^(\S+) v(\S+)")
 
 
-# The fonts and pictures of the page, by their paths in its folder renderer.
+# The fonts and pictures of the page, by their paths in its folder Assets.
 def assets(page):
-    root = page / "renderer"
+    root = page / "Assets"
     paths = [path for folder in ASSET_FOLDERS for path in (root / folder).rglob("*") if path.is_file()]
     names = {path.relative_to(root).as_posix() for path in paths if path.suffix not in OTHER_ENDINGS}
     return sorted(name for name in names if name.lower() not in OWN_ASSETS)

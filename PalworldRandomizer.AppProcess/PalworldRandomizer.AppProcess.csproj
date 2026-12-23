@@ -86,8 +86,8 @@
             <PageFile Include="@(PageFileOutput)"
                 StagePath="$(PageStage)%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />
             <PageFile Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
-                StagePath="$(PageStage)renderer\%(RendererFileOutput.RendererPath)" />
-            <PageFile Include="$(NoticesFile)" StagePath="$(PageStage)renderer\Notices.txt" />
+                StagePath="$(PageStage)Assets\%(RendererFileOutput.RendererPath)" />
+            <PageFile Include="$(NoticesFile)" StagePath="$(PageStage)Assets\Notices.txt" />
             <StalePageFile Include="$(PageStage)**" Exclude="@(PageFile->'%(StagePath)')" />
         </ItemGroup>
         <Delete Files="@(StalePageFile)" />

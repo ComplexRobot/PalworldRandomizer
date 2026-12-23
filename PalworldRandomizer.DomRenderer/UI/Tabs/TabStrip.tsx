@@ -25,7 +25,7 @@ interface ITabStripProperties {
 }
 
 /** The address of the app icon, relative to the page. */
-const _iconAddress = "renderer/Pictures/Icon.ico";
+const _iconAddress = "Assets/Pictures/Icon.ico";
 
 /** Moves the focus to the tab near the place in the list: the first one from the place on, else the last one before. */
 function FocusNear(list: Element, place: number): void {

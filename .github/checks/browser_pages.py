@@ -42,7 +42,7 @@ FIRST_CLOSE = "document.querySelector('.toast .close-toast')"
 # the licenses so far, and whether the open section shows a text that names a package of the UI and can scroll.
 LICENSES = "document.querySelector('.licenses > summary')"
 ASKED_FOR_LICENSES = """performance.getEntriesByType('resource')
-    .some(entry => entry.name.endsWith('/renderer/Notices.txt'))"""
+    .some(entry => entry.name.endsWith('/Assets/Notices.txt'))"""
 SHOWS_LICENSES = """(() => {
     const box = document.querySelector('.licenses[open] > .licenses-text');
     return box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.test(box.value) && box.scrollHeight > box.clientHeight;
@@ -201,7 +201,7 @@ def check_symbols(page, results):
 def check_licenses(page, results):
     early = page.value(ASKED_FOR_LICENSES)
     results.check("Licenses not loaded before the user opens them", early is False,
-        f"the page asked for renderer/Notices.txt already: {early}")
+        f"the page asked for Assets/Notices.txt already: {early}")
     page.click_element(LICENSES, STATE_SECONDS)
     shown = page.waits_for(SHOWS_LICENSES, True, STATE_SECONDS)
     asked = page.value(ASKED_FOR_LICENSES)

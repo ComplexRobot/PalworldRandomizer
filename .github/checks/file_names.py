@@ -1,12 +1,18 @@
 # The casing of the names of the files that neither the TypeScript lint nor the C# rule one-type-per-file reads: Python
-# and shell scripts in snake_case, GitHub workflows in kebab-case and every other file in PascalCase. The names of
-# DICTATED_NAMES and the paths of DICTATED_PATHS come from a tool, a standard or the maker of the file and pass.
+# and shell scripts in snake_case, GitHub workflows in kebab-case and every other file in PascalCase. And the casing of
+# the names of the folders of all files: Python packages in snake_case, other folders in PascalCase inside the projects
+# PalworldRandomizer.* and in kebab-case outside them. The names of DICTATED_NAMES, the paths of DICTATED_PATHS and the
+# folders of DICTATED_FOLDERS come from a tool, a standard or the maker of the file and pass.
 import posixpath
 import re
 
 from file_kinds import CSHARP, PYTHON, SHELL, has_extension
 
 WORKFLOWS_FOLDER = ".github/workflows"
+
+# The start of the name of each project's folder, and the file that makes a folder a Python package.
+PROJECT_START = "PalworldRandomizer."
+PACKAGE_FILE = "__init__.py"
 
 # The extensions of the files whose names another rule judges: C# by one-type-per-file and TypeScript by the lint.
 JUDGED_ELSEWHERE = (*CSHARP, ".ts", ".tsx")
@@ -32,7 +38,7 @@ DICTATED_NAMES = {
     # Cargo, Clippy, rustfmt, cargo-deny and Tauri.
     "main.rs", "build.rs", "clippy.toml", "rustfmt.toml", "deny.toml", "tauri.conf.json",
     # Python, for the file that makes a folder a package.
-    "__init__.py",
+    PACKAGE_FILE,
     # Web servers, for the page of a folder.
     "index.html",
     # Apple, for the spelling of its system.
@@ -53,6 +59,20 @@ DICTATED_PATHS = [
     re.compile(r"PalworldRandomizer\.Core/Metadata/Locales/[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?\.yml"),
 ]
 
+DICTATED_FOLDERS = {
+    # GitHub, which reads the workflows of a repo from it.
+    ".github",
+    # Cargo, which reads its configuration from it and by default the source code of a package.
+    "PalworldRandomizer.Tauri/.cargo", "PalworldRandomizer.Tauri/src",
+    # Tauri, which by default reads the capabilities of the app from it.
+    "PalworldRandomizer.Tauri/capabilities",
+    # The .NET SDK, which publishes the .NET runtime of the browser app to it.
+    "PalworldRandomizer.DomRenderer/Browser/_framework",
+}
+
+# The folder of a project at the root, which has the name of its assembly.
+PROJECT_FOLDER = re.compile(r"PalworldRandomizer(?:\.[A-Z][A-Za-z0-9]*)+")
+
 
 # The name of the casing that the file at the path must have.
 def casing_of(path):
@@ -72,7 +92,32 @@ def is_well_named(path):
     return is_dictated(path) or CASINGS[casing_of(path)].fullmatch(stem) is not None
 
 
-# The number of the files among the paths that this check judges, and a report of each whose name has another casing.
+# Each folder on the paths, also one that holds only folders, once and in order.
+def folders_of(paths):
+    parts = [posixpath.dirname(path).split("/") for path in paths if posixpath.dirname(path)]
+    return sorted({"/".join(names[:end]) for names in parts for end in range(1, len(names) + 1)})
+
+
+# The name of the casing that the folder must have, given the folders that are Python packages.
+def casing_of_folder(folder, packages):
+    if folder in packages:
+        return SNAKE_CASE
+    return PASCAL_CASE if folder.startswith(PROJECT_START) else KEBAB_CASE
+
+
+# Whether the name of the folder has the casing, is dictated or is that of a project.
+def is_well_named_folder(folder, casing):
+    is_allowed = folder in DICTATED_FOLDERS or PROJECT_FOLDER.fullmatch(folder) is not None
+    return is_allowed or CASINGS[casing].fullmatch(posixpath.basename(folder)) is not None
+
+
+# The numbers of the files and of the folders among the paths that this check judges, and a report of each whose name
+# has another casing, in which a folder ends with a slash.
 def misnamed(paths):
     judged = [path for path in paths if not has_extension(path, JUDGED_ELSEWHERE)]
-    return len(judged), [f"{path}: not in {casing_of(path)}" for path in judged if not is_well_named(path)]
+    files = [f"{path}: not in {casing_of(path)}" for path in judged if not is_well_named(path)]
+    packages = {posixpath.dirname(path) for path in paths if posixpath.basename(path) == PACKAGE_FILE}
+    casings = {folder: casing_of_folder(folder, packages) for folder in folders_of(paths)}
+    folders = [f"{folder}/: not in {casing}" for folder, casing in casings.items()
+        if not is_well_named_folder(folder, casing)]
+    return len(judged), len(casings), files + folders

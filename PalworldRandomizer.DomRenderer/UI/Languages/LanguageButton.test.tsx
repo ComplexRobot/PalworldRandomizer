@@ -51,7 +51,7 @@ await test("the list holds each language of the language file, in its order, wit
     Assert.equal(List().getAttribute("aria-label"), "Language");
     Assert.deepEqual(Rows().map(row => row.lastElementChild?.textContent), Languages.map(language => language.name));
     Assert.deepEqual(Rows().map(FlagIn),
-        Languages.map(language => `renderer/Pictures/Flags/${language.country}.png`));
+        Languages.map(language => `Assets/Pictures/Flags/${language.country}.png`));
 });
 
 await test("only the flag on the button loads before the list opens", () => {
@@ -63,13 +63,13 @@ await test("only the flag on the button loads before the list opens", () => {
 
 await test("the button shows the flag of the saved language, and its row alone has the check mark", () => {
     DrawButton("fr");
-    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/FR.png");
+    Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/FR.png");
     Assert.deepEqual(CheckedNames(), ["Fran\u00E7ais"]);
 });
 
 await test("a saved code that the list does not hold shows English", () => {
     DrawButton("xx");
-    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/US.png");
+    Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/US.png");
     Assert.deepEqual(CheckedNames(), ["English"]);
 });
 
@@ -81,7 +81,7 @@ await test("a click on a row closes the list, chooses the language and moves the
     await userEvent.click(screen.getByText("Deutsch"));
     Assert.equal(IsOpen(List()), false);
     Assert.equal(settings.State.getState().Language, "de");
-    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/DE.png");
+    Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/DE.png");
     Assert.deepEqual(CheckedNames(), ["Deutsch"]);
 });
 

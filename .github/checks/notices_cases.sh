@@ -15,7 +15,7 @@ if [[ "$app" == desktop ]]; then
     names+=("tauri" "Rust standard library")
 fi
 
-notices="$page/renderer/Notices.txt"
+notices="$page/Assets/Notices.txt"
 "$python" -B .github/checks/notices.py "$app" "$notices"
 
 for name in "${names[@]}"; do

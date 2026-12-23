@@ -7,7 +7,7 @@
         <PublishTrimmed>false</PublishTrimmed>
         <WasmEnableThreads>true</WasmEnableThreads>
         <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
-        <RendererWebFolder>renderer</RendererWebFolder>
+        <RendererWebFolder>Assets</RendererWebFolder>
         <RendererPublishFolder>wwwroot\$(RendererWebFolder)\</RendererPublishFolder>
         <ResolveStaticWebAssetsInputsDependsOn>
             $(ResolveStaticWebAssetsInputsDependsOn);RegisterWebFiles

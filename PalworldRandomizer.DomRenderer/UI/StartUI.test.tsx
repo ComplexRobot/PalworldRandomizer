@@ -140,9 +140,9 @@ await test("the host gets the text of an error that no code handles, and a toast
 });
 
 await test("the UI starts in the language that the page saved, and saves a choice", async () => {
-    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/FR.png");
+    Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/FR.png");
     await userEvent.click(screen.getByText("Deutsch"));
-    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/DE.png");
+    Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/DE.png");
     Assert.equal(window.localStorage.getItem(SettingsKey), SavedText("de"));
 });
 
@@ -153,7 +153,7 @@ await test("the host gets the error of a write that the browser refuses, and the
     });
     await userEvent.click(screen.getByText("Italiano"));
     refused.mock.restore();
-    Assert.equal(ButtonFlag(), "renderer/Pictures/Flags/IT.png");
+    Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/IT.png");
     Assert.equal(_errors.length, reported + 1);
     Assert.match(_errors.at(-1) ?? "", /^Error: refused/);
 });

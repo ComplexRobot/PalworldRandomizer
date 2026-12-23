@@ -133,7 +133,7 @@ function NewTextQueue(): ITextQueue {
 
 /** Shows the UI, whose errors go to the queue. */
 async function ShowUI(errors: ITextQueue): Promise<void> {
-    const { StartUI: start } = await import("./renderer/UI/StartUI.js");
+    const { StartUI: start } = await import("./Assets/UI/StartUI.js");
     await start({
         Window: null,
         DotNet: null,

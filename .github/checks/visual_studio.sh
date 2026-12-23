@@ -12,7 +12,7 @@
 # no other script, the browser script folder of the renderer's output must hold one JavaScript file for each file under
 # Browser/ but the .d.ts files, the page folder of the renderer's output the page alone, the bundle folder of the
 # renderer's output the script of the desktop host, none of them with a stale file, and the renderer must have checked
-# and compiled its files exactly as often as the step needs. After each publish the folder renderer/ of the published
+# and compiled its files exactly as often as the step needs. After each publish the folder Assets/ of the published
 # wwwroot must hold the same files as the renderer output folder and Notices.txt, the root of the published wwwroot the
 # same JavaScript files as the browser script folder and no other file named after one, and the publication no
 # TypeScript file. Visual Studio's design-time builds leave the renderer alone, so only the build itself runs it. Runs
@@ -30,7 +30,7 @@ ui_bundles=$'UI/StartUI.js\nUI/UI.css'
 language_fonts="PalworldRandomizer.Browser/Fonts"
 inter="$renderer/node_modules/@fontsource/inter"
 publication=".publish/Browser"
-published="$publication/wwwroot/renderer"
+published="$publication/wwwroot/Assets"
 marker="$renderer: compiling and linting"
 browser_published="$publication/wwwroot"
 probe="$renderer/BuildProbe.ts"
@@ -87,7 +87,7 @@ renderer_files() {
     { renderer_assets; echo "$ui_bundles"; } | sort
 }
 
-# Prints the files that the folder renderer/ of the publication must hold, one relative path a line, sorted: those of
+# Prints the files that the folder Assets/ of the publication must hold, one relative path a line, sorted: those of
 # the renderer output folder and the file with the licenses, which the build of the browser app makes.
 published_files() {
     { renderer_files; echo "Notices.txt"; } | sort
