@@ -1,6 +1,4 @@
 using NUnit.Framework;
-using PalworldRandomizer.Core.Localization;
-using PalworldRandomizer.Core.Settings;
 
 namespace ServicesTests;
 
@@ -14,29 +12,34 @@ public sealed class LanguageListTests {
     private const int _languageCount = 17;
 
     /// <summary>
+    /// The code of English.
+    /// </summary>
+    private const string _english = "en";
+
+    /// <summary>
     /// The list holds every language the selector offers.
     /// </summary>
     [Test]
-    public void ListHoldsEveryLanguage() => Assert.That(new LanguageList().Read(), Has.Count.EqualTo(_languageCount));
+    public void ListHoldsEveryLanguage() => Assert.That(LanguageList.Read(), Has.Count.EqualTo(_languageCount));
 
     /// <summary>
     /// No language code is in the list twice.
     /// </summary>
     [Test]
     public void NoCodeIsListedTwice() =>
-        Assert.That(new LanguageList().Read().Select(choice => choice.Code), Is.Unique);
+        Assert.That(LanguageList.Read().Select(choice => choice.Code), Is.Unique);
 
     /// <summary>
     /// The list holds English, the language that the app starts in and falls back to.
     /// </summary>
     [Test]
     public void ListHoldsEnglish() =>
-        Assert.That(new LanguageList().Read().Select(choice => choice.Code), Has.Member(SetupSettings.English));
+        Assert.That(LanguageList.Read().Select(choice => choice.Code), Has.Member(_english));
 
     /// <summary>
     /// Every language has a name.
     /// </summary>
     [Test]
     public void EveryLanguageHasAName() =>
-        Assert.That(new LanguageList().Read().Select(choice => choice.Name), Has.All.Not.Empty);
+        Assert.That(LanguageList.Read().Select(choice => choice.Name), Has.All.Not.Empty);
 }

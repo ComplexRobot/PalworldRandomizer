@@ -90,6 +90,7 @@
         Condition=" '$(PublishHost)' != 'false' ">
         <PropertyGroup>
             <HostBuild>$([MSBuild]::NormalizePath('$(BaseIntermediateOutputPath)', 'cargo'))</HostBuild>
+            <HostSettings>{"version":"$(Version)"}</HostSettings>
         </PropertyGroup>
         <Error Condition=" '$(RuntimeIdentifier)' != '$(PresentSystem)' "
             Text="$(OtherSystem) $(PresentSystem), not for '$(RuntimeIdentifier)'." />
@@ -99,7 +100,9 @@
         <Error Condition=" '$(CargoExitCode)' != '0' " Text="$(CargoMissing)" />
         <Copy SourceFiles="$(PublishDir)$(AssemblyName)$(ExecutableEnding)" SkipUnchangedFiles="true"
             DestinationFiles="$(HostFolder)gen\$(AssemblyName)-$(RustSystem)$(ExecutableEnding)" />
+        <!-- Tauri adds the settings in TAURI_CONFIG to those of tauri.conf.json. -->
         <Exec WorkingDirectory="$(HostFolder)" IgnoreStandardErrorWarningFormat="true"
+            EnvironmentVariables="TAURI_CONFIG=$(HostSettings)"
             Command="cargo build --release --locked --target-dir &quot;$(HostBuild)&quot;" />
         <ItemGroup>
             <HostFile Include="$(HostBuild)\release\PalworldRandomizer$(ExecutableEnding)" />

@@ -1,5 +1,4 @@
 using NUnit.Framework;
-using PalworldRandomizer.Core.Localization;
 
 namespace ServicesTests;
 
@@ -14,7 +13,7 @@ public sealed class FlagPictureTests {
     [Test]
     public void EveryLanguageHasAFlagPicture() {
         HashSet<string> pictures = [.. typeof(FlagPictureTests).Assembly.GetManifestResourceNames()];
-        Assert.That(new LanguageList().Read()
+        Assert.That(LanguageList.Read()
             .Where(choice => !pictures.Contains($"Flags/{choice.CountryCode}.png"))
             .Select(choice => choice.CountryCode), Is.Empty);
     }

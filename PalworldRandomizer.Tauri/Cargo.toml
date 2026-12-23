@@ -1,6 +1,6 @@
 [package]
+# The version of the app stands in Directory.Build.props, from where the publish hands it to Tauri.
 name = "palworld-randomizer"
-version = "3.0.0"
 edition = "2024"
 rust-version = "1.92"
 publish = false

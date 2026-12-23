@@ -18,7 +18,7 @@ use tauri::image::Image;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
 use tauri::{App, LogicalPosition, LogicalSize, Manager};
-use tauri_plugin_log::log::info;
+use tauri_plugin_log::log::{LevelFilter, info};
 use tauri_plugin_log::{Target, TargetKind};
 
 #[cfg(target_os = "linux")]
@@ -62,6 +62,7 @@ fn main() -> tauri::Result<()> {
     gtk::gdk::set_allowed_backends("x11,wayland");
     let log = tauri_plugin_log::Builder::new()
         .clear_format()
+        .level(LevelFilter::Info)
         .targets([Target::new(TargetKind::Stdout)])
         .build();
     tauri::Builder::default()

@@ -4,7 +4,7 @@
 # the next, and keeps each run's log apart:
 # - a pragma and a SuppressMessage attribute that suppress nothing fail, each with its line once;
 # - a pragma that only the Release build needs, around a return that #if !DEBUG makes unreachable, a pragma that only
-#   a publish of the desktop host with its publish profiles needs, around a read of Assembly.Location, and a pragma
+#   a publish of the app's process with its publish profiles needs, around a read of Assembly.Location, and a pragma
 #   that only the Debug build needs pass.
 # A case that must pass exits 0, and a case that must fail exits nonzero and prints each of its lines exactly once.
 # Prints each run's log and each case that did not end as it must, with each line of a case that must pass that names
@@ -13,7 +13,7 @@ set -uo pipefail
 cases_folder="$RUNNER_TEMP/suppressions-cases"
 checked="the rule unnecessary-suppressions"
 source .github/checks/cases.sh
-core=PalworldRandomizer.Core/Localization/LocaleFiles.cs
+core=PalworldRandomizer.Core/Serializer/TexturePng.cs
 desktop=PalworldRandomizer.AppProcess/Program.cs
 planted=("$core" "$desktop")
 check_command=(bash .github/checks/csharp_rules.sh unnecessary-suppressions)

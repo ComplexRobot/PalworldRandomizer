@@ -13,8 +13,6 @@
         <PackageReference Include="SharpYaml" />
         <PackageReference Include="SkiaSharp" />
         <PackageReference Include="ZstdSharp.Port" />
-        <EmbeddedResource Include="Metadata\Languages.yml" />
-        <EmbeddedResource Include="Metadata\Locales\*.yml" />
         <EmbeddedResource Include="Metadata\Settings.yaml" />
         <Using Remove="System.IO" />
     </ItemGroup>
