@@ -11,7 +11,7 @@ from pathlib import Path
 from entry import Entry
 from head_logs import PREFIX, HeadLogs
 from kind import Kind
-from mac_request import COMPLETED, QUEUED, SUCCESS, WITHDRAWN, MacRequest
+from mac_request import CANCELED, COMPLETED, QUEUED, SUCCESS, WITHDRAWN, MacRequest
 from pull_request import PullRequest
 from snapshot import RESULTS, Snapshot
 from status import Status
@@ -25,9 +25,8 @@ WORKFLOW = "mac-tests.yml"
 ACTIONS_APP = 15368
 ACTIONS_ACTOR = "github-actions[bot]"
 
-# The annotations of a job for which GitHub had no Mac and of one that a workflow canceled.
+# The annotation of a job for which GitHub had no Mac.
 NO_MAC = "The job was not acquired by Runner"
-CANCELED_BY_WORKFLOW = f"The run was canceled by @{ACTIONS_ACTOR}"
 
 # What GitHub answers to a second reference with a name that exists.
 EXISTS = "Reference already exists"
@@ -44,35 +43,37 @@ DOWNLOAD_SECONDS = 600
 # all at 3 of the 1,000 points that GitHub gives the token of a workflow per hour.
 FIELDS = """
 fragment fields on PullRequest {
-  number state isDraft isCrossRepository baseRefName headRefOid
-  commits(last: 1) {
-    nodes {
-      commit {
-        oid
-        status { context(name: $check) { state description targetUrl } }
-        checkSuites(last: 5, filterBy: {appId: $app}) {
-          nodes {
-            status conclusion workflowRun { databaseId event workflow { name } }
-            checkRuns(first: 1, filterBy: {checkType: LATEST, conclusions: [FAILURE, TIMED_OUT]}) { totalCount }
-          }
+    number state isDraft isCrossRepository baseRefName headRefOid
+    commits(last: 1) {
+        nodes {
+            commit {
+                oid
+                status { context(name: $check) { state description targetUrl } }
+                checkSuites(last: 5, filterBy: {appId: $app}) {
+                    nodes {
+                        status conclusion workflowRun { databaseId event workflow { name } }
+                        checkRuns(first: 1, filterBy: {checkType: LATEST, conclusions: [FAILURE, TIMED_OUT]}) {
+                            totalCount
+                        }
+                    }
+                }
+            }
         }
-      }
     }
-  }
 }
 """
 ALL_OPEN = FIELDS + """
 query($owner: String!, $name: String!, $check: String!, $app: Int!, $base: String!) {
-  repository(owner: $owner, name: $name) {
-    pullRequests(states: OPEN, baseRefName: $base, first: 40, orderBy: {field: CREATED_AT, direction: DESC}) {
-      nodes { ...fields }
+    repository(owner: $owner, name: $name) {
+        pullRequests(states: OPEN, baseRefName: $base, first: 40, orderBy: {field: CREATED_AT, direction: DESC}) {
+            nodes { ...fields }
+        }
     }
-  }
 }
 """
 ONE = FIELDS + """
 query($owner: String!, $name: String!, $check: String!, $app: Int!, $number: Int!) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) { ...fields } }
+    repository(owner: $owner, name: $name) { pullRequest(number: $number) { ...fields } }
 }
 """
 OPEN = "OPEN"
@@ -188,19 +189,19 @@ class GitHubHub:
         run = next(listed, None) or self._api(f"actions/runs/{number}")
         return run["run_attempt"] > attempt or run["status"] == COMPLETED
 
-    # The request of the head with the log, with the conclusion WITHDRAWN when GitHub had no Mac for it or a workflow
-    # canceled it. GitHub calls such a run failed or canceled, and only the annotation of its job tells the cause. Asks
-    # for that only when the head has no result, because the cause matters for no other.
+    # The request of the head with the log, with the conclusion WITHDRAWN when GitHub had no Mac for it. GitHub may call
+    # such a run failed, and only the annotation of its job tells the cause. Asks for that only when the run counts as
+    # failed and the head has no result, because the cause matters for no other.
     def _with_cause(self, request: MacRequest | None, log: tuple[Entry, ...]) -> MacRequest | None:
         has_result = bool(log) and log[-1].kind in RESULTS
 
-        if request is None or not request.has_ended or request.conclusion == SUCCESS or has_result:
+        if request is None or not request.has_ended or request.conclusion in (SUCCESS, CANCELED) or has_result:
             return request
 
         jobs = self._api(f"actions/runs/{request.run}/jobs")["jobs"]
         messages = [annotation["message"] for job in jobs
             for annotation in self._api(f"check-runs/{job['id']}/annotations")]
-        is_withdrawn = any(cause in message for message in messages for cause in (NO_MAC, CANCELED_BY_WORKFLOW))
+        is_withdrawn = any(NO_MAC in message for message in messages)
         return replace(request, conclusion=WITHDRAWN) if is_withdrawn else request
 
     # The 40 newest open pull requests into the base branch, as GraphQL gives them.

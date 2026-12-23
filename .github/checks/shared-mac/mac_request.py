@@ -6,7 +6,7 @@ COMPLETED = "completed"
 SUCCESS = "success"
 CANCELED = "cancelled"
 
-# The conclusion that stands for GitHub's cancelled when GitHub had no Mac for the run or a workflow canceled it.
+# The conclusion that stands for GitHub's failure when GitHub had no Mac for the run.
 WITHDRAWN = "withdrawn"
 
 

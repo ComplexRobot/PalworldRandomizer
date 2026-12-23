@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from entry import Entry
 from kind import Kind
-from mac_request import SUCCESS, WITHDRAWN
+from mac_request import CANCELED, SUCCESS, WITHDRAWN
 from pull_request import PullRequest
 from tests_state import TestsState
 
@@ -73,11 +73,12 @@ class Snapshot:
         return pull_request.is_ready and self.may_be_taken(pull_request.head) and not self.is_given_up(pull_request)
 
     # Whether the head has neither a result nor a chance of one, because no new request would help: too many jobs ended
-    # during its test, or the job of its request failed or was canceled by a person before it took any head.
+    # during its test, or the job of its request failed before it took any head. A canceled request stands.
     def is_given_up(self, pull_request: PullRequest) -> bool:
         head = pull_request.head
         request = pull_request.request
-        has_failed = request is not None and request.has_ended and request.conclusion not in (SUCCESS, WITHDRAWN)
+        has_failed = (request is not None and request.has_ended
+            and request.conclusion not in (SUCCESS, CANCELED, WITHDRAWN))
         has_worked = has_failed and any(entry.run == request.run for entries in self.logs.values() for entry in entries)
         return (self.result(head) is None and not self.is_in_test(head)
             and (self.lost_jobs(head) >= MOST_LOST_JOBS or has_failed and not has_worked))

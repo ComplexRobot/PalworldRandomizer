@@ -48,7 +48,7 @@ def _status_without_result(snapshot: Snapshot, pull_request: PullRequest, run_ur
         return Status(PENDING, "Not tested: the pull request is a draft")
 
     if snapshot.is_given_up(pull_request):
-        return Status(ERROR, "Not tested: the job on the Mac failed or was canceled. Run it again",
+        return Status(ERROR, "Not tested: the job on the Mac ended early. Run it again",
             f"{run_url}/{pull_request.request.run}" if pull_request.request else "")
 
     return Status(PENDING, WAITING_TEXTS[pull_request.tests])
