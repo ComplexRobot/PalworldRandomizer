@@ -25,6 +25,8 @@ PLATFORM = "platform"
 CHECKS = ".github/checks"
 PLATFORM_TESTS = f"{CHECKS}/platform-tests"
 BUILD = Path(".build").resolve().as_posix()
+RUST_PROJECT = "PalworldRandomizer.Tauri"
+RUST_TARGET = ".build/Release/PalworldRandomizer.AppProcess/obj/cargo"
 PUBLISH_BASE = "Publish the app of the base commit"
 BASH = os.environ.get("BASH_PROGRAM", "bash")
 PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
@@ -59,13 +61,17 @@ def steps(system: str) -> list[Step]:
     # The folder in which the app finds .NET on a Mac of GitHub.
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
     return [
-        Step("Install SciPy and psutil, and on Linux PyGObject, from PyPI",
+        Step("Install SciPy, psutil and Tree-sitter, and on Linux PyGObject, from PyPI",
             [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
         Step("Publish", [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True),
-        Step("Rust lint", ["cargo", "clippy", "--release", "--locked", "--target-dir",
-            "../.build/Release/PalworldRandomizer.AppProcess/obj/cargo"], needs_all=True,
-            folder="PalworldRandomizer.Tauri"),
+        Step("Rust lint", ["cargo", "clippy", "--release", "--locked", "--target-dir", f"../{RUST_TARGET}"],
+            needs_all=True, folder=RUST_PROJECT),
+        Step("Unused private Rust names",
+            [PYTHON, "-B", f"{CHECKS}/rust_unused.py", RUST_PROJECT, RUST_TARGET], needs_all=True,
+            environment=packages),
+        Step("Unused private Rust names passing and failing cases", [BASH, f"{CHECKS}/rust_unused_cases.sh", PYTHON],
+            systems=(LINUX,), environment=packages),
         Step(PUBLISH_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base"], needs_all=True),
         Step("Dismiss the Local Network alert",
             [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_network_alert.py"], systems=(MACOS,), needs_all=True),
