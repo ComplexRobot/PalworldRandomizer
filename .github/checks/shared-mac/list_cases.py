@@ -59,7 +59,7 @@ class OrderCases(unittest.TestCase):
     def test_green_goes_before_running_and_no_other_is_tested(self) -> None:
         hub = FakeHub([waiting(1, TestsState.RUNNING), waiting(2, TestsState.RED), waiting(3),
             waiting(4, TestsState.CANCELED), waiting(5, is_draft=True), waiting(6, is_fork=True),
-            waiting(8, request=None), waiting(9)])
+            waiting(7, TestsState.MISSING), waiting(9)])
         self.assertEqual([3, 9, 1], work(hub, 1))
 
     def test_a_job_does_not_prefer_the_pull_request_that_asked_for_it(self) -> None:
@@ -81,6 +81,10 @@ class OrderCases(unittest.TestCase):
         hub.pull_requests[2] = waiting(2)
         job.report("head1", place, result(Kind.PASSED))
         self.assertEqual(2, job.take()[0].number)
+
+    def test_a_head_whose_request_got_no_mac_is_tested_by_the_mac_of_another(self) -> None:
+        hub = FakeHub([waiting(1), waiting(2, request=MacRequest(2, COMPLETED, WITHDRAWN)), waiting(3, request=None)])
+        self.assertEqual([1, 2, 3], work(hub, 1))
 
     def test_a_job_without_time_takes_nothing(self) -> None:
         self.assertIsNone(MacJob(FakeHub([waiting(1)]), (1, 1), time.time() - 1).take())
@@ -241,7 +245,8 @@ class RequestCases(unittest.TestCase):
 
     def test_a_head_with_a_result_or_a_red_test_is_not_asked_for(self) -> None:
         ended = MacRequest(1, COMPLETED, WITHDRAWN)
-        hub = FakeHub([waiting(1, request=ended), waiting(2, TestsState.RED, request=ended)])
+        hub = FakeHub([waiting(1, request=ended), waiting(2, TestsState.RED, request=ended),
+            waiting(3, TestsState.MISSING, request=None)])
         hub.append("head1", 1, result(Kind.PASSED))
         ask_again(hub, settle(hub, SETTLING_JOB))
         self.assertEqual([], hub.asked)

@@ -18,6 +18,7 @@ defaults:
     shell: bash
 env:
   BASE: trial/161-base
+  TEST_MINUTES: "18"
   PYTHONUTF8: "1"
 jobs:
   macos:

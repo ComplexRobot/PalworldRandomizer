@@ -34,12 +34,10 @@ def settle(hub, job: tuple[int, int]) -> Snapshot:
 # Asks for a Mac for each head whose request ended without a result for it.
 def ask_again(hub, snapshot: Snapshot) -> None:
     for pull_request in snapshot.pull_requests:
-        head = pull_request.head
         has_ended = pull_request.request is None or pull_request.request.has_ended
 
-        if pull_request.is_ready and has_ended and snapshot.may_be_taken(head) \
-            and not snapshot.is_given_up(pull_request):
-            hub.ask(head, pull_request.request)
+        if has_ended and snapshot.is_waiting(pull_request):
+            hub.ask(pull_request.head, pull_request.request)
 
 
 # The newest request of each head that may still need a Mac: it has no result, and no other test of it is red.

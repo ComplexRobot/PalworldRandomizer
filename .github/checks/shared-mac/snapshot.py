@@ -67,11 +67,10 @@ class Snapshot:
 
         return None
 
-    # Whether the pull request waits for a test on a Mac. Its request must not have ended. It may have its Mac already,
-    # which tests another head first.
+    # Whether the pull request waits for a test on a Mac. That does not depend on its own request, so that a Mac that is
+    # there also tests a head for which GitHub had none.
     def is_waiting(self, pull_request: PullRequest) -> bool:
-        return (pull_request.is_ready and self.may_be_taken(pull_request.head) and pull_request.request is not None
-            and not pull_request.request.has_ended)
+        return pull_request.is_ready and self.may_be_taken(pull_request.head) and not self.is_given_up(pull_request)
 
     # Whether the head has neither a result nor a chance of one, because no new request would help: too many jobs ended
     # during its test, or the job of its request failed or was canceled by a person before it took any head.

@@ -23,9 +23,10 @@ def check_out(number: int, head: str, folder: Path) -> None:
     git(folder, "remote", "add", "origin", f"https://github.com/{os.environ['GITHUB_REPOSITORY']}.git")
 
     for tried in range(1, TRIES + 1):
-        git(folder, "fetch", "--quiet", "--no-tags", "--depth=2", "origin", f"refs/pull/{number}/merge")
+        fetched = subprocess.run(["git", "-C", str(folder), "fetch", "--quiet", "--no-tags", "--depth=2", "origin",
+            f"refs/pull/{number}/merge"], timeout=GIT_SECONDS)
 
-        if git(folder, "rev-parse", "FETCH_HEAD^2") == head:
+        if fetched.returncode == 0 and git(folder, "rev-parse", "FETCH_HEAD^2") == head:
             git(folder, "checkout", "--quiet", "--detach", "FETCH_HEAD")
             print(f"Checked out {git(folder, 'log', '-1', '--format=%H, %s')}.", flush=True)
             return

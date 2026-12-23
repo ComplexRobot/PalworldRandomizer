@@ -24,7 +24,7 @@ class PullRequest:
     def is_eligible(self) -> bool:
         return not self.is_draft and not self.is_fork
 
-    # Whether a Mac may test the head now: no other test of it is red or canceled.
+    # Whether a Mac may test the head now: its other tests are green or run.
     @property
     def is_ready(self) -> bool:
         return self.is_eligible and self.tests in (TestsState.GREEN, TestsState.RUNNING)
