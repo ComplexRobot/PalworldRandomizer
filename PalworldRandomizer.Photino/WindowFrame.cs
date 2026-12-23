@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Globalization;
-using PalworldRandomizer.Presentation.Startup;
 using Photino.NET;
 using Monitor = Photino.NET.Monitor;
 
@@ -11,7 +10,7 @@ namespace PalworldRandomizer.Photino;
 /// drag of the pointer, minimizes, maximizes, restores and closes it.
 /// </summary>
 /// <param name="window">The frameless window.</param>
-internal sealed class WindowFrame(PhotinoWindow window) : IHostWindow {
+internal sealed class WindowFrame(PhotinoWindow window) {
     /// <summary>
     /// The character between the parts of the text of a drag.
     /// </summary>
@@ -64,7 +63,10 @@ internal sealed class WindowFrame(PhotinoWindow window) : IHostWindow {
     /// </summary>
     private bool CoversScreen => OperatingSystem.IsMacOS() ? _restored is not null : window.Maximized;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Whether the window is maximized. Setting it to true maximizes the window, and setting it to false restores it.
+    /// Any thread may use it.
+    /// </summary>
     public bool IsMaximized {
         get {
             bool coversScreen = false;
@@ -74,10 +76,14 @@ internal sealed class WindowFrame(PhotinoWindow window) : IHostWindow {
         set => _ = window.Invoke(value ? Maximize : Restore);
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Minimizes the window.
+    /// </summary>
     public void Minimize() => window.Minimized = true;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Closes the window, which ends the app.
+    /// </summary>
     public void Close() => window.Close();
 
     /// <summary>

@@ -7,23 +7,21 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// The rule layers. Each project of a layer refers only to .NET and the projects and packages on its layer's list, and
 /// its code names only .NET, the project itself, the projects on the list, and the packages on the list with the
 /// packages they depend on. .NET is the framework Microsoft.NETCore.App, and any other framework fails. The core
-/// refers to no project, presentation to the core and each UI project to presentation, so a UI name that resolves into
-/// the core fails, though the core reaches the UI through presentation. The references are those in the assets file
+/// refers to no project, presentation to the core and each host to presentation, so a name of a host that resolves into
+/// the core fails, though the core reaches the host through presentation. The references are those in the assets file
 /// that the project's restore wrote, without the packages that the SDK adds by itself and those that
 /// Directory.Packages.props gives every project as a GlobalPackageReference, and the projects that the project's
 /// ProjectReference items name as MSBuild evaluates them in each configuration that csharp_projects.sh evaluated,
 /// whatever their ReferenceOutputAssembly, each reference judged once. A name or an expression fails when the symbol it
 /// resolves to, or its type or converted type, lies in an assembly off the list, element types and type arguments
-/// included. A namespace passes when an assembly on the list declares it. The tracked files of the UI projects are also
-/// held to <see cref="UIParts"/>, the parts of presentation that a UI may name, and to <see cref="UIConditions"/>,
-/// which fails a condition that reads a member of a presentation type. A test folder fails unless its code cannot ship
-/// with the app: it lies below .github/checks/, no project with another folder names a file in it as an item, no
+/// included. A namespace passes when an assembly on the list declares it. A test folder fails unless its code cannot
+/// ship with the app: it lies below .github/checks/, no project with another folder names a file in it as an item, no
 /// project outside the test folders references the output of a project in it, and it holds a tracked C# file. The items
 /// and references of the test folders are judged on the lists of the projects in Debug and on the lists of the projects
 /// as the workflows publish them. A project in no layer, not the tool and not in a test folder fails, and so does a
 /// layer's project whose code resolves nothing into its list, since then a pass would mean nothing. The TypeScript
 /// renderer is a project without C#: it fails when csharp_projects.sh did not describe it, when it compiles a tracked
-/// C# file and when it refers to any project, package or framework. The browser UI may refer to it. The solution file
+/// C# file and when it refers to any project, package or framework. The hosts may refer to it. The solution file
 /// names exactly the project files of the layers' projects and of the projects without C#, compared as full paths: a
 /// project of the solution file that is none of them fails, and so does one of them that the solution file leaves out
 /// or whose project file csharp_projects.sh did not evaluate.
@@ -40,7 +38,7 @@ internal static class Layers {
     private const string _presentation = "PalworldRandomizer.Presentation";
 
     /// <summary>
-    /// The assembly name of the browser UI, which draws through the DOM renderer.
+    /// The assembly name of the browser host, which shows the page of the DOM renderer.
     /// </summary>
     private const string _browser = "PalworldRandomizer.Browser";
 
@@ -50,7 +48,7 @@ internal static class Layers {
     private const string _webWindow = "PalworldRandomizer.WebWindow";
 
     /// <summary>
-    /// The assembly name of the Photino UI on the desktop, which draws through the DOM renderer.
+    /// The assembly name of the desktop host on Photino, which shows the page of the DOM renderer.
     /// </summary>
     private const string _photino = "PalworldRandomizer.Photino";
 
@@ -92,11 +90,6 @@ internal static class Layers {
     private static readonly string[] _testFolders = [".github/checks/services-tests/"];
 
     /// <summary>
-    /// The UI projects, whose tracked files the checks of UI code judge.
-    /// </summary>
-    private static readonly string[] _uiProjects = [_browser, _webWindow, _photino];
-
-    /// <summary>
     /// The projects without C#, which may refer to no project, package or framework.
     /// </summary>
     private static readonly string[] _scriptProjects = [_domRenderer];
@@ -107,7 +100,7 @@ internal static class Layers {
     private static readonly Layer[] _layerProjects = [
         new(_core, [], ["AssetRipper.TextureDecoder", "CUE4Parse", "ini-parser", "Newtonsoft.Json", "SharpYaml",
             "SkiaSharp", "ZstdSharp.Port"]),
-        new(_presentation, [_core], ["CommunityToolkit.Mvvm", "FluentIcons.Common"]),
+        new(_presentation, [_core], []),
         new(_browser, [_presentation, _domRenderer], []),
         new(_webWindow, [], ["Photino.NET"]),
         new(_photino, [_presentation, _webWindow, _domRenderer], ["Photino.NET"]),
@@ -140,15 +133,14 @@ internal static class Layers {
     }
 
     /// <summary>
-    /// Yields each project, package and framework reference and each name and expression of the layers' projects, the
-    /// verdicts of the checks of UI code on the UI projects' tracked files and each project the Debug lists describe,
-    /// with its file, line and text, and whether it keeps to the rule. Yields one failing item for each condition a
-    /// test folder breaks, and one more when no project has a list as the workflows publish it.
+    /// Yields each project, package and framework reference and each name and expression of the layers' projects and
+    /// each project the Debug lists describe, with its file, line and text, and whether it keeps to the rule. Yields
+    /// one failing item for each condition a test folder breaks, and one more when no project has a list as the
+    /// workflows publish it.
     /// </summary>
     public static IEnumerable<Verdict> Check(Projects projects) {
         List<TrackedTree> files = [.. projects.TrackedTrees()];
         ILookup<string, TrackedTree> byProject = files.ToLookup(file => file.Model.Compilation.AssemblyName ?? "");
-        List<TrackedTree> uiFiles = [.. _uiProjects.SelectMany(project => byProject[project])];
         var compiled = projects.Compiled.ToDictionary(project => project.Name);
         ILookup<string, EvaluatedProject> evaluated =
             projects.EvaluatedProjects.ToLookup(project => Path.GetFileNameWithoutExtension(project.ProjectFile));
@@ -163,8 +155,6 @@ internal static class Layers {
         return [
             .. _layerProjects.SelectMany(layer => layer.Judge(compiled, byProject[layer.Project],
                 ReferencedProjects(evaluated[layer.Project]), globalPackages)),
-            .. UIParts.Check(uiFiles, _presentation),
-            .. UIConditions.Check(uiFiles, _presentation),
             .. compiled.Keys.Order(StringComparer.Ordinal)
                 .Select(name => ($"{name}: a project in no layer, not the C# rules tool and not in a test folder",
                     known.Contains(name))),

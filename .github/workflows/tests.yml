@@ -27,8 +27,6 @@ jobs:
         run: dotnet workload install wasm-tools
       - name: Build
         run: bash .github/checks/build.sh
-      - name: Wire message round trips
-        run: bash .github/checks/wire_round_trips.sh
       - name: Renderer tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh RendererTests
@@ -268,7 +266,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Services tests
-        run: dotnet test "$TESTS" --filter "TestCategory!=WireExchange" -- RunConfiguration.TreatNoTestsAsError=true
+        run: dotnet test "$TESTS" -- RunConfiguration.TreatNoTestsAsError=true
         env:
           TESTS: .github/checks/services-tests/ServicesTests.csproj
   check:

@@ -1,7 +1,6 @@
 using NUnit.Framework;
 using PalworldRandomizer.Core.Localization;
 using PalworldRandomizer.Core.Settings;
-using PalworldRandomizer.Presentation.Localization;
 
 namespace ServicesTests;
 
@@ -32,22 +31,6 @@ public sealed class TextsTests {
     public void TextFollowsTheSelectedLanguage() {
         SetupSettings settings = new();
         Texts texts = TestTexts(settings);
-        List<object?> senders = [];
-        texts.LanguageChanged += (sender, _) => senders.Add(sender);
-        Assert.That(texts["Greeting"], Is.EqualTo("Hello"));
-        settings.Language = "de";
-        Assert.That(texts["Greeting"], Is.EqualTo("Hallo"));
-        Assert.That(senders, Is.EqualTo((List<object?>)[texts]));
-    }
-
-    /// <summary>
-    /// Presentation's texts look a text up in the core's texts, and a changed language raises their own plain event
-    /// once, sent by them.
-    /// </summary>
-    [Test]
-    public void LocalizedTextsFollowTheSelectedLanguage() {
-        SetupSettings settings = new();
-        LocalizedTexts texts = new(TestTexts(settings));
         List<object?> senders = [];
         texts.LanguageChanged += (sender, _) => senders.Add(sender);
         Assert.That(texts["Greeting"], Is.EqualTo("Hello"));

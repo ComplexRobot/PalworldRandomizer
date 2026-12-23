@@ -2,7 +2,7 @@
 # tracked text files are listed. Runs the rule layers on the clean tree and once for each case below, each planted alone
 # in a tracked project or solution file and undone with git before the next, and keeps each run's log apart. A case
 # that must pass exits 0, and a case that must fail exits nonzero, and each prints each of its lines exactly once:
-# - the clean tree passes and the browser UI refers to the renderer and presentation;
+# - the clean tree passes and the browser host refers to the renderer and presentation;
 # - the renderer refers to the core with ReferenceOutputAssembly left out, which its SDK sets to false;
 # - the renderer refers to the core with ReferenceOutputAssembly true, which its assets file also holds;
 # - the core refers to the renderer with ReferenceOutputAssembly false;

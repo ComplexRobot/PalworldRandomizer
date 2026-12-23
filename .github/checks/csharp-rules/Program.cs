@@ -89,7 +89,7 @@ internal static class Program {
                 BlankLines.Check, null, []),
             ["doc-comments"] = new("types and members", "without a /// documentation comment", DocComments.Check,
                 null, []),
-            ["layers"] = new("projects, references, names, expressions and UI conditions",
+            ["layers"] = new("projects, references, names and expressions",
                 "that break the rules of their layer, or test folders whose code could ship with the app", null,
                 Layers.Check, [_projectsFolder, _publishFolder]),
             ["method-length"] = new("methods, constructors, accessors and local functions",

@@ -5,8 +5,8 @@
 # type that the lexer of Pygments for its file name does not read: markdown-it-py reads the Markdown documents, html()
 # reads the HTML files, the lexer of Pygments for XML reads the XML types that Pygments knows no lexer for, the lexer
 # of Pygments for INI reads .gitmodules, and the files that no parser library reads are read line by line. In
-# .gitignore, .gitattributes and ui-condition-exceptions.txt a line that starts with # is a comment, and every line of
-# any other .txt file is prose. The lexer of Pygments for the file name reads every other file.
+# .gitignore and .gitattributes a line that starts with # is a comment, and every line of a .txt file is prose. The
+# lexer of Pygments for the file name reads every other file.
 #
 # Each file becomes texts, each a pair of the line it starts on and its text. A text keeps the characters of the prose
 # and every line break. White space between comments stays, comment delimiters become spaces and code becomes CODE.
@@ -211,7 +211,6 @@ READERS = {
     ".gitattributes": hash_lines,
     ".gitignore": hash_lines,
     ".gitmodules": ini,
-    "ui-condition-exceptions.txt": hash_lines,
     ".md": markdown,
     ".html": html_file,
     **dict.fromkeys(XML_LANGUAGES, xml),

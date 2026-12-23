@@ -25,7 +25,6 @@ from text_files import ENCODING
 MARKDOWN = "AGENTS.md"
 CSHARP_FILE = ".github/checks/csharp-rules/BlankLines.cs"
 TYPESCRIPT_FILE = "PalworldRandomizer.DomRenderer/Lint/TypedRules.ts"
-WIRE_PROTOCOL_FILE = "PalworldRandomizer.DomRenderer/Wire/WireProtocol.ts"
 WORKFLOW = ".github/workflows/tests.yml"
 JSON_FILE = "global.json"
 INDENTED = [CSHARP_FILE, JSON_FILE, "PalworldRandomizer.Core/Metadata/Languages.yml",
@@ -188,8 +187,8 @@ def trailing_whitespace_cases():
 def american_spelling_cases():
     import names
     word = next(iter(names.OUTSIDE_KEYS))
-    key_plant = append([WIRE_PROTOCOL_FILE], f"\nexport const BlankLineOption = {{ {word}: 1 }};\n")[0]
-    string_plant, string_lines = append([WIRE_PROTOCOL_FILE], f'\nexport const BlankLineOption = "{word}";\n')
+    key_plant = append([TYPESCRIPT_FILE], f"\nexport const BlankLineOption = {{ {word}: 1 }};\n")[0]
+    string_plant, string_lines = append([TYPESCRIPT_FILE], f'\nexport const BlankLineOption = "{word}";\n')
     return [
         Case("Clean tree", True, [], [SPELLING_PASSED]),
         Case("A British spelling in the npm lock file", True,
@@ -198,7 +197,7 @@ def american_spelling_cases():
             [replace(JSON_FILE, '"sdk": {', f'"{word}": true,\n    "sdk": {{')], [at_line(JSON_FILE, 2, word)]),
         Case(f"{word} as the key of an object literal", True, [key_plant], [SPELLING_PASSED]),
         Case(f"{word} as a string literal", False, [string_plant],
-            [at_line(WIRE_PROTOCOL_FILE, string_lines[WIRE_PROTOCOL_FILE], word)]),
+            [at_line(TYPESCRIPT_FILE, string_lines[TYPESCRIPT_FILE], word)]),
     ]
 
 
