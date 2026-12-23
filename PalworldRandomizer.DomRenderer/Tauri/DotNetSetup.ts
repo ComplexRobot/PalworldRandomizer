@@ -1,15 +1,9 @@
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { DotNetState } from "../UI/Host/DotNetState.js";
 import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
+import type { DotNetDownload } from "./DotNetDownload.js";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
-import type { IDotNetFile } from "./IDotNetFile.js";
 import type { IDotNetFolders } from "./IDotNetFolders.js";
-
-/**
- * Downloads the files of .NET and tells the part that arrived, in percent, or null while that is unknown. Throws a
- * DotNetSetupError when the download fails.
- */
-export type DotNetDownload = (progressed: (percent: number | null) => void) => Promise<readonly IDotNetFile[]>;
 
 /** Finds .NET for the app's program, and installs it when no other one fits. */
 export class DotNetSetup implements IDotNetSetup {

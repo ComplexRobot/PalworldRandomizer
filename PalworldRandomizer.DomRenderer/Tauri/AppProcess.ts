@@ -4,12 +4,7 @@ import { LogError } from "./HostLog.ts";
 import type { IAppProcess } from "./IAppProcess.js";
 import type { IAppProgram } from "./IAppProgram.js";
 import { MissingDotNetError } from "./MissingDotNetError.ts";
-
-/**
- * Starts the app's program with the .NET in the folder, or with one that its launcher finds for null. Throws a
- * MissingDotNetError when that .NET does not fit.
- */
-export type ProgramStart = (dotNetFolder: string | null) => Promise<IAppProgram>;
+import type { ProgramStart } from "./ProgramStart.js";
 
 /** The app's .NET process, which ends with the host. */
 export class AppProcess implements IAppProcess {

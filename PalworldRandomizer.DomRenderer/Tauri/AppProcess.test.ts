@@ -1,14 +1,15 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
-import { AppProcess, type ProgramStart } from "./AppProcess.ts";
+import { AppProcess } from "./AppProcess.ts";
 import { MissingDotNetError } from "./MissingDotNetError.ts";
+import type { ProgramStart } from "./ProgramStart.js";
 
 /** A folder to try for .NET, or null for the places of the computer. */
 type Folder = string | null;
 
 /** How the program of the tests ends. */
-const _end: TerminatedPayload = { code: 0, signal: null };
+const _end: Readonly<TerminatedPayload> = { code: 0, signal: null };
 
 /** Gives the folders one after the other and adds each to the list of those that were asked for. */
 async function* Folders(asked: Folder[], ...folders: readonly Folder[]): AsyncGenerator<Folder, void> {

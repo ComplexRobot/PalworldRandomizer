@@ -66,6 +66,11 @@ function CutOff(archive: Uint8Array<ArrayBuffer>): Response {
     }));
 }
 
+/** Fails as Tauri's plugin does without a connection. */
+function RefuseConnection(): Promise<Response> {
+    return Promise.reject(new Error("error sending request"));
+}
+
 /** Answers with nothing until the caller gives up. */
 async function StaySilent(...request: Parameters<FetchFile>): Promise<Response> {
     const [, { signal }] = request;
@@ -99,8 +104,7 @@ await test("an archive with another hash than the published one is refused", asy
 
 await test("a server that is not reached and a connection that breaks count as no connection", async () => {
     const archive = await Archive();
-    const missing: FetchFile = () => Promise.reject(new Error("error sending request"));
-    await Assert.rejects(Download(missing), { Reason: "NoConnection" });
+    await Assert.rejects(Download(RefuseConnection), { Reason: "NoConnection" });
     await Assert.rejects(Download(Server(List(archive), () => CutOff(archive))), { Reason: "NoConnection" });
 });
 

@@ -1,7 +1,8 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DotNetState } from "../UI/Host/DotNetState.js";
-import { type DotNetDownload, DotNetSetup } from "./DotNetSetup.ts";
+import type { DotNetDownload } from "./DotNetDownload.js";
+import { DotNetSetup } from "./DotNetSetup.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import type { IDotNetFolders } from "./IDotNetFolders.js";
 
