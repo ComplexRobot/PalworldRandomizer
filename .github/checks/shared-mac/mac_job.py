@@ -10,9 +10,10 @@ from kind import Kind
 from settle import settle
 from task import Task, end_of
 
-# The seconds between two looks at GitHub during a test, about as long as the Mac cleans after one. One look takes one
-# request and one point of the 1,000 of each that GitHub gives the tokens of all workflows of the repo per hour. With
-# what each head takes besides, a Mac takes about 90 requests in an hour.
+# The seconds between two looks at GitHub during a test. A Mac cleans for about 25 s after a test and then waits for the
+# next look, so a longer pause costs its time. One look takes one request and one point of the 1,000 of each that GitHub
+# gives the tokens of all workflows of the repo per hour. With what each head takes besides, a Mac takes about 90
+# requests in an hour.
 LOOK_SECONDS = 90
 
 
