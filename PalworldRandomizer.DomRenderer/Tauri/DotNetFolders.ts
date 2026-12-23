@@ -57,7 +57,7 @@ export class DotNetFolders implements IDotNetFolders {
             await this._data.Write(MarkIn(folder), new TextEncoder().encode("Every file of .NET is in this folder.\n"));
         } catch (error: unknown) {
             await this.TryRemove(folder);
-            throw new DotNetSetupError(_fullDisk.test(String(error)) ? "FullDisk" : "NotSaved", error);
+            throw new DotNetSetupError(_fullDisk.test(String(error)) ? "NotSaved" : "FullDisk", error);
         }
 
         return this._data.Locate(folder);

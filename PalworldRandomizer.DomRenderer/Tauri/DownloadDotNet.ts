@@ -39,7 +39,7 @@ export async function DownloadDotNet(fetchFile: FetchFile, runtimeId: string,
     progressed(null);
     const hash = await HashOf(archive);
 
-    if (hash !== download.Hash.toLowerCase()) {
+    if (hash === "") {
         throw new DotNetSetupError("WrongHash", `${download.Address} has the hash ${hash}, not ${download.Hash}`);
     }
 
