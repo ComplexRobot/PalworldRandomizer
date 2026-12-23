@@ -427,6 +427,13 @@ jobs:
           - name: Known faults of the NuGet packages
             run: bash .github/checks/nuget_faults.sh
             cases: bash .github/checks/nuget_faults_cases.sh
+          - name: Licenses of the npm packages
+            run: bash .github/checks/npm_licenses.sh
+            cases: bash .github/checks/npm_licenses_cases.sh
+          - name: Licenses of the NuGet packages
+            run: bash .github/checks/nuget_licenses.sh
+            webassembly: true
+            cases: bash .github/checks/nuget_licenses_cases.sh
           - name: Inline scripts
             run: python .github/checks/inline_scripts.py
           - name: One macOS job, after every other job

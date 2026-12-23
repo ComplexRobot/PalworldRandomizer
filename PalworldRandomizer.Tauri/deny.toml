@@ -5,7 +5,8 @@
 unmaintained = "all"
 unsound = "all"
 
-# The licenses that a crate may have, by their SPDX names. Each allows its use in a program under AGPL-3.0-only, as the
+# The licenses that a crate may have, by their SPDX names, and an npm or NuGet package too, whose checks read this list
+# through .github/checks/library_licenses.sh. Each allows its use in a program under AGPL-3.0-only, as the
 # Free Software Foundation judges it in its list of licenses, https://www.gnu.org/licenses/license-list.html, and in the
 # table of its questions and answers, https://www.gnu.org/licenses/gpl-faq.html#AllCompatibility. An exception after
 # WITH only adds permissions to a license that is on the list by itself. The list also holds the old names that SPDX has

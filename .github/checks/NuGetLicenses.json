@@ -1,0 +1,27 @@
+[
+    {
+        "Id": "ini-parser",
+        "Version": "3.4.0",
+        "License": "MIT"
+    },
+    {
+        "Id": "K4os.Compression.LZ4",
+        "Version": "1.3.8",
+        "License": "MIT"
+    },
+    {
+        "Id": "K4os.Compression.LZ4.Streams",
+        "Version": "1.3.8",
+        "License": "MIT"
+    },
+    {
+        "Id": "K4os.Hash.xxHash",
+        "Version": "1.0.8",
+        "License": "MIT"
+    },
+    {
+        "Id": "VGAudio",
+        "Version": "2.2.1",
+        "License": "MIT"
+    }
+]
