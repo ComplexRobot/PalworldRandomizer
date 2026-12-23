@@ -68,7 +68,7 @@ class HeadTest:
         if failed:
             return Kind.FAILED, f"Failed: {', '.join(failed)}"
 
-        return Kind.PASSED, f"Passed in {round((time.monotonic() - started) / 60)} minutes"
+        return Kind.PASSED, f"Passed after {(time.monotonic() - started) / 60:.0f} min"
 
     # The names of the steps that system_checks.py noted with the word.
     def _names(self, word: str) -> list[str]:
