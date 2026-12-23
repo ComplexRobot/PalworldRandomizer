@@ -53,6 +53,7 @@ export class DotNetSetup implements IDotNetSetup {
      */
     public async *Candidates(): AsyncGenerator<string | null, void> {
         yield null;
+        yield* await this._folders.Complete();
         yield await this.Install();
     }
 

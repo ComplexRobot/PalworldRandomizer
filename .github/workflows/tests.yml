@@ -12,6 +12,13 @@ defaults:
 env:
   PYTHONUTF8: "1"
 jobs:
+  merge-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ComplexRobot/merge-checker@v1
   build:
     runs-on: windows-latest
     steps:
@@ -32,6 +39,48 @@ jobs:
       - name: Desktop host script tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh Tauri
+      - name: C# naming, brace, declaration spacing and hash code cases
+        run: bash .github/checks/csharp_style_cases.sh
+      - name: Visual Studio build and publish
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/visual_studio.sh
+      - name: TypeScript rule tests
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/typescript_rules.sh
+      - name: TypeScript unused modules
+        if: ${{ !cancelled() }}
+        run: cd PalworldRandomizer.DomRenderer && node node_modules/knip/bin/knip.js --config Lint/KnipConfig.ts
+  platform-checks:
+    needs: browser-start
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.os }}
+    name: Platform checks on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          - name: Linux
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - &contract-tests
+        name: Driver contract and shared case tests
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/platform_tests.sh
+      - &browser-download
+        name: Download the browser publication
+        id: browser-download
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@v8
+        with:
+          name: browser-publication
+          path: .publish/Browser
+      - &browser-check
+        name: Check the browser publication
+        if: ${{ !cancelled() && steps.browser-download.outcome == 'success' }}
+        run: bash .github/checks/browser_publication.sh verify
   desktop-start:
     runs-on: ${{ matrix.os }}
     name: Desktop start on ${{ matrix.name }}
@@ -39,6 +88,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: Windows
+            os: windows-latest
+            extension: .exe
+            session: ""
+            python: python
+          - name: Linux under X11 with xfwm4
+            os: ubuntu-latest
+            session: bash .github/checks/platform-tests/linux_session.sh xfwm4
+            python: /usr/bin/python3
           - name: Linux under Mutter with Xwayland
             os: ubuntu-latest
             session: bash .github/checks/platform-tests/linux_session.sh mutter
@@ -120,3 +178,253 @@ jobs:
             ${{ runner.temp }}/linux-session.*/*.txt
           if-no-files-found: ignore
           retention-days: 7
+  macos:
+    needs: [merge-check, build, platform-checks, desktop-start, browser-start, windows-browser-cases, services-tests,
+      check]
+    runs-on: macos-latest
+    name: Checks on macOS
+    # The desktop start comes first, because its steps without an if run only while no earlier step failed.
+    steps:
+      - uses: actions/checkout@v7
+      - *desktop-packages
+      - *rust-version
+      - *rust-restore
+      - *desktop-publish
+      - *rust-lint
+      - *rust-save
+      - *desktop-publish-base
+      - name: Name the .NET runtime of the macOS runner
+        run: echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
+      - name: Dismiss the Local Network alert
+        run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
+      - *desktop-start
+      - *desktop-driver
+      - *desktop-speed-cases
+      - *desktop-speed
+      - *desktop-upload
+      - *contract-tests
+      - *browser-download
+      - *browser-check
+  browser-start:
+    runs-on: ubuntu-latest
+    name: Browser start in Chromium
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the WebAssembly build tools
+        run: dotnet workload install wasm-tools
+      - name: Publish
+        run: dotnet publish PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -c Release
+      - name: List the browser publication
+        run: bash .github/checks/browser_publication.sh record
+      - name: Upload the browser publication
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-publication
+          path: |
+            .publish/Browser/wwwroot
+            .publish/Browser/published-files.txt
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+      - name: Upload the page report scripts for the browser tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-report-scripts
+          path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+      - name: Browser start under a subpath
+        if: ${{ !cancelled() }}
+        run: python3 -B .github/checks/browser_subpath.py
+        env:
+          PYTHONPATH: .github/checks/platform-tests
+      - name: Upload the screenshots of the browser cases
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-screenshots
+          path: ${{ runner.temp }}/browser-screenshots
+          if-no-files-found: ignore
+          retention-days: 1
+  windows-browser-cases:
+    needs: browser-start
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    name: Shared cases in ${{ matrix.browser }} on Windows
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [Chrome, Firefox]
+    env:
+      PACKAGES: ${{ github.workspace }}/.build/python-packages
+      SCREENSHOTS: ${{ github.workspace }}/.build/case-screenshots
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the browser publication
+        uses: actions/download-artifact@v8
+        with:
+          name: browser-publication
+          path: .publish/Browser
+      - name: Download the page report scripts
+        uses: actions/download-artifact@v8
+        with:
+          name: page-report-scripts
+          path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
+      - name: Install psutil and Pillow from PyPI
+        run: python3 -m pip install --target "$PACKAGES" "psutil~=7.2.2" "Pillow~=13.0"
+      - name: Shared cases
+        run: python3 -B -u -W error .github/checks/platform-tests/windows_browser_cases.py "$BROWSER" "$SCREENSHOTS"
+        env:
+          BROWSER: ${{ matrix.browser }}
+          PYTHONPATH: ${{ env.PACKAGES }}
+      - name: Upload the screenshots of the failed cases
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: case-screenshots-${{ matrix.browser }}-Windows
+          path: ${{ env.SCREENSHOTS }}
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 7
+  services-tests:
+    runs-on: ubuntu-latest
+    name: Services tests
+    steps:
+      - uses: actions/checkout@v7
+      - name: Services tests
+        run: dotnet test "$TESTS" -- RunConfiguration.TreatNoTestsAsError=true
+        env:
+          TESTS: .github/checks/services-tests/ServicesTests.csproj
+  check:
+    runs-on: ubuntu-latest
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Format
+            run: bash .github/checks/format.sh
+            webassembly: true
+            editorconfig: true
+            cases: python -B .github/checks/editorconfig_cases.py format
+          - name: Rust format
+            run: python -B .github/checks/rust_format.py
+            editorconfig: true
+            cases: python -B .github/checks/editorconfig_cases.py rust-format
+          - name: Line length
+            run: python -B .github/checks/line_length.py
+            editorconfig: true
+            cases: python -B .github/checks/editorconfig_cases.py line-length
+          - name: Indentation
+            run: python -B .github/checks/indentation.py
+            editorconfig: true
+            cases: python -B .github/checks/editorconfig_cases.py indentation
+          - name: Line endings and byte order mark
+            run: python -B .github/checks/line_endings.py
+            editorconfig: true
+            cases: python -B .github/checks/editorconfig_cases.py line-endings
+          - name: Trailing whitespace
+            run: python -B .github/checks/trailing_whitespace.py
+            editorconfig: true
+            cases: python -B .github/checks/editorconfig_cases.py trailing-whitespace
+          - name: File types
+            run: python -B .github/checks/file_types.py
+            cases: bash .github/checks/file_types_cases.sh
+          - name: Documentation comments
+            run: bash .github/checks/csharp_rules.sh doc-comments
+          - name: Blank lines before blocks
+            run: bash .github/checks/csharp_rules.sh blank-lines
+          - name: Layers
+            run: bash .github/checks/csharp_rules.sh layers
+            webassembly: true
+            cases: bash .github/checks/layers_cases.sh
+          - name: Single-letter names
+            run: bash .github/checks/csharp_rules.sh single-letter-names
+          - name: One type per file
+            run: bash .github/checks/csharp_rules.sh one-type-per-file
+          - name: Catch types
+            run: bash .github/checks/csharp_rules.sh catch-types
+          - name: Type cycles
+            run: bash .github/checks/csharp_rules.sh type-cycles
+          - name: Unnecessary suppressions
+            run: bash .github/checks/csharp_rules.sh unnecessary-suppressions
+            webassembly: true
+            cases: bash .github/checks/suppressions_cases.sh
+          - name: Method length
+            run: bash .github/checks/csharp_rules.sh method-length
+          - name: Nesting
+            run: bash .github/checks/csharp_rules.sh nesting
+          - name: Static state
+            run: bash .github/checks/csharp_rules.sh static-state
+          - name: Unsafe code
+            run: bash .github/checks/csharp_rules.sh unsafe-code
+            cases: bash .github/checks/unsafe_code_cases.sh
+          - name: Placement of ??, >>> and operators in attributes
+            run: bash .github/checks/csharp_rules.sh coalesce-shift-attribute-placement
+            cases: bash .github/checks/placement_cases.sh
+          - name: Re-run of unstarted jobs
+            run: bash .github/checks/rerun_unstarted_cases.sh
+          - name: Inline scripts
+            run: python .github/checks/inline_scripts.py
+          - name: One macOS job, after every other job
+            run: PYTHONPATH="$WRITING" python -B .github/checks/macos_jobs.py
+            writing: true
+            cases: PYTHONPATH="$WRITING" bash .github/checks/macos_jobs_cases.sh
+          - name: Connecting phrases
+            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py connecting-phrases
+            writing: true
+          - name: Intensifiers
+            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py intensifiers
+            writing: true
+          - name: American spelling
+            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py american-spelling
+            writing: true
+            submodules: true
+            editorconfig: true
+            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/editorconfig_cases.py american-spelling
+          - name: Empty phrases
+            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py empty-phrases
+            writing: true
+          - name: Abbreviations in names
+            run: PYTHONPATH="$WRITING" python -B .github/checks/abbreviations.py
+            writing: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: ${{ matrix.submodules == true }}
+      - name: Install the WebAssembly build tools
+        if: matrix.webassembly
+        run: dotnet workload install wasm-tools --skip-manifest-update
+      - name: Install EditorConfig from PyPI
+        if: matrix.editorconfig
+        run: python -m pip install --target "$EDITORCONFIG" "$RELEASE"
+        env:
+          EDITORCONFIG: &editorconfig ${{ matrix.editorconfig && format('{0}/editorconfig', runner.temp) || '' }}
+          RELEASE: EditorConfig~=0.17.1
+      - name: Install markdown-it-py, Pygments, Tree-sitter and PyYAML from PyPI
+        if: matrix.writing
+        run: python -m pip install --target "$WRITING" "$MARKDOWN_IT" "$PYGMENTS" $TREE_SITTER "$PYYAML"
+        env:
+          MARKDOWN_IT: markdown-it-py~=4.4.0
+          PYGMENTS: Pygments~=2.21.0
+          PYYAML: PyYAML~=6.0.3
+          TREE_SITTER: >-
+            tree-sitter~=0.27.0 tree-sitter-bash~=0.25.1 tree-sitter-css~=0.25.0 tree-sitter-html~=0.23.2
+            tree-sitter-javascript~=0.25.0 tree-sitter-json~=0.24.8 tree-sitter-python~=0.25.0 tree-sitter-rust~=0.24.2
+            tree-sitter-toml~=0.7.0 tree-sitter-typescript~=0.23.2 tree-sitter-xml~=0.7.0
+          WRITING: &writing ${{ runner.temp }}/writing
+      - name: List the tracked text files
+        run: git ls-files -z ':(attr:text)' > "$RUNNER_TEMP/files.txt"
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+        env:
+          PYTHONPATH: *editorconfig
+          WRITING: *writing
+      - name: ${{ matrix.name }} passing and failing cases
+        if: ${{ !cancelled() && matrix.cases }}
+        run: ${{ matrix.cases }}
+        env:
+          EDITORCONFIG: *editorconfig
+          WRITING: *writing
+          PYTHONPATH: *editorconfig
