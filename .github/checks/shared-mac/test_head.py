@@ -53,6 +53,10 @@ class HeadTest:
 
         try:
             check_out(self._task["number"], self._task["head"], context.CHECKOUT)
+
+            if not (context.CHECKOUT / CHECKS).exists():
+                raise CheckoutFailed(f"the pull request needs the newest base branch, because it has no {CHECKS}")
+
             context.TEMP.mkdir()
             crates.bring(context.CHECKOUT, context.CRATES)
             self._run_checks("desktop")

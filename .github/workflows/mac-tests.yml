@@ -3,17 +3,10 @@
 # that pull request. GitHub runs this file and its scripts as they stand on the default branch. The run belongs to no
 # pull request, so it does not appear among the checks of one.
 name: Mac tests
-run-name: Mac tests asked for by ${{ inputs.head || github.event.workflow_run.head_sha }}
+run-name: Mac tests asked for by ${{ github.event.head_commit.message }}
 on:
-  workflow_run:
-    workflows: [Tests]
-    types: [requested]
-  workflow_dispatch:
-    inputs:
-      head:
-        description: The full SHA of the head commit of a pull request
-        required: true
-        type: string
+  push:
+    branches: ['trial/161-macrequest-*']
 permissions:
   actions: write
   checks: read
@@ -78,7 +71,3 @@ jobs:
         if: ${{ !cancelled() && steps.crates.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with: *crates-cache
-run-name: Mac tests asked for by ${{ github.event.head_commit.message }}
-on:
-  push:
-    branches: ['trial/161-macrequest-*']

@@ -58,6 +58,15 @@ class LimitCases(unittest.TestCase):
             self.assertIn("RUNNER_TEMP", log.read_text())
             self.assertNotIn("TOKEN", log.read_text())
 
+    def test_a_pull_request_from_before_the_shared_mac_fails_with_the_cause(self) -> None:
+        with (tempfile.TemporaryDirectory() as folder, mock.patch.object(context, "CHECKOUT", Path(folder)),
+            mock.patch.object(test_head, "check_out")):
+            test = test_head.HeadTest(mock.Mock(), {"number": 1, "head": "head1"}, Path(folder, "log.txt"))
+            kind, description = test.run()
+
+        self.assertIs(Kind.FAILED, kind)
+        self.assertIn("needs the newest base branch", description)
+
 
 class CleaningCases(unittest.TestCase):
     # Runs clean_mac.py with the home and the temporary folder in the folder, and returns what it printed.

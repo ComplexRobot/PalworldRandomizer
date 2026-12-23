@@ -197,8 +197,9 @@ class GitHubHub:
         if request is None or not request.has_ended or request.conclusion == SUCCESS or has_result:
             return request
 
-        job = self._api(f"actions/runs/{request.run}/jobs")["jobs"][0]["id"]
-        messages = [annotation["message"] for annotation in self._api(f"check-runs/{job}/annotations")]
+        jobs = self._api(f"actions/runs/{request.run}/jobs")["jobs"]
+        messages = [annotation["message"] for job in jobs
+            for annotation in self._api(f"check-runs/{job['id']}/annotations")]
         is_withdrawn = any(cause in message for message in messages for cause in (NO_MAC, CANCELED_BY_WORKFLOW))
         return replace(request, conclusion=WITHDRAWN) if is_withdrawn else request
 
