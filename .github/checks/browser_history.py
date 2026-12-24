@@ -4,6 +4,8 @@
 # page area, and change the history with the command that a page would use.
 import json
 
+import browser_languages
+
 # The seconds to wait for the page to show a state.
 STATE_SECONDS = 20
 
@@ -136,6 +138,16 @@ def check_forward_list(page, results):
     check_open(page, results, "Entries behind the clicked one", BACK, ["Fourth", "Third", "Second", FIRST])
 
 
+# Checks after check_forward_list, which leaves the back list open, that this one keeps its place in a web view without
+# position-area.
+def check_older_web_view(page, results):
+    page.press_key("Escape", 0)
+    check_closed(page, results, "Escape in the back list before it opens in an older web view", BACK)
+    page.value(browser_languages.LEAVE_OUT_POSITION_AREA)
+    right_click(page, BACK)
+    check_value(page, results, "Back list below its button in an older web view", list_place(BACK), [True, True])
+
+
 # Runs every check of this file on the started page.
 def check_history(page, results):
     page.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
@@ -144,4 +156,5 @@ def check_history(page, results):
     check_value(page, results, "History buttons between the tabs and the page", BUTTON_PLACES, [True, True])
     check_back_list(page, results)
     check_forward_list(page, results)
-    check_value(page, results, "No menu of the browser on the history buttons", RIGHT_CLICKS, [True] * 4)
+    check_older_web_view(page, results)
+    check_value(page, results, "No menu of the browser on the history buttons", RIGHT_CLICKS, [True] * 5)

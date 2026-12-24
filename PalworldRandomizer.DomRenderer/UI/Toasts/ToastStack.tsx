@@ -58,7 +58,7 @@ function Toast(properties: IToastProperties): ReactNode {
         const shown = element.current;
         return () => {
             if (shown?.contains(document.activeElement)) {
-                shown.parentElement?.focus();
+                shown.closest<HTMLElement>(".toast-stack")?.focus();
             }
         };
     }, []);
@@ -79,6 +79,8 @@ function Toast(properties: IToastProperties): ReactNode {
 export function ToastStack(properties: IToastStackProperties): ReactNode {
     const state = useStore(properties.Toasts.State);
     return <div className="toast-stack" aria-live="polite" tabIndex={-1}>
-        {state.Toasts.map(toast => <Toast key={toast.Id} Toast={toast} {...properties} />)}
+        <div className="toasts">
+            {state.Toasts.map(toast => <Toast key={toast.Id} Toast={toast} {...properties} />)}
+        </div>
     </div>;
 }

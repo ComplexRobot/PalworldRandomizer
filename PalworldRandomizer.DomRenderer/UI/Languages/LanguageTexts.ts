@@ -23,3 +23,8 @@ export function CurrentLanguage(languages: readonly ILanguage[], code: string): 
 export function TextsIn(languageTexts: LanguageTexts, code: string): Texts {
     return { ...languageTexts[English], ...languageTexts[code] };
 }
+
+/** The code of the language that TextsIn gives for the code, which is English for a language without a file. */
+export function TextsLanguage(languageTexts: LanguageTexts, code: string): string {
+    return languageTexts[code] === undefined ? English : code;
+}

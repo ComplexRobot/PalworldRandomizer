@@ -1,4 +1,8 @@
-/* The colors and sizes of the UI: a dark style with dull blue accents. */
+/*
+    The colors and sizes of the UI: a dark style with dull blue accents. The texts, the symbols and the parts that hold
+    them are measured in rem, so that they grow with the text size that the user sets in the browser. A rem is 16 pixels
+    at the standard text size. The spaces, the lines and the corners keep their size.
+*/
 :root {
     --text-font: Inter, "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Thai", sans-serif;
     --symbol-font: "Fluent System Icons", sans-serif;
@@ -21,18 +25,18 @@
     --color-accent-surface: #273849;
     --shadow: 0 8px 24px rgb(0 0 0 / 45%);
 
-    --text-size: 13px;
-    --small-text-size: 12px;
-    --heading-size: 17px;
+    --text-size: 0.8125rem;
+    --small-text-size: 0.75rem;
+    --heading-size: 1.0625rem;
     --line-height: 1.4;
     --strong-weight: 600;
-    --symbol-size: 16px;
-    --small-symbol-size: 12px;
-    --large-symbol-size: 28px;
-    --app-icon-size: 20px;
-    --mark-width: 20px;
-    --flag-width: 21px;
-    --flag-height: 15px;
+    --symbol-size: 1rem;
+    --small-symbol-size: 0.75rem;
+    --large-symbol-size: 1.75rem;
+    --app-icon-size: 1.25rem;
+    --mark-width: 1.25rem;
+    --flag-width: 1.3125rem;
+    --flag-height: 0.9375rem;
 
     --space-xs: 2px;
     --space-s: 4px;
@@ -49,13 +53,13 @@
     --radius-m: 6px;
     --disabled-opacity: 0.4;
 
-    --strip-row-height: 46px;
-    --strip-tab-height: 40px;
-    --tab-max-width: 240px;
-    --pop-up-min-width: 240px;
-    --close-tab-size: 18px;
-    --status-bar-height: 26px;
-    --page-column-width: 1024px;
-    --toast-width: 350px;
-    --licenses-height: 420px;
+    --strip-row-height: 2.875rem;
+    --strip-tab-height: 2.5rem;
+    --tab-max-width: min(20rem, 100%);
+    --pop-up-min-width: min(15rem, 100vw);
+    --close-tab-size: 1.125rem;
+    --status-bar-height: 1.625rem;
+    --page-column-width: 64rem;
+    --toast-width: 21.875rem;
+    --licenses-height: 26.25rem;
 }

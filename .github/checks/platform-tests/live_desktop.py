@@ -171,7 +171,8 @@ MAXIMIZE_BUTTON = 9
 TOP_EDGE = 12
 
 # The height of the edge at the top of a window that is not maximized, and the pixels by which UI Automation may miss a
-# side of a button once the text size or the display scale is not 100 percent.
+# side of a button once the text size or the display scale is not 100 percent, and the first tab on macOS its place in a
+# scaled page.
 TOP_EDGE_HEIGHT = 4
 ROUNDING = 2
 
@@ -1090,7 +1091,9 @@ class DesktopTests(unittest.TestCase):
 
     # Waits until the page is laid out for the size of the window: the close button is at the upper right corner, to
     # within the pixels by which its place may be rounded. On macOS, where all that a test takes hold of lies at the
-    # left, the first tab is beside the room for the buttons.
+    # left, the first tab is beside the room for the buttons, to within those pixels in a scaled page and exactly in
+    # another one. Some versions of WebKit keep text at 9 points or more in a page that is made smaller, and the app
+    # icon before the tab grows with the text.
     def wait_for_layout(self, session: Session, rounding: int = 0) -> None:
         def side_distance() -> float:
             window = session.read_window().bounds
@@ -1098,18 +1101,18 @@ class DesktopTests(unittest.TestCase):
             return window.left + window.width - button.left - button.width
 
         if sys.platform == MAC:
-            self.wait_for_tabs(session, "lay out the page", BUTTON_ROOM)
+            self.wait_for_tabs(session, "lay out the page", BUTTON_ROOM, 0 if self.scale == 1 else rounding)
             return
 
         session.waits.wait_until("lay out the page", "the close button at the side of the window", side_distance,
             lambda distance: abs(distance) <= rounding, WAIT_SECONDS)
 
-    # Waits until the first tab lies beside a room of the width at the left of the window.
-    def wait_for_tabs(self, session: Session, step: str, room: float) -> None:
+    # Waits until the first tab lies beside a room of the width at the left of the window, to within the rounding.
+    def wait_for_tabs(self, session: Session, step: str, room: float, rounding: int = 0) -> None:
         expected = room + TAB_DISTANCE * self.scale
         session.waits.wait_until(step, f"the first tab {expected} points into the window",
             lambda: self.controls(session, Role.TAB)[0].bounds.left - session.read_window().bounds.left,
-            lambda distance: round(distance) == expected, WAIT_SECONDS)
+            lambda distance: abs(round(distance) - expected) <= rounding, WAIT_SECONDS)
 
     # Clicks the maximize button, or on macOS, where that button enters full screen, double-clicks the move area.
     def toggle_maximized(self, session: Session) -> None:

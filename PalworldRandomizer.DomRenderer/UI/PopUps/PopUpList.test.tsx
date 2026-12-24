@@ -68,6 +68,12 @@ await test("the list opens with the focus on its first row", () => {
     Assert.equal(FocusedPlace(), 0);
 });
 
+await test("a list that marks a choice opens with the focus on it", () => {
+    DrawList("Three");
+    ToggleList();
+    Assert.equal(FocusedPlace(), 2);
+});
+
 await test("the keys move the focus in the open list and stay in it", async () => {
     DrawList();
     ToggleList();

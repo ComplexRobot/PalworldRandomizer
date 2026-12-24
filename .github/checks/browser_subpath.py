@@ -10,7 +10,8 @@
 #   a tab panel with the name of its tab, and the error log an entry after the browser refuses the settings write of a
 #   language chosen in the language list;
 # - languages: the language list and the settings button work by keyboard, the open list has its layout, and a chosen
-#   language is still there after a reload, as browser_languages.py checks;
+#   language is still there after a reload, as browser_languages.py checks. The page states its language, the list
+#   opens at the current one, and it keeps its place in a web view without position-area;
 # - history: a right-click on the back or the forward button lists the entries that way, and the lists work by mouse and
 #   keyboard, as browser_history.py checks;
 # - pages: the New Tab page lists, searches and opens the pages, the app sets the title of the window, the page below
@@ -20,6 +21,9 @@
 #   keeps clear of its ends in a narrow window, the tabs reach the top edge, a double click on an X closes one tab, a
 #   contrast theme marks the selected tab, a finger hits the X beside it too, and a close by the mouse gives the focus
 #   to no other control, as browser_strip.py checks;
+# - text size: the page grows with the text size of the browser, a narrow window cuts nothing, two long titles that
+#   begin alike show whole, and of ten messages the newest shows and the others are in reach, as browser_text_size.py
+#   checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
 #   on the plus, and once the server sends the script, the error log holds an error that the page met before;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
@@ -44,6 +48,7 @@ import browser_history
 import browser_languages
 import browser_pages
 import browser_strip
+import browser_text_size
 from browsers.publication_handler import SUBPATH, PublicationHandler
 from browsers.publication_server import PUBLICATION, PublicationServer
 
@@ -580,6 +585,19 @@ def check_pages(chromium, server, results):
     return page
 
 
+# The text size case: checks the sizes, a narrow window, long titles and many messages once the app runs.
+def check_text_size(chromium, server, results):
+    page = Page(chromium)
+    page.open(server.address)
+
+    if page.waits_for(STARTED, True, START_SECONDS):
+        browser_text_size.check_text_size(page, results)
+    else:
+        results.check("Text size", False, "not run, because the app did not start")
+
+    return page
+
+
 # The history case: checks the back and forward buttons and their lists once the app runs.
 def check_history(chromium, server, results):
     page = Page(chromium)
@@ -700,6 +718,7 @@ def main():
         run_case("Start without .NET", lambda: check_without_dotnet(chromium, servers[2], dotnet_released, results),
             results)
         run_case("Languages case", lambda: check_languages(chromium, servers[0], results), results)
+        run_case("Text size case", lambda: check_text_size(chromium, servers[0], results), results)
         run_case("History case", lambda: check_history(chromium, servers[0], results), results)
         run_case("Reload-limit case", reload_limit, results)
         run_case("Failed-registration case", failed_registration, results)

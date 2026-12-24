@@ -99,6 +99,18 @@ await test("a choice in the language list changes every text at once, and Englis
     Assert.ok(screen.getByRole("button", { name: "Pal Spawn Editor" }));
 });
 
+await test("the page states the language of its texts from the start and after each choice", () => {
+    document.documentElement.removeAttribute("lang");
+    const { Settings: settings } = DrawApp();
+    Assert.equal(document.documentElement.lang, "en");
+    ["de", "fr"].forEach(code => {
+        act(() => {
+            settings.ChooseLanguage(code);
+        });
+        Assert.equal(document.documentElement.lang, code === "de" ? "de" : "en");
+    });
+});
+
 await test("the settings button opens one tab with the Settings page and then selects it again", async () => {
     DrawApp();
     await ClickGear();

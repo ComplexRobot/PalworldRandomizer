@@ -1,6 +1,6 @@
 /* The controls at the right end of the strip, in the room that it keeps for them beside that for the window buttons. */
 .window > .tab-strip {
-    --strip-end-width: 116px;
+    --strip-end-width: 7.25rem;
 }
 
 .strip-end {

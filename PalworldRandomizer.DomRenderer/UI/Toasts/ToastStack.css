@@ -1,21 +1,58 @@
-/* The toasts stack at the top right of the content, and only they take the pointer, not the space around them. */
+/*
+    The toasts stack at the top right of the content. When they are higher than the content, the stack scrolls and
+    starts at its lower end, at the newest toast, since the reversed column measures the scrolling from there. The
+    padding holds the shadows of the toasts, and is narrower at the left where the window is.
+
+    WebKit scrolls no element that leaves the pointer to what lies below it, so the stack takes the pointer beside its
+    toasts too. A browser that runs an animation by the scrolling leaves it to the page there while the stack does not
+    scroll, since the animation then does not run.
+*/
 .toast-stack {
     position: absolute;
     top: 0;
     right: 0;
     display: flex;
-    flex-direction: column;
-    gap: var(--space-l);
-    margin: var(--space-xl);
+    flex-direction: column-reverse;
+    width: min(var(--space-3xl) + var(--toast-width) + var(--space-xl), 100%);
+    max-height: 100%;
+    padding: var(--space-xl) var(--space-xl) calc(var(--space-xl) + var(--space-3xl));
+    padding-left: clamp(var(--space-xl), 100% - var(--toast-width) - var(--space-xl), var(--space-3xl));
+    overflow: hidden auto;
+    scrollbar-color: var(--color-line-strong) var(--color-page);
+}
+
+/* The stack can keep the keyboard focus after its last toast went, and then holds nothing to outline or to press. */
+.toast-stack:not(:has(.toast)) {
+    outline: none;
     pointer-events: none;
 }
 
-/* In a page that is narrower than a toast, as an enlarged page in a small window is, the toast keeps its margins. */
+@supports (animation-timeline: scroll()) {
+    .toast-stack {
+        animation: take-pointer linear both;
+        animation-timeline: scroll(self);
+        pointer-events: none;
+    }
+}
+
+@keyframes take-pointer {
+    from,
+    to {
+        pointer-events: auto;
+    }
+}
+
+.toasts {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-l);
+}
+
 .toast {
     display: flex;
     align-items: flex-start;
     gap: var(--space-m);
-    width: min(var(--toast-width), 100vw - 2 * var(--space-xl));
     padding: var(--space-l) var(--space-m) var(--space-l) var(--space-xl);
     border: var(--line-width) solid var(--color-line-strong);
     border-radius: var(--radius-m);
@@ -79,9 +116,4 @@
 .close-toast:hover {
     background: var(--color-hover);
     color: var(--color-text);
-}
-
-/* The stack can keep the keyboard focus after its last toast went, and then holds nothing to outline. */
-.toast-stack:empty {
-    outline: none;
 }

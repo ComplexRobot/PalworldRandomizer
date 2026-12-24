@@ -9,6 +9,9 @@ STATE_SECONDS = 20
 HIGH_PAGE = 1200
 LOW_PAGE = 200
 
+# A width of the page at which the list, which ends at the right edge of its button, has too little room at its left.
+NARROWEST = 260
+
 # The modifier flag of the Shift key.
 SHIFT = 8
 
@@ -38,6 +41,15 @@ LIST_KEY_PRESSES = [("Space", 0, [True, 0, False, 0]), ("ArrowDown", 0, [True, 1
     ("Tab", 0, [True, 2, False, 0]), ("Tab", SHIFT, [True, 1, False, 0]), ("Escape", 0, [False, -1, True, 0]),
     ("Enter", 0, [True, 0, False, 0]), ("ArrowDown", 0, [True, 1, False, 0]), ("Enter", 0, [False, -1, True, 1])]
 
+# The place of the last language. The key presses that choose it from the closed list with the second language chosen
+# and open the list again, which opens at the current language each time, and those that then choose the second one.
+LAST = 16
+LAST_KEY_PRESSES = [("Enter", 0, [True, 1, False, 1]), ("Tab", SHIFT, [True, 0, False, 1]),
+    ("Tab", SHIFT, [True, LAST, False, 1]), ("Enter", 0, [False, -1, True, LAST]),
+    ("Enter", 0, [True, LAST, False, LAST])]
+SECOND_KEY_PRESSES = [("Tab", 0, [True, 0, False, LAST]), ("Tab", 0, [True, 1, False, LAST]),
+    ("Enter", 0, [False, -1, True, 1])]
+
 # The layout of the open language list: whether it lies below its button, ends at the button's right edge, lies in the
 # page and shows the picture of a flag in every row, and whether it scrolls.
 LIST_LAYOUT = f"""(() => {{
@@ -48,6 +60,37 @@ LIST_LAYOUT = f"""(() => {{
         flags.length > 1 && flags.every(flag => flag.naturalWidth > 0 && flag.clientWidth > 0),
         list.scrollHeight > list.clientHeight];
 }})()"""
+
+# Whether the open language list lies below its button, and whether it keeps inside the left, the right and the bottom
+# edge of the window.
+LIST_IN_WINDOW = f"""(() => {{
+    {LANGUAGE_LIST}
+    const [place, box] = [button, list].map(element => element.getBoundingClientRect());
+    return [box.top >= place.bottom, box.left >= 0, box.right <= innerWidth, box.bottom <= innerHeight];
+}})()"""
+
+# Whether the open language list shows the row with the check mark whole.
+CURRENT_ROW_SHOWN = f"""(() => {{
+    {LANGUAGE_LIST}
+    const [row, box] = [rows.find(row => row.ariaChecked === 'true'), list]
+        .map(element => element.getBoundingClientRect());
+    return row.height > 0 && row.top >= box.top && row.bottom <= box.bottom;
+}})()"""
+
+# Takes the rules for web views with position-area from the style sheets, as a web view without it leaves them out, and
+# gives how many it took.
+LEAVE_OUT_POSITION_AREA = """[...document.styleSheets].map(sheet => {
+    const place = [...sheet.cssRules].findIndex(rule => rule.conditionText?.includes('position-area') ?? false);
+
+    if (place >= 0) {
+        sheet.deleteRule(place);
+    }
+
+    return Number(place >= 0);
+}).reduce((sum, count) => sum + count)"""
+
+# The language that the page states.
+PAGE_LANGUAGE = "document.documentElement.lang"
 
 # The file name of the flag that the language button shows, or null while its picture is not loaded, and the names of
 # the flags of English and of the second language.
@@ -100,19 +143,19 @@ def check_button_look(page, results):
         f"{page.value_or_error(BUTTON_LOOK)}")
 
 
-# Makes the key presses of LIST_KEY_PRESSES. Fails at the first one that does not bring the list into its state.
-def check_list_keys(page, results):
-    for key, modifiers, state in LIST_KEY_PRESSES:
+# Makes the key presses and checks under the name that each one brings the list into its state. Stops at the first one
+# that does not.
+def check_list_keys(page, results, name, presses):
+    for key, modifiers, state in presses:
         page.press_key(key, modifiers)
 
         if not page.waits_for(LIST_STATE, state, STATE_SECONDS):
-            results.check("Language list by keyboard", False,
+            results.check(name, False,
                 f"after {'Shift+' if modifiers else ''}{key} the list is in the state "
                 f"{page.value_or_error(LIST_STATE)} and not {state}")
             return
 
-    results.check("Language list by keyboard", True,
-        f"the list went through each state up to {LIST_KEY_PRESSES[-1][-1]}")
+    results.check(name, True, f"the list went through each state up to {presses[-1][-1]}")
 
 
 # Checks that a click outside the open language list closes it, and that the next click on the button opens it again.
@@ -129,9 +172,45 @@ def check_click_outside(page, results):
     page.waits_for(f"{LIST_STATE}[0]", False, STATE_SECONDS)
 
 
-# Opens the language list in a page with room for every row and checks its layout, and again once the page is too low.
-# Then makes the page as high as before.
-def check_list_layout(page, results):
+# Checks that the open list shows the current language, the last one, in a page that is too low for every row. Then
+# chooses the second language again and makes the page as high as before.
+def check_current_in_view(page, results):
+    page.set_height(LOW_PAGE)
+    page.value(f"{LANGUAGE_BUTTON}.focus()")
+    check_list_keys(page, results, "Language list opens at the last language", LAST_KEY_PRESSES)
+    shown = page.waits_for(CURRENT_ROW_SHOWN, True, STATE_SECONDS)
+    page.save_screenshot("Language-list-last")
+    results.check("Current language in view", shown, f"the list shows it: {page.value_or_error(CURRENT_ROW_SHOWN)}")
+    check_list_keys(page, results, "Second language chosen from the last one", SECOND_KEY_PRESSES)
+    page.set_height()
+
+
+# Checks that the page states English, the language of its texts, while the chosen language has no file.
+def check_page_language(page, results):
+    language = page.value(PAGE_LANGUAGE)
+    results.check("Language that the page states", language == "en", f"the page states {language!r}")
+
+
+# Checks the layout of the open list again without the style of web views with position-area, and in a window whose left
+# edge is closer to the right edge of the button than the list is wide.
+def check_older_web_view(page, results):
+    page.press_key("Escape", 0)
+    taken = page.value(LEAVE_OUT_POSITION_AREA)
+    results.check("Style for web views with position-area", taken == 1, f"the style sheets held {taken} such rules")
+    check_list_layout(page, results, "Language list layout in an older web view")
+    page.press_key("Escape", 0)
+    page.set_size(NARROWEST, HIGH_PAGE)
+    page.click_element(LANGUAGE_BUTTON, STATE_SECONDS)
+    fits = page.waits_for(LIST_IN_WINDOW, [True] * 4, STATE_SECONDS)
+    page.save_screenshot("Language-list-older")
+    results.check("Language list in a narrow older web view", fits,
+        f"below the button, in the window at the left, right and bottom: {page.value_or_error(LIST_IN_WINDOW)}")
+    page.set_height()
+
+
+# Opens the language list in a page with room for every row and checks its layout under the name, and again once the
+# page is too low. Then makes the page as high as before.
+def check_list_layout(page, results, name="Language list layout"):
     page.set_height(HIGH_PAGE)
     page.click_element(LANGUAGE_BUTTON, STATE_SECONDS)
 
@@ -139,7 +218,7 @@ def check_list_layout(page, results):
         page.set_height(height)
         fits = page.waits_for(LIST_LAYOUT, [True, True, True, True, scrolls], STATE_SECONDS)
         page.save_screenshot(f"Language-list-{height}")
-        results.check("Language list layout", fits, f"below the button, right edges in line, in the page, every flag "
+        results.check(name, fits, f"below the button, right edges in line, in the page, every flag "
             f"drawn, scrolls: {page.value_or_error(LIST_LAYOUT)} at a height of {height}")
 
     page.set_height()
@@ -175,10 +254,13 @@ def check_languages(page, results, restarts):
     check_button_look(page, results)
     first_flag = page.value_or_error(BUTTON_FLAG)
     page.value(f"{LANGUAGE_BUTTON}.focus()")
-    check_list_keys(page, results)
+    check_list_keys(page, results, "Language list by keyboard", LIST_KEY_PRESSES)
     check_settings_button(page, results)
+    check_page_language(page, results)
     check_click_outside(page, results)
+    check_current_in_view(page, results)
     check_list_layout(page, results)
+    check_older_web_view(page, results)
     restarted = restarts(page)
     second_flag = page.value_or_error(BUTTON_FLAG)
     results.check("Language survives a reload", restarted and [first_flag, second_flag] == [FIRST_FLAG, SECOND_FLAG],

@@ -1,7 +1,10 @@
 /*
     A pop-up list opens below its button, lined up with the edge that data-alignment names, and lines up with the other
     edge where the page has no room for it. It is as high as its rows. When the room below the button is less, it takes
-    that room and scrolls. The button stays lit while the list is open.
+    that room and scrolls. A row wraps when it is wider than the window. The button stays lit while the list is open.
+
+    A web view without position-area places the list by the distances from the edges of the window to those of the
+    button, which PopUpList.tsx measures. The list then moves away from an edge of the window that it would pass.
 */
 .pop-up-place {
     display: flex;
@@ -18,12 +21,10 @@
 }
 
 .pop-up {
-    position-anchor: --pop-up-button;
-    position-area: bottom span-right;
-    position-try-fallbacks: flip-inline;
-    inset: auto;
+    width: max-content;
     min-width: var(--pop-up-min-width);
-    max-height: calc(100% - var(--space-m));
+    max-width: 100vw;
+    max-height: calc(100dvh - var(--button-bottom) - var(--space-m));
     margin: var(--space-xs) 0 0;
     padding: var(--space-s);
     overflow: hidden auto;
@@ -35,8 +36,29 @@
     scrollbar-color: var(--color-line-strong) transparent;
 }
 
+.pop-up[data-alignment="Left"] {
+    inset: var(--button-bottom) auto auto var(--button-left);
+    translate: min(0px, 100vw - var(--button-left) - 100%);
+}
+
 .pop-up[data-alignment="Right"] {
-    position-area: bottom span-left;
+    inset: var(--button-bottom) var(--button-right) auto auto;
+    translate: max(0px, 100% + var(--button-right) - 100vw);
+}
+
+@supports (position-area: bottom) {
+    .pop-up[data-alignment] {
+        position-anchor: --pop-up-button;
+        position-area: bottom span-right;
+        position-try-fallbacks: flip-inline;
+        inset: auto;
+        max-height: calc(100% - var(--space-m));
+        translate: none;
+    }
+
+    .pop-up[data-alignment="Right"] {
+        position-area: bottom span-left;
+    }
 }
 
 .pop-up:popover-open {
@@ -52,7 +74,7 @@
     gap: var(--space-m);
     padding: var(--list-row-padding);
     border-radius: var(--radius-s);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .pop-up-row[aria-checked="true"] {
@@ -65,6 +87,7 @@
 
 /* The check mark keeps its place in a row that is not the current choice. */
 .pop-up-mark {
+    flex: none;
     width: var(--mark-width);
     text-align: center;
 }

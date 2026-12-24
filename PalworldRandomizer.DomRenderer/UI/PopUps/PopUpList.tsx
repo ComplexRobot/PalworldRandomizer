@@ -24,8 +24,24 @@ interface IPopUpListProperties {
 /** The state of a popover that opened. */
 const _openState = "open";
 
-/** The place of the row that has the focus when the list opens. */
-const _firstPlace = 0;
+/** The place of the row that has the focus when the list opens: that of the current choice, or else the first one. */
+function OpeningPlace(rows: readonly IPopUpRow[]): number {
+    return Math.max(rows.findIndex(row => row.IsCurrent ?? false), 0);
+}
+
+/**
+ * Gives the list the distances from the left, the top and the right edge of the window to the left, the bottom and the
+ * right edge of the button before it, from which its style sheet places it in a web view without position-area.
+ */
+function MeasureButton(list: HTMLElement): void {
+    const button = list.previousElementSibling?.getBoundingClientRect();
+
+    if (button !== undefined) {
+        list.style.setProperty("--button-left", `${String(button.left)}px`);
+        list.style.setProperty("--button-bottom", `${String(button.bottom)}px`);
+        list.style.setProperty("--button-right", `${String(window.innerWidth - button.right)}px`);
+    }
+}
 
 /** Moves the focus to the row at the place in the list. */
 function FocusRow(list: Element, place: number): void {
@@ -41,8 +57,9 @@ function RowRole(row: IPopUpRow): Pick<HTMLAttributes<HTMLElement>, "role" | "ar
 /**
  * A button and the list that it opens below itself, a menu in a popover of the browser. The browser shows the list
  * above the page, closes it on Escape and on a click outside it and gives the focus back to the button when the list
- * closes with the focus in it. The list opens with the focus on its first row, and a pick closes it and then acts. The
- * page holds no list without rows, so that an open list closes when it loses its last row.
+ * closes with the focus in it. The list opens with the focus on the current choice, or on its first row when it marks
+ * none, and a pick closes it and then acts. The page holds no list without rows, so that an open list closes when it
+ * loses its last row.
  */
 export function PopUpList(properties: IPopUpListProperties): ReactNode {
     const { Rows: rows } = properties;
@@ -51,9 +68,13 @@ export function PopUpList(properties: IPopUpListProperties): ReactNode {
     return <div className="pop-up-place">
         {properties.children}
         {firstRow !== undefined && <div id={properties.Id} className="pop-up" popover="auto" role="menu"
-            aria-label={properties.Name} data-alignment={properties.Alignment} ref={list} onToggle={event => {
+            aria-label={properties.Name} data-alignment={properties.Alignment} ref={list}
+            onBeforeToggle={event => {
+                MeasureButton(event.currentTarget);
+            }}
+            onToggle={event => {
                 if (event.newState === _openState) {
-                    FocusRow(event.currentTarget, _firstPlace);
+                    FocusRow(event.currentTarget, OpeningPlace(rows));
                 }
             }}>
             {rows.map((row, place) => <button key={row.Key} type="button" className="pop-up-row" {...RowRole(row)}
