@@ -44,7 +44,7 @@ public static class UAssetData {
     /// <summary>
     /// The text of one error log entry: <paramref name="time"/>, then <paramref name="exception"/>, then empty lines.
     /// </summary>
-    public static string ErrorLogEntry(string time, Exception exception) => $"{time}\n{exception}\n\n\n";
+    private static string ErrorLogEntry(string time, Exception exception) => $"{time}\n{exception}\n\n\n";
 
     /// <summary>
     /// Returns <paramref name="path"/> appended to the app data folder, or the folder itself when no path is given.
@@ -55,7 +55,6 @@ public static class UAssetData {
     /// path is given.
     /// </summary>
     public static string AssetsPath(string path = "") => AppDataPath(Path.Combine("Assets", path));
-    //public static string PalSpawnerPath(string path = "") => AssetsPath(@"PalSpawner" + PathSeparator(path));
     /// <summary>
     /// Returns the same path as <see cref="AssetsPath"/>: the spawner files sit directly in the Assets folder.
     /// </summary>

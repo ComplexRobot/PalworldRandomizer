@@ -8,9 +8,6 @@ declare interface IMonoConfig {
 declare interface IRuntimeApi {
     /** Runs the entry point of the app's main assembly without arguments and gives its exit code. */
     runMain(): Promise<number>;
-
-    /** Gives the [JSImport] methods that name the module the functions of the object, each under its own name. */
-    setModuleImports(moduleName: string, moduleImports: object): void;
 }
 
 /** Configures and creates the .NET runtime. */

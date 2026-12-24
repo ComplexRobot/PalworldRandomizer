@@ -44,8 +44,9 @@
     <Import Project="$(DomRendererFolder)Notices.targets" />
 
     <ItemGroup>
-        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
-        <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj" />
+        <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false"
+            Condition=" '$(PublishHost)' != 'false' " />
         <ShippedAsset Include="DotNetHost\LICENSE.txt" License="MIT" Covers=".NET app host" />
         <NoticeInput Include="$(HostFolder)Cargo.toml;$(HostFolder)Cargo.lock" />
     </ItemGroup>
@@ -87,7 +88,7 @@
                 StagePath="$(PageStage)%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />
             <PageFile Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
                 StagePath="$(PageStage)Assets\%(RendererFileOutput.RendererPath)" />
-            <PageFile Include="$(NoticesFile)" StagePath="$(PageStage)Assets\Notices.txt" />
+            <PageFile Include="$(NoticesFile)" StagePath="$(PageStage)Assets\$(NoticesFileName)" />
             <StalePageFile Include="$(PageStage)**" Exclude="@(PageFile->'%(StagePath)')" />
         </ItemGroup>
         <Delete Files="@(StalePageFile)" />
@@ -105,7 +106,7 @@
 
     <!--
         Builds the host with the page in it, for which Cargo first names the crates whose notices the page shows. The
-        property PublishHost leaves it out when false.
+        property PublishHost leaves it and the build of the renderer out when false.
     -->
     <Target Name="PublishHost" AfterTargets="Publish" DependsOnTargets="RequireCargo;StagePage"
         Condition=" '$(PublishHost)' != 'false' ">

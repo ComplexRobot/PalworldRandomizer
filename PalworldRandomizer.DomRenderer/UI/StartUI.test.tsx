@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { TestHost } from "./Host/TestHost.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
 import { SettingsKey } from "./Settings/PageStorage.ts";
-import { SavedText } from "./Settings/TestSettings.ts";
+import { MemoryStorage, SavedText } from "./Settings/TestSettings.ts";
 import { BackButton } from "./Shared/MouseButtons.ts";
 import { StartUI } from "./StartUI.tsx";
 
@@ -165,6 +165,20 @@ async function TestReports(context: TestContext, errors: readonly string[]): Pro
 
 await test("the start in a page without the element for the UI fails with an error that names it", async () => {
     await Assert.rejects(StartUI(TestHost({ ReportError: () => undefined })), /#app/);
+});
+
+await test("the host gets an error that the page meets before the settings are read", async () => {
+    const errors: string[] = [];
+    const { promise: saved, resolve: read } = Promise.withResolvers<string | null>();
+    const started = StartUI(TestHost({
+        Settings: { ...MemoryStorage(), Read: () => saved },
+        ReportError: text => errors.push(text),
+    }));
+    window.dispatchEvent(new ErrorEvent("error", { error: new Error("early"), message: "early" }));
+    read(null);
+    await Assert.rejects(started, /#app/);
+    Assert.equal(errors.length, 1);
+    Assert.match(errors[0] ?? "", /^Error: early/);
 });
 
 await test("the UI that started in the page", async context => {

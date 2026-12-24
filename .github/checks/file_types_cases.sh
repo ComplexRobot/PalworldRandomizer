@@ -6,7 +6,7 @@
 # prints no error annotation but the one it names.
 # Each case prints each line it names exactly once:
 # - the files in PalworldRandomizer.DomRenderer/ pass;
-# - the files in PalworldRandomizer.Presentation/ fail, each named;
+# - the files in PalworldRandomizer.Core/ fail, each named;
 # - the files in PalworldRandomizer.DomRenderer.Tests/, whose name starts with the renderer's, fail, each named;
 # - JavaScript files in PalworldRandomizer.Browser/Scripts/ and in PalworldRandomizer.DomRenderer/ fail, each named.
 # Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
@@ -106,7 +106,7 @@ plant "TypeScript in the renderer" "$renderer"
 run_case "TypeScript in the renderer" pass "6 files checked: 6 declared text, 0 declared binary." \
     "6 files checked for JavaScript." "1 files outside $renderer checked for TypeScript." \
     "No TypeScript file lies outside $renderer."
-outside_case "TypeScript in presentation" PalworldRandomizer.Presentation/
+outside_case "TypeScript in the core" PalworldRandomizer.Core/
 outside_case "TypeScript in a folder named like the renderer" PalworldRandomizer.DomRenderer.Tests/
 javascript_case "JavaScript in the browser project" PalworldRandomizer.Browser/Scripts/
 javascript_case "JavaScript in the renderer" "$renderer"

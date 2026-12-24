@@ -1,4 +1,4 @@
-namespace PalworldRandomizer.Presentation.Storage;
+namespace PalworldRandomizer.AppProcess;
 
 /// <summary>
 /// What the page of the desktop app tells the app's process about each .NET that the app installed for itself. Each
@@ -28,25 +28,24 @@ public sealed class InstalledDotNets {
     /// </summary>
     public void RemoveUnneeded() {
         foreach (string mark in Unneeded) {
-            _ = TryRemove(mark);
+            Remove(mark);
         }
     }
 
     /// <summary>
     /// Removes the .NET with the mark <paramref name="mark"/>, the mark first, so that no start takes what is left for
-    /// a complete one. Returns false when a process holds it, when it has no mark, or when the system does not let all
-    /// of it go.
+    /// a complete one. Writes the reason to the standard error when a process holds it, when it has no mark, or when
+    /// the system does not let all of it go.
     /// </summary>
-    private static bool TryRemove(string mark) {
+    private static void Remove(string mark) {
         try {
             new FileStream(mark, FileMode.Open, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose)
                 .Dispose();
             Directory.GetParent(mark)?.Delete(true);
-            return true;
-        } catch (IOException) {
-            return false;
-        } catch (UnauthorizedAccessException) {
-            return false;
+        } catch (IOException failure) {
+            Console.Error.WriteLine(failure.Message);
+        } catch (UnauthorizedAccessException failure) {
+            Console.Error.WriteLine(failure.Message);
         }
     }
 }

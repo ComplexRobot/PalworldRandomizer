@@ -80,9 +80,9 @@ function FocusSelectedPage(mount: HTMLElement, tabs: ITabCommands): void {
  */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
+    ReportErrors(host, toasts);
     CancelDrops(document);
     const settings = await StartSettings(host, toasts, Languages);
-    ReportErrors(host, toasts);
 
     if (host.DotNet !== null) {
         ShowDotNetSetup(host.DotNet, toasts);

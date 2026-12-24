@@ -1,7 +1,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { parseArgs, type ParseArgsConfig } from "node:util";
-import { build, type BuildOptions, type Plugin, type PluginBuild } from "esbuild";
+import { build, type BuildOptions, type OnLoadResult, type Plugin, type PluginBuild } from "esbuild";
 import { parse } from "yaml";
 
 /** The ending of the names of the language files. */
@@ -10,11 +10,24 @@ const _languageFileEnding = ".yml";
 /** The namespace of the folder of the language files in the bundler, whose own loader reads no folder. */
 const _folderNamespace = "language-folder";
 
+/** The modules that the scripts of the browser app load from the published page, by the paths that they name. */
+const _publishedModules: readonly string[] = ["./Assets/UI/StartUI.js", "./_framework/dotnet.js"];
+
+/** What the language file holds. */
+async function ReadLanguageFile(path: string): Promise<unknown> {
+    return parse(await readFile(path, "utf8"));
+}
+
+/** The module whose default export is the content. */
+function JsonModule(content: unknown): OnLoadResult {
+    return { contents: JSON.stringify(content), loader: "json" };
+}
+
 /** What each language file of the folder holds, by the name of the file without its ending. */
 async function ReadFolder(folder: string): Promise<Readonly<Record<string, unknown>>> {
     const files = (await readdir(folder)).filter(file => extname(file) === _languageFileEnding).sort();
     return Object.fromEntries(await Promise.all(files.map(async file =>
-        [basename(file, _languageFileEnding), parse(await readFile(join(folder, file), "utf8"))] as const)));
+        [basename(file, _languageFileEnding), await ReadLanguageFile(join(folder, file))] as const)));
 }
 
 /** Has the bundler make a module of the folder of the language files, which holds the texts by language. */
@@ -23,10 +36,8 @@ function LoadFolder(bundler: PluginBuild): void {
         path: resolve(folder.resolveDir, folder.path),
         namespace: _folderNamespace,
     }));
-    bundler.onLoad({ filter: /./, namespace: _folderNamespace }, async folder => ({
-        contents: JSON.stringify(await ReadFolder(folder.path)),
-        loader: "json",
-    }));
+    bundler.onLoad({ filter: /./, namespace: _folderNamespace },
+        async folder => JsonModule(await ReadFolder(folder.path)));
 }
 
 /** The plugin that makes a module of each language file, whose default export holds the texts by their names. */
@@ -37,17 +48,15 @@ function LanguageFiles(): Plugin {
         /** Has the bundler load each language file as JSON. */
         setup(bundler) {
             LoadFolder(bundler);
-            bundler.onLoad({ filter: /\.yml$/ }, async file => ({
-                contents: JSON.stringify(parse(await readFile(file.path, "utf8"))),
-                loader: "json",
-            }));
+            bundler.onLoad({ filter: new RegExp(`\\${_languageFileEnding}$`) },
+                async file => JsonModule(await ReadLanguageFile(file.path)));
         },
     };
 }
 
 /** The options for the scripts and style sheets that a page loads. */
 function PageOptions(): BuildOptions {
-    return { target: "es2024", minify: true };
+    return { target: "es2024", minify: true, external: [..._publishedModules] };
 }
 
 /** The options for the tests, modules that Node.js runs and that take each package from node_modules. */

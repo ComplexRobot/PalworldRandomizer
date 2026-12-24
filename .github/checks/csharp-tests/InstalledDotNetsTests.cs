@@ -1,6 +1,6 @@
 using System.Text.Json;
 using NUnit.Framework;
-using PalworldRandomizer.Presentation.Storage;
+using PalworldRandomizer.AppProcess;
 
 namespace CSharpTests;
 
@@ -57,6 +57,28 @@ public sealed class InstalledDotNetsTests {
 
         installed.RemoveUnneeded();
         Assert.That(FolderNames(), Is.Empty);
+    }
+
+    /// <summary>
+    /// The standard error names the mark of a .NET that cannot go.
+    /// </summary>
+    [Test]
+    public void TheStandardErrorNamesADotNetThatStays() {
+        string mark = Install("older");
+        InstalledDotNets installed = new() { Used = mark, Unneeded = [mark] };
+        TextWriter standardError = Console.Error;
+        using StringWriter written = new();
+        Console.SetError(written);
+
+        try {
+            using (installed.Hold()) {
+                installed.RemoveUnneeded();
+            }
+        } finally {
+            Console.SetError(standardError);
+        }
+
+        Assert.That(written.ToString(), Does.Contain(mark));
     }
 
     /// <summary>

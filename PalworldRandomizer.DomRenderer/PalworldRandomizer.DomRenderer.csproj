@@ -17,11 +17,11 @@
         <BundleOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'bundles'))</BundleOutputPath>
         <HostBundleList>$(ScriptCheckFolder)HostBundle.json</HostBundleList>
         <UIBundleList>$(ScriptCheckFolder)UIBundle.json</UIBundleList>
+        <BrowserBundleOptions>"--outdir=$(BundleOutputPath)."</BrowserBundleOptions>
         <HostBundleOptions>"--outdir=$(BundleOutputPath)." "--list=$(HostBundleList)"</HostBundleOptions>
         <UIBundleOptions>"--outdir=$(ScriptOutputPath)." "--list=$(UIBundleList)"</UIBundleOptions>
         <PageOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'page'))</PageOutputPath>
         <LanguageFileFolder>..\PalworldRandomizer.Core\Metadata\Locales\</LanguageFileFolder>
-        <LanguageFontFolder>..\PalworldRandomizer.Browser\Fonts\</LanguageFontFolder>
         <InterFolder>node_modules\@fontsource\inter\</InterFolder>
         <InterLinkFolder>Fonts\Inter\</InterLinkFolder>
         <NodeMissing>$(MSBuildProjectName) compiles and lints its TypeScript with Node.js and npm,</NodeMissing>
@@ -34,7 +34,7 @@
         <TypeScriptSource Include="**\*.ts;**\*.tsx" Exclude="node_modules\**" />
         <TypeScriptProject Include="tsconfig.json;Browser\**\tsconfig.json"
             CompileArguments="-p %(Identity) --outDir &quot;$(ScriptOutDir)/%(RelativeDir).&quot;" />
-        <BrowserScript Include="Browser\**\*.ts" Exclude="**\*.d.ts"
+        <BrowserScript Include="Browser\Host.ts;Browser\ServiceWorker\IsolationWorker.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
         <BundledScript Include="Tauri\Host.ts" />
         <UIEntry Include="UI\StartUI.tsx" BundlePath="UI\StartUI.js" />
@@ -43,18 +43,17 @@
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
         <ScriptSetting Include="..\.github\checks\Abbreviations.txt" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**;UI\**" />
-        <RendererAsset Include="Fonts\**" Exclude="Fonts\**\*.css;Fonts\*LICENSE.txt" LinkFolder="Fonts\" />
-        <RendererAsset Include="$(LanguageFontFolder)*.ttf" LinkFolder="Fonts\Noto\" />
+        <RendererAsset Include="Fonts\**\*.ttf" LinkFolder="Fonts\" />
         <RendererAsset Include="Pictures\**" Exclude="Pictures\**\LICENSE.txt" LinkFolder="Pictures\" />
-        <AssetLicense Include="$(LanguageFontFolder)NotoSansCJK-LICENSE.txt" License="OFL-1.1"
+        <AssetLicense Include="Fonts\Noto\NotoSansCJK-LICENSE.txt" License="OFL-1.1"
             Covers="Fonts/Noto/NotoSansJP.ttf" />
-        <AssetLicense Include="$(LanguageFontFolder)NotoSansCJK-LICENSE.txt" License="OFL-1.1"
+        <AssetLicense Include="Fonts\Noto\NotoSansCJK-LICENSE.txt" License="OFL-1.1"
             Covers="Fonts/Noto/NotoSansKR.ttf" />
-        <AssetLicense Include="$(LanguageFontFolder)NotoSansCJK-LICENSE.txt" License="OFL-1.1"
+        <AssetLicense Include="Fonts\Noto\NotoSansCJK-LICENSE.txt" License="OFL-1.1"
             Covers="Fonts/Noto/NotoSansSC.ttf" />
-        <AssetLicense Include="$(LanguageFontFolder)NotoSansCJK-LICENSE.txt" License="OFL-1.1"
+        <AssetLicense Include="Fonts\Noto\NotoSansCJK-LICENSE.txt" License="OFL-1.1"
             Covers="Fonts/Noto/NotoSansTC.ttf" />
-        <AssetLicense Include="$(LanguageFontFolder)NotoSansThai-LICENSE.txt" License="OFL-1.1"
+        <AssetLicense Include="Fonts\Noto\NotoSansThai-LICENSE.txt" License="OFL-1.1"
             Covers="Fonts/Noto/NotoSansThai.ttf" />
         <AssetLicense Include="$(InterFolder)LICENSE" License="OFL-1.1" Covers="Fonts/Inter" />
         <AssetLicense Include="Fonts\FluentSystemIcons-Regular-LICENSE.txt" License="MIT"
@@ -103,7 +102,8 @@
         <Exec Command="$(TypeScriptCompiler) --pretty false %(TypeScriptProject.CompileArguments)" />
         <Exec Command="$(ScriptLinter) --version" />
         <Exec Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
-        <Copy SourceFiles="@(BrowserScript->'$(ScriptIntermediatePath)%(RelativeDir)%(Filename).js')"
+        <Exec Command="$(ScriptBundler) $(BrowserBundleOptions) @(BrowserScript, ' ')" />
+        <Copy SourceFiles="@(BrowserScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
         <Exec Command="$(ScriptBundler) $(HostBundleOptions) @(BundledScript, ' ')" />
         <Exec Command="$(ScriptBundler) $(UIBundleOptions) @(UIEntry, ' ')" />

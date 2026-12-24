@@ -1,8 +1,3 @@
-using System.Runtime.Versioning;
-using PalworldRandomizer.Presentation.Storage;
-
-[assembly: SupportedOSPlatform("browser")]
-
 namespace PalworldRandomizer.Browser;
 
 /// <summary>
@@ -10,13 +5,8 @@ namespace PalworldRandomizer.Browser;
 /// </summary>
 internal static class Program {
     /// <summary>
-    /// Logs each error of the page in the browser's storage for as long as the page is open.
+    /// Ends at once. The .NET runtime stays loaded for as long as the page is open.
     /// </summary>
-    private static async Task Main() {
-        IErrorLog errors = new LocalStorage();
-
-        while (true) {
-            errors.AppendPageError(await HostScript.NextErrorAsync());
-        }
+    private static void Main() {
     }
 }

@@ -1,4 +1,4 @@
-# The web servers for the checks of the browser app. Each serves the published app under the same subpath, and three of
+# The web servers for the checks of the browser app. Each serves the published app under the same subpath, and four of
 # them hold back, refuse or replace one of its scripts.
 import functools
 import io
@@ -45,7 +45,8 @@ class IdleWorkerHandler(PublicationHandler):
 
 
 # The servers, started: app serves every file, without_worker answers 404 for the script of the service worker,
-# idle_worker sends IDLE_WORKER in its place, and held_dotnet holds back the script that starts .NET.
+# idle_worker sends IDLE_WORKER in its place, held_dotnet holds back the script that starts .NET, and refused_dotnet
+# answers 404 for that script.
 class Servers:
     # Starts the servers.
     def __init__(self):
@@ -55,7 +56,8 @@ class Servers:
         self.idle_worker = PublicationServer(PUBLICATION, handler=IdleWorkerHandler)
         self.held_dotnet = PublicationServer(PUBLICATION,
             handler=functools.partial(HeldDotnetHandler, self._dotnet_released))
-        self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet)
+        self.refused_dotnet = PublicationServer(PUBLICATION, frozenset({DOTNET_SCRIPT}))
+        self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet, self.refused_dotnet)
 
     # The path of each request so far for the script that held_dotnet holds back.
     def held_requests(self):

@@ -1,11 +1,12 @@
 # The checks of the starts of the app that can go wrong in a real browser, for browser_subpath.py: before .NET has
-# loaded, after reloads by the user, with a full storage, with a service worker that isolates no page or does not start,
-# and in a browser that blocks the storage. Each runs on a page of its own.
+# loaded, with a .NET that does not load, after reloads by the user, with a full storage, with a service worker that
+# isolates no page or does not start, and in a browser that blocks the storage. Each runs on a page of its own.
 import json
 
 from browser_app import (ERROR_LOG_KEY, PAGE_ERROR, PLUS, SETTINGS_KEY, START_SECONDS, STARTED, STRIP_STATE, TOASTS,
     check_logged, meet_error, restarts, wait_for_start)
 from browser_languages import choose_second_language
+from browser_servers import DOTNET_SCRIPT
 from browsers.start_checks import BLOCKED_TITLE
 
 # The access to the storage, and the name of the error with which a browser that blocks the storage answers it.
@@ -100,7 +101,7 @@ def loads_of(page):
 
 
 # Checks on the page, whose server holds back the script that starts .NET until release_dotnet, that the page adds a tab
-# all the same, and that the error log then holds an error the page met before.
+# all the same, and that the error log holds an error of the page before that.
 def check_without_dotnet(servers, page, results):
     wait_for_start(page)
     page.click_element(PLUS)
@@ -110,8 +111,15 @@ def check_without_dotnet(servers, page, results):
         f"the strip is in the state {page.described(STRIP_STATE)} after a click on the plus, while the server holds "
         f"back {held}")
     page.value(meet_error(PAGE_ERROR))
-    servers.release_dotnet()
     check_logged(page, results, "Error log entry from an error before .NET has loaded", PAGE_ERROR)
+    servers.release_dotnet()
+
+
+# Checks on a server that refuses the script that starts .NET that the app starts and that the error log holds the error
+# of that script.
+def check_failed_dotnet(page, results):
+    wait_for_start(page)
+    check_logged(page, results, "Error log entry from a failed .NET", DOTNET_SCRIPT)
 
 
 # Checks that the app starts again after each of USER_RELOADS, and that each gives one more document under the service
@@ -152,9 +160,13 @@ def check_reload_limit(page, results):
         f"whether each load was isolated: {loads}, expected one load and {RELOAD_LIMIT} reloads that were not")
 
 
-# Checks that the app starts without .NET on a server that refuses the script of the service worker.
+# Checks that the app starts without .NET on a server that refuses the script of the service worker, and that the error
+# log holds the reason and an error of the page.
 def check_failed_registration(page, results):
     check_without_isolation(page, results, "Start without a service worker", FAILED_REGISTRATION_REASON)
+    check_logged(page, results, "Error log entry with the reason of a start without .NET", FAILED_REGISTRATION_REASON)
+    page.value(meet_error(PAGE_ERROR))
+    check_logged(page, results, "Error log entry from an error without .NET", PAGE_ERROR)
 
 
 # Checks that the app starts without .NET in a browser that blocks the storage, that this browser does block it, without
@@ -169,7 +181,7 @@ def check_blocked_storage(page, results):
 
 
 # Checks that the app starts again with an error log that fills the storage, that the next error cuts the log to its
-# newest part so that a chosen language can be saved, and that the C# part logs again after a write that the browser
+# newest part so that a chosen language can be saved, and that the app logs again after a write that the browser
 # refused. The page ran COUNT_REFUSED_WRITES.
 def check_full_storage(page, results):
     wait_for_start(page)

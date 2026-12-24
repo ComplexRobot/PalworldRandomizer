@@ -77,7 +77,7 @@ def meet_error(message):
     return f"dispatchEvent(new ErrorEvent('error', {{ error: new Error({json.dumps(message)}) }}))"
 
 
-# Checks under the name that the error log holds the text of the error once .NET has loaded.
+# Checks under the name that the error log holds the text of the error.
 def check_logged(page, results, name, text):
     logged = page.waits_for(f"{ERROR_LOG}?.includes({json.dumps(text)}) ?? false", True, START_SECONDS)
     results.check(name, logged, f"the error log holds {json.dumps(page.value(ERROR_LOG))}")

@@ -1,7 +1,7 @@
 # Serves the published browser app from .publish/Browser/wwwroot under the subpath /PalworldRandomizer/ of web servers
 # on 127.0.0.1, which browser_servers.py starts, and runs the cases of cases_of in headless Chromium, each in a browser
 # context of its own. The file of each case says at its top what the case checks. Then every request that reached a
-# server or left a page lies under the subpath, and no page threw an uncaught error.
+# server or left a page lies under the subpath, and no page but that of the failed .NET threw an uncaught error.
 # A step of a case that does not come about, such as a click on a button that does not show, ends that case and fails it
 # by its name. The other cases still run.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose packages it imports.
@@ -22,8 +22,8 @@ from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
 from browser_results import Results
 from browser_servers import Servers
-from browser_starts import (COUNT_REFUSED_WRITES, RECORD_LOADS, check_blocked_storage, check_failed_registration,
-    check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet)
+from browser_starts import (COUNT_REFUSED_WRITES, RECORD_LOADS, check_blocked_storage, check_failed_dotnet,
+    check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet)
 from browser_strip import check_strip
 from browser_text_size import check_text_size
 from browsers.browser_programs import CHROME_BLOCKED_STORAGE
@@ -43,13 +43,15 @@ class Case:
     script: str | None = None
 
 
-# The cases in their order, in Chromium or in the one that blocks the storage of every site.
-def cases_of(chromium, blocked_chromium, servers):
+# The cases in their order, in Chromium, in the one whose page meets the uncaught error of a failed .NET or in the one
+# that blocks the storage of every site.
+def cases_of(chromium, failed_dotnet_chromium, blocked_chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES),
         Case("Tab strip case", check_strip, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
+        Case("Failed .NET case", check_failed_dotnet, failed_dotnet_chromium, servers.refused_dotnet),
         Case("Languages case", check_languages, chromium, servers.app),
         Case("Text size case", check_text_size, chromium, servers.app),
         Case("History case", check_history, chromium, servers.app),
@@ -122,13 +124,15 @@ def print_log(chromium):
 def main():
     servers = Servers()
     chromium = Chromium(os.path.join(TEMP, "chromium-subpath.txt"))
+    failed_dotnet_chromium = Chromium(os.path.join(TEMP, "chromium-failed-dotnet.txt"),
+        f"--user-data-dir={user_data({})}")
     blocked_chromium = Chromium(os.path.join(TEMP, "chromium-blocked-storage.txt"),
         f"--user-data-dir={user_data(CHROME_BLOCKED_STORAGE)}")
-    chromiums = [chromium, blocked_chromium]
+    chromiums = [chromium, failed_dotnet_chromium, blocked_chromium]
     results = Results()
 
     try:
-        for case in cases_of(chromium, blocked_chromium, servers):
+        for case in cases_of(chromium, failed_dotnet_chromium, blocked_chromium, servers):
             run_case(case, results)
 
         check_requests(chromiums, servers.all, results)
@@ -140,7 +144,7 @@ def main():
 
         servers.stop()
 
-    check_uncaught(chromiums, results)
+    check_uncaught([chromium, blocked_chromium], results)
 
     if results.failed:
         print(f"::error::{len(results.failed)} failed checks of the browser app under a subpath: "

@@ -288,7 +288,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: C# tests
-        run: dotnet test "$TESTS" -- RunConfiguration.TreatNoTestsAsError=true
+        run: dotnet test "$TESTS" -p:PublishHost=false -- RunConfiguration.TreatNoTestsAsError=true
         env:
           TESTS: .github/checks/csharp-tests/CSharpTests.csproj
   crates:

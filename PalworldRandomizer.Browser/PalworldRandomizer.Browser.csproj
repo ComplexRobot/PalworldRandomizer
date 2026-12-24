@@ -3,8 +3,6 @@
     <PropertyGroup>
         <TargetFramework>net11.0-browser</TargetFramework>
         <OutputType>Exe</OutputType>
-        <!-- The code that .NET generates for each [JSImport] method is unsafe. -->
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Browser</PublishDir>
         <PublishTrimmed>false</PublishTrimmed>
         <WasmEnableThreads>true</WasmEnableThreads>
@@ -27,7 +25,6 @@
     <!-- The publication holds only the projects that this file names. -->
     <ItemGroup>
         <ProjectReference Include="..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj" />
-        <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
@@ -101,7 +98,7 @@
             <WebFileCandidate Include="@(RendererFileOutput)"
                 RelativePath="$(RendererWebFolder)/%(RendererFileOutput.RendererPath)"
                 ContentRoot="%(RendererFileOutput.OutputFolder)" />
-            <WebFileCandidate Include="$(NoticesFile)" RelativePath="$(RendererWebFolder)/Notices.txt"
+            <WebFileCandidate Include="$(NoticesFile)" RelativePath="$(RendererWebFolder)/$(NoticesFileName)"
                 ContentRoot="$(NoticesFolder)" />
         </ItemGroup>
         <DefineStaticWebAssets CandidateAssets="@(WebFileCandidate)" SourceType="Computed"
@@ -140,7 +137,7 @@
     <Target Name="PublishRendererFiles" AfterTargets="ComputeResolvedFilesToPublishList"
         DependsOnTargets="ResolveRendererFiles;MakeNotices">
         <ItemGroup>
-            <ResolvedFileToPublish Include="$(NoticesFile)" RelativePath="$(RendererPublishFolder)Notices.txt"
+            <ResolvedFileToPublish Include="$(NoticesFile)" RelativePath="$(RendererPublishFolder)$(NoticesFileName)"
                 CopyToPublishDirectory="PreserveNewest" />
             <ResolvedFileToPublish Include="@(RendererFileOutput)"
                 RelativePath="$(RendererPublishFolder)%(RendererFileOutput.RendererPath)"

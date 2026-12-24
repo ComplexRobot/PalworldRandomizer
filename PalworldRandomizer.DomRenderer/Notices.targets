@@ -10,7 +10,8 @@
     -->
     <PropertyGroup>
         <NoticesFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'notices'))</NoticesFolder>
-        <NoticesFile>$(NoticesFolder)Notices.txt</NoticesFile>
+        <NoticesFileName>Notices.txt</NoticesFileName>
+        <NoticesFile>$(NoticesFolder)$(NoticesFileName)</NoticesFile>
         <ShippedPackageList>$(NoticesFolder)Packages.txt</ShippedPackageList>
         <ShippedAssetList>$(NoticesFolder)Assets.txt</ShippedAssetList>
         <NoticeLists>"--packages=$(ShippedPackageList)" "--assets=$(ShippedAssetList)"</NoticeLists>

@@ -21,11 +21,9 @@ function WithIsolationHeaders(response: Response): Response {
     }
 
     const headers = new Headers(response.headers);
-
-    for (const [name, value] of _isolationHeaders) {
+    _isolationHeaders.forEach(([name, value]) => {
         headers.set(name, value);
-    }
-
+    });
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 

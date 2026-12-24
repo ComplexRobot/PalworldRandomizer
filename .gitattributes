@@ -2,7 +2,6 @@
 *.css text eol=lf
 *.csproj text eol=lf
 *.html text eol=lf
-*.js text eol=lf
 *.json text eol=lf
 *.md text eol=lf
 *.props text eol=lf
@@ -23,8 +22,6 @@
 Cargo.lock text eol=lf
 .gitignore text eol=lf
 LICENSE text eol=lf
-*.dll binary
 *.ico binary
 *.png binary
 *.ttf binary
-*.usmap binary

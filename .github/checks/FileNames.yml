@@ -38,7 +38,6 @@ names:
         .Browser.csproj: regex:PalworldRandomizer
         .Core.csproj: regex:PalworldRandomizer
         .DomRenderer.csproj: regex:PalworldRandomizer
-        .Presentation.csproj: regex:PalworldRandomizer
         # Rust and its tools.
         .rs: regex:(?:[A-Z][A-Za-z0-9]*|build|main)
         .toml: regex:(?:[A-Z][A-Za-z0-9]*|clippy|deny|rustfmt)

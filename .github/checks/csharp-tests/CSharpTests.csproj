@@ -10,7 +10,7 @@
         <PackageReference Include="NUnit3TestAdapter" />
         <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
         <ProjectReference Include="..\..\..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj" />
-        <ProjectReference Include="..\..\..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
+        <ProjectReference Include="..\..\..\PalworldRandomizer.AppProcess\PalworldRandomizer.AppProcess.csproj" />
     </ItemGroup>
 
     <ItemGroup>
@@ -18,8 +18,11 @@
             Include="..\..\..\PalworldRandomizer.Core\Metadata\Languages.yml"
             LogicalName="Languages.yml" />
         <EmbeddedResource
-            Include="..\..\..\PalworldRandomizer.Browser\Fonts\*.ttf"
-            LogicalName="BrowserFonts.%(Filename)%(Extension)" />
+            Include="..\..\..\PalworldRandomizer.DomRenderer\Fonts\**\*.ttf"
+            LogicalName="Fonts.%(Filename)%(Extension)" />
+        <EmbeddedResource
+            Include="..\..\..\PalworldRandomizer.DomRenderer\UI\Shared\SymbolText.tsx"
+            LogicalName="SymbolText.tsx" />
         <EmbeddedResource
             Include="..\..\..\PalworldRandomizer.DomRenderer\Pictures\Flags\*.png"
             LogicalName="Flags/%(Filename)%(Extension)" />
