@@ -1,16 +1,17 @@
 # Live tests of what the published desktop app does once its page cannot go on. A test ends the process of the page, as
 # a crash does, or freezes it, as an endless loop does, or takes the web view from the app before its start. Each starts
-# the app that DESKTOP_APP names and reads and answers the message that the app then shows outside of its page. They run
-# on Windows and Linux, on Linux in the session that linux_session.sh starts, and need psutil from PyPI. More tests on
-# Windows freeze the browser process of WebView2, which uses the folder with the storage of the page, so that it ends
-# late.
+# the app that DESKTOP_APP names and reads and answers the message that the app then shows outside of its page. They
+# need psutil from PyPI, on Linux the session that linux_session.sh starts and on macOS the Accessibility permission.
+# More tests on Windows freeze the browser process of WebView2, which uses the folder with the storage of the page, so
+# that it ends late.
 import os
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
@@ -24,21 +25,28 @@ from driver.role import Role
 from driver.synchronizer import wait_until
 
 WINDOWS = "win32"
+MAC = "darwin"
 UI_SHOWN = "Phase UIShown "
 SPLASH_SHOWN = "Phase SplashShown "
 PAGE_OPENED = "Phase PageOpened "
+APP_ANSWERED = "Phase AppAnswered "
 NO_ANSWER = "Palworld Randomizer does not respond."
 RESTART = "Restart"
 WAIT = "Wait"
 OK = "OK"
+PAGE_ENDED = "The process of the page ended."
 FOLDER_IN_USE = "WebView2 does not leave the folder with the stored settings."
 
 # Why the tests of the folder run on Windows alone.
 ONE_FOLDER = "On Linux and macOS running apps share a folder."
 
 # The process that runs a page and, on Windows, its argument, which the other processes of WebView2 lack.
-PAGE_PROCESS = "msedgewebview2.exe" if sys.platform == WINDOWS else "WebKitWebProcess"
+PAGE_PROCESS = {WINDOWS: "msedgewebview2.exe", MAC: "com.apple.WebKit.WebContent"}.get(sys.platform,
+    "WebKitWebProcess")
 PAGE_ARGUMENT = "--type=renderer"
+
+# The .NET program that a page of the app starts.
+PROGRAM = "PalworldRandomizer.AppProcess"
 
 # The start of the argument that the browser process of WebView2 alone lacks.
 KIND_ARGUMENT = "--type="
@@ -133,10 +141,50 @@ class LinuxMessages:
         return self._reader.read_controls()
 
 
+# The messages of the app on macOS, which the system shows for it as alerts.
+class MacMessages:
+    # Reads and answers the one alert of the system, which does not tell the process that asked for it.
+    def __init__(self, _process_id: int, clock: Clock) -> None:
+        from macos.accessibility import Accessibility
+        from macos.accessibility_control_reader import AccessibilityControlReader
+        from macos.alert_windows import AlertWindows
+        from macos.core_foundation import CoreFoundation
+        from macos.core_graphics import CoreGraphics
+        from macos.quartz_input_device import QuartzInputDevice
+        core = CoreFoundation()
+        accessibility = Accessibility(core)
+        graphics = CoreGraphics(core)
+        self._alerts = AlertWindows(accessibility, graphics)
+        self._reader = AccessibilityControlReader(accessibility, core, self)
+        self.input_device = QuartzInputDevice(graphics, clock)
+
+    # The message with its controls. Fails unless the system shows one.
+    def read(self) -> Control:
+        return self._reader.read_controls()
+
+    # ControlWindow: the window of the one alert.
+    @contextmanager
+    def element(self) -> Iterator[int]:
+        with self._alerts.elements() as windows:
+            if len(windows) != 1:
+                raise DriverError(f"macOS shows {len(windows)} alerts")
+
+            yield windows[0]
+
+    # ControlWindow: none, as the tests do not use the keys.
+    @contextmanager
+    def focused_element(self) -> Iterator[None]:
+        yield None
+
+
 # The error log of the app.
 def error_log() -> Path:
     if sys.platform == WINDOWS:
         return Path(os.environ["LOCALAPPDATA"], "Palworld-Randomizer", "error-log.txt")
+
+    if sys.platform == MAC:
+        from macos.desktop_app import desktop_error_log
+        return desktop_error_log().path
 
     from linux.linux_target import error_log_path
     return error_log_path()
@@ -150,12 +198,22 @@ def runs_page(process: psutil.Process) -> bool:
         return False
 
 
-# The processes among those that the app started which run its pages.
+# The processes that run the pages of the app: among those that the app started, or on macOS, which starts them itself,
+# among those that are younger than the app.
 def page_processes(app: psutil.Process) -> list[psutil.Process]:
     try:
+        if sys.platform == MAC:
+            return [process for process in running_processes() if runs_page(process)
+                and process.create_time() >= app.create_time()]
+
         return [process for process in app.children(recursive=True) if runs_page(process)]
     except psutil.NoSuchProcess:
         return []
+
+
+# The .NET programs that the pages of the app started and that still run.
+def programs(app: psutil.Process) -> list[psutil.Process]:
+    return [process for process in app.children() if process.name() == PROGRAM]
 
 
 # The browser processes of WebView2 among those that the app started. Each uses the folder with the storage of its page.
@@ -253,6 +311,26 @@ class RecoveryTests(unittest.TestCase):
         _, left = psutil.wait_procs(running, timeout=STOP_SECONDS)
         self.assertEqual([], left)
 
+        if sys.platform == MAC:
+            self.close_messages()
+
+    # Closes the messages that the ended apps left open. macOS keeps those, and the next test would read one as the
+    # message of its own app.
+    def close_messages(self) -> None:
+        self.messages = MacMessages(0, self.clock)
+
+        # Clicks the button of a message that stands still, and returns how many buttons it has.
+        def close() -> int:
+            buttons = [control for control in self.still_controls() if control.name == WAIT]
+
+            for button in buttons:
+                self.click(button)
+
+            return len(buttons)
+
+        self.wait_until("close the messages", "no message of an ended app", close, lambda count: count == 0,
+            WAIT_SECONDS)
+
     # Starts the app with its output in a new file, which an app that takes its place goes on with.
     def start(self) -> psutil.Popen:
         self.outputs.append(self.folder / f"output-{len(self.outputs)}.txt")
@@ -278,6 +356,11 @@ class RecoveryTests(unittest.TestCase):
         self.wait_until("show the UI", f"{times} times the line {UI_SHOWN!r}", self.shown_times,
             lambda shown: shown == times, START_SECONDS)
 
+    # Waits until the program that a page started has answered as many times.
+    def wait_for_program(self, times: int) -> None:
+        self.wait_until("start the program", f"{times} times the line {APP_ANSWERED!r}",
+            lambda: self.written(-1).count(APP_ANSWERED), lambda answered: answered == times, START_SECONDS)
+
     # The controls of the message, none while the app shows no message.
     def controls(self) -> list[Control]:
         try:
@@ -294,7 +377,8 @@ class RecoveryTests(unittest.TestCase):
 
     # Waits until the app shows a message that stands still, and returns its texts and its buttons by their names.
     def wait_for_message(self, app: psutil.Popen, limit_seconds: float) -> tuple[str, dict[str, Control]]:
-        self.messages = (WindowsMessages if sys.platform == WINDOWS else LinuxMessages)(app.pid, self.clock)
+        messages = {WINDOWS: WindowsMessages, MAC: MacMessages}.get(sys.platform, LinuxMessages)
+        self.messages = messages(app.pid, self.clock)
         started = self.clock.now()
         found = self.wait_until("show a message", "a message with buttons", self.still_controls,
             lambda controls: any(control.role is Role.BUTTON for control in controls), limit_seconds)
@@ -342,7 +426,30 @@ class RecoveryTests(unittest.TestCase):
         self.restart(app, limit_seconds)
         self.check_storage(times, folders)
 
+    # On macOS the app loads a page that ended again without a question, and notes that. The program of the old page
+    # ends, and the new page starts its own one and answers the host.
+    @unittest.skipUnless(sys.platform == MAC, "Only macOS tells the app that its page ended.")
+    def test_an_ended_page_is_loaded_again(self) -> None:
+        app = self.start()
+        self.wait_for_program(1)
+        before = programs(app)
+        self.assertEqual(1, len(before))
+
+        for page in page_processes(app):
+            page.kill()
+
+        self.wait_for_error(PAGE_ENDED)
+        self.wait_for_ui(2)
+        self.wait_for_program(2)
+        after = programs(app)
+        self.assertEqual(1, len(after), f"{before} ran for the old page, and {after} run for the new one.")
+        self.assertNotEqual(before, after)
+        self.clock.sleep(MESSAGE_SECONDS)
+        self.assertIsNone(app.poll())
+        self.assertNotIn(NO_ANSWER, self.new_errors())
+
     # An app whose page ended offers a restart, which brings a working page.
+    @unittest.skipIf(sys.platform == MAC, "macOS tells the app that its page ended, and the app loads it again.")
     def test_an_ended_page_leads_to_a_restart(self) -> None:
         app = self.start()
         self.wait_for_ui(1)

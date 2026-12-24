@@ -85,7 +85,7 @@ def steps(system: str) -> list[Step]:
         Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], in_session=True,
             environment={**driver, **runtime}),
         Step("Desktop recovery steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_recovery.py"],
-            systems=(WINDOWS, LINUX), in_session=True, environment=driver),
+            in_session=True, environment={**driver, **runtime}),
         Step("Desktop start speed decision tests", [PYTHON, "-B", f"{CHECKS}/desktop_speed_cases.py"],
             environment=packages),
         Step("Desktop start speed against the base commit",

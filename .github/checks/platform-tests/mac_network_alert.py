@@ -14,11 +14,10 @@ from driver.step_failure import StepFailure
 from driver.synchronizer import wait_until
 from macos.accessibility import Accessibility, Element
 from macos.accessibility_control_reader import CHILDREN, ROLE, TITLE, VALUE
-from macos.app_window import WINDOWS
+from macos.alert_windows import ALERT_OWNER, AlertWindows
 from macos.core_foundation import CoreFoundation
-from macos.core_graphics import OWNER_ID, OWNER_NAME, CoreGraphics
+from macos.core_graphics import CoreGraphics
 
-ALERT_OWNER = "UserNotificationCenter"
 ALERT_TEXT = "find devices on local networks"
 DONT_ALLOW = "Don\u2019t Allow"
 BUTTON = "AXButton"
@@ -28,11 +27,10 @@ GONE_SECONDS = 10
 
 # The Local Network alerts on the screen, read through the accessibility interface.
 class LocalNetworkAlerts:
-    # Reads the alerts through the accessibility calls and finds the process that shows them in the window server's
-    # list.
-    def __init__(self, accessibility: Accessibility, graphics: CoreGraphics) -> None:
+    # Reads what the alerts of the system hold through the accessibility calls.
+    def __init__(self, accessibility: Accessibility, alerts: AlertWindows) -> None:
         self._accessibility = accessibility
-        self._graphics = graphics
+        self._alerts = alerts
 
     # Presses the Don't Allow button of each alert, and returns how many it pressed. Fails with DriverError for an
     # alert without that button.
@@ -55,21 +53,15 @@ class LocalNetworkAlerts:
     # The Don't Allow button of each alert, or None for an alert without one. Each button stays valid until the next
     # is asked for.
     def _buttons(self) -> Iterator[Element | None]:
-        for process_id in self._alert_owners():
-            with (self._accessibility.application(process_id) as application,
-                self._accessibility.attributes(application, (WINDOWS,)) as values):
-                for window in _elements(values, WINDOWS):
-                    yield from self._button_of_alert(window)
-
-    # The ids of the processes of ALERT_OWNER that have a window on the screen.
-    def _alert_owners(self) -> set[int]:
-        return {window[OWNER_ID] for window in self._graphics.windows_on_screen()
-            if window.get(OWNER_NAME) == ALERT_OWNER and isinstance(window.get(OWNER_ID), int)}
+        with self._alerts.elements() as windows:
+            for window in windows:
+                yield from self._button_of_alert(window)
 
     # The window's Don't Allow button, or None, when the window is an alert, and nothing for any other window.
     def _button_of_alert(self, window: Element) -> Iterator[Element | None]:
         with self._accessibility.attributes(window, (CHILDREN,)) as values:
-            children = [(child, self._read(child)) for child in _elements(values, CHILDREN)]
+            found = values.get(CHILDREN) if values else None
+            children = [(child, self._read(child)) for child in (found if isinstance(found, list) else [])]
 
             if any(ALERT_TEXT in str(read.get(VALUE)) for _, read in children):
                 yield next((child for child, read in children
@@ -81,16 +73,11 @@ class LocalNetworkAlerts:
             return dict(values or {})
 
 
-# The elements of the list attribute with the name among the values, none when the values or the list are missing.
-def _elements(values: dict[str, object] | None, name: str) -> list[Element]:
-    found = values.get(name) if values else None
-    return found if isinstance(found, list) else []
-
-
 # Presses Don't Allow on each alert and waits until none is left. Prints what it did, or the failure as an error.
 def main() -> int:
     core = CoreFoundation()
-    alerts = LocalNetworkAlerts(Accessibility(core), CoreGraphics(core))
+    accessibility = Accessibility(core)
+    alerts = LocalNetworkAlerts(accessibility, AlertWindows(accessibility, CoreGraphics(core)))
 
     try:
         pressed = alerts.press_dont_allow()

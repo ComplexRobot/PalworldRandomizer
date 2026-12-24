@@ -1,4 +1,4 @@
-import { Command, type TerminatedPayload } from "@tauri-apps/plugin-shell";
+import { Child, Command, type TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { DotNetSystem } from "./DotNetSystem.ts";
 import { LogError, LogPhase } from "./HostLog.ts";
 import type { IAppProgram } from "./IAppProgram.js";
@@ -6,6 +6,9 @@ import { MissingDotNetError } from "./MissingDotNetError.ts";
 
 /** The app's program, as tauri.conf.json and the capability of the page name it. */
 const _program = "gen/PalworldRandomizer.AppProcess";
+
+/** The key under which the page notes the id of the process, for the page that the window loads in its place. */
+const _processKey = "AppProcess";
 
 /** The environment variable that keeps the launcher of a .NET program on Windows from showing a message of its own. */
 const _silentLauncher = "DOTNET_DISABLE_GUI_ERRORS";
@@ -31,6 +34,18 @@ function ProgramCommand(dotNetFolder: string | null): Command<string> {
 }
 
 /**
+ * Ends the process that a page before this one started. The host keeps that one when it loads the page again, and does
+ * nothing for the id of a process that already ended.
+ */
+async function EndEarlierProcess(): Promise<void> {
+    const id = sessionStorage.getItem(_processKey);
+
+    if (id !== null) {
+        await new Child(Number(id)).kill();
+    }
+}
+
+/**
  * Starts the app's program, which ends with the host, with the .NET in the folder, or for null with one that its
  * launcher finds in the places that Microsoft documents. Settles once the program wrote its first line or ended. Throws
  * a MissingDotNetError when its launcher found no fitting .NET. Logs what the process writes to its standard error.
@@ -49,7 +64,9 @@ export async function StartProgram(dotNetFolder: string | null): Promise<IAppPro
             resolve(null);
         });
     });
+    await EndEarlierProcess();
     const child = await command.spawn();
+    sessionStorage.setItem(_processKey, String(child.pid));
     const end = await Promise.race([answered, ended]);
 
     if (end === null) {

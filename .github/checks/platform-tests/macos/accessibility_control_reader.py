@@ -4,7 +4,7 @@ from driver.rectangle import Rectangle
 from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
 from macos.accessibility import Accessibility, Element
-from macos.app_window import AppWindow
+from macos.control_window import ControlWindow
 from macos.core_foundation import CoreFoundation
 from macos.no_answer import NoAnswer
 
@@ -46,18 +46,18 @@ WINDOW_BUTTONS = {
 NAMED_FROM_CONTENT = (Role.TAB, Role.BUTTON)
 
 
-# Reads the app window's controls from the accessibility interface. The window is the root. An element of no mapped
+# Reads a window's controls from the accessibility interface. The window is the root. An element of no mapped
 # role that has no name, value or state of its own, such as a layout group, gives way to the elements it holds. A
 # static text is named by its text, and a tab or button with no name of its own by the texts it holds. A control is
 # focused when it says so or when the app names it as the element that has the keys.
 class AccessibilityControlReader(RepeatingControlReader):
     # Reads the window's elements through the accessibility calls.
-    def __init__(self, accessibility: Accessibility, core: CoreFoundation, window: AppWindow) -> None:
+    def __init__(self, accessibility: Accessibility, core: CoreFoundation, window: ControlWindow) -> None:
         self._accessibility = accessibility
         self._core = core
         self._window = window
 
-    # RepeatingControlReader: the app window with the controls it holds, as the system reports them now.
+    # RepeatingControlReader: the window with the controls it holds, as the system reports them now.
     def _read_once(self) -> Control:
         with self._window.element() as window, self._window.focused_element() as focused:
             controls = self._controls(window, focused)
