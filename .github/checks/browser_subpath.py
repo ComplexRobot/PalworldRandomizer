@@ -2,10 +2,10 @@
 # servers on 127.0.0.1, the second of which answers 404 for the service worker's script, and drives headless Chromium
 # over the DevTools protocol on a pipe. Each case runs in a browser context of its own:
 # - start: the app starts under the subpath of the first server, which shows usable controls and a closed splash within
-#   60 seconds with nothing in the error log, its accessibility tree starts with the tab strip's named tab list, tab and
-#   buttons, the page is cross-origin isolated, the service worker's scope is the subpath, the error log holds an entry
-#   after the page met an error, the app starts again after a reload, and the keyboard reaches and uses each control
-#   of the tab strip;
+#   60 seconds with nothing in the error log, its accessibility tree starts with the tab strip's named tab list and tab
+#   and then the strip's buttons, the page is cross-origin isolated, the service worker's scope is the subpath, the
+#   error log holds an entry after the page met an error, the app starts again after a reload, and the keyboard reaches
+#   and uses each control of the tab strip;
 # - start, also: the tree holds the language button and the settings button after the tab strip's list, then the page as
 #   a tab panel with the name of its tab, and the error log an entry after the browser refuses the settings write of a
 #   language chosen in the language list;
@@ -17,8 +17,9 @@
 #   the tabs is that of the selected one, the errors of the page show toasts, and the Settings page loads the licenses
 #   once the user opens them, as browser_pages.py checks;
 # - tab strip: the tabs wrap onto more rows right above the page, a drag moves a tab across the rows, the first row
-#   keeps clear of its ends in a narrow window, and a close by the mouse gives the focus to no other control, as
-#   browser_strip.py checks;
+#   keeps clear of its ends in a narrow window, the tabs reach the top edge, a double click on an X closes one tab, a
+#   contrast theme marks the selected tab, a finger hits the X beside it too, and a close by the mouse gives the focus
+#   to no other control, as browser_strip.py checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
 #   on the plus, and once the server sends the script, the error log holds an error that the page met before;
 # - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
@@ -99,10 +100,10 @@ STARTED = ("document.querySelector('.splash.splash-close') !== null && [...docum
     ".some(button => !button.disabled && button.closest('[inert]') === null && button.getClientRects().length > 0)")
 
 # The controls that the accessibility tree of the started app holds first, each as its role, its name, whether it is
-# the selected tab, and whether it lies in the tab list, but not in a tab.
+# the selected tab, and whether it lies in the tab list, but not in a tab. ARIA allows only tabs in a tab list.
 STRIP_CONTROLS = [("tablist", "Open tabs", False, False), ("tab", "New Tab", True, True),
-    ("button", "Close tab", False, True), ("button", "New tab", False, True), ("button", "Language", False, False),
-    ("button", "Settings", False, False), ("tabpanel", "New Tab", False, False)]
+    ("button", "Close tab New Tab", False, False), ("button", "New tab", False, False),
+    ("button", "Language", False, False), ("button", "Settings", False, False), ("tabpanel", "New Tab", False, False)]
 CONTROL_ROLES = {role for role, _, _, _ in STRIP_CONTROLS}
 
 # The state of the tab strip: the place of the control with the keyboard focus among its tabs and buttons, how many tabs
@@ -126,14 +127,15 @@ SHIFT = 8
 # The key presses of the keyboard case, from a strip with one tab and no focus: the key, its modifier flags, the state
 # of the strip after it and the name of the screenshot of that state, if any. They pass the tab, its close button and
 # the plus, add a second tab, go back to the first one, select it and close it, which leaves an Undo item in its place.
-# Then they bring the tab back with that item, which gives the tab the focus, and close the second tab with its close
-# button, which gives the focus to the tab before it.
+# Then they bring the tab back with that item, which gives the tab the focus, and go to the second tab. The Tab key goes
+# from there to the plus, past the close button of a tab that is not selected, and back to that of the selected tab,
+# which closes its tab and gives the focus to the other one.
 KEY_PRESSES = [("Tab", 0, [0, 1, 0, True], "Focused-tab"), ("Tab", 0, [1, 1, 0, True], "Focused-close-button"),
     ("Tab", 0, [2, 1, 0, True], "Focused-plus"), ("Enter", 0, [4, 2, 1, True], None),
     ("Tab", SHIFT, [3, 2, 1, True], None), ("Tab", SHIFT, [2, 2, 1, True], None),
     ("ArrowLeft", 0, [0, 2, 1, True], None), ("Enter", 0, [0, 2, 0, True], None), ("Delete", 0, [1, 1, 0, True], None),
     ("Tab", SHIFT, [0, 1, 0, True], None), ("Enter", 0, [0, 2, 0, True], None), ("ArrowLeft", 0, [2, 2, 0, True], None),
-    ("Tab", 0, [3, 2, 0, True], None), ("Enter", 0, [0, 1, 0, True], None)]
+    ("Tab", 0, [4, 2, 0, True], None), ("Tab", SHIFT, [1, 2, 0, True], None), ("Enter", 0, [1, 1, 0, True], None)]
 
 # The state of the strip after a click of the mouse on the plus that follows the key presses.
 STATE_AFTER_CLICK = [5, 2, 1, False]
@@ -361,10 +363,11 @@ class Page:
             self.send_mouse(kind, x, y, buttons)
             time.sleep(CLICK_SECONDS)
 
-    # Sends the event of the mouse at the point with its left button, where buttons is 1 while that button is down.
-    def send_mouse(self, kind, x, y, buttons):
+    # Sends the event of the mouse at the point with its left button, where buttons is 1 while that button is down and
+    # clicks is 2 for the second click of a double click.
+    def send_mouse(self, kind, x, y, buttons, clicks=1):
         self.send("Input.dispatchMouseEvent",
-            {"type": kind, "x": x, "y": y, "button": "left", "buttons": buttons, "clickCount": 1})
+            {"type": kind, "x": x, "y": y, "button": "left", "buttons": buttons, "clickCount": clicks})
 
     # Presses and releases the key of KEYS with the modifier flags.
     def press_key(self, key, modifiers):

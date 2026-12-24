@@ -38,17 +38,25 @@
     line-height: 0;
 }
 
-.strip-entry,
-.tab-list > .strip-button {
+/* An entry is as high as the row, with free space above its tab or button. */
+.strip-entry {
+    --space-above: calc(var(--strip-row-height) - var(--strip-tab-height));
+
+    position: relative;
     display: inline-flex;
-    margin-top: calc(var(--strip-row-height) - var(--strip-tab-height));
+    max-width: var(--tab-max-width);
+    padding-top: var(--space-above);
     line-height: var(--line-height);
     vertical-align: top;
 }
 
-.strip-entry {
-    position: relative;
-    max-width: var(--tab-max-width);
+/* A press in the free space hits the tab or the button below it, so that both reach the top edge of the window. */
+.tab::before,
+.strip-button::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--space-above);
 }
 
 .tab,
@@ -89,6 +97,15 @@
     color: var(--color-text-faint);
 }
 
+/* On a touch screen the close button takes the presses right beside it too. */
+@media (any-pointer: coarse) {
+    .close-tab::before {
+        content: "";
+        position: absolute;
+        inset: calc(-1 * var(--space-m));
+    }
+}
+
 .close-tab > .symbol {
     font-size: var(--small-symbol-size);
 }
@@ -112,4 +129,11 @@
     background: var(--color-tab);
     box-shadow: inset 0 var(--focus-width) var(--color-accent);
     color: var(--color-text);
+}
+
+/* A contrast theme of the system draws no shadow and gives every tab the same background. */
+@media (forced-colors: active) {
+    .strip-entry[data-selected="true"] > .tab {
+        border-top: var(--focus-width) solid Highlight;
+    }
 }

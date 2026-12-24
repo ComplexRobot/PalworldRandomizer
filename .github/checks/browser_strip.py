@@ -31,6 +31,11 @@ SPACE_ABOVE_PAGE = 4
 # The width and the height of the largest picture in the file of the app icon, in pixels.
 LARGEST_ICON = [256, 256]
 
+# How far below the top of a row a press has to hit a tab, and how far beside the middle of an X, which is drawn 18
+# pixels wide, a finger has to hit it, in CSS pixels.
+TOP_INSET = 1
+FINGER_REACH = 15
+
 # How far a measured place may lie from the expected one, in CSS pixels.
 TOLERANCE = 1
 
@@ -44,8 +49,9 @@ NAME = "browserCheckName"
 # The list of the entries of the strip.
 LIST = "document.querySelector('.tab-strip [role=\"tablist\"]')"
 
-# Adds the tabs, each with a click on the plus as assistive technology makes it, which needs no pointer.
-ADD_TABS = f"for (let count = 0; count < {ADDED_TABS}; count++) {{ {LIST}.lastElementChild.click(); }}"
+# Clicks the plus as assistive technology does, which needs no pointer, and adds the tabs that way.
+CLICK_PLUS = f"{LIST}.lastElementChild.querySelector('button').click()"
+ADD_TABS = f"for (let count = 0; count < {ADDED_TABS}; count++) {{ {CLICK_PLUS}; }}"
 
 # Names each entry by its place.
 NAME_ENTRIES = f"[...{LIST}.children].forEach((entry, place) => {{ entry.{NAME} = place; }})"
@@ -59,6 +65,22 @@ KINDS = f"""[...{LIST}.children].map(entry =>
 
 # The place of the selected tab among the entries.
 SELECTED = f"[...{LIST}.children].findIndex(entry => entry.querySelector('[aria-selected=\"true\"]') !== null)"
+
+# The middle of the X of the tab at the place among the entries.
+CLOSE_MIDDLE = f"""(place => {{
+    const {{ x, y, width, height }} = {LIST}.children[place].querySelector('.close-tab').getBoundingClientRect();
+    return [x + width / 2, y + height / 2];
+}})"""
+
+# The places of the entries whose tab or button does not take a press at the top of the row.
+OUT_OF_REACH = f"""[...{LIST}.children].flatMap((entry, place) => {{
+    const {{ x, y, width }} = entry.getBoundingClientRect();
+    const hit = document.elementFromPoint(x + width / 2, y + {TOP_INSET});
+    return entry.querySelector('button').contains(hit) ? [] : [place];
+}})"""
+
+# The width of the line at the top of each tab.
+TOP_LINES = f"[...{LIST}.querySelectorAll('.tab')].map(tab => getComputedStyle(tab).borderTopWidth)"
 
 # The size of the picture that the app icon draws, or zeros while it is not loaded.
 ICON_PICTURE = "(icon => [icon.naturalWidth, icon.naturalHeight])(document.querySelector('.app-icon'))"
@@ -227,6 +249,10 @@ def check_strip(page, results):
     page.value(NAME_ENTRIES)
     check_rows(page, one_row, results)
     check_undo_item(page, results)
+    check_top_edge(page, results)
+    check_double_click_on_close(page, results)
+    check_contrast_theme(page, results)
+    check_finger(page, results)
     check_drag_across_rows(page, results)
     check_lost_capture(page, results)
     check_desktop_window(page, results)
@@ -284,6 +310,79 @@ def check_undo_item(page, results):
     page.value(f"{LIST}.querySelector('.undo').click()")
     page.waits_for(f"JSON.stringify({KINDS})", compact(["tab"] * (ADDED_TABS + 1) + ["plus"]), STATE_SECONDS)
     page.value(NAME_ENTRIES)
+
+
+# Checks that each tab and button takes a press at the top of its row, that such a press selects a tab, and that a drag
+# along the top of the row moves one and brings it back.
+def check_top_edge(page, results):
+    first, second = layout_of(page).entries[:2]
+    top = first.top + TOP_INSET
+    missed = page.value(OUT_OF_REACH)
+    click(page, (first.center.left, top))
+    selected = page.waits_for(SELECTED, 0, STATE_SECONDS)
+    results.check("The tabs reach the top edge", not missed and selected,
+        f"the entries {missed} take no press there, and after one above the first tab, entry {page.value(SELECTED)} is "
+        "selected")
+    press(page, (second.center.left, top))
+    move(page, (first.left + first.width / 4, top))
+    moved = check_names(page, [1, 0, *range(2, ADDED_TABS + 2)])
+    move(page, (second.left + second.width * 3 / 4, top))
+    release(page, (second.left + second.width * 3 / 4, top))
+    results.check("A drag along the top edge moves a tab", moved and check_names(page, list(range(ADDED_TABS + 2))),
+        f"the tab {'moved' if moved else 'did not move'}, and the entries are then {page.value(NAMES)}")
+
+
+# Checks that a double click on the X of the first tab closes it and leaves the tab that then lies under the pointer
+# alone, and that single clicks on the X of two neighbors close both. Brings the tabs back.
+def check_double_click_on_close(page, results):
+    page.value(f"{LIST}.children[2].querySelector('.tab').click()")
+    page.waits_for(SELECTED, 2, STATE_SECONDS)
+    point = page.value(f"{CLOSE_MIDDLE}(0)")
+    click(page, point)
+    below = page.value(f"{LIST}.children[1].contains(document.elementFromPoint(...{point}))")
+    click(page, point, clicks=2)
+    time.sleep(SETTLE_SECONDS)
+    kinds, selected = page.value(KINDS), page.value(SELECTED)
+    results.check("A double click on an X closes one tab", below and selected == 2
+        and kinds == ["undo"] + ["tab"] * ADDED_TABS + ["plus"],
+        f"the second press was {'on' if below else 'not on'} the next tab, entry {selected} is selected, and the "
+        f"entries are {kinds}")
+
+    for place in (3, 4):
+        click(page, page.value(f"{CLOSE_MIDDLE}({place})"))
+
+    kinds = ["undo"] + ["tab"] * 2 + ["undo"] * 2 + ["tab"] * (ADDED_TABS - 4) + ["plus"]
+    results.check("Two clicks on two X close two tabs", page.waits_for(f"JSON.stringify({KINDS})", compact(kinds),
+        STATE_SECONDS), f"the entries are {page.value(KINDS)}")
+    page.value(f"{LIST}.querySelectorAll('.undo').forEach(item => {{ item.click(); }})")
+    page.waits_for(f"JSON.stringify({KINDS})", compact(["tab"] * (ADDED_TABS + 1) + ["plus"]), STATE_SECONDS)
+    page.value(NAME_ENTRIES)
+
+
+# Checks that the selected tab alone has a line at its top in a contrast theme, which draws no shadow and no background
+# of the page.
+def check_contrast_theme(page, results):
+    page.send("Emulation.setEmulatedMedia", {"features": [{"name": "forced-colors", "value": "active"}]})
+    page.save_screenshot("Contrast-theme")
+    lines, selected = page.value(TOP_LINES), page.value(SELECTED)
+    page.send("Emulation.setEmulatedMedia", {"features": []})
+    marked = [place for place, line in enumerate(lines) if line != "0px"]
+    results.check("A contrast theme marks the selected tab", marked == [selected],
+        f"entry {selected} is selected, and the lines at the top of the tabs are {lines} wide")
+
+
+# Checks that a finger hits the X right beside it too, and that the mouse there hits the tab.
+def check_finger(page, results):
+    left, top = page.value(f"{CLOSE_MIDDLE}(0)")
+    hit = f"document.elementFromPoint({left - FINGER_REACH}, {top}).closest('button').className"
+    by_mouse = page.value(hit)
+    page.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+    is_touch = page.value("matchMedia('(any-pointer: coarse)').matches")
+    by_finger = page.value(hit)
+    page.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+    results.check("A finger hits the X beside it too", is_touch and (by_mouse, by_finger) == ("tab", "close-tab"),
+        f"{FINGER_REACH} pixels beside the middle of the X the mouse hits {by_mouse!r} and a finger {by_finger!r}, "
+        f"with a screen for {'fingers' if is_touch else 'the mouse alone'}")
 
 
 # Checks that a drag of the last tab, in a later row, onto the left half of the first one makes it the first, and that a
@@ -375,7 +474,7 @@ def check_added_and_closed_tabs(page, results):
     page.value(NAME_ENTRIES)
     before = layout_of(page)
     plus = ADDED_TABS + 1
-    page.value(f"{LIST}.lastElementChild.click()")
+    page.value(CLICK_PLUS)
     added = check_names(page, [*range(plus), None, plus])
     check_kept_strip(page, "An added tab", added, before, results)
     page.value(f"{LIST}.children[1].querySelector('.close-tab').click()")
@@ -425,16 +524,16 @@ def middle_of(area):
     return point_in(area, 0.5)
 
 
-# Clicks the left button at the point.
-def click(page, point):
-    press(page, point)
-    release(page, point)
+# Clicks the left button at the point, as the second click of a double click when clicks is 2.
+def click(page, point, clicks=1):
+    press(page, point, clicks)
+    release(page, point, clicks)
 
 
 # Moves the mouse to the point and presses the left button there.
-def press(page, point):
+def press(page, point, clicks=1):
     page.send_mouse("mouseMoved", *point, 0)
-    page.send_mouse("mousePressed", *point, 1)
+    page.send_mouse("mousePressed", *point, 1, clicks)
 
 
 # Moves the mouse to the point with the left button down.
@@ -443,5 +542,5 @@ def move(page, point):
 
 
 # Releases the left button at the point.
-def release(page, point):
-    page.send_mouse("mouseReleased", *point, 0)
+def release(page, point, clicks=1):
+    page.send_mouse("mouseReleased", *point, 0, clicks)

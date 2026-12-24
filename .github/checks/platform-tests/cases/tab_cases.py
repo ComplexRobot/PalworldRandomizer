@@ -10,7 +10,8 @@ from driver.point import Point
 # tab goes after it.
 PAST_THE_MIDDLE = 0.75
 
-# The kinds of the strip of prepare_tabs after its second tab closed.
+# The kinds of the strip of prepare_tabs after its first tab closed, and after its second one did.
+FIRST_TAB_CLOSED = (EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKind.TAB, EntryKind.PLUS)
 SECOND_TAB_CLOSED = (EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKind.PLUS)
 
 # The kinds of the strip of prepare_tabs.
@@ -48,6 +49,16 @@ def close_button_closes_a_tab(context: CaseContext) -> None:
     context.settle("click the X of tab 2", "an Undo item in the place of tab 2", context.strip,
         lambda strip: strip.kinds == SECOND_TAB_CLOSED)
     context.wait_selected("click the X of tab 2", 1, TAB_WORDS[2])
+
+
+# A double-click on the X of a tab leaves an Undo item in its place and the last tab selected, although the second tab
+# then lies under the pointer.
+def double_click_on_a_close_button_closes_one_tab(context: CaseContext) -> None:
+    context.prepare_tabs()
+    context.actions.click(context.locators().close_button(context.strip().tab(0)).bounds.center, count=2)
+    context.settle("double-click the X of tab 1", "an Undo item in the place of tab 1", context.strip,
+        lambda strip: strip.kinds == FIRST_TAB_CLOSED)
+    context.wait_selected("double-click the X of tab 1", 1, TAB_WORDS[2])
 
 
 # A click on an Undo item brings back the same tab in its place, with its page as it was, and selects it.
@@ -128,6 +139,7 @@ TAB_CASES = (
     Case("A click on a tab selects it", clicking_a_tab_selects_it),
     Case("A middle click closes a tab into an Undo item", middle_click_closes_a_tab),
     Case("The X of a tab closes it into an Undo item", close_button_closes_a_tab),
+    Case("A double-click on the X of a tab closes it alone", double_click_on_a_close_button_closes_one_tab),
     Case("A click on an Undo item brings its tab back", undo_brings_the_tab_back),
     Case("Dragging a tab reorders the tabs", dragging_a_tab_reorders_the_tabs),
     Case("A release over another window ends a tab drag", release_over_another_window_ends_the_drag),

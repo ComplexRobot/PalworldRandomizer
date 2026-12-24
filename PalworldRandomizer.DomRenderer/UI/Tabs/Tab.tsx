@@ -1,4 +1,4 @@
-import type { DOMAttributes, KeyboardEvent, PointerEventHandler, ReactNode } from "react";
+import type { KeyboardEvent, MouseEvent, PointerEventHandler, ReactNode } from "react";
 import { PageAreaId } from "../Pages/PageAreaId.ts";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
@@ -15,6 +15,9 @@ interface ITabProperties {
 
     /** The name of the symbol of the tab. */
     readonly Symbol: SymbolName;
+
+    /** The id of the element of the close button. */
+    readonly CloseId: string;
 
     /** The accessible name of the close button. */
     readonly CloseName: string;
@@ -61,24 +64,35 @@ function OnTabKey(event: KeyboardEvent<HTMLElement>, close: () => void): void {
     }
 }
 
-/** The handler that closes the tab on the release of the middle mouse button. */
-function MiddleClickHandler(close: () => void): Pick<DOMAttributes<HTMLElement>, "onMouseUp"> {
-    return {
-        onMouseUp: event => {
-            if (event.button === _middleButton) {
-                close();
-            }
-        },
+/**
+ * The handler of the entry of the tab that closes the tab when the middle mouse button goes down on the entry and comes
+ * up there. The event auxclick says the same, but Safari has it only since version 18.2.
+ */
+function MiddlePressHandler(close: () => void): (event: MouseEvent<HTMLElement>) => void {
+    return event => {
+        const entry = event.currentTarget;
+
+        if (event.button === _middleButton) {
+            document.addEventListener("mouseup", ({ button, target }) => {
+                if (button === _middleButton && target instanceof Node && entry.contains(target)) {
+                    close();
+                }
+            }, { once: true });
+        }
     };
 }
 
-/** An open tab with its close button, which lies beside the tab, since WebKit gives a tab no controls inside it. */
+/**
+ * An open tab with its close button, which lies beside the tab, since ARIA allows a tab no controls inside it. The Tab
+ * key reaches the close button of the selected tab alone, and the key Delete closes each tab.
+ */
 export function Tab(properties: ITabProperties): ReactNode {
-    const middleClick = MiddleClickHandler(properties.OnClose);
-    return <StripEntry IsSelected={properties.IsSelected} OnFocusedLeave={properties.OnFocusedLeave}>
+    const tabIndex = properties.IsSelected ? 0 : -1;
+    return <StripEntry IsSelected={properties.IsSelected} OnFocusedLeave={properties.OnFocusedLeave}
+        onMouseDown={MiddlePressHandler(properties.OnClose)}>
         <PressButton id={properties.ElementId} role="tab" className="tab" aria-controls={PageAreaId}
-            aria-selected={properties.IsSelected} tabIndex={properties.IsSelected ? 0 : -1}
-            OnPress={properties.OnSelect} {...middleClick}
+            aria-selected={properties.IsSelected} tabIndex={tabIndex}
+            OnPress={properties.OnSelect}
             onPointerDown={properties.onPointerDown}
             onKeyDown={event => {
                 OnTabKey(event, properties.OnClose);
@@ -86,8 +100,8 @@ export function Tab(properties: ITabProperties): ReactNode {
             <SymbolText Name={properties.Symbol} />
             <span className="tab-title">{properties.Title}</span>
         </PressButton>
-        <PressButton className="close-tab" aria-label={properties.CloseName} OnPress={properties.OnClose}
-            {...middleClick}>
+        <PressButton id={properties.CloseId} className="close-tab" aria-label={properties.CloseName} tabIndex={tabIndex}
+            OnPress={properties.OnClose}>
             <SymbolText Name="Dismiss" />
         </PressButton>
     </StripEntry>;

@@ -142,7 +142,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if self._dragging and Fault.DRAG_MOVES_NOTHING not in self._faults:
             self._move_dragged_tab(point)
 
-    # InputDevice: clicks count times where the pointer is.
+    # InputDevice: clicks count times where the pointer is. A click that closed a tab is the last one of a double click.
     def click(self, button: MouseButton, count: int) -> None:
         if self._covered():
             return
@@ -151,7 +151,12 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             return
 
         for _ in range(count):
-            self._click_once(button, self._region())
+            region = self._region()
+            self._click_once(button, region)
+
+            if (region is not None and region.kind == RegionKind.CLOSE_BUTTON
+                and Fault.DOUBLE_CLICK_ON_AN_X_HITS_THE_NEXT_TAB not in self._faults):
+                return
 
     # InputDevice: presses the button where the pointer is: on a tab it selects the tab and may start a drag, on
     # empty strip space or the bottom right corner it starts a move or a resize of the window.

@@ -45,7 +45,10 @@ class SimulatedLayout:
         header += self._trailing_buttons(window, trailing_left)
         tab_list = Control(Role.TAB_LIST, "Open tabs",
             Rectangle(start, window.top, right(window) - start, strip_height), "", None, False, False,
-            (Control(Role.OTHER, "", window, "", None, False, False, tuple(entry_controls)),))
+            (Control(Role.OTHER, "", window, "", None, False, False,
+                tuple(control for control in entry_controls if control.role == Role.TAB)),))
+        strip_buttons = Control(Role.OTHER, tab_list.name, Rectangle(start, window.top + strip_height, 0, 0), "", None,
+            False, False, tuple(control for control in entry_controls if control.role == Role.BUTTON))
         icon = Rectangle(window.left + 5, window.top + 5, 20, 20)
         self._regions.append(Region(RegionKind.ICON, icon))
         search = Rectangle(window.left + SEARCH_BOX.left, window.top + SEARCH_BOX.top, SEARCH_BOX.width,
@@ -58,7 +61,8 @@ class SimulatedLayout:
         search_control = Control(Role.TEXT_BOX, "Search", search, selected.text, selected.caret, search_focused,
             False, ())
         self.root = Control(Role.DOCUMENT, "Palworld Randomizer", window, "", None, False, False, (
-            Control(Role.OTHER, "", window, "", None, False, False, (icon_control, tab_list, *header)),
+            Control(Role.OTHER, "", window, "", None, False, False, (icon_control, tab_list,
+                strip_buttons, *header)),
             Control(Role.OTHER, "", window, "", None, False, False, (search_control,))))
 
     # The first region under the point, or None outside the window.
@@ -110,7 +114,7 @@ class SimulatedLayout:
                 self._regions.append(Region(RegionKind.TAB, place, entry))
                 tab = Rectangle(place.left, place.top, close.left - place.left, place.height)
                 controls.append(Control(Role.TAB, "New Tab", tab, "", None, False, entry is selected, ()))
-                controls.append(Control(Role.BUTTON, "Close tab", close, "", None, False, False, ()))
+                controls.append(Control(Role.BUTTON, "Close tab New Tab", close, "", None, False, False, ()))
             else:
                 self._regions.append(Region(RegionKind.UNDO_ITEM, place, entry))
                 controls.append(Control(Role.BUTTON, "Undo", place, "", None, False, False, ()))

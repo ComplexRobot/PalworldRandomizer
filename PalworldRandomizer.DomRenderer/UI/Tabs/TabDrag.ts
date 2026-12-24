@@ -1,4 +1,5 @@
 import type { ITabCommands } from "./ITabCommands.ts";
+import { OpenTabs } from "./TabRules.ts";
 
 /** A point in the window, in pixels from its top left corner. */
 interface IPoint {
@@ -89,8 +90,7 @@ export class TabDrag {
 
     /** Whether the tab of the number is open. */
     private IsOpen(id: number): boolean {
-        const state = this._tabs.State.getState();
-        return state.Tabs.some(tab => tab.Id === id) && !state.ClosedIds.includes(id);
+        return OpenTabs(this._tabs.State.getState()).some(tab => tab.Id === id);
     }
 
     /** Moves the tab of the number to the place that the entry under the point gives it, if the point is on one. */

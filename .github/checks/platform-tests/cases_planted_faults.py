@@ -20,6 +20,8 @@ PLANTED = (
         "middle-click tab 2: expected an Undo item in the place of tab 2 within"),
     (Fault.CLOSE_BUTTON_DOES_NOTHING, LINUX_DESKTOP, "The X of a tab closes it into an Undo item",
         "click the X of tab 2: expected an Undo item in the place of tab 2 within"),
+    (Fault.DOUBLE_CLICK_ON_AN_X_HITS_THE_NEXT_TAB, WINDOWS_DESKTOP, "A double-click on the X of a tab closes it alone",
+        "double-click the X of tab 1: expected tab 2 selected, its search box holding 'three' within"),
     (Fault.UNDO_BRINGS_BACK_A_NEW_TAB, WINDOWS_DESKTOP, "A click on an Undo item brings its tab back",
         "click the Undo item: expected tab 2 selected, its search box holding 'two' within"),
     (Fault.UNDO_PUTS_THE_TAB_LAST, FIREFOX_ON_LINUX, "A click on an Undo item brings its tab back",

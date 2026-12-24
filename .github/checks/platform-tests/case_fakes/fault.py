@@ -8,6 +8,7 @@ class Fault(Enum):
     CLICK_SELECTS_NOTHING = auto()
     MIDDLE_CLICK_LEAVES_NO_UNDO_ITEM = auto()
     CLOSE_BUTTON_DOES_NOTHING = auto()
+    DOUBLE_CLICK_ON_AN_X_HITS_THE_NEXT_TAB = auto()
     UNDO_BRINGS_BACK_A_NEW_TAB = auto()
     UNDO_PUTS_THE_TAB_LAST = auto()
     DRAG_MOVES_NOTHING = auto()

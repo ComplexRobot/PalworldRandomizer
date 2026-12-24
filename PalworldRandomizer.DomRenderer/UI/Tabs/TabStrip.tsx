@@ -1,16 +1,17 @@
-import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
-import { PageSymbol } from "../Pages/PageSymbol.ts";
-import { PageTitle } from "../Pages/PageTexts.ts";
+import { useShallow } from "zustand/react/shallow";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
-import { StripDragHandlers, TabPressHandler } from "./DragHandlers.ts";
+import { StripDragHandlers } from "./DragHandlers.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
+import { OpenTab } from "./OpenTab.tsx";
+import { DropStrayClicks } from "./StrayClicks.ts";
 import { StripEntry } from "./StripEntry.tsx";
-import { Tab } from "./Tab.tsx";
 import { TabDrag } from "./TabDrag.ts";
-import { TabElementId } from "./TabElementId.ts";
+import { CloseElementId, PlusElementId, UndoElementId } from "./TabElementId.ts";
+import { OpenTabs } from "./TabRules.ts";
 
 /** What the tab strip shows and does. */
 interface ITabStripProperties {
@@ -36,6 +37,9 @@ function FocusNear(list: Element, place: number): void {
 
 /** What an Undo item shows and does. */
 interface IUndoItemProperties {
+    /** The id of the element of the item. */
+    readonly ElementId: string;
+
     /** The text of the item. */
     readonly Text: string;
 
@@ -49,7 +53,7 @@ interface IUndoItemProperties {
 /** The Undo item in the place of a closed tab. */
 function UndoItem(properties: IUndoItemProperties): ReactNode {
     return <StripEntry IsSelected={false} OnFocusedLeave={properties.OnFocusedLeave}>
-        <PressButton className="strip-button undo" OnPress={properties.OnRestore}>
+        <PressButton id={properties.ElementId} className="strip-button undo" OnPress={properties.OnRestore}>
             <SymbolText Name="ArrowUndo" />
             <span className="tab-title">{properties.Text}</span>
         </PressButton>
@@ -59,11 +63,14 @@ function UndoItem(properties: IUndoItemProperties): ReactNode {
 /**
  * The tab strip: the app icon, each open tab, an Undo item in the place of each closed tab that can still come back,
  * the plus and the empty space around them. The user drags a tab to another place. The keyboard focus of an entry that
- * leaves goes to a tab near its place.
+ * leaves goes to a tab near its place. ARIA allows a tab list nothing but tabs, so an empty group beside the list owns
+ * the buttons for assistive technology.
  */
 export function TabStrip(properties: ITabStripProperties): ReactNode {
     const { Tabs: tabs, Texts: texts } = properties;
-    const state = useStore(tabs.State);
+    const ids = useStore(tabs.State, useShallow(state => state.Tabs.map(tab => tab.Id)));
+    const openIds = useStore(tabs.State, useShallow(state => OpenTabs(state).map(tab => tab.Id)));
+    const buttonIds = ids.map(id => openIds.includes(id) ? CloseElementId(id) : UndoElementId(id));
     const drag = useMemo(() => new TabDrag(tabs), [tabs]);
     const list = useRef<HTMLDivElement>(null);
     const leftPlace = useRef<number | null>(null);
@@ -76,6 +83,7 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
             leftPlace.current = null;
         }
     });
+    useEffect(() => list.current === null ? undefined : DropStrayClicks(list.current), []);
     return <div className="tab-strip" role="presentation" onDoubleClick={event => {
         if (event.target === event.currentTarget || event.target === list.current) {
             properties.OnEmptySpaceDoubleClick();
@@ -84,27 +92,23 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
         <img className="app-icon" src={_iconAddress} alt="" draggable={false} />
         <div role="tablist" className="tab-list" aria-label={TextOf(texts, "TabListName")} ref={list}
             {...StripDragHandlers(drag)}>
-            {state.Tabs.map(({ Id: id, Page: page }) => state.ClosedIds.includes(id)
-                ? <UndoItem key={`Undo ${String(id)}`} Text={TextOf(texts, "UndoClosedTab")}
-                    OnFocusedLeave={noteLeftPlace}
+            {ids.map(id => openIds.includes(id)
+                ? <OpenTab key={id} Id={id} Tabs={tabs} Drag={drag} Texts={texts} OnFocusedLeave={noteLeftPlace} />
+                : <UndoItem key={`Undo ${String(id)}`} ElementId={UndoElementId(id)}
+                    Text={TextOf(texts, "UndoClosedTab")} OnFocusedLeave={noteLeftPlace}
                     OnRestore={() => {
                         tabs.Restore(id);
-                    }} />
-                : <Tab key={id} ElementId={TabElementId(id)} Title={PageTitle(page.Name, texts)}
-                    Symbol={PageSymbol(page.Name)} CloseName={TextOf(texts, "CloseTabButtonName")}
-                    IsSelected={id === state.SelectedId} OnFocusedLeave={noteLeftPlace}
-                    onPointerDown={TabPressHandler(drag, id)}
-                    OnSelect={() => {
-                        tabs.Select(id);
-                    }}
-                    OnClose={() => {
-                        tabs.Close(id);
                     }} />)}
-            <PressButton className="strip-button" aria-label={TextOf(texts, "NewTabButtonName")} OnPress={() => {
-                tabs.Add();
-            }}>
-                <SymbolText Name="Add" />
-            </PressButton>
+            <StripEntry IsSelected={false} OnFocusedLeave={noteLeftPlace}>
+                <PressButton id={PlusElementId} className="strip-button" aria-label={TextOf(texts, "NewTabButtonName")}
+                    OnPress={() => {
+                        tabs.Add();
+                    }}>
+                    <SymbolText Name="Add" />
+                </PressButton>
+            </StripEntry>
         </div>
+        <div role="group" aria-label={TextOf(texts, "TabListName")}
+            aria-owns={[...buttonIds, PlusElementId].join(" ")} />
     </div>;
 }

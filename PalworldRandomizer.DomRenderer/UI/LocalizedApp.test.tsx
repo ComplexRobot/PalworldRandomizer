@@ -162,12 +162,12 @@ await test("a change of the language renames the window buttons, the history but
     });
     const classNames = ["window-button", "history-button", "close-tab"];
     Assert.deepEqual(classNames.map(ButtonNames),
-        [["Minimize", "Maximize", "Close"], ["Back", "Forward"], ["Close tab"]]);
+        [["Minimize", "Maximize", "Close"], ["Back", "Forward"], ["Close tab New Tab"]]);
     act(() => {
         settings.ChooseLanguage("de");
     });
     Assert.deepEqual(classNames.map(ButtonNames),
-        [["Minimieren", "Maximieren", "Fenster zu"], ["Vorige", "Folgende"], ["Tab zu"]]);
+        [["Minimieren", "Maximieren", "Fenster zu"], ["Vorige", "Folgende"], ["Tab zu Neuer Tab"]]);
 });
 
 await test("each double-click on the empty space of the strip asks the window once to change its size", async () => {

@@ -17,7 +17,7 @@ function WithNewTabAt(state: ITabState, place: number): ITabState {
 }
 
 /** The tabs that are open, in the order of the strip. */
-function OpenTabs(state: ITabState): readonly ITab[] {
+export function OpenTabs(state: ITabState): readonly ITab[] {
     return state.Tabs.filter(tab => !state.ClosedIds.includes(tab.Id));
 }
 
@@ -68,12 +68,11 @@ export function SelectPreviousTab(state: ITabState): ITabState {
  * next open tab after it, else the last one before it, else a new tab right after it.
  */
 export function CloseTab(state: ITabState, id: number): ITabState {
-    const place = state.Tabs.findIndex(tab => tab.Id === id);
-
-    if (place < 0 || state.ClosedIds.includes(id)) {
+    if (!OpenTabs(state).some(tab => tab.Id === id)) {
         return state;
     }
 
+    const place = state.Tabs.findIndex(tab => tab.Id === id);
     const closed: ITabState = { ...state, ClosedIds: [...state.ClosedIds, id] };
 
     if (id !== state.SelectedId) {

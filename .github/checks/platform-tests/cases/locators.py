@@ -22,9 +22,9 @@ WINDOW_BUTTON_NAMES = frozenset(button.value for button in WindowButton)
 
 
 # Finds the app's controls in the tree a driver read, by role, order and place, never by a test id. The tab strip is
-# the one control with the role TAB_LIST. In it each control with the role TAB is a tab, and the BUTTON right after a
-# tab is the tab's close button, which lies beside the tab because WebKit gives a tab no controls inside it. Each other
-# BUTTON is an Undo item, except the last, which is the plus.
+# the one control with the role TAB_LIST, which holds the tabs. ARIA allows it no buttons, so another control with its
+# name holds those of the strip. In the order of the screen, the BUTTON right after a tab is the tab's close button.
+# Each other BUTTON is an Undo item, except the last, which is the plus.
 class Locators:
     # Finds controls in the tree whose root holds the app window's content.
     def __init__(self, root: Control) -> None:
@@ -36,7 +36,7 @@ class Locators:
 
     # The strip's entries. Fails the step when the strip holds no tab or does not end in the plus.
     def strip(self) -> StripView:
-        controls = list(_strip_controls(self.tab_list()))
+        controls = _in_rows([*_held(self.tab_list(), Role.TAB), *_held(self._strip_buttons(), Role.BUTTON)])
         entries: list[StripEntry] = []
 
         for control in controls:
@@ -127,10 +127,20 @@ class Locators:
 
         return Point((start + end) / 2, (row_top + row_bottom) / 2)
 
+    # The control that holds the buttons of the strip. Fails the step unless exactly one has the name of the tab strip.
+    def _strip_buttons(self) -> Control:
+        name = self.tab_list().name
+        found = [control for control in self._root.walk() if control.role == Role.OTHER and control.name == name]
+
+        if len(found) != 1:
+            raise StepFailure("find the buttons of the tab strip", f"exactly one control {name!r} beside the tab list",
+                f"{len(found)}")
+
+        return found[0]
+
     # Every control outside the tab strip, depth first.
     def _outside_strip(self) -> Iterator[Control]:
-        tab_list = self.tab_list()
-        return _walk_except(self._root, tab_list)
+        return _walk_except(self._root, (self.tab_list(), self._strip_buttons()))
 
     # The one control with the role. Fails the step unless the tree holds exactly one.
     def _only(self, role: Role, description: str) -> Control:
@@ -143,18 +153,28 @@ class Locators:
         return found[0]
 
 
-# The tabs and the buttons of the strip in their order, without the controls inside a tab or a button.
-def _strip_controls(control: Control) -> Iterator[Control]:
-    for child in control.children:
-        if child.role in (Role.TAB, Role.BUTTON):
-            yield child
+# The controls of the role that the control holds, depth first.
+def _held(control: Control, role: Role) -> Iterator[Control]:
+    return (held for held in control.walk() if held.role == role)
+
+
+# The controls row by row from the top, each row from the left. A row takes each control whose middle lies above the
+# bottom of the row's first one.
+def _in_rows(controls: list[Control]) -> list[Control]:
+    rows: list[list[Control]] = []
+
+    for control in sorted(controls, key=lambda control: control.bounds.center.top):
+        if rows and control.bounds.center.top < bottom(rows[-1][0].bounds):
+            rows[-1].append(control)
         else:
-            yield from _strip_controls(child)
+            rows.append([control])
+
+    return [control for row in rows for control in sorted(row, key=lambda control: control.bounds.left)]
 
 
-# The control and the controls it holds, depth first, without the left-out control and the controls it holds.
-def _walk_except(control: Control, left_out: Control) -> Iterator[Control]:
-    if control is left_out:
+# The control and the controls it holds, depth first, without the left-out controls and the controls they hold.
+def _walk_except(control: Control, left_out: tuple[Control, ...]) -> Iterator[Control]:
+    if any(control is other for other in left_out):
         return
 
     yield control

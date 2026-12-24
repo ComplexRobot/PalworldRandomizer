@@ -16,13 +16,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest import mock
 
-from cases.case_context import CaseContext
+from cases.case_context import TAB_WORDS, CaseContext
+from cases.entry_kind import EntryKind
 from cases.geometry import bottom, right
 from cases.locators import WINDOW_BUTTON_NAMES, Locators
 from cases.operating_system import OperatingSystem
 from cases.other_window import OtherWindow
-from cases.tab_cases import (drag_first_tab_after_second, dragging_a_tab_reorders_the_tabs,
-    release_over_another_window_ends_the_drag, sweep_over_tabs)
+from cases.tab_cases import (double_click_on_a_close_button_closes_one_tab, drag_first_tab_after_second,
+    dragging_a_tab_reorders_the_tabs, release_over_another_window_ends_the_drag, sweep_over_tabs)
 from cases.target_profile import TargetProfile
 from cases.window_button import WindowButton
 from cases.window_cases import strip_leaves_the_window_buttons_clear
@@ -207,6 +208,10 @@ TITLE_BAR_INSET = 4
 # The middle of the green button in the title bar that macOS lays over a window in full screen while the pointer is at
 # the top of the screen. The accessibility interface does not list that title bar with the window.
 FULL_SCREEN_BUTTON = Point(62, 46)
+
+# How far below the top of the maximized window a test presses above a tab. On macOS the press keeps clear of the edge
+# that resizes the window.
+TOP_INSET = 5 if sys.platform == MAC else 1
 
 # The tabs that a test adds, more than fit side by side at their full width.
 MANY_TABS = 8
@@ -795,6 +800,41 @@ class DesktopTests(unittest.TestCase):
             session.actions.press_keys(MODIFIER, "w")
             session.waits.wait_until("press the shortcut to close a tab", f"{before} tabs",
                 lambda: self.tab_count(session), lambda count: count == before, WAIT_SECONDS)
+
+    # A double-click on the X of a tab closes that tab alone and leaves the window as it is.
+    def test_a_double_click_on_the_x_of_a_tab_closes_it_alone(self) -> None:
+        with self.session() as session:
+            steps = self.shared_steps(session)
+            before = session.read_window()
+            double_click_on_a_close_button_closes_one_tab(steps)
+            after = session.read_window()
+            self.assertEqual((before.show_state, place(before)), (after.show_state, place(after)))
+
+    # Two clicks right after each other on the X of the last tab and on that of its neighbor close both tabs.
+    def test_fast_clicks_on_two_close_buttons_close_two_tabs(self) -> None:
+        with self.session() as session:
+            steps = self.shared_steps(session)
+            steps.prepare_tabs()
+            locators = steps.locators()
+            points = [locators.close_button(tab).bounds.center for tab in reversed(locators.strip().tabs[1:])]
+
+            for point in points:
+                session.actions.click(point)
+
+            steps.settle("click the X of tab 3 and of tab 2", "an Undo item in the place of both tabs", steps.strip,
+                lambda strip: strip.kinds == (EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.UNDO_ITEM, EntryKind.PLUS))
+
+    # A click at the top edge of the maximized window selects the tab below it.
+    def test_the_tabs_reach_the_top_edge_of_the_maximized_window(self) -> None:
+        with self.session() as session:
+            steps = self.shared_steps(session)
+            steps.prepare_tabs()
+            self.maximize(session)
+            self.wait_for_free_area(session)
+            self.wait_for_layout(session)
+            tab = steps.strip().tab(0).bounds
+            session.actions.click(Point(tab.center.left, session.read_window().bounds.top + TOP_INSET))
+            steps.wait_selected("click the top edge above tab 1", 0, TAB_WORDS[0])
 
     # A drag moves a tab while the button is held, and the tab stays at its new place with its page.
     def test_a_drag_reorders_the_tabs(self) -> None:

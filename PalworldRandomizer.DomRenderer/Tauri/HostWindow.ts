@@ -70,6 +70,14 @@ export class HostWindow implements IHostWindow {
         }
     }
 
+    /** Calls changed with whether the window is maximized, now and after each change of its size. */
+    public WatchMaximized(changed: (isMaximized: boolean) => void): void {
+        this.TellMaximized(changed);
+        this._window.onResized(() => {
+            this.TellMaximized(changed);
+        }).catch(this._fail);
+    }
+
     /**
      * Has the system move the window with the pointer from the press of the left button until its release. The second
      * press of a double click maximizes the window or brings it back instead. In WebView2 the style app-region of the
@@ -86,5 +94,10 @@ export class HostWindow implements IHostWindow {
         } else {
             this._window.startDragging().catch(this._fail);
         }
+    }
+
+    /** Calls changed with whether the window is maximized now. */
+    private TellMaximized(changed: (isMaximized: boolean) => void): void {
+        this._window.isMaximized().then(changed).catch(this._fail);
     }
 }

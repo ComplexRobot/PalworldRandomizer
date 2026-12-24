@@ -1,5 +1,6 @@
 # Tests of Locators, which finds the app's controls in a tree a driver read, on trees built by hand.
 import unittest
+from dataclasses import replace
 
 from cases.entry_kind import EntryKind
 from cases.locators import Locators
@@ -10,9 +11,26 @@ from driver.step_failure import StepFailure
 from fakes.controls import button, content, tab
 
 
-# A tab list holding the controls.
-def tab_list(*children: Control) -> Control:
-    return Control(Role.TAB_LIST, "", Rectangle(40, 40, 900, 30), "", None, False, False, children)
+# The distance between two controls of a strip, from the left of one to that of the next, and the area of each.
+STEP = 100
+AREA = Rectangle(40, 40, 90, 30)
+
+# The name of the tab list and of the group with the buttons of the strip.
+STRIP_NAME = "Open tabs"
+
+
+# The control with the name of the strip that holds the controls.
+def holder(role: Role, controls: list[Control]) -> Control:
+    return Control(role, STRIP_NAME, Rectangle(40, 40, 900, 30), "", None, False, False, tuple(controls))
+
+
+# The strip of the rows of controls, each row side by side below the one before: the tab list with the tabs and the
+# group with the buttons.
+def strip_of(*rows: list[Control]) -> tuple[Control, Control]:
+    placed = [replace(control, bounds=Rectangle(AREA.left + place * STEP, AREA.top + row * STEP, AREA.width,
+        AREA.height)) for row, controls in enumerate(rows) for place, control in enumerate(controls)]
+    return (holder(Role.TAB_LIST, [control for control in placed if control.role == Role.TAB]),
+        holder(Role.OTHER, [control for control in placed if control.role == Role.BUTTON]))
 
 
 # Locators on trees built by hand.
@@ -20,22 +38,29 @@ class LocatorsTests(unittest.TestCase):
     # Each tab with the button right after it as its close button, then each other button as an Undo item, the last
     # button as the plus.
     def test_the_strip_reads_tabs_undo_items_and_the_plus_in_order(self) -> None:
-        close = button("Close tab")
-        locators = Locators(content(tab_list(tab("New Tab", False), close, button("Undo"), button("Undo"),
-            tab("New Tab", True), button("Close tab"), button("New tab"))))
+        locators = Locators(content(*strip_of([tab("New Tab", False), button("Close tab"), button("Undo"),
+            button("Undo"), tab("New Tab", True), button("Close tab"), button("New tab")])))
         strip = locators.strip()
 
         self.assertEqual((EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKind.PLUS),
             strip.kinds)
         self.assertEqual(1, strip.selected_index)
         self.assertEqual("New tab", strip.plus.control.name)
-        self.assertIs(close, locators.close_button(strip.tab(0)))
-        self.assertEqual(Rectangle(40, 40, 230, 30), strip.tab(0).bounds)
+        self.assertEqual(Rectangle(140, 40, 90, 30), locators.close_button(strip.tab(0)).bounds)
+        self.assertEqual(Rectangle(40, 40, 190, 30), strip.tab(0).bounds)
+
+    # The entries of a second row come after those of the first, although they start further left.
+    def test_a_second_row_comes_after_the_first(self) -> None:
+        strip = Locators(content(*strip_of([tab("New Tab", False), button("Close tab"), button("Undo")],
+            [tab("New Tab", True), button("Close tab"), button("New tab")]))).strip()
+
+        self.assertEqual((EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKind.PLUS), strip.kinds)
+        self.assertEqual(1, strip.selected_index)
 
     # A fault: two tabs follow each other, so the first has no close button. Asking for it fails the step.
     def test_a_tab_without_a_button_after_it_has_no_close_button(self) -> None:
-        locators = Locators(content(tab_list(tab("New Tab", False), tab("New Tab", True), button("Close tab"),
-            button("New tab"))))
+        locators = Locators(content(*strip_of([tab("New Tab", False), tab("New Tab", True), button("Close tab"),
+            button("New tab")])))
 
         with self.assertRaises(StepFailure) as raised:
             locators.close_button(locators.strip().tab(0))
@@ -45,24 +70,34 @@ class LocatorsTests(unittest.TestCase):
 
     # A fault: two tabs report themselves selected. No tab counts as the selected one.
     def test_two_selected_tabs_give_no_selected_tab(self) -> None:
-        strip = Locators(content(tab_list(tab("New Tab", True), button("Close tab"), tab("New Tab", True),
-            button("Close tab"), button("New tab")))).strip()
+        strip = Locators(content(*strip_of([tab("New Tab", True), button("Close tab"), tab("New Tab", True),
+            button("Close tab"), button("New tab")]))).strip()
 
         self.assertIsNone(strip.selected_index)
 
     # A fault: the strip holds no plus at its end. Reading it fails the step.
     def test_a_strip_without_the_plus_last_fails(self) -> None:
         with self.assertRaises(StepFailure) as raised:
-            Locators(content(tab_list(button("Undo"), tab("New Tab", True), button("Close tab")))).strip()
+            Locators(content(*strip_of([button("Undo"), tab("New Tab", True), button("Close tab")]))).strip()
 
         self.assertIn(
             "read the tab strip: expected at least one tab and the plus last; last observed button, tab, button",
             str(raised.exception))
 
+    # A fault: the tab list holds the buttons, which ARIA does not allow. Reading the strip fails the step.
+    def test_buttons_in_the_tab_list_are_no_part_of_the_strip(self) -> None:
+        tab_list = holder(Role.TAB_LIST, [tab("New Tab", True), button("Close tab"), button("New tab")])
+
+        with self.assertRaises(StepFailure) as raised:
+            Locators(content(tab_list, holder(Role.OTHER, []))).strip()
+
+        self.assertIn("read the tab strip: expected at least one tab and the plus last; last observed tab",
+            str(raised.exception))
+
     # A fault: two buttons outside the strip share the name Close, as when a driver names a button from its text. The
     # window buttons are refused rather than one picked.
     def test_two_buttons_of_one_window_button_name_fail(self) -> None:
-        locators = Locators(content(tab_list(tab("New Tab", True), button("Close tab"), button("New tab")),
+        locators = Locators(content(*strip_of([tab("New Tab", True), button("Close tab"), button("New tab")]),
             button("Close"), button("Close")))
 
         with self.assertRaises(StepFailure) as raised:

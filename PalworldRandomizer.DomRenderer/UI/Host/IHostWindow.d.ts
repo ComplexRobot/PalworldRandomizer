@@ -27,6 +27,9 @@ export interface IHostWindow {
      */
     WatchFullScreen(changed: (isFullScreen: boolean) => void): void;
 
+    /** Calls changed with whether the window is maximized, now and after each change of its size. */
+    WatchMaximized(changed: (isMaximized: boolean) => void): void;
+
     /**
      * Has the system move the window with the pointer from the press of the left button until its release. The second
      * press of a double click maximizes the window or brings it back instead.

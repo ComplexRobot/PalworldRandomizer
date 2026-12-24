@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
 import type { IHostWindow } from "../Host/IHostWindow.js";
 import { LeftButton } from "../Shared/PressHandlers.ts";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
@@ -59,6 +59,16 @@ function WindowButton(properties: IWindowButtonProperties): ReactNode {
     </button>;
 }
 
+/** The cursors over the edges of the window. A maximized window has no edges, and the page gets the presses there. */
+function WindowEdges(properties: Readonly<Record<"Window", IHostWindow>>): ReactNode {
+    const frame = properties.Window;
+    const [isMaximized, setIsMaximized] = useState(false);
+    useEffect(() => {
+        frame.WatchMaximized(setIsMaximized);
+    }, [frame]);
+    return isMaximized ? null : _edges.map(edge => <div key={edge} className="window-edge" data-edge={edge} />);
+}
+
 /**
  * The buttons that minimize, maximize and close the window, unless the system shows its own, the move area beside them
  * and, where the window needs them, the cursors over its edges.
@@ -81,6 +91,6 @@ export function WindowControls(properties: IWindowControlsProperties): ReactNode
         <div className="move-area" role="presentation" onMouseDown={MoveHandler(frame)}>
             <SymbolText Name="ArrowMove" />
         </div>
-        {frame.NeedsEdgeCursors && _edges.map(edge => <div key={edge} className="window-edge" data-edge={edge} />)}
+        {frame.NeedsEdgeCursors && <WindowEdges Window={frame} />}
     </>;
 }

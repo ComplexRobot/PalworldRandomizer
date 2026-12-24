@@ -2,6 +2,7 @@ import Assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { Profiler, type ProfilerOnRenderCallback } from "react";
 import { TabCommands } from "./TabCommands.ts";
 import { TabStrip } from "./TabStrip.tsx";
 
@@ -11,16 +12,18 @@ const _entryWidth = 100;
 /** A place of the pointer, as user-event takes it. */
 type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | readonly unknown[]>;
 
-/** Draws the strip of a window with the tabs 1, 2 and 3, of which 3 is selected. */
-function DrawThreeTabs(onEmptySpaceDoubleClick = mock.fn()): TabCommands {
+/** Draws the strip of a window with the tabs 1, 2 and 3, of which 3 is selected, and calls onDraw at each drawing. */
+function DrawThreeTabs(onEmptySpaceDoubleClick = mock.fn(), onDraw: ProfilerOnRenderCallback = mock.fn()): TabCommands {
     const tabs = new TabCommands();
     tabs.Add();
     tabs.Add();
     const texts = {
         NewTabPageName: "New Tab", CloseTabButtonName: "Close tab", NewTabButtonName: "New tab",
-        TabListName: "Open tabs", UndoClosedTab: "Undo",
+        TabListName: "Open tabs", UndoClosedTab: "Undo", SettingsPageName: "Settings",
     };
-    render(<TabStrip Tabs={tabs} Texts={texts} OnEmptySpaceDoubleClick={onEmptySpaceDoubleClick} />);
+    render(<Profiler id="Strip" onRender={onDraw}>
+        <TabStrip Tabs={tabs} Texts={texts} OnEmptySpaceDoubleClick={onEmptySpaceDoubleClick} />
+    </Profiler>);
     return tabs;
 }
 
@@ -29,6 +32,18 @@ function TabAt(place: number): HTMLElement {
     const tab = screen.getAllByRole("tab")[place];
     Assert.ok(tab);
     return tab;
+}
+
+/** The X of the open tab at the place, counted from 0. */
+function CloseAt(place: number): HTMLElement {
+    const close = screen.getAllByRole("button", { name: "Close tab New Tab" })[place];
+    Assert.ok(close);
+    return close;
+}
+
+/** The plus. */
+function Plus(): HTMLElement {
+    return screen.getByRole("button", { name: "New tab" });
 }
 
 /** The numbers of the open tabs and that of the selected one. */
@@ -67,52 +82,77 @@ afterEach(() => {
     mock.restoreAll();
 });
 
-await test("the strip shows each tab, and the Tab key reaches the selected one alone", () => {
+await test("the Tab key passes the selected tab, its X and the plus alone", async () => {
     DrawThreeTabs();
-    const tabs = screen.getAllByRole("tab");
-    Assert.deepEqual(tabs.map(tab => tab.getAttribute("aria-selected")), ["false", "false", "true"]);
-    Assert.deepEqual(tabs.map(tab => tab.tabIndex), [-1, -1, 0]);
+    Assert.deepEqual(screen.getAllByRole("tab").map(tab => tab.getAttribute("aria-selected")),
+        ["false", "false", "true"]);
+
+    for (const [place, control] of [TabAt(2), CloseAt(2), Plus(), document.body].entries()) {
+        await userEvent.tab();
+        Assert.ok(document.activeElement === control, `press ${String(place + 1)}`);
+    }
 });
 
-await test("the press of the left button selects a tab, and its release does not act again", async () => {
+await test("the group beside the tab list owns each button of the strip, in their order", () => {
     const tabs = DrawThreeTabs();
-    const user = userEvent.setup();
-    await user.pointer({ keys: "[MouseLeft>]", target: TabAt(0) });
+    const group = screen.getByRole("group", { name: "Open tabs" });
+    const list = screen.getByRole("tablist", { name: "Open tabs" });
+
+    for (const second of ["close-tab-2", "undo-tab-2"]) {
+        Assert.equal(group.getAttribute("aria-owns"), `close-tab-1 ${second} close-tab-3 new-tab`);
+        Assert.equal(Array.from(list.querySelectorAll("button:not([role=tab])"), button => button.id).join(" "),
+            group.getAttribute("aria-owns"));
+        act(() => {
+            tabs.Close(2);
+        });
+    }
+
+    act(() => {
+        tabs.Restore();
+    });
+});
+
+await test("the X goes by the title of its tab", () => {
+    const tabs = DrawThreeTabs();
+    act(() => {
+        tabs.OpenPage(2, "Settings");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close tab Settings" }));
+    Assert.deepEqual(OpenAndSelected(tabs), [[1, 3], 3]);
+    act(() => {
+        tabs.Restore();
+    });
+});
+
+await test("text in a search box does not draw the strip, and another page in a tab does", () => {
+    const onDraw = mock.fn();
+    const tabs = DrawThreeTabs(mock.fn(), onDraw);
+    const drawn = onDraw.mock.callCount();
+    act(() => {
+        tabs.SearchIn(3, "pal");
+    });
+    Assert.equal(onDraw.mock.callCount(), drawn);
+    act(() => {
+        tabs.OpenPage(3, "Settings");
+    });
+    Assert.equal(onDraw.mock.callCount(), drawn + 1);
+});
+
+await test("the press of the left button selects a tab", async () => {
+    const tabs = DrawThreeTabs();
+    await userEvent.pointer({ keys: "[MouseLeft>]", target: TabAt(0) });
     Assert.equal(tabs.State.getState().SelectedId, 1);
-    act(() => {
-        tabs.Select(2);
-    });
-    await user.pointer("[/MouseLeft]");
-    Assert.equal(tabs.State.getState().SelectedId, 2);
-});
-
-await test("a click without a press, as assistive technology makes it, selects a tab", () => {
-    const tabs = DrawThreeTabs();
-    act(() => {
-        TabAt(1).click();
-    });
-    Assert.equal(tabs.State.getState().SelectedId, 2);
-});
-
-await test("a click of assistive technology in Chromium, after a press that counts no clicks, selects a tab", () => {
-    const tabs = DrawThreeTabs();
-    const press: MouseEventInit = { detail: 0 };
-    const click: MouseEventInit = { detail: 1 };
-    fireEvent.mouseDown(TabAt(1), press);
-    fireEvent.click(TabAt(1), click);
-    Assert.equal(tabs.State.getState().SelectedId, 2);
 });
 
 await test("one click on the plus adds one tab", async () => {
     const tabs = DrawThreeTabs();
-    await userEvent.click(screen.getByRole("button", { name: "New tab" }));
+    await userEvent.click(Plus());
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3, 4], 4]);
 });
 
 await test("the X closes its tab without selecting it, and the Undo item in its place brings it back", async () => {
     const tabs = DrawThreeTabs();
-    const [close] = screen.getAllByRole("button", { name: "Close tab" });
-    Assert.ok(close);
+    const close = CloseAt(0);
     await userEvent.click(close);
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 3], 3]);
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -122,13 +162,41 @@ await test("the X closes its tab without selecting it, and the Undo item in its 
 await test("the press of the left button on the X closes its tab, and the release closes no other", async () => {
     const tabs = DrawThreeTabs();
     const user = userEvent.setup();
-    const [close] = screen.getAllByRole("button", { name: "Close tab" });
-    Assert.ok(close);
+    const close = CloseAt(0);
     await user.pointer({ keys: "[MouseLeft>]", target: close });
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 3], 3]);
     await user.pointer("[/MouseLeft]");
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 3], 3]);
     act(() => {
+        tabs.Restore();
+    });
+});
+
+await test("a double click on an X closes its tab and leaves alone what then lies under the pointer", async () => {
+    for (const below of [() => TabAt(1), () => CloseAt(1), Plus, () => screen.getByRole("tablist")]) {
+        const onDoubleClick = mock.fn();
+        const tabs = DrawThreeTabs(onDoubleClick);
+        await userEvent.pointer([
+            { keys: "[MouseLeft]", target: CloseAt(0) }, { keys: "[MouseLeft]", target: below() },
+        ]);
+        Assert.deepEqual(OpenAndSelected(tabs), [[2, 3], 3]);
+        Assert.equal(onDoubleClick.mock.callCount(), 0);
+        act(() => {
+            tabs.Restore();
+        });
+        cleanup();
+    }
+});
+
+await test("a click on one X right after a click on another closes both tabs", () => {
+    const tabs = DrawThreeTabs();
+    const press: MouseEventInit = { detail: 1 };
+    [CloseAt(0), CloseAt(1)].forEach(close => {
+        fireEvent.mouseDown(close, press);
+    });
+    Assert.deepEqual(OpenAndSelected(tabs), [[3], 3]);
+    act(() => {
+        tabs.Restore();
         tabs.Restore();
     });
 });
@@ -156,6 +224,14 @@ await test("a middle click closes a tab without selecting it, and the tab can co
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 3], 3]);
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3], 1]);
+});
+
+await test("a middle press that began on another tab closes no tab where it ends", async () => {
+    const tabs = DrawThreeTabs();
+    await userEvent.pointer([
+        { keys: "[MouseMiddle>]", target: TabAt(1) }, { target: TabAt(0) }, "[/MouseMiddle]",
+    ]);
+    Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3], 3]);
 });
 
 await test("Left, Right, Home and End move the focus among the tabs, and Enter selects the focused one", async () => {
@@ -186,9 +262,8 @@ await test("Delete, held down, closes the tab with the focus alone and leaves th
 
 await test("Left, End and Delete on the X or the plus and an arrow with Alt on a tab keep their default", () => {
     const tabs = DrawThreeTabs();
-    const [close] = screen.getAllByRole("button", { name: "Close tab" });
-    Assert.ok(close);
-    [close, screen.getByRole("button", { name: "New tab" })].forEach(button => {
+    const close = CloseAt(0);
+    [close, Plus()].forEach(button => {
         button.focus();
         ["ArrowLeft", "End", "Delete"].forEach(key => {
             Assert.equal(KeepsDefault(button, { key }), true, key);
@@ -203,8 +278,7 @@ await test("Left, End and Delete on the X or the plus and an arrow with Alt on a
 
 await test("a focused X keeps the focus while tabs are added, moved and closed around it", () => {
     const tabs = DrawThreeTabs();
-    const [close] = screen.getAllByRole("button", { name: "Close tab" });
-    Assert.ok(close);
+    const close = CloseAt(0);
     close.focus();
     const changes = [() => {
         tabs.Add();
@@ -302,5 +376,5 @@ await test("a drag from the plus adds one tab after the others and moves nothing
     LayOutEntries();
     await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(3, 0.5) }, Over(0, 0.25), "[/MouseLeft]"]);
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3, 4], 4]);
-    Assert.equal(screen.getByRole("tablist").lastElementChild, screen.getByRole("button", { name: "New tab" }));
+    Assert.ok(screen.getByRole("tablist").lastElementChild?.contains(Plus()));
 });

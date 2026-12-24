@@ -36,6 +36,7 @@ function TitledWindow(titles: string[]): IHostWindow {
         Close: FailOnUse,
         StartMove: FailOnUse,
         WatchFullScreen: () => undefined,
+        WatchMaximized: () => undefined,
     };
 }
 
@@ -113,6 +114,7 @@ await test("the UI notes for its style whether a window with the buttons of the 
         Close: Assert.fail,
         StartMove: () => Assert.fail(),
         WatchFullScreen: changed => watchers.push(changed),
+        WatchMaximized: () => undefined,
     };
     render(DrawnApp(NewHost(frame), new TabCommands(), EnglishTexts));
 

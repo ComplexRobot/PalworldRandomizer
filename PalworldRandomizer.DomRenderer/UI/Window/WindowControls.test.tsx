@@ -1,15 +1,16 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { IHostWindow } from "../Host/IHostWindow.js";
 import { WindowControls } from "./WindowControls.tsx";
 
 /**
  * Draws the controls of a window with or without cursors over its edges, and with buttons of the UI or the system, and
- * returns what they ask the host for.
+ * returns what they ask the host for. Hands watchMaximized what follows whether the window is maximized.
  */
-function DrawControls(needsEdgeCursors: boolean, buttons: IHostWindow["Buttons"] = "Drawn"): readonly string[] {
+function DrawControls(needsEdgeCursors: boolean, buttons: IHostWindow["Buttons"] = "Drawn",
+    watchMaximized: IHostWindow["WatchMaximized"] = () => undefined): readonly string[] {
     const asked: string[] = [];
     const frame: IHostWindow = {
         Buttons: buttons,
@@ -19,6 +20,7 @@ function DrawControls(needsEdgeCursors: boolean, buttons: IHostWindow["Buttons"]
         ToggleMaximized: () => asked.push("ToggleMaximized"),
         Close: () => asked.push("Close"),
         WatchFullScreen: () => asked.push("WatchFullScreen"),
+        WatchMaximized: watchMaximized,
         StartMove: press => asked.push(`Move ${press.type}`),
     };
     const texts = { MinimizeButtonName: "Minimize", MaximizeButtonName: "Maximize", CloseWindowButtonName: "Close" };
@@ -73,6 +75,20 @@ await test("each side and each corner has a cursor in a window that needs them",
     Assert.deepEqual(OfClass("window-edge").map(edge => edge.getAttribute("data-edge")), [
         "Left", "Top", "Right", "Bottom", "Left Top", "Right Top", "Left Bottom", "Right Bottom",
     ]);
+});
+
+await test("a maximized window has no edge over the page, and a restored one has each again", () => {
+    const watchers: ((isMaximized: boolean) => void)[] = [];
+    DrawControls(true, "Drawn", changed => watchers.push(changed));
+    const [watcher] = watchers;
+    Assert.ok(watcher);
+    const counts = [true, false].map(isMaximized => {
+        act(() => {
+            watcher(isMaximized);
+        });
+        return OfClass("window-edge").length;
+    });
+    Assert.deepEqual(counts, [0, 8]);
 });
 
 await test("no edge has a cursor of the page in a window that shows its own", () => {
