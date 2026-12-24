@@ -20,6 +20,7 @@ from mark import Mark
 from next_head import is_late, wait
 from pull_request import PullRequest
 from result import write_result
+from tests_state import TestsState
 
 LOOK_SECONDS = 180
 POLL_SECONDS = 1
@@ -136,7 +137,7 @@ class HeadTest:
             step = (self._names("started") or ["The checkout"])[-1]
             raise Stopped(Mark.FAILED, f"Failed: {step} ran into the limit of {context.TEST_MINUTES:g} minutes")
 
-    # Looks every LOOK_SECONDS whether this Mac still has the head, and raises Stopped when it does not. A look that
+    # Looks every LOOK_SECONDS at the pull request, and raises Stopped when this Mac no longer has its head. A look that
     # fails says nothing.
     def _check_need(self) -> None:
         if time.monotonic() < self._next_look:
@@ -147,19 +148,21 @@ class HeadTest:
         mine = self._pull_request
 
         try:
-            is_needed = any(found.status == mine.status and found.test_name == mine.test_name
-                for found in self._hub.pull_requests())
+            found = next((each for each in self._hub.pull_requests() if each.status == mine.status
+                and each.test_name == mine.test_name), None)
         except subprocess.SubprocessError as failure:
             print(f"::warning::GitHub did not answer during the test: {failure}", flush=True)
-            is_needed = True
+            return
 
-        if not is_needed:
+        if found is None:
             raise Stopped(Mark.LOST, "The coordinator took the head back")
 
-    # Downloads the browser publication of the head's Tests run into the checkout. Waits for it while that run goes on,
-    # and ends at once when the run ended without it. When the wait or the download leaves less than PLATFORM_MINUTES,
-    # the head gets no result, because the tests that follow would run into its limit without a fault of its own. A head
-    # whose own tests left less gets one try.
+        self._pull_request = found
+
+    # Downloads the browser publication of the head's Tests run into the checkout. Waits for it while that run goes on
+    # and no test of the head failed, on this Mac or in that run. When the wait or the download leaves less than
+    # PLATFORM_MINUTES, the head gets no result, because the tests that follow would run into its limit without a fault
+    # of its own. A head whose own tests left less gets one try.
     def _download_publication(self) -> None:
         run = self._pull_request.tests_run
         last = max(self._ends - PLATFORM_MINUTES * 60, time.monotonic() + RETRY_SECONDS)
@@ -173,6 +176,8 @@ class HeadTest:
             elif has_ended:
                 raise Stopped(Mark.INCOMPLETE,
                     f"Not tested: the Tests run holds no artifact {PUBLICATION}. Run all of its jobs again")
+            elif self._names("failed") or self._pull_request.tests is TestsState.RED:
+                raise Stopped(Mark.LOST, "A test failed before the browser publication of the Tests run came")
 
             if time.monotonic() > last:
                 raise Stopped(Mark.LOST, "The browser publication of the Tests run did not come in time")

@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -125,14 +126,28 @@ class HeadCases(unittest.TestCase):
                 self.assertIs(expected, self.result(45)[0])
                 test_head.context.TEMP.rmdir()
 
-    def test_a_failed_step_stays_red_when_the_publication_does_not_come(self) -> None:
-        self.write_checks("import os, sys; open(os.path.join(os.environ['RUNNER_TEMP'], 'system-checks.txt'), 'w')"
-            ".write('failed\\tDriver\\n'); sys.exit(1)")
+    def test_a_head_that_failed_on_the_mac_does_not_wait_for_the_publication(self) -> None:
+        self.write_checks("import os, sys; open(os.path.join(os.environ['RUNNER_TEMP'], 'system-checks.txt'), 'a')"
+            ".write(f'failed\\t{sys.argv[2]}\\n'); sys.exit(1)")
         self.hub.has_ended.return_value = False
 
-        with self.clock() as clock:
-            self.hub.artifact.side_effect = lambda *_: clock.append(1200)
-            self.assertEqual((Mark.FAILED, "Failed: Driver"), self.result(45))
+        for publication, failed in ((None, "desktop"), (5, "desktop, platform")):
+            with self.subTest(publication=publication), self.clock() as clock:
+                self.hub.artifact.reset_mock()
+                self.hub.artifact.side_effect = lambda *_: clock.append(1200) or publication
+                self.assertEqual((Mark.FAILED, f"Failed: {failed}"), self.result(45))
+                self.hub.artifact.assert_called_once()
+                shutil.rmtree(test_head.context.TEMP)
+
+    def test_a_head_that_failed_elsewhere_does_not_wait_for_the_publication(self) -> None:
+        self.hub.has_ended.return_value = False
+        self.hub.pull_requests = lambda: [replace(TESTED, tests=TestsState.RED)]
+
+        for publication, expected in ((None, Mark.LOST), (5, Mark.PASSED)):
+            with self.subTest(publication=publication), mock.patch.object(test_head, "LOOK_SECONDS", 0):
+                self.hub.artifact.side_effect = [publication]
+                self.assertIs(expected, self.result()[0])
+                test_head.context.TEMP.rmdir()
 
     # Lets the clock of the test run ahead by the seconds that the case adds to the list.
     @contextlib.contextmanager
@@ -182,32 +197,64 @@ class HeadCases(unittest.TestCase):
 
 
 class MergeCases(unittest.TestCase):
-    # Commits the text as the one file of the repo.
-    def commit(self, folder: Path, text: str) -> str:
-        (folder / "file.txt").write_text(text)
-        checkout.git(folder, "add", "file.txt")
-        checkout.git(folder, *checkout.AUTHOR, "commit", "--quiet", "-m", "text")
-        return checkout.git(folder, "rev-parse", "HEAD")
+    # Commits the text as the one file of the repo, on the parent or on the newest commit.
+    def commit(self, text: str, parent: str = "HEAD") -> str:
+        if parent != "HEAD":
+            checkout.git(self.folder, "checkout", "--quiet", parent)
+
+        (self.folder / "file.txt").write_text(text)
+        checkout.git(self.folder, "add", "file.txt")
+        checkout.git(self.folder, *checkout.AUTHOR, "commit", "--quiet", "-m", "text")
+        return checkout.git(self.folder, "rev-parse", "HEAD")
+
+    # Gives each case an empty repo.
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        checkout.git(self.folder, "init", "--quiet")
 
     def test_the_head_is_merged_into_the_newest_base_and_a_conflict_is_told(self) -> None:
-        with tempfile.TemporaryDirectory() as name:
-            folder = Path(name)
-            checkout.git(folder, "init", "--quiet")
-            start = self.commit(folder, "1\n2\n3\n4\n5\n6\n")
-            head = self.commit(folder, "one\n2\n3\n4\n5\n6\n")
-            checkout.git(folder, "checkout", "--quiet", start)
-            base = self.commit(folder, "1\n2\n3\n4\n5\nsix\n")
-            checkout.merge(head, base, folder)
-            self.assertEqual("one\n2\n3\n4\n5\nsix\n", (folder / "file.txt").read_text())
-            self.assertEqual(f"{base} {head}", checkout.git(folder, "log", "-1", "--format=%P"))
-            checkout.git(folder, "checkout", "--quiet", start)
-            other = self.commit(folder, "uno\n2\n3\n4\n5\n6\n")
+        start = self.commit("1\n2\n3\n4\n5\n6\n")
+        head = self.commit("one\n2\n3\n4\n5\n6\n")
+        base = self.commit("1\n2\n3\n4\n5\nsix\n", start)
+        checkout.merge(head, base, self.folder)
+        self.assertEqual("one\n2\n3\n4\n5\nsix\n", (self.folder / "file.txt").read_text())
+        self.assertEqual(f"{base} {head}", checkout.git(self.folder, "log", "-1", "--format=%P"))
+        other = self.commit("uno\n2\n3\n4\n5\n6\n", start)
 
-            with self.assertRaises(checkout.Conflict):
-                checkout.merge(head, other, folder)
+        with self.assertRaises(checkout.Conflict):
+            checkout.merge(head, other, self.folder)
 
-            with self.assertRaises(subprocess.CalledProcessError):
-                checkout.merge("0" * 40, base, folder)
+        with self.assertRaises(subprocess.CalledProcessError):
+            checkout.merge("0" * 40, base, self.folder)
+
+    def test_a_head_is_merged_after_those_that_it_contains_landed_as_new_commits(self) -> None:
+        head, landed = self.land_below()
+        base = self.commit("second\n2\n3\n4\n5\nsix\n", landed)
+        checkout.merge(head, base, self.folder)
+        self.assertEqual("last\n2\n3\n4\n5\nsix\n", (self.folder / "file.txt").read_text())
+        self.assertEqual(f"{base} {head}", checkout.git(self.folder, "log", "-1", "--format=%P"))
+
+    def test_a_change_after_the_landed_ones_still_conflicts(self) -> None:
+        head, landed = self.land_below()
+        base = self.commit("other\n2\n3\n4\n5\n6\n", landed)
+
+        with self.assertRaises(checkout.Conflict):
+            checkout.merge(head, base, self.folder)
+
+    # Stacks three heads, lands the first, merges that commit into the third, and lands the second. Returns the third
+    # head and the commit that landed last.
+    def land_below(self) -> tuple[str, str]:
+        start = self.commit("1\n2\n3\n4\n5\n6\n")
+        self.commit("one\n2\n3\n4\n5\n6\n")
+        self.commit("first\n2\n3\n4\n5\n6\n")
+        second = self.commit("second\n2\n3\n4\n5\n6\n")
+        first_landed = self.commit("first\n2\n3\n4\n5\n6\n", start)
+        checkout.git(self.folder, "checkout", "--quiet", second)
+        checkout.git(self.folder, *checkout.AUTHOR, "merge", "--quiet", "--strategy=ours", "--no-edit", first_landed)
+        head = self.commit("last\n2\n3\n4\n5\n6\n")
+        return head, self.commit("second\n2\n3\n4\n5\n6\n", first_landed)
 
 
 class CleaningCases(unittest.TestCase):

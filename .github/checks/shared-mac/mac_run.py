@@ -5,8 +5,8 @@ IN_PROGRESS = "in_progress"
 COMPLETED = "completed"
 
 
-# The ID of the run, the head for which it asks, GitHub's status of it, when it started, in seconds since 1970, whether
-# something else than the start of a Tests run started it, and whether its start and its end start the coordinator.
+# The ID of the run, the head for which it asks, GitHub's status of it, when it started, in seconds since 1970, and
+# whether something else than the start of a Tests run started it.
 @dataclass(frozen=True)
 class MacRun:
     id: int
@@ -14,7 +14,6 @@ class MacRun:
     status: str
     started: float
     is_asked_for: bool = False
-    is_heard: bool = True
 
     # Whether the run has a Mac.
     @property

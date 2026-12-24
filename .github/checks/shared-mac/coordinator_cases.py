@@ -48,10 +48,9 @@ class FakeHub:
         self._contains = contains or {}
 
     # Adds a run that asks for a Mac for the pull request, which is as old as the seconds say.
-    def request(self, number: int, status: str = QUEUED, age: float = 0, is_asked_for: bool = False,
-        is_heard: bool = True) -> None:
+    def request(self, number: int, status: str = QUEUED, age: float = 0, is_asked_for: bool = False) -> None:
         run = 100 + len(self.mac_runs)
-        self.mac_runs[run] = MacRun(run, f"head{number}", status, time.time() - age, is_asked_for, is_heard)
+        self.mac_runs[run] = MacRun(run, f"head{number}", status, time.time() - age, is_asked_for)
 
     # Adds the Macs of the runs.
     def add_macs(self, *runs: int) -> None:
@@ -398,17 +397,31 @@ class FailureCases(unittest.TestCase):
         self.assertEqual([1], work(hub, 3))
         self.assertEqual(GREEN, hub.text(2))
 
-    def test_a_test_stops_when_another_is_red_or_a_head_below_failed(self) -> None:
-        for number, change in ((1, {"tests": TestsState.RED}), (2, {})):
-            hub = FakeHub(waiting(1), waiting(2), waiting(3), contains={2: {1}})
-            hub.add_macs(1, 2)
+    def test_a_test_stops_when_a_head_below_failed(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2), waiting(3), contains={2: {1}})
+        hub.add_macs(1, 2)
+        macs = Coordinator(hub)
+        macs.look()
+        self.assertEqual(2, hub.tested_by(2))
+        hub.change(1, status=Status("failure", "failed", f"{hub.run_url}/1", Mark.FAILED))
+        macs.look()
+        self.assertIn(3, (hub.tested_by(1), hub.tested_by(2)))
+        self.assertEqual("error", hub.text(2)[0])
+
+    def test_a_result_stays_when_another_test_fails_during_the_test(self) -> None:
+        for mark, shown in ((Mark.PASSED, GREEN), (Mark.FAILED, ("failure", "failed"))):
+            hub = FakeHub(waiting(1))
+            hub.add_macs(1)
             macs = Coordinator(hub)
             macs.look()
-            self.assertEqual(number, hub.tested_by(number))
-            hub.change(1, **change or {"status": Status("failure", "failed", f"{hub.run_url}/1", Mark.FAILED)})
+            hub.change(1, tests=TestsState.RED)
             macs.look()
-            self.assertIn(3, (hub.tested_by(1), hub.tested_by(2)))
-            self.assertEqual("error", hub.text(number)[0])
+            self.assertEqual(1, hub.tested_by(1))
+            hub.hand_over(1, mark)
+            macs.look()
+            hub.end(1)
+            hub.change(1, tests=TestsState.GREEN, tests_changed=time.time() + 1)
+            self.assertEqual(([], shown), (work(hub, 2), hub.text(1)))
 
     def test_a_result_from_before_the_end_of_the_other_tests_stays(self) -> None:
         hub = FakeHub(waiting(1, TestsState.RUNNING))
@@ -470,19 +483,15 @@ class RequestCases(unittest.TestCase):
             Coordinator(hub).look()
             self.assertEqual(asked, hub.asked)
 
-    def test_the_coordinator_stays_only_for_what_does_not_start_it(self) -> None:
+    def test_the_coordinator_stays_as_long_as_a_head_waits(self) -> None:
         lost = Status("pending", "", f"{FakeHub.run_url}/1", Mark.LOST)
         failed = Status("failure", "", f"{FakeHub.run_url}/1", Mark.FAILED)
 
-        for stays, request, fields in ((False, {}, {}), (True, {"is_heard": False}, {}), (True, None, {}),
-            (True, {"status": COMPLETED}, {}), (True, {"status": COMPLETED}, {"status": lost}),
-            (False, None, {"tests": TestsState.CANCELED}), (False, None, {"status": failed})):
-            hub = FakeHub(waiting(1, **{"tests_changed": time.time(), **fields}))
-
-            if request is not None:
-                hub.request(1, **request)
-
-            self.assertEqual((stays, []), (Coordinator(hub).look(), hub.asked))
+        for stays, fields in ((True, {}), (True, {"tests": TestsState.RUNNING}), (True, {"status": lost}),
+            (False, {"tests": TestsState.CANCELED}), (False, {"tests": TestsState.RED}), (False, {"status": failed})):
+            hub = FakeHub(waiting(1, **fields))
+            hub.request(1)
+            self.assertEqual(stays, Coordinator(hub).look())
 
 
 if __name__ == "__main__":

@@ -52,10 +52,11 @@ class Board:
     def failed_below(self, upper: PullRequest) -> PullRequest | None:
         return next((found for found in self.lower(upper) if found.status.mark is Mark.FAILED), None)
 
-    # Whether the head still needs the result of a Mac, also while one tests it.
+    # Whether the head still needs the result of a Mac, also while one tests it. A Mac goes on when another test of the
+    # head fails, because its result still counts after that test ran again.
     def needs_mac(self, found: PullRequest) -> bool:
-        return (found.tests is not TestsState.RED and found.status.mark not in RESULTS
-            and self.failed_below(found) is None)
+        return ((found.tests is not TestsState.RED or found.status.mark is Mark.TESTING)
+            and found.status.mark not in RESULTS and self.failed_below(found) is None)
 
     # The pull requests that the Mac of the run may test, in their order: first those whose other tests are all green,
     # and among these and the rest first those that no Mac gave back, then the one that the most others contain.

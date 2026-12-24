@@ -29,6 +29,7 @@ def check_out(head: str, base: str, folder: Path) -> None:
 
 # Merges the head into the base, both of which the repo in the folder has, and checks the merge out.
 def merge(head: str, base: str, folder: Path) -> None:
+    join_landed(head, base, folder)
     git(folder, "checkout", "--quiet", "--detach", base)
 
     try:
@@ -38,6 +39,19 @@ def merge(head: str, base: str, folder: Path) -> None:
             raise Conflict from failure
 
         raise
+
+
+# Makes each commit of the head the only parent of the commit of the base that holds the same files. A pull request
+# lands as one new commit, so without this git finds a conflict in a head that contains the landed one and changes its
+# lines.
+def join_landed(head: str, base: str, folder: Path) -> None:
+    contained = dict(line.split() for line in git(folder, "log", "--format=%T %H", f"{base}..{head}").splitlines())
+
+    for line in git(folder, "log", "--format=%T %H", f"{head}..{base}").splitlines():
+        files, landed = line.split()
+
+        if files in contained:
+            git(folder, "replace", "--graft", landed, contained[files])
 
 
 # What git printed for the arguments in the folder.
