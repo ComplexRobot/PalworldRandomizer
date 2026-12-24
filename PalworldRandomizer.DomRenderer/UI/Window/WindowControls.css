@@ -1,23 +1,38 @@
 /*
     The window buttons and the move area beside them, both at one end of the tab strip, in the room that it keeps there,
-    and the cursors over the edges of the window.
+    and the cursors over the edges of the window. The host sets --page-scale to the scale at which the web view draws
+    the page. What the system draws or measures does not follow that scale, so its size here is divided by it.
 */
 .window[data-window-buttons] {
     --window-control-width: 46px;
+    --window-edge-width: calc(5px / var(--page-scale, 1));
 }
 
-/* The room for the buttons of macOS, whose place in it trafficLightPosition in tauri.conf.json sets. */
+/*
+    The room for the buttons of macOS, whose place in it trafficLightPosition in tauri.conf.json sets. It is as high as
+    the row of a page that is not scaled.
+*/
 .window[data-window-buttons="System"] {
-    --window-buttons-width: 84px;
+    --window-buttons-width: calc(84px / var(--page-scale, 1));
+    --window-buttons-height: calc(var(--strip-row-height) / var(--page-scale, 1));
     --window-button-room-left: calc(var(--window-buttons-width) + var(--window-control-width));
 }
 
 /* The system hides its buttons in full screen. */
 .window[data-window-buttons="System"][data-full-screen="true"] {
     --window-buttons-width: 0px;
+    --window-buttons-height: 0px;
 }
 
+/* In a small page the buttons of macOS are higher than a row, and the icon keeps the next rows clear of them too. */
+.window[data-window-buttons="System"] .app-icon {
+    margin-bottom: calc(max(var(--strip-row-height), var(--window-buttons-height))
+        - (var(--strip-row-height) + var(--app-icon-size)) / 2);
+}
+
+/* The three buttons and the move area take at most half of a narrow page, which leaves room for the strip's end. */
 .window[data-window-buttons="Drawn"] {
+    --window-control-width: min(46px, 12.5vw);
     --window-buttons-width: calc(3 * var(--window-control-width));
     --window-button-room-right: calc(var(--window-buttons-width) + var(--window-control-width));
 }
@@ -73,7 +88,7 @@
     right: var(--window-buttons-width);
 }
 
-/* A side is a strip of 5 pixels, and a corner the square where two meet. The host takes the presses there. */
+/* A side is a narrow strip, and a corner the square where two meet. The host takes the presses there. */
 .window-edge {
     position: fixed;
     inset: 0;
@@ -82,25 +97,25 @@
 
 .window-edge[data-edge~="Left"] {
     right: auto;
-    width: 5px;
+    width: var(--window-edge-width);
     cursor: ew-resize;
 }
 
 .window-edge[data-edge~="Right"] {
     left: auto;
-    width: 5px;
+    width: var(--window-edge-width);
     cursor: ew-resize;
 }
 
 .window-edge[data-edge~="Top"] {
     bottom: auto;
-    height: 5px;
+    height: var(--window-edge-width);
     cursor: ns-resize;
 }
 
 .window-edge[data-edge~="Bottom"] {
     top: auto;
-    height: 5px;
+    height: var(--window-edge-width);
     cursor: ns-resize;
 }
 

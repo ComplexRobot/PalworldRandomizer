@@ -27,6 +27,7 @@ PLATFORM_TESTS = f"{CHECKS}/platform-tests"
 BUILD = Path(".build").resolve().as_posix()
 RUST_PROJECT = "PalworldRandomizer.Tauri"
 RUST_TARGET = ".build/Release/PalworldRandomizer.AppProcess/obj/cargo"
+PUBLISH = "Publish"
 PUBLISH_BASE = "Publish the app of the base commit"
 BASH = os.environ.get("BASH_PROGRAM", "bash")
 PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
@@ -65,7 +66,7 @@ def steps(system: str) -> list[Step]:
         Step("Install SciPy, psutil and Tree-sitter, and on Linux PyGObject, from PyPI",
             [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
-        Step("Publish", [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True),
+        Step(PUBLISH, [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True),
         Step("Licenses of everything in the desktop app",
             [PYTHON, "-B", f"{CHECKS}/notices.py", DESKTOP], needs_all=True),
         Step("Licenses of everything in the desktop app, failing cases",
@@ -84,6 +85,8 @@ def steps(system: str) -> list[Step]:
             environment=runtime),
         Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], in_session=True,
             environment={**driver, **runtime}),
+        Step("Desktop page policy", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_page_policy.py"], needs=PUBLISH,
+            in_session=True, environment={**packages, **runtime}),
         Step("Desktop error steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_errors.py"], in_session=True,
             environment={**driver, **runtime}),
         Step("Desktop recovery steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_recovery.py"],

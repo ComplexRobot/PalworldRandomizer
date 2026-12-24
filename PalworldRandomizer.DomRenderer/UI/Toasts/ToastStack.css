@@ -10,11 +10,12 @@
     pointer-events: none;
 }
 
+/* In a page that is narrower than a toast, as an enlarged page in a small window is, the toast keeps its margins. */
 .toast {
     display: flex;
     align-items: flex-start;
     gap: var(--space-m);
-    width: var(--toast-width);
+    width: min(var(--toast-width), 100vw - 2 * var(--space-xl));
     padding: var(--space-l) var(--space-m) var(--space-l) var(--space-xl);
     border: var(--line-width) solid var(--color-line-strong);
     border-radius: var(--radius-m);

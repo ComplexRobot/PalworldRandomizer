@@ -10,6 +10,7 @@ import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import { StartSettings } from "./Settings/StartSettings.ts";
+import { CancelDrops } from "./Shared/Drops.ts";
 import { IsMac } from "./Shared/System.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
@@ -56,11 +57,12 @@ function ReportErrors(host: IUIHost, toasts: IToastCommands): void {
 }
 
 /**
- * Draws the UI into the page, shows how an installation of .NET goes, does what the shortcuts ask and closes the splash
- * once the UI is loaded.
+ * Draws the UI into the page, shows how an installation of .NET goes, does what the shortcuts ask, cancels drops that
+ * no part of the UI takes and closes the splash once the UI is loaded.
  */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
+    CancelDrops(document);
     const settings = await StartSettings(host, toasts, Languages);
     ReportErrors(host, toasts);
 

@@ -109,6 +109,12 @@ await test("a key of back and a side button of the mouse keep their default with
     Assert.equal(KeepsDefault(new MouseEvent("mouseup", { button: 3, ...options })), true);
 });
 
+await test("a drop that no part of the UI takes is canceled", () => {
+    const drop = new MouseEvent("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, "dataTransfer", { value: null });
+    Assert.equal(KeepsDefault(drop), false);
+});
+
 await test("the text of a key with Control is dropped, and that of a plain key is not", () => {
     KeepsDefault(Press("q"));
     Assert.equal(KeepsDefault(TypedText()), false);

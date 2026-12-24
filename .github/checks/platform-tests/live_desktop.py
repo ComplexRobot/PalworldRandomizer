@@ -25,9 +25,11 @@ from cases.tab_cases import (drag_first_tab_after_second, dragging_a_tab_reorder
 from cases.target_profile import TargetProfile
 from cases.window_button import WindowButton
 from cases.window_cases import strip_leaves_the_window_buttons_clear
+from drag_source import ADDRESS, TEXT, DragSource
 from driver.app_data import app_data_folder
 from driver.clock import Clock
 from driver.control import Control
+from driver.input_actions import InputActions
 from driver.key import Key
 from driver.point import Point
 from driver.rectangle import Rectangle
@@ -124,8 +126,9 @@ DRAG = 20
 EDGE_INSET = 2
 
 # The seconds for which the pointer rests after the press on an edge, as a hand does. On Windows, Tauri counts the way
-# of the edge from where the pointer is once the press has reached it, a moment after the press.
-EDGE_HOLD = 0.05 if sys.platform == WINDOWS else 0
+# of the edge from where the pointer is once the press has reached it, a moment after the press. On Linux, the app hands
+# the press to the window manager, and Mutter ignores it once the pointer is 64 pixels away.
+EDGE_HOLD = 0 if sys.platform == MAC else 0.05
 
 # The steps of a drag across the screen, the seconds that the pointer rests at its end, where the system shows a
 # preview, the distance by which a window gets smaller and then moves up and left for drags in every direction, and the
@@ -163,15 +166,15 @@ SNAP_LAYOUTS_CLASS = "Xaml_WindowedPopupClass"
 windows_only = unittest.skipUnless(sys.platform == WINDOWS, "Only Windows has snap layouts.")
 
 # On macOS, the width of the room at the left of the window that the page leaves to the buttons of the system, the
-# height of the row of tabs, how far into the window the middle of the move area lies, and the most points between the
-# middle of the buttons and that of the row.
+# height of the row of tabs, the width of the move area beside that room, and the most points between the middle of the
+# buttons and that of the row.
 BUTTON_ROOM = 84
 ROW_HEIGHT = 46
-MOVE_AREA = BUTTON_ROOM + 23
+MOVE_AREA_WIDTH = 46
 LEVEL_ERROR = 1
 
-# How far the first tab lies to the right of that room, and how far below its upper edge a test presses, where the
-# title bar of macOS lies over the page.
+# How far the first tab lies to the right of that room in a page that is not scaled, and how far below its upper edge a
+# test presses, where the title bar of macOS lies over the page.
 TAB_DISTANCE = 82
 TITLE_BAR_INSET = 4
 
@@ -187,6 +190,30 @@ MANY_TABS = 8
 # there for a while.
 DRAG_SIZE = (580, 460)
 CLEARANCE = 20
+
+# The keys that change the size of the page with the modifier of the system, each with how often a test presses it, once
+# more than the page follows, and the scale of the page then.
+SCALE_KEYS = [("=", 6, 2.0), ("-", 11, 0.5), ("0", 1, 1.0)]
+
+# The pixels by which a moved window may miss its place. Mutter multiplies the width of the window by the part of it
+# that lies left of the press, and drops the fraction of the difference to the place of the pointer.
+MOVE_ERROR = 1 if sys.platform == "linux" else 0
+
+# On macOS, the size of the window for a scaled page, in whose first row a tab still fits at the largest scale.
+SCALED_SIZE = (900, 460)
+
+# The least width that the app gives its window.
+LEAST_WIDTH = 480
+
+# The letters of the keys that reload, print and search the page in a browser, and the one that a test types then.
+BROWSER_KEYS = "rpf"
+LETTER = "x"
+
+# What the tests drop on the window beside a file, how far from the corner of the window they start the drag and drop
+# it, and the seconds for which the page then stays as it is.
+LINK = "https://example.com/"
+DROP_INSET = 20
+DROPPED_SECONDS = 3
 
 # The points by which macOS misses each side of the half of the screen that it gives to a window.
 HALF_ERROR = 1 if sys.platform == MAC else 0
@@ -254,6 +281,8 @@ class DesktopTests(unittest.TestCase):
     # Builds the target.
     def setUp(self) -> None:
         self.clock = Clock()
+        # The scale at which the test has the web view draw the page.
+        self.scale = 1.0
         self.target = self.new_target()
 
     # A driver for one more start of the app.
@@ -330,18 +359,19 @@ class DesktopTests(unittest.TestCase):
     def move_area(self, session: Session) -> Point:
         if sys.platform == MAC:
             window = session.read_window().bounds
-            return Point(window.left + MOVE_AREA, window.top + ROW_HEIGHT / 2)
+            return Point(window.left + BUTTON_ROOM + MOVE_AREA_WIDTH / 2 * self.scale,
+                window.top + ROW_HEIGHT / 2 * self.scale)
 
         minimize = self.window_button(session, WindowButton.MINIMIZE).bounds.center
         maximize = self.window_button(session, WindowButton.MAXIMIZE).bounds.center
         return Point(2 * minimize.left - maximize.left, minimize.top)
 
-    # The button of the language list and the settings button, the last two of the tab strip's buttons beside the window
-    # buttons.
+    # The button of the language list and the settings button, the last two buttons in the first row of the page beside
+    # the window buttons.
     def strip_end(self, session: Session) -> list[Control]:
-        row = self.window_button(session, WindowButton.CLOSE).bounds
+        top = session.read_window().bounds.top
         buttons = [button for button in self.controls(session, Role.BUTTON) if button.name not in WINDOW_BUTTON_NAMES
-            and row.top < button.bounds.center.top < row.top + row.height]
+            and top < button.bounds.center.top < top + ROW_HEIGHT * self.scale]
         return sorted(buttons, key=lambda button: button.bounds.left)[-2:]
 
     # The controls with the keys that hold no other control with the keys.
@@ -353,15 +383,44 @@ class DesktopTests(unittest.TestCase):
     # and releases the button.
     def drag_by(self, session: Session, start: Point, right: float, down: float, steps: int = 4, hold: float = 0,
         rest: float = 0) -> None:
-        session.actions.press(start)
+        self.drag_with(session.actions, start, right, down, steps, hold, rest)
+
+    # The same drag with the input of the actions.
+    def drag_with(self, actions: InputActions, start: Point, right: float, down: float, steps: int, hold: float,
+        rest: float) -> None:
+        actions.press(start)
         self.clock.sleep(hold)
 
         for step in range(1, steps + 1):
-            session.actions.move(Point(start.left + right * step / steps, start.top + down * step / steps))
+            actions.move(Point(start.left + right * step / steps, start.top + down * step / steps))
             self.clock.sleep(0.05)
 
         self.clock.sleep(rest)
-        session.actions.release()
+        actions.release()
+
+    # The input that also reaches the windows of other programs. The driver of macOS refuses a press on them otherwise.
+    def free_actions(self) -> InputActions:
+        device = self.target.input_device
+
+        if sys.platform == MAC:
+            from macos.core_foundation import CoreFoundation
+            from macos.core_graphics import CoreGraphics
+            from macos.quartz_input_device import QuartzInputDevice
+            device = QuartzInputDevice(CoreGraphics(CoreFoundation()), self.clock)
+
+        return InputActions(device, self.target.window_reader)
+
+    # Drags the value of the kind from the window of another program over the lower left corner of the app's window, and
+    # drops it at the point.
+    def drop(self, session: Session, kind: str, value: str, end: Point) -> None:
+        window = session.read_window().bounds
+        corner = Point(window.left + DROP_INSET, bottom(window) - 5 * DROP_INSET)
+
+        with DragSource(kind, value, corner) as source:
+            start = source.center
+            self.drag_with(self.free_actions(), start, end.left - start.left, end.top - start.top, LONG_DRAG_STEPS,
+                0, REST_SECONDS)
+            self.clock.sleep(REST_SECONDS)
 
     # Drags the move area by the distances once the page is laid out for the window, and waits until the window moved by
     # them.
@@ -378,13 +437,13 @@ class DesktopTests(unittest.TestCase):
 
         return self.target.app
 
-    # On macOS, puts the window with DRAG_SIZE into the middle of the area that the menu bar and the Dock leave free, so
+    # On macOS, puts the window with the size into the middle of the area that the menu bar and the Dock leave free, so
     # that no drag of a test ends where the system holds a window.
-    def make_room(self, session: Session) -> None:
+    def make_room(self, session: Session, size: tuple[int, int] = DRAG_SIZE) -> None:
         if sys.platform != MAC:
             return
 
-        width, height = DRAG_SIZE
+        width, height = size
         center = free_area().center
         goal = (round(center.left - width / 2), round(center.top - height / 2), width, height)
         self.mac_app().place_window(Rectangle(*goal))
@@ -415,15 +474,16 @@ class DesktopTests(unittest.TestCase):
             rest=REST_SECONDS)
 
     # Drags the point, on the named part of the window, by the distances, and waits until the window's left, top, width
-    # and height changed by exactly those of the change.
+    # and height changed by those of the change, to within the rounding.
     def check_drag(self, session: Session, part: str, start: Point, right: float, down: float,
-        change: tuple[float, float, float, float], hold: float = 0) -> None:
+        change: tuple[float, float, float, float], hold: float = 0, rounding: int = 0) -> None:
         step = f"drag {part} by {right}, {down}"
         before = place(session.read_window())
         expected = tuple(now + by for now, by in zip(before, change, strict=True))
         self.check_room(step, before, expected)
         self.drag_by(session, start, right, down, hold=hold)
-        self.wait_for_window(session, step, f"the window at {expected}", lambda window: place(window) == expected)
+        self.wait_for_window(session, step, f"the window at {expected}, to within {rounding}", lambda window: all(
+            abs(now - then) <= rounding for now, then in zip(place(window), expected, strict=True)))
 
     # Drags the edges on the sides, each -1 for the left or top one, 1 for the right or bottom one and 0 for none, by
     # the distances, and waits until the window changed by them.
@@ -650,6 +710,132 @@ class DesktopTests(unittest.TestCase):
                 lambda: self.focused(session), lambda rows: len(rows) == 1 and rows[0].bounds.top > first.bounds.top
                     and rows[0].bounds.left == first.bounds.left, WAIT_SECONDS)
 
+    # The keys with which a browser reloads, prints and searches a page do nothing: the tabs stay, and the search box
+    # still has the keys and takes the next letter.
+    def test_the_keys_of_the_web_view_do_nothing(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            session.actions.press_keys(MODIFIER, "t")
+            session.waits.wait_until("press the shortcut for a new tab", "2 tabs", lambda: self.tab_count(session),
+                lambda count: count == 2, WAIT_SECONDS)
+            box, = self.controls(session, Role.TEXT_BOX)
+            session.actions.click(box.bounds.center)
+            self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
+
+            for key in BROWSER_KEYS:
+                session.actions.press_keys(MODIFIER, key)
+                self.clock.sleep(REST_SECONDS)
+
+            session.actions.press_keys(LETTER)
+            self.wait_for_search_box(session, f"press the keys {BROWSER_KEYS!r} and then {LETTER!r}",
+                f"holding {LETTER!r}", lambda box: box.value == LETTER)
+            self.assertEqual(2, self.tab_count(session))
+
+    # A file, a link and a text that the user drops on the page change nothing, nor does a file on the search box. The
+    # search box takes a text, which also shows that the drops arrive.
+    def test_a_drop_changes_nothing_but_the_text_of_a_text_box(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, self.session() as session:
+            file = Path(folder).resolve() / "Dropped.html"
+            file.write_text("<!DOCTYPE html><title>Dropped</title><p>Dropped</p>")
+            self.wait_for_ui(session)
+            window = session.read_window().bounds
+            page = Point(window.center.left, bottom(window) - 3 * DROP_INSET)
+            box = self.controls(session, Role.TEXT_BOX)[0].bounds.center
+
+            for kind, value, end in ((ADDRESS, file.as_uri(), page), (ADDRESS, file.as_uri(), box),
+                (ADDRESS, LINK, page), (TEXT, LINK, page)):
+                self.drop(session, kind, value, end)
+                session.waits.hold(f"drop {value} at {end}", "one tab and an empty search box",
+                    lambda: (self.tab_count(session), [found.value for found in self.controls(session, Role.TEXT_BOX)]),
+                    lambda state: state == (1, [""]), DROPPED_SECONDS)
+
+            self.drop(session, TEXT, TYPED, box)
+            self.wait_for_search_box(session, f"drop {TYPED!r} on the search box", f"holding {TYPED!r}",
+                lambda box: box.value == TYPED)
+
+    # Presses the key with the modifier of the system as often as told, and waits until the page has the scale, at which
+    # the plus, whose width in a page that is not scaled is given, is as much wider.
+    def scale_page(self, session: Session, key: str, presses: int, scale: float, width: float) -> None:
+        for _ in range(presses):
+            session.actions.press_keys(MODIFIER, key)
+
+        self.scale = scale
+        session.waits.wait_until(f"press {key!r} {presses} times", f"a plus {width * scale} wide",
+            lambda: Locators(session.read_controls()).strip().plus.bounds.width,
+            lambda found: abs(found - width * scale) <= ROUNDING, WAIT_SECONDS)
+
+    # Checks that the strip of a scaled page still works: no tab lies under a window button, the plus adds a tab, the
+    # move area moves the window there and back, and the window is maximized and restored.
+    def check_scaled_strip(self, session: Session) -> None:
+        self.wait_for_layout(session, ROUNDING)
+        strip = Locators(session.read_controls())
+        self.assertEqual([], strip.window_button_overlaps())
+        tabs = self.tab_count(session)
+        session.actions.click(strip.strip().plus.bounds.center)
+        session.waits.wait_until("click the plus", f"{tabs + 1} tabs", lambda: self.tab_count(session),
+            lambda count: count == tabs + 1, WAIT_SECONDS)
+
+        for distance in (DRAG, -DRAG):
+            self.check_drag(session, "the move area", self.move_area(session), distance, distance,
+                (distance, distance, 0, 0), rounding=MOVE_ERROR)
+
+        if sys.platform == WINDOWS:
+            self.wait_for_maximize_place(session, "scale the page", ROUNDING)
+
+        before = place(session.read_window())
+        self.maximize(session)
+        self.wait_for_free_area(session)
+        self.wait_for_layout(session, ROUNDING)
+        self.toggle_maximized(session)
+        self.wait_for_window(session, "restore the window", f"a normal window at {before}",
+            lambda window: window.show_state is ShowState.NORMAL and place(window) == before)
+
+    # The keys that enlarge and shrink a page in a browser do so between half and double the size, and the strip works
+    # at both ends, with more tabs than fit side by side.
+    def test_the_keys_enlarge_and_shrink_the_page(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.make_room(session, SCALED_SIZE)
+            width = Locators(session.read_controls()).strip().plus.bounds.width
+
+            for _ in range(MANY_TABS):
+                session.actions.press_keys(MODIFIER, "t")
+
+            for key, presses, scale in SCALE_KEYS:
+                self.scale_page(session, key, presses, scale, width)
+                self.check_scaled_strip(session)
+
+    # How far the language button and the settings button keep from the ends of the place that the window buttons and
+    # the move area leave them.
+    def strip_end_room(self, session: Session) -> tuple[float, float]:
+        window = session.read_window().bounds
+        language, settings = (button.bounds for button in self.strip_end(session))
+
+        if sys.platform == MAC:
+            start, end = window.left + BUTTON_ROOM + MOVE_AREA_WIDTH * self.scale, right(window)
+        else:
+            minimize = self.window_button(session, WindowButton.MINIMIZE).bounds
+            start, end = window.left, minimize.left - minimize.width
+
+        return language.left - start, end - right(settings)
+
+    # In a window of the least width, the first row of a page of the largest scale still holds the language button, the
+    # settings button, the move area and the window buttons side by side.
+    def test_the_first_row_of_the_largest_page_fits_the_least_window(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.make_room(session, SCALED_SIZE)
+            key, presses, scale = SCALE_KEYS[0]
+            width = Locators(session.read_controls()).strip().plus.bounds.width
+            self.scale_page(session, key, presses, scale, width)
+            window = session.read_window().bounds
+            edge = Point(edge_place(round(window.left), round(window.width), 1), window.center.top)
+            change = LEAST_WIDTH - round(window.width)
+            self.check_drag(session, "the right edge to the least width", edge, change, 0, (0, 0, change, 0), EDGE_HOLD)
+            session.waits.wait_until("narrow the window", "the end of the strip beside the window buttons",
+                lambda: self.strip_end_room(session), lambda room: min(room) >= -ROUNDING, WAIT_SECONDS)
+            self.assertEqual([], Locators(session.read_controls()).window_button_overlaps())
+
     # A click on the maximize button maximizes the window, and a second click restores its place and size.
     @unittest.skipIf(sys.platform == MAC, "The button of macOS enters full screen, which has a test of its own.")
     def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:
@@ -694,18 +880,21 @@ class DesktopTests(unittest.TestCase):
 
     # Waits until the first tab lies beside a room of the width at the left of the window.
     def wait_for_tabs(self, session: Session, step: str, room: float) -> None:
-        session.waits.wait_until(step, f"the first tab {room + TAB_DISTANCE} points into the window",
+        expected = room + TAB_DISTANCE * self.scale
+        session.waits.wait_until(step, f"the first tab {expected} points into the window",
             lambda: self.controls(session, Role.TAB)[0].bounds.left - session.read_window().bounds.left,
-            lambda distance: round(distance) == room + TAB_DISTANCE, WAIT_SECONDS)
+            lambda distance: round(distance) == expected, WAIT_SECONDS)
 
-    # Maximizes the window, with its maximize button or on macOS, where that button enters full screen, with a double
-    # click on the move area, and returns its state then.
-    def maximize(self, session: Session) -> WindowState:
+    # Clicks the maximize button, or on macOS, where that button enters full screen, double-clicks the move area.
+    def toggle_maximized(self, session: Session) -> None:
         if sys.platform == MAC:
             session.actions.click(self.move_area(session), count=2)
         else:
             session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
 
+    # Maximizes the window and returns its state then.
+    def maximize(self, session: Session) -> WindowState:
+        self.toggle_maximized(session)
         return self.wait_for_window(session, "maximize the window", "a maximized window",
             lambda window: window.show_state is ShowState.MAXIMIZED)
 

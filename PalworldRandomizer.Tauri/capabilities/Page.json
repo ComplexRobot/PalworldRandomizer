@@ -11,6 +11,7 @@
         "core:webview:allow-set-webview-focus",
         "core:webview:allow-set-webview-position",
         "core:webview:allow-set-webview-size",
+        "core:webview:allow-set-webview-zoom",
         "core:window:allow-close",
         "core:window:allow-inner-size",
         "core:window:allow-is-fullscreen",

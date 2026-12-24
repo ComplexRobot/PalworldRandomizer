@@ -10,6 +10,7 @@ import { HostWindow } from "./HostWindow.ts";
 import { Message } from "./Message.ts";
 import { NewDotNetSetup } from "./NewDotNetSetup.ts";
 import { PageView } from "./PageView.ts";
+import { PageZoom } from "./PageZoom.ts";
 import { ShowSnapLayouts } from "./SnapLayouts.ts";
 import { StartProgram } from "./StartProgram.ts";
 import { UpdateDotNet } from "./UpdateDotNet.ts";
@@ -41,7 +42,8 @@ async function ShowUI(app: AppProcess, frame: HostWindow, view: PageView): Promi
 async function Run(): Promise<void> {
     const app = new AppProcess(NewDotNetSetup(), StartProgram);
     const window = getCurrentWindow();
-    const view = new PageView(getCurrentWebview(), window);
+    const webView = getCurrentWebview();
+    const view = new PageView(webView, window);
     const frame = new HostWindow(window, Fail);
     const message = new Message(view, frame);
 
@@ -59,6 +61,7 @@ async function Run(): Promise<void> {
     try {
         await ShowUI(app, frame, view);
         LogPhase("UIShown");
+        new PageZoom(webView, document).Attach(Fail);
         await Promise.all([app.Start(), view.Attach(), SetUpWindow(window), UpdateDotNet(app),
             ShowSnapLayouts(window, Fail).catch(Fail)]);
     } catch (error: unknown) {

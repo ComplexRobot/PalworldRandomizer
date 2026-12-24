@@ -18,9 +18,22 @@
                 "hiddenTitle": true,
                 "trafficLightPosition": { "x": 16, "y": 25 },
                 "dragDropEnabled": false,
+                "browserAcceleratorKeys": false,
                 "backgroundColor": "#121212"
             }
-        ]
+        ],
+        "security": {
+            "csp": {
+                "default-src": "'none'",
+                "script-src": "'self'",
+                "style-src": "'self'",
+                "font-src": "'self'",
+                "img-src": "'self'",
+                "connect-src": "'self' ipc: http://ipc.localhost",
+                "base-uri": "'none'",
+                "form-action": "'none'"
+            }
+        }
     },
     "bundle": {
         "externalBin": ["gen/PalworldRandomizer.AppProcess"],
