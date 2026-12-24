@@ -18,6 +18,7 @@ from browser_devtools_error import DevToolsError
 from browser_first_start import REFUSE_SETTINGS_WRITES, check_first_start
 from browser_history import check_history
 from browser_languages import check_languages
+from browser_many_tabs import check_many_tabs
 from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
 from browser_results import Results
@@ -49,6 +50,7 @@ def cases_of(chromium, failed_dotnet_chromium, blocked_chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES),
         Case("Tab strip case", check_strip, chromium, servers.app),
+        Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
         Case("Failed .NET case", check_failed_dotnet, failed_dotnet_chromium, servers.refused_dotnet),

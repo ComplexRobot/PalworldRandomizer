@@ -5,9 +5,10 @@ import json
 from browser_app import SETTINGS_KEY, TOASTS, restarts, wait_for_start
 from browser_page import SHIFT
 
-# A height of the page with room for every row of the language list, and one without.
+# A height of the page with room for every row of the language list, and one with room for the page under a row of tabs,
+# but not for every row of the list.
 HIGH_PAGE = 1200
-LOW_PAGE = 200
+LOW_PAGE = 340
 
 # A width of the page at which the list, which ends at the right edge of its button, has too little room at its left.
 NARROWEST = 260

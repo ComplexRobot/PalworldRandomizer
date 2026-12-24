@@ -66,6 +66,9 @@
     --toast-width: 21.875rem;
     --licenses-height: 26.25rem;
 
+    /* Room for the search box and the first page button of the New Tab page. */
+    --content-least-height: calc(5rem + 152px);
+
     /* The splash of the page, in index.html, has the layer 2 between these. */
     --layer-window-buttons: 1;
     --layer-window-edges: 3;

@@ -33,8 +33,7 @@
     width: var(--app-icon-size);
     height: var(--app-icon-size);
     margin-top: calc((var(--strip-row-height) - var(--app-icon-size)) / 2);
-    margin-bottom: calc(max(var(--strip-row-height), var(--window-buttons-height))
-        - (var(--strip-row-height) + var(--app-icon-size)) / 2);
+    margin-bottom: calc(var(--window-controls-height) - (var(--strip-row-height) + var(--app-icon-size)) / 2);
     margin-inline: calc(var(--window-button-room-left) + var(--space-l)) var(--space-s);
 }
 
@@ -76,11 +75,11 @@
 }
 
 /*
-    The tab takes the whole entry, and the close button lies over the room at its end. A finger that moves on it drags
-    it, as the mouse does, and scrolls nothing.
+    The tab takes the whole entry, and the close button lies over the room at its end. A finger that moves sideways on
+    it drags it, as the mouse does, and one that moves up or down scrolls the window.
 */
 .tab {
-    touch-action: none;
+    touch-action: pan-y;
     padding-inline-end: calc(var(--space-l) + var(--close-tab-size) + var(--space-m));
 }
 

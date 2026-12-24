@@ -1,11 +1,14 @@
 /*
     The window buttons and the move area beside them, both at one end of the tab strip, in the room that it keeps there,
-    and the cursors over the edges of the window. The host sets --page-scale to the scale at which the web view draws
-    the page. What the system draws or measures does not follow that scale, so its size here is divided by it.
+    and the cursors over the edges of the window. The keyboard focus scrolls no tab under the buttons. The host sets
+    --page-scale to the scale at which the web view draws the page. What the system draws or measures does not follow
+    that scale, so its size here is divided by it.
 */
 .window[data-window-buttons] {
     --window-control-width: var(--window-control-max-width);
     --window-edge-width: calc(5px / var(--page-scale, 1));
+
+    scroll-padding-top: var(--window-controls-height);
 }
 
 /*
@@ -29,6 +32,25 @@
     --window-control-width: min(var(--window-control-max-width), 12.5vw);
     --window-buttons-width: calc(3 * var(--window-control-width));
     --window-button-room-right: calc(var(--window-buttons-width) + var(--window-control-width));
+}
+
+/*
+    The window buttons and the move area stay at the top while the window scrolls. The strip draws its own color under
+    them, which hides the rows of tabs that pass there.
+*/
+.window[data-window-buttons] > .tab-strip::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto auto;
+    z-index: var(--layer-window-buttons);
+    width: var(--window-button-room-right);
+    height: var(--window-controls-height);
+    background: var(--color-chrome);
+}
+
+.window[data-window-buttons="System"] > .tab-strip::after {
+    inset: 0 auto auto 0;
+    width: var(--window-button-room-left);
 }
 
 .window-buttons,

@@ -1,13 +1,20 @@
-/* The window covers the whole page and holds its rows, of which the content takes the free space. */
+/*
+    The window covers the whole page and holds its rows, of which the content takes the free space. When the rows are
+    higher than the page, the window scrolls as a whole, and a tab that comes or goes leaves it at its place.
+*/
 .window {
     --window-button-room-left: 0px;
     --window-button-room-right: 0px;
     --window-buttons-height: 0px;
+    --window-controls-height: max(var(--strip-row-height), var(--window-buttons-height));
 
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-s);
     height: 100%;
+    overflow: hidden auto;
+    overflow-anchor: none;
     background: var(--color-page);
     color: var(--color-text);
     font: var(--text-size) / var(--line-height) var(--text-font);
@@ -42,7 +49,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-s);
-    min-height: 0;
+    min-height: var(--content-least-height);
     overflow: hidden;
 }
 

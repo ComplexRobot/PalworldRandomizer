@@ -21,7 +21,7 @@ PAGE_HEIGHT = 800
 
 # The code and the text of each key that the cases press, and the modifier flags of the Control key and the Shift key.
 KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "Escape": (27, ""), "Space": (32, " "), "ArrowLeft": (37, ""),
-    "ArrowRight": (39, ""), "ArrowDown": (40, ""), "Delete": (46, "")}
+    "ArrowRight": (39, ""), "ArrowDown": (40, ""), "Delete": (46, ""), "PageUp": (33, ""), "PageDown": (34, "")}
 CONTROL = 2
 SHIFT = 8
 

@@ -4,7 +4,7 @@
 }
 
 .strip-end {
-    position: fixed;
+    position: absolute;
     top: 0;
     right: var(--window-button-room-right);
     display: flex;
