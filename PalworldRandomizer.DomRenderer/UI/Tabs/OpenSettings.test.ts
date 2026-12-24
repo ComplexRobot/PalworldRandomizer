@@ -2,11 +2,11 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ITabState } from "./ITabState.ts";
 import { OpenSettings } from "./OpenSettings.ts";
-import { AddTab, CloseTab, FirstTab, OpenPage, SelectTab } from "./TabRules.ts";
+import { AddTab, CloseTab, FirstTab, OpenPage, OpenTabs, SelectTab } from "./TabRules.ts";
 
 /** The number and the page of each tab that did not close, with a star after the selected one. */
 function Strip(state: ITabState): string {
-    return state.Tabs.filter(tab => !state.ClosedIds.includes(tab.Id))
+    return OpenTabs(state)
         .map(tab => `${String(tab.Id)} ${tab.Page.Name}${tab.Id === state.SelectedId ? "*" : ""}`).join(", ");
 }
 

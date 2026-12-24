@@ -9,7 +9,7 @@ import type { Texts } from "../Texts/Texts.ts";
 /** What the controls at the end of the strip show and act on. */
 interface IStripEndProperties {
     /** The tabs of the window. */
-    readonly Tabs: ITabCommands;
+    readonly Tabs: Pick<ITabCommands, "OpenSettings">;
 
     /** The settings, which hold the chosen language. */
     readonly Settings: ISettingsCommands;

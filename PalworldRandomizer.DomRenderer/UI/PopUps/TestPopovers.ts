@@ -1,5 +1,17 @@
+import { screen } from "@testing-library/react";
+
 /** The attribute of an open popover of the tests. */
 const _openAttribute = "data-test-open";
+
+/** The one pop-up list of the page, which jsdom hides from assistive technology. */
+export function List(): HTMLElement {
+    return screen.getByRole("menu", { hidden: true });
+}
+
+/** The rows of the one pop-up list of the page. */
+export function Rows(): readonly HTMLElement[] {
+    return Array.from(List().querySelectorAll("button"));
+}
 
 /** Whether the popover is open. */
 export function IsOpen(popover: Element): boolean {

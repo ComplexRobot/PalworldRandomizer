@@ -1,7 +1,8 @@
+import { PlaceAfter } from "../Shared/PlaceAfter.ts";
 import type { KeyPress } from "../Shortcuts/KeyPress.ts";
 
-/** The number of rows by which the key moves the focus down, below 0 for up, or null when it moves no focus. */
-function StepOf(press: KeyPress): number | null {
+/** The step by which the key moves the focus, 1 for down and -1 for up, or null when it moves no focus. */
+function StepOf(press: KeyPress): 1 | -1 | null {
     switch (press.key) {
         case "ArrowDown":
             return 1;
@@ -20,5 +21,5 @@ function StepOf(press: KeyPress): number | null {
  */
 export function RowAfterKey(press: KeyPress, place: number, count: number): number | null {
     const step = press.ctrlKey || press.altKey || press.metaKey ? null : StepOf(press);
-    return step === null ? null : (place + step + count) % count;
+    return step === null ? null : PlaceAfter(place, step, count);
 }

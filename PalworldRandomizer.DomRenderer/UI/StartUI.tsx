@@ -8,6 +8,8 @@ import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
+import { LicensesCommands } from "./Licenses/LicensesCommands.ts";
+import { LoadNotices } from "./Licenses/LoadNotices.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import { StartSettings } from "./Settings/StartSettings.ts";
 import { CancelDrops } from "./Shared/Drops.ts";
@@ -76,12 +78,13 @@ export const StartUI: UIStart = async host => {
     const mount = RequiredElement(_mountSelector);
     const splash = RequiredElement(_splashSelector);
     const tabs = new TabCommands();
+    const licenses = new LicensesCommands(LoadNotices, host);
     const isMac = IsMac();
     const tabShortcuts = TabShortcuts(tabs, isMac);
     ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]));
     flushSync(() => {
-        createRoot(mount).render(<LocalizedApp Host={host} Tabs={tabs} Toasts={toasts} Settings={settings}
-            Languages={Languages} LanguageTexts={LanguageTexts} />);
+        createRoot(mount).render(<LocalizedApp Host={host} Tabs={tabs} Licenses={licenses} Toasts={toasts}
+            Settings={settings} Languages={Languages} LanguageTexts={LanguageTexts} />);
     });
     await CloseSplash(window, mount, splash);
 };

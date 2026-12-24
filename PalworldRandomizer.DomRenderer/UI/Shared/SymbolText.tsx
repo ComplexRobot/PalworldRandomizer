@@ -26,9 +26,13 @@ export type SymbolName = keyof typeof _characters;
 interface ISymbolProperties {
     /** The name of the symbol. */
     readonly Name: SymbolName;
+
+    /** Whether the symbol is a small one. */
+    readonly IsSmall?: true;
 }
 
 /** A symbol, which only decorates and which assistive technology skips. */
 export function SymbolText(properties: ISymbolProperties): ReactNode {
-    return <span className="symbol" aria-hidden="true">{_characters[properties.Name]}</span>;
+    const className = properties.IsSmall ? "symbol small-symbol" : "symbol";
+    return <span className={className} aria-hidden="true">{_characters[properties.Name]}</span>;
 }

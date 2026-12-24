@@ -22,7 +22,10 @@
             overflow: hidden;
         }
 
-        /* The splash covers the page, and takes the pointer, until a script adds the class splash-close. */
+        /*
+            The splash covers the page, and takes the pointer, until a script adds the class splash-close. Its layer
+            lies between --layer-window-buttons and --layer-window-edges of the style sheet of the UI.
+        */
         .splash {
             position: fixed;
             inset: 0;

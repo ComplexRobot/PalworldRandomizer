@@ -12,5 +12,4 @@
     padding-top: var(--space-3xl);
     overflow: hidden auto;
     outline: none;
-    scrollbar-color: var(--color-line-strong) transparent;
 }

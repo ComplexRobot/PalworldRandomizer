@@ -3,20 +3,10 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import Languages from "../../../PalworldRandomizer.Core/Metadata/Languages.yml";
-import { AddPopovers, IsOpen } from "../PopUps/TestPopovers.ts";
+import { AddPopovers, IsOpen, List, Rows } from "../PopUps/TestPopovers.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import { LanguageButton } from "./LanguageButton.tsx";
-
-/** The list of the languages, which jsdom hides from assistive technology. */
-function List(): HTMLElement {
-    return screen.getByRole("menu", { hidden: true });
-}
-
-/** The rows of the list. */
-function Rows(): readonly HTMLElement[] {
-    return Array.from(List().querySelectorAll("button"));
-}
 
 /** The address of the one flag in the element. */
 function FlagIn(element: Element): string | null {

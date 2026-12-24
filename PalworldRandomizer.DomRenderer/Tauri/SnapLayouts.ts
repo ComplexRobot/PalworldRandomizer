@@ -1,5 +1,6 @@
 import type { Window as TauriWindow } from "@tauri-apps/api/window";
 import { MaximizeButtonId } from "../UI/Window/MaximizeButtonId.ts";
+import { NewestAnswer } from "./NewestAnswer.ts";
 
 /** How far the button of the plugin reaches beyond what the plugin measures, in its pixels on each side. */
 declare interface IPadding {
@@ -56,6 +57,9 @@ class SnapLayouts {
     /** The window as Tauri knows it. */
     private readonly _window: TauriWindow;
 
+    /** The scale of the screen and whether the window is maximized, for which each answer places the button. */
+    private readonly _state: NewestAnswer<[number, boolean]>;
+
     /** The plugin. */
     private readonly _plugin: ISnapPlugin;
 
@@ -68,42 +72,32 @@ class SnapLayouts {
     /** Whether the window is maximized, so that no edge resizes it. */
     private _isMaximized = false;
 
-    /** The number of times that the state of the window was asked for. */
-    private _reads = 0;
-
-    /** Lays the button of the plugin over the button of the page. */
+    /** Keeps the window, the plugin and the button of the page, which Attach uses. */
     public constructor(window: TauriWindow, plugin: ISnapPlugin, button: HTMLElement) {
         this._window = window;
         this._plugin = plugin;
         this._button = button;
+        this._state = new NewestAnswer(() => Promise.all([window.scaleFactor(), window.isMaximized()]),
+            ([screenScale, isMaximized]) => {
+                this._screenScale = screenScale;
+                this._isMaximized = isMaximized;
+                this.Place();
+            });
     }
 
     /** Places the button of the plugin, and again after each change of the page, the text size or the screen. */
     public async Attach(fail: (error: unknown) => void): Promise<void> {
-        await this.ReadWindow();
+        await this._state.Ask();
         this._plugin.attach(MaximizeButtonId);
 
         /** Places the button for the window as last read, and again once the window is read anew. */
         const follow = (): void => {
             this.Place();
-            this.ReadWindow().catch(fail);
+            this._state.Ask().catch(fail);
         };
         window.addEventListener("resize", follow);
         new ResizeObserver(follow).observe(this._button, { box: "device-pixel-content-box" });
         await this._window.onScaleChanged(follow);
-    }
-
-    /** Reads the state of the window and places the button for it, unless a later read began by then. */
-    private async ReadWindow(): Promise<void> {
-        this._reads++;
-        const read = this._reads;
-        const [screenScale, isMaximized] = await Promise.all([this._window.scaleFactor(), this._window.isMaximized()]);
-
-        if (read === this._reads) {
-            this._screenScale = screenScale;
-            this._isMaximized = isMaximized;
-            this.Place();
-        }
     }
 
     /** Places the button of the plugin over that of the page, below the edge that resizes the window. */

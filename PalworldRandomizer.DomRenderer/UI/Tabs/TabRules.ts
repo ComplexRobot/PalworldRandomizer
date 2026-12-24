@@ -2,6 +2,7 @@ import type { HistoryChange } from "../History/HistoryChange.ts";
 import { NewHistory } from "../History/HistoryRules.ts";
 import type { IPage } from "../Pages/IPage.ts";
 import type { PageName } from "../Pages/PageName.ts";
+import { PlaceAfter } from "../Shared/PlaceAfter.ts";
 import type { ITab } from "./ITab.ts";
 import type { ITabState } from "./ITabState.ts";
 
@@ -26,11 +27,11 @@ function Select(state: ITabState, tab: ITab | undefined): ITabState {
     return tab === undefined ? state : { ...state, SelectedId: tab.Id };
 }
 
-/** Selects the open tab that many places after the selected one, and goes on at the other end. */
-function SelectAfter(state: ITabState, places: number): ITabState {
+/** Selects the open tab one step after the selected one, or before it, and goes on at the other end. */
+function SelectAfter(state: ITabState, step: 1 | -1): ITabState {
     const tabs = OpenTabs(state);
     const place = tabs.findIndex(tab => tab.Id === state.SelectedId);
-    return Select(state, tabs.at((place + places) % tabs.length));
+    return Select(state, tabs[PlaceAfter(place, step, tabs.length)]);
 }
 
 /** The tabs of a new window: one tab. */

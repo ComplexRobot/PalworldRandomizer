@@ -6,14 +6,6 @@
     margin: 0 auto var(--space-3xl);
 }
 
-.search-box {
-    width: 100%;
-    padding: var(--text-box-padding);
-    border: var(--line-width) solid var(--color-line-strong);
-    border-radius: var(--radius-m);
-    background: var(--color-input);
-}
-
 .page-buttons {
     display: flex;
     flex-direction: column;

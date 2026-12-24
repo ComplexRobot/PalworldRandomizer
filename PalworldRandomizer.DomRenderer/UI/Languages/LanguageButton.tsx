@@ -57,9 +57,9 @@ export function LanguageButton(properties: ILanguageButtonProperties): ReactNode
         },
     }));
     return <PopUpList Id={listId} Name={name} Alignment="Right" Rows={rows}>
-        <button type="button" className="flat-button language-button" aria-label={name} {...OpensOnClick(listId)}>
+        <button type="button" className="flat-button" aria-label={name} {...OpensOnClick(listId)}>
             <Flag Country={current.country} Loading="eager" />
-            <SymbolText Name="ChevronDown" />
+            <SymbolText Name="ChevronDown" IsSmall />
         </button>
     </PopUpList>;
 }

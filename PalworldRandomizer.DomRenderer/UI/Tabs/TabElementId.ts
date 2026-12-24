@@ -1,7 +1,10 @@
+/** The selector of a tab in the strip. */
+export const TabSelector = "[role=tab]";
+
 /** The id of the element of the plus. */
 export const PlusElementId = "new-tab";
 
-/** The id of the element of the tab with the number, by which the tab names the page area. */
+/** The id of the element of the tab with the number, which names the panel of its page. */
 export function TabElementId(id: number): string {
     return `tab-${String(id)}`;
 }

@@ -1,6 +1,6 @@
 import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
 import type { IHostWindow } from "../Host/IHostWindow.js";
-import { LeftButton } from "../Shared/PressHandlers.ts";
+import { LeftButton } from "../Shared/MouseButtons.ts";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { MaximizeButtonId } from "./MaximizeButtonId.ts";
@@ -63,9 +63,7 @@ function WindowButton(properties: IWindowButtonProperties): ReactNode {
 function WindowEdges(properties: Readonly<Record<"Window", IHostWindow>>): ReactNode {
     const frame = properties.Window;
     const [isMaximized, setIsMaximized] = useState(false);
-    useEffect(() => {
-        frame.WatchMaximized(setIsMaximized);
-    }, [frame]);
+    useEffect(() => frame.WatchMaximized(setIsMaximized), [frame]);
     return isMaximized ? null : _edges.map(edge => <div key={edge} className="window-edge" data-edge={edge} />);
 }
 

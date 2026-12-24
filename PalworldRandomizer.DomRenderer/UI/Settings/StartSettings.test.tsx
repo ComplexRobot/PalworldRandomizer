@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { IUIHost } from "../Host/IUIHost.js";
+import { TestHost } from "../Host/TestHost.ts";
 import { ToastCommands } from "../Toasts/ToastCommands.ts";
 import { ToastStack } from "../Toasts/ToastStack.tsx";
 import type { ISettingsCommands } from "./ISettingsCommands.ts";
@@ -31,16 +32,8 @@ const _blockedStorage: ISettingsStorage = {
 async function Start(storage: ISettingsStorage | null, dotNet: IUIHost["DotNet"] = null): Promise<StartedSettings> {
     const errors: string[] = [];
     const toasts = new ToastCommands();
-    const settings = await StartSettings({
-        Window: null,
-        DotNet: dotNet,
-        Settings: storage,
-
-        /** Adds the text to the list. */
-        ReportError(text) {
-            errors.push(text);
-        },
-    }, toasts, LanguagesOf("en", "de"));
+    const host = TestHost({ DotNet: dotNet, Settings: storage, ReportError: text => errors.push(text) });
+    const settings = await StartSettings(host, toasts, LanguagesOf("en", "de"));
     render(<ToastStack Toasts={toasts} Texts={EnglishTexts} />);
     return [settings, errors];
 }

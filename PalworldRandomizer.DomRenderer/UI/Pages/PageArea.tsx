@@ -1,6 +1,7 @@
 import { Activity, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { ErrorLog } from "../Host/ErrorLog.js";
+import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import { PageAreaId } from "./PageAreaId.ts";
@@ -10,6 +11,9 @@ import { TabPage } from "./TabPage.tsx";
 interface IPageAreaProperties {
     /** The tabs of the window. */
     readonly Tabs: ITabCommands;
+
+    /** The licenses of everything of others that the app ships. */
+    readonly Licenses: ILicensesCommands;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -28,7 +32,7 @@ export function PageArea(properties: IPageAreaProperties): ReactNode {
     const pages = state.Tabs.toSorted((first, second) => first.Id - second.Id);
     return <div id={PageAreaId} className="page-area">
         {pages.map(tab => <Activity key={tab.Id} mode={tab.Id === state.SelectedId ? "visible" : "hidden"}>
-            <TabPage Tab={tab} Tabs={tabs} Texts={texts} ErrorLog={errorLog} />
+            <TabPage Tab={tab} Tabs={tabs} Licenses={properties.Licenses} Texts={texts} ErrorLog={errorLog} />
         </Activity>)}
     </div>;
 }

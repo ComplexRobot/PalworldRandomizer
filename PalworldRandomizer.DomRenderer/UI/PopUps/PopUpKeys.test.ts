@@ -1,14 +1,12 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { KeyPress } from "../Shortcuts/KeyPress.ts";
+import { PressOf } from "../Shortcuts/TestKeys.ts";
 import { RowAfterKey } from "./PopUpKeys.ts";
 
 /** The places to which the key moves the focus from each row of a list of three. */
 function Places(key: string, held: Partial<KeyPress> = {}): readonly (number | null)[] {
-    const press: KeyPress = {
-        key, code: key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...held,
-    };
-    return [0, 1, 2].map(place => RowAfterKey(press, place, 3));
+    return [0, 1, 2].map(place => RowAfterKey(PressOf(key, key, held), place, 3));
 }
 
 await test("Down and Tab go to the next row, and from the last row to the first", () => {

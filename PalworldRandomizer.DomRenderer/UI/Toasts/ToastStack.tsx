@@ -20,12 +20,15 @@ interface IToastProperties extends IToastStackProperties {
     readonly Toast: IToast;
 }
 
+/** The progress of finished work, in percent. */
+const _allWork = 100;
+
 /** What a toast shows below its text: how far the work is that it is about, and the buttons for its actions. */
 function ToastExtras(properties: IToastProperties): ReactNode {
     const { Toast: toast, Texts: texts } = properties;
     return <>
-        {toast.Progress !== undefined && <progress className="toast-progress" aria-label={toast.Title(texts)} max={100}
-            value={toast.Progress ?? undefined} />}
+        {toast.Progress !== undefined && <progress className="toast-progress" aria-label={toast.Title(texts)}
+            max={_allWork} value={toast.Progress ?? undefined} />}
         {toast.Actions !== undefined && <div className="toast-actions">
             {toast.Actions.map((action, place) => <button key={place} type="button" className="toast-action"
                 onClick={() => {
@@ -38,11 +41,11 @@ function ToastExtras(properties: IToastProperties): ReactNode {
 /** The button that closes the toast. */
 function CloseButton(properties: IToastProperties): ReactNode {
     const { Toast: toast, Toasts: toasts } = properties;
-    return <button type="button" className="close-toast" aria-label={TextOf(properties.Texts, "CloseToastButtonName")}
-        onClick={() => {
+    return <button type="button" className="flat-button close-toast"
+        aria-label={TextOf(properties.Texts, "CloseToastButtonName")} onClick={() => {
             toasts.Close(toast.Id);
         }}>
-        <SymbolText Name="Dismiss" />
+        <SymbolText Name="Dismiss" IsSmall />
     </button>;
 }
 

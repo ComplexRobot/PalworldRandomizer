@@ -1,3 +1,5 @@
+import { PlaceAfter } from "../Shared/PlaceAfter.ts";
+
 /** The key that closes the tab with the focus. */
 export const CloseKey = "Delete";
 
@@ -8,9 +10,9 @@ export const CloseKey = "Delete";
 export function FocusedPlace(key: string, place: number, count: number): number | null {
     switch (key) {
         case "ArrowLeft":
-            return (place + count - 1) % count;
+            return PlaceAfter(place, -1, count);
         case "ArrowRight":
-            return (place + 1) % count;
+            return PlaceAfter(place, 1, count);
         case "Home":
             return 0;
         case "End":

@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from "react";
 import type { ErrorLog } from "../Host/ErrorLog.js";
+import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
 import { DrawingGuard } from "../Shared/DrawingGuard.tsx";
 import type { ITab } from "../Tabs/ITab.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
@@ -14,7 +15,10 @@ interface ITabPageProperties {
     readonly Tab: ITab;
 
     /** The tabs of the window. */
-    readonly Tabs: ITabCommands;
+    readonly Tabs: Pick<ITabCommands, "SearchIn" | "OpenPage">;
+
+    /** The licenses of everything of others that the app ships. */
+    readonly Licenses: ILicensesCommands;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -28,7 +32,7 @@ function PageContent(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
 
     if (tab.Page.Name === "Settings") {
-        return <SettingsPage Texts={texts} ErrorLog={properties.ErrorLog} />;
+        return <SettingsPage Texts={texts} Licenses={properties.Licenses} />;
     }
 
     if (tab.Page.Name !== "NewTab") {

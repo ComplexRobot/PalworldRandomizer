@@ -87,6 +87,15 @@ function DrawSetup(settings = NewSettings("en"), toasts = new ToastCommands()): 
     return setup;
 }
 
+/** Shows twice as many important toasts as the screen holds at once. */
+function ShowManyToasts(toasts: ToastCommands): void {
+    act(() => {
+        Array.from(Array(2 * MostToasts).keys()).forEach(place => {
+            toasts.Show({ Title: () => `Error ${String(place)}`, Text: () => "", Important: true });
+        });
+    });
+}
+
 /** The titles of the toasts that show, from the top. */
 function Titles(): readonly string[] {
     return Array.from(document.querySelectorAll(".toast-title"), title => title.textContent);
@@ -148,16 +157,12 @@ await test("a failure shows also after the user closed the progress, and its but
 
 await test("a failure stays with its ways out until the app installs again or .NET works", context => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
-
-    for (const state of [{ Kind: "Installing", Percent: null }, { Kind: "Installed" }] as const) {
+    const states: readonly DotNetState[] = [{ Kind: "Installing", Percent: null }, { Kind: "Installed" }];
+    states.forEach(state => {
         const toasts = new ToastCommands();
         const setup = DrawSetup(NewSettings("en"), toasts);
         setup.Change({ Kind: "Failed", Reason: "NoConnection" });
-        act(() => {
-            Array.from(Array(2 * MostToasts).keys()).forEach(place => {
-                toasts.Show({ Title: () => `Error ${String(place)}`, Text: () => "", Important: true });
-            });
-        });
+        ShowManyToasts(toasts);
         const failure = screen.getAllByRole("alert").find(toast => toast.textContent.startsWith(".NET"));
         Assert.ok(failure);
         Assert.deepEqual(Array.from(failure.querySelectorAll("button"), button => button.textContent),
@@ -165,7 +170,7 @@ await test("a failure stays with its ways out until the app installs again or .N
         setup.Change(state);
         Assert.equal(Titles().includes(".NET could not be installed"), false);
         cleanup();
-    }
+    });
 });
 
 await test("a failure offers Microsoft's page for a download by hand, also as text", async () => {

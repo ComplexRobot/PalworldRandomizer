@@ -5,24 +5,14 @@ import { userEvent } from "@testing-library/user-event";
 import type { IPopUpRow } from "./IPopUpRow.ts";
 import { PopUpList } from "./PopUpList.tsx";
 import { OpensOnClick, OpensOnRightClick } from "./PopUpOpeners.ts";
-import { AddPopovers, IsOpen } from "./TestPopovers.ts";
+import { AddPopovers, IsOpen, List, Rows } from "./TestPopovers.ts";
 
 /** The id of the list of the tests. */
 const _listId = "test-list";
 
-/** The list, which jsdom hides from assistive technology. */
-function List(): HTMLElement {
-    return screen.getByRole("menu", { hidden: true });
-}
-
 /** The button that opens the list. */
 function Opener(): HTMLElement {
     return screen.getByRole("button", { name: "Open" });
-}
-
-/** The rows of the list. */
-function Rows(): readonly HTMLElement[] {
-    return Array.from(List().querySelectorAll("button"));
 }
 
 /** The place of the row with the focus, or -1 when no row has it. */

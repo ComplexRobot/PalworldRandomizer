@@ -1,0 +1,8 @@
+/* A box with a text as wide as its place, for one line or several. */
+.text-box {
+    width: 100%;
+    padding: var(--text-box-padding);
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-input);
+}

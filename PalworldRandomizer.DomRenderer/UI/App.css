@@ -2,6 +2,7 @@
 .window {
     --window-button-room-left: 0px;
     --window-button-room-right: 0px;
+    --window-buttons-height: 0px;
 
     display: flex;
     flex-direction: column;
@@ -11,6 +12,7 @@
     color: var(--color-text);
     font: var(--text-size) / var(--line-height) var(--text-font);
     cursor: default;
+    scrollbar-color: var(--color-line-strong) transparent;
 }
 
 .window * {

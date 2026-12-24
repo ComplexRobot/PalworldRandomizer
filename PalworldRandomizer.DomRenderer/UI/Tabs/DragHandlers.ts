@@ -1,5 +1,5 @@
 import type { DOMAttributes, PointerEvent } from "react";
-import { LeftButton } from "../Shared/PressHandlers.ts";
+import { LeftButton } from "../Shared/MouseButtons.ts";
 import type { TabDrag } from "./TabDrag.ts";
 
 /** The bit in buttons of a pointer event that is set while the left button is down. */

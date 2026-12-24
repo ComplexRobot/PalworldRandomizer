@@ -8,6 +8,16 @@ function Important(title: string): IToastContent {
     return { Title: () => title, Text: () => "Text", Important: true };
 }
 
+/** The toast of the title that is not important. */
+function Minor(title: string): IToastContent {
+    return { ...Important(title), Important: false };
+}
+
+/** The number of timers that are running. */
+function TimerCount(): number {
+    return process.getActiveResourcesInfo().filter(name => name === "Timeout").length;
+}
+
 /** The titles of the toasts on the screen, in their order. */
 function Titles(toasts: ToastCommands): readonly string[] {
     return toasts.State.getState().Toasts.map(toast => toast.Title({}));
@@ -54,10 +64,39 @@ await test("a toast that is not important closes after five seconds, and an impo
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const toasts = new ToastCommands();
     toasts.Show(Important("Important"));
-    toasts.Show({ Title: () => "Minor", Text: () => "Text", Important: false });
+    toasts.Show(Minor("Minor"));
     Assert.equal(MinorToastMilliseconds, 5_000);
     context.mock.timers.tick(MinorToastMilliseconds - 1);
     Assert.deepEqual(Titles(toasts), ["Important", "Minor"]);
     context.mock.timers.tick(1);
     Assert.deepEqual(Titles(toasts), ["Important"]);
+});
+
+await test("new content decides anew whether a toast closes by itself", context => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const toasts = new ToastCommands();
+    const first = toasts.Show(Minor("First"));
+    const second = toasts.Show(Important("Second"));
+    context.mock.timers.tick(MinorToastMilliseconds - 1);
+    toasts.Replace(first, Important("First, important"));
+    toasts.Replace(second, Minor("Second, minor"));
+    context.mock.timers.tick(MinorToastMilliseconds - 1);
+    Assert.deepEqual(Titles(toasts), ["First, important", "Second, minor"]);
+    context.mock.timers.tick(1);
+    Assert.deepEqual(Titles(toasts), ["First, important"]);
+});
+
+await test("a toast that closes before its time leaves no timer, and new content for it starts none", () => {
+    const toasts = new ToastCommands();
+    const before = TimerCount();
+    const id = toasts.Show(Minor("Closed"));
+    toasts.Show(Minor("Pushed out"));
+    Assert.equal(TimerCount(), before + 2);
+    toasts.Close(id);
+    toasts.Replace(id, Minor("Too late"));
+    Assert.equal(TimerCount(), before + 1);
+    Array.from(Array(MostToasts).keys()).forEach(place => {
+        toasts.Show(Important(`Toast ${String(place)}`));
+    });
+    Assert.equal(TimerCount(), before);
 });

@@ -4,7 +4,7 @@
     the page. What the system draws or measures does not follow that scale, so its size here is divided by it.
 */
 .window[data-window-buttons] {
-    --window-control-width: 46px;
+    --window-control-width: var(--window-control-max-width);
     --window-edge-width: calc(5px / var(--page-scale, 1));
 }
 
@@ -24,15 +24,9 @@
     --window-buttons-height: 0px;
 }
 
-/* In a small page the buttons of macOS are higher than a row, and the icon keeps the next rows clear of them too. */
-.window[data-window-buttons="System"] .app-icon {
-    margin-bottom: calc(max(var(--strip-row-height), var(--window-buttons-height))
-        - (var(--strip-row-height) + var(--app-icon-size)) / 2);
-}
-
 /* The three buttons and the move area take at most half of a narrow page, which leaves room for the strip's end. */
 .window[data-window-buttons="Drawn"] {
-    --window-control-width: min(46px, 12.5vw);
+    --window-control-width: min(var(--window-control-max-width), 12.5vw);
     --window-buttons-width: calc(3 * var(--window-control-width));
     --window-button-room-right: calc(var(--window-buttons-width) + var(--window-control-width));
 }
@@ -41,7 +35,7 @@
 .move-area {
     position: fixed;
     top: 0;
-    z-index: 1;
+    z-index: var(--layer-window-buttons);
     display: flex;
     height: var(--strip-row-height);
     color: var(--color-text-dim);
@@ -69,8 +63,8 @@
 
 /* The close button is the last one. */
 .window-button:last-child:hover {
-    background: #c42b1c;
-    color: #ffffff;
+    background: var(--color-close-window);
+    color: var(--color-close-window-text);
 }
 
 /* The property app-region makes the move area a title bar of the system in WebView2, and no other web view knows it. */
@@ -92,7 +86,7 @@
 .window-edge {
     position: fixed;
     inset: 0;
-    z-index: 3;
+    z-index: var(--layer-window-edges);
 }
 
 .window-edge[data-edge~="Left"] {

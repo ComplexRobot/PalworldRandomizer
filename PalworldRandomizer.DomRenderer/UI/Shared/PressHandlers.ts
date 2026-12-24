@@ -1,7 +1,5 @@
 import { IsByPointer } from "../../Renderer/PointerClicks.ts";
-
-/** The value of button of a mouse event for the left button. */
-export const LeftButton = 0;
+import { LeftButton } from "./MouseButtons.ts";
 
 /**
  * The handlers of a button that acts once on the press of the left mouse button, and not on its release. The keyboard

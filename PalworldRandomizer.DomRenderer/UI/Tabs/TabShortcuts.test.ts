@@ -15,7 +15,9 @@ function After(context: TestContext, isMac: boolean,
     tabs.Add();
     tabs.Select(2);
     const shortcuts = TabShortcuts(tabs, isMac);
-    chords.forEach(chord => shortcuts.get(chord)?.());
+    chords.forEach(chord => {
+        shortcuts.get(chord)?.();
+    });
     context.mock.timers.reset();
     const state = tabs.State.getState();
     return [state.SelectedId, state.ClosedIds];

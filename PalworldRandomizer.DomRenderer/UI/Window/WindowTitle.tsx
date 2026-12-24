@@ -7,7 +7,7 @@ interface IWindowTitleProperties {
     readonly Title: string;
 
     /** The window of the host, or null where the browser draws the window itself. */
-    readonly Window: IHostWindow | null;
+    readonly Window: Pick<IHostWindow, "SetTitle"> | null;
 }
 
 /** The title of the page, which React puts before the one that index.html holds. The window of the host gets it too. */

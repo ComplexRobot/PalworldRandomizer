@@ -1,10 +1,11 @@
 import Assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, mock, test } from "node:test";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
@@ -31,9 +32,9 @@ function ButtonTitles(): readonly string[] {
     return TextsOf("page-button-title");
 }
 
-/** The page area with the tabs and the texts, which fails the test on an error. */
-function DrawnPages(tabs: TabCommands, texts: Texts): ReactNode {
-    return <PageArea Tabs={tabs} Texts={texts} ErrorLog={{ ReportError: Assert.fail }} />;
+/** The page area with the tabs, the texts and the licenses, which fails the test on an error. */
+function DrawnPages(tabs: TabCommands, texts: Texts, licenses = NewLicenses()): ReactNode {
+    return <PageArea Tabs={tabs} Licenses={licenses} Texts={texts} ErrorLog={{ ReportError: Assert.fail }} />;
 }
 
 /** Draws the page area of a window with one tab. */
@@ -189,4 +190,24 @@ await test("a letter in a search box draws the page of no other tab", () => {
         tabs.SearchIn(2, "p");
     });
     Assert.equal(hints.length, 3);
+});
+
+await test("the licenses load once for all tabs with the Settings page", async () => {
+    const load = mock.fn(() => Promise.resolve("planted 1.0.0 (MIT)"));
+    const tabs = new TabCommands();
+    tabs.Add();
+    tabs.OpenPage(1, "Settings");
+    tabs.OpenPage(2, "Settings");
+    render(DrawnPages(tabs, EnglishTexts, NewLicenses(load)));
+
+    for (const id of [1, 2]) {
+        act(() => {
+            tabs.Select(id);
+        });
+        const page = within(screen.getByRole("tabpanel"));
+        await userEvent.click(page.getByText("Licenses"));
+        Assert.ok(await page.findByRole("textbox", { name: "Licenses" }));
+    }
+
+    Assert.equal(load.mock.callCount(), 1);
 });

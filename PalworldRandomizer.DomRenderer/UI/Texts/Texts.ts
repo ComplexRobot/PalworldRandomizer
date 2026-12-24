@@ -11,3 +11,8 @@ export function TextOf(texts: Texts, name: string): string {
 
     return text;
 }
+
+/** The text of the name with the value in the place of {0}. Throws when the language has no text of the name. */
+export function TextWith(texts: Texts, name: string, value: string): string {
+    return TextOf(texts, name).replace("{0}", () => value);
+}

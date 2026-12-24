@@ -5,7 +5,9 @@ import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { GoBack, Visit } from "./History/HistoryRules.ts";
 import type { IHostWindow } from "./Host/IHostWindow.js";
+import { TestHost, TestWindow } from "./Host/TestHost.ts";
 import type { LanguageTexts } from "./Languages/LanguageTexts.ts";
+import { NewLicenses } from "./Licenses/TestLicenses.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import { AppPages } from "./Pages/AppPage.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
@@ -36,19 +38,12 @@ interface IDrawnApp {
 
 /** Draws the whole UI in English and with one tab, in the window of a host or in the browser. */
 function DrawApp(frame: IHostWindow | null = null): IDrawnApp {
-    const host = { Window: frame, DotNet: null, Settings: null, ReportError: () => undefined } as const;
     const tabs = new TabCommands();
     const settings = NewSettings("en");
-    render(<LocalizedApp Host={host} Tabs={tabs} Toasts={new ToastCommands()}
-        Settings={settings} Languages={LanguagesOf("en", "fr", "de")} LanguageTexts={_languageTexts} />);
+    render(<LocalizedApp Host={TestHost({ Window: frame })} Tabs={tabs} Licenses={NewLicenses()}
+        Toasts={new ToastCommands()} Settings={settings} Languages={LanguagesOf("en", "fr", "de")}
+        LanguageTexts={_languageTexts} />);
     return { Tabs: tabs, Settings: settings };
-}
-
-/** Makes a window whose buttons the UI draws that adds the name of each command it gets to the list. */
-function RecordingWindow(asked: string[]): IHostWindow {
-    return new Proxy({ Buttons: "Drawn" } as IHostWindow, {
-        get: (target, name) => name === "Buttons" ? target.Buttons : () => asked.push(String(name)),
-    });
 }
 
 /** The accessible names of the buttons of the class, in their order. */
@@ -182,7 +177,7 @@ await test("a tab that came back follows the language after the time of its Undo
 });
 
 await test("a change of the language renames the window buttons, the history buttons and the X of a tab", () => {
-    const { Tabs: tabs, Settings: settings } = DrawApp(RecordingWindow([]));
+    const { Tabs: tabs, Settings: settings } = DrawApp(TestWindow([]));
     act(() => {
         tabs.ChangeHistory(1, history => GoBack(Visit(history, { Text: "Second" })));
     });
@@ -198,7 +193,7 @@ await test("a change of the language renames the window buttons, the history but
 
 await test("each double-click on the empty space of the strip asks the window once to change its size", async () => {
     const asked: string[] = [];
-    DrawApp(RecordingWindow(asked));
+    DrawApp(TestWindow(asked));
     await userEvent.dblClick(screen.getByRole("tablist"));
     Assert.equal(asked.filter(name => name === "ToggleMaximized").length, 1);
     await userEvent.dblClick(screen.getByRole("tablist"));
@@ -207,7 +202,7 @@ await test("each double-click on the empty space of the strip asks the window on
 
 await test("the window has buttons to minimize, maximize and close it alone, which act on the release", async () => {
     const asked: string[] = [];
-    DrawApp(RecordingWindow(asked));
+    DrawApp(TestWindow(asked));
     const [group] = document.getElementsByClassName("window-buttons");
     Assert.ok(group instanceof HTMLElement);
     const buttons = within(group).getAllByRole("button");
@@ -226,7 +221,7 @@ await test("the window has buttons to minimize, maximize and close it alone, whi
 });
 
 await test("the window has one area that moves it, and no part of the window shows a tooltip", () => {
-    DrawApp(RecordingWindow([]));
+    DrawApp(TestWindow([]));
     Assert.equal(document.getElementsByClassName("move-area").length, 1);
     Assert.deepEqual(Array.from(document.querySelectorAll("[title], svg title"), element => element.outerHTML), []);
 });

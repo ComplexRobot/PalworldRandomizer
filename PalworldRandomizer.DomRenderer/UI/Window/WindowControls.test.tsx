@@ -3,28 +3,14 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { IHostWindow } from "../Host/IHostWindow.js";
+import { TestWatch, TestWindow } from "../Host/TestHost.ts";
 import { WindowControls } from "./WindowControls.tsx";
 
-/**
- * Draws the controls of a window with or without cursors over its edges, and with buttons of the UI or the system, and
- * returns what they ask the host for. Hands watchMaximized what follows whether the window is maximized.
- */
-function DrawControls(needsEdgeCursors: boolean, buttons: IHostWindow["Buttons"] = "Drawn",
-    watchMaximized: IHostWindow["WatchMaximized"] = () => undefined): readonly string[] {
+/** Draws the controls of the test window with the changes, and returns what they ask the host for. */
+function DrawControls(changes: Partial<IHostWindow> = {}): readonly string[] {
     const asked: string[] = [];
-    const frame: IHostWindow = {
-        Buttons: buttons,
-        NeedsEdgeCursors: needsEdgeCursors,
-        SetTitle: title => asked.push(`Title ${title}`),
-        Minimize: () => asked.push("Minimize"),
-        ToggleMaximized: () => asked.push("ToggleMaximized"),
-        Close: () => asked.push("Close"),
-        WatchFullScreen: () => asked.push("WatchFullScreen"),
-        WatchMaximized: watchMaximized,
-        StartMove: press => asked.push(`Move ${press.type}`),
-    };
     const texts = { MinimizeButtonName: "Minimize", MaximizeButtonName: "Maximize", CloseWindowButtonName: "Close" };
-    render(<WindowControls Window={frame} Texts={texts} />);
+    render(<WindowControls Window={TestWindow(asked, changes)} Texts={texts} />);
     return asked;
 }
 
@@ -43,20 +29,20 @@ async function ClickEach(elements: readonly Element[], button: "[MouseLeft]" | "
 afterEach(cleanup);
 
 await test("each window button asks for its own action once", async () => {
-    const asked = DrawControls(false);
+    const asked = DrawControls();
     await ClickEach(["Minimize", "Maximize", "Close"].map(name => screen.getByRole("button", { name })), "[MouseLeft]");
     Assert.deepEqual(asked, ["Minimize", "ToggleMaximized", "Close"]);
 });
 
 await test("a window with the buttons of the system gets a move area and no button of the UI", async () => {
-    const asked = DrawControls(false, "System");
+    const asked = DrawControls({ Buttons: "System" });
     Assert.deepEqual(screen.queryAllByRole("button"), []);
     await ClickEach(OfClass("move-area"), "[MouseLeft]");
     Assert.deepEqual(asked, ["Move mousedown"]);
 });
 
 await test("neither the Tab key nor a click gives a window button the keyboard focus", async () => {
-    DrawControls(false);
+    DrawControls();
     await userEvent.tab();
     Assert.equal(document.activeElement, document.body);
     await ClickEach(screen.getAllByRole("button"), "[MouseLeft]");
@@ -64,22 +50,22 @@ await test("neither the Tab key nor a click gives a window button the keyboard f
 });
 
 await test("the left button on the move area starts to move the window, and no other button does", async () => {
-    const asked = DrawControls(true);
+    const asked = DrawControls({ NeedsEdgeCursors: true });
     await ClickEach(OfClass("move-area"), "[MouseLeft]");
     await ClickEach(OfClass("move-area"), "[MouseRight]");
     Assert.deepEqual(asked, ["Move mousedown"]);
 });
 
 await test("each side and each corner has a cursor in a window that needs them", () => {
-    DrawControls(true);
+    DrawControls({ NeedsEdgeCursors: true });
     Assert.deepEqual(OfClass("window-edge").map(edge => edge.getAttribute("data-edge")), [
         "Left", "Top", "Right", "Bottom", "Left Top", "Right Top", "Left Bottom", "Right Bottom",
     ]);
 });
 
 await test("a maximized window has no edge over the page, and a restored one has each again", () => {
-    const watchers: ((isMaximized: boolean) => void)[] = [];
-    DrawControls(true, "Drawn", changed => watchers.push(changed));
+    const watchers = new Set<(isMaximized: boolean) => void>();
+    DrawControls({ NeedsEdgeCursors: true, WatchMaximized: TestWatch(watchers) });
     const [watcher] = watchers;
     Assert.ok(watcher);
     const counts = [true, false].map(isMaximized => {
@@ -89,9 +75,11 @@ await test("a maximized window has no edge over the page, and a restored one has
         return OfClass("window-edge").length;
     });
     Assert.deepEqual(counts, [0, 8]);
+    cleanup();
+    Assert.equal(watchers.size, 0);
 });
 
 await test("no edge has a cursor of the page in a window that shows its own", () => {
-    DrawControls(false);
+    DrawControls();
     Assert.deepEqual(OfClass("window-edge"), []);
 });

@@ -1,3 +1,4 @@
+import { BackButton, ForwardButton } from "../Shared/MouseButtons.ts";
 import { ChordOf, DropsText } from "./KeyPress.ts";
 
 /** What each chord does. */
@@ -10,7 +11,9 @@ const _typedText = "insertText";
 const _inCapturePhase = true;
 
 /** The chord of each side button of a mouse, by the value of button of a mouse event. */
-const _sideButtonChords: ReadonlyMap<number, string> = new Map([[3, "MouseBack"], [4, "MouseForward"]]);
+const _sideButtonChords: ReadonlyMap<number, string> = new Map([
+    [BackButton, "MouseBack"], [ForwardButton, "MouseForward"],
+]);
 
 /**
  * Does what the chord of each pressed key does and cancels what the browser would do on it, also the character that the

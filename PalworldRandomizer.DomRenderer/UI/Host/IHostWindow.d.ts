@@ -23,12 +23,15 @@ export interface IHostWindow {
 
     /**
      * Calls changed, after each change of it, with whether the window is in full screen, where the system hides its
-     * buttons.
+     * buttons. Returns a function that ends the calls.
      */
-    WatchFullScreen(changed: (isFullScreen: boolean) => void): void;
+    WatchFullScreen(changed: (isFullScreen: boolean) => void): () => void;
 
-    /** Calls changed with whether the window is maximized, now and after each change of its size. */
-    WatchMaximized(changed: (isMaximized: boolean) => void): void;
+    /**
+     * Calls changed with whether the window is maximized, now and after each change of its size. Returns a function
+     * that ends the calls.
+     */
+    WatchMaximized(changed: (isMaximized: boolean) => void): () => void;
 
     /**
      * Has the system move the window with the pointer from the press of the left button until its release. The second

@@ -1,7 +1,7 @@
 import { ErrorText } from "../../Renderer/ErrorText.ts";
 import type { IUIHost } from "../Host/IUIHost.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
-import { TextOf } from "../Texts/Texts.ts";
+import { TextOf, TextWith } from "../Texts/Texts.ts";
 import type { IToastCommands } from "../Toasts/IToastCommands.ts";
 import type { ISettingsCommands } from "./ISettingsCommands.ts";
 import { PageStorage } from "./PageStorage.ts";
@@ -13,7 +13,7 @@ import { SettingsName } from "./SettingsName.ts";
 function ShowUnreadable(toasts: IToastCommands): void {
     toasts.Show({
         Title: texts => TextOf(texts, "UnreadableSettingsTitle"),
-        Text: texts => TextOf(texts, "UnreadableSettingsText").replace("{0}", SettingsName),
+        Text: texts => TextWith(texts, "UnreadableSettingsText", SettingsName),
         Important: true,
     });
 }

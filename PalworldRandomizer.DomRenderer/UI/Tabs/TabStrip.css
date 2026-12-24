@@ -24,12 +24,17 @@
     height: var(--strip-row-height);
 }
 
-/* The left end of the first row, with margins that make it as high as the row. */
+/*
+    The left end of the first row, with margins that make it as high as the row. In a small page the buttons of macOS
+    are higher than a row, and the icon keeps the next rows clear of them too.
+*/
 .app-icon {
     float: left;
     width: var(--app-icon-size);
     height: var(--app-icon-size);
-    margin-block: calc((var(--strip-row-height) - var(--app-icon-size)) / 2);
+    margin-top: calc((var(--strip-row-height) - var(--app-icon-size)) / 2);
+    margin-bottom: calc(max(var(--strip-row-height), var(--window-buttons-height))
+        - (var(--strip-row-height) + var(--app-icon-size)) / 2);
     margin-inline: calc(var(--window-button-room-left) + var(--space-l)) var(--space-s);
 }
 
@@ -104,10 +109,6 @@
         position: absolute;
         inset: calc(-1 * var(--space-m));
     }
-}
-
-.close-tab > .symbol {
-    font-size: var(--small-symbol-size);
 }
 
 .undo {

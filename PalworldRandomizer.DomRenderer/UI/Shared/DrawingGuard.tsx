@@ -12,7 +12,7 @@ interface IDrawingGuardProperties {
     readonly Texts: Texts;
 
     /** The name of the text that tells the user how to go on after an error. */
-    readonly AdviceName: string;
+    readonly AdviceName: "FailedPageText" | "FailedWindowText";
 
     /** The log that gets the error. */
     readonly ErrorLog: ErrorLog;

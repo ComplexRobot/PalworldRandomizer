@@ -10,7 +10,10 @@ export interface IToastCommands {
     /** Shows a toast below the others and returns its number. */
     Show(content: IToastContent): number;
 
-    /** Gives the toast of the number other content in its place, or does nothing when it is closed already. */
+    /**
+     * Gives the toast of the number other content in its place, by which it then stays or closes by itself as a new
+     * toast does. Does nothing when the toast is closed already.
+     */
     Replace(id: number, content: IToastContent): void;
 
     /** Closes the toast of the number, or does nothing when it is closed already. */

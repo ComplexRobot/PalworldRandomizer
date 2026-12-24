@@ -33,7 +33,6 @@
     background: var(--color-raised);
     box-shadow: var(--shadow);
     color: var(--color-text);
-    scrollbar-color: var(--color-line-strong) transparent;
 }
 
 .pop-up[data-alignment="Left"] {

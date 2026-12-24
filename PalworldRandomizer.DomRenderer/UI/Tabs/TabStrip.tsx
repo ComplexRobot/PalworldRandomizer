@@ -10,7 +10,7 @@ import { OpenTab } from "./OpenTab.tsx";
 import { DropStrayClicks } from "./StrayClicks.ts";
 import { StripEntry } from "./StripEntry.tsx";
 import { TabDrag } from "./TabDrag.ts";
-import { CloseElementId, PlusElementId, UndoElementId } from "./TabElementId.ts";
+import { CloseElementId, PlusElementId, TabSelector, UndoElementId } from "./TabElementId.ts";
 import { OpenTabs } from "./TabRules.ts";
 
 /** What the tab strip shows and does. */
@@ -30,7 +30,7 @@ const _iconAddress = "Assets/Pictures/Icon.ico";
 
 /** Moves the focus to the tab near the place in the list: the first one from the place on, else the last one before. */
 function FocusNear(list: Element, place: number): void {
-    const tabs = Array.from(list.children, entry => entry.querySelector<HTMLElement>("[role=tab]"));
+    const tabs = Array.from(list.children, entry => entry.querySelector<HTMLElement>(TabSelector));
     const near = [...tabs.slice(place), ...tabs.slice(0, place).reverse()].find(tab => tab !== null);
     near?.focus({ focusVisible: true });
 }

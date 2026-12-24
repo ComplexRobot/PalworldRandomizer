@@ -10,15 +10,9 @@
 
 .licenses-text {
     display: block;
-    width: 100%;
     height: var(--licenses-height);
     margin-top: var(--space-l);
-    padding: var(--text-box-padding);
-    border: var(--line-width) solid var(--color-line-strong);
-    border-radius: var(--radius-m);
-    background: var(--color-input);
     color: inherit;
     font: inherit;
     resize: vertical;
-    scrollbar-color: var(--color-line-strong) transparent;
 }

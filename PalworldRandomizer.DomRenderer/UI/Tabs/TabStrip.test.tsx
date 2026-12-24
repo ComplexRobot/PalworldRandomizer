@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event";
 import { Profiler, type ProfilerOnRenderCallback } from "react";
 import { TabCommands } from "./TabCommands.ts";
+import { OpenTabs } from "./TabRules.ts";
 import { TabStrip } from "./TabStrip.tsx";
 
 /** The width of each entry of the strip, which jsdom does not lay out. */
@@ -49,7 +50,7 @@ function Plus(): HTMLElement {
 /** The numbers of the open tabs and that of the selected one. */
 function OpenAndSelected(tabs: TabCommands): readonly [readonly number[], number] {
     const state = tabs.State.getState();
-    return [state.Tabs.map(tab => tab.Id).filter(id => !state.ClosedIds.includes(id)), state.SelectedId];
+    return [OpenTabs(state).map(tab => tab.Id), state.SelectedId];
 }
 
 /** The place of the tab with the keyboard focus, or -1 when no tab has it. */
@@ -97,16 +98,14 @@ await test("the group beside the tab list owns each button of the strip, in thei
     const tabs = DrawThreeTabs();
     const group = screen.getByRole("group", { name: "Open tabs" });
     const list = screen.getByRole("tablist", { name: "Open tabs" });
-
-    for (const second of ["close-tab-2", "undo-tab-2"]) {
+    ["close-tab-2", "undo-tab-2"].forEach(second => {
         Assert.equal(group.getAttribute("aria-owns"), `close-tab-1 ${second} close-tab-3 new-tab`);
         Assert.equal(Array.from(list.querySelectorAll("button:not([role=tab])"), button => button.id).join(" "),
             group.getAttribute("aria-owns"));
         act(() => {
             tabs.Close(2);
         });
-    }
-
+    });
     act(() => {
         tabs.Restore();
     });

@@ -4,6 +4,7 @@ import { App } from "./App.tsx";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { ILanguage } from "./Languages/ILanguage.ts";
 import { type LanguageTexts, TextsIn, TextsLanguage } from "./Languages/LanguageTexts.ts";
+import type { ILicensesCommands } from "./Licenses/ILicensesCommands.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { StripEnd } from "./StripEnd/StripEnd.tsx";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
@@ -16,6 +17,9 @@ interface ILocalizedAppProperties {
 
     /** The tabs of the window. */
     readonly Tabs: ITabCommands;
+
+    /** The licenses of everything of others that the app ships. */
+    readonly Licenses: ILicensesCommands;
 
     /** The toasts of the window. */
     readonly Toasts: IToastCommands;
@@ -42,7 +46,8 @@ export function LocalizedApp(properties: ILocalizedAppProperties): ReactNode {
     useLayoutEffect(() => {
         document.documentElement.lang = language;
     }, [language]);
-    return <App Host={properties.Host} Tabs={tabs} Toasts={properties.Toasts} Texts={texts}>
+    return <App Host={properties.Host} Tabs={tabs} Licenses={properties.Licenses} Toasts={properties.Toasts}
+        Texts={texts}>
         <StripEnd Tabs={tabs} Settings={settings} Languages={properties.Languages} Texts={texts} />
     </App>;
 }

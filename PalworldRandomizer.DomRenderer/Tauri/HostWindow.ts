@@ -1,7 +1,31 @@
-import type { Window as TauriWindow } from "@tauri-apps/api/window";
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
 import { IsLinux, IsMac } from "../UI/Shared/System.ts";
+import { NewestAnswer } from "./NewestAnswer.ts";
 import { WindowDrag } from "./WindowDrag.ts";
+
+/** What a drag needs of Tauri's window. */
+type DraggedWindow = ConstructorParameters<typeof WindowDrag>[0];
+
+/** What the UI needs of Tauri's window. Tauri's own declaration loses the types of a listener. */
+declare interface IControlledWindow extends DraggedWindow {
+    /** Gives the window the title. */
+    setTitle(title: string): Promise<void>;
+
+    /** Minimizes the window. */
+    minimize(): Promise<void>;
+
+    /** Maximizes the window, or brings a maximized one back. */
+    toggleMaximize(): Promise<void>;
+
+    /** Closes the window. */
+    close(): Promise<void>;
+
+    /** Whether the window is in full screen. */
+    isFullscreen(): Promise<boolean>;
+
+    /** Calls the listener after each change of the size, until the function in the answer is called. */
+    onResized(listener: () => void): Promise<() => void>;
+}
 
 /** The most pixels between the presses of a double click, on each axis of the screen. */
 const _doubleClickReach = 4;
@@ -18,7 +42,7 @@ function IsSecondPress(last: MouseEvent | null, press: MouseEvent): boolean {
 /** The window of the desktop host, through Tauri. */
 export class HostWindow implements IHostWindow {
     /** The window as Tauri knows it. */
-    private readonly _window: TauriWindow;
+    private readonly _window: IControlledWindow;
 
     /** Takes each error of the window. */
     private readonly _fail: (error: unknown) => void;
@@ -33,7 +57,7 @@ export class HostWindow implements IHostWindow {
     public readonly NeedsEdgeCursors = IsLinux();
 
     /** Controls the window, and hands fail each error of it. */
-    public constructor(window: TauriWindow, fail: (error: unknown) => void) {
+    public constructor(window: IControlledWindow, fail: (error: unknown) => void) {
         this._window = window;
         this._fail = fail;
     }
@@ -59,23 +83,22 @@ export class HostWindow implements IHostWindow {
     }
 
     /**
-     * Calls changed with whether the window is in full screen after each change of its size on macOS. The other systems
-     * offer the window no full screen.
+     * Calls changed with whether the window is in full screen after each change of its size on macOS, until the
+     * returned call. The other systems offer the window no full screen.
      */
-    public WatchFullScreen(changed: (isFullScreen: boolean) => void): void {
-        if (IsMac()) {
-            this._window.onResized(() => {
-                this._window.isFullscreen().then(changed).catch(this._fail);
-            }).catch(this._fail);
-        }
+    public WatchFullScreen(changed: (isFullScreen: boolean) => void): () => void {
+        return IsMac()
+            ? this.AskAfterResizes(new NewestAnswer(() => this._window.isFullscreen(), changed)) : () => undefined;
     }
 
-    /** Calls changed with whether the window is maximized, now and after each change of its size. */
-    public WatchMaximized(changed: (isMaximized: boolean) => void): void {
-        this.TellMaximized(changed);
-        this._window.onResized(() => {
-            this.TellMaximized(changed);
-        }).catch(this._fail);
+    /**
+     * Calls changed with whether the window is maximized, now and after each change of its size, until the returned
+     * call.
+     */
+    public WatchMaximized(changed: (isMaximized: boolean) => void): () => void {
+        const state = new NewestAnswer(() => this._window.isMaximized(), changed);
+        state.Ask().catch(this._fail);
+        return this.AskAfterResizes(state);
     }
 
     /**
@@ -96,8 +119,17 @@ export class HostWindow implements IHostWindow {
         }
     }
 
-    /** Calls changed with whether the window is maximized now. */
-    private TellMaximized(changed: (isMaximized: boolean) => void): void {
-        this._window.isMaximized().then(changed).catch(this._fail);
+    /** Asks for the state after each change of the size of the window, until the returned call. */
+    private AskAfterResizes(state: NewestAnswer<boolean>): () => void {
+        const listening = this._window.onResized(() => {
+            state.Ask().catch(this._fail);
+        });
+        listening.catch(this._fail);
+        return () => {
+            state.End();
+            listening.then(stop => {
+                stop();
+            }).catch(this._fail);
+        };
     }
 }

@@ -2,7 +2,7 @@ import type { IDotNetSetup } from "./IDotNetSetup.js";
 import type { IHostWindow } from "./IHostWindow.js";
 import type { ISettingsStorage } from "./ISettingsStorage.js";
 
-/** What a host supplies to the UI. Holds only standard types. */
+/** What a host supplies to the UI. */
 export interface IUIHost {
     /** The window, or null where the browser draws the window itself. */
     readonly Window: IHostWindow | null;

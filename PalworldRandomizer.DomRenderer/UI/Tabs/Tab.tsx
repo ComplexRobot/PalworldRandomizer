@@ -1,8 +1,10 @@
 import type { KeyboardEvent, MouseEvent, PointerEventHandler, ReactNode } from "react";
 import { PageAreaId } from "../Pages/PageAreaId.ts";
+import { MiddleButton } from "../Shared/MouseButtons.ts";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { StripEntry } from "./StripEntry.tsx";
+import { TabSelector } from "./TabElementId.ts";
 import { CloseKey, FocusedPlace } from "./TabKeys.ts";
 
 /** What a tab shows and does. */
@@ -38,12 +40,9 @@ interface ITabProperties {
     readonly OnFocusedLeave: (entry: Element) => void;
 }
 
-/** The value of button of a mouse event for the middle button. */
-const _middleButton = 1;
-
 /** The tabs of the strip that holds the tab, in their order. */
 function TabsBeside(tab: HTMLElement): readonly HTMLElement[] {
-    return Array.from(tab.closest("[role=tablist]")?.querySelectorAll<HTMLElement>("[role=tab]") ?? []);
+    return Array.from(tab.closest("[role=tablist]")?.querySelectorAll<HTMLElement>(TabSelector) ?? []);
 }
 
 /** Moves the focus from the tab to another one or closes the tab, as the key without a modifier key asks. */
@@ -72,9 +71,9 @@ function MiddlePressHandler(close: () => void): (event: MouseEvent<HTMLElement>)
     return event => {
         const entry = event.currentTarget;
 
-        if (event.button === _middleButton) {
+        if (event.button === MiddleButton) {
             document.addEventListener("mouseup", ({ button, target }) => {
-                if (button === _middleButton && target instanceof Node && entry.contains(target)) {
+                if (button === MiddleButton && target instanceof Node && entry.contains(target)) {
                     close();
                 }
             }, { once: true });
@@ -102,7 +101,7 @@ export function Tab(properties: ITabProperties): ReactNode {
         </PressButton>
         <PressButton id={properties.CloseId} className="close-tab" aria-label={properties.CloseName} tabIndex={tabIndex}
             OnPress={properties.OnClose}>
-            <SymbolText Name="Dismiss" />
+            <SymbolText Name="Dismiss" IsSmall />
         </PressButton>
     </StripEntry>;
 }

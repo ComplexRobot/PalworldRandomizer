@@ -1,7 +1,7 @@
 import type { DotNetFailure } from "../Host/DotNetFailure.js";
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
-import { TextOf, type Texts } from "../Texts/Texts.ts";
+import { TextOf, type Texts, TextWith } from "../Texts/Texts.ts";
 import type { IToastAction } from "../Toasts/IToastAction.ts";
 import type { IToastCommands } from "../Toasts/IToastCommands.ts";
 import type { IToastContent } from "../Toasts/IToastContent.ts";
@@ -18,8 +18,7 @@ interface ISetupToast {
 
 /** Why the installation failed, and on a line of its own how to get .NET by hand. */
 function FailureText(reason: DotNetFailure, setup: IDotNetSetup, texts: Texts): string {
-    const byHand = TextOf(texts, "DotNetByHandText").replace("{0}", setup.DownloadPage);
-    return `${TextOf(texts, `DotNet${reason}Text`)}\n${byHand}`;
+    return `${TextOf(texts, `DotNet${reason}Text`)}\n${TextWith(texts, "DotNetByHandText", setup.DownloadPage)}`;
 }
 
 /** What the user can do after a failed installation: try again, or get .NET from Microsoft's page by hand. */
