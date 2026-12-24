@@ -28,10 +28,11 @@ TAB_LIMIT_SECONDS = 60
 # browser's own keys then select and close the tab to close. It reads each step from the tabs that the browser shows.
 class TabbedBrowserLauncher(BrowserLauncher):
     # Runs the processes, reads the browser's window with the two readers, selects the last tab and closes a tab with
-    # the chords through the actions, brings the window to the foreground with activate and waits on the clock.
+    # the chords through the actions, brings the window to the foreground with activate and waits on the clock. The
+    # browser selects the tab at the index opened_tab as it opens the three.
     def __init__(self, processes: BrowserProcesses, window_controls: ControlReader, window_reader: WindowReader,
         actions: InputActions, last_tab_chord: Chord, close_chord: Chord, activate: Callable[[], None],
-        clock: Clock) -> None:
+        clock: Clock, opened_tab: int = 0) -> None:
         self._processes = processes
         self._window_controls = window_controls
         self._window_reader = window_reader
@@ -40,12 +41,13 @@ class TabbedBrowserLauncher(BrowserLauncher):
         self._close_chord = close_chord
         self._activate = activate
         self._clock = clock
+        self._opened_tab = opened_tab
 
     # BrowserLauncher: opens the blank tab, the address and the tab to close, then closes the last one, whose neighbor
     # the browser selects.
     def open(self, address: str) -> None:
         self._processes.start(BLANK_PAGE, address, CLOSED_PAGE.as_uri())
-        self._wait_for_tabs("start the browser", 3, 0)
+        self._wait_for_tabs("start the browser", 3, self._opened_tab)
         self._actions.press_keys(*self._last_tab_chord)
         self._wait_for_tabs("select the tab to close", 3, 2, CLOSED_TITLE)
         self._actions.press_keys(*self._close_chord)

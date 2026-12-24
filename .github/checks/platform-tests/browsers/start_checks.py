@@ -5,19 +5,16 @@ from browsers.browser_app import START_LIMIT_SECONDS
 from browsers.browser_target import BrowserTarget
 from browsers.page_report import PageReport
 from browsers.report_kind import ReportKind
+from cases.shortcut import chord_text
 from driver.clock import Clock
 from driver.driver_error import DriverError
-from driver.key import Key
 from driver.role import Role
 from driver.session import Session
 from driver.step_failure import StepFailure
 
-# The keys with which Chrome and Firefox load the page again without its service worker.
-HARD_RELOAD = (Key.CONTROL, Key.SHIFT, "r")
-
 # The seconds for which the test server holds back the script of the service worker before check_hard_reload. The first
 # page finishes loading in them, before it reloads itself. Chrome keeps only a page that finished loading in its
-# back/forward cache, and shows it again after HARD_RELOAD.
+# back/forward cache, and shows it again after a hard reload.
 WORKER_SECONDS = 1
 
 # The title of the toast with which the app tells that the browser does not let .NET run.
@@ -33,18 +30,20 @@ class StartChecks:
         self._clock = clock
         self._output = output
 
-    # Presses HARD_RELOAD in the started app, which takes the service worker from the page, and requires one more load
-    # with it, which alone makes a page cross-origin isolated, and the text box of the app. The app has started once its
-    # .NET has loaded too. In Firefox a press before that can leave .NET with an AbortError in the page that goes away.
+    # Presses the keys of the hard reload in the started app, which takes the service worker from the page, and requires
+    # one more load with it, which alone makes a page cross-origin isolated, and the text box of the app. The app has
+    # started once its .NET has loaded too. In Firefox a press before that can leave .NET with an AbortError in the page
+    # that goes away.
     def check_hard_reload(self) -> bool:
         # Waits for .NET, presses the keys, waits for the load and the text box, and returns the loads.
         def steps(session: Session) -> str:
             session.waits.wait_until("load .NET", "a page whose .NET has loaded",
                 lambda: any(report.kind == ReportKind.DOTNET_LOADED for report in self._browser.reports.all()),
                 lambda loaded: loaded, START_LIMIT_SECONDS)
+            keys = self._browser.driver.hard_reload
             before = self._isolated_loads()
-            session.actions.press_keys(*HARD_RELOAD)
-            session.waits.wait_until("press Control+Shift+R",
+            session.actions.press_keys(*keys)
+            session.waits.wait_until(f"press {chord_text(keys)}",
                 f"{before + 1} loads that are cross-origin isolated, and a text box",
                 lambda: (self._isolated_loads(), self._shows_text_box(session)),
                 lambda state: state == (before + 1, True), START_LIMIT_SECONDS)
@@ -52,14 +51,16 @@ class StartChecks:
 
         return self._passes("the app starts after a hard reload", steps)
 
-    # Requires the app, which started in a browser that blocks the storage, to show the toast with BLOCKED_TITLE.
+    # Requires the app, which started in a browser that blocks the storage, to show the toast that the driver
+    # names.
     def check_blocked_storage(self) -> bool:
         # Waits for the toast, and returns the loads and its title.
         def steps(session: Session) -> str:
-            session.waits.wait_until("start with blocked storage", f"the toast {BLOCKED_TITLE!r}",
+            title = self._browser.driver.blocked_storage_title or BLOCKED_TITLE
+            session.waits.wait_until("start with blocked storage", f"the toast {title!r}",
                 lambda: [control.name for control in session.read_controls().walk()],
-                lambda names: BLOCKED_TITLE in names, START_LIMIT_SECONDS)
-            return f"{self._loads()}; the toast {BLOCKED_TITLE!r}"
+                lambda names: title in names, START_LIMIT_SECONDS)
+            return f"{self._loads()}; the toast {title!r}"
 
         return self._passes("the app starts with blocked storage", steps)
 

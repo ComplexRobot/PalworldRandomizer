@@ -47,14 +47,14 @@ class KeptChordsTests(unittest.TestCase):
     def test_the_runner_fails_only_the_case_of_the_changed_key(self) -> None:
         simulated = SimulatedTarget(SAFARI_ON_MAC)
         assert simulated.browser is not None
-        simulated.browser.react((frozenset({Key.COMMAND}), "4"), BrowserReaction.KEEP)
+        simulated.browser.react((frozenset({Key.COMMAND}), "["), BrowserReaction.KEEP)
 
         self.assertEqual(1, simulated.runner().run())
 
         failed = [line for line in simulated.output.getvalue().splitlines() if line.startswith("FAIL ")]
         self.assertEqual(1, len(failed))
-        self.assertIn("FAIL Command+4 to Command+9 do nothing with 3 tabs: press Command+4: expected the key delivered "
-            "to the page in Safari 27.2 on macOS", failed[0])
+        self.assertIn("FAIL Command+[ does nothing while no page has a history: press Command+[: expected the key "
+            "delivered to the page in Safari 27.2 on macOS", failed[0])
 
     # Every browser target has an entry, and every entry a target.
     def test_every_browser_target_has_an_entry(self) -> None:

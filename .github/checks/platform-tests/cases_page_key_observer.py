@@ -1,5 +1,6 @@
 # Tests of PageKeyObserver, which measures from the page's reports where a chord went, on scripted reports and with the
 # shared cases on the simulated browsers. No live result counts on them.
+import itertools
 import unittest
 from collections.abc import Callable
 
@@ -24,8 +25,8 @@ from fakes.page_messages import PageMessages
 NEW_TAB = (Key.CONTROL, "t")
 
 # The chords that the simulated Safari keeps with nothing to show, since they select the page's own tab, the last of
-# two.
-UNSEEN_CHORDS: frozenset[Chord] = frozenset({(Key.COMMAND, "2"), (Key.COMMAND, "9")})
+# two, or none.
+UNSEEN_CHORDS: frozenset[Chord] = frozenset((Key.COMMAND, digit) for digit in "23456789")
 
 STATE = "2 browser tabs, 1 closed"
 
@@ -54,9 +55,12 @@ class PageKeyObserverTests(unittest.TestCase):
         between()
         self.send(ReportKind.KEY_UP, Code="ControlLeft")
 
-    # Observes Control+T while press sends the page's reports.
-    def observe(self, press: Callable[[], None], unseen_chords: frozenset[Chord] = frozenset()) -> KeyObservation:
-        return PageKeyObserver(self.reports, FakeClock(), lambda: STATE, unseen_chords).observe(NEW_TAB, press)
+    # Observes Control+T while press sends the page's reports. The browser is in the state before the press, and in
+    # state_after from then on.
+    def observe(self, press: Callable[[], None], unseen_chords: frozenset[Chord] = frozenset(),
+        state_after: str = STATE) -> KeyObservation:
+        states = itertools.chain([STATE], itertools.repeat(state_after))
+        return PageKeyObserver(self.reports, FakeClock(), lambda: next(states), unseen_chords).observe(NEW_TAB, press)
 
     # Requires the delivery and the facts of the observation: received, handled and focused.
     def check(self, observation: KeyObservation, delivery: KeyDelivery, *facts: bool | None) -> None:
@@ -86,6 +90,13 @@ class PageKeyObserverTests(unittest.TestCase):
             self.send(ReportKind.FOCUS_LOST)
 
         self.check(self.observe(press), KeyDelivery.INTERCEPTED, False, True, False)
+
+    # The browser kept the key and closed the page, whose last report did not get out, as Safari does at times.
+    def test_a_page_that_closed_without_its_last_report_kept_no_key(self) -> None:
+        observation = self.observe(lambda: self.key("ControlLeft"), state_after="0 browser tabs, 1 closed")
+
+        self.check(observation, KeyDelivery.INTERCEPTED, False, True, False)
+        self.assertIn("press 1 left to the browser, and then 0 browser tabs, 1 closed", observation.evidence)
 
     # The page never saw the key and kept the focus. The browser kept the key when it keeps that chord with nothing to
     # show, and the observation is unknown for any other chord.

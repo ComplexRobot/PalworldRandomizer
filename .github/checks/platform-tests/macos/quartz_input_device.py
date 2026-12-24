@@ -38,10 +38,11 @@ CHARACTER_CODES = {
 # keyboard events enter it, so that the window server routes each to the window under the pointer or the key window.
 # Each event carries the flags of the modifier keys held down, and a move while a button is held is a drag.
 class QuartzInputDevice(InputDevice):
-    # Posts through the graphics calls and waits on the clock between events.
-    def __init__(self, graphics: CoreGraphics, clock: Clock) -> None:
+    # Posts through the graphics calls and waits on the clock for event_gap_seconds after each event.
+    def __init__(self, graphics: CoreGraphics, clock: Clock, event_gap_seconds: float = EVENT_GAP_SECONDS) -> None:
         self._graphics = graphics
         self._clock = clock
+        self._event_gap_seconds = event_gap_seconds
         self._held_buttons: list[MouseButton] = []
         self._held_modifiers: list[Key] = []
         self._pointer: Point | None = None
@@ -117,12 +118,12 @@ class QuartzInputDevice(InputDevice):
     # Posts a mouse event with the held modifiers and waits a moment for the system to route it.
     def _post_mouse(self, kind: int, point: Point, number: int, click_count: int) -> None:
         self._graphics.post_mouse(kind, point, number, click_count, self._flags())
-        self._clock.sleep(EVENT_GAP_SECONDS)
+        self._clock.sleep(self._event_gap_seconds)
 
     # Posts a key event with the held modifiers and waits a moment for the system to route it.
     def _post_key(self, code: int, down: bool, kind: int | None = None, text: str = "") -> None:
         self._graphics.post_key(code, down, self._flags(), kind, text)
-        self._clock.sleep(EVENT_GAP_SECONDS)
+        self._clock.sleep(self._event_gap_seconds)
 
     # Where this device last moved the pointer, or where the system has it before the first move.
     def _where(self) -> Point:

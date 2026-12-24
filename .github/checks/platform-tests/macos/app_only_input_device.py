@@ -4,7 +4,7 @@ from driver.step_failure import StepFailure
 from macos.accessibility import Accessibility, Element
 from macos.accessibility_attributes import DESCRIPTION, ROLE, SUBROLE, TITLE
 from macos.core_graphics import OWNER_ID, OWNER_NAME, CoreGraphics
-from macos.quartz_input_device import QuartzInputDevice
+from macos.quartz_input_device import EVENT_GAP_SECONDS, QuartzInputDevice
 from macos.window_owner import WindowOwner
 
 EXPECTED = "an element of the app under the pointer"
@@ -16,11 +16,11 @@ NO_WINDOW = "a process with no window on the screen"
 # accessibility interface reports a click there reaches, belongs to the app's process. Fails the step before it sends
 # the press otherwise, naming that element and the process that owns it by the name of its window on the screen.
 class AppOnlyInputDevice(QuartzInputDevice):
-    # Posts through the graphics calls, waits on the clock between events and asks the accessibility interface which
-    # process owns the element under the pointer.
-    def __init__(self, graphics: CoreGraphics, clock: Clock, accessibility: Accessibility,
-        process: WindowOwner) -> None:
-        super().__init__(graphics, clock)
+    # Posts through the graphics calls, waits on the clock for event_gap_seconds after each event, and asks the
+    # accessibility interface which process owns the element under the pointer.
+    def __init__(self, graphics: CoreGraphics, clock: Clock, accessibility: Accessibility, process: WindowOwner,
+        event_gap_seconds: float = EVENT_GAP_SECONDS) -> None:
+        super().__init__(graphics, clock, event_gap_seconds)
         self._accessibility = accessibility
         self._process = process
 

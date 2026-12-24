@@ -18,6 +18,7 @@ UNKNOWN_SUBROLE = "AXUnknown"
 # gives it the subrole AXTabButton and WebKit gives it none. The app has no radio buttons of its own.
 ROLES = {
     "AXWindow": Role.DOCUMENT,
+    "AXWebArea": Role.DOCUMENT,
     "AXButton": Role.BUTTON,
     "AXTabGroup": Role.TAB_LIST,
     "AXRadioButton": Role.TAB,

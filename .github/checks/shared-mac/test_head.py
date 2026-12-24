@@ -3,8 +3,9 @@
 # Waits for the next head, merges it into its base branch and runs the Mac tests of that checkout, which get neither the
 # token nor the files of GitHub Actions. Ends them with every process of their group after TEST_MINUTES, and as soon as
 # the coordinator takes the head back. Writes the result to RESULT, and the output with the result above it to the log.
-# Sets the outputs name, which no other test has, log, the path of the log, mark, that of the result, and those of
-# desktop_base_download.sh. Without a head it sets SHARED_MAC_DONE for the rest of the job instead.
+# Sets the outputs name, which no other test has, log, the path of the log, pictures, the folder with the screenshots of
+# the failed cases in Safari, mark, that of the result, and those of desktop_base_download.sh. Without a head it sets
+# SHARED_MAC_DONE for the rest of the job instead.
 import os
 import signal
 import subprocess
@@ -239,6 +240,7 @@ def main() -> None:
     log.touch()
     hand_over("GITHUB_OUTPUT", "name", name)
     hand_over("GITHUB_OUTPUT", "log", log)
+    hand_over("GITHUB_OUTPUT", "pictures", context.TEMP / "case-screenshots")
     signal.alarm(int((context.TEST_MINUTES + SPARE_MINUTES) * 60))
     mark, description = HeadTest(hub, pull_request, log).run()
     context.RESULT.write_text(write_result(mark, description, is_late()))

@@ -1,4 +1,4 @@
-# Usage: python3 -B -W error .github/checks/platform-tests/browser_cases.py <Chrome or Firefox> <folder>
+# Usage: python3 -B -W error .github/checks/platform-tests/browser_cases.py <Chrome, Firefox or Safari> <folder>
 # Runs every shared platform test case that applies to the browser on the published browser app, in the browser that is
 # installed on this system, with real keys and clicks, and then the checks of the app's start. Saves a picture of the
 # screen at each failure in the folder. Run it from the repo's root with the browser publication and the page report

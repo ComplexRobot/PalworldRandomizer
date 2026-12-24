@@ -14,6 +14,7 @@ from driver.rectangle import Rectangle
 from macos.core_foundation import CoreFoundation
 from macos.core_graphics import CoreGraphics
 from macos.mac_messages import mac_messages
+from macos.mac_other_window import MacOtherWindow
 from macos.mac_target import mac_target
 from macos.quartz_input_device import QuartzInputDevice
 from macos.visible_area import read_visible_area
@@ -47,9 +48,9 @@ class MacSystem(DesktopSystem):
     def messages(self, process_id: int) -> AppMessages:
         return mac_messages(self._clock)
 
-    # DesktopSystem: none, because the macOS driver opens no such window.
-    def other_window(self) -> OtherWindow | None:
-        return None
+    # DesktopSystem: a window of the script runner of macOS.
+    def other_window(self) -> OtherWindow:
+        return MacOtherWindow()
 
     # DesktopSystem: all but the menu bar and the Dock.
     def free_area(self) -> Rectangle:

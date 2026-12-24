@@ -14,5 +14,8 @@ def this_browser_system() -> BrowserSystem:
         case "linux":
             from linux.linux_browser_system import LinuxBrowserSystem
             return LinuxBrowserSystem()
+        case "darwin":
+            from macos.mac_browser_system import MacBrowserSystem
+            return MacBrowserSystem()
         case _:
             raise DriverError(f"no browser is driven on {sys.platform}")

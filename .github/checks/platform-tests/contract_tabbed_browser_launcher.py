@@ -43,6 +43,19 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.assertEqual("2 browser tabs, 1 closed", self.launcher.describe_state())
         self.assertNotIn("activate", self.fake.events)
 
+    # A browser that selects the last of the opened tabs, as Safari does, ends in the same state.
+    def test_a_browser_that_selects_the_last_opened_tab_ends_in_the_same_state(self) -> None:
+        self.browser.opened_tab = 2
+        launcher = TabbedBrowserLauncher(self.browser, self.window_controls, self.fake.window_reader,
+            InputActions(self.browser, self.fake.window_reader), (Key.CONTROL, "9"), (Key.CONTROL, "w"), self.activate,
+            self.fake.clock, 2)
+
+        launcher.open(ADDRESS)
+
+        self.assertEqual([BLANK_PAGE, ADDRESS], self.browser.names)
+        self.assertEqual(1, self.browser.selected)
+        self.assertEqual([CLOSED_TITLE], self.browser.closed)
+
     # A control leaves the window while the launcher, which has no Session, reads the tabs. The start reads again.
     def test_a_control_that_leaves_during_a_read_does_not_fail_the_start(self) -> None:
         self.window_controls.leaving = 1

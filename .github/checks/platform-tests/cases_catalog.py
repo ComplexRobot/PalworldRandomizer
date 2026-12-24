@@ -18,9 +18,9 @@ class CatalogTests(unittest.TestCase):
     # Each target gets the tab cases, the search box, its shortcuts and the window case of its build.
     def test_each_target_gets_the_cases_of_its_system_and_build(self) -> None:
         self.assertEqual(24, len(names(WINDOWS_DESKTOP)))
-        self.assertEqual(36, len(names(MAC_DESKTOP)))
+        self.assertEqual(30, len(names(MAC_DESKTOP)))
         self.assertEqual(21, len(names(CHROME_ON_WINDOWS)))
-        self.assertEqual(32, len(names(FIREFOX_ON_MAC)))
+        self.assertEqual(26, len(names(FIREFOX_ON_MAC)))
 
     # The desktop app gets the case of its window buttons, and a browser the check that the page draws none.
     def test_window_controls_stay_out_of_the_browsers(self) -> None:
@@ -30,8 +30,8 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(not profile.is_desktop, "A browser page shows no window buttons" in names(profile))
 
     # A browser gets every key case of its system but the second one of a key that it keeps and those of the next and
-    # previous tab keys in turn, since where each press goes is measured as it runs, and the Mac's inert Control keys
-    # are judged beside their Command keys.
+    # previous tab keys in turn, since where each press goes is measured as it runs. The Mac's inert Control keys are
+    # judged beside their Command keys, which get no second case of their own.
     def test_the_shortcut_cases_follow_the_system_alone(self) -> None:
         self.assertIn("Control+T adds a selected tab", names(WINDOWS_DESKTOP))
         self.assertIn("Control+T adds a selected tab", names(CHROME_ON_WINDOWS))
@@ -40,6 +40,7 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("Control+Shift+T does nothing, then Command+Shift+T brings back the tab closed last",
             names(FIREFOX_ON_MAC))
         self.assertIn("Control+T does nothing, then Command+T adds a selected tab", names(FIREFOX_ON_MAC))
+        self.assertNotIn("Command+T adds a selected tab", names(FIREFOX_ON_MAC))
         self.assertEqual(["Control+Tab on the last tab selects the first",
             "Control+Shift+Tab on the first tab selects the last",
             "Control+Tab twice, then Control+Shift+Tab twice go from tab to tab",

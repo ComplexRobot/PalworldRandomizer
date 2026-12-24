@@ -52,7 +52,7 @@ class LinuxSystem(DesktopSystem):
         return linux_messages(process_id, self._clock)
 
     # DesktopSystem: a plain window of the test process.
-    def other_window(self) -> OtherWindow | None:
+    def other_window(self) -> OtherWindow:
         return LinuxOtherWindow(XServer())
 
     # DesktopSystem: what the window manager says.

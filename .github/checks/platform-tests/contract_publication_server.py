@@ -1,6 +1,7 @@
 # Contract tests of the server of the published browser app, alone and with the report script, on a small publication.
 import time
 import unittest
+from unittest import mock
 
 from browsers.page_reports import PageReports
 from browsers.publication_server import PublicationServer
@@ -57,6 +58,11 @@ class PublicationServerTests(unittest.TestCase):
 
         self.assertEqual(404, request(server.address + "page-reports/PageReports/ReportPage.js")[0])
         self.assertEqual(501, request(server.address + "page-reports/reports", "")[0])
+
+    # The server starts without a look for the name of the computer, which takes 35 seconds on macOS.
+    def test_the_start_looks_for_no_name(self) -> None:
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("a look for the name")):
+            self.plain_server()
 
     # The server holds back the script of the service worker for the seconds, and no other file.
     def test_the_script_of_the_service_worker_is_held_back(self) -> None:

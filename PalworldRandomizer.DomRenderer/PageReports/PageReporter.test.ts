@@ -28,13 +28,18 @@ class WatchedPage {
     /** The messages that the reporter sent, in their order. */
     private readonly _sent: string[] = [];
 
-    /** Makes the page and starts the reporter in it. */
+    /** The time at which the page was loaded, as the page gives it at the start of the reporter. */
+    private readonly _load: number;
+
+    /** Makes the page and starts the reporter in it. The page then gives another time of its load, as Safari does. */
     public constructor() {
         this.Window = NewWindow();
         Object.defineProperty(this.Window, "crossOriginIsolated", { value: true });
         this.Reporter = new PageReporter(this.Window.document, () => this.ErrorLog, message => {
             this._sent.push(message);
         });
+        this._load = this.Window.performance.timeOrigin;
+        Object.defineProperty(this.Window.performance, "timeOrigin", { value: this._load + 1 });
     }
 
     /** Raises the key event on the body, and returns whether its default action was canceled. */
@@ -60,9 +65,8 @@ class WatchedPage {
     /** The events of the messages after the first, all of which must name one load and be numbered from 1 up. */
     public Events(): readonly unknown[] {
         const messages = this._sent.map(MembersOf);
-        const load = this.Window.performance.timeOrigin;
         Assert.deepEqual(messages.map(message => [message.Load, message.Sequence]),
-            [...messages.keys()].map(index => [load, index + 1]));
+            [...messages.keys()].map(index => [this._load, index + 1]));
         const events = messages.map(message => Object.fromEntries(Object.entries(message)
             .filter(([name]) => name !== "Load" && name !== "Sequence")));
         Assert.deepEqual(events[0], { Kind: "Started", Isolated: true });

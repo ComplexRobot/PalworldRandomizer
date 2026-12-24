@@ -199,18 +199,19 @@ class KeyDeliveryTests(unittest.TestCase):
         self.assertIn("Control+Shift+T kept by the browser with 2 browser tabs, 1 closed", presses[0].text)
         self.assertIn("Control keys add, close and bring back tabs", presses[0].text)
 
-    # Safari keeps Command+1, 2 and 9 and passes Command+3 and Command+Shift+T on, as its probe read; each key is
-    # judged by its own measure.
-    def test_safari_keeps_some_digits_and_passes_the_restore_key(self) -> None:
+    # Safari keeps Command+1 to 9 and passes Command+Shift+T on, as its probes read; each key is judged by its own
+    # measure.
+    def test_safari_keeps_the_digits_and_passes_the_restore_key(self) -> None:
         simulated = SimulatedTarget(SAFARI_ON_MAC)
 
-        self.assertIn("Command+1 kept by the browser", simulated.run_case("Command+1 selects tab 1")[0].text)
+        self.assertIn("Command+1 kept by the browser", simulated.run_case(
+            "Control+1 does nothing, then Command+1 selects tab 1")[-1].text)
         self.assertIn("Command+9 kept by the browser",
             simulated.run_case("Command+4 to Command+9 do nothing with 3 tabs")[-1].text)
-        self.assertEqual([KeyDelivery.DELIVERED],
-            [press.delivery for press in simulated.run_case("Command+3 selects tab 3")])
-        self.assertEqual([KeyDelivery.DELIVERED],
-            [press.delivery for press in simulated.run_case("Command+Shift+T brings back the tab closed last")])
+        self.assertEqual(KeyDelivery.INTERCEPTED,
+            simulated.run_case("Control+3 does nothing, then Command+3 selects tab 3")[-1].delivery)
+        self.assertEqual(KeyDelivery.DELIVERED, simulated.run_case(
+            "Control+Shift+T does nothing, then Command+Shift+T brings back the tab closed last")[-1].delivery)
 
     # Firefox on the Mac passes Shift+Command+] to the page first. The app cancels it, so Firefox leaves it alone, and
     # the app must select the tab.

@@ -80,10 +80,11 @@ PLANTED = (
     (Fault.UNCAUGHT_ERROR_ON_A_MIDDLE_CLICK, FIREFOX_ON_LINUX, "A middle click closes a tab into an Undo item",
         "middle-click tab 2: expected no uncaught error; last observed 1 uncaught errors: NullReferenceException in "
         "the strip"),
-    (Fault.EXITS_ON_A_NEW_TAB_KEY, MAC_DESKTOP, "Command+T adds a selected tab",
+    (Fault.EXITS_ON_A_NEW_TAB_KEY, MAC_DESKTOP, "Control+T does nothing, then Command+T adds a selected tab",
         "press Command+T: expected the app still running; last observed the app exited"),
-    (Fault.SHORTCUTS_DO_NOTHING, SAFARI_ON_MAC, "Command+3 selects tab 3",
-        "press Command+3: expected tab 3 selected, its search box holding 'three' within"),
+    (Fault.SHORTCUTS_DO_NOTHING, SAFARI_ON_MAC,
+        "Control+Shift+T does nothing, then Command+Shift+T brings back the tab closed last",
+        "press Command+Shift+T: expected tab 2 back in its place"),
     (Fault.SHORTCUTS_DO_NOTHING, FIREFOX_ON_MAC, "Shift+Command+] selects the next tab",
         "press Shift+Command+]: expected the key delivered to the page in Firefox 162.0 on macOS, as KEPT_CHORDS says; "
         "last observed the page lost the focus with 2 browser tabs, 1 closed"),

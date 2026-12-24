@@ -253,16 +253,18 @@ def checked_shortcuts(profile: TargetProfile) -> tuple[Shortcut, ...]:
     return tuple(shortcut for shortcut in shortcuts(profile.operating_system) if shortcut.action in CHECKS)
 
 
-# The shortcut cases of the target: one per check of each checked shortcut, one for the digits past the last tab, and
-# one per check of an inert chord's counterpart that changes the strip, so that the counterpart shows that keys reach
-# the app. The desktop app also gets a case for each pair of next and previous tab keys pressed in turn, which a browser
-# that keeps them would leave.
+# The shortcut cases of the target: one per check of an inert chord's counterpart that changes the strip, so that the
+# counterpart shows that keys reach the app, one per check of each other checked shortcut, and one for the digits past
+# the last tab. The desktop app also gets a case for each pair of next and previous tab keys pressed in turn, which a
+# browser that keeps them would leave.
 def shortcut_cases(profile: TargetProfile) -> tuple[Case, ...]:
     checked = checked_shortcuts(profile)
-    single = tuple(_shortcut_case(shortcut, check) for shortcut in checked if not _is_past_the_last_tab(shortcut)
-        for check in _checks(shortcut, profile))
+    chords = inert_shortcuts(profile.operating_system)
+    counterparts = [chord.counterpart for chord in chords]
+    single = tuple(_shortcut_case(shortcut, check) for shortcut in checked
+        if shortcut not in counterparts and not _is_past_the_last_tab(shortcut) for check in _checks(shortcut, profile))
     beyond = _past_the_last_tab_case([shortcut for shortcut in checked if _is_past_the_last_tab(shortcut)])
-    inert = tuple(_inert_case(chord, check) for chord in inert_shortcuts(profile.operating_system)
+    inert = tuple(_inert_case(chord, check) for chord in chords
         if not _is_past_the_last_tab(chord.counterpart) for check in _checks(chord.counterpart, profile))
     pairs = _cycling_pairs(profile) if profile.is_desktop else ()
     return (*single, beyond, *inert, *(cycling_case(*pair) for pair in pairs))

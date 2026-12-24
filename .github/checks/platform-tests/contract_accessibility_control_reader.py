@@ -7,6 +7,7 @@ from unittest import mock
 
 from driver.control_left_error import ControlLeftError
 from driver.repeating_control_reader import READS
+from driver.role import Role
 from macos.accessibility_attributes import CHILDREN, ROLE, ROLE_DESCRIPTION, SUBROLE, TITLE, VALUE
 from macos.accessibility_control_reader import ATTRIBUTES, AccessibilityControlReader
 from macos.no_answer import NoAnswer
@@ -36,6 +37,13 @@ MENU_ELEMENTS = {
     WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [CHECKED_ROW, OTHER_ROW]},
     CHECKED_ROW: {ROLE: "AXMenuItem", TITLE: "Deutsch", VALUE: 1},
     OTHER_ROW: {ROLE: "AXMenuItem", TITLE: "English", VALUE: 0},
+}
+
+# A browser window with a page that has no title.
+PAGE = 7
+PAGE_ELEMENTS = {
+    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [PAGE]},
+    PAGE: {ROLE: "AXWebArea"},
 }
 
 
@@ -84,6 +92,13 @@ class AccessibilityControlReaderTests(unittest.TestCase):
             names = [control.name for control in self.reader.read_controls().walk()]
 
         self.assertEqual(["App", "details", "Licenses"], names)
+
+    # The driver lists the page of a browser window as a document, also one without a title.
+    def test_a_page_is_a_document(self) -> None:
+        with mock.patch.dict(ELEMENTS, PAGE_ELEMENTS):
+            page = self.reader.read_controls().children
+
+        self.assertEqual([(Role.DOCUMENT, "")], [(control.role, control.name) for control in page])
 
     # The driver takes the row of a menu that has the check mark as selected.
     def test_the_checked_row_of_a_menu_is_selected(self) -> None:

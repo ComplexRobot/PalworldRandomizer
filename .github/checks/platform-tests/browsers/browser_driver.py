@@ -5,6 +5,7 @@ from browsers.browser_launcher import BrowserLauncher
 from cases.shortcut import Chord
 from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
+from driver.key import Key
 from driver.screen_camera import ScreenCamera
 from driver.window_reader import WindowReader
 
@@ -25,3 +26,8 @@ class BrowserDriver:
     # in Safari, which selects the last tab, the app's own. Every other chord that the browser keeps must take the focus
     # from the page.
     unseen_chords: frozenset[Chord]
+    # The keys that load the page again without its service worker, by default those of Chrome and Firefox.
+    hard_reload: Chord = (Key.CONTROL, Key.SHIFT, "r")
+    # The title of the toast that the app shows when the browser blocks the storage of every site, or None for the toast
+    # that .NET does not run. Chrome and Firefox then refuse service workers too, without which .NET does not run.
+    blocked_storage_title: str | None = None

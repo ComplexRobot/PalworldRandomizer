@@ -50,9 +50,9 @@ class DesktopSystem(ABC):
     def messages(self, process_id: int) -> AppMessages:
         pass
 
-    # A window of another app, not open yet. None on a system whose driver opens none.
+    # A window of another app, not open yet.
     @abstractmethod
-    def other_window(self) -> OtherWindow | None:
+    def other_window(self) -> OtherWindow:
         pass
 
     # The area of the screen that the system leaves to windows.

@@ -1,13 +1,16 @@
 # Usage: bash .github/checks/desktop_packages.sh <Python>
 # Installs the packages of the desktop start's steps from PyPI for the given Python into the folder PACKAGES: SciPy and
-# psutil for desktop_speed.py, Tree-sitter and its grammar of Rust for rust_unused.py, and on Linux PyGObject for the
-# driver, in the versions that PythonPackages.txt gives them. Installs them with the pip of a virtual environment that
-# it makes in the folder PIP_VENV, because the Pythons of the systems take no packages themselves.
+# psutil for desktop_speed.py, Tree-sitter and its grammar of Rust for rust_unused.py, on Linux PyGObject for the
+# driver, and on macOS Pillow for the pictures of the cases in Safari, in the versions that PythonPackages.txt gives
+# them. Installs them with the pip of a virtual environment that it makes in the folder PIP_VENV, because the Pythons
+# of the systems take no packages themselves.
 set -euo pipefail
 packages=(scipy psutil tree-sitter tree-sitter-rust)
 
 if [[ "$RUNNER_OS" == Linux ]]; then
     packages+=(PyGObject)
+elif [[ "$RUNNER_OS" == macOS ]]; then
+    packages+=(Pillow)
 fi
 
 "$1" -m venv "$PIP_VENV"

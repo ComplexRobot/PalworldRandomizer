@@ -135,9 +135,9 @@ class SimulatedBrowser(InputDevice, KeyObserver):
 
 
 # The chords the browser on the system reacts to itself. Chrome brings back its own closed tab with the restore key
-# only when it has one; Firefox on the Mac passes Shift+Command+] and [ to the page first; Safari keeps Command+1, 2 and
-# 9, of which 2 and 9 select the page's own tab, the last of two, and passes Command+Shift+T on, as the Safari probe
-# read.
+# only when it has one; Firefox on the Mac passes Shift+Command+] and [ to the page first; Safari keeps Command+1 to
+# 9, of which only 1 selects another tab than the page's own, the last of two, and passes Command+Shift+T on, as its
+# probes read.
 def _reactions(browser: Browser, system: OperatingSystem) -> dict[BrowserKey, BrowserReaction]:
     mac = system == OperatingSystem.MACOS
     modifier = Key.COMMAND if mac else Key.CONTROL
@@ -158,6 +158,6 @@ def _reactions(browser: Browser, system: OperatingSystem) -> dict[BrowserKey, Br
         case Browser.SAFARI:
             reactions.update(dict.fromkeys(brackets, BrowserReaction.SWITCH_TAB))
             reactions[(frozenset({Key.COMMAND}), "1")] = BrowserReaction.SWITCH_TAB
-            reactions.update({(frozenset({Key.COMMAND}), digit): BrowserReaction.KEEP for digit in "29"})
+            reactions.update({(frozenset({Key.COMMAND}), digit): BrowserReaction.KEEP for digit in "23456789"})
 
     return reactions

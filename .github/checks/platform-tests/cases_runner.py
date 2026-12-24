@@ -41,8 +41,8 @@ class CaseRunnerTests(unittest.TestCase):
             "refused the permission Accessibility. Retrying the case once.\n", output)
         self.assertIn("PASS The plus adds one selected tab, on the one retry after the system refused the permission "
             "Accessibility\n", output)
-        self.assertEqual(37, starts)
-        self.assertIn("36 of 36 cases passed on macOS desktop.", output)
+        self.assertEqual(31, starts)
+        self.assertIn("30 of 30 cases passed on macOS desktop.", output)
 
     # A fault: the system refuses the Accessibility permission for every read on the first case's first run and on its
     # retry. The case fails under an annotation that names the refusal, after one retry and no second one.
@@ -55,8 +55,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("::error title=Permission refused::macOS desktop, The plus adds one selected tab: the system "
             "refused the permission Accessibility, also on the one retry.\n", output)
         self.assertEqual(1, output.count("Retrying the case once."))
-        self.assertEqual(37, starts)
-        self.assertIn("35 of 36 cases passed on macOS desktop.", output)
+        self.assertEqual(31, starts)
+        self.assertIn("29 of 30 cases passed on macOS desktop.", output)
 
     # A fault: every read during the first case's first run fails with a driver error that names no refusal. The case
     # fails at once, with no retry.
@@ -67,8 +67,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("FAIL The plus adds one selected tab: a planted read failure\n", output)
         self.assertNotIn("Retrying", output)
         self.assertNotIn("Permission refused", output)
-        self.assertEqual(36, starts)
-        self.assertIn("35 of 36 cases passed on macOS desktop.", output)
+        self.assertEqual(30, starts)
+        self.assertIn("29 of 30 cases passed on macOS desktop.", output)
 
     # A fault: the driver supplies no other window. The step that opens one fails and names it.
     def test_a_missing_other_window_fails_its_step(self) -> None:

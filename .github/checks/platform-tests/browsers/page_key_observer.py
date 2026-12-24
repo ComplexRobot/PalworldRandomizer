@@ -6,6 +6,7 @@ from cases.key_observation import KeyObservation
 from cases.key_observer import KeyObserver
 from cases.shortcut import Chord, chord_text
 from driver.clock import Clock
+from driver.step_failure import StepFailure
 from driver.synchronizer import wait_until
 
 # The most real seconds that the page may take to report a whole chord.
@@ -18,6 +19,8 @@ FOCUS_SECONDS = 0.5
 # Measures where a chord goes from the page's own reports. The browser handled a chord when the page lost the focus over
 # it or left its keydown to the browser. A chord that the page never saw while it kept the focus counts as kept by the
 # browser only when it is one of the unseen chords, and is unknown otherwise, since the system may have dropped the key.
+# A page that a chord closed may have sent no report of its end. The browser's own tabs then tell that it handled the
+# chord.
 class PageKeyObserver(KeyObserver):
     # Reads the reports and waits on the clock. Describe_state tells the browser's own state in words. The unseen chords
     # are those that the browser keeps with nothing to show in the state the launcher starts it in.
@@ -29,24 +32,35 @@ class PageKeyObserver(KeyObserver):
         self._unseen_chords = unseen_chords
 
     # KeyObserver: presses the chord and reads the page's reports of it. Fails the step when the page does not report
-    # the whole chord within REPORT_SECONDS.
+    # the whole chord within REPORT_SECONDS and the browser's state is still the one before the press.
     def observe(self, chord: Chord, press: Callable[[], None]) -> KeyObservation:
         state = self._describe_state()
         before = max((report.position for report in self._reports.all()), default=(0, 0))
         press()
-        self._wait_for_chord(chord, before)
+
+        try:
+            self._wait_for_chord(chord, before)
+        except StepFailure:
+            state_after = self._describe_state()
+
+            if state_after == state:
+                raise
+
+            seen = self._reports_of(chord, before)
+            return KeyObservation(chord, state, seen.received, True, False, f"{seen!r}, and then {state_after}")
+
         self._clock.sleep(FOCUS_SECONDS)
         seen = self._wait_for_chord(chord, before)
         return KeyObservation(chord, state, seen.received, self._handled(chord, seen), seen.focused, f"{seen!r}")
 
     # Waits until the page reported the whole chord, and returns what it reported after the position.
     def _wait_for_chord(self, chord: Chord, before: tuple[float, int]) -> ChordReports:
-        # The reports of the chord after the position.
-        def read() -> ChordReports:
-            return ChordReports(chord, tuple(report for report in self._reports.all() if report.position > before))
+        return wait_until(self._clock, f"press {chord_text(chord)}", "the page's reports of the whole chord",
+            lambda: self._reports_of(chord, before), lambda seen: seen.complete, REPORT_SECONDS, lambda: None)
 
-        return wait_until(self._clock, f"press {chord_text(chord)}", "the page's reports of the whole chord", read,
-            lambda seen: seen.complete, REPORT_SECONDS, lambda: None)
+    # What the page reported of the chord after the position.
+    def _reports_of(self, chord: Chord, before: tuple[float, int]) -> ChordReports:
+        return ChordReports(chord, tuple(report for report in self._reports.all() if report.position > before))
 
     # Whether the browser handled the chord itself, or None when the page's reports do not tell.
     def _handled(self, chord: Chord, seen: ChordReports) -> bool | None:

@@ -66,8 +66,14 @@ def differences(path: Path, original: Path) -> Iterator[Path]:
     # macOS refuses to list some of its folders.
     with contextlib.suppress(PermissionError):
         found = filecmp.dircmp(path, original, ignore=[], hide=[])
-        yield from (path / name for name in (*found.left_only, *found.right_only, *found.common_funny,
-            *found.diff_files, *found.funny_files))
+        names = (*found.left_only, *found.right_only, *found.common_funny, *found.diff_files, *found.funny_files)
+        yield from (path / name for name in names if not are_same_links(path / name, original / name))
 
         for name in found.common_dirs:
-            yield from differences(path / name, original / name)
+            if not are_same_links(path / name, original / name):
+                yield from differences(path / name, original / name)
+
+
+# Whether both are links with the same target, which can lead elsewhere from the folder of the copy.
+def are_same_links(path: Path, original: Path) -> bool:
+    return path.is_symlink() and original.is_symlink() and path.readlink() == original.readlink()

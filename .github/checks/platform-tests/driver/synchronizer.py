@@ -4,7 +4,7 @@ from driver.app_process import AppProcess
 from driver.clock import Clock
 from driver.step_failure import StepFailure
 
-POLL_SECONDS = 0.1
+POLL_SECONDS = 0.03
 
 
 # Runs check, if any, then reads, until accept takes the value read, and returns that value. Fails the step once

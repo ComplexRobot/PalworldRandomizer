@@ -4,7 +4,8 @@ from collections.abc import Mapping
 
 # The processes of one browser that runs with a fresh profile from start to stop.
 class BrowserProcesses(ABC):
-    # Makes a fresh profile and starts the browser with one tab for each address, in their order. The first is selected.
+    # Makes a fresh profile and starts the browser with one tab for each address, in their order. Chrome and
+    # Firefox select the first one, and Safari the last one.
     @abstractmethod
     def start(self, *addresses: str) -> None:
         pass

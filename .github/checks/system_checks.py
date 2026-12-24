@@ -1,10 +1,11 @@
 # Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop or platform>
 # Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
-# app, drives it and compares its start with that of the base commit, and platform runs the driver contract
-# tests, the shared case tests and the check of the browser publication in .publish/Browser. tests.yml runs both parts
-# on Windows and Linux, and mac-tests.yml on macOS. A step that needs the ones before it runs only while none failed,
-# and every other step runs in any case. Prints each step's output in a group of its own, notes the start and the end of
-# each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable, and exits 1 when a step failed.
+# app, drives it and compares its start with that of the base commit, and platform runs the driver contract tests, the
+# shared case tests, the check of the browser publication in .publish/Browser and on macOS the shared cases on it in
+# Safari. tests.yml runs both parts on Windows and Linux, and mac-tests.yml on macOS. A step that needs the ones before
+# it runs only while none failed, and every other step runs in any case. Prints each step's output in a group of its
+# own, notes the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as
+# unavailable, and exits 1 when a step failed.
 # BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, DESKTOP_PYTHON the Python with the
 # packages of the system, by default python3, and WINDOW_MANAGER the one of linux_session.sh in which the app runs. Of
 # the two on Linux, mutter leaves out the steps that need no second window manager.
@@ -33,6 +34,7 @@ BUILD = Path(".build").resolve().as_posix()
 RUST_TARGET = ".build/Release/PalworldRandomizer.AppProcess/obj/cargo"
 PUBLISH = "Publish"
 PROVIDE_BASE = "Provide the app of the base commit"
+CHECK_PUBLICATION = "Check the browser publication"
 BASH = os.environ.get("BASH_PROGRAM", "bash")
 PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
 WINDOW_MANAGER = "WINDOW_MANAGER"
@@ -42,6 +44,9 @@ MUTTER = "mutter"
 # GITHUB_ENV.
 NOTES = Path(os.environ["RUNNER_TEMP"], "system-checks.txt")
 VARIABLES = Path(os.environ["RUNNER_TEMP"], "system-checks-variables.txt")
+
+# The folder whose pictures the job with a Mac uploads.
+PICTURES = str(Path(os.environ["RUNNER_TEMP"], "case-screenshots"))
 
 
 # One step: its name, its command, the part and the systems to which it belongs, whether it needs that no step before it
@@ -72,7 +77,7 @@ def steps(system: str) -> list[Step]:
     # The folder in which the app finds .NET on a Mac of GitHub.
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
     return [
-        Step("Install SciPy, psutil and Tree-sitter, and on Linux PyGObject, from PyPI",
+        Step("Install SciPy, psutil and Tree-sitter, on Linux PyGObject and on macOS Pillow, from PyPI",
             [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
         Step(PUBLISH, [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True),
@@ -105,7 +110,10 @@ def steps(system: str) -> list[Step]:
             [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", app], needs=PROVIDE_BASE, in_session=True,
             not_under_mutter=True, environment={**speed, **runtime}),
         Step("Driver contract and shared case tests", [BASH, f"{CHECKS}/platform_tests.sh"], PLATFORM),
-        Step("Check the browser publication", [BASH, f"{CHECKS}/browser_publication.sh", "verify"], PLATFORM),
+        Step(CHECK_PUBLICATION, [BASH, f"{CHECKS}/browser_publication.sh", "verify"], PLATFORM),
+        Step("Shared cases in Safari",
+            [PYTHON, "-B", "-u", "-W", "error", f"{PLATFORM_TESTS}/browser_cases.py", "Safari", PICTURES],
+            PLATFORM, systems=(MACOS,), needs=CHECK_PUBLICATION, environment=packages),
     ]
 
 

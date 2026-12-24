@@ -1,5 +1,6 @@
 import functools
 import http.server
+import socketserver
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -16,9 +17,15 @@ POLL_SECONDS = 0.05
 
 
 # The web server of the publication. It lets as many connections wait as a page opens at once for its scripts and
-# pictures, since Windows refuses a connection that finds no place in the queue.
+# pictures, since Windows refuses a connection that finds no place in the queue. It does not look for the name of the
+# computer, as HTTPServer does, because that takes 35 seconds on macOS and raises its alert about the local network.
 class _PageServer(http.server.ThreadingHTTPServer):
     request_queue_size = 128
+
+    # Binds the server to its address, which also serves as its name.
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 # A web server on 127.0.0.1 that serves the publication under SUBPATH, on a port the system picks, until it is stopped.

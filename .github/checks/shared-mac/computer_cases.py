@@ -301,6 +301,10 @@ class CleaningCases(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
 
+            # The container of Safari holds such links, which lead nowhere from the folder of the copies.
+            link = home / "Library/Safari/Desktop"
+            link.parent.mkdir()
+            link.symlink_to("../../.cargo")
             self.clean_mac(folder)
             settings.write_text("changed")
             runtime.unlink()
@@ -321,6 +325,7 @@ class CleaningCases(unittest.TestCase):
             self.assertEqual([], [path for path in left if path.exists()])
             self.assertEqual(known, {path: path.read_text() for path in known})
             self.assertTrue(crate.exists())
+            self.assertEqual(Path("../../.cargo"), link.readlink())
 
 
 # The rules by which system_checks.py runs its steps.

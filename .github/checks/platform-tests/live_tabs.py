@@ -14,7 +14,7 @@ from cases.window_cases import strip_leaves_the_window_buttons_clear
 from desktop.window_steps import place
 from desktop.window_test_case import DRAG, WindowTestCase
 from driver.point import Point
-from driver.systems import LINUX, MAC
+from driver.systems import LINUX
 
 # The names of the buttons at the end of the tab strip in their order, the space between the last one and the room for
 # the move area and the window buttons, and how far a measured place may lie from the expected one.
@@ -109,8 +109,7 @@ class TabTests(WindowTestCase):
             session.actions.release()
             sweep_over_tabs(steps)
 
-    # A release over another app's window ends the drag of a tab. The driver for macOS opens no such window.
-    @unittest.skipIf(sys.platform == MAC, "The driver of this system opens no window of another app.")
+    # A release over another app's window ends the drag of a tab.
     def test_a_release_over_another_window_ends_a_tab_drag(self) -> None:
         with self.session() as session:
             release_over_another_window_ends_the_drag(self.shared_steps(session, self.system.other_window()))

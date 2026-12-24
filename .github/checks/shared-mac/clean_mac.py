@@ -19,7 +19,8 @@ LIBRARY = HOME / "Library"
 TEMPORARY = Path(tempfile.gettempdir()).resolve()
 
 # The folders of the user that are copied and restored, beside the files that lie in the user's folder itself.
-RESTORED = ("Library/Preferences", "Library/LaunchAgents", ".dotnet", ".config")
+RESTORED = ("Library/Preferences", "Library/LaunchAgents", "Library/Safari", "Library/Containers/com.apple.Safari",
+    ".dotnet", ".config")
 
 # The entries that may come during a test and stay.
 KEPT = {HOME / ".cargo", HOME / ".cargo/registry", HOME / ".cargo/git", HOME / ".nuget", HOME / ".npm",

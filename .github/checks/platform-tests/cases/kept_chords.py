@@ -21,8 +21,8 @@ KEPT_CHORDS: dict[tuple[Browser | None, OperatingSystem], frozenset[str]] = {
     (Browser.FIREFOX, OperatingSystem.MACOS): frozenset({
         "Command+T", "Command+W", "Control+Tab", "Control+Shift+Tab"}),
     (Browser.SAFARI, OperatingSystem.MACOS): frozenset({
-        "Command+T", "Command+W", "Command+1", "Command+2", "Command+9", "Shift+Command+]", "Shift+Command+[",
-        "Control+Tab", "Control+Shift+Tab"}),
+        "Command+T", "Command+W", *(f"Command+{number}" for number in range(1, 10)), "Shift+Command+]",
+        "Shift+Command+[", "Control+Tab", "Control+Shift+Tab"}),
 }
 
 

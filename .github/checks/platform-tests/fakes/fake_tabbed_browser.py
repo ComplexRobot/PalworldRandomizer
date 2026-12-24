@@ -22,14 +22,15 @@ class FakeTabbedBrowser(FakeInputDevice, BrowserProcesses, ControlReader):
         self.names: list[str] = []
         self.closed: list[str] = []
         self.selected = 0
+        self.opened_tab = 0
         self.selects_the_last_tab = True
         self.running = False
 
-    # BrowserProcesses: runs and shows a tab for each address, the first one selected.
+    # BrowserProcesses: runs and shows a tab for each address, the one at the index opened_tab selected.
     def start(self, *addresses: str) -> None:
         self.running = True
         self.names = [self.titles.get(address, address) for address in addresses]
-        self.selected = 0
+        self.selected = self.opened_tab
 
     # BrowserProcesses: whether the browser runs.
     def is_running(self) -> bool:

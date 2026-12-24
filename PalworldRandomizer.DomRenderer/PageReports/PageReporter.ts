@@ -64,6 +64,9 @@ export class PageReporter {
     /** Sends the text of a message to the tests. */
     private readonly _send: (message: string) => void;
 
+    /** The time at which the page was loaded, read once, because Safari gives another time at a later read. */
+    private readonly _load: number;
+
     /** The number of the last message. */
     private _sequence = 0;
 
@@ -85,6 +88,7 @@ export class PageReporter {
         }
 
         this._view = view;
+        this._load = view.performance.timeOrigin;
         this._readErrorLog = readErrorLog;
         this._send = send;
         this._errorLogLength = readErrorLog().length;
@@ -162,6 +166,6 @@ export class PageReporter {
     /** Sends the event as the next message of this load of the page. */
     private Report(event: PageEvent): void {
         this._sequence++;
-        this._send(JSON.stringify({ Load: this._view.performance.timeOrigin, Sequence: this._sequence, ...event }));
+        this._send(JSON.stringify({ Load: this._load, Sequence: this._sequence, ...event }));
     }
 }

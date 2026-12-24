@@ -26,6 +26,15 @@ runs:
         path: ${{ steps.test.outputs.log }}
         archive: false
         retention-days: 7
+    - name: Upload the screenshots of the failed cases in Safari
+      if: steps.test.outputs.name
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        name: case-screenshots-${{ steps.test.outputs.name }}
+        path: ${{ steps.test.outputs.pictures }}
+        if-no-files-found: ignore
+        retention-days: 7
     - name: Hand the result over
       if: steps.test.outputs.name
       uses: actions/upload-artifact@v7
