@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
@@ -66,7 +67,7 @@ class HeadCases(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     # The mark and the description of the result, with the limit in minutes.
-    def result(self, minutes: float = 1) -> tuple[Mark, str]:
+    def result(self, minutes: float = 10) -> tuple[Mark, str]:
         with mock.patch.object(context, "TEST_MINUTES", minutes):
             log = self.folder / "log.txt"
             log.touch()
@@ -100,6 +101,47 @@ class HeadCases(unittest.TestCase):
         self.hub.artifact.side_effect = [None, 5]
         self.hub.has_ended.return_value = False
         self.assertIs(Mark.PASSED, self.result()[0])
+
+    def test_a_publication_that_comes_too_late_never_turns_the_head_red(self) -> None:
+        self.write_checks("import sys, time; time.sleep(5 if sys.argv[2] == 'platform' else 0)")
+        self.hub.has_ended.return_value = False
+
+        for minutes, expected in ((30, Mark.PASSED), (44.99, Mark.LOST)):
+            for slow in (self.hub.artifact, self.hub.download):
+                with self.subTest(minutes=minutes), self.clock() as clock:
+                    slow.side_effect = lambda *_: clock.append(minutes * 60) or 5
+                    self.assertIs(expected, self.result(45)[0])
+                    slow.side_effect = None
+                    test_head.context.TEMP.rmdir()
+
+    def test_a_head_with_slow_tests_does_not_wait_for_the_publication(self) -> None:
+        self.hub.has_ended.return_value = False
+
+        for answers, expected in (([5], Mark.PASSED), ([None, 5], Mark.LOST)):
+            with (self.subTest(answers=answers), self.clock() as clock,
+                mock.patch.object(test_head, "RETRY_SECONDS", 0.5)):
+                test_head.check_out.side_effect = lambda *_: clock.append(42 * 60)
+                self.hub.artifact.side_effect = answers
+                self.assertIs(expected, self.result(45)[0])
+                test_head.context.TEMP.rmdir()
+
+    def test_a_failed_step_stays_red_when_the_publication_does_not_come(self) -> None:
+        self.write_checks("import os, sys; open(os.path.join(os.environ['RUNNER_TEMP'], 'system-checks.txt'), 'w')"
+            ".write('failed\\tDriver\\n'); sys.exit(1)")
+        self.hub.has_ended.return_value = False
+
+        with self.clock() as clock:
+            self.hub.artifact.side_effect = lambda *_: clock.append(1200)
+            self.assertEqual((Mark.FAILED, "Failed: Driver"), self.result(45))
+
+    # Lets the clock of the test run ahead by the seconds that the case adds to the list.
+    @contextlib.contextmanager
+    def clock(self) -> Iterator[list[float]]:
+        real = time.monotonic
+        ahead: list[float] = []
+
+        with mock.patch.object(time, "monotonic", side_effect=lambda: real() + sum(ahead)):
+            yield ahead
 
     def test_a_fault_outside_the_tests_is_no_result(self) -> None:
         failure = subprocess.CalledProcessError(128, "git")

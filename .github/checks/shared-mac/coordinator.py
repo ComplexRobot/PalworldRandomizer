@@ -10,7 +10,8 @@ from status import ERROR, PENDING, Status
 from tests_state import TestsState
 
 # The seconds between two looks at GitHub. A look takes two requests of the 1,000 that GitHub gives the tokens of all
-# workflows of the repo per hour, and one more for each Mac, so 560 an hour with five Macs.
+# workflows of the repo per hour, and one more for each Mac, so 560 an hour with five Macs. Each time a Mac gets a head,
+# up to one more follows for each head that waits.
 LOOK_SECONDS = 45
 
 # The seconds after the start of a request before the next one for the same head, longer than the start takes to appear
@@ -26,6 +27,9 @@ MOST_ENDED_MACS = 3
 
 # What a Mac hands over when a head ended the script that runs its tests, as test_head.py writes it.
 SCRIPT_ENDED = "The script that runs the tests ended early"
+
+# The artifact of the Tests run for which a Mac waits in the middle of a test, as test_head.py names it.
+PUBLICATION = "browser-publication"
 
 
 # Works through the hub. All that it must know after its end stands in the statuses.
@@ -71,8 +75,9 @@ class Coordinator:
 
         for mac in sorted(macs - busy - self._ending):
             if waiting := board.waiting(mac):
-                text = with_ended("In test on a Mac", ended_macs(waiting[0].status))
-                board = board.with_status(waiting[0].head,
+                found = self._choose(waiting, mac)
+                text = with_ended("In test on a Mac", ended_macs(found.status))
+                board = board.with_status(found.head,
                     Status(PENDING, text, f"{self._hub.run_url}/{mac}", Mark.TESTING))
 
         for head, found in board.pull_requests.items():
@@ -90,6 +95,27 @@ class Coordinator:
                 self._hub.cancel(run.id)
 
         return bool(macs) or not all(is_awaited(newest.get(found.head)) for found in board.waiting())
+
+    # The first of the waiting pull requests that the Mac of the run can test without a pause, or the first of all when
+    # each would make it wait.
+    def _choose(self, waiting: list[PullRequest], mac: int) -> PullRequest:
+        found = next((each for each in waiting if self._is_ready(each)), None)
+
+        if found is not None:
+            return found
+
+        print(f"The Mac of run {mac} gets #{waiting[0].number} and may wait for the {PUBLICATION} of Tests run "
+            f"{waiting[0].tests_run}, because no head that waits has one", flush=True)
+        return waiting[0]
+
+    # Whether a Mac can test the pull request without a pause. An error counts as no.
+    def _is_ready(self, found: PullRequest) -> bool:
+        try:
+            return (found.tests is TestsState.GREEN
+                or self._hub.artifact(found.tests_run, PUBLICATION) is not None)
+        except (subprocess.SubprocessError, OSError) as failure:
+            print(f"::warning::The look for the {PUBLICATION} of #{found.number} failed: {failure}", flush=True)
+            return False
 
     # The status of the pull request after what happened since it was written.
     def _current(self, board: Board, found: PullRequest, macs: set[int], request: MacRun | None) -> Status:
@@ -110,6 +136,8 @@ class Coordinator:
 
         if handed is not None:
             result, is_last = handed
+            minutes = (time.time() - status.written) / 60
+            print(f"The Mac of run {status.run} had #{found.number} for {minutes:.0f} minutes", flush=True)
 
             if is_last:
                 self._ending.add(status.run)

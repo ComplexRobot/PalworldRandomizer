@@ -24,6 +24,10 @@ LOOK_SECONDS = 180
 POLL_SECONDS = 1
 RETRY_SECONDS = 60
 SPARE_MINUTES = 4
+
+# The minutes of the limit that must be left for the tests that follow the wait for the publication, which take one.
+PLATFORM_MINUTES = 5
+
 CHECKS = ".github/checks/system_checks.py"
 PUBLICATION = "browser-publication"
 
@@ -149,23 +153,28 @@ class HeadTest:
             raise Stopped(Mark.LOST, "The coordinator took the head back")
 
     # Downloads the browser publication of the head's Tests run into the checkout. Waits for it while that run goes on,
-    # and ends at once when the run ended without it.
+    # and ends at once when the run ended without it. When the wait or the download leaves less than PLATFORM_MINUTES,
+    # the head gets no result, because the tests that follow would run into its limit without a fault of its own. A head
+    # whose own tests left less gets one try.
     def _download_publication(self) -> None:
         run = self._pull_request.tests_run
+        last = max(self._ends - PLATFORM_MINUTES * 60, time.monotonic() + RETRY_SECONDS)
 
         while True:
             has_ended = self._hub.has_ended(run)
+            is_there = self._hub.artifact(run, PUBLICATION) is not None
 
-            if self._hub.artifact(run, PUBLICATION) is not None:
+            if is_there:
                 self._hub.download(run, PUBLICATION, context.CHECKOUT / ".publish" / "Browser")
-                return
-
-            if has_ended:
+            elif has_ended:
                 raise Stopped(Mark.INCOMPLETE,
                     f"Not tested: the Tests run holds no artifact {PUBLICATION}. Run all of its jobs again")
 
-            if time.monotonic() > self._ends:
-                raise Stopped(Mark.LOST, "The Tests run did not upload the browser publication in time")
+            if time.monotonic() > last:
+                raise Stopped(Mark.LOST, "The browser publication of the Tests run did not come in time")
+
+            if is_there:
+                return
 
             self._check_need()
             time.sleep(RETRY_SECONDS)

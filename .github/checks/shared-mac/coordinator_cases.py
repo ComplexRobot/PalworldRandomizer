@@ -1,6 +1,8 @@
 # The cases of the list that all Macs share: its order, the hand-over between the coordinator and the Macs, the end of
 # either side, what a failed head does to those above it, the requests for a Mac and what the pull requests show. They
 # run on a stand-in for GitHub.
+import contextlib
+import io
 import subprocess
 import time
 import unittest
@@ -13,8 +15,9 @@ from unittest import mock
 import context
 import coordinator
 import next_head
+import test_head
 from board import Board
-from coordinator import ASK_SECONDS, LOST_SECONDS, SCRIPT_ENDED, Coordinator
+from coordinator import ASK_SECONDS, LOST_SECONDS, PUBLICATION, SCRIPT_ENDED, Coordinator
 from mac_run import COMPLETED, IN_PROGRESS, MacRun
 from mark import Mark
 from pull_request import PullRequest
@@ -41,6 +44,7 @@ class FakeHub:
         self.shown: list[tuple[str, Status]] = []
         self.canceled: list[int] = []
         self.asked: list[str] = []
+        self.published: set[int] = set()
         self._contains = contains or {}
 
     # Adds a run that asks for a Mac for the pull request, which is as old as the seconds say.
@@ -93,6 +97,9 @@ class FakeHub:
     def has_ended(self, run: int) -> bool:
         return self.mac_runs[run].has_ended
 
+    def artifact(self, run: int, name: str) -> int | None:
+        return 1 if run in self.published and name == test_head.PUBLICATION else None
+
     def result(self, found: PullRequest) -> tuple[Status, bool] | None:
         handed = self.results.pop(found.head, None)
         address = f"{self.run_url}/{found.status.run}/artifacts/1"
@@ -144,6 +151,30 @@ class OrderCases(unittest.TestCase):
     def test_those_that_others_contain_go_first(self) -> None:
         hub = FakeHub(waiting(1), waiting(2), waiting(3), waiting(4), contains={1: {2, 3}, 2: {3}})
         self.assertEqual([3, 2, 1, 4], work(hub, 1))
+
+    def test_a_head_that_makes_the_mac_wait_goes_last(self) -> None:
+        running = [waiting(number, TestsState.RUNNING) for number in (1, 2, 4, 5)]
+        hub = FakeHub(*running, waiting(3), contains={5: {1, 2, 4}, 2: {4}})
+        hub.published = {2, 4}
+        self.assertEqual([3, 4, 2, 1, 5], work(hub, 1))
+
+    def test_a_mac_starts_at_once_when_each_head_makes_it_wait_and_the_log_says_so(self) -> None:
+        hub = FakeHub(waiting(1, TestsState.RUNNING), waiting(2, TestsState.RUNNING))
+
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertEqual([1, 2], work(hub, 7))
+
+        self.assertIn(f"The Mac of run 7 gets #1 and may wait for the {PUBLICATION} of Tests run 1", log.getvalue())
+        self.assertIn("The Mac of run 7 had #1 for 0 minutes", log.getvalue())
+
+    def test_an_error_with_the_publication_of_one_head_does_not_stop_the_others(self) -> None:
+        hub = FakeHub(waiting(1, TestsState.RUNNING), waiting(2, TestsState.RUNNING))
+        hub.add_macs(1)
+
+        with mock.patch.object(hub, "artifact", side_effect=[OUTAGE, 1]):
+            Coordinator(hub).look()
+
+        self.assertEqual(2, hub.tested_by(1))
 
     def test_macs_share_the_list_and_take_what_comes_later(self) -> None:
         hub = FakeHub(waiting(1), waiting(2), waiting(3))
