@@ -5,10 +5,12 @@ from fakes.fake_accessible import FakeAccessible
 from fakes.fake_bus_error import FakeBusError
 
 
-# The roles that the Linux driver names.
+# The roles that the Linux driver names, and SECTION, which it does not.
 class Role(enum.Enum):
     FRAME = enum.auto()
     DOCUMENT_FRAME = enum.auto()
+    DOCUMENT_WEB = enum.auto()
+    SECTION = enum.auto()
     PUSH_BUTTON = enum.auto()
     TOGGLE_BUTTON = enum.auto()
     PAGE_TAB_LIST = enum.auto()
@@ -26,6 +28,7 @@ def fake_bindings(desktop: FakeAccessible) -> dict[str, ModuleType]:
     repository.GLib = SimpleNamespace(Error=FakeBusError)
     repository.Atspi = SimpleNamespace(Accessible=FakeAccessible, Text=FakeAccessible, Role=Role,
         CoordType=SimpleNamespace(SCREEN="screen"),
-        StateType=SimpleNamespace(FOCUSED="focused", SELECTED="selected", CHECKED="checked"),
+        StateSet=SimpleNamespace,
+        StateType=SimpleNamespace(FOCUSED="focused", SELECTED="selected", CHECKED="checked", SHOWING="showing"),
         get_desktop=lambda index: desktop)
     return {"gi": bindings, "gi.repository": repository}

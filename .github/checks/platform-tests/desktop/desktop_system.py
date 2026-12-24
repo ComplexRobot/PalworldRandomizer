@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 
+from cases.other_window import OtherWindow
 from desktop.limits import WAIT_SECONDS
 from desktop.system_traits import SystemTraits
 from desktop.window_frame import WindowFrame
@@ -47,6 +48,11 @@ class DesktopSystem(ABC):
     # The messages that the app with the process id shows outside of its page.
     @abstractmethod
     def messages(self, process_id: int) -> AppMessages:
+        pass
+
+    # A window of another app, not open yet. None on a system whose driver opens none.
+    @abstractmethod
+    def other_window(self) -> OtherWindow | None:
         pass
 
     # The area of the screen that the system leaves to windows.

@@ -1,0 +1,43 @@
+# Usage: python3 -B -W error .github/checks/platform-tests/browser_cases.py <Chrome or Firefox> <folder>
+# Runs every shared platform test case that applies to the browser on the published browser app, in the browser that is
+# installed on this system, with real keys and clicks, and then the checks of the app's start. Saves a picture of the
+# screen at each failure in the folder. Run it from the repo's root with the browser publication and the page report
+# scripts in their places and the packages psutil and Pillow installed, on Linux also PyGObject and Xlib, in the session
+# that linux_session.sh starts with xfwm4. Exits 0 when at least one case ran and every case and check passed, else 1.
+import sys
+from pathlib import Path
+
+from browsers.browser_target import BrowserTarget, browser_target
+from browsers.start_checks import WORKER_SECONDS, StartChecks
+from browsers.this_browser_system import this_browser_system
+from cases.browser import Browser
+from cases.runner import CaseRunner
+from cases.target_profile import TargetProfile
+from driver.clock import Clock
+from driver.pillow_camera import PillowCamera
+
+
+# Runs the cases and the checks of the start in the browser and returns the exit code.
+def main(browser: Browser, pictures: Path) -> int:
+    system = this_browser_system()
+    executable = system.installed_executable(browser)
+    profile = TargetProfile(f"{browser.value} on {system.operating_system.value}", system.operating_system, browser,
+        system.version_of(executable))
+    print(f"{profile.browser_text}, from {executable}", flush=True)
+    clock = Clock()
+
+    # The target of the browser, whose test server holds the script of the service worker back for the seconds.
+    def target_of(blocks_storage: bool = False, worker_seconds: float = 0) -> BrowserTarget:
+        return browser_target(system.driver(browser, blocks_storage, clock, PillowCamera(pictures)), clock,
+            worker_seconds=worker_seconds)
+
+    built = target_of()
+    runner = CaseRunner(profile, built.target, clock, sys.stdout, system.other_window(), built.key_observer)
+    passed = [runner.run() == 0,
+        StartChecks(target_of(worker_seconds=WORKER_SECONDS), clock, sys.stdout).check_hard_reload(),
+        StartChecks(target_of(blocks_storage=True), clock, sys.stdout).check_blocked_storage()]
+    return 0 if all(passed) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(Browser(sys.argv[1]), Path(sys.argv[2])))

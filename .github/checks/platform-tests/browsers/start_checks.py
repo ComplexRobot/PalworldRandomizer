@@ -34,10 +34,14 @@ class StartChecks:
         self._output = output
 
     # Presses HARD_RELOAD in the started app, which takes the service worker from the page, and requires one more load
-    # with it, which alone makes a page cross-origin isolated, and the text box of the app.
+    # with it, which alone makes a page cross-origin isolated, and the text box of the app. The app has started once its
+    # .NET has loaded too. In Firefox a press before that can leave .NET with an AbortError in the page that goes away.
     def check_hard_reload(self) -> bool:
-        # Presses the keys, waits for the load and the text box, and returns the loads.
+        # Waits for .NET, presses the keys, waits for the load and the text box, and returns the loads.
         def steps(session: Session) -> str:
+            session.waits.wait_until("load .NET", "a page whose .NET has loaded",
+                lambda: any(report.kind == ReportKind.DOTNET_LOADED for report in self._browser.reports.all()),
+                lambda loaded: loaded, START_LIMIT_SECONDS)
             before = self._isolated_loads()
             session.actions.press_keys(*HARD_RELOAD)
             session.waits.wait_until("press Control+Shift+R",

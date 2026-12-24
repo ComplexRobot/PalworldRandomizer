@@ -9,11 +9,12 @@ from linux.atspi import Atspi, GLib
 DESKTOP = 0
 LEFT_ERROR = ("atspi_error", 0)
 
-# The error of libatspi that holds an app's own answer, and the two answers that GDBus, which WebKitGTK answers with,
-# gives for a control that left: the first when the call came after the control left, the second when the control left
-# while the call waited. It gives the second also for a control that is there and lacks the interface.
+# The error of libatspi that holds an app's own answer, and the answers for a control that left. GDBus, which WebKitGTK
+# answers with, gives two: the first when the call came after the control left, the second when the control left while
+# the call waited. It gives the second also for a control that is there and lacks the interface. The bridge of ATK,
+# which Chrome and Firefox answer with, gives the other text of NO_CONTROL.
 ANSWER_ERROR = ("atspi_error", 1)
-NO_CONTROL = re.compile("Object does not exist at path ")
+NO_CONTROL = re.compile(r"Object does not exist at path |Method .+ could not be processed as object \S+ does not exist")
 NO_INTERFACE = re.compile("No such interface .+ on object at path ")
 
 

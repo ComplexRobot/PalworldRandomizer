@@ -8,6 +8,10 @@ from fakes.fake_bus_error import FakeBusError
 PATH = "/org/a11y/atspi/accessible/93cdc622_700a_4da4_8ee2_a0f31d88abf2"
 NO_CONTROL = f"Object does not exist at path \u201c{PATH}\u201d"
 
+# The text of the bridge of ATK for a control that left.
+NO_CONTROL_OF_ATK = ('Method "GetExtents" with signature "u" on interface "org.a11y.atspi.Component" could not be '
+    f"processed as object {PATH} does not exist\n")
+
 
 # The text of GDBus for a control that left while a call of the interface waited, or that lacks the interface.
 def no_interface(name: str) -> str:
@@ -18,8 +22,9 @@ def no_interface(name: str) -> str:
 # errors names fails with that error, each time. A call of the method leaves_during fails with leaving, and from then on
 # the control has left: its parent lists it no more, and each call fails as for a control that is not there.
 class FakeAccessible:
-    # Holds the children. The process id is that of an application. The text and the offset of the caret are those of a
-    # text box, which reports -1 for no caret.
+    # Holds the children. The process id is that of an application. The text is that of a text box or of a control that
+    # shows one, and the offset of the caret is that of a text box, which reports -1 for no caret. With
+    # lists_children_when_asked, the control lists its children only after a call of get_attributes, as in Chrome.
     def __init__(self, role: enum.Enum | None = None, name: str = "", *children: FakeAccessible,
         process_id: int = 0) -> None:
         self._role = role
@@ -31,6 +36,7 @@ class FakeAccessible:
         self.caret_offset = -1
         self.states: set[str] = set()
         self.errors: dict[str, FakeBusError] = {}
+        self.lists_children_when_asked = False
         self.leaves_during = ""
         self.leaving = FakeBusError(NO_CONTROL)
         self.calls: list[str] = []
@@ -53,6 +59,15 @@ class FakeAccessible:
     def get_name(self) -> str:
         self._answer("get_name")
         return self._name
+
+    # No attributes.
+    def get_attributes(self) -> dict[str, str]:
+        self._answer("get_attributes")
+        return {}
+
+    # The control itself when it has a text, as its interface for texts, else None.
+    def get_text_iface(self) -> FakeAccessible | None:
+        return self if self.text else None
 
     # The place on the screen.
     def get_extents(self, kind: str) -> SimpleNamespace:
@@ -87,8 +102,11 @@ class FakeAccessible:
     def add_child(self, child: FakeAccessible) -> None:
         self._children.append(child)
 
-    # The children that have not left.
+    # The children that have not left and that the control lists.
     def _present(self) -> list[FakeAccessible]:
+        if self.lists_children_when_asked and "get_attributes" not in self.calls:
+            return []
+
         return [child for child in self._children if not child._gone]
 
     # Notes the call of the method and fails when the method or the control does.

@@ -236,15 +236,24 @@ jobs:
           path: ${{ runner.temp }}/browser-screenshots
           if-no-files-found: ignore
           retention-days: 1
-  windows-browser-cases:
+  browser-cases:
     needs: browser-start
     if: ${{ !cancelled() }}
-    runs-on: windows-latest
-    name: Shared cases in ${{ matrix.browser }} on Windows
+    runs-on: ${{ matrix.runner }}
+    name: Shared cases in ${{ matrix.browser }} on ${{ matrix.system }}
     strategy:
       fail-fast: false
       matrix:
         browser: [Chrome, Firefox]
+        system: [Windows, Linux]
+        include:
+          - system: Windows
+            runner: windows-latest
+            packages: psutil Pillow
+          - system: Linux
+            runner: ubuntu-latest
+            packages: psutil Pillow PyGObject
+            session: bash .github/checks/platform-tests/linux_session.sh xfwm4
     env:
       PACKAGES: ${{ github.workspace }}/.build/python-packages
       SCREENSHOTS: ${{ github.workspace }}/.build/case-screenshots
@@ -260,23 +269,35 @@ jobs:
         with:
           name: page-report-scripts
           path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts
-      - name: Install psutil and Pillow from PyPI
-        run: python3 -m pip install --target "$PACKAGES" --constraint .github/checks/PythonPackages.txt psutil Pillow
+      - name: Install the Linux desktop tools and the build tools of PyGObject
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
+        env:
+          LINUX_PACKAGES: >-
+            x11-utils xfwm4 xfconf python3-xlib gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev
+            python3-dev
+      - name: Install the Python packages from PyPI
+        run: python3 -m pip install --target "$PACKAGES" --constraint .github/checks/PythonPackages.txt $PYTHON_PACKAGES
+        env:
+          PYTHON_PACKAGES: ${{ matrix.packages }}
       # Firefox fetches an update once it ran for half a minute, and its next start then installs the update and ends.
-      # The runner's image turns updates off with a preference that Firefox no longer reads.
+      # The runner's image turns updates off with a preference that Firefox no longer reads. The Firefox of the Linux
+      # image is built without its updater.
       - name: Turn off the updates of Firefox
-        if: ${{ matrix.browser == 'Firefox' }}
+        if: ${{ matrix.browser == 'Firefox' && runner.os == 'Windows' }}
         run: reg add 'HKLM\SOFTWARE\Policies\Mozilla\Firefox' //v DisableAppUpdate //t REG_DWORD //d 1 //f
       - name: Shared cases
-        run: python3 -B -u -W error .github/checks/platform-tests/windows_browser_cases.py "$BROWSER" "$SCREENSHOTS"
+        run: $SESSION python3 -B -u -W error .github/checks/platform-tests/browser_cases.py "$BROWSER" "$SCREENSHOTS"
         env:
           BROWSER: ${{ matrix.browser }}
           PYTHONPATH: ${{ env.PACKAGES }}
+          SESSION: ${{ matrix.session }}
       - name: Upload the screenshots of the failed cases
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: case-screenshots-${{ matrix.browser }}-Windows
+          name: case-screenshots-${{ matrix.browser }}-${{ matrix.system }}
           path: ${{ env.SCREENSHOTS }}
           if-no-files-found: ignore
           include-hidden-files: true

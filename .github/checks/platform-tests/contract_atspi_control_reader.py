@@ -9,7 +9,8 @@ from unittest import mock
 
 from driver.control_left_error import ControlLeftError
 from driver.driver_error import DriverError
-from fakes.fake_accessible import NO_CONTROL, FakeAccessible, no_interface
+from driver.role import Role as ControlRole
+from fakes.fake_accessible import NO_CONTROL, NO_CONTROL_OF_ATK, FakeAccessible, no_interface
 from fakes.fake_atspi import Role, fake_bindings
 from fakes.fake_bus_error import GONE_CODE, FakeBusError
 
@@ -42,6 +43,7 @@ class AtspiControlReaderTests(unittest.TestCase):
     def test_a_control_that_leaves_between_the_listing_and_its_read_is_read_again(self) -> None:
         for method, leaving in (("get_role", FakeBusError(no_interface("Accessible"))),
             ("get_extents", FakeBusError(no_interface("Component"))), ("get_extents", FakeBusError(NO_CONTROL)),
+            ("get_extents", FakeBusError(NO_CONTROL_OF_ATK)),
             ("get_name", FakeBusError("The application no longer exists", GONE_CODE))):
             with self.subTest(method=method, leaving=leaving.message):
                 self.setUp()
@@ -71,6 +73,34 @@ class AtspiControlReaderTests(unittest.TestCase):
                 self.setUp()
                 self.tab.states.add(state)
                 self.assertEqual([True, False], [control.selected for control in self.reader.read_controls().children])
+
+    # Chrome lists what its frame holds only once it was asked for the frame's attributes. The reader asks for them.
+    def test_a_frame_that_lists_its_controls_only_when_asked_is_read_whole(self) -> None:
+        self.frame.lists_children_when_asked = True
+
+        self.assertEqual(["New Tab", "New tab"], self.names())
+
+    # A browser lists the page that it shows and, in Firefox, those of its other tabs. Only the first is a document.
+    def test_only_a_page_that_the_window_shows_is_a_document(self) -> None:
+        shown = FakeAccessible(Role.DOCUMENT_WEB, "Palworld Randomizer")
+        shown.states.add("showing")
+        self.frame.add_child(shown)
+        self.frame.add_child(FakeAccessible(Role.DOCUMENT_WEB, "New Tab"))
+
+        self.assertEqual(["Palworld Randomizer"],
+            [control.name for control in self.reader.read_controls().children if control.role is ControlRole.DOCUMENT])
+
+    # A control without a name has the text that it shows as its name, as the title of a message in Firefox. One that
+    # holds others keeps an empty name, and so does a text box without a name, whose text is its value.
+    def test_a_text_is_the_name_of_the_control_that_shows_it_alone(self) -> None:
+        for role, held, name in ((Role.SECTION, [], "Settings"), (Role.ENTRY, [], ""),
+            (Role.SECTION, [FakeAccessible(Role.PUSH_BUTTON, "Close")], "")):
+            with self.subTest(role=role, held=len(held)):
+                control = FakeAccessible(role, "", *held)
+                control.text = "Settings"
+                self.frame.add_child(control)
+
+                self.assertEqual(name, self.names()[-1])
 
     # A fault: a control that stays lacks an interface. The read fails at once with the error's own text.
     def test_a_control_that_stays_and_lacks_an_interface_fails_the_read(self) -> None:

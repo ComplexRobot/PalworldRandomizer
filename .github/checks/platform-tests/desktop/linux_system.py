@@ -3,6 +3,7 @@ from contextlib import closing
 from pathlib import Path
 
 from cases.operating_system import OperatingSystem
+from cases.other_window import OtherWindow
 from desktop.desktop_system import DesktopSystem
 from desktop.drawn_frame import DrawnFrame
 from desktop.system_traits import SystemTraits
@@ -12,6 +13,7 @@ from driver.desktop_target import DesktopTarget
 from driver.input_device import InputDevice
 from driver.rectangle import Rectangle
 from linux.linux_messages import linux_messages
+from linux.linux_other_window import LinuxOtherWindow
 from linux.linux_target import linux_target
 from linux.panel import Panel
 from linux.x_server import XServer
@@ -48,6 +50,10 @@ class LinuxSystem(DesktopSystem):
     # DesktopSystem: the alerts of GTK.
     def messages(self, process_id: int) -> AppMessages:
         return linux_messages(process_id, self._clock)
+
+    # DesktopSystem: a plain window of the test process.
+    def other_window(self) -> OtherWindow | None:
+        return LinuxOtherWindow(XServer())
 
     # DesktopSystem: what the window manager says.
     def free_area(self) -> Rectangle:

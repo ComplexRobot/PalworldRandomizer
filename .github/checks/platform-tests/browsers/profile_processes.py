@@ -44,6 +44,14 @@ class ProfileProcesses(BrowserProcesses):
             except OSError as error:
                 raise DriverError(f"{self._program.executable} could not be started: {error}") from error
 
+    # The id of the one process that start made. Fails when the browser was not started.
+    @property
+    def process_id(self) -> int:
+        if self._process is None:
+            raise DriverError("the browser has not been started")
+
+        return self._process.pid
+
     # The ids of the browser's processes, none when it does not run.
     def ids(self) -> frozenset[int]:
         return frozenset(process.pid for process in self._tree())

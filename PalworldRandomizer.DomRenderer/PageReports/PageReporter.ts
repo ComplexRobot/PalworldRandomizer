@@ -11,7 +11,7 @@ type PageEvent =
     }
     | {
         /** The kind of an event that tells no more than that it happened. */
-        readonly Kind: "FocusGained" | "FocusLost";
+        readonly Kind: "DotNetLoaded" | "FocusGained" | "FocusLost";
     }
     | {
         /** The kind of the press of a key. */
@@ -50,8 +50,9 @@ type PageEvent =
 
 /**
  * Reports to the platform tests what a page of the app sees: each keydown, whether the page canceled it, each keyup,
- * the keyboard focus, uncaught errors, unhandled rejections and the entries of the app's error log. It only watches: it
- * cancels no event, stops none and changes nothing in the page. The tests alone load it, and no host publishes it.
+ * the keyboard focus, that .NET has loaded, uncaught errors, unhandled rejections and the entries of the app's error
+ * log. It only watches: it cancels no event, stops none and changes nothing in the page. The tests alone load it, and
+ * no host publishes it.
  */
 export class PageReporter {
     /** The window of the page. */
@@ -72,6 +73,9 @@ export class PageReporter {
     /** The length of the part of the error log that needs no report. */
     private _errorLogLength: number;
 
+    /** Whether the page reported that .NET has loaded. */
+    private _dotNetLoaded = false;
+
     /** Watches the page of the document and sends its messages through the call, the first one at once. */
     public constructor(document: Document, readErrorLog: () => string, send: (message: string) => void) {
         const view = document.defaultView;
@@ -88,6 +92,14 @@ export class PageReporter {
         this.WatchFocus(view);
         this.WatchErrors(view);
         this.Report({ Kind: "Started", Isolated: view.crossOriginIsolated });
+    }
+
+    /** Reports that .NET has loaded, the first time that loaded is true. */
+    public ReportDotNet(loaded: boolean): void {
+        if (loaded && !this._dotNetLoaded) {
+            this._dotNetLoaded = true;
+            this.Report({ Kind: "DotNetLoaded" });
+        }
     }
 
     /** Reports what the app added to its error log since the last call or the start. */

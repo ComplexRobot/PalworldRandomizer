@@ -2,6 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from cases.operating_system import OperatingSystem
+from cases.other_window import OtherWindow
 from desktop.desktop_system import DesktopSystem
 from desktop.mac_frame import MacFrame
 from desktop.system_traits import REMOVED_LIBRARY, SystemTraits
@@ -45,6 +46,10 @@ class MacSystem(DesktopSystem):
     # DesktopSystem: the alerts of macOS.
     def messages(self, process_id: int) -> AppMessages:
         return mac_messages(self._clock)
+
+    # DesktopSystem: none, because the macOS driver opens no such window.
+    def other_window(self) -> OtherWindow | None:
+        return None
 
     # DesktopSystem: all but the menu bar and the Dock.
     def free_area(self) -> Rectangle:

@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 
-from browsers.browser_programs import BROWSER_PROGRAMS, with_blocked_storage
+from browsers.browser_programs import BROWSER_PROGRAMS, program_of
 from cases.browser import Browser
 
 FEATURES_OFF = "--disable-features="
@@ -37,8 +37,8 @@ class BlockedStorageTests(unittest.TestCase):
     def test_a_profile_that_blocks_the_storage_keeps_the_usual_settings(self) -> None:
         for browser, preference in ((Browser.CHROME, '"cookies": 2'), (Browser.FIREFOX, 'cookieBehavior", 2')):
             with self.subTest(browser=browser):
-                usual = BROWSER_PROGRAMS[browser](Path("browser")).settings_files
-                blocked = with_blocked_storage(browser, Path("browser")).settings_files
+                usual = program_of(browser, Path("browser"), False).settings_files
+                blocked = program_of(browser, Path("browser"), True).settings_files
 
                 self.assertNotIn(preference, "".join(usual.values()))
                 self.assertIn(preference, "".join(blocked.values()))

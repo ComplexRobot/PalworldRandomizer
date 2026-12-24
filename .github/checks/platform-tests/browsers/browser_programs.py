@@ -82,8 +82,13 @@ BLOCKED_STORAGE_FILES: dict[Browser, tuple[str, str]] = {
 }
 
 
-# The program of the browser at the path of its executable, with a profile that blocks the storage of every site.
-def with_blocked_storage(browser: Browser, executable: Path) -> BrowserProgram:
+# The program of the browser at the path of its executable, with a profile that blocks the storage of every site when
+# blocks_storage is set.
+def program_of(browser: Browser, executable: Path, blocks_storage: bool) -> BrowserProgram:
     program = BROWSER_PROGRAMS[browser](executable)
+
+    if not blocks_storage:
+        return program
+
     name, text = BLOCKED_STORAGE_FILES[browser]
     return replace(program, settings_files={**program.settings_files, name: text})

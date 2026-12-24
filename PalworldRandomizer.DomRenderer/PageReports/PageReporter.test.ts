@@ -118,6 +118,15 @@ await test("an uncaught error and an unhandled rejection are reported with their
     ]);
 });
 
+await test("the end of the loading of .NET is reported once", () => {
+    const page = new WatchedPage();
+    page.Reporter.ReportDotNet(false);
+    Assert.deepEqual(page.Events(), []);
+    page.Reporter.ReportDotNet(true);
+    page.Reporter.ReportDotNet(true);
+    Assert.deepEqual(page.Events(), [{ Kind: "DotNetLoaded" }]);
+});
+
 await test("each addition to the app's error log is reported once, and what it held before the start is not", () => {
     const page = new WatchedPage();
     page.Reporter.ReportLoggedErrors();

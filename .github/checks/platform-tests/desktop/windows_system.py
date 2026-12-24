@@ -2,6 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from cases.operating_system import OperatingSystem
+from cases.other_window import OtherWindow
 from desktop.desktop_system import DesktopSystem
 from desktop.drawn_frame import DrawnFrame
 from desktop.system_traits import SystemTraits
@@ -13,6 +14,7 @@ from driver.rectangle import Rectangle
 from windows import win32
 from windows.display_scale import NEXT_SCALE, NEXT_SCALE_STEP, set_display_scale
 from windows.windows_messages import windows_messages
+from windows.windows_other_window import WindowsOtherWindow
 from windows.windows_target import windows_target
 
 
@@ -41,6 +43,10 @@ class WindowsSystem(DesktopSystem):
     # DesktopSystem: the dialogs of the app.
     def messages(self, process_id: int) -> AppMessages:
         return windows_messages(process_id, self._clock)
+
+    # DesktopSystem: a pop-up window of the test process.
+    def other_window(self) -> OtherWindow | None:
+        return WindowsOtherWindow()
 
     # DesktopSystem: all but the taskbar.
     def free_area(self) -> Rectangle:

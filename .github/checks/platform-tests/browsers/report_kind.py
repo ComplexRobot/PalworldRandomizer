@@ -15,5 +15,7 @@ class ReportKind(Enum):
     FOCUS_GAINED = "FocusGained"
     # The page lost the keyboard focus or was closed.
     FOCUS_LOST = "FocusLost"
+    # The .NET of the page has loaded, which goes on after the page shows its UI.
+    DOTNET_LOADED = "DotNetLoaded"
     # A script of the page threw an uncaught error or left a rejection unhandled, or the app added to its error log.
     ERROR = "Error"

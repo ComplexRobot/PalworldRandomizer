@@ -9,8 +9,14 @@ const _messageMethod = "report";
 /** The key of local storage under which the browser app keeps its error log. */
 const _errorLogKey = "Palworld-Randomizer/error-log.txt";
 
-/** The milliseconds between two looks at the error log. */
-const _errorLogMilliseconds = 200;
+/** The name of the global function that gives the .NET runtime of a number, once that runtime has loaded. */
+const _runtimeFinder = "getDotnetRuntime";
+
+/** The number of the app's .NET runtime. */
+const _runtimeNumber = 0;
+
+/** The milliseconds between two looks at .NET and the error log. */
+const _lookMilliseconds = 200;
 
 /** Sends the message to the test server, also from a page that closes. The tests see a gap for a lost message. */
 function Send(message: string): void {
@@ -33,12 +39,19 @@ function ReadErrorLog(): string {
     }
 }
 
+/** Whether the app's .NET runtime has loaded. */
+function IsDotNetLoaded(): boolean {
+    const finder: unknown = Reflect.get(globalThis, _runtimeFinder);
+    return typeof finder === "function" && Reflect.apply(finder, globalThis, [_runtimeNumber]) !== undefined;
+}
+
 /** Reports what this page sees to the test server. */
 function Start(): void {
     const reporter = new PageReporter(document, ReadErrorLog, Send);
     setInterval(() => {
+        reporter.ReportDotNet(IsDotNetLoaded());
         reporter.ReportLoggedErrors();
-    }, _errorLogMilliseconds);
+    }, _lookMilliseconds);
 }
 
 Start();

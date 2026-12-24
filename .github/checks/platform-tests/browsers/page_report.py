@@ -11,6 +11,7 @@ KIND_FIELDS: dict[ReportKind, dict[str, tuple[type, ...]]] = {
     ReportKind.KEY_UP: {"Code": (str,)},
     ReportKind.FOCUS_GAINED: {},
     ReportKind.FOCUS_LOST: {},
+    ReportKind.DOTNET_LOADED: {},
     ReportKind.ERROR: {"Text": (str,)},
 }
 SHARED_FIELDS: dict[str, tuple[type, ...]] = {"Load": (int, float), "Sequence": (int,), "Kind": (str,)}
@@ -54,6 +55,8 @@ class PageReport:
                 return "focus gained"
             case ReportKind.FOCUS_LOST:
                 return "focus lost"
+            case ReportKind.DOTNET_LOADED:
+                return ".NET loaded"
             case ReportKind.ERROR:
                 return f"error: {self.text}"
 

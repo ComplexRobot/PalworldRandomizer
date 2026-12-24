@@ -8,6 +8,7 @@ from linux.window_owner import WindowOwner
 
 ROLES = {
     Atspi.Role.DOCUMENT_FRAME: Role.DOCUMENT,
+    Atspi.Role.DOCUMENT_WEB: Role.DOCUMENT,
     Atspi.Role.PUSH_BUTTON: Role.BUTTON,
     Atspi.Role.TOGGLE_BUTTON: Role.BUTTON,
     Atspi.Role.PAGE_TAB_LIST: Role.TAB_LIST,
@@ -22,7 +23,9 @@ NO_CARET = -1
 
 # Reads the app window's live controls from the AT-SPI accessibility bus: the frame of the app's process with every
 # control it holds, each with its role, name, place on the screen, focus and selection, and for a text box its text
-# and caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected.
+# and caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected. A document is one that
+# the window shows, since Firefox also lists the pages of its other tabs. A control without a name that holds no other
+# is named by its text, because Firefox lists a text only as that of the control around it.
 class AtspiControlReader(RepeatingControlReader):
     # Reads the frame of the app's process.
     def __init__(self, frames: AccessibleFrames, app: WindowOwner) -> None:
@@ -30,9 +33,15 @@ class AtspiControlReader(RepeatingControlReader):
         self._app = app
 
     # RepeatingControlReader: the app's frame with its controls. Fails unless the app has exactly one frame on the
-    # bus.
+    # bus. Asks for the attributes of the frame first, as a screen reader does, because Chrome lists what a frame holds
+    # only once it was asked for them.
     def _read_once(self) -> Control:
-        return _control(self._frames.only_frame(self._app.process_id))
+        frame = self._frames.only_frame(self._app.process_id)
+
+        with control_call("ask for the attributes of the app's frame", frame):
+            frame.get_attributes()
+
+        return _control(frame)
 
 
 # The place of the caret in the value of the text box, or None when the text box reports none. WebKitGTK also reports
@@ -46,17 +55,28 @@ def _caret(text_box: Atspi.Accessible, value: str) -> int | None:
     return None if value else 0
 
 
+# The text of the accessible, empty when it has none.
+def _text(accessible: Atspi.Accessible) -> str:
+    return Atspi.Text.get_text(accessible, *WHOLE_TEXT) if accessible.get_text_iface() is not None else ""
+
+
+# The role of the accessible, whose states are given.
+def _role(accessible: Atspi.Accessible, states: Atspi.StateSet) -> Role:
+    role = ROLES.get(accessible.get_role(), Role.OTHER)
+    return Role.OTHER if role is Role.DOCUMENT and not states.contains(Atspi.StateType.SHOWING) else role
+
+
 # The control that the accessible reports now, with the controls it holds.
 def _control(accessible: Atspi.Accessible) -> Control:
     with control_call("read the controls of the app's frame", accessible):
-        role = ROLES.get(accessible.get_role(), Role.OTHER)
-        extents = accessible.get_extents(Atspi.CoordType.SCREEN)
         states = accessible.get_state_set()
-        name = accessible.get_name()
+        role = _role(accessible, states)
+        extents = accessible.get_extents(Atspi.CoordType.SCREEN)
         text_box = role is Role.TEXT_BOX
         value = Atspi.Text.get_text(accessible, *WHOLE_TEXT) if text_box else ""
         caret = _caret(accessible, value) if text_box else None
         held = children(accessible)
+        name = accessible.get_name() or ("" if held or text_box else _text(accessible))
 
     return Control(role, name, Rectangle(extents.x, extents.y, extents.width, extents.height), value, caret,
         states.contains(Atspi.StateType.FOCUSED),
