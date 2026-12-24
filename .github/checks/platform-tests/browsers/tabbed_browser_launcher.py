@@ -23,31 +23,33 @@ CLOSED_TITLE = "Closed tab"
 TAB_LIMIT_SECONDS = 60
 
 
-# Starts a browser as a user has it and brings it into the state that BrowserLauncher names, with the browser's own
-# commands and one press of its own key that closes a tab. It reads each step from the tabs that the browser shows.
+# Starts a browser as a user has it and brings it into the state that BrowserLauncher names. One command opens every
+# tab, because Firefox may open a window in place of a tab for an address that a second command hands to it. The
+# browser's own keys then select and close the tab to close. It reads each step from the tabs that the browser shows.
 class TabbedBrowserLauncher(BrowserLauncher):
-    # Runs the processes, reads the browser's window with the two readers, closes a tab with the chord through the
-    # actions, brings the window to the foreground with activate and waits on the clock.
+    # Runs the processes, reads the browser's window with the two readers, selects the last tab and closes a tab with
+    # the chords through the actions, brings the window to the foreground with activate and waits on the clock.
     def __init__(self, processes: BrowserProcesses, window_controls: ControlReader, window_reader: WindowReader,
-        actions: InputActions, close_chord: Chord, activate: Callable[[], None], clock: Clock) -> None:
+        actions: InputActions, last_tab_chord: Chord, close_chord: Chord, activate: Callable[[], None],
+        clock: Clock) -> None:
         self._processes = processes
         self._window_controls = window_controls
         self._window_reader = window_reader
         self._actions = actions
+        self._last_tab_chord = last_tab_chord
         self._close_chord = close_chord
         self._activate = activate
         self._clock = clock
 
-    # BrowserLauncher: opens the blank tab, opens and closes a second one, then opens the address.
+    # BrowserLauncher: opens the blank tab, the address and the tab to close, then closes the last one, whose neighbor
+    # the browser selects.
     def open(self, address: str) -> None:
-        self._processes.start(BLANK_PAGE)
-        self._wait_for_tabs("start the browser", 1)
-        self._processes.open_tab(CLOSED_PAGE.as_uri())
-        self._wait_for_tabs("open the tab to close", 2, CLOSED_TITLE)
+        self._processes.start(BLANK_PAGE, address, CLOSED_PAGE.as_uri())
+        self._wait_for_tabs("start the browser", 3, 0)
+        self._actions.press_keys(*self._last_tab_chord)
+        self._wait_for_tabs("select the tab to close", 3, 2, CLOSED_TITLE)
         self._actions.press_keys(*self._close_chord)
-        self._wait_for_tabs("close the tab", 1)
-        self._processes.open_tab(address)
-        self._wait_for_tabs("open the app's tab", 2)
+        self._wait_for_tabs("close the tab", 2, 1)
 
     # BrowserLauncher: whether the browser still runs.
     def is_running(self) -> bool:
@@ -65,17 +67,16 @@ class TabbedBrowserLauncher(BrowserLauncher):
     def describe_state(self) -> str:
         return f"{len(self._tabs())} browser tabs, 1 closed"
 
-    # Waits until the browser is in the foreground and shows the number of tabs, the last one selected and its name
-    # holding the title. Fails the step when that takes longer than TAB_LIMIT_SECONDS or the browser exits.
-    def _wait_for_tabs(self, step: str, count: int, title: str = "") -> None:
-        wait_until(self._clock, step, f"{count} browser tabs, the last one selected and named {title!r}",
+    # Waits until the browser is in the foreground and shows the number of tabs, the one at the index selected and its
+    # name holding the title. Fails the step when that takes longer than TAB_LIMIT_SECONDS or the browser exits.
+    def _wait_for_tabs(self, step: str, count: int, index: int, title: str = "") -> None:
+        wait_until(self._clock, step, f"{count} browser tabs, tab {index + 1} selected and named {title!r}",
             self._tabs_in_foreground,
-            lambda tabs: len(tabs) == count and tabs[-1].selected and title in tabs[-1].name, TAB_LIMIT_SECONDS,
+            lambda tabs: len(tabs) == count and tabs[index].selected and title in tabs[index].name, TAB_LIMIT_SECONDS,
             self._check_running)
 
     # The browser's tabs when its window is in the foreground after they were read, else none. Asks for the foreground
-    # when another window has it. The command that opens a tab in Firefox gives the foreground to a hidden window of
-    # Firefox before the tab opens, so the foreground counts only once the tab is there.
+    # when another window has it.
     def _tabs_in_foreground(self) -> tuple[Control, ...]:
         tabs = self._tabs()
 

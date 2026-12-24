@@ -15,7 +15,6 @@ class BrowserProgram:
     # The names of the files in the profile that the browser writes its log to.
     log_files: tuple[str, ...]
 
-    # The command that starts the browser with the address in its one tab. While the browser runs with the profile, the
-    # same command opens the address in a new last tab of the running browser, selects it and ends.
-    def command(self, profile: Path, address: str) -> tuple[str, ...]:
-        return (str(self.executable), *self.arguments(profile), address)
+    # The command that starts the browser with one tab for each address, in their order.
+    def command(self, profile: Path, *addresses: str) -> tuple[str, ...]:
+        return (str(self.executable), *self.arguments(profile), *addresses)

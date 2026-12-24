@@ -15,7 +15,6 @@ from driver.synchronizer import POLL_SECONDS
 # The file in the profile that takes the standard output and error output of the browser.
 OUTPUT_FILE = "output.txt"
 
-OPEN_LIMIT_SECONDS = 30
 STOP_LIMIT_SECONDS = 10
 
 
@@ -30,7 +29,7 @@ class ProfileProcesses(BrowserProcesses):
         self._process: subprocess.Popen[bytes] | None = None
 
     # BrowserProcesses: fails when the system cannot start the executable.
-    def start(self, address: str) -> None:
+    def start(self, *addresses: str) -> None:
         self._profile = Path(tempfile.mkdtemp(prefix="browser-profile-"))
 
         for name, text in self._program.settings_files.items():
@@ -40,22 +39,10 @@ class ProfileProcesses(BrowserProcesses):
 
         with (self._profile / OUTPUT_FILE).open("wb") as output:
             try:
-                self._process = subprocess.Popen(self._program.command(self._profile, address),
+                self._process = subprocess.Popen(self._program.command(self._profile, *addresses),
                     stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
             except OSError as error:
                 raise DriverError(f"{self._program.executable} could not be started: {error}") from error
-
-    # BrowserProcesses: fails when the browser was not started, when the command that hands the address to it fails and
-    # when that command still runs after OPEN_LIMIT_SECONDS.
-    def open_tab(self, address: str) -> None:
-        if self._profile is None:
-            raise DriverError("the browser was not started")
-
-        try:
-            subprocess.run(self._program.command(self._profile, address), stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=OPEN_LIMIT_SECONDS, check=True)
-        except (OSError, subprocess.SubprocessError) as error:
-            raise DriverError(f"the browser took no address for a new tab: {error}") from error
 
     # The ids of the browser's processes, none when it does not run.
     def ids(self) -> frozenset[int]:

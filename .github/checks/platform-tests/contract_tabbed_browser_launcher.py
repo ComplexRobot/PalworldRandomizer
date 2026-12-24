@@ -25,7 +25,8 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.browser.titles[CLOSED_PAGE.as_uri()] = CLOSED_TITLE
         self.window_controls = LeavingControlReader(self.browser, 0)
         self.launcher = TabbedBrowserLauncher(self.browser, self.window_controls, self.fake.window_reader,
-            InputActions(self.browser, self.fake.window_reader), (Key.CONTROL, "w"), self.activate, self.fake.clock)
+            InputActions(self.browser, self.fake.window_reader), (Key.CONTROL, "9"), (Key.CONTROL, "w"), self.activate,
+            self.fake.clock)
 
     # Brings the browser's window to the foreground.
     def activate(self) -> None:
@@ -37,6 +38,7 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.launcher.open(ADDRESS)
 
         self.assertEqual([BLANK_PAGE, ADDRESS], self.browser.names)
+        self.assertEqual(1, self.browser.selected)
         self.assertEqual([CLOSED_TITLE], self.browser.closed)
         self.assertEqual("2 browser tabs, 1 closed", self.launcher.describe_state())
         self.assertNotIn("activate", self.fake.events)
@@ -62,44 +64,38 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.assertEqual(1, self.fake.events.count("activate"))
         self.assertLess(self.fake.events.index("activate"), self.fake.events.index("press Control"))
 
-    # The browser gives the foreground away while it opens the tab to close. The launcher asks for it before it presses
-    # a key.
-    def test_a_foreground_lost_as_a_tab_opens_is_asked_for_again(self) -> None:
-        open_tab = self.browser.open_tab
+    # The browser gives the foreground away as it selects the tab to close. The launcher asks for it before it presses
+    # the key that closes the tab.
+    def test_a_foreground_lost_as_a_tab_is_selected_is_asked_for_again(self) -> None:
         read_controls = self.browser.read_controls
-        opened: list[str] = []
+        lost: list[int] = []
 
         def read_and_lose_the_foreground() -> Control:
-            if opened:
-                opened.clear()
+            if self.browser.selected == 2 and not lost:
+                lost.append(self.browser.selected)
                 self.fake.window_reader.state = replace(self.fake.window_reader.state, foreground=False)
 
             return read_controls()
 
-        def open_and_note(address: str) -> None:
-            open_tab(address)
-            opened.append(address)
-
-        with (mock.patch.object(self.browser, "open_tab", open_and_note),
-            mock.patch.object(self.browser, "read_controls", read_and_lose_the_foreground)):
+        with mock.patch.object(self.browser, "read_controls", read_and_lose_the_foreground):
             self.launcher.open(ADDRESS)
 
-        self.assertEqual(2, self.fake.events.count("activate"))
-        self.assertLess(self.fake.events.index("activate"), self.fake.events.index("press Control"))
+        self.assertEqual(1, self.fake.events.count("activate"))
+        self.assertLess(self.fake.events.index("activate"), self.fake.events.index("press w"))
         self.assertEqual([CLOSED_TITLE], self.browser.closed)
 
-    # A fault: the browser leaves a new tab in the background. The start fails before a key closes the wrong tab.
+    # A fault: the browser does not select the tab to close. The start fails before a key closes the wrong tab.
     def test_a_tab_that_is_not_selected_fails_the_start(self) -> None:
-        self.browser.selects_new_tabs = False
+        self.browser.selects_the_last_tab = False
 
-        with self.assertRaisesRegex(StepFailure, "open the tab to close: expected 2 browser tabs, the last one"):
+        with self.assertRaisesRegex(StepFailure, "select the tab to close: expected 3 browser tabs, tab 3 selected"):
             self.launcher.open(ADDRESS)
 
         self.assertEqual([], self.browser.closed)
 
     # A fault: the browser exits as it starts. The start fails at once and says so.
     def test_a_browser_that_exits_fails_the_start(self) -> None:
-        self.browser.start = lambda address: None
+        self.browser.start = lambda *addresses: None
 
         with self.assertRaisesRegex(DriverError, "the browser exited during its start"):
             self.launcher.open(ADDRESS)

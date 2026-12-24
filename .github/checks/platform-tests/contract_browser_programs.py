@@ -6,6 +6,18 @@ from browsers.browser_programs import BROWSER_PROGRAMS, with_blocked_storage
 from cases.browser import Browser
 
 FEATURES_OFF = "--disable-features="
+ADDRESSES = ("about:blank", "http://127.0.0.1:8000/")
+
+
+# The commands of all browsers.
+class CommandTests(unittest.TestCase):
+    # One command opens every address, in the order given.
+    def test_a_command_ends_with_every_address(self) -> None:
+        for browser, program in BROWSER_PROGRAMS.items():
+            with self.subTest(browser):
+                command = program(Path("browser")).command(Path("profile"), *ADDRESSES)
+
+                self.assertEqual(ADDRESSES, command[-len(ADDRESSES):])
 
 
 # The command of Chrome.
