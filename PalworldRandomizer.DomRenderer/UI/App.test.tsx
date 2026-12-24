@@ -1,6 +1,7 @@
 import Assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
-import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, test, type TestContext } from "node:test";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { App } from "./App.tsx";
@@ -54,14 +55,34 @@ function NewHost(frame: IHostWindow | null): IUIHost {
     };
 }
 
+/** Makes a host with the window that adds each error to the list. */
+function RecordingHost(frame: IHostWindow | null, errors: string[]): IUIHost {
+    return { ...NewHost(frame), ReportError: text => errors.push(text) };
+}
+
+/** Keeps the errors out of the console that React writes there when a drawing guard catches them. */
+function SilenceReact(context: TestContext): void {
+    context.mock.method(console, "error", () => undefined);
+}
+
+/** The English texts without the one of the name, so that the part of the UI that shows it fails. */
+function TextsWithout(name: string): Texts {
+    return Object.fromEntries(Object.entries(EnglishTexts).filter(([key]) => key !== name));
+}
+
 /** The UI of the host with the tabs and the texts. */
 function DrawnApp(host: IUIHost, tabs: TabCommands, texts: Texts): ReactNode {
     return <App Host={host} Tabs={tabs} Toasts={new ToastCommands()} Texts={texts} />;
 }
 
-/** The class name of each part of the window, before those of the parts in it, from the top. */
+/** Each part of the window, before the parts in it, from the top. */
+function Parts(): readonly Element[] {
+    return Array.from(document.querySelectorAll(_parts));
+}
+
+/** The class name of each part of the window, in the same order. */
 function PartNames(): readonly string[] {
-    return Array.from(document.querySelectorAll(_parts), part => part.className);
+    return Parts().map(part => part.className);
 }
 
 afterEach(cleanup);
@@ -97,10 +118,49 @@ await test("the title of the page changes without a window of the host, and the 
     const tabs = new TabCommands();
     const host = NewHost(null);
     const { rerender: drawAgain } = render(DrawnApp(host, tabs, EnglishTexts));
-    const parts = PartNames();
+    const parts = Parts();
     drawAgain(DrawnApp(host, tabs, { ...EnglishTexts, WindowTitle: _otherTitle }));
     Assert.equal(document.title, _otherTitle);
+    Assert.equal(Parts().length, parts.length);
+    Assert.ok(Parts().every((part, place) => part === parts[place]));
+});
+
+await test("a page that fails leaves the other parts and the other tabs, and its error goes to the host", context => {
+    SilenceReact(context);
+    const errors: string[] = [];
+    const tabs = new TabCommands();
+    tabs.OpenPage(1, "SpawnEditor");
+    render(DrawnApp(RecordingHost(null, errors), tabs, TextsWithout("SearchPagesHint")));
+    const parts = PartNames();
+    Assert.equal(screen.queryByRole("alert"), null);
+    act(() => {
+        tabs.Add();
+    });
     Assert.deepEqual(PartNames(), parts);
+    const message = screen.getByRole("alert");
+    Assert.ok(screen.getByRole("tabpanel", { name: "New Tab" }).contains(message));
+    Assert.equal(message.querySelector("h2")?.textContent, "Something went wrong");
+    Assert.equal(message.querySelector("p")?.textContent, EnglishTexts.FailedPageText);
+    Assert.equal(errors.length, 1);
+    Assert.match(errors[0] ?? "", /^Error: .*SearchPagesHint.*\n\s+at /);
+    act(() => {
+        tabs.SelectAt(0);
+    });
+    Assert.equal(screen.queryByRole("alert"), null);
+});
+
+await test("a part outside the pages that fails leaves the window buttons, and a message shows", async context => {
+    SilenceReact(context);
+    const errors: string[] = [];
+    const closed: string[] = [];
+    const frame: IHostWindow = { ...TitledWindow([]), Close: () => closed.push("Close") };
+    render(DrawnApp(RecordingHost(frame, errors), new TabCommands(), TextsWithout("TabListName")));
+    Assert.equal(screen.getByRole("alert").querySelector("p")?.textContent, EnglishTexts.FailedWindowText);
+    Assert.equal(screen.queryByRole("tablist"), null);
+    Assert.equal(errors.length, 1);
+    Assert.match(errors[0] ?? "", /TabListName/);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    Assert.deepEqual(closed, ["Close"]);
 });
 
 await test("the UI notes for its style whether a window with the buttons of the system is in full screen", () => {

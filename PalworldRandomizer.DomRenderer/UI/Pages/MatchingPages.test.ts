@@ -29,6 +29,12 @@ await test("an empty search keeps every page, and a text that no title holds kee
     Assert.deepEqual(MatchingPages("no such page", _english), []);
 });
 
+await test("spaces before and after the search text do not count, and one inside it does", () => {
+    Assert.deepEqual(MatchingPages(" editor  ", _english), ["SpawnEditor"]);
+    Assert.deepEqual(MatchingPages("  ", _english), MatchingPages("", _english));
+    Assert.deepEqual(MatchingPages("edi tor", _english), []);
+});
+
 await test("the search goes by the titles in the language of the texts", () => {
     Assert.deepEqual(MatchingPages("settings", _german), []);
     Assert.deepEqual(MatchingPages("einstellungen", _german), ["RandomizerSettings", "Settings"]);

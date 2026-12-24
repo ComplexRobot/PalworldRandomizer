@@ -6,6 +6,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
+import type { Texts } from "../Texts/Texts.ts";
 import { HistoryButtons } from "./HistoryButtons.tsx";
 import { GoBack, Visit } from "./HistoryRules.ts";
 
@@ -162,4 +163,24 @@ await test("an open list follows the history and closes when no entry is left in
     Assert.equal(screen.queryByRole("menu"), null);
     await RightClick("Forward");
     Assert.deepEqual(OpenTitles(), ["Second", "Third"]);
+});
+
+await test("a letter in a search box does not draw the buttons again", () => {
+    const names: (string | symbol)[] = [];
+    const tabs = new TabCommands();
+    tabs.ChangeHistory(1, history => Visit(history, { Text: "Second" }));
+    const texts = new Proxy<Texts>(EnglishTexts, {
+        /** The text of the name, which the list notes. */
+        get(target, name) {
+            names.push(name);
+            return Reflect.get(target, name) as unknown;
+        },
+    });
+    render(<HistoryButtons Tabs={tabs} Texts={texts} />);
+    const drawn = names.length;
+    Assert.ok(drawn > 0);
+    act(() => {
+        tabs.SearchIn(1, "p");
+    });
+    Assert.equal(names.length, drawn);
 });

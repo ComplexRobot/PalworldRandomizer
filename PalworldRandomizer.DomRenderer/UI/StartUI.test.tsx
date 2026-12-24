@@ -65,9 +65,9 @@ function Press(letter: string, ctrlKey = true, isComposing = false): Event {
     return new KeyboardEvent("keydown", { key: letter, code, ctrlKey, isComposing, bubbles: true, cancelable: true });
 }
 
-/** The event that adds a typed character to the search box. */
-function TypedText(): Event {
-    return new InputEvent("beforeinput", { inputType: "insertText", data: "x", bubbles: true, cancelable: true });
+/** The event that adds the typed character to the search box. */
+function TypedText(character: string): Event {
+    return new InputEvent("beforeinput", { inputType: "insertText", data: character, bubbles: true, cancelable: true });
 }
 
 /** The address of the flag on the language button. */
@@ -117,9 +117,9 @@ await test("a drop that no part of the UI takes is canceled", () => {
 
 await test("the text of a key with Control is dropped, and that of a plain key is not", () => {
     KeepsDefault(Press("q"));
-    Assert.equal(KeepsDefault(TypedText()), false);
+    Assert.equal(KeepsDefault(TypedText("q")), false);
     KeepsDefault(Press("x", false));
-    Assert.equal(KeepsDefault(TypedText()), true);
+    Assert.equal(KeepsDefault(TypedText("x")), true);
 });
 
 await test("Escape, Down and Up in the search box with no list open keep their default", () => {

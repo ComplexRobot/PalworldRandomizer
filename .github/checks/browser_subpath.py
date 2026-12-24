@@ -137,8 +137,9 @@ KEY_PRESSES = [("Tab", 0, [0, 1, 0, True], "Focused-tab"), ("Tab", 0, [1, 1, 0, 
     ("Tab", SHIFT, [0, 1, 0, True], None), ("Enter", 0, [0, 2, 0, True], None), ("ArrowLeft", 0, [2, 2, 0, True], None),
     ("Tab", 0, [4, 2, 0, True], None), ("Tab", SHIFT, [1, 2, 0, True], None), ("Enter", 0, [1, 1, 0, True], None)]
 
-# The state of the strip after a click of the mouse on the plus that follows the key presses.
-STATE_AFTER_CLICK = [5, 2, 1, False]
+# The state of the strip after a click of the mouse on the plus that follows the key presses: the search box of the new
+# page has the focus.
+STATE_AFTER_CLICK = [-1, 2, 1, True]
 
 # The text of the heading of the splash screen, where the page shows a problem.
 SPLASH_HEADING = "document.querySelector('.splash h2')?.textContent ?? null"

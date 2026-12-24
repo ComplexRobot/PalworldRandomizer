@@ -20,6 +20,12 @@ function KeepsDefault(page: Document, type: "mousedown" | "mouseup", button: num
     return page.body.dispatchEvent(new MouseEvent(type, { button, bubbles: true, cancelable: true }));
 }
 
+/** Inserts the text into the page, as a key or the list of emojis does, and tells whether the page takes it. */
+function TakesText(page: Document, text: string): boolean {
+    return page.body.dispatchEvent(
+        new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true }));
+}
+
 await test("a side button does once what its chord does, and its press and its release are canceled", () => {
     const done: string[] = [];
     const chords = ["MouseBack", "MouseForward"].map(chord => [chord, () => {
@@ -53,4 +59,14 @@ await test("the shortcuts are those at the time of the press, and a release foll
     Assert.equal(KeepsDefault(page, "mouseup", _backButton), false);
     Assert.equal(KeepsDefault(page, "mousedown", _backButton), true);
     Assert.equal(KeepsDefault(page, "mouseup", _backButton), true);
+});
+
+await test("the character of a shortcut is dropped once, and an emoji or a phrase after a shortcut is not", () => {
+    const page = PageWith(() => new Map([["Control+KeyT", () => undefined]]));
+    const press: KeyboardEventInit = { key: "t", code: "KeyT", ctrlKey: true, bubbles: true, cancelable: true };
+    Assert.equal(page.body.dispatchEvent(new KeyboardEvent("keydown", press)), false);
+    Assert.equal(TakesText(page, "\u{1F600}"), true);
+    Assert.equal(TakesText(page, "a dictated phrase"), true);
+    Assert.equal(TakesText(page, "t"), false);
+    Assert.equal(TakesText(page, "t"), true);
 });

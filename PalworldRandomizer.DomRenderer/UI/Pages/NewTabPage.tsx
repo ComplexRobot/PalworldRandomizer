@@ -19,7 +19,10 @@ interface INewTabPageProperties {
     readonly OnOpen: (page: AppPage) => void;
 }
 
-/** The New Tab page: its search box and a button for each page of the app that matches the search. */
+/**
+ * The New Tab page: its search box and a button for each page of the app that matches the search. A screen reader tells
+ * the text for a search without a match, because its element is there before the text.
+ */
 export function NewTabPage(properties: INewTabPageProperties): ReactNode {
     const texts = properties.Texts;
     const hint = TextOf(texts, "SearchPagesHint");
@@ -34,6 +37,6 @@ export function NewTabPage(properties: INewTabPageProperties): ReactNode {
                 properties.OnOpen(page);
             }} />)}
         </div>
-        {pages.length === 0 && <p className="no-matching-pages">{TextOf(texts, "NoMatchingPages")}</p>}
+        <p className="no-matching-pages" role="status">{pages.length === 0 && TextOf(texts, "NoMatchingPages")}</p>
     </div>;
 }

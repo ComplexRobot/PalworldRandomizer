@@ -13,18 +13,19 @@ const _inCapturePhase = true;
 const _sideButtonChords: ReadonlyMap<number, string> = new Map([[3, "MouseBack"], [4, "MouseForward"]]);
 
 /**
- * Does what the chord of each pressed key does and cancels what the browser would do on it, also the text that the key
- * types. Leaves the keys alone while an input method composes text.
+ * Does what the chord of each pressed key does and cancels what the browser would do on it, also the character that the
+ * key types. Text from elsewhere, such as an emoji or a dictated phrase, is not that character. Leaves the keys alone
+ * while an input method composes text.
  */
 function ListenToKeys(document: Document, shortcuts: () => Shortcuts): void {
-    let dropsText = false;
+    let droppedCharacter: string | null = null;
     document.addEventListener("keydown", event => {
         if (event.isComposing) {
             return;
         }
 
         const act = shortcuts().get(ChordOf(event));
-        dropsText = act !== undefined || DropsText(event);
+        droppedCharacter = act !== undefined || DropsText(event) ? event.key : null;
 
         if (act !== undefined) {
             event.preventDefault();
@@ -32,9 +33,9 @@ function ListenToKeys(document: Document, shortcuts: () => Shortcuts): void {
         }
     }, _inCapturePhase);
     document.addEventListener("beforeinput", event => {
-        if (dropsText && event.inputType === _typedText) {
+        if (event.inputType === _typedText && event.data !== null && event.data === droppedCharacter) {
             event.preventDefault();
-            dropsText = false;
+            droppedCharacter = null;
         }
     }, _inCapturePhase);
 }

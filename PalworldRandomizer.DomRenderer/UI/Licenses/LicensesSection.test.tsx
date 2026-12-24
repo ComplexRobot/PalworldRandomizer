@@ -8,16 +8,29 @@ import { LicensesSection } from "./LicensesSection.tsx";
 /** The licenses that the tests load. */
 const _notices = "planted 1.0.0 (MIT)\n\nMIT License";
 
-/** Draws the section, whose loads get the answers in their order, and returns the list of the addresses it asks for. */
-function DrawSection(...answers: readonly (() => Response)[]): readonly string[] {
+/** An answer of the server, or an error in its place. */
+type Answer = () => Response | Promise<Response>;
+
+/** What the drawn section did. */
+interface ISectionCalls {
+    /** The addresses for which it asked. */
+    readonly Asked: readonly string[];
+
+    /** The texts of the errors that it logged. */
+    readonly Logged: readonly string[];
+}
+
+/** Draws the section, whose loads get the answers in their order. */
+function DrawSection(...answers: readonly Answer[]): ISectionCalls {
     const asked: string[] = [];
+    const logged: string[] = [];
     mock.method(globalThis, "fetch", (address: string) => {
         asked.push(address);
         const answer = answers[asked.length - 1];
         return answer === undefined ? Promise.reject(new Error("No answer")) : Promise.resolve().then(answer);
     });
-    render(<LicensesSection Texts={EnglishTexts} />);
-    return asked;
+    render(<LicensesSection Texts={EnglishTexts} ErrorLog={{ ReportError: text => logged.push(text) }} />);
+    return { Asked: asked, Logged: logged };
 }
 
 /** Clicks the name of the section, which opens or closes it. */
@@ -36,14 +49,14 @@ afterEach(() => {
 });
 
 await test("the section starts closed and loads nothing", () => {
-    const asked = DrawSection(() => new Response(_notices));
+    const { Asked: asked } = DrawSection(() => new Response(_notices));
     Assert.equal(IsOpen(), false);
     Assert.deepEqual(asked, []);
     Assert.equal(screen.queryByRole("textbox"), null);
 });
 
 await test("the open section shows the licenses as text that nobody can change, and loads them once", async () => {
-    const asked = DrawSection(() => new Response(_notices));
+    const { Asked: asked } = DrawSection(() => new Response(_notices));
     await ClickName();
     const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Licenses" });
     Assert.deepEqual([IsOpen(), box.value, box.readOnly], [true, _notices, true]);
@@ -52,13 +65,26 @@ await test("the open section shows the licenses as text that nobody can change, 
     Assert.deepEqual(asked, ["Assets/Notices.txt"]);
 });
 
-await test("a failed load says so, and the section loads the licenses when the user opens it again", async () => {
-    const refusals: readonly (() => Response)[] = [() => new Response("", { status: 404 }), () => {
-        throw new TypeError("Failed to fetch");
-    }];
+await test("a section that closes and opens again during a load waits for that load", async () => {
+    const answer = Promise.withResolvers<Response>();
+    const { Asked: asked, Logged: logged } = DrawSection(() => answer.promise);
+    await ClickName();
+    await ClickName();
+    await ClickName();
+    Assert.equal(IsOpen(), true);
+    answer.resolve(new Response(_notices));
+    Assert.ok(await screen.findByRole("textbox", { name: "Licenses" }));
+    Assert.equal(asked.length, 1);
+    Assert.deepEqual(logged, []);
+});
 
-    for (const refusal of refusals) {
-        const asked = DrawSection(refusal, () => new Response(_notices));
+await test("a failed load says so and logs why, and the section loads again when the user opens it again", async () => {
+    const refusals: readonly (readonly [Answer, RegExp])[] = [[() => new Response("", { status: 404 }), /404/], [() => {
+        throw new TypeError("Failed to fetch");
+    }, /^TypeError: Failed to fetch/]];
+
+    for (const [refusal, reason] of refusals) {
+        const { Asked: asked, Logged: logged } = DrawSection(refusal, () => new Response(_notices));
         await ClickName();
         Assert.ok(await screen.findByText(/^The licenses could not be loaded\./));
         await ClickName();
@@ -66,6 +92,8 @@ await test("a failed load says so, and the section loads the licenses when the u
         await ClickName();
         Assert.ok(await screen.findByRole("textbox", { name: "Licenses" }));
         Assert.equal(asked.length, 2);
+        Assert.equal(logged.length, 1);
+        Assert.match(logged[0] ?? "", reason);
         cleanup();
     }
 });

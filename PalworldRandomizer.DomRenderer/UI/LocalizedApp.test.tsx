@@ -112,6 +112,20 @@ await test("the settings button opens one tab with the Settings page and then se
     Assert.deepEqual(TabNames(), ["New Tab", "Settings*", "New Tab"]);
 });
 
+await test("the settings button gives its page the focus, and a tab that Enter selects keeps it", async () => {
+    DrawApp();
+    await userEvent.click(screen.getByRole("tab"));
+    EndButtons().at(-1)?.focus();
+    await userEvent.keyboard("{Enter}");
+    Assert.deepEqual(TabNames(), ["New Tab", "Settings*"]);
+    Assert.ok(document.activeElement === screen.getByRole("tabpanel", { name: "Settings" }));
+    const [first] = screen.getAllByRole("tab");
+    first?.focus();
+    await userEvent.keyboard("{Enter}");
+    Assert.deepEqual(TabNames(), ["New Tab*", "Settings"]);
+    Assert.ok(document.activeElement === first);
+});
+
 await test("the language button and the settings button follow the strip, in this order and outside its list", () => {
     DrawApp();
     const buttons = EndButtons();

@@ -1,8 +1,16 @@
-/* The space at the top keeps the first content of every page away from the tabs. */
 .page-area {
     flex: 1;
     min-height: 0;
+}
+
+/*
+    Each page scrolls by itself. The space at the top keeps its first content away from the tabs. The page takes the
+    focus only so that the keyboard works in it, and shows no ring.
+*/
+.page {
+    height: 100%;
     padding-top: var(--space-3xl);
     overflow: hidden auto;
+    outline: none;
     scrollbar-color: var(--color-line-strong) transparent;
 }

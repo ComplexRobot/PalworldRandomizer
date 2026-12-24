@@ -801,6 +801,34 @@ class DesktopTests(unittest.TestCase):
             session.waits.wait_until("press the shortcut to close a tab", f"{before} tabs",
                 lambda: self.tab_count(session), lambda count: count == before, WAIT_SECONDS)
 
+    # A tab that a shortcut shows has the keys at once: a new one in its empty search box, and an earlier one where the
+    # user left the caret.
+    def test_typed_text_reaches_the_page_that_a_shortcut_shows(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            box, = self.controls(session, Role.TEXT_BOX)
+            session.actions.click(box.bounds.center)
+            self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
+            session.actions.type_text(TYPED)
+            session.actions.press_keys(Key.LEFT)
+            caret = len(TYPED) - 1
+            self.wait_for_search_box(session, "press Left", "with the caret one character back",
+                lambda box: (box.value, box.caret) == (TYPED, caret))
+            session.actions.press_keys(MODIFIER, "t")
+            self.wait_for_search_box(session, "press the shortcut for a new tab", "with the keys and without text",
+                lambda box: box.focused and box.value == "")
+            session.actions.type_text(SEARCH)
+            self.wait_for_search_box(session, f"type {SEARCH!r} without a click", f"holding {SEARCH!r}",
+                lambda box: box.value == SEARCH)
+            session.actions.press_keys(MODIFIER, "1")
+            self.wait_for_search_box(session, "press the shortcut for the first tab",
+                f"with the keys, holding {TYPED!r} with the caret one character back",
+                lambda box: (box.focused, box.value, box.caret) == (True, TYPED, caret))
+            session.actions.type_text(TYPED)
+            typed = TYPED[:caret] + TYPED + TYPED[caret:]
+            self.wait_for_search_box(session, f"type {TYPED!r} without a click", f"holding {typed!r}",
+                lambda box: box.value == typed)
+
     # A double-click on the X of a tab closes that tab alone and leaves the window as it is.
     def test_a_double_click_on_the_x_of_a_tab_closes_it_alone(self) -> None:
         with self.session() as session:

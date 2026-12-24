@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { HistoryButtons } from "./History/HistoryButtons.tsx";
 import type { IUIHost } from "./Host/IUIHost.js";
 import { PageArea } from "./Pages/PageArea.tsx";
+import { DrawingGuard } from "./Shared/DrawingGuard.tsx";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
 import { TabStrip } from "./Tabs/TabStrip.tsx";
 import { TextOf, type Texts } from "./Texts/Texts.ts";
@@ -28,7 +29,10 @@ interface IAppProperties {
     readonly Texts: Texts;
 }
 
-/** The whole UI: its parts, each in its place in the window. */
+/**
+ * The whole UI: its parts, each in its place in the window. The title and the buttons of the window stay when another
+ * part cannot be drawn.
+ */
 export function App(properties: IAppProperties): ReactNode {
     const { Host: host, Tabs: tabs, Texts: texts } = properties;
     const frame = host.Window;
@@ -38,16 +42,18 @@ export function App(properties: IAppProperties): ReactNode {
     }, [frame]);
     return <div className="window" data-window-buttons={frame?.Buttons} data-full-screen={isFullScreen}>
         <WindowTitle Title={TextOf(texts, "WindowTitle")} Window={frame} />
-        <TabStrip Tabs={tabs} Texts={texts} OnEmptySpaceDoubleClick={() => {
-            frame?.ToggleMaximized();
-        }} />
-        {properties.children}
-        <div className="content">
-            <HistoryButtons Tabs={tabs} Texts={texts} />
-            <PageArea Tabs={tabs} Texts={texts} />
-            <ToastStack Toasts={properties.Toasts} Texts={texts} />
-        </div>
-        <div className="status-bar" />
+        <DrawingGuard Texts={texts} AdviceName="FailedWindowText" ErrorLog={host}>
+            <TabStrip Tabs={tabs} Texts={texts} OnEmptySpaceDoubleClick={() => {
+                frame?.ToggleMaximized();
+            }} />
+            {properties.children}
+            <div className="content">
+                <HistoryButtons Tabs={tabs} Texts={texts} />
+                <PageArea Tabs={tabs} Texts={texts} ErrorLog={host} />
+                <ToastStack Toasts={properties.Toasts} Texts={texts} />
+            </div>
+            <div className="status-bar" />
+        </DrawingGuard>
         {frame !== null && <WindowControls Window={frame} Texts={texts} />}
     </div>;
 }

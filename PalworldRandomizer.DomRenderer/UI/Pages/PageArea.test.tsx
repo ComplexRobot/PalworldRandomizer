@@ -2,9 +2,12 @@ import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
+import type { Texts } from "../Texts/Texts.ts";
 import { PageArea } from "./PageArea.tsx";
 
 /** The title of each page of the app in English, in the order of the New Tab page. */
@@ -28,11 +31,21 @@ function ButtonTitles(): readonly string[] {
     return TextsOf("page-button-title");
 }
 
+/** The page area with the tabs and the texts, which fails the test on an error. */
+function DrawnPages(tabs: TabCommands, texts: Texts): ReactNode {
+    return <PageArea Tabs={tabs} Texts={texts} ErrorLog={{ ReportError: Assert.fail }} />;
+}
+
 /** Draws the page area of a window with one tab. */
 function DrawPages(): TabCommands {
     const tabs = new TabCommands();
-    render(<PageArea Tabs={tabs} Texts={EnglishTexts} />);
+    render(DrawnPages(tabs, EnglishTexts));
     return tabs;
+}
+
+/** Whether the element, and no other one, has the focus. */
+function HasFocus(element: Element): boolean {
+    return document.activeElement === element;
 }
 
 afterEach(cleanup);
@@ -41,7 +54,11 @@ await test("each tab keeps the text of its search box, and only the page of the 
     const tabs = DrawPages();
     await userEvent.type(SearchBox(), "pal");
     act(() => {
-        tabs.Add();
+        // The search box loses the focus here. user-event then raises its change in an act of its own, and React warns
+        // about that one unless it draws the new tab inside this one.
+        flushSync(() => {
+            tabs.Add();
+        });
     });
     Assert.equal(SearchBox().value, "");
     act(() => {
@@ -88,20 +105,22 @@ await test("the search box asks for no spelling check, no corrections and no com
     Assert.equal(box.getAttribute("autocomplete"), "off");
 });
 
-await test("a search that no page matches shows a text that says so and no button", async () => {
+await test("a search that no page matches shows no button but a text, whose element was there before", async () => {
     DrawPages();
-    Assert.equal(screen.queryByText("No page matches the search."), null);
+    const text = screen.getByRole("status");
+    Assert.equal(text.textContent, "");
     await userEvent.type(SearchBox(), "no such page");
     Assert.deepEqual(screen.queryAllByRole("button"), []);
-    Assert.ok(screen.getByText("No page matches the search."));
+    Assert.equal(text.textContent, "No page matches the search.");
+    Assert.equal(screen.getByRole("status"), text);
 });
 
 await test("a change of the language searches the pages again by their titles in it", async () => {
     const tabs = new TabCommands();
-    const { rerender: drawAgain } = render(<PageArea Tabs={tabs} Texts={EnglishTexts} />);
+    const { rerender: drawAgain } = render(DrawnPages(tabs, EnglishTexts));
     await userEvent.type(SearchBox(), "einstellungen");
     Assert.deepEqual(ButtonTitles(), []);
-    drawAgain(<PageArea Tabs={tabs} Texts={{ ...EnglishTexts, SettingsPageName: "Einstellungen" }} />);
+    drawAgain(DrawnPages(tabs, { ...EnglishTexts, SettingsPageName: "Einstellungen" }));
     Assert.deepEqual(ButtonTitles(), ["Einstellungen"]);
 });
 
@@ -115,4 +134,59 @@ await test("a click on a page button opens its page in the same tab, with no way
     Assert.deepEqual(SelectedTab(state).Page.History.Behind, []);
     Assert.equal(screen.getByRole("tabpanel").textContent, "");
     Assert.equal(screen.queryByRole("textbox"), null);
+});
+
+await test("a new page has the focus in its search box or on itself, and a tab where the user left it", async () => {
+    const tabs = DrawPages();
+    const button = screen.getByRole("button", { name: "Settings" });
+    button.focus();
+    act(() => {
+        tabs.Add();
+    });
+    Assert.ok(HasFocus(SearchBox()));
+    await userEvent.click(screen.getByRole("button", { name: "Pal Spawn Editor" }));
+    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+    act(() => {
+        tabs.SelectAt(0);
+    });
+    Assert.ok(HasFocus(button));
+});
+
+await test("each tab keeps the place to which the user scrolled its page, and a new page starts at its top", () => {
+    const tabs = DrawPages();
+    screen.getByRole("tabpanel").scrollTop = 40;
+    act(() => {
+        tabs.Add();
+    });
+    Assert.equal(screen.getByRole("tabpanel").scrollTop, 0);
+    act(() => {
+        tabs.SelectAt(0);
+    });
+    Assert.equal(screen.getByRole("tabpanel").scrollTop, 40);
+    act(() => {
+        tabs.OpenPage(1, "Settings");
+    });
+    Assert.equal(screen.getByRole("tabpanel").scrollTop, 0);
+});
+
+await test("a letter in a search box draws the page of no other tab", () => {
+    const hints: string[] = [];
+    const tabs = new TabCommands();
+    tabs.Add();
+    const texts = new Proxy<Texts>(EnglishTexts, {
+        /** The text of the name. Notes each read of the hint of a search box. */
+        get(target, name) {
+            if (name === "SearchPagesHint") {
+                hints.push(name);
+            }
+
+            return Reflect.get(target, name) as unknown;
+        },
+    });
+    render(DrawnPages(tabs, texts));
+    Assert.equal(hints.length, 2);
+    act(() => {
+        tabs.SearchIn(2, "p");
+    });
+    Assert.equal(hints.length, 3);
 });

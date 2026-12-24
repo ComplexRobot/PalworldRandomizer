@@ -46,7 +46,10 @@ function ReportError(host: IUIHost, toasts: IToastCommands, error: unknown): voi
     });
 }
 
-/** Reports each error that no code of the page handles, also those that React meets, to the host and the user. */
+/**
+ * Reports each error that no code of the page handles to the host and the user. A drawing guard takes those that React
+ * meets while it draws.
+ */
 function ReportErrors(host: IUIHost, toasts: IToastCommands): void {
     window.addEventListener("error", event => {
         ReportError(host, toasts, event.error ?? event.message);

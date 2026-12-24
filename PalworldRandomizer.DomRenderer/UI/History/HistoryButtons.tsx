@@ -70,7 +70,8 @@ function HistoryButton(properties: IHistoryButtonProperties): ReactNode {
 /** The back and forward buttons of the page of the selected tab, which show once its history holds a second entry. */
 export function HistoryButtons(properties: IHistoryButtonsProperties): ReactNode {
     const { Tabs: tabs, Texts: texts } = properties;
-    const { Id: id, Page: page } = SelectedTab(useStore(tabs.State));
+    const id = useStore(tabs.State, state => state.SelectedId);
+    const page = useStore(tabs.State, state => SelectedTab(state).Page);
     const canGoBack = CanGoBack(page.History);
     const canGoForward = CanGoForward(page.History);
     const shared: Pick<IHistoryButtonProperties, "TitleOf" | "OnChange"> = {

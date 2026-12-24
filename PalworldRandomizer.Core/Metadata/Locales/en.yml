@@ -4,6 +4,8 @@ MinimizeButtonName: Minimize
 MaximizeButtonName: Maximize
 CloseWindowButtonName: Close
 UnhandledErrorTitle: Something went wrong
+FailedPageText: This page could not be shown. The other tabs still work. Close this tab and open the page in a new one.
+FailedWindowText: Palworld Randomizer could not show its window. Close it and open it again.
 UnreadableSettingsTitle: Settings could not be read
 UnreadableSettingsText: "{0} could not be read. Its settings start with their default values."
 NewTabPageName: New Tab

@@ -29,6 +29,11 @@
     margin: 0;
 }
 
+/* The empty text takes no gap of the page either, but stays there for a screen reader. */
+.no-matching-pages:empty {
+    position: absolute;
+}
+
 .search-box::placeholder {
     color: var(--color-text-faint);
     opacity: 1;
@@ -37,4 +42,11 @@
 .search-box:focus-visible {
     border-color: var(--color-accent);
     outline: none;
+}
+
+/* Safari on an iPhone zooms in on a text box whose text is smaller than 16 pixels. */
+@media (pointer: coarse) {
+    .search-box {
+        font-size: max(16px, 1em);
+    }
 }

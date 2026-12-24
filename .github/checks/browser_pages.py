@@ -1,9 +1,12 @@
 # The checks of the New Tab page, the title of the window, the page of the selected tab, the toasts, the status bar, the
-# symbols of the strip and the licenses of the Settings page in a real browser, for browser_subpath.py. They run on a
-# started page with one tab whose title CHANGE_TITLE changed before the start, click and type with the real mouse and
-# keyboard of the browser and read what it draws.
+# symbols of the strip, the licenses of the Settings page, the focus and the scroll position of each page and a page
+# that fails in a real browser, for browser_subpath.py. They run on a started page with one tab whose title CHANGE_TITLE
+# changed before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
 import json
 import time
+
+from browser_strip import middle_of, move, point_in, press, release
+from driver.rectangle import Rectangle
 
 # The seconds to wait for the page to show a state, and between two looks.
 STATE_SECONDS = 10
@@ -36,6 +39,7 @@ SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getC
 PAGE_BUTTON = "[...document.querySelectorAll('.page-button')].find(button => button.getClientRects().length > 0)"
 PLUS = "document.querySelector('[role=\"tablist\"]').lastElementChild"
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
+LAST_TAB = "[...document.querySelectorAll('[role=\"tab\"]')].at(-1)"
 FIRST_CLOSE = "document.querySelector('.toast .close-toast')"
 
 # The section with the licenses on the Settings page: its name, which opens it, whether the page asked for the file with
@@ -83,12 +87,13 @@ STATE = """(() => {
     const [strip] = shown('.tab-strip');
     const [pageArea] = shown('.page-area');
     const page = areaOf(pageArea);
+    const [panel] = shown('.page');
     return {
         window_title: document.title,
         tabs: textsOf('[role="tab"] .tab-title'),
         selected: shown('[role="tab"]').findIndex(tab => tab.ariaSelected === 'true'),
         page_below_strip: isBelow(pageArea, strip),
-        page_name: document.getElementById(pageArea.getAttribute('aria-labelledby'))
+        page_name: document.getElementById(panel.getAttribute('aria-labelledby'))
             ?.querySelector('.tab-title').textContent ?? null,
         page_text: pageArea.innerText.trim(),
         pages: textsOf('.page-button-title'),
@@ -102,6 +107,52 @@ STATE = """(() => {
             && toast.right <= page.right && toast.top >= page.top && toast.bottom <= page.bottom).length,
     };
 })()"""
+
+# The page of the selected tab, and its place: the pixels by which it is scrolled down, and the name of the tag of its
+# element with the focus, which is div for the page itself, or null while the focus is elsewhere.
+SHOWN_PAGE = "[...document.querySelectorAll('.page')].find(page => page.getClientRects().length > 0)"
+PLACE = f"""(page => [page.scrollTop, page.contains(document.activeElement) ? document.activeElement.localName
+    : null])({SHOWN_PAGE})"""
+
+# The height of the window at which the Settings page with its open licenses does not fit, and the pixels by which the
+# check scrolls that page down.
+LOW_PAGE = 400
+SCROLLED = 40
+
+# The flags of the Control key and the Shift key in the key events of DevTools.
+CONTROL = 2
+SHIFT = 8
+
+# The left, the top, the width and the height of each of the last two tabs.
+LAST_TABS = """[...document.querySelectorAll('[role="tab"]')].slice(-2).map(tab => {
+    const { left, top, width, height } = tab.getBoundingClientRect();
+    return [left, top, width, height];
+})"""
+
+# The size of the text in the search box in pixels, and the smallest one at which Safari on an iPhone does not zoom in.
+SEARCH_TEXT_SIZE = f"Number.parseFloat(getComputedStyle({SEARCH_BOX}).fontSize)"
+UNZOOMED_TEXT_SIZE = 16
+
+# Makes the search for FAILING_SEARCH throw an error while the page is drawn, and ends that.
+FAILING_SEARCH = "fail"
+DRAWING_ERROR = "The browser check makes the page fail."
+FAIL_SEARCH = f"""(() => {{
+    const trim = String.prototype.trim;
+    globalThis.browserCheckTrim = trim;
+    String.prototype.trim = function () {{
+        if (String(this) === {json.dumps(FAILING_SEARCH)}) {{
+            throw new Error({json.dumps(DRAWING_ERROR)});
+        }}
+
+        return trim.call(this);
+    }};
+}})()"""
+END_FAILURE = "String.prototype.trim = globalThis.browserCheckTrim"
+
+# The heading of the message in place of a page that failed, and whether the error log holds the error with its stack.
+FAILURE_HEADING = f"{SHOWN_PAGE}.querySelector('[role=\"alert\"] h2')?.textContent ?? null"
+ERROR_LOGGED = f"""Object.values(localStorage).some(text => text.includes({json.dumps(DRAWING_ERROR)})
+    && text.slice(text.indexOf({json.dumps(DRAWING_ERROR)})).split('\\n')[1]?.trim().startsWith('at '))"""
 
 
 # The button of the New Tab page that shows and has the title.
@@ -210,6 +261,73 @@ def check_licenses(page, results):
     page.save_screenshot("Licenses")
 
 
+# Checks that the selected page is at the place that PLACE gives.
+def check_place(page, results, name, place):
+    reached = page.waits_for(f"JSON.stringify({PLACE})", json.dumps(place, separators=(",", ":")), STATE_SECONDS)
+    results.check(name, reached, f"the page is at {page.value(PLACE)}, expected {place}")
+
+
+# Checks that the page of each tab has the focus once Control+Tab or a click shows it, without a click into the page,
+# and that it is at its own place. The last tab shows the Settings page with the licenses open, the first one an empty
+# page and the second one the New Tab page.
+def check_places(page, results):
+    page.set_height(LOW_PAGE)
+    page.value(f"{SHOWN_PAGE}.scrollTop = {SCROLLED}")
+    check_place(page, results, "Settings page scrolled down", [SCROLLED, "summary"])
+    page.press_key("Tab", CONTROL)
+    check_place(page, results, "Focus on the empty page after Control+Tab", [0, "div"])
+    page.press_key("Tab", CONTROL)
+    check_place(page, results, "Focus in the search box after Control+Tab", [0, "input"])
+    page.send("Input.insertText", {"text": SEARCH})
+    check_state(page, results, "Typing after Control+Tab", selected=1, pages=[FOUND_PAGE])
+    page.click_element(LAST_TAB, STATE_SECONDS)
+    check_place(page, results, "Settings page at its own place after a click on its tab", [SCROLLED, "summary"])
+    page.click_element(PLUS, STATE_SECONDS)
+    check_place(page, results, "Focus in the search box after a click on the plus", [0, "input"])
+    check_moved_tab(page, results)
+    page.press_key("Tab", CONTROL | SHIFT)
+    check_place(page, results, "Focus in the search box after Control+Shift+Tab", [0, "input"])
+    page.set_height()
+
+
+# Checks that the Settings page, the page of the last tab but one, keeps its place while the user drags its tab past the
+# last one.
+def check_moved_tab(page, results):
+    settings, last = [Rectangle(*area) for area in page.value(LAST_TABS)]
+    press(page, middle_of(settings))
+    move(page, point_in(last, 0.75))
+    release(page, point_in(last, 0.75))
+    last_place = len(page.value(STATE)["tabs"]) - 1
+    check_state(page, results, "Settings tab dragged to the end", selected=last_place, page_name="Settings")
+    check_place(page, results, "Settings page at its own place after the drag of its tab", [SCROLLED, "summary"])
+
+
+# Checks that the text of the search box is large enough on a touch screen for Safari on an iPhone not to zoom in.
+def check_touch_text(page, results):
+    page.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+    large = page.waits_for(f"{SEARCH_TEXT_SIZE} >= {UNZOOMED_TEXT_SIZE}", True, STATE_SECONDS)
+    results.check("Text size of the search box on a touch screen", large,
+        f"the text is {page.value(SEARCH_TEXT_SIZE)} pixels large, expected at least {UNZOOMED_TEXT_SIZE}")
+    page.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+
+
+# Checks that an error while the New Tab page is drawn shows a message in its place and reaches the error log, and that
+# the strip and the other tabs still work.
+def check_failed_page(page, results):
+    tabs = page.value(STATE)["tabs"]
+    page.value(FAIL_SEARCH)
+    page.send("Input.insertText", {"text": FAILING_SEARCH})
+    shown = page.waits_for(FAILURE_HEADING, ERROR_TITLE, STATE_SECONDS)
+    page.value(END_FAILURE)
+    page.save_screenshot("Failed-page")
+    results.check("Message in place of a page that failed", shown,
+        f"the heading in the page is {page.value(FAILURE_HEADING)!r}")
+    logged = page.waits_for(ERROR_LOGGED, True, STATE_SECONDS)
+    results.check("Error log entry with the place of a drawing error", logged, f"the error log holds it: {logged}")
+    page.click_element(FIRST_TAB, STATE_SECONDS)
+    check_state(page, results, "Other tabs after a page that failed", tabs=tabs, selected=0, page_name=FOUND_PAGE)
+
+
 # The fonts in which the browser drew each symbol of the strip, each font as its family name and whether the page
 # brought it.
 def symbol_fonts(page):
@@ -230,3 +348,6 @@ def check_pages(page, results):
     check_toasts(page, results)
     check_symbols(page, results)
     check_licenses(page, results)
+    check_places(page, results)
+    check_touch_text(page, results)
+    check_failed_page(page, results)
