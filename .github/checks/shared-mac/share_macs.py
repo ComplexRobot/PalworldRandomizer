@@ -1,5 +1,5 @@
 # Usage: python3 -B share_macs.py, on Linux in share-macs.yml, with GH_TOKEN and GITHUB_REPOSITORY in the environment.
-# Coordinates the Macs until none works. Runs no code of a pull request.
+# Coordinates the Macs until nothing is left to do. Runs no code of a pull request.
 import os
 import time
 

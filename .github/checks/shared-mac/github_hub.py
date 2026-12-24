@@ -24,6 +24,9 @@ COORDINATOR = "actions/workflows/share-macs.yml"
 # The ID of the GitHub App that GitHub Actions is.
 ACTIONS_APP = 15368
 
+# The user as whom the token of a workflow starts a run. The start and the end of such a run start no workflow.
+TOKEN_USER = "github-actions[bot]"
+
 # The head at the end of the title of a run of MAC_WORKFLOW.
 HEAD = re.compile(r"[0-9a-f]{40}$")
 
@@ -137,8 +140,7 @@ class GitHubHub:
         self._write(f"canceled run {run}, which waited for a Mac", f"actions/runs/{run}/cancel")
 
     # Asks for a Mac for the head: runs its ended request again, whose start and end start the coordinator, and starts
-    # a new one when GitHub refuses that, as it does after 50 times or 30 days. The start and the end of that one start
-    # no workflow, because the token of a workflow made it, so the schedule of the coordinator finds its Mac.
+    # a new one when GitHub refuses that, as it does after 50 times or 30 days.
     def ask(self, head: str, request: MacRun | None) -> None:
         text = f"asked for a Mac for {head}"
 
@@ -188,7 +190,8 @@ def is_refusal(failure: Exception) -> bool:
 def read_run(run: dict) -> MacRun:
     head = HEAD.search(run["display_title"])
     is_asked_for = run["event"] == "workflow_dispatch" or run["run_attempt"] > 1
-    return MacRun(run["id"], head[0] if head else "", run["status"], _seconds(run["run_started_at"]), is_asked_for)
+    return MacRun(run["id"], head[0] if head else "", run["status"], _seconds(run["run_started_at"]), is_asked_for,
+        run["actor"]["login"] != TOKEN_USER)
 
 
 # The pull request that GraphQL gives as the node.

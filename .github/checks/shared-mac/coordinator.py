@@ -34,8 +34,8 @@ class Coordinator:
         self._hub = hub
         self._ending: set[int] = set()
 
-    # Looks again and again while a Mac works. A look that fails says nothing. Returns whether a Mac still works at the
-    # end, in seconds since 1970.
+    # Looks again and again until look returns that nothing is left to do. A look that fails says nothing. Returns
+    # whether something is left at the end, in seconds since 1970.
     def work(self, end: float) -> bool:
         while time.time() < end:
             try:
@@ -49,7 +49,8 @@ class Coordinator:
         return True
 
     # Takes what the Macs handed over, hands out the next heads, shows what changed and brings the requests for a Mac in
-    # line. Returns whether a Mac works.
+    # line. Returns whether a Mac works or a head waits for something that starts no coordinator: the end of a pause, or
+    # a Mac for a run that is not heard.
     def look(self) -> bool:
         runs = self._hub.runs()
         macs = {run.id for run in runs if run.has_mac}
@@ -88,7 +89,7 @@ class Coordinator:
             if not run.has_mac and not run.has_ended and run.id not in needed:
                 self._hub.cancel(run.id)
 
-        return bool(macs)
+        return bool(macs) or not all(is_awaited(newest.get(found.head)) for found in board.waiting())
 
     # The status of the pull request after what happened since it was written.
     def _current(self, board: Board, found: PullRequest, macs: set[int], request: MacRun | None) -> Status:
@@ -132,6 +133,11 @@ class Coordinator:
 
             if is_free and time.time() > since:
                 self._hub.ask(found.head, request)
+
+
+# Whether the request waits for a Mac and its start or its end starts the coordinator.
+def is_awaited(request: MacRun | None) -> bool:
+    return request is not None and not request.has_ended and request.is_heard
 
 
 # What follows the status of a head whose Mac or script ended during the test: another Mac may test it, or none after

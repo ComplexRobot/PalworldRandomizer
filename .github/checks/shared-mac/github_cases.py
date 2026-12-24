@@ -28,6 +28,12 @@ def node(number: int, head: str = HEAD, is_fork: bool = False, base: str = "main
         "commits": {"nodes": [{"commit": commit}]}}
 
 
+# A run that asks for a Mac as GitHub lists it, with the other fields.
+def mac_run(**fields: object) -> dict:
+    return {"id": 1, "display_title": f"Mac tests asked for by {HEAD}", "status": COMPLETED, "run_started_at": MOMENT,
+        "event": "workflow_run", "run_attempt": 1, "actor": {"login": "person"}, **fields}
+
+
 class HubCases(unittest.TestCase):
     # Gives each case a hub.
     def setUp(self) -> None:
@@ -64,9 +70,14 @@ class HubCases(unittest.TestCase):
     def test_only_a_person_or_the_coordinator_asks_again(self) -> None:
         for event, attempt, expected in (("workflow_run", 1, False), ("workflow_run", 2, True),
             ("workflow_dispatch", 1, True)):
-            run = github_hub.read_run({"id": 1, "display_title": f"Mac tests asked for by {HEAD}", "status": COMPLETED,
-                "run_started_at": MOMENT, "event": event, "run_attempt": attempt})
+            run = github_hub.read_run(mac_run(event=event, run_attempt=attempt))
             self.assertEqual((HEAD, expected), (run.head, run.is_asked_for))
+
+    def test_only_a_run_that_the_token_of_a_workflow_started_is_not_heard(self) -> None:
+        for actor, repeater, expected in (("person", "person", True), ("person", "github-actions[bot]", True),
+            ("github-actions[bot]", "github-actions[bot]", False)):
+            run = mac_run(actor={"login": actor}, triggering_actor={"login": repeater})
+            self.assertEqual(expected, github_hub.read_run(run).is_heard)
 
     def test_a_status_keeps_its_mark(self) -> None:
         for mark in Mark:
