@@ -14,6 +14,9 @@ class MemoryFile implements IDraftedFile {
     /** The text of the draft. */
     public Draft: string | null;
 
+    /** Whether the draft cannot be removed. */
+    public KeepsDraft = false;
+
     /** The step that fails. */
     private readonly _failing: FailingStep | null;
 
@@ -51,8 +54,12 @@ class MemoryFile implements IDraftedFile {
         return this.EndStep("PutDraft");
     }
 
-    /** Removes the draft. */
+    /** Removes the draft, or fails when it cannot be removed. */
     public DropDraft(): Promise<void> {
+        if (this.KeepsDraft) {
+            return Promise.reject(new Error("kept"));
+        }
+
         this.Draft = null;
         return Promise.resolve();
     }
@@ -63,26 +70,42 @@ class MemoryFile implements IDraftedFile {
     }
 }
 
+/** The settings in the file, of which the test expects no error unless it takes them. */
+function NewSettings(file: IDraftedFile, logError: (error: unknown) => void = Assert.ifError): SettingsFile {
+    return new SettingsFile(file, logError);
+}
+
 await test("a first change creates the file, another copy of the app reads it, and no draft stays", async () => {
     const file = new MemoryFile();
-    Assert.equal(await new SettingsFile(file).Read(), null);
-    await new SettingsFile(file).Change(text => `${String(text)} and new`);
-    Assert.equal(await new SettingsFile(file).Read(), "null and new");
+    Assert.equal(await NewSettings(file).Read(), null);
+    await NewSettings(file).Change(text => `${String(text)} and new`);
+    Assert.equal(await NewSettings(file).Read(), "null and new");
     Assert.equal(file.Draft, null);
 });
 
 await test("two copies of the app that change the file at the same time keep both changes", async () => {
     const file = new MemoryFile("");
-    await Promise.all(["a", "b"].map(change => new SettingsFile(file).Change(text => `${String(text)}${change}`)));
+    await Promise.all(["a", "b"].map(change => NewSettings(file).Change(text => `${String(text)}${change}`)));
     Assert.deepEqual(file.Text?.split("").toSorted(), ["a", "b"]);
 });
 
 await test("a change that fails tells its error and leaves the old text and no draft", async () => {
     for (const step of ["WriteDraft", "PutDraft"] as const) {
         const file = new MemoryFile("old", null, step);
-        await Assert.rejects(new SettingsFile(file).Change(() => "new"), /planted/);
+        await Assert.rejects(NewSettings(file).Change(() => "new"), /planted/);
         Assert.deepEqual([file.Text, file.Draft], ["old", null]);
     }
+});
+
+await test("a draft that a failed change cannot remove is logged, and the change tells its error", async () => {
+    const file = new MemoryFile("old", null, "PutDraft");
+    file.KeepsDraft = true;
+    const logged: string[] = [];
+    const settings = NewSettings(file, error => {
+        logged.push(String(error));
+    });
+    await Assert.rejects(settings.Change(() => "new"), /planted/);
+    Assert.deepEqual(logged, ["Error: kept"]);
 });
 
 await test("a draft that a killed copy of the app left behind holds up a change for five seconds", async context => {
@@ -90,7 +113,7 @@ await test("a draft that a killed copy of the app left behind holds up a change 
         queueMicrotask(resume);
     });
     const file = new MemoryFile("old", "ne");
-    await new SettingsFile(file).Change(() => "new");
+    await NewSettings(file).Change(() => "new");
     Assert.deepEqual([file.Text, file.Draft], ["new", null]);
     Assert.equal(pauses.mock.calls.length * 20, 5_000);
 });

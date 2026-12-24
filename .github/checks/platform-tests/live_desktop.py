@@ -64,9 +64,9 @@ EMPTIED_LIBRARY = "System.Runtime.dll"
 DAMAGED_LIBRARIES = [REMOVED_LIBRARY] if sys.platform == MAC else [REMOVED_LIBRARY, EMPTIED_LIBRARY]
 
 # What the error log says about a damaged .NET that the app installed, and about a program that ended on it. A launcher
-# that cannot use a .NET is no such end.
+# that cannot use a .NET is no such end. The entry about the end goes on with the exit code or the signal.
 DAMAGED = " is damaged."
-PROGRAM_ENDED = "The .NET program of the app ended with the exit code "
+PROGRAM_ENDED = "The .NET program of the app "
 
 TRY_AGAIN = "Try again"
 OPEN_PAGE = "Open download page"
@@ -234,8 +234,12 @@ MOVE_ERROR = 1 if sys.platform == "linux" else 0
 # On macOS, the size of the window for a scaled page, in whose first row a tab still fits at the largest scale.
 SCALED_SIZE = (900, 460)
 
-# The least width that the app gives its window.
+# The least width and the least height that the app gives its window, and the property in which X holds them, with their
+# place in it.
 LEAST_WIDTH = 480
+LEAST_HEIGHT = 360
+SIZE_HINTS = "WM_NORMAL_HINTS"
+LEAST_SIZE = slice(5, 7)
 
 # The letters of the keys that reload, print and search the page in a browser, and the one that a test types then.
 BROWSER_KEYS = "rpf"
@@ -1045,6 +1049,20 @@ class DesktopTests(unittest.TestCase):
             start, end = window.left, minimize.left - minimize.width
 
         return language.left - start, end - right(settings)
+
+    # The window has its least size as soon as it shows, while its page still loads.
+    @unittest.skipUnless(SYSTEM is OperatingSystem.LINUX, "Only X tells another program the least size of a window.")
+    def test_the_window_has_its_least_size_from_its_first_moment(self) -> None:
+        from linux.app_windows import AppWindows
+        from linux.x_server import XServer
+
+        with closing(XServer()) as server, self.session_started_by(self.target.app.launch) as session:
+            windows = AppWindows(server)
+            process_id = self.target.app.process_id
+            session.waits.wait_until("show the window", "one window of the app", lambda: windows.shows_one(process_id),
+                bool, START_SECONDS)
+            hints = server.values(SIZE_HINTS, windows.only_window(process_id))
+            self.assertEqual((LEAST_WIDTH, LEAST_HEIGHT), hints[LEAST_SIZE])
 
     # In a window of the least width, the first row of a page of the largest scale still holds the language button, the
     # settings button, the move area and the window buttons side by side.

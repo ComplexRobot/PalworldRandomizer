@@ -44,6 +44,7 @@ impl IQuestion for GtkQuestion {
 }
 
 impl INotice for GtkQuestion {
+    /// Shows the message in a loop of GTK, which returns once the user closed it.
     fn Tell(&self, text: &str) {
         NewMessage(text, ButtonsType::Ok).run();
     }

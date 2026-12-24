@@ -1,11 +1,12 @@
 import { appLocalDataDir, join } from "@tauri-apps/api/path";
-import {
-    BaseDirectory, exists, type ExistsOptions, mkdir, readDir, readFile, remove, stat, writeFile,
-} from "@tauri-apps/plugin-fs";
+import { exists, mkdir, readDir, readFile, remove, stat, writeFile } from "@tauri-apps/plugin-fs";
+import { AppDataPlace } from "./AppDataPlace.ts";
+import { FullDiskError } from "./FullDiskError.ts";
 import type { IDataFolder } from "./IDataFolder.js";
+import { IsSystemError } from "./IsSystemError.ts";
 
-/** The option of Tauri's functions that has them read a path from the app's data folder. */
-const _place: Readonly<ExistsOptions> = { baseDir: BaseDirectory.AppLocalData };
+/** The errors of the system for a full disk, on Linux and macOS and on Windows. */
+const _fullDisk: readonly number[] = [28, 112];
 
 /** The app's own data folder of the user, through Tauri. The capability of the page allows the folder DotNet in it. */
 export class DataFolder implements IDataFolder {
@@ -20,18 +21,18 @@ export class DataFolder implements IDataFolder {
             return [];
         }
 
-        const entries = await readDir(path, _place);
+        const entries = await readDir(path, AppDataPlace);
         return entries.filter(entry => entry.isDirectory).map(entry => entry.name);
     }
 
     /** Whether the path names a file or a folder. */
     public Holds(path: string): Promise<boolean> {
-        return exists(path, _place);
+        return exists(path, AppDataPlace);
     }
 
-    /** The milliseconds since the file or the folder changed. */
+    /** The milliseconds since the file or the folder changed. Throws when the system does not tell the time. */
     public async Age(path: string): Promise<number> {
-        const { mtime: changed } = await stat(path, _place);
+        const { mtime: changed } = await stat(path, AppDataPlace);
 
         if (changed === null) {
             throw new Error(`The system does not tell when ${path} changed.`);
@@ -42,17 +43,24 @@ export class DataFolder implements IDataFolder {
 
     /** What the file holds. */
     public Read(path: string): Promise<Uint8Array> {
-        return readFile(path, _place);
+        return readFile(path, AppDataPlace);
     }
 
-    /** Writes the file, in place of one that exists, and makes the folders above it that are missing. */
+    /**
+     * Writes the file, in place of one that exists, and makes the folders above it that are missing. Throws a
+     * FullDiskError when the disk is full.
+     */
     public async Write(path: string, data: Uint8Array): Promise<void> {
-        await mkdir(path.slice(0, path.lastIndexOf("/")), { ..._place, recursive: true });
-        await writeFile(path, data, _place);
+        try {
+            await mkdir(path.slice(0, path.lastIndexOf("/")), { ...AppDataPlace, recursive: true });
+            await writeFile(path, data, AppDataPlace);
+        } catch (error: unknown) {
+            throw IsSystemError(error, _fullDisk) ? new FullDiskError(error) : error;
+        }
     }
 
     /** Removes the folder with everything in it. */
     public async Remove(path: string): Promise<void> {
-        await remove(path, { ..._place, recursive: true });
+        await remove(path, { ...AppDataPlace, recursive: true });
     }
 }

@@ -1,16 +1,13 @@
-import {
-    BaseDirectory, type ExistsOptions, mkdir, readTextFile, remove, rename, writeTextFile,
-} from "@tauri-apps/plugin-fs";
+import { BaseDirectory, mkdir, readTextFile, remove, rename, writeTextFile } from "@tauri-apps/plugin-fs";
+import { AppDataPlace } from "./AppDataPlace.ts";
 import type { IDraftedFile } from "./IDraftedFile.js";
+import { IsSystemError } from "./IsSystemError.ts";
 
-/** The option of Tauri's functions that has them read a path from the app's data folder. */
-const _place: Readonly<ExistsOptions> = { baseDir: BaseDirectory.AppLocalData };
+/** The errors of the system for a missing file or folder. */
+const _missing: readonly number[] = [2, 3];
 
-/** The error of the system for a missing file or folder, as Tauri writes it. */
-const _missing = /\(os error [23]\)/;
-
-/** The error of the system for a file that exists already, on Linux and macOS and on Windows, as Tauri writes it. */
-const _exists = /\(os error (?:17|80)\)/;
+/** The errors of the system for a file that exists already, on Linux and macOS and on Windows. */
+const _exists: readonly number[] = [17, 80];
 
 /** A file in the app's data folder of the user, through Tauri. Its draft has the same name with .new at the end. */
 export class DraftedFile implements IDraftedFile {
@@ -33,9 +30,9 @@ export class DraftedFile implements IDraftedFile {
     /** Reads the file. Throws when the system refuses that. */
     public async Read(): Promise<string | null> {
         try {
-            return await readTextFile(this._path, _place);
+            return await readTextFile(this._path, AppDataPlace);
         } catch (error: unknown) {
-            if (_missing.test(String(error))) {
+            if (IsSystemError(error, _missing)) {
                 return null;
             }
 
@@ -45,13 +42,13 @@ export class DraftedFile implements IDraftedFile {
 
     /** Creates the draft, and its folder when that is missing. */
     public async TryDraft(): Promise<boolean> {
-        await mkdir(this._folder, { ..._place, recursive: true });
+        await mkdir(this._folder, { ...AppDataPlace, recursive: true });
 
         try {
-            await writeTextFile(this._draft, "", { ..._place, createNew: true });
+            await writeTextFile(this._draft, "", { ...AppDataPlace, createNew: true });
             return true;
         } catch (error: unknown) {
-            if (_exists.test(String(error))) {
+            if (IsSystemError(error, _exists)) {
                 return false;
             }
 
@@ -61,7 +58,7 @@ export class DraftedFile implements IDraftedFile {
 
     /** Writes the text in the place of what the draft held. */
     public async WriteDraft(text: string): Promise<void> {
-        await writeTextFile(this._draft, text, _place);
+        await writeTextFile(this._draft, text, AppDataPlace);
     }
 
     /** Renames the draft. The system does that in one step, so that a reader finds the old text or the new one. */
@@ -74,9 +71,9 @@ export class DraftedFile implements IDraftedFile {
     /** Removes the draft. Throws when the system refuses that. */
     public async DropDraft(): Promise<void> {
         try {
-            await remove(this._draft, _place);
+            await remove(this._draft, AppDataPlace);
         } catch (error: unknown) {
-            if (!_missing.test(String(error))) {
+            if (!IsSystemError(error, _missing)) {
                 throw error;
             }
         }

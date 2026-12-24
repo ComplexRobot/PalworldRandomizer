@@ -31,7 +31,7 @@ export class PageZoom {
     /** Whether the web view is being told a scale. */
     private _isTelling = false;
 
-    /** Scales the page in the web view. */
+    /** Takes the web view and the page in it. */
     public constructor(webView: IZoomedWebView, page: Document) {
         this._webView = webView;
         this._page = page;

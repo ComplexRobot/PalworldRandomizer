@@ -12,6 +12,8 @@
                 "title": "Palworld Randomizer",
                 "width": 1000,
                 "height": 700,
+                "minWidth": 480,
+                "minHeight": 360,
                 "center": true,
                 "preventOverflow": true,
                 "visible": false,

@@ -1,6 +1,6 @@
 //! The splash on Windows and macOS.
 
-use crate::ISplash::ISplash;
+use crate::ISplash::{_bytesPerPixel, ISplash};
 #[cfg(target_os = "macos")]
 use objc2_quartz_core::CATransaction;
 use softbuffer::{Context, Surface};
@@ -8,16 +8,14 @@ use std::error::Error;
 use tauri::Window;
 use tauri::image::Image;
 
-/// The bytes of a pixel of the picture: its red, its green, its blue and its opacity.
-const _bytesPerPixel: usize = 4;
-
 /// The splash as pixels of the window itself.
 pub(crate) struct SurfaceSplash;
 
 /// The color of the pixel of the picture, in the form that a surface takes.
 fn ColorAt(picture: &Image<'_>, column: usize, row: usize) -> u32 {
-    let start = _bytesPerPixel * (row * picture.width() as usize + column);
-    let pixel = &picture.rgba()[start..start + _bytesPerPixel];
+    let length = usize::from(_bytesPerPixel);
+    let start = length * (row * picture.width() as usize + column);
+    let pixel = &picture.rgba()[start..start + length];
     u32::from_be_bytes([0, pixel[0], pixel[1], pixel[2]])
 }
 

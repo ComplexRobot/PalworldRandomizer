@@ -27,7 +27,7 @@ export class DotNetServer implements IDotNetServer {
     /** What .NET calls the system. */
     private readonly _runtimeId: string;
 
-    /** Loads .NET for the system with the function. */
+    /** Takes the function that asks the server, and what .NET calls the system. */
     public constructor(fetchFile: FetchFile, runtimeId: string) {
         this._fetchFile = fetchFile;
         this._runtimeId = runtimeId;

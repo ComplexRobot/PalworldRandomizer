@@ -2,6 +2,7 @@ import { ErrorText } from "../Renderer/ErrorText.ts";
 import { CompareVersions } from "./CompareVersions.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import { DotNetVersion } from "./DotNetVersion.ts";
+import { FullDiskError } from "./FullDiskError.ts";
 import { HashOf } from "./HashOf.ts";
 import type { IDataFolder } from "./IDataFolder.js";
 import type { IDotNetFile } from "./IDotNetFile.js";
@@ -32,9 +33,6 @@ const _day = 86_400_000;
 /** The milliseconds after which the app takes an incomplete folder for the remains of an app that was ended. */
 const _remainsAge = 3_600_000;
 
-/** The error of the system for a full disk, on Linux and macOS and on Windows, as Tauri writes it. */
-const _fullDisk = /\(os error (?:28|112)\)/;
-
 /** The line of the file in the list of the files. */
 async function LineOf(file: IDotNetFile): Promise<string> {
     return `${await HashOf(file.Data)}${_separator}${file.Path}`;
@@ -53,9 +51,13 @@ export class DotNetFolders implements IDotNetFolders {
     /** The app's data folder. */
     private readonly _data: IDataFolder;
 
-    /** Keeps the folders in the app's data folder. */
-    public constructor(data: IDataFolder) {
+    /** Takes each error that stops nothing. */
+    private readonly _logError: (error: unknown) => void;
+
+    /** Keeps the folders in the app's data folder, and hands logError why a folder that nothing needs stays. */
+    public constructor(data: IDataFolder, logError: (error: unknown) => void) {
         this._data = data;
+        this._logError = logError;
     }
 
     /**
@@ -83,7 +85,7 @@ export class DotNetFolders implements IDotNetFolders {
             await this._data.Write(MarkIn(folder), new TextEncoder().encode(lines.join("\n")));
         } catch (error: unknown) {
             await this.TryRemove(folder);
-            throw new DotNetSetupError(_fullDisk.test(String(error)) ? "FullDisk" : "NotSaved", error);
+            throw new DotNetSetupError(error instanceof FullDiskError ? "FullDisk" : "NotSaved", error);
         }
 
         return this.InstalledIn(folder);
@@ -145,17 +147,10 @@ export class DotNetFolders implements IDotNetFolders {
 
     /** The folders that have the mark of a complete one, or those that lack it. */
     private async FoldersWhere(isComplete: boolean): Promise<readonly string[]> {
-        const matching: string[] = [];
-
-        for (const name of await this._data.FoldersIn(_root)) {
-            const folder = `${_root}/${name}`;
-
-            if (await this._data.Holds(MarkIn(folder)) === isComplete) {
-                matching.push(folder);
-            }
-        }
-
-        return matching;
+        const names = await this._data.FoldersIn(_root);
+        const folders = await Promise.all(names.map(name => `${_root}/${name}`).map(async path =>
+            ({ Path: path, IsComplete: await this._data.Holds(MarkIn(path)) })));
+        return folders.filter(folder => folder.IsComplete === isComplete).map(folder => folder.Path);
     }
 
     /** Removes the incomplete folders that no app can still be filling. */
@@ -167,8 +162,12 @@ export class DotNetFolders implements IDotNetFolders {
         }
     }
 
-    /** Removes the folder if the system allows it. One that stays lacks the mark, so that no start uses it. */
+    /** Removes the folder, or logs why it stays. One that stays lacks the mark, so that no start uses it. */
     private async TryRemove(folder: string): Promise<void> {
-        await Promise.allSettled([this._data.Remove(folder)]);
+        try {
+            await this._data.Remove(folder);
+        } catch (error: unknown) {
+            this._logError(error);
+        }
     }
 }

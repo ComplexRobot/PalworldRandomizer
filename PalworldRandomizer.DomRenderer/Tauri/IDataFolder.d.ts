@@ -9,13 +9,16 @@ export interface IDataFolder {
     /** Whether the path names a file or a folder. */
     Holds(path: string): Promise<boolean>;
 
-    /** The milliseconds since the file or the folder changed. */
+    /** The milliseconds since the file or the folder changed. Throws when the system does not tell the time. */
     Age(path: string): Promise<number>;
 
     /** What the file holds. */
     Read(path: string): Promise<Uint8Array>;
 
-    /** Writes the file, in place of one that exists, and makes the folders above it that are missing. */
+    /**
+     * Writes the file, in place of one that exists, and makes the folders above it that are missing. Throws a
+     * FullDiskError when the disk is full, and another error when the write fails for another reason.
+     */
     Write(path: string, data: Uint8Array): Promise<void>;
 
     /** Removes the folder with everything in it. */

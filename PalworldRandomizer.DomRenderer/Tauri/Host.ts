@@ -1,7 +1,7 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ErrorText } from "../Renderer/ErrorText.ts";
-import { ShowEnd } from "./AppEnd.ts";
+import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
+import { ShowEnd, ShowFailedStart } from "./AppEnd.ts";
 import { StartAppPage } from "./AppPage.ts";
 import { AppProcess } from "./AppProcess.ts";
 import { LogError, LogPhase } from "./HostLog.ts";
@@ -10,6 +10,7 @@ import { HostWindow } from "./HostWindow.ts";
 import { Message } from "./Message.ts";
 import { NewDotNetSetup } from "./NewDotNetSetup.ts";
 import { AskForKeys } from "./PageKeys.ts";
+import { PageTexts } from "./PageTexts.ts";
 import { PageView } from "./PageView.ts";
 import { PageZoom } from "./PageZoom.ts";
 import { ShowSnapLayouts } from "./SnapLayouts.ts";
@@ -17,14 +18,9 @@ import { StartProgram } from "./StartProgram.ts";
 import { UpdateDotNet } from "./UpdateDotNet.ts";
 import { SetUpWindow } from "./WindowSetup.ts";
 
-/** Adds the text of the error to the error log. */
-function Fail(error: unknown): void {
-    LogError(ErrorText(error));
-}
-
 /** Draws the UI beside the splash of the host and then puts it over the splash. */
-async function CoverSplash(app: AppProcess, frame: HostWindow, view: PageView): Promise<void> {
-    await Promise.all([view.StepAside(), StartAppPage(app, frame)]);
+async function CoverSplash(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): Promise<void> {
+    await Promise.all([view.StepAside(), StartAppPage(dotNet, frame)]);
     await view.Cover();
 }
 
@@ -32,13 +28,13 @@ async function CoverSplash(app: AppProcess, frame: HostWindow, view: PageView): 
  * Shows the UI. From then on the page answers the host, also after an error, because the page can still show that. A
  * hidden page answers before its UI shows, which can take until the user restores the window.
  */
-async function ShowUI(app: AppProcess, frame: HostWindow, view: PageView): Promise<void> {
-    const shown = CoverSplash(app, frame, view);
+async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): Promise<void> {
+    const shown = CoverSplash(dotNet, frame, view);
 
     try {
         await Promise.race([shown, PageHidden()]);
     } finally {
-        await AnswerHost(Fail);
+        await AnswerHost(LogError);
     }
 
     await shown;
@@ -50,17 +46,20 @@ async function ShowUI(app: AppProcess, frame: HostWindow, view: PageView): Promi
  * itself.
  */
 async function Run(): Promise<void> {
-    const app = new AppProcess(NewDotNetSetup(), StartProgram);
+    const dotNet = NewDotNetSetup();
+    const app = new AppProcess(dotNet, candidate => StartProgram(candidate, LogError, () => {
+        LogPhase("AppAnswered");
+    }));
     const window = getCurrentWindow();
     const webView = getCurrentWebview();
     const view = new PageView(webView, window);
-    const frame = new HostWindow(window, Fail);
-    const message = new Message(view, frame);
+    const frame = new HostWindow(window, LogError);
+    const message = new Message(view, frame, PageTexts, LogError);
 
     /** Logs the error and tells the user that the app did not start. */
     function ShowFailure(error: unknown): void {
-        Fail(error);
-        message.Show("Palworld Randomizer did not start", ErrorText(error));
+        LogError(error);
+        ShowFailedStart(message, error);
     }
 
     LogPhase("PageOpened", 0);
@@ -69,12 +68,12 @@ async function Run(): Promise<void> {
     }).catch(ShowFailure);
 
     try {
-        await ShowUI(app, frame, view);
+        await ShowUI(dotNet, frame, view);
         LogPhase("UIShown");
-        new PageZoom(webView, document).Attach(Fail);
-        AskForKeys(webView, window, Fail);
+        new PageZoom(webView, document).Attach(LogError);
+        AskForKeys(webView, window, LogError);
         await Promise.all([app.Start(), view.Attach(), SetUpWindow(window), UpdateDotNet(app),
-            ShowSnapLayouts(window, Fail).catch(Fail)]);
+            ShowSnapLayouts(window, LogError).catch(LogError)]);
     } catch (error: unknown) {
         ShowFailure(error);
     }

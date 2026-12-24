@@ -1,4 +1,3 @@
-import { ErrorText } from "../Renderer/ErrorText.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import type { IDotNetFolders } from "./IDotNetFolders.js";
 import type { IDotNetServer } from "./IDotNetServer.js";
@@ -11,14 +10,14 @@ export class DotNetUpdate {
     /** Offers the newest patch. */
     private readonly _server: IDotNetServer;
 
-    /** Takes the text of each error for a developer. */
-    private readonly _log: (text: string) => void;
+    /** Takes each error for a developer. */
+    private readonly _logError: (error: unknown) => void;
 
-    /** Installs what the server offers into a new one of the folders. */
-    public constructor(folders: IDotNetFolders, server: IDotNetServer, log: (text: string) => void) {
+    /** Takes the folders, the server and what logs an error. */
+    public constructor(folders: IDotNetFolders, server: IDotNetServer, logError: (error: unknown) => void) {
         this._folders = folders;
         this._server = server;
-        this._log = log;
+        this._logError = logError;
     }
 
     /**
@@ -30,7 +29,7 @@ export class DotNetUpdate {
             await this.Look();
         } catch (error: unknown) {
             if (!(error instanceof DotNetSetupError && error.Reason === "NoConnection")) {
-                this._log(ErrorText(error));
+                this._logError(error);
             }
         }
     }

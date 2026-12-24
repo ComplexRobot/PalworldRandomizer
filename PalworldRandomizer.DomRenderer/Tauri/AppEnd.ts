@@ -1,18 +1,32 @@
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
+import { ErrorText } from "../Renderer/ErrorText.ts";
+import { TextOf, type Texts } from "../UI/Texts/Texts.ts";
 import type { IMessage } from "./IMessage.js";
 
-/** The code with which the process ended, or the number of the signal that ended it. */
-function ExitCode(end: TerminatedPayload): string {
-    return String(end.code ?? end.signal);
+/** What the error log says about how the process ended: the signal that ended it, or its exit code. */
+function EndOf(end: TerminatedPayload): string {
+    return end.signal === null ? `ended with the exit code ${String(end.code)}`
+        : `was ended by the signal ${String(end.signal)}`;
 }
 
-/** What the error log says about a process that ended by itself: its exit code and all of its standard error. */
+/** What the error log says about a process that ended by itself: how it ended, and all of its standard error. */
 export function EndText(end: TerminatedPayload, written: string): string {
-    return `The .NET program of the app ended with the exit code ${ExitCode(end)}.\n${written}`.trimEnd();
+    return `The .NET program of the app ${EndOf(end)}.\n${written}`.trimEnd();
 }
 
-/** Tells the user that the app's process ended by itself, and what to do. */
+/** What the user reads about how the process ended. */
+function StopText(texts: Texts, end: TerminatedPayload): string {
+    return end.signal === null ? TextOf(texts, "AppStoppedCodeText").replace("{0}", String(end.code))
+        : TextOf(texts, "AppStoppedSignalText").replace("{0}", String(end.signal));
+}
+
+/** Tells the user that the app's process ended by itself, how it did, and what to do. */
 export function ShowEnd(message: IMessage, end: TerminatedPayload): void {
-    message.Show("Palworld Randomizer stopped", "The part of the app that works on the game files ended with the exit "
-    + `code ${ExitCode(end)}. Start Palworld Randomizer again.`);
+    message.Show(texts => TextOf(texts, "AppStoppedTitle"),
+        texts => `${StopText(texts, end)} ${TextOf(texts, "AppStoppedHelpText")}`);
+}
+
+/** Tells the user that the app did not start, and the error that kept it from that. */
+export function ShowFailedStart(message: IMessage, error: unknown): void {
+    message.Show(texts => TextOf(texts, "AppNotStartedTitle"), () => ErrorText(error));
 }

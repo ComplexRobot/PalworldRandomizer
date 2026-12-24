@@ -22,12 +22,21 @@ from driver.mouse_button import MouseButton
 from driver.role import Role
 from driver.session import Session
 from driver.synchronizer import wait_until
-from live_desktop import APP_ANSWERED, MAC, START_SECONDS, WAIT_SECONDS, WINDOWS, target_of
+from live_desktop import APP_ANSWERED, MAC, SPLASH_SHOWN, START_SECONDS, WAIT_SECONDS, WINDOWS, target_of
 from live_recovery import OK, STILL_SECONDS, LinuxMessages, WindowsMessages
 
 # What the error log says when the page cannot read the folder with its .NET, and when the .NET program ended.
 NOT_READ = "failed to read directory"
-PROGRAM_ENDED = "The .NET program of the app ended with the exit code"
+PROGRAM_ENDED = "The .NET program of the app " + (
+    "ended with the exit code" if sys.platform == WINDOWS else "was ended by the signal")
+
+# What the error log says when the app cannot remove the file that a web view holds open, and the path of that file in
+# the numbered folder of a web view.
+NOT_REMOVED = "The app cannot remove"
+BROWSER_LOCK = Path("EBWebView", "lockfile")
+
+# What the error log says when nothing takes the output of the app any more.
+NO_READER = "The standard output of the app takes no more lines"
 
 # The start of the name of the .NET program's process.
 PROGRAM = "PalworldRandomizer.AppProcess"
@@ -49,6 +58,18 @@ REST_SECONDS = 2
 
 # The seconds after which the run counts as stuck. It then ends as failed and prints the line on which it stands.
 RUN_SECONDS = 600
+
+
+# The number of bytes in the error log now.
+def error_log_size() -> int:
+    log = error_log_path()
+    return log.stat().st_size if log.exists() else 0
+
+
+# What the app added to its error log since the log had the number of bytes.
+def logged_since(size: int) -> str:
+    log = error_log_path()
+    return log.read_bytes()[size:].decode("utf-8", errors="replace") if log.exists() else ""
 
 
 # The errors of an app that starts.
@@ -81,6 +102,18 @@ class LoggedErrorTests(unittest.TestCase):
             for text in texts:
                 self.assertIn(text, entry)
 
+    # Removes the folders of the web views. On Windows an app that ended just now can still use them for a moment.
+    def remove_web_views(self) -> None:
+        folders = app_data_folder() / "WebView"
+
+        # Whether the folders are gone after a try to remove them.
+        def remove() -> bool:
+            shutil.rmtree(folders, ignore_errors=True)
+            return not folders.exists()
+
+        wait_until(self.clock, "remove the folders of the web views", f"no folder {folders}", remove, bool,
+            WAIT_SECONDS, lambda: None)
+
     # Ends the one .NET program that the app started.
     def end_program(self) -> None:
         program, = [process for process in psutil.Process().children(recursive=True)
@@ -97,6 +130,20 @@ class LoggedErrorTests(unittest.TestCase):
         (folder / "11.0").touch()
 
         self.check_logged("start with a file in the place of a folder", NOT_READ, has_answer=True)
+
+    # The app does not take the folder of a web view whose file the system refuses to remove. The error log says why,
+    # and the app goes on with the next folder. The system refuses to remove a folder as if it were a file.
+    def test_a_file_that_the_system_does_not_remove_is_logged(self) -> None:
+        self.remove_web_views()
+        self.addCleanup(self.remove_web_views)
+        folders = app_data_folder() / "WebView"
+        (folders / "1" / BROWSER_LOCK).mkdir(parents=True)
+        self.check_logged("start with a folder in the place of a file", NOT_REMOVED, BROWSER_LOCK.name,
+            has_answer=True)
+
+        # Only WebView2 is sure to write into the folder that the app gives its web view.
+        if sys.platform == WINDOWS:
+            self.assertTrue((folders / "2" / BROWSER_LOCK.parent).is_dir())
 
     # The error log says that the .NET program ended while the app runs. The page writes this after that end.
     def test_the_end_of_the_program_is_logged(self) -> None:
@@ -209,12 +256,38 @@ class FailedStartTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == WINDOWS, "On Linux and macOS the app itself writes nothing else.")
     def test_a_failed_start_is_logged(self) -> None:
         self.block(app_data_folder() / "WebView")
-        log = error_log_path()
-        logged_before = log.stat().st_size if log.exists() else 0
+        size = error_log_size()
         self.check_failed_start()
-        entry = log.read_bytes()[logged_before:].decode("utf-8")
+        entry = logged_since(size)
         self.assertRegex(entry, TIME)
         self.assertEqual(1, entry.count(f"{NOT_STARTED} {NOT_WRITTEN}"))
+
+
+# An app whose output nothing reads any more. unittest runs these tests last, by the name of the class: on Windows, the
+# click on a message in the tests before them lets the later apps come to the foreground.
+class UnreadOutputTests(unittest.TestCase):
+    # The app goes on when the program that started it closes its standard output and its standard error, and the error
+    # log says so once.
+    def test_the_app_goes_on_without_a_reader_of_its_output(self) -> None:
+        clock = Clock()
+        size = error_log_size()
+        app = subprocess.Popen([Path(os.environ["DESKTOP_APP"]).resolve()], stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.addCleanup(app.wait)
+        self.addCleanup(app.kill)
+
+        # Fails when the app ended.
+        def check_app() -> None:
+            self.assertIsNone(app.poll(), "The app ended.")
+
+        with app.stdout:
+            self.assertTrue(any(SPLASH_SHOWN.encode() in line for line in app.stdout), "The app showed no splash.")
+
+        wait_until(clock, "close the output of the app", f"{NO_READER!r} in the error log", lambda: logged_since(size),
+            lambda logged: NO_READER in logged, START_SECONDS, check_app)
+        clock.sleep(REST_SECONDS)
+        check_app()
+        self.assertEqual(1, logged_since(size).count(NO_READER))
 
 
 if __name__ == "__main__":

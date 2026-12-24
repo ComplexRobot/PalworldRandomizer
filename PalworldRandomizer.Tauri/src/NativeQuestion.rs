@@ -20,6 +20,7 @@ fn Show(text: &str, buttons: MessageButtons) -> MessageDialogResult {
 }
 
 impl IQuestion for NativeQuestion {
+    /// Shows the message with both buttons. Each choice but the button for yes means no.
     fn Ask(&self, text: &str, yes: &str, no: &str) -> Result<bool, Box<dyn Error>> {
         let choice = Show(text, MessageButtons::OkCancelCustom(yes.to_owned(), no.to_owned()));
         Ok(choice == MessageDialogResult::Custom(yes.to_owned()))
@@ -27,6 +28,7 @@ impl IQuestion for NativeQuestion {
 }
 
 impl INotice for NativeQuestion {
+    /// Shows the message with a button that closes it.
     fn Tell(&self, text: &str) {
         Show(text, MessageButtons::Ok);
     }

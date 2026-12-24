@@ -15,9 +15,13 @@ export class SettingsFile implements ISettingsStorage {
     /** The file. */
     private readonly _file: IDraftedFile;
 
-    /** Keeps the settings in the file. */
-    public constructor(file: IDraftedFile) {
+    /** Takes each error that stops nothing. */
+    private readonly _logError: (error: unknown) => void;
+
+    /** Keeps the settings in the file, and hands logError why the draft of a failed change stays. */
+    public constructor(file: IDraftedFile, logError: (error: unknown) => void) {
         this._file = file;
+        this._logError = logError;
     }
 
     /** The text of the file, or null when it is missing. */
@@ -36,7 +40,7 @@ export class SettingsFile implements ISettingsStorage {
             await this._file.WriteDraft(change(await this._file.Read()));
             await this._file.PutDraft();
         } catch (error: unknown) {
-            await Promise.allSettled([this._file.DropDraft()]);
+            await this._file.DropDraft().catch(this._logError);
             throw error;
         }
     }

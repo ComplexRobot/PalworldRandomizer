@@ -1,4 +1,5 @@
-import { error, info } from "@tauri-apps/plugin-log";
+import { error as WriteError, info } from "@tauri-apps/plugin-log";
+import { ErrorText } from "../Renderer/ErrorText.ts";
 
 /** The phases of the start that end in the page. The last one ends with the first line of the app's program. */
 type PagePhase = "PageOpened" | "UIShown" | "AppAnswered";
@@ -16,7 +17,7 @@ export function LogPhase(phase: PagePhase, time = performance.now()): void {
     info(`Phase ${phase} ${String(Math.round(performance.timeOrigin + time))}`).catch(WriteToConsole);
 }
 
-/** Adds the text of an error to the error log, as one entry with the time, and to the standard output of the host. */
-export function LogError(text: string): void {
-    error(text).catch(WriteToConsole);
+/** Adds the text of the error to the error log, as one entry with the time, and to the standard output of the host. */
+export function LogError(error: unknown): void {
+    WriteError(ErrorText(error)).catch(WriteToConsole);
 }

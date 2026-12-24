@@ -1,8 +1,7 @@
-import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import type { IDotNetCandidate } from "./IDotNetCandidate.js";
 
 /** Where the app's program gets its .NET from. */
-export interface IDotNetSource extends IDotNetSetup {
+export interface IDotNetSource {
     /**
      * Each .NET to try, in the order to try them. The app installs one when a caller asks for more than it has. To ask
      * for one more tells that the program does not start with the one before.

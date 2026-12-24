@@ -5,6 +5,11 @@ MaximizeButtonName: Maximize
 CloseWindowButtonName: Close
 UnhandledErrorTitle: Something went wrong
 FailedPageText: This page could not be shown. The other tabs still work. Close this tab and open the page in a new one.
+AppStoppedTitle: Palworld Randomizer stopped
+AppStoppedCodeText: "The part of the app that works on the game files ended with the exit code {0}."
+AppStoppedSignalText: "The part of the app that works on the game files was ended by the signal {0}."
+AppStoppedHelpText: Start Palworld Randomizer again.
+AppNotStartedTitle: Palworld Randomizer did not start
 FailedWindowText: Palworld Randomizer could not show its window. Close it and open it again.
 UnreadableSettingsTitle: Settings could not be read
 UnreadableSettingsText: "{0} could not be read. Its settings start with their default values."

@@ -1,6 +1,6 @@
 //! The splash on Linux.
 
-use crate::ISplash::ISplash;
+use crate::ISplash::{_bytesPerPixel, ISplash};
 use gtk::gdk_pixbuf::{Colorspace, Pixbuf};
 use gtk::glib::{Bytes, Propagation};
 use gtk::prelude::*;
@@ -10,11 +10,8 @@ use std::rc::Rc;
 use tauri::Window;
 use tauri::image::Image;
 
-/// The bits of each of the four values of a pixel: its red, its green, its blue and its opacity.
+/// The bits of each of the values of a pixel.
 const _bitsPerValue: i32 = 8;
-
-/// The bytes of a pixel.
-const _bytesPerPixel: i32 = 4;
 
 /// The splash as a picture of GTK, which draws the windows of Tauri on Linux.
 pub(crate) struct GtkSplash;
@@ -34,7 +31,7 @@ impl ISplash for GtkSplash {
             _bitsPerValue,
             width,
             height,
-            _bytesPerPixel * width,
+            i32::from(_bytesPerPixel) * width,
         );
         let image = gtk::Image::from_pixbuf(Some(&pixels));
         let isDrawn = Rc::new(Cell::new(false));

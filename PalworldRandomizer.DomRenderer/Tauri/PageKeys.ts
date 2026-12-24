@@ -16,8 +16,8 @@ declare interface IMinimizedWindow {
  * Gives the page the keys, except while its window is minimized on Windows. The web view refuses them then, which Tauri
  * would write to the error log.
  */
-export async function GiveKeys(webView: IFocusedWebView, frame: IMinimizedWindow): Promise<void> {
-    if (!IsWindows() || !await frame.isMinimized()) {
+export async function GiveKeys(webView: IFocusedWebView, tauriWindow: IMinimizedWindow): Promise<void> {
+    if (!IsWindows() || !await tauriWindow.isMinimized()) {
         await webView.setFocus();
     }
 }
@@ -27,11 +27,12 @@ export async function GiveKeys(webView: IFocusedWebView, frame: IMinimizedWindow
  * page of a minimized window on Windows gets them, because its size changes when the user restores the window. Hands
  * fail each error.
  */
-export function AskForKeys(webView: IFocusedWebView, frame: IMinimizedWindow, fail: (error: unknown) => void): void {
+export function AskForKeys(webView: IFocusedWebView, tauriWindow: IMinimizedWindow,
+    fail: (error: unknown) => void): void {
     window.addEventListener("resize", () => {
         if (!document.hasFocus()) {
-            AskForKeys(webView, frame, fail);
-            GiveKeys(webView, frame).catch(fail);
+            AskForKeys(webView, tauriWindow, fail);
+            GiveKeys(webView, tauriWindow).catch(fail);
         }
     }, { once: true });
 }

@@ -134,7 +134,7 @@ fn main() -> tauri::Result<()> {
     gtk::gdk::set_allowed_backends("x11,wayland");
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        // With these three the page installs .NET, or shows the user where to get it.
+        // With these three the page keeps its settings and installs .NET, or shows the user where to get it.
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())

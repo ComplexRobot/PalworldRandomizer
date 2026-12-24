@@ -47,10 +47,6 @@ async function* Give(asked: Name[], names: readonly Name[]): AsyncGenerator<IDot
 function Source(asked: Name[], names: readonly Name[], damaged: readonly Name[] = []): IDotNetSource {
     const found = new Set<Name>();
     return {
-        DownloadPage: "",
-        Watch: () => Assert.fail(),
-        Retry: Assert.fail,
-        OpenDownloadPage: Assert.fail,
         Candidates: () => Give(asked, names.filter(name => !found.has(name))),
 
         /** Adds the word. */

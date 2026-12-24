@@ -34,7 +34,7 @@ export class PageView implements IPageView {
     /** The window that holds the web view. */
     private readonly _window: ISizedWindow;
 
-    /** Places the web view in the window. */
+    /** Takes the web view and the window that holds it. */
     public constructor(webView: IPlacedWebView, window: ISizedWindow) {
         this._webView = webView;
         this._window = window;

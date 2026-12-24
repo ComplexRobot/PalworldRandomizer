@@ -8,7 +8,10 @@ function BlamesDotNet(code: number): boolean {
 }
 
 await test("a launcher that finds or loads no .NET is told on each system", () => {
-    [0x80008083, 0x80008087, 0x80008089, 0x8000808B, 0x8000808C, 0x80008096].forEach(code => {
+    [
+        0x80008082, 0x80008083, 0x80008084, 0x80008087, 0x80008088, 0x80008089, 0x8000808B, 0x8000808C, 0x8000808E,
+        0x80008093, 0x80008096,
+    ].forEach(code => {
         Assert.equal(BlamesDotNet(code | 0), true, code.toString(16));
         Assert.equal(BlamesDotNet(code & 0xFF), true, code.toString(16));
     });

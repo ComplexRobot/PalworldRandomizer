@@ -1,5 +1,4 @@
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
-import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import type { IAppProcess } from "./IAppProcess.js";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
@@ -20,15 +19,10 @@ export class AppProcess implements IAppProcess {
     /** Settles with the running program, and rejects when it did not start. Null before the start. */
     private _program: Promise<IAppProgram> | null = null;
 
-    /** Starts the program with the first .NET of the source that fits. */
+    /** Takes what gives each .NET to try and what starts the program with one. */
     public constructor(dotNet: IDotNetSource, start: ProgramStart) {
         this._dotNet = dotNet;
         this._start = start;
-    }
-
-    /** The installation of the .NET that the process needs. */
-    public get DotNet(): IDotNetSetup {
-        return this._dotNet;
     }
 
     /**

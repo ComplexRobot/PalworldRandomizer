@@ -1,6 +1,6 @@
-import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
-import { LogError } from "./HostLog.ts";
+import type { LocalizedText } from "../UI/Texts/LocalizedText.ts";
+import { TextOf, type Texts } from "../UI/Texts/Texts.ts";
 import type { IMessage } from "./IMessage.js";
 import type { IPageView } from "./IPageView.js";
 
@@ -19,28 +19,36 @@ export class Message implements IMessage {
     /** The window, which closes with the message. */
     private readonly _frame: IHostWindow;
 
-    /** Shows its messages in the view of the window. */
-    public constructor(view: IPageView, frame: IHostWindow) {
+    /** Gives the texts in the present language. */
+    private readonly _texts: () => Texts;
+
+    /** Takes each error of the view. */
+    private readonly _logError: (error: unknown) => void;
+
+    /** Takes the view of the page, its window, what gives the texts and what logs an error. */
+    public constructor(view: IPageView, frame: IHostWindow, texts: () => Texts, logError: (error: unknown) => void) {
         this._view = view;
         this._frame = frame;
+        this._texts = texts;
+        this._logError = logError;
     }
 
     /** Shows the heading and the text until the user closes them, which closes the window. */
-    public Show(heading: string, text: string): void {
+    public Show(heading: LocalizedText, text: LocalizedText): void {
+        const texts = this._texts();
+        const title = heading(texts);
         const dialog = document.createElement("dialog");
-        const button = TextElement("button", "Close");
+        const button = TextElement("button", TextOf(texts, "CloseWindowButtonName"));
         button.addEventListener("click", () => {
             dialog.close();
         });
         dialog.addEventListener("close", () => {
             this._frame.Close();
         });
-        dialog.ariaLabel = heading;
-        dialog.append(TextElement("h2", heading), TextElement("p", text), button);
+        dialog.ariaLabel = title;
+        dialog.append(TextElement("h2", title), TextElement("p", text(texts)), button);
         document.body.append(dialog);
-        this.Open(dialog).catch((failure: unknown) => {
-            LogError(ErrorText(failure));
-        });
+        this.Open(dialog).catch(this._logError);
     }
 
     /** Puts the page over the splash and then opens the dialog in it, also when the page stays where it is. */

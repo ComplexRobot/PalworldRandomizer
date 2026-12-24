@@ -47,34 +47,34 @@ function Folders(steps: string[], lacksPatch: boolean, lookedToday = false): IDo
 
 await test("a newer patch is installed", async () => {
     const steps: string[] = [];
-    await new DotNetUpdate(Folders(steps, true), Server(steps), Assert.fail).Run();
+    await new DotNetUpdate(Folders(steps, true), Server(steps), Assert.ifError).Run();
     Assert.deepEqual(steps, ["ask", "note", "load 11.0.2", "add"]);
 });
 
 await test("nothing is loaded without a newer patch", async () => {
     const steps: string[] = [];
-    await new DotNetUpdate(Folders(steps, false), Server(steps), Assert.fail).Run();
+    await new DotNetUpdate(Folders(steps, false), Server(steps), Assert.ifError).Run();
     Assert.deepEqual(steps, ["ask", "note"]);
 });
 
 await test("the server is asked at most once a day", async () => {
     const steps: string[] = [];
-    await new DotNetUpdate(Folders(steps, true, true), Server(steps), Assert.fail).Run();
+    await new DotNetUpdate(Folders(steps, true, true), Server(steps), Assert.ifError).Run();
     Assert.deepEqual(steps, []);
 });
 
 await test("without internet nothing happens, nothing is said and the look does not count", async () => {
     const steps: string[] = [];
     const offline = Server(steps, new DotNetSetupError("NoConnection", "planted"));
-    await new DotNetUpdate(Folders(steps, true), offline, Assert.fail).Run();
+    await new DotNetUpdate(Folders(steps, true), offline, Assert.ifError).Run();
     Assert.deepEqual(steps, ["ask"]);
 });
 
 await test("another failure is logged and does not reach the app", async () => {
     const logged: string[] = [];
     const broken = Server([], new DotNetSetupError("BadAnswer", "planted"));
-    await new DotNetUpdate(Folders([], true), broken, text => {
-        logged.push(text);
+    await new DotNetUpdate(Folders([], true), broken, error => {
+        logged.push(String(error));
     }).Run();
     Assert.equal(logged.length, 1);
     Assert.match(logged[0] ?? "", /BadAnswer.*planted/);

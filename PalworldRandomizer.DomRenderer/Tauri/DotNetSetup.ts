@@ -1,5 +1,5 @@
-import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { DotNetState } from "../UI/Host/DotNetState.js";
+import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import { CompareVersions } from "./CompareVersions.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import { DotNetVersion } from "./DotNetVersion.ts";
@@ -10,7 +10,7 @@ import type { IDotNetSource } from "./IDotNetSource.js";
 import type { IInstalledDotNet } from "./IInstalledDotNet.js";
 
 /** Finds .NET for the app's program, and installs it when no other one fits. */
-export class DotNetSetup implements IDotNetSource {
+export class DotNetSetup implements IDotNetSetup, IDotNetSource {
     /** The folders with a .NET that the app installed. */
     private readonly _folders: IDotNetFolders;
 
@@ -20,8 +20,8 @@ export class DotNetSetup implements IDotNetSource {
     /** Opens the page of the address in the user's browser. */
     private readonly _openPage: (address: string) => Promise<void>;
 
-    /** Takes the text of each error for a developer. */
-    private readonly _log: (text: string) => void;
+    /** Takes each error for a developer. */
+    private readonly _logError: (error: unknown) => void;
 
     /** The marks of each .NET of the app that is damaged, cannot be read or does not work with the launcher. */
     private readonly _unfit = new Set<string>();
@@ -44,13 +44,13 @@ export class DotNetSetup implements IDotNetSource {
     /** The address of Microsoft's page for downloading .NET. */
     public readonly DownloadPage = `https://dotnet.microsoft.com/download/dotnet/${DotNetVersion}`;
 
-    /** Installs what the server offers into a new one of the folders. */
+    /** Takes the folders, the server, what opens a page of the web and what logs an error. */
     public constructor(folders: IDotNetFolders, server: IDotNetServer,
-        openPage: (address: string) => Promise<void>, log: (text: string) => void) {
+        openPage: (address: string) => Promise<void>, logError: (error: unknown) => void) {
         this._folders = folders;
         this._server = server;
         this._openPage = openPage;
-        this._log = log;
+        this._logError = logError;
     }
 
     /** Hands the callback each state of the installation from now on, and the present one when it started before. */
@@ -69,9 +69,7 @@ export class DotNetSetup implements IDotNetSource {
 
     /** Opens Microsoft's page for downloading .NET in the user's browser. Logs why that failed. */
     public OpenDownloadPage(): void {
-        this._openPage(this.DownloadPage).catch((error: unknown) => {
-            this._log(ErrorText(error));
-        });
+        this._openPage(this.DownloadPage).catch(this._logError);
     }
 
     /**
@@ -126,7 +124,7 @@ export class DotNetSetup implements IDotNetSource {
             });
             return installed;
         } catch (error: unknown) {
-            this._log(ErrorText(error));
+            this._logError(error);
             return [];
         }
     }
@@ -134,7 +132,7 @@ export class DotNetSetup implements IDotNetSource {
     /** Gives the .NET to no later caller, and logs what is wrong with it the first time. */
     private LeaveOut(dotNet: IInstalledDotNet, fault: string): void {
         if (!this._unfit.has(dotNet.Mark)) {
-            this._log(`The .NET in ${dotNet.Path} ${fault}`);
+            this._logError(`The .NET in ${dotNet.Path} ${fault}`);
             this._unfit.add(dotNet.Mark);
         }
     }
@@ -191,7 +189,7 @@ export class DotNetSetup implements IDotNetSource {
 
     /** Tells the user about the failure and waits until the user asks for another try. */
     private async Fail(error: DotNetSetupError): Promise<void> {
-        this._log(ErrorText(error));
+        this._logError(error);
         await new Promise<void>(resolve => {
             this._retry = resolve;
             this.Change({ Kind: "Failed", Reason: error.Reason });

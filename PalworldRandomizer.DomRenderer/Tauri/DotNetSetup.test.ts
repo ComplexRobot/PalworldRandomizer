@@ -107,7 +107,7 @@ function StatesOf(setup: DotNetSetup): readonly DotNetState[] {
 }
 
 await test("each .NET of the app comes first, then that of the computer, and then the app installs one", async () => {
-    const setup = new DotNetSetup(Folders(["11.0.1 a", "11.0.1 b"]), FailingServer(), OpenNothing, Assert.fail);
+    const setup = new DotNetSetup(Folders(["11.0.1 a", "11.0.1 b"]), FailingServer(), OpenNothing, Assert.ifError);
     const states = StatesOf(setup);
     const candidates = setup.Candidates();
 
@@ -124,7 +124,7 @@ await test("each .NET of the app comes first, then that of the computer, and the
 
 await test("a start tells which .NET of the app is older or did not work, and none of the same patch", async () => {
     const [first, second, third] = ["11.0.10 a", "11.0.10 b", "11.0.9"] as const;
-    const setup = new DotNetSetup(Folders([first, second, third]), FailingServer(), OpenNothing, Assert.fail);
+    const setup = new DotNetSetup(Folders([first, second, third]), FailingServer(), OpenNothing, Assert.ifError);
     const candidates = setup.Candidates();
 
     for (const unneeded of [[third], [first, third], [first, second], [first, second, third]]) {
@@ -144,7 +144,7 @@ await test("each new percentage is told once", async () => {
             return Promise.resolve([]);
         },
     };
-    const setup = new DotNetSetup(Folders([]), server, OpenNothing, Assert.fail);
+    const setup = new DotNetSetup(Folders([]), server, OpenNothing, Assert.ifError);
     const states = StatesOf(setup);
     await Given(setup, 2);
     Assert.deepEqual(states.map(state => state.Kind === "Installing" ? state.Percent : state.Kind),
@@ -152,7 +152,7 @@ await test("each new percentage is told once", async () => {
 });
 
 await test("a start that finds .NET at once tells nothing", async () => {
-    const setup = new DotNetSetup(Folders([]), FailingServer(), OpenNothing, Assert.fail);
+    const setup = new DotNetSetup(Folders([]), FailingServer(), OpenNothing, Assert.ifError);
     const states = StatesOf(setup);
     await setup.Candidates().next();
     setup.Fits();
@@ -162,8 +162,8 @@ await test("a start that finds .NET at once tells nothing", async () => {
 await test("a failure is told and logged, and the next try of the user installs .NET", async () => {
     const logged: string[] = [];
     const failures = [new DotNetSetupError("NoConnection", "planted"), new DotNetSetupError("WrongHash", "planted")];
-    const setup = new DotNetSetup(Folders([]), FailingServer(...failures), OpenNothing, text => {
-        logged.push(text);
+    const setup = new DotNetSetup(Folders([]), FailingServer(...failures), OpenNothing, error => {
+        logged.push(String(error));
     });
     const kinds: string[] = [];
     setup.Watch(state => {
@@ -191,8 +191,8 @@ await test("a .NET that cannot be read is logged once and left out, and the next
     const logged: string[] = [];
     const unreadable: IInstalledDotNet = { ...Installed("unreadable"), Version: "", Fault: "planted" };
     const folders = { ...Folders([]), Complete: () => Promise.resolve([Installed("11.0.1"), unreadable]) };
-    const setup = new DotNetSetup(folders, FailingServer(), OpenNothing, text => {
-        logged.push(text);
+    const setup = new DotNetSetup(folders, FailingServer(), OpenNothing, error => {
+        logged.push(String(error));
     });
     const candidates = setup.Candidates();
 
@@ -212,8 +212,8 @@ await test("a start goes on when the folder of the app's .NET cannot be read, an
         Complete: () => Promise.reject(new Error("planted")),
         Add: () => Promise.reject(new DotNetSetupError("NotSaved", "planted")),
     };
-    const setup = new DotNetSetup(folders, FailingServer(), OpenNothing, text => {
-        logged.push(text);
+    const setup = new DotNetSetup(folders, FailingServer(), OpenNothing, error => {
+        logged.push(String(error));
     });
     const told = RetryUntil(setup, 1);
     const candidates = setup.Candidates();
@@ -238,7 +238,7 @@ await test("a new .NET that does not work is told, and the app installs none unt
 });
 
 await test("a whole .NET that does not work is replaced by a newer patch alone", async () => {
-    const older = new DotNetSetup(Folders(["11.0.1"]), FailingServer(), OpenNothing, Assert.fail);
+    const older = new DotNetSetup(Folders(["11.0.1"]), FailingServer(), OpenNothing, Assert.ifError);
     Assert.deepEqual(await Given(older, 3), ["11.0.1", _system, _newName]);
     const same = new DotNetSetup(Folders(["11.0.2"]), FailingServer(), OpenNothing, () => undefined);
     const told = RetryUntil(same, 1);
@@ -249,26 +249,26 @@ await test("a whole .NET that does not work is replaced by a newer patch alone",
 });
 
 await test("a watcher that comes late gets the present state", async () => {
-    const setup = new DotNetSetup(Folders([]), FailingServer(), OpenNothing, Assert.fail);
+    const setup = new DotNetSetup(Folders([]), FailingServer(), OpenNothing, Assert.ifError);
     Assert.deepEqual(StatesOf(setup), []);
     await Given(setup, 2);
     Assert.deepEqual(StatesOf(setup), [{ Kind: "Installing", Percent: null }]);
 });
 
 await test("an error that no other try can cure ends the installation", async () => {
-    const setup = new DotNetSetup(Folders([]), FailingServer(new TypeError("planted")), OpenNothing, Assert.fail);
+    const setup = new DotNetSetup(Folders([]), FailingServer(new TypeError("planted")), OpenNothing, Assert.ifError);
     await Assert.rejects(Given(setup, 2), TypeError);
 });
 
 await test("the page for a download by hand is Microsoft's, and why it did not open is logged", async () => {
     const opened: string[] = [];
-    const { promise: logged, resolve: log } = Promise.withResolvers<string>();
+    const { promise: logged, resolve: log } = Promise.withResolvers<unknown>();
     const setup = new DotNetSetup(Folders([]), FailingServer(), address => {
         opened.push(address);
         return Promise.reject(new Error("planted"));
     }, log);
     setup.OpenDownloadPage();
-    Assert.match(await logged, /planted/);
+    Assert.match(String(await logged), /planted/);
     Assert.deepEqual(opened, ["https://dotnet.microsoft.com/download/dotnet/11.0"]);
     Assert.equal(setup.DownloadPage, opened[0]);
 });

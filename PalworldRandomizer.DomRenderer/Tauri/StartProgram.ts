@@ -1,7 +1,6 @@
 import { Child, Command, type TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { EndText } from "./AppEnd.ts";
 import { DotNetSystem } from "./DotNetSystem.ts";
-import { LogError, LogPhase } from "./HostLog.ts";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetCandidate } from "./IDotNetCandidate.js";
 import { LacksFittingDotNet } from "./LauncherExit.ts";
@@ -50,21 +49,22 @@ async function EndEarlierProcess(): Promise<void> {
 /**
  * Starts the app's program, which ends with the host, with the .NET, or with one that its launcher finds in the places
  * that Microsoft documents. Settles once the program wrote its first line or ended. Throws an UnfitDotNetError when its
- * launcher cannot use that .NET. Logs any other end of the process as one error, with what the process wrote to its
- * standard error.
+ * launcher cannot use that .NET. Hands logError any other end of the process as one error, with what the process wrote
+ * to its standard error, and calls tellAnswer after the first line.
  */
-export async function StartProgram(dotNet: IDotNetCandidate): Promise<IAppProgram> {
+export async function StartProgram(dotNet: IDotNetCandidate, logError: (error: unknown) => void,
+    tellAnswer: () => void): Promise<IAppProgram> {
     const command = ProgramCommand(dotNet);
     const decoder = new TextDecoder();
     let written = "";
     command.stderr.on("data", bytes => {
         written += decoder.decode(new Uint8Array(bytes), { stream: true });
     });
-    command.on("error", LogError);
+    command.on("error", logError);
     const ended = new Promise<TerminatedPayload>(resolve => {
         command.on("close", end => {
             if (!LacksFittingDotNet(end)) {
-                LogError(EndText(end, written));
+                logError(EndText(end, written));
             }
 
             resolve(end);
@@ -81,7 +81,7 @@ export async function StartProgram(dotNet: IDotNetCandidate): Promise<IAppProgra
     const end = await Promise.race([answered, ended]);
 
     if (end === null) {
-        LogPhase("AppAnswered");
+        tellAnswer();
     } else if (LacksFittingDotNet(end)) {
         throw new UnfitDotNetError();
     }
