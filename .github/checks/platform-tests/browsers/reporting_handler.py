@@ -6,7 +6,7 @@ from typing import BinaryIO
 from browsers.page_reports import PageReports
 from browsers.publication_handler import SUBPATH, PublicationHandler
 
-# The folder below SUBPATH that holds the report script, and the address next to the script that takes its reports.
+# The folder below SUBPATH that holds the compiled scripts, and the address in it that takes the reports.
 REPORT_FOLDER = "page-reports/"
 REPORT_ADDRESS = f"{SUBPATH}{REPORT_FOLDER}reports"
 
@@ -15,7 +15,7 @@ PAGE_PATHS = ("/", "/index.html")
 
 
 # Answers as PublicationHandler does, but sends the given page in the place of the app's page, serves the compiled
-# report scripts under REPORT_FOLDER and hands each message sent to REPORT_ADDRESS to the reports.
+# scripts under REPORT_FOLDER and hands each message sent to REPORT_ADDRESS to the reports.
 class ReportingHandler(PublicationHandler):
     # Answers the one request that the further arguments hold.
     def __init__(self, page: bytes, scripts: Path, reports: PageReports, *arguments: object, **options: object) -> None:
@@ -24,7 +24,7 @@ class ReportingHandler(PublicationHandler):
         self._reports = reports
         super().__init__(*arguments, **options)
 
-    # Sends the page, a report script or a file of the publication.
+    # Sends the page, a compiled script or a file of the publication.
     def send_file(self) -> BinaryIO | None:
         path = self.path.split("?", 1)[0]
 

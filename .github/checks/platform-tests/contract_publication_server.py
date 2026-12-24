@@ -10,7 +10,8 @@ from fakes.fake_publication import PAGE, FakePublication, request
 from fakes.page_messages import PageMessages
 
 # The page with the tag of the report script right after its head tag.
-REPORTED_PAGE = PAGE.replace(b"<head>", b'<head><script type="module" src="page-reports/ReportPage.js"></script>')
+REPORTED_PAGE = PAGE.replace(b"<head>",
+    b'<head><script type="module" src="page-reports/PageReports/ReportPage.js"></script>')
 
 
 # The two servers on a small publication.
@@ -53,7 +54,7 @@ class PublicationServerTests(unittest.TestCase):
     def test_the_server_without_reports_takes_no_message(self) -> None:
         server = self.plain_server()
 
-        self.assertEqual(404, request(server.address + "page-reports/ReportPage.js")[0])
+        self.assertEqual(404, request(server.address + "page-reports/PageReports/ReportPage.js")[0])
         self.assertEqual(501, request(server.address + "page-reports/reports", "")[0])
 
     # The served copy of the page loads the report script first, and the published file stays as it was.
@@ -63,7 +64,7 @@ class PublicationServerTests(unittest.TestCase):
         self.assertEqual((200, "text/html", REPORTED_PAGE), request(server.address))
         self.assertEqual((200, "text/html", REPORTED_PAGE), request(server.address + "index.html"))
         self.assertEqual((200, "text/javascript", b"report();"),
-            request(server.address + "page-reports/ReportPage.js"))
+            request(server.address + "page-reports/PageReports/ReportPage.js"))
         self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "Host.js"))
         self.assertEqual(PAGE, (self.files.publication / "index.html").read_bytes())
         self.assertEqual({"index.html", "Host.js"}, {file.name for file in self.files.publication.iterdir()})
@@ -104,7 +105,7 @@ class PublicationServerTests(unittest.TestCase):
         with self.assertRaisesRegex(DriverError, "holds 0 <head> tags"):
             self.server_with_reports()
 
-        (self.files.scripts / "ReportPage.js").unlink()
+        (self.files.scripts / "PageReports" / "ReportPage.js").unlink()
 
         with self.assertRaisesRegex(DriverError, r"needs the file .*ReportPage\.js, which does not exist"):
             self.server_with_reports()

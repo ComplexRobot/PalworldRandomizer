@@ -4,7 +4,6 @@
  */
 export const EntryPoints: readonly string[] = [
     "Browser/Host.ts",
-    "Browser/IconStore.ts",
     "Browser/ServiceWorker/IsolationWorker.ts",
     "Bundling/Bundle.ts",
     "eslint.config.ts",
@@ -20,6 +19,7 @@ export const EntryPoints: readonly string[] = [
     "PageReports/PageReporter.test.ts",
     "PageReports/ReportPage.ts",
     "RendererTests/ErrorText.test.ts",
+    "RendererTests/FailOnLoggedErrors.ts",
     "RendererTests/Splash.test.ts",
     "Tauri/**/*.test.ts",
     "Tauri/Host.ts",

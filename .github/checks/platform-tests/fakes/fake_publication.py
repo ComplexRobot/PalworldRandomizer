@@ -15,10 +15,10 @@ class FakePublication:
         self.publication = Path(self._folder.name, "wwwroot")
         self.scripts = Path(self._folder.name, "scripts")
         self.publication.mkdir()
-        self.scripts.mkdir()
+        (self.scripts / "PageReports").mkdir(parents=True)
         (self.publication / "index.html").write_bytes(PAGE)
         (self.publication / "Host.js").write_bytes(b"start();")
-        (self.scripts / "ReportPage.js").write_bytes(b"report();")
+        (self.scripts / "PageReports" / "ReportPage.js").write_bytes(b"report();")
 
     # Deletes the files.
     def remove(self) -> None:

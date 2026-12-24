@@ -1,7 +1,7 @@
 import { PageReporter } from "./PageReporter.ts";
 
-/** The address of the test server that takes the messages, next to this script. */
-const _messagesAddress = "reports";
+/** The address of the test server that takes the messages, in the folder above that of this script. */
+const _messagesAddress = "../reports";
 
 /** The method of a request that carries a message, which the test server takes for nothing else. */
 const _messageMethod = "report";

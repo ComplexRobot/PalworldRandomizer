@@ -3,7 +3,6 @@
         <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
         <Version>3.0.0-preview</Version>
         <Nullable>enable</Nullable>
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <LangVersion>latest</LangVersion>
         <ImplicitUsings>enable</ImplicitUsings>
         <ProduceReferenceAssembly>False</ProduceReferenceAssembly>

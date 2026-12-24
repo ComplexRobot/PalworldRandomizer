@@ -4,8 +4,8 @@
 # - start: the app starts under the subpath of the first server, which shows usable controls and a closed splash within
 #   60 seconds with nothing in the error log, its accessibility tree starts with the tab strip's named tab list, tab and
 #   buttons, the page is cross-origin isolated, the service worker's scope is the subpath, the error log holds an entry
-#   after the page met an error, an icon put into the icon store is still there after a reload, and the keyboard reaches
-#   and uses each control of the tab strip;
+#   after the page met an error, the app starts again after a reload, and the keyboard reaches and uses each control
+#   of the tab strip;
 # - start, also: the tree holds the language button and the settings button after the tab strip's list, then the page as
 #   a tab panel with the name of its tab, and the error log an entry after the browser refuses the settings write of a
 #   language chosen in the language list;
@@ -83,11 +83,6 @@ RELOAD_LIMIT_MESSAGE = f"The page reloaded {RELOAD_LIMIT} times and is still not
 # The start of the message the page shows when the service worker does not start.
 FAILED_REGISTRATION_MESSAGE = "The service worker the app needs did not start: "
 
-# The name and the bytes of the icon that the start case puts into the icon store.
-ICON_NAME = "browser-check"
-ICON_BYTES = bytes([137, 80, 78, 71])
-ICON_DATA_URL = f"data:image/png;base64,{base64.b64encode(ICON_BYTES).decode()}"
-
 # The key of the error log in local storage.
 ERROR_LOG_KEY = "Palworld-Randomizer/error-log.txt"
 
@@ -149,19 +144,13 @@ SPLASH_HEADING = "document.querySelector('.splash h2')?.textContent ?? null"
 # The scope of the service worker that controls the page, or null.
 SERVICE_WORKER_SCOPE = "navigator.serviceWorker.getRegistration().then(registration => registration?.scope ?? null)"
 
-# The icon store module of the page, which the app imports from the same address.
-ICON_STORE = "import(new URL('IconStore.js', document.baseURI).href)"
-PUT_ICON = (f"{ICON_STORE}.then(store => store.Put({json.dumps(ICON_NAME)}, "
-    f"{{ slice: () => new Uint8Array({json.dumps(list(ICON_BYTES))}), dispose: () => {{}} }}))")
-GET_ICON = f"{ICON_STORE}.then(store => Promise.all([store.Get({json.dumps(ICON_NAME)}), store.Names()]))"
-
 # The state of the page's start: its isolation, its service worker, its reload count and the files it loaded.
 PAGE_STATE = ("JSON.stringify({ isolated: crossOriginIsolated, "
     "controlled: navigator.serviceWorker.controller !== null, "
     f"reloads: sessionStorage.getItem({json.dumps(RELOAD_COUNT_KEY)}), ready: document.readyState, "
     "loaded: performance.getEntriesByType('resource').map(entry => entry.name.split('/').pop()) })")
 
-# The mark set on the page before the reload of the icon case, which the reloaded page no longer holds.
+# The mark set on the page before a reload, which the reloaded page no longer holds.
 RELOAD_MARK = "browserCheckBeforeReload"
 
 # The error log, or null.
@@ -431,12 +420,12 @@ class Results:
 START_CHECK = "Browser start"
 ERROR_LOG_CHECK = "Error log entry from an error of the page"
 REFUSED_WRITE_CHECK = "Error log entry from a reported error"
-ICONS_CHECK = "Icons survive a reload"
+RELOAD_CHECK = "Start after a reload"
 KEYBOARD_CHECK = "Tab strip by keyboard"
 
 
 # The start case: starts the app under the subpath and checks the isolation and the service worker's scope, then the
-# error log and the icon store once the app runs.
+# error log and a second start once the app runs.
 def check_start(chromium, server, results):
     page = Page(chromium, REFUSE_SETTINGS_WRITES)
     page.open(server.address)
@@ -452,7 +441,7 @@ def check_start(chromium, server, results):
         f"the scope is {scope}, and the subpath {server.address}")
 
     if not started:
-        for name in (ERROR_LOG_CHECK, REFUSED_WRITE_CHECK, ICONS_CHECK, KEYBOARD_CHECK):
+        for name in (ERROR_LOG_CHECK, REFUSED_WRITE_CHECK, RELOAD_CHECK, KEYBOARD_CHECK):
             results.check(name, False, "not run, because the app did not start")
 
         return page
@@ -463,7 +452,7 @@ def check_start(chromium, server, results):
         f"the accessibility tree holds {controls}")
     check_error_log(page, results)
     check_refused_write(page, results)
-    check_icons(page, server, results)
+    check_reload(page, server, results)
     check_keyboard(page, results)
     return page
 
@@ -495,20 +484,14 @@ def restarts(page):
     return page.waits_for(f"globalThis.{RELOAD_MARK} === undefined && {STARTED}", True, START_SECONDS)
 
 
-# Puts an icon into the icon store, reloads the page from its script and reads the icon back once the app runs again.
-# When it does not run again, prints the state of the page and the requests that reached the server after the reload.
-def check_icons(page, server, results):
-    page.value(PUT_ICON)
+# Checks that the app runs again after a reload. When it does not, prints the state of the page and the requests that
+# reached the server after the reload.
+def check_reload(page, server, results):
     requested = len(server.paths)
-
-    if not restarts(page):
-        results.check(ICONS_CHECK, False, f"the app did not start again after the reload, with the page "
-            f"{page.value(PAGE_STATE)} and the requests {server.paths[requested:]}")
-        return
-
-    stored, names = page.value(GET_ICON)
-    results.check(ICONS_CHECK, stored == ICON_DATA_URL and ICON_NAME in names.split("\n"),
-        f"after the reload the store gives {stored} for {ICON_NAME}, and the names {names.split()}")
+    restarted = restarts(page)
+    results.check(RELOAD_CHECK, restarted, "the app started again" if restarted else
+        f"the app did not start again, with the page {page.value(PAGE_STATE)} and the requests "
+        f"{server.paths[requested:]}")
 
 
 # Makes the key presses of KEY_PRESSES on the reloaded page and then clicks the plus with the mouse. Fails at the first

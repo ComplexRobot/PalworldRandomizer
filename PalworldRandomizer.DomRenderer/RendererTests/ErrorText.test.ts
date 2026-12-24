@@ -16,6 +16,10 @@ await test("the stack of an error follows its text, which a stack that starts wi
         "Error: planted\n    at Run (Host.js:1:2)");
 });
 
+await test("an error with an empty stack goes as its text", () => {
+    Assert.equal(ErrorText(ErrorWithStack("planted", "")), "Error: planted");
+});
+
 await test("a thrown value that is no error goes as its text", () => {
     Assert.equal(ErrorText("planted"), "planted");
 });

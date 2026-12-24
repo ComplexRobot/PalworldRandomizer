@@ -25,5 +25,5 @@ echo "The base commit is $(git log -1 --format='%H, %s' "$base")."
 git worktree add --detach "$2" "$base" || fail "the base commit $base could not be checked out."
 cd "$2"
 bash .github/checks/desktop_publish.sh "$1" || fail "the desktop app of the base commit $base could not be published."
-app=$(compgen -G ".publish/*/$1/*" | grep -Fv ".AppProcess")
+app=$(compgen -G ".publish/Tauri/$1/*" | grep -Fv ".AppProcess")
 echo "BASE_APP=$2/$app" >> "$GITHUB_ENV"

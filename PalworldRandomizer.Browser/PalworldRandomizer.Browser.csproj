@@ -3,6 +3,8 @@
     <PropertyGroup>
         <TargetFramework>net11.0-browser</TargetFramework>
         <OutputType>Exe</OutputType>
+        <!-- The code that .NET generates for each [JSImport] method is unsafe. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Browser</PublishDir>
         <PublishTrimmed>false</PublishTrimmed>
         <WasmEnableThreads>true</WasmEnableThreads>

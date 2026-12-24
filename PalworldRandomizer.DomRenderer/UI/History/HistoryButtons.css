@@ -5,19 +5,6 @@
     padding: var(--space-s) var(--space-m);
 }
 
-.history-button {
-    display: flex;
-    padding: var(--space-s) var(--space-m);
-    border: var(--line-width) solid transparent;
-    border-radius: var(--radius-s);
-    color: var(--color-text-dim);
-}
-
-.history-button:hover {
-    background: var(--color-hover);
-    color: var(--color-text);
-}
-
 /* A press on a disabled button goes to the row behind it, since browsers keep it from the listeners otherwise. */
 .history-button:disabled {
     opacity: var(--disabled-opacity);

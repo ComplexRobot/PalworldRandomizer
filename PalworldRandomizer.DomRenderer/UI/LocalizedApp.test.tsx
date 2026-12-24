@@ -198,3 +198,9 @@ await test("the window has buttons to minimize, maximize and close it alone, whi
         Assert.deepEqual(asked.slice(before), [command]);
     }
 });
+
+await test("the window has one area that moves it, and no part of the window shows a tooltip", () => {
+    DrawApp(RecordingWindow([]));
+    Assert.equal(document.getElementsByClassName("move-area").length, 1);
+    Assert.deepEqual(Array.from(document.querySelectorAll("[title], svg title"), element => element.outerHTML), []);
+});

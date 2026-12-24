@@ -60,7 +60,8 @@ function HistoryButton(properties: IHistoryButtonProperties): ReactNode {
         onChange(properties.Step);
     });
     return <PopUpList Id={listId} Name={name} Alignment="Left" Rows={rows}>
-        <button type="button" className="history-button" aria-label={name} disabled={!properties.IsEnabled} {...opener}>
+        <button type="button" className="flat-button history-button" aria-label={name} disabled={!properties.IsEnabled}
+            {...opener}>
             <SymbolText Name={properties.Symbol} />
         </button>
     </PopUpList>;

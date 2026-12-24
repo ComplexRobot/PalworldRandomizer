@@ -1,3 +1,5 @@
+import { ErrorText } from "../Renderer/ErrorText.ts";
+
 /** What happened in the page, with the kind of the event in the field Kind. */
 type PageEvent =
     | {
@@ -38,13 +40,6 @@ type PageEvent =
         /** The text of the error. */
         readonly Text: string;
     };
-
-/** The text of an error with its stack. Some browsers start the stack with the text and some leave the text out. */
-function ErrorText(error: unknown): string {
-    const text = String(error);
-    const stack = error instanceof Error ? error.stack ?? "" : "";
-    return stack.startsWith(text) ? stack : `${text}\n${stack}`.trimEnd();
-}
 
 /**
  * Reports to the platform tests what a page of the app sees: each keydown, whether the page canceled it, each keyup,

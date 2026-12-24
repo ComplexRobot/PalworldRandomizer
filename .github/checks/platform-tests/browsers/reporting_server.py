@@ -6,12 +6,13 @@ from browsers.publication_server import PublicationServer
 from browsers.reporting_handler import REPORT_FOLDER, ReportingHandler
 from driver.driver_error import DriverError
 
-# The report scripts that the build compiles from PalworldRandomizer.DomRenderer/PageReports and publishes nowhere. The
-# job Browser start uploads them as the artifact page-report-scripts, which another job downloads to this folder.
-REPORT_SCRIPTS = Path(".build", "Release", "PalworldRandomizer.DomRenderer", "obj", "scripts", "PageReports")
+# The scripts that the build compiles from PalworldRandomizer.DomRenderer, each at the path of its source. Those of
+# PageReports are published nowhere and import from Renderer. The job Browser start uploads both folders as the artifact
+# page-report-scripts, which another job downloads to this folder.
+REPORT_SCRIPTS = Path(".build", "Release", "PalworldRandomizer.DomRenderer", "obj", "scripts")
 
 # The report script that the page loads, and the tag that loads it before every script of the page itself.
-REPORT_SCRIPT = "ReportPage.js"
+REPORT_SCRIPT = "PageReports/ReportPage.js"
 HEAD = b"<head>"
 REPORT_TAG = f'<script type="module" src="{REPORT_FOLDER}{REPORT_SCRIPT}"></script>'.encode()
 

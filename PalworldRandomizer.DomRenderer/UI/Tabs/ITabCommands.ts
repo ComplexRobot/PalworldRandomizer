@@ -1,12 +1,12 @@
-import type { StoreApi } from "zustand/vanilla";
 import type { HistoryChange } from "../History/HistoryChange.ts";
 import type { PageName } from "../Pages/PageName.ts";
+import type { FollowedState } from "../Shared/FollowedState.ts";
 import type { ITabState } from "./ITabState.ts";
 
 /** The tabs of the window, as components follow them, and what the user can do to them. */
 export interface ITabCommands {
     /** The state of the tabs, which only the commands change. */
-    readonly State: Pick<StoreApi<ITabState>, "getState" | "getInitialState" | "subscribe">;
+    readonly State: FollowedState<ITabState>;
 
     /** Adds a tab after the others and selects it. */
     Add(): void;

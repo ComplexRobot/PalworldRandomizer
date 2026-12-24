@@ -1,11 +1,11 @@
-import type { StoreApi } from "zustand/vanilla";
+import type { FollowedState } from "../Shared/FollowedState.ts";
 import type { IToastContent } from "./IToastContent.ts";
 import type { IToastState } from "./IToastState.ts";
 
 /** The toasts of the window, as components follow them, and what the app and the user can do to them. */
 export interface IToastCommands {
     /** The state of the toasts, which only the commands change. */
-    readonly State: Pick<StoreApi<IToastState>, "getState" | "getInitialState" | "subscribe">;
+    readonly State: FollowedState<IToastState>;
 
     /** Shows a toast below the others and returns its number. */
     Show(content: IToastContent): number;

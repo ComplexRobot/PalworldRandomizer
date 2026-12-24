@@ -109,14 +109,14 @@ jobs:
             python: /usr/bin/python3
     steps:
       - uses: actions/checkout@v7
-      - name: Install the Linux desktop tools, the build tools of WebKitGTK and PyGObject, and libnotify for the base
+      - name: Install the Linux desktop tools and the build tools of WebKitGTK and PyGObject
         if: runner.os == 'Linux'
         timeout-minutes: 15
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
         env:
           LINUX_PACKAGES: >-
-            x11-utils x11-apps xfwm4 xfconf mutter xwayland imagemagick libwebkit2gtk-4.1-dev libnotify4 python3-xlib
-            python3-gi gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
+            x11-utils x11-apps xfwm4 xfconf mutter xwayland imagemagick libwebkit2gtk-4.1-dev python3-xlib python3-gi
+            gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev python3-dev python3-venv
       - name: Name the Rust version for the cache
         run: echo "RUST_VERSION=$(rustc --version)" >> "$GITHUB_ENV"
       - name: Restore the Rust packages and what Cargo compiled
@@ -177,7 +177,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: page-report-scripts
-          path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
+          path: |
+            .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
+            .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/Renderer
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 1
@@ -217,7 +219,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: page-report-scripts
-          path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
+          path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts
       - name: Install psutil and Pillow from PyPI
         run: python3 -m pip install --target "$PACKAGES" "psutil~=7.2.2" "Pillow~=13.0"
       - name: Shared cases
