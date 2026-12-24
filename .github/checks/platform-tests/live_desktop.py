@@ -10,7 +10,8 @@ import tarfile
 import tempfile
 import unittest
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest import mock
@@ -29,6 +30,7 @@ from drag_source import ADDRESS, TEXT, DragSource
 from driver.app_data import app_data_folder
 from driver.clock import Clock
 from driver.control import Control
+from driver.driver_error import DriverError
 from driver.input_actions import InputActions
 from driver.key import Key
 from driver.point import Point
@@ -47,6 +49,7 @@ if TYPE_CHECKING:
 WINDOWS = "win32"
 MAC = "darwin"
 TITLE = "Palworld Randomizer"
+SPLASH_SHOWN = "Phase SplashShown "
 UI_SHOWN = "Phase UIShown "
 DOTNET_FOLDER = "DOTNET_ROOT"
 APP_ANSWERED = "Phase AppAnswered "
@@ -109,6 +112,29 @@ WAIT_SECONDS = 10
 REOPENED_SECONDS = 3
 # Longer than the host waits for the answer of a page before it shows a message.
 MINIMIZED_SECONDS = 15
+
+# The width and the height of the started window on a screen with room for them, and the heights at the top and at the
+# bottom of the screen that a panel of the desktop takes on Linux, which leaves less.
+START_SIZE = (1000, 700)
+PANEL_HEIGHTS = (40, 160)
+
+# The starts of the app in which a test tries to minimize the window before the UI shows, and the seconds between two
+# looks for the splash.
+SPLASH_STARTS = 5
+SPLASH_POLL_SECONDS = 0.01
+
+# The seconds for which that window stays minimized. On Linux and macOS its page shows the UI only once the window is
+# back, so there it stays so for longer than the host waits for the UI of a page.
+SPLASH_MINIMIZED_SECONDS = 1 if sys.platform == WINDOWS else 65
+
+# The show commands of Windows that minimize a window, by itself and from a shortcut set to "Run: Minimized".
+MINIMIZE = 6
+SHORTCUT_MINIMIZED = 7
+
+# The values with which a taskbar of Linux asks the window manager to minimize a window and to show it again.
+ICONIC_STATE = 3
+FROM_TASKBAR = 2
+
 MODIFIER = Key.COMMAND if sys.platform == MAC else Key.CONTROL
 
 # What the desktop app of this system is to the shared cases.
@@ -292,6 +318,12 @@ class DesktopTests(unittest.TestCase):
     # A session of the test on the target that prints its evidence to the output.
     def session(self) -> Session:
         return Session(self.id(), self.target, self.clock, sys.stdout)
+
+    # The session of an app that start starts, without a wait for its window in the foreground.
+    @contextmanager
+    def session_started_by(self, start: Callable[[], None]) -> Iterator[Session]:
+        with mock.patch.object(self.target.app, "start", start), self.session() as session:
+            yield session
 
     # The steps of the shared cases in the session, once the whole UI shows, with the other window, if any.
     def shared_steps(self, session: Session, other_window: OtherWindow | None = None) -> CaseContext:
@@ -579,6 +611,132 @@ class DesktopTests(unittest.TestCase):
             window = self.wait_for_ui(session)
             self.assertEqual((TITLE, True, True, ShowState.NORMAL),
                 (window.title, window.visible, window.foreground, window.show_state))
+
+    # Makes the area of the screen that the system leaves to windows too low for the height of the app, until the end of
+    # the test: on Windows with a larger scale, which it returns, and on Linux with a panel. The screen of the hosted
+    # Macs is too low as it is.
+    def shrink_free_area(self) -> float:
+        before = free_area()
+
+        if sys.platform == MAC:
+            return 1
+
+        if sys.platform == WINDOWS:
+            self.set_display_scale(NEXT_SCALE_STEP)
+        else:
+            from linux.panel import Panel
+            self.addCleanup(Panel(*PANEL_HEIGHTS).close)
+
+        wait_until(self.clock, "shrink the free area", f"another area than {before}", free_area,
+            lambda area: area != before, WAIT_SECONDS, lambda: None)
+        self.clock.sleep(REST_SECONDS)
+        return NEXT_SCALE if sys.platform == WINDOWS else 1
+
+    # Checks that the started window has its size at the scale, or as much of it as the free area of the screen has room
+    # for, and lies in the middle of that area, and that its page fills it.
+    def check_start_place(self, session: Session, scale: float = 1) -> None:
+        window = self.wait_for_ui(session)
+        area = free_area()
+        width, height = min(START_SIZE[0] * scale, area.width), min(START_SIZE[1] * scale, area.height)
+        expected = (area.center.left - width / 2, area.center.top - height / 2, width, height)
+
+        for name, found, goal in zip(("left", "top", "width", "height"), place(window), expected, strict=True):
+            self.assertAlmostEqual(goal, found, delta=TOLERANCE, msg=f"The {name} of {window.bounds} in {area}")
+
+        self.wait_for_layout(session, 0 if scale == 1 else ROUNDING)
+
+    # The window has its full size in the middle of the free area of the screen, as far as that has room.
+    def test_the_started_window_lies_in_the_middle_of_the_free_area(self) -> None:
+        with self.session() as session:
+            self.check_start_place(session)
+
+    # On a screen that is too low for the window, the window fits into what the taskbar, the panel or the Dock leaves.
+    def test_the_started_window_fits_a_small_free_area(self) -> None:
+        scale = self.shrink_free_area()
+        self.assertLess(free_area().height, START_SIZE[1] * scale)
+
+        with self.session() as session:
+            self.check_start_place(session, scale)
+
+    # Asks the system to minimize the window, and returns whether it is minimized, which it is not without a window.
+    def minimize(self) -> bool:
+        try:
+            if sys.platform == WINDOWS:
+                from windows import win32
+                win32.show_window(self.target.app.window_handle(), MINIMIZE)
+            elif sys.platform == MAC:
+                self.mac_app().minimize()
+            else:
+                self.ask_window_manager("WM_CHANGE_STATE", ICONIC_STATE)
+
+            return self.target.window_reader.read_window().show_state is ShowState.MINIMIZED
+        except (DriverError, StepFailure):
+            return False
+
+    # Sends the window manager of Linux the message with the value about the app's window.
+    def ask_window_manager(self, message: str, value: int) -> None:
+        from linux.app_windows import AppWindows
+        from linux.x_server import XServer
+
+        with closing(XServer()) as server:
+            server.ask_manager(message, AppWindows(server).only_window(self.target.app.process_id), value)
+
+    # Starts the app and minimizes its window while the splash shows. Starts it again when the UI showed first.
+    def start_minimized(self) -> None:
+        for _ in range(SPLASH_STARTS):
+            self.target.app.launch()
+            limit = self.clock.now() + START_SECONDS
+
+            while SPLASH_SHOWN not in self.output() or not self.minimize():
+                if self.clock.now() >= limit:
+                    raise DriverError(f"no splash could be minimized within {START_SECONDS} seconds")
+
+                self.clock.sleep(SPLASH_POLL_SECONDS)
+
+            if UI_SHOWN not in self.output():
+                return
+
+            self.target.app.stop()
+
+        raise DriverError(f"the UI showed before the window was minimized in each of {SPLASH_STARTS} starts")
+
+    # Shows the minimized window again, as a click on the app in the taskbar or the Dock does.
+    def restore(self, session: Session) -> None:
+        if sys.platform == WINDOWS:
+            self.show_minimized_window(session)
+            return
+
+        if sys.platform == MAC:
+            self.mac_app().restore()
+        else:
+            self.ask_window_manager("_NET_ACTIVE_WINDOW", FROM_TASKBAR)
+
+        self.wait_for_window(session, "restore the window", "a normal window with the keys",
+            lambda window: window.show_state is ShowState.NORMAL and window.foreground)
+
+    # Checks that the app is complete: the window at its place, the page all over it and the keys in the page.
+    def check_complete(self, session: Session) -> None:
+        self.check_start_place(session)
+        tabs = self.tab_count(session)
+        session.actions.press_keys(MODIFIER, "t")
+        session.waits.wait_until("press the shortcut for a new tab", f"{tabs + 1} tabs",
+            lambda: self.tab_count(session), lambda count: count == tabs + 1, WAIT_SECONDS)
+
+    # A window that the user minimizes during the splash comes back complete. The error log then holds neither that the
+    # page does not respond nor that Windows refused the keys to the page of a minimized window.
+    def test_a_window_minimized_during_the_splash_comes_back_complete(self) -> None:
+        with self.session_started_by(self.start_minimized) as session:
+            session.waits.hold("minimize the window during the splash", "one minimized window", session.read_window,
+                lambda window: window.show_state is ShowState.MINIMIZED, SPLASH_MINIMIZED_SECONDS)
+            self.restore(session)
+            self.check_complete(session)
+
+    # A shortcut set to "Run: Minimized" starts the app too. Tao, the window library of the host, hides the window first
+    # and shows it then, so that the window opens as from any other shortcut.
+    @unittest.skipUnless(sys.platform == WINDOWS, "Only shortcuts of Windows hold how the window shows.")
+    def test_a_shortcut_that_starts_minimized_opens_the_app(self) -> None:
+        with self.session_started_by(lambda: self.target.app.launch(SHORTCUT_MINIMIZED)) as session:
+            self.check_complete(session)
 
     # The search box is empty at first. A click gives it the keys, typed text reaches it with the caret after the text,
     # and Left moves the caret.

@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from Xlib import X
 from Xlib.display import Display
 from Xlib.error import BadWindow, ConnectionClosedError, DisplayError, XError
+from Xlib.protocol.event import ClientMessage
 from Xlib.xobject.drawable import Window
 
 from driver.driver_error import DriverError
@@ -11,6 +12,10 @@ from driver.rectangle import Rectangle
 
 XTEST = "XTEST"
 UTF8_STRING = "UTF8_STRING"
+
+# The bits of each value of a message to the window manager, and the number of its values.
+MESSAGE_BITS = 32
+MESSAGE_VALUES = 5
 
 
 # The connection to the X server that DISPLAY names: reads windows and their properties, and sends input through the
@@ -56,6 +61,15 @@ class XServer:
                 self._display.intern_atom(UTF8_STRING))
 
         return "" if found is None else bytes(found.value).decode("utf-8")
+
+    # Sends the window manager the message of the name about the window, as a taskbar does. The value is its first one.
+    def ask_manager(self, name: str, window: int, value: int) -> None:
+        data = (MESSAGE_BITS, [value] + [0] * (MESSAGE_VALUES - 1))
+
+        with _x_call(f"send {name}"):
+            message = ClientMessage(window=self._window(window), client_type=self._display.intern_atom(name), data=data)
+            self._root.send_event(message, X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+            self._display.sync()
 
     # The number of the atom with the name.
     def atom(self, name: str) -> int:

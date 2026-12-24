@@ -34,18 +34,24 @@ class WindowsAppProcess(AppProcess):
         self._process: subprocess.Popen[bytes] | None = None
         self._logged_before = 0
 
-    # Starts the executable, waits up to 60 seconds for its window and brings the window to the foreground. Fails
-    # when the executable cannot start, exits first or shows no window in time.
-    def start(self) -> None:
+    # Starts the executable, with the show command for its window that a shortcut can hold, if any. Fails when it cannot
+    # start.
+    def launch(self, show_command: int | None = None) -> None:
+        startup = None if show_command is None else subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW,
+            wShowWindow=show_command)
         self._logged_before = self._error_log.stat().st_size if self._error_log.exists() else 0
 
         try:
             with self._output.open("wb") as output:
                 self._process = subprocess.Popen([self._executable], stdin=subprocess.DEVNULL, stdout=output,
-                    stderr=subprocess.STDOUT)
+                    stderr=subprocess.STDOUT, startupinfo=startup)
         except OSError as error:
             raise DriverError(f"the system could not start {self._executable}: {error}") from error
 
+    # Launches the executable, waits up to 60 seconds for its window and brings the window to the foreground. Fails
+    # when the executable cannot start, exits first or shows no window in time.
+    def start(self) -> None:
+        self.launch()
         handle = self._wait_for("show a window", self._shown_window, WINDOW_LIMIT_SECONDS)
 
         if win32.foreground_window() != handle:

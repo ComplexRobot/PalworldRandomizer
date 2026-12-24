@@ -31,12 +31,16 @@ class DesktopApp(AppProcess):
         self._clock = clock
         self._started = False
 
-    # Starts the app and waits for its window in the foreground. Fails when the app exits first, when no window
-    # opens within OPEN_LIMIT_SECONDS and when it is not in the foreground FRONT_LIMIT_SECONDS later.
-    def start(self) -> None:
+    # Starts the app without waiting for its window.
+    def launch(self) -> None:
         self._error_log.mark()
         self._process.start()
         self._started = True
+
+    # Starts the app and waits for its window in the foreground. Fails when the app exits first, when no window
+    # opens within OPEN_LIMIT_SECONDS and when it is not in the foreground FRONT_LIMIT_SECONDS later.
+    def start(self) -> None:
+        self.launch()
         self._wait("open a standard window", OPEN_LIMIT_SECONDS, self._has_window, lambda: "no standard window")
         self._wait("come to the foreground", FRONT_LIMIT_SECONDS, self._brought_to_front, self._describe_focus)
 
@@ -59,6 +63,15 @@ class DesktopApp(AppProcess):
     # Whether a click at the point on the screen reaches the green button of the window.
     def has_green_button_at(self, point: Point) -> bool:
         return self._window.subrole_at(point) in GREEN_BUTTON
+
+    # Minimizes the app's window to the Dock.
+    def minimize(self) -> None:
+        self._window.set_minimized(True)
+
+    # Shows the app's minimized window again, in front of the windows of other apps.
+    def restore(self) -> None:
+        self._window.set_minimized(False)
+        self._window.activate()
 
     # Stops the app.
     def stop(self) -> None:

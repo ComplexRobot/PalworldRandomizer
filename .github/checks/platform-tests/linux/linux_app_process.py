@@ -36,8 +36,8 @@ class LinuxAppProcess(AppProcess):
 
         return self._process.pid
 
-    # Starts the app and waits until it is ready.
-    def start(self) -> None:
+    # Starts the app without waiting for its window.
+    def launch(self) -> None:
         self._logged_before = self._error_log.stat().st_size if self._error_log.exists() else 0
 
         with self._output.open("wb") as output:
@@ -46,7 +46,10 @@ class LinuxAppProcess(AppProcess):
             except OSError as error:
                 raise DriverError(f"the app {self._executable} could not be started: {error}") from error
 
-        self._wait_until_ready(self._process)
+    # Starts the app and waits until it is ready.
+    def start(self) -> None:
+        self.launch()
+        self._wait_until_ready()
 
     # Whether the app's process still runs.
     def is_running(self) -> bool:
@@ -84,11 +87,11 @@ class LinuxAppProcess(AppProcess):
         self._process.wait()
 
     # Waits in real seconds until ready takes the process's id. Fails when the process exits first or the limit passed.
-    def _wait_until_ready(self, process: subprocess.Popen[bytes]) -> None:
+    def _wait_until_ready(self) -> None:
         deadline = self._clock.now() + START_LIMIT_SECONDS
 
-        while not self._ready(process.pid):
-            code = process.poll()
+        while not self._ready(self.process_id):
+            code = self._process.poll()
 
             if code is not None:
                 raise DriverError(f"the app exited with code {code} during its start")

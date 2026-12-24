@@ -13,6 +13,7 @@
                 "width": 1000,
                 "height": 700,
                 "center": true,
+                "preventOverflow": true,
                 "visible": false,
                 "titleBarStyle": "Overlay",
                 "hiddenTitle": true,

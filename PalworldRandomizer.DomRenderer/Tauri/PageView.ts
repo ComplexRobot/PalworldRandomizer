@@ -1,10 +1,14 @@
 import { PhysicalPosition, type PhysicalSize } from "@tauri-apps/api/dpi";
 import type { IPageView } from "./IPageView.js";
+import { GiveKeys } from "./PageKeys.ts";
 
 /** What the view needs of Tauri's window. Tauri's own declaration loses the type of the size. */
 declare interface ISizedWindow {
     /** The size of the window in the pixels of the screen. */
     innerSize(): Promise<PhysicalSize>;
+
+    /** Whether the window is minimized. */
+    isMinimized(): Promise<boolean>;
 }
 
 /** What the view needs of Tauri's web view. Tauri's own declaration loses the types of the place and the size. */
@@ -37,23 +41,39 @@ export class PageView implements IPageView {
     }
 
     /**
-     * Puts the page beside the splash. Its first column stays in the window, because WebKitGTK draws no frame of a page
-     * that lies wholly outside.
+     * Puts the page beside the splash, with the size of the window. Its first column stays in the window, because
+     * WebKitGTK draws no frame of a page that lies wholly outside.
      */
     public async StepAside(): Promise<void> {
         const size = await this._window.innerSize();
-        await this._webView.setPosition(new PhysicalPosition(size.width - 1, 0));
+        await this.Place(size, size.width - 1);
     }
 
     /** Puts the page over the splash and the whole window. */
     public async Cover(): Promise<void> {
-        const size = await this._window.innerSize();
-        await Promise.all([this._webView.setSize(size), this._webView.setPosition(new PhysicalPosition(0, 0))]);
+        await this.Place(await this._window.innerSize(), 0);
     }
 
-    /** Keeps the page over the whole window when the size of the window changes, and gives the page the keys. */
+    /**
+     * Keeps the page over the whole window when the size of the window changes, and gives the page the keys. Tauri
+     * calculates the share of the window that the page keeps when the page gets its size. That share is wrong when the
+     * user minimizes or restores the window meanwhile, so the page gets its size again until the window kept its own.
+     */
     public async Attach(): Promise<void> {
         await this._webView.setAutoResize(true);
-        await this._webView.setFocus();
+        await GiveKeys(this._webView, this._window);
+        let before: PhysicalSize;
+        let after = await this._window.innerSize();
+
+        do {
+            before = after;
+            await this.Place(before, 0);
+            after = await this._window.innerSize();
+        } while (after.width !== before.width || after.height !== before.height);
+    }
+
+    /** Gives the page the size, and a place that many pixels right of the left edge of the window. */
+    private async Place(size: PhysicalSize, left: number): Promise<void> {
+        await Promise.all([this._webView.setSize(size), this._webView.setPosition(new PhysicalPosition(left, 0))]);
     }
 }
