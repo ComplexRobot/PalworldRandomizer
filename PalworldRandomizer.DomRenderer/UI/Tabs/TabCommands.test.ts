@@ -22,6 +22,40 @@ function Ids(tabs: TabCommands): readonly number[] {
     return tabs.State.getState().Tabs.map(tab => tab.Id);
 }
 
+/** How often the action calls for the page of the selected tab. */
+function PageCallsOf(tabs: TabCommands, act: () => void): number {
+    const before = tabs.State.getState().PageCalls;
+    act();
+    return tabs.State.getState().PageCalls - before;
+}
+
+await test("each command that selects a tab calls for its page, also for that of the selected one", context => {
+    const tabs = ThreeTabs(context);
+    (["Add", "SelectNext", "SelectPrevious", "Close", "Restore", "OpenSettings"] as const).forEach(name => {
+        Assert.equal(PageCallsOf(tabs, () => {
+            tabs[name]();
+        }), 1, name);
+    });
+    tabs.Select(1);
+    Assert.equal(PageCallsOf(tabs, () => {
+        tabs.Select(1);
+        tabs.SelectAt(0);
+    }), 2);
+});
+
+await test("a command in place, the close of another tab and a missing tab call for no page", context => {
+    const tabs = ThreeTabs(context);
+    Assert.equal(PageCallsOf(tabs, () => {
+        tabs.Select(2, true);
+        tabs.Close(2, true);
+        tabs.Restore(2, true);
+        tabs.Close(1);
+        tabs.SelectAt(9);
+        tabs.Move(3, 0);
+    }), 0);
+    Assert.deepEqual([tabs.State.getState().SelectedId, ClosedIds(tabs)], [2, [1]]);
+});
+
 await test("without a number the selected tab closes and the tab closed last comes back", context => {
     const tabs = ThreeTabs(context);
     tabs.Close(1);

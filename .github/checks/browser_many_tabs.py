@@ -1,21 +1,27 @@
 # The checks of a window with more rows of tabs than it has room for, in a real browser, for browser_subpath.py. They
 # run on a page with one tab, in the size of the least window of the desktop app, and add tabs: the page under the tabs
 # keeps room to work, and the wheel, the keyboard and a finger scroll the window as a whole. In the scrolled window the
-# language list, a drag of a tab, a toast and the window buttons work. A window whose tabs fit does not scroll. The
-# parts of a desktop window come from browser_strip.py.
+# language list, a drag of a tab and the window buttons work, a toast shows whole, and the page of a tab comes into view
+# unless a press on an entry of the strip selects the tab. A window whose tabs fit does not scroll, shows a toast at the
+# top of the content, and lets a finger drag a tab up to another row. The parts of a desktop window come from
+# browser_strip.py.
 import time
+from functools import partial
 
 from browser_app import meet_error, wait_for_start
 from browser_languages import LANGUAGE_BUTTON, LIST_IN_WINDOW
+from browser_page import CONTROL, SHIFT
 from browser_pages import SHOWN_PAGE
-from browser_strip import (BEFORE_THE_MIDDLE, CLICK_PLUS, LIST, NAME_ENTRIES, NAMES, SHOW_WINDOW, check_names,
-    halfway_down, layout_of)
-from cases.geometry import bottom, union
+from browser_strip import (BEFORE_THE_MIDDLE, CLICK_PLUS, KINDS, LIST, NAME_ENTRIES, NAMES, SELECTED, SHOW_WINDOW,
+    check_names, close_button, halfway_down, layout_of)
+from cases.geometry import bottom, right, union
 from driver.point import Point
 
-# The width and the height of the least window in CSS pixels, and how many tabs fill it.
+# The width and the height of the least window in CSS pixels, how many tabs fit in it in more than one row, and how many
+# are more than it has room for.
 WIDTH = 480
 HEIGHT = 360
+FITTING_TABS = 4
 MANY_TABS = 40
 
 # The kinds of the window buttons: those of the system at the left, as on macOS, and those that the page draws.
@@ -61,9 +67,29 @@ ROOM_IN_PAGE = f"""(page => ['.search-box', '.page-button'].map(part => page.que
 CONTENT_IN_WINDOW = f"""(([content, bar]) => [content.top >= 0, Math.abs(bar.bottom - {HEIGHT}) < 1])(
     ['.content', '.status-bar'].map(part => document.querySelector(part).getBoundingClientRect()))"""
 
-# Whether the window shows each toast whole.
-TOASTS_IN_WINDOW = """[...document.querySelectorAll('.toast')].map(toast => toast.getBoundingClientRect())
-    .map(toast => toast.top >= 0 && toast.bottom <= innerHeight && toast.right <= innerWidth)"""
+# Whether the window shows each toast whole and below the window buttons, with nothing over its middle.
+TOASTS_IN_WINDOW = f"""[...document.querySelectorAll('.toast')].map(toast => {{
+    const {{ left, top, right, bottom }} = toast.getBoundingClientRect();
+    const buttons = document.querySelector('.window-buttons')?.getBoundingClientRect().bottom ?? 0;
+    return left >= 0 && top >= buttons && bottom <= innerHeight && right <= {OWNER}.clientWidth
+        && toast.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+}})"""
+
+# How far the stack of toasts lies below the top of the content and before its right end, and the button that closes a
+# toast.
+TOASTS_IN_CONTENT = """(([stack, content]) => [stack.top - content.top, content.right - stack.right])(
+    ['.toast-stack', '.content'].map(part => document.querySelector(part).getBoundingClientRect()))"""
+CLOSE_TOAST = "document.querySelector('.close-toast')"
+
+# The keys that select, close and bring back a tab, each with what it does, its modifier flags and the place of the tab
+# that is selected then, pressed one after the other.
+SHORTCUTS = (("select the first tab", "Digit1", CONTROL, 0), ("select it again", "Digit1", CONTROL, 0),
+    ("select the next tab", "Tab", CONTROL, 1), ("close it", "KeyW", CONTROL, 2),
+    ("bring it back", "KeyT", CONTROL | SHIFT, 1))
+
+# The settings button, and the button of the plus.
+SETTINGS_BUTTON = "document.querySelector('.strip-end').lastElementChild"
+PLUS_BUTTON = f"{LIST}.lastElementChild.querySelector('button')"
 
 
 # Whether a press at the point hits an entry of the strip.
@@ -76,14 +102,21 @@ def scroll_window(page, pixels):
     page.value(f"{DOWN} = {pixels}")
 
 
+# Adds tabs to the page with one tab or more until it has the count.
+def add_tabs(page, count):
+    missing = count + 1 - page.value(f"{LIST}.children.length")
+    page.value(f"for (let count = 0; count < {missing}; count++) {{ {CLICK_PLUS}; }}")
+    page.wait_for(f"{LIST}.children.length", count + 1)
+
+
 # Runs every check of this file on the page once the app runs.
 def check_many_tabs(page, results):
     wait_for_start(page)
     page.emulate_focus()
     page.set_size(WIDTH, HEIGHT)
     check_one_tab(page, results)
-    page.value(f"for (let count = 1; count < {MANY_TABS}; count++) {{ {CLICK_PLUS}; }}")
-    page.wait_for(f"{LIST}.children.length", MANY_TABS + 1)
+    check_finger_across_rows(page, results)
+    add_tabs(page, MANY_TABS)
     results.check_value(page, "Room for the page under many tabs", ROOM_IN_PAGE, [True, True])
     check_wheel(page, results)
     check_keyboard(page, results)
@@ -91,22 +124,48 @@ def check_many_tabs(page, results):
     check_language_list(page, results)
     check_drags(page, results)
     check_window_buttons(page, results)
+    check_presses(page, results)
+    check_shown_page(page, results)
     check_toast(page, results)
 
 
 # Checks that the window with one tab fits, in a browser and with both kinds of window buttons, the wider of which
-# leave the plus only the second row. The page keeps the parts of the last kind.
+# leave the plus only the second row, and that a toast lies at the top right of the content there. The page keeps the
+# parts of the last kind.
 def check_one_tab(page, results):
     results.check_value(page, "One tab fits in a browser", FRAME, [0, WIDTH, HEIGHT])
+    page.value(meet_error(ERROR))
+    page.wait_for(TOASTS_IN_WINDOW, [True])
+    results.check_value(page, "A toast in a window whose tabs fit", TOASTS_IN_CONTENT, [0, 0])
+    page.click_element(CLOSE_TOAST)
+    page.wait_for(TOASTS_IN_WINDOW, [])
 
     for kind in WINDOW_KINDS:
         page.value(f"{SHOW_WINDOW}('{kind}')")
         results.check_value(page, f"One tab fits beside window buttons of the kind {kind}", FRAME, [0, WIDTH, HEIGHT])
 
 
+# Checks that a finger that moves straight up drags a tab of the second row before the first one while the window cannot
+# scroll.
+def check_finger_across_rows(page, results):
+    add_tabs(page, FITTING_TABS)
+    page.value(NAME_ENTRIES)
+    entries = layout_of(page).entries
+    end = halfway_down(entries[0], BEFORE_THE_MIDDLE)
+    place = next(place for place, entry in enumerate(entries)
+        if entry.top == bottom(entries[0]) and entry.left <= end.left < right(entry))
+    room = page.value(SCROLL_ROOM)
+    move_finger(page, Point(end.left, entries[place].center.top), end)
+    others = [other for other in range(FITTING_TABS + 1) if other != place]
+    moved = check_names(page, [place, *others])
+    results.check("A finger drags a tab up while the window cannot scroll", moved and room == 0,
+        f"the window can scroll by {room}, and the entries are {page.value(NAMES)} after a drag of entry {place}")
+
+
 # Checks that the wheel over the tabs scrolls the window to its end, where it shows the whole content, and that the
 # strip has no scroll bar of its own.
 def check_wheel(page, results):
+    scroll_window(page, 0)
     page.send("Input.dispatchMouseEvent",
         {"type": "mouseWheel", "x": WIDTH / 2, "y": HEIGHT / 2, "deltaX": 0, "deltaY": WHEEL_DISTANCE})
     at_end = page.waits_for(AT_END, True)
@@ -224,9 +283,94 @@ def picture_of(page, area):
     return page.send("Page.captureScreenshot", {"format": "png", "clip": clip})["data"]
 
 
-# Checks that the window scrolled to its end shows a toast whole.
+# Checks that a press of the mouse on a tab, on its X and on its Undo item, and a tap of a finger on another tab, leave
+# the window where it is.
+def check_presses(page, results):
+    scroll_window(page, SCROLLED)
+    entries = layout_of(page).entries
+    place = next(place for place, entry in enumerate(entries) if entry.top > HEIGHT / 2)
+    page.click(entries[place].center)
+    downs = [down_once(page, SELECTED, place)]
+    page.click_element(close_button(place))
+    downs.append(down_once(page, SELECTED, place + 1))
+    page.click_element(f"{LIST}.children[{place}].querySelector('.undo')")
+    downs.append(down_once(page, SELECTED, place))
+    tap(page, entries[place - 1].center)
+    downs.append(down_once(page, SELECTED, place - 1))
+    results.check("A press on a tab, its X or its Undo item leaves the window in place", downs == [SCROLLED] * 4,
+        f"the window was {SCROLLED} down, and after each of the presses {downs}, None where it did not act")
+
+
+# How far the window is down once the expression gives the value, or None when it does not.
+def down_once(page, expression, value):
+    return page.value(DOWN) if page.waits_for(expression, value, KEY_SECONDS) else None
+
+
+# Taps the point with a finger.
+def tap(page, point):
+    page.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+    page.send("Input.dispatchTouchEvent",
+        {"type": "touchStart", "touchPoints": [{"x": point.left, "y": point.top}]})
+    page.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+
+
+# Checks that the window scrolls from its top to the page of the tab that a key, the plus or the settings button opens,
+# selects or brings back, also when the tab was the selected one.
+def check_shown_page(page, results):
+    count = page.value(KINDS).count("tab")
+    missed = [name for name, key, modifiers, selected in (*SHORTCUTS, ("open a tab", "KeyT", CONTROL, count))
+        if not shows_page(page, partial(page.press_key, key, modifiers), selected)]
+    results.check("A shortcut shows the page of its tab", not missed, f"the window does not show it after {missed}")
+    check_keys_on_tabs(page, results)
+    page.press_key("KeyT", CONTROL | SHIFT)
+    page.wait_for(f"{KINDS}.includes('undo')", False)
+    plus_in_window = f"{DOWN} + {PLUS_BUTTON}.getBoundingClientRect().bottom - {HEIGHT}"
+    by_plus = shows_page(page, partial(page.click_element, PLUS_BUTTON), count + 1, plus_in_window)
+    by_settings = shows_page(page, partial(page.click_element, SETTINGS_BUTTON), count + 2)
+    results.check("A click on the plus or on the settings button shows the new page", by_plus and by_settings,
+        f"the plus shows it: {by_plus}, and the settings button: {by_settings}")
+
+
+# Checks that Enter on a tab and Delete on the selected one show the page of the tab that is selected then, and that
+# Delete on another tab does not scroll the window to the page.
+def check_keys_on_tabs(page, results):
+    entered = shows_page(page, partial(press_on_tab, page, 0, "Enter"), 0)
+    deleted = shows_page(page, partial(press_on_tab, page, 0, "Delete"), 1)
+    page.press_key("KeyT", CONTROL | SHIFT)
+    page.wait_for(SELECTED, 0)
+    scroll_window(page, 0)
+    press_on_tab(page, 1, "Delete")
+    page.wait_for(f"{KINDS}[1]", "undo")
+    down = page.value(DOWN)
+    results.check("Enter and Delete on the selected tab show a page", entered and deleted and down == 0,
+        f"Enter shows it: {entered}, Delete on the selected tab: {deleted}, and the window is {down} down after "
+        "Delete on another tab")
+
+
+# Gives the tab at the place among the entries the keyboard focus and presses the key.
+def press_on_tab(page, place, key):
+    page.value(f"{LIST}.children[{place}].querySelector('.tab').focus({{ focusVisible: true }})")
+    page.press_key(key)
+
+
+# Whether the action, with the window as far down as told, selects the tab at the place among the entries, and the
+# window then shows its page whole.
+def shows_page(page, act, selected, start="0"):
+    page.value(f"{DOWN} = {start}")
+    act()
+    shown = f"[{SELECTED}, {AT_END}, ...{CONTENT_IN_WINDOW}]"
+    return page.waits_for(shown, [selected, True, True, True], KEY_SECONDS)
+
+
+# Checks that a toast that comes while the window is at its top shows whole and leaves the window there, and that it
+# also shows whole at the end.
 def check_toast(page, results):
+    scroll_window(page, 0)
     page.value(meet_error(ERROR))
+    shown = f"[{DOWN}, ...{TOASTS_IN_WINDOW}]"
+    results.check_value(page, "A toast that comes at the top of the window", shown, [0, True])
+    page.save_screenshot("Many-tabs-toast-top")
     scroll_window(page, page.value(SCROLL_ROOM))
     results.check_value(page, "A toast in a scrolled window", TOASTS_IN_WINDOW, [True])
     page.save_screenshot("Many-tabs-toast")

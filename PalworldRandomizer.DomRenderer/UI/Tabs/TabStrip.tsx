@@ -6,6 +6,7 @@ import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { StripDragHandlers } from "./DragHandlers.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
+import { NoteScrolling } from "./NoteScrolling.ts";
 import { OpenTab } from "./OpenTab.tsx";
 import { DropStrayClicks } from "./StrayClicks.ts";
 import { StripEntry } from "./StripEntry.tsx";
@@ -46,8 +47,8 @@ interface IUndoItemProperties {
     /** The text of the item. */
     readonly Text: string;
 
-    /** Brings back the closed tab. */
-    readonly OnRestore: () => void;
+    /** Brings back the closed tab, by a pointer or by the keyboard. */
+    readonly OnRestore: (isByPointer: boolean) => void;
 
     /** Takes the entry of the item when it leaves the strip while the item shows the keyboard focus. */
     readonly OnFocusedLeave: (entry: Element) => void;
@@ -75,6 +76,7 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
     const openIds = useStore(tabs.State, useShallow(state => OpenTabs(state).map(tab => tab.Id)));
     const buttonIds = ids.map(id => openIds.includes(id) ? CloseElementId(id) : UndoElementId(id));
     const drag = useMemo(() => new TabDrag(tabs), [tabs]);
+    const strip = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLDivElement>(null);
     const leftPlace = useRef<number | null>(null);
     const noteLeftPlace = useCallback((entry: Element) => {
@@ -86,12 +88,14 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
             leftPlace.current = null;
         }
     });
+    useEffect(() => strip.current === null ? undefined : NoteScrolling(strip.current), []);
     useEffect(() => list.current === null ? undefined : DropStrayClicks(list.current), []);
-    return <div className="tab-strip" role="presentation" onMouseDown={LeaveFocusInPage} onDoubleClick={event => {
-        if (event.target === event.currentTarget || event.target === list.current) {
-            properties.OnEmptySpaceDoubleClick();
-        }
-    }}>
+    return <div className="tab-strip" role="presentation" ref={strip} onMouseDown={LeaveFocusInPage}
+        onDoubleClick={event => {
+            if (event.target === event.currentTarget || event.target === list.current) {
+                properties.OnEmptySpaceDoubleClick();
+            }
+        }}>
         <img className="app-icon" src={_iconAddress} alt="" draggable={false} />
         <div role="tablist" className="tab-list" aria-label={TextOf(texts, "TabListName")} ref={list}
             {...StripDragHandlers(drag)}>
@@ -99,8 +103,8 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
                 ? <OpenTab key={id} Id={id} Tabs={tabs} Drag={drag} Texts={texts} OnFocusedLeave={noteLeftPlace} />
                 : <UndoItem key={`Undo ${String(id)}`} ElementId={UndoElementId(id)}
                     Text={TextOf(texts, "UndoClosedTab")} OnFocusedLeave={noteLeftPlace}
-                    OnRestore={() => {
-                        tabs.Restore(id);
+                    OnRestore={isByPointer => {
+                        tabs.Restore(id, isByPointer);
                     }} />)}
             <StripEntry IsSelected={false} OnFocusedLeave={noteLeftPlace}>
                 <PressButton id={PlusElementId} className="strip-button" aria-label={TextOf(texts, "NewTabButtonName")}

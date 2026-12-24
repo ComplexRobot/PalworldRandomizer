@@ -75,12 +75,17 @@
 }
 
 /*
-    The tab takes the whole entry, and the close button lies over the room at its end. A finger that moves sideways on
-    it drags it, as the mouse does, and one that moves up or down scrolls the window.
+    The tab takes the whole entry, and the close button lies over the room at its end. A finger that moves on it drags
+    it, as the mouse does.
 */
 .tab {
-    touch-action: pan-y;
+    touch-action: none;
     padding-inline-end: calc(var(--space-l) + var(--close-tab-size) + var(--space-m));
+}
+
+/* In a window that can scroll, a finger that starts up or down on a tab scrolls it. NoteScrolling.ts sets the mark. */
+[data-can-scroll] .tab {
+    touch-action: pan-y;
 }
 
 .tab-title {

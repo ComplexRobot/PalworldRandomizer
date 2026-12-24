@@ -3,7 +3,10 @@ import type { PageName } from "../Pages/PageName.ts";
 import type { FollowedState } from "../Shared/FollowedState.ts";
 import type { ITabState } from "./ITabState.ts";
 
-/** The tabs of the window, as components follow them, and what the user can do to them. */
+/**
+ * The tabs of the window, as components follow them, and what the user can do to them. The page of a tab that a command
+ * selects comes into view, unless the command is told that the window stays in place.
+ */
 export interface ITabCommands {
     /** The state of the tabs, which only the commands change. */
     readonly State: FollowedState<ITabState>;
@@ -15,7 +18,7 @@ export interface ITabCommands {
     OpenSettings(): void;
 
     /** Selects the tab of the number. */
-    Select(id: number): void;
+    Select(id: number, staysInPlace?: boolean): void;
 
     /** Selects the open tab at the place, counted from 0, or does nothing when fewer are open. */
     SelectAt(place: number): void;
@@ -27,10 +30,10 @@ export interface ITabCommands {
     SelectPrevious(): void;
 
     /** Closes the tab of the number, by default the selected one, which can come back for a while. */
-    Close(id?: number): void;
+    Close(id?: number, staysInPlace?: boolean): void;
 
     /** Brings back the closed tab of the number, by default the one closed last. */
-    Restore(id?: number): void;
+    Restore(id?: number, staysInPlace?: boolean): void;
 
     /** Moves the tab of the number to the place among the tabs of the strip, counted from 0. */
     Move(id: number, place: number): void;

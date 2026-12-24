@@ -8,6 +8,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
+import { AddLayout } from "../Tabs/TestLayout.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import { PageArea } from "./PageArea.tsx";
 
@@ -49,6 +50,7 @@ function HasFocus(element: Element): boolean {
     return document.activeElement === element;
 }
 
+AddLayout();
 afterEach(cleanup);
 
 await test("each tab keeps the text of its search box, and only the page of the selected tab shows", async () => {
@@ -182,6 +184,30 @@ await test("a new page starts at its top, also in the tab of a page that the use
         tabs.OpenPage(1, "Settings");
     });
     Assert.equal(screen.getByRole("tabpanel").scrollTop, 0);
+});
+
+await test("the page area comes into view when a tab is selected, unless the window stays in place", context => {
+    const scroll = context.mock.method(Element.prototype, "scrollIntoView");
+    const tabs = DrawPages();
+    act(() => {
+        tabs.Add();
+        tabs.Select(1, true);
+    });
+    const [shown] = scroll.mock.calls;
+    const options: ScrollIntoViewOptions = { block: "nearest" };
+    Assert.equal(scroll.mock.callCount(), 1);
+    Assert.ok(shown);
+    Assert.ok(shown.this === document.querySelector(".page-area"));
+    Assert.deepEqual(shown.arguments, [options]);
+    act(() => {
+        tabs.Select(2, true);
+        tabs.SearchIn(2, "pal");
+    });
+    Assert.equal(scroll.mock.callCount(), 1);
+    act(() => {
+        tabs.Select(2);
+    });
+    Assert.equal(scroll.mock.callCount(), 2);
 });
 
 await test("a letter in a search box draws the page of no other tab", () => {

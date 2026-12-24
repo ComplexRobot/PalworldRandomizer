@@ -11,10 +11,15 @@ function NewPage(name: PageName): IPage {
     return { Name: name, History: NewHistory() };
 }
 
+/** Selects the tab of the number, whose page comes into view. */
+function WithSelected(state: ITabState, id: number): ITabState {
+    return { ...state, SelectedId: id, PageCalls: state.PageCalls + 1 };
+}
+
 /** A new selected tab at the place among the tabs. */
 function WithNewTabAt(state: ITabState, place: number): ITabState {
     const tab: ITab = { Id: state.NextId, Page: NewPage("NewTab"), SearchText: "" };
-    return { ...state, Tabs: state.Tabs.toSpliced(place, 0, tab), SelectedId: tab.Id, NextId: tab.Id + 1 };
+    return WithSelected({ ...state, Tabs: state.Tabs.toSpliced(place, 0, tab), NextId: tab.Id + 1 }, tab.Id);
 }
 
 /** The tabs that are open, in the order of the strip. */
@@ -38,7 +43,7 @@ export function TabNear(state: ITabState, place: number): ITab | undefined {
 
 /** Selects the tab, or changes nothing for a missing one. */
 function Select(state: ITabState, tab: ITab | undefined): ITabState {
-    return tab === undefined ? state : { ...state, SelectedId: tab.Id };
+    return tab === undefined ? state : WithSelected(state, tab.Id);
 }
 
 /** Selects the open tab one step after the selected one, or before it, and goes on at the other end. */
@@ -50,7 +55,7 @@ function SelectAfter(state: ITabState, step: 1 | -1): ITabState {
 
 /** The tabs of a new window: one tab. */
 export function FirstTab(): ITabState {
-    return WithNewTabAt({ Tabs: [], ClosedIds: [], SelectedId: 0, NextId: 1 }, 0);
+    return WithNewTabAt({ Tabs: [], ClosedIds: [], SelectedId: 0, PageCalls: 0, NextId: 1 }, 0);
 }
 
 /** Adds a tab after the others and selects it. */
@@ -101,7 +106,12 @@ export function CloseTab(state: ITabState, id: number): ITabState {
 /** Brings back the closed tab of the number to its place and selects it. */
 export function RestoreTab(state: ITabState, id: number): ITabState {
     return state.ClosedIds.includes(id)
-        ? { ...state, ClosedIds: state.ClosedIds.filter(closedId => closedId !== id), SelectedId: id } : state;
+        ? WithSelected({ ...state, ClosedIds: state.ClosedIds.filter(closedId => closedId !== id) }, id) : state;
+}
+
+/** The change without its call for the page of the tab that it selects, so that the window stays where it is. */
+export function InPlace(change: (state: ITabState) => ITabState): (state: ITabState) => ITabState {
+    return state => ({ ...change(state), PageCalls: state.PageCalls });
 }
 
 /** Forgets the closed tab of the number, which cannot come back any more. */

@@ -7,6 +7,7 @@ import { MiddleButton } from "../Shared/MouseButtons.ts";
 import { TabCommands } from "./TabCommands.ts";
 import { OpenTabs } from "./TabRules.ts";
 import { TabStrip } from "./TabStrip.tsx";
+import { AddLayout } from "./TestLayout.ts";
 
 /** The width of each entry of the strip, which jsdom does not lay out. */
 const _entryWidth = 100;
@@ -97,6 +98,7 @@ function FocusedBox(context: TestContext): HTMLElement {
     return box;
 }
 
+AddLayout();
 afterEach(() => {
     cleanup();
     mock.restoreAll();
@@ -288,6 +290,29 @@ await test("Delete, held down, closes the tab with the focus alone and leaves th
     Assert.equal(FocusedPlace(), 1);
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3], 2]);
+});
+
+await test("the mouse on an entry leaves the window in place, and keys and the plus call for the page", async () => {
+    const tabs = DrawThreeTabs();
+    const before = tabs.State.getState().PageCalls;
+    await userEvent.click(TabAt(0));
+    await userEvent.click(CloseAt(0));
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await userEvent.pointer({ keys: "[MouseMiddle]", target: TabAt(0) });
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3], 1]);
+    Assert.equal(tabs.State.getState().PageCalls, before);
+    await userEvent.click(Plus());
+    Assert.equal(tabs.State.getState().PageCalls, before + 1);
+    TabAt(0).focus();
+    await userEvent.keyboard("{Enter}");
+    Assert.equal(tabs.State.getState().PageCalls, before + 2);
+    await userEvent.keyboard("{Delete}");
+    Assert.deepEqual(OpenAndSelected(tabs), [[2, 3, 4], 2]);
+    Assert.equal(tabs.State.getState().PageCalls, before + 3);
+    screen.getByRole("button", { name: "Undo" }).focus();
+    await userEvent.keyboard("{Enter}");
+    Assert.equal(tabs.State.getState().PageCalls, before + 4);
 });
 
 await test("Left, End and Delete on the X or the plus and an arrow with Alt on a tab keep their default", () => {

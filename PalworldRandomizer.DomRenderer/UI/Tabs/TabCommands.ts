@@ -5,7 +5,7 @@ import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
 import { OpenSettings } from "./OpenSettings.ts";
 import {
-    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, MoveTab, MoveTabBy, OpenPage, RestoreTab, SearchIn,
+    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, InPlace, MoveTab, MoveTabBy, OpenPage, RestoreTab, SearchIn,
     SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt,
 } from "./TabRules.ts";
 
@@ -36,8 +36,8 @@ export class TabCommands implements ITabCommands {
     }
 
     /** Selects the tab of the number. */
-    public Select(id: number): void {
-        this._store.setState(state => SelectTab(state, id));
+    public Select(id: number, staysInPlace = false): void {
+        this.Change(state => SelectTab(state, id), staysInPlace);
     }
 
     /** Selects the open tab at the place, counted from 0, or does nothing when fewer are open. */
@@ -56,8 +56,8 @@ export class TabCommands implements ITabCommands {
     }
 
     /** Closes the tab of the number, by default the selected one, which can come back for ClosedTabMilliseconds. */
-    public Close(id = this._store.getState().SelectedId): void {
-        this._store.setState(state => CloseTab(state, id));
+    public Close(id = this._store.getState().SelectedId, staysInPlace = false): void {
+        this.Change(state => CloseTab(state, id), staysInPlace);
         this.StopTimer(id);
         this._timers.set(id, setTimeout(() => {
             this._timers.delete(id);
@@ -66,10 +66,10 @@ export class TabCommands implements ITabCommands {
     }
 
     /** Brings back the closed tab of the number, by default the one closed last. */
-    public Restore(id = this._store.getState().ClosedIds.at(-1)): void {
+    public Restore(id = this._store.getState().ClosedIds.at(-1), staysInPlace = false): void {
         if (id !== undefined) {
             this.StopTimer(id);
-            this._store.setState(state => RestoreTab(state, id));
+            this.Change(state => RestoreTab(state, id), staysInPlace);
         }
     }
 
@@ -99,6 +99,11 @@ export class TabCommands implements ITabCommands {
     /** Changes the history of the page in the tab of the number. */
     public ChangeHistory(id: number, change: HistoryChange): void {
         this._store.setState(state => ChangeHistory(state, id, change));
+    }
+
+    /** Makes the change, which can select a tab, and leaves the window where it is when that stays in place. */
+    private Change(change: (state: ITabState) => ITabState, staysInPlace: boolean): void {
+        this._store.setState(staysInPlace ? InPlace(change) : change);
     }
 
     /** Stops the timer of the closed tab of the number, if it has one. */

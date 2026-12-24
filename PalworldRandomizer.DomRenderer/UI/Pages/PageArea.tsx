@@ -1,4 +1,4 @@
-import { Activity, type ReactNode } from "react";
+import { Activity, type ReactNode, useLayoutEffect, useRef } from "react";
 import { useStore } from "zustand";
 import type { ErrorLog } from "../Host/ErrorLog.js";
 import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
@@ -26,11 +26,20 @@ interface IPageAreaProperties {
 /**
  * The page of the selected tab. The pages of the other tabs stay hidden, so that each keeps its caret. The pages lie in
  * the order in which their tabs came, because a page that changes its place in the document loses its scroll position.
+ * The window scrolls as far as it must to show the area when the state of the tabs calls for the page.
  */
 export function PageArea(properties: IPageAreaProperties): ReactNode {
     const { Tabs: tabs, Texts: texts, ErrorLog: errorLog } = properties;
     const state = useStore(tabs.State);
-    return <div id={PageAreaId} className="page-area">
+    const area = useRef<HTMLDivElement>(null);
+    const answeredCalls = useRef(state.PageCalls);
+    useLayoutEffect(() => {
+        if (answeredCalls.current !== state.PageCalls) {
+            answeredCalls.current = state.PageCalls;
+            area.current?.scrollIntoView({ block: "nearest" });
+        }
+    }, [state.PageCalls]);
+    return <div id={PageAreaId} className="page-area" ref={area}>
         {TabsByAge(state).map(tab => <Activity key={tab.Id} mode={tab.Id === state.SelectedId ? "visible" : "hidden"}>
             <TabPage Tab={tab} Tabs={tabs} Licenses={properties.Licenses} Texts={texts} ErrorLog={errorLog} />
         </Activity>)}

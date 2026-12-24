@@ -8,6 +8,7 @@ import { SettingsKey } from "./Settings/PageStorage.ts";
 import { MemoryStorage, SavedText } from "./Settings/TestSettings.ts";
 import { BackButton } from "./Shared/MouseButtons.ts";
 import { StartUI } from "./StartUI.tsx";
+import { AddLayout } from "./Tabs/TestLayout.ts";
 
 /**
  * Adds the splash and the element for the UI to the page, as the shared page holds them. Lets the fonts and each
@@ -35,6 +36,7 @@ function AddPageElements(): void {
  */
 async function StartInPage(): Promise<readonly string[]> {
     const errors: string[] = [];
+    AddLayout();
     AddPopovers();
     window.localStorage.setItem(SettingsKey, SavedText("fr"));
     AddPageElements();

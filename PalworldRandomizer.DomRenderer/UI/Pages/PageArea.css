@@ -1,6 +1,8 @@
+/* The window that scrolls to the page area shows the status bar below it too. */
 .page-area {
     flex: 1;
     min-height: 0;
+    scroll-margin-bottom: calc(var(--space-s) + var(--status-bar-height));
 }
 
 /*

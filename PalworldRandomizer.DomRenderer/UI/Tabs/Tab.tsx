@@ -28,11 +28,11 @@ interface ITabProperties {
     /** Whether the tab is the selected one. */
     readonly IsSelected: boolean;
 
-    /** Selects the tab. */
-    readonly OnSelect: () => void;
+    /** Selects the tab, by a pointer or by the keyboard. */
+    readonly OnSelect: (isByPointer: boolean) => void;
 
-    /** Closes the tab. */
-    readonly OnClose: () => void;
+    /** Closes the tab, by a pointer or by the keyboard. */
+    readonly OnClose: (isByPointer: boolean) => void;
 
     /** Moves the tab in the strip by the places to the right, below 0 for the left. */
     readonly OnMove: (places: number) => void;
@@ -60,7 +60,7 @@ function OnTabKey(event: KeyboardEvent<HTMLElement>, properties: ITabProperties)
     } else if (places !== null) {
         properties.OnMove(places);
     } else if (ClosesTab(event)) {
-        properties.OnClose();
+        properties.OnClose(false);
     } else {
         return;
     }
@@ -73,7 +73,7 @@ function OnTabKey(event: KeyboardEvent<HTMLElement>, properties: ITabProperties)
  * up there. The event auxclick says the same, but Safari has it only since version 18.2. The release is canceled,
  * because browsers on Linux paste the marked text on it, into the search box of the page that then has the focus.
  */
-function MiddlePressHandler(close: () => void): (event: MouseEvent<HTMLElement>) => void {
+function MiddlePressHandler(close: (isByPointer: boolean) => void): (event: MouseEvent<HTMLElement>) => void {
     return event => {
         const entry = event.currentTarget;
 
@@ -82,7 +82,7 @@ function MiddlePressHandler(close: () => void): (event: MouseEvent<HTMLElement>)
                 if (release.button === MiddleButton && release.target instanceof Node
                     && entry.contains(release.target)) {
                     release.preventDefault();
-                    close();
+                    close(true);
                 }
             }, { once: true });
         }

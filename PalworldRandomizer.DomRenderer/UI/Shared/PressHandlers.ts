@@ -10,19 +10,21 @@ export class PressHandlers {
     /** Whether the last press on the button was one of the left mouse button, which the button acted on. */
     private _actedOnPress = false;
 
-    /** Acts on a press of the left mouse button. */
-    public OnMouseDown(event: MouseEvent, act: () => void): void {
+    /** Acts on a press of the left mouse button, and tells act that a pointer pressed. */
+    public OnMouseDown(event: MouseEvent, act: (isByPointer: boolean) => void): void {
         this._actedOnPress = event.button === LeftButton && IsByPointer(event);
 
         if (this._actedOnPress) {
-            act();
+            act(true);
         }
     }
 
-    /** Acts on a click, except on the one that ends a press which the button acted on. */
-    public OnClick(event: MouseEvent, act: () => void): void {
-        if (!this._actedOnPress || !IsByPointer(event)) {
-            act();
+    /** Acts on a click, except on the one that ends a press which the button acted on. Tells act whose click it is. */
+    public OnClick(event: MouseEvent, act: (isByPointer: boolean) => void): void {
+        const isByPointer = IsByPointer(event);
+
+        if (!this._actedOnPress || !isByPointer) {
+            act(isByPointer);
         }
     }
 }

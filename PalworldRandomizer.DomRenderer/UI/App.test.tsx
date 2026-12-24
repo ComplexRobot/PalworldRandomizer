@@ -10,6 +10,7 @@ import type { IUIHost } from "./Host/IUIHost.js";
 import { TestHost, TestWatch, TestWindow } from "./Host/TestHost.ts";
 import { NewLicenses } from "./Licenses/TestLicenses.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
+import { AddLayout } from "./Tabs/TestLayout.ts";
 import type { Texts } from "./Texts/Texts.ts";
 import { ToastCommands } from "./Toasts/ToastCommands.ts";
 
@@ -47,6 +48,7 @@ function PartNames(): readonly string[] {
     return Parts().map(part => part.className);
 }
 
+AddLayout();
 afterEach(cleanup);
 
 await test("only the history buttons of a history with two entries stand between the tabs and the page", () => {

@@ -12,8 +12,9 @@ from cases.tab_cases import (double_click_on_a_close_button_closes_one_tab, drag
     dragging_a_tab_reorders_the_tabs, release_over_another_window_ends_the_drag, sweep_over_tabs)
 from cases.window_cases import strip_leaves_the_window_buttons_clear
 from desktop.window_steps import place
-from desktop.window_test_case import DRAG, WindowTestCase
+from desktop.window_test_case import DRAG, LEAST_SIZE, WindowTestCase, edge_point
 from driver.point import Point
+from driver.session import Session
 from driver.systems import LINUX
 
 # The names of the buttons at the end of the tab strip in their order, the space between the last one and the room for
@@ -24,6 +25,9 @@ TOLERANCE = 1
 
 # The text that a test marks in a search box.
 MARKED = "pal"
+
+# How many tabs a test adds so that their rows alone are higher than the least window.
+TABS_OVER_THE_WINDOW = 24
 
 
 # The tabs and the row in which they lie.
@@ -118,6 +122,41 @@ class TabTests(WindowTestCase):
     def test_wrapped_tabs_leave_the_window_buttons_clear(self) -> None:
         with self.session() as session:
             strip_leaves_the_window_buttons_clear(self.shared_steps(session))
+
+    # In the least window, more rows of tabs than fit push the page out of the window. The shortcut for a new tab then
+    # scrolls the window to the page of that tab: its search box, whole as before, lies inside the window and takes
+    # typed text.
+    def test_a_new_tab_under_many_rows_shows_its_page(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.shrink_window(session)
+            whole = self.wait_for_search_box(session, "shrink the window", "with the keys",
+                lambda box: box.focused).bounds
+
+            for _ in range(TABS_OVER_THE_WINDOW):
+                session.actions.press_keys(self.system.traits.modifier, "t")
+
+            self.wait_for_tab_count(session, "press the shortcut for a new tab", TABS_OVER_THE_WINDOW + 1)
+            window = session.read_window().bounds
+            self.wait_for_search_box(session, "open more tabs than fit", f"{whole.height} high inside {window}",
+                lambda box: abs(box.bounds.height - whole.height) <= TOLERANCE
+                    and window.top <= box.bounds.top and bottom(box.bounds) <= bottom(window))
+            session.actions.type_text(MARKED)
+            self.wait_for_search_box(session, f"type {MARKED!r} without a click", f"holding {MARKED!r}",
+                lambda box: box.value == MARKED)
+
+    # Gives the window its least size, by a drag of its lower right corner where the system does not place it so.
+    def shrink_window(self, session: Session) -> None:
+        self.make_room(session, LEAST_SIZE)
+        window = place(session.read_window())
+        _, _, width, height = window
+        right_by, down_by = LEAST_SIZE[0] - width, LEAST_SIZE[1] - height
+
+        if (right_by, down_by) != (0, 0):
+            self.check_drag(session, "the lower right corner", edge_point(window, (1, 1)), right_by, down_by,
+                (0, 0, right_by, down_by), self.system.traits.edge_hold)
+
+        self.wait_for_layout(session)
 
     # The language button and the settings button lie in the first row in this order, right of the plus. They end at the
     # room for the move area and the window buttons. On macOS, whose window buttons are at the left, they end at the

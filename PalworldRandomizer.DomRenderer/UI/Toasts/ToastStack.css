@@ -21,6 +21,19 @@
     scrollbar-color: var(--color-line-strong) var(--color-page);
 }
 
+/*
+    In a window that can scroll, which NoteScrolling.ts marks, the stack stays below the window buttons while the rest
+    scrolls. Without a place of its own from the left or the right, it lies at the right end of the content, beside the
+    scroll bar.
+*/
+[data-can-scroll] .toast-stack {
+    position: fixed;
+    top: var(--window-controls-height);
+    right: auto;
+    align-self: flex-end;
+    max-height: calc(100% - var(--window-controls-height));
+}
+
 /* The stack can keep the keyboard focus after its last toast went, and then holds nothing to outline or to press. */
 .toast-stack:not(:has(.toast)) {
     outline: none;
