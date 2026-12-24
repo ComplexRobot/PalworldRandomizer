@@ -32,7 +32,8 @@ export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement
     }
 
     return {
-        onPointerMove: event => {
+        /** Hands the drag the move, and captures the pointer when the drag starts with it. */
+        onPointerMove(event) {
             const strip = event.currentTarget;
             const isLeftButtonDown = (event.buttons & _leftButtonBit) !== 0;
 
@@ -43,7 +44,9 @@ export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement
         },
         onPointerUp: End,
         onPointerCancel: End,
-        onLostPointerCapture: event => {
+
+        /** Ends the drag when the element itself loses the pointer, not an element in it. */
+        onLostPointerCapture(event) {
             if (event.target === event.currentTarget) {
                 End();
             }

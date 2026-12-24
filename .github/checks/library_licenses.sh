@@ -1,7 +1,7 @@
 # Sourced by nuget_licenses.sh and npm_licenses.sh, for what both do. The list of licenses that a library may have
 # stands once, in PalworldRandomizer.Tauri/deny.toml, where cargo-deny reads it for the crates.
+source .github/checks/library_network.sh
 license_list=PalworldRandomizer.Tauri/deny.toml
-network_fault="ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up"
 network_fault+="|code E5[0-9][0-9]|Connection refused|Connection reset|Name or service not known"
 network_fault+="|Resource temporarily unavailable|timed out|does not indicate success: 5"
 

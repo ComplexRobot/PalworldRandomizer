@@ -2,6 +2,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ILicenseFile } from "./ILicenseFile.ts";
 
+/** The name of a license file whose own name says nothing about it. */
+export const LicenseFileName = "LICENSE";
+
 /** The names of files with a license or a notice. */
 const _licenseName = /licen[sc]e|^(?:copying|copyright|notice)|third.?party/i;
 

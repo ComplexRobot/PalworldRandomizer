@@ -69,7 +69,9 @@ function SyntaxRules(): Partial<ESLintRules> {
         "@typescript-eslint/ban-ts-comment": ["error",
             { "ts-check": false, "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true }],
         "@typescript-eslint/consistent-type-imports": "error",
+        "@typescript-eslint/no-floating-promises": ["error", { ignoreVoid: false }],
         "@typescript-eslint/no-import-type-side-effects": "error",
+        "@typescript-eslint/no-unsafe-type-assertion": "error",
         "@typescript-eslint/no-unused-vars": UnusedNames(),
         "@typescript-eslint/prefer-readonly": "error",
         "@typescript-eslint/switch-exhaustiveness-check": "error",
@@ -80,7 +82,7 @@ function SyntaxRules(): Partial<ESLintRules> {
         "max-nested-callbacks": ["error", { max: _nestingLimit }],
         "no-eval": "error",
         "no-restricted-syntax": ["error", ...RestrictedEverywhere],
-        "object-shorthand": ["error", "always"],
+        "object-shorthand": ["error", "always", { avoidExplicitReturnArrows: true }],
         "prefer-arrow-callback": "error",
         "prefer-template": "error",
     };

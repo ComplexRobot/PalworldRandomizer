@@ -43,10 +43,17 @@ export class LicensesCommands implements ILicensesCommands {
         this._load().then(text => {
             this._store.setState({ Text: text, HasFailed: false });
         }).catch((error: unknown) => {
-            this._store.setState({ Text: null, HasFailed: true });
+            this.ShowFailure();
             this._errorLog.ReportError(ErrorText(error));
+        }).catch(() => {
+            this.ShowFailure();
         }).finally(() => {
             this._isLoading = false;
         });
+    }
+
+    /** Shows that the licenses did not load, also when the error log does not take the reason. */
+    private ShowFailure(): void {
+        this._store.setState({ Text: null, HasFailed: true });
     }
 }

@@ -6,8 +6,7 @@
 # - a package source behind a port of this computer on which nothing listens passes with a warning;
 # - a package source that does not exist fails.
 # A case prints each of its lines exactly once. Prints each run's log and each case that did not end as it must, and
-# exits 1 when there was one. GitHub reads no annotation from the logs of the cases, so that the run shows no planted
-# package as one of the project.
+# exits 1 when there was one.
 set -uo pipefail
 cases_folder="$RUNNER_TEMP/nuget-licenses-cases"
 checked=nuget_licenses.sh
@@ -25,7 +24,6 @@ restore_from() {
     check_command=(env RestoreSources="$1" NUGET_PACKAGES="$cases_folder/packages" "${check[@]}")
 }
 
-echo "::stop-commands::nuget-licenses-cases"
 check_command=("${check[@]}")
 add_package "$core" UTF.Unknown 2.8.0
 run_planted_case "Package under a license that is not on the list" fail planted \
@@ -41,7 +39,6 @@ run_planted_case "Package source out of reach" pass clean \
 restore_from https://api.nuget.org/v3/missing.json
 run_planted_case "Package source that does not exist" fail clean \
     "::error::This run could not fetch the NuGet packages."
-echo "::nuget-licenses-cases::"
 
 end_cases "cases of nuget_licenses.sh" \
     "Every case of nuget_licenses.sh passed or failed as it must, with each line once."

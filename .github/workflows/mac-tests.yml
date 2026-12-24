@@ -1,4 +1,6 @@
-# Asks for one Mac for each new head of a pull request, at the moment at which its Tests run starts. The job that gets a
+# Asks for one Mac for each new head of a pull request, at the moment at which its Tests run starts. A run of
+# tests.yml that a push started is a trial and asks for none, also when the branch gives the workflow another name, by
+# which GitHub does not tell the two apart. A start by hand asks for one for the head that it names. The job that gets a
 # Mac tests every pull request that waits for one, each by itself. share-macs.yml coordinates all Macs from Linux: it
 # hands them the pull requests and shows each result as the check Checks on macOS of that pull request. GitHub runs this
 # file and its scripts as they stand on the default branch. The run belongs to no pull request, so it does not appear
@@ -36,6 +38,7 @@ jobs:
   macos:
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: macos-latest
     name: Mac for the waiting pull requests

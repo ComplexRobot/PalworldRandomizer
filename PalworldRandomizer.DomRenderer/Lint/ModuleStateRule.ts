@@ -50,6 +50,10 @@ export function CreateModuleStateRule(): Rule.RuleModule {
     const rule = Functional.rules["prefer-immutable-types"];
     return {
         meta: { ...rule.meta, schema: [], defaultOptions: [] },
-        create: context => RunRule(rule, context, ImmutableTypesOptionsOf(), KeepAtTsNode(context, IsState)),
+
+        /** Runs prefer-immutable-types and keeps its reports about state. */
+        create(context) {
+            return RunRule(rule, context, ImmutableTypesOptionsOf(), KeepAtTsNode(context, IsState));
+        },
     };
 }

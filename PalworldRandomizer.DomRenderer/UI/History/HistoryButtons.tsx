@@ -52,7 +52,9 @@ function HistoryButton(properties: IHistoryButtonProperties): ReactNode {
     const rows = properties.Entries.map((entry, place): IPopUpRow => ({
         Key: place,
         Content: properties.TitleOf(entry),
-        OnPick: () => {
+
+        /** Goes to the entry. */
+        OnPick() {
             onChange(history => GoTo(history, entry));
         },
     }));
@@ -76,7 +78,9 @@ export function HistoryButtons(properties: IHistoryButtonsProperties): ReactNode
     const canGoForward = CanGoForward(page.History);
     const shared: Pick<IHistoryButtonProperties, "TitleOf" | "OnChange"> = {
         TitleOf: entry => EntryTitle(entry, page.Name, texts),
-        OnChange: change => {
+
+        /** Makes the change to the history of the selected tab. */
+        OnChange(change) {
             tabs.ChangeHistory(id, change);
         },
     };

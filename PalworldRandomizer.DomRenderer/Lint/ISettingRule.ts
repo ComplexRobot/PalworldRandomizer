@@ -13,5 +13,5 @@ export interface ISettingRule {
     readonly Meta: Rule.RuleMetaData;
 
     /** Creates the listeners of the rule for one file from its context and its settings. */
-    readonly Create: (context: Rule.RuleContext, settings: FileSettings) => Rule.RuleListener;
+    Create(context: Rule.RuleContext, settings: FileSettings): Rule.RuleListener;
 }

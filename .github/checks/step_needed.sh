@@ -21,7 +21,9 @@ python=(.editorconfig .gitattributes ":(glob)$checks/*.py" ":!$checks/browser_*"
 
 case "$1" in
     "C# style") files=("${projects[@]}" "$checks/cases.sh" "$checks/csharp_style_cases.sh" "$checks/build.sh") ;;
-    "TypeScript rules") files=("$checks/typescript_rules.sh" "${typescript[@]}") ;;
+    "TypeScript rules")
+        files=("$checks/typescript_rules.sh" "${typescript[@]}" "$renderer/Notices/JsonValue.ts")
+        ;;
     "C# rules")
         files=("${projects[@]}" "$checks/cases.sh" "$checks/csharp-rules/" "$checks/csharp_rules*"
             "$core/Serializer/TexturePng.cs" "$core/Serializer/StreamSource.cs"

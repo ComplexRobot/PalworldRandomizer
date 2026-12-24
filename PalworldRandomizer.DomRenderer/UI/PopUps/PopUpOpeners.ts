@@ -11,7 +11,9 @@ type PopUpOpener = Pick<ButtonHTMLAttributes<HTMLButtonElement>, "popoverTarget"
 export function OpensOnClick(listId: string): PopUpOpener {
     return {
         popoverTarget: listId,
-        onClick: event => {
+
+        /** Gives the button the focus. */
+        onClick(event) {
             event.currentTarget.focus();
         },
     };
@@ -25,11 +27,15 @@ export function OpensOnClick(listId: string): PopUpOpener {
 export function OpensOnRightClick(listId: string, act: () => void): PopUpOpener {
     return {
         popoverTarget: listId,
-        onClick: event => {
+
+        /** Acts, and keeps the browser from opening the list. */
+        onClick(event) {
             event.preventDefault();
             act();
         },
-        onContextMenu: event => {
+
+        /** Gives the button the focus and opens or closes the list in place of the context menu. */
+        onContextMenu(event) {
             event.preventDefault();
             event.currentTarget.focus();
             document.getElementById(listId)?.togglePopover();

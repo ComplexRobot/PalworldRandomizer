@@ -62,11 +62,15 @@ function NameOfFile(filePath: string): string {
 export function CreatePublicTypeRule(): Rule.RuleModule {
     return {
         meta: { type: "suggestion", schema: [] },
-        create: context => ProgramListener(context, (file, program) => {
-            PublicDeclarations(file, program.getTypeChecker(), IsType).slice(1).forEach(type => {
-                ReportAt(context, type, _message);
+
+        /** Reports each public type of the file after its first one. */
+        create(context) {
+            return ProgramListener(context, (file, program) => {
+                PublicDeclarations(file, program.getTypeChecker(), IsType).slice(1).forEach(type => {
+                    ReportAt(context, type, _message);
+                });
             });
-        }),
+        },
     };
 }
 
@@ -74,15 +78,20 @@ export function CreatePublicTypeRule(): Rule.RuleModule {
 export function CreateFileNameRule(): Rule.RuleModule {
     return {
         meta: { type: "suggestion", schema: [] },
-        create: context => ProgramListener(context, (file, program) => {
-            const declarations = PublicDeclarations(file, program.getTypeChecker(),
-                symbol => IsType(symbol) || IsComponent(symbol, program));
-            const names = declarations.flatMap(type => ts.getNameOfDeclaration(type)?.getText(file) ?? []);
-            const [first] = declarations;
 
-            if (first !== undefined && !names.includes(NameOfFile(context.physicalFilename))) {
-                ReportAt(context, first, `Name the file after its public type or component: ${names.join(" or ")}.`);
-            }
-        }),
+        /** Reports the first public type or component of the file when the file has the name of none of them. */
+        create(context) {
+            return ProgramListener(context, (file, program) => {
+                const declarations = PublicDeclarations(file, program.getTypeChecker(),
+                    symbol => IsType(symbol) || IsComponent(symbol, program));
+                const names = declarations.flatMap(type => ts.getNameOfDeclaration(type)?.getText(file) ?? []);
+                const [first] = declarations;
+
+                if (first !== undefined && !names.includes(NameOfFile(context.physicalFilename))) {
+                    ReportAt(context, first,
+                        `Name the file after its public type or component: ${names.join(" or ")}.`);
+                }
+            });
+        },
     };
 }

@@ -1,9 +1,22 @@
 import Assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { DescribedCrates } from "./Crates.ts";
 import type { ILibrary } from "./ILibrary.ts";
 import type { ILicenseFile } from "./ILicenseFile.ts";
+import { JsonValue } from "./JsonValue.ts";
 import { LibraryNotices } from "./LibraryNotices.ts";
+import { ReadModules } from "./Modules.ts";
 import { NoticeFile } from "./NoticeFile.ts";
+import { ReadPackages } from "./Packages.ts";
+
+/** A field of a JSON object that a test plants. */
+type Field = readonly [name: string, value: unknown];
+
+/** The folder of the npm package that the tests plant. */
+const _module = "node_modules/planted";
 
 /** A library under the license with files of these names, each of which holds its own name. */
 function Library(license: string, ...names: readonly string[]): ILibrary {
@@ -17,6 +30,52 @@ function Library(license: string, ...names: readonly string[]): ILibrary {
 /** The texts of the notices of the library. */
 async function TextsOf(library: ILibrary): Promise<readonly string[]> {
     return (await LibraryNotices(library)).map(notice => notice.Text);
+}
+
+/** The object with the fields. */
+function Fields(...fields: readonly Field[]): object {
+    return Object.fromEntries(fields);
+}
+
+/** The JSON text of the object with the fields. */
+function Json(...fields: readonly Field[]): string {
+    return JSON.stringify(Fields(...fields));
+}
+
+/** What cargo metadata says about one crate with the fields beside its name, version and manifest. */
+function PlantedMetadata(...fields: readonly Field[]): string {
+    const crate = Fields(["name", "planted"], ["version", "1.0.0"], ["manifest_path", "planted/Cargo.toml"], ...fields);
+    return Json(["packages", [crate]]);
+}
+
+/** Runs the action on a new folder that holds the files, given by their paths and texts, and deletes the folder. */
+async function WithFiles<Result>(files: ReadonlyMap<string, string>,
+    action: (folder: string) => Promise<Result>): Promise<Result> {
+    const folder = await mkdtemp(join(tmpdir(), "notices-"));
+
+    try {
+        for (const [path, text] of files) {
+            await mkdir(dirname(join(folder, path)), { recursive: true });
+            await writeFile(join(folder, path), text);
+        }
+
+        return await action(folder.replaceAll("\\", "/"));
+    } finally {
+        await rm(folder, { recursive: true, force: true });
+    }
+}
+
+/**
+ * Reads the npm packages of a list of the bundler in which a script holds a file of the planted package. The file
+ * package.json of the package holds the text, and the list says the field about its file.
+ */
+async function ReadPlanted(description: string, said: Field): Promise<readonly ILibrary[]> {
+    return WithFiles(new Map([[`${_module}/package.json`, description]]), async folder => {
+        const list = `${folder}/Bundle.json`;
+        const inputs = Fields([`${folder}/${_module}/index.js`, Fields(said)]);
+        await writeFile(list, Json(["outputs", Fields(["UI.js", Fields(["inputs", inputs])])]));
+        return ReadModules([list]);
+    });
 }
 
 await test("a library that offers a choice with MIT gives its MIT license alone", async () => {
@@ -49,4 +108,40 @@ await test("a text stands once below the names that it covers, also when a copy 
         { Name: "second", Text: "One text" }, { Name: "first", Text: "One\ntext" }, { Name: "third", Text: "Another" },
     ]);
     Assert.equal(file, `first\nsecond\n\nOne text\n\n${"-".repeat(80)}\n\nthird\n\nAnother`);
+});
+
+await test("a field that Cargo leaves out or changes is named with the command", () => {
+    const [crate] = DescribedCrates(PlantedMetadata(["license", null], ["authors", []]));
+    Assert.deepEqual([crate?.Name, crate?.License, crate?.Authors], ["planted", null, []]);
+    Assert.throws(() => DescribedCrates(PlantedMetadata(["authors", []])),
+        { message: "The output of cargo metadata: the field packages > 0 > license is not there." });
+    Assert.throws(() => DescribedCrates(PlantedMetadata(["license", "MIT"], ["authors", "Planter"])),
+        { message: "The output of cargo metadata: the field packages > 0 > authors is not a list." });
+});
+
+await test("a field that npm or esbuild changes is named with the file", async () => {
+    const description = Json(["name", "planted"], ["version", "1.0.0"], ["author", Fields(["name", "Planter"])]);
+    const [library] = await ReadPlanted(description, ["bytesInOutput", 1]);
+    Assert.equal(library?.Title, "planted 1.0.0");
+    Assert.equal(library.License, "a license of its own");
+    Assert.equal(library.Copyright, "Copyright Planter");
+    Assert.deepEqual(await ReadPlanted(description, ["bytesInOutput", 0]), []);
+    await Assert.rejects(ReadPlanted(description, ["bytes", 1]),
+        /Bundle\.json: the field outputs > UI\.js > inputs > .*planted\/index\.js > bytesInOutput is not there\.$/);
+    await Assert.rejects(ReadPlanted(Json(["name", "planted"], ["version", 1]), ["bytesInOutput", 1]),
+        /planted[\\/]package\.json: the field version is not a text\.$/);
+});
+
+await test("a file that holds no JSON is named", () => {
+    Assert.throws(() => JsonValue.Parse("planted.json", "{"), { message: "planted.json holds no JSON." });
+});
+
+await test("a NuGet package fails when neither it nor the list of the check names its license", async () => {
+    const description = "<package><metadata><id>planted</id><version>1.0.0</version></metadata></package>";
+    const files = new Map([["planted.nuspec", description], ["LICENSE", "Planted license"], ["planted.dll", ""]]);
+    await WithFiles(files, async folder => {
+        const list = join(folder, "packages.txt");
+        await writeFile(list, `${folder}/planted.dll`);
+        await Assert.rejects(ReadPackages(list), /planted\.nuspec names no license of planted 1\.0\.0/);
+    });
 });

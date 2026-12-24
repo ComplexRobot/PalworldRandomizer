@@ -21,12 +21,16 @@ function LineCount(node: ts.Node, file: ts.SourceFile): number {
 export function CreateMethodLengthRule(): Rule.RuleModule {
     return {
         meta: { type: "suggestion", schema: [] },
-        create: context => ProgramListener(context, file => {
-            VisitAll(file, node => {
-                if (ts.isFunctionLike(node) && LineCount(node, file) > _reportedAbove) {
-                    ReportAt(context, node, _message);
-                }
+
+        /** Reports each function of the file that is too long. */
+        create(context) {
+            return ProgramListener(context, file => {
+                VisitAll(file, node => {
+                    if (ts.isFunctionLike(node) && LineCount(node, file) > _reportedAbove) {
+                        ReportAt(context, node, _message);
+                    }
+                });
             });
-        }),
+        },
     };
 }

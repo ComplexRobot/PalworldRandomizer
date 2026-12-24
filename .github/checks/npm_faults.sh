@@ -8,9 +8,10 @@
 # warning annotation and passes. Any other cause fails.
 set -euo pipefail
 source .github/checks/library_faults.sh
+source .github/checks/library_network.sh
 cd PalworldRandomizer.DomRenderer
 report="$RUNNER_TEMP/npm-faults.json"
-network_fault="ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|timeout|socket hang up"
+network_fault+="|timeout"
 
 if npm audit --package-lock-only --audit-level=none --json > "$report"; then
     jq -r --slurpfile lock package-lock.json '.vulnerabilities[] | .nodes[] as $node | .via[] | objects

@@ -3,6 +3,7 @@
 # below name it. Creates that folder. The functions record each case that does not end as it must, and end_cases reports
 # them last.
 failures=()
+pause=planted-case
 mkdir -p "$cases_folder"
 
 # Records a failure and prints it as an error annotation.
@@ -33,8 +34,9 @@ fail_unplanted() {
 }
 
 # Runs the command after the first argument, the name of the case, into the case's own log, the case's path with .log
-# added, in a group of the job's output. Prints the log and the exit status. Sets log to the log's path and status to
-# the exit status, so a caller that declares both local keeps them.
+# added, in a group of the job's output. Prints the log and the exit status. GitHub reads no annotation from the log, so
+# that the run shows no planted fault as one of the project. Sets log to the log's path and status to the exit status,
+# so a caller that declares both local keeps them.
 run_logged() {
     local name="$1"
     shift
@@ -42,7 +44,11 @@ run_logged() {
     echo "::group::$name"
     "$@" > "$log" 2>&1
     status=$?
+    echo "::stop-commands::$pause"
     cat "$log"
+    # Ends a log that stops within a line, because GitHub reads the next command only at the start of a line.
+    echo
+    echo "::$pause::"
     echo "::endgroup::"
     echo "$name: $checked exited $status"
 }

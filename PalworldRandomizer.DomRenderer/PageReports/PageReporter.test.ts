@@ -7,6 +7,13 @@ import { PageReporter } from "./PageReporter.ts";
 /** The code of the key that the tests press. */
 const _code = "KeyT";
 
+/** The members of the message, which must be the text of a JSON object. */
+function MembersOf(message: string): Readonly<Record<string, unknown>> {
+    const members: unknown = JSON.parse(message);
+    Assert.ok(typeof members === "object" && members !== null);
+    return Object.fromEntries<unknown>(Object.entries(members));
+}
+
 /** A page with a reporter, with the messages that the reporter sent and an error log that the test writes. */
 class WatchedPage {
     /** The window of the page. */
@@ -52,7 +59,7 @@ class WatchedPage {
 
     /** The events of the messages after the first, all of which must name one load and be numbered from 1 up. */
     public Events(): readonly unknown[] {
-        const messages = this._sent.map(message => JSON.parse(message) as Readonly<Record<string, unknown>>);
+        const messages = this._sent.map(MembersOf);
         const load = this.Window.performance.timeOrigin;
         Assert.deepEqual(messages.map(message => [message.Load, message.Sequence]),
             [...messages.keys()].map(index => [load, index + 1]));

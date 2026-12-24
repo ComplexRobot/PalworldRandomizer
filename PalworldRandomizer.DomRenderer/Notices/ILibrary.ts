@@ -5,7 +5,7 @@ export interface ILibrary {
     /** The name, with the version if it has one. */
     readonly Title: string;
 
-    /** The license, as an SPDX expression. */
+    /** The license as an SPDX expression, or OwnLicense. */
     readonly License: string;
 
     /** Who holds the copyright, or an empty text. */

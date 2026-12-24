@@ -4,7 +4,7 @@
 # its place, leaves out something of others that the app ships:
 # - a file in the folders Fonts and Pictures of the page, but for the icon of the app and the style sheets;
 # - a NuGet package with a file for the app, as the list that NuGet made for the app and its system says;
-# - an npm package that a script of the page imports, or one that such a package needs, as package-lock.json says;
+# - an npm package with code in a script of the page, as the lists that the bundler wrote of its modules say;
 # - in the desktop app a crate that Cargo links into the host, the standard library of Rust, and the part of .NET that
 #   starts the app's process;
 # - in the browser app .NET itself and the parts of its runtime that the notices of .NET leave out.
@@ -16,18 +16,18 @@ import sys
 import zlib
 from pathlib import Path
 
-from file_kinds import NPM_LOCKFILE, RENDERER
+from file_kinds import DESKTOP_HOST, NPM_LOCKFILE, RENDERER
 from report import exit_if_any, fail, report_any
+from text_files import ENCODING
 
 NOTICES = "Assets/Notices.txt"
 BUILD = Path(".build/Release")
-HOST = Path("PalworldRandomizer.Tauri")
 
-# The project, the published page and the folders with the scripts of each app.
+# The project, the published page and the lists of the bundler for the scripts of each app.
 APPS = {
-    "browser": ("PalworldRandomizer.Browser", Path(".publish/Browser/wwwroot"), ("Browser", "Renderer", "UI")),
+    "browser": ("PalworldRandomizer.Browser", Path(".publish/Browser/wwwroot"), ("UIBundle.json",)),
     "desktop": ("PalworldRandomizer.AppProcess", BUILD / "PalworldRandomizer.AppProcess/obj/page",
-        ("Tauri", "Renderer", "UI")),
+        ("UIBundle.json", "HostBundle.json")),
 }
 
 # The parts of Rust and .NET that each app ships beside its crates and packages.
@@ -48,9 +48,15 @@ ASSET_FOLDERS = ("Fonts", "Pictures")
 OWN_ASSETS = {"pictures/icon.ico"}
 OTHER_ENDINGS = {".css", ".br", ".gz"}
 
-# An import of a package in a script, with the name of the package, and the first characters of the version of a crate.
-IMPORT = re.compile(r'^(?:import (?!type )|\} )[^"]*"((?:@[^/"]+/)?[^./"@][^/":]*)(?:/[^"]*)?";', re.MULTILINE)
+# The folder of the npm package from which a module comes, with the name of the package, and the name and the version of
+# a crate.
+PACKAGE_FOLDER = re.compile(r"(?:.*/)?node_modules/((?:@[^/]+/)?[^/]+)")
 LINKED_CRATE = re.compile(r"^(\S+) v(\S+)")
+
+
+# What the JSON file at the path holds.
+def read_json(path):
+    return json.loads(Path(path).read_text(encoding=ENCODING))
 
 
 # The fonts and pictures of the page, by their paths in its folder Assets.
@@ -64,33 +70,25 @@ def assets(page):
 # The NuGet packages with a file for the app of the project, each as its name and version. A target with a slash in its
 # name is one for a single system.
 def packages(project):
-    targets = json.loads((BUILD / project / "obj/project.assets.json").read_text(encoding="utf-8"))["targets"]
+    targets = read_json(BUILD / project / "obj/project.assets.json")["targets"]
     return sorted({name.replace("/", " ") for target, libraries in targets.items() if "/" in target
         for name, library in libraries.items() if library["type"] == "package"
         and any(Path(file).name != NO_FILE for kind in PACKAGE_FILES for file in library.get(kind, {}))})
 
 
-# The npm packages that the scripts in the folders of the renderer import, and those that they need, as their names and
-# versions.
-def modules(folders):
-    locked = json.loads(Path(NPM_LOCKFILE).read_text(encoding="utf-8"))["packages"]
-    scripts = [path for folder in folders for path in Path(RENDERER, folder).rglob("*.ts*")
-        if ".test." not in path.name]
-    needed = {name for path in scripts for name in IMPORT.findall(path.read_text(encoding="utf-8"))
-        if name in locked[""]["dependencies"]}
-    waiting = list(needed)
-
-    while waiting:
-        others = set(locked[f"node_modules/{waiting.pop()}"].get("dependencies", {})) - needed
-        needed |= others
-        waiting += others
-
-    return sorted(f"{name} {locked[f'node_modules/{name}']['version']}" for name in needed)
+# The npm packages with code in the scripts that the lists of the bundler describe, as their names and versions.
+def modules(lists):
+    locked = read_json(NPM_LOCKFILE)["packages"]
+    bundles = [read_json(BUILD / RENDERER / "obj" / name) for name in lists]
+    shipped = {path for bundle in bundles for script in bundle["outputs"].values()
+        for path, part in script["inputs"].items() if part["bytesInOutput"]}
+    folders = {match.group(0): match.group(1) for match in map(PACKAGE_FOLDER.match, shipped) if match}
+    return sorted(f"{name} {locked[folder]['version']}" for folder, name in folders.items())
 
 
 # What the command prints in the folder of the desktop host.
 def output_of(*command):
-    return subprocess.run(command, cwd=HOST, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+    return subprocess.run(command, cwd=DESKTOP_HOST, check=True, stdout=subprocess.PIPE, encoding=ENCODING).stdout
 
 
 # The crates that Cargo links into the host for the present system, each as its name and version, without the host.
@@ -110,11 +108,12 @@ def missing(names, text):
         or title.startswith(f"{name.lower()} ") for title in titles)]
 
 
+# Judges the notices of the app, in the given file or that of the page.
 def main(app, given=None):
-    project, page, folders = APPS[app]
-    text = Path(given or page / NOTICES).read_text(encoding="utf-8")
+    project, page, lists = APPS[app]
+    text = Path(given or page / NOTICES).read_text(encoding=ENCODING)
     shipped = {"fonts and pictures": assets(page), "NuGet packages": packages(project),
-        "npm packages": modules(folders), "parts of Rust and .NET": PARTS[app]}
+        "npm packages": modules(lists), "parts of Rust and .NET": PARTS[app]}
 
     if app == "desktop":
         shipped["crates"] = crates()

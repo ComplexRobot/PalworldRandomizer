@@ -52,7 +52,9 @@ export function LanguageButton(properties: ILanguageButtonProperties): ReactNode
             <span lang={language.code}>{language.name}</span>
         </>,
         IsCurrent: language === current,
-        OnPick: () => {
+
+        /** Chooses the language. */
+        OnPick() {
             settings.ChooseLanguage(language.code);
         },
     }));

@@ -1,21 +1,37 @@
-import {
-    ESLintUtils, type ParserServicesWithTypeInformation, type TSESLint, type TSESTree,
-} from "@typescript-eslint/utils";
+import type { ParserServicesWithTypeInformation, TSESTree } from "@typescript-eslint/utils";
 import type { Rule } from "eslint";
 import ts from "typescript";
 
 /** A check of one file, with its syntax tree and the TypeScript program that typescript-eslint built for it. */
 type ProgramCheck = (file: ts.SourceFile, program: ts.Program) => void;
 
+/** Whether the parser services are those of typescript-eslint with a TypeScript program. */
+function HasProgram(services: unknown): services is ParserServicesWithTypeInformation {
+    return typeof services === "object" && services !== null && "esTreeNodeToTSNodeMap" in services
+        && "program" in services && typeof services.program === "object" && services.program !== null;
+}
+
 /** The parser services of typescript-eslint for the file that the rule checks, which hold its TypeScript program. */
 function ServicesOf(context: Rule.RuleContext): ParserServicesWithTypeInformation {
-    return ESLintUtils.getParserServices(context as unknown as Readonly<TSESLint.RuleContext<string, unknown[]>>);
+    const services: unknown = context.sourceCode.parserServices;
+
+    if (!HasProgram(services)) {
+        throw new Error(`The parser gave ${context.id} no TypeScript program for ${context.physicalFilename}`);
+    }
+
+    return services;
+}
+
+/** Whether the node is one of the syntax tree of typescript-eslint with a node of the TypeScript syntax tree. */
+function HasTsNode(node: unknown, services: ParserServicesWithTypeInformation): node is TSESTree.Node {
+    return services.esTreeNodeToTSNodeMap.has(node);
 }
 
 /** The listener that runs the check on the file that the rule checks, once, at the root of its syntax tree. */
 export function ProgramListener(context: Rule.RuleContext, check: ProgramCheck): Rule.RuleListener {
     return {
-        Program: () => {
+        /** Runs the check on the file. */
+        Program() {
             const program = ServicesOf(context).program;
             const file = program.getSourceFile(context.physicalFilename);
 
@@ -35,13 +51,9 @@ export function ProgramListener(context: Rule.RuleContext, check: ProgramCheck):
 export function KeepAtTsNode(context: Rule.RuleContext,
     keep: (node: ts.Node, program: ts.Program) => boolean): (descriptor: Rule.ReportDescriptor) => boolean {
     return descriptor => {
-        if (!("node" in descriptor)) {
-            return true;
-        }
-
+        const node: unknown = "node" in descriptor ? descriptor.node : null;
         const services = ServicesOf(context);
-        const node = services.esTreeNodeToTSNodeMap.get(descriptor.node as unknown as TSESTree.Node);
-        return keep(node, services.program);
+        return !HasTsNode(node, services) || keep(services.esTreeNodeToTSNodeMap.get(node), services.program);
     };
 }
 

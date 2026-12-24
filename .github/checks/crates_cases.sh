@@ -7,8 +7,7 @@
 # - for crate_faults.sh, a crate with a known fault passes with a warning, a list behind a port of this computer on
 #   which nothing listens passes with a warning too, and a repository that holds no list fails.
 # A case prints each of its lines exactly once. Prints each run's log and each case that did not end as it must, and
-# exits 1 when there was one. GitHub reads no annotation from the logs of the cases, so that the run shows no planted
-# fault as one of the project.
+# exits 1 when there was one.
 set -uo pipefail
 cases_folder="$RUNNER_TEMP/crates-cases"
 source .github/checks/cases.sh
@@ -40,7 +39,6 @@ license_case() {
     run_planted_case "$name" "$@"
 }
 
-echo "::stop-commands::crates-cases"
 checked=cargo-shear
 check_command=(cargo shear --locked --deny-warnings)
 add_crate "$faulty@=0.3.24"
@@ -69,7 +67,6 @@ run_planted_case "List of known faults out of reach" pass planted \
 set_fault_list https://github.com/RustSec/rustsec
 run_planted_case "Repository without a list of known faults" fail planted \
     "::error::cargo-deny could not compare the crates with the list of known faults."
-echo "::crates-cases::"
 
 end_cases "cases of cargo-shear, cargo-deny and crate_faults.sh" \
     "Every case of cargo-shear, cargo-deny and crate_faults.sh passed or failed as it must, with each line once."

@@ -20,7 +20,7 @@ import trailing_whitespace
 from editorconfig_settings import CONFIG
 from file_kinds import NPM_LOCKFILE
 from git_command import git
-from report import at_line, fail, fail_on_any
+from report import at_line, fail, fail_on_any, print_quietly
 from text_files import ENCODING
 
 MARKDOWN = "AGENTS.md"
@@ -405,7 +405,7 @@ def run_case(command, base, case):
     git("reset", "-q", "--hard", base)
     output = run.stdout + run.stderr
     print(f"::group::{case.name}")
-    print(output)
+    print_quietly(output)
     print("::endgroup::")
     print(f"{case.name}: the check exited {run.returncode}")
     if case.passes and run.returncode:

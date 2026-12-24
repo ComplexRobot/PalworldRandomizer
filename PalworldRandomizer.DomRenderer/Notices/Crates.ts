@@ -1,38 +1,27 @@
-import { execFileSync } from "node:child_process";
 import { dirname } from "node:path";
+import { CrateAddress } from "./CrateAddress.ts";
 import type { ILibrary } from "./ILibrary.ts";
+import { JsonValue } from "./JsonValue.ts";
 import { ReadLicenseFiles } from "./LicenseFiles.ts";
+import { OwnLicense } from "./OwnLicense.ts";
+import { OutputOf } from "./ProgramOutput.ts";
 
 /** What Cargo says about a crate. */
-declare interface ICratePackage {
+interface ICrate {
     /** The name of the crate. */
-    readonly name: string;
+    readonly Name: string;
 
     /** The version of the crate. */
-    readonly version: string;
+    readonly Version: string;
 
     /** The license, or null when the crate only holds a file with one. */
-    readonly license: string | null;
+    readonly License: string | null;
 
     /** The authors of the crate. */
-    readonly authors: readonly string[];
+    readonly Authors: readonly string[];
 
     /** The path of the file Cargo.toml of the crate. */
-    readonly manifest_path: string;
-}
-
-/** What Cargo says about a project. */
-declare interface ICargoMetadata {
-    /** The crates of the project and the project itself. */
-    readonly packages: readonly ICratePackage[];
-}
-
-/** The most bytes that a program may print. */
-const _mostOutput = 256 * 1024 * 1024;
-
-/** What the program prints when it runs in the folder. */
-export function OutputOf(program: string, folder: string, options: readonly string[]): string {
-    return execFileSync(program, options, { cwd: folder, encoding: "utf8", maxBuffer: _mostOutput });
+    readonly Manifest: string;
 }
 
 /**
@@ -45,14 +34,28 @@ function LinkedCrates(folder: string, target: string): ReadonlySet<string> {
     return new Set(tree.trim().split("\n").slice(1).map(line => line.trim().split(" ").slice(0, 2).join(" ")));
 }
 
+/** The crates in what cargo metadata prints: those of the project and the project itself. */
+export function DescribedCrates(metadata: string): readonly ICrate[] {
+    return JsonValue.Parse("The output of cargo metadata", metadata).Field("packages").Items().map(crate => {
+        const license = crate.Field("license");
+        return {
+            Name: crate.Field("name").Text(),
+            Version: crate.Field("version").Text(),
+            License: license.IsNull() ? null : license.Text(),
+            Authors: crate.Field("authors").Items().map(author => author.Text()),
+            Manifest: crate.Field("manifest_path").Text(),
+        };
+    });
+}
+
 /** The crate with its license files. */
-async function ReadCrate(crate: ICratePackage): Promise<ILibrary> {
+async function ReadCrate(crate: ICrate): Promise<ILibrary> {
     return {
-        Title: `${crate.name} ${crate.version}`,
-        License: crate.license ?? "a license of its own",
-        Copyright: crate.authors.length === 0 ? "" : `Copyright ${crate.authors.join(", ")}`,
-        Source: `https://crates.io/crates/${crate.name}/${crate.version}`,
-        Files: await ReadLicenseFiles(dirname(crate.manifest_path)),
+        Title: `${crate.Name} ${crate.Version}`,
+        License: crate.License ?? OwnLicense,
+        Copyright: crate.Authors.length === 0 ? "" : `Copyright ${crate.Authors.join(", ")}`,
+        Source: CrateAddress(crate.Name, crate.Version),
+        Files: await ReadLicenseFiles(dirname(crate.Manifest)),
     };
 }
 
@@ -60,9 +63,9 @@ async function ReadCrate(crate: ICratePackage): Promise<ILibrary> {
 export async function ReadCrates(manifest: string, target: string): Promise<readonly ILibrary[]> {
     const folder = dirname(manifest);
     const linked = LinkedCrates(folder, target);
-    const metadata = JSON.parse(OutputOf("cargo", folder,
-        ["metadata", "--locked", "--format-version", "1", "--filter-platform", target])) as ICargoMetadata;
-    const crates = metadata.packages.filter(crate => linked.has(`${crate.name} v${crate.version}`));
+    const metadata = OutputOf("cargo", folder,
+        ["metadata", "--locked", "--format-version", "1", "--filter-platform", target]);
+    const crates = DescribedCrates(metadata).filter(crate => linked.has(`${crate.Name} v${crate.Version}`));
 
     if (crates.length === 0 || crates.length !== linked.size) {
         throw new Error(`Cargo links ${String(linked.size)} crates and describes ${String(crates.length)} of them.`);

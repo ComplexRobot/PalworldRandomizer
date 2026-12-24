@@ -1,6 +1,16 @@
 # Reports of the checks: errors of GitHub Actions, lists of offending items and the place of an offending line.
 import sys
 
+# The word that ends the text of print_quietly for GitHub Actions.
+PAUSE = "planted-case"
+
+
+# Prints the text without letting GitHub Actions read a command in it, such as the error of a planted fault.
+def print_quietly(text):
+    print(f"::stop-commands::{PAUSE}")
+    print(text)
+    print(f"::{PAUSE}::")
+
 
 # Prints the message as an error of GitHub Actions.
 def print_error(message):

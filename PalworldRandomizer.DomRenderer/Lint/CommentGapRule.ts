@@ -23,13 +23,18 @@ function HasGap(sourceCode: SourceCode, comment: SourceComment): boolean {
 export function CreateCommentGapRule(): Rule.RuleModule {
     return {
         meta: { type: "layout", schema: [] },
-        create: context => ({
-            Program: () => {
-                context.sourceCode.getAllComments().filter(comment => HasGap(context.sourceCode, comment))
-                    .forEach(comment => {
-                        context.report({ node: comment, message: _message });
-                    });
-            },
-        }),
+
+        /** Reports each comment above an empty line at the root of the syntax tree. */
+        create(context) {
+            return {
+                /** Reports each comment of the file above an empty line. */
+                Program() {
+                    context.sourceCode.getAllComments().filter(comment => HasGap(context.sourceCode, comment))
+                        .forEach(comment => {
+                            context.report({ node: comment, message: _message });
+                        });
+                },
+            };
+        },
     };
 }

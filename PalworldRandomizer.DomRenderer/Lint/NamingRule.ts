@@ -3,7 +3,7 @@ import type { Rule } from "eslint";
 import ts from "typescript";
 import type { FileSettings } from "./FileSettings.ts";
 import type { ISettingRule } from "./ISettingRule.ts";
-import { MergeListeners, RunRule } from "./RuleRunner.ts";
+import { MergeListeners, RuleOf, RunRule } from "./RuleRunner.ts";
 import { InDeclareBlock, KeepAtTsNode, ProgramListener, ReportAt, VisitAll } from "./TypedRules.ts";
 
 /** A kind of name, which one naming key gives a style. */
@@ -362,13 +362,15 @@ function CheckAliases(context: Rule.RuleContext, settings: FileSettings, program
  * React dictates, and allows a single letter only for a loop counter, an arrow function parameter or a type parameter.
  */
 export function CreateNamingRule(): ISettingRule {
-    const namingConvention = TypeScriptPlugin.rules["naming-convention"] as unknown as Rule.RuleModule;
+    const namingConvention = RuleOf(TypeScriptPlugin.rules["naming-convention"]);
     const kinds = Object.values(_kinds);
     return {
         Name: "naming",
         Keys: kinds.map(kind => kind.Key),
         Meta: { ...namingConvention.meta, schema: [], defaultOptions: [] },
-        Create: (context, settings) => {
+
+        /** Checks the names and the aliases of the file against the styles of its settings. */
+        Create(context, settings) {
             const styled = kinds.flatMap(kind => {
                 const style = settings.Lookup(kind.Key, _styles);
                 return kind.Selections.map(selection => SelectorOf(selection, style));

@@ -23,7 +23,9 @@ function SettingRuleOf<Name extends keyof UnprefixedRuleOptions>(name: Name, key
         Name: name,
         Keys: keys,
         Meta: { ...rule.meta, schema: [], defaultOptions: [] },
-        Create: (context, settings) => {
+
+        /** Runs the rule of @stylistic, or nothing when the settings ask for no check. */
+        Create(context, settings) {
             const ruleOptions = options(settings);
             return ruleOptions === null ? {} : RunRule(rule, context, ruleOptions);
         },
@@ -80,11 +82,15 @@ function CreateBraceStyleRule(): ISettingRule {
         settings => [BraceAtEndOfLine(settings) ? "1tbs" : "allman"]);
     return {
         ...blocks,
-        Create: (context, settings) => {
+
+        /** Runs brace-style of @stylistic and checks the interface bodies too. */
+        Create(context, settings) {
             const atEndOfLine = BraceAtEndOfLine(settings);
             return {
                 ...blocks.Create(context, settings),
-                TSInterfaceBody: (node: Rule.Node) => {
+
+                /** Checks the opening brace of the interface body. */
+                TSInterfaceBody(node: Rule.Node) {
                     CheckOpeningBrace(context, node, atEndOfLine);
                 },
             };
@@ -166,13 +172,18 @@ function CreateKnownKeysRule(knownKeys: ReadonlySet<string>): ISettingRule {
         Name: "known-keys",
         Keys: [],
         Meta: { type: "problem", schema: [] },
-        Create: (context, settings) => ({
-            Program: () => {
-                settings.Keys().filter(key => !knownKeys.has(key)).forEach(key => {
-                    ReportAtStart(context, `.editorconfig gives this file the key ${key}, which no check reads.`);
-                });
-            },
-        }),
+
+        /** Reports the keys at the root of the syntax tree. */
+        Create(context, settings) {
+            return {
+                /** Reports each key of the file that no check reads. */
+                Program() {
+                    settings.Keys().filter(key => !knownKeys.has(key)).forEach(key => {
+                        ReportAtStart(context, `.editorconfig gives this file the key ${key}, which no check reads.`);
+                    });
+                },
+            };
+        },
     };
 }
 
@@ -180,7 +191,9 @@ function CreateKnownKeysRule(knownKeys: ReadonlySet<string>): ISettingRule {
 function ToRuleModule(rule: ISettingRule, read: ReadSettings): Rule.RuleModule {
     return {
         meta: rule.Meta,
-        create: context => {
+
+        /** Runs the setting rule, or reports at the start of the file what is wrong with a setting that it reads. */
+        create(context) {
             try {
                 return rule.Create(context, new FileSettings(context.physicalFilename, read));
             } catch (error) {
@@ -190,7 +203,8 @@ function ToRuleModule(rule: ISettingRule, read: ReadSettings): Rule.RuleModule {
 
                 const message = error.message;
                 return {
-                    Program: () => {
+                    /** Reports what is wrong with the setting. */
+                    Program() {
                         ReportAtStart(context, message);
                     },
                 };

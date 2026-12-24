@@ -1,9 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { OutputOf } from "./Crates.ts";
+import { CrateAddress } from "./CrateAddress.ts";
 import type { ILibrary } from "./ILibrary.ts";
 import type { ILicenseFile } from "./ILicenseFile.ts";
 import { ParseMarkup } from "./Markup.ts";
+import { OutputOf } from "./ProgramOutput.ts";
 
 /** The name of a compiled crate of the standard library, with the name of the crate. */
 const _compiledCrate = /^lib(.+)-[0-9a-f]+\.rlib$/;
@@ -40,7 +41,7 @@ function CrateBelow(heading: Element, compiled: ReadonlySet<string>): readonly I
         Title: `${name} ${version}`,
         License: license.replace("License:", "").trim(),
         Copyright: authors.replace("Authors:", "Copyright").trim(),
-        Source: `https://crates.io/crates/${name}/${version}`,
+        Source: CrateAddress(name, version),
         Files: elements.flatMap(ShownFile),
     }];
 }

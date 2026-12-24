@@ -1,5 +1,5 @@
 import type { ILibrary } from "./ILibrary.ts";
-import { ReadText } from "./LicenseFiles.ts";
+import { LicenseFileName, ReadText } from "./LicenseFiles.ts";
 
 /**
  * The fonts, pictures, programs and parts of programs whose license the project names itself. Each line of the list
@@ -13,6 +13,6 @@ export async function ReadAssets(list: string): Promise<readonly ILibrary[]> {
         License: license,
         Copyright: copyright,
         Source: "",
-        Files: file === "" ? [] : [{ Name: "LICENSE", Text: await ReadText(file) }],
+        Files: file === "" ? [] : [{ Name: LicenseFileName, Text: await ReadText(file) }],
     })));
 }

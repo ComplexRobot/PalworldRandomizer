@@ -2,12 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { ILibrary } from "./ILibrary.ts";
 import type { ILicenseFile } from "./ILicenseFile.ts";
 import type { INotice } from "./INotice.ts";
-
-/** What the package spdx-license-list holds for a license. */
-declare interface ISpdxLicense {
-    /** The text of the license. */
-    readonly licenseText: string;
-}
+import { JsonValue } from "./JsonValue.ts";
 
 /** The license that the app takes when a library offers a choice with it. */
 const _preferred = "MIT";
@@ -39,18 +34,24 @@ function NeededLicenses(license: string): readonly string[] {
 
 /** The text of the license from the SPDX list. Throws when the list does not have it. */
 async function SpdxText(library: ILibrary, license: string): Promise<string> {
+    const path = `node_modules/spdx-license-list/licenses/${license}.json`;
+
     try {
-        const file = await readFile(`node_modules/spdx-license-list/licenses/${license}.json`, "utf8");
-        return (JSON.parse(file) as ISpdxLicense).licenseText.trim();
+        return JsonValue.Parse(path, await readFile(path, "utf8")).Field("licenseText").Text().trim();
     } catch (error: unknown) {
         throw new Error(`${library.Title} has no license file, and SPDX has no text of its license ${license}.`,
             { cause: error });
     }
 }
 
+/** Whether the file holds the license of the library itself, not only the notices of others. */
+function IsOwnLicense(file: ILicenseFile): boolean {
+    return _ownLicense.test(file.Name) && !_thirdParty.test(file.Name);
+}
+
 /** The files with the license of the library itself, or of a choice only those with the preferred license. */
 function OwnLicenses(library: ILibrary): readonly ILicenseFile[] {
-    const files = library.Files.filter(file => _ownLicense.test(file.Name) && !_thirdParty.test(file.Name));
+    const files = library.Files.filter(IsOwnLicense);
     const preferred = files.filter(file => file.Name.toUpperCase().includes(_preferred));
     return IsChoice(library.License) && preferred.length > 0 ? preferred : files;
 }
@@ -75,7 +76,7 @@ function NameLine(library: ILibrary): string {
 export async function LibraryNotices(library: ILibrary): Promise<readonly INotice[]> {
     const name = NameLine(library);
     const own = OwnLicenses(library);
-    const others = library.Files.filter(file => !_ownLicense.test(file.Name) || _thirdParty.test(file.Name));
+    const others = library.Files.filter(file => !IsOwnLicense(file));
     const notices = [...own, ...others].map(file => ({ Name: name, Text: file.Text }));
 
     if (own.length > 0) {
