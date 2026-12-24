@@ -86,6 +86,34 @@ class SessionTests(unittest.TestCase):
         self.assertIn("Uncaught errors of the app:\nlate error\n", self.output.getvalue())
         self.assertEqual("stop", self.fake.events[-1])
 
+    # An error that the case expects does not fail it.
+    def test_an_expected_error_passes(self) -> None:
+        with self.session() as session:
+            session.waits.expect_error("planted")
+            self.fake.app.errors.append("Error: planted")
+            session.waits.wait_for_expected_errors("plant an error", 5)
+
+        self.assertEqual("", self.output.getvalue())
+
+    # A fault: the app reports an expected error twice, as an app that logs it in two places does. The case fails.
+    def test_an_expected_error_that_comes_twice_fails_the_case(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            with self.session() as session:
+                session.waits.expect_error("planted")
+                self.fake.app.errors.extend(["Error: planted", "again: planted"])
+
+        self.assertIn("expected no uncaught error; last observed 1 uncaught errors: again: planted",
+            str(raised.exception))
+
+    # A fault: the app never reports an expected error. The case fails at its end.
+    def test_an_expected_error_that_stays_away_fails_the_case(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            with self.session() as session:
+                session.waits.expect_error("planted")
+
+        self.assertIn("the end of the case: expected each expected error; last observed no error with 'planted'",
+            str(raised.exception))
+
     # A fault: the app exits during a case that raised nothing. The case fails at its end.
     def test_an_app_that_exited_by_the_end_fails_the_case(self) -> None:
         with self.assertRaises(StepFailure) as raised:

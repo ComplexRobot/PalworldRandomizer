@@ -25,6 +25,7 @@ from cases.tab_cases import (drag_first_tab_after_second, dragging_a_tab_reorder
 from cases.target_profile import TargetProfile
 from cases.window_button import WindowButton
 from cases.window_cases import strip_leaves_the_window_buttons_clear
+from driver.app_data import app_data_folder
 from driver.clock import Clock
 from driver.control import Control
 from driver.key import Key
@@ -47,6 +48,7 @@ UI_SHOWN = "Phase UIShown "
 DOTNET_FOLDER = "DOTNET_ROOT"
 APP_ANSWERED = "Phase AppAnswered "
 INSTALLED_MARK = "complete.txt"
+NOT_INSTALLED = ".NET could not be installed (NoConnection)"
 TRY_AGAIN = "Try again"
 OPEN_PAGE = "Open download page"
 DOWNLOAD_PAGE = "https://dotnet.microsoft.com/download/dotnet/11.0"
@@ -1034,14 +1036,7 @@ class DesktopTests(unittest.TestCase):
 
     # The folder in which the app keeps the .NET that it installs.
     def install_folder(self) -> Path:
-        if sys.platform == WINDOWS:
-            data = Path(os.environ["LOCALAPPDATA"])
-        elif sys.platform == MAC:
-            data = Path.home() / "Library" / "Application Support"
-        else:
-            data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-
-        return data / "com.complexrobot.palworld-randomizer" / "DotNet"
+        return app_data_folder() / "DotNet"
 
     # Puts a .NET of an older patch where the app keeps those that it installed, and returns its folder.
     def install_older_dotnet(self) -> Path:
@@ -1093,7 +1088,7 @@ class DesktopTests(unittest.TestCase):
     # Without .NET and the internet, the app offers another try and Microsoft's page, and its UI works. Once the user
     # installed .NET by hand, another try takes it without a new start, and the app installs none. DOTNET_ROOT names the
     # one folder in which the launcher of the .NET program looks for .NET. Only Linux lets the test see which page the
-    # app opens.
+    # app opens. The error log says once why the installation failed, although no .NET program runs.
     def test_a_failed_installation_offers_dotnet_by_hand(self) -> None:
         self.remove_installed_dotnet()
 
@@ -1102,6 +1097,7 @@ class DesktopTests(unittest.TestCase):
             environment = {DOTNET_FOLDER: dotnet, **OFFLINE, **self.recorder(Path(programs))}
 
             with mock.patch.dict(os.environ, environment), self.session() as session:
+                session.waits.expect_error(NOT_INSTALLED)
                 self.wait_for_ui(session)
                 session.waits.wait_until("start without .NET and the internet", f"a button {TRY_AGAIN!r}",
                     lambda: self.named_buttons(session, TRY_AGAIN), lambda buttons: len(buttons) == 1, START_SECONDS)

@@ -1,17 +1,15 @@
-import os
 import subprocess
 import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from driver.app_data import error_log_path
 from driver.app_process import AppProcess
 from driver.clock import Clock
 from driver.driver_error import DriverError
 from windows import win32
 from windows.shown_windows import shown_windows, window_titles
 
-APP_DATA_FOLDER = "Palworld-Randomizer"
-ERROR_LOG_NAME = "error-log.txt"
 ENTRY_SEPARATOR = "\n\n\n"
 OUTPUT_NAME = "app"
 # The class of the window in which Tao, the window library of the desktop host, takes the messages of its threads. The
@@ -24,14 +22,14 @@ POLL_SECONDS = 0.1
 
 
 # The published desktop app as one process. Its start returns once the app's window is shown and in the foreground.
-# Its uncaught errors are the entries it adds to error-log.txt in its app data folder, and its output is what it
+# Its uncaught errors are the entries it adds to its error log, and its output is what it
 # writes to standard output and standard error.
 class WindowsAppProcess(AppProcess):
     # Runs the executable and waits with the clock.
     def __init__(self, executable: Path, clock: Clock) -> None:
         self._executable = executable
         self._clock = clock
-        self._error_log = Path(os.environ["LOCALAPPDATA"], APP_DATA_FOLDER, ERROR_LOG_NAME)
+        self._error_log = error_log_path()
         self._output = Path(tempfile.mkdtemp(prefix="windows-app-"), "output.txt")
         self._process: subprocess.Popen[bytes] | None = None
         self._logged_before = 0

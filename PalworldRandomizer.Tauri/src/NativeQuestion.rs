@@ -1,5 +1,6 @@
 //! The messages on Windows and macOS.
 
+use crate::INotice::INotice;
 use crate::IQuestion::{_title, IQuestion};
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 use std::error::Error;
@@ -8,14 +9,25 @@ use std::error::Error;
 /// can hang.
 pub(crate) struct NativeQuestion;
 
+/// Shows the text in a message with the buttons, and returns the choice of the user.
+fn Show(text: &str, buttons: MessageButtons) -> MessageDialogResult {
+    MessageDialog::new()
+        .set_level(MessageLevel::Error)
+        .set_title(_title)
+        .set_description(text)
+        .set_buttons(buttons)
+        .show()
+}
+
 impl IQuestion for NativeQuestion {
     fn Ask(&self, text: &str, yes: &str, no: &str) -> Result<bool, Box<dyn Error>> {
-        let choice = MessageDialog::new()
-            .set_level(MessageLevel::Error)
-            .set_title(_title)
-            .set_description(text)
-            .set_buttons(MessageButtons::OkCancelCustom(yes.to_owned(), no.to_owned()))
-            .show();
+        let choice = Show(text, MessageButtons::OkCancelCustom(yes.to_owned(), no.to_owned()));
         Ok(choice == MessageDialogResult::Custom(yes.to_owned()))
+    }
+}
+
+impl INotice for NativeQuestion {
+    fn Tell(&self, text: &str) {
+        Show(text, MessageButtons::Ok);
     }
 }

@@ -91,14 +91,16 @@ class Session:
         self._waits.wait_for_exit(step, limit_seconds)
         self._exit_expected = True
 
-    # Fails the case when, by its end, the app reported an uncaught error, or exited without expect_clean_exit, and
-    # prints the evidence.
+    # Fails the case when, by its end, the app reported an uncaught error or not each expected one, or exited without
+    # expect_clean_exit, and prints the evidence.
     def _check_end(self) -> None:
         try:
             if self._exit_expected:
                 self._waits.check_errors(END_STEP)
             else:
                 self._waits.check_app(END_STEP)
+
+            self._waits.check_expected_errors(END_STEP)
         except StepFailure as failure:
             self._recorder.report(self._case_name, failure)
             raise

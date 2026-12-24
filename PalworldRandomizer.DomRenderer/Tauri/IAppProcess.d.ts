@@ -20,7 +20,4 @@ export interface IAppProcess {
      * rejects when it did not start.
      */
     RunsOnOwnDotNet(): Promise<boolean>;
-
-    /** Hands the process the text of an error of the page, which it adds to the error log. Starts it when needed. */
-    ReportError(text: string): void;
 }

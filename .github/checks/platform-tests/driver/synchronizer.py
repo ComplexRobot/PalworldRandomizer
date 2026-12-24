@@ -35,12 +35,45 @@ def wait_until[Value](clock: Clock, step: str, expected: str, read: Callable[[],
 
 
 # Waits for a state of the app in real seconds, and checks on each read that the app still runs with no uncaught
-# error.
+# error, except one for each text that the case expects in an error.
 class Synchronizer:
     # Measures time with the clock and checks the app.
     def __init__(self, clock: Clock, app: AppProcess) -> None:
         self._clock = clock
         self._app = app
+        self._expected: list[str] = []
+
+    # Lets the app report one error with the text. A second one with it still fails a step, and so does its absence at
+    # the end of the case.
+    def expect_error(self, text: str) -> None:
+        self._expected.append(text)
+
+    # Waits until the app reported each expected error, for at most limit_seconds of real time.
+    def wait_for_expected_errors(self, step: str, limit_seconds: float) -> None:
+        self.wait_until(step, "each expected error", lambda: self._sort_errors()[1], lambda missing: not missing,
+            limit_seconds)
+
+    # Fails the step when the app did not report each expected error.
+    def check_expected_errors(self, step: str) -> None:
+        _, missing = self._sort_errors()
+
+        if missing:
+            raise StepFailure(step, "each expected error", f"no error with {' or '.join(map(repr, missing))}")
+
+    # The errors that the app reported and the case does not expect, and the expected texts that no error holds yet.
+    def _sort_errors(self) -> tuple[list[str], list[str]]:
+        unexpected = []
+        missing = list(self._expected)
+
+        for error in self._app.new_errors():
+            text = next((text for text in missing if text in error), None)
+
+            if text is None:
+                unexpected.append(error)
+            else:
+                missing.remove(text)
+
+        return unexpected, missing
 
     # Fails the step when the app exited or reported an uncaught error since its start.
     def check_app(self, step: str) -> None:
@@ -49,9 +82,9 @@ class Synchronizer:
 
         self.check_errors(step)
 
-    # Fails the step when the app reported an uncaught error since its start.
+    # Fails the step when the app reported an uncaught error since its start that the case does not expect.
     def check_errors(self, step: str) -> None:
-        errors = self._app.new_errors()
+        errors, _ = self._sort_errors()
 
         if errors:
             raise StepFailure(step, "no uncaught error", f"{len(errors)} uncaught errors: " + " | ".join(errors))

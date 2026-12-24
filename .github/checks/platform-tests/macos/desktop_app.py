@@ -1,5 +1,4 @@
 from collections.abc import Callable, Mapping
-from pathlib import Path
 
 from driver.app_process import AppProcess
 from driver.clock import Clock
@@ -111,8 +110,3 @@ class DesktopApp(AppProcess):
     def _describe_focus(self) -> str:
         with self._window.element() as window:
             return self._window.describe_focus(window)
-
-
-# The error log of the desktop app on macOS, in the app data folder of the user.
-def desktop_error_log() -> ErrorLog:
-    return ErrorLog(Path.home() / "Library" / "Application Support" / "Palworld-Randomizer" / "error-log.txt")

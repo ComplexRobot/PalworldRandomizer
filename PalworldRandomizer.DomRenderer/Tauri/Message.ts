@@ -25,9 +25,8 @@ export class Message implements IMessage {
         this._frame = frame;
     }
 
-    /** Shows the heading and the text until the user closes them, which closes the window. Logs them too. */
+    /** Shows the heading and the text until the user closes them, which closes the window. */
     public Show(heading: string, text: string): void {
-        LogError(`${heading}: ${text}`);
         const dialog = document.createElement("dialog");
         const button = TextElement("button", "Close");
         button.addEventListener("click", () => {

@@ -46,33 +46,10 @@ async function RunToEnd(app: AppProcess): Promise<TerminatedPayload> {
     return app.Ended;
 }
 
-/** Starts a program that finds .NET in the one folder alone, adds each line to the list and ends after that many. */
-function StartIn(fitting: Folder, lines: string[] = [], lastLine = 0): ProgramStart {
-    return folder => {
-        if (folder !== fitting) {
-            return Promise.reject(new MissingDotNetError());
-        }
-
-        const { promise: ended, resolve: end } = Promise.withResolvers<TerminatedPayload>();
-
-        if (lastLine === 0) {
-            end(_end);
-        }
-
-        return Promise.resolve({
-            DotNetFolder: folder,
-            Ended: ended,
-
-            /** Adds the line to the list. */
-            WriteLine(line: string) {
-                if (lines.push(line) === lastLine) {
-                    end(_end);
-                }
-
-                return Promise.resolve();
-            },
-        });
-    };
+/** Starts a program that finds .NET in the one folder alone and ends at once. */
+function StartIn(fitting: Folder): ProgramStart {
+    return folder => folder === fitting ? Promise.resolve({ DotNetFolder: folder, Ended: Promise.resolve(_end) })
+        : Promise.reject(new MissingDotNetError());
 }
 
 await test("the program starts with the first folder that fits, and no further one is asked for", async () => {
@@ -87,17 +64,6 @@ await test("the process tells whether it runs on a .NET that the app installed",
     Assert.equal(await own.RunsOnOwnDotNet(), true);
     const other = new AppProcess(Source([], null, "/data/own"), StartIn(null));
     Assert.equal(await other.RunsOnOwnDotNet(), false);
-});
-
-await test("the errors of the page wait for the program and reach it once, in their order", async () => {
-    const asked: Folder[] = [];
-    const lines: string[] = [];
-    const app = new AppProcess(Source(asked, null, "/data/new"), StartIn("/data/new", lines, 2));
-    app.ReportError("first\nline");
-    app.ReportError("second");
-    Assert.deepEqual(await RunToEnd(app), _end);
-    Assert.deepEqual(lines, ["\"first\\nline\"", "\"second\""]);
-    Assert.deepEqual(asked, [null, "/data/new", "fits"]);
 });
 
 await test("the start fails when no folder fits, and at once with any other error", async () => {

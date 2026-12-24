@@ -2,15 +2,15 @@
 //! and then opens the page, which does the rest, in PalworldRandomizer.DomRenderer/Tauri.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod FileErrorLog;
 #[cfg(target_os = "linux")]
 mod GtkEdges;
 #[cfg(target_os = "linux")]
 mod GtkQuestion;
 #[cfg(target_os = "linux")]
 mod GtkSplash;
+mod HostLog;
 mod IDisk;
-mod IErrorLog;
+mod INotice;
 mod IQuestion;
 mod ISplash;
 #[cfg(not(target_os = "linux"))]
@@ -21,11 +21,12 @@ mod SurfaceSplash;
 mod SystemDisk;
 mod WebViewFolder;
 
-use crate::FileErrorLog::FileErrorLog as ErrorLog;
 #[cfg(target_os = "linux")]
 use crate::GtkQuestion::GtkQuestion as Question;
 #[cfg(target_os = "linux")]
 use crate::GtkSplash::GtkSplash as Splash;
+use crate::IDisk::IDisk as _;
+use crate::INotice::INotice as _;
 #[cfg(not(target_os = "linux"))]
 use crate::NativeQuestion::NativeQuestion as Question;
 #[cfg(not(target_os = "linux"))]
@@ -38,12 +39,17 @@ use tauri::image::Image;
 use tauri::utils::config::WindowConfig;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
-use tauri::{App, LogicalPosition, LogicalSize, Manager, Theme, Window, WindowEvent};
-use tauri_plugin_log::log::{LevelFilter, info};
-use tauri_plugin_log::{Target, TargetKind};
+use tauri::{App, Listener, LogicalPosition, LogicalSize, Manager, Theme, Window, WindowEvent};
+use tauri_plugin_log::log::{error, info};
 
 /// The folder in the app's data folder that holds the folders of the web views.
 const _webViewFolders: &str = "WebView";
+
+/// The folder in the app's data folder that holds the error log.
+const _logs: &str = "Logs";
+
+/// What the user reads above the reason when the start fails.
+const _notStarted: &str = "Palworld Randomizer could not start.";
 
 /// Whether the window has the frame of the system, with its buttons over the page and its shadow. On the other systems
 /// the page draws the buttons.
@@ -77,22 +83,21 @@ fn OpenPage(window: &Window, config: &WindowConfig, folder: &Path) -> tauri::Res
     Ok(())
 }
 
-/// Opens the window and its page, and watches the page. Watches none on Windows without WebView2, where Tauri shows a
-/// message that says so and waits until the user closes it. The watch starts once the folder of the web view is free,
-/// so that the wait for the folder takes no time from the start of the page. The folder is free for the next app as
-/// soon as the window is gone.
+/// Opens the log, the window and its page, and watches the page. Watches none on Windows without WebView2, where Tauri
+/// shows a message that says so and waits until the user closes it. The watch starts once the folder of the web view is
+/// free, so that the wait for the folder takes no time from the start of the page. The folder is free for the next app
+/// as soon as the window is gone. The watch ends when the page does not open.
 fn Start(app: &App) -> Result<(), Box<dyn Error>> {
-    let folders = app.path().app_local_data_dir()?.join(_webViewFolders);
+    let data = app.path().app_local_data_dir()?;
+    let logs = data.join(_logs);
     let handle = app.handle();
-    let log = ErrorLog { _app: handle.clone() };
+    HostLog::Open(handle, logs.clone())?;
+    SystemDisk::SystemDisk.MakeFolder(&logs)?;
 
     for config in &app.config().app.windows {
         let window = OpenWindow(app, config, &Splash)?;
-        let folder = Arc::new(WebViewFolder::WebViewFolder::Take(
-            &SystemDisk::SystemDisk,
-            &log,
-            &folders,
-        )?);
+        let folders = data.join(_webViewFolders);
+        let folder = Arc::new(WebViewFolder::WebViewFolder::Take(&SystemDisk::SystemDisk, &folders)?);
         let closedFolder = Arc::clone(&folder);
         window.on_window_event(move |event| {
             if matches!(event, WindowEvent::Destroyed) {
@@ -100,42 +105,56 @@ fn Start(app: &App) -> Result<(), Box<dyn Error>> {
             }
         });
 
-        if tauri::webview_version().is_ok() {
-            let watchLog = ErrorLog { _app: handle.clone() };
-            PageWatch::WatchPage(handle.clone(), Question, watchLog, Arc::clone(&folder));
-        }
+        let hasWebView = tauri::webview_version().is_ok();
+        let watch = hasWebView.then(|| PageWatch::WatchPage(handle.clone(), Question, Arc::clone(&folder)));
 
-        OpenPage(&window, config, folder.Path())?;
+        if let Err(failure) = OpenPage(&window, config, folder.Path()) {
+            watch.into_iter().for_each(|watch| handle.unlisten(watch));
+            return Err(failure.into());
+        }
     }
 
     Ok(())
 }
 
-/// Opens the window with the plugins through which its page starts the app's process and writes to the standard output,
-/// and with the one through which it tells Windows 11 where it draws the maximize button.
+/// Whether Tauri has told the user about the failure already, which it does on Windows without WebView2.
+fn IsTold(failure: &(dyn Error + 'static)) -> bool {
+    let isOfTauri = matches!(failure.downcast_ref::<tauri::Error>(), Some(tauri::Error::Runtime(_)));
+    isOfTauri && tauri::webview_version().is_err()
+}
+
+/// Starts the app. When that fails, logs why, tells it the user and ends the app.
+fn StartOrTell(app: &App) {
+    if let Err(failure) = Start(app) {
+        error!("{_notStarted} {failure}");
+
+        if !IsTold(failure.as_ref()) {
+            Question.Tell(&format!("{_notStarted}\n\n{failure}"));
+        }
+
+        app.handle().exit(1);
+    }
+}
+
+/// Starts the app with the plugins through which its page starts the app's process and tells Windows 11 where it draws
+/// the maximize button.
 fn main() -> tauri::Result<()> {
     // A window of Wayland cannot place itself, so the page could not move it to the pointer at the start of a drag. A
     // Wayland session offers X11 too.
     #[cfg(target_os = "linux")]
     gtk::gdk::set_allowed_backends("x11,wayland");
-    let log = tauri_plugin_log::Builder::new()
-        .clear_format()
-        .level(LevelFilter::Info)
-        .targets([Target::new(TargetKind::Stdout)])
-        .build();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         // With these three the page installs .NET, or shows the user where to get it.
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-        .plugin(log)
         .plugin(tauri_plugin_snap_layout::init().build())
-        .setup(|app| Start(app));
+        .setup(|app| {
+            StartOrTell(app);
+            Ok(())
+        });
     #[cfg(target_os = "macos")]
-    let app = app.on_web_content_process_terminate(|page| {
-        let handle = page.app_handle().clone();
-        PageWatch::LoadAgain(page, &ErrorLog { _app: handle });
-    });
+    let app = app.on_web_content_process_terminate(PageWatch::LoadAgain);
     app.run(tauri::generate_context!())
 }

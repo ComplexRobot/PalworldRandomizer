@@ -3,7 +3,7 @@ using PalworldRandomizer.Presentation.Wire;
 namespace PalworldRandomizer.Presentation.Storage;
 
 /// <summary>
-/// The error log of the app: a file on desktop, the browser's storage in the browser.
+/// The error log of the browser app, in the browser's storage. The host of the desktop app keeps its own.
 /// </summary>
 public interface IErrorLog {
     /// <summary>

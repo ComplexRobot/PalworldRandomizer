@@ -1,6 +1,6 @@
 {
     "identifier": "page",
-    "description": "Lets the page start, end and write to the app's process alone, use its window and answer the host.",
+    "description": "Lets the page start and end the app's process alone, log, use its window and answer the host.",
     "windows": ["main"],
     "permissions": [
         "core:event:allow-emit",
@@ -26,7 +26,6 @@
         "core:window:allow-toggle-maximize",
         "log:default",
         "shell:allow-kill",
-        "shell:allow-stdin-write",
         "snap-layout:default",
         {
             "identifier": "shell:allow-spawn",

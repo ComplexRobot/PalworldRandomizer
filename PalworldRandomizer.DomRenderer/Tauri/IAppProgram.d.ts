@@ -7,7 +7,4 @@ export interface IAppProgram {
 
     /** Settles with how the process ended. */
     readonly Ended: Promise<TerminatedPayload>;
-
-    /** Writes the line to the standard input of the process. */
-    WriteLine(line: string): Promise<void>;
 }

@@ -1,4 +1,5 @@
 import { Child, Command, type TerminatedPayload } from "@tauri-apps/plugin-shell";
+import { EndText } from "./AppEnd.ts";
 import { DotNetSystem } from "./DotNetSystem.ts";
 import { LogError, LogPhase } from "./HostLog.ts";
 import type { IAppProgram } from "./IAppProgram.js";
@@ -27,10 +28,14 @@ function LacksDotNet(end: TerminatedPayload): boolean {
     return end.code !== null && _missingDotNetCodes.includes(end.code & _lastByte);
 }
 
-/** The command that starts the program with the .NET in the folder, or with one that the launcher finds for null. */
-function ProgramCommand(dotNetFolder: string | null): Command<string> {
+/**
+ * The command that starts the program with the .NET in the folder, or with one that the launcher finds for null. It
+ * gives the output as bytes, because .NET on Windows writes a crash in the character set of the system, and the plugin
+ * drops each line of a text that is no UTF-8.
+ */
+function ProgramCommand(dotNetFolder: string | null): Command<Uint8Array> {
     const folder = dotNetFolder === null ? {} : { [DotNetSystem().FolderVariable]: dotNetFolder };
-    return Command.sidecar(_program, [], { env: { [_silentLauncher]: "1", ...folder } });
+    return Command.sidecar(_program, [], { encoding: "raw", env: { [_silentLauncher]: "1", ...folder } });
 }
 
 /**
@@ -48,16 +53,25 @@ async function EndEarlierProcess(): Promise<void> {
 /**
  * Starts the app's program, which ends with the host, with the .NET in the folder, or for null with one that its
  * launcher finds in the places that Microsoft documents. Settles once the program wrote its first line or ended. Throws
- * a MissingDotNetError when its launcher found no fitting .NET. Logs what the process writes to its standard error.
+ * a MissingDotNetError when its launcher found no fitting .NET. Logs any other end of the process as one error, with
+ * what the process wrote to its standard error.
  */
 export async function StartProgram(dotNetFolder: string | null): Promise<IAppProgram> {
     const command = ProgramCommand(dotNetFolder);
-    command.stderr.on("data", line => {
-        LogError(line.trimEnd());
+    const decoder = new TextDecoder();
+    let written = "";
+    command.stderr.on("data", bytes => {
+        written += decoder.decode(new Uint8Array(bytes), { stream: true });
     });
     command.on("error", LogError);
     const ended = new Promise<TerminatedPayload>(resolve => {
-        command.on("close", resolve);
+        command.on("close", end => {
+            if (!LacksDotNet(end)) {
+                LogError(EndText(end, written));
+            }
+
+            resolve(end);
+        });
     });
     const answered = new Promise<null>(resolve => {
         command.stdout.once("data", () => {
@@ -78,8 +92,5 @@ export async function StartProgram(dotNetFolder: string | null): Promise<IAppPro
     return {
         DotNetFolder: dotNetFolder,
         Ended: ended,
-
-        /** Writes the line to the standard input of the process. */
-        WriteLine: line => child.write(`${line}\n`),
     };
 }

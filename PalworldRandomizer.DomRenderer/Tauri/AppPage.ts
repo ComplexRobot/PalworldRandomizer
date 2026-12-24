@@ -1,5 +1,6 @@
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
 import { StartUI } from "../UI/StartUI.tsx";
+import { LogError } from "./HostLog.ts";
 import type { IAppProcess } from "./IAppProcess.js";
 
 /** The keys that reload the page in WebView2. */
@@ -25,16 +26,12 @@ function CancelBrowserActions(): void {
     });
 }
 
-/** Draws the UI, which controls the window, shows the installation of .NET and hands the app each error of the page. */
+/** Draws the UI, which controls the window, shows the installation of .NET and logs each error of the page. */
 export async function StartAppPage(app: IAppProcess, frame: IHostWindow): Promise<void> {
     CancelBrowserActions();
     await StartUI({
         Window: frame,
         DotNet: app.DotNet,
-
-        /** Hands the app's process the text, which it adds to the error log. */
-        ReportError(text) {
-            app.ReportError(text);
-        },
+        ReportError: LogError,
     });
 }

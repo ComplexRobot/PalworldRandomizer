@@ -17,6 +17,7 @@ from unittest import mock
 
 import psutil
 
+from driver.app_data import error_log_path
 from driver.clock import Clock
 from driver.control import Control
 from driver.driver_error import DriverError
@@ -177,19 +178,6 @@ class MacMessages:
         yield None
 
 
-# The error log of the app.
-def error_log() -> Path:
-    if sys.platform == WINDOWS:
-        return Path(os.environ["LOCALAPPDATA"], "Palworld-Randomizer", "error-log.txt")
-
-    if sys.platform == MAC:
-        from macos.desktop_app import desktop_error_log
-        return desktop_error_log().path
-
-    from linux.linux_target import error_log_path
-    return error_log_path()
-
-
 # Whether the process runs a page.
 def runs_page(process: psutil.Process) -> bool:
     try:
@@ -291,7 +279,7 @@ class RecoveryTests(unittest.TestCase):
         self.executable = Path(os.environ["DESKTOP_APP"]).resolve()
         self.folder = Path(tempfile.mkdtemp(prefix="recovery-"))
         self.outputs: list[Path] = []
-        self.log = error_log()
+        self.log = error_log_path()
         self.logged_before = self.log.stat().st_size if self.log.exists() else 0
         self.addCleanup(self.stop_all)
 

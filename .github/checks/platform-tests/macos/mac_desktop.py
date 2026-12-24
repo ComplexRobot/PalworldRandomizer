@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from driver.app_data import error_log_path
 from driver.clock import Clock
 from driver.target import Target
 from macos.accessibility import Accessibility
@@ -10,7 +11,7 @@ from macos.app_only_input_device import AppOnlyInputDevice
 from macos.app_window import AppWindow
 from macos.core_foundation import CoreFoundation
 from macos.core_graphics import CoreGraphics
-from macos.desktop_app import DesktopApp, desktop_error_log
+from macos.desktop_app import DesktopApp
 from macos.error_log import ErrorLog
 from macos.launched_process import LaunchedProcess
 from macos.mac_window_reader import MacWindowReader
@@ -46,7 +47,7 @@ def mac_desktop(executable: Path, clock: Clock) -> MacDesktop:
     app_kit = AppKit()
     process = LaunchedProcess(executable, TEXT_CHECKS_OFF)
     window = AppWindow(accessibility, core, process, clock)
-    error_log = desktop_error_log()
+    error_log = ErrorLog(error_log_path())
     input_device = AppOnlyInputDevice(graphics, clock, accessibility, process)
     app = DesktopApp(process, window, error_log, clock)
     target = Target(input_device, AccessibilityControlReader(accessibility, core, window),

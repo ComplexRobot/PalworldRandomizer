@@ -7,7 +7,7 @@
 # permission, the check names the refusal and reads once more at once, and names it again when that read is not refused;
 # it gets that one retry in a run. Fails when the window or the UI does not show within 60 seconds, when the executable
 # exits first or within those 5 seconds, when the system refuses the permission after the retry, and when the executable
-# adds an entry to its error-log.txt in the app data folder before the check ends. The error log takes the uncaught
+# adds an entry to its error log in the app data folder before the check ends. The error log takes the uncaught
 # errors of the app and those of its page. Prints the seconds until the window opened and the milliseconds from the
 # launch to the end of each phase of the start, and on a failure the executable's output, the window titles last listed
 # and the entries it added. Keeps the executable's output, the entries it added and a picture of the screen in the
@@ -44,7 +44,7 @@ case "$1" in
         app_data="$HOME/Library/Application Support" ;;
 esac
 
-error_log="$app_data/Palworld-Randomizer/error-log.txt"
+error_log="$app_data/com.complexrobot.palworld-randomizer/Logs/errors.log"
 logged_before=0
 
 if [[ -f "$error_log" ]]; then

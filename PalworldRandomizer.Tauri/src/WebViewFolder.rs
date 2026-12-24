@@ -1,7 +1,6 @@
 //! The folder for the data of the web view.
 
 use crate::IDisk::IDisk;
-use crate::IErrorLog::IErrorLog;
 use std::error::Error;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -40,7 +39,7 @@ impl WebViewFolder {
     /// is the first one that no running app has taken. A web view does not open there while the browser process of an
     /// app that ended still uses the folder, or dies with it, so this waits until the process has left. Takes the next
     /// folder when that takes too long, and says so in the log.
-    pub(crate) fn Take(disk: &impl IDisk, log: &impl IErrorLog, folders: &Path) -> Result<Self, Box<dyn Error>> {
+    pub(crate) fn Take(disk: &impl IDisk, folders: &Path) -> Result<Self, Box<dyn Error>> {
         let mut number = 1_u32;
 
         loop {
@@ -61,7 +60,7 @@ impl WebViewFolder {
                     });
                 }
 
-                log.Append(_notLeft);
+                error!("{_notLeft}");
             }
 
             number += 1;

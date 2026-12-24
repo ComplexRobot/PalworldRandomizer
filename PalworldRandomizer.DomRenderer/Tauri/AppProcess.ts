@@ -1,7 +1,5 @@
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
-import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
-import { LogError } from "./HostLog.ts";
 import type { IAppProcess } from "./IAppProcess.js";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
@@ -21,9 +19,6 @@ export class AppProcess implements IAppProcess {
 
     /** Settles with the running program, and rejects when it did not start. Null before the start. */
     private _program: Promise<IAppProgram> | null = null;
-
-    /** Settles once every error so far is written. */
-    private _written: Promise<void> = Promise.resolve();
 
     /** Starts the program with the first .NET of the source that fits. */
     public constructor(dotNet: IDotNetSource, start: ProgramStart) {
@@ -56,19 +51,6 @@ export class AppProcess implements IAppProcess {
     public async RunsOnOwnDotNet(): Promise<boolean> {
         const program = await this.Program();
         return program.DotNetFolder !== null;
-    }
-
-    /**
-     * Writes the text of an error of the page to the standard input of the process, after the errors before it, as a
-     * line that holds a JSON string. Logs why the process got none.
-     */
-    public ReportError(text: string): void {
-        this._written = this._written.then(async () => {
-            const program = await this.Program();
-            await program.WriteLine(JSON.stringify(text));
-        }).catch((failure: unknown) => {
-            LogError(ErrorText(failure));
-        });
     }
 
     /** The running program, which starts now unless it started before. */

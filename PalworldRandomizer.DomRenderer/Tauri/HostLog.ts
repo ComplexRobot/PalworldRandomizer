@@ -16,7 +16,7 @@ export function LogPhase(phase: PagePhase, time = performance.now()): void {
     info(`Phase ${phase} ${String(Math.round(performance.timeOrigin + time))}`).catch(WriteToConsole);
 }
 
-/** Writes the text of an error to the standard output of the host. */
+/** Adds the text of an error to the error log, as one entry with the time, and to the standard output of the host. */
 export function LogError(text: string): void {
     error(text).catch(WriteToConsole);
 }
