@@ -1,7 +1,8 @@
 # Usage: python -B .github/checks/typescript_summaries.py, in the Windows build job after each step that runs TypeScript
 # tests.
 # Fails unless every folder of PalworldRandomizer.DomRenderer that holds test files has a TAP summary for each kind of
-# them, *.test.ts and *.test.tsx, and each summary counts at least one test and no failed one. typescript_tests.sh and
+# them, *.test.ts and *.test.tsx, and each summary counts at least one test and no failed one. LEFT_OUT names a folder
+# whose tests the job left out, or is empty, and that folder needs no summary. typescript_tests.sh and
 # typescript_rules.sh write the summaries to <folder>.<ts or tsx>.tap in the runner's temporary folder, so a summary is
 # missing when one of them ended in success before its tests ran. The folders come from the test files that git tracks,
 # so a folder whose tests no step runs fails too. Prints the count of tests of each summary that passes.
@@ -19,10 +20,11 @@ from text_files import ENCODING, NUL
 TEST_FILE = re.compile(rf"{re.escape(RENDERER)}/([^/]+?)(?:/.*)?\.test\.(tsx?)")
 
 
-# The folder and the kind of each group of test files, sorted.
-def test_groups():
+# The folder and the kind of each group of test files, sorted, without those of the folder that the job left out.
+def test_groups(left_out):
     paths = git("ls-files", "-z", "--", RENDERER).decode(ENCODING).split(NUL)
-    return sorted({match.groups() for match in map(TEST_FILE.fullmatch, paths) if match})
+    groups = {match.groups() for match in map(TEST_FILE.fullmatch, paths) if match}
+    return sorted((folder, kind) for folder, kind in groups if folder != left_out)
 
 
 # The number that the TAP summary gives at its end under the name, or None when it gives none.
@@ -45,7 +47,7 @@ def problem(path):
     return None
 
 
-groups = test_groups()
+groups = test_groups(os.environ["LEFT_OUT"])
 if not groups:
     fail(f"No TypeScript test file found in {RENDERER}")
 results = {f"The tests *.test.{kind} in {RENDERER}/{folder}":

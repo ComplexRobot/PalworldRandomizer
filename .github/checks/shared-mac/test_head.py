@@ -3,8 +3,9 @@
 # Waits for the next head, merges it into its base branch and runs the Mac tests of that checkout, which get neither the
 # token nor the files of GitHub Actions. Ends them with every process of their group after TEST_MINUTES, and as soon as
 # the coordinator takes the head back. Writes the result to RESULT, and the output with the result above it to the log.
-# Sets the outputs name, which no other test has, log, the path of the log, and pictures, the folder with the picture of
-# the screen. Without a head it sets SHARED_MAC_DONE for the rest of the job instead.
+# Sets the outputs name, which no other test has, log, the path of the log, pictures, the folder with the picture of
+# the screen, mark, that of the result, and those of desktop_base_download.sh. Without a head it sets SHARED_MAC_DONE
+# for the rest of the job instead.
 import os
 import signal
 import subprocess
@@ -14,7 +15,7 @@ from pathlib import Path
 
 import context
 from checkout import Conflict, check_out
-from github_hub import GitHubHub
+from github_hub import DOWNLOAD_SECONDS, GitHubHub
 from mark import Mark
 from next_head import is_late, wait
 from pull_request import PullRequest
@@ -30,6 +31,7 @@ PLATFORM_MINUTES = 5
 
 CHECKS = ".github/checks/system_checks.py"
 PUBLICATION = "browser-publication"
+BASE_DOWNLOAD = Path(__file__).resolve().parents[1] / "desktop_base_download.sh"
 
 # The start of the names of the variables that a step of GitHub Actions gets and the tests must not see.
 HIDDEN = ("ACTIONS_", "GH_", "GITHUB_", "RUNNER_", "SHARED_MAC_")
@@ -87,6 +89,8 @@ class HeadTest:
             raise Stopped(Mark.INCOMPLETE, f"Not tested: {CHECKS} is missing. Merge the newest default branch")
 
         context.TEMP.mkdir()
+        # The tests build the app of the base commit when this does not give it.
+        subprocess.run(["bash", str(BASE_DOWNLOAD), ".build/base-app"], cwd=context.CHECKOUT, timeout=DOWNLOAD_SECONDS)
         self._run_checks("desktop")
         self._download_publication()
         self._run_checks("platform")
@@ -233,6 +237,7 @@ def main() -> None:
     signal.alarm(int((context.TEST_MINUTES + SPARE_MINUTES) * 60))
     mark, description = HeadTest(hub, pull_request, log).run()
     context.RESULT.write_text(write_result(mark, description, is_late()))
+    hand_over("GITHUB_OUTPUT", "mark", mark.value)
     summary = f"Checks on macOS of {title}\n{mark.value}: {description}\n\n"
     log.write_bytes(summary.encode() + log.read_bytes())
     print(summary)

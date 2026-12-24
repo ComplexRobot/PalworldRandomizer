@@ -22,9 +22,16 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - name: Install the WebAssembly build tools
-        run: dotnet workload install wasm-tools
+      - &checkout-with-base
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Look whether the C# style cases must run
+        id: csharp-style
+        run: bash .github/checks/step_needed.sh "C# style"
+      - name: Look whether the TypeScript rule tests must run
+        id: typescript-rules
+        run: bash .github/checks/step_needed.sh "TypeScript rules"
       - name: Build
         run: bash .github/checks/build.sh
       - name: Renderer tests
@@ -43,18 +50,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh Tauri
       - name: C# naming, brace, declaration spacing and hash code cases
+        if: steps.csharp-style.outputs.left-out != 'yes'
         run: bash .github/checks/csharp_style_cases.sh
-      - name: Visual Studio build and publish
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/visual_studio.sh
       - name: TypeScript rule tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.typescript-rules.outputs.left-out != 'yes' }}
         run: bash .github/checks/typescript_rules.sh
       # Runs in PowerShell, because a script in Git Bash can end in success before its first line ran.
       - name: TAP summaries of all TypeScript tests
         if: ${{ !cancelled() }}
         shell: pwsh
         run: python -B .github/checks/typescript_summaries.py
+        env:
+          LEFT_OUT: ${{ steps.typescript-rules.outputs.left-out == 'yes' && 'Lint' || '' }}
       - name: TypeScript unused modules
         if: ${{ !cancelled() }}
         run: cd PalworldRandomizer.DomRenderer && node node_modules/knip/bin/knip.js --config Lint/KnipConfig.ts
@@ -89,6 +96,9 @@ jobs:
   desktop-start:
     runs-on: ${{ matrix.os }}
     name: Desktop start on ${{ matrix.name }}
+    permissions:
+      actions: read
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -108,7 +118,7 @@ jobs:
             window-manager: mutter
             python: /usr/bin/python3
     steps:
-      - uses: actions/checkout@v7
+      - *checkout-with-base
       - name: Install the Linux desktop tools and the build tools of WebKitGTK and PyGObject
         if: runner.os == 'Linux'
         timeout-minutes: 15
@@ -127,6 +137,12 @@ jobs:
             ~/.cargo/registry
             .build/Release/PalworldRandomizer.AppProcess/obj/cargo
           key: cargo-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('PalworldRandomizer.Tauri/Cargo.*') }}
+      - name: Download the app of the base commit from an earlier run
+        id: base-app
+        continue-on-error: true
+        run: bash .github/checks/desktop_base_download.sh .build/base-app
+        env:
+          GH_TOKEN: ${{ github.token }}
       # system_checks.py holds the steps, which the Mac runs too.
       - name: Publish, lint, start and drive the desktop app
         run: python3 -B .github/checks/system_checks.py "$RUNNER_OS" desktop
@@ -134,6 +150,27 @@ jobs:
           BASH_PROGRAM: ${{ matrix.bash }}
           DESKTOP_PYTHON: ${{ matrix.python }}
           WINDOW_MANAGER: ${{ matrix.window-manager }}
+      # Both Linux jobs build the same apps, and only the one with xfwm4 uploads them.
+      - name: Upload the app for the runs whose base commit has its files
+        if: matrix.window-manager != 'mutter'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.base-app.outputs.app }}
+          path: .publish/Tauri/${{ runner.os }}
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+      - name: Upload the app of the base commit for the next run
+        if: ${{ !cancelled() && matrix.window-manager != 'mutter' && steps.base-app.outputs.found != 'yes' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.base-app.outputs.base }}
+          path: .build/base-app
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 7
       - name: Save the Rust packages and what Cargo compiled
         if: ${{ !cancelled() && steps.rust-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
@@ -249,7 +286,10 @@ jobs:
     runs-on: ubuntu-latest
     name: Rust crates
     steps:
-      - uses: actions/checkout@v7
+      - *checkout-with-base
+      - name: Look whether the cases must run
+        id: cases
+        run: bash .github/checks/step_needed.sh "Rust crates"
       - name: Install cargo-shear and cargo-deny
         uses: taiki-e/install-action@v2.91.7
         with:
@@ -267,7 +307,7 @@ jobs:
         working-directory: PalworldRandomizer.Tauri
         run: bash ../.github/checks/crate_faults.sh
       - name: Rust crates passing and failing cases
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.cases.outputs.left-out != 'yes' }}
         run: bash .github/checks/crates_cases.sh
   check:
     runs-on: ubuntu-latest
@@ -397,7 +437,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 2
           submodules: ${{ matrix.submodules == true }}
+      - name: Look whether the cases must run
+        id: cases
+        if: matrix.cases
+        run: bash .github/checks/step_needed.sh "$CHECK"
+        env:
+          CHECK: ${{ matrix.name }}
       - name: Install the WebAssembly build tools
         if: matrix.webassembly
         run: dotnet workload install wasm-tools --skip-manifest-update
@@ -427,7 +474,7 @@ jobs:
           PYTHONPATH: *editorconfig
           WRITING: *writing
       - name: ${{ matrix.name }} passing and failing cases
-        if: ${{ !cancelled() && matrix.cases }}
+        if: ${{ !cancelled() && matrix.cases && steps.cases.outputs.left-out != 'yes' }}
         run: ${{ matrix.cases }}
         env:
           EDITORCONFIG: *editorconfig

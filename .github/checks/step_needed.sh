@@ -1,0 +1,72 @@
+# Usage: bash .github/checks/step_needed.sh <name>, in a job of tests.yml whose checkout holds the merge of the pull
+# request and its parents. The name is one that the case below lists, for a row of the job check the row's.
+# Tells whether the pull request can change the result of the step with that name, which tests a check of our own with
+# planted faults. It can when it changes a file that the pathspecs for the name match: the check and its tests, what
+# they are built from, the settings that they read, and the files of the project in which they plant. A change of
+# tests.yml or of this script counts for every name, and a name that the case does not list always runs. Prints the
+# changed files. When it finds none, it prints the pathspecs and sets the output left-out to yes. In a pathspec, * also
+# matches slashes, except after :(glob), and :! leaves files out.
+set -euo pipefail
+checks=.github/checks
+renderer=PalworldRandomizer.DomRenderer
+tauri=PalworldRandomizer.Tauri
+core=PalworldRandomizer.Core
+projects=(.editorconfig global.json '*.csproj' '*.props' '*.pubxml' '*.slnx' '*.targets')
+packages=("$renderer/package.json" "$renderer/package-lock.json")
+typescript=("${packages[@]}" .editorconfig "$renderer/*tsconfig.json" "$renderer/eslint.config.ts" "$renderer/Lint/")
+csharp=("${projects[@]}" "$checks/cases.sh" "$checks/csharp*" "$checks/compiler_logs.sh")
+libraries=("$checks/cases.sh" "$checks/library_*" "$tauri/deny.toml")
+# The checks in Python import each other, and those of the running app import none of them.
+python=(.editorconfig .gitattributes ":(glob)$checks/*.py" ":!$checks/browser_*" ":!$checks/desktop_*"
+    ":!$checks/notices.py" ":!$checks/system_checks.py")
+
+case "$1" in
+    "C# style") files=("$checks/build.sh" "${csharp[@]}") ;;
+    "TypeScript rules") files=("$checks/typescript_rules.sh" "${typescript[@]}") ;;
+    Layers) files=("$checks/layers_cases.sh" "${csharp[@]}") ;;
+    "Unnecessary suppressions" | "One type per file" | "Unsafe code" | Placement*)
+        files=("${csharp[@]}" "$checks/suppressions_cases.sh" "$checks/one_type_per_file_cases.sh"
+            "$checks/unsafe_code_cases.sh" "$checks/placement_cases.sh" PalworldRandomizer.AppProcess/Program.cs
+            "$core/Serializer/TexturePng.cs" "$core/Serializer/StreamSource.cs"
+            "$core/PalworldDefinitions/NamePatterns.cs")
+        ;;
+    Format)
+        files=("${python[@]}" "${projects[@]}" "$checks/format.sh" "$checks/csharp_project_list.sh"
+            "$checks/csharp-rules/BlankLines.cs")
+        ;;
+    "Rust format" | "Rust rules" | "Rust names" | "Line length" | Indentation | "Line endings"* | \
+        "Trailing whitespace" | "American spelling" | "Abbreviations in names")
+        files=("${python[@]}" AGENTS.md global.json "$checks/wordlist" "$checks/format.sh"
+            "$checks/csharp-rules/BlankLines.cs" "$core/$core.csproj" "$core/Metadata/Languages.yml"
+            "$renderer/package-lock.json" "$renderer/Lint/TypedRules.ts" "$tauri/*.rs" "$tauri/*.toml")
+        ;;
+    "File types" | "Inline scripts" | "One macOS job per run")
+        files=("${python[@]}" "$checks/cases.sh" "$checks/file_types_cases.sh" "$checks/inline_scripts_cases.sh"
+            "$checks/macos_jobs_cases.sh")
+        ;;
+    "Known faults of the npm packages" | "Licenses of the npm packages")
+        files=("${libraries[@]}" "${packages[@]}" "$checks/npm_*" "$checks/NpmLicenses.json")
+        ;;
+    "Known faults of the NuGet packages" | "Licenses of the NuGet packages")
+        files=("${libraries[@]}" "${projects[@]}" "$checks/nuget_*" "$checks/NuGetLicenses.json"
+            "$checks/csharp_project_list.sh")
+        ;;
+    "Rust crates")
+        files=("$checks/cases.sh" "$checks/crate*" "$tauri/Cargo.*" "$tauri/*.toml" "$tauri/src/SystemDisk.rs")
+        ;;
+    "Shared Mac") files=("$checks/shared-mac/" "$checks/system_checks.py" "$checks/desktop_base_download.sh") ;;
+    *)
+        echo "$1 runs, because step_needed.sh names no files for it."
+        exit
+        ;;
+esac
+
+files+=(.github/workflows/tests.yml "$checks/step_needed.sh")
+changed=$(git diff --name-only HEAD^1 HEAD -- "${files[@]}")
+
+if [[ -n "$changed" ]]; then
+    printf '%s\n' "$1 runs, because the pull request changes:" "$changed"
+else
+    printf '%s\n' "$1 is left out, because the pull request changes none of these files:" "${files[@]}"
+    echo "left-out=yes" >> "$GITHUB_OUTPUT"
+fi

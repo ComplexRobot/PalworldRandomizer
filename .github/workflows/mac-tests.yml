@@ -5,8 +5,9 @@
 # among the checks of one.
 #
 # A tested pull request can become root on the Mac. The job's token may only read, so that such code cannot write to the
-# repo. It can forge its own result and those of the pull requests that the same Mac tests after it. That is accepted,
-# because only branches of this repo are tested, which nobody can push without write access, and never a fork.
+# repo. It can forge its own result, those of the pull requests that the same Mac tests after it and the desktop apps
+# that the job uploads, with which later tests compare the start times. That is accepted, because only branches of this
+# repo are tested, which nobody can push without write access, and never a fork.
 name: Mac tests
 run-name: Mac tests asked for by ${{ inputs.head || github.event.workflow_run.head_sha }}
 on:

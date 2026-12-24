@@ -1,9 +1,10 @@
 name: Test the next pull request on this Mac
 description: >-
   Cleans the Mac, waits for the next pull request that share-macs.yml hands it, runs the Mac tests of its own checkout
-  and uploads their log and result, from which share-macs.yml writes the status. Sets SHARED_MAC_DONE when none is
-  left. Needs a new checkout of the default branch as the working folder and removes the repo in it, so that the next
-  checkout starts from nothing.
+  and uploads their log and result, from which share-macs.yml writes the status, and the desktop apps that it built,
+  from which later tests take that of their base commit. Sets SHARED_MAC_DONE when none is left. Needs a new
+  checkout of the default branch as the working folder and removes the repo in it, so that the next checkout starts from
+  nothing.
 runs:
   using: composite
   steps:
@@ -41,6 +42,26 @@ runs:
         name: result-${{ steps.test.outputs.name }}
         path: ~/shared-mac/result.json
         if-no-files-found: error
+        retention-days: 7
+    - name: Upload the app for the tests whose base commit has its files
+      if: steps.test.outputs.mark == 'passed'
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.test.outputs.app }}
+        path: ~/shared-mac/checkout/.publish/Tauri/macOS
+        if-no-files-found: error
+        include-hidden-files: true
+        retention-days: 7
+    - name: Upload the app of the base commit for the next test
+      if: steps.test.outputs.base && steps.test.outputs.found != 'yes'
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.test.outputs.base }}
+        path: ~/shared-mac/checkout/.build/base-app
+        if-no-files-found: ignore
+        include-hidden-files: true
         retention-days: 7
     - name: Remove the repo of the scripts
       shell: bash

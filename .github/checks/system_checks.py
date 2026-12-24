@@ -28,7 +28,7 @@ BUILD = Path(".build").resolve().as_posix()
 RUST_PROJECT = "PalworldRandomizer.Tauri"
 RUST_TARGET = ".build/Release/PalworldRandomizer.AppProcess/obj/cargo"
 PUBLISH = "Publish"
-PUBLISH_BASE = "Publish the app of the base commit"
+PROVIDE_BASE = "Provide the app of the base commit"
 BASH = os.environ.get("BASH_PROGRAM", "bash")
 PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
 
@@ -78,7 +78,8 @@ def steps(system: str) -> list[Step]:
             environment=packages),
         Step("Unused private Rust names passing and failing cases", [BASH, f"{CHECKS}/rust_unused_cases.sh", PYTHON],
             systems=(LINUX,), environment=packages),
-        Step(PUBLISH_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base"], needs_all=True),
+        Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", ".build/base-app"],
+            needs_all=True),
         Step("Dismiss the Local Network alert",
             [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_network_alert.py"], systems=(MACOS,), needs_all=True),
         Step("Desktop start", [BASH, f"{CHECKS}/desktop_start.sh", system], needs_all=True, in_session=True,
@@ -94,7 +95,7 @@ def steps(system: str) -> list[Step]:
         Step("Desktop start speed decision tests", [PYTHON, "-B", f"{CHECKS}/desktop_speed_cases.py"],
             environment=packages),
         Step("Desktop start speed against the base commit",
-            [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", app], needs=PUBLISH_BASE, in_session=True,
+            [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", app], needs=PROVIDE_BASE, in_session=True,
             environment={**packages, **runtime}),
         Step("Driver contract and shared case tests", [BASH, f"{CHECKS}/platform_tests.sh"], PLATFORM),
         Step("Check the browser publication", [BASH, f"{CHECKS}/browser_publication.sh", "verify"], PLATFORM),
