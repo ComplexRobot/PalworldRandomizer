@@ -24,7 +24,9 @@
         <WasmNativeDebugSymbols>false</WasmNativeDebugSymbols>
     </PropertyGroup>
 
+    <!-- The publication holds only the projects that this file names. -->
     <ItemGroup>
+        <ProjectReference Include="..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj" />
         <ProjectReference Include="..\PalworldRandomizer.Presentation\PalworldRandomizer.Presentation.csproj" />
         <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
     </ItemGroup>

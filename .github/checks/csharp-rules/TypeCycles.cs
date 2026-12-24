@@ -15,9 +15,9 @@ using Microsoft.CodeAnalysis.Operations;
 internal static class TypeCycles {
     /// <summary>
     /// Yields each outermost type declared in a tracked file, with its file, line, name and the types of its group, and
-    /// whether it is in no group of two or more types. Prints how many references between two different types it read.
+    /// whether it is in no group of two or more types.
     /// </summary>
-    public static IEnumerable<Verdict> Check(Projects projects) {
+    public static IEnumerable<Verdict> Check(IProjects projects) {
         List<TrackedTree> files = [.. projects.TrackedTrees()];
         HashSet<string> trackedPaths = [.. files.Select(file => file.Tree.FilePath)];
         var types = files
@@ -25,11 +25,10 @@ internal static class TypeCycles {
             .GroupBy(type => type.Name)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First().Location);
-        List<(string From, string To)> references = [.. files
+        ILookup<string, string> targets = files
             .SelectMany(file => References(file.Tree, file.Model, trackedPaths))
-            .Distinct()];
-        Console.WriteLine($"{references.Count} references between two different types.");
-        ILookup<string, string> targets = references.ToLookup(reference => reference.From, reference => reference.To);
+            .Distinct()
+            .ToLookup(reference => reference.From, reference => reference.To);
         var reached = types.Keys.ToDictionary(type => type, type => Reached(type, targets));
         return [.. types.Select(type => Judge(type.Key, type.Value, reached))];
     }

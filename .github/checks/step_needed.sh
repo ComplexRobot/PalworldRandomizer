@@ -14,19 +14,16 @@ core=PalworldRandomizer.Core
 projects=(.editorconfig global.json '*.csproj' '*.props' '*.pubxml' '*.slnx' '*.targets')
 packages=("$renderer/package.json" "$renderer/package-lock.json")
 typescript=("${packages[@]}" .editorconfig "$renderer/*tsconfig.json" "$renderer/eslint.config.ts" "$renderer/Lint/")
-csharp=("${projects[@]}" "$checks/cases.sh" "$checks/csharp*" "$checks/compiler_logs.sh")
 libraries=("$checks/cases.sh" "$checks/library_*" "$tauri/deny.toml")
 # The checks in Python import each other, and those of the running app import none of them.
 python=(.editorconfig .gitattributes ":(glob)$checks/*.py" ":!$checks/browser_*" ":!$checks/desktop_*"
     ":!$checks/notices.py" ":!$checks/system_checks.py")
 
 case "$1" in
-    "C# style") files=("$checks/build.sh" "${csharp[@]}") ;;
+    "C# style") files=("${projects[@]}" "$checks/cases.sh" "$checks/csharp_style_cases.sh" "$checks/build.sh") ;;
     "TypeScript rules") files=("$checks/typescript_rules.sh" "${typescript[@]}") ;;
-    Layers) files=("$checks/layers_cases.sh" "${csharp[@]}") ;;
-    "Unnecessary suppressions" | "One type per file" | "Unsafe code" | Placement*)
-        files=("${csharp[@]}" "$checks/suppressions_cases.sh" "$checks/one_type_per_file_cases.sh"
-            "$checks/unsafe_code_cases.sh" "$checks/placement_cases.sh" PalworldRandomizer.AppProcess/Program.cs
+    "C# rules")
+        files=("${projects[@]}" "$checks/cases.sh" "$checks/csharp-rules/" "$checks/csharp_rules*"
             "$core/Serializer/TexturePng.cs" "$core/Serializer/StreamSource.cs"
             "$core/PalworldDefinitions/NamePatterns.cs")
         ;;

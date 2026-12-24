@@ -15,7 +15,7 @@ internal static class CatchTypes {
     /// <summary>
     /// Yields each catch clause of the tracked files, with its file, line and problems, and whether it has none.
     /// </summary>
-    public static IEnumerable<Verdict> Check(Projects projects) => projects.TrackedTrees()
+    public static IEnumerable<Verdict> Check(IProjects projects) => projects.TrackedTrees()
         .SelectMany(file => file.Tree.GetRoot().DescendantNodes().OfType<CatchClauseSyntax>()
             .Select(clause => Judge(file.Model, clause)));
 

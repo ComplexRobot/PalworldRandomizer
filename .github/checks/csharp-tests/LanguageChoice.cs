@@ -1,4 +1,4 @@
-namespace ServicesTests;
+namespace CSharpTests;
 
 /// <summary>
 /// One language of the language list in <c>Metadata/Languages.yml</c>.

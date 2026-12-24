@@ -1,11 +1,3 @@
-global using CompiledProject = (string Name, string AssetsFile,
-    System.Collections.Generic.IReadOnlyDictionary<string, string> Packages,
-    System.Collections.Generic.IReadOnlyDictionary<string, string> Frameworks);
-global using EvaluatedProject = (string ProjectFile, System.Collections.Generic.IReadOnlyList<string> References);
-global using ProjectDescription =
-    (string Folder, string Output, string Configuration, System.Collections.Generic.IReadOnlyList<string> Items);
-global using ScriptProject = (string Name, string AssetsFile, int TrackedCompileItems);
-global using TrackedTree = (Microsoft.CodeAnalysis.SyntaxTree Tree, Microsoft.CodeAnalysis.SemanticModel Model);
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
@@ -17,275 +9,76 @@ using Microsoft.CodeAnalysis.Text;
 /// <summary>
 /// The projects that csharp_projects.sh described, one JSON file each, compiled with their source generators and
 /// without a build. A tracked file keeps the path of the file list as its tree's path, so the failure lines name it as
-/// the syntax rules do. A reference to the output of another of the projects is that project's compilation. The
-/// projects that csharp_projects.sh described in its publish folder are only read, not compiled, and so are the
-/// projects without C# that it described in the folder <see cref="ScriptProjectsFolder"/> below its projects folder.
-/// The project references that it evaluated in the folder <see cref="_evaluatedReferencesFolder"/> below each folder
-/// are only read.
+/// the syntax rules do. A reference to the output of another of the projects is that project's compilation.
 /// </summary>
 /// <param name="compilations">The compilations, each after the compilations it references.</param>
 /// <param name="trackedFiles">The paths of the file list.</param>
 /// <param name="problems">What makes the compilations unfit to judge the files.</param>
-/// <param name="descriptions">
-/// Each project's folder, output path, configuration with its publish profile if any and the full paths of all its
-/// items.
-/// </param>
-/// <param name="publishDescriptions">The same for each project as the workflows publish it.</param>
-/// <param name="compiled">
-/// Each compiled project's name, the path of the assets file its restore wrote and where its references came from.
-/// </param>
-/// <param name="scriptProjects">
-/// Each project without C# with the path of the assets file its restore wrote and the number of tracked files among
-/// its Compile items.
-/// </param>
-/// <param name="evaluatedProjects">
-/// Each project file that csharp_projects.sh evaluated, once for each configuration, with the full paths of the project
-/// files that its ProjectReference items name.
-/// </param>
 internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IReadOnlySet<string> trackedFiles,
-    IReadOnlyList<string> problems, IReadOnlyList<ProjectDescription> descriptions,
-    IReadOnlyList<ProjectDescription> publishDescriptions, IReadOnlyList<CompiledProject> compiled,
-    IReadOnlyList<ScriptProject> scriptProjects, IReadOnlyList<EvaluatedProject> evaluatedProjects) {
-    /// <summary>
-    /// The folder below the projects folder where csharp_projects.sh describes the projects without C#.
-    /// </summary>
-    public const string ScriptProjectsFolder = "scripts";
-
-    /// <summary>
-    /// The folder below the projects folder and below the publish folder where csharp_projects.sh writes the project
-    /// references it evaluated.
-    /// </summary>
-    private const string _evaluatedReferencesFolder = "references";
-
-    /// <summary>
-    /// The item type of the projects a project refers to.
-    /// </summary>
-    private const string _projectReferenceItem = "ProjectReference";
-
-    /// <summary>
-    /// The property that holds the path of a project's output assembly.
-    /// </summary>
-    private const string _targetPathProperty = "TargetPath";
-
-    /// <summary>
-    /// The property that holds the path of the assets file that a project's restore wrote.
-    /// </summary>
-    private const string _assetsFileProperty = "ProjectAssetsFile";
-
-    /// <summary>
-    /// The item type of the C# files a project compiles.
-    /// </summary>
-    private const string _compileItem = "Compile";
-
-    /// <summary>
-    /// The item type of the assemblies a project references, with reference assemblies where they exist.
-    /// </summary>
-    private const string _referenceItem = "ReferencePathWithRefAssemblies";
-
-    /// <summary>
-    /// The item type of the files a project hands to its source generators.
-    /// </summary>
-    private const string _additionalFilesItem = "AdditionalFiles";
-
-    /// <summary>
-    /// The metadata of an item that holds its full path.
-    /// </summary>
-    private const string _fullPathMetadata = "FullPath";
-
-    /// <summary>
-    /// The metadata of a reference that names the package it came from.
-    /// </summary>
-    private const string _packageMetadata = "NuGetPackageId";
-
-    /// <summary>
-    /// The metadata of a reference that names the framework it came from.
-    /// </summary>
-    private const string _frameworkMetadata = "FrameworkReferenceName";
-
+    IReadOnlyList<string> problems) : IProjects {
     /// <summary>
     /// The errors of the compilations and of the source generators, the tracked C# files that are not in exactly one
-    /// project, the project files without a Compile item and the references that are missing. Any of them makes the
-    /// compilations unfit to judge the files.
+    /// project, the projects without a C# file and the references that are missing.
     /// </summary>
     public IReadOnlyList<string> Problems { get; } = problems;
 
     /// <summary>
-    /// Each project as csharp_projects.sh described it: its folder, the path of its output assembly, the configuration
-    /// MSBuild listed it under and the full paths of its items of every type the script asked for.
+    /// Reads the JSON files in the folder and compiles each project after the projects it references.
     /// </summary>
-    public IReadOnlyList<ProjectDescription> Descriptions { get; } = descriptions;
-
-    /// <summary>
-    /// The same as <see cref="Descriptions"/> for each project as csharp_projects.sh described it in its publish
-    /// folder, in Release and with each publish profile. None when the tool got no publish folder.
-    /// </summary>
-    public IReadOnlyList<ProjectDescription> PublishDescriptions { get; } = publishDescriptions;
-
-    /// <summary>
-    /// Each compiled project's assembly name, the path of the assets file its restore wrote, and the id of the package
-    /// or the name of the framework that each of its references came from, by full path.
-    /// </summary>
-    public IReadOnlyList<CompiledProject> Compiled { get; } = compiled;
-
-    /// <summary>
-    /// Each project without C# that csharp_projects.sh described in <see cref="ScriptProjectsFolder"/>: its assembly
-    /// name, the path of the assets file its restore wrote and the number of tracked files among its Compile items.
-    /// </summary>
-    public IReadOnlyList<ScriptProject> ScriptProjects { get; } = scriptProjects;
-
-    /// <summary>
-    /// Each project file that csharp_projects.sh evaluated in Debug and, given a publish folder, as the workflows
-    /// publish it: its full path and the full paths of the project files that its ProjectReference items name as
-    /// MSBuild evaluates them, whatever their ReferenceOutputAssembly and before a target adds the projects that those
-    /// refer to.
-    /// </summary>
-    public IReadOnlyList<EvaluatedProject> EvaluatedProjects { get; } = evaluatedProjects;
-
-    /// <summary>
-    /// Reads the JSON files in the folder and compiles each project after the projects it references. Reads the JSON
-    /// files in the publish folder, when one is given, without compiling them.
-    /// </summary>
-    public static Projects Load(string folder, IReadOnlyCollection<string> files, string? publishFolder) {
+    public static Projects Load(string folder, IReadOnlyCollection<string> files) {
         var tracked = files.ToDictionary(Path.GetFullPath, file => file);
         List<string> problems = [];
         Dictionary<string, CSharpCompilation> byTarget = [];
         List<CSharpCompilation> compilations = [];
-        List<CompiledProject> compiled = [];
-        List<JsonElement> projects = ReadProjectFiles(folder, problems);
 
-        foreach (JsonElement project in InReferenceOrder(projects)) {
+        foreach (ProjectDescription project in InReferenceOrder(ReadDescriptions(folder, problems))) {
             CSharpCompilation compilation =
                 RunGenerators(project, Compile(project, tracked, byTarget, problems), problems);
-            byTarget[Property(project, _targetPathProperty)] = compilation;
+            byTarget[project.TargetPath] = compilation;
             compilations.Add(compilation);
-            compiled.Add(ReferenceSources(project, compilation.AssemblyName ?? ""));
         }
 
         problems.AddRange(Errors(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
         problems.AddRange(NotInOneProject(files, compilations));
-        List<JsonElement> published = publishFolder == null ? [] : ReadProjectFiles(publishFolder, problems);
-        List<JsonElement> scripts = ReadScriptProjectFiles(Path.Combine(folder, ScriptProjectsFolder));
-        List<EvaluatedProject> evaluated = [.. ReadEvaluatedProjects(folder, problems),
-            .. publishFolder == null ? [] : ReadEvaluatedProjects(publishFolder, problems)];
-        return new(compilations, files.ToHashSet(), problems, [.. projects.Select(Describe)],
-            [.. published.Select(Describe)], compiled,
-            [.. scripts.Select(project => DescribeScriptProject(project, tracked))], evaluated);
+        return new(compilations, files.ToHashSet(), problems);
     }
 
-    /// <summary>
-    /// Each project that csharp_projects.sh evaluated in the folder <see cref="_evaluatedReferencesFolder"/> below the
-    /// given folder. Adds a problem when that folder is missing or holds none.
-    /// </summary>
-    private static List<EvaluatedProject> ReadEvaluatedProjects(string folder, List<string> problems) {
-        string referencesFolder = Path.Combine(folder, _evaluatedReferencesFolder);
-        List<EvaluatedProject> evaluated = Directory.Exists(referencesFolder)
-            ? [.. Directory.GetFiles(referencesFolder, "*.json").Order(StringComparer.Ordinal)
-                .Select(path => EvaluatedProjectOf(JsonDocument.Parse(File.ReadAllText(path)).RootElement))]
-            : [];
-
-        if (evaluated.Count == 0) {
-            problems.Add($"{referencesFolder}: no evaluated project references of csharp_projects.sh");
-        }
-
-        return evaluated;
-    }
-
-    /// <summary>
-    /// The full path of the evaluated project file and the full paths of the project files that its ProjectReference
-    /// items name, each once.
-    /// </summary>
-    private static EvaluatedProject EvaluatedProjectOf(JsonElement project) => (
-        Property(project, "MSBuildProjectFullPath"),
-        [.. Items(project, _projectReferenceItem).Select(Path.GetFullPath).Distinct()]);
-
-    /// <summary>
-    /// The JSON files in the folder, none when the folder does not exist.
-    /// </summary>
-    private static List<JsonElement> ReadScriptProjectFiles(string folder) => Directory.Exists(folder)
-        ? [.. Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal)
-            .Select(path => JsonDocument.Parse(File.ReadAllText(path)).RootElement)]
-        : [];
-
-    /// <summary>
-    /// The assembly name of the project without C#, the path of the assets file its restore wrote and the number of
-    /// tracked files among its Compile items. A file that the SDK generates is not tracked and is not counted.
-    /// </summary>
-    private static ScriptProject DescribeScriptProject(JsonElement project,
-        IReadOnlyDictionary<string, string> tracked) => (
-        Path.GetFileNameWithoutExtension(Property(project, _targetPathProperty)),
-        Property(project, _assetsFileProperty),
-        Items(project, _compileItem).Count(tracked.ContainsKey));
-
-    /// <summary>
-    /// The project's assembly name, the path of the assets file its restore wrote, the id of the package that each of
-    /// its references from a package came from, and the name of the framework that each of its references from a
-    /// framework came from, by full path.
-    /// </summary>
-    private static CompiledProject ReferenceSources(JsonElement project, string name) {
-        List<JsonElement> references = [.. ItemElements(project, _referenceItem).DistinctBy(ItemPath)];
-        return (name, Property(project, _assetsFileProperty),
-            references.Where(item => Metadata(item, _frameworkMetadata).Length == 0)
-                .Where(item => Metadata(item, _packageMetadata).Length > 0)
-                .ToDictionary(ItemPath, item => Metadata(item, _packageMetadata)),
-            references.Where(item => Metadata(item, _frameworkMetadata).Length > 0)
-                .ToDictionary(ItemPath, item => Metadata(item, _frameworkMetadata)));
-    }
-
-    /// <summary>
-    /// The project's folder, the path of its output assembly, its configuration followed by the name of the publish
-    /// profile it imported from its own folder if any, and the full paths of its items of every type.
-    /// </summary>
-    private static ProjectDescription Describe(JsonElement project) => (
-        Property(project, "MSBuildProjectDirectory"),
-        Property(project, _targetPathProperty),
-        Property(project, "WebPublishProfileFile") is { Length: > 0 } profile
-            ? $"{Property(project, "Configuration")} with the publish profile "
-                + Path.GetFileNameWithoutExtension(profile)
-            : Property(project, "Configuration"),
-        project.GetProperty("Items").EnumerateObject()
-            .SelectMany(type => type.Value.EnumerateArray())
-            .Select(ItemPath)
-            .ToList());
-
-    /// <summary>
-    /// Each tracked file with the semantic model of the compilation it is in.
-    /// </summary>
+    /// <inheritdoc/>
     public IEnumerable<TrackedTree> TrackedTrees() => compilations
         .SelectMany(compilation => compilation.SyntaxTrees
             .Where(tree => trackedFiles.Contains(tree.FilePath))
             .Select(tree => (tree, compilation.GetSemanticModel(tree))));
 
     /// <summary>
-    /// The JSON files in the folder that have a Compile item. Adds a problem for a folder without JSON files and for
-    /// each file without a Compile item.
+    /// The projects that the JSON files in the folder describe. Adds a problem for a folder without JSON files and for
+    /// each project without a C# file.
     /// </summary>
-    private static List<JsonElement> ReadProjectFiles(string folder, List<string> problems) {
-        string[] paths = Directory.Exists(folder)
-            ? [.. Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal)]
+    private static List<ProjectDescription> ReadDescriptions(string folder, List<string> problems) {
+        List<ProjectDescription> projects = Directory.Exists(folder)
+            ? [.. Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal)
+                .Select(path => new ProjectDescription(JsonDocument.Parse(File.ReadAllText(path)).RootElement))]
             : [];
 
-        if (paths.Length == 0) {
+        if (projects.Count == 0) {
             problems.Add($"{folder}: no project file of csharp_projects.sh");
         }
 
-        ILookup<bool, (string Path, JsonElement Project)> byCompile = paths
-            .Select(path => (Path: path, Project: JsonDocument.Parse(File.ReadAllText(path)).RootElement))
-            .ToLookup(file => Items(file.Project, _compileItem).Any());
-        problems.AddRange(byCompile[false].Select(file => $"{file.Path}: no {_compileItem} item"));
-        return [.. byCompile[true].Select(file => file.Project)];
+        problems.AddRange(projects.Where(project => !project.Sources.Any())
+            .Select(project => $"{project.Name}: a project without a C# file"));
+        return projects;
     }
 
     /// <summary>
     /// The projects, each after the projects whose output it references.
     /// </summary>
-    private static List<JsonElement> InReferenceOrder(List<JsonElement> projects) {
-        List<JsonElement> pending = [.. projects];
-        List<JsonElement> ordered = [];
+    private static List<ProjectDescription> InReferenceOrder(List<ProjectDescription> projects) {
+        List<ProjectDescription> pending = [.. projects];
+        List<ProjectDescription> ordered = [];
 
         while (pending.Count > 0) {
-            HashSet<string> waiting = [.. pending.Select(project => Property(project, _targetPathProperty))];
-            int next = pending.FindIndex(project => !Items(project, _referenceItem)
-                .Any(reference => reference != Property(project, _targetPathProperty) && waiting.Contains(reference)));
+            HashSet<string> waiting = [.. pending.Select(project => project.TargetPath)];
+            int next = pending.FindIndex(project => !project.References
+                .Any(reference => reference != project.TargetPath && waiting.Contains(reference)));
             ordered.Add(pending[next]);
             pending.RemoveAt(next);
         }
@@ -294,57 +87,40 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     }
 
     /// <summary>
-    /// The compilation of the project's Compile items, parsed with its DefineConstants and language version, before
-    /// the source generators ran. Adds a problem for each reference that neither exists nor is a compiled project.
+    /// The compilation of the project's C# files, before the source generators ran. Adds a problem for each reference
+    /// that neither exists nor is a compiled project.
     /// </summary>
-    private static CSharpCompilation Compile(JsonElement project, IReadOnlyDictionary<string, string> tracked,
+    private static CSharpCompilation Compile(ProjectDescription project, IReadOnlyDictionary<string, string> tracked,
         IReadOnlyDictionary<string, CSharpCompilation> byTarget, List<string> problems) {
-        CSharpParseOptions options = ParseOptions(project);
-        List<SyntaxTree> trees = [.. Items(project, _compileItem)
-            .Select(path => CSharpSyntaxTree.ParseText(
-                ReadText(path), options, tracked.GetValueOrDefault(path, path)))];
-        ILookup<bool, string> references = Items(project, _referenceItem)
-            .ToLookup(path => byTarget.ContainsKey(path) || File.Exists(path));
-        string name = Path.GetFileNameWithoutExtension(Property(project, _targetPathProperty));
-        problems.AddRange(references[false].Select(path => $"{name}: the reference {path} is missing"));
+        CSharpParseOptions options = project.ParseOptions;
+        List<SyntaxTree> trees = [.. project.Sources.Select(path =>
+            CSharpSyntaxTree.ParseText(ReadText(path), options, tracked.GetValueOrDefault(path, path)))];
+        ILookup<bool, string> references =
+            project.References.ToLookup(path => byTarget.ContainsKey(path) || File.Exists(path));
+        problems.AddRange(references[false].Select(path => $"{project.Name}: the reference {path} is missing"));
         IEnumerable<MetadataReference> metadata = references[true]
             .Select(path => byTarget.TryGetValue(path, out CSharpCompilation? other)
                 ? other.ToMetadataReference()
                 : (MetadataReference)MetadataReference.CreateFromFile(path));
-        return CSharpCompilation.Create(name, trees, metadata, new CSharpCompilationOptions(
-            Property(project, "OutputType") == "Library"
-                ? OutputKind.DynamicallyLinkedLibrary
-                : OutputKind.ConsoleApplication,
-            allowUnsafe: Property(project, "AllowUnsafeBlocks") == "true",
+        return CSharpCompilation.Create(project.Name, trees, metadata, new CSharpCompilationOptions(
+            project.IsLibrary ? OutputKind.DynamicallyLinkedLibrary : OutputKind.ConsoleApplication,
+            allowUnsafe: project.AllowsUnsafeCode,
             nullableContextOptions: NullableContextOptions.Enable));
     }
 
     /// <summary>
-    /// The DefineConstants and the language version of a project that MSBuild gave as JSON, as parse options.
+    /// The compilation with the code that the project's source generators add, given its additional files and the
+    /// editor config that MSBuild generated. Adds a problem for each error that a generator reports.
     /// </summary>
-    public static CSharpParseOptions ParseOptions(JsonElement project) => CSharpParseOptions.Default
-        .WithLanguageVersion(
-            LanguageVersionFacts.TryParse(Property(project, "LangVersion"), out LanguageVersion version)
-                ? version
-                : LanguageVersion.Default)
-        .WithPreprocessorSymbols(
-            Property(project, "DefineConstants").Split(';', StringSplitOptions.RemoveEmptyEntries));
-
-    /// <summary>
-    /// The compilation with the code that the source generators of the project's Analyzer items add, given its
-    /// AdditionalFiles items and the editor config that MSBuild generated. Adds a problem for each error that a
-    /// generator reports.
-    /// </summary>
-    private static CSharpCompilation RunGenerators(JsonElement project, CSharpCompilation compilation,
+    private static CSharpCompilation RunGenerators(ProjectDescription project, CSharpCompilation compilation,
         List<string> problems) {
         AssemblyLoader loader = new();
-        List<ISourceGenerator> generators = [.. Items(project, "Analyzer")
+        List<ISourceGenerator> generators = [.. project.Analyzers
             .SelectMany(path => new AnalyzerFileReference(path, loader).GetGenerators(LanguageNames.CSharp))];
-        string configPath = Property(project, "GeneratedMSBuildEditorConfigFile");
-        OptionsProvider provider = new(File.Exists(configPath) ? File.ReadAllText(configPath) : "");
-        IEnumerable<AdditionalText> additionalFiles =
-            Items(project, _additionalFilesItem).Distinct().Select(path => new AdditionalFile(path));
-        CSharpGeneratorDriver.Create(generators, additionalFiles, ParseOptions(project), provider)
+        string config = project.GeneratedConfig;
+        OptionsProvider provider = new(File.Exists(config) ? File.ReadAllText(config) : "");
+        IEnumerable<AdditionalText> additionalFiles = project.AdditionalFiles.Select(path => new AdditionalFile(path));
+        CSharpGeneratorDriver.Create(generators, additionalFiles, project.ParseOptions, provider)
             .RunGeneratorsAndUpdateCompilation(compilation, out Compilation updated, out var diagnostics);
         problems.AddRange(Errors(diagnostics));
         return (CSharpCompilation)updated;
@@ -371,43 +147,9 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     }
 
     /// <summary>
-    /// The text of one of the properties that MSBuild gave for a project as JSON.
-    /// </summary>
-    public static string Property(JsonElement project, string name) =>
-        project.GetProperty("Properties").GetProperty(name).GetString() ?? "";
-
-    /// <summary>
-    /// The full paths of the Compile items that MSBuild gave for a project as JSON.
-    /// </summary>
-    public static IEnumerable<string> CompileItems(JsonElement project) => Items(project, _compileItem);
-
-    /// <summary>
-    /// The full paths of the project's items of one type.
-    /// </summary>
-    private static IEnumerable<string> Items(JsonElement project, string type) =>
-        ItemElements(project, type).Select(ItemPath);
-
-    /// <summary>
     /// The text of a file on disk.
     /// </summary>
     private static SourceText ReadText(string path) => SourceText.From(File.ReadAllText(path));
-
-    /// <summary>
-    /// The full path of an item.
-    /// </summary>
-    private static string ItemPath(JsonElement item) => item.GetProperty(_fullPathMetadata).GetString()!;
-
-    /// <summary>
-    /// The text of one metadata of an item, empty when the item has no metadata of that name.
-    /// </summary>
-    private static string Metadata(JsonElement item, string name) =>
-        item.TryGetProperty(name, out JsonElement value) ? value.GetString() ?? "" : "";
-
-    /// <summary>
-    /// The project's items of one type with their metadata, none when the JSON file lists none.
-    /// </summary>
-    private static IEnumerable<JsonElement> ItemElements(JsonElement project, string type) =>
-        project.GetProperty("Items").TryGetProperty(type, out JsonElement items) ? items.EnumerateArray() : [];
 
     /// <summary>
     /// Loads the assemblies of the source generators from their paths.

@@ -13,19 +13,12 @@ cases_folder="$RUNNER_TEMP/nuget-licenses-cases"
 checked=nuget_licenses.sh
 source .github/checks/cases.sh
 source .github/checks/csharp_project_list.sh
-versions=Directory.Packages.props
+source .github/checks/nuget_cases.sh
 planted=("$core" "$app_process" "$versions")
 place="file=$versions,title=License of a NuGet package"
 check=(bash .github/checks/nuget_licenses.sh)
 license=https://raw.githubusercontent.com/haf/DotNetZip.Semverd/master/LICENSE
 list="which is not on the list in PalworldRandomizer.Tauri/deny.toml."
-
-# Adds the package in the second argument, in the version in the third, to the project in the first, before its first
-# reference of the kind in the fourth. The fifth argument holds further attributes of the package.
-add_package() {
-    sed -i "0,/<$4 /s||<PackageReference Include=\"$2\"${5:-} />\n        &|" "$1"
-    sed -i "0,/<PackageVersion /s||<PackageVersion Include=\"$2\" Version=\"$3\" />\n        &|" "$versions"
-}
 
 # Has the next case restore from the package source in the argument, with no package on this computer yet.
 restore_from() {
@@ -34,12 +27,12 @@ restore_from() {
 
 echo "::stop-commands::nuget-licenses-cases"
 check_command=("${check[@]}")
-add_package "$core" UTF.Unknown 2.8.0 PackageReference
+add_package "$core" UTF.Unknown 2.8.0
 run_planted_case "Package under a license that is not on the list" fail planted \
     "::error $place::UTF.Unknown 2.8.0 has MPL-1.1, $list"
-add_package "$app_process" UTF.Unknown 2.8.0 ProjectReference ' PrivateAssets="all"'
+add_package "$app_process" UTF.Unknown 2.8.0 ' PrivateAssets="all"'
 run_planted_case "Tool that only builds the program" pass planted
-add_package "$core" DotNetZip 1.16.0 PackageReference
+add_package "$core" DotNetZip 1.16.0
 run_planted_case "Package without a license in its metadata" fail planted \
     "::error $place::DotNetZip 1.16.0 has $license, $list"
 restore_from https://localhost:9/index.json

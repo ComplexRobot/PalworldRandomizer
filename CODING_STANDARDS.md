@@ -9,8 +9,8 @@ JavaScript out of source control.
 
 ### Build
 
-Fail Build and Publish on a compiler error, a lint warning or a violation of the applicable EditorConfig rules. Install
-packages exactly as the lock files lock them.
+Fail Build and Publish on a compiler error, a lint warning or a violation of the applicable EditorConfig rules. Do not
+suppress a diagnostic of a compiler or a linter in a source file. Install packages exactly as the lock files lock them.
 
 ## Style
 
@@ -198,7 +198,6 @@ TypeScript with a union of literal types.
 - Remove unused local variables, parameters and imported names. Do not exempt a name because it starts with an
     underscore.
 - Remove unused exports and files. Count entry points loaded by the host, worker or browser as uses.
-- Do not suppress TypeScript or ESLint diagnostics in source files.
 
 ## User interface
 

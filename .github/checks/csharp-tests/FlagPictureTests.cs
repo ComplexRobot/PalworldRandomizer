@@ -1,13 +1,13 @@
 using NUnit.Framework;
 
-namespace ServicesTests;
+namespace CSharpTests;
 
 /// <summary>
 /// Tests of the flag picture of each language in the language list.
 /// </summary>
 public sealed class FlagPictureTests {
     /// <summary>
-    /// The renderer's folder of flag pictures, whose files the services tests embed by name, holds the picture of
+    /// The renderer's folder of flag pictures, whose files the C# tests embed by name, holds the picture of
     /// every language.
     /// </summary>
     [Test]

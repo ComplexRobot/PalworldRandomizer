@@ -1,6 +1,6 @@
 using NUnit.Framework;
 
-namespace ServicesTests;
+namespace CSharpTests;
 
 /// <summary>
 /// Tests of the language list in <c>Metadata/Languages.yml</c>.

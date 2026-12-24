@@ -1,8 +1,9 @@
 # Usage: bash .github/checks/csharp_style_cases.sh, in the build job after the Build step.
-# Proves that the Build fails on C# names, opening braces, declaration spacing and hash codes that break .editorconfig
-# and passes on code that follows it. Writes the control below to PalworldRandomizer.Core/StyleCase.cs, an untracked
-# file that the Core project compiles, and runs build.sh once for each case: the control alone, then the control with
-# one change planted by sed. Keeps each run's log apart and deletes the file after the last run. The cases are:
+# Proves that the Build fails on C# names, opening braces, declaration spacing, hash codes and unused private members
+# that break .editorconfig and passes on code that follows it. Writes the control below to
+# PalworldRandomizer.Core/StyleCase.cs, an untracked file that the Core project compiles, and runs build.sh once for
+# each case: the control alone, then the control with one change planted by sed. Keeps each run's log apart and deletes
+# the file after the last run. The cases are:
 # - the control, which follows every rule and computes its hash code with HashCode.Combine, passes with no warning or
 #     error in StyleCase.cs and no error elsewhere;
 # - a private constant named BaseCount fails with IDE1006 at the name;
@@ -12,7 +13,8 @@
 # - the opening brace of the class on the next line fails with IDE0055 where the line break before the brace starts;
 # - a space before the semicolon of the field declaration of _factor fails with IDE0055 where the space is;
 # - a space before the semicolon of the local declaration of product fails with IDE0055 where the space is;
-# - a GetHashCode that combines the fields by hand fails with IDE0070 at the name GetHashCode.
+# - a GetHashCode that combines the fields by hand fails with IDE0070 at the name GetHashCode;
+# - a private method that nothing calls fails with IDE0051 at its name.
 # A failing case exits nonzero, prints its diagnostic as an error at its line and column of StyleCase.cs at least once,
 # and prints no other error and no other diagnostic in StyleCase.cs. Each case finds its line in the control by the
 # text it changes. Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
@@ -120,5 +122,7 @@ run_case "Hash code combined by hand" "${hash_line}"'s/ => HashCode\.Combine(_fa
 '        hashCode = hashCode * -1521134295 + _offset.GetHashCode();\n'\
 '        return hashCode;\n'\
 '    }/' IDE0070 "$hash_line" 25
+run_case "Private method that nothing calls" "${class_line}s/\$/\\n    private static int Unused() => 1;\\n/" IDE0051 \
+    "$((class_line + 1))" 24
 rm -f "$file"
 end_cases "C# style cases" "Every C# style case passed or failed as it must."

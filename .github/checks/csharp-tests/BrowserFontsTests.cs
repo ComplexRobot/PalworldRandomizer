@@ -1,14 +1,14 @@
 using NUnit.Framework;
 using SkiaSharp;
 
-namespace ServicesTests;
+namespace CSharpTests;
 
 /// <summary>
 /// Tests of the five fonts that the renderer falls back to for the language names that Inter cannot draw.
 /// </summary>
 public sealed class BrowserFontsTests {
     /// <summary>
-    /// The start of the name under which the services tests embed each font of the folder
+    /// The start of the name under which the C# tests embed each font of the folder
     /// <c>PalworldRandomizer.Browser/Fonts</c>.
     /// </summary>
     private const string _fontResourcePrefix = "BrowserFonts.";
@@ -32,16 +32,16 @@ public sealed class BrowserFontsTests {
     }
 
     /// <summary>
-    /// Loads the font that the services tests embed under the file name given.
+    /// Loads the font that the C# tests embed under the file name given.
     /// </summary>
     /// <param name="fontFile">The font's file name in the folder <c>PalworldRandomizer.Browser/Fonts</c>.</param>
     /// <returns>The font.</returns>
-    /// <exception cref="FileNotFoundException">The services tests embed no font of that name.</exception>
+    /// <exception cref="FileNotFoundException">The C# tests embed no font of that name.</exception>
     /// <exception cref="InvalidDataException">SkiaSharp cannot read the font.</exception>
     private static SKTypeface LoadFont(string fontFile) {
         string resourceName = _fontResourcePrefix + fontFile;
         using Stream stream = typeof(BrowserFontsTests).Assembly.GetManifestResourceStream(resourceName)
-            ?? throw new FileNotFoundException($"The services tests embed no font {fontFile}.");
+            ?? throw new FileNotFoundException($"The C# tests embed no font {fontFile}.");
         using var data = SKData.Create(stream);
         return SKTypeface.FromData(data) ?? throw new InvalidDataException($"SkiaSharp cannot read {fontFile}.");
     }

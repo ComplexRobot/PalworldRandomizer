@@ -11,12 +11,6 @@ internal static class Symbols {
     public static ISymbol? Resolved(SymbolInfo info) => info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
 
     /// <summary>
-    /// The symbol that a name resolves to, or none for an expression that is no name.
-    /// </summary>
-    public static ISymbol? Named(SemanticModel model, ExpressionSyntax node) =>
-        node is SimpleNameSyntax ? Resolved(model.GetSymbolInfo(node)) : null;
-
-    /// <summary>
     /// The type and the converted type of an expression.
     /// </summary>
     public static IEnumerable<ITypeSymbol?> Types(SemanticModel model, ExpressionSyntax expression) {

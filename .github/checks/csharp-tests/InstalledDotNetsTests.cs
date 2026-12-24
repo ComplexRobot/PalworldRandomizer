@@ -2,7 +2,7 @@ using System.Text.Json;
 using NUnit.Framework;
 using PalworldRandomizer.Presentation.Storage;
 
-namespace ServicesTests;
+namespace CSharpTests;
 
 /// <summary>
 /// Tests of what the app's process does with each .NET that the desktop app installed for itself, on folders in a

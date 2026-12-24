@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using PalworldRandomizer.Presentation.Storage;
 
-namespace ServicesTests;
+namespace CSharpTests;
 
 /// <summary>
 /// Tests of the entries that the page of the app adds to the error log.

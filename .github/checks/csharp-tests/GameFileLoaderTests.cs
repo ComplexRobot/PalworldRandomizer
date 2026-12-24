@@ -2,7 +2,7 @@ using NUnit.Framework;
 using PalworldRandomizer.Core.PalworldDefinitions;
 using PalworldRandomizer.Core.Serializer;
 
-namespace ServicesTests;
+namespace CSharpTests;
 
 /// <summary>
 /// Tests of the game file loader, its stream archive and source and its check of the character tables, on synthetic

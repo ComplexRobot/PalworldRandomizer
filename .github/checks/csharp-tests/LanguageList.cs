@@ -1,9 +1,9 @@
 using SharpYaml.Model;
 
-namespace ServicesTests;
+namespace CSharpTests;
 
 /// <summary>
-/// Reads the languages from <c>Metadata/Languages.yml</c>, which the services tests embed. The file is a list with one
+/// Reads the languages from <c>Metadata/Languages.yml</c>, which the C# tests embed. The file is a list with one
 /// entry per language, holding its code, the country of its flag and its name.
 /// </summary>
 internal static class LanguageList {
