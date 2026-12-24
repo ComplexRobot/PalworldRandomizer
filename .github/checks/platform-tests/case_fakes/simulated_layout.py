@@ -3,7 +3,7 @@ from case_fakes.region_kind import RegionKind
 from case_fakes.simulated_tab import SimulatedTab
 from case_fakes.simulated_undo_item import SimulatedUndoItem
 from cases.geometry import bottom, contains, right
-from cases.window_button import WindowButton
+from cases.window_button import RESTORE, WindowButton
 from driver.control import Control
 from driver.point import Point
 from driver.rectangle import Rectangle
@@ -27,9 +27,11 @@ SEARCH_BOX = Rectangle(100, 100, 300, 30)
 # the selected tab's page. The entries lie above the buttons, so that they take the input where they overlap.
 class SimulatedLayout:
     # Lays the entries out in the window's bounds. The first row ends before the trailing buttons, or at the
-    # window's right edge when cover_buttons is set and the entries do not fit.
+    # window's right edge when cover_buttons is set and the entries do not fit. The maximize button has the name Restore
+    # when restores is set.
     def __init__(self, window: Rectangle, entries: list[SimulatedTab | SimulatedUndoItem],
-        selected: SimulatedTab, search_focused: bool, window_buttons: bool, cover_buttons: bool) -> None:
+        selected: SimulatedTab, search_focused: bool, window_buttons: bool, cover_buttons: bool,
+        restores: bool = False) -> None:
         button_room = len(WindowButton) * WINDOW_BUTTON_WIDTH if window_buttons else 0
         trailing_left = right(window) - button_room - len(TRAILING_BUTTON_NAMES) * TRAILING_BUTTON_WIDTH
         widths = [TAB_WIDTH if isinstance(entry, SimulatedTab) else UNDO_ITEM_WIDTH for entry in entries]
@@ -41,7 +43,7 @@ class SimulatedLayout:
         self._regions: list[Region] = []
         self._add_grip(window)
         entry_controls = self._entries(entries, places, selected)
-        header = self._window_buttons(window, button_room) if window_buttons else []
+        header = self._window_buttons(window, button_room, restores) if window_buttons else []
         header += self._trailing_buttons(window, trailing_left)
         tab_list = Control(Role.TAB_LIST, "Open tabs",
             Rectangle(start, window.top, right(window) - start, strip_height), "", None, False, False,
@@ -81,14 +83,15 @@ class SimulatedLayout:
             GRIP_SIZE, GRIP_SIZE)))
 
     # Adds the regions of the three window buttons at the top right and returns their controls.
-    def _window_buttons(self, window: Rectangle, button_room: float) -> list[Control]:
+    def _window_buttons(self, window: Rectangle, button_room: float, restores: bool) -> list[Control]:
         controls = []
 
         for index, button in enumerate(WindowButton):
             area = Rectangle(right(window) - button_room + index * WINDOW_BUTTON_WIDTH, window.top,
                 WINDOW_BUTTON_WIDTH, ROW_HEIGHT)
             self._regions.append(Region(RegionKind.WINDOW_BUTTON, area, button))
-            controls.append(Control(Role.BUTTON, button.value, area, "", None, False, False, ()))
+            name = RESTORE if restores and button is WindowButton.MAXIMIZE else button.value
+            controls.append(Control(Role.BUTTON, name, area, "", None, False, False, ()))
 
         return controls
 

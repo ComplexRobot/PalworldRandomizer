@@ -2,6 +2,7 @@
 WindowTitle: Palworld Randomizer
 MinimizeButtonName: Minimize
 MaximizeButtonName: Maximize
+RestoreButtonName: Restore
 CloseWindowButtonName: Close
 UnhandledErrorTitle: Something went wrong
 FailedPageText: This page could not be shown. The other tabs still work. Close this tab and open the page in a new one.

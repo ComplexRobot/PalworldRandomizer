@@ -15,6 +15,7 @@ const _characters = {
     Grid: "\uF462",
     Maximize: "\uE7EB",
     Options: "\uF587",
+    Restore: "\uEB96",
     Settings: "\uF6A9",
     Subtract: "\uEBD0",
 } as const;

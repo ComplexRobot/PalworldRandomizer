@@ -19,13 +19,13 @@ from unittest import mock
 from cases.case_context import TAB_WORDS, CaseContext
 from cases.entry_kind import EntryKind
 from cases.geometry import bottom, right
-from cases.locators import WINDOW_BUTTON_NAMES, Locators
+from cases.locators import Locators
 from cases.operating_system import OperatingSystem
 from cases.other_window import OtherWindow
 from cases.tab_cases import (double_click_on_a_close_button_closes_one_tab, drag_first_tab_after_second,
     dragging_a_tab_reorders_the_tabs, release_over_another_window_ends_the_drag, sweep_over_tabs)
 from cases.target_profile import TargetProfile
-from cases.window_button import WindowButton
+from cases.window_button import RESTORE, WINDOW_BUTTON_NAMES, WindowButton
 from cases.window_cases import strip_leaves_the_window_buttons_clear
 from drag_source import ADDRESS, TEXT, DragSource
 from driver.app_data import app_data_folder
@@ -392,7 +392,7 @@ class DesktopTests(unittest.TestCase):
     def tab_count(self, session: Session) -> int:
         return len(Locators(session.read_controls()).strip().tabs)
 
-    # The window button, found by its accessible name.
+    # The window button, found by any of its accessible names.
     def window_button(self, session: Session, button: WindowButton) -> Control:
         return Locators(session.read_controls()).window_button(button)
 
@@ -1128,6 +1128,34 @@ class DesktopTests(unittest.TestCase):
             session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
             self.wait_for_window(session, "double-click the strip again", f"a normal window at {place(before)}",
                 lambda window: window.show_state is ShowState.NORMAL and place(window) == place(before))
+
+    # Waits until the maximize button has exactly the name.
+    def wait_for_maximize_name(self, session: Session, step: str, name: str) -> None:
+        session.waits.wait_until(step, f"a maximize button with the name {name!r}",
+            lambda: self.window_button(session, WindowButton.MAXIMIZE).name, lambda found: found == name, WAIT_SECONDS)
+
+    # The maximize button has the name Restore while the window is maximized and the name Maximize otherwise, whether a
+    # click on it or a double-click on the strip changed the window.
+    @unittest.skipIf(sys.platform == MAC, "The system draws and names the buttons of macOS.")
+    def test_the_maximize_button_has_the_name_restore_in_a_maximized_window(self) -> None:
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            self.wait_for_maximize_name(session, "start the app", WindowButton.MAXIMIZE.value)
+            self.maximize(session)
+            self.wait_for_maximize_name(session, "click the maximize button", RESTORE)
+            self.wait_for_free_area(session)
+            self.wait_for_layout(session)
+            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            self.wait_for_maximize_name(session, "double-click the strip", WindowButton.MAXIMIZE.value)
+            self.wait_for_window(session, "double-click the strip", f"a normal window at {before}",
+                lambda window: window.show_state is ShowState.NORMAL and place(window) == before)
+            self.wait_for_layout(session)
+            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            self.wait_for_maximize_name(session, "double-click the strip again", RESTORE)
+            self.wait_for_free_area(session)
+            self.wait_for_layout(session)
+            self.toggle_maximized(session)
+            self.wait_for_maximize_name(session, "click the maximize button again", WindowButton.MAXIMIZE.value)
 
     # Waits until the page is laid out for the size of the window: the close button is at the upper right corner, to
     # within the pixels by which its place may be rounded. On macOS, where all that a test takes hold of lies at the

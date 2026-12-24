@@ -9,7 +9,10 @@ import { WindowControls } from "./WindowControls.tsx";
 /** Draws the controls of the test window with the changes, and returns what they ask the host for. */
 function DrawControls(changes: Partial<IHostWindow> = {}): readonly string[] {
     const asked: string[] = [];
-    const texts = { MinimizeButtonName: "Minimize", MaximizeButtonName: "Maximize", CloseWindowButtonName: "Close" };
+    const texts = {
+        MinimizeButtonName: "Minimize", MaximizeButtonName: "Maximize", RestoreButtonName: "Restore",
+        CloseWindowButtonName: "Close",
+    };
     render(<WindowControls Window={TestWindow(asked, changes)} Texts={texts} />);
     return asked;
 }
@@ -61,6 +64,21 @@ await test("each side and each corner has a cursor in a window that needs them",
     Assert.deepEqual(OfClass("window-edge").map(edge => edge.getAttribute("data-edge")), [
         "Left", "Top", "Right", "Bottom", "Left Top", "Right Top", "Left Bottom", "Right Bottom",
     ]);
+});
+
+await test("the maximize button shows two squares and the name Restore while the window is maximized", () => {
+    const watchers = new Set<(isMaximized: boolean) => void>();
+    DrawControls({ WatchMaximized: TestWatch(watchers) });
+    const [watcher] = watchers;
+    Assert.ok(watcher);
+    const button = screen.getByRole("button", { name: "Maximize" });
+    const looks = [true, false].map(isMaximized => {
+        act(() => {
+            watcher(isMaximized);
+        });
+        return [button.getAttribute("aria-label"), button.textContent];
+    });
+    Assert.deepEqual(looks, [["Restore", "\uEB96"], ["Maximize", "\uE7EB"]]);
 });
 
 await test("a maximized window has no edge over the page, and a restored one has each again", () => {

@@ -235,11 +235,14 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._restore_at = None
             self._show_state = ShowState.NORMAL
 
-    # The layout of the current state.
+    # The layout of the current state. The maximize button has the name Restore while the window is maximized, except on
+    # macOS, where the driver names the button of the system.
     def _layout(self) -> SimulatedLayout:
-        bounds = SCREEN if self._show_state == ShowState.MAXIMIZED else self._normal_bounds
+        maximized = self._show_state == ShowState.MAXIMIZED
+        bounds = SCREEN if maximized else self._normal_bounds
         return SimulatedLayout(bounds, self._entries, self._selected, self._search_focused, self._draws_window_buttons,
-            Fault.WRAPPED_TABS_COVER_THE_WINDOW_BUTTONS in self._faults)
+            Fault.WRAPPED_TABS_COVER_THE_WINDOW_BUTTONS in self._faults,
+            maximized and self._system != OperatingSystem.MACOS)
 
     # The region under the pointer.
     def _region(self) -> Region | None:

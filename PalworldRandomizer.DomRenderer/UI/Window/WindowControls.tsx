@@ -59,26 +59,27 @@ function WindowButton(properties: IWindowButtonProperties): ReactNode {
     </button>;
 }
 
-/** The cursors over the edges of the window. A maximized window has no edges, and the page gets the presses there. */
-function WindowEdges(properties: Readonly<Record<"Window", IHostWindow>>): ReactNode {
-    const frame = properties.Window;
-    const [isMaximized, setIsMaximized] = useState(false);
-    useEffect(() => frame.WatchMaximized(setIsMaximized), [frame]);
-    return isMaximized ? null : _edges.map(edge => <div key={edge} className="window-edge" data-edge={edge} />);
+/** The cursors over the edges of the window. */
+function WindowEdges(): ReactNode {
+    return _edges.map(edge => <div key={edge} className="window-edge" data-edge={edge} />);
 }
 
 /**
  * The buttons that minimize, maximize and close the window, unless the system shows its own, the move area beside them
- * and, where the window needs them, the cursors over its edges.
+ * and, where the window needs them, the cursors over its edges. While the window is maximized, the button that
+ * maximizes it shows that it restores the window, and the page gets the presses at the edges.
  */
 export function WindowControls(properties: IWindowControlsProperties): ReactNode {
     const { Window: frame, Texts: texts } = properties;
+    const [isMaximized, setIsMaximized] = useState(false);
+    useEffect(() => frame.WatchMaximized(setIsMaximized), [frame]);
     return <>
         {frame.Buttons === "Drawn" && <div className="window-buttons">
             <WindowButton Name={TextOf(texts, "MinimizeButtonName")} Symbol="Subtract" OnClick={() => {
                 frame.Minimize();
             }} />
-            <WindowButton Id={MaximizeButtonId} Name={TextOf(texts, "MaximizeButtonName")} Symbol="Maximize"
+            <WindowButton Id={MaximizeButtonId} Symbol={isMaximized ? "Restore" : "Maximize"}
+                Name={TextOf(texts, isMaximized ? "RestoreButtonName" : "MaximizeButtonName")}
                 OnClick={() => {
                     frame.ToggleMaximized();
                 }} />
@@ -89,6 +90,6 @@ export function WindowControls(properties: IWindowControlsProperties): ReactNode
         <div className="move-area" role="presentation" onMouseDown={MoveHandler(frame)}>
             <SymbolText Name="ArrowMove" />
         </div>
-        {frame.NeedsEdgeCursors && <WindowEdges Window={frame} />}
+        {frame.NeedsEdgeCursors && !isMaximized && <WindowEdges />}
     </>;
 }

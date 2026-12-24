@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from cases.entry_kind import EntryKind
 from cases.locators import Locators
+from cases.window_button import RESTORE, WindowButton
 from driver.control import Control
 from driver.rectangle import Rectangle
 from driver.role import Role
@@ -105,6 +106,18 @@ class LocatorsTests(unittest.TestCase):
 
         self.assertEqual("find the window buttons: expected at most one button of each name; last observed Close more "
             "than once", str(raised.exception))
+
+    # The maximize button is found by the name that it has in a maximized window. A fault: a second button has its other
+    # name, and the window buttons are refused.
+    def test_the_maximize_button_is_found_by_either_name(self) -> None:
+        strip = strip_of([tab("New Tab", True), button("Close tab"), button("New tab")])
+        restore = button(RESTORE)
+        self.assertIs(restore, Locators(content(*strip, restore)).window_button(WindowButton.MAXIMIZE))
+
+        with self.assertRaises(StepFailure) as raised:
+            Locators(content(*strip, restore, button(WindowButton.MAXIMIZE.value))).window_buttons()
+
+        self.assertIn("last observed Maximize more than once", str(raised.exception))
 
     # A fault: the tree holds no tab list. Finding it fails the step.
     def test_a_tree_without_a_tab_list_fails(self) -> None:

@@ -5,7 +5,7 @@ from cases.entry_kind import EntryKind
 from cases.geometry import bottom, overlaps, right
 from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
-from cases.window_button import WindowButton
+from cases.window_button import WINDOW_BUTTON_NAMES, WindowButton
 from driver.control import Control
 from driver.point import Point
 from driver.role import Role
@@ -16,9 +16,6 @@ LEAST_EMPTY_WIDTH = 16
 
 # The roles of the controls that must leave the window buttons clear.
 CLEARANCE_ROLES = frozenset({Role.TAB, Role.BUTTON, Role.TEXT_BOX})
-
-# The names of the window buttons.
-WINDOW_BUTTON_NAMES = frozenset(button.value for button in WindowButton)
 
 
 # Finds the app's controls in the tree a driver read, by role, order and place, never by a test id. The tab strip is
@@ -64,19 +61,19 @@ class Locators:
 
         return tab.close_button
 
-    # The window buttons that the tree holds, by their names, outside the tab strip. Fails the step when two buttons
-    # share a name, since the driver names each of the window's own buttons once, from the system's identity of it.
+    # The window buttons that the tree holds outside the tab strip, each found by any of its names. Fails the step when
+    # two controls are the same window button, since the window has each of its own buttons once.
     def window_buttons(self) -> dict[WindowButton, Control]:
-        found = [control for control in self._outside_strip()
+        found = [(WINDOW_BUTTON_NAMES[control.name], control) for control in self._outside_strip()
             if control.role == Role.BUTTON and control.name in WINDOW_BUTTON_NAMES]
-        names = [control.name for control in found]
+        names = [button.value for button, _ in found]
         twice = sorted({name for name in names if names.count(name) > 1})
 
         if twice:
             raise StepFailure("find the window buttons", "at most one button of each name",
                 ", ".join(twice) + " more than once")
 
-        return {WindowButton(control.name): control for control in found}
+        return dict(found)
 
     # The window button. Fails the step when the tree holds none.
     def window_button(self, button: WindowButton) -> Control:
