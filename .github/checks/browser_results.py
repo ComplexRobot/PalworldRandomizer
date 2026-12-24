@@ -1,0 +1,18 @@
+# The results of the checks of the browser app: each check by name with whether it passed and what it found.
+class Results:
+    # Starts without a failed check.
+    def __init__(self):
+        self.failed = []
+
+    # Prints the check under the name with what it found, and keeps the name when it did not pass.
+    def check(self, name, passed, found):
+        if passed:
+            print(f"Passed: {name}: {found}")
+        else:
+            print(f"::error::{name}: {found}")
+            self.failed.append(name)
+
+    # Checks under the name that the expression gives the value in the page in time.
+    def check_value(self, page, name, expression, value):
+        reached = page.waits_for(expression, value)
+        self.check(name, reached, f"the page gives {page.described(expression)}, expected {value}")

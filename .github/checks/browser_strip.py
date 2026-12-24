@@ -1,21 +1,22 @@
 # The checks of the layout of the tab strip and of the dragging of its tabs in a real browser, for browser_subpath.py.
-# They run on a started page with one tab, read the places of the drawn elements and drag with the real mouse of the
+# They run on a page with one tab, read the places of the drawn elements and drag with the real mouse of the
 # browser. The width of the page stands for that of the window. For the desktop windows the page gets the mark of the
 # desktop app and the parts that this one draws for its window, which the style of the page then places.
-import json
 import time
 from dataclasses import dataclass
 
-from cases.geometry import bottom, overlaps, right
+from browser_app import wait_for_start
+from browser_page import PAGE_WIDTH
+from cases.geometry import bottom, overlaps, point_in, right
+from cases.tab_cases import PAST_THE_MIDDLE
+from driver.point import Point
 from driver.rectangle import Rectangle
 
-# The widths of the page in CSS pixels: one with many tabs in a row, one with about four, one whose first row holds one
-# tab at most beside its two ends, and one whose first row holds none.
-WIDE = 1280
+# The widths of the page in CSS pixels beside PAGE_WIDTH, which holds many tabs in a row: one with about four, one whose
+# first row holds one tab at most beside its two ends, and one whose first row holds none.
 NARROW = 640
 ONE_TAB_IN_THE_FIRST_ROW = 490
 NO_TAB_IN_THE_FIRST_ROW = 360
-PAGE_HEIGHT = 800
 
 # How many tabs the checks add to the first one.
 ADDED_TABS = 9
@@ -39,8 +40,12 @@ FINGER_REACH = 15
 # How far a measured place may lie from the expected one, in CSS pixels.
 TOLERANCE = 1
 
-# The seconds to wait for the page to show a state, and those that a state must stay.
-STATE_SECONDS = 10
+# Where in another tab a drag moves the pointer, as a fraction of that tab's width: before its middle, so that the
+# dragged tab goes before it. And a little back from PAST_THE_MIDDLE, still past the middle.
+BEFORE_THE_MIDDLE = 0.25
+A_LITTLE_BACK = 0.7
+
+# The seconds that a state must stay.
 SETTLE_SECONDS = 0.5
 
 # The property that names an entry of the strip on its element, so that a name also tells that the element stayed.
@@ -63,14 +68,11 @@ NAMES = f"[...{LIST}.children].map(entry => entry.{NAME} ?? null)"
 KINDS = f"""[...{LIST}.children].map(entry =>
     entry.querySelector('.tab') !== null ? 'tab' : entry.querySelector('.undo') !== null ? 'undo' : 'plus')"""
 
+# The kinds of the entries while no tab is closed.
+ALL_TABS = ["tab"] * (ADDED_TABS + 1) + ["plus"]
+
 # The place of the selected tab among the entries.
 SELECTED = f"[...{LIST}.children].findIndex(entry => entry.querySelector('[aria-selected=\"true\"]') !== null)"
-
-# The middle of the X of the tab at the place among the entries.
-CLOSE_MIDDLE = f"""(place => {{
-    const {{ x, y, width, height }} = {LIST}.children[place].querySelector('.close-tab').getBoundingClientRect();
-    return [x + width / 2, y + height / 2];
-}})"""
 
 # The places of the entries whose tab or button does not take a press at the top of the row.
 OUT_OF_REACH = f"""[...{LIST}.children].flatMap((entry, place) => {{
@@ -109,10 +111,7 @@ SHOW_WINDOW = f"""(kind => {{
     add(owner, 'move-area');
 }})"""
 
-# The X of the first entry, which holds a tab, whether it shows the keyboard focus, and whether no control of the page
-# has the focus.
-FIRST_CLOSE = f"{LIST}.firstElementChild.querySelector('.close-tab')"
-FIRST_CLOSE_FOCUSED = f"{FIRST_CLOSE}.matches(':focus-visible')"
+# Whether no control of the page has the focus.
 NOTHING_FOCUSED = "document.activeElement === document.body"
 
 # What the page draws: the left, the top, the width and the height of its parts, how many parts of the strip can show a
@@ -224,6 +223,11 @@ class StripLayout:
             and abs(right(self.controls) - (right(self.strip) - room)) <= TOLERANCE)
 
 
+# The X of the tab at the place among the entries.
+def close_button(place):
+    return f"{LIST}.children[{place}]?.querySelector('.close-tab')"
+
+
 # The layout of the page now.
 def layout_of(page):
     read = page.value(LAYOUT)
@@ -233,19 +237,14 @@ def layout_of(page):
     return StripLayout(**areas, **lists, **counts)
 
 
-# Gives the page the width and waits until it has it.
-def set_width(page, width):
-    page.set_size(width, PAGE_HEIGHT)
-    page.waits_for("innerWidth", width, STATE_SECONDS)
-
-
-# Runs every check of the strip on the page, which has started and shows one tab.
+# Runs every check of the strip on the page once the app runs.
 def check_strip(page, results):
-    set_width(page, NARROW)
+    wait_for_start(page)
+    page.set_size(NARROW)
     one_row = layout_of(page)
     check_first_row(page, one_row, results)
     page.value(ADD_TABS)
-    page.waits_for(f"{LIST}.children.length", ADDED_TABS + 2, STATE_SECONDS)
+    page.wait_for(f"{LIST}.children.length", ADDED_TABS + 2)
     page.value(NAME_ENTRIES)
     check_rows(page, one_row, results)
     check_undo_item(page, results)
@@ -289,8 +288,8 @@ def check_rows(page, one_row, results):
     results.check("The page gives way to the rows", len(one_row.rows) == 1 and layout.page.height < one_row.page.height,
         f"the page is {one_row.page.height} high under one row and {layout.page.height} under {len(layout.rows)}")
     results.check("Each tab shows a symbol", layout.bare_tabs == 0, f"{layout.bare_tabs} tabs show none")
-    click(page, middle_of(layout.entries[0]))
-    selected = page.waits_for(SELECTED, 0, STATE_SECONDS)
+    page.click(layout.entries[0].center)
+    selected = page.waits_for(SELECTED, 0)
     clicked = layout_of(page)
     results.check("Nothing between the tabs and the page", selected and one_row.is_page_next and clicked.is_page_next,
         f"under one row at {one_row.strip} the page is at {one_row.page}, and after a click on the first tab, entry "
@@ -302,13 +301,13 @@ def check_rows(page, one_row, results):
 def check_undo_item(page, results):
     page.value(f"{LIST}.children[2].querySelector('.close-tab').click()")
     kinds = ["tab"] * 2 + ["undo"] + ["tab"] * (ADDED_TABS - 2) + ["plus"]
-    closed = page.waits_for(f"JSON.stringify({KINDS})", compact(kinds), STATE_SECONDS)
+    closed = page.waits_for(KINDS, kinds)
     layout = layout_of(page)
     results.check("An Undo item keeps its place over the rows", closed and len(layout.rows) > 1 and layout.is_in_order
         and layout.is_whole, f"the entries are {page.value(KINDS)} in the layout {layout}")
     results.check("Nothing shows a tooltip", layout.tooltips == 0, f"{layout.tooltips} elements have one")
     page.value(f"{LIST}.querySelector('.undo').click()")
-    page.waits_for(f"JSON.stringify({KINDS})", compact(["tab"] * (ADDED_TABS + 1) + ["plus"]), STATE_SECONDS)
+    page.wait_for(KINDS, ALL_TABS)
     page.value(NAME_ENTRIES)
 
 
@@ -316,18 +315,17 @@ def check_undo_item(page, results):
 # along the top of the row moves one and brings it back.
 def check_top_edge(page, results):
     first, second = layout_of(page).entries[:2]
-    top = first.top + TOP_INSET
     missed = page.value(OUT_OF_REACH)
-    click(page, (first.center.left, top))
-    selected = page.waits_for(SELECTED, 0, STATE_SECONDS)
+    page.click(top_point(first, 0.5))
+    selected = page.waits_for(SELECTED, 0)
     results.check("The tabs reach the top edge", not missed and selected,
         f"the entries {missed} take no press there, and after one above the first tab, entry {page.value(SELECTED)} is "
         "selected")
-    press(page, (second.center.left, top))
-    move(page, (first.left + first.width / 4, top))
+    page.press(top_point(second, 0.5))
+    page.drag(top_point(first, BEFORE_THE_MIDDLE))
     moved = check_names(page, [1, 0, *range(2, ADDED_TABS + 2)])
-    move(page, (second.left + second.width * 3 / 4, top))
-    release(page, (second.left + second.width * 3 / 4, top))
+    page.drag(top_point(second, PAST_THE_MIDDLE))
+    page.release(top_point(second, PAST_THE_MIDDLE))
     results.check("A drag along the top edge moves a tab", moved and check_names(page, list(range(ADDED_TABS + 2))),
         f"the tab {'moved' if moved else 'did not move'}, and the entries are then {page.value(NAMES)}")
 
@@ -336,11 +334,11 @@ def check_top_edge(page, results):
 # alone, and that single clicks on the X of two neighbors close both. Brings the tabs back.
 def check_double_click_on_close(page, results):
     page.value(f"{LIST}.children[2].querySelector('.tab').click()")
-    page.waits_for(SELECTED, 2, STATE_SECONDS)
-    point = page.value(f"{CLOSE_MIDDLE}(0)")
-    click(page, point)
-    below = page.value(f"{LIST}.children[1].contains(document.elementFromPoint(...{point}))")
-    click(page, point, clicks=2)
+    page.wait_for(SELECTED, 2)
+    point = page.area_of(close_button(0)).center
+    page.click(point)
+    below = page.value(f"{LIST}.children[1].contains(document.elementFromPoint({point.left}, {point.top}))")
+    page.click(point, clicks=2)
     time.sleep(SETTLE_SECONDS)
     kinds, selected = page.value(KINDS), page.value(SELECTED)
     results.check("A double click on an X closes one tab", below and selected == 2
@@ -349,13 +347,13 @@ def check_double_click_on_close(page, results):
         f"entries are {kinds}")
 
     for place in (3, 4):
-        click(page, page.value(f"{CLOSE_MIDDLE}({place})"))
+        page.click_element(close_button(place))
 
     kinds = ["undo"] + ["tab"] * 2 + ["undo"] * 2 + ["tab"] * (ADDED_TABS - 4) + ["plus"]
-    results.check("Two clicks on two X close two tabs", page.waits_for(f"JSON.stringify({KINDS})", compact(kinds),
-        STATE_SECONDS), f"the entries are {page.value(KINDS)}")
+    results.check("Two clicks on two X close two tabs", page.waits_for(KINDS, kinds),
+        f"the entries are {page.value(KINDS)}")
     page.value(f"{LIST}.querySelectorAll('.undo').forEach(item => {{ item.click(); }})")
-    page.waits_for(f"JSON.stringify({KINDS})", compact(["tab"] * (ADDED_TABS + 1) + ["plus"]), STATE_SECONDS)
+    page.wait_for(KINDS, ALL_TABS)
     page.value(NAME_ENTRIES)
 
 
@@ -373,8 +371,8 @@ def check_contrast_theme(page, results):
 
 # Checks that a finger hits the X right beside it too, and that the mouse there hits the tab.
 def check_finger(page, results):
-    left, top = page.value(f"{CLOSE_MIDDLE}(0)")
-    hit = f"document.elementFromPoint({left - FINGER_REACH}, {top}).closest('button').className"
+    middle = page.area_of(close_button(0)).center
+    hit = f"document.elementFromPoint({middle.left - FINGER_REACH}, {middle.top}).closest('button').className"
     by_mouse = page.value(hit)
     page.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
     is_touch = page.value("matchMedia('(any-pointer: coarse)').matches")
@@ -390,18 +388,19 @@ def check_finger(page, results):
 def check_drag_across_rows(page, results):
     layout = layout_of(page)
     last = ADDED_TABS
-    press(page, middle_of(layout.entries[last]))
-    move(page, point_in(layout.entries[0], 0.25))
+    start = halfway_down(layout.entries[0], BEFORE_THE_MIDDLE)
+    page.press(layout.entries[last].center)
+    page.drag(start)
     first = check_names(page, [last, *range(last), last + 1])
-    release(page, point_in(layout.entries[0], 0.25))
+    page.release(start)
     results.check("A drag moves a tab across rows", first and layout.entries[last].top >= bottom(layout.entries[0]),
         f"the entries are {page.value(NAMES)}, and the dragged tab came from {layout.entries[last]}")
     moved = layout_of(page)
     results.check("The app icon and the controls keep their places", moved.ends == layout.ends,
         f"the ends were at {layout.ends} and are at {moved.ends}")
-    press(page, middle_of(moved.entries[0]))
-    move(page, middle_of(moved.entries[-1]))
-    release(page, middle_of(moved.entries[-1]))
+    page.press(moved.entries[0].center)
+    page.drag(moved.entries[-1].center)
+    page.release(moved.entries[-1].center)
     results.check("A drag onto the plus makes a tab the last", check_names(page, list(range(last + 2))),
         f"the entries are {page.value(NAMES)}")
 
@@ -411,19 +410,20 @@ def check_lost_capture(page, results):
     layout = layout_of(page)
     page.value(f"{LIST}.addEventListener('gotpointercapture', event => {{ "
         "globalThis.browserCheckPointer = event.pointerId; }, { once: true })")
-    press(page, middle_of(layout.entries[1]))
-    move(page, point_in(layout.entries[1], 0.75))
-    move(page, point_in(layout.entries[1], 0.7))
+    page.press(layout.entries[1].center)
+    page.drag(halfway_down(layout.entries[1], PAST_THE_MIDDLE))
+    page.drag(halfway_down(layout.entries[1], A_LITTLE_BACK))
     captured = page.value(f"{LIST}.hasPointerCapture(globalThis.browserCheckPointer ?? -1)")
 
     if captured:
         page.value(f"{LIST}.releasePointerCapture(globalThis.browserCheckPointer)")
 
-    move(page, point_in(layout.entries[0], 0.25))
-    move(page, point_in(layout.entries[2], 0.75))
+    end = halfway_down(layout.entries[2], PAST_THE_MIDDLE)
+    page.drag(halfway_down(layout.entries[0], BEFORE_THE_MIDDLE))
+    page.drag(end)
     time.sleep(SETTLE_SECONDS)
     names = page.value(NAMES)
-    release(page, point_in(layout.entries[2], 0.75))
+    page.release(end)
     results.check("A lost capture ends the drag", captured and names == list(range(ADDED_TABS + 2)),
         f"the strip {'had' if captured else 'did not have'} the capture, and the entries are then {names}")
 
@@ -434,12 +434,12 @@ def check_lost_capture(page, results):
 def check_desktop_window(page, results):
     for kind, is_left in (("System", True), ("Drawn", False)):
         page.value(f"{SHOW_WINDOW}('{kind}')")
-        set_width(page, WIDE)
+        page.set_size()
         wide = layout_of(page)
         first, second = wide.window_areas
         room = first.width + second.width
         rooms = (room, 0) if is_left else (0, room)
-        filled = (min(first.width, second.width) > 0 and first.left == (0 if is_left else WIDE - room)
+        filled = (min(first.width, second.width) > 0 and first.left == (0 if is_left else PAGE_WIDTH - room)
             and second.left == right(first))
         ends = (wide.icon.left - SPACE_BEFORE_ICON, wide.end.width - STRIP_END_WIDTH)
         results.check(f"The ends of the first row with the window buttons of the kind {kind}",
@@ -453,7 +453,7 @@ def check_desktop_window(page, results):
 # Checks the narrow windows with the buttons of the kind against the layout of the wide one.
 def check_narrow_windows(page, kind, wide, results):
     for width, most_in_first_row in ((NO_TAB_IN_THE_FIRST_ROW, 0), (ONE_TAB_IN_THE_FIRST_ROW, 1)):
-        set_width(page, width)
+        page.set_size(width)
         page.save_screenshot(f"Window-{width}-{kind}")
         narrow = layout_of(page)
         in_first_row = sum(entry.top < bottom(narrow.end) for entry in narrow.entries)
@@ -493,11 +493,12 @@ def check_kept_strip(page, change, kept, before, results):
 # Checks that a click of the mouse on the X of the first tab, which has the keyboard focus, closes the tab and gives the
 # focus to no other control.
 def check_focus_after_close(page, results):
-    page.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
-    page.value(f"{FIRST_CLOSE}.focus({{ focusVisible: true }})")
-    focused = page.value(FIRST_CLOSE_FOCUSED)
-    page.click_element(FIRST_CLOSE, STATE_SECONDS)
-    closed = page.waits_for(f"{KINDS}[0]", "undo", STATE_SECONDS)
+    first = close_button(0)
+    page.emulate_focus()
+    page.value(f"{first}.focus({{ focusVisible: true }})")
+    focused = page.value(f"{first}.matches(':focus-visible')")
+    page.click_element(first)
+    closed = page.waits_for(f"{KINDS}[0]", "undo")
     left = page.value(NOTHING_FOCUSED)
     results.check("A close by the mouse gives the focus to no other control", focused and closed and left,
         f"the X {'had' if focused else 'did not have'} the focus, the entries are {page.value(KINDS)}, and "
@@ -506,41 +507,14 @@ def check_focus_after_close(page, results):
 
 # Whether the entries get the names in this order.
 def check_names(page, names):
-    return page.waits_for(f"JSON.stringify({NAMES})", compact(names), STATE_SECONDS)
-
-
-# The value as JSON.stringify writes it.
-def compact(value):
-    return json.dumps(value, separators=(",", ":"))
+    return page.waits_for(NAMES, names)
 
 
 # The point at the fraction of the width of the area, halfway down.
-def point_in(area, across):
-    return area.left + area.width * across, area.top + area.height / 2
+def halfway_down(area, across):
+    return point_in(area, across, 0.5)
 
 
-# The middle of the area.
-def middle_of(area):
-    return point_in(area, 0.5)
-
-
-# Clicks the left button at the point, as the second click of a double click when clicks is 2.
-def click(page, point, clicks=1):
-    press(page, point, clicks)
-    release(page, point, clicks)
-
-
-# Moves the mouse to the point and presses the left button there.
-def press(page, point, clicks=1):
-    page.send_mouse("mouseMoved", *point, 0)
-    page.send_mouse("mousePressed", *point, 1, clicks)
-
-
-# Moves the mouse to the point with the left button down.
-def move(page, point):
-    page.send_mouse("mouseMoved", *point, 1)
-
-
-# Releases the left button at the point.
-def release(page, point, clicks=1):
-    page.send_mouse("mouseReleased", *point, 0, clicks)
+# The point at the fraction of the width of the entry, TOP_INSET below its top.
+def top_point(entry, across):
+    return Point(point_in(entry, across, 0).left, entry.top + TOP_INSET)

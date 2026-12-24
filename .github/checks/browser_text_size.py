@@ -1,22 +1,21 @@
 # The checks of the text size that the user sets in the browser, of a narrow window, of long titles in the tabs and of
-# many messages at once in a real browser, for browser_subpath.py. They run on a started page with one tab, set the
-# text size as the settings of Chromium do and read what the page draws.
+# many messages at once in a real browser, for browser_subpath.py. They run on a page with one tab, set the text size as
+# the settings of Chromium do and read what the page draws.
 import json
 
-import browser_history
-import browser_languages
-import browser_pages
-
-# The seconds to wait for the page to show a state.
-STATE_SECONDS = 10
+from browser_app import PLUS, meet_error, wait_for_start
+from browser_history import SET_HISTORY
+from browser_languages import LANGUAGE_BUTTON, LIST_IN_WINDOW
+from browser_page import PAGE_HEIGHT, PAGE_WIDTH
+from browser_pages import PAGES, page_button
 
 # The text size of the browser in CSS pixels: the standard one and one of 200 percent.
 STANDARD = 16
 LARGE = 32
 
-# The width and the height of the page in CSS pixels: that of a computer screen, that of the desktop window at its start
-# and that of a phone.
-WIDE = (1280, 800)
+# The width and the height of the page in CSS pixels: that of a new page, that of the desktop window at its start and
+# that of a phone.
+WIDE = (PAGE_WIDTH, PAGE_HEIGHT)
 WINDOW = (1000, 700)
 NARROW = (360, 640)
 
@@ -100,9 +99,7 @@ SHOWN_TOASTS = """(() => {
             && toast.bottom <= content.bottom);
 })()"""
 
-# The middle of the newest toast.
-NEWEST_TOAST = """(toast => [toast.x + toast.width / 2, toast.y + toast.height / 2])(
-    [...document.querySelectorAll('.toast')].at(-1).getBoundingClientRect())"""
+NEWEST_TOAST = "[...document.querySelectorAll('.toast')].at(-1)"
 
 # Whether the stack of the toasts takes the pointer beside them.
 STACK_POINTER = "getComputedStyle(document.querySelector('.toast-stack')).pointerEvents"
@@ -111,19 +108,7 @@ STACK_POINTER = "getComputedStyle(document.querySelector('.toast-stack')).pointe
 # Sets the text size of the browser in CSS pixels, as its settings do, and waits until the page has it.
 def set_text_size(page, pixels):
     page.send("Page.setFontSizes", {"fontSizes": {"standard": pixels}})
-    page.waits_for(ROOT_SIZE, f"{pixels}px", STATE_SECONDS)
-
-
-# Gives the page the size and waits until it has it.
-def set_size(page, size):
-    page.set_size(*size)
-    page.waits_for("[innerWidth, innerHeight]", list(size), STATE_SECONDS)
-
-
-# Checks under the name that the expression gives the value in time.
-def check_value(page, results, name, expression, value):
-    reached = page.waits_for(expression, value, STATE_SECONDS)
-    results.check(name, reached, f"the page gives {page.value_or_error(expression)}, expected {value}")
+    page.wait_for(ROOT_SIZE, f"{pixels}px")
 
 
 # Checks that the texts, the symbols and the parts that hold them have their sizes at the standard text size and grow
@@ -133,42 +118,42 @@ def check_sizes(page, results):
 
     for pixels in (STANDARD, LARGE):
         set_text_size(page, pixels)
-        check_value(page, results, f"Sizes at a text size of {pixels} pixels", SIZES,
+        results.check_value(page, f"Sizes at a text size of {pixels} pixels", SIZES,
             [size * pixels / STANDARD for size in standard])
 
 
 # Checks at both text sizes, in a wide and in a narrow window, that the New Tab page with history buttons and the open
 # language list cut nothing, and that the list lies below its button and in the window.
 def check_new_tab_page(page, results):
-    page.value(browser_history.SET_HISTORY)
+    page.value(SET_HISTORY)
 
     for pixels, size in ((pixels, size) for pixels in (STANDARD, LARGE) for size in (WIDE, NARROW)):
         state = f"at a text size of {pixels} pixels in a window {size[0]} wide"
         set_text_size(page, pixels)
-        set_size(page, size)
-        check_value(page, results, f"New Tab page whole {state}", CUT_TEXTS, [])
+        page.set_size(*size)
+        results.check_value(page, f"New Tab page whole {state}", CUT_TEXTS, [])
         page.save_screenshot(f"Text-{pixels}-{size[0]}")
-        page.click_element(browser_languages.LANGUAGE_BUTTON, STATE_SECONDS)
-        check_value(page, results, f"Language list in the window {state}", browser_languages.LIST_IN_WINDOW, [True] * 4)
-        check_value(page, results, f"Language list whole {state}", CUT_TEXTS, [])
+        page.click_element(LANGUAGE_BUTTON)
+        results.check_value(page, f"Language list in the window {state}", LIST_IN_WINDOW, [True] * 4)
+        results.check_value(page, f"Language list whole {state}", CUT_TEXTS, [])
         page.save_screenshot(f"Text-{pixels}-{size[0]}-list")
-        page.press_key("Escape", 0)
+        page.press_key("Escape")
 
 
 # Opens the two pages whose titles begin alike, each in a tab of its own, and checks at the standard text size that the
 # tabs show the titles whole, in English and in German.
 def check_long_titles(page, results):
     set_text_size(page, STANDARD)
-    set_size(page, WINDOW)
-    titles = browser_pages.PAGES[:2]
-    page.click_element(browser_pages.page_button(titles[0]), STATE_SECONDS)
-    page.click_element(browser_pages.PLUS, STATE_SECONDS)
-    page.click_element(browser_pages.page_button(titles[1]), STATE_SECONDS)
-    check_value(page, results, "Titles that begin alike", WHOLE_TITLES, [[title, True] for title in titles])
+    page.set_size(*WINDOW)
+    titles = PAGES[:2]
+    page.click_element(page_button(titles[0]))
+    page.click_element(PLUS)
+    page.click_element(page_button(titles[1]))
+    results.check_value(page, "Titles that begin alike", WHOLE_TITLES, [[title, True] for title in titles])
     page.value(f"""{json.dumps(GERMAN_TITLES)}.forEach((title, place) => {{
         document.querySelectorAll('.tab-title')[place].firstChild.data = title;
     }})""")
-    check_value(page, results, "German titles that begin alike", WHOLE_TITLES,
+    results.check_value(page, "German titles that begin alike", WHOLE_TITLES,
         [[title, True] for title in GERMAN_TITLES])
     page.save_screenshot("Long-titles")
 
@@ -177,31 +162,33 @@ def check_long_titles(page, results):
 # the newest one, scroll to the oldest one and take the pointer for their scroll bar. A narrow window cuts none at both
 # text sizes.
 def check_many_toasts(page, results):
-    page.value(browser_pages.meet_error(f"{MESSAGE} 1."))
-    check_value(page, results, "One toast leaves the pointer to the page", f"[{SHOWN_TOASTS}, {STACK_POINTER}]",
+    page.value(meet_error(f"{MESSAGE} 1."))
+    results.check_value(page, "One toast leaves the pointer to the page", f"[{SHOWN_TOASTS}, {STACK_POINTER}]",
         [[True], "none"])
 
     for number in range(2, MESSAGES + 1):
-        page.value(browser_pages.meet_error(f"{MESSAGE} {number}."))
+        page.value(meet_error(f"{MESSAGE} {number}."))
 
-    check_value(page, results, "The newest of many toasts", f"(shown => [shown.length, shown[0], shown.at(-1)])"
+    results.check_value(page, "The newest of many toasts", f"(shown => [shown.length, shown[0], shown.at(-1)])"
         f"({SHOWN_TOASTS})", [MESSAGES, False, True])
-    check_value(page, results, "Many toasts take the pointer", STACK_POINTER, "auto")
+    results.check_value(page, "Many toasts take the pointer", STACK_POINTER, "auto")
     page.save_screenshot("Many-toasts")
-    x, y = page.value(NEWEST_TOAST)
-    page.send("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": x, "y": y, "deltaX": 0, "deltaY": -5000})
-    check_value(page, results, "The oldest of many toasts after the wheel", f"{SHOWN_TOASTS}[0]", True)
+    middle = page.area_of(NEWEST_TOAST).center
+    page.send("Input.dispatchMouseEvent",
+        {"type": "mouseWheel", "x": middle.left, "y": middle.top, "deltaX": 0, "deltaY": -5000})
+    results.check_value(page, "The oldest of many toasts after the wheel", f"{SHOWN_TOASTS}[0]", True)
     page.save_screenshot("Many-toasts-scrolled")
-    set_size(page, NARROW)
+    page.set_size(*NARROW)
 
     for pixels in (STANDARD, LARGE):
         set_text_size(page, pixels)
-        check_value(page, results, f"Toasts whole in a narrow window at a text size of {pixels} pixels", CUT_TEXTS, [])
+        results.check_value(page, f"Toasts whole in a narrow window at a text size of {pixels} pixels", CUT_TEXTS, [])
         page.save_screenshot(f"Many-toasts-{pixels}-{NARROW[0]}")
 
 
-# Runs every check of this file on the started page.
+# Runs every check of this file on the page once the app runs.
 def check_text_size(page, results):
+    wait_for_start(page)
     check_sizes(page, results)
     check_new_tab_page(page, results)
     check_long_titles(page, results)

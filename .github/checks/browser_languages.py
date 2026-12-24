@@ -1,9 +1,9 @@
 # The checks of the language button, its list and the settings button in a real browser, for browser_subpath.py. They
-# run on a started page with one tab, whose buttons they use by the real mouse and keyboard of the browser.
+# run on a page with one tab, whose buttons they use by the real mouse and keyboard of the browser.
 import json
 
-# The seconds to wait for the page to show a state.
-STATE_SECONDS = 20
+from browser_app import SETTINGS_KEY, TOASTS, restarts, wait_for_start
+from browser_page import SHIFT
 
 # A height of the page with room for every row of the language list, and one without.
 HIGH_PAGE = 1200
@@ -11,9 +11,6 @@ LOW_PAGE = 200
 
 # A width of the page at which the list, which ends at the right edge of its button, has too little room at its left.
 NARROWEST = 260
-
-# The modifier flag of the Shift key.
-SHIFT = 8
 
 # The language button, and the second row of its open list, Español under English.
 LANGUAGE_BUTTON = "document.querySelector('#app button[aria-label=\"Language\"]')"
@@ -110,11 +107,8 @@ BUTTON_LOOK = f"""(() => {{
 }})()"""
 CHEVRON = "\uF2A3"
 
-# The key of the settings in local storage, the titles and texts of the toasts, and those of the one about settings that
-# the app could not read.
-SETTINGS_KEY = json.dumps("Palworld-Randomizer/Config/Setup.json")
-TOAST_TEXTS = "[...document.querySelectorAll('.toast-title, .toast-text')].map(part => part.textContent)"
-DAMAGED_SETTINGS_TEXTS = ["Settings could not be read",
+# The title and the text of the toast about settings that the app could not read.
+DAMAGED_SETTINGS_TOAST = ["Settings could not be read",
     "Setup.json could not be read. Its settings start with their default values."]
 
 # How many tabs the strip holds and the title of the selected one.
@@ -122,25 +116,19 @@ TABS = ("[document.querySelectorAll('[role=\"tab\"]').length, "
     "document.querySelector('[role=\"tab\"][aria-selected=\"true\"] .tab-title').textContent]")
 
 
-# Opens the language list, saves a screenshot of it and chooses its second language. Gives what the page does not show
-# of these, or None when it shows both.
+# Opens the language list, saves a screenshot of it and chooses its second language.
 def choose_second_language(page):
-    if not page.click_element(LANGUAGE_BUTTON, STATE_SECONDS):
-        return "the language button"
-
-    if not page.waits_for(f"{SECOND_LANGUAGE}?.checkVisibility() ?? false", True, STATE_SECONDS):
-        return "the second row of the language list"
-
+    page.click_element(LANGUAGE_BUTTON)
+    page.wait_for(f"{SECOND_LANGUAGE}?.checkVisibility() ?? false", True)
     page.save_screenshot("Language-list")
-    page.click_element(SECOND_LANGUAGE, STATE_SECONDS)
-    return None
+    page.click_element(SECOND_LANGUAGE)
 
 
 # Checks that the language button draws its flag and its chevron, and that its list is closed.
 def check_button_look(page, results):
-    drawn = page.waits_for(BUTTON_LOOK, [True, CHEVRON, True, False], STATE_SECONDS)
+    drawn = page.waits_for(BUTTON_LOOK, [True, CHEVRON, True, False])
     results.check("Language button", drawn, "flag drawn, chevron, chevron drawn, list open: "
-        f"{page.value_or_error(BUTTON_LOOK)}")
+        f"{page.described(BUTTON_LOOK)}")
 
 
 # Makes the key presses and checks under the name that each one brings the list into its state. Stops at the first one
@@ -149,10 +137,10 @@ def check_list_keys(page, results, name, presses):
     for key, modifiers, state in presses:
         page.press_key(key, modifiers)
 
-        if not page.waits_for(LIST_STATE, state, STATE_SECONDS):
+        if not page.waits_for(LIST_STATE, state):
             results.check(name, False,
                 f"after {'Shift+' if modifiers else ''}{key} the list is in the state "
-                f"{page.value_or_error(LIST_STATE)} and not {state}")
+                f"{page.described(LIST_STATE)} and not {state}")
             return
 
     results.check(name, True, f"the list went through each state up to {presses[-1][-1]}")
@@ -160,29 +148,32 @@ def check_list_keys(page, results, name, presses):
 
 # Checks that a click outside the open language list closes it, and that the next click on the button opens it again.
 def check_click_outside(page, results):
+    is_open = f"{LIST_STATE}[0]"
+    reached = []
     states = []
 
-    for element in (LANGUAGE_BUTTON, PAGE_AREA, LANGUAGE_BUTTON):
-        page.click_element(element, STATE_SECONDS)
-        states.append(page.value(LIST_STATE)[0])
+    for element, opens in ((LANGUAGE_BUTTON, True), (PAGE_AREA, False), (LANGUAGE_BUTTON, True)):
+        page.click_element(element)
+        reached.append(page.waits_for(is_open, opens))
+        states.append(page.value(is_open))
 
-    results.check("Click outside the open language list", states == [True, False, True],
+    results.check("Click outside the open language list", all(reached),
         f"open after a click on the button, one on the page and another one on the button: {states}")
-    page.press_key("Escape", 0)
-    page.waits_for(f"{LIST_STATE}[0]", False, STATE_SECONDS)
+    page.press_key("Escape")
+    page.wait_for(is_open, False)
 
 
 # Checks that the open list shows the current language, the last one, in a page that is too low for every row. Then
 # chooses the second language again and makes the page as high as before.
 def check_current_in_view(page, results):
-    page.set_height(LOW_PAGE)
+    page.set_size(height=LOW_PAGE)
     page.value(f"{LANGUAGE_BUTTON}.focus()")
     check_list_keys(page, results, "Language list opens at the last language", LAST_KEY_PRESSES)
-    shown = page.waits_for(CURRENT_ROW_SHOWN, True, STATE_SECONDS)
+    shown = page.waits_for(CURRENT_ROW_SHOWN, True)
     page.save_screenshot("Language-list-last")
-    results.check("Current language in view", shown, f"the list shows it: {page.value_or_error(CURRENT_ROW_SHOWN)}")
+    results.check("Current language in view", shown, f"the list shows it: {page.described(CURRENT_ROW_SHOWN)}")
     check_list_keys(page, results, "Second language chosen from the last one", SECOND_KEY_PRESSES)
-    page.set_height()
+    page.set_size()
 
 
 # Checks that the page states English, the language of its texts, while the chosen language has no file.
@@ -194,65 +185,67 @@ def check_page_language(page, results):
 # Checks the layout of the open list again without the style of web views with position-area, and in a window whose left
 # edge is closer to the right edge of the button than the list is wide.
 def check_older_web_view(page, results):
-    page.press_key("Escape", 0)
+    page.press_key("Escape")
     taken = page.value(LEAVE_OUT_POSITION_AREA)
     results.check("Style for web views with position-area", taken == 1, f"the style sheets held {taken} such rules")
     check_list_layout(page, results, "Language list layout in an older web view")
-    page.press_key("Escape", 0)
+    page.press_key("Escape")
     page.set_size(NARROWEST, HIGH_PAGE)
-    page.click_element(LANGUAGE_BUTTON, STATE_SECONDS)
-    fits = page.waits_for(LIST_IN_WINDOW, [True] * 4, STATE_SECONDS)
+    page.click_element(LANGUAGE_BUTTON)
+    fits = page.waits_for(LIST_IN_WINDOW, [True] * 4)
     page.save_screenshot("Language-list-older")
     results.check("Language list in a narrow older web view", fits,
-        f"below the button, in the window at the left, right and bottom: {page.value_or_error(LIST_IN_WINDOW)}")
-    page.set_height()
+        f"below the button, in the window at the left, right and bottom: {page.described(LIST_IN_WINDOW)}")
+    page.set_size()
 
 
 # Opens the language list in a page with room for every row and checks its layout under the name, and again once the
 # page is too low. Then makes the page as high as before.
 def check_list_layout(page, results, name="Language list layout"):
-    page.set_height(HIGH_PAGE)
-    page.click_element(LANGUAGE_BUTTON, STATE_SECONDS)
+    page.set_size(height=HIGH_PAGE)
+    page.click_element(LANGUAGE_BUTTON)
 
     for height, scrolls in ((HIGH_PAGE, False), (LOW_PAGE, True)):
-        page.set_height(height)
-        fits = page.waits_for(LIST_LAYOUT, [True, True, True, True, scrolls], STATE_SECONDS)
+        page.set_size(height=height)
+        fits = page.waits_for(LIST_LAYOUT, [True, True, True, True, scrolls])
         page.save_screenshot(f"Language-list-{height}")
         results.check(name, fits, f"below the button, right edges in line, in the page, every flag "
-            f"drawn, scrolls: {page.value_or_error(LIST_LAYOUT)} at a height of {height}")
+            f"drawn, scrolls: {page.described(LIST_LAYOUT)} at a height of {height}")
 
-    page.set_height()
+    page.set_size()
 
 
 # Checks that Tab leads from the language button to the settings button, and that Enter there opens the Settings page in
 # a second tab.
 def check_settings_button(page, results):
-    page.press_key("Tab", 0)
-    page.press_key("Enter", 0)
-    opened = page.waits_for(TABS, [2, "Settings"], STATE_SECONDS)
-    results.check("Settings button by keyboard", opened, f"the strip holds {page.value_or_error(TABS)}")
+    page.press_key("Tab")
+    page.press_key("Enter")
+    opened = page.waits_for(TABS, [2, "Settings"])
+    results.check("Settings button by keyboard", opened, f"the strip holds {page.described(TABS)}")
     page.save_screenshot("Settings-page")
 
 
 # Damages the saved settings, and checks that the app then starts in English and shows a message about them. Then
 # removes them.
-def check_damaged_settings(page, results, restarts):
-    page.value(f"localStorage.setItem({SETTINGS_KEY}, '{{')")
+def check_damaged_settings(page, results):
+    key = json.dumps(SETTINGS_KEY)
+    page.value(f"localStorage.setItem({key}, '{{')")
     restarted = restarts(page)
-    shown = page.waits_for(TOAST_TEXTS, DAMAGED_SETTINGS_TEXTS, STATE_SECONDS)
-    flag = page.value_or_error(BUTTON_FLAG)
+    shown = page.waits_for(TOASTS, [DAMAGED_SETTINGS_TOAST])
+    flag = page.value(BUTTON_FLAG)
     results.check("Message about damaged settings", restarted and shown and flag == FIRST_FLAG,
-        f"the toasts say {page.value_or_error(TOAST_TEXTS)}, and the language button shows {flag}")
+        f"the toasts say {page.described(TOASTS)}, and the language button shows {flag}")
     page.save_screenshot("Damaged-settings")
-    page.value(f"localStorage.removeItem({SETTINGS_KEY})")
+    page.value(f"localStorage.removeItem({key})")
 
 
-# Runs every check of this file on the started page. Reloads the page with the function restarts, which tells whether
-# the app runs again, and checks that the chosen language is still there.
-def check_languages(page, results, restarts):
-    page.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
+# Runs every check of this file on the page once the app runs, and checks that the chosen language is still there after
+# a reload.
+def check_languages(page, results):
+    wait_for_start(page)
+    page.emulate_focus()
     check_button_look(page, results)
-    first_flag = page.value_or_error(BUTTON_FLAG)
+    first_flag = page.value(BUTTON_FLAG)
     page.value(f"{LANGUAGE_BUTTON}.focus()")
     check_list_keys(page, results, "Language list by keyboard", LIST_KEY_PRESSES)
     check_settings_button(page, results)
@@ -262,7 +255,7 @@ def check_languages(page, results, restarts):
     check_list_layout(page, results)
     check_older_web_view(page, results)
     restarted = restarts(page)
-    second_flag = page.value_or_error(BUTTON_FLAG)
+    second_flag = page.value(BUTTON_FLAG)
     results.check("Language survives a reload", restarted and [first_flag, second_flag] == [FIRST_FLAG, SECOND_FLAG],
         f"the language button shows {first_flag} at the first start and {second_flag} after the reload")
-    check_damaged_settings(page, results, restarts)
+    check_damaged_settings(page, results)

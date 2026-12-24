@@ -1,16 +1,13 @@
 # The checks of the New Tab page, the title of the window, the page of the selected tab, the toasts, the status bar, the
 # symbols of the strip, the licenses of the Settings page, the focus and the scroll position of each page and a page
-# that fails in a real browser, for browser_subpath.py. They run on a started page with one tab whose title CHANGE_TITLE
-# changed before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
+# that fails in a real browser, for browser_subpath.py. They run on a page with one tab whose title CHANGE_TITLE changed
+# before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
 import json
-import time
 
-from browser_strip import middle_of, move, point_in, press, release
-from driver.rectangle import Rectangle
-
-# The seconds to wait for the page to show a state, and between two looks.
-STATE_SECONDS = 10
-POLL_SECONDS = 0.25
+from browser_app import PLUS, TOASTS, meet_error, wait_for_start
+from browser_page import CONTROL, SHIFT
+from cases.geometry import point_in
+from cases.tab_cases import PAST_THE_MIDDLE
 
 # The titles of the New Tab page and of the pages that it offers, in their order, and a search with the page it finds.
 NEW_TAB = "New Tab"
@@ -37,16 +34,17 @@ SECOND_ERROR = "The second error of the browser check."
 # The elements that the checks click.
 SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getClientRects().length > 0)"
 PAGE_BUTTON = "[...document.querySelectorAll('.page-button')].find(button => button.getClientRects().length > 0)"
-PLUS = "document.querySelector('[role=\"tablist\"]').lastElementChild"
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
 LAST_TAB = "[...document.querySelectorAll('[role=\"tab\"]')].at(-1)"
+LAST_TAB_BUT_ONE = "[...document.querySelectorAll('[role=\"tab\"]')].at(-2)"
 FIRST_CLOSE = "document.querySelector('.toast .close-toast')"
 
-# The section with the licenses on the Settings page: its name, which opens it, whether the page asked for the file with
-# the licenses so far, and whether the open section shows a text that names a package of the UI and can scroll.
+# The section with the licenses on the Settings page: its name, which opens it, the times in milliseconds at which the
+# page asked for the file with the licenses, and whether the open section shows a text that names a package of the UI
+# and can scroll.
 LICENSES = "document.querySelector('.licenses > summary')"
-ASKED_FOR_LICENSES = """performance.getEntriesByType('resource')
-    .some(entry => entry.name.endsWith('/Assets/Notices.txt'))"""
+LICENSE_REQUESTS = """performance.getEntriesByType('resource')
+    .filter(entry => entry.name.endsWith('/Assets/Notices.txt')).map(entry => entry.startTime)"""
 SHOWS_LICENSES = """(() => {
     const box = document.querySelector('.licenses[open] > .licenses-text');
     return box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.test(box.value) && box.scrollHeight > box.clientHeight;
@@ -101,8 +99,7 @@ STATE = """(() => {
             button.querySelector('.page-button-title'))).length,
         no_match: shown('.no-matching-pages').some(text => areaOf(text).height > 0),
         history_buttons: shown('.history-buttons button').length,
-        toasts: shown('.toast').map(toast => ['.toast-title', '.toast-text']
-            .map(part => toast.querySelector(part).textContent)),
+        toasts: """ + TOASTS + """,
         toasts_over_page: shown('.toast').map(areaOf).filter(toast => toast.left >= page.left
             && toast.right <= page.right && toast.top >= page.top && toast.bottom <= page.bottom).length,
     };
@@ -118,16 +115,6 @@ PLACE = f"""(page => [page.scrollTop, page.contains(document.activeElement) ? do
 # check scrolls that page down.
 LOW_PAGE = 400
 SCROLLED = 40
-
-# The flags of the Control key and the Shift key in the key events of DevTools.
-CONTROL = 2
-SHIFT = 8
-
-# The left, the top, the width and the height of each of the last two tabs.
-LAST_TABS = """[...document.querySelectorAll('[role="tab"]')].slice(-2).map(tab => {
-    const { left, top, width, height } = tab.getBoundingClientRect();
-    return [left, top, width, height];
-})"""
 
 # The size of the text in the search box in pixels, and the smallest one at which Safari on an iPhone does not zoom in.
 SEARCH_TEXT_SIZE = f"Number.parseFloat(getComputedStyle({SEARCH_BOX}).fontSize)"
@@ -161,25 +148,11 @@ def page_button(title):
         f"&& button.querySelector('.page-button-title').textContent === {json.dumps(title)})")
 
 
-# Makes the page meet an error with the message that no script handled, which Chromium does not log.
-def meet_error(message):
-    return f"dispatchEvent(new ErrorEvent('error', {{ error: new Error({json.dumps(message)}) }}))"
-
-
 # Checks under the name that the page shows each value of the expected ones, by their names in STATE, in time.
 def check_state(page, results, name, **expected):
-    deadline = time.monotonic() + STATE_SECONDS
-
-    while True:
-        state = page.value(STATE)
-        passed = all(state[key] == value for key, value in expected.items())
-
-        if passed or time.monotonic() >= deadline:
-            break
-
-        time.sleep(POLL_SECONDS)
-
-    results.check(name, passed, f"the page shows {json.dumps(state)}, expected {json.dumps(expected)}")
+    named = f"(state => Object.fromEntries({json.dumps([*expected])}.map(name => [name, state[name]])))({STATE})"
+    passed = page.waits_for(named, expected)
+    results.check(name, passed, f"the page shows {json.dumps(page.value(STATE))}, expected {json.dumps(expected)}")
 
 
 # Checks the New Tab page: its buttons, a search that finds a page, one that finds none and an empty one.
@@ -188,7 +161,7 @@ def check_new_tab_page(page, results):
         described=len(PAGES), no_match=False, history_buttons=0)
     check_state(page, results, "Window title from the app", window_title=WINDOW_TITLE, pages=PAGES)
     page.save_screenshot("New-Tab-page")
-    page.click_element(SEARCH_BOX, STATE_SECONDS)
+    page.click_element(SEARCH_BOX)
     page.send("Input.insertText", {"text": UNKNOWN_SEARCH})
     check_state(page, results, "Search that no page matches", pages=[], no_match=True)
     page.value(f"{SEARCH_BOX}.select()")
@@ -199,14 +172,14 @@ def check_new_tab_page(page, results):
 # Checks that a click on the button of the found page, which is empty, opens the page in the same tab, and that the page
 # below the strip is that of the selected tab.
 def check_opened_page(page, results):
-    page.click_element(PAGE_BUTTON, STATE_SECONDS)
+    page.click_element(PAGE_BUTTON)
     check_state(page, results, "Page opened in the same tab", tabs=[FOUND_PAGE], selected=0,
         page_name=FOUND_PAGE, page_text="", pages=[], history_buttons=0)
     check_state(page, results, "Window title with an opened page", window_title=WINDOW_TITLE, page_name=FOUND_PAGE)
-    page.click_element(PLUS, STATE_SECONDS)
+    page.click_element(PLUS)
     check_state(page, results, "Page of a new tab", tabs=[FOUND_PAGE, NEW_TAB], selected=1, page_name=NEW_TAB,
         pages=PAGES, page_below_strip=True)
-    page.click_element(FIRST_TAB, STATE_SECONDS)
+    page.click_element(FIRST_TAB)
     check_state(page, results, "Page of the clicked tab", tabs=[FOUND_PAGE, NEW_TAB], selected=0,
         page_name=FOUND_PAGE, page_text="", pages=[], page_below_strip=True)
 
@@ -218,7 +191,7 @@ def check_toasts(page, results):
     check_state(page, results, "Toasts over the page",
         toasts=[[ERROR_TITLE, FIRST_ERROR], [ERROR_TITLE, SECOND_ERROR]], toasts_over_page=2)
     page.save_screenshot("Toasts")
-    page.click_element(FIRST_CLOSE, STATE_SECONDS)
+    page.click_element(FIRST_CLOSE)
     check_state(page, results, "Toast closed by its X", toasts=[[ERROR_TITLE, SECOND_ERROR]], toasts_over_page=1)
 
 
@@ -235,11 +208,11 @@ def check_symbols(page, results):
     others = [title for title in PAGES if title != FOUND_PAGE]
 
     for title in others:
-        page.click_element(PLUS, STATE_SECONDS)
-        page.click_element(page_button(title), STATE_SECONDS)
+        page.click_element(PLUS)
+        page.click_element(page_button(title))
 
     looks = [[title, SYMBOLS[title], True] for title in (FOUND_PAGE, NEW_TAB, *others)]
-    shown = page.waits_for(TAB_LOOKS, looks, STATE_SECONDS)
+    shown = page.waits_for(TAB_LOOKS, looks)
     results.check("Symbol of the page on each tab", shown, f"the tabs show {page.value(TAB_LOOKS)}, expected {looks}")
     fonts = symbol_fonts(page)
     results.check("Symbols in the symbol font", len(fonts) > len(looks)
@@ -248,14 +221,16 @@ def check_symbols(page, results):
 
 
 # Checks that the page loads the licenses only when the user opens their section on the Settings page, the page of the
-# selected tab. The browser may list a request only after the page has its answer.
+# selected tab. The browser may list a request only after the page has its answer, so the times of the requests tell
+# which of them came before the click.
 def check_licenses(page, results):
-    early = page.value(ASKED_FOR_LICENSES)
+    clicked = page.value("performance.now()")
+    page.click_element(LICENSES)
+    shown = page.waits_for(SHOWS_LICENSES, True)
+    asked = page.waits_for(f"{LICENSE_REQUESTS}.length > 0", True)
+    early = page.value(f"{LICENSE_REQUESTS}.some(time => time < {clicked})")
     results.check("Licenses not loaded before the user opens them", early is False,
         f"the page asked for Assets/Notices.txt already: {early}")
-    page.click_element(LICENSES, STATE_SECONDS)
-    shown = page.waits_for(SHOWS_LICENSES, True, STATE_SECONDS)
-    asked = page.waits_for(ASKED_FOR_LICENSES, True, STATE_SECONDS)
     results.check("Licenses in the open section", shown and asked,
         f"the section shows the licenses as a text that scrolls: {shown}, the page asked for them: {asked}")
     page.save_screenshot("Licenses")
@@ -263,7 +238,7 @@ def check_licenses(page, results):
 
 # Checks that the selected page is at the place that PLACE gives.
 def check_place(page, results, name, place):
-    reached = page.waits_for(f"JSON.stringify({PLACE})", json.dumps(place, separators=(",", ":")), STATE_SECONDS)
+    reached = page.waits_for(PLACE, place)
     results.check(name, reached, f"the page is at {page.value(PLACE)}, expected {place}")
 
 
@@ -271,7 +246,7 @@ def check_place(page, results, name, place):
 # and that it is at its own place. The last tab shows the Settings page with the licenses open, the first one an empty
 # page and the second one the New Tab page.
 def check_places(page, results):
-    page.set_height(LOW_PAGE)
+    page.set_size(height=LOW_PAGE)
     page.value(f"{SHOWN_PAGE}.scrollTop = {SCROLLED}")
     check_place(page, results, "Settings page scrolled down", [SCROLLED, "summary"])
     page.press_key("Tab", CONTROL)
@@ -280,23 +255,23 @@ def check_places(page, results):
     check_place(page, results, "Focus in the search box after Control+Tab", [0, "input"])
     page.send("Input.insertText", {"text": SEARCH})
     check_state(page, results, "Typing after Control+Tab", selected=1, pages=[FOUND_PAGE])
-    page.click_element(LAST_TAB, STATE_SECONDS)
+    page.click_element(LAST_TAB)
     check_place(page, results, "Settings page at its own place after a click on its tab", [SCROLLED, "summary"])
-    page.click_element(PLUS, STATE_SECONDS)
+    page.click_element(PLUS)
     check_place(page, results, "Focus in the search box after a click on the plus", [0, "input"])
     check_moved_tab(page, results)
     page.press_key("Tab", CONTROL | SHIFT)
     check_place(page, results, "Focus in the search box after Control+Shift+Tab", [0, "input"])
-    page.set_height()
+    page.set_size()
 
 
 # Checks that the Settings page, the page of the last tab but one, keeps its place while the user drags its tab past the
 # last one.
 def check_moved_tab(page, results):
-    settings, last = [Rectangle(*area) for area in page.value(LAST_TABS)]
-    press(page, middle_of(settings))
-    move(page, point_in(last, 0.75))
-    release(page, point_in(last, 0.75))
+    end = point_in(page.area_of(LAST_TAB), PAST_THE_MIDDLE, 0.5)
+    page.press(page.area_of(LAST_TAB_BUT_ONE).center)
+    page.drag(end)
+    page.release(end)
     last_place = len(page.value(STATE)["tabs"]) - 1
     check_state(page, results, "Settings tab dragged to the end", selected=last_place, page_name="Settings")
     check_place(page, results, "Settings page at its own place after the drag of its tab", [SCROLLED, "summary"])
@@ -305,7 +280,7 @@ def check_moved_tab(page, results):
 # Checks that the text of the search box is large enough on a touch screen for Safari on an iPhone not to zoom in.
 def check_touch_text(page, results):
     page.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
-    large = page.waits_for(f"{SEARCH_TEXT_SIZE} >= {UNZOOMED_TEXT_SIZE}", True, STATE_SECONDS)
+    large = page.waits_for(f"{SEARCH_TEXT_SIZE} >= {UNZOOMED_TEXT_SIZE}", True)
     results.check("Text size of the search box on a touch screen", large,
         f"the text is {page.value(SEARCH_TEXT_SIZE)} pixels large, expected at least {UNZOOMED_TEXT_SIZE}")
     page.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
@@ -317,14 +292,14 @@ def check_failed_page(page, results):
     tabs = page.value(STATE)["tabs"]
     page.value(FAIL_SEARCH)
     page.send("Input.insertText", {"text": FAILING_SEARCH})
-    shown = page.waits_for(FAILURE_HEADING, ERROR_TITLE, STATE_SECONDS)
+    shown = page.waits_for(FAILURE_HEADING, ERROR_TITLE)
     page.value(END_FAILURE)
     page.save_screenshot("Failed-page")
     results.check("Message in place of a page that failed", shown,
         f"the heading in the page is {page.value(FAILURE_HEADING)!r}")
-    logged = page.waits_for(ERROR_LOGGED, True, STATE_SECONDS)
+    logged = page.waits_for(ERROR_LOGGED, True)
     results.check("Error log entry with the place of a drawing error", logged, f"the error log holds it: {logged}")
-    page.click_element(FIRST_TAB, STATE_SECONDS)
+    page.click_element(FIRST_TAB)
     check_state(page, results, "Other tabs after a page that failed", tabs=tabs, selected=0, page_name=FOUND_PAGE)
 
 
@@ -340,8 +315,9 @@ def symbol_fonts(page):
     return [[(font["familyName"], font["isCustomFont"]) for font in fonts] for fonts in drawn]
 
 
-# Runs every check of this file on the started page.
+# Runs every check of this file on the page once the app runs.
 def check_pages(page, results):
+    wait_for_start(page)
     check_status_bar(page, results)
     check_new_tab_page(page, results)
     check_opened_page(page, results)

@@ -1,13 +1,12 @@
 # The checks of the back and forward buttons and their lists in a real browser, for browser_subpath.py. They run on a
-# started page with one tab and use the buttons by the real mouse and keyboard of the browser. No page of the app adds
+# page with one tab and use the buttons by the real mouse and keyboard of the browser. No page of the app adds
 # an entry to its history yet, so the checks take the tabs of the window from the properties that React keeps on the
 # page area, and change the history with the command that a page would use.
 import json
 
-import browser_languages
-
-# The seconds to wait for the page to show a state.
-STATE_SECONDS = 20
+from browser_app import wait_for_start
+from browser_languages import LEAVE_OUT_POSITION_AREA
+from browser_page import RIGHT_BUTTON
 
 # The buttons by their names.
 BACK = "Back"
@@ -80,30 +79,19 @@ def list_place(name):
     }})()"""
 
 
-# Presses and releases the right mouse button on the middle of the button of the name.
+# Clicks the button of the name with the right mouse button.
 def right_click(page, name):
-    x, y = page.value(f"(area => [area.x + area.width / 2, area.y + area.height / 2])"
-        f"({button_of(name)}.getBoundingClientRect())")
-
-    for kind, buttons in (("mouseMoved", 0), ("mousePressed", 2), ("mouseReleased", 0)):
-        page.send("Input.dispatchMouseEvent",
-            {"type": kind, "x": x, "y": y, "button": "right", "buttons": buttons, "clickCount": 1})
-
-
-# Checks under the name that the expression gives the value in time.
-def check_value(page, results, name, expression, value):
-    reached = page.waits_for(expression, value, STATE_SECONDS)
-    results.check(name, reached, f"the page gives {page.value_or_error(expression)}, expected {value}")
+    page.click_element(button_of(name), RIGHT_BUTTON)
 
 
 # Checks under the name that the list of the button is open with the rows and the focus on the row at the place.
 def check_open(page, results, name, button, rows, place=0):
-    check_value(page, results, name, LIST_STATE, {"open": button, "rows": rows, "focused": rows[place]})
+    results.check_value(page, name, LIST_STATE, {"open": button, "rows": rows, "focused": rows[place]})
 
 
 # Checks under the name that no list is open and that the button has the focus.
 def check_closed(page, results, name, button):
-    check_value(page, results, name, LIST_STATE, {"open": None, "rows": [], "focused": button})
+    results.check_value(page, name, LIST_STATE, {"open": None, "rows": [], "focused": button})
 
 
 # Checks the list of the back button: its place, the keys that move in it, Escape and Enter. Leaves the second entry
@@ -112,17 +100,17 @@ def check_back_list(page, results):
     behind = ["Third", "Second", FIRST]
     right_click(page, BACK)
     check_open(page, results, "Right-click on back", BACK, behind)
-    check_value(page, results, "Back list below its button, left edges in line", list_place(BACK), [True, True])
+    results.check_value(page, "Back list below its button, left edges in line", list_place(BACK), [True, True])
     page.save_screenshot("History-list")
-    page.press_key("ArrowDown", 0)
+    page.press_key("ArrowDown")
     check_open(page, results, "Down in the back list", BACK, behind, 1)
-    page.press_key("Escape", 0)
+    page.press_key("Escape")
     check_closed(page, results, "Escape in the back list", BACK)
     right_click(page, BACK)
     check_open(page, results, "Back list opened again", BACK, behind)
-    page.press_key("ArrowDown", 0)
+    page.press_key("ArrowDown")
     check_open(page, results, "Down in the back list opened again", BACK, behind, 1)
-    page.press_key("Enter", 0)
+    page.press_key("Enter")
     check_closed(page, results, "Enter in the back list", BACK)
 
 
@@ -131,8 +119,8 @@ def check_back_list(page, results):
 def check_forward_list(page, results):
     right_click(page, FORWARD)
     check_open(page, results, "Right-click on forward", FORWARD, ["Third", "Fourth", "Fifth", "Sixth"])
-    check_value(page, results, "Forward list below its button, left edges in line", list_place(FORWARD), [True, True])
-    page.click_element(row_at(2), STATE_SECONDS)
+    results.check_value(page, "Forward list below its button, left edges in line", list_place(FORWARD), [True, True])
+    page.click_element(row_at(2))
     check_closed(page, results, "Click in the forward list", FORWARD)
     right_click(page, BACK)
     check_open(page, results, "Entries behind the clicked one", BACK, ["Fourth", "Third", "Second", FIRST])
@@ -141,20 +129,21 @@ def check_forward_list(page, results):
 # Checks after check_forward_list, which leaves the back list open, that this one keeps its place in a web view without
 # position-area.
 def check_older_web_view(page, results):
-    page.press_key("Escape", 0)
+    page.press_key("Escape")
     check_closed(page, results, "Escape in the back list before it opens in an older web view", BACK)
-    page.value(browser_languages.LEAVE_OUT_POSITION_AREA)
+    page.value(LEAVE_OUT_POSITION_AREA)
     right_click(page, BACK)
-    check_value(page, results, "Back list below its button in an older web view", list_place(BACK), [True, True])
+    results.check_value(page, "Back list below its button in an older web view", list_place(BACK), [True, True])
 
 
-# Runs every check of this file on the started page.
+# Runs every check of this file on the page once the app runs.
 def check_history(page, results):
-    page.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
+    wait_for_start(page)
+    page.emulate_focus()
     page.value(WATCH_RIGHT_CLICKS)
     page.value(SET_HISTORY)
-    check_value(page, results, "History buttons between the tabs and the page", BUTTON_PLACES, [True, True])
+    results.check_value(page, "History buttons between the tabs and the page", BUTTON_PLACES, [True, True])
     check_back_list(page, results)
     check_forward_list(page, results)
     check_older_web_view(page, results)
-    check_value(page, results, "No menu of the browser on the history buttons", RIGHT_CLICKS, [True] * 5)
+    results.check_value(page, "No menu of the browser on the history buttons", RIGHT_CLICKS, [True] * 5)

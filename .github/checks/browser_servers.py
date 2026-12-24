@@ -1,0 +1,71 @@
+# The web servers for the checks of the browser app. Each serves the published app under the same subpath, and three of
+# them hold back, refuse or replace one of its scripts.
+import functools
+import io
+import os
+import threading
+
+from browsers.publication_handler import PublicationHandler
+from browsers.publication_server import PUBLICATION, PublicationServer
+from browsers.reporting_handler import WORKER_PATH
+
+DOTNET_SCRIPT = "dotnet.js"
+
+# A service worker that becomes active and answers no request, so that it isolates no page.
+IDLE_WORKER = b"addEventListener('install', () => skipWaiting());"
+
+
+# Answers as PublicationHandler does, but sends the script that starts .NET only once the event is set.
+class HeldDotnetHandler(PublicationHandler):
+    # Answers the one request that the further arguments hold.
+    def __init__(self, released, *arguments, **options):
+        self._released = released
+        super().__init__(*arguments, **options)
+
+    # Sends the file, and waits for the event before it sends the script that starts .NET.
+    def send_file(self):
+        if os.path.basename(self.path) == DOTNET_SCRIPT:
+            self._released.wait()
+
+        return super().send_file()
+
+
+# Answers as PublicationHandler does, but sends IDLE_WORKER in the place of the service worker's script.
+class IdleWorkerHandler(PublicationHandler):
+    # Sends IDLE_WORKER or the file.
+    def send_file(self):
+        if self.path != WORKER_PATH:
+            return super().send_file()
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript")
+        self.send_header("Content-Length", str(len(IDLE_WORKER)))
+        self.end_headers()
+        return io.BytesIO(IDLE_WORKER)
+
+
+# The servers, started: app serves every file, without_worker answers 404 for the script of the service worker,
+# idle_worker sends IDLE_WORKER in its place, and held_dotnet holds back the script that starts .NET.
+class Servers:
+    # Starts the servers.
+    def __init__(self):
+        self._dotnet_released = threading.Event()
+        self.app = PublicationServer(PUBLICATION)
+        self.without_worker = PublicationServer(PUBLICATION, frozenset({os.path.basename(WORKER_PATH)}))
+        self.idle_worker = PublicationServer(PUBLICATION, handler=IdleWorkerHandler)
+        self.held_dotnet = PublicationServer(PUBLICATION,
+            handler=functools.partial(HeldDotnetHandler, self._dotnet_released))
+        self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet)
+
+    # The path of each request so far for the script that held_dotnet holds back.
+    def held_requests(self):
+        return [path for path in self.held_dotnet.paths if os.path.basename(path.split("?", 1)[0]) == DOTNET_SCRIPT]
+
+    # Lets held_dotnet send the script that starts .NET.
+    def release_dotnet(self):
+        self._dotnet_released.set()
+
+    # Stops every server.
+    def stop(self):
+        for server in self.all:
+            server.stop()

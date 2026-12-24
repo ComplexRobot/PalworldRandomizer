@@ -1,15 +1,12 @@
-# The checks of the starts of the app that can go wrong in a real browser, for browser_subpath.py: after reloads by the
-# user, with a service worker that isolates no page or does not start, in a browser that blocks the storage and with a
-# full storage. Each runs on a page of its own.
+# The checks of the starts of the app that can go wrong in a real browser, for browser_subpath.py: before .NET has
+# loaded, after reloads by the user, with a full storage, with a service worker that isolates no page or does not start,
+# and in a browser that blocks the storage. Each runs on a page of its own.
 import json
 
-from browser_pages import meet_error
-
-# The seconds to wait for the page to show a state.
-STATE_SECONDS = 20
-
-# The preferences of a Chromium profile whose user blocks the cookies and the storage of every site.
-BLOCKED_STORAGE = {"profile": {"default_content_setting_values": {"cookies": 2}}}
+from browser_app import (ERROR_LOG_KEY, PAGE_ERROR, PLUS, SETTINGS_KEY, START_SECONDS, STARTED, STRIP_STATE, TOASTS,
+    check_logged, meet_error, restarts, wait_for_start)
+from browser_languages import choose_second_language
+from browsers.start_checks import BLOCKED_TITLE
 
 # The access to the storage, and the name of the error with which a browser that blocks the storage answers it.
 STORAGE_ACCESS = "localStorage.length"
@@ -18,11 +15,9 @@ BLOCKED_ERROR = "SecurityError"
 # The start of the error that the app logs when the browser does not let it read the settings.
 UNREAD_SETTINGS = f"Setup.json could not be read. {BLOCKED_ERROR}"
 
-# The title and the text of the toast that a page without .NET shows, and the toasts of the page as such pairs.
-BLOCKED_TOAST = ["The browser blocks a part of the app",
+# The title and the text of the toast that a page without .NET shows.
+BLOCKED_TOAST = [BLOCKED_TITLE,
     "To work on the game files, allow cookies and site data for this page and then reload it."]
-TOASTS = """[...document.querySelectorAll('.toast')].map(toast => ['.toast-title', '.toast-text']
-    .map(part => toast.querySelector(part).textContent))"""
 
 # Run before every document: writes to the console whether the document is cross-origin isolated. The servers send no
 # isolation headers, so an isolated document came through the service worker and any other one did not. Chromium sends
@@ -32,6 +27,12 @@ RECORD_LOADS = f"console.debug('{LOAD_MARK}', crossOriginIsolated);"
 
 # The most times that the page reloads itself in a row.
 RELOAD_LIMIT = 3
+
+# What the console of a page without .NET names as the reason: too many reloads, the answer 404 for the script of the
+# service worker and, in the words of Chromium, a profile that blocks the storage.
+RELOAD_LIMIT_REASON = f"The page reloaded {RELOAD_LIMIT} times and is still not cross-origin isolated."
+FAILED_REGISTRATION_REASON = "(404)"
+BLOCKED_STORAGE_REASON = "The user denied permission to use Service Worker"
 
 # The reloads by the user: hard ones, one more than RELOAD_LIMIT so that the last of them starts the app only when each
 # start sets the count back, and an ordinary one. Each has its name and whether it leaves out the cache and the service
@@ -53,9 +54,7 @@ COUNT_REFUSED_WRITES = f"""{{
     }};
 }}"""
 
-# The keys of the error log, of the settings and of the text of another page of the same site in local storage.
-ERROR_LOG_KEY = "Palworld-Randomizer/error-log.txt"
-SETTINGS_KEY = "Palworld-Randomizer/Config/Setup.json"
+# The key in local storage of the text of another page of the same site.
 OTHER_KEY = "browser-check-other-page"
 
 # A language that the page saves, as it stands in the settings.
@@ -68,11 +67,6 @@ LONGEST_LOG = 100_000
 FIRST_ERROR = "The browser check meets this error with an old log that fills the storage."
 REFUSED_ERROR = "The browser check meets this error while no write fits."
 LAST_ERROR = "The browser check meets this error once writes fit again."
-
-
-# The JavaScript literal of the text that JSON.stringify gives for the value.
-def stringified(value):
-    return json.dumps(json.dumps(value, separators=(",", ":")))
 
 
 # Fills local storage up to its last character with a text under the key, and gives the length of the text.
@@ -105,10 +99,26 @@ def loads_of(page):
     return [text == f"{LOAD_MARK} {True}" for text in page.messages("debug") if text.startswith(LOAD_MARK)]
 
 
-# Checks that the app, which started on a first visit, starts again after each of USER_RELOADS, and that each gives one
-# more document under the service worker, which is the last one. Restarts reloads the page, without its cache and the
-# service worker when its second argument is True, and tells whether the app runs again.
-def check_user_reloads(page, results, restarts):
+# Checks on the page, whose server holds back the script that starts .NET until release_dotnet, that the page adds a tab
+# all the same, and that the error log then holds an error the page met before.
+def check_without_dotnet(servers, page, results):
+    wait_for_start(page)
+    page.click_element(PLUS)
+    added = page.waits_for(f"{STRIP_STATE}[1]", 2)
+    held = servers.held_requests()
+    results.check("Usable before .NET has loaded", added and len(held) > 0,
+        f"the strip is in the state {page.described(STRIP_STATE)} after a click on the plus, while the server holds "
+        f"back {held}")
+    page.value(meet_error(PAGE_ERROR))
+    servers.release_dotnet()
+    check_logged(page, results, "Error log entry from an error before .NET has loaded", PAGE_ERROR)
+
+
+# Checks that the app starts again after each of USER_RELOADS, and that each gives one more document under the service
+# worker, which is the last one. The page ran RECORD_LOADS.
+def check_user_reloads(page, results):
+    wait_for_start(page)
+
     for number, (name, without_cache) in enumerate(USER_RELOADS, start=1):
         restarted = restarts(page, without_cache)
         loads = loads_of(page)
@@ -122,39 +132,47 @@ def check_user_reloads(page, results, restarts):
 
 # Checks that the app runs on a page that the browser does not let run .NET, that its only toast says so and that a
 # warning in the console holds the reason.
-def check_without_isolation(page, results, name, started, seconds, reason):
-    page_started = page.waits_for(started, True, seconds)
-    shown = page.waits_for(f"JSON.stringify({TOASTS}) === {stringified([BLOCKED_TOAST])}", True, STATE_SECONDS)
+def check_without_isolation(page, results, name, reason):
+    started = page.waits_for(STARTED, True, START_SECONDS)
+    shown = page.waits_for(TOASTS, [BLOCKED_TOAST])
     warnings = page.messages("warning")
-    isolated = page.value_or_error("crossOriginIsolated")
+    isolated = page.described("crossOriginIsolated")
     page.save_screenshot(name.replace(" ", "-"))
-    results.check(name, page_started and shown and isolated is False and any(reason in text for text in warnings),
-        f"the app runs: {page_started}, isolated: {isolated}, toasts: {page.value_or_error(TOASTS)}, the console "
-        f"warnings: {warnings}, expected with {reason!r}")
+    results.check(name, started and shown and isolated == "False" and any(reason in text for text in warnings),
+        f"the app runs: {started}, isolated: {isolated}, toasts: {page.described(TOASTS)}, the console warnings: "
+        f"{warnings}, expected with {reason!r}")
 
 
-# Checks that the page with a worker that isolates no page stopped its reloads at RELOAD_LIMIT.
+# Checks that the app starts without .NET once the page, whose service worker isolates no page, stopped its reloads at
+# RELOAD_LIMIT. The page ran RECORD_LOADS.
 def check_reload_limit(page, results):
+    check_without_isolation(page, results, "Start at the reload limit", RELOAD_LIMIT_REASON)
     loads = loads_of(page)
     results.check("Reloads stop at the limit", loads == [False] * (RELOAD_LIMIT + 1),
         f"whether each load was isolated: {loads}, expected one load and {RELOAD_LIMIT} reloads that were not")
 
 
-# Checks that the browser blocks the storage, without which the start with blocked storage would prove nothing, and that
-# the console holds the error of the settings.
-def check_blocked_access(page, results):
-    answer = page.value_or_error(STORAGE_ACCESS)
-    results.check("Storage blocked by the browser", BLOCKED_ERROR in str(answer), f"{STORAGE_ACCESS} gives {answer}")
+# Checks that the app starts without .NET on a server that refuses the script of the service worker.
+def check_failed_registration(page, results):
+    check_without_isolation(page, results, "Start without a service worker", FAILED_REGISTRATION_REASON)
+
+
+# Checks that the app starts without .NET in a browser that blocks the storage, that this browser does block it, without
+# which that start would prove nothing, and that the console holds the error of the settings.
+def check_blocked_storage(page, results):
+    check_without_isolation(page, results, "Start with blocked storage", BLOCKED_STORAGE_REASON)
+    answer = page.described(STORAGE_ACCESS)
+    results.check("Storage blocked by the browser", BLOCKED_ERROR in answer, f"{STORAGE_ACCESS} gives {answer}")
     errors = page.messages("error")
     results.check("Blocked settings in the console", any(UNREAD_SETTINGS in text for text in errors),
         f"the console errors: {errors}, expected with {UNREAD_SETTINGS!r}")
 
 
-# Checks on a started page that the app starts again with an error log that fills the storage, that the next error cuts
-# the log to its newest part so that a chosen language can be saved, and that the C# part logs again after a write that
-# the browser refused. Restarts reloads the page and tells whether the app runs again, and choose_language chooses
-# another language and gives what the page does not show for that, or None.
-def check_full_storage(page, results, restarts, choose_language, seconds):
+# Checks that the app starts again with an error log that fills the storage, that the next error cuts the log to its
+# newest part so that a chosen language can be saved, and that the C# part logs again after a write that the browser
+# refused. The page ran COUNT_REFUSED_WRITES.
+def check_full_storage(page, results):
+    wait_for_start(page)
     length = page.value(fill_storage(ERROR_LOG_KEY))
     restarted = restarts(page)
     results.check("Start with full storage", restarted, f"an error log of {length} characters fills the storage")
@@ -164,28 +182,29 @@ def check_full_storage(page, results, restarts, choose_language, seconds):
 
     page.value(meet_error(FIRST_ERROR))
     log = stored(ERROR_LOG_KEY)
-    cut = page.waits_for(f"{log}.length <= {LONGEST_LOG} && {log}.includes({json.dumps(FIRST_ERROR)})", True, seconds)
+    cut = page.waits_for(f"{log}.length <= {LONGEST_LOG} && {log}.includes({json.dumps(FIRST_ERROR)})", True,
+        START_SECONDS)
     results.check("Error log cut to its newest part", cut,
         f"the log holds {page.value(f'{log}.length')} characters and ends with {page.value(f'{log}.slice(-300)')!r}")
-    missing = choose_language(page)
-    saved = page.waits_for(f"{stored(SETTINGS_KEY)}.includes({json.dumps(SAVED_LANGUAGE)})", True, STATE_SECONDS)
-    results.check("Language saved after a full error log", missing is None and saved,
-        f"the settings are {page.value(stored(SETTINGS_KEY))!r}, and the page does not show: {missing}")
-    check_refused_log(page, results, seconds)
+    choose_second_language(page)
+    saved = page.waits_for(f"{stored(SETTINGS_KEY)}.includes({json.dumps(SAVED_LANGUAGE)})", True)
+    results.check("Language saved after a full error log", saved,
+        f"the settings are {page.value(stored(SETTINGS_KEY))!r}")
+    check_refused_log(page, results)
 
 
 # Empties the error log, fills the storage under a key of another page, makes the page meet an error whose log entry the
 # browser then refuses, frees the storage and checks that the log takes the next error.
-def check_refused_log(page, results, seconds):
+def check_refused_log(page, results):
     page.value(f"localStorage.removeItem({json.dumps(ERROR_LOG_KEY)})")
     page.value(fill_storage(OTHER_KEY))
     refused = page.value(REFUSED_WRITES)
     page.value(meet_error(REFUSED_ERROR))
-    was_refused = page.waits_for(f"{REFUSED_WRITES} > {refused}", True, STATE_SECONDS)
+    was_refused = page.waits_for(f"{REFUSED_WRITES} > {refused}", True)
     page.value(f"localStorage.removeItem({json.dumps(OTHER_KEY)})")
     page.value(meet_error(LAST_ERROR))
     log = stored(ERROR_LOG_KEY)
-    logged = page.waits_for(f"{log}.includes({json.dumps(LAST_ERROR)})", True, seconds)
+    logged = page.waits_for(f"{log}.includes({json.dumps(LAST_ERROR)})", True, START_SECONDS)
     holds_refused = page.value(f"{log}.includes({json.dumps(REFUSED_ERROR)})")
     results.check("Error log after a refused write", was_refused and logged and not holds_refused,
         f"the browser refused a write: {was_refused}, the log holds the error of that write: {holds_refused}, and the "
