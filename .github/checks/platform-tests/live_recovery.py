@@ -73,6 +73,16 @@ BESIDE_SECONDS = 3
 BESIDE_STARTS = 3
 POLL_SECONDS = 0.01
 
+# Two programs of Windows that run until the test ends them, and their names in a list of processes.
+FIRST_PROGRAM = ["ping", "-n", "60", "127.0.0.1"]
+FIRST_NAME = "PING.EXE"
+NEXT_PROGRAM = ["cmd", "/c", "pause"]
+NEXT_NAME = "cmd.exe"
+# Windows mostly gives the number of an ended process to one of the next 700. Of this many ended processes at least one
+# number comes back to a process of the test, and not to one of the system.
+ENDED_PROCESSES = 20
+MOST_PROCESSES = 5000
+
 
 # The messages of the app on Windows, which are dialogs of the system.
 class WindowsMessages:
@@ -154,9 +164,16 @@ def browser_processes(app: psutil.Process) -> list[psutil.Process]:
         and not any(argument.startswith(KIND_ARGUMENT) for argument in process.cmdline())]
 
 
+# The running processes, each with its own name. process_iter() of psutil keeps the names of its last list, also when
+# those processes ended and Windows gave their numbers to other ones.
+def running_processes() -> list[psutil.Process]:
+    psutil.process_iter.cache_clear()
+    return list(psutil.process_iter())
+
+
 # The folders with the storage of the running pages on Windows. The storage holds the settings of the UI.
 def page_folders() -> set[str]:
-    return {argument for process in psutil.process_iter() if runs_page(process) for argument in process.cmdline()
+    return {argument for process in running_processes() if runs_page(process) for argument in process.cmdline()
         if argument.startswith(FOLDER_ARGUMENT)}
 
 
@@ -166,6 +183,46 @@ def belongs(process: psutil.Process, executable: Path) -> bool:
         return process.name() == PAGE_PROCESS or process.exe() == str(executable)
     except psutil.Error:
         return False
+
+
+# The list in which these tests look for the processes of the app.
+class ProcessListTests(unittest.TestCase):
+    # Ends the process and waits until it is gone.
+    def end(self, process: subprocess.Popen[bytes]) -> None:
+        process.kill()
+        process.communicate()
+
+    # Starts processes until one has one of the numbers, and returns that number. The process runs until the test ends.
+    def reuse(self, numbers: set[int]) -> int:
+        for _ in range(MOST_PROCESSES):
+            process = subprocess.Popen(NEXT_PROGRAM, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+
+            if process.pid in numbers:
+                self.addCleanup(self.end, process)
+                return process.pid
+
+            self.end(process)
+
+        self.fail(f"Windows gave none of the numbers {numbers} to {MOST_PROCESSES} new processes.")
+
+    # The names of the running processes by their numbers.
+    def names(self) -> dict[int, str]:
+        return {process.pid: process.name() for process in running_processes()}
+
+    # A process that has the number of an ended one shows with its own name.
+    @unittest.skipUnless(sys.platform == WINDOWS, "psutil keeps the names of processes on Windows alone.")
+    def test_a_process_with_a_reused_number_has_its_own_name(self) -> None:
+        ended = [subprocess.Popen(FIRST_PROGRAM, stdout=subprocess.DEVNULL) for _ in range(ENDED_PROCESSES)]
+        numbers = {process.pid for process in ended}
+        names = self.names()
+        self.assertEqual({FIRST_NAME}, {names[number] for number in numbers})
+
+        # A number stays taken for as long as a handle of its process is open.
+        while ended:
+            self.end(ended.pop())
+
+        reused = self.reuse(numbers)
+        self.assertEqual(NEXT_NAME, self.names()[reused])
 
 
 # The desktop app without a page that goes on.
@@ -185,7 +242,7 @@ class RecoveryTests(unittest.TestCase):
         for number in range(len(self.outputs)):
             print(f"Output of the app:\n{self.written(number)}", flush=True)
 
-        running = [process for process in psutil.process_iter() if belongs(process, self.executable)]
+        running = [process for process in running_processes() if belongs(process, self.executable)]
 
         for process in running:
             try:
