@@ -1,12 +1,14 @@
+from functools import cached_property
+
 from driver.rectangle import Rectangle
 from driver.show_state import ShowState
 from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 from macos.accessibility import Accessibility
 from macos.accessibility_attributes import MINIMIZED, POSITION, SIZE, TITLE
-from macos.app_kit import AppKit
 from macos.app_window import AppWindow
 from macos.core_graphics import OWNER_ID, CoreGraphics
+from macos.mac_window_state import MacWindowState
 from macos.visible_area import read_visible_area
 from macos.window_owner import WindowOwner
 
@@ -21,12 +23,11 @@ TOLERANCE = 1.0
 # area for windows.
 class MacWindowReader(WindowReader):
     # Reads the window of the process.
-    def __init__(self, accessibility: Accessibility, window: AppWindow, graphics: CoreGraphics, app_kit: AppKit,
+    def __init__(self, accessibility: Accessibility, window: AppWindow, graphics: CoreGraphics,
         process: WindowOwner) -> None:
         self._accessibility = accessibility
         self._window = window
         self._graphics = graphics
-        self._app_kit = app_kit
         self._process = process
 
     # The app window's state as the system reports it now.
@@ -38,22 +39,28 @@ class MacWindowReader(WindowReader):
                 title = values.get(TITLE)
                 minimized = values.get(MINIMIZED) is True
 
-            foreground = self._window.is_foreground(window)
+            foreground, focus = self._window.read_focus(window)
 
-        return WindowState(title if isinstance(title, str) else "", bounds, self._is_on_screen(bounds), foreground,
-            self._show_state(bounds, minimized))
+        return MacWindowState(title if isinstance(title, str) else "", bounds, self._is_on_screen(bounds), foreground,
+            self._show_state(bounds, minimized), focus)
 
     # Whether the window server lists a window of the app's process with the bounds on the screen.
     def _is_on_screen(self, bounds: Rectangle) -> bool:
         return any(window.get(OWNER_ID) == self._process.process_id and window.get(LAYER) == APP_LAYER
             and _same(_server_bounds(window.get(BOUNDS)), bounds) for window in self._graphics.windows_on_screen())
 
+    # The width of the area for windows, which the Dock at the bottom of the screen does not change. Read once, since
+    # each read takes a process.
+    @cached_property
+    def _area_width(self) -> float:
+        return read_visible_area().width
+
     # Minimized when the system says so, maximized when the window fills the area for windows, normal otherwise.
     def _show_state(self, bounds: Rectangle, minimized: bool) -> ShowState:
         if minimized:
             return ShowState.MINIMIZED
 
-        fills = bounds.width >= self._app_kit.visible_area().width and _same(bounds, read_visible_area())
+        fills = bounds.width >= self._area_width and _same(bounds, read_visible_area())
         return ShowState.MAXIMIZED if fills else ShowState.NORMAL
 
 

@@ -6,7 +6,6 @@ from driver.desktop_target import DesktopTarget
 from driver.error_log import ErrorLog
 from macos.accessibility import Accessibility
 from macos.accessibility_control_reader import AccessibilityControlReader
-from macos.app_kit import AppKit
 from macos.app_only_input_device import AppOnlyInputDevice
 from macos.app_window import AppWindow
 from macos.core_foundation import CoreFoundation
@@ -33,5 +32,5 @@ def mac_target(executable: Path, clock: Clock) -> DesktopTarget:
     window = AppWindow(accessibility, core, process, clock)
     return DesktopTarget(AppOnlyInputDevice(graphics, clock, accessibility, process),
         AccessibilityControlReader(accessibility, core, window),
-        MacWindowReader(accessibility, window, graphics, AppKit(), process),
+        MacWindowReader(accessibility, window, graphics, process),
         MacAppProcess(process, window, ErrorLog(error_log_path()), clock))

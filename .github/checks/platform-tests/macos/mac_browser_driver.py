@@ -11,7 +11,6 @@ from driver.key import Key
 from driver.screen_camera import ScreenCamera
 from macos.accessibility import Accessibility
 from macos.accessibility_control_reader import AccessibilityControlReader
-from macos.app_kit import AppKit
 from macos.app_only_input_device import AppOnlyInputDevice
 from macos.app_window import AppWindow
 from macos.core_foundation import CoreFoundation
@@ -51,7 +50,7 @@ def mac_browser_driver(application: Path, blocks_storage: bool, clock: Clock, ca
     processes = SafariProcesses(application, STORAGE_BLOCKED if blocks_storage else (), accessibility, clock)
     window = AppWindow(accessibility, core, processes, clock)
     window_controls = AccessibilityControlReader(accessibility, core, window)
-    window_reader = MacWindowReader(accessibility, window, graphics, AppKit(), processes)
+    window_reader = MacWindowReader(accessibility, window, graphics, processes)
     input_device = AppOnlyInputDevice(graphics, clock, accessibility, processes, EVENT_GAP_SECONDS)
     close_tab = shortcut_for(OperatingSystem.MACOS, ShortcutAction.CLOSE_TAB)
     launcher = TabbedBrowserLauncher(processes, window_controls, window_reader,

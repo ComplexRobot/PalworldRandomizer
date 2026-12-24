@@ -132,7 +132,7 @@ class StartTests(WindowTestCase):
     # A window that the user minimizes during the splash comes back complete: at its place, with the page all over it
     # and the keys in the page. The error log then holds neither that the page does not respond nor that Windows refused
     # the keys to the page of a minimized window. The test does not compare the place with the free area, which grows on
-    # macOS when the Dock takes up the icon of the app, and whose read takes the keys from the app there.
+    # macOS when the Dock takes up the icon of the app.
     def test_a_window_minimized_during_the_splash_comes_back_complete(self) -> None:
         with self.session_started_by(self.start_minimized) as session:
             session.waits.hold("minimize the window during the splash", "one minimized window", session.read_window,

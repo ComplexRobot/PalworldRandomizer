@@ -12,7 +12,7 @@ from desktop.window_test_case import (DRAG, EDGE_INSET, MANY_TABS, REST_SECONDS,
 from driver.point import Point
 from driver.session import Session
 from driver.show_state import ShowState
-from macos.app_kit import AppKit
+from macos.visible_area import read_screen_frame
 
 # The most points between the middle of the buttons and that of the row of tabs.
 LEVEL_ERROR = 1
@@ -66,7 +66,7 @@ class SystemButtonTests(WindowTestCase):
     # buttons their room back. The mouse sizes the window before, away from the Dock: macOS brings back the size from
     # the mouse, and not one from the accessibility interface, and cuts a window that reaches the Dock anew.
     def test_the_green_button_enters_and_leaves_full_screen(self) -> None:
-        screen = AppKit().screen_frame()
+        screen = read_screen_frame()
 
         with self.session() as session:
             self.wait_for_ui(session)

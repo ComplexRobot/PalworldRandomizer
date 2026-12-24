@@ -10,6 +10,7 @@ from macos.accessibility import VALUE_POINT, VALUE_SIZE, Accessibility, Element
 from macos.accessibility_attributes import (FOCUSED_ELEMENT, FOCUSED_WINDOW, FRONTMOST, MINIMIZED, POSITION, ROLE, SIZE,
     SUBROLE, WINDOWS)
 from macos.core_foundation import CoreFoundation
+from macos.front_app import describe_front_app
 from macos.no_answer import NoAnswer
 from macos.window_owner import WindowOwner
 
@@ -66,16 +67,24 @@ class AppWindow:
     def is_foreground(self, window: Element) -> bool:
         return all(self._focus(window))
 
-    # What the app reports about its focus: whether it is the frontmost app and whether the window is its focused
-    # window, or the error of the call that failed.
+    # Whether the system sends keys to the window, and the reason: whether the app reports that it is the frontmost app,
+    # else which app the system has in front, and whether the window is the app's focused window.
+    def read_focus(self, window: Element) -> tuple[bool, str]:
+        frontmost, focused_here = self._focus(window)
+        app = "the app is the frontmost app"
+
+        if not frontmost:
+            app = f"the app is not the frontmost app, which is {describe_front_app()}"
+
+        window_part = f"the window is {'' if focused_here else 'not '}its focused window"
+        return frontmost and focused_here, f"{app}, and {window_part}"
+
+    # The reason of read_focus, or the error of the call that failed.
     def describe_focus(self, window: Element) -> str:
         try:
-            frontmost, focused_here = self._focus(window)
+            return self.read_focus(window)[1]
         except DriverError as error:
             return f"the focus could not be read: {error}"
-
-        return (f"the app is {'' if frontmost else 'not '}the frontmost app, and the window is "
-            f"{'' if focused_here else 'not '}its focused window")
 
     # Whether the app is the frontmost app, and whether the window is its focused window, as the app reports them.
     def _focus(self, window: Element) -> tuple[bool, bool]:
