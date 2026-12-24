@@ -1,9 +1,12 @@
+from case_fakes.fault import Fault
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
+from case_fakes.simulated_languages import LANGUAGE_NAMES, SimulatedLanguages
 from case_fakes.simulated_tab import SimulatedTab
 from case_fakes.simulated_undo_item import SimulatedUndoItem
 from cases.geometry import bottom, contains, right
 from cases.window_button import WindowButton
+from cases.window_cases import STRIP_END_NAMES, STRIP_END_SPACE
 from driver.control import Control
 from driver.point import Point
 from driver.rectangle import Rectangle
@@ -14,8 +17,8 @@ ICON_ROOM = 30
 TAB_WIDTH = 120
 UNDO_ITEM_WIDTH = 80
 PLUS_WIDTH = 30
-TRAILING_BUTTON_NAMES = ("Language", "Settings")
 TRAILING_BUTTON_WIDTH = 35
+LANGUAGE_ROW_WIDTH = 100
 WINDOW_BUTTON_WIDTH = 40
 CLOSE_BUTTON_SIZE = 16
 # The place of the X in its tab: how far its right edge lies from that of the tab, and how far it lies below the top.
@@ -25,26 +28,31 @@ SEARCH_BOX = Rectangle(100, 100, 300, 30)
 
 
 # The simulated app window's controls and the regions that its input lands on, for one state of the app: the strip's
-# entries in rows beside the room of the icon, two trailing buttons, the window buttons when the app draws them, and the
-# search box of the selected tab's page. The entries lie above the buttons, so that they take the input where they
-# overlap.
+# entries in rows beside the room of the icon, two trailing buttons, the window buttons when the app draws them, the
+# rows of the open language list, and the search box of the selected tab's page. The rows of the list lie above all, and
+# the entries above the buttons, so that they take the input where they overlap.
 class SimulatedLayout:
-    # Lays the entries out in the window's bounds. The first row ends before the trailing buttons, or at the
-    # window's right edge when cover_buttons is set and the entries do not fit.
+    # Lays the entries out in the window's bounds. The first row ends before the trailing buttons. Of the faults, one
+    # ends it at the window's right edge when the entries do not fit, and one moves the trailing buttons into the last
+    # row.
     def __init__(self, window: Rectangle, entries: list[SimulatedTab | SimulatedUndoItem],
-        selected: SimulatedTab, search_focused: bool, window_buttons: bool, cover_buttons: bool) -> None:
+        selected: SimulatedTab, search_focused: bool, window_buttons: bool, languages: SimulatedLanguages,
+        faults: frozenset[Fault]) -> None:
+        cover_buttons = Fault.WRAPPED_TABS_COVER_THE_WINDOW_BUTTONS in faults
         button_room = len(WindowButton) * WINDOW_BUTTON_WIDTH if window_buttons else 0
-        trailing_left = right(window) - button_room - len(TRAILING_BUTTON_NAMES) * TRAILING_BUTTON_WIDTH
+        trailing_left = right(window) - button_room - STRIP_END_SPACE - len(STRIP_END_NAMES) * TRAILING_BUTTON_WIDTH
         widths = [TAB_WIDTH if isinstance(entry, SimulatedTab) else UNDO_ITEM_WIDTH for entry in entries]
         start = window.left + ICON_ROOM
         first_row_end = right(window) if cover_buttons and start + sum(widths) + PLUS_WIDTH > trailing_left \
             else trailing_left
         places = _rows(window, start, first_row_end, widths + [PLUS_WIDTH])
         strip_height = bottom(places[-1]) - window.top
+        trailing_top = places[-1].top if Fault.STRIP_END_FOLLOWS_WRAPPED_TABS in faults else window.top
         self._regions: list[Region] = []
+        language_rows = self._language_rows(trailing_left, trailing_top + ROW_HEIGHT, languages)
         entry_controls = self._entries(entries, places, selected)
         header = self._window_buttons(window, button_room) if window_buttons else []
-        header += self._trailing_buttons(window, trailing_left)
+        header += self._trailing_buttons(trailing_left, trailing_top) + language_rows
         tab_list = Control(Role.TAB_LIST, "Open tabs",
             Rectangle(start, window.top, right(window) - start, strip_height), "", None, False, False,
             (Control(Role.OTHER, "", window, "", None, False, False,
@@ -77,13 +85,24 @@ class SimulatedLayout:
             window.top, WINDOW_BUTTON_WIDTH, ROW_HEIGHT), "", None, False, False, ())
             for index, button in enumerate(WindowButton)]
 
-    # Adds the regions of the language button and the gear and returns their controls.
-    def _trailing_buttons(self, window: Rectangle, trailing_left: float) -> list[Control]:
-        areas = [Rectangle(trailing_left + index * TRAILING_BUTTON_WIDTH, window.top, TRAILING_BUTTON_WIDTH,
-            ROW_HEIGHT) for index in range(len(TRAILING_BUTTON_NAMES))]
-        self._regions.extend(Region(RegionKind.TRAILING_BUTTON, area) for area in areas)
+    # Adds the regions of the language button and the settings button and returns their controls.
+    def _trailing_buttons(self, left: float, top: float) -> list[Control]:
+        areas = [Rectangle(left + index * TRAILING_BUTTON_WIDTH, top, TRAILING_BUTTON_WIDTH, ROW_HEIGHT)
+            for index in range(len(STRIP_END_NAMES))]
+        self._regions.extend(map(Region, (RegionKind.LANGUAGE_BUTTON, RegionKind.SETTINGS_BUTTON), areas))
         return [Control(Role.BUTTON, name, area, "", None, False, False, ())
-            for name, area in zip(TRAILING_BUTTON_NAMES, areas)]
+            for name, area in zip(STRIP_END_NAMES, areas)]
+
+    # Adds the regions of the rows of the language list, none while it is closed, and returns their controls.
+    def _language_rows(self, left: float, top: float, languages: SimulatedLanguages) -> list[Control]:
+        if languages.focused_row is None:
+            return []
+
+        areas = [Rectangle(left, top + place * ROW_HEIGHT, LANGUAGE_ROW_WIDTH, ROW_HEIGHT)
+            for place in range(len(LANGUAGE_NAMES))]
+        self._regions.extend(Region(RegionKind.LANGUAGE_ROW, area, language=place) for place, area in enumerate(areas))
+        return [Control(Role.OTHER, name, area, "", None, place == languages.focused_row, place == languages.chosen, ())
+            for place, (name, area) in enumerate(zip(LANGUAGE_NAMES, areas))]
 
     # Adds the regions of the entries and their close buttons, the plus last, and returns their controls. The control of
     # a tab ends where that of its close button, right after it, starts, while the tab's region is the whole entry.

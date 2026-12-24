@@ -3,6 +3,7 @@
 import unittest
 
 from browsers.page_control_reader import PageControlReader
+from case_fakes.simulated_languages import SimulatedLanguages
 from case_fakes.simulated_layout import SimulatedLayout
 from case_fakes.simulated_tab import SimulatedTab
 from cases.locators import Locators
@@ -25,7 +26,7 @@ def holder(role: Role, *children: Control) -> Control:
 def app_page(tab_count: int, text: str) -> Control:
     tabs = [SimulatedTab() for _ in range(tab_count)]
     tabs[-1].text = text
-    return SimulatedLayout(WINDOW, tabs, tabs[-1], False, False, False).root
+    return SimulatedLayout(WINDOW, tabs, tabs[-1], False, False, SimulatedLanguages(), frozenset()).root
 
 
 # PageControlReader on browser windows that hold these controls.

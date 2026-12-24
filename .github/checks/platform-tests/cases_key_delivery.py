@@ -16,6 +16,7 @@ from cases.key_observer import KeyObserver
 from cases.key_press_record import KeyPressRecord
 from cases.operating_system import OperatingSystem
 from cases.shortcut import Chord
+from cases.supplies import Supplies
 from driver.key import Key
 from driver.session import Session
 from driver.step_failure import StepFailure
@@ -60,7 +61,7 @@ def press_select_first(observer: KeyObserver | None,
     simulated = SimulatedTarget(CHROME_ON_WINDOWS)
 
     with Session("press", simulated.target, simulated.clock, simulated.output) as session:
-        context = CaseContext(session, CHROME_ON_WINDOWS, None, observer)
+        context = CaseContext(session, CHROME_ON_WINDOWS, Supplies(key_observer=observer))
 
         if with_tabs:
             context.prepare_tabs()

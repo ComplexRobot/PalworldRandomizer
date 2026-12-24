@@ -4,9 +4,11 @@ from case_fakes.fault import Fault
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
 from case_fakes.simulated_keys import simulated_shortcuts
+from case_fakes.simulated_languages import SimulatedLanguages
 from case_fakes.simulated_layout import SimulatedLayout
 from case_fakes.simulated_tab import SimulatedTab
 from case_fakes.simulated_undo_item import SimulatedUndoItem
+from cases.drag_kind import DragKind
 from cases.geometry import contains
 from cases.operating_system import OperatingSystem
 from cases.shortcut_action import ShortcutAction
@@ -19,6 +21,7 @@ from driver.key import Key
 from driver.mouse_button import MouseButton
 from driver.point import Point
 from driver.rectangle import Rectangle
+from driver.role import Role
 from driver.show_state import ShowState
 from driver.window_reader import WindowReader
 from driver.window_state import WindowState
@@ -50,12 +53,16 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._start_callbacks: list[Callable[[], None]] = []
         self._reset()
 
-    # Starts with one tab, the window in the foreground and no input held.
+    # Starts with one tab whose search box has the keys, the first language, the window in the foreground and no input
+    # held.
     def _reset(self) -> None:
         self._entries: list[Entry] = [SimulatedTab()]
         self._selected = self._entries[0]
         self._closed: list[SimulatedUndoItem] = []
-        self._search_focused = False
+        self._search_focused = Fault.START_LEAVES_THE_KEYS_OUTSIDE not in self._faults
+        self._marked_text = ""
+        self._languages = SimulatedLanguages()
+        self._opened_address: str | None = None
         self._foreground = True
         self._cover: Rectangle | None = None
         self._pointer = Point(0, 0)
@@ -80,6 +87,14 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         for callback in self._start_callbacks:
             callback()
 
+    # Loads the page again, as the reload key of its browser does: the app starts afresh with the chosen language.
+    def reload(self) -> None:
+        chosen = self._languages.chosen
+        self._reset()
+
+        if Fault.RELOAD_FORGETS_THE_LANGUAGE not in self._faults:
+            self._languages.choose(chosen)
+
     # AppProcess: whether the app runs.
     def is_running(self) -> bool:
         return self._running
@@ -96,9 +111,14 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     def stop(self) -> None:
         self._running = False
 
-    # ControlReader: the window's controls now.
+    # ControlReader: the window's controls now, or the page of the opened address that replaced the app.
     def read_controls(self) -> Control:
         self._catch_up()
+
+        if self._opened_address is not None:
+            text = Control(Role.OTHER, self._opened_address, BOUNDS, "", None, False, False, ())
+            return Control(Role.DOCUMENT, self._opened_address, BOUNDS, "", None, False, False, (text,))
+
         return self._layout().root
 
     # WindowReader: the window's state now.
@@ -118,6 +138,19 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     def uncover(self) -> None:
         self._cover = None
         self._foreground = True
+
+    # Takes the value of the kind that a user drops at the point: the search box takes a text, and nothing else happens.
+    def take_drop(self, kind: DragKind, value: str, point: Point) -> None:
+        region = self._layout().region_at(point)
+        on_search_box = region is not None and region.kind == RegionKind.SEARCH_BOX
+
+        match kind:
+            case DragKind.TEXT if on_search_box and Fault.SEARCH_BOX_REFUSES_A_DROPPED_TEXT not in self._faults:
+                self._insert(value)
+            case DragKind.ADDRESS if on_search_box and Fault.DROPPED_ADDRESS_GOES_INTO_THE_SEARCH_BOX in self._faults:
+                self._insert(value)
+            case DragKind.ADDRESS if Fault.DROPPED_ADDRESS_REPLACES_THE_APP in self._faults:
+                self._opened_address = value
 
     # InputDevice: moves the pointer, which moves a dragged tab.
     def move_pointer(self, point: Point) -> None:
@@ -164,9 +197,10 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._dragged = None
             self._dragging = False
 
-    # InputDevice: presses the key, which runs a shortcut, moves the caret or types into the focused search box, and
-    # notes in canceled_key whether the app canceled the key's default action: it does for each of its shortcuts but
-    # back and forward, since no page has a history.
+    # InputDevice: presses the key, which runs a shortcut, moves the keys in the open language list, marks the text of
+    # the search box, moves the caret or types into the focused search box. Notes in canceled_key whether the app
+    # canceled the key's default action: it does for each of its shortcuts but back and forward, since no page has a
+    # history.
     def press_key(self, key: Key | str) -> None:
         self.canceled_key = False
 
@@ -188,6 +222,10 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
             if Fault.SHORTCUT_TYPES_ITS_CHARACTER in self._faults and isinstance(key, str):
                 self._insert(key)
+        elif key == Key.TAB:
+            self._leave_language_row(Key.SHIFT in modifiers)
+        elif key == "a" and modifiers == {Key.CONTROL}:
+            self._marked_text = self._selected.text
         elif key in (Key.LEFT, Key.RIGHT):
             self._move_caret(key, modifiers)
         elif isinstance(key, str) and (not modifiers & {Key.CONTROL, Key.COMMAND} or Key.ALT in modifiers):
@@ -211,7 +249,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # The layout of the current state.
     def _layout(self) -> SimulatedLayout:
         return SimulatedLayout(BOUNDS, self._entries, self._selected, self._search_focused, self._draws_window_buttons,
-            Fault.WRAPPED_TABS_COVER_THE_WINDOW_BUTTONS in self._faults)
+            self._languages, self._faults)
 
     # The region under the pointer.
     def _region(self) -> Region | None:
@@ -232,6 +270,9 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
                 if Fault.UNCAUGHT_ERROR_ON_A_MIDDLE_CLICK in self._faults:
                     self._errors.append("NullReferenceException in the strip")
+
+                if Fault.MIDDLE_CLICK_PASTES_THE_MARKED_TEXT in self._faults:
+                    self._insert(self._marked_text)
 
             return
 
@@ -255,16 +296,21 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             case RegionKind.SEARCH_BOX, _:
                 self._search_focused = True
                 self._selected.caret = len(self._selected.text)
+            case RegionKind.LANGUAGE_BUTTON, _:
+                self._search_focused = False
+                self._languages.open()
+            case RegionKind.LANGUAGE_ROW, _ if region.language is not None:
+                self._languages.choose(region.language)
 
     # Selects the clicked tab, unless the matching fault leaves the selection.
     def _click_tab(self, tab: SimulatedTab) -> None:
         if Fault.CLICK_SELECTS_NOTHING not in self._faults:
             self._select(tab)
 
-    # Selects the tab, whose search box is then not focused.
+    # Selects the tab, whose search box then has the keys with the caret where the user left it.
     def _select(self, tab: SimulatedTab) -> None:
         self._selected = tab
-        self._search_focused = False
+        self._search_focused = Fault.SHOWN_TAB_LEAVES_THE_KEYS_OUTSIDE not in self._faults
 
     # Adds a tab after the last entry, selected when select is set.
     def _add_tab(self, select: bool) -> None:
@@ -347,6 +393,15 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
         if 0 <= place < len(tabs) or Fault.NEXT_TAB_STOPS_AT_THE_LAST not in self._faults:
             self._select(tabs[place % len(tabs)])
+
+    # Moves the keys from their row in the open language list to the next one, or to the one before when back is set.
+    # The matching fault moves them back out of the list, into the search box, and closes it.
+    def _leave_language_row(self, back: bool) -> None:
+        if back and Fault.SHIFT_TAB_LEAVES_THE_LANGUAGE_LIST in self._faults:
+            self._languages.close()
+            self._search_focused = True
+        else:
+            self._languages.move(-1 if back else 1)
 
     # Moves the caret of the focused search box: by a word with Option on the Mac, by a character with no modifier.
     def _move_caret(self, key: Key, modifiers: frozenset[Key]) -> None:

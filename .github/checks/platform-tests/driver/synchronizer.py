@@ -113,14 +113,18 @@ class Synchronizer:
         return wait_until(self._clock, step, expected, read, accept, limit_seconds, lambda: self.check_app(step))
 
     # Reads until seconds of real time passed, the last read at or after that moment, and returns the last value.
-    # Fails the step at the first value that accept does not take.
+    # Fails the step at the first value that accept does not take, and at the first read that fails its own step.
     def hold[Value](self, step: str, expected: str, read: Callable[[], Value], accept: Callable[[Value], bool],
         seconds: float) -> Value:
         deadline = self._clock.now() + seconds
 
         while True:
             self.check_app(step)
-            value = read()
+
+            try:
+                value = read()
+            except StepFailure as unreadable:
+                raise StepFailure(step, f"{expected} for {seconds} seconds", f"{unreadable}") from unreadable
 
             if not accept(value):
                 raise StepFailure(step, f"{expected} for {seconds} seconds", repr(value))

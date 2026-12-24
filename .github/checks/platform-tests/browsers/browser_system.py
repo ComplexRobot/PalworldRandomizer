@@ -6,6 +6,7 @@ from cases.browser import Browser
 from cases.operating_system import OperatingSystem
 from cases.other_window import OtherWindow
 from driver.clock import Clock
+from driver.input_device import InputDevice
 from driver.screen_camera import ScreenCamera
 
 
@@ -32,6 +33,11 @@ class BrowserSystem(ABC):
     @abstractmethod
     def driver(self, browser: Browser, blocks_storage: bool, clock: Clock, camera: ScreenCamera) -> BrowserDriver:
         pass
+
+    # The input that also reaches the windows of other programs than the browser of the driver. It is the driver's own
+    # unless the system overrides this, and waits on the clock.
+    def free_input_device(self, driver: BrowserDriver, clock: Clock) -> InputDevice:
+        return driver.input_device
 
     # A window of another app, not open yet.
     @abstractmethod

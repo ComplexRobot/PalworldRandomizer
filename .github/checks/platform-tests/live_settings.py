@@ -1,24 +1,20 @@
 # Live tests of the settings that the published desktop app keeps in a file. live_desktop.py runs them.
 import shutil
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
+from cases.language_cases import LANGUAGE, choose_language, open_language_list, require_language
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from driver.app_data import app_data_folder
-from driver.control import Control
 from driver.phases import UI_SHOWN
-from driver.role import Role
 from driver.session import Session
 from driver.synchronizer import wait_until
 from driver.systems import LINUX
 
 ENCODING = "utf-8"
 
-# The name of the button that opens the list of the languages, a language in it and its code.
-LANGUAGE_BUTTON = "Language"
-LANGUAGE = "Deutsch"
+# The code of the language that the tests choose.
 LANGUAGE_CODE = '"de"'
 
 # A text that holds no settings, what the app says about it, and the name of the button that closes the message.
@@ -39,37 +35,23 @@ class SettingsTests(DesktopTestCase):
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
         return folder / "Setup.json"
 
-    # Opens the list of the languages, and waits until it holds a control that accept takes. Returns that control.
-    def open_languages(self, session: Session, expected: str, accept: Callable[[Control], bool]) -> Control:
-        button = self.wait_for_control(session, "look for the languages", f"a button {LANGUAGE_BUTTON!r}",
-            lambda control: control.role is Role.BUTTON and control.name == LANGUAGE_BUTTON)
-        session.actions.click(button.bounds.center)
-        return self.wait_for_control(session, "click the button of the languages", expected, accept)
-
-    # Chooses LANGUAGE, and waits until the file holds it.
+    # Chooses LANGUAGE in the list of the languages, and waits until the file holds it.
     def choose_language(self, session: Session, settings: Path) -> None:
-        row = self.open_languages(session, f"a row {LANGUAGE!r}", lambda control: control.name == LANGUAGE)
-        session.actions.click(row.bounds.center)
-        session.waits.wait_until(f"click {LANGUAGE!r}", f"{LANGUAGE_CODE} in {settings}",
-            lambda: settings.read_text(ENCODING) if settings.exists() else "", lambda text: LANGUAGE_CODE in text,
-            WAIT_SECONDS)
-
-    # Requires the check mark in the list of the languages at LANGUAGE.
-    def check_language(self, session: Session) -> None:
-        self.open_languages(session, f"a check mark at {LANGUAGE!r}",
-            lambda control: control.selected and LANGUAGE in [held.name for held in control.walk()])
+        steps = self.shared_steps(session)
+        open_language_list(steps)
+        choose_language(steps)
+        steps.wait(f"click {LANGUAGE!r}", f"{LANGUAGE_CODE} in {settings}",
+            lambda: settings.read_text(ENCODING) if settings.exists() else "", lambda text: LANGUAGE_CODE in text)
 
     # A chosen language is there after the end of the app, also when the next start follows at once.
     def test_the_next_start_has_the_chosen_language(self) -> None:
         settings = self.missing_settings()
 
         with self.session() as session:
-            self.wait_for_ui(session)
             self.choose_language(session, settings)
 
         with self.session() as session:
-            self.wait_for_ui(session)
-            self.check_language(session)
+            require_language(self.shared_steps(session))
 
     # An app that starts beside a running one has the language that the user chose there. The running one ends before
     # the test looks at the other, so that no window covers it.
@@ -77,13 +59,11 @@ class SettingsTests(DesktopTestCase):
         settings = self.missing_settings()
 
         with self.session() as session:
-            self.wait_for_ui(session)
             self.choose_language(session, settings)
             self.target = self.new_target()
-            beside = self.enterContext(self.session())
-            self.wait_for_ui(beside)
+            beside = self.shared_steps(self.enterContext(self.session()))
 
-        self.check_language(beside)
+        require_language(beside)
 
     # An app with a damaged file of settings starts, tells the user and logs the error. It keeps the file until the
     # user changes a setting. WebKitGTK lists no text of the message, so on Linux only its button tells of it.

@@ -5,25 +5,24 @@ import unittest
 
 from cases.case_context import TAB_WORDS
 from cases.entry_kind import EntryKind
-from cases.geometry import bottom, right
-from cases.locators import Locators
+from cases.geometry import bottom
 from cases.shortcut_cases import tab_keys_work_in_turn
+from cases.supplies import Supplies
 from cases.tab_cases import (double_click_on_a_close_button_closes_one_tab, drag_first_tab_after_second,
-    dragging_a_tab_reorders_the_tabs, release_over_another_window_ends_the_drag, sweep_over_tabs)
-from cases.window_cases import strip_leaves_the_window_buttons_clear
+    dragging_a_tab_reorders_the_tabs, middle_click_on_the_selected_tab_pastes_nothing,
+    release_over_another_window_ends_the_drag, sweep_over_tabs)
+from cases.window_cases import first_row_ends_with_the_buttons, strip_leaves_the_window_buttons_clear
 from desktop.window_steps import place
 from desktop.window_test_case import DRAG, LEAST_SIZE, WindowTestCase, edge_point
 from driver.point import Point
+from driver.rectangle import Rectangle
 from driver.session import Session
 from driver.systems import LINUX
 
-# The names of the buttons at the end of the tab strip in their order, the space between the last one and the room for
-# the move area and the window buttons, and how far a measured place may lie from the expected one.
-STRIP_END = ["Language", "Settings"]
-STRIP_END_SPACE = 8
+# How far a measured place may lie from the expected one.
 TOLERANCE = 1
 
-# The text that a test marks in a search box.
+# The text that a test types into a search box.
 MARKED = "pal"
 
 # How many tabs a test adds so that their rows alone are higher than the least window.
@@ -47,18 +46,11 @@ class TabTests(WindowTestCase):
         with self.session() as session:
             tab_keys_work_in_turn(self.shared_steps(session))
 
-    # A middle click on the selected tab closes it and pastes nothing into the search box of the page that shows then,
-    # although Linux pastes the text marked last on a middle click. The text is marked in the page of the closed tab.
+    # A middle click on the selected tab closes it and pastes nothing into the page that shows then.
     @unittest.skipUnless(sys.platform == LINUX, "Only Linux pastes on a middle click.")
     def test_a_middle_click_on_the_selected_tab_pastes_nothing(self) -> None:
         with self.session() as session:
-            steps = self.shared_steps(session)
-            steps.add_tab()
-            steps.type_in_search(MARKED)
-            session.actions.press_keys(self.system.traits.modifier, "a")
-            steps.middle_click_tab(1)
-            steps.settle("middle-click tab 2", "tab 1 selected, its search box empty", steps.snapshot,
-                lambda snapshot: (snapshot.selected_index, snapshot.search_value) == (0, ""))
+            middle_click_on_the_selected_tab_pastes_nothing(self.shared_steps(session))
 
     # A double-click on the X of a tab closes that tab alone and leaves the window as it is.
     def test_a_double_click_on_the_x_of_a_tab_closes_it_alone(self) -> None:
@@ -116,7 +108,8 @@ class TabTests(WindowTestCase):
     # A release over another app's window ends the drag of a tab.
     def test_a_release_over_another_window_ends_a_tab_drag(self) -> None:
         with self.session() as session:
-            release_over_another_window_ends_the_drag(self.shared_steps(session, self.system.other_window()))
+            supplies = Supplies(self.system.other_window())
+            release_over_another_window_ends_the_drag(self.shared_steps(session, supplies))
 
     # Tabs that do not fit wrap onto a second row, and none covers a window button.
     def test_wrapped_tabs_leave_the_window_buttons_clear(self) -> None:
@@ -163,17 +156,7 @@ class TabTests(WindowTestCase):
     # right edge of the window.
     def test_the_first_row_ends_with_the_language_and_the_settings_button(self) -> None:
         with self.session() as session:
-            self.wait_for_ui(session)
-            plus = Locators(session.read_controls()).strip().plus.bounds
-            buttons = self.strip_end(session)
-            language, settings = (button.bounds for button in buttons)
-            _, room_end = self.system.frame.row_ends(session, self.scale)
-            top, end = self.system.frame.row_height(session)
-            self.assertEqual(STRIP_END, [button.name for button in buttons])
-            self.assertLess(right(plus), language.left)
-            self.assertLessEqual(right(language), settings.left)
-            self.assertAlmostEqual(room_end - STRIP_END_SPACE, right(settings), delta=TOLERANCE)
-
-            for bounds in (language, settings):
-                self.assertGreaterEqual(bounds.top, top)
-                self.assertLessEqual(bottom(bounds), end)
+            steps = self.shared_steps(session)
+            left, right = self.system.frame.row_ends(session, self.scale)
+            top, bottom = self.system.frame.row_height(session)
+            first_row_ends_with_the_buttons(steps, "show the UI", Rectangle(left, top, right - left, bottom - top))

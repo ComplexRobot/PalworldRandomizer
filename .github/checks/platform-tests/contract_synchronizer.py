@@ -146,15 +146,18 @@ class SynchronizerTests(unittest.TestCase):
 
         self.assertEqual(1, self.reads)
 
-    # A fault: a read fails its step during a hold. The hold fails at once, since a state that must stay is gone.
+    # A fault: a read fails its step during a hold. The hold fails at once, since a state that must stay is gone, and
+    # names both steps.
     def test_a_read_that_fails_its_step_fails_a_hold(self) -> None:
         # Fails each time.
         def read() -> int:
             raise StepFailure("read the controls", "at least one control", "no control")
 
-        with self.assertRaises(StepFailure):
+        with self.assertRaises(StepFailure) as raised:
             self.waits.hold("start", "a tab", read, lambda count: count == 1, 5)
 
+        self.assertEqual("start: expected a tab for 5 seconds; last observed read the controls: expected at least one "
+            "control; last observed no control", str(raised.exception))
         self.assertEqual(0, self.fake.clock.seconds)
 
     # A fault: the app exits within the seconds of a hold, as an app that dies after its window opened does.

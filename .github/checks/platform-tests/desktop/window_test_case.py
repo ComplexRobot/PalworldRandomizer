@@ -1,10 +1,7 @@
-from math import ceil
-
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.window_frame import Side
 from desktop.window_steps import Place, place, wait_for_window
-from driver.clock import Clock
-from driver.input_actions import InputActions
+from driver.drag import drag
 from driver.point import Point
 from driver.session import Session
 from driver.window_state import WindowState
@@ -12,12 +9,6 @@ from driver.window_state import WindowState
 # The distance of a short drag in both directions, and the distance from an edge of the window at which one takes hold.
 DRAG = 20
 EDGE_INSET = 2
-
-# The least steps of a drag, the most pixels of one step and the seconds after each. Mutter ignores the drag of an edge
-# once the pointer is 64 pixels away before it takes hold.
-LEAST_STEPS = 4
-LONGEST_STEP = 40
-STEP_SECONDS = 0.05
 
 # The seconds that the pointer rests at the end of a drag across the screen, where the system shows a preview.
 REST_SECONDS = 1.5
@@ -101,22 +92,6 @@ class WindowTestCase(DesktopTestCase):
         start = edge_point(place(session.read_window()), side)
         self.check_drag(session, f"the edges {across}, {down}", start, distance, distance, (distance * (across < 0),
             distance * (down < 0), distance * across, distance * down), self.system.traits.edge_hold)
-
-
-# Presses the left button of the actions at the point, holds it there for a time on the clock, moves the pointer by the
-# distances in steps, lets it rest and releases the button.
-def drag(actions: InputActions, clock: Clock, start: Point, right: float, down: float, hold: float,
-    rest: float) -> None:
-    steps = max(LEAST_STEPS, ceil(max(abs(right), abs(down)) / LONGEST_STEP))
-    actions.press(start)
-    clock.sleep(hold)
-
-    for step in range(1, steps + 1):
-        actions.move(Point(start.left + right * step / steps, start.top + down * step / steps))
-        clock.sleep(STEP_SECONDS)
-
-    clock.sleep(rest)
-    actions.release()
 
 
 # Where a drag of the side takes hold of the window at the place.

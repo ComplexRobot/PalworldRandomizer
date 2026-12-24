@@ -3,8 +3,8 @@
 import unittest
 
 from case_fakes.fault import Fault
-from case_fakes.profiles import (CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, FIREFOX_ON_MAC, LINUX_DESKTOP, MAC_DESKTOP,
-    SAFARI_ON_MAC, WINDOWS_DESKTOP)
+from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, FIREFOX_ON_MAC,
+    FIREFOX_ON_WINDOWS, LINUX_DESKTOP, MAC_DESKTOP, SAFARI_ON_MAC, WINDOWS_DESKTOP)
 from case_fakes.simulated_target import SimulatedTarget
 from driver.step_failure import StepFailure
 
@@ -93,6 +93,31 @@ PLANTED = (
         "Control+4 delivered to the page and handled by the browser as well with 2 browser tabs, 1 closed"),
     (Fault.SHORTCUTS_KEEP_THEIR_DEFAULT, FIREFOX_ON_LINUX, "Control+4 to Control+9 do nothing with 3 tabs",
         "press Control+4: expected the page to cancel the key, so that the browser leaves it alone; last observed"),
+    (Fault.MIDDLE_CLICK_PASTES_THE_MARKED_TEXT, FIREFOX_ON_LINUX, "A middle click on the selected tab pastes nothing",
+        "middle-click tab 2: expected tab 1 selected, its search box holding '' within"),
+    (Fault.START_LEAVES_THE_KEYS_OUTSIDE, CHROME_ON_WINDOWS, "Typed text goes into the search box without a click",
+        "start the app: expected the search box with the keys, holding '' with the caret at 0 within"),
+    (Fault.SHOWN_TAB_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, "Typed text goes into the search box without a click",
+        "add a tab: expected the search box with the keys, holding '' with the caret at 0 within"),
+    (Fault.DROPPED_ADDRESS_REPLACES_THE_APP, CHROME_ON_WINDOWS, "A drop changes nothing but the text of a text box",
+        "drop a file on the page: expected one tab, its search box holding '' within"),
+    (Fault.DROPPED_ADDRESS_GOES_INTO_THE_SEARCH_BOX, FIREFOX_ON_LINUX,
+        "A drop changes nothing but the text of a text box",
+        "drop a file on the search box: expected one tab, its search box holding '' within"),
+    (Fault.SEARCH_BOX_REFUSES_A_DROPPED_TEXT, SAFARI_ON_MAC, "A drop changes nothing but the text of a text box",
+        "drop a text on the search box: expected one tab, its search box holding 'pal' within"),
+    (Fault.SHIFT_TAB_LEAVES_THE_LANGUAGE_LIST, CHROME_ON_LINUX,
+        "The language list keeps the keys, and a reload the chosen language",
+        "press Shift+Tab: expected a row under the first with the keys within"),
+    (Fault.SHIFT_TAB_LEAVES_THE_LANGUAGE_LIST, WINDOWS_DESKTOP, "The language list keeps the keys",
+        "press Shift+Tab: expected a row under the first with the keys within"),
+    (Fault.RELOAD_FORGETS_THE_LANGUAGE, SAFARI_ON_MAC,
+        "The language list keeps the keys, and a reload the chosen language",
+        "open the language list: expected the check mark at 'Deutsch' within"),
+    (Fault.STRIP_END_FOLLOWS_WRAPPED_TABS, FIREFOX_ON_WINDOWS,
+        "Wrapped tabs leave the language and the settings button at the end of the first row",
+        "read the strip with the tabs in two rows: expected the first row ending with the language button and the "
+        "settings button within"),
 )
 
 

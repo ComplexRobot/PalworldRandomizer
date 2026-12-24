@@ -7,6 +7,7 @@ from case_fakes.fault import Fault
 from case_fakes.profiles import CHROME_ON_WINDOWS, MAC_DESKTOP, WINDOWS_DESKTOP
 from case_fakes.simulated_target import SimulatedTarget
 from cases.case_context import CaseContext
+from cases.supplies import Supplies
 from driver.control import Control
 from driver.driver_error import DriverError
 from driver.permission_refused import PermissionRefused
@@ -27,9 +28,9 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertEqual(1, exit_code)
         self.assertIn("FAIL A click on a tab selects it: click tab 1: expected tab 1 selected within 10.0 seconds",
             output)
-        self.assertIn("PASS Typed text goes into the search box", output)
+        self.assertIn("PASS The plus adds one selected tab", output)
         self.assertIn("PASS The strip leaves the window buttons clear", output)
-        self.assertNotIn("24 of 24 cases passed", output)
+        self.assertNotIn("26 of 26 cases passed", output)
 
     # A fault: the system refuses the Accessibility permission for every read during the first case's first run, and
     # grants it again on the retry. The case runs once more, the refusal is named on both runs, and every case passes.
@@ -41,8 +42,8 @@ class CaseRunnerTests(unittest.TestCase):
             "refused the permission Accessibility. Retrying the case once.\n", output)
         self.assertIn("PASS The plus adds one selected tab, on the one retry after the system refused the permission "
             "Accessibility\n", output)
-        self.assertEqual(31, starts)
-        self.assertIn("30 of 30 cases passed on macOS desktop.", output)
+        self.assertEqual(33, starts)
+        self.assertIn("32 of 32 cases passed on macOS desktop.", output)
 
     # A fault: the system refuses the Accessibility permission for every read on the first case's first run and on its
     # retry. The case fails under an annotation that names the refusal, after one retry and no second one.
@@ -55,8 +56,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("::error title=Permission refused::macOS desktop, The plus adds one selected tab: the system "
             "refused the permission Accessibility, also on the one retry.\n", output)
         self.assertEqual(1, output.count("Retrying the case once."))
-        self.assertEqual(31, starts)
-        self.assertIn("29 of 30 cases passed on macOS desktop.", output)
+        self.assertEqual(33, starts)
+        self.assertIn("31 of 32 cases passed on macOS desktop.", output)
 
     # A fault: every read during the first case's first run fails with a driver error that names no refusal. The case
     # fails at once, with no retry.
@@ -67,8 +68,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("FAIL The plus adds one selected tab: a planted read failure\n", output)
         self.assertNotIn("Retrying", output)
         self.assertNotIn("Permission refused", output)
-        self.assertEqual(30, starts)
-        self.assertIn("29 of 30 cases passed on macOS desktop.", output)
+        self.assertEqual(32, starts)
+        self.assertIn("31 of 32 cases passed on macOS desktop.", output)
 
     # A fault: the driver supplies no other window. The step that opens one fails and names it.
     def test_a_missing_other_window_fails_its_step(self) -> None:
@@ -76,7 +77,7 @@ class CaseRunnerTests(unittest.TestCase):
 
         with (Session("open a window", simulated.target, simulated.clock, simulated.output) as session,
             self.assertRaises(StepFailure) as raised):
-            CaseContext(session, WINDOWS_DESKTOP, None, None).other_window("open another window over the strip")
+            CaseContext(session, WINDOWS_DESKTOP, Supplies()).other_window("open another window over the strip")
 
         self.assertIn("open another window over the strip: expected another app's window from the driver; last "
             "observed the driver supplies none", str(raised.exception))
@@ -115,7 +116,7 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertEqual(1, exit_code)
         self.assertIn("FAIL Control+T adds a selected tab: press Control+T: expected the browser driver's measure of "
             "where the key went; last observed no key observer", output)
-        self.assertIn("10 of 21 cases passed on Chrome on Windows.", output)
+        self.assertIn("12 of 23 cases passed on Chrome on Windows.", output)
 
     # A fault: no case applies to the target. The runner fails rather than passing on nothing.
     def test_a_target_with_no_case_fails(self) -> None:

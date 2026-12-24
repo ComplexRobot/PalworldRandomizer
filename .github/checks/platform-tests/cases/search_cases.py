@@ -1,12 +1,18 @@
+from collections.abc import Callable
+
 from cases.case import Case
 from cases.case_context import CaseContext
 from cases.headless_tests import headless_tests
+from cases.new_tab_page import SEARCH
 from cases.shortcut import Shortcut
 from cases.shortcut_action import ShortcutAction
 from cases.shortcuts import shortcuts
 from cases.target_profile import TargetProfile
 from driver.key import Key
 from driver.step_failure import StepFailure
+
+# The text that is typed into the first page.
+TYPED = "pal"
 
 # The text that the caret cases type, two words.
 TWO_WORDS = "alpha beta"
@@ -15,9 +21,23 @@ TWO_WORDS = "alpha beta"
 INSIDE_FIRST_WORD = 2
 
 
-# Typed text goes into the search box at its caret, and the caret follows it.
+# Each page that comes on the screen has the keys in its search box, so that typed text goes in at the caret without a
+# click: the first page right after the start, the empty one of the tab that add_tab adds, and the first one again,
+# which select_first_tab shows, where the user left the caret.
+def typing_needs_no_click(context: CaseContext, add_tab: Callable[[], None],
+    select_first_tab: Callable[[], None]) -> None:
+    caret = len(TYPED) - 1
+    context.type_without_click("start the app", "", 0, TYPED)
+    _move_caret_left_to(context, caret)
+    add_tab()
+    context.type_without_click("add a tab", "", 0, SEARCH)
+    select_first_tab()
+    context.type_without_click("select tab 1", TYPED, caret, TYPED)
+
+
+# typing_needs_no_click with a click on the plus and one on the first tab.
 def typing_goes_into_the_search_box(context: CaseContext) -> None:
-    context.type_in_search("pal")
+    typing_needs_no_click(context, context.add_tab, lambda: context.click_tab(0))
 
 
 # The case of moving the caret by a word with the two shortcuts: from the end the caret goes to the start of the last
@@ -68,4 +88,5 @@ def search_cases(profile: TargetProfile) -> tuple[Case, ...]:
     left = by_action.get(ShortcutAction.MOVE_WORD_LEFT)
     right = by_action.get(ShortcutAction.MOVE_WORD_RIGHT)
     word_moves = () if left is None or right is None else (_word_moves_case(left, right),)
-    return (Case("Typed text goes into the search box", typing_goes_into_the_search_box),) + word_moves
+    typing = Case("Typed text goes into the search box without a click", typing_goes_into_the_search_box)
+    return (typing, *word_moves)

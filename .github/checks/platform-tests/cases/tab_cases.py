@@ -4,6 +4,7 @@ from cases.entry_kind import EntryKind
 from cases.geometry import point_in
 from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
+from driver.key import Key
 from driver.point import Point
 
 # Where in another tab a drag moves the pointer, as a fraction of that tab's width: past its middle, so that the dragged
@@ -39,6 +40,16 @@ def middle_click_closes_a_tab(context: CaseContext) -> None:
     context.prepare_tabs()
     context.middle_click_tab(1)
     context.wait_selected("middle-click tab 2", 1, TAB_WORDS[2])
+
+
+# A middle click on the selected tab closes it and pastes nothing into the search box of the page that shows then,
+# although Linux pastes the text marked last on a middle click. The text is marked in the page of the closed tab.
+def middle_click_on_the_selected_tab_pastes_nothing(context: CaseContext) -> None:
+    context.add_tab()
+    context.type_in_search("pal")
+    context.actions.press_keys(Key.CONTROL, "a")
+    context.middle_click_tab(1)
+    context.wait_selected("middle-click tab 2", 0, "")
 
 
 # A click on the X of the selected tab leaves an Undo item in its place and selects the tab to its right.
@@ -134,7 +145,7 @@ def _same_order(first: StripView, second: StripView) -> bool:
     return (first.kinds, first.selected_index) == (second.kinds, second.selected_index)
 
 
-# The cases of the tabs, the same on every target.
+# The cases of the tabs that are the same on every target.
 TAB_CASES = (
     Case("The plus adds one selected tab", plus_adds_one_selected_tab),
     Case("A click on a tab selects it", clicking_a_tab_selects_it),
@@ -144,4 +155,9 @@ TAB_CASES = (
     Case("A click on an Undo item brings its tab back", undo_brings_the_tab_back),
     Case("Dragging a tab reorders the tabs", dragging_a_tab_reorders_the_tabs),
     Case("A release over another window ends a tab drag", release_over_another_window_ends_the_drag),
+)
+
+# The cases of the tabs on Linux alone, which pastes on a middle click.
+LINUX_TAB_CASES = (
+    Case("A middle click on the selected tab pastes nothing", middle_click_on_the_selected_tab_pastes_nothing),
 )

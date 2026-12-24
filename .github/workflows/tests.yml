@@ -275,8 +275,8 @@ jobs:
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
         env:
           LINUX_PACKAGES: >-
-            x11-utils xfwm4 xfconf python3-xlib gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev
-            python3-dev
+            x11-utils xfwm4 xfconf python3-xlib gir1.2-atspi-2.0 gir1.2-gtk-3.0 at-spi2-core libgirepository-2.0-dev
+            libcairo2-dev python3-dev
       - name: Install the Python packages from PyPI
         run: python3 -m pip install --target "$PACKAGES" --constraint .github/checks/PythonPackages.txt $PYTHON_PACKAGES
         env:

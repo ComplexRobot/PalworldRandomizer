@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+from cases.drag_kind import DragKind
 from cases.entry_kind import EntryKind
 from cases.kept_chords import kept_chords
 from cases.key_delivery import KeyDelivery, delivery_of
@@ -11,10 +12,12 @@ from cases.other_window import OtherWindow
 from cases.shell_snapshot import ShellSnapshot
 from cases.shortcut import Chord, chord_text
 from cases.strip_view import StripView
+from cases.supplies import Supplies
 from cases.target_profile import TargetProfile
 from driver.control import Control
 from driver.input_actions import InputActions
 from driver.mouse_button import MouseButton
+from driver.point import Point
 from driver.session import Session
 from driver.step_failure import StepFailure
 from driver.window_state import WindowState
@@ -36,14 +39,11 @@ REACHED = (KeyDelivery.DELIVERED, KeyDelivery.DELIVERED_AND_HANDLED)
 # The steps that the cases share, on one case's session on one target: reads of the app's controls and window, waits
 # for their states, and the input that changes them, each step checked by what the driver reads back.
 class CaseContext:
-    # Works through the session on the target that the profile describes, with the other window and the key observer
-    # its driver supplies, each or None.
-    def __init__(self, session: Session, profile: TargetProfile, other_window: OtherWindow | None,
-        key_observer: KeyObserver | None) -> None:
+    # Works through the session on the target that the profile describes, with what its driver supplies.
+    def __init__(self, session: Session, profile: TargetProfile, supplies: Supplies) -> None:
         self._session = session
         self._profile = profile
-        self._other_window = other_window
-        self._key_observer = key_observer
+        self._supplies = supplies
         self._focus_lost_to: str | None = None
         self.key_presses: list[KeyPressRecord] = []
 
@@ -59,10 +59,18 @@ class CaseContext:
 
     # The other window of the driver. Fails the step when the driver supplies none.
     def other_window(self, step: str) -> OtherWindow:
-        if self._other_window is None:
-            raise StepFailure(step, "another app's window from the driver", "the driver supplies none")
+        return _supplied(self._supplies.other_window, step, "another app's window")
 
-        return self._other_window
+    # Drags the value of the kind out of a window of another program, and drops it at the point. Fails the step when the
+    # driver supplies no such drag.
+    def drop(self, step: str, kind: DragKind, value: str, end: Point) -> None:
+        drag = _supplied(self._supplies.foreign_drag, step, "a drag of another program")
+        drag.drop(kind, value, self.window().bounds, end)
+
+    # Has the browser load the page again, and returns once the app shows. Fails the step when the driver supplies no
+    # way to do so.
+    def reload(self, step: str) -> None:
+        _supplied(self._supplies.reload, step, "a reload of the page")(self._session)
 
     # Runs the callback when the case ends, before the cleanups added earlier.
     def defer(self, callback: Callable[[], object]) -> None:
@@ -136,6 +144,17 @@ class CaseContext:
     # Types the text into the search box at its caret, and requires the box to hold it with the caret after it.
     def type_in_search(self, text: str) -> None:
         self.focus_search()
+        self._type_at_caret(text)
+
+    # Requires that the step left the search box with the keys, holding the value with the caret at the place, and types
+    # the text there without a click.
+    def type_without_click(self, step: str, value: str, caret: int, text: str) -> None:
+        self.wait(step, f"the search box with the keys, holding {value!r} with the caret at {caret}", self._search_box,
+            lambda search_box: (search_box.focused, search_box.value, search_box.caret) == (True, value, caret))
+        self._type_at_caret(text)
+
+    # Types the text, and requires the search box to hold it at the place of its caret, with the caret after it.
+    def _type_at_caret(self, text: str) -> None:
         before = self.locators().search_box()
 
         if before.caret is None:
@@ -194,12 +213,14 @@ class CaseContext:
             raise StepFailure(step, "the page focused for the key",
                 f"the page lost the focus when the browser kept {self._focus_lost_to}")
 
-        if self._key_observer is None:
+        observer = self._supplies.key_observer
+
+        if observer is None:
             raise StepFailure(step, "the browser driver's measure of where the key went", "no key observer")
 
         self.focus_search()
         before = self.snapshot()
-        observation, delivery = self._observe(self._key_observer, chord)
+        observation, delivery = self._observe(observer, chord)
 
         if delivery == KeyDelivery.INTERCEPTED and not headless_tests:
             raise StepFailure(step, "a headless test of the app's reaction to the key",
@@ -252,3 +273,11 @@ class CaseContext:
         expected = KeyDelivery.INTERCEPTED if kept else KeyDelivery.DELIVERED
         raise StepFailure(f"press {chord_text(chord)}",
             f"the key {expected.value} in {self._profile.browser_text}, as KEPT_CHORDS says", measured)
+
+
+# What the driver supplies. Fails the step when that is None, naming what is missing.
+def _supplied[Supply](supply: Supply | None, step: str, name: str) -> Supply:
+    if supply is None:
+        raise StepFailure(step, f"{name} from the driver", "the driver supplies none")
+
+    return supply

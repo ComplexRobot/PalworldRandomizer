@@ -8,9 +8,13 @@ from cases.operating_system import OperatingSystem
 from cases.other_window import OtherWindow
 from driver.clock import Clock
 from driver.driver_error import DriverError
+from driver.input_device import InputDevice
 from driver.screen_camera import ScreenCamera
+from macos.core_foundation import CoreFoundation
+from macos.core_graphics import CoreGraphics
 from macos.mac_browser_driver import mac_browser_driver
 from macos.mac_other_window import MacOtherWindow
+from macos.quartz_input_device import QuartzInputDevice
 
 APPLICATION = Path("/Applications/Safari.app")
 
@@ -43,6 +47,10 @@ class MacBrowserSystem(BrowserSystem):
     # BrowserSystem: the macOS driver.
     def driver(self, browser: Browser, blocks_storage: bool, clock: Clock, camera: ScreenCamera) -> BrowserDriver:
         return mac_browser_driver(self.installed_executable(browser), blocks_storage, clock, camera)
+
+    # BrowserSystem: input without the check of the driver, which refuses a press on the window of another program.
+    def free_input_device(self, driver: BrowserDriver, clock: Clock) -> InputDevice:
+        return QuartzInputDevice(CoreGraphics(CoreFoundation()), clock)
 
     # BrowserSystem: a window of the script runner of macOS, not open yet.
     def other_window(self) -> OtherWindow:

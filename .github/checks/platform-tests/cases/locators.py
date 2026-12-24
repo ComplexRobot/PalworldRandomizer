@@ -8,6 +8,7 @@ from cases.strip_view import StripView
 from cases.window_button import WINDOW_BUTTON_NAMES, WindowButton
 from driver.control import Control
 from driver.point import Point
+from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.step_failure import StepFailure
 
@@ -60,6 +61,37 @@ class Locators:
             raise StepFailure("find the close button of a tab", "a button right after the tab", "none")
 
         return tab.close_button
+
+    # The first row of the strip, over the whole width of the page and down to the bottom of the first tab.
+    def first_row(self) -> Rectangle:
+        page = self._root.bounds
+        return replace(page, height=bottom(self.strip().tab(0).bounds) - page.top)
+
+    # The language button and the settings button, the last two buttons in the row beside those of the window. Fails the
+    # step when the row holds fewer.
+    def strip_end(self, row: Rectangle) -> tuple[Control, Control]:
+        buttons = sorted((control for control in self._root.walk() if control.role == Role.BUTTON
+            and control.name not in WINDOW_BUTTON_NAMES and row.top < control.bounds.center.top < bottom(row)),
+            key=lambda button: button.bounds.left)
+
+        if len(buttons) < 2:
+            raise StepFailure("find the buttons at the end of the strip", f"at least two buttons in the row {row}",
+                f"{len(buttons)}")
+
+        return buttons[-2], buttons[-1]
+
+    # The controls with the keys that hold no other control with the keys.
+    def focused(self) -> list[Control]:
+        return [control for control in self._root.walk()
+            if control.focused and not any(held.focused for held in list(control.walk())[1:])]
+
+    # The controls of the name.
+    def named(self, name: str) -> list[Control]:
+        return [control for control in self._root.walk() if control.name == name]
+
+    # Whether the row of a list that has the name, or holds a control with it, is the chosen one.
+    def is_chosen(self, name: str) -> bool:
+        return any(control.selected and Locators(control).named(name) for control in self._root.walk())
 
     # The window buttons that the tree holds outside the tab strip, each found by any of its names. Fails the step when
     # two controls are the same window button, since the window has each of its own buttons once.

@@ -2,12 +2,12 @@ import sys
 import unittest
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from unittest import mock
 
 from cases.case_context import CaseContext
 from cases.locators import Locators
-from cases.other_window import OtherWindow
-from cases.window_button import WINDOW_BUTTON_NAMES
+from cases.supplies import Supplies
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.this_system import this_system
 from desktop.window_frame import ROW_HEIGHT
@@ -49,10 +49,10 @@ class DesktopTestCase(unittest.TestCase):
         with mock.patch.object(self.target.app, "start", start), self.session() as session:
             yield session
 
-    # The steps of the shared cases in the session, once the whole UI shows, with the other window, if any.
-    def shared_steps(self, session: Session, other_window: OtherWindow | None = None) -> CaseContext:
+    # The steps of the shared cases in the session with the supplies, once the whole UI shows.
+    def shared_steps(self, session: Session, supplies: Supplies = Supplies()) -> CaseContext:
         self.wait_for_ui(session)
-        return CaseContext(session, self.system.traits.profile, other_window, None)
+        return CaseContext(session, self.system.traits.profile, supplies)
 
     # What the app wrote to its output.
     def output(self) -> str:
@@ -107,12 +107,10 @@ class DesktopTestCase(unittest.TestCase):
         session.actions.press_keys(self.system.traits.modifier, "t")
         self.wait_for_tab_count(session, "press the shortcut for a new tab", before + 1)
 
-    # The button of the language list and the settings button, the last two buttons of the page in the first row.
-    def strip_end(self, session: Session, scale: float = 1) -> list[Control]:
-        top = session.read_window().bounds.top
-        buttons = [button for button in controls(session, Role.BUTTON) if button.name not in WINDOW_BUTTON_NAMES
-            and top < button.bounds.center.top < top + ROW_HEIGHT * scale]
-        return sorted(buttons, key=lambda button: button.bounds.left)[-2:]
+    # The language button and the settings button at the end of the first row in a page that is drawn at the scale.
+    def strip_end(self, session: Session, scale: float = 1) -> tuple[Control, Control]:
+        first_row = replace(session.read_window().bounds, height=ROW_HEIGHT * scale)
+        return Locators(session.read_controls()).strip_end(first_row)
 
 
 # The controls of the window that accept takes, and a line for each control that the system lists.

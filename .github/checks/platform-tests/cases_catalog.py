@@ -2,8 +2,11 @@
 import unittest
 from unittest import mock
 
-from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, MAC_DESKTOP, PROFILES, WINDOWS_DESKTOP
+from case_fakes.profiles import (CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, FIREFOX_ON_MAC, MAC_DESKTOP, PROFILES,
+    WINDOWS_DESKTOP)
+from cases.browser import Browser
 from cases.catalog import cases_for
+from cases.operating_system import OperatingSystem
 from cases.tab_cases import TAB_CASES
 from cases.target_profile import TargetProfile
 
@@ -15,12 +18,14 @@ def names(profile: TargetProfile) -> list[str]:
 
 # The cases of each target.
 class CatalogTests(unittest.TestCase):
-    # Each target gets the tab cases, the search box, its shortcuts and the window case of its build.
+    # Each target gets the cases of the tabs, the search box, the drops and the language list, its shortcuts and the
+    # window cases of its build.
     def test_each_target_gets_the_cases_of_its_system_and_build(self) -> None:
-        self.assertEqual(24, len(names(WINDOWS_DESKTOP)))
-        self.assertEqual(30, len(names(MAC_DESKTOP)))
-        self.assertEqual(21, len(names(CHROME_ON_WINDOWS)))
-        self.assertEqual(26, len(names(FIREFOX_ON_MAC)))
+        self.assertEqual(26, len(names(WINDOWS_DESKTOP)))
+        self.assertEqual(32, len(names(MAC_DESKTOP)))
+        self.assertEqual(23, len(names(CHROME_ON_WINDOWS)))
+        self.assertEqual(25, len(names(FIREFOX_ON_LINUX)))
+        self.assertEqual(29, len(names(FIREFOX_ON_MAC)))
 
     # The desktop app gets the case of its window buttons, and a browser the check that the page draws none.
     def test_window_controls_stay_out_of_the_browsers(self) -> None:
@@ -28,6 +33,17 @@ class CatalogTests(unittest.TestCase):
             with self.subTest(profile.name):
                 self.assertEqual(profile.is_desktop, "The strip leaves the window buttons clear" in names(profile))
                 self.assertEqual(not profile.is_desktop, "A browser page shows no window buttons" in names(profile))
+
+    # Only Linux pastes on a middle click, and only Firefox gets the case of the wrapped tabs, since the web views of
+    # the desktop app are those of the other browsers.
+    def test_the_cases_of_one_system_or_browser_stay_there(self) -> None:
+        for profile in PROFILES:
+            with self.subTest(profile.name):
+                self.assertEqual(profile.operating_system == OperatingSystem.LINUX,
+                    "A middle click on the selected tab pastes nothing" in names(profile))
+                self.assertEqual(profile.browser == Browser.FIREFOX,
+                    "Wrapped tabs leave the language and the settings button at the end of the first row"
+                    in names(profile))
 
     # A browser gets every key case of its system but the second one of a key that it keeps and those of the next and
     # previous tab keys in turn, since where each press goes is measured as it runs. The Mac's inert Control keys are

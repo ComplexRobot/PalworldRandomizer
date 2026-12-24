@@ -30,6 +30,8 @@ class BrowserReaction(Enum):
     SWITCH_TAB_UNLESS_CANCELED = auto()
     # Keeps the chord with nothing to show, as a key that selects the tab that is already selected.
     KEEP = auto()
+    # Loads the page again, which keeps the focus.
+    RELOAD = auto()
 
 
 # A simulated browser around the simulated app's page, for the tests of the cases: it keeps some chords, depending on
@@ -122,6 +124,10 @@ class SimulatedBrowser(InputDevice, KeyObserver):
         if reaction in (None, BrowserReaction.KEEP):
             return
 
+        if reaction == BrowserReaction.RELOAD:
+            self._app.reload()
+            return
+
         if reaction == BrowserReaction.OPEN_TAB:
             self._tabs += 1
         elif reaction == BrowserReaction.CLOSE_TAB:
@@ -144,6 +150,7 @@ def _reactions(browser: Browser, system: OperatingSystem) -> dict[BrowserKey, Br
     reactions = {
         (frozenset({modifier}), "t"): BrowserReaction.OPEN_TAB,
         (frozenset({modifier}), "w"): BrowserReaction.CLOSE_TAB,
+        (frozenset({modifier}), "r"): BrowserReaction.RELOAD,
         (frozenset({Key.CONTROL}), Key.TAB): BrowserReaction.SWITCH_TAB,
         (frozenset({Key.CONTROL, Key.SHIFT}), Key.TAB): BrowserReaction.SWITCH_TAB,
     }

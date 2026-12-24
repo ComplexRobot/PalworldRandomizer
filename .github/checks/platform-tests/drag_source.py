@@ -7,6 +7,7 @@ import threading
 from types import TracebackType
 from typing import Self
 
+from cases.drag_kind import DragKind
 from driver.driver_error import DriverError
 from driver.point import Point
 from driver.systems import LINUX, MAC, WINDOWS
@@ -31,10 +32,6 @@ VALUE = "DRAG_VALUE"
 LEFT = "DRAG_LEFT"
 TOP = "DRAG_TOP"
 SIDE = "DRAG_SIZE"
-
-# The kinds of a drag. An address is that of a file or of a page on the internet.
-ADDRESS = "address"
-TEXT = "text"
 
 WINDOWS_PROGRAM = r"""
 Add-Type -AssemblyName System.Windows.Forms
@@ -146,9 +143,9 @@ COMMANDS = {
 # The window, a square over all other windows that shows while the with statement runs.
 class DragSource:
     # Offers the value of the kind to each drag that starts in the window with this upper left corner.
-    def __init__(self, kind: str, value: str, corner: Point) -> None:
+    def __init__(self, kind: DragKind, value: str, corner: Point) -> None:
         self._corner = corner
-        self._variables = {KIND: kind, VALUE: value, LEFT: str(round(corner.left)), TOP: str(round(corner.top)),
+        self._variables = {KIND: kind.value, VALUE: value, LEFT: str(round(corner.left)), TOP: str(round(corner.top)),
             SIDE: str(SIZE)}
         self._process: subprocess.Popen[str] | None = None
 
