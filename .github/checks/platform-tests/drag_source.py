@@ -9,17 +9,28 @@ from typing import Self
 
 from driver.driver_error import DriverError
 from driver.point import Point
+from driver.systems import LINUX, MAC, WINDOWS
 
-SIZE = 80
-START_SECONDS = 30
+# The width and the height of the window, and how far from its lower left corner a drag starts. The window lies under
+# most of the way up or to the right, because Mutter breaks a drag off when the pointer has left the window before
+# Mutter takes the drag over from it, which took more than 150 milliseconds at times.
+SIZE = 400
+START_INSET = 10
+
+# The seconds for the window to show and for a drag to end.
+WAIT_SECONDS = 30
+
+# The words that the program writes: the first once its window shows and takes a press, and the second at the end of a
+# drag, before the place of the pointer.
 READY = "ready"
+ENDED = "ended"
 
 # The environment variables that tell the program what a drag holds and where the window lies.
 KIND = "DRAG_KIND"
 VALUE = "DRAG_VALUE"
 LEFT = "DRAG_LEFT"
 TOP = "DRAG_TOP"
-WIDTH = "DRAG_SIZE"
+SIDE = "DRAG_SIZE"
 
 # The kinds of a drag. An address is that of a file or of a page on the internet.
 ADDRESS = "address"
@@ -46,7 +57,11 @@ $form.StartPosition = 'Manual'
 $form.ShowInTaskbar = $false
 $form.TopMost = $true
 $form.SetBounds($env:DRAG_LEFT, $env:DRAG_TOP, $env:DRAG_SIZE, $env:DRAG_SIZE)
-$form.Add_MouseDown({ [void]$form.DoDragDrop($data, 'Copy') })
+$form.Add_MouseDown({
+    [void]$form.DoDragDrop($data, 'Copy')
+    $end = [System.Windows.Forms.Cursor]::Position
+    [Console]::WriteLine("ended $($end.X) $($end.Y)")
+})
 $form.Add_Shown({ [Console]::WriteLine('ready') })
 [System.Windows.Forms.Application]::Run($form)
 """
@@ -57,15 +72,25 @@ const read = name => ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectF
 const [left, top, size] = ["DRAG_LEFT", "DRAG_TOP", "DRAG_SIZE"].map(name => Number(read(name)));
 const value = $(read("DRAG_VALUE"));
 const data = read("DRAG_KIND") === "text" ? value : $.NSURL.URLWithString(value);
+const output = $.NSFileHandle.fileHandleWithStandardOutput;
+const write = line => output.writeData($(`${line}\n`).dataUsingEncoding(4));
 ObjC.registerSubclass({
     name: "DragSourceView",
     superclass: "NSView",
-    protocols: ["NSDraggingSource"],
+    protocols: ["NSDraggingSource", "NSWindowDelegate"],
     methods: {
         "acceptsFirstMouse:": { types: ["bool", ["id"]], implementation: function () { return true; } },
         "draggingSession:sourceOperationMaskForDraggingContext:": {
             types: ["unsigned long", ["id", "long"]],
             implementation: function () { return 1; },
+        },
+        "draggingSession:endedAtPoint:operation:": function (session, point) {
+            write(`ended ${point.x} ${height - point.y}`);
+        },
+        "windowDidChangeOcclusionState:": function () {
+            if (panel.occlusionState & 2) {
+                write("ready");
+            }
         },
         "mouseDown:": {
             types: ["void", ["id"]],
@@ -84,9 +109,9 @@ const panel = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(
     $.NSMakeRect(left, height - top - size, size, size), 0, 2, false);
 const view = $.DragSourceView.alloc.initWithFrame($.NSMakeRect(0, 0, size, size));
 panel.setContentView(view);
+panel.setDelegate(view);
 panel.setLevel(3);
 panel.orderFrontRegardless;
-$.NSFileHandle.fileHandleWithStandardOutput.writeData($("ready\n").dataUsingEncoding(4));
 app.run;
 """
 
@@ -105,14 +130,16 @@ window.drag_source_add_text_targets() if is_text else window.drag_source_add_uri
 window.connect("drag-data-get", lambda source, context, data, info, time:
     data.set_text(value, -1) if is_text else data.set_uris([value]))
 window.connect("map-event", lambda source, event: print("ready", flush=True))
+window.connect("drag-end", lambda source, context:
+    print("ended", *context.get_device().get_position()[1:], flush=True))
 window.show_all()
 Gtk.main()
 """
 
 COMMANDS = {
-    "win32": ["powershell", "-NoProfile", "-Command", WINDOWS_PROGRAM],
-    "darwin": ["osascript", "-l", "JavaScript", "-e", MAC_PROGRAM],
-    "linux": [sys.executable, "-B", "-c", LINUX_PROGRAM],
+    WINDOWS: ["powershell", "-NoProfile", "-Command", WINDOWS_PROGRAM],
+    MAC: ["osascript", "-l", "JavaScript", "-e", MAC_PROGRAM],
+    LINUX: [sys.executable, "-B", "-c", LINUX_PROGRAM],
 }
 
 
@@ -122,37 +149,54 @@ class DragSource:
     def __init__(self, kind: str, value: str, corner: Point) -> None:
         self._corner = corner
         self._variables = {KIND: kind, VALUE: value, LEFT: str(round(corner.left)), TOP: str(round(corner.top)),
-            WIDTH: str(SIZE)}
+            SIDE: str(SIZE)}
         self._process: subprocess.Popen[str] | None = None
 
-    # The middle of the window.
+    # Where a drag starts.
     @property
-    def center(self) -> Point:
-        return Point(self._corner.left + SIZE / 2, self._corner.top + SIZE / 2)
+    def start(self) -> Point:
+        return Point(self._corner.left + START_INSET, self._corner.top + SIZE - START_INSET)
 
     # Starts the program and waits until its window shows. Fails with its output when it ends first or takes too long.
     def __enter__(self) -> Self:
         self._process = subprocess.Popen(COMMANDS[sys.platform], env={**os.environ, **self._variables}, text=True,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        limit = threading.Timer(START_SECONDS, self._process.kill)
-        limit.start()
-        written = []
 
-        for line in self._process.stdout:
-            written.append(line)
+        try:
+            self._read(READY, "the window to drag from did not show")
+        except DriverError:
+            self._stop()
+            raise
 
-            if line.strip() == READY:
-                limit.cancel()
-                return self
+        return self
 
-        limit.cancel()
-        self._stop()
-        raise DriverError(f"the window to drag from did not show within {START_SECONDS} seconds: {''.join(written)}")
+    # Waits for the end of a drag from the window and returns where it ended. Fails when none ends, as when the press
+    # did not reach the window.
+    def drag_end(self) -> Point:
+        return Point(*map(float, self._read(ENDED, "no drag from the window ended")))
 
     # Closes the window.
     def __exit__(self, kind: type[BaseException] | None, failure: BaseException | None,
         traceback: TracebackType | None) -> None:
         self._stop()
+
+    # Reads the output up to the line that starts with the word, and returns the other words of that line. Ends the
+    # program and fails with the message and the output when no such line comes in time.
+    def _read(self, word: str, failure: str) -> list[str]:
+        limit = threading.Timer(WAIT_SECONDS, self._process.kill)
+        limit.start()
+        written = []
+
+        for line in self._process.stdout:
+            written.append(line)
+            first, *others = line.split() or [""]
+
+            if first == word:
+                limit.cancel()
+                return others
+
+        limit.cancel()
+        raise DriverError(f"{failure} within {WAIT_SECONDS} seconds: {''.join(written)}")
 
     # Ends the program and prints what it wrote after its window showed, such as an error of its script.
     def _stop(self) -> None:

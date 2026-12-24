@@ -8,17 +8,19 @@
 # a time is slower, runs a second round of new pairs, and fails when the same time is slower again. On macOS, whose
 # times vary too much to judge, it names such a time and passes. Prints the phases of every start, and then a table with
 # the medians, the margin and the p-value of each time in each round. Fails on every system when a start does not log
-# both times within LIMIT_SECONDS. Needs SciPy and psutil from PyPI on the PYTHONPATH.
+# both times within LIMIT_SECONDS. Needs SciPy and psutil from PyPI and the folder platform-tests on the PYTHONPATH.
 import statistics
 import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import psutil
 from scipy import stats
 
+from driver.processes import end_processes
 from report import fail, print_error
 
 PAIRS = 10
@@ -98,25 +100,29 @@ def stop(process):
     if process.is_running():
         processes += process.children(recursive=True)
 
-    for running in processes:
-        try:
-            running.kill()
-        except psutil.NoSuchProcess:
-            pass
-
-    psutil.wait_procs(processes, timeout=STOP_SECONDS)
+    end_processes(processes, STOP_SECONDS)
 
 
-# One compared time in one round, from the times of both apps in the order of the pairs.
+# One compared time in one round: the medians of both apps, the margin and the p-value.
+@dataclass(frozen=True)
 class Comparison:
-    # Judges whether the changed app takes longer by more than the spread of the times of the base.
-    def __init__(self, base_times, changed_times):
-        self.base_median = statistics.median(base_times)
-        self.changed_median = statistics.median(changed_times)
-        self.margin = stats.iqr(base_times)
-        beyond_margin = [changed - base - self.margin for base, changed in zip(base_times, changed_times)]
-        self.p_value = stats.wilcoxon(beyond_margin, alternative="greater").pvalue
-        self.is_slower = self.p_value < SIGNIFICANCE
+    base_median: float
+    changed_median: float
+    margin: float
+    p_value: float
+
+    # Whether the app with the change trails the base by more than the margin, with the confidence that the check asks.
+    @property
+    def is_slower(self):
+        return self.p_value < SIGNIFICANCE
+
+
+# The comparison of the times of both apps, given in the order of the pairs.
+def compare_times(base_times, changed_times):
+    margin = stats.iqr(base_times)
+    beyond_margin = [changed - base - margin for base, changed in zip(base_times, changed_times)]
+    p_value = stats.wilcoxon(beyond_margin, alternative="greater").pvalue
+    return Comparison(statistics.median(base_times), statistics.median(changed_times), margin, p_value)
 
 
 # Starts both apps in turn, PAIRS times, and returns the phases of the starts of each pair.
@@ -127,7 +133,7 @@ def start_pairs(base, changed):
 # The comparison of each compared time in the pairs of one round, by its phase.
 def compare(pairs):
     base_starts, changed_starts = zip(*pairs)
-    return {phase: Comparison([start[phase] for start in base_starts], [start[phase] for start in changed_starts])
+    return {phase: compare_times([start[phase] for start in base_starts], [start[phase] for start in changed_starts])
         for phase in SHOWN}
 
 

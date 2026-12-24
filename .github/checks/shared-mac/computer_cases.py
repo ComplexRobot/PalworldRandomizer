@@ -359,7 +359,15 @@ class StepCases(unittest.TestCase):
                     env={**os.environ, "RUNNER_TEMP": folder}, capture_output=True, text=True)
 
             self.assertEqual(1, ended.returncode)
-            self.assertIn(f"No step belongs to the part {part} on {system}.", ended.stderr)
+            self.assertIn(f"No step belongs to the part {part} on {system}.", ended.stdout)
+
+    # The run under Mutter leaves a step out that the run under the other window manager covers, and the others run it.
+    def test_only_the_run_under_mutter_leaves_a_step_out(self) -> None:
+        for window_manager, expected in (("mutter", []), ("xfwm4", ["Speed"]), ("", ["Speed"])):
+            with (self.subTest(window_manager=window_manager),
+                mock.patch.dict(os.environ, {"WINDOW_MANAGER": window_manager})):
+                failed, _ = self.run_steps(("Speed", "exit 1", {"not_under_mutter": True}))
+                self.assertEqual(expected, failed)
 
     # A step reads what one before it wrote to GITHUB_ENV.
     def test_a_step_hands_a_variable_to_a_later_one(self) -> None:

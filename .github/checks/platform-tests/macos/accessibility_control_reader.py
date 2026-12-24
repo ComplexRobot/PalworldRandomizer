@@ -4,22 +4,12 @@ from driver.rectangle import Rectangle
 from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
 from macos.accessibility import Accessibility, Element
+from macos.accessibility_attributes import (CHILDREN, DESCRIPTION, FOCUSED, POSITION, ROLE, ROLE_DESCRIPTION, SELECTED,
+    SIZE, SUBROLE, TEXT_RANGE, TITLE, VALUE)
 from macos.control_window import ControlWindow
 from macos.core_foundation import CoreFoundation
 from macos.no_answer import NoAnswer
 
-ROLE = "AXRole"
-SUBROLE = "AXSubrole"
-TITLE = "AXTitle"
-DESCRIPTION = "AXDescription"
-VALUE = "AXValue"
-POSITION = "AXPosition"
-SIZE = "AXSize"
-FOCUSED = "AXFocused"
-SELECTED = "AXSelected"
-TEXT_RANGE = "AXSelectedTextRange"
-CHILDREN = "AXChildren"
-ROLE_DESCRIPTION = "AXRoleDescription"
 ATTRIBUTES = (ROLE, SUBROLE, TITLE, DESCRIPTION, VALUE, POSITION, SIZE, FOCUSED, SELECTED, TEXT_RANGE, CHILDREN,
     ROLE_DESCRIPTION)
 STATIC_TEXT = "AXStaticText"

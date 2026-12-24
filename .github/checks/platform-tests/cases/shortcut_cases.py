@@ -5,10 +5,11 @@ from cases.case_context import TAB_WORDS, CaseContext
 from cases.entry_kind import EntryKind
 from cases.headless_tests import MAC_CONTROL_TESTS, headless_tests
 from cases.inert_shortcut import InertShortcut
-from cases.shortcut import Shortcut
+from cases.kept_chords import kept_chords
+from cases.shortcut import Shortcut, chord_text
 from cases.shortcut_action import ShortcutAction
 from cases.shortcut_check import Expectation, Press, ShortcutCheck
-from cases.shortcuts import inert_shortcuts, shortcuts
+from cases.shortcuts import inert_shortcuts, shortcut_for, shortcuts
 from cases.tab_cases import SECOND_TAB_CLOSED, THREE_TABS
 from cases.target_profile import TargetProfile
 
@@ -70,22 +71,14 @@ def _restore_tab(shortcut: Shortcut) -> ShortcutCheck:
     return ShortcutCheck("brings back the tab closed last", prepare, expect)
 
 
-# With another tab selected, presses the shortcut and requires the tab of its number selected, or, past the last tab,
-# nothing changed in the app and the key canceled in a browser, which shows nothing either when it acts on a number past
-# its own last tab. The case starts on tab 1 so that a ninth digit that selected the last tab fails it.
+# With another tab selected, presses the shortcut and requires the tab of its number selected.
 def _select_tab(shortcut: Shortcut) -> ShortcutCheck:
     number = shortcut.tab_number
 
     if number is None:
         raise ValueError(f"{shortcut.text} selects no tab by its number.")
 
-    start = LAST_TAB if number == 1 else FIRST_TAB
-
-    if number > len(TAB_WORDS):
-        return ShortcutCheck(f"does nothing with {len(TAB_WORDS)} tabs", _prepare_with_selected(start),
-            _expect_canceled_and_unchanged)
-
-    return ShortcutCheck(f"selects tab {number}", _prepare_with_selected(start),
+    return ShortcutCheck(f"selects tab {number}", _prepare_with_selected(LAST_TAB if number == 1 else FIRST_TAB),
         _expect_selected(shortcut, number - 1))
 
 
@@ -124,8 +117,8 @@ def _history(shortcut: Shortcut) -> ShortcutCheck:
 
 
 # The checks of each action that a shortcut case checks, each in a case of its own, since a browser that keeps a key may
-# show another of its tabs, after which no second press reaches the page. The word moves have a case of their own in
-# search_cases.
+# show another of its tabs, after which no second press reaches the page. The digits past the last tab and the word
+# moves, in search_cases, have cases of their own.
 CHECKS: dict[ShortcutAction, tuple[Callable[[Shortcut], ShortcutCheck], ...]] = {
     ShortcutAction.NEW_TAB: (_new_tab,),
     ShortcutAction.CLOSE_TAB: (_close_tab,),
@@ -168,12 +161,6 @@ def _expect_unchanged(context: CaseContext, press: Press) -> None:
         context.hold_unchanged("press the key", before)
 
 
-# The same, and requires that the page canceled a key it received in a browser.
-def _expect_canceled_and_unchanged(context: CaseContext, press: Press) -> None:
-    _expect_unchanged(context, press)
-    context.require_canceled()
-
-
 # Presses the shortcut in the focused search box, in a browser as its key observer measures it, with the headless
 # tests that cover its action on the system for a key the browser keeps, and returns whether the app received it.
 def _press(context: CaseContext, shortcut: Shortcut) -> bool:
@@ -204,23 +191,61 @@ def _inert_case(inert: InertShortcut, check: ShortcutCheck) -> Case:
     return Case(f"{inert.text} does nothing, then {inert.counterpart.text} {check.description}", run)
 
 
-# The case of the two shortcuts pressed in turn in one app: from tab 2 twice the next tab, past the last to the first,
-# then twice the previous one, past the first to the last.
+# The case of the shortcuts with a digit past the last tab, pressed one after the other on tab 1: each changes nothing
+# in the app, so that a ninth digit that selected the last tab fails it, and the page cancels each in a browser, which
+# shows nothing either when it acts on a number past its own last tab.
+def _past_the_last_tab_case(beyond: list[Shortcut]) -> Case:
+    # Presses each shortcut on tab 1 and requires that it changes nothing.
+    def run(context: CaseContext) -> None:
+        _prepare_with_selected(FIRST_TAB)(context)
+
+        for shortcut in beyond:
+            context.focus_search()
+            before = context.snapshot()
+
+            if _press(context, shortcut):
+                context.hold_unchanged(f"press {shortcut.text}", before)
+                context.require_canceled()
+
+    return Case(f"{beyond[0].text} to {beyond[-1].text} do nothing with {len(TAB_WORDS)} tabs", run)
+
+
+# With tab 2 selected, presses the two shortcuts in turn in one app: twice the next tab, past the last to the first,
+# then twice the previous one, past the first to the last and back to tab 2.
+def _cycle(context: CaseContext, next_tab: Shortcut, previous_tab: Shortcut) -> None:
+    for shortcut, index in ((next_tab, LAST_TAB), (next_tab, FIRST_TAB), (previous_tab, LAST_TAB),
+        (previous_tab, MIDDLE_TAB)):
+        _expect_selected(shortcut, index)(context, lambda: _press(context, shortcut))
+
+
+# The case of the two shortcuts pressed in turn in one app.
 def cycling_case(next_tab: Shortcut, previous_tab: Shortcut) -> Case:
     # Selects tab 2, and checks the selection after each press.
     def run(context: CaseContext) -> None:
         _prepare_with_selected(MIDDLE_TAB)(context)
-
-        for shortcut, index in ((next_tab, LAST_TAB), (next_tab, FIRST_TAB), (previous_tab, LAST_TAB),
-            (previous_tab, MIDDLE_TAB)):
-            _expect_selected(shortcut, index)(context, lambda: _press(context, shortcut))
+        _cycle(context, next_tab, previous_tab)
 
     return Case(f"{next_tab.text} twice, then {previous_tab.text} twice go from tab to tab", run)
 
 
-# The checks of the shortcut.
-def _checks(shortcut: Shortcut) -> tuple[ShortcutCheck, ...]:
-    return tuple(check(shortcut) for check in CHECKS[shortcut.action])
+# A middle click on tab 2 closes it, the shortcut for that brings it back, and each pair of keys for the next and the
+# previous tab then goes from tab to tab, all in one app.
+def tab_keys_work_in_turn(context: CaseContext) -> None:
+    restore_tab = shortcut_for(context.profile.operating_system, ShortcutAction.RESTORE_TAB)
+    check = _restore_tab(restore_tab)
+    check.prepare(context)
+    check.expect(context, lambda: _press(context, restore_tab))
+
+    for next_tab, previous_tab in _cycling_pairs(context.profile):
+        _cycle(context, next_tab, previous_tab)
+
+
+# The checks of the shortcut on the target. A key that the browser keeps gets the first one alone, because each further
+# one would only show once more that the browser kept it.
+def _checks(shortcut: Shortcut, profile: TargetProfile) -> tuple[ShortcutCheck, ...]:
+    checks = CHECKS[shortcut.action]
+    is_kept = chord_text(shortcut.chord) in kept_chords(profile)
+    return tuple(check(shortcut) for check in (checks[:1] if is_kept else checks))
 
 
 # The shortcuts of the target's system that a case checks.
@@ -228,18 +253,31 @@ def checked_shortcuts(profile: TargetProfile) -> tuple[Shortcut, ...]:
     return tuple(shortcut for shortcut in shortcuts(profile.operating_system) if shortcut.action in CHECKS)
 
 
-# The shortcut cases of the target: one per check of each checked shortcut, and one per check of an inert chord's
-# counterpart that changes the strip, so that the counterpart shows that keys reach the app. The desktop app also gets a
-# case for each pair of next and previous tab keys pressed in turn, which a browser that keeps them would leave.
+# The shortcut cases of the target: one per check of each checked shortcut, one for the digits past the last tab, and
+# one per check of an inert chord's counterpart that changes the strip, so that the counterpart shows that keys reach
+# the app. The desktop app also gets a case for each pair of next and previous tab keys pressed in turn, which a browser
+# that keeps them would leave.
 def shortcut_cases(profile: TargetProfile) -> tuple[Case, ...]:
     checked = checked_shortcuts(profile)
-    single = tuple(_shortcut_case(shortcut, check) for shortcut in checked for check in _checks(shortcut))
+    single = tuple(_shortcut_case(shortcut, check) for shortcut in checked if not _is_past_the_last_tab(shortcut)
+        for check in _checks(shortcut, profile))
+    beyond = _past_the_last_tab_case([shortcut for shortcut in checked if _is_past_the_last_tab(shortcut)])
     inert = tuple(_inert_case(chord, check) for chord in inert_shortcuts(profile.operating_system)
-        if chord.counterpart.tab_number is None or chord.counterpart.tab_number <= len(TAB_WORDS)
-        for check in _checks(chord.counterpart))
-    pairs = zip(_of_action(checked, ShortcutAction.NEXT_TAB), _of_action(checked, ShortcutAction.PREVIOUS_TAB),
-        strict=True) if profile.is_desktop else ()
-    return single + inert + tuple(cycling_case(*pair) for pair in pairs)
+        if not _is_past_the_last_tab(chord.counterpart) for check in _checks(chord.counterpart, profile))
+    pairs = _cycling_pairs(profile) if profile.is_desktop else ()
+    return (*single, beyond, *inert, *(cycling_case(*pair) for pair in pairs))
+
+
+# Whether the shortcut selects a tab by a number past the last tab of prepare_tabs.
+def _is_past_the_last_tab(shortcut: Shortcut) -> bool:
+    return shortcut.tab_number is not None and shortcut.tab_number > len(TAB_WORDS)
+
+
+# Each shortcut for the next tab on the target with that for the previous one beside it.
+def _cycling_pairs(profile: TargetProfile) -> list[tuple[Shortcut, Shortcut]]:
+    checked = checked_shortcuts(profile)
+    return list(zip(_of_action(checked, ShortcutAction.NEXT_TAB), _of_action(checked, ShortcutAction.PREVIOUS_TAB),
+        strict=True))
 
 
 # The shortcuts of the action among the shortcuts, in their order.

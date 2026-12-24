@@ -2,7 +2,7 @@ from driver.show_state import ShowState
 from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 from linux.app_windows import AppWindows
-from linux.linux_app_process import LinuxAppProcess
+from linux.window_owner import WindowOwner
 from linux.x_server import XServer
 
 TITLE = "_NET_WM_NAME"
@@ -17,7 +17,7 @@ MAXIMIZED = ("_NET_WM_STATE_MAXIMIZED_VERT", "_NET_WM_STATE_MAXIMIZED_HORZ")
 # maximized while it holds both maximized atoms.
 class X11WindowReader(WindowReader):
     # Reads the window of the app's process from the X server.
-    def __init__(self, server: XServer, windows: AppWindows, app: LinuxAppProcess) -> None:
+    def __init__(self, server: XServer, windows: AppWindows, app: WindowOwner) -> None:
         self._server = server
         self._windows = windows
         self._app = app

@@ -1,0 +1,146 @@
+# Live tests of the window of the published desktop app: its buttons, its move area, its edges and the places where the
+# system itself moves it. live_desktop.py runs them.
+import sys
+import unittest
+
+from cases.locators import Locators
+from cases.window_button import RESTORE, WindowButton
+from desktop.limits import WAIT_SECONDS
+from desktop.window_steps import click_window_button, place, wait_for_place, wait_for_window, window_button
+from desktop.window_test_case import DRAG, ROOM, ROUNDS, WindowTestCase
+from driver.point import Point
+from driver.session import Session
+from driver.show_state import ShowState
+from driver.systems import MAC
+
+# Longer than the host waits for the answer of a page before it shows a message.
+MINIMIZED_SECONDS = 15
+
+# The distance by which a smaller window moves up and left for drags in every direction.
+UP_AND_LEFT = -60
+
+
+# The window.
+class WindowTests(WindowTestCase):
+    # The place of the window, and the left half of the free area, both as they are now.
+    def places(self, session: Session) -> tuple[tuple[float, ...], tuple[float, ...]]:
+        free = self.system.free_area()
+        return place(session.read_window()), (free.left, free.top, free.width // 2, free.height)
+
+    # Waits until the maximize button has exactly the name.
+    def wait_for_maximize_name(self, session: Session, step: str, name: str) -> None:
+        session.waits.wait_until(step, f"a maximize button with the name {name!r}",
+            lambda: window_button(session, WindowButton.MAXIMIZE).name, lambda found: found == name, WAIT_SECONDS)
+
+    # A click on the maximize button maximizes the window, whose page then still has the keys, and a second click
+    # restores its place and size.
+    @unittest.skipIf(sys.platform == MAC, "The button of macOS enters full screen, which has a test of its own.")
+    def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            click_window_button(session, WindowButton.MAXIMIZE)
+            self.system.frame.wait_for_maximized(session, "click the maximize button")
+            self.wait_for_layout(session)
+            self.add_tab(session)
+            click_window_button(session, WindowButton.MAXIMIZE)
+            wait_for_place(session, "click the maximize button again", before)
+
+    # A double-click on empty space of the strip maximizes the window, and a second one restores its place and size.
+    def test_a_double_click_on_the_strip_maximizes_and_restores_the_window(self) -> None:
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            self.system.frame.wait_for_maximized(session, "double-click the strip")
+            self.wait_for_layout(session)
+            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            wait_for_place(session, "double-click the strip again", before)
+
+    # The maximize button has the name Restore while the window is maximized and the name Maximize otherwise, whether a
+    # click on it or a double-click on the strip changed the window.
+    @unittest.skipIf(sys.platform == MAC, "The system draws and names the buttons of macOS.")
+    def test_the_maximize_button_has_the_name_restore_in_a_maximized_window(self) -> None:
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            self.wait_for_maximize_name(session, "start the app", WindowButton.MAXIMIZE.value)
+            self.maximize(session)
+            self.wait_for_maximize_name(session, "click the maximize button", RESTORE)
+            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            self.wait_for_maximize_name(session, "double-click the strip", WindowButton.MAXIMIZE.value)
+            wait_for_place(session, "double-click the strip", before)
+            self.wait_for_layout(session)
+            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            self.wait_for_maximize_name(session, "double-click the strip again", RESTORE)
+            self.system.frame.wait_for_maximized(session, "double-click the strip again")
+            self.wait_for_layout(session)
+            click_window_button(session, WindowButton.MAXIMIZE)
+            self.wait_for_maximize_name(session, "click the maximize button again", WindowButton.MAXIMIZE.value)
+
+    # A double click on the move area maximizes the window, and a second one restores its place and size.
+    def test_a_double_click_on_the_move_area_maximizes_and_restores_the_window(self) -> None:
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            session.actions.click(self.move_area(session), count=2)
+            self.system.frame.wait_for_maximized(session, "double-click the move area")
+            self.wait_for_layout(session)
+            session.actions.click(self.move_area(session), count=2)
+            wait_for_place(session, "double-click the move area again", before)
+
+    # A click on the minimize button minimizes the window and takes the keys from it. Its page still answers the host
+    # then, so that no message shows, which would be a second window.
+    def test_the_minimize_button_minimizes_the_window(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            click_window_button(session, WindowButton.MINIMIZE)
+            wait_for_window(session, "click the minimize button", "a minimized window without the keys",
+                lambda window: window.show_state is ShowState.MINIMIZED and not window.foreground)
+            session.waits.hold("leave the window minimized", "one minimized window", session.read_window,
+                lambda window: window.show_state is ShowState.MINIMIZED, MINIMIZED_SECONDS)
+
+    # Repeated drags of the move area and of each edge and corner that the system resizes exactly move and resize the
+    # window by their exact distance, back and forth.
+    def test_repeated_drags_move_and_resize_the_window_exactly(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.make_room(session)
+            sides = self.system.frame.sides
+
+            if sys.platform != MAC:
+                self.check_edge_drag(session, (-1, -1), ROOM)
+                self.check_window_drag(session, UP_AND_LEFT, UP_AND_LEFT)
+
+            for _ in range(ROUNDS):
+                for distance in (DRAG, -DRAG):
+                    self.check_window_drag(session, distance, distance)
+
+                for side in sides:
+                    self.check_edge_drag(session, side, DRAG)
+                    self.check_edge_drag(session, side, -DRAG)
+
+    # The window fills the left half of the screen after a drag to its left edge, as each window of the system does, and
+    # has its size back after a drag away from there.
+    def test_a_drag_to_the_left_edge_fills_the_left_half(self) -> None:
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            area = self.system.free_area()
+            self.drag_window_to(session, Point(area.left, area.center.top))
+            session.waits.wait_until("drag to the left edge", "the window at the left half of the free area",
+                lambda: self.places(session), lambda places: all(abs(now - goal) <= self.system.traits.half_error
+                    for now, goal in zip(*places, strict=True)), WAIT_SECONDS)
+            self.wait_for_layout(session)
+            self.drag_window_to(session, area.center)
+            wait_for_window(session, "drag away from the edge", f"a window of the size {before[2:]}",
+                lambda window: place(window)[2:] == before[2:])
+
+    # A drag of the maximized window moves it along with the pointer and gives it its size back. On macOS it keeps the
+    # size of the maximized window, as each window of the system does.
+    def test_a_drag_from_the_maximized_state_restores_the_window(self) -> None:
+        with self.session() as session:
+            before = self.wait_for_ui(session)
+            maximized = self.maximize(session)
+            size = place(maximized if sys.platform == MAC else before)[2:]
+            end = maximized.bounds.center
+            self.drag_window_to(session, end)
+            restored = wait_for_window(session, "drag the maximized window", f"a window of the size {size}",
+                lambda window: window.show_state is ShowState.NORMAL and place(window)[2:] == size)
+            self.assertTrue(restored.bounds.left <= end.left <= restored.bounds.left + restored.bounds.width,
+                f"The window at {place(restored)} is not at the pointer at {end}.")

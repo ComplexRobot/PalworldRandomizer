@@ -2,7 +2,7 @@ from driver.clock import Clock
 from driver.mouse_button import MouseButton
 from driver.step_failure import StepFailure
 from macos.accessibility import Accessibility, Element
-from macos.accessibility_control_reader import DESCRIPTION, ROLE, SUBROLE, TITLE
+from macos.accessibility_attributes import DESCRIPTION, ROLE, SUBROLE, TITLE
 from macos.core_graphics import OWNER_ID, OWNER_NAME, CoreGraphics
 from macos.quartz_input_device import QuartzInputDevice
 from macos.window_owner import WindowOwner

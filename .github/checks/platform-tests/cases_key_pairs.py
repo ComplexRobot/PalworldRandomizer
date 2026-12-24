@@ -9,6 +9,7 @@ from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, PROFILES
 from case_fakes.simulated_browser import BrowserKey, BrowserReaction
 from case_fakes.simulated_target import SimulatedTarget
 from cases.browser import Browser
+from cases.catalog import cases_for
 from cases.kept_chords import KEPT_CHORDS
 from cases.key_delivery import KeyDelivery
 from cases.key_press_record import KeyPressRecord
@@ -124,10 +125,9 @@ class KeyPairTests(unittest.TestCase):
                 self.assertEqual("press Control+Tab: expected the page focused for the key; last observed the page "
                     "lost the focus when the browser kept Control+Tab", str(raised.exception))
 
-    # Each case of a kept cycling key makes its press in a browser of its own, and the press is recorded.
-    def test_each_case_of_a_kept_cycling_key_presses_it_once(self) -> None:
-        simulated = SimulatedTarget(CHROME_ON_WINDOWS)
+    # A cycling key that the browser keeps has one case, which presses it once and records the press.
+    def test_a_kept_cycling_key_has_one_case_that_presses_it_once(self) -> None:
+        name, = [case.name for case in cases_for(CHROME_ON_WINDOWS) if case.name.startswith("Control+Tab ")]
 
-        for name in ("Control+Tab selects the next tab", "Control+Tab on the last tab selects the first"):
-            with self.subTest(name):
-                self.assertEqual([("Control+Tab", KeyDelivery.INTERCEPTED)], deliveries(simulated.run_case(name)))
+        self.assertEqual([("Control+Tab", KeyDelivery.INTERCEPTED)],
+            deliveries(SimulatedTarget(CHROME_ON_WINDOWS).run_case(name)))

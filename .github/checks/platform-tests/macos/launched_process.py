@@ -21,9 +21,12 @@ class LaunchedProcess:
         if not self._executable.is_file():
             raise DriverError(f"no executable at {self._executable}")
 
-        with self._output.open("wb") as output:
-            self._process = subprocess.Popen([str(self._executable), *self._arguments], cwd=self._executable.parent,
-                stdout=output, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        try:
+            with self._output.open("wb") as output:
+                self._process = subprocess.Popen([str(self._executable), *self._arguments], cwd=self._executable.parent,
+                    stdout=output, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        except OSError as error:
+            raise DriverError(f"the system could not start {self._executable}: {error}") from error
 
     # The process id.
     @property
@@ -45,7 +48,10 @@ class LaunchedProcess:
         if not self._output.is_file():
             return ""
 
-        return self._output.read_text(encoding="utf-8", errors="replace")
+        try:
+            return self._output.read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            raise DriverError(f"the output {self._output} could not be read: {error}") from error
 
     # Asks the process to end, and kills it when it still runs after STOP_SECONDS. Does nothing for a process that
     # already exited or never started.

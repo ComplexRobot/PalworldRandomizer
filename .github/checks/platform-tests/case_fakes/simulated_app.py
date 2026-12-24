@@ -10,7 +10,6 @@ from case_fakes.simulated_undo_item import SimulatedUndoItem
 from cases.geometry import contains
 from cases.operating_system import OperatingSystem
 from cases.shortcut_action import ShortcutAction
-from cases.window_button import WindowButton
 from driver.app_process import AppProcess
 from driver.clock import Clock
 from driver.control import Control
@@ -24,8 +23,7 @@ from driver.show_state import ShowState
 from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 
-NORMAL_BOUNDS = Rectangle(100, 100, 800, 600)
-SCREEN = Rectangle(0, 0, 1024, 768)
+BOUNDS = Rectangle(100, 100, 800, 600)
 DRAG_THRESHOLD = 4
 LATE_SECONDS = 0.5
 MODIFIERS = frozenset({Key.CONTROL, Key.SHIFT, Key.ALT, Key.COMMAND})
@@ -36,7 +34,8 @@ type Entry = SimulatedTab | SimulatedUndoItem
 
 # The app as the decisions of #161 say it behaves, in one object that is all four services of a Target: real input
 # lands where the pointer is, keys go to the focused search box unless a shortcut takes them, and every read reports
-# the state at once. Each fault in faults changes one behavior. A late reaction waits on the clock.
+# the state at once. Each fault in faults changes one behavior. A late reaction waits on the clock. Its window keeps its
+# place and state, which the live tests of the desktop app cover.
 class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # Behaves as the app on the system, with the window buttons it draws when draws_window_buttons is set.
     def __init__(self, system: OperatingSystem, draws_window_buttons: bool, clock: Clock,
@@ -46,33 +45,27 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._faults = faults
         self._draws_window_buttons = draws_window_buttons or Fault.BROWSER_DRAWS_WINDOW_BUTTONS in faults
         self._shortcuts = simulated_shortcuts(system, faults)
-        self.running = False
-        self.errors: list[str] = []
+        self._running = False
+        self._errors: list[str] = []
         self._start_callbacks: list[Callable[[], None]] = []
         self._reset()
 
-    # Starts with one tab, a normal window in the foreground and no input held.
+    # Starts with one tab, the window in the foreground and no input held.
     def _reset(self) -> None:
         self._entries: list[Entry] = [SimulatedTab()]
         self._selected = self._entries[0]
         self._closed: list[SimulatedUndoItem] = []
         self._search_focused = False
-        self._normal_bounds = NORMAL_BOUNDS
-        self._show_state = ShowState.NORMAL
         self._foreground = True
         self._cover: Rectangle | None = None
         self._pointer = Point(0, 0)
         self._held_keys: set[Key | str] = set()
-        self._keys_blocked = False
         self._dragged: SimulatedTab | None = None
         self._drag_start = Point(0, 0)
         self._dragging = False
-        self._window_drag: RegionKind | None = None
-        self._window_drag_start = Point(0, 0)
         self._cycled = False
         self.canceled_key = False
         self._late_tab_at: float | None = None
-        self._restore_at: float | None = None
 
     # Calls the callback at each start of the app.
     def when_started(self, callback: Callable[[], None]) -> None:
@@ -81,19 +74,19 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # AppProcess: starts the app afresh.
     def start(self) -> None:
         self._reset()
-        self.errors = []
-        self.running = True
+        self._errors = []
+        self._running = True
 
         for callback in self._start_callbacks:
             callback()
 
     # AppProcess: whether the app runs.
     def is_running(self) -> bool:
-        return self.running
+        return self._running
 
     # AppProcess: the errors the app reported.
     def new_errors(self) -> tuple[str, ...]:
-        return tuple(self.errors)
+        return tuple(self._errors)
 
     # AppProcess: the app's output.
     def logs(self) -> Mapping[str, str]:
@@ -101,7 +94,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # AppProcess: stops the app.
     def stop(self) -> None:
-        self.running = False
+        self._running = False
 
     # ControlReader: the window's controls now.
     def read_controls(self) -> Control:
@@ -110,10 +103,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # WindowReader: the window's state now.
     def read_window(self) -> WindowState:
-        self._catch_up()
-        bounds = SCREEN if self._show_state == ShowState.MAXIMIZED else self._normal_bounds
-        return WindowState(TITLE, bounds, self._show_state != ShowState.MINIMIZED, self._foreground,
-            self._show_state)
+        return WindowState(TITLE, BOUNDS, True, self._foreground, ShowState.NORMAL)
 
     # Opens another window over the area, which takes the foreground.
     def cover(self, area: Rectangle) -> None:
@@ -147,9 +137,6 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if self._covered():
             return
 
-        if count == 2 and button == MouseButton.LEFT and self._double_click(self._region()):
-            return
-
         for _ in range(count):
             region = self._region()
             self._click_once(button, region)
@@ -158,8 +145,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 and Fault.DOUBLE_CLICK_ON_AN_X_HITS_THE_NEXT_TAB not in self._faults):
                 return
 
-    # InputDevice: presses the button where the pointer is: on a tab it selects the tab and may start a drag, on
-    # empty strip space or the bottom right corner it starts a move or a resize of the window.
+    # InputDevice: presses the button where the pointer is: on a tab it selects the tab and may start a drag.
     def press_button(self, button: MouseButton) -> None:
         region = self._region()
 
@@ -171,19 +157,12 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._dragged = region.item
             self._drag_start = self._pointer
             self._dragging = False
-        elif region.kind in (RegionKind.STRIP_SPACE, RegionKind.GRIP):
-            self._window_drag = region.kind
-            self._window_drag_start = self._pointer
 
-    # InputDevice: releases the button, which ends a drag, a move or a resize.
+    # InputDevice: releases the button, which ends a drag.
     def release_button(self, button: MouseButton) -> None:
         if not (self._covered() and Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW in self._faults):
             self._dragged = None
             self._dragging = False
-
-        if self._window_drag is not None:
-            self._end_window_drag(self._window_drag, self._window_drag_start)
-            self._window_drag = None
 
     # InputDevice: presses the key, which runs a shortcut, moves the caret or types into the focused search box, and
     # notes in canceled_key whether the app canceled the key's default action: it does for each of its shortcuts but
@@ -196,7 +175,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
         self._held_keys.add(key)
 
-        if key in MODIFIERS or self._keys_blocked:
+        if key in MODIFIERS:
             return
 
         modifiers = frozenset(held for held in self._held_keys if isinstance(held, Key) and held in MODIFIERS)
@@ -220,29 +199,19 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # InputDevice: types the text into the focused search box.
     def type_text(self, text: str) -> None:
-        if self._foreground and not self._keys_blocked:
+        if self._foreground:
             self._insert(text)
 
-    # Applies the reactions whose time came: the late second tab and the end of a short maximize.
+    # Adds the late second tab once its time came.
     def _catch_up(self) -> None:
-        now = self._clock.now()
-
-        if self._late_tab_at is not None and now >= self._late_tab_at:
+        if self._late_tab_at is not None and self._clock.now() >= self._late_tab_at:
             self._late_tab_at = None
             self._entries.append(SimulatedTab())
 
-        if self._restore_at is not None and now >= self._restore_at:
-            self._restore_at = None
-            self._show_state = ShowState.NORMAL
-
-    # The layout of the current state. The maximize button has the name Restore while the window is maximized, except on
-    # macOS, where the driver names the button of the system.
+    # The layout of the current state.
     def _layout(self) -> SimulatedLayout:
-        maximized = self._show_state == ShowState.MAXIMIZED
-        bounds = SCREEN if maximized else self._normal_bounds
-        return SimulatedLayout(bounds, self._entries, self._selected, self._search_focused, self._draws_window_buttons,
-            Fault.WRAPPED_TABS_COVER_THE_WINDOW_BUTTONS in self._faults,
-            maximized and self._system != OperatingSystem.MACOS)
+        return SimulatedLayout(BOUNDS, self._entries, self._selected, self._search_focused, self._draws_window_buttons,
+            Fault.WRAPPED_TABS_COVER_THE_WINDOW_BUTTONS in self._faults)
 
     # The region under the pointer.
     def _region(self) -> Region | None:
@@ -251,21 +220,6 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # Whether the other window lies under the pointer.
     def _covered(self) -> bool:
         return self._cover is not None and contains(self._cover, self._pointer)
-
-    # Acts on a double-click and returns whether it took it whole: on empty strip space it maximizes or restores; on
-    # a tab or the icon only the matching fault does.
-    def _double_click(self, region: Region | None) -> bool:
-        kind = None if region is None else region.kind
-        faulty = {RegionKind.TAB: Fault.DOUBLE_CLICK_ON_A_TAB_MAXIMIZES,
-            RegionKind.ICON: Fault.DOUBLE_CLICK_ON_THE_ICON_MAXIMIZES}
-
-        if kind == RegionKind.STRIP_SPACE or faulty.get(kind) in self._faults:
-            self._toggle_maximized()
-
-            if Fault.DOUBLE_CLICK_MAXIMIZES_ONLY_FOR_A_MOMENT in self._faults:
-                self._restore_at = self._clock.now() + LATE_SECONDS
-
-        return kind == RegionKind.STRIP_SPACE
 
     # Acts on one click of the button on the region.
     def _click_once(self, button: MouseButton, region: Region | None) -> None:
@@ -277,18 +231,15 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 self._close(region.item, Fault.MIDDLE_CLICK_LEAVES_NO_UNDO_ITEM in self._faults)
 
                 if Fault.UNCAUGHT_ERROR_ON_A_MIDDLE_CLICK in self._faults:
-                    self.errors.append("NullReferenceException in the strip")
+                    self._errors.append("NullReferenceException in the strip")
 
             return
 
-        self._keys_blocked = False
         self._left_click(region)
 
     # Acts on a left click on the region.
     def _left_click(self, region: Region) -> None:
         match region.kind, region.item:
-            case RegionKind.WINDOW_BUTTON, WindowButton() as window_button:
-                self._click_window_button(window_button)
             case RegionKind.CLOSE_BUTTON, SimulatedTab() as tab:
                 if Fault.CLOSE_BUTTON_DOES_NOTHING not in self._faults:
                     self._close(tab, False)
@@ -304,22 +255,6 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             case RegionKind.SEARCH_BOX, _:
                 self._search_focused = True
                 self._selected.caret = len(self._selected.text)
-
-    # Acts on a click on the window button, after which the keys stay away under the matching fault.
-    def _click_window_button(self, button: WindowButton) -> None:
-        if button == WindowButton.CLOSE and Fault.WINDOW_CLOSE_DOES_NOTHING not in self._faults:
-            self.running = False
-
-            if Fault.ERROR_ON_CLOSE in self._faults:
-                self.errors.append("ObjectDisposedException on the way out")
-        elif button == WindowButton.MINIMIZE and Fault.MINIMIZE_EXITS_THE_APP in self._faults:
-            self.running = False
-        elif button == WindowButton.MINIMIZE and Fault.MINIMIZE_DOES_NOTHING not in self._faults:
-            self._show_state = ShowState.MINIMIZED
-        elif button == WindowButton.MAXIMIZE and Fault.MAXIMIZE_DOES_NOTHING not in self._faults:
-            self._toggle_maximized()
-
-        self._keys_blocked = Fault.WINDOW_BUTTON_KEEPS_THE_KEYS in self._faults
 
     # Selects the clicked tab, unless the matching fault leaves the selection.
     def _click_tab(self, tab: SimulatedTab) -> None:
@@ -379,7 +314,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
         match action:
             case ShortcutAction.NEW_TAB if Fault.EXITS_ON_A_NEW_TAB_KEY in self._faults:
-                self.running = False
+                self._running = False
             case ShortcutAction.NEW_TAB:
                 self._add_tab(True)
             case ShortcutAction.CLOSE_TAB:
@@ -455,21 +390,6 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         index = self._entries.index(region.item)
         after = point.left >= region.area.center.left
         self._entries.insert(index + 1 if after else index, self._dragged)
-
-    # Moves or resizes the normal window by the pointer's offset from the start, unless the matching fault.
-    def _end_window_drag(self, kind: RegionKind, start: Point) -> None:
-        across = self._pointer.left - start.left
-        down = self._pointer.top - start.top
-        bounds = self._normal_bounds
-
-        if kind == RegionKind.STRIP_SPACE and Fault.MOVE_DOES_NOTHING not in self._faults:
-            self._normal_bounds = Rectangle(bounds.left + across, bounds.top + down, bounds.width, bounds.height)
-        elif kind == RegionKind.GRIP and Fault.RESIZE_DOES_NOTHING not in self._faults:
-            self._normal_bounds = Rectangle(bounds.left, bounds.top, bounds.width + across, bounds.height + down)
-
-    # Switches the window between maximized and normal.
-    def _toggle_maximized(self) -> None:
-        self._show_state = ShowState.NORMAL if self._show_state == ShowState.MAXIMIZED else ShowState.MAXIMIZED
 
 
 # The caret's place after a move by a word from the caret in the step's direction: past the spaces, then to the edge

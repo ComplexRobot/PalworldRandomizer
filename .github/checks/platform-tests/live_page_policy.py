@@ -14,9 +14,11 @@ import time
 import unittest
 from pathlib import Path
 
+from driver.systems import WINDOWS
+
 HOST = Path("PalworldRandomizer.Tauri").resolve()
 BUILT = Path(".build/Release/PalworldRandomizer.AppProcess/obj").resolve()
-EXECUTABLE = BUILT / "cargo" / "release" / f"PalworldRandomizer{'.exe' if sys.platform == 'win32' else ''}"
+EXECUTABLE = BUILT / "cargo" / "release" / f"PalworldRandomizer{'.exe' if sys.platform == WINDOWS else ''}"
 RUN_SECONDS = 90
 POLL_SECONDS = 0.1
 
@@ -37,8 +39,12 @@ BLOCKED = "blocked "
 REFUSED = "refused eval"
 DONE = "done"
 
-# The start of the directives for scripts.
-SCRIPT_DIRECTIVES = "script-src"
+# The directive and the address or the kind of each piece of code that the policy blocks, in alphabetical order.
+BLOCKED_CODE = ["script-src eval", "script-src-attr inline", "script-src-elem data", "script-src-elem inline"]
+
+# The setting of Cargo that builds the crate of the host without optimization. The policy does not depend on it, and the
+# link step, which optimizes all crates together, then takes a quarter of its time.
+UNOPTIMIZED = 'profile.release.package."palworld-randomizer".opt-level=0'
 
 # The script. It adds code to the page as an element, as an address, as a handler in markup and through eval.
 PLANTED_CODE = """
@@ -88,8 +94,8 @@ def build_planted_host() -> None:
     planted = text.replace(HEAD, f'{HEAD}<script src="{SCRIPT}"></script>\n')
     (PLANTED_PAGE / PAGE).write_text(planted, encoding="utf-8")
     settings = json.dumps({"build": {"frontendDist": Path(os.path.relpath(PLANTED_PAGE, HOST)).as_posix()}})
-    subprocess.run(["cargo", "build", "--release", "--locked", "--target-dir", str(BUILT / "cargo")], cwd=HOST,
-        env={**os.environ, "TAURI_CONFIG": settings}, check=True)
+    subprocess.run(["cargo", "build", "--release", "--locked", "--config", UNOPTIMIZED, "--target-dir",
+        str(BUILT / "cargo")], cwd=HOST, env={**os.environ, "TAURI_CONFIG": settings}, check=True)
 
 
 # Runs the app until its script is done, for at most RUN_SECONDS, prints its output and returns the lines of the script
@@ -117,16 +123,15 @@ def run_planted_host() -> list[str]:
 
 # The desktop app whose page also runs the script of the test.
 class PagePolicyTests(unittest.TestCase):
-    # The policy blocks every script that comes into the page as text, and nothing that the page itself loads: its
-    # styles, fonts and pictures, the connection to the host and the file with the licenses.
+    # The policy blocks every script that comes into the page as text, each once, and nothing that the page itself
+    # loads: its styles, fonts and pictures, the connection to the host and the file with the licenses.
     def test_only_the_scripts_of_the_app_run(self) -> None:
         build_planted_host()
         lines = run_planted_host()
-        blocked = [line.removeprefix(BLOCKED) for line in lines if line.startswith(BLOCKED)]
+        blocked = sorted(line.removeprefix(BLOCKED) for line in lines if line.startswith(BLOCKED))
         self.assertEqual([], [line for line in lines if line.startswith(RAN)])
         self.assertIn(REFUSED, lines)
-        self.assertNotEqual([], blocked)
-        self.assertEqual([], [line for line in blocked if not line.startswith(SCRIPT_DIRECTIVES)])
+        self.assertEqual(BLOCKED_CODE, blocked)
         self.assertIn(DONE, lines)
 
 

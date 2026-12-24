@@ -7,21 +7,14 @@ from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 from macos.accessibility import VALUE_POINT, VALUE_SIZE, Accessibility, Element
+from macos.accessibility_attributes import (FOCUSED_ELEMENT, FOCUSED_WINDOW, FRONTMOST, MINIMIZED, POSITION, ROLE, SIZE,
+    SUBROLE, WINDOWS)
 from macos.core_foundation import CoreFoundation
 from macos.no_answer import NoAnswer
 from macos.window_owner import WindowOwner
 
-WINDOWS = "AXWindows"
-ROLE = "AXRole"
-SUBROLE = "AXSubrole"
 WINDOW_ROLE = "AXWindow"
 STANDARD_WINDOW = "AXStandardWindow"
-FOCUSED_WINDOW = "AXFocusedWindow"
-FRONTMOST = "AXFrontmost"
-FOCUSED_ELEMENT = "AXFocusedUIElement"
-MINIMIZED = "AXMinimized"
-POSITION = "AXPosition"
-SIZE = "AXSize"
 FIND_STEP = "find the app window"
 EXPECTED_WINDOW = "a standard window of the app"
 

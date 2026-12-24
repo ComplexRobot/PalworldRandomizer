@@ -9,33 +9,39 @@ CONTROL_HISTORY_TESTS = (
 MAC_HISTORY_TESTS = (
     "Command and a bracket, the Back and Forward keys and the side buttons go back and forward on a Mac", NOWHERE_TO_GO)
 
-# The headless tests in that file and in PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.ts that cover the
-# app's reaction to each action's keys on Windows and Linux, for a key a browser keeps.
+# The headless tests in PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.ts of the keys of the tabs on Windows
+# and Linux and on the Mac, and of the keys for the next and the previous tab that every system shares.
+CONTROL_TAB_TESTS = ("Control keys add, close and bring back tabs",)
+MAC_TAB_TESTS = ("Command keys add, close and bring back tabs on a Mac",)
+CYCLING_TESTS = ("Control+Tab and Control+Shift+Tab select the next and the previous tab on every system",)
+MAC_CYCLING_TESTS = ("Shift+Command and a bracket select the next and the previous tab on a Mac",)
+WORD_TESTS = ("the word moves of a Mac keep their default",)
+
+# The headless tests that cover the app's reaction to each action's keys on Windows and Linux, for a key a browser
+# keeps.
 CONTROL_TESTS: dict[ShortcutAction, tuple[str, ...]] = {
-    ShortcutAction.NEW_TAB: ("Control keys add, close and bring back tabs",),
-    ShortcutAction.CLOSE_TAB: ("Control keys add, close and bring back tabs",),
-    ShortcutAction.RESTORE_TAB: ("Control keys add, close and bring back tabs",),
+    ShortcutAction.NEW_TAB: CONTROL_TAB_TESTS,
+    ShortcutAction.CLOSE_TAB: CONTROL_TAB_TESTS,
+    ShortcutAction.RESTORE_TAB: CONTROL_TAB_TESTS,
     ShortcutAction.SELECT_TAB: ("Control and a digit select the tab at that place",),
-    ShortcutAction.NEXT_TAB: (
-        "Control+Tab and Control+Shift+Tab select the next and the previous tab on every system",),
-    ShortcutAction.PREVIOUS_TAB: (
-        "Control+Tab and Control+Shift+Tab select the next and the previous tab on every system",),
+    ShortcutAction.NEXT_TAB: CYCLING_TESTS,
+    ShortcutAction.PREVIOUS_TAB: CYCLING_TESTS,
     ShortcutAction.BACK: CONTROL_HISTORY_TESTS,
     ShortcutAction.FORWARD: CONTROL_HISTORY_TESTS,
 }
 
 # The same on the Mac.
 MAC_TESTS: dict[ShortcutAction, tuple[str, ...]] = {
-    ShortcutAction.NEW_TAB: ("Command keys add, close and bring back tabs on a Mac",),
-    ShortcutAction.CLOSE_TAB: ("Command keys add, close and bring back tabs on a Mac",),
-    ShortcutAction.RESTORE_TAB: ("Command keys add, close and bring back tabs on a Mac",),
+    ShortcutAction.NEW_TAB: MAC_TAB_TESTS,
+    ShortcutAction.CLOSE_TAB: MAC_TAB_TESTS,
+    ShortcutAction.RESTORE_TAB: MAC_TAB_TESTS,
     ShortcutAction.SELECT_TAB: ("Command and a digit select the tab at that place on a Mac",),
-    ShortcutAction.NEXT_TAB: ("Shift+Command and a bracket select the next and the previous tab on a Mac",),
-    ShortcutAction.PREVIOUS_TAB: ("Shift+Command and a bracket select the next and the previous tab on a Mac",),
+    ShortcutAction.NEXT_TAB: MAC_CYCLING_TESTS,
+    ShortcutAction.PREVIOUS_TAB: MAC_CYCLING_TESTS,
     ShortcutAction.BACK: MAC_HISTORY_TESTS,
     ShortcutAction.FORWARD: MAC_HISTORY_TESTS,
-    ShortcutAction.MOVE_WORD_LEFT: ("the word moves of a Mac keep their default",),
-    ShortcutAction.MOVE_WORD_RIGHT: ("the word moves of a Mac keep their default",),
+    ShortcutAction.MOVE_WORD_LEFT: WORD_TESTS,
+    ShortcutAction.MOVE_WORD_RIGHT: WORD_TESTS,
 }
 
 # The headless test that covers the Mac's Control keys that stopped working (decision 11).

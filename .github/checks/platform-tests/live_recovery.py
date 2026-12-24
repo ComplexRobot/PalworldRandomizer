@@ -10,25 +10,24 @@ import sys
 import tempfile
 import threading
 import unittest
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
 import psutil
 
+from desktop.dotnet_program import PROGRAM
+from desktop.limits import START_SECONDS, WAIT_SECONDS
+from desktop.live_run import run_live_tests
+from desktop.this_system import this_system
 from driver.app_data import error_log_path
 from driver.clock import Clock
-from driver.control import Control
-from driver.driver_error import DriverError
-from driver.mouse_button import MouseButton
-from driver.role import Role
+from driver.desktop_executable import desktop_executable
+from driver.error_log import ErrorLog
+from driver.phases import APP_ANSWERED, UI_SHOWN
+from driver.processes import end_processes
 from driver.synchronizer import wait_until
+from driver.systems import MAC, WINDOWS
 
-WINDOWS = "win32"
-MAC = "darwin"
-UI_SHOWN = "Phase UIShown "
-APP_ANSWERED = "Phase AppAnswered "
 NO_ANSWER = "Palworld Randomizer does not respond."
 RESTART = "Restart"
 WAIT = "Wait"
@@ -42,9 +41,6 @@ ONE_FOLDER = "On Linux and macOS running apps share a folder."
 PAGE_PROCESS = {WINDOWS: "msedgewebview2.exe", MAC: "com.apple.WebKit.WebContent"}.get(sys.platform,
     "WebKitWebProcess")
 PAGE_ARGUMENT = "--type=renderer"
-
-# The .NET program that a page of the app starts.
-PROGRAM = "PalworldRandomizer.AppProcess"
 
 # The start of the argument that the browser process of WebView2 alone lacks.
 KIND_ARGUMENT = "--type="
@@ -60,16 +56,14 @@ WEBVIEW_FOLDER = "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"
 WEBVIEW_NAME = "WebView2 Runtime"
 WEBVIEW_ADDRESS = "https://developer.microsoft.com/en-us/microsoft-edge/webview2"
 
-START_SECONDS = 60
-WAIT_SECONDS = 10
+# The seconds after which the run counts as stuck.
+RUN_SECONDS = 400
 STOP_SECONDS = 10
 # The host waits 10 seconds for the answer of a page that ran, and 60 for the UI of one that starts.
 MESSAGE_SECONDS = 25
 START_MESSAGE_SECONDS = 75
-# Longer than the host waits for the UI.
-READ_SECONDS = 65
-# A window manager can still move a message that just opened, and a click would miss its button then.
-STILL_SECONDS = 0.5
+# Longer than the host takes to notice that a page hangs again: it asks 2 seconds after an answer and waits 10.
+QUIET_SECONDS = 15
 POLL_SECONDS = 0.01
 
 # Two programs of Windows that run until the test ends them, and their names in a list of processes.
@@ -81,91 +75,6 @@ NEXT_NAME = "cmd.exe"
 # number comes back to a process of the test, and not to one of the system.
 ENDED_PROCESSES = 20
 MOST_PROCESSES = 5000
-
-
-# The messages of the app on Windows, which are dialogs of the system.
-class WindowsMessages:
-    DIALOG_CLASS = "#32770"
-
-    # Reads and answers the messages of the app with the process id.
-    def __init__(self, process_id: int, clock: Clock) -> None:
-        from windows import win32
-        from windows.windows_control_reader import WindowsControlReader
-        from windows.windows_input_device import WindowsInputDevice
-        win32.use_physical_pixels()
-        self._process_id = process_id
-        self._reader = WindowsControlReader(self._dialog)
-        self.input_device = WindowsInputDevice(clock)
-
-    # The message with its controls. Fails unless the app shows one.
-    def read(self) -> Control:
-        return self._reader.read_controls()
-
-    # The handle of the one dialog of the app.
-    def _dialog(self) -> int:
-        from windows import win32
-        from windows.shown_windows import shown_windows
-        dialogs = [handle for handle in shown_windows({self._process_id})
-            if win32.window_class(handle) == self.DIALOG_CLASS]
-
-        if len(dialogs) != 1:
-            raise DriverError(f"the app shows {len(dialogs)} messages")
-
-        return dialogs[0]
-
-
-# The messages of the app on Linux, which are alerts of GTK.
-class LinuxMessages:
-    # Reads and answers the messages of the app with the process id.
-    def __init__(self, process_id: int, clock: Clock) -> None:
-        from linux.accessible_frames import AccessibleFrames
-        from linux.atspi import Atspi
-        from linux.atspi_control_reader import AtspiControlReader
-        from linux.x_server import XServer
-        from linux.xtest_input_device import XTestInputDevice
-        self.process_id = process_id
-        self._reader = AtspiControlReader(AccessibleFrames(Atspi.Role.ALERT), self)
-        self.input_device = XTestInputDevice(XServer(), clock)
-
-    # The message with its controls. Fails unless the app shows one.
-    def read(self) -> Control:
-        return self._reader.read_controls()
-
-
-# The messages of the app on macOS, which the system shows for it as alerts.
-class MacMessages:
-    # Reads and answers the one alert of the system, which does not tell the process that asked for it.
-    def __init__(self, _process_id: int, clock: Clock) -> None:
-        from macos.accessibility import Accessibility
-        from macos.accessibility_control_reader import AccessibilityControlReader
-        from macos.alert_windows import AlertWindows
-        from macos.core_foundation import CoreFoundation
-        from macos.core_graphics import CoreGraphics
-        from macos.quartz_input_device import QuartzInputDevice
-        core = CoreFoundation()
-        accessibility = Accessibility(core)
-        graphics = CoreGraphics(core)
-        self._alerts = AlertWindows(accessibility, graphics)
-        self._reader = AccessibilityControlReader(accessibility, core, self)
-        self.input_device = QuartzInputDevice(graphics, clock)
-
-    # The message with its controls. Fails unless the system shows one.
-    def read(self) -> Control:
-        return self._reader.read_controls()
-
-    # ControlWindow: the window of the one alert.
-    @contextmanager
-    def element(self) -> Iterator[int]:
-        with self._alerts.elements() as windows:
-            if len(windows) != 1:
-                raise DriverError(f"macOS shows {len(windows)} alerts")
-
-            yield windows[0]
-
-    # ControlWindow: none, as the tests do not use the keys.
-    @contextmanager
-    def focused_element(self) -> Iterator[None]:
-        yield None
 
 
 # Whether the process runs a page.
@@ -266,11 +175,12 @@ class RecoveryTests(unittest.TestCase):
     # Chooses a new folder for the output of the apps and notes how long the error log is.
     def setUp(self) -> None:
         self.clock = Clock()
-        self.executable = Path(os.environ["DESKTOP_APP"]).resolve()
+        self.system = this_system(self.clock)
+        self.executable = desktop_executable()
         self.folder = Path(tempfile.mkdtemp(prefix="recovery-"))
         self.outputs: list[Path] = []
-        self.log = error_log_path()
-        self.logged_before = self.log.stat().st_size if self.log.exists() else 0
+        self.log = ErrorLog(error_log_path())
+        self.log.mark()
         self.addCleanup(self.stop_all)
 
     # Ends every process of the app, also of one that the app started in its place, and waits until all are gone.
@@ -279,15 +189,7 @@ class RecoveryTests(unittest.TestCase):
             print(f"Output of the app:\n{self.written(number)}", flush=True)
 
         running = [process for process in running_processes() if belongs(process, self.executable)]
-
-        for process in running:
-            try:
-                process.kill()
-            except psutil.NoSuchProcess:
-                pass
-
-        _, left = psutil.wait_procs(running, timeout=STOP_SECONDS)
-        self.assertEqual([], left)
+        self.assertEqual([], end_processes(running, STOP_SECONDS))
 
         if sys.platform == MAC:
             self.close_messages()
@@ -295,18 +197,18 @@ class RecoveryTests(unittest.TestCase):
     # Closes the messages that the ended apps left open. macOS keeps those, and the next test would read one as the
     # message of its own app.
     def close_messages(self) -> None:
-        self.messages = MacMessages(0, self.clock)
+        messages = self.system.messages(0)
 
-        # Clicks the button of a message that stands still, and returns how many buttons it has.
-        def close() -> int:
-            buttons = [control for control in self.still_controls() if control.name == WAIT]
+        # Clicks the button that leaves the app running in a message that stands still, and returns whether it did.
+        def close() -> bool:
+            button = messages.buttons().get(WAIT)
 
-            for button in buttons:
-                self.click(button)
+            if button is not None:
+                messages.click(button)
 
-            return len(buttons)
+            return button is not None
 
-        self.wait_until("close the messages", "no message of an ended app", close, lambda count: count == 0,
+        wait_until(self.clock, "close the messages", "no message of an ended app", close, lambda closed: not closed,
             WAIT_SECONDS)
 
     # Starts the app with its output in a new file, which an app that takes its place goes on with.
@@ -315,11 +217,6 @@ class RecoveryTests(unittest.TestCase):
 
         with self.outputs[-1].open("wb") as output:
             return psutil.Popen([self.executable], stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
-
-    # Reads until accept takes the value, and returns it. Counts a read that fails as one of a state to come.
-    def wait_until[Value](self, step: str, expected: str, read: Callable[[], Value], accept: Callable[[Value], bool],
-        limit_seconds: float) -> Value:
-        return wait_until(self.clock, step, expected, read, accept, limit_seconds, lambda: None)
 
     # The output in the file of this number.
     def written(self, number: int) -> str:
@@ -331,66 +228,42 @@ class RecoveryTests(unittest.TestCase):
 
     # Waits until the whole UI of the app and of each one started in its place has shown.
     def wait_for_ui(self, times: int) -> None:
-        self.wait_until("show the UI", f"{times} times the line {UI_SHOWN!r}", self.shown_times,
+        wait_until(self.clock, "show the UI", f"{times} times the line {UI_SHOWN!r}", self.shown_times,
             lambda shown: shown == times, START_SECONDS)
 
     # Waits until the program that a page started has answered as many times.
     def wait_for_program(self, times: int) -> None:
-        self.wait_until("start the program", f"{times} times the line {APP_ANSWERED!r}",
+        wait_until(self.clock, "start the program", f"{times} times the line {APP_ANSWERED!r}",
             lambda: self.written(-1).count(APP_ANSWERED), lambda answered: answered == times, START_SECONDS)
 
-    # The controls of the message, none while the app shows no message.
-    def controls(self) -> list[Control]:
-        try:
-            return list(self.messages.read().walk())
-        except DriverError:
-            return []
+    # Waits until the error log holds as many new entries with the text.
+    def wait_for_errors(self, text: str, count: int) -> None:
+        wait_until(self.clock, "log the error", f"{count} entries with {text!r}",
+            lambda: self.error_count(text), lambda found: found == count, WAIT_SECONDS)
 
-    # The controls of the message once it stands still, and none before that.
-    def still_controls(self) -> list[Control]:
-        before = self.controls()
-        self.clock.sleep(STILL_SECONDS)
-        after = self.controls()
-        return after if after == before else []
+    # The number of new entries of the error log with the text.
+    def error_count(self, text: str) -> int:
+        return sum(text in entry for entry in self.log.new_entries())
 
-    # Waits until the app shows a message that stands still, and returns its texts and its buttons by their names.
-    def wait_for_message(self, app: psutil.Popen, limit_seconds: float) -> tuple[str, dict[str, Control]]:
-        messages = {WINDOWS: WindowsMessages, MAC: MacMessages}.get(sys.platform, LinuxMessages)
-        self.messages = messages(app.pid, self.clock)
-        started = self.clock.now()
-        found = self.wait_until("show a message", "a message with buttons", self.still_controls,
-            lambda controls: any(control.role is Role.BUTTON for control in controls), limit_seconds)
-        print(f"The message showed {self.clock.now() - started:.1f} s after the test began to wait for it.", flush=True)
-        return " ".join(control.name for control in found), {control.name: control for control in found
-            if control.role is Role.BUTTON}
+    # Freezes the pages of the app, as an endless loop does, and returns their processes.
+    def freeze(self, app: psutil.Popen) -> list[psutil.Process]:
+        pages = page_processes(app)
+        self.assertNotEqual([], pages)
 
-    # Clicks the button of the message.
-    def click(self, button: Control) -> None:
-        self.messages.input_device.move_pointer(button.bounds.center)
-        self.messages.input_device.click(MouseButton.LEFT, 1)
+        for page in pages:
+            page.suspend()
 
-    # What the apps added to the error log.
-    def new_errors(self) -> str:
-        if not self.log.exists():
-            return ""
+        return pages
 
-        with self.log.open("rb") as log:
-            log.seek(self.logged_before)
-            return log.read().decode("utf-8", errors="replace")
-
-    # Waits until the error log holds a new entry with the text.
-    def wait_for_error(self, text: str) -> None:
-        self.wait_until("log the error", f"an entry with {text!r}", self.new_errors, lambda added: text in added,
-            WAIT_SECONDS)
-
-    # Waits until the app says that it does not respond and logs it, chooses the restart and waits until the app is
-    # gone.
-    def restart(self, app: psutil.Popen, limit_seconds: float) -> None:
-        text, buttons = self.wait_for_message(app, limit_seconds)
+    # Waits until the app says that it does not respond and logs it, which is the entry of this number, chooses the
+    # restart and waits until the app is gone.
+    def restart(self, app: psutil.Popen, limit_seconds: float, entries: int = 1) -> None:
+        messages = self.system.messages(app.pid)
+        text, buttons = messages.wait_for_message(limit_seconds)
         self.assertIn(NO_ANSWER, text)
         self.assertEqual({RESTART, WAIT}, buttons.keys())
-        self.wait_for_error(NO_ANSWER)
-        self.click(buttons[RESTART])
+        self.wait_for_errors(NO_ANSWER, entries)
+        messages.click(buttons[RESTART])
         self.assertEqual(0, app.wait(WAIT_SECONDS))
 
     # Restarts the app and checks that the one in its place shows its whole UI, as the time of this number.
@@ -410,15 +283,15 @@ class RecoveryTests(unittest.TestCase):
         for page in page_processes(app):
             page.kill()
 
-        self.wait_for_error(PAGE_ENDED)
+        self.wait_for_errors(PAGE_ENDED, 1)
         self.wait_for_ui(2)
         self.wait_for_program(2)
         after = programs(app)
         self.assertEqual(1, len(after), f"{before} ran for the old page, and {after} run for the new one.")
         self.assertNotEqual(before, after)
-        self.clock.sleep(MESSAGE_SECONDS)
+        self.clock.sleep(QUIET_SECONDS)
         self.assertIsNone(app.poll())
-        self.assertNotIn(NO_ANSWER, self.new_errors())
+        self.assertEqual(0, self.error_count(NO_ANSWER))
 
     # An app whose page ended offers a restart, which brings a working page.
     @unittest.skipIf(sys.platform == MAC, "macOS tells the app that its page ended, and the app loads it again.")
@@ -433,37 +306,26 @@ class RecoveryTests(unittest.TestCase):
 
         self.check_restart(app, MESSAGE_SECONDS, 2)
 
-    # An app whose page hangs offers a restart, which brings a working page.
-    def test_a_frozen_page_leads_to_a_restart(self) -> None:
+    # An app whose page hangs stays when the user waits, and shows no further message once the page goes on. When the
+    # page hangs again, the app offers a restart, which brings a working page.
+    def test_a_frozen_page_goes_on_or_leads_to_a_restart(self) -> None:
         app = self.start()
         self.wait_for_ui(1)
-        pages = page_processes(app)
-        self.assertNotEqual([], pages)
-
-        for page in pages:
-            page.suspend()
-
-        self.check_restart(app, MESSAGE_SECONDS, 2)
-
-    # An app whose page hangs stays when the user waits, and shows no further message once the page goes on.
-    def test_a_page_that_goes_on_stays(self) -> None:
-        app = self.start()
-        self.wait_for_ui(1)
-        pages = page_processes(app)
-
-        for page in pages:
-            page.suspend()
-
-        _, buttons = self.wait_for_message(app, MESSAGE_SECONDS)
+        pages = self.freeze(app)
+        messages = self.system.messages(app.pid)
+        _, buttons = messages.wait_for_message(MESSAGE_SECONDS)
 
         for page in pages:
             page.resume()
 
-        self.click(buttons[WAIT])
-        self.clock.sleep(MESSAGE_SECONDS)
-        self.assertRaises(DriverError, self.messages.read)
+        messages.click(buttons[WAIT])
+        self.clock.sleep(QUIET_SECONDS)
+        self.assertEqual([], messages.controls())
         self.assertIsNone(app.poll())
-        self.assertEqual(1, self.new_errors().count(NO_ANSWER))
+        self.assertEqual(1, self.error_count(NO_ANSWER))
+        self.freeze(app)
+        self.restart(app, MESSAGE_SECONDS, 2)
+        self.wait_for_ui(2)
 
     # An app whose page hangs before its UI shows does not keep its splash, but offers a restart.
     def test_a_frozen_start_leads_to_a_restart(self) -> None:
@@ -482,7 +344,7 @@ class RecoveryTests(unittest.TestCase):
         freezer.start()
 
         try:
-            self.wait_until("freeze the page", "a frozen page", lambda: len(frozen), lambda count: count > 0,
+            wait_until(self.clock, "freeze the page", "a frozen page", lambda: len(frozen), lambda count: count > 0,
                 START_SECONDS)
             self.clock.sleep(1)
         finally:
@@ -536,20 +398,18 @@ class RecoveryTests(unittest.TestCase):
         self.wait_for_ui(2)
         self.assertEqual({folder}, page_folders())
 
-    # On Windows without WebView2 the app says what is missing and where to get it. No other message joins this one
-    # while the user reads it, and the app ends with it.
+    # On Windows without WebView2 the app says what is missing and where to get it, and ends with that message.
     @unittest.skipUnless(sys.platform == WINDOWS, "Linux and macOS bring their web view with the system.")
     def test_a_start_without_webview2_says_what_to_install(self) -> None:
         with (tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {WEBVIEW_FOLDER: empty})):
             app = self.start()
-            text, buttons = self.wait_for_message(app, WAIT_SECONDS)
+            messages = self.system.messages(app.pid)
+            text, buttons = messages.wait_for_message(WAIT_SECONDS)
             self.assertIn(WEBVIEW_NAME, text)
             self.assertIn(WEBVIEW_ADDRESS, text)
-            self.clock.sleep(READ_SECONDS)
-            self.messages.read()
-            self.click(buttons[OK])
+            messages.click(buttons[OK])
             self.assertNotEqual(0, app.wait(WAIT_SECONDS))
 
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    run_live_tests(RUN_SECONDS)

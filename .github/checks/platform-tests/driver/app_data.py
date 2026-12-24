@@ -2,16 +2,21 @@ import os
 import sys
 from pathlib import Path
 
+from driver.systems import MAC, WINDOWS
+
 APP_FOLDER = "com.complexrobot.palworld-randomizer"
+
+# The version of .NET that the app needs.
+DOTNET_VERSION = "11.0"
 
 
 # The folder in which the desktop app keeps its data: in LOCALAPPDATA on Windows, in Library/Application Support on
 # macOS, and on Linux in XDG_DATA_HOME, or in ~/.local/share when that is not set.
 def app_data_folder() -> Path:
-    if sys.platform == "win32":
+    if sys.platform == WINDOWS:
         return Path(os.environ["LOCALAPPDATA"], APP_FOLDER)
 
-    if sys.platform == "darwin":
+    if sys.platform == MAC:
         return Path.home() / "Library" / "Application Support" / APP_FOLDER
 
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share", APP_FOLDER)
@@ -20,3 +25,13 @@ def app_data_folder() -> Path:
 # The error log of the desktop app.
 def error_log_path() -> Path:
     return app_data_folder() / "Logs" / "errors.log"
+
+
+# The folder in which the app gives each web view a numbered folder of its own.
+def web_views_folder() -> Path:
+    return app_data_folder() / "WebView"
+
+
+# The folder in which the app keeps each .NET that it installs, by its version.
+def dotnet_folder() -> Path:
+    return app_data_folder() / "DotNet"

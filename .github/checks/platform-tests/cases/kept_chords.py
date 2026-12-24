@@ -26,6 +26,6 @@ KEPT_CHORDS: dict[tuple[Browser | None, OperatingSystem], frozenset[str]] = {
 }
 
 
-# The chords that the browser of the target keeps for itself, as chord_text writes them.
+# The chords that the browser of the target keeps for itself, as chord_text writes them. None in the desktop app.
 def kept_chords(profile: TargetProfile) -> frozenset[str]:
-    return KEPT_CHORDS[profile.browser, profile.operating_system]
+    return frozenset() if profile.is_desktop else KEPT_CHORDS[profile.browser, profile.operating_system]

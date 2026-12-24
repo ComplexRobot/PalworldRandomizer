@@ -3,7 +3,8 @@
 # with git before the next, and keeps each run's log apart. A case that must pass exits 0, and a case that must fail
 # exits nonzero and prints its line exactly once:
 # - the clean tree passes;
-# - a type, a method, a local, a parameter and an interface with an abbreviation in the wrong case fail;
+# - a type, an interface, a method, a parameter, a property and an enum member with an abbreviation in the wrong case
+#     fail;
 # - names with their abbreviations in the right case pass, also after the I of an interface and the T of a type
 #     parameter, and so does a member that overrides one with a name of the library.
 # Prints each run's log and each case that did not end as it must, and exits 1 when one did not.

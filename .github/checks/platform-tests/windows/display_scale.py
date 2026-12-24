@@ -12,6 +12,10 @@ ACTIVE_PATHS = 2
 READ_SCALE = -3
 SET_SCALE = -4
 
+# The step from the scale that Windows recommends on the hosted machines, 100 percent, to the next one, and that scale.
+NEXT_SCALE_STEP = 1
+NEXT_SCALE = 1.25
+
 
 # The system's DISPLAYCONFIG_PATH_INFO structure, of which only the display adapter and its source are read.
 class _Path(ctypes.Structure):

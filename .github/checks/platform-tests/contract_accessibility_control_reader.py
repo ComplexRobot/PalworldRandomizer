@@ -7,8 +7,8 @@ from unittest import mock
 
 from driver.control_left_error import ControlLeftError
 from driver.repeating_control_reader import READS
-from macos.accessibility_control_reader import (ATTRIBUTES, CHILDREN, ROLE, ROLE_DESCRIPTION, SUBROLE, TITLE, VALUE,
-    AccessibilityControlReader)
+from macos.accessibility_attributes import CHILDREN, ROLE, ROLE_DESCRIPTION, SUBROLE, TITLE, VALUE
+from macos.accessibility_control_reader import ATTRIBUTES, AccessibilityControlReader
 from macos.no_answer import NoAnswer
 
 WINDOW = 1

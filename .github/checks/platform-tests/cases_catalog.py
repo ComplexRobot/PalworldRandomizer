@@ -2,7 +2,7 @@
 import unittest
 from unittest import mock
 
-from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, LINUX_DESKTOP, MAC_DESKTOP, PROFILES, WINDOWS_DESKTOP
+from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, MAC_DESKTOP, PROFILES, WINDOWS_DESKTOP
 from cases.catalog import cases_for
 from cases.tab_cases import TAB_CASES
 from cases.target_profile import TargetProfile
@@ -15,34 +15,34 @@ def names(profile: TargetProfile) -> list[str]:
 
 # The cases of each target.
 class CatalogTests(unittest.TestCase):
-    # Each target gets the tab cases, the search box, its shortcuts and the window cases of its build.
+    # Each target gets the tab cases, the search box, its shortcuts and the window case of its build.
     def test_each_target_gets_the_cases_of_its_system_and_build(self) -> None:
-        self.assertEqual(35, len(names(WINDOWS_DESKTOP)))
-        self.assertEqual(47, len(names(MAC_DESKTOP)))
-        self.assertEqual(28, len(names(CHROME_ON_WINDOWS)))
-        self.assertEqual(39, len(names(FIREFOX_ON_MAC)))
+        self.assertEqual(24, len(names(WINDOWS_DESKTOP)))
+        self.assertEqual(36, len(names(MAC_DESKTOP)))
+        self.assertEqual(21, len(names(CHROME_ON_WINDOWS)))
+        self.assertEqual(32, len(names(FIREFOX_ON_MAC)))
 
-    # The desktop app gets the window's cases, and a browser only the check that the page draws no window button.
+    # The desktop app gets the case of its window buttons, and a browser the check that the page draws none.
     def test_window_controls_stay_out_of_the_browsers(self) -> None:
-        self.assertIn("The window buttons maximize, restore and minimize", names(WINDOWS_DESKTOP))
-        self.assertIn("A double-click on empty strip space maximizes and restores", names(MAC_DESKTOP))
-        self.assertIn("The Close button ends the app with no error", names(LINUX_DESKTOP))
-        self.assertNotIn("The Close button ends the app with no error", names(FIREFOX_ON_MAC))
-        self.assertNotIn("A browser page shows no window buttons", names(WINDOWS_DESKTOP))
-        self.assertIn("A browser page shows no window buttons", names(CHROME_ON_WINDOWS))
-        self.assertNotIn("Dragging the strip moves the window", names(CHROME_ON_WINDOWS))
+        for profile in PROFILES:
+            with self.subTest(profile.name):
+                self.assertEqual(profile.is_desktop, "The strip leaves the window buttons clear" in names(profile))
+                self.assertEqual(not profile.is_desktop, "A browser page shows no window buttons" in names(profile))
 
-    # A browser gets every key case of its system but those of the next and previous tab keys in turn, since where each
-    # press goes is measured as it runs, and the Mac's inert Control keys are judged beside their Command keys.
+    # A browser gets every key case of its system but the second one of a key that it keeps and those of the next and
+    # previous tab keys in turn, since where each press goes is measured as it runs, and the Mac's inert Control keys
+    # are judged beside their Command keys.
     def test_the_shortcut_cases_follow_the_system_alone(self) -> None:
         self.assertIn("Control+T adds a selected tab", names(WINDOWS_DESKTOP))
         self.assertIn("Control+T adds a selected tab", names(CHROME_ON_WINDOWS))
-        self.assertIn("Control+9 does nothing with 3 tabs", names(CHROME_ON_WINDOWS))
+        self.assertIn("Control+4 to Control+9 do nothing with 3 tabs", names(CHROME_ON_WINDOWS))
         self.assertIn("Control+T does nothing, then Command+T adds a selected tab", names(MAC_DESKTOP))
         self.assertIn("Control+Shift+T does nothing, then Command+Shift+T brings back the tab closed last",
             names(FIREFOX_ON_MAC))
         self.assertIn("Control+T does nothing, then Command+T adds a selected tab", names(FIREFOX_ON_MAC))
-        self.assertEqual(["Control+Tab twice, then Control+Shift+Tab twice go from tab to tab",
+        self.assertEqual(["Control+Tab on the last tab selects the first",
+            "Control+Shift+Tab on the first tab selects the last",
+            "Control+Tab twice, then Control+Shift+Tab twice go from tab to tab",
             "Shift+Command+] twice, then Shift+Command+[ twice go from tab to tab"],
             [name for name in names(MAC_DESKTOP) if "+" in name and name not in names(FIREFOX_ON_MAC)])
         self.assertEqual([],
@@ -50,9 +50,10 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("Alt+Left and Alt+Right move the caret by a word", names(MAC_DESKTOP))
         self.assertNotIn("Alt+Left and Alt+Right move the caret by a word", names(WINDOWS_DESKTOP))
 
-    # Each next and previous tab key has a case that starts on the middle tab and one that starts at an end.
+    # Each next and previous tab key that reaches the page has a case that starts on the middle tab and one that starts
+    # at an end.
     def test_each_cycling_key_has_a_case_inside_the_strip_and_one_at_its_end(self) -> None:
-        keys = {CHROME_ON_WINDOWS: [("Control+Tab", "Control+Shift+Tab")],
+        keys = {FIREFOX_ON_MAC: [("Shift+Command+]", "Shift+Command+[")],
             MAC_DESKTOP: [("Control+Tab", "Control+Shift+Tab"), ("Shift+Command+]", "Shift+Command+[")]}
 
         for profile, pairs in keys.items():

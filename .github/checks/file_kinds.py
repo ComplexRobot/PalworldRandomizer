@@ -1,4 +1,4 @@
-# The kinds of tracked files and the project and files that several checks name.
+# The kinds of tracked files and the projects and files that several checks name.
 RENDERER = "PalworldRandomizer.DomRenderer"
 DESKTOP_HOST = "PalworldRandomizer.Tauri"
 NPM_LOCKFILE = f"{RENDERER}/package-lock.json"

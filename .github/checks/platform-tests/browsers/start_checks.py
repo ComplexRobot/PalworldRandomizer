@@ -28,8 +28,8 @@ BLOCKED_TITLE = "The browser blocks a part of the app"
 # with what it saw and returns whether it passed.
 class StartChecks:
     # Checks the target, measures time with the clock and prints to the output.
-    def __init__(self, built: BrowserTarget, clock: Clock, output: TextIO) -> None:
-        self._built = built
+    def __init__(self, browser: BrowserTarget, clock: Clock, output: TextIO) -> None:
+        self._browser = browser
         self._clock = clock
         self._output = output
 
@@ -61,7 +61,7 @@ class StartChecks:
 
     # The loads of the page since the start of the app, oldest first.
     def _starts(self) -> list[PageReport]:
-        return [report for report in self._built.reports.all() if report.kind == ReportKind.STARTED]
+        return [report for report in self._browser.reports.all() if report.kind == ReportKind.STARTED]
 
     # How many of the loads are cross-origin isolated.
     def _isolated_loads(self) -> int:
@@ -78,7 +78,7 @@ class StartChecks:
     # Runs the steps in a session of the name, prints the verdict and returns whether they passed.
     def _passes(self, name: str, steps: Callable[[Session], str]) -> bool:
         try:
-            with Session(name, self._built.target, self._clock, self._output) as session:
+            with Session(name, self._browser.target, self._clock, self._output) as session:
                 seen = steps(session)
         except (StepFailure, DriverError) as failure:
             print(f"FAIL {name}: {failure}", file=self._output)

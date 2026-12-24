@@ -12,9 +12,9 @@ def print_quietly(text):
     print(f"::{PAUSE}::")
 
 
-# Prints the message as an error of GitHub Actions.
+# Prints the message as an error of GitHub Actions, at once, so that it stands before the output of a later process.
 def print_error(message):
-    print(f"::error::{message}")
+    print(f"::error::{message}", flush=True)
 
 
 # Prints the message as an error of GitHub Actions and exits with 1.

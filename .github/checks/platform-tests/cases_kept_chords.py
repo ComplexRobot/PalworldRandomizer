@@ -2,7 +2,7 @@
 # its case, in both directions. They run on the simulated browsers, and no live result counts on them.
 import unittest
 
-from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, PROFILES, SAFARI_ON_MAC
+from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, PROFILES, SAFARI_ON_MAC, WINDOWS_DESKTOP
 from case_fakes.simulated_browser import BrowserKey, BrowserReaction
 from case_fakes.simulated_target import SimulatedTarget
 from cases.browser import Browser
@@ -53,8 +53,8 @@ class KeptChordsTests(unittest.TestCase):
 
         failed = [line for line in simulated.output.getvalue().splitlines() if line.startswith("FAIL ")]
         self.assertEqual(1, len(failed))
-        self.assertIn("FAIL Command+4 does nothing with 3 tabs: press Command+4: expected the key delivered to the "
-            "page in Safari 27.2 on macOS", failed[0])
+        self.assertIn("FAIL Command+4 to Command+9 do nothing with 3 tabs: press Command+4: expected the key delivered "
+            "to the page in Safari 27.2 on macOS", failed[0])
 
     # Every browser target has an entry, and every entry a target.
     def test_every_browser_target_has_an_entry(self) -> None:
@@ -75,7 +75,9 @@ class KeptChordsTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Chrome on Linux needs a browser version exactly when"):
                     TargetProfile("Chrome on Linux", OperatingSystem.LINUX, browser, version)
 
-    # The list is looked up by the browser and the system: Chrome keeps the restore key and Firefox does not.
+    # The list is looked up by the browser and the system: Chrome keeps the restore key and Firefox does not. The
+    # desktop app keeps no key.
     def test_the_entry_is_the_one_of_the_target(self) -> None:
         self.assertIn("Control+Shift+T", kept_chords(CHROME_ON_WINDOWS))
         self.assertNotIn("Control+Shift+T", kept_chords(FIREFOX_ON_LINUX))
+        self.assertEqual(frozenset(), kept_chords(WINDOWS_DESKTOP))

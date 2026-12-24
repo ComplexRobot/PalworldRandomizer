@@ -93,19 +93,6 @@ class Locators:
             if control.role in CLEARANCE_ROLES and all(control is not other for other in buttons)
             and overlaps(button.bounds, control.bounds)]
 
-    # The control without children right before the first tab in its row, outside the tab strip: the app icon. Fails
-    # the step when the tree holds no such control.
-    def app_icon(self) -> Control:
-        first_tab = self.strip().tab(0).bounds
-        icons = [control for control in self._outside_strip() if not control.children
-            and control.role == Role.OTHER and right(control.bounds) <= first_tab.left
-            and _in_row(control, first_tab.top, bottom(first_tab))]
-
-        if not icons:
-            raise StepFailure("find the app icon", "a control before the first tab in its row", "none")
-
-        return max(icons, key=lambda icon: icon.bounds.left)
-
     # The middle of the empty strip space in the first row, between the last entry in that row and the next control
     # to its right outside the strip. Fails the step when that space is narrower than LEAST_EMPTY_WIDTH.
     def empty_strip_point(self) -> Point:

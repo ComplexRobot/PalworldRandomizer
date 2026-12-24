@@ -64,11 +64,6 @@ class CaseContext:
 
         return self._other_window
 
-    # Waits until the app exited with no uncaught error, after the step that ends it on purpose, and lets the case end
-    # with the app exited. Only the click on the window's Close button expects that.
-    def expect_clean_exit(self, step: str) -> None:
-        self._session.expect_clean_exit(step, STEP_SECONDS)
-
     # Runs the callback when the case ends, before the cleanups added earlier.
     def defer(self, callback: Callable[[], object]) -> None:
         self._session.defer(callback)
@@ -112,12 +107,14 @@ class CaseContext:
     def hold_unchanged(self, step: str, before: ShellSnapshot) -> None:
         self.hold(step, f"{before!r} unchanged", self.snapshot, lambda now: now == before)
 
-    # Clicks the plus, and requires exactly one tab more, the new last tab selected.
-    def click_plus(self) -> None:
-        count = len(self.strip().tabs)
-        self.actions.click(self.strip().plus.bounds.center)
-        self.settle("click the plus", f"{count + 1} tabs, the last selected", self.strip,
-            lambda strip: len(strip.tabs) == count + 1 and strip.selected_index == count)
+    # Clicks the plus, and waits until the strip has one tab more, the new last tab selected with an empty search box.
+    def add_tab(self) -> None:
+        strip = self.strip()
+        count = len(strip.tabs)
+        self.actions.click(strip.plus.bounds.center)
+        self.wait("click the plus", f"{count + 1} tabs, the last selected with an empty search box", self.snapshot,
+            lambda snapshot: (snapshot.kinds.count(EntryKind.TAB), snapshot.selected_index, snapshot.search_value)
+                == (count + 1, count, ""))
 
     # Clicks the tab at the place, counting from 0, and requires it selected.
     def click_tab(self, index: int) -> None:
@@ -155,7 +152,7 @@ class CaseContext:
     def prepare_tabs(self) -> None:
         for index, word in enumerate(TAB_WORDS):
             if index:
-                self.click_plus()
+                self.add_tab()
 
             self.type_in_search(word)
 

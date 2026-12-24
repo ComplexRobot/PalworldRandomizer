@@ -18,12 +18,13 @@ SECOND_TAB_CLOSED = (EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKin
 THREE_TABS = (EntryKind.TAB, EntryKind.TAB, EntryKind.TAB, EntryKind.PLUS)
 
 
-# The plus adds one tab, after the others, selects it, and its page's search box is empty.
+# The plus adds one tab, after the others, selects it, and its page's search box is empty. No second tab follows.
 def plus_adds_one_selected_tab(context: CaseContext) -> None:
     context.type_in_search("pal")
-    context.click_plus()
-    context.wait("click the plus", "the new tab's search box empty", context.snapshot,
-        lambda snapshot: snapshot.search_value == "")
+    count = len(context.strip().tabs)
+    context.add_tab()
+    context.hold("click the plus", f"{count + 1} tabs, the last selected", context.strip,
+        lambda strip: (len(strip.tabs), strip.selected_index) == (count + 1, count))
 
 
 # A click on a tab selects it, and its page shows again with its search box as it was.

@@ -7,5 +7,5 @@ class WindowOwner(Protocol):
     @property
     def process_id(self) -> int: ...
 
-    # The exit code, or None while the process runs or when another process watches it.
+    # The exit code, or None while the process runs.
     def exit_code(self) -> int | None: ...

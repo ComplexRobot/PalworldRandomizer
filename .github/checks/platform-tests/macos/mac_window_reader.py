@@ -3,13 +3,13 @@ from driver.show_state import ShowState
 from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 from macos.accessibility import Accessibility
+from macos.accessibility_attributes import MINIMIZED, POSITION, SIZE, TITLE
 from macos.app_kit import AppKit
-from macos.app_window import MINIMIZED, POSITION, SIZE, AppWindow
+from macos.app_window import AppWindow
 from macos.core_graphics import OWNER_ID, CoreGraphics
 from macos.visible_area import read_visible_area
 from macos.window_owner import WindowOwner
 
-TITLE = "AXTitle"
 LAYER = "kCGWindowLayer"
 BOUNDS = "kCGWindowBounds"
 APP_LAYER = 0

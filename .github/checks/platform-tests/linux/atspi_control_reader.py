@@ -4,7 +4,7 @@ from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
 from linux.accessible_frames import AccessibleFrames, children, control_call
 from linux.atspi import Atspi
-from linux.linux_app_process import LinuxAppProcess
+from linux.window_owner import WindowOwner
 
 ROLES = {
     Atspi.Role.DOCUMENT_FRAME: Role.DOCUMENT,
@@ -25,7 +25,7 @@ NO_CARET = -1
 # and caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected.
 class AtspiControlReader(RepeatingControlReader):
     # Reads the frame of the app's process.
-    def __init__(self, frames: AccessibleFrames, app: LinuxAppProcess) -> None:
+    def __init__(self, frames: AccessibleFrames, app: WindowOwner) -> None:
         self._frames = frames
         self._app = app
 

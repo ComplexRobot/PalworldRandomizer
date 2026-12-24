@@ -11,6 +11,9 @@ PUBLICATION = Path(".publish", "Browser", "wwwroot")
 
 HOST = "127.0.0.1"
 
+# The seconds after which the server looks whether it has to stop.
+POLL_SECONDS = 0.05
+
 
 # The web server of the publication. It lets as many connections wait as a page opens at once for its scripts and
 # pictures, since Windows refuses a connection that finds no place in the queue.
@@ -27,7 +30,7 @@ class PublicationServer:
         self.paths: list[str] = []
         self._server = _PageServer((HOST, 0),
             functools.partial(handler, self.paths, refused, directory=publication))
-        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        threading.Thread(target=self._server.serve_forever, args=(POLL_SECONDS,), daemon=True).start()
         self.address = f"http://{HOST}:{self._server.server_address[1]}{SUBPATH}"
 
     # Stops serving and gives the port back.

@@ -205,7 +205,8 @@ class KeyDeliveryTests(unittest.TestCase):
         simulated = SimulatedTarget(SAFARI_ON_MAC)
 
         self.assertIn("Command+1 kept by the browser", simulated.run_case("Command+1 selects tab 1")[0].text)
-        self.assertIn("Command+9 kept by the browser", simulated.run_case("Command+9 does nothing with 3 tabs")[0].text)
+        self.assertIn("Command+9 kept by the browser",
+            simulated.run_case("Command+4 to Command+9 do nothing with 3 tabs")[-1].text)
         self.assertEqual([KeyDelivery.DELIVERED],
             [press.delivery for press in simulated.run_case("Command+3 selects tab 3")])
         self.assertEqual([KeyDelivery.DELIVERED],
