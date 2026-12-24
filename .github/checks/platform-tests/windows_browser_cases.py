@@ -30,6 +30,7 @@ def main(browser: Browser, pictures: Path) -> int:
     print(f"{profile.browser_text}, from {executable}", flush=True)
     clock = Clock()
 
+    # The target that drives the program, with the script of the service worker held back for the seconds.
     def target_of(program: BrowserProgram, worker_seconds: float = 0) -> BrowserTarget:
         return browser_target(windows_browser_driver(program, clock, PillowCamera(pictures)), clock,
             worker_seconds=worker_seconds)

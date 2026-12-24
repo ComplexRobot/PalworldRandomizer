@@ -37,6 +37,7 @@ MACOS = "darwin"
 
 # One of the two compared apps, by the name that the log gives it and the command that starts it.
 class App:
+    # Keeps the name and the command.
     def __init__(self, name, command):
         self._name = name
         self._command = command
@@ -108,6 +109,7 @@ def stop(process):
 
 # One compared time in one round, from the times of both apps in the order of the pairs.
 class Comparison:
+    # Judges whether the changed app takes longer by more than the spread of the times of the base.
     def __init__(self, base_times, changed_times):
         self.base_median = statistics.median(base_times)
         self.changed_median = statistics.median(changed_times)
@@ -176,6 +178,7 @@ def judge(rounds, system):
         sys.exit(1)
 
 
+# Compares the app of the base with the changed one, prints their times and judges them.
 def main(base_executable, changed_executable):
     base, changed = (App(name, [Path(executable).resolve()])
         for name, executable in ((BASE, base_executable), (CHANGED, changed_executable)))

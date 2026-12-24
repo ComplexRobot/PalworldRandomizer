@@ -12,6 +12,7 @@ TRAILING = (" ", "\t")
 PASSED = f"{PROPERTY} is true for every text file, and no line ends in a space or tab."
 
 
+# Checks the lines of every text file, and exits with 1 when one ends in a space or tab.
 def main():
     files = text_files()
     unsettled = settings(files, {PROPERTY: choice("true")})[1]

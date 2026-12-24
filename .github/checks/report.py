@@ -17,6 +17,7 @@ def print_error(message):
     print(f"::error::{message}")
 
 
+# Prints the message as an error of GitHub Actions and exits with 1.
 def fail(message):
     print_error(message)
     sys.exit(1)
@@ -29,6 +30,7 @@ def report_any(items, what, advice=None):
         return False
     print_error(f"{len(items)} {what}")
     print("\n".join(items))
+
     if advice:
         print(advice)
     return True

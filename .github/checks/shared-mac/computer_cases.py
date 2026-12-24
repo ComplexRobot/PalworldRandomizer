@@ -78,6 +78,7 @@ class HeadCases(unittest.TestCase):
     def write_checks(self, script: str) -> None:
         (self.folder / "checkout" / test_head.CHECKS).write_text(script)
 
+    # The limit ends the test and the process that it started. The test sees no token.
     def test_a_hanging_test_ends_at_its_limit_with_its_processes(self) -> None:
         self.write_checks(HANGING)
 
@@ -90,6 +91,7 @@ class HeadCases(unittest.TestCase):
         self.assertIn("RUNNER_TEMP", log)
         self.assertNotIn("TOKEN", log)
 
+    # The Tests run ends without a publication, so the head is incomplete and nothing is downloaded.
     def test_the_wait_for_the_browser_publication_ends_with_the_tests_run(self) -> None:
         self.hub.artifact.return_value = None
         self.hub.has_ended.side_effect = [False, False, True]
@@ -98,11 +100,14 @@ class HeadCases(unittest.TestCase):
         self.assertIn("browser-publication", description)
         self.hub.download.assert_not_called()
 
+    # The publication is there at the second look, and the head passes.
     def test_a_publication_that_comes_late_is_used(self) -> None:
         self.hub.artifact.side_effect = [None, 5]
         self.hub.has_ended.return_value = False
         self.assertIs(Mark.PASSED, self.result()[0])
 
+    # The look or the download takes 30 of the 45 minutes, and the head passes. When it takes nearly all of them, the
+    # head gets no result.
     def test_a_publication_that_comes_too_late_never_turns_the_head_red(self) -> None:
         self.write_checks("import sys, time; time.sleep(5 if sys.argv[2] == 'platform' else 0)")
         self.hub.has_ended.return_value = False
@@ -115,6 +120,8 @@ class HeadCases(unittest.TestCase):
                     slow.side_effect = None
                     test_head.context.TEMP.rmdir()
 
+    # The checkout takes 42 of the 45 minutes. A publication that is there gets used, and one that is missing is not
+    # waited for.
     def test_a_head_with_slow_tests_does_not_wait_for_the_publication(self) -> None:
         self.hub.has_ended.return_value = False
 
@@ -126,6 +133,7 @@ class HeadCases(unittest.TestCase):
                 self.assertIs(expected, self.result(45)[0])
                 test_head.context.TEMP.rmdir()
 
+    # The desktop part fails. The platform part runs only when the publication is there at the first look.
     def test_a_head_that_failed_on_the_mac_does_not_wait_for_the_publication(self) -> None:
         self.write_checks("import os, sys; open(os.path.join(os.environ['RUNNER_TEMP'], 'system-checks.txt'), 'a')"
             ".write(f'failed\\t{sys.argv[2]}\\n'); sys.exit(1)")
@@ -139,6 +147,7 @@ class HeadCases(unittest.TestCase):
                 self.hub.artifact.assert_called_once()
                 shutil.rmtree(test_head.context.TEMP)
 
+    # Another test of the head is red. A publication that is there gets used, and one that is missing is not waited for.
     def test_a_head_that_failed_elsewhere_does_not_wait_for_the_publication(self) -> None:
         self.hub.has_ended.return_value = False
         self.hub.pull_requests = lambda: [replace(TESTED, tests=TestsState.RED)]
@@ -158,6 +167,7 @@ class HeadCases(unittest.TestCase):
         with mock.patch.object(time, "monotonic", side_effect=lambda: real() + sum(ahead)):
             yield ahead
 
+    # Git fails at the checkout, and then GitHub at a look at the Tests run. Neither counts as a failure of the head.
     def test_a_fault_outside_the_tests_is_no_result(self) -> None:
         failure = subprocess.CalledProcessError(128, "git")
         test_head.check_out.side_effect = failure
@@ -166,6 +176,7 @@ class HeadCases(unittest.TestCase):
         self.hub.has_ended.side_effect = failure
         self.assertIs(Mark.LOST, self.result()[0])
 
+    # A failed step fails the head. After a failed download the head gets no result.
     def test_a_failed_step_counts_and_a_failed_download_does_not(self) -> None:
         self.hub.artifact.return_value = None
 
@@ -178,6 +189,7 @@ class HeadCases(unittest.TestCase):
             test_head.context.TEMP.joinpath("system-checks.txt").unlink()
             test_head.context.TEMP.rmdir()
 
+    # A head that conflicts and one without system_checks.py are incomplete, and the description says why.
     def test_a_conflict_and_a_missing_script_say_so_and_are_no_failure(self) -> None:
         test_head.check_out.side_effect = Conflict
         self.assertEqual((Mark.INCOMPLETE, "Not tested: conflicts with the newest main. Merge that and push"),
@@ -188,6 +200,7 @@ class HeadCases(unittest.TestCase):
         self.assertIs(Mark.INCOMPLETE, mark)
         self.assertIn("system_checks.py is missing", description)
 
+    # The status of the head was written anew during the test, which ends without a result.
     def test_a_test_ends_when_the_head_was_taken_back(self) -> None:
         self.write_checks("import time; time.sleep(60)")
         self.hub.pull_requests = lambda: [replace(TESTED, status=replace(TESTED.status, written=9))]
@@ -196,6 +209,7 @@ class HeadCases(unittest.TestCase):
             self.assertIs(Mark.LOST, self.result()[0])
 
 
+# The merge of a head into the newest commit of its base, in a repo of its own.
 class MergeCases(unittest.TestCase):
     # Commits the text as the one file of the repo, on the parent or on the newest commit.
     def commit(self, text: str, parent: str = "HEAD") -> str:
@@ -214,6 +228,8 @@ class MergeCases(unittest.TestCase):
         self.folder = Path(folder.name)
         checkout.git(self.folder, "init", "--quiet")
 
+    # The merge holds both changes and has both commits as its parents. A conflict raises Conflict, and an unknown
+    # commit another error.
     def test_the_head_is_merged_into_the_newest_base_and_a_conflict_is_told(self) -> None:
         start = self.commit("1\n2\n3\n4\n5\n6\n")
         head = self.commit("one\n2\n3\n4\n5\n6\n")
@@ -229,6 +245,7 @@ class MergeCases(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             checkout.merge("0" * 40, base, self.folder)
 
+    # The heads below landed as new commits. The change of the head and the later one of the base both stay.
     def test_a_head_is_merged_after_those_that_it_contains_landed_as_new_commits(self) -> None:
         head, landed = self.land_below()
         base = self.commit("second\n2\n3\n4\n5\nsix\n", landed)
@@ -236,6 +253,7 @@ class MergeCases(unittest.TestCase):
         self.assertEqual("last\n2\n3\n4\n5\nsix\n", (self.folder / "file.txt").read_text())
         self.assertEqual(f"{base} {head}", checkout.git(self.folder, "log", "-1", "--format=%P"))
 
+    # After the others landed, the base changed the line that the head changes too.
     def test_a_change_after_the_landed_ones_still_conflicts(self) -> None:
         head, landed = self.land_below()
         base = self.commit("other\n2\n3\n4\n5\n6\n", landed)
@@ -257,6 +275,7 @@ class MergeCases(unittest.TestCase):
         return head, self.commit("second\n2\n3\n4\n5\n6\n", first_landed)
 
 
+# The cleaning by clean_mac.py, in a home folder of its own.
 class CleaningCases(unittest.TestCase):
     # Runs clean_mac.py with the home and the temporary folder in the folder, and returns what it printed.
     def clean_mac(self, folder: Path) -> str:
@@ -266,6 +285,8 @@ class CleaningCases(unittest.TestCase):
         self.assertEqual(0, ended.returncode, ended.stdout)
         return ended.stdout
 
+    # The first cleaning notes the files that are there. The second one restores them, ends the process and deletes what
+    # is new, except the crate.
     def test_nothing_of_a_pull_request_stays(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name).resolve()
@@ -302,6 +323,7 @@ class CleaningCases(unittest.TestCase):
             self.assertTrue(crate.exists())
 
 
+# The rules by which system_checks.py runs its steps.
 class StepCases(unittest.TestCase):
     # Runs the part of the steps, whose names tell what each does, and returns the names that failed and the notes.
     def run_steps(self, *planted: tuple[str, str, dict]) -> tuple[list[str], list[str]]:
@@ -318,6 +340,7 @@ class StepCases(unittest.TestCase):
 
             return failed, notes.getvalue().splitlines()
 
+    # A step runs or not by its system, its part and the steps that it needs, and the notes say how each one ended.
     def test_steps_run_as_their_rules_say(self) -> None:
         failed, notes = self.run_steps(("First", "exit 1", {}), ("Needs all", "exit 0", {"needs_all": True}),
             ("Needs the first", "exit 0", {"needs": "First"}), ("Always", "exit 0", {}),
@@ -328,6 +351,7 @@ class StepCases(unittest.TestCase):
             "started\tNeeds the one before", "failed\tNeeds the one before", "started\tDownload",
             "unavailable\tDownload"], notes)
 
+    # A run without any step fails, and names the part and the system.
     def test_a_part_or_a_system_without_a_step_fails(self) -> None:
         for system, part in (("macOS", "unknown"), ("Mac", "desktop")):
             with tempfile.TemporaryDirectory() as folder:
@@ -337,6 +361,7 @@ class StepCases(unittest.TestCase):
             self.assertEqual(1, ended.returncode)
             self.assertIn(f"No step belongs to the part {part} on {system}.", ended.stderr)
 
+    # A step reads what one before it wrote to GITHUB_ENV.
     def test_a_step_hands_a_variable_to_a_later_one(self) -> None:
         failed, _ = self.run_steps(("Hand", 'echo "BASE_APP=some path" >> "$GITHUB_ENV"', {}),
             ("Use", 'test "${BASE_APP}" = "some path"', {}))

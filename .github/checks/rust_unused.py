@@ -39,6 +39,7 @@ PREFIX = "private"
 # The nodes that the query captures in the Rust file at the path.
 def captured(query, path):
     root = Parser(RUST).parse(path.read_bytes()).root_node
+
     if root.has_error:
         fail(f"Tree-sitter finds a syntax error in {path.name}")
     return QueryCursor(query).captures(root).get(CAPTURE, [])
@@ -59,24 +60,30 @@ def renamed(text, names):
 # places before a change stay where they are.
 def rename(path, names):
     source = path.read_bytes()
+
     for node in sorted(captured(WRITTEN, path), key=lambda node: node.start_byte, reverse=True):
         text = renamed(node.text.decode(ENCODING), names).encode(ENCODING)
         source = source[:node.start_byte] + text + source[node.end_byte:]
     path.write_bytes(source)
 
 
+# Has Cargo check the copy of the package, and exits with 1 when it reports a name that nothing uses.
 def main():
     package, target = (pathlib.Path(argument).resolve() for argument in sys.argv[1:])
+
     with tempfile.TemporaryDirectory(dir=package.parent, prefix=f"{package.name}.") as copy:
         shutil.copytree(package, copy, dirs_exist_ok=True)
         files = list(pathlib.Path(copy).rglob("*.rs"))
+
         if not files:
             fail(f"{package.name} holds no Rust file")
         names = set().union(*map(declared, files))
+
         for path in files:
             rename(path, names)
         print(f"{len(names)} private names in {len(files)} Rust files checked.", flush=True)
         check = subprocess.run(["cargo", "check", "--release", "--locked", "--target-dir", target], cwd=copy)
+
     if check.returncode:
         fail(f"Cargo rejects the copy of {package.name}, in which {PREFIX}_name stands for each private _name. Delete "
             "each name that nothing uses.")

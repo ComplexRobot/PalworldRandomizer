@@ -10,6 +10,7 @@ GIT_SECONDS = 120
 
 # A copy of the commits of the repo at the url, without their files, which grows when a new head comes.
 class History:
+    # Starts an empty copy of the repo at the url.
     def __init__(self, url: str) -> None:
         self._url = url
         self._folder = TemporaryDirectory()

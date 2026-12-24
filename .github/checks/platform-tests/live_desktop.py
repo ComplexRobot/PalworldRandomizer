@@ -365,6 +365,7 @@ class DesktopTests(unittest.TestCase):
     # that the system lists instead.
     def wait_for_control(self, session: Session, step: str, expected: str,
         accept: Callable[[Control], bool]) -> Control:
+        # The controls that accept takes, and a line for each control of the window.
         def read() -> tuple[list[Control], list[str]]:
             root = session.read_controls()
             return [control for control in root.walk() if accept(control)], \
@@ -568,6 +569,8 @@ class DesktopTests(unittest.TestCase):
         area, button = window.bounds, self.window_button(session, WindowButton.MAXIMIZE).bounds
         edge = area.top if window.show_state is ShowState.MAXIMIZED else area.top + TOP_EDGE_HEIGHT
 
+        # The places, away from both borders, at which the system finds the code outside of the range or misses it
+        # within.
         def wrong(points: dict[int, Point], code: int, start: float, end: float) -> list[tuple[int, int]]:
             return runs([place for place, point in points.items()
                 if (win32.hit_test(point) == code) != (start <= place < end)
@@ -1163,6 +1166,7 @@ class DesktopTests(unittest.TestCase):
     # another one. Some versions of WebKit keep text at 9 points or more in a page that is made smaller, and the app
     # icon before the tab grows with the text.
     def wait_for_layout(self, session: Session, rounding: int = 0) -> None:
+        # How far the close button is from the right side of the window.
         def side_distance() -> float:
             window = session.read_window().bounds
             button = self.window_button(session, WindowButton.CLOSE).bounds
@@ -1322,6 +1326,7 @@ class DesktopTests(unittest.TestCase):
     def test_the_green_button_enters_and_leaves_full_screen(self) -> None:
         from macos.app_kit import AppKit
         screen = AppKit().screen_frame()
+
         with self.session() as session:
             self.wait_for_ui(session)
             self.make_room(session)
@@ -1341,6 +1346,7 @@ class DesktopTests(unittest.TestCase):
     # Moves the pointer to the point at the top of the screen, again and again as a hand does, until the green button of
     # a window in full screen lies where a click reaches it. macOS does not show the title bar after each single move.
     def show_title_bar(self, session: Session, top: Point) -> None:
+        # Moves the pointer, and returns whether the green button is in its place.
         def is_shown() -> bool:
             session.actions.move(top)
             return self.mac_app().has_green_button_at(FULL_SCREEN_BUTTON)
@@ -1415,6 +1421,7 @@ class DesktopTests(unittest.TestCase):
     @windows_only
     def test_windows_finds_the_maximize_button_for_its_snap_layouts(self) -> None:
         from windows import win32
+
         with self.session() as session:
             self.wait_for_ui(session)
             button = self.window_button(session, WindowButton.MAXIMIZE).bounds.center

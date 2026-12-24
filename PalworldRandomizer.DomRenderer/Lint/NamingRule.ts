@@ -127,13 +127,20 @@ const _hookName = /^use[A-Z][A-Za-z0-9]*$/;
 /** The name in a call of a hook: that of a hook, or of the hook of React that is only called use. */
 const _calledHookName = /^use(?:[A-Z]|$)/;
 
-/** The option of naming-convention that checks the names of the selection against the style. */
-function SelectorOf(selection: INamingSelection, style: INamingStyle): INamingSelector {
-    return { ...selection, format: [style.Capitalization], prefix: style.Prefixes };
+/**
+ * The option of naming-convention that checks the names of the selection against the style, and fails a name that holds
+ * the abbreviation after its prefix.
+ */
+function SelectorOf(selection: INamingSelection, style: INamingStyle, abbreviation: string): INamingSelector {
+    const custom: INamingPattern = { regex: abbreviation, match: false };
+    return { ...selection, format: [style.Capitalization], prefix: style.Prefixes, custom };
 }
 
-/** Whether the name has a prefix of the style and its capitalization after that, as naming-convention checks it. */
-function MatchesStyle(name: string, style: INamingStyle): boolean {
+/**
+ * Whether the name has a prefix of the style and after that its capitalization and no part that the abbreviation
+ * matches, as naming-convention checks it.
+ */
+function MatchesStyle(name: string, style: INamingStyle, abbreviation: string): boolean {
     const prefix = style.Prefixes.find(candidate => name.startsWith(candidate));
 
     if (style.Prefixes.length > 0 && prefix === undefined) {
@@ -141,6 +148,11 @@ function MatchesStyle(name: string, style: INamingStyle): boolean {
     }
 
     const rest = name.slice(prefix?.length ?? 0);
+
+    if (new RegExp(abbreviation, "u").test(rest)) {
+        return false;
+    }
+
     const first = rest.charAt(0);
     const capitalized = style.Capitalization === "PascalCase" ? first.toUpperCase() : first.toLowerCase();
     return first === capitalized && !rest.includes("_");
@@ -327,13 +339,13 @@ function AliasKind(flags: ts.SymbolFlags): NameKind {
 }
 
 /** Reports the alias when it does not match the style of the kind of what it names, or is a single letter. */
-function CheckAlias(context: Rule.RuleContext, settings: FileSettings, name: ts.Identifier,
+function CheckAlias(context: Rule.RuleContext, settings: FileSettings, abbreviation: string, name: ts.Identifier,
     checker: ts.TypeChecker): void {
     const alias = checker.getSymbolAtLocation(name);
     const flags = alias === undefined ? ts.SymbolFlags.None : checker.getAliasedSymbol(alias).flags;
     const key = _kinds[AliasKind(flags)].Key;
 
-    if (!MatchesStyle(name.text, settings.Lookup(key, _styles))) {
+    if (!MatchesStyle(name.text, settings.Lookup(key, _styles), abbreviation)) {
         ReportAt(context, name, `The alias ${name.text} does not match the style that ${key} gives what it names.`);
     }
 
@@ -344,14 +356,14 @@ function CheckAlias(context: Rule.RuleContext, settings: FileSettings, name: ts.
 }
 
 /** Reports each default import and each import or export under another name that its style does not allow. */
-function CheckAliases(context: Rule.RuleContext, settings: FileSettings, program: ts.Program,
+function CheckAliases(context: Rule.RuleContext, settings: FileSettings, abbreviation: string, program: ts.Program,
     file: ts.SourceFile): void {
     const checker = program.getTypeChecker();
     VisitAll(file, node => {
         const name = AliasNameOf(node);
 
         if (name !== null && !IsOutsideApi(name, program)) {
-            CheckAlias(context, settings, name, checker);
+            CheckAlias(context, settings, abbreviation, name, checker);
         }
     });
 }
@@ -360,8 +372,9 @@ function CheckAliases(context: Rule.RuleContext, settings: FileSettings, program
  * Creates the setting rule that checks each declared name against the naming style of its kind with naming-convention
  * of typescript-eslint, and each alias itself. It skips the names that an outside API declares or fixes and those that
  * React dictates, and allows a single letter only for a loop counter, an arrow function parameter or a type parameter.
+ * The abbreviation is the regular expression of an abbreviation in the wrong case, which no name may hold.
  */
-export function CreateNamingRule(): ISettingRule {
+export function CreateNamingRule(abbreviation: string): ISettingRule {
     const namingConvention = RuleOf(TypeScriptPlugin.rules["naming-convention"]);
     const kinds = Object.values(_kinds);
     return {
@@ -373,13 +386,13 @@ export function CreateNamingRule(): ISettingRule {
         Create(context, settings) {
             const styled = kinds.flatMap(kind => {
                 const style = settings.Lookup(kind.Key, _styles);
-                return kind.Selections.map(selection => SelectorOf(selection, style));
+                return kind.Selections.map(selection => SelectorOf(selection, style, abbreviation));
             });
             return MergeListeners([
                 RunRule(namingConvention, context, [...styled, ..._exemptions], KeepAtTsNode(context, IsOwnName)),
                 RunRule(namingConvention, context, _singleLetterSelectors, KeepAtTsNode(context, BansSingleLetter)),
                 ProgramListener(context, (file, program) => {
-                    CheckAliases(context, settings, program, file);
+                    CheckAliases(context, settings, abbreviation, program, file);
                 }),
             ]);
         },

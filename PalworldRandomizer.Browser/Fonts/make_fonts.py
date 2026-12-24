@@ -37,17 +37,20 @@ FONTS = [
 ]
 
 
+# The bytes of the file at the path in the fonts repo.
 def download(path):
     with urllib.request.urlopen(SOURCE + urllib.parse.quote(path)) as response:
         return response.read()
 
 
+# The font of the bytes at regular weight, with each other axis at its default.
 def regular(font_bytes):
     font = TTFont(io.BytesIO(font_bytes), recalcTimestamp=False)
     limits = {axis.axisTag: REGULAR_WEIGHT if axis.axisTag == "wght" else None for axis in font["fvar"].axes}
     return instancer.instantiateVariableFont(font, limits, updateFontNames=True)
 
 
+# Cuts the font to the characters and keeps all its names.
 def cut(font, characters):
     options = subset.Options()
     options.name_IDs = ["*"]
@@ -56,8 +59,11 @@ def cut(font, characters):
     subsetter.subset(font)
 
 
+# Writes the license text of the folder beside this script. Fails when a font before it came with another text for the
+# same file.
 def write_license(folder, file_name, written):
     text = download(f"{folder}/OFL.txt")
+
     if written.setdefault(file_name, text) != text:
         sys.exit(f"{folder}/OFL.txt differs from the text already written to {file_name}")
     (FONTS_FOLDER / file_name).write_bytes(text)
@@ -66,11 +72,13 @@ def write_license(folder, file_name, written):
 names = {language["code"]: language["name"] for language in yaml.safe_load(LANGUAGES.read_text(encoding="utf-8"))}
 print(f"Google fonts repo at {COMMIT}")
 written = {}
+
 for code, folder, source_file, font_file, license_file in FONTS:
     characters = "".join(sorted(set(names[code])))
     font = regular(download(f"{folder}/{source_file}"))
     cut(font, characters)
     family = font["name"].getDebugName(FAMILY_NAME_ID)
+
     if RESERVED_NAME in family:
         sys.exit(f"{font_file}: the family name {family} holds the reserved name {RESERVED_NAME}")
     font.save(FONTS_FOLDER / font_file)
@@ -80,5 +88,6 @@ for code, folder, source_file, font_file, license_file in FONTS:
     print(f"{font_file}: {code} {names[code]} {len(characters)} characters {characters}, "
         f"{(FONTS_FOLDER / font_file).stat().st_size} bytes, family {family}, "
         f"copyright field {has_copyright}, license field {has_license}")
+
 for license_file in written:
     print(f"{license_file}: {(FONTS_FOLDER / license_file).stat().st_size} bytes")

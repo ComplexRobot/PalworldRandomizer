@@ -20,9 +20,11 @@ def run_values(node, seen):
         return
     seen.add(node)
     pairs = node.value if isinstance(node, yaml.MappingNode) else [(child, None) for child in node.value]
+
     for key, value in pairs:
         yield from run_values(key, seen)
         yield from run_values(value, seen)
+
         if isinstance(key, yaml.ScalarNode) and key.value == "run" and isinstance(value, yaml.ScalarNode):
             yield value
 
@@ -40,6 +42,7 @@ def script_lines(run):
 
 paths = sorted(path for pattern in FILES for path in pathlib.Path().glob(pattern))
 runs = [(path, run) for path in paths for run in runs_of(path)]
+
 if not runs:
     fail("No run: value found in .github/workflows and .github/actions")
 offenders = [f"{path.as_posix()} line {run.start_mark.line + 1}: {script_lines(run)} lines of script"

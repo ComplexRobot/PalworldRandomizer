@@ -36,6 +36,7 @@ class StartChecks:
     # Presses HARD_RELOAD in the started app, which takes the service worker from the page, and requires one more load
     # with it, which alone makes a page cross-origin isolated, and the text box of the app.
     def check_hard_reload(self) -> bool:
+        # Presses the keys, waits for the load and the text box, and returns the loads.
         def steps(session: Session) -> str:
             before = self._isolated_loads()
             session.actions.press_keys(*HARD_RELOAD)
@@ -49,6 +50,7 @@ class StartChecks:
 
     # Requires the app, which started in a browser that blocks the storage, to show the toast with BLOCKED_TITLE.
     def check_blocked_storage(self) -> bool:
+        # Waits for the toast, and returns the loads and its title.
         def steps(session: Session) -> str:
             session.waits.wait_until("start with blocked storage", f"the toast {BLOCKED_TITLE!r}",
                 lambda: [control.name for control in session.read_controls().walk()],

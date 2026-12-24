@@ -27,6 +27,7 @@ def long_lines(path, limit):
         lambda line: f"{len(line)} characters, over {limit}: {line.strip()}")
 
 
+# Checks the lines of every text file, and exits with 1 when one is too long.
 def main():
     files = text_files()
     limits, unsettled = settings(files, {PROPERTY: LIMIT})
@@ -37,6 +38,7 @@ def main():
         for report in long_lines(path, limits[path][PROPERTY])]
     print(f"{len(files)} text files checked.")
     lockfile_missing = NPM_LOCKFILE not in files
+
     if lockfile_missing:
         print_error(f"{NPM_LOCKFILE}, the one file that may have {PROPERTY} = {OFF}, is not a tracked text file")
     exit_if_any([

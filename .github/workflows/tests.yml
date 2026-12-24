@@ -262,7 +262,7 @@ jobs:
           name: page-report-scripts
           path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts
       - name: Install psutil and Pillow from PyPI
-        run: python3 -m pip install --target "$PACKAGES" "psutil~=7.2.2" "Pillow~=13.0"
+        run: python3 -m pip install --target "$PACKAGES" --constraint .github/checks/PythonPackages.txt psutil Pillow
       # Firefox fetches an update once it ran for half a minute, and its next start then installs the update and ends.
       # The runner's image turns updates off with a preference that Firefox no longer reads.
       - name: Turn off the updates of Firefox
@@ -328,39 +328,48 @@ jobs:
           - name: Format
             run: bash .github/checks/format.sh
             webassembly: true
-            editorconfig: true
+            packages: EditorConfig
             cases: python -B .github/checks/editorconfig_cases.py format
           - name: Rust format
             run: python -B .github/checks/rust_format.py
-            editorconfig: true
+            packages: EditorConfig
             cases: python -B .github/checks/editorconfig_cases.py rust-format
           - name: Rust rules
-            run: PYTHONPATH="$WRITING" python -B .github/checks/rust_rules.py
-            writing: true
-            editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/rust_rules_cases.py
+            run: python -B .github/checks/rust_rules.py
+            packages: tree-sitter tree-sitter-rust
+            cases: python -B .github/checks/rust_rules_cases.py
           - name: Line length
             run: python -B .github/checks/line_length.py
-            editorconfig: true
+            packages: EditorConfig
             cases: python -B .github/checks/editorconfig_cases.py line-length
           - name: Indentation
             run: python -B .github/checks/indentation.py
-            editorconfig: true
+            packages: EditorConfig
             cases: python -B .github/checks/editorconfig_cases.py indentation
           - name: Line endings and byte order mark
             run: python -B .github/checks/line_endings.py
-            editorconfig: true
+            packages: EditorConfig
             cases: python -B .github/checks/editorconfig_cases.py line-endings
           - name: Trailing whitespace
             run: python -B .github/checks/trailing_whitespace.py
-            editorconfig: true
+            packages: EditorConfig
             cases: python -B .github/checks/editorconfig_cases.py trailing-whitespace
           - name: File types
             run: python -B .github/checks/file_types.py
             cases: bash .github/checks/file_types_cases.sh
           - name: C# rules
             run: bash .github/checks/csharp_rules.sh all
-            cases: bash .github/checks/csharp_rules_cases.sh
+            cases: bash .github/checks/csharp_rules_cases.sh && bash .github/checks/abbreviations_cases.sh
+          - name: Names of files and folders
+            run: bash .github/checks/file_names.sh
+          - name: Python rules
+            run: python -B .github/checks/python_rules.py
+            packages: ruff
+            cases: python -B .github/checks/python_rules_cases.py
+          - name: Spelling
+            run: bash .github/checks/spelling.sh
+            packages: typos
+            cases: python -B .github/checks/spelling_cases.py
           - name: Re-run of unstarted jobs
             run: bash .github/checks/rerun_unstarted_cases.sh
           - name: Linux package download
@@ -382,42 +391,29 @@ jobs:
             run: python .github/checks/inline_scripts.py
             cases: bash .github/checks/inline_scripts_cases.sh
           - name: Shared Mac
-            run: python -m pip install --target "$WRITING" psutil~=7.2.2
-            cases: PYTHONPATH="$WRITING" python -B -m unittest discover -bv -s .github/checks/shared-mac -p '*_cases.py'
+            packages: psutil
+            cases: python -B -m unittest discover -bv -s .github/checks/shared-mac -p '*_cases.py'
           - name: One macOS job per run
-            run: PYTHONPATH="$WRITING" python -B .github/checks/macos_jobs.py
-            writing: true
-            cases: PYTHONPATH="$WRITING" bash .github/checks/macos_jobs_cases.sh
+            run: python -B .github/checks/macos_jobs.py
+            packages: PyYAML
+            cases: bash .github/checks/macos_jobs_cases.sh
           - name: Connecting phrases
-            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py connecting-phrases
-            writing: true
+            run: python -B .github/checks/writing.py connecting-phrases
+            packages: markdown-it-py Pygments
           - name: Intensifiers
-            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py intensifiers
-            writing: true
-          - name: American spelling
-            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py american-spelling
-            writing: true
-            submodules: true
-            editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/editorconfig_cases.py american-spelling
+            run: python -B .github/checks/writing.py intensifiers
+            packages: markdown-it-py Pygments
           - name: Empty phrases
-            run: PYTHONPATH="$WRITING" python -B .github/checks/writing.py empty-phrases
-            writing: true
-          - name: Abbreviations in names
-            run: PYTHONPATH="$WRITING" python -B .github/checks/abbreviations.py
-            writing: true
-            editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/editorconfig_cases.py abbreviations
+            run: python -B .github/checks/writing.py empty-phrases
+            packages: markdown-it-py Pygments
           - name: Rust names
-            run: PYTHONPATH="$PYTHONPATH:$WRITING" python -B .github/checks/rust_names.py
-            writing: true
-            editorconfig: true
-            cases: PYTHONPATH="$EDITORCONFIG:$WRITING" python -B .github/checks/editorconfig_cases.py rust-names
+            run: python -B .github/checks/rust_names.py
+            packages: EditorConfig tree-sitter tree-sitter-rust
+            cases: python -B .github/checks/rust_names_cases.py
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
-          submodules: ${{ matrix.submodules == true }}
       - name: Look whether the cases must run
         id: cases
         if: matrix.cases
@@ -427,35 +423,21 @@ jobs:
       - name: Install the WebAssembly build tools
         if: matrix.webassembly
         run: dotnet workload install wasm-tools --skip-manifest-update
-      - name: Install EditorConfig from PyPI
-        if: matrix.editorconfig
-        run: python -m pip install --target "$EDITORCONFIG" "$RELEASE"
+      - name: Install the Python packages from PyPI
+        if: matrix.packages
+        run: python -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
         env:
-          EDITORCONFIG: &editorconfig ${{ matrix.editorconfig && format('{0}/editorconfig', runner.temp) || '' }}
-          RELEASE: EditorConfig~=0.17.1
-      - name: Install markdown-it-py, Pygments, Tree-sitter and PyYAML from PyPI
-        if: matrix.writing
-        run: python -m pip install --target "$WRITING" "$MARKDOWN_IT" "$PYGMENTS" $TREE_SITTER "$PYYAML"
-        env:
-          MARKDOWN_IT: markdown-it-py~=4.4.0
-          PYGMENTS: Pygments~=2.21.0
-          PYYAML: PyYAML~=6.0.3
-          TREE_SITTER: >-
-            tree-sitter~=0.27.0 tree-sitter-bash~=0.25.1 tree-sitter-css~=0.25.0 tree-sitter-html~=0.23.2
-            tree-sitter-javascript~=0.25.0 tree-sitter-json~=0.24.8 tree-sitter-python~=0.25.0 tree-sitter-rust~=0.24.2
-            tree-sitter-toml~=0.7.0 tree-sitter-typescript~=0.23.2 tree-sitter-xml~=0.7.0
-          WRITING: &writing ${{ runner.temp }}/writing
+          PACKAGES: ${{ matrix.packages }}
+          PYTHONPATH: &packages ${{ matrix.packages && format('{0}/packages', runner.temp) || '' }}
       - name: List the tracked text files
         run: git ls-files -z ':(attr:text)' > "$RUNNER_TEMP/files.txt"
       - name: ${{ matrix.name }}
+        if: matrix.run
         run: ${{ matrix.run }}
         env:
-          PYTHONPATH: *editorconfig
-          WRITING: *writing
+          PYTHONPATH: *packages
       - name: ${{ matrix.name }} passing and failing cases
         if: ${{ !cancelled() && matrix.cases && steps.cases.outputs.left-out != 'yes' }}
         run: ${{ matrix.cases }}
         env:
-          EDITORCONFIG: *editorconfig
-          WRITING: *writing
-          PYTHONPATH: *editorconfig
+          PYTHONPATH: *packages

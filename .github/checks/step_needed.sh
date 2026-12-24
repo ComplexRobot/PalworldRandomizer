@@ -13,11 +13,13 @@ tauri=PalworldRandomizer.Tauri
 core=PalworldRandomizer.Core
 projects=(.editorconfig global.json '*.csproj' '*.props' '*.pubxml' '*.slnx' '*.targets')
 packages=("$renderer/package.json" "$renderer/package-lock.json")
-typescript=("${packages[@]}" .editorconfig "$renderer/*tsconfig.json" "$renderer/eslint.config.ts" "$renderer/Lint/")
+abbreviations="$checks/Abbreviations.txt"
+typescript=("${packages[@]}" .editorconfig "$renderer/*tsconfig.json" "$renderer/eslint.config.ts" "$renderer/Lint/"
+    "$abbreviations")
 libraries=("$checks/cases.sh" "$checks/library_*" "$tauri/deny.toml")
 # The checks in Python import each other, and those of the running app import none of them.
-python=(.editorconfig .gitattributes ":(glob)$checks/*.py" ":!$checks/browser_*" ":!$checks/desktop_*"
-    ":!$checks/notices.py" ":!$checks/system_checks.py")
+python=(.editorconfig .gitattributes "$checks/PythonPackages.txt" ":(glob)$checks/*.py" ":!$checks/browser_*"
+    ":!$checks/desktop_*" ":!$checks/notices.py" ":!$checks/system_checks.py")
 
 case "$1" in
     "C# style") files=("${projects[@]}" "$checks/cases.sh" "$checks/csharp_style_cases.sh" "$checks/build.sh") ;;
@@ -26,17 +28,17 @@ case "$1" in
         ;;
     "C# rules")
         files=("${projects[@]}" "$checks/cases.sh" "$checks/csharp-rules/" "$checks/csharp_rules*"
-            "$core/Serializer/TexturePng.cs" "$core/Serializer/StreamSource.cs"
-            "$core/PalworldDefinitions/NamePatterns.cs")
+            "$checks/abbreviations_cases.sh" "$abbreviations" "$core/Serializer/TexturePng.cs"
+            "$core/Serializer/StreamSource.cs" "$core/PalworldDefinitions/NamePatterns.cs")
         ;;
     Format)
         files=("${python[@]}" "${projects[@]}" "$checks/format.sh" "$checks/csharp_project_list.sh"
             "$checks/csharp-rules/BlankLines.cs")
         ;;
-    "Rust format" | "Rust rules" | "Rust names" | "Line length" | Indentation | "Line endings"* | \
-        "Trailing whitespace" | "American spelling" | "Abbreviations in names")
-        files=("${python[@]}" AGENTS.md global.json "$checks/wordlist" "$checks/format.sh"
-            "$checks/csharp-rules/BlankLines.cs" "$core/$core.csproj" "$core/Metadata/Languages.yml"
+    "Rust format" | "Rust rules" | "Rust names" | "Python rules" | Spelling | "Line length" | Indentation | \
+        "Line endings"* | "Trailing whitespace")
+        files=("${python[@]}" AGENTS.md global.json "$abbreviations" "$checks/spelling.sh" "$checks/Spelling.toml"
+            "$checks/format.sh" "$checks/csharp-rules/BlankLines.cs" "$core/$core.csproj" "$core/Metadata/Languages.yml"
             "$renderer/package-lock.json" "$renderer/Lint/TypedRules.ts" "$tauri/*.rs" "$tauri/*.toml")
         ;;
     "File types" | "Inline scripts" | "One macOS job per run")

@@ -1,0 +1,15 @@
+# The version of each package from PyPI that a check, a test or a tool of this repo takes. Each step that installs one
+# names it without a version and passes this file to pip with --constraint. A package that the file leaves out comes in
+# its newest version.
+EditorConfig~=0.17.1
+markdown-it-py~=4.4.0
+Pillow~=13.0
+psutil~=7.2.2
+Pygments~=2.21.0
+PyGObject~=3.58.2
+PyYAML~=6.0.3
+ruff==0.17.8
+scipy~=1.18.1
+tree-sitter~=0.27.0
+tree-sitter-rust~=0.24.2
+typos==1.53.0

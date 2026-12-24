@@ -213,9 +213,13 @@ function ToRuleModule(rule: ISettingRule, read: ReadSettings): Rule.RuleModule {
     };
 }
 
-/** Creates the lint rules of the EditorConfig keys, by name, which read the settings of each file with the reader. */
-export function CreateEditorConfigRules(read: ReadSettings): Readonly<Record<string, Rule.RuleModule>> {
-    const settingRules = [...CreateLayoutRules(), ...CreateReSharperRules(), CreateNamingRule()];
+/**
+ * Creates the lint rules of the EditorConfig keys, by name, which read the settings of each file with the reader. The
+ * abbreviation is the regular expression that the names of the naming rule may not match.
+ */
+export function CreateEditorConfigRules(read: ReadSettings,
+    abbreviation: string): Readonly<Record<string, Rule.RuleModule>> {
+    const settingRules = [...CreateLayoutRules(), ...CreateReSharperRules(), CreateNamingRule(abbreviation)];
     const knownKeys: ReadonlySet<string> = new Set([...settingRules.flatMap(rule => rule.Keys), ...KeysOfOtherChecks]);
     const allRules = [...settingRules, CreateKnownKeysRule(knownKeys)];
     return Object.fromEntries(allRules.map(rule => [rule.Name, ToRuleModule(rule, read)] as const));

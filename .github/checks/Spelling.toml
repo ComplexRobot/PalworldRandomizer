@@ -1,0 +1,50 @@
+# The settings of typos, which reports known misspellings and words of other varieties of English in the tracked text
+# files. spelling.sh hands it the files.
+
+[default]
+locale = "en-us"
+# A German message of Windows in a test.
+extend-ignore-re = ["Es ist zu wenig Speicherplatz"]
+
+# Words that typos takes for misspellings. ue is the namespace of UAssetAPI for the Unreal Engine, gir the format of
+# GObject packages, wdth an axis of a font and matix a part of the company name iMatix.
+[default.extend-words]
+enumerables = "enumerables"
+gir = "gir"
+matix = "matix"
+ue = "ue"
+wdth = "wdth"
+
+# British spellings that the word list of typos leaves out.
+centreline = "centerline"
+colourise = "colorize"
+colourised = "colorized"
+customiser = "customizer"
+focussed = "focused"
+focussing = "focusing"
+grey = "gray"
+greyed = "grayed"
+greys = "grays"
+initialiser = "initializer"
+initialisers = "initializers"
+modularise = "modularize"
+normalisable = "normalizable"
+parameterise = "parameterize"
+parameterised = "parameterized"
+practise = "practice"
+prioritiser = "prioritizer"
+programme = "program"
+programmes = "programs"
+randomiser = "randomizer"
+randomisers = "randomizers"
+serialisable = "serializable"
+summarisation = "summarization"
+synchronisable = "synchronizable"
+unfocussed = "unfocused"
+uninitialised = "uninitialized"
+vectorise = "vectorize"
+vectorised = "vectorized"
+virtualisation = "virtualization"
+virtualise = "virtualize"
+visualiser = "visualizer"
+visualisers = "visualizers"

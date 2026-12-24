@@ -26,6 +26,7 @@ LAST_TAB = len(TAB_WORDS) - 1
 
 # Presses the shortcut and requires one tab more, after the others, selected, its search box empty.
 def _new_tab(shortcut: Shortcut) -> ShortcutCheck:
+    # Presses the shortcut and, when the app received it, checks the strip and the search box.
     def expect(context: CaseContext, press: Press) -> None:
         if not press():
             return
@@ -38,6 +39,7 @@ def _new_tab(shortcut: Shortcut) -> ShortcutCheck:
 
 # With tab 2 selected, presses the shortcut and requires an Undo item in its place and tab 3 selected.
 def _close_tab(shortcut: Shortcut) -> ShortcutCheck:
+    # Presses the shortcut and, when the app received it, checks the strip and the selection.
     def expect(context: CaseContext, press: Press) -> None:
         if not press():
             return
@@ -51,10 +53,12 @@ def _close_tab(shortcut: Shortcut) -> ShortcutCheck:
 
 # With tab 2 closed, presses the shortcut and requires the same tab back in its place, selected.
 def _restore_tab(shortcut: Shortcut) -> ShortcutCheck:
+    # Builds the tabs and closes tab 2.
     def prepare(context: CaseContext) -> None:
         context.prepare_tabs()
         context.middle_click_tab(1)
 
+    # Presses the shortcut and, when the app received it, checks the strip and the selection.
     def expect(context: CaseContext, press: Press) -> None:
         if not press():
             return
@@ -112,6 +116,7 @@ def _previous_tab_before_the_first(shortcut: Shortcut) -> ShortcutCheck:
 # With text in the search box, presses the shortcut and requires nothing changed: no page has a history yet, so back
 # and forward have nowhere to go, and the key moves no caret and types nothing (platform decision 12).
 def _history(shortcut: Shortcut) -> ShortcutCheck:
+    # Types the text into the search box.
     def prepare(context: CaseContext) -> None:
         context.type_in_search(SEARCH_TEXT)
 
@@ -135,6 +140,7 @@ CHECKS: dict[ShortcutAction, tuple[Callable[[Shortcut], ShortcutCheck], ...]] = 
 
 # A preparation that builds the tabs of prepare_tabs and selects the tab at the place, counting from 0.
 def _prepare_with_selected(index: int) -> Callable[[CaseContext], None]:
+    # Builds the tabs and selects the one at the place.
     def prepare(context: CaseContext) -> None:
         context.prepare_tabs()
         context.click_tab(index)
@@ -144,6 +150,7 @@ def _prepare_with_selected(index: int) -> Callable[[CaseContext], None]:
 
 # Presses the shortcut and, when the app received it, requires the tab at the place, counting from 0, selected.
 def _expect_selected(shortcut: Shortcut, index: int) -> Expectation:
+    # Presses the shortcut and, when the app received it, checks the selection.
     def expect(context: CaseContext, press: Press) -> None:
         if press():
             context.wait_selected(f"press {shortcut.text}", index, TAB_WORDS[index])
@@ -176,6 +183,7 @@ def _press(context: CaseContext, shortcut: Shortcut) -> bool:
 # The case of the check of the shortcut: prepare, press it in the focused search box, require its effect. Every target
 # presses every shortcut, also in a browser, which measures where each press went (see CaseContext.press_shortcut).
 def _shortcut_case(shortcut: Shortcut, check: ShortcutCheck) -> Case:
+    # Prepares the app and checks the shortcut.
     def run(context: CaseContext) -> None:
         check.prepare(context)
         check.expect(context, lambda: _press(context, shortcut))
@@ -187,6 +195,7 @@ def _shortcut_case(shortcut: Shortcut, check: ShortcutCheck) -> Case:
 # nothing and types nothing, and then the counterpart has its effect, so that a target where no key reaches the app
 # fails the case. The counterpart is pressed and judged also when the browser kept the inert chord.
 def _inert_case(inert: InertShortcut, check: ShortcutCheck) -> Case:
+    # Presses the inert chord first, and its counterpart after it.
     def run(context: CaseContext) -> None:
         check.prepare(context)
         _expect_unchanged(context, lambda: context.press_shortcut(inert.chord, MAC_CONTROL_TESTS))
@@ -198,6 +207,7 @@ def _inert_case(inert: InertShortcut, check: ShortcutCheck) -> Case:
 # The case of the two shortcuts pressed in turn in one app: from tab 2 twice the next tab, past the last to the first,
 # then twice the previous one, past the first to the last.
 def cycling_case(next_tab: Shortcut, previous_tab: Shortcut) -> Case:
+    # Selects tab 2, and checks the selection after each press.
     def run(context: CaseContext) -> None:
         _prepare_with_selected(MIDDLE_TAB)(context)
 

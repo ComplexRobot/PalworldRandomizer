@@ -31,6 +31,7 @@ def top_of(file, statement):
     top = statement.start_point.row
     commented = False
     node = statement.prev_named_sibling
+
     while node is not None and node.type in ABOVE and file.starts_line(node) and last_row(node) == top - 1:
         top = node.start_point.row
         commented = commented or node.type in COMMENTS
@@ -46,8 +47,10 @@ def blank_before_block(file):
     for block in file.of("block"):
         for index, statement in enumerate(parts(block)):
             word = opening(statement)
+
             if word and file.starts_line(statement):
                 top, parted = top_of(file, statement)
+
                 if parted:
                     yield statement, f"{word} below an empty line that parts it from its comment"
                 elif index and not file.is_blank(top - 1):
@@ -59,8 +62,10 @@ def blank_before_block(file):
 def blank_after_block(file):
     for block in file.of("block"):
         statements = parts(block)
+
         for above, statement in zip(statements, statements[1:]):
             ends_with_block = above.type == "function_item" or (opening(above) and above.children[-1].type != ";")
+
             if ends_with_block and not opening(statement) and not file.is_blank(last_row(above) + 1):
                 yield statement, "statement without an empty line below the block above it"
 
@@ -70,6 +75,7 @@ def brace_on_own_line(file):
     for brace in file.of("{"):
         block = brace.parent
         bare = block.type == "block" and block.parent.type in ("block", "expression_statement")
+
         if file.lines[brace.start_point.row].strip() == "{" and block.type != "token_tree" and not bare:
             yield brace, "opening brace on a line of its own"
 
@@ -80,6 +86,7 @@ def use_placement(file):
         above = [item for item in parts(use.parent) if item.end_byte <= use.start_byte]
         at_top = use.parent.type in (FILE, "declaration_list") and all(
             item.type in ABOVE_USES and item.child_by_field_name("body") is None for item in above)
+
         if not at_top:
             yield use, "use below other code"
         elif any(item.type == USE for item in above) and (above[-1].type != USE or any(

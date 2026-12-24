@@ -54,6 +54,7 @@ def other_settings(path, values):
         for name, value in wanted(values).items() if current[name] != value]
 
 
+# The text of the file at the path, with its line breaks as they are.
 def read(path):
     with open(path, encoding=ENCODING, newline="") as file:
         return file.read()
@@ -68,6 +69,7 @@ def formatted(path):
 def write(files):
     for path in files:
         text = formatted(path)
+
         with open(path, "w", encoding=ENCODING, newline="") as file:
             file.write(text)
 
@@ -79,10 +81,13 @@ def differs(path):
     return before != after
 
 
+# Checks the Rust files, and writes them before that when the argument is WRITE.
 def main():
     files = [path for path in text_files() if has_extension(path, RUST)]
+
     if not files:
         fail(f"{LIST} lists no Rust file")
+
     if sys.argv[1:] == [WRITE]:
         write(files)
     values, unsettled = settings(files, SUPPORTED)

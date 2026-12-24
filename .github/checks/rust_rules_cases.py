@@ -1,10 +1,9 @@
 # Usage: python -B .github/checks/rust_rules_cases.py, in the job of the Rust rules after the tracked text files are
-# listed and with the packages of writing.py and the EditorConfig package from PyPI on the PYTHONPATH. Runs
-# rust_rules.py on the clean tree and once for each case, as editorconfig_cases.py runs its cases. Most cases add code
-# to the end of RUST_FILE. A failing case names each line that its rule reports. The code is only parsed, so it calls
-# functions that do not exist.
+# listed and with the packages of rust_syntax.py from PyPI on the PYTHONPATH. Runs rust_rules.py on the clean tree and
+# once for each case, as planted_cases.py runs them. Most cases add code to the end of RUST_FILE. A failing case names
+# each line that its rule reports. The code is only parsed, so it calls functions that do not exist.
 import rust_rules
-from editorconfig_cases import Case, append, python_command, read, replace, run_cases
+from planted_cases import Case, append, python_command, read, replace, run_cases
 from report import at_line
 
 PROJECT = "PalworldRandomizer.Tauri"
@@ -392,6 +391,7 @@ def cycle_cases():
     ]
 
 
+# The case of the clean tree, those of ALLOWED and FAULTS and those that change more than one place.
 def cases():
     std_line = read(SYSTEM_DISK).split("\n").index(STD_USE) + 1
     return [

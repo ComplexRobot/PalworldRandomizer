@@ -22,6 +22,7 @@ NESTING = {
 def function_length(file):
     for function in file.of("function_item"):
         lines = last_row(function) - function.start_point.row + 1
+
         if lines > MOST_LINES:
             yield function, f"{text_of(function.child_by_field_name('name'))} is {lines} lines"
 
@@ -39,8 +40,10 @@ def branched(node):
     if node.type == "match_arm":
         return node.parent.parent
     holder = node.parent
+
     if holder.type == "match_arm":
         return branched(holder)
+
     if holder.type == "else_clause":
         return holder.parent
     return holder if holder.type == "if_expression" else None
@@ -49,8 +52,10 @@ def branched(node):
 # Whether the value of an if or a match goes to other code, as that of ?: and of a switch expression in C#.
 def is_value(node):
     holder = node.parent
+
     if holder.type == "else_clause":
         return is_value(holder.parent)
+
     if holder.type == "match_arm":
         return is_value(branched(holder))
     return holder.type not in ("block", "expression_statement")
@@ -63,8 +68,10 @@ def is_statement(node, child):
         return False
     choice = branched(node)
     gives_value = choice is not None and is_value(choice)
+
     if node.type == "match_arm":
         return child == node.child_by_field_name("value") and child.type != "block" and not gives_value
+
     if not child.is_named or child.type in NOT_PARTS:
         return False
     ends_block = child == parts(node)[-1] and child.type not in ("expression_statement", "let_declaration")
@@ -76,11 +83,13 @@ def is_statement(node, child):
 def leveled(node, level):
     for child in node.children:
         inner = level + 1 if adds_level(node, child) else level
+
         if is_statement(node, child):
             yield child, inner
         yield from leveled(child, inner)
 
 
+# No statement stands deeper than MOST_LEVELS.
 def nesting(file):
     for statement, level in leveled(file.root, 0):
         if level > MOST_LEVELS:

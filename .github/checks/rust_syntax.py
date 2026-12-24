@@ -1,13 +1,21 @@
-# The syntax trees of the Rust files, as Tree-sitter reads them with the grammar that names.py uses, and what several
-# rules of rust_rules.py read from them. Tree-sitter counts the rows of a file from 0.
+# The syntax trees of the Rust files of files.txt, as Tree-sitter reads them, and what rust_names.py and several rules
+# of rust_rules.py read from them. Needs tree-sitter and tree-sitter-rust from PyPI on the PYTHONPATH. Tree-sitter
+# counts the rows of a file from 0.
 import collections
 import re
 import string
 
-import names
+from file_kinds import RUST, has_extension
+from report import fail, fail_on_any, not_installed
+from text_files import ENCODING, LIST, text_files
 
-TREE = "tree"
-GRAMMAR = names.Grammar(names.tree_sitter_rust.language(), f"(source_file) @{TREE}")
+try:
+    import tree_sitter_rust
+    from tree_sitter import Language, Parser, Query, QueryCursor
+except ModuleNotFoundError as missing:
+    not_installed(missing)
+
+LANGUAGE = Language(tree_sitter_rust.language())
 
 COMMENTS = {"line_comment", "block_comment"}
 # What stands on the lines above a statement or an item and belongs to it.
@@ -19,13 +27,15 @@ USE = "use_declaration"
 FORMAT_ARGUMENT = re.compile(r"\w+(?=\$)")
 
 
-# A Rust file with the nodes of its syntax tree by their type. Raises prose.Unreadable for a file with a syntax error.
+# A Rust file with the nodes of its syntax tree by their type.
 class RustFile:
+    # Parses the text of the file at the path.
     def __init__(self, path, text):
         self.path = path
         self.lines = text.split("\n")
-        [self.root] = GRAMMAR.captured(path, text)[TREE]
+        self.root = Parser(LANGUAGE).parse(text.encode()).root_node
         self._nodes = collections.defaultdict(list)
+
         for node in within(self.root):
             self._nodes[node.type].append(node)
 
@@ -33,6 +43,11 @@ class RustFile:
     def of(self, *types):
         return [node for name in types for node in self._nodes[name]]
 
+    # The nodes that the query of Tree-sitter captures, by the name of the capture.
+    def captured(self, query):
+        return QueryCursor(Query(LANGUAGE, query)).captures(self.root)
+
+    # Whether the row holds only white space.
     def is_blank(self, row):
         return not self.lines[row].strip()
 
@@ -42,9 +57,27 @@ class RustFile:
         return len(line) - len(line.lstrip()) == node.start_point.column
 
 
+# The Rust files of files.txt. Fails when it lists none and when Tree-sitter finds a syntax error in one.
+def read_files():
+    files = []
+
+    for path in text_files():
+        if has_extension(path, RUST):
+            with open(path, encoding=ENCODING) as source:
+                files.append(RustFile(path, source.read()))
+
+    if not files:
+        fail(f"{LIST} lists no Rust file")
+
+    fail_on_any([file.path for file in files if file.root.has_error],
+        "Rust files in which Tree-sitter finds a syntax error")
+    return files
+
+
 # The node and every node in it, each before the nodes in it and after those above it.
 def within(node):
     pending = [node]
+
     while pending:
         found = pending.pop()
         yield found
@@ -57,6 +90,7 @@ def last_row(node):
     return end.row if end.column else end.row - 1
 
 
+# The text of the node.
 def text_of(node):
     return node.text.decode()
 

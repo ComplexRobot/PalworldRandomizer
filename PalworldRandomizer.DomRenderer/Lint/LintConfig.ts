@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import Path from "node:path";
+import { fileURLToPath } from "node:url";
 import Stylistic, { type UnprefixedRuleOptions } from "@stylistic/eslint-plugin";
 import { parseSync } from "editorconfig";
 import type { Linter, Rule } from "eslint";
@@ -52,6 +55,16 @@ const _pageStarts: readonly string[] = ["Tauri/AppPage.ts"];
 
 /** The modules of the packages of React and those with JSX, which draw. */
 const _drawingModules = "^react(?:-dom)?(?:/|$)|\\.tsx$";
+
+/** The path from this folder to the file with a regular expression on each line but the empty ones and the comments. */
+const _abbreviations = "../../.github/checks/Abbreviations.txt";
+
+/** The regular expression of an abbreviation in the wrong case, which matches where one of those in the file does. */
+function ReadAbbreviation(): string {
+    const folder = Path.dirname(fileURLToPath(import.meta.url));
+    const lines = readFileSync(Path.resolve(folder, _abbreviations), "utf8").split("\n");
+    return lines.filter(line => line !== "" && !line.startsWith("#")).join("|");
+}
 
 /** Turns each rule on as an error under the prefix of its plugin. */
 function AsErrors(prefix: string, rules: Readonly<Record<string, Rule.RuleModule>>): Linter.RulesRecord {
@@ -158,7 +171,7 @@ function LogicConfig(): Linter.Config {
 
 /** Creates the lint configuration of the TypeScript files in the folder. */
 export function CreateLintConfig(folder: string) {
-    const editorConfigRules = CreateEditorConfigRules(parseSync);
+    const editorConfigRules = CreateEditorConfigRules(parseSync, ReadAbbreviation());
     const projectRules = {
         "comment-gap": CreateCommentGapRule(),
         "file-name": CreateFileNameRule(),

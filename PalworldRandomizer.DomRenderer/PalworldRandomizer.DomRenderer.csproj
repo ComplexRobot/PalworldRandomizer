@@ -41,6 +41,7 @@
         <UIEntry Include="UI\UI.css" BundlePath="UI\UI.css" />
         <UIInput Include="UI\**\*.css;$(LanguageFileFolder)*.yml;$(LanguageFileFolder)..\Languages.yml" />
         <ScriptSetting Include="package.json;package-lock.json;@(TypeScriptProject);..\.editorconfig" />
+        <ScriptSetting Include="..\.github\checks\Abbreviations.txt" />
         <RendererAsset Include="**\*.css" Exclude="node_modules\**;UI\**" />
         <RendererAsset Include="Fonts\**" Exclude="Fonts\**\*.css;Fonts\*LICENSE.txt" LinkFolder="Fonts\" />
         <RendererAsset Include="$(LanguageFontFolder)*.ttf" LinkFolder="Fonts\Noto\" />

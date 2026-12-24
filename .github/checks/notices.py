@@ -108,7 +108,7 @@ def missing(names, text):
         or title.startswith(f"{name.lower()} ") for title in titles)]
 
 
-# Judges the notices of the app, in the given file or that of the page.
+# Checks the notices of the app, in the given file or else in the one of its page, and exits with 1 when one is missing.
 def main(app, given=None):
     project, page, lists = APPS[app]
     text = Path(given or page / NOTICES).read_text(encoding=ENCODING)

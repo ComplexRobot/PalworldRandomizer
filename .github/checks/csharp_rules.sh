@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/csharp_rules.sh <all or a rule> [output file]
 # Runs the csharp-rules tool on the tracked C# files: with all, each rule that judges them, and otherwise the one rule
-# that Program.cs of the tool names so. Only the rules comments and names take the output file. The rules catch-types
+# that Program.cs of the tool names so. Only the rule comments takes the output file. The rules catch-types
 # and type-cycles read the projects that csharp_projects.sh describes, which this script has it do for all.
 #
 # The tool is built where it lies in the repo, so the repo's Directory.Build.props, .editorconfig and global.json apply

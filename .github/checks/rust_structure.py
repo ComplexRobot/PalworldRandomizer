@@ -25,10 +25,12 @@ def public_types(file):
         body = holder.child_by_field_name("body") or holder
         types = [item for item in parts(body) if item.type in PUBLIC_TYPES
             and any(child.type == "visibility_modifier" for child in item.children)]
+
         if len(types) > 1:
             yield types[1], f"{len(types)} public types"
 
 
+# The names of the types in the node.
 def type_names(node):
     return {text_of(name) for name in within(node) if name.type == "type_identifier"}
 
@@ -38,6 +40,7 @@ def type_names(node):
 def changeable_types(files):
     held = [(text_of(item.child_by_field_name("name")), type_names(item)) for file in files for item in file.of(*TYPES)]
     found = set(CHANGEABLE)
+
     while added := {name for name, names in held if names & found} - found:
         found |= added
     return found
@@ -47,11 +50,13 @@ def changeable_types(files):
 # in a thread_local!.
 def changeable_static(files):
     changeable = changeable_types(files)
+
     for file in files:
         for item in file.of("static_item"):
             if any(child.type == "mutable_specifier" for child in item.children) or (
                     type_names(item.child_by_field_name("type")) & changeable):
                 yield file, item, f"static {text_of(item.child_by_field_name('name'))}"
+
         for macro in file.of("macro_invocation"):
             if last_name(macro.child_by_field_name("macro")) == "thread_local":
                 yield file, macro, "thread_local!"
@@ -61,8 +66,10 @@ def changeable_static(files):
 def module_path(file):
     for attribute in file.of("attribute_item"):
         item = attribute.next_named_sibling
+
         while item is not None and item.type in ABOVE:
             item = item.next_named_sibling
+
         if item is not None and item.type == "mod_item" and any(
                 node.type == BINDING and node.text == b"path" and node.next_sibling is not None
                 and node.next_sibling.type == "=" for node in within(attribute)):
@@ -87,9 +94,11 @@ def dropped_error(file):
     for arm in file.of("match_arm"):
         if matches_error(arm.child_by_field_name("pattern")) and does_nothing(arm.child_by_field_name("value")):
             yield arm, "match arm that drops an Err"
+
     for condition in file.of("if_expression"):
         patterns = [node.child_by_field_name("pattern") for node in within(condition.child_by_field_name("condition"))
             if node.type == "let_condition"]
+
         if any(matches_error(pattern) for pattern in patterns) and (
                 does_nothing(condition.child_by_field_name("consequence"))):
             yield condition, "if let that drops an Err"
@@ -99,6 +108,7 @@ def dropped_error(file):
 def empty_function(file):
     for function in file.of("function_item", "closure_expression"):
         body = function.child_by_field_name("body")
+
         if body.type == "block" and not body.named_children:
             name = function.child_by_field_name("name")
             yield function, "closure" if name is None else text_of(name)
@@ -116,6 +126,7 @@ def text_error(file):
     for result in file.of("generic_type"):
         arguments = [node for node in result.child_by_field_name("type_arguments").named_children
             if node.type not in COMMENTS and node.type != "lifetime"]
+
         if last_name(result) == "Result" and len(arguments) > 1 and is_text(arguments[1]):
             yield result, f"Result with the error {text_of(arguments[1])}"
 
@@ -124,6 +135,7 @@ def text_error(file):
 # impls is of a trait.
 def grouping_struct(files):
     impls = [impl for file in files for impl in file.of("impl_item")]
+
     for file in files:
         for struct in file.of(STRUCT):
             name = text_of(struct.child_by_field_name("name"))
@@ -131,6 +143,7 @@ def grouping_struct(files):
             own = [impl for impl in impls if last_name(impl.child_by_field_name("type")) == name]
             functions = [item for impl in own for item in parts(impl.child_by_field_name("body"))
                 if item.type == "function_item"]
+
             if (fields is None or not parts(fields)) and functions and not any(
                     impl.child_by_field_name("trait") for impl in own) and not any(map(takes_self, functions)):
                 yield file, struct, f"struct {name}"
@@ -147,6 +160,7 @@ def takes_self(function):
 def element(identifier):
     holder = identifier.parent
     number = None
+
     if holder.type == "field_expression":
         number = holder.child_by_field_name("field")
     elif holder.type == "token_tree" and identifier.next_sibling.type == ".":
@@ -165,9 +179,11 @@ def scope(binder):
 def packed_tuple(file):
     for binder in file.of("let_declaration", "for_expression"):
         pattern = binder.child_by_field_name("pattern")
+
         if pattern.type == BINDING:
             nodes = scope(binder)
             elements = {element(node) for node in nodes if node.type == BINDING and node.text == pattern.text}
+
             if len(elements) > 1 and None not in elements and text_of(pattern) not in format_names(nodes):
                 yield binder, f"tuple {text_of(pattern)}"
 
@@ -192,10 +208,12 @@ def function_of(node):
 def named_closure(file):
     for binder in file.of("let_declaration"):
         closure = binder.child_by_field_name("value")
+
         if closure is not None and closure.type == "closure_expression":
             inside = list(within(closure))
             outside = [node for node in within(function_of(binder))
                 if node.start_byte < closure.start_byte or node.end_byte > closure.end_byte]
             read = {text_of(node) for node in inside if node.type in (BINDING, "self")} | format_names(inside)
+
             if not read & {"self", *variables(outside)}:
                 yield binder, f"closure {text_of(binder.child_by_field_name('pattern'))}"

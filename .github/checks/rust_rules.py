@@ -1,20 +1,17 @@
-# Usage: python -B .github/checks/rust_rules.py, with the packages of writing.py from PyPI on the PYTHONPATH. Run it
-# with -B, so that importing names.py writes no cache folder into the repo.
+# Usage: python -B .github/checks/rust_rules.py, with the packages of rust_syntax.py from PyPI on the PYTHONPATH. Run it
+# with -B, so that it writes no cache folder into the repo.
 # Fails on each place in a Rust file of files.txt, the tracked files .gitattributes declares text, that breaks one of
 # RULES, which judge the syntax tree of Tree-sitter. The code that a macro takes is no syntax tree but a list of tokens,
 # so the rules read in it only what they name. Fails also when files.txt lists no Rust file and when a file has a syntax
 # error.
 import collections
 
-import prose
 import rust_layout
 import rust_modules
 import rust_size
 import rust_structure
-from file_kinds import RUST, has_extension
-from report import at_line, exit_if_any, fail, report_any
-from rust_syntax import RustFile
-from text_files import ENCODING, LIST, text_files
+from report import at_line, exit_if_any, report_any
+from rust_syntax import read_files
 
 # A rule: the function that takes the files and yields the file, the node and the text of each report, what breaks the
 # rule and how to follow it.
@@ -65,27 +62,14 @@ RULES = [
 ]
 
 
-# The files at the paths. Fails when Tree-sitter finds a syntax error in one.
-def read(paths):
-    files = []
-    for path in paths:
-        with open(path, encoding=ENCODING) as source:
-            try:
-                files.append(RustFile(path, source.read()))
-            except prose.Unreadable as problem:
-                fail(str(problem))
-    return files
-
-
 # A line for each place in the files that breaks the rule.
 def reports(rule, files):
     return [at_line(file.path, node.start_point.row + 1, text) for file, node, text in rule.find(files)]
 
 
+# Checks the Rust files with each rule, and exits with 1 when one is broken.
 def main():
-    files = read(path for path in text_files() if has_extension(path, RUST))
-    if not files:
-        fail(f"{LIST} lists no Rust file")
+    files = read_files()
     print(f"{len(files)} Rust files checked with {len(RULES)} rules.")
     exit_if_any([report_any(reports(rule, files), rule.what, rule.advice) for rule in RULES])
     print(PASSED)

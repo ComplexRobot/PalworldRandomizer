@@ -13,6 +13,7 @@ NUL = "\0"
 def text_files():
     with open(os.path.join(os.environ["RUNNER_TEMP"], LIST), encoding=ENCODING, newline="") as list_file:
         paths = [path for path in list_file.read().split(NUL) if path]
+
     if not paths:
         fail(f"{LIST} lists no text file")
     return paths

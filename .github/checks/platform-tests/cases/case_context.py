@@ -234,6 +234,7 @@ class CaseContext:
     def _observe(self, observer: KeyObserver, chord: Chord) -> tuple[KeyObservation, KeyDelivery]:
         presses: list[Chord] = []
 
+        # Presses the chord and counts the press.
         def press() -> None:
             presses.append(chord)
             self.actions.press_keys(*chord)

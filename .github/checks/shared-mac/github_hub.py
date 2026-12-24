@@ -65,6 +65,7 @@ query($owner: String!, $name: String!, $check: String!, $app: Int!) {
 
 # The repo, whose open pull requests share the Macs. Counts what it sends to each of GitHub's two APIs.
 class GitHubHub:
+    # Takes the name of the repo, such as owner/repo.
     def __init__(self, repository: str) -> None:
         self.run_url = f"https://github.com/{repository}/actions/runs"
         self.requests = 0

@@ -1,0 +1,19 @@
+# The abbreviations that break the names rule of CODING_STANDARDS.md. Each line that is not a comment is a regular
+# expression in the syntax that JavaScript, .NET and Python share, and a name breaks the rule where one of them matches.
+# The lint rule editorconfig/naming, the rule abbreviations of the csharp-rules tool, rust_names.py and python_rules.py
+# read this file. Each takes the prefix off a name before it judges the name: the I of an interface or a trait and the T
+# of a type parameter in C# or Rust.
+
+# An abbreviation of three letters or more in capitals, such as HTML in HTMLParser, also with the s of a plural, as in
+# APIsLoaded. A capital with a lowercase letter after it starts the next word. The s after an I or an A belongs to the
+# word Is or As when a known abbreviation of two letters stands before that word and a capital after it, as in
+# UIIsReady and IOAsText.
+(?!(?:AI|DB|HP|IO|IP|JS|OS|PC|UI|UX|VM)[AI]s[A-Z])[A-Z]{3}s?(?![a-z])
+
+# ID and OK, which the rule writes Id and Ok, also with the s of a plural, as in IDs.
+(?<![A-Z])(?:ID|OK)s?(?![a-z])
+
+# A known abbreviation of two letters that is written as a word, such as Ui in UiColor. Js and Os are one only without a
+# capital before them, as in LoadJs and MacOs, because the s makes a plural in IOs.
+(?:Ai|Db|Hp|Io|Ip|Pc|Ui|Ux|Vm)(?![a-z])
+(?<![A-Z])[JO]s(?![a-z])

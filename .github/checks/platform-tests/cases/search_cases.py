@@ -24,6 +24,7 @@ def typing_goes_into_the_search_box(context: CaseContext) -> None:
 # word, and from inside the first word to its end, and text typed there lands at those places. Each shortcut starts
 # from a place of its own, so that a browser that kept the first leaves the second pressed and judged.
 def _word_moves_case(left: Shortcut, right: Shortcut) -> Case:
+    # Types two words, and presses each shortcut from its own place.
     def run(context: CaseContext) -> None:
         context.type_in_search(TWO_WORDS)
         _press_and_wait_for_caret(context, left, TWO_WORDS.index("beta"))

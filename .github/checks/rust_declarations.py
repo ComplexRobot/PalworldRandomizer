@@ -1,8 +1,7 @@
-# The names that a Rust file declares, for names.py and rust_names.py: the query of Tree-sitter that captures them, the
-# kind of declaration of each and the names that a declaration only takes over. The names of items, such as functions,
-# types and constants, of fields, parameters, generic parameters, lifetimes and labels are declared names, and so are
-# the aliases of use and the names that patterns bind. Tree-sitter reads no declaration inside the call or the body of a
-# macro.
+# The names that a Rust file declares, for rust_names.py: the query of Tree-sitter that captures them, the kind of
+# declaration of each and the names that a declaration only takes over. The names of items, such as functions, types and
+# constants, of fields, parameters, generic parameters, lifetimes and labels are declared names, and so are the aliases
+# of use and the names that patterns bind. Tree-sitter reads no declaration inside the call or the body of a macro.
 #
 # Rust or a library dictates these names, which are no declared names: main in the files that Rust starts at, the
 # members of an impl of a trait, which the trait declares, and the items of an extern block. A trait of the repo gives
@@ -12,6 +11,8 @@
 # names a constant. It names a constant when the file declares a constant or a struct without fields of that name or
 # imports the name, or when it is None, and it binds a variable otherwise.
 import os
+
+from rust_syntax import text_of
 
 # The kinds of declaration. As in C#, a constant and a static count as fields, except inside a function, where they are
 # locals. Only pub makes a field public, because pub(crate) is what C# calls internal. The fields of an enum case and
@@ -62,12 +63,16 @@ BINDING_PATTERNS = ("tuple_pattern", "slice_pattern", "reference_pattern", "ref_
 PATTERNS = {*BINDING_PATTERNS, "tuple_struct_pattern", "struct_pattern", "field_pattern"}
 LABELED = ("loop_expression", "while_expression", "for_expression", "block")
 
-# The capture of the names that stand for a constant in a pattern, and that of the names of the types that the file
-# holds and lets other files use.
+# The capture of the declared names, that of the names that stand for a constant in a pattern, and that of the names of
+# the types that the file holds and lets other files use.
+NAME = "name"
 IN_SCOPE = "in_scope"
 FILE_TYPE = "file_type"
 
-# The query for the declared names, which it captures as name, and for the names of IN_SCOPE and FILE_TYPE. The first
+# The mark before a name that is also a keyword, which is no part of the name.
+RAW_NAME = "r#"
+
+# The query for the declared names, which it captures as NAME, and for the names of IN_SCOPE and FILE_TYPE. The first
 # identifier of a pattern of a tuple struct is the type, and an identifier after the pattern of a match arm is its
 # condition.
 QUERY = f"""
@@ -129,6 +134,7 @@ def field_kind(item):
 def is_range(value):
     if value.type == "parenthesized_expression":
         return is_range(value.named_children[0])
+
     if value.type == "call_expression":
         called = value.child_by_field_name("function")
         method = called.child_by_field_name("field")
@@ -140,12 +146,16 @@ def is_range(value):
 # that may fail to match.
 def binding_kind(name):
     holder = name.parent
+
     while holder.type in PATTERNS:
         holder = holder.parent
+
     if "closure_parameters" in (holder.type, holder.parent.type):
         return LAMBDA_PARAMETER
+
     if holder.type == "parameter":
         return PARAMETER
+
     if holder.type in ("match_pattern", "let_condition") or holder.child_by_field_name("alternative") is not None:
         return PATTERN_VARIABLE
     counts = name.parent.type == "for_expression" and is_range(holder.child_by_field_name("value"))
@@ -155,6 +165,7 @@ def binding_kind(name):
 # The kind of declaration of a captured name.
 def kind(name):
     item = name.parent
+
     if item.type in FIELDS:
         return field_kind(item)
     return ITEMS.get(item.type) or PLAIN_PARENTS.get(item.type) or binding_kind(name)
@@ -163,6 +174,7 @@ def kind(name):
 # Whether Rust or a library dictates the name in the file at the path.
 def is_dictated(name, path):
     item = name.parent
+
     if name.text == MAIN and item.type == "function_item" and item.parent.type == "source_file":
         return is_main_file(path)
     holder = owner(item)
@@ -176,3 +188,11 @@ def declares(name, path, in_scope):
         return False
     constants = {NONE, *(constant.text for constant in in_scope)}
     return name.text not in constants or kind(name) != PATTERN_VARIABLE
+
+
+# The names that the file declares, each as the line it starts on, its kind and its text.
+def declared_names(file):
+    captures = file.captured(QUERY)
+    in_scope = captures.get(IN_SCOPE, [])
+    return [(name.start_point.row + 1, kind(name), text_of(name).removeprefix(RAW_NAME))
+        for name in captures.get(NAME, []) if declares(name, file.path, in_scope)]

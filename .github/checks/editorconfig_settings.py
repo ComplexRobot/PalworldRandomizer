@@ -25,6 +25,7 @@ class Unsupported(ValueError):
 
 # The values among the choices, each of which read returns unchanged.
 def choice(*choices):
+    # Fails with Unsupported for a value that is none of them.
     def read(value):
         if value not in choices:
             raise Unsupported(repr(value))
@@ -60,6 +61,7 @@ def file_settings(path, properties):
         return {}, [f"{path}: the EditorConfig library cannot read the settings: {error}"]
     values = {}
     unsettled = []
+
     for name, supported in properties.items():
         try:
             values[name] = read_value(declared, name, supported)
@@ -74,9 +76,11 @@ def file_settings(path, properties):
 def settings(paths, properties):
     values = {}
     unsettled = []
+
     for path in paths:
         file_values, file_unsettled = file_settings(path, properties)
         unsettled += file_unsettled
+
         if not file_unsettled:
             values[path] = file_values
     return values, unsettled

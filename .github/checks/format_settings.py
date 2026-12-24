@@ -25,8 +25,10 @@ SUPPORTED = {
 PASSED = f"Every C# file has a value for {', '.join(SUPPORTED)} that its checks support."
 
 
+# Checks the settings of every C# file, and exits with 1 when one of them is not supported.
 def main():
     files = [path for path in text_files() if has_extension(path, CSHARP)]
+
     if not files:
         fail(f"{LIST} lists no C# file")
     unsettled = settings(files, SUPPORTED)[1]

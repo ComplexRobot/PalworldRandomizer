@@ -70,6 +70,7 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         read_controls = self.browser.read_controls
         lost: list[int] = []
 
+        # Reads the controls, and takes the foreground away once, when tab 2 is selected.
         def read_and_lose_the_foreground() -> Control:
             if self.browser.selected == 2 and not lost:
                 lost.append(self.browser.selected)

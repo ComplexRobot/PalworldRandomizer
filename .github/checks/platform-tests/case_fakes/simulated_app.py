@@ -475,6 +475,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 # The caret's place after a move by a word from the caret in the step's direction: past the spaces, then to the edge
 # of the word.
 def _word_edge(text: str, caret: int, step: int) -> int:
+    # Whether a character of the text stands at the place.
     def inside(place: int) -> bool:
         return 0 <= place < len(text)
 

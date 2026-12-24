@@ -21,6 +21,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # Returns the next of the values on each call, the last one again once they ran out, and counts the calls.
     def reader(self, *values: int) -> Callable[[], int]:
+        # Counts the call and returns its value.
         def read() -> int:
             self.reads += 1
             return values[min(self.reads, len(values)) - 1]
@@ -45,6 +46,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # A fault: each read takes 3 seconds, as a slow listing can. The limit counts seconds, not reads.
     def test_a_wait_counts_real_seconds_not_reads(self) -> None:
+        # Takes 3 seconds.
         def slow_read() -> int:
             self.fake.clock.sleep(3)
             return 1
@@ -57,6 +59,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # A fault: the app exits during the wait. The wait fails at its next read, long before its limit.
     def test_a_wait_fails_at_once_when_the_app_exits(self) -> None:
+        # Ends the app during the read.
         def read_then_exit() -> int:
             self.fake.app.running = False
             return 1
@@ -70,6 +73,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # A fault: the app reports an uncaught error during the wait. The wait fails at once and quotes it.
     def test_a_wait_fails_at_once_on_an_uncaught_error(self) -> None:
+        # Lets the app report an error during the read.
         def read_then_throw() -> int:
             self.fake.app.errors.append("TypeError: tab is undefined")
             return 1
@@ -83,6 +87,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # A read that fails its own step, such as an empty control tree before the page loaded, is a state not there yet.
     def test_a_read_that_fails_its_step_counts_as_a_state_not_there_yet(self) -> None:
+        # Fails twice, and then returns a value.
         def read() -> int:
             self.reads += 1
 
@@ -95,6 +100,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # A fault: the read fails its step until the limit. The wait names what that read observed.
     def test_a_wait_on_a_read_that_keeps_failing_names_what_it_observed(self) -> None:
+        # Fails each time.
         def read() -> int:
             raise StepFailure("read the controls", "at least one control", "no control")
 
@@ -105,6 +111,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # A fault: the system refuses a permission during a wait. The wait ends at once with the refusal.
     def test_a_permission_refusal_ends_a_wait_at_once(self) -> None:
+        # Is refused the permission.
         def read() -> int:
             raise PermissionRefused("Accessibility")
 
@@ -141,6 +148,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # A fault: a read fails its step during a hold. The hold fails at once, since a state that must stay is gone.
     def test_a_read_that_fails_its_step_fails_a_hold(self) -> None:
+        # Fails each time.
         def read() -> int:
             raise StepFailure("read the controls", "at least one control", "no control")
 
@@ -151,6 +159,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # A fault: the app exits within the seconds of a hold, as an app that dies after its window opened does.
     def test_a_hold_fails_when_the_app_exits_within_its_seconds(self) -> None:
+        # Ends the app at the fifth read.
         def read() -> int:
             self.reads += 1
 

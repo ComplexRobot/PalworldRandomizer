@@ -41,6 +41,7 @@ class PageKeyObserver(KeyObserver):
 
     # Waits until the page reported the whole chord, and returns what it reported after the position.
     def _wait_for_chord(self, chord: Chord, before: tuple[float, int]) -> ChordReports:
+        # The reports of the chord after the position.
         def read() -> ChordReports:
             return ChordReports(chord, tuple(report for report in self._reports.all() if report.position > before))
 

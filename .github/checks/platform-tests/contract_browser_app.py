@@ -100,6 +100,7 @@ class BrowserAppTests(unittest.TestCase):
     def test_a_page_error_during_the_start_fails_the_start(self) -> None:
         self.fake.control_reader.root = content(button("Reload"), content())
 
+        # Loads the page, which reports an error at once.
         def show(address: str) -> None:
             self.load(address)
             self.send(ReportKind.ERROR, Text="Error: no runtime")

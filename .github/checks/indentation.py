@@ -33,6 +33,7 @@ def misindented(path, size):
         lambda line: f"{leading_spaces(line)} leading spaces: {line!r}")
 
 
+# Checks the indentation of the text files, and exits with 1 when one breaks it.
 def main():
     paths = text_files()
     typescript = [path for path in paths if has_extension(path, TYPESCRIPT)]

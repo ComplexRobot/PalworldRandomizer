@@ -1,0 +1,92 @@
+# The settings of ls-lint for the names of all files and folders, as CODING_STANDARDS.md asks for them: PascalCase, but
+# snake_case for Python and shell scripts and Python packages, and kebab-case for GitHub workflows and for folders
+# outside the projects PalworldRandomizer.*. The names of C# files are left to the rule one-type-per-file and those of
+# TypeScript files to the lint.
+#
+# A key that starts with a dot is an extension, .dir stands for the folders and a lone dot for a file without an
+# extension. ls-lint judges a file by the entry of the nearest folder alone and by the most exact extension in it, and
+# compares what stands before the extension. An entry also judges the name of its own folder. A regex has to match the
+# whole name. The patterns stand in for ls-lint's own casings, because its PascalCase refuses the two capitals of UI and
+# its snake_case and kebab-case take a name that starts with an underscore or a hyphen. Each name in a regex beside the
+# pattern is one that a tool, a standard or the maker of the file dictates.
+names:
+    files: &files
+        .: &PascalCase regex:[A-Z][A-Za-z0-9]*
+        .*: *PascalCase
+        # A name with a second dot fails, except those below.
+        .*.*: regex:!.*
+        .*.*.*: regex:!.*
+        .py: regex:(?:[a-z][a-z0-9]*(?:_[a-z0-9]+)*|__init__)
+        .sh: &snake_case regex:[a-z][a-z0-9]*(?:_[a-z0-9]+)*
+        .cs: regex:.*
+        .ts: regex:.*
+        .*.ts: regex:.*
+        .tsx: regex:.*
+        .*.tsx: regex:.*
+        # Git and EditorConfig.
+        .editorconfig: regex:^$
+        .gitattributes: regex:^$
+        .gitignore: regex:^$
+        # The .NET SDK, npm, TypeScript and Tauri.
+        .json: regex:(?:[A-Z][A-Za-z0-9]*|global|launchSettings|package|package-lock|tsconfig)
+        .template.json: regex:runtimeconfig
+        .conf.json: regex:tauri
+        # MSBuild, and the project of each assembly, which has the name of the app and that of its part.
+        .Build.props: regex:Directory
+        .Packages.props: regex:Directory
+        .AppProcess.csproj: regex:PalworldRandomizer
+        .Browser.csproj: regex:PalworldRandomizer
+        .Core.csproj: regex:PalworldRandomizer
+        .DomRenderer.csproj: regex:PalworldRandomizer
+        .Presentation.csproj: regex:PalworldRandomizer
+        # Rust and its tools.
+        .rs: regex:(?:[A-Z][A-Za-z0-9]*|build|main)
+        .toml: regex:(?:[A-Z][A-Za-z0-9]*|clippy|deny|rustfmt)
+        # Apple, web servers and the custom of code hosts.
+        .pubxml: regex:(?:[A-Z][A-Za-z0-9]*|macOS)
+        .html: regex:(?:[A-Z][A-Za-z0-9]*|index)
+        .md: regex:(?:[A-Z][A-Za-z0-9]*|CODING_STANDARDS)
+        # The makers of the fonts.
+        .ttf: regex:(?:[A-Z][A-Za-z0-9]*|FluentSystemIcons-Regular)
+        .txt: regex:(?:[A-Z][A-Za-z0-9]*|(?:FluentSystemIcons-Regular|NotoSansCJK|NotoSansThai)-LICENSE)
+ls:
+    <<: *files
+    .dir: &kebab-case regex:[a-z][a-z0-9]*(?:-[a-z0-9]+)*
+    # The repo has one solution, so a run that reads no file fails.
+    .slnx: regex:[A-Z][A-Za-z0-9]* | exists:1
+    .github:
+        <<: *files
+        .dir: regex:(?:\.github|[a-z][a-z0-9]*(?:-[a-z0-9]+)*)
+    .github/workflows:
+        <<: *files
+        .dir: *kebab-case
+        .yml: *kebab-case
+        .yaml: *kebab-case
+    .github/actions/*:
+        <<: *files
+        .dir: *kebab-case
+        .yml: regex:action
+    # The Python packages.
+    .github/checks/platform-tests/*:
+        <<: *files
+        .dir: *snake_case
+    PalworldRandomizer.*:
+        <<: *files
+        .dir: regex:(?:PalworldRandomizer\.)?[A-Z][A-Za-z0-9]*
+    # A language with its script or its region where it needs one.
+    PalworldRandomizer.Core/Metadata/Locales:
+        <<: *files
+        .dir: regex:Locales
+        .yml: regex:[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?
+    PalworldRandomizer.DomRenderer/Browser:
+        <<: *files
+        .dir: regex:(?:[A-Z][A-Za-z0-9]*|_framework)
+    PalworldRandomizer.Tauri:
+        <<: *files
+        .dir: regex:(?:(?:PalworldRandomizer\.)?[A-Z][A-Za-z0-9]*|capabilities|src)
+    PalworldRandomizer.Tauri/.cargo:
+        <<: *files
+        .dir: regex:\.cargo
+        .toml: regex:config
+ignore:
+    - .git

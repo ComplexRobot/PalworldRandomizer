@@ -40,6 +40,7 @@ HIDDEN = ("ACTIONS_", "GH_", "GITHUB_", "RUNNER_", "SHARED_MAC_")
 
 # The tests ended before their end, with the mark of the result and its description.
 class Stopped(Exception):
+    # Keeps the mark and the description.
     def __init__(self, mark: Mark, description: str) -> None:
         super().__init__(description)
         self.mark = mark
@@ -48,6 +49,7 @@ class Stopped(Exception):
 
 # The test of the head of one pull request, whose output goes to the log and to the output of the step.
 class HeadTest:
+    # Starts the time that the test may take.
     def __init__(self, hub: GitHubHub, pull_request: PullRequest, log: Path) -> None:
         self._hub = hub
         self._pull_request = pull_request

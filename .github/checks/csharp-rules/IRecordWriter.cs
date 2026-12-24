@@ -1,5 +1,5 @@
 /// <summary>
-/// Writes the records that the rules comments and names hand over to the writing checks.
+/// Writes the records that the rule comments hands over to the writing checks.
 /// </summary>
 internal interface IRecordWriter {
     /// <summary>

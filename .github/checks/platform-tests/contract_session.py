@@ -165,6 +165,7 @@ class SessionTests(unittest.TestCase):
 
     # A fault: one of the case's cleanups fails. The others still run, the latest added first, and the app stops.
     def test_every_cleanup_runs_in_reverse_order_when_one_fails(self) -> None:
+        # Fails as a cleanup.
         def fail() -> None:
             raise DriverError("the second window did not close")
 

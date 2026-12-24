@@ -23,6 +23,7 @@ def read_bytes(path):
         return file.read()
 
 
+# Checks every text file, and exits with 1 when one has a carriage return or a byte order mark.
 def main():
     files = text_files()
     unsettled = settings(files, SUPPORTED)[1]

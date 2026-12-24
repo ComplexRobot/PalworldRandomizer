@@ -1,4 +1,5 @@
 global using Verdict = (string Location, bool Ok);
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -17,13 +18,18 @@ internal static class Program {
     private const int _argumentCount = 3;
 
     /// <summary>
+    /// The file of the patterns that the rule abbreviations looks for, from the top of the repo.
+    /// </summary>
+    private const string _abbreviationsFile = ".github/checks/Abbreviations.txt";
+
+    /// <summary>
     /// Usage: CSharpRules &lt;all or a rule&gt; &lt;file list&gt; &lt;projects folder or output file&gt;. Checks
     /// every .cs file named in the list, each path followed by a NUL character as git ls-files -z writes it, with the
     /// rule that the first argument names or with each of <see cref="Rules"/>, whatever the rules before it found. A
     /// syntax rule parses the files with DEBUG defined, as the Debug build compiles them. A compilation rule judges the
-    /// files in the compilations of the projects that csharp_projects.sh described in the projects folder. The rules
-    /// comments and names judge nothing and run only by their name. They take an output file in place of the folder,
-    /// and append the comments, or the declared names and string literals, of each file to it for the writing checks.
+    /// files in the compilations of the projects that csharp_projects.sh described in the projects folder. The rule
+    /// comments judges nothing and runs only by its name. It takes an output file in place of the folder, and appends
+    /// the comments of each file to it for the writing checks.
     /// Prints each failure as "file(line): ..." under an error annotation of its rule. Exits 1 on any failure, on a
     /// rule that checks nothing and on a syntax or compile error in a file, and 2 on an unknown rule or another number
     /// of arguments.
@@ -69,38 +75,41 @@ internal static class Program {
     /// </summary>
     private static List<Rule> Recorders(IRecordWriter output) => [
         new(Comments.Rule, "comments", "left out of the output file", tree => Comments.Check(tree, output)),
-        new(Names.Rule, "declared names and string literals", "left out of the output file",
-            tree => Names.Check(tree, output)),
     ];
 
     /// <summary>
     /// The rules that judge the files.
     /// </summary>
-    private static List<Rule> Rules() => [
-        new("blank-lines", "statements that open a scoped block", "without an empty line before them",
-            BlankLines.Check),
-        new("doc-comments", "types and members", "without a /// documentation comment", DocComments.Check),
-        new("method-length", "methods, constructors, accessors and local functions",
-            "to split into methods of about 50 lines", MethodLength.Check),
-        new("nesting", "statements", "deeper than three levels", Nesting.Check),
-        new("static-state", "static and constant fields and static properties", "that can be assigned",
-            StaticState.Check),
-        new("unsafe-code", "keywords", "that allow unsafe code", UnsafeCode.Check),
-        new("suppressions", "attributes and #pragma warning directives", "that suppress a diagnostic",
-            Suppressions.Check),
-        new("one-type-per-file", "files",
-            "with more than one top-level type, or with another name than their type or one outside PascalCase",
-            OneTypePerFile.Check),
-        new("single-letter-names", "declared names", "of a single letter outside the exemptions",
-            SingleLetterNames.Check),
-        new("coalesce-shift-attribute-placement", "wrapped ?? and >>> operators and operators in attributes",
-            "at the end of a line or on a line of their own, above their right operand",
-            CoalesceShiftAttributePlacement.Check),
-        new("catch-types", "catch clauses", "without a type, of type System.Exception or with an empty block",
-            (_, projects) => CatchTypes.Check(projects.Value)),
-        new("type-cycles", "types", "in a cycle of references",
-            (_, projects) => TypeCycles.Check(projects.Value)),
-    ];
+    private static List<Rule> Rules() {
+        Lazy<Regex> abbreviation = new(() => Abbreviations.Pattern(File.ReadLines(_abbreviationsFile)));
+        return [
+            new("blank-lines", "statements that open a scoped block", "without an empty line before them",
+                BlankLines.Check),
+            new("doc-comments", "types and members", "without a /// documentation comment", DocComments.Check),
+            new("method-length", "methods, constructors, accessors and local functions",
+                "to split into methods of about 50 lines", MethodLength.Check),
+            new("nesting", "statements", "deeper than three levels", Nesting.Check),
+            new("static-state", "static and constant fields and static properties", "that can be assigned",
+                StaticState.Check),
+            new("unsafe-code", "keywords", "that allow unsafe code", UnsafeCode.Check),
+            new("suppressions", "attributes and #pragma warning directives", "that suppress a diagnostic",
+                Suppressions.Check),
+            new("one-type-per-file", "files",
+                "with more than one top-level type, or with another name than their type or one outside PascalCase",
+                OneTypePerFile.Check),
+            new("single-letter-names", "declared names", "of a single letter outside the exemptions",
+                SingleLetterNames.Check),
+            new("abbreviations", "declared names", "with an abbreviation that breaks the names rule",
+                tree => Abbreviations.Check(tree, abbreviation.Value)),
+            new("coalesce-shift-attribute-placement", "wrapped ?? and >>> operators and operators in attributes",
+                "at the end of a line or on a line of their own, above their right operand",
+                CoalesceShiftAttributePlacement.Check),
+            new("catch-types", "catch clauses", "without a type, of type System.Exception or with an empty block",
+                (_, projects) => CatchTypes.Check(projects.Value)),
+            new("type-cycles", "types", "in a cycle of references",
+                (_, projects) => TypeCycles.Check(projects.Value)),
+        ];
+    }
 
     /// <summary>
     /// The syntax tree of the file, parsed with DEBUG defined.

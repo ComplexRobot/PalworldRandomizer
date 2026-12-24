@@ -43,8 +43,10 @@ class System(enum.Enum):
 def named_system(runner):
     labels = runner.get("labels") if isinstance(runner, dict) else runner
     labels = labels if isinstance(labels, list) else [labels]
+
     if any("${{" in str(label) for label in labels):
         return System.UNKNOWN
+
     if any(MAC_LABEL.match(str(label)) for label in labels):
         return System.MAC
     return System.OTHER if any(OTHER_LABEL.match(str(label)) for label in labels) else System.UNKNOWN
@@ -61,6 +63,7 @@ def matrix_values(matrix, key):
     if not isinstance(matrix, dict):
         return [matrix]
     rows = matrix.get("include", [])
+
     if not isinstance(rows, list):
         return [rows]
     values = matrix.get(key, [])
@@ -74,6 +77,7 @@ def system_of(job):
     read = MATRIX_VALUE.fullmatch(runner) if isinstance(runner, str) else None
     systems = {named_system(value) for value in matrix_values(matrix_of(job), read[1])} if read else {
         named_system(runner)}
+
     if System.UNKNOWN in systems or not systems:
         return System.UNKNOWN
     return System.MAC if System.MAC in systems else System.OTHER
@@ -85,6 +89,7 @@ def broken_rules(path, jobs):
     broken = [f"{path.as_posix()}: job {name}: cannot tell the system of its runner, runs-on: {job.get('runs-on')}"
         for name, job in jobs.items() if system_of(job) == System.UNKNOWN]
     mac_jobs = {name: matrix_of(job) is not None for name, job in jobs.items() if system_of(job) == System.MAC}
+
     if len(mac_jobs) > LIMIT or any(mac_jobs.values()):
         named = ", ".join(f"{name} with a matrix" if has_matrix else name for name, has_matrix in mac_jobs.items())
         broken.append(f"{path.as_posix()}: macOS jobs: {named}. "
@@ -95,11 +100,14 @@ def broken_rules(path, jobs):
 
 
 paths = sorted(path for path in WORKFLOWS.glob("*") if path.suffix in SUFFIXES)
+
 if not paths:
     fail(f"No workflow found in {WORKFLOWS.as_posix()}")
 offenders = []
+
 for workflow in paths:
     found = yaml.safe_load(workflow.read_text(encoding="utf-8")).get("jobs")
+
     if not found:
         fail(f"No job found in {workflow.as_posix()}")
     offenders += broken_rules(workflow, found)

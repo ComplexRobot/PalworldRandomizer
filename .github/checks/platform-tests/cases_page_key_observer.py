@@ -80,6 +80,7 @@ class PageKeyObserverTests(unittest.TestCase):
 
     # The browser kept the key and took the focus, as when it opens a tab.
     def test_a_key_the_browser_kept_takes_the_focus(self) -> None:
+        # Reports Control down and the lost focus.
         def press() -> None:
             self.key("ControlLeft")
             self.send(ReportKind.FOCUS_LOST)
@@ -96,6 +97,7 @@ class PageKeyObserverTests(unittest.TestCase):
 
     # A fault: the page got the key and lost the focus over it, as when it fails to cancel a key that leaves its tab.
     def test_a_received_key_that_loses_the_focus_is_a_lost_focus(self) -> None:
+        # Reports both keys down and then the lost focus.
         def press() -> None:
             self.key("ControlLeft")
             self.key("KeyT")
@@ -105,6 +107,7 @@ class PageKeyObserverTests(unittest.TestCase):
 
     # The late report of a letter typed before the chord does not count as the chord's.
     def test_a_late_report_of_an_earlier_key_does_not_count(self) -> None:
+        # Reports a T without Control, and then Control alone.
         def press() -> None:
             self.key("KeyT")
             self.within_control(lambda: None)
@@ -114,6 +117,7 @@ class PageKeyObserverTests(unittest.TestCase):
     # A fault: the page reported nothing, one report is missing, or the page lost the focus before the chord. The press
     # fails and names the reports, and no key counts as kept by the browser.
     def test_a_chord_that_the_page_did_not_report_whole_fails(self) -> None:
+        # Counts a report of T between those of Control and does not send it.
         def lose_a_report() -> None:
             self.within_control(lambda: self.messages.next(ReportKind.KEY_UP, Code="KeyT"))
 
@@ -149,6 +153,7 @@ class CasesWithPageReportsTests(unittest.TestCase):
 
     # Each case passes, and each press went where the simulated browser itself says it went.
     def test_every_case_reads_each_press_as_the_browser_does(self) -> None:
+        # The chord of each press with where it went.
         def deliveries(presses: list[KeyPressRecord]) -> list[tuple[str, KeyDelivery]]:
             return [(press.chord, press.delivery) for press in presses]
 

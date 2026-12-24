@@ -34,6 +34,7 @@ PUBLICATION = "browser-publication"
 
 # Works through the hub. All that it must know after its end stands in the statuses.
 class Coordinator:
+    # Starts without a run that is about to end.
     def __init__(self, hub) -> None:
         self._hub = hub
         self._ending: set[int] = set()

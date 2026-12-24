@@ -1,7 +1,7 @@
 using System.Text.Json;
 
 /// <summary>
-/// The output file, which holds each record that the rules comments and names hand over as one line of JSON.
+/// The output file, which holds each record that the rule comments hands over as one line of JSON.
 /// </summary>
 internal sealed class RecordFile(string path) : IRecordWriter {
     /// <summary>
