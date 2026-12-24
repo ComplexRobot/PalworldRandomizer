@@ -1,8 +1,6 @@
 import type { DotNetFailure } from "../Host/DotNetFailure.js";
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
-import { type LanguageTexts, TextsIn } from "../Languages/LanguageTexts.ts";
-import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { IToastAction } from "../Toasts/IToastAction.ts";
 import type { IToastCommands } from "../Toasts/IToastCommands.ts";
@@ -13,8 +11,8 @@ interface ISetupToast {
     /** The number of the toast. */
     readonly Id: number;
 
-    /** The state that it shows. */
-    readonly State: DotNetState;
+    /** The kind of the state that it shows. */
+    readonly Kind: DotNetState["Kind"];
 }
 
 /** Why the installation failed, and on a line of its own how to get .NET by hand. */
@@ -24,16 +22,16 @@ function FailureText(reason: DotNetFailure, setup: IDotNetSetup, texts: Texts): 
 }
 
 /** What the user can do after a failed installation: try again, or get .NET from Microsoft's page by hand. */
-function WaysOut(setup: IDotNetSetup, texts: Texts): readonly IToastAction[] {
+function WaysOut(setup: IDotNetSetup): readonly IToastAction[] {
     return [{
-        Name: TextOf(texts, "DotNetRetryButtonName"),
+        Name: texts => TextOf(texts, "DotNetRetryButtonName"),
 
         /** Tries again, and first looks for a .NET that the user installed by hand. */
         Run() {
             setup.Retry();
         },
     }, {
-        Name: TextOf(texts, "DotNetDownloadPageButtonName"),
+        Name: texts => TextOf(texts, "DotNetDownloadPageButtonName"),
 
         /** Opens the page. */
         Run() {
@@ -43,48 +41,43 @@ function WaysOut(setup: IDotNetSetup, texts: Texts): readonly IToastAction[] {
 }
 
 /** What the toast says about the state of the installation. */
-function ContentOf(state: DotNetState, setup: IDotNetSetup, texts: Texts): IToastContent {
+function ContentOf(state: DotNetState, setup: IDotNetSetup): IToastContent {
     switch (state.Kind) {
         case "Installing":
             return {
-                Title: TextOf(texts, "DotNetInstallingTitle"),
-                Text: TextOf(texts, "DotNetInstallingText"),
+                Title: texts => TextOf(texts, "DotNetInstallingTitle"),
+                Text: texts => TextOf(texts, "DotNetInstallingText"),
                 Important: false,
                 Progress: state.Percent,
             };
         case "Installed":
             return {
-                Title: TextOf(texts, "DotNetInstalledTitle"),
-                Text: TextOf(texts, "DotNetInstalledText"),
+                Title: texts => TextOf(texts, "DotNetInstalledTitle"),
+                Text: texts => TextOf(texts, "DotNetInstalledText"),
                 Important: false,
             };
         case "Failed":
             return {
-                Title: TextOf(texts, "DotNetFailedTitle"),
-                Text: FailureText(state.Reason, setup, texts),
+                Title: texts => TextOf(texts, "DotNetFailedTitle"),
+                Text: texts => FailureText(state.Reason, setup, texts),
                 Important: true,
-                Actions: WaysOut(setup, texts),
+                StaysOpen: true,
+                Actions: WaysOut(setup),
             };
     }
 }
 
 /**
- * Shows the installation of .NET in one toast at a time, in the language of the settings, also after the user chooses
- * another one. A new kind of state gets a new toast, so that the user sees it also after closing the one before.
+ * Shows the installation of .NET in one toast at a time. A new kind of state gets a new toast, so that the user sees it
+ * also after closing the one before.
  */
-export function ShowDotNetSetup(setup: IDotNetSetup, toasts: IToastCommands, settings: ISettingsCommands,
-    languageTexts: LanguageTexts): void {
+export function ShowDotNetSetup(setup: IDotNetSetup, toasts: IToastCommands): void {
     let shown: ISetupToast | null = null;
-
-    /** What the toast says about the state in the chosen language. */
-    function Content(state: DotNetState): IToastContent {
-        return ContentOf(state, setup, TextsIn(languageTexts, settings.State.getState().Language));
-    }
-
     setup.Watch(state => {
-        if (shown?.State.Kind === state.Kind) {
-            shown = { Id: shown.Id, State: state };
-            toasts.Replace(shown.Id, Content(state));
+        const content = ContentOf(state, setup);
+
+        if (shown?.Kind === state.Kind) {
+            toasts.Replace(shown.Id, content);
             return;
         }
 
@@ -92,11 +85,6 @@ export function ShowDotNetSetup(setup: IDotNetSetup, toasts: IToastCommands, set
             toasts.Close(shown.Id);
         }
 
-        shown = { Id: toasts.Show(Content(state)), State: state };
-    });
-    settings.State.subscribe(() => {
-        if (shown !== null) {
-            toasts.Replace(shown.Id, Content(shown.State));
-        }
+        shown = { Id: toasts.Show(content), Kind: state.Kind };
     });
 }

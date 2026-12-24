@@ -20,12 +20,14 @@ export class ToastCommands implements IToastCommands {
     }
 
     /**
-     * Shows a toast below the others, returns its number and closes the oldest one when they are more than MostToasts.
-     * Closes a toast that is not important and has no progress after MinorToastMilliseconds.
+     * Shows a toast below the others, returns its number and closes the oldest one that does not stay open when they
+     * are more than MostToasts. Closes a toast that is not important and has no progress after MinorToastMilliseconds.
      */
     public Show(content: IToastContent): number {
         const { Toasts: toasts, NextId: id } = this._store.getState();
-        this._store.setState({ Toasts: [...toasts, { ...content, Id: id }].slice(-MostToasts), NextId: id + 1 });
+        const all = [...toasts, { ...content, Id: id }];
+        const surplus = all.length > MostToasts ? all.find(toast => toast.StaysOpen !== true) : undefined;
+        this._store.setState({ Toasts: all.filter(toast => toast !== surplus), NextId: id + 1 });
 
         if (!content.Important && content.Progress === undefined) {
             setTimeout(() => {

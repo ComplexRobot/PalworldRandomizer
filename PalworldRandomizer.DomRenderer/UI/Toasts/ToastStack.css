@@ -79,3 +79,8 @@
     background: var(--color-hover);
     color: var(--color-text);
 }
+
+/* The stack can keep the keyboard focus after its last toast went, and then holds nothing to outline. */
+.toast-stack:empty {
+    outline: none;
+}

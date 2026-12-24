@@ -44,10 +44,17 @@ async function Run(): Promise<void> {
     const view = new PageView(getCurrentWebview(), window);
     const frame = new HostWindow(window, Fail);
     const message = new Message(view, frame);
+
+    /** Logs the error and tells the user that the app did not start. */
+    function ShowFailure(error: unknown): void {
+        Fail(error);
+        message.Show("Palworld Randomizer did not start", ErrorText(error));
+    }
+
     LogPhase("PageOpened", 0);
     app.Ended.then(end => {
         ShowEnd(message, end);
-    }).catch(Fail);
+    }).catch(ShowFailure);
 
     try {
         await ShowUI(app, frame, view);
@@ -55,8 +62,7 @@ async function Run(): Promise<void> {
         await Promise.all([app.Start(), view.Attach(), SetUpWindow(window), UpdateDotNet(app),
             ShowSnapLayouts(window, Fail).catch(Fail)]);
     } catch (error: unknown) {
-        Fail(error);
-        message.Show("Palworld Randomizer did not start", ErrorText(error));
+        ShowFailure(error);
     }
 }
 

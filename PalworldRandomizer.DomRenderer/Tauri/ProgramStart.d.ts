@@ -1,7 +1,5 @@
 import type { IAppProgram } from "./IAppProgram.js";
+import type { IDotNetCandidate } from "./IDotNetCandidate.js";
 
-/**
- * Starts the app's program with the .NET in the folder, or with one that its launcher finds for null. Throws a
- * MissingDotNetError when that .NET does not fit.
- */
-export type ProgramStart = (dotNetFolder: string | null) => Promise<IAppProgram>;
+/** Starts the app's program with the .NET. Throws an UnfitDotNetError when its launcher cannot use that .NET. */
+export type ProgramStart = (dotNet: IDotNetCandidate) => Promise<IAppProgram>;

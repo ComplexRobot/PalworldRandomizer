@@ -50,6 +50,18 @@ DOTNET_FOLDER = "DOTNET_ROOT"
 APP_ANSWERED = "Phase AppAnswered "
 INSTALLED_MARK = "complete.txt"
 NOT_INSTALLED = ".NET could not be installed (NoConnection)"
+
+# The libraries of .NET that a test damages: without the first one the launcher cannot start .NET, and with the second
+# one empty the program crashes, after which macOS can lay a message over the app.
+REMOVED_LIBRARY = "System.Private.CoreLib.dll"
+EMPTIED_LIBRARY = "System.Runtime.dll"
+DAMAGED_LIBRARIES = [REMOVED_LIBRARY] if sys.platform == MAC else [REMOVED_LIBRARY, EMPTIED_LIBRARY]
+
+# What the error log says about a damaged .NET that the app installed, and about a program that ended on it. A launcher
+# that cannot use a .NET is no such end.
+DAMAGED = " is damaged."
+PROGRAM_ENDED = "The .NET program of the app ended with the exit code "
+
 TRY_AGAIN = "Try again"
 OPEN_PAGE = "Open download page"
 DOWNLOAD_PAGE = "https://dotnet.microsoft.com/download/dotnet/11.0"
@@ -1218,6 +1230,48 @@ class DesktopTests(unittest.TestCase):
             with mock.patch.dict(os.environ, OFFLINE), self.session() as session:
                 self.wait_for_ui(session)
                 self.wait_for_answer(session, "start without the internet", WAIT_SECONDS)
+
+    # Whether the library of the .NET in the folder is damaged now: gone, or empty for EMPTIED_LIBRARY. Windows keeps a
+    # library while a process uses it, as one of an app does for a moment after the app ended.
+    def damage(self, folder: Path, library: str) -> bool:
+        path, = folder.glob(f"shared/*/*/{library}")
+
+        try:
+            path.unlink()
+        except PermissionError:
+            return False
+
+        if library == EMPTIED_LIBRARY:
+            path.touch()
+
+        return True
+
+    # A start with a damaged .NET of the app installs a new one, runs on it and removes the damaged one. The error log
+    # says so once.
+    def test_a_damaged_dotnet_is_installed_anew(self) -> None:
+        self.remove_installed_dotnet()
+
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}):
+            with self.session() as session:
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "install .NET", INSTALL_SECONDS)
+
+            for library in DAMAGED_LIBRARIES:
+                damaged, = self.installed_folders()
+                wait_until(self.clock, f"damage {library}", "a library that no process uses",
+                    lambda folder=damaged, name=library: self.damage(folder, name), bool, WAIT_SECONDS, lambda: None)
+
+                with self.session() as session:
+                    session.waits.expect_error(DAMAGED)
+
+                    if library == EMPTIED_LIBRARY:
+                        session.waits.expect_error(PROGRAM_ENDED)
+
+                    self.wait_for_ui(session)
+                    self.wait_for_answer(session, f"start with a damaged {library}", INSTALL_SECONDS)
+                    session.waits.wait_until("remove the damaged .NET", "no folder of it", damaged.exists,
+                        lambda exists: not exists, WAIT_SECONDS)
+                    self.assertEqual(1, len(self.installed_folders()))
 
     # An app that runs on a .NET of an older patch that it installed puts the newest one beside it and leaves its own in
     # place. The next start runs on the newest one and removes the older one.

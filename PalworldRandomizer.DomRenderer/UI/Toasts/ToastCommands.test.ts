@@ -5,12 +5,12 @@ import { MinorToastMilliseconds, MostToasts, ToastCommands } from "./ToastComman
 
 /** The important toast of the title. */
 function Important(title: string): IToastContent {
-    return { Title: title, Text: "Text", Important: true };
+    return { Title: () => title, Text: () => "Text", Important: true };
 }
 
 /** The titles of the toasts on the screen, in their order. */
 function Titles(toasts: ToastCommands): readonly string[] {
-    return toasts.State.getState().Toasts.map(toast => toast.Title);
+    return toasts.State.getState().Toasts.map(toast => toast.Title({}));
 }
 
 await test("ten toasts stay in the order they came, and one more closes the oldest", () => {
@@ -23,6 +23,18 @@ await test("ten toasts stay in the order they came, and one more closes the olde
     Assert.deepEqual(Titles(toasts), titles.slice(0, MostToasts));
     toasts.Show(Important(titles.at(-1) ?? ""));
     Assert.deepEqual(Titles(toasts), titles.slice(1));
+});
+
+await test("newer toasts push out no toast that stays open, and still are no more than ten", () => {
+    const toasts = new ToastCommands();
+    const titles = Array.from(Array(2 * MostToasts).keys(), place => `Toast ${String(place)}`);
+    toasts.Show({ ...Important("Needed"), StaysOpen: true });
+    titles.forEach(title => {
+        toasts.Show(Important(title));
+    });
+    Assert.deepEqual(Titles(toasts), ["Needed", ...titles.slice(1 - MostToasts)]);
+    toasts.Close(1);
+    Assert.deepEqual(Titles(toasts), titles.slice(1 - MostToasts));
 });
 
 await test("a toast closes alone, also when another one says the same", () => {
@@ -42,7 +54,7 @@ await test("a toast that is not important closes after five seconds, and an impo
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const toasts = new ToastCommands();
     toasts.Show(Important("Important"));
-    toasts.Show({ Title: "Minor", Text: "Text", Important: false });
+    toasts.Show({ Title: () => "Minor", Text: () => "Text", Important: false });
     Assert.equal(MinorToastMilliseconds, 5_000);
     context.mock.timers.tick(MinorToastMilliseconds - 1);
     Assert.deepEqual(Titles(toasts), ["Important", "Minor"]);

@@ -1,15 +1,24 @@
+import { ErrorText } from "../Renderer/ErrorText.ts";
 import { CompareVersions } from "./CompareVersions.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import { DotNetVersion } from "./DotNetVersion.ts";
+import { HashOf } from "./HashOf.ts";
 import type { IDataFolder } from "./IDataFolder.js";
 import type { IDotNetFile } from "./IDotNetFile.js";
 import type { IDotNetFolders } from "./IDotNetFolders.js";
+import type { IInstalledDotNet } from "./IInstalledDotNet.js";
 
 /** The folder that holds the folders with the version of .NET for which the app is built. */
 const _root = `DotNet/${DotNetVersion}`;
 
-/** The name of the file that the app adds to a folder once every file of .NET is in it. */
+/**
+ * The name of the file that the app adds to a folder once every file of .NET is in it. It lists the files, each on a
+ * line with its hash and its path.
+ */
 const _mark = "complete.txt";
+
+/** What stands between the hash and the path in a line of that list. */
+const _separator = " ";
 
 /** The folder in a .NET that holds a folder for each of its runtimes, with the version as its name. */
 const _runtimes = "shared/Microsoft.NETCore.App";
@@ -25,6 +34,11 @@ const _remainsAge = 3_600_000;
 
 /** The error of the system for a full disk, on Linux and macOS and on Windows, as Tauri writes it. */
 const _fullDisk = /\(os error (?:28|112)\)/;
+
+/** The line of the file in the list of the files. */
+async function LineOf(file: IDotNetFile): Promise<string> {
+    return `${await HashOf(file.Data)}${_separator}${file.Path}`;
+}
 
 /** The path of the file that marks the folder as complete. */
 function MarkIn(folder: string): string {
@@ -44,22 +58,18 @@ export class DotNetFolders implements IDotNetFolders {
         this._data = data;
     }
 
-    /** The whole paths of the folders with a complete .NET, the newest patch first. */
-    public async Complete(): Promise<readonly string[]> {
+    /**
+     * Each .NET that the app saved to its end, the newest patch first. One whose folder cannot be read has a fault and
+     * comes last. Throws when the folder around them cannot be read.
+     */
+    public async Complete(): Promise<readonly IInstalledDotNet[]> {
         const folders = await this.FoldersWhere(true);
-        const versions = await Promise.all(folders.map(async folder => ({
-            Path: await this._data.Locate(folder),
-            Version: await this.VersionIn(folder),
-        })));
-        return versions.toSorted((first, second) => CompareVersions(second.Version, first.Version))
-            .map(version => version.Path);
+        const installed = await Promise.all(folders.map(folder => this.InstalledIn(folder)));
+        return installed.toSorted((first, second) => CompareVersions(second.Version, first.Version));
     }
 
-    /**
-     * Saves the files in a new folder and returns its whole path. Throws a DotNetSetupError when that fails, and
-     * removes the folder then.
-     */
-    public async Add(files: readonly IDotNetFile[]): Promise<string> {
+    /** Saves the files in a new folder. Throws a DotNetSetupError when that fails, and removes the folder then. */
+    public async Add(files: readonly IDotNetFile[]): Promise<IInstalledDotNet> {
         const folder = `${_root}/${crypto.randomUUID()}`;
 
         try {
@@ -69,20 +79,38 @@ export class DotNetFolders implements IDotNetFolders {
                 await this._data.Write(`${folder}/${file.Path}`, file.Data);
             }
 
-            await this._data.Write(MarkIn(folder), new TextEncoder().encode("Every file of .NET is in this folder.\n"));
+            const lines = await Promise.all(files.map(LineOf));
+            await this._data.Write(MarkIn(folder), new TextEncoder().encode(lines.join("\n")));
         } catch (error: unknown) {
             await this.TryRemove(folder);
             throw new DotNetSetupError(_fullDisk.test(String(error)) ? "FullDisk" : "NotSaved", error);
         }
 
-        return this._data.Locate(folder);
+        return this.InstalledIn(folder);
+    }
+
+    /** Whether a file of the .NET, or the list of its files, is missing, unreadable or other than the app saved it. */
+    public async IsDamaged(dotNet: IInstalledDotNet): Promise<boolean> {
+        try {
+            const list = new TextDecoder().decode(await this._data.Read(MarkIn(dotNet.Folder)));
+
+            for (const line of list.split("\n")) {
+                const path = line.slice(line.indexOf(_separator) + 1);
+
+                if (await LineOf({ Path: path, Data: await this._data.Read(`${dotNet.Folder}/${path}`) }) !== line) {
+                    return true;
+                }
+            }
+
+            return false;
+        } catch {
+            return true;
+        }
     }
 
     /** Whether the version is a newer patch than each complete .NET. */
     public async Lacks(version: string): Promise<boolean> {
-        const folders = await this.FoldersWhere(true);
-        const versions = await Promise.all(folders.map(folder => this.VersionIn(folder)));
-        return versions.every(present => CompareVersions(present, version) < 0);
+        return (await this.Complete()).every(present => CompareVersions(present.Version, version) < 0);
     }
 
     /** Whether the app noted within the last day that it looked for a newer patch. A time to come does not count. */
@@ -95,6 +123,18 @@ export class DotNetFolders implements IDotNetFolders {
     public async NoteLook(): Promise<void> {
         const text = "The app looked for a newer .NET at the time of this file.\n";
         await this._data.Write(_look, new TextEncoder().encode(text));
+    }
+
+    /** The .NET in the folder, with a fault when the folder cannot be read. */
+    private async InstalledIn(folder: string): Promise<IInstalledDotNet> {
+        const path = await this._data.Locate(folder);
+        const mark = await this._data.Locate(MarkIn(folder));
+
+        try {
+            return { Folder: folder, Path: path, Mark: mark, Version: await this.VersionIn(folder) };
+        } catch (error: unknown) {
+            return { Folder: folder, Path: path, Mark: mark, Version: "", Fault: ErrorText(error) };
+        }
     }
 
     /** The version of the .NET in the folder, or an empty text when it holds no runtime. */

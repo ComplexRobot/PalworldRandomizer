@@ -22,7 +22,7 @@ from driver.mouse_button import MouseButton
 from driver.role import Role
 from driver.session import Session
 from driver.synchronizer import wait_until
-from live_desktop import APP_ANSWERED, DOTNET_FOLDER, MAC, START_SECONDS, WAIT_SECONDS, WINDOWS, target_of
+from live_desktop import APP_ANSWERED, MAC, START_SECONDS, WAIT_SECONDS, WINDOWS, target_of
 from live_recovery import OK, STILL_SECONDS, LinuxMessages, WindowsMessages
 
 # What the error log says when the page cannot read the folder with its .NET, and when the .NET program ended.
@@ -58,16 +58,18 @@ class LoggedErrorTests(unittest.TestCase):
         self.clock = Clock()
         self.target = target_of(Path(os.environ["DESKTOP_APP"]).resolve(), self.clock)
 
-    # Starts the app, ends its .NET program once that answered when the test asks for it, and checks that the error log
-    # gets one entry, which starts with the time and holds the texts.
-    def check_logged(self, step: str, *texts: str, end_program: bool = False) -> None:
+    # Starts the app, waits until its .NET program answered and ends that program when the test asks for it, and checks
+    # that the error log gets one entry, which starts with the time and holds the texts.
+    def check_logged(self, step: str, *texts: str, has_answer: bool = False, end_program: bool = False) -> None:
         with Session(self.id(), self.target, self.clock, sys.stdout) as session:
             session.waits.expect_error(texts[0])
 
-            if end_program:
+            if has_answer:
                 session.waits.wait_until("start the app", f"the line {APP_ANSWERED!r} in the app's output",
                     lambda: "".join(self.target.app.logs().values()), lambda output: APP_ANSWERED in output,
                     START_SECONDS)
+
+            if end_program:
                 self.end_program()
 
             session.waits.wait_for_expected_errors(step, START_SECONDS)
@@ -86,7 +88,7 @@ class LoggedErrorTests(unittest.TestCase):
         program.kill()
 
     # An error that the page meets before a .NET program runs reaches the error log: a file stands in the place of the
-    # folder with the .NET that the app installed, and the computer has no other .NET.
+    # folder with the .NET that the app installed. The app goes on with the .NET of the computer.
     def test_an_error_of_the_page_before_the_program_runs_is_logged(self) -> None:
         folder = app_data_folder() / "DotNet"
         shutil.rmtree(folder, ignore_errors=True)
@@ -94,13 +96,11 @@ class LoggedErrorTests(unittest.TestCase):
         folder.mkdir(parents=True)
         (folder / "11.0").touch()
 
-        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {DOTNET_FOLDER: empty}):
-            self.check_logged("start with a file in the place of a folder", NOT_READ)
-            self.assertNotIn(APP_ANSWERED, "".join(self.target.app.logs().values()))
+        self.check_logged("start with a file in the place of a folder", NOT_READ, has_answer=True)
 
     # The error log says that the .NET program ended while the app runs. The page writes this after that end.
     def test_the_end_of_the_program_is_logged(self) -> None:
-        self.check_logged("end the .NET program", PROGRAM_ENDED, end_program=True)
+        self.check_logged("end the .NET program", PROGRAM_ENDED, has_answer=True, end_program=True)
 
     # The error log holds the whole crash of the .NET program in the entry about its end.
     @unittest.skipIf(sys.platform == MAC, "macOS shows a message about a crash, which would cover the later tests.")

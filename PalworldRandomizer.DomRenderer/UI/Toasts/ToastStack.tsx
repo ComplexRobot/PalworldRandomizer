@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useStore } from "zustand";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
@@ -14,47 +14,71 @@ interface IToastStackProperties {
     readonly Texts: Texts;
 }
 
-/** The toast of which a part is drawn. */
-interface IToastPartProperties {
+/** What a toast shows and acts on. */
+interface IToastProperties extends IToastStackProperties {
     /** The toast. */
     readonly Toast: IToast;
 }
 
 /** What a toast shows below its text: how far the work is that it is about, and the buttons for its actions. */
-function ToastExtras(properties: IToastPartProperties): ReactNode {
-    const toast = properties.Toast;
+function ToastExtras(properties: IToastProperties): ReactNode {
+    const { Toast: toast, Texts: texts } = properties;
     return <>
-        {toast.Progress !== undefined && <progress className="toast-progress" aria-label={toast.Title} max={100}
+        {toast.Progress !== undefined && <progress className="toast-progress" aria-label={toast.Title(texts)} max={100}
             value={toast.Progress ?? undefined} />}
         {toast.Actions !== undefined && <div className="toast-actions">
-            {toast.Actions.map(action => <button key={action.Name} type="button" className="toast-action"
+            {toast.Actions.map((action, place) => <button key={place} type="button" className="toast-action"
                 onClick={() => {
                     action.Run();
-                }}>{action.Name}</button>)}
+                }}>{action.Name(texts)}</button>)}
         </div>}
     </>;
 }
 
+/** The button that closes the toast. */
+function CloseButton(properties: IToastProperties): ReactNode {
+    const { Toast: toast, Toasts: toasts } = properties;
+    return <button type="button" className="close-toast" aria-label={TextOf(properties.Texts, "CloseToastButtonName")}
+        onClick={() => {
+            toasts.Close(toast.Id);
+        }}>
+        <SymbolText Name="Dismiss" />
+    </button>;
+}
+
 /**
- * The toasts on the screen, oldest at the top, each with its title, its text, its progress and actions if it has them,
- * and the button that closes it.
+ * A toast with its title, its text, its progress and actions if it has them, and the button that closes it unless it
+ * stays open. When it goes with the keyboard focus in it, the stack takes the focus, so that the next Tab goes on from
+ * there.
+ */
+function Toast(properties: IToastProperties): ReactNode {
+    const { Toast: toast, Texts: texts } = properties;
+    const element = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const shown = element.current;
+        return () => {
+            if (shown?.contains(document.activeElement)) {
+                shown.parentElement?.focus();
+            }
+        };
+    }, []);
+    return <div ref={element} className="toast" role={toast.Important ? "alert" : undefined}>
+        <div className="toast-texts">
+            <span className="toast-title">{toast.Title(texts)}</span>
+            <span className="toast-text">{toast.Text(texts)}</span>
+            <ToastExtras {...properties} />
+        </div>
+        {toast.StaysOpen !== true && <CloseButton {...properties} />}
+    </div>;
+}
+
+/**
+ * The toasts on the screen, oldest at the top. A screen reader follows the stack, which the page holds before the first
+ * toast, so that it reads out each one that comes.
  */
 export function ToastStack(properties: IToastStackProperties): ReactNode {
-    const toasts = properties.Toasts;
-    const state = useStore(toasts.State);
-    return <div className="toast-stack">
-        {state.Toasts.map(toast => <div key={toast.Id} className="toast" role={toast.Important ? "alert" : "status"}>
-            <div className="toast-texts">
-                <span className="toast-title">{toast.Title}</span>
-                <span className="toast-text">{toast.Text}</span>
-                <ToastExtras Toast={toast} />
-            </div>
-            <button type="button" className="close-toast" aria-label={TextOf(properties.Texts, "CloseToastButtonName")}
-                onClick={() => {
-                    toasts.Close(toast.Id);
-                }}>
-                <SymbolText Name="Dismiss" />
-            </button>
-        </div>)}
+    const state = useStore(properties.Toasts.State);
+    return <div className="toast-stack" aria-live="polite" tabIndex={-1}>
+        {state.Toasts.map(toast => <Toast key={toast.Id} Toast={toast} {...properties} />)}
     </div>;
 }

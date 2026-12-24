@@ -2,19 +2,24 @@ import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { useStore } from "zustand";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import type { DotNetFailure } from "../Host/DotNetFailure.js";
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
-import type { LanguageTexts } from "../Languages/LanguageTexts.ts";
+import { type LanguageTexts, TextsIn } from "../Languages/LanguageTexts.ts";
+import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import type { Texts } from "../Texts/Texts.ts";
-import { ToastCommands } from "../Toasts/ToastCommands.ts";
+import { MostToasts, ToastCommands } from "../Toasts/ToastCommands.ts";
 import { ToastStack } from "../Toasts/ToastStack.tsx";
 import { ShowDotNetSetup } from "./DotNetToasts.ts";
 
 /** Every reason for a failure. */
-const _reasons: readonly DotNetFailure[] = ["NoConnection", "BadAnswer", "WrongHash", "FullDisk", "NotSaved"];
+const _reasons: readonly DotNetFailure[] = [
+    "NoConnection", "BadAnswer", "WrongHash", "FullDisk", "NotSaved", "Unusable",
+];
 
 /** The texts of the languages of the tests, of which German lacks most. */
 const _languageTexts: LanguageTexts = Object.fromEntries<Texts>([
@@ -59,12 +64,26 @@ class PlannedSetup implements IDotNetSetup {
     }
 }
 
-/** Draws the toasts of an installation in the language of the settings. */
-function DrawSetup(settings = NewSettings("en")): PlannedSetup {
+/** The toasts and the settings with their language. */
+interface ILocalizedStackProperties {
+    /** The toasts. */
+    readonly Toasts: ToastCommands;
+
+    /** The settings. */
+    readonly Settings: ISettingsCommands;
+}
+
+/** The toasts in the language of the settings. */
+function LocalizedStack(properties: ILocalizedStackProperties): ReactNode {
+    const { Language: code } = useStore(properties.Settings.State);
+    return <ToastStack Toasts={properties.Toasts} Texts={TextsIn(_languageTexts, code)} />;
+}
+
+/** Draws the toasts of an installation in the language of the settings, below those that show already. */
+function DrawSetup(settings = NewSettings("en"), toasts = new ToastCommands()): PlannedSetup {
     const setup = new PlannedSetup();
-    const toasts = new ToastCommands();
-    ShowDotNetSetup(setup, toasts, settings, _languageTexts);
-    render(<ToastStack Toasts={toasts} Texts={EnglishTexts} />);
+    ShowDotNetSetup(setup, toasts);
+    render(<LocalizedStack Toasts={toasts} Settings={settings} />);
     return setup;
 }
 
@@ -86,7 +105,7 @@ await test("one toast shows how far the download is, and stays without interrupt
     context.mock.timers.tick(60_000);
     Assert.equal(bar.getAttribute("value"), "42");
     Assert.equal(bar.max, 100);
-    Assert.ok(screen.getByRole("status").contains(bar));
+    Assert.equal(screen.queryByRole("alert"), null);
     Assert.deepEqual(Titles(), ["Installing .NET"]);
 });
 
@@ -125,6 +144,28 @@ await test("a failure shows also after the user closed the progress, and its but
     Assert.equal(setup.Retries, 1);
     setup.Change({ Kind: "Installing", Percent: null });
     Assert.deepEqual(Titles(), ["Installing .NET"]);
+});
+
+await test("a failure stays with its ways out until the app installs again or .NET works", context => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+
+    for (const state of [{ Kind: "Installing", Percent: null }, { Kind: "Installed" }] as const) {
+        const toasts = new ToastCommands();
+        const setup = DrawSetup(NewSettings("en"), toasts);
+        setup.Change({ Kind: "Failed", Reason: "NoConnection" });
+        act(() => {
+            Array.from(Array(2 * MostToasts).keys()).forEach(place => {
+                toasts.Show({ Title: () => `Error ${String(place)}`, Text: () => "", Important: true });
+            });
+        });
+        const failure = screen.getAllByRole("alert").find(toast => toast.textContent.startsWith(".NET"));
+        Assert.ok(failure);
+        Assert.deepEqual(Array.from(failure.querySelectorAll("button"), button => button.textContent),
+            ["Try again", "Open download page"]);
+        setup.Change(state);
+        Assert.equal(Titles().includes(".NET could not be installed"), false);
+        cleanup();
+    }
 });
 
 await test("a failure offers Microsoft's page for a download by hand, also as text", async () => {

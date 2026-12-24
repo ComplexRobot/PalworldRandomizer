@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+using System.Text.Json;
 using PalworldRandomizer.Presentation.Storage;
 
 namespace PalworldRandomizer.AppProcess;
@@ -9,14 +9,34 @@ namespace PalworldRandomizer.AppProcess;
 /// </summary>
 internal static class Program {
     /// <summary>
+    /// The environment variable in which the page names each .NET that the app installed, as the JSON text of an
+    /// <see cref="InstalledDotNets"/>.
+    /// </summary>
+    private const string _installedDotNets = "PALWORLD_RANDOMIZER_DOTNET";
+
+    /// <summary>
     /// Holds the .NET that the app installed, if the process runs on one, and writes one line to the standard output,
-    /// which tells the host that .NET runs the program. Then removes the .NET of older patches and runs until the host
-    /// closes the standard input, which it also does when it is killed.
+    /// which tells the host that .NET runs the program. Then removes each .NET that the app no longer needs and runs
+    /// until the host closes the standard input, which it also does when it is killed.
     /// </summary>
     private static async Task Main() {
-        using var dotNet = InstalledDotNet.Hold(RuntimeEnvironment.GetRuntimeDirectory());
-        Console.OpenStandardOutput().Write("Ready\n"u8);
-        await Task.WhenAll(Task.Run(() => dotNet?.RemoveOlder()),
-            Console.OpenStandardInput().CopyToAsync(Stream.Null));
+        InstalledDotNets installed = ReadInstalled();
+
+        using (installed.Hold()) {
+            Console.OpenStandardOutput().Write("Ready\n"u8);
+            await Task.WhenAll(Task.Run(installed.RemoveUnneeded),
+                Console.OpenStandardInput().CopyToAsync(Stream.Null));
+        }
+    }
+
+    /// <summary>
+    /// What the page tells about each .NET that the app installed. Throws when the page told nothing or left a part
+    /// out.
+    /// </summary>
+    private static InstalledDotNets ReadInstalled() {
+        string text = Environment.GetEnvironmentVariable(_installedDotNets)
+            ?? throw new InvalidOperationException($"The variable {_installedDotNets} is missing.");
+        return JsonSerializer.Deserialize<InstalledDotNets>(text)
+            ?? throw new JsonException($"The variable {_installedDotNets} names no .NET.");
     }
 }

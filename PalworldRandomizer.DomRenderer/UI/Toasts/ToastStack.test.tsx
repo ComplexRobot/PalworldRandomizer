@@ -3,6 +3,7 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import { TextOf } from "../Texts/Texts.ts";
 import { ToastCommands } from "./ToastCommands.ts";
 import { ToastStack } from "./ToastStack.tsx";
 
@@ -15,10 +16,17 @@ function DrawToasts(...titles: readonly string[]): ToastCommands {
     render(<ToastStack Toasts={toasts} Texts={EnglishTexts} />);
     act(() => {
         titles.forEach(title => {
-            toasts.Show({ Title: title, Text: `${title} text`, Important: true });
+            toasts.Show({ Title: () => title, Text: () => `${title} text`, Important: true });
         });
     });
     return toasts;
+}
+
+/** The stack that is drawn. */
+function Stack(): Element {
+    const stack = document.querySelector(".toast-stack");
+    Assert.ok(stack);
+    return stack;
 }
 
 /** The texts of the title, the text and the X of each toast that shows, from the top. */
@@ -42,14 +50,49 @@ await test("the X of the first of two toasts closes it alone", async () => {
     Assert.deepEqual(ToastTexts(), [["Second", "Second text", _closeSymbol]]);
 });
 
-await test("a toast that is not important does not interrupt a screen reader", context => {
+await test("a screen reader follows the stack before a toast comes, and only an important one interrupts", context => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const toasts = DrawToasts();
+    const stack = Stack();
+    Assert.equal(stack.getAttribute("aria-live"), "polite");
     act(() => {
-        toasts.Show({ Title: "Minor", Text: "Text", Important: false });
+        toasts.Show({ Title: () => "Minor", Text: () => "Text", Important: false });
     });
-    Assert.equal(screen.getByRole("status").querySelector(".toast-title")?.textContent, "Minor");
+    Assert.equal(stack.querySelector(".toast-title")?.textContent, "Minor");
     Assert.deepEqual(ToastTexts(), []);
+});
+
+await test("a toast that stays open has no X", () => {
+    const toasts = DrawToasts("Other");
+    act(() => {
+        toasts.Show({ Title: () => "Needed", Text: () => "Text", Important: true, StaysOpen: true });
+    });
+    Assert.deepEqual(ToastTexts(), [["Other", "Other text", _closeSymbol], ["Needed", "Text"]]);
+});
+
+await test("a toast that shows follows the language", () => {
+    const toasts = new ToastCommands();
+    const { rerender: drawAgain } = render(<ToastStack Toasts={toasts} Texts={{ ...EnglishTexts, Word: "Error" }} />);
+    act(() => {
+        toasts.Show({ Title: texts => TextOf(texts, "Word"), Text: () => "Text", Important: true });
+    });
+    Assert.deepEqual(ToastTexts(), [["Error", "Text", _closeSymbol]]);
+    drawAgain(<ToastStack Toasts={toasts} Texts={{ ...EnglishTexts, Word: "Fehler" }} />);
+    Assert.deepEqual(ToastTexts(), [["Fehler", "Text", _closeSymbol]]);
+});
+
+await test("the stack takes the focus from a toast that goes with it, and leaves it elsewhere otherwise", async () => {
+    const toasts = DrawToasts("First", "Second", "Third");
+    const [first] = screen.getAllByRole("button", { name: "Close notification" });
+    Assert.ok(first);
+    first.focus();
+    act(() => {
+        toasts.Close(2);
+    });
+    Assert.ok(document.activeElement === first);
+    await userEvent.keyboard("{Enter}");
+    Assert.deepEqual(ToastTexts(), [["Third", "Third text", _closeSymbol]]);
+    Assert.ok(document.activeElement === Stack());
 });
 
 await test("a toast that stays keeps its element when the one above it closes and another one comes", () => {
@@ -60,7 +103,7 @@ await test("a toast that stays keeps its element when the one above it closes an
         toasts.Close(1);
     });
     act(() => {
-        toasts.Show({ Title: "Third", Text: "Text", Important: true });
+        toasts.Show({ Title: () => "Third", Text: () => "Text", Important: true });
     });
     const shown = screen.getAllByRole("alert");
     Assert.equal(shown.length, 2);

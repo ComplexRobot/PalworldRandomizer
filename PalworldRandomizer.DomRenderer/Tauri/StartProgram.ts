@@ -3,7 +3,9 @@ import { EndText } from "./AppEnd.ts";
 import { DotNetSystem } from "./DotNetSystem.ts";
 import { LogError, LogPhase } from "./HostLog.ts";
 import type { IAppProgram } from "./IAppProgram.js";
-import { MissingDotNetError } from "./MissingDotNetError.ts";
+import type { IDotNetCandidate } from "./IDotNetCandidate.js";
+import { LacksFittingDotNet } from "./LauncherExit.ts";
+import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 
 /** The app's program, as tauri.conf.json and the capability of the page name it. */
 const _program = "gen/PalworldRandomizer.AppProcess";
@@ -15,27 +17,22 @@ const _processKey = "AppProcess";
 const _silentLauncher = "DOTNET_DISABLE_GUI_ERRORS";
 
 /**
- * The last byte of the exit codes 0x80008083 and 0x80008096, with which the launcher of a .NET program ends on a system
- * without .NET and on one without the version that the program needs. Linux and macOS keep that byte alone.
+ * The environment variable in which the program gets the marks of each .NET that the app installed: of the one on which
+ * it runs, and of those that it removes. The program does not run without it.
  */
-const _missingDotNetCodes: readonly number[] = [0x83, 0x96];
-
-/** The bits of the last byte of an exit code. */
-const _lastByte = 0xFF;
-
-/** Whether the process ended because its launcher found no .NET for it. */
-function LacksDotNet(end: TerminatedPayload): boolean {
-    return end.code !== null && _missingDotNetCodes.includes(end.code & _lastByte);
-}
+const _installedDotNets = "PALWORLD_RANDOMIZER_DOTNET";
 
 /**
- * The command that starts the program with the .NET in the folder, or with one that the launcher finds for null. It
- * gives the output as bytes, because .NET on Windows writes a crash in the character set of the system, and the plugin
- * drops each line of a text that is no UTF-8.
+ * The command that starts the program with the .NET. It gives the output as bytes, because .NET on Windows writes a
+ * crash in the character set of the system, and the plugin drops each line of a text that is no UTF-8.
  */
-function ProgramCommand(dotNetFolder: string | null): Command<Uint8Array> {
-    const folder = dotNetFolder === null ? {} : { [DotNetSystem().FolderVariable]: dotNetFolder };
-    return Command.sidecar(_program, [], { encoding: "raw", env: { [_silentLauncher]: "1", ...folder } });
+function ProgramCommand({ Installed: installed, Unneeded: unneeded }: IDotNetCandidate): Command<Uint8Array> {
+    const folder = installed === null ? {} : { [DotNetSystem().FolderVariable]: installed.Path };
+    const marks = JSON.stringify({ Used: installed?.Mark ?? null, Unneeded: unneeded });
+    return Command.sidecar(_program, [], {
+        encoding: "raw",
+        env: { [_silentLauncher]: "1", [_installedDotNets]: marks, ...folder },
+    });
 }
 
 /**
@@ -51,13 +48,13 @@ async function EndEarlierProcess(): Promise<void> {
 }
 
 /**
- * Starts the app's program, which ends with the host, with the .NET in the folder, or for null with one that its
- * launcher finds in the places that Microsoft documents. Settles once the program wrote its first line or ended. Throws
- * a MissingDotNetError when its launcher found no fitting .NET. Logs any other end of the process as one error, with
- * what the process wrote to its standard error.
+ * Starts the app's program, which ends with the host, with the .NET, or with one that its launcher finds in the places
+ * that Microsoft documents. Settles once the program wrote its first line or ended. Throws an UnfitDotNetError when its
+ * launcher cannot use that .NET. Logs any other end of the process as one error, with what the process wrote to its
+ * standard error.
  */
-export async function StartProgram(dotNetFolder: string | null): Promise<IAppProgram> {
-    const command = ProgramCommand(dotNetFolder);
+export async function StartProgram(dotNet: IDotNetCandidate): Promise<IAppProgram> {
+    const command = ProgramCommand(dotNet);
     const decoder = new TextDecoder();
     let written = "";
     command.stderr.on("data", bytes => {
@@ -66,7 +63,7 @@ export async function StartProgram(dotNetFolder: string | null): Promise<IAppPro
     command.on("error", LogError);
     const ended = new Promise<TerminatedPayload>(resolve => {
         command.on("close", end => {
-            if (!LacksDotNet(end)) {
+            if (!LacksFittingDotNet(end)) {
                 LogError(EndText(end, written));
             }
 
@@ -85,12 +82,13 @@ export async function StartProgram(dotNetFolder: string | null): Promise<IAppPro
 
     if (end === null) {
         LogPhase("AppAnswered");
-    } else if (LacksDotNet(end)) {
-        throw new MissingDotNetError();
+    } else if (LacksFittingDotNet(end)) {
+        throw new UnfitDotNetError();
     }
 
     return {
-        DotNetFolder: dotNetFolder,
+        DotNet: dotNet,
+        HasAnswered: end === null,
         Ended: ended,
     };
 }

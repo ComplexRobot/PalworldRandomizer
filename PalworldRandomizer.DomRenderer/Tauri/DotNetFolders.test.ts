@@ -7,14 +7,22 @@ import type { IDotNetFile } from "./IDotNetFile.js";
 /** The folder that holds the installations. */
 const _root = "DotNet/11.0";
 
+/** What an empty file holds. */
+function NoData(): Uint8Array {
+    return new Uint8Array();
+}
+
 /** Two files of .NET. */
 const _files: readonly IDotNetFile[] = ["dotnet", "shared/11.0.2/.version"]
     .map(path => ({ Path: path, Data: new TextEncoder().encode(path) }));
 
 /** A data folder in memory. */
 class MemoryFolder implements IDataFolder {
-    /** The paths of the files. */
-    public readonly Files = new Set<string>();
+    /** What each file holds, by its path. */
+    public readonly Files = new Map<string, Uint8Array>();
+
+    /** The one folder that cannot be read, or an empty text when all can. */
+    public Unreadable = "";
 
     /** The milliseconds since every file and folder changed. */
     private readonly _age: number;
@@ -27,7 +35,7 @@ class MemoryFolder implements IDataFolder {
 
     /** Holds the files at first. */
     public constructor(files: readonly string[] = [], age = 0, room = Infinity, error = "") {
-        files.forEach(file => this.Files.add(file));
+        files.forEach(file => this.Files.set(file, NoData()));
         this._age = age;
         this._room = room;
         this._error = error;
@@ -38,9 +46,13 @@ class MemoryFolder implements IDataFolder {
         return Promise.resolve(`/data/${path}`);
     }
 
-    /** The names of the folders that hold a file at any depth. */
+    /** The names of the folders that hold a file at any depth. Fails for the folder that cannot be read. */
     public FoldersIn(path: string): Promise<readonly string[]> {
-        const inside = [...this.Files].filter(file => file.startsWith(`${path}/`));
+        if (path === this.Unreadable) {
+            return Promise.reject(new Error(`planted for ${path}`));
+        }
+
+        const inside = [...this.Files.keys()].filter(file => file.startsWith(`${path}/`));
         return Promise.resolve([...new Set(inside.map(file => file.slice(path.length + 1).split("/")[0] ?? ""))]);
     }
 
@@ -54,36 +66,68 @@ class MemoryFolder implements IDataFolder {
         return Promise.resolve(this._age);
     }
 
+    /** What the file holds. Fails for one that does not exist. */
+    public Read(path: string): Promise<Uint8Array> {
+        const data = this.Files.get(path);
+        return data === undefined ? Promise.reject(new Error(`No file ${path}`)) : Promise.resolve(data);
+    }
+
     /** Adds the file, or fails without room. */
-    public Write(path: string): Promise<void> {
+    public Write(path: string, data: Uint8Array): Promise<void> {
         if (this.Files.size >= this._room) {
             return Promise.reject(new Error(this._error));
         }
 
-        this.Files.add(path);
+        this.Files.set(path, data);
         return Promise.resolve();
     }
 
     /** Removes the files in the folder. */
     public Remove(path: string): Promise<void> {
-        [...this.Files].filter(file => file.startsWith(`${path}/`)).forEach(file => this.Files.delete(file));
+        [...this.Files.keys()].filter(file => file.startsWith(`${path}/`)).forEach(file => this.Files.delete(file));
         return Promise.resolve();
     }
 }
 
 await test("a saved .NET is complete, for this start and a later one", async () => {
     const data = new MemoryFolder();
-    const folder = await new DotNetFolders(data).Add(_files);
-    Assert.match(folder, /^\/data\/DotNet\/11\.0\/[^/]+$/);
-    Assert.deepEqual(await new DotNetFolders(data).Complete(), [folder]);
-    Assert.ok(data.Files.has(`${folder.slice("/data/".length)}/shared/11.0.2/.version`));
+    const installed = await new DotNetFolders(data).Add(_files);
+    Assert.match(installed.Path, /^\/data\/DotNet\/11\.0\/[^/]+$/);
+    Assert.equal(installed.Mark, `${installed.Path}/complete.txt`);
+    Assert.deepEqual(await new DotNetFolders(data).Complete(), [installed]);
+    Assert.ok(data.Files.has(`${installed.Folder}/shared/11.0.2/.version`));
+    Assert.equal(await new DotNetFolders(data).IsDamaged(installed), false);
+});
+
+await test("a .NET is damaged once a file of it or the list of its files is missing, empty or changed", async () => {
+    for (const file of ["dotnet", "shared/11.0.2/.version", "complete.txt"]) {
+        for (const left of [undefined, NoData(), new Uint8Array(6)]) {
+            const data = new MemoryFolder();
+            const folders = new DotNetFolders(data);
+            const installed = await folders.Add(_files);
+            data.Files.delete(`${installed.Folder}/${file}`);
+
+            if (left !== undefined) {
+                data.Files.set(`${installed.Folder}/${file}`, left);
+            }
+
+            Assert.equal(await folders.IsDamaged(installed), true, `${file} with ${String(left?.length)} bytes`);
+        }
+    }
+});
+
+await test("a file that the app did not save does not make a .NET damaged", async () => {
+    const data = new MemoryFolder();
+    const installed = await new DotNetFolders(data).Add(_files);
+    data.Files.set(`${installed.Folder}/notes.txt`, NoData());
+    Assert.equal(await new DotNetFolders(data).IsDamaged(installed), false);
 });
 
 await test("two apps that save at the same time each get a complete folder", async () => {
     const data = new MemoryFolder();
-    const folders = await Promise.all([new DotNetFolders(data).Add(_files), new DotNetFolders(data).Add(_files)]);
-    Assert.equal(new Set(folders).size, 2);
-    Assert.deepEqual(new Set(await new DotNetFolders(data).Complete()), new Set(folders));
+    const installed = await Promise.all([new DotNetFolders(data).Add(_files), new DotNetFolders(data).Add(_files)]);
+    Assert.equal(new Set(installed.map(dotNet => dotNet.Folder)).size, 2);
+    Assert.deepEqual(new Set(await new DotNetFolders(data).Complete()), new Set(installed));
 });
 
 await test("a full disk is told as such on each system, and nothing of the installation stays", async () => {
@@ -128,10 +172,29 @@ function Complete(folder: string, version: string): readonly string[] {
 await test("the newest patch comes first, and the numbers of its version count", async () => {
     const files = [...Complete("a", "11.0.9"), ...Complete("b", "11.0.10"), ...Complete("c", "11.0.1")];
     const folders = new DotNetFolders(new MemoryFolder(files));
-    Assert.deepEqual(await folders.Complete(), ["b", "a", "c"].map(name => `/data/${_root}/${name}`));
+    Assert.deepEqual((await folders.Complete()).map(installed => [installed.Path, installed.Version]),
+        [["b", "11.0.10"], ["a", "11.0.9"], ["c", "11.0.1"]].map(([name, version]) =>
+            [`/data/${_root}/${name ?? ""}`, version]));
     Assert.equal(await folders.Lacks("11.0.11"), true);
     Assert.equal(await folders.Lacks("11.0.10"), false);
     Assert.equal(await folders.Lacks("11.0.9"), false);
+});
+
+await test("a .NET whose folder cannot be read comes last with the reason and counts as no patch", async () => {
+    const data = new MemoryFolder([...Complete("a", "11.0.9"), ...Complete("b", "11.0.1")]);
+    data.Unreadable = `${_root}/a/shared/Microsoft.NETCore.App`;
+    const folders = new DotNetFolders(data);
+    const installed = await folders.Complete();
+    Assert.deepEqual(installed.map(dotNet => [dotNet.Folder, dotNet.Version, dotNet.Fault?.split("\n")[0]]),
+        [[`${_root}/b`, "11.0.1", undefined], [`${_root}/a`, "", `Error: planted for ${data.Unreadable}`]]);
+    Assert.equal(await folders.Lacks("11.0.9"), true);
+});
+
+await test("an installation into a folder that cannot be read is told as files that were not saved", async () => {
+    const data = new MemoryFolder();
+    data.Unreadable = _root;
+    await Assert.rejects(new DotNetFolders(data).Complete(), /planted/);
+    await Assert.rejects(new DotNetFolders(data).Add(_files), { Reason: "NotSaved" });
 });
 
 await test("a look for a newer patch counts for a day", async () => {

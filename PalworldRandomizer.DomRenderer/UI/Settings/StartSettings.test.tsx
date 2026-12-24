@@ -26,7 +26,7 @@ async function Start(storage: ISettingsStorage | null): Promise<StartedSettings>
         ReportError(text) {
             errors.push(text);
         },
-    }, toasts, LanguagesOf("en", "de"), Object.fromEntries([["en", EnglishTexts]]));
+    }, toasts, LanguagesOf("en", "de"));
     render(<ToastStack Toasts={toasts} Texts={EnglishTexts} />);
     return [settings, errors];
 }

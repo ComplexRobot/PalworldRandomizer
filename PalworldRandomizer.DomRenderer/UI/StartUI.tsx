@@ -8,9 +8,7 @@ import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
-import { TextsIn } from "./Languages/LanguageTexts.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
-import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { StartSettings } from "./Settings/StartSettings.ts";
 import { IsMac } from "./Shared/System.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
@@ -38,22 +36,22 @@ function RequiredElement(selector: string): HTMLElement {
 }
 
 /** Hands the host the text of the error and shows its message in a toast that stays until the user closes it. */
-function ReportError(host: IUIHost, toasts: IToastCommands, settings: ISettingsCommands, error: unknown): void {
+function ReportError(host: IUIHost, toasts: IToastCommands, error: unknown): void {
     host.ReportError(ErrorText(error));
     toasts.Show({
-        Title: TextOf(TextsIn(LanguageTexts, settings.State.getState().Language), "UnhandledErrorTitle"),
-        Text: error instanceof Error ? error.message : String(error),
+        Title: texts => TextOf(texts, "UnhandledErrorTitle"),
+        Text: () => error instanceof Error ? error.message : String(error),
         Important: true,
     });
 }
 
 /** Reports each error that no code of the page handles, also those that React meets, to the host and the user. */
-function ReportErrors(host: IUIHost, toasts: IToastCommands, settings: ISettingsCommands): void {
+function ReportErrors(host: IUIHost, toasts: IToastCommands): void {
     window.addEventListener("error", event => {
-        ReportError(host, toasts, settings, event.error ?? event.message);
+        ReportError(host, toasts, event.error ?? event.message);
     });
     window.addEventListener("unhandledrejection", event => {
-        ReportError(host, toasts, settings, event.reason);
+        ReportError(host, toasts, event.reason);
     });
 }
 
@@ -63,11 +61,11 @@ function ReportErrors(host: IUIHost, toasts: IToastCommands, settings: ISettings
  */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
-    const settings = await StartSettings(host, toasts, Languages, LanguageTexts);
-    ReportErrors(host, toasts, settings);
+    const settings = await StartSettings(host, toasts, Languages);
+    ReportErrors(host, toasts);
 
     if (host.DotNet !== null) {
-        ShowDotNetSetup(host.DotNet, toasts, settings, LanguageTexts);
+        ShowDotNetSetup(host.DotNet, toasts);
     }
 
     const mount = RequiredElement(_mountSelector);

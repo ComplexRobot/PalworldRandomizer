@@ -1,6 +1,6 @@
 import { appLocalDataDir, join } from "@tauri-apps/api/path";
 import {
-    BaseDirectory, exists, type ExistsOptions, mkdir, readDir, remove, stat, writeFile,
+    BaseDirectory, exists, type ExistsOptions, mkdir, readDir, readFile, remove, stat, writeFile,
 } from "@tauri-apps/plugin-fs";
 import type { IDataFolder } from "./IDataFolder.js";
 
@@ -38,6 +38,11 @@ export class DataFolder implements IDataFolder {
         }
 
         return Date.now() - changed.getTime();
+    }
+
+    /** What the file holds. */
+    public Read(path: string): Promise<Uint8Array> {
+        return readFile(path, _place);
     }
 
     /** Writes the file, in place of one that exists, and makes the folders above it that are missing. */

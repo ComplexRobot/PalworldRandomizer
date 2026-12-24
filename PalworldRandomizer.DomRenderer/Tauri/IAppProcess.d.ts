@@ -6,7 +6,7 @@ export interface IAppProcess {
     /** The installation of the .NET that the process needs. */
     readonly DotNet: IDotNetSetup;
 
-    /** Settles with how the process ended. */
+    /** Settles with how the process ended, unless it starts again with another .NET. Rejects when that fails. */
     readonly Ended: Promise<TerminatedPayload>;
 
     /**

@@ -12,6 +12,9 @@ export interface IDataFolder {
     /** The milliseconds since the file or the folder changed. */
     Age(path: string): Promise<number>;
 
+    /** What the file holds. */
+    Read(path: string): Promise<Uint8Array>;
+
     /** Writes the file, in place of one that exists, and makes the folders above it that are missing. */
     Write(path: string, data: Uint8Array): Promise<void>;
 

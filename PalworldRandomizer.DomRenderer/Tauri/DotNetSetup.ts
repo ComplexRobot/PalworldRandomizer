@@ -1,10 +1,13 @@
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { DotNetState } from "../UI/Host/DotNetState.js";
+import { CompareVersions } from "./CompareVersions.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import { DotNetVersion } from "./DotNetVersion.ts";
+import type { IDotNetCandidate } from "./IDotNetCandidate.js";
 import type { IDotNetFolders } from "./IDotNetFolders.js";
 import type { IDotNetServer } from "./IDotNetServer.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
+import type { IInstalledDotNet } from "./IInstalledDotNet.js";
 
 /** Finds .NET for the app's program, and installs it when no other one fits. */
 export class DotNetSetup implements IDotNetSource {
@@ -19,6 +22,15 @@ export class DotNetSetup implements IDotNetSource {
 
     /** Takes the text of each error for a developer. */
     private readonly _log: (text: string) => void;
+
+    /** The marks of each .NET of the app that is damaged, cannot be read or does not work with the launcher. */
+    private readonly _unfit = new Set<string>();
+
+    /**
+     * The versions that the app does not install again before the user asks for another try: those that it installed,
+     * and those of each whole .NET that the launcher cannot use.
+     */
+    private readonly _useless = new Set<string>();
 
     /** The present state of the installation, or null before it starts. */
     private _state: DotNetState | null = null;
@@ -63,48 +75,118 @@ export class DotNetSetup implements IDotNetSource {
     }
 
     /**
-     * The whole paths of the folders to try for .NET, in their order: null for the places in which the launcher of a
-     * .NET program looks by itself, then each that the app installed before. When a caller asks for one more, the app
-     * installs .NET and gives its folder as the last one. After a failed installation the folders start over once the
+     * Each .NET to try, in the order to try them: those that the app installed before, the newest first, and then the
+     * one that the launcher of the program finds by itself. When a caller asks for one more, the app installs .NET and
+     * gives that. After a failed installation, which includes a new .NET that does not work, they start over once the
      * user asks for another try, because the user may have installed .NET by hand meanwhile.
      */
-    public async *Candidates(): AsyncGenerator<string | null, void> {
-        let installed: string | null = null;
+    public async *Candidates(): AsyncGenerator<IDotNetCandidate, never> {
+        for (;;) {
+            const installed = await this.Installed();
 
-        while (installed === null) {
-            yield null;
-            yield* await this._folders.Complete();
-            installed = await this.Install();
+            for (const dotNet of installed.filter(candidate => !this._unfit.has(candidate.Mark))) {
+                yield* this.Try(dotNet);
+            }
+
+            yield { Installed: null, Unneeded: [...this._unfit] };
+            yield* this.Install();
         }
-
-        yield installed;
     }
 
-    /** Notes that the program runs on the last one of the folders. Tells it when the user saw an installation. */
+    /** Notes that the program runs on the last .NET. Tells it when the user saw an installation. */
     public Fits(): void {
         if (this._state !== null) {
             this.Change({ Kind: "Installed" });
         }
     }
 
-    /** Installs .NET and returns its folder, or null after a failure, once the user asks for another try. */
-    private async Install(): Promise<string | null> {
+    /** Whether the app installed the .NET and a file of it is missing or changed since. Leaves a damaged one out. */
+    public async IsDamaged(dotNet: IDotNetCandidate): Promise<boolean> {
+        const installed = dotNet.Installed;
+
+        if (installed === null || !await this._folders.IsDamaged(installed)) {
+            return false;
+        }
+
+        this.LeaveOut(installed, "is damaged.");
+        return true;
+    }
+
+    /**
+     * Each .NET that the app installed. Leaves out those that cannot be read, and logs why when none can, because the
+     * folder around them cannot be read.
+     */
+    private async Installed(): Promise<readonly IInstalledDotNet[]> {
+        try {
+            const installed = await this._folders.Complete();
+            installed.forEach(dotNet => {
+                if (dotNet.Fault !== undefined) {
+                    this.LeaveOut(dotNet, `cannot be read: ${dotNet.Fault}`);
+                }
+            });
+            return installed;
+        } catch (error: unknown) {
+            this._log(ErrorText(error));
+            return [];
+        }
+    }
+
+    /** Gives the .NET to no later caller, and logs what is wrong with it the first time. */
+    private LeaveOut(dotNet: IInstalledDotNet, fault: string): void {
+        if (!this._unfit.has(dotNet.Mark)) {
+            this._log(`The .NET in ${dotNet.Path} ${fault}`);
+            this._unfit.add(dotNet.Mark);
+        }
+    }
+
+    /**
+     * Gives the .NET with the marks of those that are older or do not work. Notes that it does not work itself when the
+     * caller asks for one more.
+     */
+    private async *Try(installed: IInstalledDotNet): AsyncGenerator<IDotNetCandidate, void> {
+        const older = (await this.Installed())
+            .filter(present => CompareVersions(present.Version, installed.Version) < 0).map(present => present.Mark);
+        const dotNet: IDotNetCandidate = { Installed: installed, Unneeded: [...new Set([...this._unfit, ...older])] };
+        yield dotNet;
+
+        if (!this._unfit.has(installed.Mark) && !await this.IsDamaged(dotNet)) {
+            this._unfit.add(installed.Mark);
+            this._useless.add(installed.Version);
+        }
+    }
+
+    /** Installs .NET and gives it. After a failure, waits until the user asks for another try. */
+    private async *Install(): AsyncGenerator<IDotNetCandidate, void> {
         this.Progress(null);
 
         try {
-            const release = await this._server.Newest();
-            const files = await this._server.Load(release, percent => {
-                this.Progress(percent);
-            });
-            return await this._folders.Add(files);
+            yield* this.Try(await this.Download());
         } catch (error: unknown) {
             if (!(error instanceof DotNetSetupError)) {
                 throw error;
             }
 
             await this.Fail(error);
-            return null;
         }
+    }
+
+    /**
+     * Installs the newest patch. Throws a DotNetSetupError when that fails, and also when the server offers nothing
+     * newer than a .NET that does not work.
+     */
+    private async Download(): Promise<IInstalledDotNet> {
+        const release = await this._server.Newest();
+
+        if ([...this._useless].some(version => CompareVersions(version, release.Version) >= 0)) {
+            throw new DotNetSetupError("Unusable", `.NET ${release.Version} was installed and does not work.`);
+        }
+
+        const files = await this._server.Load(release, percent => {
+            this.Progress(percent);
+        });
+        const installed = await this._folders.Add(files);
+        this._useless.add(release.Version);
+        return installed;
     }
 
     /** Tells the user about the failure and waits until the user asks for another try. */
@@ -114,6 +196,7 @@ export class DotNetSetup implements IDotNetSource {
             this._retry = resolve;
             this.Change({ Kind: "Failed", Reason: error.Reason });
         });
+        this._useless.clear();
         this.Progress(null);
     }
 

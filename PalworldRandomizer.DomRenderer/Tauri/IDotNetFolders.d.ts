@@ -1,12 +1,19 @@
 import type { IDotNetFile } from "./IDotNetFile.js";
+import type { IInstalledDotNet } from "./IInstalledDotNet.js";
 
 /** The folders in the app's data folder with a .NET that the app installed. */
 export interface IDotNetFolders {
-    /** The whole paths of the folders with a complete .NET, the newest patch first. */
-    Complete(): Promise<readonly string[]>;
+    /**
+     * Each .NET that the app saved to its end, the newest patch first. One whose folder cannot be read has a fault and
+     * comes last. Throws when the folder around them cannot be read.
+     */
+    Complete(): Promise<readonly IInstalledDotNet[]>;
 
-    /** Saves the files in a new folder and returns its whole path. Throws a DotNetSetupError when that fails. */
-    Add(files: readonly IDotNetFile[]): Promise<string>;
+    /** Saves the files in a new folder. Throws a DotNetSetupError when that fails. */
+    Add(files: readonly IDotNetFile[]): Promise<IInstalledDotNet>;
+
+    /** Whether a file of the .NET is missing, unreadable or other than the app saved it. */
+    IsDamaged(dotNet: IInstalledDotNet): Promise<boolean>;
 
     /** Whether the version is a newer patch than each complete .NET. */
     Lacks(version: string): Promise<boolean>;

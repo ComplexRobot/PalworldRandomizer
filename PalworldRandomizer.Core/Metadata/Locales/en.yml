@@ -41,3 +41,4 @@ DotNetBadAnswerText: Microsoft's server did not offer the download. Try again la
 DotNetWrongHashText: The download was damaged on its way and was thrown away. Try again.
 DotNetFullDiskText: The disk is full. Free at least 100 MB and try again.
 DotNetNotSavedText: The files of .NET could not be saved in the app's data folder. Try again.
+DotNetUnusableText: .NET was installed but does not work on this computer. Restart the computer and try again.

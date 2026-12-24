@@ -27,13 +27,14 @@ function Server(steps: string[], error?: Error): IDotNetServer {
 function Folders(steps: string[], lacksPatch: boolean, lookedToday = false): IDotNetFolders {
     return {
         Complete: Assert.fail,
+        IsDamaged: () => Assert.fail(),
         Lacks: () => Promise.resolve(lacksPatch),
         LookedToday: () => Promise.resolve(lookedToday),
 
         /** Notes the installation. */
         Add() {
             steps.push("add");
-            return Promise.resolve("/data/new");
+            return Promise.resolve({ Folder: "new", Path: "/data/new", Mark: "/data/new/complete.txt", Version: "" });
         },
 
         /** Notes the look. */
