@@ -8,8 +8,8 @@ from cases.entry_kind import EntryKind
 from cases.geometry import bottom
 from cases.shortcut_cases import tab_keys_work_in_turn
 from cases.supplies import Supplies
-from cases.tab_cases import (double_click_on_a_close_button_closes_one_tab, drag_first_tab_after_second,
-    dragging_a_tab_reorders_the_tabs, middle_click_on_the_selected_tab_pastes_nothing,
+from cases.tab_cases import (control_click_leaves_the_tab_open, double_click_on_a_close_button_closes_one_tab,
+    drag_first_tab_after_second, dragging_a_tab_reorders_the_tabs, middle_click_on_the_selected_tab_pastes_nothing,
     release_over_another_window_ends_the_drag, sweep_over_tabs)
 from cases.window_cases import first_row_ends_with_the_buttons, strip_leaves_the_window_buttons_clear
 from desktop.window_steps import place
@@ -61,11 +61,13 @@ class TabTests(WindowTestCase):
             after = session.read_window()
             self.assertEqual((before.show_state, place(before)), (after.show_state, place(after)))
 
-    # Two clicks right after each other on the X of the last tab and on that of its neighbor close both tabs.
+    # Two clicks right after each other on the X of the last tab and on that of its neighbor close both tabs. On a Mac,
+    # a click with Control held on the X of that neighbor closes nothing before that.
     def test_fast_clicks_on_two_close_buttons_close_two_tabs(self) -> None:
         with self.session() as session:
             steps = self.shared_steps(session)
             steps.prepare_tabs()
+            control_click_leaves_the_tab_open(steps, 1)
             locators = steps.locators()
             points = [locators.close_button(tab).bounds.center for tab in reversed(locators.strip().tabs[1:])]
 

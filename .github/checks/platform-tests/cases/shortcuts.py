@@ -36,7 +36,8 @@ SYSTEM_SHORTCUTS = {
 }
 
 
-# Every shortcut of the system, the same in the desktop app and the browser build (decisions 19 and 29).
+# Every shortcut of the system, the same in the desktop app and the browser build (decisions 19 and 29), apart from
+# those that the app leaves to a browser (see left_chords).
 def shortcuts(system: OperatingSystem) -> tuple[Shortcut, ...]:
     modifier = TAB_MODIFIERS[system]
     tab_shortcuts = (Shortcut((modifier, "t"), ShortcutAction.NEW_TAB),

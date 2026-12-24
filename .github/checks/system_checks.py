@@ -96,6 +96,8 @@ def steps(system: str) -> list[Step]:
             needs_all=True, not_under_mutter=True),
         Step("Dismiss the Local Network alert",
             [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_network_alert.py"], systems=(MACOS,), needs_all=True),
+        Step("Small icons in the Dock", [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_dock.py"],
+            systems=(MACOS,)),
         Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], in_session=True,
             environment={**driver, **runtime}),
         Step("Desktop page policy", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_page_policy.py"], needs=PUBLISH,

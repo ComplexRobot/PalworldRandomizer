@@ -15,6 +15,9 @@ from driver.point import Point
 # A chord as the simulated browser reads it: the modifiers held and the last key.
 type BrowserKey = tuple[frozenset[Key], Key | str]
 
+# The chord with which Firefox on the Mac shows its last tab, which is the page's.
+LAST_TAB: BrowserKey = (frozenset({Key.COMMAND}), "9")
+
 
 # What the simulated browser does with a chord.
 class BrowserReaction(Enum):
@@ -28,6 +31,8 @@ class BrowserReaction(Enum):
     SWITCH_TAB = auto()
     # Passes the chord to the page, and shows its other tab when the page did not cancel the key.
     SWITCH_TAB_UNLESS_CANCELED = auto()
+    # Passes the chord to the page, and shows its other tab also when the page canceled the key.
+    SWITCH_TAB_AFTER_THE_PAGE = auto()
     # Keeps the chord with nothing to show, as a key that selects the tab that is already selected.
     KEEP = auto()
     # Loads the page again, which keeps the focus.
@@ -65,7 +70,7 @@ class SimulatedBrowser(InputDevice, KeyObserver):
         self._received = None
         self._handled = None
         press()
-        focused = self._app.read_window().foreground
+        focused = self._app.has_focus
         evidence = (f"keydown {'seen' if self._received else 'not seen'} in the page, "
             f"browser {'handled' if self._handled else 'left'} the key")
         return KeyObservation(chord, state, self._received, self._handled, focused, evidence)
@@ -86,24 +91,33 @@ class SimulatedBrowser(InputDevice, KeyObserver):
     def release_button(self, button: MouseButton) -> None:
         self._app.release_button(button)
 
-    # InputDevice: passes a modifier on, and reacts to a chord's last key as the browser's table says.
+    # InputDevice: passes a modifier on, and reacts to a chord's last key as the browser's table says. While another tab
+    # shows, LAST_TAB shows the page's tab again.
     def press_key(self, key: Key | str) -> None:
         if isinstance(key, Key) and key in MODIFIERS:
             self._held.add(key)
             self._app.press_key(key)
             return
 
-        reaction = self._reactions.get((frozenset(self._held), key))
+        chord = (frozenset(self._held), key)
+
+        if chord == LAST_TAB and not self._app.has_focus:
+            self._app.regain_focus()
+            return
+
+        reaction = self._reactions.get(chord)
 
         if reaction == BrowserReaction.RESTORE_TAB and not self._closed_tabs:
             reaction = None
 
-        self._received = reaction in (None, BrowserReaction.SWITCH_TAB_UNLESS_CANCELED)
+        self._received = reaction in (None, BrowserReaction.SWITCH_TAB_UNLESS_CANCELED,
+            BrowserReaction.SWITCH_TAB_AFTER_THE_PAGE)
 
         if self._received:
             self._app.press_key(key)
 
-        self._handled = not (self._received and self._app.canceled_key)
+        self._handled = (reaction == BrowserReaction.SWITCH_TAB_AFTER_THE_PAGE
+            or not (self._received and self._app.canceled_key))
 
         if self._handled:
             self._react(reaction)
@@ -141,9 +155,9 @@ class SimulatedBrowser(InputDevice, KeyObserver):
 
 
 # The chords the browser on the system reacts to itself. Chrome brings back its own closed tab with the restore key
-# only when it has one; Firefox on the Mac passes Shift+Command+] and [ to the page first; Safari keeps Command+1 to
-# 9, of which only 1 selects another tab than the page's own, the last of two, and passes Command+Shift+T on, as its
-# probes read.
+# only when it has one; Firefox on the Mac passes Shift+Command+] and [ to the page and acts on them as well; Safari
+# keeps Command+1 to 9, of which only 1 selects another tab than the page's own, the last of two, and passes
+# Command+Shift+T on, as its probes read.
 def _reactions(browser: Browser, system: OperatingSystem) -> dict[BrowserKey, BrowserReaction]:
     mac = system == OperatingSystem.MACOS
     modifier = Key.COMMAND if mac else Key.CONTROL
@@ -161,7 +175,7 @@ def _reactions(browser: Browser, system: OperatingSystem) -> dict[BrowserKey, Br
             reactions[(frozenset({modifier, Key.SHIFT}), "t")] = BrowserReaction.RESTORE_TAB
             reactions.update(dict.fromkeys(brackets, BrowserReaction.SWITCH_TAB))
         case Browser.FIREFOX:
-            reactions.update(dict.fromkeys(brackets, BrowserReaction.SWITCH_TAB_UNLESS_CANCELED))
+            reactions.update(dict.fromkeys(brackets, BrowserReaction.SWITCH_TAB_AFTER_THE_PAGE))
         case Browser.SAFARI:
             reactions.update(dict.fromkeys(brackets, BrowserReaction.SWITCH_TAB))
             reactions[(frozenset({Key.COMMAND}), "1")] = BrowserReaction.SWITCH_TAB

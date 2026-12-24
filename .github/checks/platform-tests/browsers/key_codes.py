@@ -9,6 +9,7 @@ KEY_CODES = {
     Key.TAB: ("Tab",),
     Key.LEFT: ("ArrowLeft",),
     Key.RIGHT: ("ArrowRight",),
+    Key.ESCAPE: ("Escape",),
 }
 
 # The codes of the brackets on a US keyboard, which the runners have.

@@ -7,6 +7,7 @@ from cases.key_delivery import KeyDelivery, delivery_of
 from cases.key_observation import KeyObservation
 from cases.key_observer import KeyObserver
 from cases.key_press_record import KeyPressRecord
+from cases.left_chords import PAGE_TAB_CHORD, left_chords
 from cases.locators import Locators
 from cases.other_window import OtherWindow
 from cases.shell_snapshot import ShellSnapshot
@@ -28,11 +29,16 @@ STEP_SECONDS = 10.0
 # The real seconds a state must stay, so that a reaction that comes twice or late is seen.
 SETTLE_SECONDS = 1.0
 
+# The real seconds in which the menu of a browser opens, and in which it closes.
+MENU_SECONDS = 1.0
+
 # The word that prepare_tabs types into the search box of each tab, in the tabs' order, which tells the tabs apart.
 TAB_WORDS = ("one", "two", "three")
 
-# The deliveries of a chord that the browser keeps, and those of a chord that reaches the page.
+# The deliveries of a chord that the browser keeps, those of one that the app leaves to it, and those of a chord that
+# reaches the page.
 KEPT = (KeyDelivery.INTERCEPTED,)
+LEFT = (KeyDelivery.FOCUS_TAKEN,)
 REACHED = (KeyDelivery.DELIVERED, KeyDelivery.DELIVERED_AND_HANDLED)
 
 
@@ -130,6 +136,18 @@ class CaseContext:
         self.wait(f"click tab {index + 1}", f"tab {index + 1} selected", self.strip,
             lambda strip: strip.selected_index == index)
 
+    # Clicks at the point with Control held. In a browser on a Mac, this opens a menu, which it closes again, without a
+    # look at the app while the menu shows. The desktop app shows no menu.
+    def control_click(self, point: Point) -> None:
+        self.actions.control_click(point)
+
+        if self._profile.is_desktop:
+            return
+
+        self._session.waits.pause(MENU_SECONDS)
+        self.actions.close_menu()
+        self._session.waits.pause(MENU_SECONDS)
+
     # Clicks into the search box unless it is focused, so that its caret stays, and requires it focused.
     def focus_search(self) -> None:
         search_box = self._search_box()
@@ -208,16 +226,7 @@ class CaseContext:
             return True
 
         step = f"press {chord_text(chord)}"
-
-        if self._focus_lost_to is not None:
-            raise StepFailure(step, "the page focused for the key",
-                f"the page lost the focus when the browser kept {self._focus_lost_to}")
-
-        observer = self._supplies.key_observer
-
-        if observer is None:
-            raise StepFailure(step, "the browser driver's measure of where the key went", "no key observer")
-
+        observer = self._observer(step)
         self.focus_search()
         before = self.snapshot()
         observation, delivery = self._observe(observer, chord)
@@ -226,8 +235,7 @@ class CaseContext:
             raise StepFailure(step, "a headless test of the app's reaction to the key",
                 f"none, and the key {delivery.value} with {observation.browser_state}: {observation.evidence}")
 
-        self.key_presses.append(KeyPressRecord(chord_text(chord), delivery, observation.browser_state,
-            observation.evidence, headless_tests))
+        self._record(chord, observation, delivery, headless_tests)
 
         if delivery != KeyDelivery.INTERCEPTED:
             return True
@@ -239,6 +247,33 @@ class CaseContext:
 
         return False
 
+    # Clicks into the search box unless it is focused, and presses the chord, which the app leaves to the browser. Fails
+    # the step unless the page received it and the browser took the focus. Then shows the tab of the page again.
+    def press_left_shortcut(self, chord: Chord) -> None:
+        observer = self._observer(f"press {chord_text(chord)}")
+        self.focus_search()
+        observation, delivery = self._observe(observer, chord)
+        self._record(chord, observation, delivery, ())
+        self.actions.press_keys(*PAGE_TAB_CHORD)
+
+    # Adds the press of the chord with its observation and delivery to key_presses.
+    def _record(self, chord: Chord, observation: KeyObservation, delivery: KeyDelivery,
+        headless_tests: tuple[str, ...]) -> None:
+        self.key_presses.append(KeyPressRecord(chord_text(chord), delivery, observation.browser_state,
+            observation.evidence, headless_tests))
+
+    # The driver's key observer. Fails the step when the driver supplies none, and when the page lost the focus to a
+    # chord that the browser kept.
+    def _observer(self, step: str) -> KeyObserver:
+        if self._focus_lost_to is not None:
+            raise StepFailure(step, "the page focused for the key",
+                f"the page lost the focus when the browser kept {self._focus_lost_to}")
+
+        if self._supplies.key_observer is None:
+            raise StepFailure(step, "the browser driver's measure of where the key went", "no key observer")
+
+        return self._supplies.key_observer
+
     # Fails the step when the page received the last chord pressed and did not cancel it, so that the browser handled it
     # as well. Passes in the desktop app, which measures no press, and for a chord the browser kept.
     def require_canceled(self) -> None:
@@ -248,7 +283,8 @@ class CaseContext:
                 press.text)
 
     # Presses the chord once through the observer and returns its observation and delivery. Fails the step unless the
-    # browser kept a chord that KEPT_CHORDS lists for it, or the page received any other chord.
+    # browser kept a chord that KEPT_CHORDS lists for it, the page received one of LEFT_CHORDS and the browser took the
+    # focus, or the page received any other chord.
     def _observe(self, observer: KeyObserver, chord: Chord) -> tuple[KeyObservation, KeyDelivery]:
         presses: list[Chord] = []
 
@@ -259,10 +295,9 @@ class CaseContext:
 
         observation = observer.observe(chord, press)
         delivery = delivery_of(chord, observation, len(presses))
+        expected, source = self._expected_deliveries(chord_text(chord))
 
-        kept = chord_text(chord) in kept_chords(self._profile)
-
-        if delivery in (KEPT if kept else REACHED):
+        if delivery in expected:
             return observation, delivery
 
         measured = f"{delivery.value} with {observation.browser_state or 'no browser state'}: {observation.evidence}"
@@ -270,9 +305,15 @@ class CaseContext:
         if delivery == KeyDelivery.BAD_OBSERVATION:
             measured += f" (watched {chord_text(observation.chord)}, pressed {len(presses)} times)"
 
-        expected = KeyDelivery.INTERCEPTED if kept else KeyDelivery.DELIVERED
         raise StepFailure(f"press {chord_text(chord)}",
-            f"the key {expected.value} in {self._profile.browser_text}, as KEPT_CHORDS says", measured)
+            f"the key {expected[0].value} in {self._profile.browser_text}, as {source} says", measured)
+
+    # The deliveries of the chord that pass in the target's browser, the usual one first, and the list that says so.
+    def _expected_deliveries(self, chord: str) -> tuple[tuple[KeyDelivery, ...], str]:
+        if chord in left_chords(self._profile):
+            return LEFT, "LEFT_CHORDS"
+
+        return KEPT if chord in kept_chords(self._profile) else REACHED, "KEPT_CHORDS"
 
 
 # What the driver supplies. Fails the step when that is None, naming what is missing.

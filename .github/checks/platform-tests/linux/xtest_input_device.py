@@ -9,7 +9,7 @@ from linux.x_server import XServer
 
 BUTTONS = {MouseButton.LEFT: 1, MouseButton.MIDDLE: 2}
 KEYSYM_NAMES = {Key.CONTROL: "Control_L", Key.SHIFT: "Shift_L", Key.ALT: "Alt_L", Key.COMMAND: "Super_L",
-    Key.TAB: "Tab", Key.LEFT: "Left", Key.RIGHT: "Right"}
+    Key.TAB: "Tab", Key.LEFT: "Left", Key.RIGHT: "Right", Key.ESCAPE: "Escape"}
 LATIN_1 = (range(0x20, 0x7F), range(0xA0, 0x100))
 UNICODE_KEYSYM = 0x01000000
 

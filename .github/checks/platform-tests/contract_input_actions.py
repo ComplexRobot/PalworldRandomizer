@@ -37,6 +37,19 @@ class InputActionsTests(unittest.TestCase):
         self.assertEqual(["read window", "press Shift", "press Command", "press ]", "release ]", "release Command",
             "release Shift"], self.fake.events)
 
+    # Control goes down before the pointer moves and comes up after the click, after a check of the foreground.
+    def test_control_is_held_around_a_control_click(self) -> None:
+        self.actions.control_click(Point(10, 20))
+
+        self.assertEqual(["read window", "press Control", "move 10,20", "click left 1", "release Control"],
+            self.fake.events)
+
+    # The key that closes a menu goes out without a read of the app window.
+    def test_a_menu_is_closed_without_a_read_of_the_window(self) -> None:
+        self.actions.close_menu()
+
+        self.assertEqual(["press Escape", "release Escape"], self.fake.events)
+
     # A fault: the system takes no press of the third key. The two keys pressed before it come up again.
     def test_the_keys_pressed_before_a_failing_press_are_released(self) -> None:
         self.fake.input_device.failing_key = "]"

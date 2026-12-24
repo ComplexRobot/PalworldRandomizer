@@ -12,6 +12,7 @@ from cases.drag_kind import DragKind
 from cases.geometry import contains
 from cases.operating_system import OperatingSystem
 from cases.shortcut_action import ShortcutAction
+from cases.target_profile import TargetProfile
 from driver.app_process import AppProcess
 from driver.clock import Clock
 from driver.control import Control
@@ -40,14 +41,13 @@ type Entry = SimulatedTab | SimulatedUndoItem
 # the state at once. Each fault in faults changes one behavior. A late reaction waits on the clock. Its window keeps its
 # place and state, which the live tests of the desktop app cover.
 class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
-    # Behaves as the app on the system, with the window buttons it draws when draws_window_buttons is set.
-    def __init__(self, system: OperatingSystem, draws_window_buttons: bool, clock: Clock,
-        faults: frozenset[Fault]) -> None:
-        self._system = system
+    # Behaves as the app on the target of the profile, and draws window buttons in the desktop app.
+    def __init__(self, profile: TargetProfile, clock: Clock, faults: frozenset[Fault]) -> None:
+        self._system = profile.operating_system
         self._clock = clock
         self._faults = faults
-        self._draws_window_buttons = draws_window_buttons or Fault.BROWSER_DRAWS_WINDOW_BUTTONS in faults
-        self._shortcuts = simulated_shortcuts(system, faults)
+        self._draws_window_buttons = profile.is_desktop or Fault.BROWSER_DRAWS_WINDOW_BUTTONS in faults
+        self._shortcuts = simulated_shortcuts(profile, faults)
         self._running = False
         self._errors: list[str] = []
         self._start_callbacks: list[Callable[[], None]] = []
@@ -64,6 +64,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._languages = SimulatedLanguages()
         self._opened_address: str | None = None
         self._foreground = True
+        self._shown = True
         self._cover: Rectangle | None = None
         self._pointer = Point(0, 0)
         self._held_keys: set[Key | str] = set()
@@ -130,9 +131,18 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._cover = area
         self._foreground = False
 
+    # Whether the page has the keyboard focus.
+    @property
+    def has_focus(self) -> bool:
+        return self._foreground and self._shown
+
     # Gives the keyboard focus away, as the page does when its browser opens or shows another of its own tabs.
     def lose_focus(self) -> None:
-        self._foreground = False
+        self._shown = False
+
+    # Takes the keyboard focus back, as the page does when its browser shows its tab again.
+    def regain_focus(self) -> None:
+        self._shown = True
 
     # Closes the other window, which gives the foreground back.
     def uncover(self) -> None:
@@ -165,9 +175,10 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if self._dragging and Fault.DRAG_MOVES_NOTHING not in self._faults:
             self._move_dragged_tab(point)
 
-    # InputDevice: clicks count times where the pointer is. A click that closed a tab is the last one of a double click.
+    # InputDevice: clicks count times where the pointer is. A click that closed a tab is the last one of a double click,
+    # and a right click does nothing.
     def click(self, button: MouseButton, count: int) -> None:
-        if self._covered():
+        if self._covered() or self._is_right_click(button):
             return
 
         for _ in range(count):
@@ -204,7 +215,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     def press_key(self, key: Key | str) -> None:
         self.canceled_key = False
 
-        if not self._foreground:
+        if not self.has_focus:
             return
 
         self._held_keys.add(key)
@@ -237,7 +248,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # InputDevice: types the text into the focused search box.
     def type_text(self, text: str) -> None:
-        if self._foreground:
+        if self.has_focus:
             self._insert(text)
 
     # Adds the late second tab once its time came.
@@ -258,6 +269,12 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # Whether the other window lies under the pointer.
     def _covered(self) -> bool:
         return self._cover is not None and contains(self._cover, self._pointer)
+
+    # Whether a click of the button is a right click: on a Mac, one of the left button is while Control is held, unless
+    # the matching fault is planted.
+    def _is_right_click(self, button: MouseButton) -> bool:
+        return (self._system == OperatingSystem.MACOS and button == MouseButton.LEFT and Key.CONTROL in self._held_keys
+            and Fault.MAC_TAKES_A_CONTROL_CLICK_FOR_A_LEFT_CLICK not in self._faults)
 
     # Acts on one click of the button on the region.
     def _click_once(self, button: MouseButton, region: Region | None) -> None:

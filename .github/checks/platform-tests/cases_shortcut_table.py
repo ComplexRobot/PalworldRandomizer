@@ -4,7 +4,7 @@ import re
 import unittest
 from pathlib import Path
 
-from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, MAC_DESKTOP, WINDOWS_DESKTOP
+from case_fakes.profiles import CHROME_ON_MAC, CHROME_ON_WINDOWS, FIREFOX_ON_MAC, MAC_DESKTOP, WINDOWS_DESKTOP
 from cases.headless_tests import MAC_CONTROL_TESTS, headless_tests
 from cases.operating_system import OperatingSystem
 from cases.shortcut import Shortcut
@@ -72,12 +72,15 @@ class ShortcutTableTests(unittest.TestCase):
         self.assertEqual(Shortcut((Key.CONTROL, Key.TAB), ShortcutAction.NEXT_TAB),
             shortcut_for(OperatingSystem.MACOS, ShortcutAction.NEXT_TAB))
 
-    # A case checks every key of the system apart from the word moves, the same in the browser as in the desktop app.
+    # A case checks every key of the system apart from the word moves, the same in the browser as in the desktop app but
+    # for the two that the app leaves to Firefox on the Mac.
     def test_the_cases_check_every_key_of_the_system_in_every_build(self) -> None:
         self.assertEqual(16, len(checked_shortcuts(WINDOWS_DESKTOP)))
         self.assertEqual(checked_shortcuts(WINDOWS_DESKTOP), checked_shortcuts(CHROME_ON_WINDOWS))
         self.assertEqual(18, len(checked_shortcuts(MAC_DESKTOP)))
-        self.assertEqual(checked_shortcuts(MAC_DESKTOP), checked_shortcuts(FIREFOX_ON_MAC))
+        self.assertEqual(checked_shortcuts(MAC_DESKTOP), checked_shortcuts(CHROME_ON_MAC))
+        self.assertEqual(tuple(shortcut for shortcut in checked_shortcuts(MAC_DESKTOP)
+            if shortcut.text not in ("Shift+Command+]", "Shift+Command+[")), checked_shortcuts(FIREFOX_ON_MAC))
 
     # Every key a case presses names at least one headless test for a browser that keeps it, and each name is a test
     # in one of the files of SHORTCUT_TESTS, so that a kept key never passes on a test that does not exist.

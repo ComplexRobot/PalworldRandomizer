@@ -2,6 +2,7 @@ from cases.case import Case
 from cases.case_context import TAB_WORDS, CaseContext
 from cases.entry_kind import EntryKind
 from cases.geometry import point_in
+from cases.operating_system import OperatingSystem
 from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
 from driver.key import Key
@@ -52,15 +53,29 @@ def middle_click_on_the_selected_tab_pastes_nothing(context: CaseContext) -> Non
     context.wait_selected("middle-click tab 2", 0, "")
 
 
-# A click on the X of the selected tab leaves an Undo item in its place and selects the tab to its right.
+# A click on the X of the selected tab leaves an Undo item in its place and selects the tab to its right. On a Mac, a
+# click with Control held leaves the tab open before that.
 def close_button_closes_a_tab(context: CaseContext) -> None:
     context.prepare_tabs()
     context.click_tab(1)
+    control_click_leaves_the_tab_open(context, 1)
     close_button = context.locators().close_button(context.strip().tab(1))
     context.actions.click(close_button.bounds.center)
     context.settle("click the X of tab 2", "an Undo item in the place of tab 2", context.strip,
         lambda strip: strip.kinds == SECOND_TAB_CLOSED)
     context.wait_selected("click the X of tab 2", 1, TAB_WORDS[2])
+
+
+# On a Mac, where a click with Control held is a right click, such a click on the X of the tab at the place, counting
+# from 0, leaves the strip as it is. Does nothing on the other systems.
+def control_click_leaves_the_tab_open(context: CaseContext, index: int) -> None:
+    if context.profile.operating_system != OperatingSystem.MACOS:
+        return
+
+    before = context.strip()
+    context.control_click(context.locators().close_button(before.tab(index)).bounds.center)
+    context.hold(f"click the X of tab {index + 1} with Control held", f"{before!r} unchanged", context.strip,
+        lambda strip: _same_order(strip, before))
 
 
 # A double-click on the X of a tab leaves an Undo item in its place and the last tab selected, although the second tab

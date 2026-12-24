@@ -9,7 +9,7 @@ from cases.key_delivery import KeyDelivery
 class KeyPressRecord:
     # The chord as a user reads it.
     chord: str
-    # Where the chord went: DELIVERED, DELIVERED_AND_HANDLED or INTERCEPTED.
+    # Where the chord went: DELIVERED, DELIVERED_AND_HANDLED, FOCUS_TAKEN or INTERCEPTED.
     delivery: KeyDelivery
     # The browser's state at the press, in words.
     browser_state: str

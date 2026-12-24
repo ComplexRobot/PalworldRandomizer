@@ -6,6 +6,7 @@ from cases.entry_kind import EntryKind
 from cases.headless_tests import MAC_CONTROL_TESTS, headless_tests
 from cases.inert_shortcut import InertShortcut
 from cases.kept_chords import kept_chords
+from cases.left_chords import left_chords
 from cases.shortcut import Shortcut, chord_text
 from cases.shortcut_action import ShortcutAction
 from cases.shortcut_check import Expectation, Press, ShortcutCheck
@@ -178,6 +179,18 @@ def _shortcut_case(shortcut: Shortcut, check: ShortcutCheck) -> Case:
     return Case(f"{shortcut.text} {check.description}", run)
 
 
+# The case of a shortcut that the app leaves to the browser: with tab 2 selected, which has a tab on each side, a press
+# of it leaves tab 2 selected.
+def _left_case(shortcut: Shortcut) -> Case:
+    # Selects tab 2, presses the shortcut and checks the selection.
+    def run(context: CaseContext) -> None:
+        _prepare_with_selected(MIDDLE_TAB)(context)
+        context.press_left_shortcut(shortcut.chord)
+        context.wait_selected(f"press {shortcut.text}", MIDDLE_TAB, TAB_WORDS[MIDDLE_TAB])
+
+    return Case(f"{shortcut.text} leaves the app's tab alone", run)
+
+
 # The case of the inert chord and the check of its counterpart: prepared as for the counterpart, the chord changes
 # nothing and types nothing, and then the counterpart has its effect, so that a target where no key reaches the app
 # fails the case. The counterpart is pressed and judged also when the browser kept the inert chord.
@@ -248,26 +261,29 @@ def _checks(shortcut: Shortcut, profile: TargetProfile) -> tuple[ShortcutCheck, 
     return tuple(check(shortcut) for check in (checks[:1] if is_kept else checks))
 
 
-# The shortcuts of the target's system that a case checks.
+# The shortcuts of the target's system whose action a case checks: all that the app does not leave to the browser.
 def checked_shortcuts(profile: TargetProfile) -> tuple[Shortcut, ...]:
-    return tuple(shortcut for shortcut in shortcuts(profile.operating_system) if shortcut.action in CHECKS)
+    return tuple(shortcut for shortcut in shortcuts(profile.operating_system)
+        if shortcut.action in CHECKS and shortcut.text not in left_chords(profile))
 
 
 # The shortcut cases of the target: one per check of an inert chord's counterpart that changes the strip, so that the
-# counterpart shows that keys reach the app, one per check of each other checked shortcut, and one for the digits past
-# the last tab. The desktop app also gets a case for each pair of next and previous tab keys pressed in turn, which a
-# browser that keeps them would leave.
+# counterpart shows that keys reach the app, one per check of each other checked shortcut, one per shortcut that the app
+# leaves to the browser, and one for the digits past the last tab. The desktop app also gets a case for each pair of
+# next and previous tab keys pressed in turn, which a browser that keeps them would leave.
 def shortcut_cases(profile: TargetProfile) -> tuple[Case, ...]:
     checked = checked_shortcuts(profile)
     chords = inert_shortcuts(profile.operating_system)
     counterparts = [chord.counterpart for chord in chords]
     single = tuple(_shortcut_case(shortcut, check) for shortcut in checked
         if shortcut not in counterparts and not _is_past_the_last_tab(shortcut) for check in _checks(shortcut, profile))
+    left = tuple(_left_case(shortcut) for shortcut in shortcuts(profile.operating_system)
+        if shortcut.text in left_chords(profile))
     beyond = _past_the_last_tab_case([shortcut for shortcut in checked if _is_past_the_last_tab(shortcut)])
     inert = tuple(_inert_case(chord, check) for chord in chords
         if not _is_past_the_last_tab(chord.counterpart) for check in _checks(chord.counterpart, profile))
     pairs = _cycling_pairs(profile) if profile.is_desktop else ()
-    return (*single, beyond, *inert, *(cycling_case(*pair) for pair in pairs))
+    return (*single, *left, beyond, *inert, *(cycling_case(*pair) for pair in pairs))
 
 
 # Whether the shortcut selects a tab by a number past the last tab of prepare_tabs.

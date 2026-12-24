@@ -27,7 +27,7 @@ class SimulatedTarget:
     def __init__(self, profile: TargetProfile, faults: frozenset[Fault] = frozenset()) -> None:
         self.profile = profile
         self.clock = FakeClock()
-        self.app = SimulatedApp(profile.operating_system, profile.is_desktop, self.clock, faults)
+        self.app = SimulatedApp(profile, self.clock, faults)
         self.browser = None if profile.browser is None else \
             SimulatedBrowser(profile.browser, profile.operating_system, self.app)
         device: InputDevice = self.app if self.browser is None else self.browser

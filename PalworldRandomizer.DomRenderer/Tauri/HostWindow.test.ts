@@ -1,6 +1,7 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as NextTurn } from "node:timers/promises";
+import { RunOnMac } from "../UI/Shared/TestSystem.ts";
 import { HostWindow } from "./HostWindow.ts";
 
 /** Fails a call of the window that no test expects. */
@@ -71,7 +72,7 @@ class PlannedWindow {
 }
 
 await test("an older answer that comes last changes neither the maximized nor the full screen state", async context => {
-    context.mock.getter(navigator, "userAgent", () => "Mac OS X");
+    RunOnMac(context);
 
     for (const watch of ["WatchMaximized", "WatchFullScreen"] as const) {
         const window = new PlannedWindow();

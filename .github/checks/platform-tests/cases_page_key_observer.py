@@ -106,15 +106,15 @@ class PageKeyObserverTests(unittest.TestCase):
         self.check(self.observe(lambda: self.within_control(lambda: None), UNSEEN_CHORDS),
             KeyDelivery.UNKNOWN, False, None, True)
 
-    # A fault: the page got the key and lost the focus over it, as when it fails to cancel a key that leaves its tab.
-    def test_a_received_key_that_loses_the_focus_is_a_lost_focus(self) -> None:
+    # The page got the key and lost the focus over it, as when the browser goes to another of its tabs.
+    def test_a_received_key_that_loses_the_focus_is_a_taken_focus(self) -> None:
         # Reports both keys down and then the lost focus.
         def press() -> None:
             self.key("ControlLeft")
             self.key("KeyT")
             self.send(ReportKind.FOCUS_LOST)
 
-        self.check(self.observe(press), KeyDelivery.FOCUS_LOST, True, True, False)
+        self.check(self.observe(press), KeyDelivery.FOCUS_TAKEN, True, True, False)
 
     # The late report of a letter typed before the chord does not count as the chord's.
     def test_a_late_report_of_an_earlier_key_does_not_count(self) -> None:

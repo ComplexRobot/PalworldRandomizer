@@ -66,7 +66,7 @@ class ReportedPage(InputDevice):
 
     # Whether the page has the keyboard focus.
     def _focused(self) -> bool:
-        return self._app.read_window().foreground
+        return self._app.has_focus
 
     # Sends the reports the next message.
     def _report(self, kind: ReportKind, **fields: object) -> None:

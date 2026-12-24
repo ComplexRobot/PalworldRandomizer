@@ -25,7 +25,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(32, len(names(MAC_DESKTOP)))
         self.assertEqual(23, len(names(CHROME_ON_WINDOWS)))
         self.assertEqual(25, len(names(FIREFOX_ON_LINUX)))
-        self.assertEqual(29, len(names(FIREFOX_ON_MAC)))
+        self.assertEqual(27, len(names(FIREFOX_ON_MAC)))
 
     # The desktop app gets the case of its window buttons, and a browser the check that the page draws none.
     def test_window_controls_stay_out_of_the_browsers(self) -> None:
@@ -47,7 +47,8 @@ class CatalogTests(unittest.TestCase):
 
     # A browser gets every key case of its system but the second one of a key that it keeps and those of the next and
     # previous tab keys in turn, since where each press goes is measured as it runs. The Mac's inert Control keys are
-    # judged beside their Command keys, which get no second case of their own.
+    # judged beside their Command keys, which get no second case of their own. The two keys that the app leaves to
+    # Firefox on the Mac have a case each that says so.
     def test_the_shortcut_cases_follow_the_system_alone(self) -> None:
         self.assertIn("Control+T adds a selected tab", names(WINDOWS_DESKTOP))
         self.assertIn("Control+T adds a selected tab", names(CHROME_ON_WINDOWS))
@@ -59,26 +60,24 @@ class CatalogTests(unittest.TestCase):
         self.assertNotIn("Command+T adds a selected tab", names(FIREFOX_ON_MAC))
         self.assertEqual(["Control+Tab on the last tab selects the first",
             "Control+Shift+Tab on the first tab selects the last",
+            "Shift+Command+] selects the next tab", "Shift+Command+] on the last tab selects the first",
+            "Shift+Command+[ selects the previous tab", "Shift+Command+[ on the first tab selects the last",
             "Control+Tab twice, then Control+Shift+Tab twice go from tab to tab",
             "Shift+Command+] twice, then Shift+Command+[ twice go from tab to tab"],
             [name for name in names(MAC_DESKTOP) if "+" in name and name not in names(FIREFOX_ON_MAC)])
-        self.assertEqual([],
+        self.assertEqual(["Shift+Command+] leaves the app's tab alone", "Shift+Command+[ leaves the app's tab alone"],
             [name for name in names(FIREFOX_ON_MAC) if "+" in name and name not in names(MAC_DESKTOP)])
         self.assertIn("Alt+Left and Alt+Right move the caret by a word", names(MAC_DESKTOP))
         self.assertNotIn("Alt+Left and Alt+Right move the caret by a word", names(WINDOWS_DESKTOP))
 
-    # Each next and previous tab key that reaches the page has a case that starts on the middle tab and one that starts
-    # at an end.
+    # Each next and previous tab key of the desktop app has a case that starts on the middle tab and one that starts at
+    # an end.
     def test_each_cycling_key_has_a_case_inside_the_strip_and_one_at_its_end(self) -> None:
-        keys = {FIREFOX_ON_MAC: [("Shift+Command+]", "Shift+Command+[")],
-            MAC_DESKTOP: [("Control+Tab", "Control+Shift+Tab"), ("Shift+Command+]", "Shift+Command+[")]}
-
-        for profile, pairs in keys.items():
-            for next_tab, previous_tab in pairs:
-                with self.subTest(target=profile.name, key=next_tab):
-                    self.assertLessEqual({f"{next_tab} selects the next tab",
-                        f"{next_tab} on the last tab selects the first", f"{previous_tab} selects the previous tab",
-                        f"{previous_tab} on the first tab selects the last"}, set(names(profile)))
+        for next_tab, previous_tab in (("Control+Tab", "Control+Shift+Tab"), ("Shift+Command+]", "Shift+Command+[")):
+            with self.subTest(key=next_tab):
+                self.assertLessEqual({f"{next_tab} selects the next tab",
+                    f"{next_tab} on the last tab selects the first", f"{previous_tab} selects the previous tab",
+                    f"{previous_tab} on the first tab selects the last"}, set(names(MAC_DESKTOP)))
 
     # Every name is used once on each target.
     def test_every_name_is_used_once(self) -> None:

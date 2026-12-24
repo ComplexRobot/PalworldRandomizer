@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event";
 import { Profiler, type ProfilerOnRenderCallback } from "react";
 import { MiddleButton } from "../Shared/MouseButtons.ts";
+import { RunOnMac } from "../Shared/TestSystem.ts";
 import { TabCommands } from "./TabCommands.ts";
 import { OpenTabs } from "./TabRules.ts";
 import { TabStrip } from "./TabStrip.tsx";
@@ -428,6 +429,16 @@ await test("a dragged tab moves with the button down, keeps its element and stay
     Assert.equal(TabAt(1), dragged);
     await user.pointer(["[/MouseLeft]", Over(2, 0.75)]);
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
+});
+
+await test("a press with Control held on a Mac neither selects a tab nor drags it", async context => {
+    RunOnMac(context);
+    const tabs = DrawThreeTabs();
+    const user = userEvent.setup();
+    LayOutEntries();
+    await user.keyboard("{Control>}");
+    await user.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.75), "[/MouseLeft]"]);
+    Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3], 3]);
 });
 
 await test("a drag goes on when the pressed tab loses the capture, and ends when the strip loses it", async () => {

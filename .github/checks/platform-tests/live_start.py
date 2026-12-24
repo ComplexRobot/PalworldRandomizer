@@ -13,7 +13,7 @@ from driver.phases import SPLASH_SHOWN, UI_SHOWN
 from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
-from driver.systems import LINUX, WINDOWS
+from driver.systems import LINUX, MAC, WINDOWS
 
 REOPENED_SECONDS = 3
 
@@ -103,6 +103,7 @@ class StartTests(WindowTestCase):
                 (window.title, window.visible, window.foreground, window.show_state))
 
     # The window has its full size in the middle of the free area of the screen, as far as that has room.
+    @unittest.skipIf(sys.platform == MAC, "The test of the small free area does the same on the low screen of a Mac.")
     def test_the_started_window_lies_in_the_middle_of_the_free_area(self) -> None:
         with self.session() as session:
             self.check_start_place(session)
@@ -131,8 +132,7 @@ class StartTests(WindowTestCase):
 
     # A window that the user minimizes during the splash comes back complete: at its place, with the page all over it
     # and the keys in the page. The error log then holds neither that the page does not respond nor that Windows refused
-    # the keys to the page of a minimized window. The test does not compare the place with the free area, which grows on
-    # macOS when the Dock takes up the icon of the app.
+    # the keys to the page of a minimized window.
     def test_a_window_minimized_during_the_splash_comes_back_complete(self) -> None:
         with self.session_started_by(self.start_minimized) as session:
             session.waits.hold("minimize the window during the splash", "one minimized window", session.read_window,

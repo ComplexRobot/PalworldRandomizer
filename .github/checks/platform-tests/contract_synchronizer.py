@@ -28,6 +28,14 @@ class SynchronizerTests(unittest.TestCase):
 
         return read
 
+    # A pause takes its seconds and leaves the app alone, also when it exited.
+    def test_a_pause_takes_its_seconds_without_a_look_at_the_app(self) -> None:
+        self.fake.app.running = False
+
+        self.waits.pause(2)
+
+        self.assertEqual(2, self.fake.clock.seconds)
+
     # A wait returns the first value it accepts, as soon as it reads it.
     def test_a_wait_returns_the_first_value_it_accepts(self) -> None:
         tabs = self.waits.wait_until("add a tab", "3 tabs", self.reader(1, 2, 3, 4), lambda count: count == 3, 5)

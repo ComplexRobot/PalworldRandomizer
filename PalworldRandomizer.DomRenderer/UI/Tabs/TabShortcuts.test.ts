@@ -14,7 +14,7 @@ function After(context: TestContext, isMac: boolean,
     tabs.Add();
     tabs.Add();
     tabs.Select(2);
-    const shortcuts = TabShortcuts(tabs, isMac);
+    const shortcuts = TabShortcuts(tabs, isMac, false);
     chords.forEach(chord => {
         shortcuts.get(chord)?.();
     });
@@ -58,9 +58,17 @@ await test("Shift+Command and a bracket select the next and the previous tab on 
     Assert.deepEqual(After(context, true, "Shift+Meta+BracketLeft"), [1, []]);
 });
 
+await test("the app leaves Shift+Command and a bracket to Firefox on a Mac, and no other key", () => {
+    const leftToFirefox = [true, false].map(isMac => {
+        const inFirefox = TabShortcuts(new TabCommands(), isMac, true);
+        return [...TabShortcuts(new TabCommands(), isMac, false).keys()].filter(chord => !inFirefox.has(chord));
+    });
+    Assert.deepEqual(leftToFirefox, [["Shift+Meta+BracketRight", "Shift+Meta+BracketLeft"], []]);
+});
+
 await test("the Control keys of the other systems do nothing on a Mac", () => {
-    const macChords = TabShortcuts(new TabCommands(), true);
-    const otherChords = [...TabShortcuts(new TabCommands(), false).keys()];
+    const macChords = TabShortcuts(new TabCommands(), true, false);
+    const otherChords = [...TabShortcuts(new TabCommands(), false, false).keys()];
     Assert.deepEqual(otherChords.filter(chord => macChords.has(chord)), ["Control+Tab", "Control+Shift+Tab"]);
 });
 

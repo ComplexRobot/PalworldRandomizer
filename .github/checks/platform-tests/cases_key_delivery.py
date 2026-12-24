@@ -4,8 +4,8 @@ import unittest
 from collections.abc import Callable
 from unittest import mock
 
-from case_fakes.fault import Fault
 from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, SAFARI_ON_MAC
+from case_fakes.simulated_browser import BrowserReaction
 from case_fakes.simulated_target import SimulatedTarget
 from cases.browser import Browser
 from cases.case_context import CaseContext
@@ -80,6 +80,7 @@ class KeyDeliveryTests(unittest.TestCase):
             (True, True, True): KeyDelivery.DELIVERED_AND_HANDLED,
             (False, True, True): KeyDelivery.INTERCEPTED,
             (False, True, False): KeyDelivery.INTERCEPTED,
+            (True, True, False): KeyDelivery.FOCUS_TAKEN,
             (True, False, False): KeyDelivery.FOCUS_LOST,
             (False, False, False): KeyDelivery.FOCUS_LOST,
             (False, False, True): KeyDelivery.UNKNOWN,
@@ -134,6 +135,13 @@ class KeyDeliveryTests(unittest.TestCase):
             press_select_first(ScriptedObserver(observed(True, False, False)))
 
         self.assertIn("last observed the page lost the focus with", str(raised.exception))
+
+    # A fault: the browser took the focus over a key that must reach the page alone. The press fails.
+    def test_a_taken_focus_fails_the_press(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            press_select_first(ScriptedObserver(observed(True, True, False)))
+
+        self.assertIn("last observed delivered to the page, and the browser took the focus with", str(raised.exception))
 
     # A fault: an observer that never presses, or presses twice, or reports another chord. Each fails the press as a
     # bad observation.
@@ -214,18 +222,21 @@ class KeyDeliveryTests(unittest.TestCase):
         self.assertEqual(KeyDelivery.DELIVERED, simulated.run_case(
             "Control+Shift+T does nothing, then Command+Shift+T brings back the tab closed last")[-1].delivery)
 
-    # Firefox on the Mac passes Shift+Command+] to the page first. The app cancels it, so Firefox leaves it alone, and
-    # the app must select the tab.
-    def test_a_key_the_page_gets_first_still_requires_the_app_reaction(self) -> None:
-        name = "Shift+Command+] selects the next tab"
+    # Firefox on the Mac goes to another of its tabs on Shift+Command+], which it also passes to the page. The app
+    # leaves the key to it. A fault: Firefox keeps the key from the page. The press fails.
+    def test_a_key_left_to_firefox_must_reach_the_page_and_firefox(self) -> None:
+        name = "Shift+Command+] leaves the app's tab alone"
         presses = SimulatedTarget(FIREFOX_ON_MAC).run_case(name)
 
-        self.assertEqual([KeyDelivery.DELIVERED], [press.delivery for press in presses])
+        self.assertEqual([KeyDelivery.FOCUS_TAKEN], [press.delivery for press in presses])
 
-        broken = SimulatedTarget(FIREFOX_ON_MAC, frozenset({Fault.SHORTCUTS_DO_NOTHING}))
+        keeping = SimulatedTarget(FIREFOX_ON_MAC)
+        assert keeping.browser is not None
+        keeping.browser.react((frozenset({Key.SHIFT, Key.COMMAND}), "]"), BrowserReaction.KEEP)
 
-        with self.assertRaises(StepFailure):
-            broken.run_case(name)
+        with self.assertRaisesRegex(StepFailure, "the browser took the focus in Firefox 162.0 on macOS, as LEFT_CHORDS "
+            "says; last observed kept by the browser"):
+            keeping.run_case(name)
 
     # The app leaves Alt+Left to the browser while no page has a history. The press is recorded as handled by both.
     def test_a_key_the_app_leaves_to_the_browser_is_recorded_as_handled_by_both(self) -> None:

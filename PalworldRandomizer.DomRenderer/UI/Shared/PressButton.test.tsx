@@ -3,6 +3,7 @@ import { afterEach, mock, test } from "node:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { PressButton } from "./PressButton.tsx";
+import { RunOnMac } from "./TestSystem.ts";
 
 /** Draws a press button, and returns a function that tells how often it acted. */
 function DrawButton(): () => number {
@@ -28,6 +29,13 @@ function ClickByAssistiveTechnology(clicks: number): void {
     fireEvent.click(Button(), click);
 }
 
+/** Clicks the button with the left mouse button while Control is held. */
+async function ClickWithControl(): Promise<void> {
+    const user = userEvent.setup();
+    await user.keyboard("{Control>}");
+    await user.pointer({ keys: "[MouseLeft]", target: Button() });
+}
+
 afterEach(cleanup);
 
 await test("the button acts on the press of the left mouse button and not on its release", async () => {
@@ -43,6 +51,17 @@ await test("the right mouse button does nothing", async () => {
     const count = DrawButton();
     await userEvent.pointer({ keys: "[MouseRight]", target: Button() });
     Assert.equal(count(), 0);
+});
+
+await test("a click with Control held does nothing on a Mac, and acts once on every other system", async context => {
+    const count = DrawButton();
+    await ClickWithControl();
+    Assert.equal(count(), 1);
+    RunOnMac(context);
+    await ClickWithControl();
+    Assert.equal(count(), 1);
+    await userEvent.click(Button());
+    Assert.equal(count(), 2);
 });
 
 await test("the press and the click of assistive technology act once, also after a click of the mouse", async () => {

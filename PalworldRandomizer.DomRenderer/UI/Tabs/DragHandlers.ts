@@ -1,5 +1,5 @@
 import type { DOMAttributes, PointerEvent } from "react";
-import { LeftButton } from "../Shared/MouseButtons.ts";
+import { IsLeftPress } from "../Shared/MouseButtons.ts";
 import type { TabDrag } from "./TabDrag.ts";
 
 /** The bit in buttons of a pointer event that is set while the left button is down. */
@@ -13,7 +13,7 @@ function PointOf(event: PointerEvent) {
 /** The handler of the tab of the number that hands the drag each press of the left button on the tab. */
 export function TabPressHandler(drag: TabDrag, id: number): (event: PointerEvent) => void {
     return event => {
-        if (event.button === LeftButton) {
+        if (IsLeftPress(event)) {
             drag.Press(id, PointOf(event));
         }
     };

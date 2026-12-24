@@ -1,3 +1,6 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.mouse_button import MouseButton
@@ -9,7 +12,8 @@ type Held = MouseButton | Key | str
 
 
 # The input a case sends, built on a driver's InputDevice. Sends keys and text only while the app window is in the
-# foreground, and keeps track of every held button and key so that release_held can let go of them.
+# foreground, apart from the key that closes a menu, and keeps track of every held button and key so that release_held
+# can let go of them.
 class InputActions:
     # Sends through the device and reads the foreground from the window reader.
     def __init__(self, device: InputDevice, window_reader: WindowReader) -> None:
@@ -21,6 +25,13 @@ class InputActions:
     def click(self, point: Point, button: MouseButton = MouseButton.LEFT, count: int = 1) -> None:
         self._device.move_pointer(point)
         self._device.click(button, count)
+
+    # Holds Control, moves the pointer to the point and clicks the left button once there.
+    def control_click(self, point: Point) -> None:
+        self.require_foreground(f"click with {Key.CONTROL.value} held")
+
+        with self._holding(Key.CONTROL):
+            self.click(point)
 
     # Moves the pointer to the point and presses the button there, holding it.
     def press(self, point: Point, button: MouseButton = MouseButton.LEFT) -> None:
@@ -43,6 +54,19 @@ class InputActions:
                 raise ValueError(f"A key given as text is one character, not {key!r}.")
 
         self.require_foreground("press " + "+".join(key.value if isinstance(key, Key) else key for key in keys))
+
+        with self._holding(*keys):
+            pass
+
+    # Presses Escape, which closes an open menu, without a look at the app window.
+    def close_menu(self) -> None:
+        with self._holding(Key.ESCAPE):
+            pass
+
+    # Presses the keys in order, holds them for the time of the block and releases them in reverse order, also when a
+    # press fails.
+    @contextmanager
+    def _holding(self, *keys: Key | str) -> Iterator[None]:
         pressed: list[Held] = []
 
         try:
@@ -50,6 +74,8 @@ class InputActions:
                 self._device.press_key(key)
                 self._held.append(key)
                 pressed.append(key)
+
+            yield
         finally:
             for key in reversed(pressed):
                 self._release(key)

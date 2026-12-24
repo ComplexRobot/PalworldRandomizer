@@ -13,6 +13,7 @@ import { LoadNotices } from "./Licenses/LoadNotices.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import { FocusPage } from "./Pages/PagePlace.ts";
 import { StartSettings } from "./Settings/StartSettings.ts";
+import { IsFirefox } from "./Shared/Browser.ts";
 import { CancelDrops } from "./Shared/Drops.ts";
 import { IsMac } from "./Shared/System.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
@@ -93,7 +94,7 @@ export const StartUI: UIStart = async host => {
     const tabs = new TabCommands();
     const licenses = new LicensesCommands(LoadNotices, host);
     const isMac = IsMac();
-    const tabShortcuts = TabShortcuts(tabs, isMac);
+    const tabShortcuts = TabShortcuts(tabs, isMac, IsFirefox());
     ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]));
     flushSync(() => {
         createRoot(mount).render(<LocalizedApp Host={host} Tabs={tabs} Licenses={licenses} Toasts={toasts}
