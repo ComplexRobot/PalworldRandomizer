@@ -748,6 +748,15 @@ class DesktopTests(unittest.TestCase):
         with self.session_started_by(lambda: self.target.app.launch(SHORTCUT_MINIMIZED)) as session:
             self.check_complete(session)
 
+    # The first page has the keys right after the start, in its search box.
+    def test_typed_text_reaches_the_first_page_without_a_click(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.wait_for_search_box(session, "start the app", "with the keys", lambda box: box.focused)
+            session.actions.type_text(TYPED)
+            self.wait_for_search_box(session, f"type {TYPED!r} without a click", f"holding {TYPED!r}",
+                lambda box: box.value == TYPED)
+
     # The search box is empty at first. A click gives it the keys, typed text reaches it with the caret after the text,
     # and Left moves the caret.
     def test_a_click_typed_text_and_keys_reach_the_search_box(self) -> None:
@@ -842,6 +851,19 @@ class DesktopTests(unittest.TestCase):
             double_click_on_a_close_button_closes_one_tab(steps)
             after = session.read_window()
             self.assertEqual((before.show_state, place(before)), (after.show_state, place(after)))
+
+    # A middle click on the selected tab closes it and pastes nothing into the search box of the page that shows then,
+    # although Linux pastes the text marked last on a middle click. The text is marked in the page of the closed tab.
+    @unittest.skipIf(sys.platform in (WINDOWS, MAC), "Only Linux pastes on a middle click.")
+    def test_a_middle_click_on_the_selected_tab_pastes_nothing(self) -> None:
+        with self.session() as session:
+            steps = self.shared_steps(session)
+            steps.click_plus()
+            steps.type_in_search(TYPED)
+            session.actions.press_keys(MODIFIER, "a")
+            steps.middle_click_tab(1)
+            steps.settle("middle-click tab 2", "tab 1 selected, its search box empty", steps.snapshot,
+                lambda snapshot: (snapshot.selected_index, snapshot.search_value) == (0, ""))
 
     # Two clicks right after each other on the X of the last tab and on that of its neighbor close both tabs.
     def test_fast_clicks_on_two_close_buttons_close_two_tabs(self) -> None:

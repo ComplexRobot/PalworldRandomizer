@@ -1,5 +1,11 @@
 import { PlaceAfter } from "../Shared/PlaceAfter.ts";
 import type { KeyPress } from "../Shortcuts/KeyPress.ts";
+import type { IPopUpRow } from "./IPopUpRow.ts";
+
+/** The place of the row that has the focus when the list opens: that of the current choice, or else the first one. */
+export function OpeningPlace(rows: readonly Pick<IPopUpRow, "IsCurrent">[]): number {
+    return Math.max(rows.findIndex(row => row.IsCurrent ?? false), 0);
+}
 
 /** The step by which the key moves the focus, 1 for down and -1 for up, or null when it moves no focus. */
 function StepOf(press: KeyPress): 1 | -1 | null {

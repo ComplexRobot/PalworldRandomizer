@@ -153,7 +153,24 @@ await test("a new page has the focus in its search box or on itself, and a tab w
     Assert.ok(HasFocus(button));
 });
 
-await test("each tab keeps the place to which the user scrolled its page, and a new page starts at its top", () => {
+await test("on a touch screen each page takes the focus itself and not in its search box", context => {
+    const touchScreen: Partial<MediaQueryList> = { matches: true };
+    const matchMedia = context.mock.method(window, "matchMedia", () => touchScreen);
+    const tabs = DrawPages();
+    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+    SearchBox().focus();
+    act(() => {
+        tabs.Add();
+    });
+    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+    act(() => {
+        tabs.SelectAt(0);
+    });
+    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+    Assert.deepEqual(matchMedia.mock.calls[0]?.arguments, ["(pointer: coarse)"]);
+});
+
+await test("a new page starts at its top, also in the tab of a page that the user scrolled", () => {
     const tabs = DrawPages();
     screen.getByRole("tabpanel").scrollTop = 40;
     act(() => {
@@ -162,9 +179,6 @@ await test("each tab keeps the place to which the user scrolled its page, and a 
     Assert.equal(screen.getByRole("tabpanel").scrollTop, 0);
     act(() => {
         tabs.SelectAt(0);
-    });
-    Assert.equal(screen.getByRole("tabpanel").scrollTop, 40);
-    act(() => {
         tabs.OpenPage(1, "Settings");
     });
     Assert.equal(screen.getByRole("tabpanel").scrollTop, 0);

@@ -9,7 +9,7 @@ import json
 from browser_app import (ERROR_LOG, PAGE_ERROR, PAGE_STATE, PLUS, SETTINGS_FOLDER, START_SECONDS, STRIP_STATE,
     check_logged, meet_error, restarts, wait_for_start)
 from browser_languages import choose_second_language
-from browser_page import SHIFT
+from browser_page import CONTROL, SHIFT
 
 # The text of the error that the browser throws for a settings write.
 REFUSED_WRITE = "The browser check refuses this settings write."
@@ -32,17 +32,24 @@ STRIP_CONTROLS = [("tablist", "Open tabs", False, False), ("tab", "New Tab", Tru
     ("button", "Language", False, False), ("button", "Settings", False, False), ("tabpanel", "New Tab", False, False)]
 CONTROL_ROLES = {role for role, _, _, _ in STRIP_CONTROLS}
 
-# The key presses of the keyboard case, from a strip with one tab and no focus: the key, its modifier flags, the state
-# of the strip after it and the name of the screenshot of that state, if any. They pass the tab, its close button and
-# the plus, add a second tab, go back to the first one, select it and close it, which leaves an Undo item in its place.
-# Then they bring the tab back with that item, which gives the tab the focus, and go to the second tab. The Tab key goes
-# from there to the plus, past the close button of a tab that is not selected, and back to that of the selected tab,
-# which closes its tab and gives the focus to the other one.
-KEY_PRESSES = [("Tab", 0, [0, 1, 0, True], "Focused-tab"), ("Tab", 0, [1, 1, 0, True], "Focused-close-button"),
-    ("Tab", 0, [2, 1, 0, True], "Focused-plus"), ("Enter", 0, [4, 2, 1, True], None),
+# The name of each modifier key in a message, by its flag.
+MODIFIER_NAMES = {0: "", CONTROL: "Control+", SHIFT: "Shift+"}
+
+# The key presses of the keyboard case, from a page with one tab and the focus in its search box: the key, its modifier
+# flags, the state of the strip after it and the name of the screenshot of that state, if any. They go back over the
+# settings button and the language button to the plus, the close button and the tab, and forth to the plus. They add a
+# second tab, go back to the first one, select it and close it, which leaves an Undo item in its place. Then they bring
+# the tab back with that item, which gives the tab the focus, go to the second tab and move it before the first one and
+# back, with the focus on it. The Tab key goes from there to the plus, past the close button of a tab that is not
+# selected, and back to that of the selected tab, which closes its tab and gives the focus to the other one.
+KEY_PRESSES = [("Tab", SHIFT, [-1, 1, 0, True], None), ("Tab", SHIFT, [-1, 1, 0, True], None),
+    ("Tab", SHIFT, [2, 1, 0, True], "Focused-plus"), ("Tab", SHIFT, [1, 1, 0, True], "Focused-close-button"),
+    ("Tab", SHIFT, [0, 1, 0, True], "Focused-tab"), ("Tab", 0, [1, 1, 0, True], None),
+    ("Tab", 0, [2, 1, 0, True], None), ("Enter", 0, [4, 2, 1, True], None),
     ("Tab", SHIFT, [3, 2, 1, True], None), ("Tab", SHIFT, [2, 2, 1, True], None),
     ("ArrowLeft", 0, [0, 2, 1, True], None), ("Enter", 0, [0, 2, 0, True], None), ("Delete", 0, [1, 1, 0, True], None),
     ("Tab", SHIFT, [0, 1, 0, True], None), ("Enter", 0, [0, 2, 0, True], None), ("ArrowLeft", 0, [2, 2, 0, True], None),
+    ("ArrowLeft", CONTROL, [0, 2, 1, True], None), ("ArrowRight", CONTROL, [2, 2, 0, True], None),
     ("Tab", 0, [4, 2, 0, True], None), ("Tab", SHIFT, [1, 2, 0, True], None), ("Enter", 0, [1, 1, 0, True], None)]
 
 # The state of the strip after a click of the mouse on the plus that follows the key presses: the search box of the new
@@ -117,7 +124,7 @@ def check_keyboard(page, results):
     for key, modifiers, state, screenshot in KEY_PRESSES:
         page.press_key(key, modifiers)
 
-        if not strip_reaches(page, state, f"{'Shift+' if modifiers else ''}{key}", results):
+        if not strip_reaches(page, state, f"{MODIFIER_NAMES[modifiers]}{key}", results):
             return
 
         if screenshot:

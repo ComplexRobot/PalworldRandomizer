@@ -122,6 +122,7 @@
     background: var(--color-hover);
 }
 
+.undo:hover,
 .close-tab:hover {
     color: var(--color-text);
 }

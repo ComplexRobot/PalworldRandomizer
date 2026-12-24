@@ -3,9 +3,10 @@ import { PageAreaId } from "../Pages/PageAreaId.ts";
 import { MiddleButton } from "../Shared/MouseButtons.ts";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
+import { IsMac } from "../Shared/System.ts";
 import { StripEntry } from "./StripEntry.tsx";
 import { TabSelector } from "./TabElementId.ts";
-import { CloseKey, FocusedPlace } from "./TabKeys.ts";
+import { ClosesTab, FocusedPlace, MovedPlaces, MoveShortcuts } from "./TabKeys.ts";
 
 /** What a tab shows and does. */
 interface ITabProperties {
@@ -33,6 +34,9 @@ interface ITabProperties {
     /** Closes the tab. */
     readonly OnClose: () => void;
 
+    /** Moves the tab in the strip by the places to the right, below 0 for the left. */
+    readonly OnMove: (places: number) => void;
+
     /** Takes each press of a pointer on the tab, but not on its close button. */
     readonly onPointerDown: PointerEventHandler<HTMLElement>;
 
@@ -45,35 +49,39 @@ function TabsBeside(tab: HTMLElement): readonly HTMLElement[] {
     return Array.from(tab.closest("[role=tablist]")?.querySelectorAll<HTMLElement>(TabSelector) ?? []);
 }
 
-/** Moves the focus from the tab to another one or closes the tab, as the key without a modifier key asks. */
-function OnTabKey(event: KeyboardEvent<HTMLElement>, close: () => void): void {
-    if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
+/** Moves the focus from the tab to another one, moves the tab or closes it, as the key press on the tab asks. */
+function OnTabKey(event: KeyboardEvent<HTMLElement>, properties: ITabProperties): void {
+    const tabs = TabsBeside(event.currentTarget);
+    const place = FocusedPlace(event, tabs.indexOf(event.currentTarget), tabs.length);
+    const places = MovedPlaces(event, IsMac());
+
+    if (place !== null) {
+        tabs[place]?.focus();
+    } else if (places !== null) {
+        properties.OnMove(places);
+    } else if (ClosesTab(event)) {
+        properties.OnClose();
+    } else {
         return;
     }
 
-    const tabs = TabsBeside(event.currentTarget);
-    const place = FocusedPlace(event.key, tabs.indexOf(event.currentTarget), tabs.length);
-
-    if (place !== null) {
-        event.preventDefault();
-        tabs[place]?.focus();
-    } else if (event.key === CloseKey && !event.repeat) {
-        event.preventDefault();
-        close();
-    }
+    event.preventDefault();
 }
 
 /**
  * The handler of the entry of the tab that closes the tab when the middle mouse button goes down on the entry and comes
- * up there. The event auxclick says the same, but Safari has it only since version 18.2.
+ * up there. The event auxclick says the same, but Safari has it only since version 18.2. The release is canceled,
+ * because browsers on Linux paste the marked text on it, into the search box of the page that then has the focus.
  */
 function MiddlePressHandler(close: () => void): (event: MouseEvent<HTMLElement>) => void {
     return event => {
         const entry = event.currentTarget;
 
         if (event.button === MiddleButton) {
-            document.addEventListener("mouseup", ({ button, target }) => {
-                if (button === MiddleButton && target instanceof Node && entry.contains(target)) {
+            document.addEventListener("mouseup", release => {
+                if (release.button === MiddleButton && release.target instanceof Node
+                    && entry.contains(release.target)) {
+                    release.preventDefault();
                     close();
                 }
             }, { once: true });
@@ -83,18 +91,19 @@ function MiddlePressHandler(close: () => void): (event: MouseEvent<HTMLElement>)
 
 /**
  * An open tab with its close button, which lies beside the tab, since ARIA allows a tab no controls inside it. The Tab
- * key reaches the close button of the selected tab alone, and the key Delete closes each tab.
+ * key reaches the close button of the selected tab alone, and the key Delete closes each tab. A screen reader tells the
+ * keys that move the tab.
  */
 export function Tab(properties: ITabProperties): ReactNode {
     const tabIndex = properties.IsSelected ? 0 : -1;
     return <StripEntry IsSelected={properties.IsSelected} OnFocusedLeave={properties.OnFocusedLeave}
         onMouseDown={MiddlePressHandler(properties.OnClose)}>
         <PressButton id={properties.ElementId} role="tab" className="tab" aria-controls={PageAreaId}
-            aria-selected={properties.IsSelected} tabIndex={tabIndex}
+            aria-selected={properties.IsSelected} aria-keyshortcuts={MoveShortcuts(IsMac())} tabIndex={tabIndex}
             OnPress={properties.OnSelect}
             onPointerDown={properties.onPointerDown}
             onKeyDown={event => {
-                OnTabKey(event, properties.OnClose);
+                OnTabKey(event, properties);
             }}>
             <SymbolText Name={properties.Symbol} />
             <span className="tab-title">{properties.Title}</span>

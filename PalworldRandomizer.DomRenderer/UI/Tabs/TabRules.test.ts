@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { GoBack, Visit } from "../History/HistoryRules.ts";
 import type { ITabState } from "./ITabState.ts";
 import {
-    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, MoveTab, OpenPage, RestoreTab, SearchIn, SelectNextTab,
-    SelectPreviousTab, SelectTab, SelectTabAt,
+    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, MoveTab, MoveTabBy, OpenPage, RestoreTab, SearchIn,
+    SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt, TabNear, TabsByAge,
 } from "./TabRules.ts";
 
 /** A change of the tabs. */
@@ -117,4 +117,23 @@ await test("a tab moves to a place among the tabs and the closed ones, and the s
 
 await test("a missing tab does not move", () => {
     Assert.equal(Strip(After(state => MoveTab(state, 4, 0))), "1 2 3*");
+});
+
+await test("a tab moves by places over the closed ones and stops at the ends, and a missing one does not move", () => {
+    const state = After(On(CloseTab, 2));
+    Assert.equal(Strip(MoveTabBy(state, 1, 1)), "(2) 1 3*");
+    Assert.equal(Strip(MoveTabBy(state, 3, -1)), "1 3* (2)");
+    Assert.equal(MoveTabBy(state, 1, -1), state);
+    Assert.equal(MoveTabBy(state, 3, 1), state);
+    Assert.equal(MoveTabBy(state, 9, 1), state);
+});
+
+await test("the tab near a place is the next open one, else the last one before it", () => {
+    const state = After(On(CloseTab, 1), On(CloseTab, 3));
+    Assert.deepEqual([0, 1, 2].map(place => TabNear(state, place)?.Id), [2, 2, 2]);
+    Assert.deepEqual([0, 1, 2, 3].map(place => TabNear(After(), place)?.Id), [1, 2, 3, 3]);
+});
+
+await test("the tabs keep their order by age while one moves", () => {
+    Assert.deepEqual(TabsByAge(MoveTab(After(), 3, 0)).map(tab => tab.Id), [1, 2, 3]);
 });

@@ -5,8 +5,8 @@ import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
 import { OpenSettings } from "./OpenSettings.ts";
 import {
-    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, MoveTab, OpenPage, RestoreTab, SearchIn, SelectNextTab,
-    SelectPreviousTab, SelectTab, SelectTabAt,
+    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, MoveTab, MoveTabBy, OpenPage, RestoreTab, SearchIn,
+    SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt,
 } from "./TabRules.ts";
 
 /** The milliseconds for which a closed tab can come back. */
@@ -76,6 +76,14 @@ export class TabCommands implements ITabCommands {
     /** Moves the tab of the number to the place among the tabs of the strip, counted from 0. */
     public Move(id: number, place: number): void {
         this._store.setState(state => MoveTab(state, id, place));
+    }
+
+    /**
+     * Moves the tab of the number by the places in the strip to the right, below 0 for the left, or does nothing when
+     * the strip ends before.
+     */
+    public MoveBy(id: number, places: number): void {
+        this._store.setState(state => MoveTabBy(state, id, places));
     }
 
     /** Puts the text into the search box of the tab of the number. */

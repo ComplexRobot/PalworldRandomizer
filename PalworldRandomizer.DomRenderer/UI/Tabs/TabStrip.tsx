@@ -9,9 +9,10 @@ import type { ITabCommands } from "./ITabCommands.ts";
 import { OpenTab } from "./OpenTab.tsx";
 import { DropStrayClicks } from "./StrayClicks.ts";
 import { StripEntry } from "./StripEntry.tsx";
+import { LeaveFocusInPage } from "./StripFocus.ts";
 import { TabDrag } from "./TabDrag.ts";
-import { CloseElementId, PlusElementId, TabSelector, UndoElementId } from "./TabElementId.ts";
-import { OpenTabs } from "./TabRules.ts";
+import { CloseElementId, PlusElementId, TabElementId, UndoElementId } from "./TabElementId.ts";
+import { OpenTabs, TabNear } from "./TabRules.ts";
 
 /** What the tab strip shows and does. */
 interface ITabStripProperties {
@@ -28,11 +29,13 @@ interface ITabStripProperties {
 /** The address of the app icon, relative to the page. */
 const _iconAddress = "Assets/Pictures/Icon.ico";
 
-/** Moves the focus to the tab near the place in the list: the first one from the place on, else the last one before. */
-function FocusNear(list: Element, place: number): void {
-    const tabs = Array.from(list.children, entry => entry.querySelector<HTMLElement>(TabSelector));
-    const near = [...tabs.slice(place), ...tabs.slice(0, place).reverse()].find(tab => tab !== null);
-    near?.focus({ focusVisible: true });
+/** Moves the focus to the open tab near the place among the tabs of the strip. */
+function FocusNear(tabs: ITabCommands, place: number): void {
+    const near = TabNear(tabs.State.getState(), place);
+
+    if (near !== undefined) {
+        document.getElementById(TabElementId(near.Id))?.focus({ focusVisible: true });
+    }
 }
 
 /** What an Undo item shows and does. */
@@ -62,9 +65,9 @@ function UndoItem(properties: IUndoItemProperties): ReactNode {
 
 /**
  * The tab strip: the app icon, each open tab, an Undo item in the place of each closed tab that can still come back,
- * the plus and the empty space around them. The user drags a tab to another place. The keyboard focus of an entry that
- * leaves goes to a tab near its place. ARIA allows a tab list nothing but tabs, so an empty group beside the list owns
- * the buttons for assistive technology.
+ * the plus and the empty space around them. The user drags a tab to another place. A press of the mouse leaves the
+ * keyboard focus in the page, and the focus of an entry that leaves goes to a tab near its place. ARIA allows a tab
+ * list nothing but tabs, so an empty group beside the list owns the buttons for assistive technology.
  */
 export function TabStrip(properties: ITabStripProperties): ReactNode {
     const { Tabs: tabs, Texts: texts } = properties;
@@ -78,13 +81,13 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
         leftPlace.current = Array.from(entry.parentElement?.children ?? []).indexOf(entry);
     }, []);
     useLayoutEffect(() => {
-        if (list.current !== null && leftPlace.current !== null) {
-            FocusNear(list.current, leftPlace.current);
+        if (leftPlace.current !== null) {
+            FocusNear(tabs, leftPlace.current);
             leftPlace.current = null;
         }
     });
     useEffect(() => list.current === null ? undefined : DropStrayClicks(list.current), []);
-    return <div className="tab-strip" role="presentation" onDoubleClick={event => {
+    return <div className="tab-strip" role="presentation" onMouseDown={LeaveFocusInPage} onDoubleClick={event => {
         if (event.target === event.currentTarget || event.target === list.current) {
             properties.OnEmptySpaceDoubleClick();
         }

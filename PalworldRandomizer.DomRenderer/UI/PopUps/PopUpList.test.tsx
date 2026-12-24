@@ -89,6 +89,23 @@ await test("a click on a row and Enter on the focused row close the list and the
     Assert.deepEqual(happened, ["Two closed", "Three closed"]);
 });
 
+await test("an open list closes when the focus goes elsewhere in the page, and not when it goes to its button", () => {
+    DrawList();
+    ToggleList();
+    act(() => {
+        Opener().focus();
+    });
+    Assert.equal(IsOpen(List()), true);
+    const elsewhere = document.createElement("input");
+    document.body.append(elsewhere);
+    act(() => {
+        Rows()[0]?.focus();
+        elsewhere.focus();
+    });
+    elsewhere.remove();
+    Assert.equal(IsOpen(List()), false);
+});
+
 await test("a list that marks a choice checks its row alone, and another list checks none", () => {
     DrawList("Two");
     Assert.deepEqual(Rows().map(row => row.getAttribute("aria-checked")), ["false", "true", "false"]);

@@ -22,6 +22,20 @@ export function OpenTabs(state: ITabState): readonly ITab[] {
     return state.Tabs.filter(tab => !state.ClosedIds.includes(tab.Id));
 }
 
+/** The tabs in the order in which they came, which stays the same while the user moves them in the strip. */
+export function TabsByAge(state: ITabState): readonly ITab[] {
+    return state.Tabs.toSorted((first, second) => first.Id - second.Id);
+}
+
+/**
+ * The open tab near the place among the tabs, counted from 0: the first one from the place on, else the last one before
+ * it. Undefined when no tab is open.
+ */
+export function TabNear(state: ITabState, place: number): ITab | undefined {
+    const open = OpenTabs(state);
+    return open.find(tab => state.Tabs.indexOf(tab) >= place) ?? open.at(-1);
+}
+
 /** Selects the tab, or changes nothing for a missing one. */
 function Select(state: ITabState, tab: ITab | undefined): ITabState {
     return tab === undefined ? state : { ...state, SelectedId: tab.Id };
@@ -80,8 +94,7 @@ export function CloseTab(state: ITabState, id: number): ITabState {
         return closed;
     }
 
-    const open = OpenTabs(closed);
-    const next = open.find(tab => state.Tabs.indexOf(tab) > place) ?? open.at(-1);
+    const next = TabNear(closed, place);
     return next === undefined ? WithNewTabAt(closed, place + 1) : Select(closed, next);
 }
 
@@ -106,6 +119,15 @@ export function MoveTab(state: ITabState, id: number, place: number): ITabState 
     const tab = state.Tabs[from];
     return tab === undefined || from === place
         ? state : { ...state, Tabs: state.Tabs.toSpliced(from, 1).toSpliced(place, 0, tab) };
+}
+
+/**
+ * Moves the tab of the number by the places among the tabs to the right, below 0 for the left. Changes nothing for a
+ * missing tab or when the tabs end before.
+ */
+export function MoveTabBy(state: ITabState, id: number, places: number): ITabState {
+    const place = state.Tabs.findIndex(tab => tab.Id === id) + places;
+    return state.Tabs[place] === undefined ? state : MoveTab(state, id, place);
 }
 
 /** Makes the change to the tab of the number. */

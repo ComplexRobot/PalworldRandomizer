@@ -1,11 +1,12 @@
-# The checks of the layout of the tab strip and of the dragging of its tabs in a real browser, for browser_subpath.py.
-# They run on a page with one tab, read the places of the drawn elements and drag with the real mouse of the
-# browser. The width of the page stands for that of the window. For the desktop windows the page gets the mark of the
-# desktop app and the parts that this one draws for its window, which the style of the page then places.
+# The checks of the layout of the tab strip, of the dragging of its tabs and of the focus that the mouse leaves in the
+# page in a real browser, for browser_subpath.py. They run on a page with one tab, read the places of the drawn elements
+# and drag with the real mouse of the browser. The width of the page stands for that of the window. For the desktop
+# windows the page gets the mark of the desktop app and the parts that this one draws for its window, which the style of
+# the page then places.
 import time
 from dataclasses import dataclass
 
-from browser_app import wait_for_start
+from browser_app import SEARCH_BOX, wait_for_start
 from browser_page import PAGE_WIDTH
 from cases.geometry import bottom, overlaps, point_in, right
 from cases.tab_cases import PAST_THE_MIDDLE
@@ -113,6 +114,19 @@ SHOW_WINDOW = f"""(kind => {{
 
 # Whether no control of the page has the focus.
 NOTHING_FOCUSED = "document.activeElement === document.body"
+
+# The first X of the strip, and whether the search box of the page that shows has the focus.
+NEXT_CLOSE = f"{LIST}.querySelector('.close-tab')"
+SEARCH_BOX_FOCUSED = f"document.activeElement === {SEARCH_BOX}"
+
+# The first Undo item, whether it lies under the pointer, and the numbers of its text color and of its background.
+UNDO_ITEM = f"{LIST}.querySelector('.undo')"
+UNDO_HOVERED = f"{UNDO_ITEM}.matches(':hover')"
+UNDO_COLORS = f"""(({{ color, backgroundColor }}) => [color, backgroundColor]
+    .map(text => text.match(/[0-9.]+/g).map(Number)))(getComputedStyle({UNDO_ITEM}))"""
+
+# The least contrast between a text and its background, by WCAG 2.2 at the level AA.
+LEAST_CONTRAST = 4.5
 
 # What the page draws: the left, the top, the width and the height of its parts, how many parts of the strip can show a
 # scroll bar or lie past its sides, how many elements of the page have a tooltip, and how many tabs show no symbol.
@@ -257,6 +271,7 @@ def check_strip(page, results):
     check_desktop_window(page, results)
     check_added_and_closed_tabs(page, results)
     check_focus_after_close(page, results)
+    check_focus_in_page(page, results)
 
 
 # Checks the ends of the first row in a browser: the app icon lies before the first tab, within its height, and draws
@@ -306,9 +321,34 @@ def check_undo_item(page, results):
     results.check("An Undo item keeps its place over the rows", closed and len(layout.rows) > 1 and layout.is_in_order
         and layout.is_whole, f"the entries are {page.value(KINDS)} in the layout {layout}")
     results.check("Nothing shows a tooltip", layout.tooltips == 0, f"{layout.tooltips} elements have one")
+    check_undo_contrast(page, layout.entries[2].center, results)
     page.value(f"{LIST}.querySelector('.undo').click()")
     page.wait_for(KINDS, ALL_TABS)
     page.value(NAME_ENTRIES)
+
+
+# Checks that the text of the Undo item, whose middle is the point, is readable on its background under the pointer.
+def check_undo_contrast(page, point, results):
+    page.hover(point)
+    hovered = page.waits_for(UNDO_HOVERED, True)
+    colors = page.value(UNDO_COLORS)
+    contrast = contrast_of(*colors)
+    results.check("The text of an Undo item under the pointer", hovered and contrast >= LEAST_CONTRAST,
+        f"the item {'is' if hovered else 'is not'} under the pointer, and the contrast of {colors} is {contrast:.2f}, "
+        f"expected at least {LEAST_CONTRAST}")
+
+
+# The contrast between two opaque colors of red, green and blue from 0 to 255, as WCAG 2.2 defines it.
+def contrast_of(first, second):
+    darker, lighter = sorted((luminance_of(first), luminance_of(second)))
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+# The relative luminance of the color, as WCAG 2.2 defines it.
+def luminance_of(color):
+    parts = [part / 255 for part in color]
+    red, green, blue = [part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4 for part in parts]
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
 # Checks that each tab and button takes a press at the top of its row, that such a press selects a tab, and that a drag
@@ -360,10 +400,10 @@ def check_double_click_on_close(page, results):
 # Checks that the selected tab alone has a line at its top in a contrast theme, which draws no shadow and no background
 # of the page.
 def check_contrast_theme(page, results):
-    page.send("Emulation.setEmulatedMedia", {"features": [{"name": "forced-colors", "value": "active"}]})
+    page.emulate_contrast_theme(True)
     page.save_screenshot("Contrast-theme")
     lines, selected = page.value(TOP_LINES), page.value(SELECTED)
-    page.send("Emulation.setEmulatedMedia", {"features": []})
+    page.emulate_contrast_theme(False)
     marked = [place for place, line in enumerate(lines) if line != "0px"]
     results.check("A contrast theme marks the selected tab", marked == [selected],
         f"entry {selected} is selected, and the lines at the top of the tabs are {lines} wide")
@@ -503,6 +543,30 @@ def check_focus_after_close(page, results):
     results.check("A close by the mouse gives the focus to no other control", focused and closed and left,
         f"the X {'had' if focused else 'did not have'} the focus, the entries are {page.value(KINDS)}, and "
         f"{'no control' if left else 'another control'} has the focus then")
+
+
+# Checks that the search box of the page keeps the focus while the mouse clicks the selected tab, drags it to the left
+# and closes another tab by its X.
+def check_focus_in_page(page, results):
+    page.value(f"{SEARCH_BOX}.focus()")
+    selected = page.value(SELECTED)
+    entries = layout_of(page).entries
+    page.click(entries[selected].center)
+    clicked = page.value(SEARCH_BOX_FOCUSED)
+    end = halfway_down(entries[selected - 1], BEFORE_THE_MIDDLE)
+    page.press(entries[selected].center)
+    page.drag(end)
+    page.release(end)
+    moved = page.waits_for(SELECTED, selected - 1)
+    dragged = page.value(SEARCH_BOX_FOCUSED)
+    count = page.value(KINDS).count("tab")
+    page.click_element(NEXT_CLOSE)
+    closed = page.waits_for(f"{LIST}.querySelectorAll('.tab').length", count - 1)
+    left = page.value(SEARCH_BOX_FOCUSED)
+    results.check("The mouse in the strip leaves the focus in the page", clicked and moved and dragged and closed
+        and left, f"the search box has the focus after a click on the selected tab: {clicked}, after its drag: "
+        f"{dragged}, after the close of another tab: {left}. The drag moved the tab: {moved}, the X closed one: "
+        f"{closed}")
 
 
 # Whether the entries get the names in this order.

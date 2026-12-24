@@ -35,6 +35,12 @@ export interface ITabCommands {
     /** Moves the tab of the number to the place among the tabs of the strip, counted from 0. */
     Move(id: number, place: number): void;
 
+    /**
+     * Moves the tab of the number by the places in the strip to the right, below 0 for the left, or does nothing when
+     * the strip ends before.
+     */
+    MoveBy(id: number, places: number): void;
+
     /** Puts the text into the search box of the tab of the number. */
     SearchIn(id: number, text: string): void;
 

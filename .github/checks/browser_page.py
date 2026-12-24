@@ -21,7 +21,7 @@ PAGE_HEIGHT = 800
 
 # The code and the text of each key that the cases press, and the modifier flags of the Control key and the Shift key.
 KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "Escape": (27, ""), "Space": (32, " "), "ArrowLeft": (37, ""),
-    "ArrowDown": (40, ""), "Delete": (46, "")}
+    "ArrowRight": (39, ""), "ArrowDown": (40, ""), "Delete": (46, "")}
 CONTROL = 2
 SHIFT = 8
 
@@ -88,6 +88,11 @@ class Page:
     def emulate_focus(self):
         self.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
 
+    # Gives the page a contrast theme, which replaces its colors, or takes the theme away.
+    def emulate_contrast_theme(self, is_on):
+        features = [{"name": "forced-colors", "value": "active"}] if is_on else []
+        self.send("Emulation.setEmulatedMedia", {"features": features})
+
     # The value of the expression in the page, awaited when it is a promise. Fails with DevToolsError when it throws.
     def value(self, expression):
         result = self.send("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True})
@@ -153,6 +158,10 @@ class Page:
     def click(self, point, button=LEFT_BUTTON, clicks=1):
         self.press(point, button, clicks)
         self.release(point, button, clicks)
+
+    # Moves the mouse to the point with no button down.
+    def hover(self, point):
+        self._send_mouse("mouseMoved", point, "none", 0, 0)
 
     # Moves the mouse to the point and presses the button there.
     def press(self, point, button=LEFT_BUTTON, clicks=1):

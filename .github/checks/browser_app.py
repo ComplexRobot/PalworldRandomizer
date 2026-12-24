@@ -33,6 +33,9 @@ PAGE_ERROR = "The browser check makes the page meet this error."
 # The plus, the last button of the tab strip.
 PLUS = "[...document.querySelectorAll('[role=\"tablist\"] button')].at(-1)"
 
+# The search box of the New Tab page that shows.
+SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getClientRects().length > 0)"
+
 # The state of the tab strip: the place of the control with the keyboard focus among its tabs and buttons, how many tabs
 # it holds, the place of the selected tab, and whether the browser shows the focus.
 STRIP_STATE = """(() => {

@@ -13,6 +13,8 @@ AppNotStartedTitle: Palworld Randomizer did not start
 FailedWindowText: Palworld Randomizer could not show its window. Close it and open it again.
 UnreadableSettingsTitle: Settings could not be read
 UnreadableSettingsText: "{0} could not be read. Its settings start with their default values."
+UnsavedSettingsTitle: Settings could not be saved
+UnsavedSettingsText: "{0} could not be saved. Your change works until the next start."
 NewTabPageName: New Tab
 RandomizerSettingsPageName: Pal Spawn Randomizer Settings
 RandomizerGeneratePageName: Pal Spawn Randomizer Generate

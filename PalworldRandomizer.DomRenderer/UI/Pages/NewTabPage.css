@@ -31,11 +31,6 @@
     opacity: 1;
 }
 
-.search-box:focus-visible {
-    border-color: var(--color-accent);
-    outline: none;
-}
-
 /* Safari on an iPhone zooms in on a text box whose text is smaller than 16 pixels. */
 @media (pointer: coarse) {
     .search-box {

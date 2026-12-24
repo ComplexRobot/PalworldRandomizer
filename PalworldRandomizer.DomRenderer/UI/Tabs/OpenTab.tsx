@@ -43,5 +43,8 @@ export function OpenTab(properties: IOpenTabProperties): ReactNode {
         }}
         OnClose={() => {
             tabs.Close(id);
+        }}
+        OnMove={places => {
+            tabs.MoveBy(id, places);
         }} />;
 }

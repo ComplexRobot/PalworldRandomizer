@@ -1,8 +1,9 @@
 import Assert from "node:assert/strict";
-import { afterEach, mock, test } from "node:test";
+import { afterEach, mock, test, type TestContext } from "node:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Profiler, type ProfilerOnRenderCallback } from "react";
+import { MiddleButton } from "../Shared/MouseButtons.ts";
 import { TabCommands } from "./TabCommands.ts";
 import { OpenTabs } from "./TabRules.ts";
 import { TabStrip } from "./TabStrip.tsx";
@@ -76,6 +77,24 @@ function Over(place: number, across: number): PointerPlace {
     const target = screen.getByRole("tablist").children[place];
     Assert.ok(target);
     return { target: target.querySelector("button") ?? target, coords: { clientX: (place + across) * _entryWidth } };
+}
+
+/** The tab at the place, counted from 0, once it has the focus. */
+function FocusedTab(place: number): HTMLElement {
+    const tab = TabAt(place);
+    tab.focus();
+    return tab;
+}
+
+/** Adds a text box beside the strip, as a page has one, which gets the focus. The end of the test removes it. */
+function FocusedBox(context: TestContext): HTMLElement {
+    const box = document.createElement("input");
+    document.body.append(box);
+    box.focus();
+    context.after(() => {
+        box.remove();
+    });
+    return box;
 }
 
 afterEach(() => {
@@ -225,6 +244,18 @@ await test("a middle click closes a tab without selecting it, and the tab can co
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3], 1]);
 });
 
+await test("the release of a middle click is canceled when it closes a tab, so that Linux pastes nothing", () => {
+    const tabs = DrawThreeTabs();
+    const middleButton: MouseEventInit = { button: MiddleButton };
+    fireEvent.mouseDown(TabAt(2), middleButton);
+    Assert.equal(fireEvent.mouseUp(TabAt(2), middleButton), false);
+    Assert.deepEqual(OpenAndSelected(tabs), [[1, 2], 2]);
+    Assert.equal(fireEvent.mouseUp(TabAt(1), middleButton), true);
+    act(() => {
+        tabs.Restore();
+    });
+});
+
 await test("a middle press that began on another tab closes no tab where it ends", async () => {
     const tabs = DrawThreeTabs();
     await userEvent.pointer([
@@ -273,6 +304,53 @@ await test("Left, End and Delete on the X or the plus and an arrow with Alt on a
     Assert.equal(KeepsDefault(TabAt(0), { key: "ArrowRight", altKey: true }), true);
     Assert.equal(FocusedPlace(), 0);
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3], 3]);
+});
+
+await test("Control with Left or Right moves the focused tab by one place up to the ends", async () => {
+    const tabs = DrawThreeTabs();
+    const moved = FocusedTab(0);
+    const orders: string[] = [];
+
+    for (const key of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft"]) {
+        await userEvent.keyboard(`{Control>}{${key}}{/Control}`);
+        orders.push(tabs.State.getState().Tabs.map(tab => tab.Id).join(""));
+        Assert.ok(document.activeElement === moved, key);
+    }
+
+    Assert.deepEqual(orders, ["213", "231", "231", "213"]);
+    Assert.equal(tabs.State.getState().SelectedId, 3);
+});
+
+await test("the keys that move a tab are canceled, also at the end, and a screen reader tells them", () => {
+    DrawThreeTabs();
+    const press: KeyboardEventInit = { key: "ArrowLeft", code: "ArrowLeft", ctrlKey: true };
+    Assert.equal(KeepsDefault(FocusedTab(0), press), false);
+    Assert.equal(KeepsDefault(FocusedTab(0), { ...press, ctrlKey: false, metaKey: true }), true);
+    Assert.equal(TabAt(0).getAttribute("aria-keyshortcuts"), "Control+ArrowLeft Control+ArrowRight");
+});
+
+await test("clicks on the selected tab and on another X, and a drag, leave the focus in the page", async context => {
+    DrawThreeTabs();
+    const box = FocusedBox(context);
+    LayOutEntries();
+    await userEvent.click(TabAt(2));
+    Assert.ok(document.activeElement === box);
+    await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(2, 0.5) }, Over(1, 0.25), "[/MouseLeft]"]);
+    Assert.ok(document.activeElement === box);
+    await userEvent.click(CloseAt(0));
+    Assert.ok(document.activeElement === box);
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+});
+
+await test("a press of the mouse takes the focus out of the strip, and one by assistive technology does not", () => {
+    DrawThreeTabs();
+    const focused = FocusedTab(2);
+    const byTechnology: MouseEventInit = { detail: 0 };
+    const byMouse: MouseEventInit = { detail: 1 };
+    fireEvent.mouseDown(focused, byTechnology);
+    Assert.ok(document.activeElement === focused);
+    fireEvent.mouseDown(focused, byMouse);
+    Assert.ok(document.activeElement === document.body);
 });
 
 await test("a focused X keeps the focus while tabs are added, moved and closed around it", () => {

@@ -9,11 +9,11 @@ import { ReadSettings } from "./SavedSettings.ts";
 import { SettingsCommands } from "./SettingsCommands.ts";
 import { SettingsName } from "./SettingsName.ts";
 
-/** Shows a toast that stays until the user closes it and says that settings start with their default values. */
-function ShowUnreadable(toasts: IToastCommands): void {
+/** Shows a toast with the title and the text about the settings, which stays until the user closes it. */
+function ShowMessage(toasts: IToastCommands, titleName: string, textName: string): void {
     toasts.Show({
-        Title: texts => TextOf(texts, "UnreadableSettingsTitle"),
-        Text: texts => TextWith(texts, "UnreadableSettingsText", SettingsName),
+        Title: texts => TextOf(texts, titleName),
+        Text: texts => TextWith(texts, textName, SettingsName),
         Important: true,
     });
 }
@@ -29,7 +29,7 @@ function IsBlocked(host: IUIHost, error: unknown): boolean {
 
 /**
  * Reads the settings from the place that the host names. The host logs each error of that place, and a toast tells the
- * user when a setting could not be read, unless the message about a blocked .NET covers it.
+ * user when a setting could not be read, unless the message about a blocked .NET covers it, or could not be saved.
  */
 export async function StartSettings(host: IUIHost, toasts: IToastCommands,
     languages: readonly ILanguage[]): Promise<ISettingsCommands> {
@@ -45,8 +45,11 @@ export async function StartSettings(host: IUIHost, toasts: IToastCommands,
     unread.forEach(LogError);
 
     if (unread.some(error => !IsBlocked(host, error))) {
-        ShowUnreadable(toasts);
+        ShowMessage(toasts, "UnreadableSettingsTitle", "UnreadableSettingsText");
     }
 
-    return new SettingsCommands(settings, storage, languages, LogError);
+    return new SettingsCommands(settings, storage, languages, error => {
+        LogError(error);
+        ShowMessage(toasts, "UnsavedSettingsTitle", "UnsavedSettingsText");
+    });
 }

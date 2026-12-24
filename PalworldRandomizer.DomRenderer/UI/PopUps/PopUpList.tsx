@@ -1,7 +1,7 @@
 import { type HTMLAttributes, type ReactNode, useRef } from "react";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import type { IPopUpRow } from "./IPopUpRow.ts";
-import { RowAfterKey } from "./PopUpKeys.ts";
+import { OpeningPlace, RowAfterKey } from "./PopUpKeys.ts";
 
 /** What a pop-up list shows. */
 interface IPopUpListProperties {
@@ -23,11 +23,6 @@ interface IPopUpListProperties {
 
 /** The state of a popover that opened. */
 const _openState = "open";
-
-/** The place of the row that has the focus when the list opens: that of the current choice, or else the first one. */
-function OpeningPlace(rows: readonly IPopUpRow[]): number {
-    return Math.max(rows.findIndex(row => row.IsCurrent ?? false), 0);
-}
 
 /**
  * Gives the list the distances from the left, the top and the right edge of the window to the left, the bottom and the
@@ -58,14 +53,19 @@ function RowRole(row: IPopUpRow): Pick<HTMLAttributes<HTMLElement>, "role" | "ar
  * A button and the list that it opens below itself, a menu in a popover of the browser. The browser shows the list
  * above the page, closes it on Escape and on a click outside it and gives the focus back to the button when the list
  * closes with the focus in it. The list opens with the focus on the current choice, or on its first row when it marks
- * none, and a pick closes it and then acts. The page holds no list without rows, so that an open list closes when it
- * loses its last row.
+ * none, and a pick closes it and then acts. An open list also closes when the focus goes elsewhere in the page, as a
+ * shortcut to another tab moves it. The page holds no list without rows, so that an open list closes when it loses its
+ * last row.
  */
 export function PopUpList(properties: IPopUpListProperties): ReactNode {
     const { Rows: rows } = properties;
     const [firstRow] = rows;
     const list = useRef<HTMLDivElement>(null);
-    return <div className="pop-up-place">
+    return <div className="pop-up-place" role="presentation" onBlur={event => {
+        if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) {
+            list.current?.hidePopover();
+        }
+    }}>
         {properties.children}
         {firstRow !== undefined && <div id={properties.Id} className="pop-up" popover="auto" role="menu"
             aria-label={properties.Name} data-alignment={properties.Alignment} ref={list}

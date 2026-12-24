@@ -3,6 +3,7 @@ import { useStore } from "zustand";
 import type { ErrorLog } from "../Host/ErrorLog.js";
 import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
+import { TabsByAge } from "../Tabs/TabRules.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import { PageAreaId } from "./PageAreaId.ts";
 import { TabPage } from "./TabPage.tsx";
@@ -29,9 +30,8 @@ interface IPageAreaProperties {
 export function PageArea(properties: IPageAreaProperties): ReactNode {
     const { Tabs: tabs, Texts: texts, ErrorLog: errorLog } = properties;
     const state = useStore(tabs.State);
-    const pages = state.Tabs.toSorted((first, second) => first.Id - second.Id);
     return <div id={PageAreaId} className="page-area">
-        {pages.map(tab => <Activity key={tab.Id} mode={tab.Id === state.SelectedId ? "visible" : "hidden"}>
+        {TabsByAge(state).map(tab => <Activity key={tab.Id} mode={tab.Id === state.SelectedId ? "visible" : "hidden"}>
             <TabPage Tab={tab} Tabs={tabs} Licenses={properties.Licenses} Texts={texts} ErrorLog={errorLog} />
         </Activity>)}
     </div>;

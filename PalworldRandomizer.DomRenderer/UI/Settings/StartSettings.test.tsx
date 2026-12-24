@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { IUIHost } from "../Host/IUIHost.js";
@@ -19,6 +19,10 @@ type StartedSettings = readonly [ISettingsCommands, readonly string[]];
 const _unreadable: readonly string[] = ["Settings could not be read",
     "Setup.json could not be read. Its settings start with their default values."];
 
+/** The title and the text of the message about settings that could not be saved. */
+const _unsaved: readonly string[] = ["Settings could not be saved",
+    "Setup.json could not be saved. Your change works until the next start."];
+
 /** A storage that the browser blocks. */
 const _blockedStorage: ISettingsStorage = {
     Read: () => Promise.reject(new DOMException("Access is denied.", "SecurityError")),
@@ -36,6 +40,16 @@ async function Start(storage: ISettingsStorage | null, dotNet: IUIHost["DotNet"]
     const settings = await StartSettings(host, toasts, LanguagesOf("en", "de"));
     render(<ToastStack Toasts={toasts} Texts={EnglishTexts} />);
     return [settings, errors];
+}
+
+/** Chooses German and waits until the choice is saved or reported. */
+async function ChooseGerman(settings: ISettingsCommands): Promise<void> {
+    await act(async () => {
+        settings.ChooseLanguage("de");
+        await new Promise(resolve => {
+            setTimeout(resolve);
+        });
+    });
 }
 
 /** The titles and texts of the toasts that stay until the user closes them. */
@@ -80,4 +94,17 @@ await test("the storage of a host takes the place of that of the page, and good 
     Assert.equal(settings.State.getState().Language, "de");
     Assert.deepEqual(Messages(), []);
     Assert.deepEqual(errors, []);
+});
+
+await test("a language that cannot be saved shows a message and is logged, and a saved one shows none", async () => {
+    const [settings, errors] = await Start({ ...MemoryStorage(), Change: () => Promise.reject(new Error("refused")) });
+    await ChooseGerman(settings);
+    Assert.equal(settings.State.getState().Language, "de");
+    Assert.deepEqual(Messages(), _unsaved);
+    Assert.equal(errors.length, 1);
+    Assert.match(errors[0] ?? "", /^Error: refused/);
+    cleanup();
+    const [saved] = await Start(MemoryStorage());
+    await ChooseGerman(saved);
+    Assert.deepEqual(Messages(), []);
 });

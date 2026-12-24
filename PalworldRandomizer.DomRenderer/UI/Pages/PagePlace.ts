@@ -4,6 +4,19 @@ const _focusedInStrip = "[role=tablist] :focus-visible";
 /** The selector of the control that gets the focus in a page on which nothing had it yet. */
 const _firstControl = "input[type=text]";
 
+/** The media query of a touch screen, on which the focus in a text box can bring up the on-screen keyboard. */
+const _touchScreen = "(pointer: coarse)";
+
+/**
+ * Gives the focus to the element of the page that had it last, if any, else to the text box of the page, else to the
+ * page itself. On a touch screen the page itself always gets it.
+ */
+export function FocusPage(page: HTMLElement, last: HTMLElement | null = null): void {
+    const control = window.matchMedia(_touchScreen).matches
+        ? null : last ?? page.querySelector<HTMLElement>(_firstControl);
+    (control ?? page).focus({ preventScroll: true });
+}
+
 /** The place at which the user left a page: how far it is scrolled and which of its elements had the focus. */
 export class PagePlace {
     /** The pixels by which the page is scrolled down. */
@@ -14,8 +27,7 @@ export class PagePlace {
 
     /**
      * Brings the page, which came on the screen, back to its place with the focus in it, and notes its place until the
-     * returned call. The press of the mouse on a tab moves the focus only after it showed the page, so the page takes
-     * the focus once more after that press.
+     * returned call.
      */
     public Keep(page: HTMLElement): () => void {
         /** Notes the element that got the focus. */
@@ -25,29 +37,21 @@ export class PagePlace {
         page.scrollTop = this._scrollTop;
         page.addEventListener("focusin", noteFocused);
         this.TakeFocus(page);
-        const timer = setTimeout(() => {
-            this.TakeFocus(page);
-        });
         return () => {
             this._scrollTop = page.scrollTop;
             page.removeEventListener("focusin", noteFocused);
-            clearTimeout(timer);
         };
     }
 
     /**
-     * Gives the focus to the element that had it last, else to the text box of the page, else to the page itself.
-     * Leaves it where it is when the page has it already or the user moves through the tab strip by keyboard.
+     * Gives the page the focus, at the element that had it last. Leaves it where it is when the page has it already or
+     * the user moves through the tab strip by keyboard.
      */
     private TakeFocus(page: HTMLElement): void {
         const focused = document.activeElement;
 
-        if (page.contains(focused) || focused?.matches(_focusedInStrip) === true) {
-            return;
+        if (!page.contains(focused) && focused?.matches(_focusedInStrip) !== true) {
+            FocusPage(page, this._focused?.isConnected === true ? this._focused : null);
         }
-
-        const last = this._focused?.isConnected === true ? this._focused : null;
-        const target = last ?? page.querySelector<HTMLElement>(_firstControl) ?? page;
-        target.focus({ preventScroll: true });
     }
 }

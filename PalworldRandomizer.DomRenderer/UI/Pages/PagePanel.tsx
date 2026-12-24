@@ -12,8 +12,9 @@ interface IPagePanelProperties {
 }
 
 /**
- * The panel of a page, which goes by the title of its tab and scrolls by itself. Whenever it comes on the screen, it
- * takes the focus, by which a screen reader tells its name, and is at the place where the user left it.
+ * The panel of a page, which goes by the title of its tab and scrolls by itself. When it comes on the screen, it is at
+ * the place where the user left it. It then takes the focus, by which a screen reader tells its name, unless the user
+ * moves through the tab strip by keyboard.
  */
 export function PagePanel(properties: IPagePanelProperties): ReactNode {
     const panel = useRef<HTMLDivElement>(null);

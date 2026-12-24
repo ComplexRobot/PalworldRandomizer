@@ -4,7 +4,7 @@
 # before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
 import json
 
-from browser_app import PLUS, TOASTS, meet_error, wait_for_start
+from browser_app import PLUS, SEARCH_BOX, TOASTS, meet_error, wait_for_start
 from browser_page import CONTROL, SHIFT
 from cases.geometry import point_in
 from cases.tab_cases import PAST_THE_MIDDLE
@@ -32,7 +32,6 @@ FIRST_ERROR = "The first error of the browser check."
 SECOND_ERROR = "The second error of the browser check."
 
 # The elements that the checks click.
-SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getClientRects().length > 0)"
 PAGE_BUTTON = "[...document.querySelectorAll('.page-button')].find(button => button.getClientRects().length > 0)"
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
 LAST_TAB = "[...document.querySelectorAll('[role=\"tab\"]')].at(-1)"
@@ -116,6 +115,9 @@ PLACE = f"""(page => [page.scrollTop, page.contains(document.activeElement) ? do
 LOW_PAGE = 400
 SCROLLED = 40
 
+# The style and the width of the outline of the search box.
+SEARCH_OUTLINE = f"(style => [style.outlineStyle, style.outlineWidth])(getComputedStyle({SEARCH_BOX}))"
+
 # The size of the text in the search box in pixels, and the smallest one at which Safari on an iPhone does not zoom in.
 SEARCH_TEXT_SIZE = f"Number.parseFloat(getComputedStyle({SEARCH_BOX}).fontSize)"
 UNZOOMED_TEXT_SIZE = 16
@@ -155,18 +157,31 @@ def check_state(page, results, name, **expected):
     results.check(name, passed, f"the page shows {json.dumps(page.value(STATE))}, expected {json.dumps(expected)}")
 
 
-# Checks the New Tab page: its buttons, a search that finds a page, one that finds none and an empty one.
+# Checks the New Tab page: its buttons, the focus in its search box right after the start, a search that finds no page
+# and one that finds a page.
 def check_new_tab_page(page, results):
+    page.emulate_focus()
     check_state(page, results, "Page buttons with the description below the title", tabs=[NEW_TAB], pages=PAGES,
         described=len(PAGES), no_match=False, history_buttons=0)
     check_state(page, results, "Window title from the app", window_title=WINDOW_TITLE, pages=PAGES)
     page.save_screenshot("New-Tab-page")
-    page.click_element(SEARCH_BOX)
+    check_place(page, results, "Focus in the search box right after the start", [0, "input"])
+    check_focus_ring(page, results)
     page.send("Input.insertText", {"text": UNKNOWN_SEARCH})
     check_state(page, results, "Search that no page matches", pages=[], no_match=True)
     page.value(f"{SEARCH_BOX}.select()")
     page.send("Input.insertText", {"text": SEARCH})
     check_state(page, results, "Search that finds a page", pages=[FOUND_PAGE], no_match=False)
+
+
+# Checks that the search box, which has the focus, shows a ring in a contrast theme.
+def check_focus_ring(page, results):
+    page.emulate_contrast_theme(True)
+    page.save_screenshot("Search-box-in-contrast-theme")
+    style, width = page.value(SEARCH_OUTLINE)
+    page.emulate_contrast_theme(False)
+    results.check("Focus ring of the search box in a contrast theme", style == "solid" and width != "0px",
+        f"the outline is {style} and {width} wide")
 
 
 # Checks that a click on the button of the found page, which is empty, opens the page in the same tab, and that the page
@@ -277,13 +292,19 @@ def check_moved_tab(page, results):
     check_place(page, results, "Settings page at its own place after the drag of its tab", [SCROLLED, "summary"])
 
 
-# Checks that the text of the search box is large enough on a touch screen for Safari on an iPhone not to zoom in.
-def check_touch_text(page, results):
+# Checks on a touch screen that the text of the search box is large enough for Safari on an iPhone not to zoom in, and
+# that a page that comes on the screen takes the focus itself, since the focus in its search box can bring up the
+# on-screen keyboard. The New Tab page that shows then gets the focus in its search box again.
+def check_touch_screen(page, results):
     page.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
     large = page.waits_for(f"{SEARCH_TEXT_SIZE} >= {UNZOOMED_TEXT_SIZE}", True)
     results.check("Text size of the search box on a touch screen", large,
         f"the text is {page.value(SEARCH_TEXT_SIZE)} pixels large, expected at least {UNZOOMED_TEXT_SIZE}")
+    page.press_key("Tab", CONTROL)
+    page.press_key("Tab", CONTROL | SHIFT)
+    check_place(page, results, "Focus on the New Tab page itself on a touch screen", [0, "div"])
     page.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+    page.click_element(SEARCH_BOX)
 
 
 # Checks that an error while the New Tab page is drawn shows a message in its place and reaches the error log, and that
@@ -325,5 +346,5 @@ def check_pages(page, results):
     check_symbols(page, results)
     check_licenses(page, results)
     check_places(page, results)
-    check_touch_text(page, results)
+    check_touch_screen(page, results)
     check_failed_page(page, results)

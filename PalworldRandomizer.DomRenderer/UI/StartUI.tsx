@@ -11,11 +11,14 @@ import type { UIStart } from "./Host/UIStart.js";
 import { LicensesCommands } from "./Licenses/LicensesCommands.ts";
 import { LoadNotices } from "./Licenses/LoadNotices.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
+import { FocusPage } from "./Pages/PagePlace.ts";
 import { StartSettings } from "./Settings/StartSettings.ts";
 import { CancelDrops } from "./Shared/Drops.ts";
 import { IsMac } from "./Shared/System.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
+import type { ITabCommands } from "./Tabs/ITabCommands.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
+import { TabElementId } from "./Tabs/TabElementId.ts";
 import { TabShortcuts } from "./Tabs/TabShortcuts.ts";
 import { TextOf } from "./Texts/Texts.ts";
 import type { IToastCommands } from "./Toasts/IToastCommands.ts";
@@ -61,9 +64,19 @@ function ReportErrors(host: IUIHost, toasts: IToastCommands): void {
     });
 }
 
+/** Gives the focus to the page of the selected tab, which could not take it under the splash. */
+function FocusSelectedPage(mount: HTMLElement, tabs: ITabCommands): void {
+    const tabId = TabElementId(tabs.State.getState().SelectedId);
+    const page = mount.querySelector<HTMLElement>(`[role=tabpanel][aria-labelledby=${tabId}]`);
+
+    if (page !== null) {
+        FocusPage(page);
+    }
+}
+
 /**
  * Draws the UI into the page, shows how an installation of .NET goes, does what the shortcuts ask, cancels drops that
- * no part of the UI takes and closes the splash once the UI is loaded.
+ * no part of the UI takes, closes the splash once the UI is loaded and then gives the page the focus.
  */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
@@ -87,4 +100,5 @@ export const StartUI: UIStart = async host => {
             Settings={settings} Languages={Languages} LanguageTexts={LanguageTexts} />);
     });
     await CloseSplash(window, mount, splash);
+    FocusSelectedPage(mount, tabs);
 };
