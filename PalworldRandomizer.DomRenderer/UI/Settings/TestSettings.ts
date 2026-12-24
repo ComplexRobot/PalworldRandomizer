@@ -1,30 +1,25 @@
-import type { StateStorage, StorageValue } from "zustand/middleware";
+import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
-import type { ISettings } from "./ISettings.ts";
 import type { ISettingsCommands } from "./ISettingsCommands.ts";
-import { SettingsCommands, SettingsKey } from "./SettingsCommands.ts";
+import { ChangedText } from "./SavedSettings.ts";
+import { SettingsCommands } from "./SettingsCommands.ts";
 
-/** A storage in memory that holds the entries, which each write changes. */
-export function MemoryStorage(entries = new Map<string, string>()): StateStorage {
+/** A storage in memory that holds the last of the texts, to which each change adds the new one. */
+export function MemoryStorage(texts: string[] = []): ISettingsStorage {
     return {
-        getItem: key => entries.get(key) ?? null,
+        Read: () => Promise.resolve(texts.at(-1) ?? null),
 
-        /** Keeps the value among the entries. */
-        setItem(key, value) {
-            entries.set(key, value);
-        },
-
-        /** Takes the value from the entries. */
-        removeItem(key) {
-            entries.delete(key);
+        /** Adds the new text. */
+        Change(change) {
+            texts.push(change(texts.at(-1) ?? null));
+            return Promise.resolve();
         },
     };
 }
 
-/** The settings with the language of the code, as the storage holds them. */
+/** The settings with the language of the code, as the app saves them. */
 export function SavedText(code: string): string {
-    const saved: StorageValue<ISettings> = { state: { Language: code }, version: 0 };
-    return JSON.stringify(saved);
+    return ChangedText(null, { Language: code });
 }
 
 /** Throws the error, which no test expects. */
@@ -39,6 +34,5 @@ export function LanguagesOf(...codes: readonly string[]): readonly ILanguage[] {
 
 /** Settings of an app that starts with the saved language of the code, which offers English, French and German. */
 export function NewSettings(code: string): ISettingsCommands {
-    return new SettingsCommands(MemoryStorage(new Map([[SettingsKey, SavedText(code)]])), LanguagesOf("en", "fr", "de"),
-        Fail);
+    return new SettingsCommands({ Language: code }, MemoryStorage(), LanguagesOf("en", "fr", "de"), Fail);
 }

@@ -33,13 +33,12 @@ use crate::NativeQuestion::NativeQuestion as Question;
 use crate::SurfaceSplash::SurfaceSplash as Splash;
 use std::error::Error;
 use std::path::Path;
-use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::image::Image;
 use tauri::utils::config::WindowConfig;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
-use tauri::{App, Listener, LogicalPosition, LogicalSize, Manager, Theme, Window, WindowEvent};
+use tauri::{App, Listener, LogicalPosition, LogicalSize, Manager, Theme, Window};
 use tauri_plugin_log::log::{error, info};
 
 /// The folder in the app's data folder that holds the folders of the web views.
@@ -84,9 +83,7 @@ fn OpenPage(window: &Window, config: &WindowConfig, folder: &Path) -> tauri::Res
 }
 
 /// Opens the log, the window and its page, and watches the page. Watches none on Windows without WebView2, where Tauri
-/// shows a message that says so and waits until the user closes it. The watch starts once the folder of the web view is
-/// free, so that the wait for the folder takes no time from the start of the page. The folder is free for the next app
-/// as soon as the window is gone. The watch ends when the page does not open.
+/// shows a message that says so and waits until the user closes it. The watch ends when the page does not open.
 fn Start(app: &App) -> Result<(), Box<dyn Error>> {
     let data = app.path().app_local_data_dir()?;
     let logs = data.join(_logs);
@@ -96,19 +93,11 @@ fn Start(app: &App) -> Result<(), Box<dyn Error>> {
 
     for config in &app.config().app.windows {
         let window = OpenWindow(app, config, &Splash)?;
-        let folders = data.join(_webViewFolders);
-        let folder = Arc::new(WebViewFolder::WebViewFolder::Take(&SystemDisk::SystemDisk, &folders)?);
-        let closedFolder = Arc::clone(&folder);
-        window.on_window_event(move |event| {
-            if matches!(event, WindowEvent::Destroyed) {
-                closedFolder.Release();
-            }
-        });
-
+        let folder = WebViewFolder::FreeFolder(&SystemDisk::SystemDisk, &data.join(_webViewFolders))?;
         let hasWebView = tauri::webview_version().is_ok();
-        let watch = hasWebView.then(|| PageWatch::WatchPage(handle.clone(), Question, Arc::clone(&folder)));
+        let watch = hasWebView.then(|| PageWatch::WatchPage(handle.clone(), Question));
 
-        if let Err(failure) = OpenPage(&window, config, folder.Path()) {
+        if let Err(failure) = OpenPage(&window, config, &folder) {
             watch.into_iter().for_each(|watch| handle.unlisten(watch));
             return Err(failure.into());
         }

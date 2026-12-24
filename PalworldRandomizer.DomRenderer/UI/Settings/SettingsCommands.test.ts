@@ -1,15 +1,16 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
-import { PageStorage } from "./PageStorage.ts";
+import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
+import { ReadSettings } from "./SavedSettings.ts";
 import { SettingsCommands } from "./SettingsCommands.ts";
 import { LanguagesOf, MemoryStorage, NewSettings, SavedText } from "./TestSettings.ts";
 
-/** Starts the app with the entries in its storage, and returns its settings and the list of the errors it reports. */
-function Start(entries: Map<string, string>): readonly [SettingsCommands, readonly unknown[]] {
+/** Starts the app with the storage, and returns its settings and the list of the errors it reports. */
+async function Start(storage: ISettingsStorage): Promise<readonly [SettingsCommands, readonly unknown[]]> {
     const errors: unknown[] = [];
-    const settings = new SettingsCommands(MemoryStorage(entries), LanguagesOf("en", "fr", "de"),
-        error => errors.push(error));
-    return [settings, errors];
+    const languages = LanguagesOf("en", "fr", "de");
+    const settings = await ReadSettings(storage, languages, error => errors.push(error));
+    return [new SettingsCommands(settings, storage, languages, error => errors.push(error)), errors];
 }
 
 /** The code of the language that the settings hold. */
@@ -17,23 +18,44 @@ function LanguageOf(settings: SettingsCommands): string {
     return settings.State.getState().Language;
 }
 
-await test("a first start is in English, reports no error and saves nothing", () => {
-    const entries = new Map<string, string>();
-    const [settings, errors] = Start(entries);
+/** The names of the errors that caused the reported ones. */
+function CausesOf(errors: readonly unknown[]): readonly string[] {
+    return errors.map(error => error instanceof Error && error.cause instanceof Error ? error.cause.name : "None");
+}
+
+/** Waits until each change so far is saved or reported. */
+function WaitForStorage(): Promise<void> {
+    return new Promise(resolve => {
+        setTimeout(resolve, 0);
+    });
+}
+
+await test("a first start is in English, reports no error and saves nothing", async () => {
+    const texts: string[] = [];
+    const [settings, errors] = await Start(MemoryStorage(texts));
     Assert.equal(LanguageOf(settings), "en");
     Assert.deepEqual(errors, []);
-    Assert.equal(entries.size, 0);
+    Assert.deepEqual(texts, []);
 });
 
-await test("a chosen language is saved under the key of the settings, and the next start reads it", () => {
-    const entries = new Map<string, string>();
-    const [settings] = Start(entries);
+await test("a chosen language is saved, and the next start reads it", async () => {
+    const storage = MemoryStorage();
+    const [settings] = await Start(storage);
     settings.ChooseLanguage("de");
     Assert.equal(LanguageOf(settings), "de");
-    Assert.deepEqual([...entries.keys()], ["Palworld-Randomizer/Config/Setup.json"]);
-    const [restarted, errors] = Start(entries);
+    await WaitForStorage();
+    const [restarted, errors] = await Start(storage);
     Assert.equal(LanguageOf(restarted), "de");
     Assert.deepEqual(errors, []);
+});
+
+await test("a saved language keeps the other settings that another copy of the app saved since the start", async () => {
+    const texts = [SavedText("fr")];
+    const [settings] = await Start(MemoryStorage(texts));
+    texts.push(JSON.stringify({ Language: "fr", Other: [1] }));
+    settings.ChooseLanguage("de");
+    await WaitForStorage();
+    Assert.deepEqual(JSON.parse(texts.at(-1) ?? ""), { Language: "de", Other: [1] });
 });
 
 await test("a start with a saved language and a change of it each tell the language, the change once", () => {
@@ -45,50 +67,48 @@ await test("a start with a saved language and a change of it each tell the langu
     Assert.deepEqual(told, ["de"]);
 });
 
-await test("a language that is not listed cannot be chosen, and the language stays", () => {
-    const entries = new Map<string, string>();
-    const [settings] = Start(entries);
+await test("a language that is not listed cannot be chosen, and the language stays", async () => {
+    const texts: string[] = [];
+    const [settings] = await Start(MemoryStorage(texts));
     Assert.throws(() => {
         settings.ChooseLanguage("xx");
     }, /no language with the code xx/);
+    await WaitForStorage();
     Assert.equal(LanguageOf(settings), "en");
-    Assert.equal(entries.size, 0);
+    Assert.deepEqual(texts, []);
 });
 
-await test("settings that cannot be read are reported once, and the app starts in English", () => {
-    const [settings, errors] = Start(new Map([["Palworld-Randomizer/Config/Setup.json", "{"]]));
-    Assert.equal(LanguageOf(settings), "en");
-    Assert.equal(errors.length, 1);
-    Assert.ok(errors[0] instanceof SyntaxError);
+await test("settings that cannot be read are reported once and stay until the next change", async () => {
+    const damaged = [["", "SyntaxError"], ["{", "SyntaxError"], ["null", "Error"], ["[]", "Error"]] as const;
+
+    for (const [text, cause] of damaged) {
+        const texts: string[] = [text];
+        const [settings, errors] = await Start(MemoryStorage(texts));
+        Assert.equal(LanguageOf(settings), "en");
+        Assert.deepEqual(CausesOf(errors), [cause]);
+        Assert.deepEqual(texts, [text]);
+        settings.ChooseLanguage("de");
+        await WaitForStorage();
+        Assert.deepEqual(texts, [text, SavedText("de")]);
+    }
 });
 
-await test("saved settings without a language start the app in English", () => {
-    const saved = SavedText("de").replace(JSON.stringify("de"), "1");
-    const [settings, errors] = Start(new Map([["Palworld-Randomizer/Config/Setup.json", saved]]));
-    Assert.equal(LanguageOf(settings), "en");
-    Assert.deepEqual(errors, []);
+await test("a saved language that is not listed is reported, and saved settings without one are not", async () => {
+    for (const [text, count] of [[SavedText("xx"), 1], [JSON.stringify({ Language: 1 }), 1], ["{}", 0]] as const) {
+        const [settings, errors] = await Start(MemoryStorage([text]));
+        Assert.equal(LanguageOf(settings), "en");
+        Assert.equal(errors.length, count);
+    }
 });
 
-await test("a write that the browser refuses is reported, and the chosen language stays", () => {
-    const refusal = new Error("refused");
-    const errors: unknown[] = [];
-    const page: Pick<Window, "localStorage"> = {
-        localStorage: {
-            getItem: () => null,
-
-            /** Refuses the write. */
-            setItem() {
-                throw refusal;
-            },
-            removeItem: () => undefined,
-            clear: () => undefined,
-            key: () => null,
-            length: 0,
-        },
-    };
-    const storage = PageStorage(page, error => errors.push(error));
-    const settings = new SettingsCommands(storage, LanguagesOf("en", "de"), error => errors.push(error));
+await test("a refused read and a refused change are each reported, and the chosen language stays", async () => {
+    const [settings, errors] = await Start({
+        Read: () => Promise.reject(new TypeError("refused")),
+        Change: () => Promise.reject(new RangeError("refused")),
+    });
     settings.ChooseLanguage("de");
-    Assert.deepEqual(errors, [refusal]);
-    Assert.equal(LanguageOf(settings), "de");
+    settings.ChooseLanguage("fr");
+    await WaitForStorage();
+    Assert.equal(LanguageOf(settings), "fr");
+    Assert.deepEqual(CausesOf(errors), ["TypeError", "None", "None"]);
 });

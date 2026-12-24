@@ -2,9 +2,12 @@
 
 use crate::IDisk::IDisk;
 use std::error::Error;
-use std::fs::{File, TryLockError, create_dir_all};
+use std::fs::{create_dir_all, remove_file};
 use std::io;
 use std::path::Path;
+
+/// The error of Windows for a file that a process holds open and shares with nobody who removes it.
+const _sharingViolation: i32 = 32;
 
 /// The files of the computer, as the system lists them.
 pub(crate) struct SystemDisk;
@@ -15,26 +18,14 @@ fn NotWritten(path: &Path, failure: &io::Error) -> String {
 }
 
 impl IDisk for SystemDisk {
-    fn Holds(&self, path: &Path) -> bool {
-        path.exists()
-    }
-
     fn MakeFolder(&self, path: &Path) -> Result<(), Box<dyn Error>> {
         create_dir_all(path).map_err(|failure| NotWritten(path, &failure))?;
         Ok(())
     }
 
-    fn Lock(&self, path: &Path) -> Result<Option<File>, Box<dyn Error>> {
-        if let Some(folder) = path.parent() {
-            self.MakeFolder(folder)?;
-        }
-
-        let file = File::create(path).map_err(|failure| NotWritten(path, &failure))?;
-
-        match file.try_lock() {
-            Ok(()) => Ok(Some(file)),
-            Err(TryLockError::WouldBlock) => Ok(None),
-            Err(TryLockError::Error(failure)) => Err(failure.into()),
-        }
+    fn Remove(&self, path: &Path) -> bool {
+        remove_file(path)
+            .err()
+            .is_none_or(|failure| failure.raw_os_error() != Some(_sharingViolation))
     }
 }

@@ -1,5 +1,6 @@
 # The checks of the language button, its list and the settings button in a real browser, for browser_subpath.py. They
 # run on a started page with one tab, whose buttons they use by the real mouse and keyboard of the browser.
+import json
 
 # The seconds to wait for the page to show a state.
 STATE_SECONDS = 20
@@ -65,6 +66,13 @@ BUTTON_LOOK = f"""(() => {{
         list.matches(':popover-open')];
 }})()"""
 CHEVRON = "\uF2A3"
+
+# The key of the settings in local storage, the titles and texts of the toasts, and those of the one about settings that
+# the app could not read.
+SETTINGS_KEY = json.dumps("Palworld-Randomizer/Config/Setup.json")
+TOAST_TEXTS = "[...document.querySelectorAll('.toast-title, .toast-text')].map(part => part.textContent)"
+DAMAGED_SETTINGS_TEXTS = ["Settings could not be read",
+    "Setup.json could not be read. Its settings start with their default values."]
 
 # How many tabs the strip holds and the title of the selected one.
 TABS = ("[document.querySelectorAll('[role=\"tab\"]').length, "
@@ -147,6 +155,19 @@ def check_settings_button(page, results):
     page.save_screenshot("Settings-page")
 
 
+# Damages the saved settings, and checks that the app then starts in English and shows a message about them. Then
+# removes them.
+def check_damaged_settings(page, results, restarts):
+    page.value(f"localStorage.setItem({SETTINGS_KEY}, '{{')")
+    restarted = restarts(page)
+    shown = page.waits_for(TOAST_TEXTS, DAMAGED_SETTINGS_TEXTS, STATE_SECONDS)
+    flag = page.value_or_error(BUTTON_FLAG)
+    results.check("Message about damaged settings", restarted and shown and flag == FIRST_FLAG,
+        f"the toasts say {page.value_or_error(TOAST_TEXTS)}, and the language button shows {flag}")
+    page.save_screenshot("Damaged-settings")
+    page.value(f"localStorage.removeItem({SETTINGS_KEY})")
+
+
 # Runs every check of this file on the started page. Reloads the page with the function restarts, which tells whether
 # the app runs again, and checks that the chosen language is still there.
 def check_languages(page, results, restarts):
@@ -162,3 +183,4 @@ def check_languages(page, results, restarts):
     second_flag = page.value_or_error(BUTTON_FLAG)
     results.check("Language survives a reload", restarted and [first_flag, second_flag] == [FIRST_FLAG, SECOND_FLAG],
         f"the language button shows {first_flag} at the first start and {second_flag} after the reload")
+    check_damaged_settings(page, results, restarts)

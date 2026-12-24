@@ -1,7 +1,10 @@
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
+import { SettingsName } from "../UI/Settings/SettingsName.ts";
 import { StartUI } from "../UI/StartUI.tsx";
+import { DraftedFile } from "./DraftedFile.ts";
 import { LogError } from "./HostLog.ts";
 import type { IAppProcess } from "./IAppProcess.js";
+import { SettingsFile } from "./SettingsFile.ts";
 
 /** The keys that reload the page in WebView2. */
 const _reloadKeys: readonly string[] = ["F5", "BrowserRefresh"];
@@ -32,6 +35,7 @@ export async function StartAppPage(app: IAppProcess, frame: IHostWindow): Promis
     await StartUI({
         Window: frame,
         DotNet: app.DotNet,
+        Settings: new SettingsFile(new DraftedFile("Config", SettingsName)),
         ReportError: LogError,
     });
 }

@@ -1,25 +1,25 @@
-import type { StateStorage } from "zustand/middleware";
+import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
+import { SettingsName } from "./SettingsName.ts";
 
-/**
- * The local storage of the web page. Reports the error of a write that the browser refuses, such as one that finds no
- * room, and goes on without it.
- */
-export function PageStorage(page: Pick<Window, "localStorage">, report: (error: unknown) => void): StateStorage {
+/** The key under which the storage of the web page holds the settings. */
+export const SettingsKey = `Palworld-Randomizer/Config/${SettingsName}`;
+
+/** The settings in the local storage of the web page, which every page of the app in the browser shares. */
+export function PageStorage(page: Pick<Window, "localStorage">): ISettingsStorage {
     return {
-        getItem: key => page.localStorage.getItem(key),
-
-        /** Writes the value, or reports the error of the browser. */
-        setItem(key, value) {
-            try {
-                page.localStorage.setItem(key, value);
-            } catch (error: unknown) {
-                report(error);
-            }
+        /** Reads the text. Fails when the browser refuses the storage. */
+        Read() {
+            return new Promise(resolve => {
+                resolve(page.localStorage.getItem(SettingsKey));
+            });
         },
 
-        /** Removes the value. */
-        removeItem(key) {
-            page.localStorage.removeItem(key);
+        /** Writes the new text at once. Fails when the browser refuses that, as when it finds no room. */
+        Change(change) {
+            return new Promise(resolve => {
+                page.localStorage.setItem(SettingsKey, change(page.localStorage.getItem(SettingsKey)));
+                resolve();
+            });
         },
     };
 }

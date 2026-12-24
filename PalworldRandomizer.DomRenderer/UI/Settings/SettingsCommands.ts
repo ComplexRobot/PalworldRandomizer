@@ -1,43 +1,34 @@
-import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
-import { English } from "../Languages/LanguageTexts.ts";
 import type { ISettings } from "./ISettings.ts";
 import type { ISettingsCommands } from "./ISettingsCommands.ts";
+import { ChangedText } from "./SavedSettings.ts";
 
-/** The key under which the storage holds the settings. */
-export const SettingsKey = "Palworld-Randomizer/Config/Setup.json";
-
-/** The settings of a first start. */
-const _defaults: ISettings = { Language: English };
-
-/** The saved settings, or the present ones when the saved value holds none. */
-function SettingsFrom(saved: unknown, present: ISettings): ISettings {
-    return typeof saved === "object" && saved !== null && "Language" in saved && typeof saved.Language === "string"
-        ? { Language: saved.Language } : present;
-}
-
-/** The settings of the app, which start as the storage holds them and which the storage takes after each change. */
+/** The settings of the app, of which the storage takes each change. */
 export class SettingsCommands implements ISettingsCommands {
     /** The settings. */
     private readonly _store: StoreApi<ISettings>;
 
+    /** The place that keeps the settings. */
+    private readonly _storage: ISettingsStorage;
+
     /** The languages that the user can choose. */
     private readonly _languages: readonly ILanguage[];
 
-    /** Reads the settings from the storage. Reports the error when that fails, and then starts with the defaults. */
-    public constructor(storage: StateStorage, languages: readonly ILanguage[], report: (error: unknown) => void) {
+    /** Takes the error of each change that was not saved. */
+    private readonly _report: (error: unknown) => void;
+
+    /** Settles once every change so far is saved or reported. */
+    private _saved: Promise<void> = Promise.resolve();
+
+    /** Starts with the settings that the storage held. */
+    public constructor(settings: ISettings, storage: ISettingsStorage, languages: readonly ILanguage[],
+        report: (error: unknown) => void) {
+        this._store = createStore<ISettings>(() => settings);
+        this._storage = storage;
         this._languages = languages;
-        this._store = createStore<ISettings>()(persist(() => _defaults, {
-            name: SettingsKey,
-            storage: createJSONStorage(() => storage),
-            merge: SettingsFrom,
-            onRehydrateStorage: () => (...[, error]) => {
-                if (error !== undefined) {
-                    report(error);
-                }
-            },
-        }));
+        this._report = report;
     }
 
     /** The settings, which only the commands change. */
@@ -51,6 +42,13 @@ export class SettingsCommands implements ISettingsCommands {
             throw new Error(`The language list holds no language with the code ${code}.`);
         }
 
-        this._store.setState({ Language: code });
+        this.Change({ Language: code });
+    }
+
+    /** Changes the settings at once and saves them after the changes before. A change that is not saved stays. */
+    private Change(changed: Partial<ISettings>): void {
+        this._store.setState(changed);
+        this._saved = this._saved.then(() => this._storage.Change(text => ChangedText(text, changed)))
+            .catch(this._report);
     }
 }

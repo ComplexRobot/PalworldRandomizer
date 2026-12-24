@@ -1,0 +1,16 @@
+{
+    "identifier": "settings",
+    "description": "Lets the page read its settings from their file and save them.",
+    "windows": ["main"],
+    "permissions": [
+        "fs:allow-mkdir",
+        "fs:allow-read-text-file",
+        "fs:allow-remove",
+        "fs:allow-rename",
+        "fs:allow-write-text-file",
+        {
+            "identifier": "fs:scope",
+            "allow": [{ "path": "$APPLOCALDATA/Config" }, { "path": "$APPLOCALDATA/Config/*" }]
+        }
+    ]
+}

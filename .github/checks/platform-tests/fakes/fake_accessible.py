@@ -29,6 +29,7 @@ class FakeAccessible:
         self._gone = False
         self.text = ""
         self.caret_offset = -1
+        self.states: set[str] = set()
         self.errors: dict[str, FakeBusError] = {}
         self.leaves_during = ""
         self.leaving = FakeBusError(NO_CONTROL)
@@ -58,9 +59,9 @@ class FakeAccessible:
         self._answer("get_extents")
         return SimpleNamespace(x=0, y=0, width=10, height=10)
 
-    # The states, of which the control has none. Never fails, as in libatspi.
+    # The states. Never fails, as in libatspi.
     def get_state_set(self) -> SimpleNamespace:
-        return SimpleNamespace(contains=lambda state: False)
+        return SimpleNamespace(contains=lambda state: state in self.states)
 
     # The text from the start offset to the end offset, or to the end of the text for -1.
     def get_text(self, start: int, end: int) -> str:

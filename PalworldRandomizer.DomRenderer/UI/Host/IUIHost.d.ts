@@ -1,5 +1,6 @@
 import type { IDotNetSetup } from "./IDotNetSetup.js";
 import type { IHostWindow } from "./IHostWindow.js";
+import type { ISettingsStorage } from "./ISettingsStorage.js";
 
 /** What a host supplies to the UI. Holds only standard types. */
 export interface IUIHost {
@@ -8,6 +9,9 @@ export interface IUIHost {
 
     /** The installation of .NET, or null where the host brings .NET along. */
     readonly DotNet: IDotNetSetup | null;
+
+    /** The settings of the user, or null where the web page keeps them in its own storage. */
+    readonly Settings: ISettingsStorage | null;
 
     /** Logs the text of an error that no code of the page handled. */
     ReportError(text: string): void;

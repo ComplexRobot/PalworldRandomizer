@@ -35,6 +35,7 @@ from driver.role import Role
 from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
+from driver.synchronizer import wait_until
 from driver.target import Target
 from driver.window_state import WindowState
 
@@ -65,6 +66,18 @@ TYPED = "pal"
 PAGES = ["Pal Spawn Randomizer Settings", "Pal Spawn Randomizer Generate", "Pal Spawn Editor", "Settings"]
 SEARCH = "edit"
 FOUND_PAGE = "Pal Spawn Editor"
+
+# The name of the button that opens the list of the languages, a language in it and its code.
+LANGUAGE_BUTTON = "Language"
+LANGUAGE = "Deutsch"
+LANGUAGE_CODE = '"de"'
+
+# A text that holds no settings, what the app says about it, and the name of the button that closes the message.
+DAMAGED_SETTINGS = "{"
+DAMAGED_TITLE = "Settings could not be read"
+DAMAGED_FILE = "Setup.json could not be read."
+DAMAGED_TEXT = f"{DAMAGED_FILE} Its settings start with their default values."
+CLOSE_MESSAGE = "Close notification"
 
 # The name of the section with the licenses on the Settings page, and the start of the line of a crate in them.
 LICENSES = "Licenses"
@@ -229,7 +242,11 @@ class DesktopTests(unittest.TestCase):
     # Builds the target.
     def setUp(self) -> None:
         self.clock = Clock()
-        self.target = target_of(Path(os.environ["DESKTOP_APP"]).resolve(), self.clock)
+        self.target = self.new_target()
+
+    # A driver for one more start of the app.
+    def new_target(self) -> Target:
+        return target_of(Path(os.environ["DESKTOP_APP"]).resolve(), self.clock)
 
     # A session of the test on the target that prints its evidence to the output.
     def session(self) -> Session:
@@ -1033,6 +1050,79 @@ class DesktopTests(unittest.TestCase):
             box, = self.controls(session, Role.TEXT_BOX)
             session.actions.click(box.bounds.center)
             self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
+
+    # The file in which the app keeps its settings, and which is missing as before a first start. Removes it after the
+    # test too.
+    def missing_settings(self) -> Path:
+        folder = app_data_folder() / "Config"
+        shutil.rmtree(folder, ignore_errors=True)
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        return folder / "Setup.json"
+
+    # Opens the list of the languages, and waits until it holds a control that accept takes. Returns that control.
+    def open_languages(self, session: Session, expected: str, accept: Callable[[Control], bool]) -> Control:
+        button = self.wait_for_control(session, "look for the languages", f"a button {LANGUAGE_BUTTON!r}",
+            lambda control: control.role is Role.BUTTON and control.name == LANGUAGE_BUTTON)
+        session.actions.click(button.bounds.center)
+        return self.wait_for_control(session, "click the button of the languages", expected, accept)
+
+    # Chooses LANGUAGE, and waits until the file holds it.
+    def choose_language(self, session: Session, settings: Path) -> None:
+        row = self.open_languages(session, f"a row {LANGUAGE!r}", lambda control: control.name == LANGUAGE)
+        session.actions.click(row.bounds.center)
+        session.waits.wait_until(f"click {LANGUAGE!r}", f"{LANGUAGE_CODE} in {settings}",
+            lambda: settings.read_text("utf-8") if settings.exists() else "", lambda text: LANGUAGE_CODE in text,
+            WAIT_SECONDS)
+
+    # Requires the check mark in the list of the languages at LANGUAGE.
+    def check_language(self, session: Session) -> None:
+        self.open_languages(session, f"a check mark at {LANGUAGE!r}",
+            lambda control: control.selected and LANGUAGE in [held.name for held in control.walk()])
+
+    # A chosen language is there after the end of the app, also when the next start follows at once.
+    def test_the_next_start_has_the_chosen_language(self) -> None:
+        settings = self.missing_settings()
+
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.choose_language(session, settings)
+
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.check_language(session)
+
+    # An app that starts beside a running one has the language that the user chose there. The running one ends before
+    # the test looks at the other, so that no window covers it.
+    def test_an_app_beside_another_one_has_the_same_language(self) -> None:
+        settings = self.missing_settings()
+
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.choose_language(session, settings)
+            self.target = self.new_target()
+            beside = self.enterContext(self.session())
+            self.wait_for_ui(beside)
+
+        self.check_language(beside)
+
+    # An app with a damaged file of settings starts, tells the user and logs the error. It keeps the file until the
+    # user changes a setting. WebKitGTK lists no text of the message, so on Linux only its button tells of it.
+    def test_damaged_settings_show_a_message(self) -> None:
+        settings = self.missing_settings()
+        settings.parent.mkdir(parents=True)
+        settings.write_text(DAMAGED_SETTINGS, "utf-8")
+        app = self.target.app
+        self.addCleanup(app.stop)
+        app.start()
+        expected = {CLOSE_MESSAGE, *([] if SYSTEM is OperatingSystem.LINUX else [DAMAGED_TITLE, DAMAGED_TEXT])}
+        wait_until(self.clock, "start with damaged settings", f"the line {UI_SHOWN!r} in the app's output", self.output,
+            lambda output: UI_SHOWN in output, START_SECONDS, lambda: None)
+        wait_until(self.clock, "look for the message", f"the controls {expected}",
+            lambda: {control.name for control in self.target.control_reader.read_controls().walk()}, expected.issubset,
+            WAIT_SECONDS, lambda: None)
+        wait_until(self.clock, "look into the error log", f"one entry with {DAMAGED_FILE!r}", app.new_errors,
+            lambda errors: len(errors) == 1 and DAMAGED_FILE in errors[0], START_SECONDS, lambda: None)
+        self.assertEqual(DAMAGED_SETTINGS, settings.read_text("utf-8"))
 
     # The folder in which the app keeps the .NET that it installs.
     def install_folder(self) -> Path:

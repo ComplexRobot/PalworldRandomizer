@@ -44,6 +44,7 @@ function NewHost(frame: IHostWindow | null): IUIHost {
     return {
         Window: frame,
         DotNet: null,
+        Settings: null,
 
         /** Fails the test with the text. */
         ReportError(text) {

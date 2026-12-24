@@ -11,8 +11,7 @@ import type { UIStart } from "./Host/UIStart.js";
 import { TextsIn } from "./Languages/LanguageTexts.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
-import { PageStorage } from "./Settings/PageStorage.ts";
-import { SettingsCommands } from "./Settings/SettingsCommands.ts";
+import { StartSettings } from "./Settings/StartSettings.ts";
 import { IsMac } from "./Shared/System.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
@@ -58,23 +57,13 @@ function ReportErrors(host: IUIHost, toasts: IToastCommands, settings: ISettings
     });
 }
 
-/** The settings, which the storage of the page keeps. The host logs the errors of the storage. */
-function SavedSettings(host: IUIHost): ISettingsCommands {
-    /** Hands the host the text of the error of the storage. */
-    function LogError(error: unknown): void {
-        host.ReportError(ErrorText(error));
-    }
-
-    return new SettingsCommands(PageStorage(window, LogError), Languages, LogError);
-}
-
 /**
  * Draws the UI into the page, shows how an installation of .NET goes, does what the shortcuts ask and closes the splash
  * once the UI is loaded.
  */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
-    const settings = SavedSettings(host);
+    const settings = await StartSettings(host, toasts, Languages, LanguageTexts);
     ReportErrors(host, toasts, settings);
 
     if (host.DotNet !== null) {

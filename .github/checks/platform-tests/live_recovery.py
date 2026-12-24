@@ -2,8 +2,8 @@
 # a crash does, or freezes it, as an endless loop does, or takes the web view from the app before its start. Each starts
 # the app that DESKTOP_APP names and reads and answers the message that the app then shows outside of its page. They
 # need psutil from PyPI, on Linux the session that linux_session.sh starts and on macOS the Accessibility permission.
-# More tests on Windows freeze the browser process of WebView2, which uses the folder with the storage of the page, so
-# that it ends late.
+# More tests on Windows look at the folder that the web view of the app takes when an earlier one still uses its folder
+# or left a file behind there.
 import os
 import subprocess
 import sys
@@ -28,15 +28,12 @@ from driver.synchronizer import wait_until
 WINDOWS = "win32"
 MAC = "darwin"
 UI_SHOWN = "Phase UIShown "
-SPLASH_SHOWN = "Phase SplashShown "
-PAGE_OPENED = "Phase PageOpened "
 APP_ANSWERED = "Phase AppAnswered "
 NO_ANSWER = "Palworld Randomizer does not respond."
 RESTART = "Restart"
 WAIT = "Wait"
 OK = "OK"
 PAGE_ENDED = "The process of the page ended."
-FOLDER_IN_USE = "WebView2 does not leave the folder with the stored settings."
 
 # Why the tests of the folder run on Windows alone.
 ONE_FOLDER = "On Linux and macOS running apps share a folder."
@@ -52,8 +49,10 @@ PROGRAM = "PalworldRandomizer.AppProcess"
 # The start of the argument that the browser process of WebView2 alone lacks.
 KIND_ARGUMENT = "--type="
 
-# The argument of a process of WebView2 that names the folder with the storage of its page.
+# The argument of a process of WebView2 that names the folder of its page, and the file in that folder which the browser
+# process holds open.
 FOLDER_ARGUMENT = "--user-data-dir="
+BROWSER_LOCK = "lockfile"
 
 # The environment variable that names the one folder in which WebView2 is looked for, and what the message of Tauri
 # without WebView2 says.
@@ -71,15 +70,6 @@ START_MESSAGE_SECONDS = 75
 READ_SECONDS = 65
 # A window manager can still move a message that just opened, and a click would miss its button then.
 STILL_SECONDS = 0.5
-# How long the browser process of an app runs on after the app ended. An app that waits no longer than 3 seconds for the
-# folder misses it.
-LATE_SECONDS = 10
-# The host waits 60 seconds for the folder of its page.
-FOLDER_SECONDS = 75
-# An app that waits for the folder of a running one takes longer than this to open its page. One slow start of several
-# can have another cause.
-BESIDE_SECONDS = 3
-BESIDE_STARTS = 3
 POLL_SECONDS = 0.01
 
 # Two programs of Windows that run until the test ends them, and their names in a list of processes.
@@ -204,7 +194,7 @@ def programs(app: psutil.Process) -> list[psutil.Process]:
     return [process for process in app.children() if process.name() == PROGRAM]
 
 
-# The browser processes of WebView2 among those that the app started. Each uses the folder with the storage of its page.
+# The browser processes of WebView2 among those that the app started. Each uses the folder of its page.
 def browser_processes(app: psutil.Process) -> list[psutil.Process]:
     return [process for process in app.children(recursive=True) if process.name() == PAGE_PROCESS
         and not any(argument.startswith(KIND_ARGUMENT) for argument in process.cmdline())]
@@ -217,7 +207,7 @@ def running_processes() -> list[psutil.Process]:
     return list(psutil.process_iter())
 
 
-# The folders with the storage of the running pages on Windows. The storage holds the settings of the UI.
+# The folders of the running pages on Windows.
 def page_folders() -> set[str]:
     return {argument for process in running_processes() if runs_page(process) for argument in process.cmdline()
         if argument.startswith(FOLDER_ARGUMENT)}
@@ -403,16 +393,10 @@ class RecoveryTests(unittest.TestCase):
         self.click(buttons[RESTART])
         self.assertEqual(0, app.wait(WAIT_SECONDS))
 
-    # Waits until the UI has shown as many times, and checks that its page has the storage in the folders.
-    def check_storage(self, times: int, folders: set[str]) -> None:
-        self.wait_for_ui(times)
-        self.assertEqual(folders, page_folders())
-
-    # Restarts the app and checks that the one in its place shows its whole UI, as the time of this number, with the
-    # storage of the old page.
-    def check_restart(self, app: psutil.Popen, limit_seconds: float, times: int, folders: set[str]) -> None:
+    # Restarts the app and checks that the one in its place shows its whole UI, as the time of this number.
+    def check_restart(self, app: psutil.Popen, limit_seconds: float, times: int) -> None:
         self.restart(app, limit_seconds)
-        self.check_storage(times, folders)
+        self.wait_for_ui(times)
 
     # On macOS the app loads a page that ended again without a question, and notes that. The program of the old page
     # ends, and the new page starts its own one and answers the host.
@@ -442,26 +426,24 @@ class RecoveryTests(unittest.TestCase):
         app = self.start()
         self.wait_for_ui(1)
         pages = page_processes(app)
-        folders = page_folders()
         self.assertNotEqual([], pages)
 
         for page in pages:
             page.kill()
 
-        self.check_restart(app, MESSAGE_SECONDS, 2, folders)
+        self.check_restart(app, MESSAGE_SECONDS, 2)
 
     # An app whose page hangs offers a restart, which brings a working page.
     def test_a_frozen_page_leads_to_a_restart(self) -> None:
         app = self.start()
         self.wait_for_ui(1)
         pages = page_processes(app)
-        folders = page_folders()
         self.assertNotEqual([], pages)
 
         for page in pages:
             page.suspend()
 
-        self.check_restart(app, MESSAGE_SECONDS, 2, folders)
+        self.check_restart(app, MESSAGE_SECONDS, 2)
 
     # An app whose page hangs stays when the user waits, and shows no further message once the page goes on.
     def test_a_page_that_goes_on_stays(self) -> None:
@@ -508,11 +490,12 @@ class RecoveryTests(unittest.TestCase):
             freezer.join()
 
         self.assertEqual(0, self.shown_times())
-        self.check_restart(app, START_MESSAGE_SECONDS, 1, page_folders())
+        self.check_restart(app, START_MESSAGE_SECONDS, 1)
 
-    # Starts the app, waits for its UI and freezes its browser process, which then does not end with the app. Returns
-    # the app, its browser processes and the folders with the storage of its page.
-    def start_with_late_browser(self) -> tuple[psutil.Popen, list[psutil.Process], set[str]]:
+    # An app that starts while the browser process of an ended one still runs takes another folder at once. A start
+    # after the end of that process takes the first folder again, so that the folders do not pile up.
+    @unittest.skipUnless(sys.platform == WINDOWS, ONE_FOLDER)
+    def test_a_start_does_not_wait_for_an_old_browser(self) -> None:
         app = self.start()
         self.wait_for_ui(1)
         folders = page_folders()
@@ -522,71 +505,36 @@ class RecoveryTests(unittest.TestCase):
         for browser in browsers:
             browser.suspend()
 
-        return app, browsers, folders
-
-    # Lets the browser processes of an app that ended go on after a while, so that they end late.
-    def end_late(self, browsers: list[psutil.Process]) -> None:
-        self.clock.sleep(LATE_SECONDS)
-
-        for browser in browsers:
-            browser.resume()
-
-    # A restarted app finds the storage of its page, also when the browser process of the old one ends late.
-    @unittest.skipUnless(sys.platform == WINDOWS, ONE_FOLDER)
-    def test_a_restart_waits_for_the_storage(self) -> None:
-        app, browsers, folders = self.start_with_late_browser()
-        self.restart(app, MESSAGE_SECONDS)
-        self.end_late(browsers)
-        self.check_storage(2, folders)
-
-    # An app that the user starts right after another one ended finds the storage too.
-    @unittest.skipUnless(sys.platform == WINDOWS, ONE_FOLDER)
-    def test_a_start_after_an_end_waits_for_the_storage(self) -> None:
-        app, browsers, folders = self.start_with_late_browser()
         app.kill()
         app.wait(WAIT_SECONDS)
         self.start()
-        self.end_late(browsers)
-        self.check_storage(2, folders)
-
-    # An app whose storage stays in use opens without it in the end, and says so in the error log.
-    @unittest.skipUnless(sys.platform == WINDOWS, ONE_FOLDER)
-    def test_a_start_without_its_storage_says_so(self) -> None:
-        app, _, folders = self.start_with_late_browser()
-        app.kill()
-        app.wait(WAIT_SECONDS)
-        self.start()
-        self.wait_until("log the error", f"an entry with {FOLDER_IN_USE!r}", self.new_errors,
-            lambda added: FOLDER_IN_USE in added, FOLDER_SECONDS)
         self.wait_for_ui(2)
         self.assertEqual(1, len(page_folders() - folders))
-        self.assertNotIn(NO_ANSWER, self.new_errors())
+        self.stop_all()
+        self.start()
+        self.wait_for_ui(3)
+        self.assertEqual(folders, page_folders())
 
-    # The seconds from the splash of the app that started last until its page opened.
-    def last_opening(self) -> float:
-        lines = self.written(-1).splitlines()
-        splash, page = (next(int(line.removeprefix(phase)) for line in lines if line.startswith(phase))
-            for phase in (SPLASH_SHOWN, PAGE_OPENED))
-        return (page - splash) / 1000
+    # Apps that start at the same moment all show their UI, also when they take the same folder.
+    @unittest.skipIf(sys.platform == MAC, "macOS draws no page in a window that another one covers.")
+    def test_apps_that_start_together_show_their_ui(self) -> None:
+        self.start()
+        self.start()
+        self.wait_for_ui(2)
 
-    # An app that starts beside a running one takes another folder at once.
+    # An app takes a folder in which a power cut left the file of the browser process.
     @unittest.skipUnless(sys.platform == WINDOWS, ONE_FOLDER)
-    def test_a_start_beside_a_running_app_does_not_wait(self) -> None:
+    def test_a_start_after_a_power_cut_takes_the_same_folder(self) -> None:
         self.start()
         self.wait_for_ui(1)
-        folders = page_folders()
-        openings = []
-
-        for number in range(BESIDE_STARTS):
-            beside = self.start()
-            self.wait_for_ui(number + 2)
-            self.assertEqual(1, len(page_folders() - folders))
-            openings.append(self.last_opening())
-            beside.kill()
-            beside.wait(WAIT_SECONDS)
-
-        print(f"The pages opened {openings} s after the splash.", flush=True)
-        self.assertLess(min(openings), BESIDE_SECONDS)
+        folder, = page_folders()
+        self.stop_all()
+        lock = Path(folder.removeprefix(FOLDER_ARGUMENT), BROWSER_LOCK)
+        self.assertFalse(lock.exists())
+        lock.touch()
+        self.start()
+        self.wait_for_ui(2)
+        self.assertEqual({folder}, page_folders())
 
     # On Windows without WebView2 the app says what is missing and where to get it. No other message joins this one
     # while the user reads it, and the app ends with it.

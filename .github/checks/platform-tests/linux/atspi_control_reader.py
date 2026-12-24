@@ -22,7 +22,7 @@ NO_CARET = -1
 
 # Reads the app window's live controls from the AT-SPI accessibility bus: the frame of the app's process with every
 # control it holds, each with its role, name, place on the screen, focus and selection, and for a text box its text
-# and caret from the AT-SPI text interface.
+# and caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected.
 class AtspiControlReader(RepeatingControlReader):
     # Reads the frame of the app's process.
     def __init__(self, frames: AccessibleFrames, app: LinuxAppProcess) -> None:
@@ -59,5 +59,6 @@ def _control(accessible: Atspi.Accessible) -> Control:
         held = children(accessible)
 
     return Control(role, name, Rectangle(extents.x, extents.y, extents.width, extents.height), value, caret,
-        states.contains(Atspi.StateType.FOCUSED), states.contains(Atspi.StateType.SELECTED),
+        states.contains(Atspi.StateType.FOCUSED),
+        states.contains(Atspi.StateType.SELECTED) or states.contains(Atspi.StateType.CHECKED),
         tuple(_control(child) for child in held))

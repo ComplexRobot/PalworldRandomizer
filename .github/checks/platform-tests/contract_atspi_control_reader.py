@@ -63,6 +63,15 @@ class AtspiControlReaderTests(unittest.TestCase):
                 box = self.reader.read_controls().children[-1]
                 self.assertEqual((text, caret), (box.value, box.caret))
 
+    # The bus tells of a tab that it is selected, and of a row of a menu with a check mark that it is checked. The
+    # driver takes both as selected.
+    def test_a_selected_control_and_a_checked_one_are_selected(self) -> None:
+        for state in ("selected", "checked"):
+            with self.subTest(state=state):
+                self.setUp()
+                self.tab.states.add(state)
+                self.assertEqual([True, False], [control.selected for control in self.reader.read_controls().children])
+
     # A fault: a control that stays lacks an interface. The read fails at once with the error's own text.
     def test_a_control_that_stays_and_lacks_an_interface_fails_the_read(self) -> None:
         for method, interface in (("get_extents", "Component"), ("get_role", "Accessible")):

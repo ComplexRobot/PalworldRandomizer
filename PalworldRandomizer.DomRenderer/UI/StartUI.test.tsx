@@ -4,7 +4,7 @@ import { act, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { IUIHost } from "./Host/IUIHost.js";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
-import { SettingsKey } from "./Settings/SettingsCommands.ts";
+import { SettingsKey } from "./Settings/PageStorage.ts";
 import { SavedText } from "./Settings/TestSettings.ts";
 import { StartUI } from "./StartUI.tsx";
 
@@ -33,6 +33,7 @@ function HostWith(errors: string[]): IUIHost {
     return {
         Window: null,
         DotNet: null,
+        Settings: null,
 
         /** Adds the text to the list. */
         ReportError(text) {

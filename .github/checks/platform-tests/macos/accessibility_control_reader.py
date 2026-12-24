@@ -34,6 +34,8 @@ ROLES = {
     "AXTextField": Role.TEXT_BOX,
     "AXTextArea": Role.TEXT_BOX,
 }
+# The accessibility roles of what gives the value 1 while it is chosen: a tab, and a row of a menu with a check mark.
+CHOICES = ("AXRadioButton", "AXMenuItem")
 # The name that the driver gives each button of the window by its subrole. The green button is one for full screen, or
 # one that zooms while Option is down and in a window without full screen.
 WINDOW_BUTTONS = {
@@ -96,7 +98,7 @@ def _control(values: dict[str, object], focused: bool, held: tuple[Control, ...]
     role = ROLES.get(values[ROLE], Role.OTHER)
     text = _text(values[VALUE])
     name = _name(values, role, held)
-    selected = values[SELECTED] is True or (role == Role.TAB and values[VALUE] == 1)
+    selected = values[SELECTED] is True or (values[ROLE] in CHOICES and values[VALUE] == 1)
 
     if role == Role.OTHER and not name and not focused and not selected:
         return held

@@ -7,7 +7,7 @@ from unittest import mock
 
 from driver.control_left_error import ControlLeftError
 from driver.repeating_control_reader import READS
-from macos.accessibility_control_reader import (ATTRIBUTES, CHILDREN, ROLE, ROLE_DESCRIPTION, SUBROLE, TITLE,
+from macos.accessibility_control_reader import (ATTRIBUTES, CHILDREN, ROLE, ROLE_DESCRIPTION, SUBROLE, TITLE, VALUE,
     AccessibilityControlReader)
 from macos.no_answer import NoAnswer
 
@@ -27,6 +27,15 @@ SECTION_ELEMENTS = {
     WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [SECTION]},
     SECTION: {ROLE: "AXGroup", SUBROLE: "AXDetails", ROLE_DESCRIPTION: "details", CHILDREN: [SECTION_NAME]},
     SECTION_NAME: {ROLE: "AXDisclosureTriangle", SUBROLE: "AXSummary", TITLE: "Licenses"},
+}
+
+# A window with two rows of a menu, the first one with a check mark, as WebKit gives their values.
+CHECKED_ROW = 5
+OTHER_ROW = 6
+MENU_ELEMENTS = {
+    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [CHECKED_ROW, OTHER_ROW]},
+    CHECKED_ROW: {ROLE: "AXMenuItem", TITLE: "Deutsch", VALUE: 1},
+    OTHER_ROW: {ROLE: "AXMenuItem", TITLE: "English", VALUE: 0},
 }
 
 
@@ -75,3 +84,10 @@ class AccessibilityControlReaderTests(unittest.TestCase):
             names = [control.name for control in self.reader.read_controls().walk()]
 
         self.assertEqual(["App", "details", "Licenses"], names)
+
+    # The driver takes the row of a menu that has the check mark as selected.
+    def test_the_checked_row_of_a_menu_is_selected(self) -> None:
+        with mock.patch.dict(ELEMENTS, MENU_ELEMENTS):
+            rows = self.reader.read_controls().children
+
+        self.assertEqual([("Deutsch", True), ("English", False)], [(row.name, row.selected) for row in rows])

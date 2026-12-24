@@ -1,9 +1,7 @@
 //! The watch over the page, which cannot help itself once its process ended or hangs, or when it never opened.
 
 use crate::IQuestion::IQuestion;
-use crate::WebViewFolder::WebViewFolder;
 use std::error::Error;
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread;
 use std::time::Duration;
@@ -31,9 +29,9 @@ const _endLimit: Duration = Duration::from_secs(5);
 /// What the user reads when the page does not answer.
 const _noAnswer: &str = "Palworld Randomizer does not respond. Restart it, or wait until it responds again.";
 
-/// Watches the page on a thread of its own, because the main thread stands still while a web view hangs that opens. A
-/// restart releases the folder of the page. The watch ends once the app no longer listens to the result.
-pub(crate) fn WatchPage(app: AppHandle, user: impl IQuestion + Send + 'static, folder: Arc<WebViewFolder>) -> EventId {
+/// Watches the page on a thread of its own, because the main thread stands still while a web view hangs that opens.
+/// The watch ends once the app no longer listens to the result.
+pub(crate) fn WatchPage(app: AppHandle, user: impl IQuestion + Send + 'static) -> EventId {
     let (sender, answers) = channel();
     let watch = app.listen(_answer, move |_| {
         if let Err(failure) = sender.send(()) {
@@ -41,7 +39,7 @@ pub(crate) fn WatchPage(app: AppHandle, user: impl IQuestion + Send + 'static, f
         }
     });
     thread::spawn(move || {
-        if let Err(failure) = Watch(&app, &user, &answers, &folder) {
+        if let Err(failure) = Watch(&app, &user, &answers) {
             error!("{failure}");
         }
     });
@@ -50,12 +48,7 @@ pub(crate) fn WatchPage(app: AppHandle, user: impl IQuestion + Send + 'static, f
 
 /// Asks the page again and again whether it still runs, and the user what to do each time that it does not answer.
 /// Returns once no answer can come.
-fn Watch(
-    app: &AppHandle,
-    user: &impl IQuestion,
-    answers: &Receiver<()>,
-    folder: &WebViewFolder,
-) -> Result<(), Box<dyn Error>> {
+fn Watch(app: &AppHandle, user: &impl IQuestion, answers: &Receiver<()>) -> Result<(), Box<dyn Error>> {
     let mut limit = _startLimit;
 
     loop {
@@ -69,7 +62,7 @@ fn Watch(
                 error!("{_noAnswer}");
 
                 if user.Ask(_noAnswer, "Restart", "Wait")? {
-                    Restart(app, folder);
+                    Restart(app);
                 }
             }
         }
@@ -88,10 +81,8 @@ pub(crate) fn LoadAgain(page: &tauri::Webview) {
     }
 }
 
-/// Starts the app again and ends this one, also when its main thread hangs. The new app takes the folder of this one,
-/// and so finds what the page stored.
-fn Restart(app: &AppHandle, folder: &WebViewFolder) -> ! {
-    folder.Release();
+/// Starts the app again and ends this one, also when its main thread hangs.
+fn Restart(app: &AppHandle) -> ! {
     app.request_restart();
     thread::sleep(_endLimit);
     tauri::process::restart(&app.env())
