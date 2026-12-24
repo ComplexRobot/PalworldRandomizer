@@ -12,6 +12,7 @@ import unittest
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest import mock
 
 from cases.case_context import CaseContext
@@ -35,6 +36,9 @@ from driver.show_state import ShowState
 from driver.step_failure import StepFailure
 from driver.target import Target
 from driver.window_state import WindowState
+
+if TYPE_CHECKING:
+    from macos.desktop_app import DesktopApp
 
 WINDOWS = "win32"
 MAC = "darwin"
@@ -334,21 +338,25 @@ class DesktopTests(unittest.TestCase):
         self.wait_for_layout(session)
         self.check_drag(session, "the move area", self.move_area(session), right, down, (right, down, 0, 0))
 
+    # The desktop app of macOS, which alone gets its place from a test and has buttons of the system.
+    def mac_app(self) -> "DesktopApp":
+        from macos.desktop_app import DesktopApp
+
+        if not isinstance(self.target.app, DesktopApp):
+            self.fail(f"The test runs on the desktop app of macOS, not on {self.target.app}.")
+
+        return self.target.app
+
     # On macOS, puts the window with DRAG_SIZE into the middle of the area that the menu bar and the Dock leave free, so
     # that no drag of a test ends where the system holds a window.
     def make_room(self, session: Session) -> None:
         if sys.platform != MAC:
             return
 
-        from macos.desktop_app import DesktopApp
-
-        if not isinstance(self.target.app, DesktopApp):
-            self.fail(f"Only the desktop app of macOS gets its place from a test, not {self.target.app}.")
-
         width, height = DRAG_SIZE
         center = free_area().center
         goal = (round(center.left - width / 2), round(center.top - height / 2), width, height)
-        self.target.app.place_window(Rectangle(*goal))
+        self.mac_app().place_window(Rectangle(*goal))
         self.wait_for_window(session, "place the window", f"the window at {goal}",
             lambda window: place(window) == goal)
         self.wait_for_layout(session)
@@ -790,24 +798,38 @@ class DesktopTests(unittest.TestCase):
 
     # The green button of macOS gives the window the whole screen, where the system hides the buttons and the tabs take
     # their room. The pointer at the top of the screen shows them again, and the green one then ends the full screen,
-    # which gives the window its place and the buttons their room back.
+    # which gives the window its place and the buttons their room back. The mouse sizes the window before, away from the
+    # Dock: macOS brings back the size from the mouse, and not one from the accessibility interface, and cuts a window
+    # that reaches the Dock anew.
     @unittest.skipUnless(sys.platform == MAC, "Only macOS has a button for full screen.")
     def test_the_green_button_enters_and_leaves_full_screen(self) -> None:
         from macos.app_kit import AppKit
         screen = AppKit().screen_frame()
         with self.session() as session:
-            before = place(self.wait_for_ui(session))
+            self.wait_for_ui(session)
+            self.make_room(session)
+            self.check_edge_drag(session, 1, 1, DRAG)
+            before = place(session.read_window())
             session.actions.click(self.window_button(session, WindowButton.MAXIMIZE).bounds.center)
             self.wait_for_window(session, "click the green button", f"the window at {screen}",
                 lambda window: window.bounds == screen)
             self.wait_for_tabs(session, "enter full screen", 0)
-            session.actions.move(Point(screen.center.left, 0))
-            self.clock.sleep(REST_SECONDS)
+            self.show_title_bar(session, Point(screen.center.left, 0))
             session.actions.click(FULL_SCREEN_BUTTON)
             self.wait_for_window(session, "click the green button again", f"the window at {before}",
                 lambda window: place(window) == before)
             self.wait_for_tabs(session, "leave full screen", BUTTON_ROOM)
             self.check_system_buttons(session)
+
+    # Moves the pointer to the point at the top of the screen, again and again as a hand does, until the green button of
+    # a window in full screen lies where a click reaches it. macOS does not show the title bar after each single move.
+    def show_title_bar(self, session: Session, top: Point) -> None:
+        def is_shown() -> bool:
+            session.actions.move(top)
+            return self.mac_app().has_green_button_at(FULL_SCREEN_BUTTON)
+
+        session.waits.wait_until("show the title bar", f"the green button at {FULL_SCREEN_BUTTON}", is_shown, bool,
+            WAIT_SECONDS)
 
     # Checks that the buttons of the system lie in the room that the page leaves them, level with the row of tabs, and
     # that no tab, button or text box lies under them.

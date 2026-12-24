@@ -4,6 +4,7 @@ from pathlib import Path
 from driver.app_process import AppProcess
 from driver.clock import Clock
 from driver.driver_error import DriverError
+from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 from macos.app_window import AppWindow
@@ -15,6 +16,8 @@ OUTPUT_NAME = "app"
 OPEN_LIMIT_SECONDS = 60
 FRONT_LIMIT_SECONDS = 10
 POLL_SECONDS = 0.2
+# The subroles of the green button, the second one in full screen and while Option is down.
+GREEN_BUTTON = ("AXFullScreenButton", "AXZoomButton")
 
 
 # The published desktop app on macOS. A start launches the executable, waits until its standard window is open and
@@ -53,6 +56,10 @@ class DesktopApp(AppProcess):
     # Gives the app's window the bounds.
     def place_window(self, bounds: Rectangle) -> None:
         self._window.set_bounds(bounds)
+
+    # Whether a click at the point on the screen reaches the green button of the window.
+    def has_green_button_at(self, point: Point) -> bool:
+        return self._window.subrole_at(point) in GREEN_BUTTON
 
     # Stops the app.
     def stop(self) -> None:

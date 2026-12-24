@@ -3,6 +3,7 @@ from contextlib import ExitStack, contextmanager
 
 from driver.clock import Clock
 from driver.driver_error import DriverError
+from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 from macos.accessibility import VALUE_POINT, VALUE_SIZE, Accessibility, Element
@@ -101,6 +102,13 @@ class AppWindow:
             with self._accessibility.attributes(application, (FOCUSED_ELEMENT,)) as values:
                 focused = values[FOCUSED_ELEMENT] if values else None
                 yield focused if isinstance(focused, int) else None
+
+    # The subrole of the element that a click at the point on the screen reaches, or None for one that has none. The
+    # title bar of a window in full screen is no part of the window's element, so only its place leads to its buttons.
+    def subrole_at(self, point: Point) -> object:
+        with self._accessibility.element_at(point) as element:
+            with self._accessibility.attributes(element, (SUBROLE,)) as values:
+                return values[SUBROLE] if values else None
 
     # Asks the system to bring the app to the front, as a click on its Dock icon would.
     def activate(self) -> None:
