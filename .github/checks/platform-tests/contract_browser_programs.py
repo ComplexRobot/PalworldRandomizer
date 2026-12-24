@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 
-from browsers.browser_programs import BROWSER_PROGRAMS
+from browsers.browser_programs import BROWSER_PROGRAMS, with_blocked_storage
 from cases.browser import Browser
 
 FEATURES_OFF = "--disable-features="
@@ -17,3 +17,17 @@ class ChromeCommandTests(unittest.TestCase):
         off, = (argument.removeprefix(FEATURES_OFF) for argument in command if argument.startswith(FEATURES_OFF))
 
         self.assertIn("TcpPortRandomizationWin", off.split(","))
+
+
+# The profiles that block the storage.
+class BlockedStorageTests(unittest.TestCase):
+    # Each browser keeps every file and every line of its usual profile and gets the preference beside them.
+    def test_a_profile_that_blocks_the_storage_keeps_the_usual_settings(self) -> None:
+        for browser, preference in ((Browser.CHROME, '"cookies": 2'), (Browser.FIREFOX, 'cookieBehavior", 2')):
+            with self.subTest(browser=browser):
+                usual = BROWSER_PROGRAMS[browser](Path("browser")).settings_files
+                blocked = with_blocked_storage(browser, Path("browser")).settings_files
+
+                self.assertNotIn(preference, "".join(usual.values()))
+                self.assertIn(preference, "".join(blocked.values()))
+                self.assertTrue(all(blocked[name].startswith(text) for name, text in usual.items()))

@@ -19,16 +19,17 @@ START_LIMIT_SECONDS = 60
 # The browser app in a real browser: the test server and the browser that shows its page. Its uncaught errors are those
 # that the page reported.
 class BrowserApp(AppProcess):
-    # Serves the publication with the report scripts, opens it with the launcher, reads the page's controls and reports,
-    # and waits on the clock.
+    # Serves the publication with the report scripts, the script of the service worker only after worker_seconds, opens
+    # it with the launcher, reads the page's controls and reports, and waits on the clock.
     def __init__(self, launcher: BrowserLauncher, page_controls: ControlReader, reports: PageReports, clock: Clock,
-        publication: Path, scripts: Path) -> None:
+        publication: Path, scripts: Path, worker_seconds: float) -> None:
         self._launcher = launcher
         self._page_controls = page_controls
         self._reports = reports
         self._clock = clock
         self._publication = publication
         self._scripts = scripts
+        self._worker_seconds = worker_seconds
         self._server: PublicationServer | None = None
 
     # AppProcess: starts the server and the browser, and waits until the page's report script runs and the page shows a
@@ -36,7 +37,7 @@ class BrowserApp(AppProcess):
     # reports an error first.
     def start(self) -> None:
         self._reports.clear()
-        self._server = reporting_server(self._publication, self._scripts, self._reports)
+        self._server = reporting_server(self._publication, self._scripts, self._reports, self._worker_seconds)
         self._launcher.open(self._server.address)
         Synchronizer(self._clock, self).wait_until("start the app in the browser",
             "a page that reports to the tests and shows a text box", self._start_state,

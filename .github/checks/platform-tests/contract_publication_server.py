@@ -1,4 +1,5 @@
 # Contract tests of the server of the published browser app, alone and with the report script, on a small publication.
+import time
 import unittest
 
 from browsers.page_reports import PageReports
@@ -57,6 +58,17 @@ class PublicationServerTests(unittest.TestCase):
         self.assertEqual(404, request(server.address + "page-reports/PageReports/ReportPage.js")[0])
         self.assertEqual(501, request(server.address + "page-reports/reports", "")[0])
 
+    # The server holds back the script of the service worker for the seconds, and no other file.
+    def test_the_script_of_the_service_worker_is_held_back(self) -> None:
+        (self.files.publication / "IsolationWorker.js").write_bytes(b"work();")
+        server = reporting_server(self.files.publication, self.files.scripts, self.reports, 1)
+        self.addCleanup(server.stop)
+        start = time.monotonic()
+        self.assertEqual(b"start();", request(server.address + "Host.js")[2])
+        self.assertLess(time.monotonic() - start, 1)
+        self.assertEqual(b"work();", request(server.address + "IsolationWorker.js")[2])
+        self.assertGreaterEqual(time.monotonic() - start, 1)
+
     # The served copy of the page loads the report script first, and the published file stays as it was.
     def test_the_report_script_is_added_to_the_served_page_alone(self) -> None:
         server = self.server_with_reports()
@@ -75,7 +87,7 @@ class PublicationServerTests(unittest.TestCase):
         messages = PageMessages()
         first = messages.next(ReportKind.KEY_UP, Code="KeyT")
         second = messages.next(ReportKind.FOCUS_LOST)
-        reloaded = PageMessages(2.5).next(ReportKind.STARTED)
+        reloaded = PageMessages(2.5).next(ReportKind.STARTED, Isolated=False)
 
         for message in (reloaded, second, first):
             self.assertEqual(200, request(server.address + "page-reports/reports", message)[0])

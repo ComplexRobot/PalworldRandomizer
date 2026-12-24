@@ -7,8 +7,11 @@ export interface IUIHost {
     /** The window, or null where the browser draws the window itself. */
     readonly Window: IHostWindow | null;
 
-    /** The installation of .NET, or null where the host brings .NET along. */
-    readonly DotNet: IDotNetSetup | null;
+    /**
+     * The installation of .NET, null where the host brings .NET along, or "Blocked" where it does but the browser does
+     * not let .NET run.
+     */
+    readonly DotNet: IDotNetSetup | "Blocked" | null;
 
     /** The settings of the user, or null where the web page keeps them in its own storage. */
     readonly Settings: ISettingsStorage | null;

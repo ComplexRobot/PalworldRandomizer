@@ -5,6 +5,7 @@ import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { IToastAction } from "../Toasts/IToastAction.ts";
 import type { IToastCommands } from "../Toasts/IToastCommands.ts";
 import type { IToastContent } from "../Toasts/IToastContent.ts";
+import { ShowBlockedDotNet } from "./BlockedDotNet.ts";
 
 /** The toast of the installation. */
 interface ISetupToast {
@@ -69,9 +70,14 @@ function ContentOf(state: DotNetState, setup: IDotNetSetup): IToastContent {
 
 /**
  * Shows the installation of .NET in one toast at a time. A new kind of state gets a new toast, so that the user sees it
- * also after closing the one before.
+ * also after closing the one before. Shows one toast that the browser blocks .NET when it does.
  */
-export function ShowDotNetSetup(setup: IDotNetSetup, toasts: IToastCommands): void {
+export function ShowDotNetSetup(setup: IDotNetSetup | "Blocked", toasts: IToastCommands): void {
+    if (setup === "Blocked") {
+        ShowBlockedDotNet(toasts);
+        return;
+    }
+
     let shown: ISetupToast | null = null;
     setup.Watch(state => {
         const content = ContentOf(state, setup);

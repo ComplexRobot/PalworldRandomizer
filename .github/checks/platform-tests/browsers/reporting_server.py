@@ -18,9 +18,11 @@ REPORT_TAG = f'<script type="module" src="{REPORT_FOLDER}{REPORT_SCRIPT}"></scri
 
 
 # Starts a server of the publication whose copy of the app's page loads the report script from the folder of scripts,
-# and that hands the page's messages to the reports. The files of the publication stay as they are. Fails when the page
-# or the script is missing and when the page does not hold exactly one <head>.
-def reporting_server(publication: Path, scripts: Path, reports: PageReports) -> PublicationServer:
+# and that hands the page's messages to the reports. It holds the script of the service worker back for worker_seconds.
+# The files of the publication stay as they are. Fails when the page or the script is missing and when the page does not
+# hold exactly one <head>.
+def reporting_server(publication: Path, scripts: Path, reports: PageReports,
+    worker_seconds: float = 0) -> PublicationServer:
     page_file = publication / "index.html"
 
     for file in (page_file, scripts / REPORT_SCRIPT):
@@ -33,4 +35,5 @@ def reporting_server(publication: Path, scripts: Path, reports: PageReports) -> 
         raise DriverError(f"{page_file} holds {page.count(HEAD)} {HEAD.decode()} tags, and the report script needs one")
 
     return PublicationServer(publication,
-        handler=functools.partial(ReportingHandler, page.replace(HEAD, HEAD + REPORT_TAG), scripts, reports))
+        handler=functools.partial(ReportingHandler, page.replace(HEAD, HEAD + REPORT_TAG), scripts, reports,
+            worker_seconds))

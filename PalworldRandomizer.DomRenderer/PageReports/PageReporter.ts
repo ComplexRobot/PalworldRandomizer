@@ -3,8 +3,15 @@ import { ErrorText } from "../Renderer/ErrorText.ts";
 /** What happened in the page, with the kind of the event in the field Kind. */
 type PageEvent =
     | {
+        /** The kind of the start of the page. */
+        readonly Kind: "Started";
+
+        /** Whether the page is cross-origin isolated. */
+        readonly Isolated: boolean;
+    }
+    | {
         /** The kind of an event that tells no more than that it happened. */
-        readonly Kind: "Started" | "FocusGained" | "FocusLost";
+        readonly Kind: "FocusGained" | "FocusLost";
     }
     | {
         /** The kind of the press of a key. */
@@ -80,7 +87,7 @@ export class PageReporter {
         this.WatchKeys(view);
         this.WatchFocus(view);
         this.WatchErrors(view);
-        this.Report({ Kind: "Started" });
+        this.Report({ Kind: "Started", Isolated: view.crossOriginIsolated });
     }
 
     /** Reports what the app added to its error log since the last call or the start. */

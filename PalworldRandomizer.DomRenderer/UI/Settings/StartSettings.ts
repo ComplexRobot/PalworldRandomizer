@@ -19,8 +19,17 @@ function ShowUnreadable(toasts: IToastCommands): void {
 }
 
 /**
+ * Whether the error of a setting comes from a browser that blocks the storage of the page and .NET with it. The message
+ * about .NET then names the cure of both.
+ */
+function IsBlocked(host: IUIHost, error: unknown): boolean {
+    return host.DotNet === "Blocked" && error instanceof Error && error.cause instanceof DOMException
+        && error.cause.name === "SecurityError";
+}
+
+/**
  * Reads the settings from the place that the host names. The host logs each error of that place, and a toast tells the
- * user when a setting could not be read.
+ * user when a setting could not be read, unless the message about a blocked .NET covers it.
  */
 export async function StartSettings(host: IUIHost, toasts: IToastCommands,
     languages: readonly ILanguage[]): Promise<ISettingsCommands> {
@@ -35,7 +44,7 @@ export async function StartSettings(host: IUIHost, toasts: IToastCommands,
     const settings = await ReadSettings(storage, languages, error => unread.push(error));
     unread.forEach(LogError);
 
-    if (unread.length > 0) {
+    if (unread.some(error => !IsBlocked(host, error))) {
         ShowUnreadable(toasts);
     }
 

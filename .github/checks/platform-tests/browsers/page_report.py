@@ -5,7 +5,7 @@ from browsers.report_kind import ReportKind
 
 # The fields that a report of each kind holds, and those that every report holds, each with the types it may have.
 KIND_FIELDS: dict[ReportKind, dict[str, tuple[type, ...]]] = {
-    ReportKind.STARTED: {},
+    ReportKind.STARTED: {"Isolated": (bool,)},
     ReportKind.KEY_DOWN: {"Press": (int,), "Code": (str,)},
     ReportKind.KEY_DECIDED: {"Press": (int,), "Canceled": (bool,)},
     ReportKind.KEY_UP: {"Code": (str,)},
@@ -31,6 +31,8 @@ class PageReport:
     canceled: bool = False
     # The text of the error.
     text: str = ""
+    # Whether the page that started is cross-origin isolated.
+    isolated: bool = False
 
     # The report's place in the order in which the page sent its reports.
     @property
@@ -41,7 +43,7 @@ class PageReport:
     def __str__(self) -> str:
         match self.kind:
             case ReportKind.STARTED:
-                return "page loaded"
+                return "page loaded, isolated" if self.isolated else "page loaded"
             case ReportKind.KEY_DOWN:
                 return f"{self.code} down as press {self.press}"
             case ReportKind.KEY_DECIDED:

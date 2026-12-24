@@ -45,7 +45,7 @@ class BrowserAppTests(unittest.TestCase):
     def load(self, address: str) -> None:
         self.address = address
         self.assertEqual(200, request(address)[0])
-        self.send(ReportKind.STARTED)
+        self.send(ReportKind.STARTED, Isolated=True)
 
     # Sends the server the page's next message.
     def send(self, kind: ReportKind, **fields: object) -> None:
@@ -84,7 +84,7 @@ class BrowserAppTests(unittest.TestCase):
 
         self.assertEqual("the end of the case: expected no uncaught error; last observed 1 uncaught errors: TypeError: "
             "tab is undefined", str(raised.exception))
-        self.assertIn("Output of the page's reports:\npage loaded\nerror: TypeError: tab is undefined\n",
+        self.assertIn("Output of the page's reports:\npage loaded, isolated\nerror: TypeError: tab is undefined\n",
             self.output.getvalue())
 
     # An error of one case does not count in the next.

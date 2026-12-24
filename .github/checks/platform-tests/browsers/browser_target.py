@@ -13,18 +13,20 @@ from driver.clock import Clock
 from driver.target import Target
 
 
-# The target and the key observer that CaseRunner takes for the app in one browser.
+# The target and the key observer that CaseRunner takes for the app in one browser, and the reports of its page.
 @dataclass(frozen=True)
 class BrowserTarget:
     target: Target
     key_observer: KeyObserver
+    reports: PageReports
 
 
-# The browser app of the publication in the browser of the driver, waiting on the clock.
+# The browser app of the publication in the browser of the driver, waiting on the clock. The test server holds the
+# script of the service worker back for worker_seconds.
 def browser_target(driver: BrowserDriver, clock: Clock, publication: Path = PUBLICATION,
-    scripts: Path = REPORT_SCRIPTS) -> BrowserTarget:
+    scripts: Path = REPORT_SCRIPTS, worker_seconds: float = 0) -> BrowserTarget:
     reports = PageReports()
     page_controls = PageControlReader(driver.window_controls)
-    app = BrowserApp(driver.launcher, page_controls, reports, clock, publication, scripts)
+    app = BrowserApp(driver.launcher, page_controls, reports, clock, publication, scripts, worker_seconds)
     return BrowserTarget(Target(driver.input_device, page_controls, driver.window_reader, app, driver.camera),
-        PageKeyObserver(reports, clock, driver.describe_state, driver.unseen_chords))
+        PageKeyObserver(reports, clock, driver.describe_state, driver.unseen_chords), reports)

@@ -24,6 +24,7 @@ class WatchedPage {
     /** Makes the page and starts the reporter in it. */
     public constructor() {
         this.Window = NewWindow();
+        Object.defineProperty(this.Window, "crossOriginIsolated", { value: true });
         this.Reporter = new PageReporter(this.Window.document, () => this.ErrorLog, message => {
             this._sent.push(message);
         });
@@ -57,7 +58,7 @@ class WatchedPage {
             [...messages.keys()].map(index => [load, index + 1]));
         const events = messages.map(message => Object.fromEntries(Object.entries(message)
             .filter(([name]) => name !== "Load" && name !== "Sequence")));
-        Assert.deepEqual(events[0], { Kind: "Started" });
+        Assert.deepEqual(events[0], { Kind: "Started", Isolated: true });
         return events.slice(1);
     }
 }

@@ -10,10 +10,9 @@ namespace PalworldRandomizer.Browser;
 /// </summary>
 internal static class Program {
     /// <summary>
-    /// Logs each error of the page in the browser's storage while the page is open. Ends only with the first error of
-    /// doing so.
+    /// Logs each error of the page in the browser's storage for as long as the page is open.
     /// </summary>
-    private static async Task Main(string[] _) {
+    private static async Task Main() {
         IErrorLog errors = new LocalStorage();
 
         while (true) {

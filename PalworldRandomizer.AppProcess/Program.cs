@@ -17,7 +17,8 @@ internal static class Program {
     /// <summary>
     /// Holds the .NET that the app installed, if the process runs on one, and writes one line to the standard output,
     /// which tells the host that .NET runs the program. Then removes each .NET that the app no longer needs and runs
-    /// until the host closes the standard input, which it also does when it is killed.
+    /// until the standard input ends. The host ends this process when it closes, and when the host is killed, the
+    /// standard input ends.
     /// </summary>
     private static async Task Main() {
         InstalledDotNets installed = ReadInstalled();

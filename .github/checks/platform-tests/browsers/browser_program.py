@@ -10,7 +10,7 @@ class BrowserProgram:
     executable: Path
     # The arguments that every start takes, for the folder of the profile.
     arguments: Callable[[Path], tuple[str, ...]]
-    # The text of each file that a fresh profile holds before the first start, by its name.
+    # The text of each file that a fresh profile holds before the first start, by its path in the profile.
     settings_files: Mapping[str, str]
     # The names of the files in the profile that the browser writes its log to.
     log_files: tuple[str, ...]

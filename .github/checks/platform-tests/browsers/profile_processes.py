@@ -34,7 +34,9 @@ class ProfileProcesses(BrowserProcesses):
         self._profile = Path(tempfile.mkdtemp(prefix="browser-profile-"))
 
         for name, text in self._program.settings_files.items():
-            (self._profile / name).write_text(text, encoding="utf-8")
+            file = self._profile / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(text, encoding="utf-8")
 
         with (self._profile / OUTPUT_FILE).open("wb") as output:
             try:

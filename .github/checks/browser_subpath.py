@@ -1,6 +1,6 @@
-# Serves the published browser app from .publish/Browser/wwwroot under the subpath /PalworldRandomizer/ of two web
-# servers on 127.0.0.1, the second of which answers 404 for the service worker's script, and drives headless Chromium
-# over the DevTools protocol on a pipe. Each case runs in a browser context of its own:
+# Serves the published browser app from .publish/Browser/wwwroot under the subpath /PalworldRandomizer/ of web servers
+# on 127.0.0.1, the second of which answers 404 for the service worker's script, and drives headless Chromium over the
+# DevTools protocol on a pipe. Each case runs in a browser context of its own:
 # - start: the app starts under the subpath of the first server, which shows usable controls and a closed splash within
 #   60 seconds with nothing in the error log, its accessibility tree starts with the tab strip's named tab list and tab
 #   and then the strip's buttons, the page is cross-origin isolated, the service worker's scope is the subpath, the
@@ -26,8 +26,14 @@
 #   checks;
 # - start without .NET: the app on the third server, which holds back the script that starts .NET, adds a tab on a click
 #   on the plus, and once the server sends the script, the error log holds an error that the page met before;
-# - reload limit: a page whose reload count already stands at the limit shows the reload-limit message;
-# - failed registration: the page on the second server shows the failed-registration message.
+# - user reload: the app starts again after each of several hard reloads and an ordinary one;
+# - full storage: the app starts with an error log that fills the storage, cuts the log and saves a setting, and its C#
+#   part logs on after a write that the browser refused;
+# - reload limit: the page on the fourth server, whose service worker isolates no page, stops its reloads at the limit
+#   and starts the app without .NET;
+# - failed registration: the page on the second server starts the app without .NET;
+# - blocked storage: a second Chromium, which blocks the storage of every site, starts the app without .NET.
+# browser_starts.py holds the checks of the last five cases. A page without .NET tells the user so in a toast.
 # Then every request that reached a server or left a page lies under the subpath, and no page threw an uncaught error.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose package browsers holds the web server.
 # Runs every check, prints each failure by name, saves a screenshot of the started app, of each control of the tab strip
@@ -36,17 +42,20 @@
 import base64
 import fcntl
 import functools
+import io
 import json
 import os
 import select
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
 import browser_history
 import browser_languages
 import browser_pages
+import browser_starts
 import browser_strip
 import browser_text_size
 from browsers.publication_handler import SUBPATH, PublicationHandler
@@ -57,6 +66,13 @@ DOTNET_SCRIPT = "dotnet.js"
 TEMP = os.environ["RUNNER_TEMP"]
 SCREENSHOTS = os.path.join(TEMP, "browser-screenshots")
 CHROMIUM_LOG = os.path.join(TEMP, "chromium-subpath.txt")
+BLOCKED_CHROMIUM_LOG = os.path.join(TEMP, "chromium-blocked-storage.txt")
+
+# A service worker that becomes active and answers no request, so that it isolates no page.
+IDLE_WORKER = b"addEventListener('install', () => skipWaiting());"
+
+# The file with the preferences of the one profile in a folder of Chromium's user data.
+PREFERENCES_FILE = os.path.join("Default", "Preferences")
 
 # The lowest file descriptor that the ends of the pipes to and from Chromium are moved to, above the 3 and 4 that
 # Chromium reads and writes the protocol on.
@@ -81,16 +97,11 @@ CLOSED_PIPE = "Chromium closed its pipe"
 PAGE_WIDTH = 1280
 PAGE_HEIGHT = 800
 
-# The reload count at which the page gives up, its key in session storage and the message it then shows.
-RELOAD_LIMIT = 3
-RELOAD_COUNT_KEY = "isolationReloads"
-RELOAD_LIMIT_MESSAGE = f"The page reloaded {RELOAD_LIMIT} times and is still not cross-origin isolated."
-
-# The start of the message the page shows when the service worker does not start.
-FAILED_REGISTRATION_MESSAGE = "The service worker the app needs did not start: "
-
-# The key of the error log in local storage.
-ERROR_LOG_KEY = "Palworld-Randomizer/error-log.txt"
+# What the console of a page without .NET names as the reason: too many reloads, the answer 404 for the script of the
+# service worker and, in the words of Chromium, a profile that blocks the storage.
+RELOAD_LIMIT_REASON = f"The page reloaded {browser_starts.RELOAD_LIMIT} times and is still not cross-origin isolated."
+FAILED_REGISTRATION_REASON = "(404)"
+BLOCKED_STORAGE_REASON = "The user denied permission to use Service Worker"
 
 # The start of the keys of the settings in local storage, and the text of the error that the start case makes the
 # browser throw for a settings write.
@@ -146,23 +157,20 @@ KEY_PRESSES = [("Tab", 0, [0, 1, 0, True], "Focused-tab"), ("Tab", 0, [1, 1, 0, 
 # page has the focus.
 STATE_AFTER_CLICK = [-1, 2, 1, True]
 
-# The text of the heading of the splash screen, where the page shows a problem.
-SPLASH_HEADING = "document.querySelector('.splash h2')?.textContent ?? null"
-
 # The scope of the service worker that controls the page, or null.
 SERVICE_WORKER_SCOPE = "navigator.serviceWorker.getRegistration().then(registration => registration?.scope ?? null)"
 
 # The state of the page's start: its isolation, its service worker, its reload count and the files it loaded.
 PAGE_STATE = ("JSON.stringify({ isolated: crossOriginIsolated, "
     "controlled: navigator.serviceWorker.controller !== null, "
-    f"reloads: sessionStorage.getItem({json.dumps(RELOAD_COUNT_KEY)}), ready: document.readyState, "
+    "reloads: history.state, ready: document.readyState, "
     "loaded: performance.getEntriesByType('resource').map(entry => entry.name.split('/').pop()) })")
 
 # The mark set on the page before a reload, which the reloaded page no longer holds.
 RELOAD_MARK = "browserCheckBeforeReload"
 
 # The error log, or null.
-ERROR_LOG = f"localStorage.getItem({json.dumps(ERROR_LOG_KEY)})"
+ERROR_LOG = f"localStorage.getItem({json.dumps(browser_starts.ERROR_LOG_KEY)})"
 
 # Makes the page meet PAGE_ERROR as an error that no script handled, which Chromium does not log.
 MEET_ERROR = f"dispatchEvent(new ErrorEvent('error', {{ error: new Error({json.dumps(PAGE_ERROR)}) }}))"
@@ -186,9 +194,6 @@ REFUSE_SETTINGS_WRITES = f"""{{
     }};
 }}"""
 
-# Run before every document of the reload-limit case: sets the reload count to the limit.
-SET_RELOAD_COUNT = f"sessionStorage.setItem({json.dumps(RELOAD_COUNT_KEY)}, {json.dumps(str(RELOAD_LIMIT))});"
-
 
 class DevToolsError(Exception):
     pass
@@ -207,6 +212,19 @@ class HeldDotnetHandler(PublicationHandler):
         return super().send_file()
 
 
+# Answers as PublicationHandler does, but sends IDLE_WORKER in the place of the service worker's script.
+class IdleWorkerHandler(PublicationHandler):
+    def send_file(self):
+        if os.path.basename(self.path) != SERVICE_WORKER:
+            return super().send_file()
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript")
+        self.send_header("Content-Length", str(len(IDLE_WORKER)))
+        self.end_headers()
+        return io.BytesIO(IDLE_WORKER)
+
+
 # A file descriptor that the pipe end moves to, at FIRST_PIPE_DESCRIPTOR or above and closed on exec.
 def moved_up(descriptor):
     moved = fcntl.fcntl(descriptor, fcntl.F_DUPFD, FIRST_PIPE_DESCRIPTOR)
@@ -215,15 +233,30 @@ def moved_up(descriptor):
     return moved
 
 
-# Headless Chromium on a DevTools pipe, with every event it sent kept in events.
+# A new folder for the user data of Chromium, whose one profile has the preferences.
+def user_data(preferences):
+    folder = tempfile.mkdtemp(dir=TEMP)
+    file_name = os.path.join(folder, PREFERENCES_FILE)
+    os.makedirs(os.path.dirname(file_name))
+
+    with open(file_name, "w", encoding="utf-8") as file:
+        json.dump(preferences, file)
+
+    return folder
+
+
+# Headless Chromium on a DevTools pipe, with the further arguments and every event it sent kept in events. Writes its
+# log to the file log_name.
 class Chromium:
-    def __init__(self):
+    def __init__(self, log_name, *arguments):
         to_chromium_read, to_chromium = (moved_up(end) for end in os.pipe())
         from_chromium, from_chromium_write = (moved_up(end) for end in os.pipe())
-        self._log = open(CHROMIUM_LOG, "w")
+        self.log_name = log_name
+        self._log = open(log_name, "w")
         self._process = subprocess.Popen(
             ["bash", "-c", 'exec "${@:3}" 3<&"$1" 4>&"$2"', "bash", str(to_chromium_read), str(from_chromium_write),
-                "chromium", "--headless", "--no-sandbox", "--enable-logging=stderr", "--remote-debugging-pipe"],
+                "chromium", "--headless", "--no-sandbox", "--enable-logging=stderr", "--remote-debugging-pipe",
+                *arguments],
             pass_fds=(to_chromium_read, from_chromium_write), stderr=self._log)
         os.close(to_chromium_read)
         os.close(from_chromium_write)
@@ -406,10 +439,11 @@ class Page:
         with open(os.path.join(SCREENSHOTS, f"{name}.png"), "wb") as file:
             file.write(base64.b64decode(data))
 
-    # The text of each console warning of the page.
-    def warnings(self):
+    # The text of each message of the page in the console with the type, such as warning.
+    def messages(self, message_type):
         return [" ".join(str(argument.get("value")) for argument in call["args"])
-            for call in self._chromium.events_of("Runtime.consoleAPICalled", self.session) if call["type"] == "warning"]
+            for call in self._chromium.events_of("Runtime.consoleAPICalled", self.session)
+            if call["type"] == message_type]
 
 
 # The checks that ran, each by name with whether it passed and what it found.
@@ -486,10 +520,16 @@ def accessible_controls(page):
     return [control for node in nodes.values() if "parentId" not in node for control in walk(node, None)]
 
 
-# Whether the app runs again after the page reloads from its script.
-def restarts(page):
+# Whether the app runs again after the page reloads. Its script reloads it, or, when without_cache is given, the browser
+# does, without its cache and the service worker when that is True.
+def restarts(page, without_cache=None):
     page.value(f"globalThis.{RELOAD_MARK} = true")
-    page.value("setTimeout(() => location.reload())")
+
+    if without_cache is None:
+        page.value("setTimeout(() => location.reload())")
+    else:
+        page.send("Page.reload", {"ignoreCache": without_cache})
+
     return page.waits_for(f"globalThis.{RELOAD_MARK} === undefined && {STARTED}", True, START_SECONDS)
 
 
@@ -642,39 +682,82 @@ def check_without_dotnet(chromium, server, released, results):
     return page
 
 
-# Opens the page at the address with the script run before every document, and checks that its splash heading and a
-# console warning show the message, or a text that starts with it when whole is False. Returns the page, whether both
-# show it and what they show.
-def check_message(chromium, address, script, message, whole):
-    page = Page(chromium, script)
-    page.open(address)
-    heading = f"({SPLASH_HEADING})?.trim()"
-    shows = f"{heading} === {json.dumps(message)}" if whole else f"{heading}.startsWith({json.dumps(message)}) ?? false"
-    shown = page.waits_for(shows, True, MESSAGE_SECONDS)
-    warnings = page.warnings()
-    warned = any(text == message if whole else text.startswith(message) for text in warnings)
-    return page, shown and warned, \
-        f"the splash heading reads {json.dumps(page.value(heading))}, and the console warnings are {warnings}"
+# The user reload case: checks the starts after reloads by the user once the app runs.
+def check_user_reloads(chromium, server, results):
+    page = Page(chromium, browser_starts.RECORD_LOADS)
+    page.open(server.address)
+
+    if page.waits_for(STARTED, True, START_SECONDS):
+        browser_starts.check_user_reloads(page, results, restarts)
+    else:
+        results.check("User reloads", False, "not run, because the app did not start")
+
+    return page
+
+
+# The full storage case: checks the app with a full storage once it runs.
+def check_full_storage(chromium, server, results):
+    page = Page(chromium, browser_starts.COUNT_REFUSED_WRITES)
+    page.open(server.address)
+
+    if page.waits_for(STARTED, True, START_SECONDS):
+        browser_starts.check_full_storage(page, results, restarts, browser_languages.choose_second_language,
+            START_SECONDS)
+    else:
+        results.check("Full storage", False, "not run, because the app did not start")
+
+    return page
+
+
+# The reload limit case, on the server whose service worker isolates no page.
+def check_reload_limit(chromium, server, results):
+    page = Page(chromium, browser_starts.RECORD_LOADS)
+    page.open(server.address)
+    browser_starts.check_without_isolation(page, results, "Start at the reload limit", STARTED, START_SECONDS,
+        RELOAD_LIMIT_REASON)
+    browser_starts.check_reload_limit(page, results)
+    return page
+
+
+# The failed registration case, on the server that refuses the script of the service worker.
+def check_failed_registration(chromium, server, results):
+    page = Page(chromium)
+    page.open(server.address)
+    browser_starts.check_without_isolation(page, results, "Start without a service worker", STARTED, START_SECONDS,
+        FAILED_REGISTRATION_REASON)
+    return page
+
+
+# The blocked storage case, in the Chromium that blocks the storage.
+def check_blocked_storage(chromium, server, results):
+    page = Page(chromium)
+    page.open(server.address)
+    browser_starts.check_without_isolation(page, results, "Start with blocked storage", STARTED, START_SECONDS,
+        BLOCKED_STORAGE_REASON)
+    browser_starts.check_blocked_access(page, results)
+    return page
 
 
 # Checks that every request that reached a server or left a page lies under the subpath of its server.
-def check_requests(chromium, servers, results):
+def check_requests(chromiums, servers, results):
     outside = [path for server in servers for path in server.paths if not path.startswith(SUBPATH)]
     addresses = tuple(server.address for server in servers)
-    outside += [url for url in (event["request"]["url"] for event in chromium.events_of("Network.requestWillBeSent"))
-        if not url.startswith(addresses + ("data:", "blob:"))]
+    requested = [event["request"]["url"] for chromium in chromiums
+        for event in chromium.events_of("Network.requestWillBeSent")]
+    outside += [url for url in requested if not url.startswith(addresses + ("data:", "blob:"))]
     count = sum(len(server.paths) for server in servers)
     results.check("Every request under the subpath", not outside,
         f"{count} requests reached the servers, and these lie outside the subpath: {outside}")
 
 
-# Checks that no page threw an uncaught error and that Chromium's log reports none.
-def check_uncaught(chromium, results):
+# Checks that no page threw an uncaught error and that no log of Chromium reports one.
+def check_uncaught(chromiums, results):
     thrown = [event["exceptionDetails"].get("exception", {}).get("description") or event["exceptionDetails"]["text"]
-        for event in chromium.events_of("Runtime.exceptionThrown")]
+        for chromium in chromiums for event in chromium.events_of("Runtime.exceptionThrown")]
 
-    with open(CHROMIUM_LOG, encoding="utf-8", errors="replace") as log:
-        thrown += [line.strip() for line in log if "Uncaught" in line]
+    for chromium in chromiums:
+        with open(chromium.log_name, encoding="utf-8", errors="replace") as log:
+            thrown += [line.strip() for line in log if "Uncaught" in line]
 
     results.check("No uncaught error", not thrown, f"uncaught errors: {thrown}")
 
@@ -697,19 +780,12 @@ def run_case(name, case, results):
 def main():
     dotnet_released = threading.Event()
     servers = [PublicationServer(PUBLICATION), PublicationServer(PUBLICATION, frozenset({SERVICE_WORKER})),
-        PublicationServer(PUBLICATION, handler=functools.partial(HeldDotnetHandler, dotnet_released))]
-    chromium = Chromium()
+        PublicationServer(PUBLICATION, handler=functools.partial(HeldDotnetHandler, dotnet_released)),
+        PublicationServer(PUBLICATION, handler=IdleWorkerHandler)]
+    chromium = Chromium(CHROMIUM_LOG)
+    blocked_chromium = Chromium(BLOCKED_CHROMIUM_LOG, f"--user-data-dir={user_data(browser_starts.BLOCKED_STORAGE)}")
+    chromiums = [chromium, blocked_chromium]
     results = Results()
-
-    def reload_limit():
-        page, shown, found = check_message(chromium, servers[0].address, SET_RELOAD_COUNT, RELOAD_LIMIT_MESSAGE, True)
-        results.check("Reload-limit message", shown, found)
-        return page
-
-    def failed_registration():
-        page, shown, found = check_message(chromium, servers[1].address, None, FAILED_REGISTRATION_MESSAGE, False)
-        results.check("Failed-registration message", shown, found)
-        return page
 
     try:
         run_case("Start case", lambda: check_start(chromium, servers[0], results), results)
@@ -720,25 +796,32 @@ def main():
         run_case("Languages case", lambda: check_languages(chromium, servers[0], results), results)
         run_case("Text size case", lambda: check_text_size(chromium, servers[0], results), results)
         run_case("History case", lambda: check_history(chromium, servers[0], results), results)
-        run_case("Reload-limit case", reload_limit, results)
-        run_case("Failed-registration case", failed_registration, results)
-        check_requests(chromium, servers, results)
+        run_case("User reload case", lambda: check_user_reloads(chromium, servers[0], results), results)
+        run_case("Full storage case", lambda: check_full_storage(chromium, servers[0], results), results)
+        run_case("Reload limit case", lambda: check_reload_limit(chromium, servers[3], results), results)
+        run_case("Failed registration case", lambda: check_failed_registration(chromium, servers[1], results), results)
+        run_case("Blocked storage case", lambda: check_blocked_storage(blocked_chromium, servers[0], results), results)
+        check_requests(chromiums, servers, results)
     finally:
         dotnet_released.set()
-        chromium.stop()
+
+        for started_chromium in chromiums:
+            started_chromium.stop()
 
         for server in servers:
             server.stop()
 
-    check_uncaught(chromium, results)
+    check_uncaught(chromiums, results)
 
     if results.failed:
         print(f"::error::{len(results.failed)} failed checks of the browser app under a subpath: "
             f"{', '.join(results.failed)}")
-        print("Chromium's log:")
 
-        with open(CHROMIUM_LOG, encoding="utf-8", errors="replace") as log:
-            print(log.read())
+        for ended_chromium in chromiums:
+            print(f"Chromium's log {ended_chromium.log_name}:")
+
+            with open(ended_chromium.log_name, encoding="utf-8", errors="replace") as log:
+                print(log.read())
 
         sys.exit(1)
 

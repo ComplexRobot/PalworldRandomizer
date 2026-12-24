@@ -20,9 +20,17 @@ function Send(message: string): void {
         });
 }
 
-/** The app's error log, empty when the app logged nothing. */
+/** The app's error log, empty when the app logged nothing or the browser blocks the storage. */
 function ReadErrorLog(): string {
-    return localStorage.getItem(_errorLogKey) ?? "";
+    try {
+        return localStorage.getItem(_errorLogKey) ?? "";
+    } catch (error: unknown) {
+        if (error instanceof DOMException && error.name === "SecurityError") {
+            return "";
+        }
+
+        throw error;
+    }
 }
 
 /** Reports what this page sees to the test server. */
