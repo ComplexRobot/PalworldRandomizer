@@ -1,10 +1,10 @@
 import { readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { ILibrary } from "./ILibrary.ts";
-import { JsonValue } from "./JsonValue.ts";
 import { LicenseFileName, ReadLicenseFiles, ReadText } from "./LicenseFiles.ts";
 import { ParseMarkup } from "./Markup.ts";
 import { OwnLicense } from "./OwnLicense.ts";
+import { ReadJson } from "./ReadJson.ts";
 
 /** A license that the check of the NuGet packages takes for one whose own file only links to it. */
 interface INamedLicense {
@@ -40,7 +40,7 @@ async function FindDescription(path: string, folder: string): Promise<string> {
 
 /** The licenses that the check of the NuGet packages takes by name. */
 async function ReadNamedLicenses(): Promise<readonly INamedLicense[]> {
-    return JsonValue.Parse(_namedLicenses, await ReadText(_namedLicenses)).Items().map(entry => ({
+    return (await ReadJson(_namedLicenses)).Items().map(entry => ({
         Id: entry.Field("Id").Text(), Version: entry.Field("Version").Text(), License: entry.Field("License").Text(),
     }));
 }

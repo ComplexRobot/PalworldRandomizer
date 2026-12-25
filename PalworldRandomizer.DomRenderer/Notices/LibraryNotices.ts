@@ -1,8 +1,7 @@
-import { readFile } from "node:fs/promises";
 import type { ILibrary } from "./ILibrary.ts";
 import type { ILicenseFile } from "./ILicenseFile.ts";
 import type { INotice } from "./INotice.ts";
-import { JsonValue } from "./JsonValue.ts";
+import { ReadJson } from "./ReadJson.ts";
 
 /** The license that the app takes when a library offers a choice with it. */
 const _preferred = "MIT";
@@ -15,6 +14,9 @@ const _thirdParty = /third.?party/i;
 
 /** The licenses under which who passes the library on says where its source code is. */
 const _sourceLicense = /\b(?:AGPL|CDDL|CECILL|EPL|EUPL|GPL|LGPL|MPL|OSL)-/;
+
+/** The line of a text of the SPDX list that has blanks for the year and the holder, with the empty lines below it. */
+const _blankCopyright = /^copyright .*(?:<[^>]+>|\.{3}).*\n+/im;
 
 /** Whether the user of the library may take one of several licenses. */
 function IsChoice(license: string): boolean {
@@ -32,21 +34,24 @@ function NeededLicenses(license: string): readonly string[] {
     return names.includes(_preferred) ? [_preferred] : names.slice(0, 1);
 }
 
-/** The text of the license from the SPDX list. Throws when the list does not have it. */
+/** The text of the license from the SPDX list without its blank copyright line. Throws when the list lacks it. */
 async function SpdxText(library: ILibrary, license: string): Promise<string> {
     const path = `node_modules/spdx-license-list/licenses/${license}.json`;
 
     try {
-        return JsonValue.Parse(path, await readFile(path, "utf8")).Field("licenseText").Text().trim();
+        return (await ReadJson(path)).Field("licenseText").Text().replace(_blankCopyright, "").trim();
     } catch (error: unknown) {
         throw new Error(`${library.Title} has no license file, and SPDX has no text of its license ${license}.`,
             { cause: error });
     }
 }
 
-/** Whether the file holds the license of the library itself, not only the notices of others. */
+/**
+ * Whether the file holds the license of the library itself, not only the notices of others. A license in a subfolder
+ * covers what the library holds of others there.
+ */
 function IsOwnLicense(file: ILicenseFile): boolean {
-    return _ownLicense.test(file.Name) && !_thirdParty.test(file.Name);
+    return _ownLicense.test(file.Name) && !_thirdParty.test(file.Name) && !file.Name.includes("/");
 }
 
 /** The files with the license of the library itself, or of a choice only those with the preferred license. */
@@ -71,7 +76,8 @@ function NameLine(library: ILibrary): string {
 
 /**
  * The notices of the library: its license and the other notices in its files. A library without a license file gets the
- * text of the SPDX list, which names no holder, so the line with its name gives the copyright.
+ * text of the SPDX list, which names no holder, so the line with its name gives the copyright. Throws when nothing says
+ * who holds it.
  */
 export async function LibraryNotices(library: ILibrary): Promise<readonly INotice[]> {
     const name = NameLine(library);
@@ -83,7 +89,11 @@ export async function LibraryNotices(library: ILibrary): Promise<readonly INotic
         return notices;
     }
 
-    const holder = library.Copyright === "" ? name : `${name}, ${library.Copyright}`;
+    if (library.Copyright === "") {
+        throw new Error(`${library.Title} has no license file, and nothing says who holds its copyright.`);
+    }
+
+    const holder = `${name}, ${library.Copyright}`;
     const texts = await Promise.all(NeededLicenses(library.License).map(license => SpdxText(library, license)));
     return [...texts.map(text => ({ Name: holder, Text: text })), ...notices];
 }

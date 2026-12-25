@@ -66,8 +66,8 @@ export function CreatePublicTypeRule(): Rule.RuleModule {
         /** Reports each public type of the file after its first one. */
         create(context) {
             return ProgramListener(context, (file, program) => {
-                PublicDeclarations(file, program.getTypeChecker(), IsType).slice(1).forEach(type => {
-                    ReportAt(context, type, _message);
+                PublicDeclarations(file, program.getTypeChecker(), IsType).slice(1).forEach(declaration => {
+                    ReportAt(context, declaration, _message);
                 });
             });
         },
@@ -84,7 +84,8 @@ export function CreateFileNameRule(): Rule.RuleModule {
             return ProgramListener(context, (file, program) => {
                 const declarations = PublicDeclarations(file, program.getTypeChecker(),
                     symbol => IsType(symbol) || IsComponent(symbol, program));
-                const names = declarations.flatMap(type => ts.getNameOfDeclaration(type)?.getText(file) ?? []);
+                const names = declarations
+                    .flatMap(declaration => ts.getNameOfDeclaration(declaration)?.getText(file) ?? []);
                 const [first] = declarations;
 
                 if (first !== undefined && !names.includes(NameOfFile(context.physicalFilename))) {

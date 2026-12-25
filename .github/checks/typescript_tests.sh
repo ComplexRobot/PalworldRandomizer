@@ -10,7 +10,8 @@ set -euo pipefail
 folder="$1"
 bundles="node_modules/.cache/component-tests"
 error_guard="RendererTests/FailOnLoggedErrors"
-cd PalworldRandomizer.DomRenderer
+source .github/checks/npm_folder.sh
+cd "$renderer"
 
 # Runs the test files after the first three arguments, the kind of the files and the two modules that Node.js loads
 # before them, with the test runner of Node.js. A file that runs for over a minute fails.

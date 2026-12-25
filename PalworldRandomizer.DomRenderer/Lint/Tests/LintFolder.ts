@@ -12,7 +12,10 @@ import type { CheckMessage } from "./CheckMessage.ts";
 import type { ILintCase } from "./ILintCase.ts";
 
 /** The folder of the renderer, whose compiler options the test folders take. */
-const _rendererFolder = Path.resolve(Path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+export const RendererFolder = Path.resolve(Path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** The severity of a rule and its messages that fail the build. */
+export const ErrorSeverity = 2;
 
 /** The folder of the packages, which holds the types of React. */
 const _packages = "node_modules";
@@ -32,7 +35,7 @@ export function Case(filePath: string, expected: readonly string[], ...lines: re
 
 /** The text of the .editorconfig of the repo. */
 export function RepoEditorConfig(): string {
-    return readFileSync(Path.resolve(_rendererFolder, "..", ".editorconfig"), "utf8");
+    return readFileSync(Path.resolve(RendererFolder, "..", ".editorconfig"), "utf8");
 }
 
 /** Writes the text to the file at the path in the folder, and makes the folders on the path. */
@@ -44,7 +47,7 @@ export function WriteFile(folder: string, filePath: string, text: string): void 
 
 /** The tsconfig.json of a test folder, which takes the compiler options of the renderer but its type packages. */
 function TestConfig(): string {
-    const renderer = JSON.stringify(Path.resolve(_rendererFolder, "tsconfig.json"));
+    const renderer = JSON.stringify(Path.resolve(RendererFolder, "tsconfig.json"));
     const options = "\"compilerOptions\": { \"rootDir\": \".\", \"types\": [] }";
     return `{ "extends": ${renderer}, ${options}, "include": ["**/*.ts", "**/*.tsx"] }`;
 }
@@ -61,7 +64,7 @@ export async function InFolder<Result>(files: readonly ILintCase[],
         WriteFile(folder, ".editorconfig", RepoEditorConfig());
         WriteFile(folder, "package.json", "{ \"type\": \"module\" }");
         WriteFile(folder, "tsconfig.json", TestConfig());
-        symlinkSync(Path.resolve(_rendererFolder, _packages), Path.resolve(folder, _packages), "junction");
+        symlinkSync(Path.resolve(RendererFolder, _packages), Path.resolve(folder, _packages), "junction");
         files.forEach(file => {
             WriteFile(folder, file.Path, file.Text);
         });
@@ -71,11 +74,15 @@ export async function InFolder<Result>(files: readonly ILintCase[],
     }
 }
 
+/** The linter with the lint configuration of the project for the files in the folder. */
+export function NewLinter(folder: string): ESLint {
+    return new ESLint({ cwd: folder, overrideConfigFile: true, overrideConfig: CreateLintConfig(folder) });
+}
+
 /** Lints the files at the paths in the folder and gives the messages of each path. */
 export async function LintFolder(folder: string,
     filePaths: readonly string[]): Promise<ReadonlyMap<string, readonly Linter.LintMessage[]>> {
-    const eslint = new ESLint({ cwd: folder, overrideConfigFile: true, overrideConfig: CreateLintConfig(folder) });
-    const results = await eslint.lintFiles([...filePaths]);
+    const results = await NewLinter(folder).lintFiles([...filePaths]);
     return new Map(results.map(result => [RelativePath(folder, result.filePath), result.messages] as const));
 }
 

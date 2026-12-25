@@ -5,10 +5,11 @@
 # - a file in the folders Fonts and Pictures of the page, but for the icon of the app and the style sheets;
 # - a NuGet package with a file for the app, as the list that NuGet made for the app and its system says;
 # - an npm package with code in a script of the page, as the lists that the bundler wrote of its modules say;
-# - in the desktop app a crate that Cargo links into the host, the standard library of Rust, and the part of .NET that
-#   starts the app's process;
+# - in the desktop app a crate that Cargo links into the host, the standard library of Rust, the part of .NET that
+#   starts the app's process, and on Windows the part of WebView2 that a crate holds;
 # - in the browser app .NET itself and the parts of its runtime that the notices of .NET leave out.
-# Fails too when the page holds a license file of its own. Prints how large the file is, and how large when compressed.
+# Fails too when the page holds a license file of its own. Warns when the browser app ships another version of .NET than
+# the one whose parts somebody looked through. Prints how large the file is, and how large when compressed.
 import json
 import re
 import subprocess
@@ -30,13 +31,19 @@ APPS = {
         ("UIBundle.json", "HostBundle.json")),
 }
 
-# The parts of Rust and .NET that each app ships beside its crates and packages.
+# The runtime of .NET in the browser app, and its version when somebody last compared the parts below with it.
+BROWSER_RUNTIME = "Microsoft.NETCore.App.Runtime.Mono.multithread.browser-wasm"
+REVIEWED_RUNTIME = "11.0.1"
+
+# The parts of Rust and .NET that each app ships beside its crates and packages, and what only the desktop app for
+# Windows ships beside them.
 PARTS = {
-    "browser": ["Microsoft.NETCore.App.Runtime.Mono.multithread.browser-wasm", "Emscripten", "musl", "compiler-rt",
+    "browser": [BROWSER_RUNTIME, "Emscripten", "musl", "compiler-rt",
         "libc++", "libc++abi", "libunwind", "dlmalloc", "NetBSD bsearch", "Boehm GC",
         "giconv of Mono", "JSIL", "wasm-feature-detect"],
     "desktop": ["Rust standard library", ".NET app host"],
 }
+WINDOWS_PARTS = ["WebView2 loader"]
 
 # The kinds of files that a NuGet package can bring into an app, and the name of the empty file that stands for none.
 PACKAGE_FILES = ("runtime", "native", "resource")
@@ -108,6 +115,16 @@ def missing(names, text):
         or title.startswith(f"{name.lower()} ") for title in titles)]
 
 
+# Prints a warning annotation when the text names another version of the browser app's runtime than the reviewed one.
+def warn_of_new_runtime(text):
+    version = re.search(rf"^{re.escape(BROWSER_RUNTIME)} (\S+) \(", text, re.IGNORECASE | re.MULTILINE).group(1)
+
+    if version != REVIEWED_RUNTIME:
+        print(f"::warning title=New .NET in the browser app::The browser app now ships .NET {version}, and the list of "
+            f"the parts of its runtime fits .NET {REVIEWED_RUNTIME}. Compare the target ListRuntimeParts of "
+            f"{APPS['browser'][0]}.csproj with the new runtime, then set REVIEWED_RUNTIME in notices.py.")
+
+
 # Checks the notices of the app, in the given file or else in the one of its page, and exits with 1 when one is missing.
 def main(app, given=None):
     project, page, lists = APPS[app]
@@ -118,6 +135,9 @@ def main(app, given=None):
     if app == "desktop":
         shipped["crates"] = crates()
 
+    if app == "desktop" and sys.platform == "win32":
+        shipped["parts of WebView2"] = WINDOWS_PARTS
+
     for kind, names in shipped.items():
         if not names:
             fail(f"The check found none of the {kind} that the {app} app ships.")
@@ -127,6 +147,10 @@ def main(app, given=None):
     licenses = [path.relative_to(page).as_posix() for path in page.rglob("*") if "license" in path.name.lower()]
     exit_if_any([report_any(missing(names, text), f"{kind} without a notice in {NOTICES} of the {app} app")
         for kind, names in shipped.items()] + [report_any(licenses, f"license files of their own in the {app} app")])
+
+    if app == "browser":
+        warn_of_new_runtime(text)
+
     size = len(text.encode())
     print(f"{NOTICES} of the {app} app names them all. It has {size} bytes, {len(zlib.compress(text.encode()))} "
         "when compressed.")

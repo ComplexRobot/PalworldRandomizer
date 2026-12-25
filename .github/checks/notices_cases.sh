@@ -2,7 +2,8 @@
 # Takes the line of one thing after the other out of a copy of the file Notices.txt of the app: a font, the flags, a
 # NuGet package, an npm package, in the desktop app a crate and the standard library of Rust, and in the browser app
 # each part of the .NET runtime that the notices of .NET leave out. Fails when notices.py passes such a copy or does not
-# name what is missing, or when it fails the file as the build made it.
+# name what is missing, or when it fails the file as the build made it. Then names another version of the .NET runtime
+# in a copy of the file of the browser app, and fails when notices.py fails that copy or does not warn of the version.
 set -euo pipefail
 app="$1"
 python="${2:-python3}"
@@ -39,3 +40,16 @@ for name in "${names[@]}"; do
 
     echo "Without $name: fails and names it."
 done
+
+if [[ "$app" == browser ]]; then
+    sed -E 's/^(Microsoft\.NETCore\.App\.Runtime\.Mono\.\S+) \S+ \(/\1 0.0.0 (/' "$notices" > "$copy"
+
+    if ! "$python" -B .github/checks/notices.py "$app" "$copy" > "$log" 2>&1 \
+        || ! grep -q "^::warning .*The browser app now ships \.NET 0\.0\.0," "$log"; then
+        sed 's/^::/planted: /' "$log"
+        echo "::error::notices.py fails a file with another version of .NET or does not warn of it."
+        exit 1
+    fi
+
+    echo "With another version of .NET: passes and warns of it."
+fi

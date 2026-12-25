@@ -10,6 +10,12 @@ declare interface IRestriction {
 /** The message of a restricted way to insert markup. */
 const _markupMessage = "Insert data as text or control values, not as HTML.";
 
+/** The selector of a block without a statement, whether or not it holds a comment. */
+const _emptyBlock = "BlockStatement:not(:has(> :not(EmptyStatement)))";
+
+/** The message at a catch that drops its error. */
+const _catchMessage = "A catch must hold a statement that handles the error or throws it again.";
+
 /** The syntax that fails in every file. */
 export const RestrictedEverywhere: readonly IRestriction[] = [
     { selector: "TSEnumDeclaration", message: "Use a union of literal types for a fixed set of choices." },
@@ -27,10 +33,8 @@ export const RestrictedEverywhere: readonly IRestriction[] = [
         message: _markupMessage,
     },
     { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: _markupMessage },
-    {
-        selector: "CatchClause > BlockStatement:not(:has(> :not(EmptyStatement)))",
-        message: "A catch must hold a statement that handles the error or throws it again.",
-    },
+    { selector: `CatchClause > ${_emptyBlock}`, message: _catchMessage },
+    { selector: `CallExpression[callee.property.name='catch'] > :function > ${_emptyBlock}`, message: _catchMessage },
 ];
 
 /** The selector of a comparison by size or a calculation, which is each binary operator but those that only match. */

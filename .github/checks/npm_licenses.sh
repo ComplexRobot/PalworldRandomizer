@@ -12,7 +12,7 @@
 # npx fetches licensee and the packages that it needs in the versions of the day that --before names.
 set -euo pipefail
 source .github/checks/library_licenses.sh
-renderer=PalworldRandomizer.DomRenderer
+source .github/checks/npm_folder.sh
 settings="$renderer/.licensee.json"
 report="$RUNNER_TEMP/npm-licenses.json"
 licensee=(npx --yes --before=2026-12-22 --package=licensee@13.0.0 -- licensee)

@@ -281,20 +281,9 @@ function IsOwnName(name: ts.Node, program: ts.Program): boolean {
         || IsDictatedByReact(text, name.parent, program) || IsHook(text, name.parent)));
 }
 
-/** The declaration of a variable or parameter that the binding element destructures into. */
-function RootOf(element: ts.BindingElement): ts.Node {
-    let node: ts.Node = element.parent;
-
-    while (ts.isBindingElement(node) || ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node)) {
-        node = node.parent;
-    }
-
-    return node;
-}
-
 /** Whether the declaration may give a single letter as its name: a counter of a for loop or an arrow parameter. */
 function AllowsSingleLetter(declaration: ts.Node): boolean {
-    const root = ts.isBindingElement(declaration) ? RootOf(declaration) : declaration;
+    const root = ts.isBindingElement(declaration) ? ts.walkUpBindingElementsAndPatterns(declaration) : declaration;
 
     if (ts.isParameter(root)) {
         return ts.isArrowFunction(root.parent);

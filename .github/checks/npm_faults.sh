@@ -9,14 +9,15 @@
 set -euo pipefail
 source .github/checks/library_faults.sh
 source .github/checks/library_network.sh
-cd PalworldRandomizer.DomRenderer
+source .github/checks/npm_folder.sh
+cd "$renderer"
 report="$RUNNER_TEMP/npm-faults.json"
 network_fault+="|timeout"
 
 if npm audit --package-lock-only --audit-level=none --json > "$report"; then
     jq -r --slurpfile lock package-lock.json '.vulnerabilities[] | .nodes[] as $node | .via[] | objects
         | "\(.name) \($lock[0].packages[$node].version), \(.severity): \(.title) (in \(.range)). \(.url)"' "$report" |
-        warn_of_faults "an npm package" PalworldRandomizer.DomRenderer/package-lock.json
+        warn_of_faults "an npm package" "$renderer/package-lock.json"
     echo "npm audit compared the packages with the known faults."
 elif jq -e --arg network "$network_fault" '.statusCode >= 500 or (.message | test($network; "i"))' "$report" \
     > /dev/null; then

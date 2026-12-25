@@ -43,3 +43,18 @@ await test("a failed load says so and logs why, and the next one can succeed", a
     Assert.deepEqual(licenses.State.getState(), _loaded);
     Assert.equal(logged.length, 1);
 });
+
+await test("a failed load goes on to the console when the error log fails too", async context => {
+    const write = context.mock.method(console, "error", () => undefined);
+    const failure = new Error("The disk is full");
+    const licenses = new LicensesCommands(() => Promise.reject(new Error("planted")), {
+        /** Fails, as a log on a full disk does. */
+        ReportError() {
+            throw failure;
+        },
+    });
+    licenses.Load();
+    await NextTurn();
+    Assert.deepEqual(licenses.State.getState(), { Text: null, HasFailed: true });
+    Assert.deepEqual(write.mock.calls.map(call => call.arguments), [[failure]]);
+});

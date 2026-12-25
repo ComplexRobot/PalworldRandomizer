@@ -1,6 +1,7 @@
 import type { ParserServicesWithTypeInformation, TSESTree } from "@typescript-eslint/utils";
 import type { Rule } from "eslint";
 import ts from "typescript";
+import type { ReportFilter } from "./ReportFilter.ts";
 
 /** A check of one file, with its syntax tree and the TypeScript program that typescript-eslint built for it. */
 type ProgramCheck = (file: ts.SourceFile, program: ts.Program) => void;
@@ -49,7 +50,7 @@ export function ProgramListener(context: Rule.RuleContext, check: ProgramCheck):
  * syntax tree passes the check.
  */
 export function KeepAtTsNode(context: Rule.RuleContext,
-    keep: (node: ts.Node, program: ts.Program) => boolean): (descriptor: Rule.ReportDescriptor) => boolean {
+    keep: (node: ts.Node, program: ts.Program) => boolean): ReportFilter {
     return descriptor => {
         const node: unknown = "node" in descriptor ? descriptor.node : null;
         const services = ServicesOf(context);

@@ -4,10 +4,7 @@ import Test from "node:test";
 import { parseSync } from "editorconfig";
 import { KeysOfOtherChecks } from "../EditorConfigRules.ts";
 import type { ILintCase } from "./ILintCase.ts";
-import { Case, InFolder, LintFolder, RepoEditorConfig, WriteFile } from "./LintFolder.ts";
-
-/** The severity of a lint message that fails the build. */
-const _errorSeverity = 2;
+import { Case, ErrorSeverity, InFolder, LintFolder, RepoEditorConfig, WriteFile } from "./LintFolder.ts";
 
 /** The lines of a documented function whose one statement is indented by four spaces. */
 const _indentedFunction: readonly string[] = ["/** Always one. */", "export function One(): number {", "    return 1;",
@@ -29,7 +26,7 @@ async function TestFails(folder: string, name: string, key: string, editorConfig
     await Test(name, async () => {
         WriteFile(folder, ".editorconfig", editorConfig);
         const messages = (await LintFolder(folder, ["Clean.ts"])).get("Clean.ts") ?? [];
-        const named = messages.filter(message => message.severity === _errorSeverity && message.message.includes(key)
+        const named = messages.filter(message => message.severity === ErrorSeverity && message.message.includes(key)
             && message.ruleId?.startsWith("editorconfig/") === true);
         Assert.ok(named.length > 0, messages.map(message => `${String(message.ruleId)} ${message.message}`).join("\n"));
     });

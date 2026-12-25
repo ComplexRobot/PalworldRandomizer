@@ -1,7 +1,5 @@
 import type { Rule } from "eslint";
-
-/** Whether to pass on a report of a rule that another rule runs. */
-type ReportFilter = (descriptor: Rule.ReportDescriptor) => boolean;
+import type { ReportFilter } from "./ReportFilter.ts";
 
 /** Whether the value is a rule that ESLint can run. */
 function IsRule(value: unknown): value is Rule.RuleModule {

@@ -48,6 +48,8 @@
         <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false"
             Condition=" '$(PublishHost)' != 'false' " />
         <ShippedAsset Include="DotNetHost\LICENSE.txt" License="MIT" Covers=".NET app host" />
+        <ShippedAsset Include="WebView2Loader\LICENSE.txt" License="BSD-3-Clause" Covers="WebView2 loader"
+            Condition=" $([MSBuild]::IsOSPlatform('Windows')) " />
         <NoticeInput Include="$(HostFolder)Cargo.toml;$(HostFolder)Cargo.lock" />
     </ItemGroup>
 

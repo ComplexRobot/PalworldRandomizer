@@ -1,20 +1,31 @@
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { ILibrary } from "./ILibrary.ts";
-import { JsonValue } from "./JsonValue.ts";
+import type { JsonValue } from "./JsonValue.ts";
 import { ReadLicenseFiles, ReadText } from "./LicenseFiles.ts";
 import { OwnLicense } from "./OwnLicense.ts";
+import { ReadJson } from "./ReadJson.ts";
 
 /** The folder of the package from which a file comes. */
 const _packageFolder = /^.*node_modules\/(?:@[^/]+\/)?[^/]+/;
 
-/** The JSON text of the file at the path. */
-async function ReadJson(path: string): Promise<JsonValue> {
-    return JsonValue.Parse(path, await ReadText(path));
-}
+/** The file in which a package without a license text describes itself in the format of SPDX. */
+const _spdxFile = "LICENSE.spdx";
+
+/** The line of such a file that says who holds the copyright. */
+const _spdxCopyright = /^PackageCopyrightText: (.+)$/m;
 
 /** The name of the author in the file package.json, which gives it as a text or as an object with details. */
 function AuthorName(author: JsonValue): string {
     return author.IsText() ? author.Text() : author.Field("name").Text();
+}
+
+/** The copyright that the SPDX file of the package in the folder names, or an empty text without such a file. */
+async function SpdxCopyright(folder: string): Promise<string> {
+    const names = await readdir(folder);
+    const text = names.includes(_spdxFile) ? await ReadText(join(folder, _spdxFile)) : "";
+    const holder = _spdxCopyright.exec(text)?.[1];
+    return holder === undefined ? "" : `Copyright ${holder}`;
 }
 
 /** The package in the folder. */
@@ -26,7 +37,7 @@ async function ReadModule(folder: string): Promise<ILibrary> {
     return {
         Title: `${name} ${version}`,
         License: description.OptionalField("license")?.Text() ?? OwnLicense,
-        Copyright: author === null ? "" : `Copyright ${AuthorName(author)}`,
+        Copyright: author === null ? await SpdxCopyright(folder) : `Copyright ${AuthorName(author)}`,
         Source: `https://www.npmjs.com/package/${name}/v/${version}`,
         Files: await ReadLicenseFiles(folder),
     };

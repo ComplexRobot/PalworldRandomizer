@@ -30,7 +30,7 @@ const _textReporter = "symbols";
 /** The script that runs knip. */
 const _knip = Path.resolve(Path.dirname(createRequire(import.meta.url).resolve("knip")), "..", "bin", "knip.js");
 
-/** The modules of a project with two entry points and a module that none reaches, each with what knip must report. */
+/** The modules of a project with two entry points and two that none reaches, each with what knip must report. */
 const _modules: readonly ILintCase[] = [
     Case("Entry.ts", [],
         "import { Used } from \"./Library.ts\";",
@@ -254,6 +254,13 @@ function IssuesOf(run: IKnipRun, filePath: string): readonly CheckMessage[] {
         .map(issue => [type, issue.Field("name").Text()] as const));
 }
 
+/** Tests that the run of knip failed and named the module or package. */
+function AssertFails(run: IKnipRun, name: string): void {
+    const written = `${run.Output}${run.Errors}`;
+    Assert.notStrictEqual(run.Status, 0, written);
+    Assert.ok(written.includes(name), written);
+}
+
 await TestCases(_cases);
 await InFolder(_modules, async folder => {
     const run = RunKnip(folder, _entryPoints, [], _jsonReporter);
@@ -262,9 +269,7 @@ await InFolder(_modules, async folder => {
         const every = [..._entryPoints, "Orphan.ts", "OrphanView.tsx"];
         WriteFile(folder, "Orphan.ts", "");
         Assert.strictEqual(RunKnip(folder, every, [], _textReporter).Status, 0);
-        const missing = RunKnip(folder, [...every, "Missing.ts"], [], _textReporter);
-        Assert.notStrictEqual(missing.Status, 0, missing.Output);
-        Assert.ok(`${missing.Output}${missing.Errors}`.includes("Missing.ts"), `${missing.Output}${missing.Errors}`);
+        AssertFails(RunKnip(folder, [...every, "Missing.ts"], [], _textReporter), "Missing.ts");
     });
 });
 await InFolder(_usedInPart, async folder => {
@@ -272,9 +277,7 @@ await InFolder(_usedInPart, async folder => {
     await TestExpected(_usedInPart, projectCase => IssuesOf(run, projectCase.Path));
     await Test("A package that counts as used although a module imports it fails knip", () => {
         const packages = ["jiti", "nanotar", "spdx-license-list"];
-        const redundant = RunKnip(folder, ["Entry.ts", "Library.ts"], [...packages, "yaml"], _textReporter);
         Assert.strictEqual(RunKnip(folder, ["Entry.ts", "Library.ts"], packages, _textReporter).Status, 0);
-        Assert.notStrictEqual(redundant.Status, 0, redundant.Output);
-        Assert.ok(`${redundant.Output}${redundant.Errors}`.includes("yaml"), `${redundant.Output}${redundant.Errors}`);
+        AssertFails(RunKnip(folder, ["Entry.ts", "Library.ts"], [...packages, "yaml"], _textReporter), "yaml");
     });
 });

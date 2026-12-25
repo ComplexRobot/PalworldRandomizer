@@ -3,7 +3,8 @@
 # Lint/Tests/*.test.ts, with the test runner of Node.js, which strips the types itself. Writes their TAP summary to
 # Lint.ts.tap in the runner's temporary folder, which typescript_summaries.py judges. Fails when a test fails.
 set -euo pipefail
-cd PalworldRandomizer.DomRenderer
+source .github/checks/npm_folder.sh
+cd "$renderer"
 node --version
 
 if [ ! -d node_modules ]; then

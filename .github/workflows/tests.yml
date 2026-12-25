@@ -54,6 +54,7 @@ jobs:
         run: bash .github/checks/csharp_style_cases.sh
       - name: TypeScript rule tests
         if: ${{ !cancelled() && steps.typescript-rules.outputs.left-out != 'yes' }}
+        timeout-minutes: 5
         run: bash .github/checks/typescript_rules.sh
       # Runs in PowerShell, because a script in Git Bash can end in success before its first line ran.
       - name: TAP summaries of all TypeScript tests
