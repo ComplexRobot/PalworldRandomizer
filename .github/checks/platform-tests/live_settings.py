@@ -1,5 +1,4 @@
 # Live tests of the settings that the published desktop app keeps in a file. live_desktop.py runs them.
-import shutil
 import sys
 from pathlib import Path
 
@@ -8,12 +7,13 @@ from cases.language_cases import LANGUAGE, choose_language, open_language_list, 
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from driver.app_data import app_data_folder
-from driver.phases import UI_SHOWN
 from driver.session import Session
-from driver.synchronizer import wait_until
 from driver.systems import LINUX
 
 ENCODING = "utf-8"
+
+# The name of the file in which the app keeps its settings.
+SETTINGS_FILE = "Setup.json"
 
 # The code of the language that the tests choose.
 LANGUAGE_CODE = '"de"'
@@ -29,9 +29,8 @@ class SettingsTests(DesktopTestCase):
     # test too.
     def missing_settings(self) -> Path:
         folder = app_data_folder() / "Config"
-        shutil.rmtree(folder, ignore_errors=True)
-        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
-        return folder / "Setup.json"
+        self.remove_folder(folder)
+        return folder / SETTINGS_FILE
 
     # Chooses LANGUAGE in the list of the languages, and waits until the file holds it.
     def choose_language(self, session: Session, settings: Path) -> None:
@@ -69,15 +68,12 @@ class SettingsTests(DesktopTestCase):
         settings = self.missing_settings()
         settings.parent.mkdir(parents=True)
         settings.write_text(DAMAGED_SETTINGS, ENCODING)
-        app = self.target.app
-        self.addCleanup(app.stop)
-        app.start()
         expected = {CLOSE_MESSAGE, *([] if sys.platform == LINUX else [DAMAGED_TITLE, DAMAGED_TEXT])}
-        wait_until(self.clock, "start with damaged settings", f"the line {UI_SHOWN!r} in the app's output", self.output,
-            lambda output: UI_SHOWN in output, START_SECONDS)
-        wait_until(self.clock, "look for the message", f"the controls {expected}",
-            lambda: {control.name for control in self.target.control_reader.read_controls().walk()}, expected.issubset,
-            WAIT_SECONDS)
-        wait_until(self.clock, "look into the error log", f"one entry with {DAMAGED_FILE!r}", app.new_errors,
-            lambda errors: len(errors) == 1 and DAMAGED_FILE in errors[0], START_SECONDS)
-        self.assertEqual(DAMAGED_SETTINGS, settings.read_text(ENCODING))
+
+        with self.session() as session:
+            session.waits.expect_error(DAMAGED_FILE)
+            self.wait_for_ui(session)
+            session.waits.wait_until("start with damaged settings", f"the controls {expected}",
+                lambda: {control.name for control in session.read_controls().walk()}, expected.issubset, WAIT_SECONDS)
+            session.waits.wait_for_expected_errors("start with damaged settings", START_SECONDS)
+            self.assertEqual(DAMAGED_SETTINGS, settings.read_text(ENCODING))

@@ -3,22 +3,24 @@ from collections.abc import Callable
 from pathlib import Path
 
 from cases.other_window import OtherWindow
+from desktop.drawn_frame import DrawnFrame
 from desktop.limits import WAIT_SECONDS
 from desktop.system_traits import SystemTraits
 from desktop.window_frame import WindowFrame
-from driver.app_messages import AppMessages
 from driver.clock import Clock
+from driver.desktop_app import DesktopApp
 from driver.desktop_target import DesktopTarget
 from driver.input_device import InputDevice
 from driver.rectangle import Rectangle
 from driver.synchronizer import wait_until
 
 # The seconds for which the desktop comes to rest after its free area changed.
-REST_SECONDS = 1.5
+DESKTOP_REST_SECONDS = 1.5
 
 
-# What the live tests of the desktop app need from the system that they run on, one class per system.
-class DesktopSystem(ABC):
+# What the live tests of the desktop app need from the system that they run on, one class per system. App is the type of
+# the app's process on it.
+class DesktopSystem[App: DesktopApp](ABC):
     # Measures time with the clock.
     def __init__(self, clock: Clock) -> None:
         self._clock = clock
@@ -29,26 +31,19 @@ class DesktopSystem(ABC):
     def traits(self) -> SystemTraits:
         pass
 
-    # The frame of the app's window.
-    @property
-    @abstractmethod
-    def frame(self) -> WindowFrame:
-        pass
+    # The frame of the window of the target. It is the one that the page draws unless the system overrides this.
+    def frame(self, target: DesktopTarget[App]) -> WindowFrame:
+        return DrawnFrame(self.free_area)
 
     # A driver for one more start of the app at the executable.
     @abstractmethod
-    def new_target(self, executable: Path) -> DesktopTarget:
+    def new_target(self, executable: Path) -> DesktopTarget[App]:
         pass
 
-    # The input that also reaches the windows of other programs than the one of the target.
-    @abstractmethod
-    def free_input_device(self, target: DesktopTarget) -> InputDevice:
-        pass
-
-    # The messages that the app with the process id shows outside of its page.
-    @abstractmethod
-    def messages(self, process_id: int) -> AppMessages:
-        pass
+    # The input that also reaches the windows of other programs than the one of the target. It is the target's own
+    # unless the system overrides this.
+    def free_input_device(self, target: DesktopTarget[App]) -> InputDevice:
+        return target.input_device
 
     # A window of another app, not open yet.
     @abstractmethod
@@ -70,4 +65,4 @@ class DesktopSystem(ABC):
     def _wait_for_other_area(self, before: Rectangle) -> None:
         wait_until(self._clock, "shrink the free area", f"another area than {before}", self.free_area,
             lambda area: area != before, WAIT_SECONDS)
-        self._clock.sleep(REST_SECONDS)
+        self._clock.sleep(DESKTOP_REST_SECONDS)

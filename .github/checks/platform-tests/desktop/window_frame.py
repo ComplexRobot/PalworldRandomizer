@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 
 from desktop.window_steps import wait_for_window
-from driver.desktop_app import DesktopApp
 from driver.point import Point
 from driver.session import Session
 from driver.show_state import ShowState
@@ -48,10 +47,10 @@ class WindowFrame(ABC):
     def toggle_maximized(self, session: Session, scale: float) -> None:
         pass
 
-    # Gives the window of the app the width and the height at a place where a drag has an exact end. Leaves the window
+    # Gives the window the width and the height at a place where a drag has an exact end. Leaves the window
     # as it is on a system where each place is one.
     @abstractmethod
-    def make_room(self, session: Session, app: DesktopApp, size: tuple[int, int]) -> None:
+    def make_room(self, session: Session, size: tuple[int, int]) -> None:
         pass
 
     # Fails the step before its drag when the window at one of the two places, each a left, top, width and height, lies

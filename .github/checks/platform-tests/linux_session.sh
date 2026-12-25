@@ -3,11 +3,12 @@
 # headless, with its Xwayland. In both, a window that is dragged to the left or right edge of the screen fills that half
 # of it: xfwm4 does so only while it moves no window to the next workspace there, and mutter once a setting turns it on,
 # as GNOME does. GDK_BACKEND makes GTK apps X11 clients in both. Starts a D-Bus session bus, turns accessibility on,
-# which starts the AT-SPI bus, hands the bus the display for the services it starts, waits until the window manager has
-# claimed the X screen and runs the command with DISPLAY set. Prints the output of the X server and the window manager
-# when the session does not come up or the command fails, and stops them either way.
+# which starts the AT-SPI bus, hands the bus the display of mutter for the services it starts, waits until the window
+# manager has claimed the X screen and runs the command with DISPLAY set. Prints the output of the X server and the
+# window manager when the session does not come up or the command fails, and stops them either way.
 set -euo pipefail
 limit=30
+screen=1280x800
 
 if [[ -z "${LINUX_SESSION_BUS:-}" ]]; then
     LINUX_SESSION_BUS=1 exec dbus-run-session -- bash "$0" "$@"
@@ -19,6 +20,8 @@ export GDK_BACKEND=x11
 logs=$(mktemp -d "$RUNNER_TEMP/linux-session.XXXXXX")
 export XDG_RUNTIME_DIR="$logs/runtime"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
+# The pattern of the authority file that mutter writes for its Xwayland.
+authority="$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*"
 trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
 
 # Prints the output of every process this script started in the background.
@@ -58,7 +61,7 @@ wayland_display() {
 
 # Whether mutter named its public X11 display and wrote the authority file for it.
 xwayland_ready() {
-    [[ -n $(mutter_display) ]] && compgen -G "$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*"
+    [[ -n $(mutter_display) ]] && compgen -G "$authority"
 }
 
 wait_for "The AT-SPI bus turned on" gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
@@ -66,7 +69,7 @@ wait_for "The AT-SPI bus turned on" gdbus call --session --dest org.a11y.Bus --o
 
 case "$session" in
     xfwm4)
-        Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp 3> "$logs/display" > "$logs/Xvfb.txt" 2>&1 &
+        Xvfb -displayfd 3 -screen 0 "${screen}x24" -nolisten tcp 3> "$logs/display" > "$logs/Xvfb.txt" 2>&1 &
         wait_for "The X server" test -s "$logs/display"
         export DISPLAY=":$(< "$logs/display")"
         xfconf-query --channel xfwm4 --property /general/wrap_windows --create --type bool --set false
@@ -74,10 +77,10 @@ case "$session" in
         ;;
     mutter)
         gsettings set org.gnome.mutter edge-tiling true
-        mutter --headless --wayland --virtual-monitor 1280x800 > "$logs/mutter.txt" 2>&1 &
+        mutter --headless --wayland --virtual-monitor "$screen" > "$logs/mutter.txt" 2>&1 &
         wait_for "Xwayland's display" xwayland_ready
         DISPLAY=$(mutter_display)
-        XAUTHORITY=$(compgen -G "$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*")
+        XAUTHORITY=$(compgen -G "$authority")
         export DISPLAY XAUTHORITY
         # The desktop portal that the session bus starts must reach mutter itself. Through Xwayland it would wait for
         # Xwayland while Xwayland waits for the portal to allow the input of XTEST, and every X client would hang.

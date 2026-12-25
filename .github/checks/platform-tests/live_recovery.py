@@ -2,11 +2,9 @@
 # a crash does, or freezes it, as an endless loop does, or takes the web view from the app before its start. Each starts
 # the app that DESKTOP_APP names and reads and answers the message that the app then shows outside of its page. They
 # need psutil from PyPI, on Linux the session that linux_session.sh starts and on macOS the Accessibility permission.
-# More tests on Windows look at the folder that the web view of the app takes when an earlier one still uses its folder
-# or left a file behind there.
-import contextlib
+# More tests look at apps that start together or right after one that ended, whose web views share a folder or, on
+# Windows, take one each.
 import os
-import subprocess
 import sys
 import tempfile
 import threading
@@ -16,10 +14,11 @@ from unittest import mock
 
 import psutil
 
-from desktop.dotnet_program import PROGRAM
+from desktop.app_messages import OK, app_messages
+from desktop.app_processes import (BROWSER_LOCK, FOLDER_ARGUMENT, app_processes, browser_processes, dotnet_programs,
+    page_folders, page_processes)
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
-from desktop.this_system import this_system
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
 from driver.error_log import marked_error_log
@@ -32,24 +31,10 @@ from driver.systems import MAC, WINDOWS
 NO_ANSWER = "Palworld Randomizer does not respond."
 RESTART = "Restart"
 WAIT = "Wait"
-OK = "OK"
 PAGE_ENDED = "The process of the page ended."
 
 # Why the tests of the folder run on Windows alone.
 ONE_FOLDER = "On Linux and macOS running apps share a folder."
-
-# The process that runs a page and, on Windows, its argument, which the other processes of WebView2 lack.
-PAGE_PROCESS = {WINDOWS: "msedgewebview2.exe", MAC: "com.apple.WebKit.WebContent"}.get(sys.platform,
-    "WebKitWebProcess")
-PAGE_ARGUMENT = "--type=renderer"
-
-# The start of the argument that the browser process of WebView2 alone lacks.
-KIND_ARGUMENT = "--type="
-
-# The argument of a process of WebView2 that names the folder of its page, and the file in that folder which the browser
-# process holds open.
-FOLDER_ARGUMENT = "--user-data-dir="
-BROWSER_LOCK = "lockfile"
 
 # The environment variable that names the one folder in which WebView2 is looked for, and what the message of Tauri
 # without WebView2 says.
@@ -65,124 +50,16 @@ MESSAGE_SECONDS = 25
 START_MESSAGE_SECONDS = 75
 # Longer than the host takes to notice that a page hangs again: it asks 2 seconds after an answer and waits 10.
 QUIET_SECONDS = 15
+# The time between two looks for a page to freeze, and the time after the first one in which further ones can start.
 POLL_SECONDS = 0.01
-
-# Two programs of Windows that run until the test ends them, and their names in a list of processes.
-FIRST_PROGRAM = ["ping", "-n", "60", "127.0.0.1"]
-FIRST_NAME = "PING.EXE"
-NEXT_PROGRAM = ["cmd", "/c", "pause"]
-NEXT_NAME = "cmd.exe"
-# Windows mostly gives the number of an ended process to one of the next 700. Of this many ended processes at least one
-# number comes back to a process of the test, and not to one of the system.
-ENDED_PROCESSES = 20
-MOST_PROCESSES = 5000
+MORE_PAGES_SECONDS = 1
 
 
-# Whether the process runs a page.
-def runs_page(process: psutil.Process) -> bool:
-    try:
-        return process.name() == PAGE_PROCESS and (sys.platform != WINDOWS or PAGE_ARGUMENT in process.cmdline())
-    except psutil.Error:
-        return False
-
-
-# The processes that run the pages of the app: among those that the app started, or on macOS, which starts them itself,
-# among those that are younger than the app.
-def page_processes(app: psutil.Process) -> list[psutil.Process]:
-    try:
-        if sys.platform == MAC:
-            return [process for process in running_processes() if runs_page(process)
-                and process.create_time() >= app.create_time()]
-
-        return [process for process in app.children(recursive=True) if runs_page(process)]
-    except psutil.NoSuchProcess:
-        return []
-
-
-# The .NET programs that the pages of the app started and that still run.
-def programs(app: psutil.Process) -> list[psutil.Process]:
-    return [process for process in app.children() if process.name() == PROGRAM]
-
-
-# The browser processes of WebView2 among those that the app started. Each uses the folder of its page.
-def browser_processes(app: psutil.Process) -> list[psutil.Process]:
-    return [process for process in app.children(recursive=True) if process.name() == PAGE_PROCESS
-        and not any(argument.startswith(KIND_ARGUMENT) for argument in process.cmdline())]
-
-
-# The running processes, each with its own name. process_iter() of psutil keeps the names of its last list, also when
-# those processes ended and Windows gave their numbers to other ones.
-def running_processes() -> list[psutil.Process]:
-    psutil.process_iter.cache_clear()
-    return list(psutil.process_iter())
-
-
-# The folders of the running pages on Windows.
-def page_folders() -> set[str]:
-    return {argument for process in running_processes() if runs_page(process) for argument in process.cmdline()
-        if argument.startswith(FOLDER_ARGUMENT)}
-
-
-# Whether the process belongs to an app of the executable or to a web view of any app.
-def belongs(process: psutil.Process, executable: Path) -> bool:
-    try:
-        return process.name() == PAGE_PROCESS or process.exe() == str(executable)
-    except psutil.Error:
-        return False
-
-
-# The list in which these tests look for the processes of the app.
-class ProcessListTests(unittest.TestCase):
-    # Ends the process and waits until it is gone.
-    def end(self, process: subprocess.Popen[bytes]) -> None:
-        process.kill()
-        process.communicate()
-
-    # Starts processes until one has one of the numbers, and returns that number. The process runs until the test ends.
-    def reuse(self, numbers: set[int]) -> int:
-        for _ in range(MOST_PROCESSES):
-            process = subprocess.Popen(NEXT_PROGRAM, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
-
-            if process.pid in numbers:
-                self.addCleanup(self.end, process)
-                return process.pid
-
-            self.end(process)
-
-        self.fail(f"Windows gave none of the numbers {numbers} to {MOST_PROCESSES} new processes.")
-
-    # The names of the running processes by their numbers, without the processes that end before their name is read.
-    def names(self) -> dict[int, str]:
-        names = {}
-
-        for process in running_processes():
-            with contextlib.suppress(psutil.NoSuchProcess):
-                names[process.pid] = process.name()
-
-        return names
-
-    # A process that has the number of an ended one shows with its own name.
-    @unittest.skipUnless(sys.platform == WINDOWS, "psutil keeps the names of processes on Windows alone.")
-    def test_a_process_with_a_reused_number_has_its_own_name(self) -> None:
-        ended = [subprocess.Popen(FIRST_PROGRAM, stdout=subprocess.DEVNULL) for _ in range(ENDED_PROCESSES)]
-        numbers = {process.pid for process in ended}
-        names = self.names()
-        self.assertEqual({FIRST_NAME}, {names[number] for number in numbers})
-
-        # A number stays taken for as long as a handle of its process is open.
-        while ended:
-            self.end(ended.pop())
-
-        reused = self.reuse(numbers)
-        self.assertEqual(NEXT_NAME, self.names()[reused])
-
-
-# The desktop app without a page that goes on.
-class RecoveryTests(unittest.TestCase):
+# A test that starts the desktop app once or more, waits for what the apps write and ends them all.
+class StartedAppsTestCase(unittest.TestCase):
     # Notes how long the error log is.
     def setUp(self) -> None:
         self.clock = Clock()
-        self.system = this_system(self.clock)
         self.executable = desktop_executable()
         self.apps: list[LaunchedProcess] = []
         self.log = marked_error_log()
@@ -193,8 +70,7 @@ class RecoveryTests(unittest.TestCase):
         for number in range(len(self.apps)):
             print(f"Output of the app:\n{self.written(number)}", flush=True)
 
-        running = [process for process in running_processes() if belongs(process, self.executable)]
-        self.assertEqual([], end_processes(running, STOP_SECONDS))
+        self.assertEqual([], end_processes(app_processes(self.executable), STOP_SECONDS))
 
         if sys.platform == MAC:
             self.close_messages()
@@ -202,7 +78,7 @@ class RecoveryTests(unittest.TestCase):
     # Closes the messages that the ended apps left open. macOS keeps those, and the next test would read one as the
     # message of its own app.
     def close_messages(self) -> None:
-        messages = self.system.messages(0)
+        messages = app_messages(0, self.clock)
 
         # Clicks the button that leaves the app running in a message that stands still, and returns whether it did.
         def close() -> bool:
@@ -235,6 +111,9 @@ class RecoveryTests(unittest.TestCase):
         wait_until(self.clock, "show the UI", f"{times} times the line {UI_SHOWN!r}", self.shown_times,
             lambda shown: shown == times, START_SECONDS)
 
+
+# The desktop app whose page ends or hangs.
+class RecoveryTests(StartedAppsTestCase):
     # Waits until the program that a page started has answered as many times.
     def wait_for_program(self, times: int) -> None:
         wait_until(self.clock, "start the program", f"{times} times the line {APP_ANSWERED!r}",
@@ -262,7 +141,7 @@ class RecoveryTests(unittest.TestCase):
     # Waits until the app says that it does not respond and logs it, which is the entry of this number, chooses the
     # restart and waits until the app is gone.
     def restart(self, app: psutil.Process, limit_seconds: float, entries: int = 1) -> None:
-        messages = self.system.messages(app.pid)
+        messages = app_messages(app.pid, self.clock)
         text, buttons = messages.wait_for_message(limit_seconds)
         self.assertIn(NO_ANSWER, text)
         self.assertEqual({RESTART, WAIT}, buttons.keys())
@@ -281,7 +160,7 @@ class RecoveryTests(unittest.TestCase):
     def test_an_ended_page_is_loaded_again(self) -> None:
         app = self.start()
         self.wait_for_program(1)
-        before = programs(app)
+        before = dotnet_programs(app)
         self.assertEqual(1, len(before))
 
         for page in page_processes(app):
@@ -290,7 +169,7 @@ class RecoveryTests(unittest.TestCase):
         self.wait_for_errors(PAGE_ENDED, 1)
         self.wait_for_ui(2)
         self.wait_for_program(2)
-        after = programs(app)
+        after = dotnet_programs(app)
         self.assertEqual(1, len(after), f"{before} ran for the old page, and {after} run for the new one.")
         self.assertNotEqual(before, after)
         self.clock.sleep(QUIET_SECONDS)
@@ -316,7 +195,7 @@ class RecoveryTests(unittest.TestCase):
         app = self.start()
         self.wait_for_ui(1)
         pages = self.freeze(app)
-        messages = self.system.messages(app.pid)
+        messages = app_messages(app.pid, self.clock)
         _, buttons = messages.wait_for_message(MESSAGE_SECONDS)
 
         for page in pages:
@@ -350,7 +229,7 @@ class RecoveryTests(unittest.TestCase):
         try:
             wait_until(self.clock, "freeze the page", "a frozen page", lambda: len(frozen), lambda count: count > 0,
                 START_SECONDS)
-            self.clock.sleep(1)
+            self.clock.sleep(MORE_PAGES_SECONDS)
         finally:
             shown.set()
             freezer.join()
@@ -358,6 +237,9 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(0, self.shown_times())
         self.check_restart(app, START_MESSAGE_SECONDS, 1)
 
+
+# The web view that the desktop app takes at its start: its folder, and none at all.
+class WebViewTests(StartedAppsTestCase):
     # An app that starts while the browser process of an ended one still runs takes another folder at once. A start
     # after the end of that process takes the first folder again, so that the folders do not pile up.
     @unittest.skipUnless(sys.platform == WINDOWS, ONE_FOLDER)
@@ -407,7 +289,7 @@ class RecoveryTests(unittest.TestCase):
     def test_a_start_without_webview2_says_what_to_install(self) -> None:
         with (tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {WEBVIEW_FOLDER: empty})):
             app = self.start()
-            messages = self.system.messages(app.pid)
+            messages = app_messages(app.pid, self.clock)
             text, buttons = messages.wait_for_message(WAIT_SECONDS)
             self.assertIn(WEBVIEW_NAME, text)
             self.assertIn(WEBVIEW_ADDRESS, text)

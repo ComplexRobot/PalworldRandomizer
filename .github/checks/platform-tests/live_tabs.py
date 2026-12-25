@@ -6,24 +6,19 @@ import unittest
 from cases.case_context import TAB_WORDS
 from cases.entry_kind import EntryKind
 from cases.geometry import bottom
+from cases.search_cases import TYPED
 from cases.shortcut_cases import tab_keys_work_in_turn
 from cases.supplies import Supplies
 from cases.tab_cases import (control_click_leaves_the_tab_open, double_click_on_a_close_button_closes_one_tab,
     drag_first_tab_after_second, dragging_a_tab_reorders_the_tabs, middle_click_on_the_selected_tab_pastes_nothing,
     release_over_another_window_ends_the_drag, sweep_over_tabs)
-from cases.window_cases import first_row_ends_with_the_buttons, strip_leaves_the_window_buttons_clear
+from cases.window_cases import TOLERANCE, first_row_ends_with_the_buttons, strip_leaves_the_window_buttons_clear
 from desktop.window_steps import place
-from desktop.window_test_case import DRAG, LEAST_SIZE, WindowTestCase, edge_point
+from desktop.window_test_case import DRAG, LEAST_SIZE, WindowTestCase
 from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.session import Session
 from driver.systems import LINUX
-
-# How far a measured place may lie from the expected one.
-TOLERANCE = 1
-
-# The text that a test types into a search box.
-MARKED = "pal"
 
 # How many tabs a test adds so that their rows alone are higher than the least window.
 TABS_OVER_THE_WINDOW = 24
@@ -127,28 +122,21 @@ class TabTests(WindowTestCase):
             whole = self.wait_for_search_box(session, "shrink the window", "with the keys",
                 lambda box: box.focused).bounds
 
-            for _ in range(TABS_OVER_THE_WINDOW):
-                session.actions.press_keys(self.system.traits.modifier, "t")
-
-            self.wait_for_tab_count(session, "press the shortcut for a new tab", TABS_OVER_THE_WINDOW + 1)
+            self.add_tabs(session, TABS_OVER_THE_WINDOW)
             window = session.read_window().bounds
             self.wait_for_search_box(session, "open more tabs than fit", f"{whole.height} high inside {window}",
                 lambda box: abs(box.bounds.height - whole.height) <= TOLERANCE
                     and window.top <= box.bounds.top and bottom(box.bounds) <= bottom(window))
-            session.actions.type_text(MARKED)
-            self.wait_for_search_box(session, f"type {MARKED!r} without a click", f"holding {MARKED!r}",
-                lambda box: box.value == MARKED)
+            session.actions.type_text(TYPED)
+            self.wait_for_search_box(session, f"type {TYPED!r} without a click", f"holding {TYPED!r}",
+                lambda box: box.value == TYPED)
 
     # Gives the window its least size, by a drag of its lower right corner where the system does not place it so.
     def shrink_window(self, session: Session) -> None:
         self.make_room(session, LEAST_SIZE)
-        window = place(session.read_window())
-        _, _, width, height = window
-        right_by, down_by = LEAST_SIZE[0] - width, LEAST_SIZE[1] - height
 
-        if (right_by, down_by) != (0, 0):
-            self.check_drag(session, "the lower right corner", edge_point(window, (1, 1)), right_by, down_by,
-                (0, 0, right_by, down_by), self.system.traits.edge_hold)
+        if place(session.read_window())[2:] != LEAST_SIZE:
+            self.check_least_size(session, (1, 1))
 
         self.wait_for_layout(session)
 
@@ -158,6 +146,6 @@ class TabTests(WindowTestCase):
     def test_the_first_row_ends_with_the_language_and_the_settings_button(self) -> None:
         with self.session() as session:
             steps = self.shared_steps(session)
-            left, right = self.system.frame.row_ends(session, self.scale)
-            top, bottom = self.system.frame.row_height(session)
+            left, right = self.frame.row_ends(session, self.scale)
+            top, bottom = self.frame.row_height(session)
             first_row_ends_with_the_buttons(steps, "show the UI", Rectangle(left, top, right - left, bottom - top))

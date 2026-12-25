@@ -5,13 +5,15 @@ from cases.locators import Locators
 from cases.window_button import WindowButton
 from desktop.limits import WAIT_SECONDS
 from desktop.mac_frame import BUTTON_ROOM
+from desktop.mac_system import MacSystem
 from desktop.window_frame import ROW_HEIGHT
 from desktop.window_steps import click_window_button, place, wait_for_window
-from desktop.window_test_case import (DRAG, EDGE_INSET, MANY_TABS, REST_SECONDS, ROOM, ROUNDS,
-    WindowTestCase)
+from desktop.window_test_case import DRAG, MANY_TABS, WindowTestCase
+from driver.desktop_target import DesktopTarget
 from driver.point import Point
 from driver.session import Session
 from driver.show_state import ShowState
+from macos.mac_app_process import MacAppProcess
 from macos.visible_area import read_screen_frame
 
 # The most points between the middle of the buttons and that of the row of tabs.
@@ -24,9 +26,23 @@ TITLE_BAR_INSET = 4
 # the top of the screen. The accessibility interface does not list that title bar with the window.
 FULL_SCREEN_BUTTON = Point(62, 46)
 
+# How far right of the left end of the plus a test double-clicks the empty part of the row.
+EMPTY_DISTANCE = 100
+
+# The seconds for which the window must stay as it is.
+UNCHANGED_SECONDS = 1.5
+
 
 # The buttons and the title bar of macOS.
 class SystemButtonTests(WindowTestCase):
+    # The system and the driver, which are those of macOS here.
+    system: MacSystem
+    target: DesktopTarget[MacAppProcess]
+
+    # Waits until the first tab lies beside a room of the width at the left of the window.
+    def wait_for_tabs(self, session: Session, step: str, room: float) -> None:
+        self.system.frame(self.target).wait_for_tabs(session, step, room)
+
     # Whether the green button of a window in full screen lies where a click reaches it, after a move of the pointer to
     # the point at the top of the screen.
     def shows_title_bar(self, session: Session, top: Point) -> bool:
@@ -50,16 +66,6 @@ class SystemButtonTests(WindowTestCase):
 
         self.assertEqual([], locators.window_button_overlaps())
 
-    # A drag of the bottom right corner resizes the window by its exact distance in both directions.
-    def test_drags_of_the_bottom_right_corner_resize_the_window_exactly(self) -> None:
-        with self.session() as session:
-            self.wait_for_ui(session)
-            self.make_room(session)
-
-            for _ in range(ROUNDS):
-                for distance in (DRAG, -DRAG):
-                    self.check_edge_drag(session, (1, 1), distance)
-
     # The green button gives the window the whole screen, where the system hides the buttons, the tabs take their room
     # and the page still has the keys. The pointer at the top of the screen shows the buttons again, which takes several
     # moves, as a hand makes them. The green one then ends the full screen, which gives the window its place and the
@@ -76,14 +82,14 @@ class SystemButtonTests(WindowTestCase):
             click_window_button(session, WindowButton.MAXIMIZE)
             wait_for_window(session, "click the green button", f"the window at {screen}",
                 lambda window: window.bounds == screen)
-            self.system.frame.wait_for_tabs(session, "enter full screen", 0)
+            self.wait_for_tabs(session, "enter full screen", 0)
             self.add_tab(session)
             session.waits.wait_until("show the title bar", f"the green button at {FULL_SCREEN_BUTTON}",
                 lambda: self.shows_title_bar(session, Point(screen.center.left, 0)), bool, WAIT_SECONDS)
             session.actions.click(FULL_SCREEN_BUTTON)
             wait_for_window(session, "click the green button again", f"the window at {before}",
                 lambda window: place(window) == before)
-            self.system.frame.wait_for_tabs(session, "leave full screen", BUTTON_ROOM)
+            self.wait_for_tabs(session, "leave full screen", BUTTON_ROOM)
             self.check_system_buttons(session)
 
     # The buttons keep their place and nothing lies under them: in the started window, in the maximized one, and with
@@ -97,14 +103,9 @@ class SystemButtonTests(WindowTestCase):
             session.actions.click(self.move_area(session), count=2)
             wait_for_window(session, "double-click the move area again", "a normal window",
                 lambda window: window.show_state is ShowState.NORMAL)
-
-            for _ in range(MANY_TABS):
-                session.actions.press_keys(self.system.traits.modifier, "t")
-
+            self.add_tabs(session, MANY_TABS)
             self.make_room(session)
-            window = session.read_window().bounds
-            edge = Point(right(window) - EDGE_INSET, window.center.top)
-            self.check_drag(session, "the right edge past the least width", edge, -2 * ROOM, 0, (0, 0, -ROOM, 0))
+            self.check_least_size(session, (1, 0))
             self.check_system_buttons(session)
 
     # The title bar over the page takes no press from the page: a drag from a tab and from the plus leaves the window in
@@ -118,11 +119,11 @@ class SystemButtonTests(WindowTestCase):
             for entry in (strip.tab(0), strip.plus):
                 self.drag_by(session, Point(entry.bounds.center.left, entry.bounds.top + TITLE_BAR_INSET), DRAG, DRAG)
                 session.waits.hold(f"drag {entry}", f"the window at {before.bounds}", session.read_window,
-                    lambda window: window.bounds == before.bounds, REST_SECONDS)
+                    lambda window: window.bounds == before.bounds, UNCHANGED_SECONDS)
 
             self.assertEqual(tabs + 1, self.tab_count(session))
             plus = Locators(session.read_controls()).strip().plus.bounds
-            session.actions.click(Point(plus.left + ROOM, plus.top + TITLE_BAR_INSET), count=2)
-            self.system.frame.wait_for_maximized(session, "double-click the empty part of the row")
+            session.actions.click(Point(plus.left + EMPTY_DISTANCE, plus.top + TITLE_BAR_INSET), count=2)
+            self.frame.wait_for_maximized(session, "double-click the empty part of the row")
             session.waits.hold("double-click the empty part of the row", "the window maximized", session.read_window,
-                lambda window: window.show_state is ShowState.MAXIMIZED, REST_SECONDS)
+                lambda window: window.show_state is ShowState.MAXIMIZED, UNCHANGED_SECONDS)

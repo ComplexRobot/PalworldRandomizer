@@ -6,13 +6,13 @@ from cases.geometry import right
 from cases.locators import Locators
 from desktop.limits import WAIT_SECONDS
 from desktop.window_steps import place, wait_for_place
-from desktop.window_test_case import DRAG, LEAST_SIZE, MANY_TABS, ROUNDING, WindowTestCase, edge_point
+from desktop.window_test_case import DRAG, MANY_TABS, ROUNDING, WindowTestCase
 from driver.session import Session
 from driver.systems import WINDOWS
 
-# The keys that change the size of the page with the modifier of the system, each with how often a test presses it, once
-# more than the page follows, and the scale of the page then.
-SCALE_KEYS = [("=", 6, 2.0), ("-", 11, 0.5), ("0", 1, 1.0)]
+# The keys that change the size of the page with the modifier of the system, each with how often a test presses it and
+# the scale of the page then. The page follows each press but the last one of the keys that enlarge and shrink it.
+SCALE_KEYS = (("=", 6, 2.0), ("-", 11, 0.5), ("0", 1, 1.0))
 
 # The size of the window for a scaled page, in whose first row a tab still fits at the largest scale, on a system that
 # needs room for the drags.
@@ -46,8 +46,7 @@ class PageScaleTests(WindowTestCase):
         self.wait_for_tab_count(session, "click the plus", tabs + 1)
 
         for distance in (DRAG, -DRAG):
-            self.check_drag(session, "the move area", self.move_area(session), distance, distance,
-                (distance, distance, 0, 0), rounding=self.system.traits.move_error)
+            self.check_window_drag(session, distance, distance, ROUNDING, self.system.traits.move_error)
 
         if sys.platform == WINDOWS:
             from desktop.maximize_place import wait_for_maximize_place
@@ -55,13 +54,13 @@ class PageScaleTests(WindowTestCase):
 
         before = place(session.read_window())
         self.maximize(session, ROUNDING)
-        self.system.frame.toggle_maximized(session, self.scale)
+        self.frame.toggle_maximized(session, self.scale)
         wait_for_place(session, "restore the window", before)
 
     # How far the language button and the settings button keep from the ends of the place that the window buttons and
     # the move area leave them.
     def strip_end_room(self, session: Session) -> tuple[float, float]:
-        start, end = self.system.frame.row_ends(session, self.scale)
+        start, end = self.frame.row_ends(session, self.scale)
         language, settings = (button.bounds for button in self.strip_end(session, self.scale))
         return language.left - start, end - right(settings)
 
@@ -72,27 +71,22 @@ class PageScaleTests(WindowTestCase):
             self.wait_for_ui(session)
             self.make_room(session, SCALED_SIZE)
             width = self.plus_width(session)
-
-            for _ in range(MANY_TABS):
-                session.actions.press_keys(self.system.traits.modifier, "t")
+            self.add_tabs(session, MANY_TABS)
 
             for key, presses, scale in SCALE_KEYS:
                 self.scale_page(session, key, presses, scale, width)
                 self.check_scaled_strip(session)
 
-    # In a window of the least width, the first row of a page of the largest scale still holds the language button, the
-    # settings button, the move area and the window buttons side by side.
+    # A drag of the right edge narrows the window to its least width and no further. The first row of a page of the
+    # largest scale then still holds the language button, the settings button, the move area and the window buttons side
+    # by side.
     def test_the_first_row_of_the_largest_page_fits_the_least_window(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
             self.make_room(session, SCALED_SIZE)
             key, presses, scale = SCALE_KEYS[0]
             self.scale_page(session, key, presses, scale, self.plus_width(session))
-            window = place(session.read_window())
-            _, _, width, _ = window
-            change = LEAST_SIZE[0] - width
-            self.check_drag(session, "the right edge to the least width", edge_point(window, (1, 0)), change, 0,
-                (0, 0, change, 0), self.system.traits.edge_hold)
+            self.check_least_size(session, (1, 0))
             session.waits.wait_until("narrow the window", "the end of the strip beside the window buttons",
                 lambda: self.strip_end_room(session), lambda room: min(room) >= -ROUNDING, WAIT_SECONDS)
             self.assertEqual([], Locators(session.read_controls()).window_button_overlaps())

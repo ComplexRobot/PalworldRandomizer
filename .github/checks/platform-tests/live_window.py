@@ -2,6 +2,7 @@
 # system itself moves it. live_desktop.py runs them.
 import sys
 import unittest
+from collections.abc import Callable
 
 from cases.locators import Locators
 from cases.window_button import RESTORE, WindowButton
@@ -19,6 +20,9 @@ MINIMIZED_SECONDS = 15
 # The distance by which a smaller window moves up and left for drags in every direction.
 UP_AND_LEFT = -60
 
+# The seconds that the pointer rests at the end of a drag across the screen, where the system shows a preview.
+PREVIEW_SECONDS = 1.5
+
 
 # The window.
 class WindowTests(WindowTestCase):
@@ -32,6 +36,26 @@ class WindowTests(WindowTestCase):
         session.waits.wait_until(step, f"a maximize button with the name {name!r}",
             lambda: window_button(session, WindowButton.MAXIMIZE).name, lambda found: found == name, WAIT_SECONDS)
 
+    # The middle of the empty space in the first row of the strip.
+    def empty_strip_point(self, session: Session) -> Point:
+        return Locators(session.read_controls()).empty_strip_point()
+
+    # A double-click on the part of the window that find finds maximizes the window, and a second one restores its place
+    # and size.
+    def check_double_click(self, part: str, find: Callable[[Session], Point]) -> None:
+        with self.session() as session:
+            before = place(self.wait_for_ui(session))
+            session.actions.click(find(session), count=2)
+            self.frame.wait_for_maximized(session, f"double-click {part}")
+            self.wait_for_layout(session)
+            session.actions.click(find(session), count=2)
+            wait_for_place(session, f"double-click {part} again", before)
+
+    # Drags the move area across the screen to the point.
+    def drag_window_to(self, session: Session, end: Point) -> None:
+        start = self.move_area(session)
+        self.drag_by(session, start, end.left - start.left, end.top - start.top, rest=PREVIEW_SECONDS)
+
     # A click on the maximize button maximizes the window, whose page then still has the keys, and a second click
     # restores its place and size.
     @unittest.skipIf(sys.platform == MAC, "The button of macOS enters full screen, which has a test of its own.")
@@ -39,7 +63,7 @@ class WindowTests(WindowTestCase):
         with self.session() as session:
             before = place(self.wait_for_ui(session))
             click_window_button(session, WindowButton.MAXIMIZE)
-            self.system.frame.wait_for_maximized(session, "click the maximize button")
+            self.frame.wait_for_maximized(session, "click the maximize button")
             self.wait_for_layout(session)
             self.add_tab(session)
             click_window_button(session, WindowButton.MAXIMIZE)
@@ -47,13 +71,7 @@ class WindowTests(WindowTestCase):
 
     # A double-click on empty space of the strip maximizes the window, and a second one restores its place and size.
     def test_a_double_click_on_the_strip_maximizes_and_restores_the_window(self) -> None:
-        with self.session() as session:
-            before = place(self.wait_for_ui(session))
-            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
-            self.system.frame.wait_for_maximized(session, "double-click the strip")
-            self.wait_for_layout(session)
-            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
-            wait_for_place(session, "double-click the strip again", before)
+        self.check_double_click("the strip", self.empty_strip_point)
 
     # The maximize button has the name Restore while the window is maximized and the name Maximize otherwise, whether a
     # click on it or a double-click on the strip changed the window.
@@ -64,26 +82,20 @@ class WindowTests(WindowTestCase):
             self.wait_for_maximize_name(session, "start the app", WindowButton.MAXIMIZE.value)
             self.maximize(session)
             self.wait_for_maximize_name(session, "click the maximize button", RESTORE)
-            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            session.actions.click(self.empty_strip_point(session), count=2)
             self.wait_for_maximize_name(session, "double-click the strip", WindowButton.MAXIMIZE.value)
             wait_for_place(session, "double-click the strip", before)
             self.wait_for_layout(session)
-            session.actions.click(Locators(session.read_controls()).empty_strip_point(), count=2)
+            session.actions.click(self.empty_strip_point(session), count=2)
             self.wait_for_maximize_name(session, "double-click the strip again", RESTORE)
-            self.system.frame.wait_for_maximized(session, "double-click the strip again")
+            self.frame.wait_for_maximized(session, "double-click the strip again")
             self.wait_for_layout(session)
             click_window_button(session, WindowButton.MAXIMIZE)
             self.wait_for_maximize_name(session, "click the maximize button again", WindowButton.MAXIMIZE.value)
 
     # A double click on the move area maximizes the window, and a second one restores its place and size.
     def test_a_double_click_on_the_move_area_maximizes_and_restores_the_window(self) -> None:
-        with self.session() as session:
-            before = place(self.wait_for_ui(session))
-            session.actions.click(self.move_area(session), count=2)
-            self.system.frame.wait_for_maximized(session, "double-click the move area")
-            self.wait_for_layout(session)
-            session.actions.click(self.move_area(session), count=2)
-            wait_for_place(session, "double-click the move area again", before)
+        self.check_double_click("the move area", self.move_area)
 
     # A click on the minimize button minimizes the window and takes the keys from it. Its page still answers the host
     # then, so that no message shows, which would be a second window.
@@ -102,7 +114,7 @@ class WindowTests(WindowTestCase):
         with self.session() as session:
             self.wait_for_ui(session)
             self.make_room(session)
-            sides = self.system.frame.sides
+            sides = self.frame.sides
 
             if sys.platform != MAC:
                 self.check_edge_drag(session, (-1, -1), ROOM)

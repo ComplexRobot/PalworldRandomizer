@@ -5,7 +5,6 @@ from cases.window_button import WindowButton
 from desktop.limits import WAIT_SECONDS
 from desktop.window_frame import Side, WindowFrame
 from desktop.window_steps import click_window_button, wait_for_window, window_button
-from driver.desktop_app import DesktopApp
 from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.session import Session
@@ -53,7 +52,7 @@ class DrawnFrame(WindowFrame):
         click_window_button(session, WindowButton.MAXIMIZE)
 
     # WindowFrame: leaves the window as it is.
-    def make_room(self, session: Session, app: DesktopApp, size: tuple[int, int]) -> None:
+    def make_room(self, session: Session, size: tuple[int, int]) -> None:
         pass
 
     # WindowFrame: waits until the window also fills the free area, because Windows shows it grow and Mutter calls it

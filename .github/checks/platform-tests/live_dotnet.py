@@ -1,17 +1,15 @@
 # Live tests of the .NET that the published desktop app needs: its installation, its update and a damaged one.
 # live_desktop.py runs them.
 import os
-import shutil
 import sys
-import tarfile
 import tempfile
-import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
 from desktop.desktop_test_case import DesktopTestCase
+from desktop.dotnet_archive import DOTNET_ARCHIVE, unpack_archive
 from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.system_traits import EMPTIED_LIBRARY
@@ -31,8 +29,7 @@ DOTNET_ROOT = "DOTNET_ROOT"
 PROXY = "HTTPS_PROXY"
 OFFLINE = {PROXY: "http://127.0.0.1:9"}
 
-# The archive of a version of .NET for a system, and an older patch of the version that the app needs.
-DOTNET_ARCHIVE = "https://builds.dotnet.microsoft.com/dotnet/Runtime/{0}/dotnet-runtime-{0}-{1}.tar.gz"
+# An older patch of the version of .NET that the app needs.
 OLDER_PATCH = f"{DOTNET_VERSION}.0"
 
 # The file that marks a .NET that the app installed completely.
@@ -54,10 +51,7 @@ INSTALL_SECONDS = 180
 class DotnetTests(DesktopTestCase):
     # Unpacks the .NET of OLDER_PATCH into the folder, as a user can who installs it by hand.
     def unpack_dotnet(self, folder: Path) -> None:
-        address = DOTNET_ARCHIVE.format(OLDER_PATCH, self.system.traits.dotnet_archive)
-
-        with urllib.request.urlopen(address) as answer, tarfile.open(fileobj=answer, mode="r|gz") as archive:
-            archive.extractall(folder, filter="data")
+        unpack_archive(DOTNET_ARCHIVE.format(OLDER_PATCH, self.system.traits.dotnet_archive), folder)
 
     # Puts a .NET of an older patch where the app keeps those that it installed, and returns its folder.
     def install_older_dotnet(self) -> Path:
@@ -69,11 +63,6 @@ class DotnetTests(DesktopTestCase):
     # The folders that hold a complete .NET that the app installed.
     def installed_folders(self) -> list[Path]:
         return [mark.parent for mark in dotnet_folder().glob(f"*/*/{INSTALLED_MARK}")]
-
-    # Removes each .NET that the app installed, now and after the test.
-    def remove_installed_dotnet(self) -> None:
-        shutil.rmtree(dotnet_folder(), ignore_errors=True)
-        self.addCleanup(shutil.rmtree, dotnet_folder(), ignore_errors=True)
 
     # Hides the .NET of the computer from the apps that start in the block, which find an empty folder in its place.
     @contextmanager
@@ -87,11 +76,20 @@ class DotnetTests(DesktopTestCase):
         self.wait_for_output(session, step, APP_ANSWERED, limit_seconds)
         print(f"The .NET program answered after {self.clock.now() - started:.2f} s: {step}.")
 
+    # Waits until the started app shows its whole UI and its .NET program answered in the step.
+    def wait_for_start(self, session: Session, step: str, limit_seconds: float) -> None:
+        self.wait_for_ui(session)
+        self.wait_for_answer(session, step, limit_seconds)
+
     # Starts the app, waits until its .NET program answered in the step and ends the app.
     def check_start(self, step: str, limit_seconds: float) -> None:
         with self.session() as session:
-            self.wait_for_ui(session)
-            self.wait_for_answer(session, step, limit_seconds)
+            self.wait_for_start(session, step, limit_seconds)
+
+    # Waits until the app removed the folder with a .NET that it installed, and requires that one other is left.
+    def wait_for_removal(self, session: Session, step: str, folder: Path) -> None:
+        session.waits.wait_until(step, f"no folder {folder}", folder.exists, lambda exists: not exists, WAIT_SECONDS)
+        self.assertEqual(1, len(self.installed_folders()))
 
     # The buttons with the name.
     def named_buttons(self, session: Session, name: str) -> list[Control]:
@@ -118,7 +116,7 @@ class DotnetTests(DesktopTestCase):
     # test see which page the app opens. The error log says once why the installation failed, although no .NET program
     # runs.
     def test_a_failed_installation_offers_dotnet_by_hand(self) -> None:
-        self.remove_installed_dotnet()
+        self.remove_folder(dotnet_folder())
 
         with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dotnet,
             tempfile.TemporaryDirectory() as programs):
@@ -172,16 +170,13 @@ class DotnetTests(DesktopTestCase):
             if library == EMPTIED_LIBRARY:
                 session.waits.expect_error(PROGRAM_ENDED)
 
-            self.wait_for_ui(session)
-            self.wait_for_answer(session, f"start with a damaged {library}", INSTALL_SECONDS)
-            session.waits.wait_until("remove the damaged .NET", "no folder of it", damaged.exists,
-                lambda exists: not exists, WAIT_SECONDS)
-            self.assertEqual(1, len(self.installed_folders()))
+            self.wait_for_start(session, f"start with a damaged {library}", INSTALL_SECONDS)
+            self.wait_for_removal(session, "remove the damaged .NET", damaged)
 
     # A start without .NET installs it, and a later start uses that .NET without the internet. A start with a damaged
     # one installs a new one.
     def test_an_installed_dotnet_serves_later_starts_until_it_is_damaged(self) -> None:
-        self.remove_installed_dotnet()
+        self.remove_folder(dotnet_folder())
 
         with self.hidden_dotnet():
             self.check_start("install .NET", INSTALL_SECONDS)
@@ -195,20 +190,16 @@ class DotnetTests(DesktopTestCase):
     # An app that runs on a .NET of an older patch that it installed puts the newest one beside it and leaves its own in
     # place. The next start runs on the newest one and removes the older one.
     def test_a_start_updates_the_dotnet_of_the_app(self) -> None:
-        self.remove_installed_dotnet()
+        self.remove_folder(dotnet_folder())
         older = self.install_older_dotnet()
 
         with self.hidden_dotnet():
             with self.session() as session:
-                self.wait_for_ui(session)
-                self.wait_for_answer(session, "start with the older patch", WAIT_SECONDS)
+                self.wait_for_start(session, "start with the older patch", WAIT_SECONDS)
                 folders = session.waits.wait_until("update .NET", "a second complete .NET", self.installed_folders,
                     lambda found: len(found) > 1, INSTALL_SECONDS)
                 self.assertIn(older, folders)
 
             with self.session() as session:
-                self.wait_for_ui(session)
-                self.wait_for_answer(session, "start with the newest patch", WAIT_SECONDS)
-                session.waits.wait_until("remove the older patch", "no folder of the older patch", older.exists,
-                    lambda exists: not exists, WAIT_SECONDS)
-                self.assertEqual(1, len(self.installed_folders()))
+                self.wait_for_start(session, "start with the newest patch", WAIT_SECONDS)
+                self.wait_for_removal(session, "remove the older patch", older)

@@ -21,6 +21,15 @@ LARGE_TEXT = 150
 # The seconds for which a click must not change the window.
 UNCHANGED_SECONDS = 1
 
+# The seconds between two clicks of a fast series, about as fast as a hand clicks, and those after which the window
+# stands still again. After a click that changes the window, its page needs a moment to move the maximize button of the
+# system.
+CLICK_PAUSE_SECONDS = 0.1
+SERIES_REST_SECONDS = 1
+
+# How far below the maximize button a test looks for the snap layouts.
+LAYOUTS_DISTANCE = 100
+
 # The class of the window of Windows that holds the snap layouts.
 SNAP_LAYOUTS_CLASS = "Xaml_WindowedPopupClass"
 
@@ -86,13 +95,11 @@ class MaximizeButtonTests(WindowTestCase):
             self.check_click_keeps_window(session, "click the plus",
                 Locators(session.read_controls()).strip().plus.bounds.center)
             self.wait_for_tab_count(session, "click the plus", tabs + 1)
-            self.check_drag(session, "the move area", self.move_area(session), DRAG, DRAG, (DRAG, DRAG, 0, 0))
+            self.check_window_drag(session, DRAG, DRAG, ROUNDING)
             click_window_button(session, WindowButton.MINIMIZE)
             wait_for_window(session, "click the minimize button", "a minimized window",
                 lambda window: window.show_state is ShowState.MINIMIZED)
-            self.target.app.restore()
-            wait_for_window(session, "click the app in the taskbar", "a normal window with the keys",
-                lambda window: window.show_state is ShowState.NORMAL and window.foreground)
+            self.restore(session)
             self.wait_for_layout(session, ROUNDING)
             wait_for_maximize_place(session, "show the window again", ROUNDING)
             self.check_maximize_button(session, ROUNDING)
@@ -123,8 +130,16 @@ class MaximizeButtonTests(WindowTestCase):
             button = window_button(session, WindowButton.MAXIMIZE).bounds.center
             session.actions.move(button)
             session.waits.wait_until("rest on the maximize button", f"a window of the class {SNAP_LAYOUTS_CLASS}",
-                lambda: win32.window_class(win32.window_at(Point(button.left, button.top + ROOM))),
+                lambda: win32.window_class(win32.window_at(Point(button.left, button.top + LAYOUTS_DISTANCE))),
                 lambda found: found == SNAP_LAYOUTS_CLASS, WAIT_SECONDS)
+
+    # Clicks the point as often as told in a fast series, and lets the window come to rest.
+    def click_fast(self, session: Session, point: Point, count: int) -> None:
+        for _ in range(count):
+            session.actions.click(point)
+            self.clock.sleep(CLICK_PAUSE_SECONDS)
+
+        self.clock.sleep(SERIES_REST_SECONDS)
 
     # Each click of a fast series on the maximize button counts, so two leave the window as it was and three maximize
     # it. The window lies in the corner of the screen, where the button stays under the pointer.
@@ -136,13 +151,11 @@ class MaximizeButtonTests(WindowTestCase):
             button = window_button(session, WindowButton.MAXIMIZE).bounds
             point = Point(button.left + button.width / 4, button.center.top)
             corner = place(session.read_window())
-            session.actions.click(point, count=2)
-            self.clock.sleep(UNCHANGED_SECONDS)
+            self.click_fast(session, point, 2)
             window = session.read_window()
             self.assertEqual((ShowState.NORMAL, corner), (window.show_state, place(window)))
             wait_for_maximize_place(session, "click the maximize button twice")
-            session.actions.click(point, count=3)
-            self.clock.sleep(UNCHANGED_SECONDS)
+            self.click_fast(session, point, 3)
             self.assertEqual(ShowState.MAXIMIZED, session.read_window().show_state)
             wait_for_maximize_place(session, "click the maximize button three times")
 

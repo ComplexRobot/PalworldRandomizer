@@ -18,7 +18,7 @@ from linux.xtest_input_device import XTestInputDevice
 # The Linux driver for the desktop app at the executable: input and window state through the X server, under Mutter the
 # pointer through Mutter, and controls from the accessibility bus. A start waits until the app shows its one window and
 # the bus lists it.
-def linux_target(server: XServer, executable: Path, clock: Clock) -> DesktopTarget:
+def linux_target(server: XServer, executable: Path, clock: Clock) -> DesktopTarget[LinuxAppProcess]:
     windows = AppWindows(server)
     accessible_windows = AccessibleWindows()
     app = LinuxAppProcess(LaunchedProcess(executable), ErrorLog(error_log_path()), clock,

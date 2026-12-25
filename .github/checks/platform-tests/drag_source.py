@@ -63,14 +63,23 @@ $form.Add_Shown({ [Console]::WriteLine('ready') })
 [System.Windows.Forms.Application]::Run($form)
 """
 
+# The first numbers are constants of AppKit: NSUTF8StringEncoding, NSDragOperationCopy, NSWindowOcclusionStateVisible,
+# NSApplicationActivationPolicyAccessory, NSWindowStyleMaskBorderless, NSBackingStoreBuffered and NSFloatingWindowLevel.
 MAC_PROGRAM = r"""
 ObjC.import("AppKit");
+const utf8Encoding = 4;
+const copyOperation = 1;
+const visibleState = 2;
+const accessoryPolicy = 1;
+const borderlessStyle = 0;
+const bufferedStore = 2;
+const floatingLevel = 3;
 const read = name => ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey(name));
 const [left, top, size] = ["DRAG_LEFT", "DRAG_TOP", "DRAG_SIZE"].map(name => Number(read(name)));
 const value = $(read("DRAG_VALUE"));
 const data = read("DRAG_KIND") === "text" ? value : $.NSURL.URLWithString(value);
 const output = $.NSFileHandle.fileHandleWithStandardOutput;
-const write = line => output.writeData($(`${line}\n`).dataUsingEncoding(4));
+const write = line => output.writeData($(`${line}\n`).dataUsingEncoding(utf8Encoding));
 ObjC.registerSubclass({
     name: "DragSourceView",
     superclass: "NSView",
@@ -79,13 +88,13 @@ ObjC.registerSubclass({
         "acceptsFirstMouse:": { types: ["bool", ["id"]], implementation: function () { return true; } },
         "draggingSession:sourceOperationMaskForDraggingContext:": {
             types: ["unsigned long", ["id", "long"]],
-            implementation: function () { return 1; },
+            implementation: function () { return copyOperation; },
         },
         "draggingSession:endedAtPoint:operation:": function (session, point) {
             write(`ended ${point.x} ${height - point.y}`);
         },
         "windowDidChangeOcclusionState:": function () {
-            if (panel.occlusionState & 2) {
+            if (panel.occlusionState & visibleState) {
                 write("ready");
             }
         },
@@ -100,14 +109,14 @@ ObjC.registerSubclass({
     },
 });
 const app = $.NSApplication.sharedApplication;
-app.setActivationPolicy(1);
+app.setActivationPolicy(accessoryPolicy);
 const height = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
 const panel = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(
-    $.NSMakeRect(left, height - top - size, size, size), 0, 2, false);
+    $.NSMakeRect(left, height - top - size, size, size), borderlessStyle, bufferedStore, false);
 const view = $.DragSourceView.alloc.initWithFrame($.NSMakeRect(0, 0, size, size));
 panel.setContentView(view);
 panel.setDelegate(view);
-panel.setLevel(3);
+panel.setLevel(floatingLevel);
 panel.orderFrontRegardless;
 app.run;
 """

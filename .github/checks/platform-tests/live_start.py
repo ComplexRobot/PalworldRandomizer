@@ -1,15 +1,18 @@
 # Live tests of how the published desktop app starts and ends: the place of its window on the screen, a window that is
-# minimized during the splash, and the close button. live_desktop.py runs them.
+# minimized during the splash, the close button and, on macOS, Command+Q. live_desktop.py runs them.
 import sys
 import unittest
 from contextlib import closing
 
 from cases.window_button import WindowButton
+from cases.window_cases import TOLERANCE
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from desktop.window_steps import TITLE, Place, click_window_button, place, wait_for_place, wait_for_window
+from desktop.window_steps import TITLE, Place, click_window_button, place, wait_for_place
 from desktop.window_test_case import LEAST_SIZE, ROUNDING, WindowTestCase
+from driver.desktop_executable import desktop_executable
 from driver.driver_error import DriverError
-from driver.phases import SPLASH_SHOWN, UI_SHOWN
+from driver.key import Key
+from driver.phases import PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
 from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
@@ -17,10 +20,8 @@ from driver.systems import LINUX, MAC, WINDOWS
 
 REOPENED_SECONDS = 3
 
-# The width and the height of the started window on a screen with room for them, and the pixels by which a measured
-# place may miss the expected one.
+# The width and the height of the started window on a screen with room for them.
 START_SIZE = (1000, 700)
-TOLERANCE = 1
 
 # The property in which X holds the sizes that a window asks for, and the place of the least width and height in it.
 SIZE_HINTS = "WM_NORMAL_HINTS"
@@ -112,11 +113,13 @@ class StartTests(WindowTestCase):
     @unittest.skipUnless(sys.platform == LINUX, "Only X tells another program the least size of a window.")
     def test_the_window_has_its_least_size_from_its_first_moment(self) -> None:
         from linux.app_windows import AppWindows
+        from linux.linux_target import linux_target
         from linux.x_server import XServer
+        self.target = target = linux_target(XServer(), desktop_executable(), self.clock)
 
-        with closing(XServer()) as server, self.session_started_by(self.target.app.launch) as session:
+        with closing(XServer()) as server, self.session(target.app.launch) as session:
             windows = AppWindows(server)
-            process_id = self.target.app.process_id
+            process_id = target.app.process_id
             session.waits.wait_until("show the window", "one window of the app", lambda: windows.shows_one(process_id),
                 bool, START_SECONDS)
             hints = server.values(SIZE_HINTS, windows.only_window(process_id))
@@ -130,16 +133,15 @@ class StartTests(WindowTestCase):
         with self.session() as session:
             self.check_start_place(session, scale)
 
-    # A window that the user minimizes during the splash comes back complete: at its place, with the page all over it
-    # and the keys in the page. The error log then holds neither that the page does not respond nor that Windows refused
-    # the keys to the page of a minimized window.
+    # The page of a window that the user minimizes during the splash answers the host, which would otherwise show a
+    # message that the page does not respond. The window comes back complete: at its place, with the page all over it
+    # and the keys in the page. The error log then does not hold that Windows refused the keys to the page of a
+    # minimized window.
     def test_a_window_minimized_during_the_splash_comes_back_complete(self) -> None:
-        with self.session_started_by(self.start_minimized) as session:
-            session.waits.hold("minimize the window during the splash", "one minimized window", session.read_window,
-                lambda window: window.show_state is ShowState.MINIMIZED, self.system.traits.splash_minimized_seconds)
-            self.target.app.restore()
-            wait_for_window(session, "restore the window", "a normal window with the keys",
-                lambda window: window.show_state is ShowState.NORMAL and window.foreground)
+        with self.session(self.start_minimized) as session:
+            self.wait_for_output(session, "minimize the window during the splash", PAGE_ANSWERED, START_SECONDS)
+            self.assertIs(ShowState.MINIMIZED, session.read_window().show_state)
+            self.restore(session)
             self.wait_for_ui(session)
             wait_for_place(session, "restore the window", self.splash_place)
             self.wait_for_layout(session)
@@ -149,9 +151,20 @@ class StartTests(WindowTestCase):
     # and shows it then, so that the window opens as from any other shortcut.
     @unittest.skipUnless(sys.platform == WINDOWS, "Only shortcuts of Windows hold how the window shows.")
     def test_a_shortcut_that_starts_minimized_opens_the_app(self) -> None:
-        with self.session_started_by(self.target.app.launch_minimized) as session:
+        from windows.windows_target import windows_target
+        self.target = target = windows_target(desktop_executable(), self.clock)
+
+        with self.session(target.app.launch_minimized) as session:
             self.check_start_place(session)
             self.add_tab(session)
+
+    # Command+Q ends the app without an error, through the menu that the app gives macOS.
+    @unittest.skipUnless(sys.platform == MAC, "Only macOS ends an app with a key of its menu.")
+    def test_command_and_q_end_the_app(self) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            session.actions.press_keys(Key.COMMAND, "q")
+            session.expect_clean_exit("press Command+Q", WAIT_SECONDS)
 
     # A click on the close button ends the app without an error. The app opens again right after that, and its page
     # still answers once the web view of the closed app is gone.

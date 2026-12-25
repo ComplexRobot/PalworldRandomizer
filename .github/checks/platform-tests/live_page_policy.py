@@ -55,9 +55,14 @@ UNOPTIMIZED = 'profile.release.package."palworld-randomizer".opt-level=0'
 
 # The script. It adds code to the page as an element, as an address, as a handler in markup and through eval. Of the
 # answers of the page, which go to the host through fetch, it sends the first one, that the UI shows, and loses the
-# second.
+# second. Its first numbers are the level of a line of information in the log of Tauri, and the milliseconds between two
+# looks for an element and those in which the policy can still report code that it blocked.
 PLANTED_CODE = """
-const log = text => __TAURI_INTERNALS__.invoke("plugin:log|log", { level: 3, message: `Planted ${text}` });
+const informationLevel = 3;
+const lookPause = 100;
+const lateReports = 2000;
+const log = text => __TAURI_INTERNALS__.invoke("plugin:log|log",
+    { level: informationLevel, message: `Planted ${text}` });
 const send = globalThis.fetch;
 let answers = 0;
 globalThis.fetch = (address, options) => {
@@ -80,7 +85,7 @@ const find = async (selector, accept = () => true) => {
         if (element !== null && accept(element)) {
             return element;
         }
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await new Promise(resolve => setTimeout(resolve, lookPause));
     }
 };
 addEventListener("load", async () => {
@@ -99,7 +104,7 @@ addEventListener("load", async () => {
     (await find("button[aria-label=Settings]")).click();
     (await find("details.licenses summary")).click();
     await find(".licenses-text", box => box.value.includes("\\ntauri 2."));
-    setTimeout(() => log("done"), 2000);
+    setTimeout(() => log("done"), lateReports);
 });
 """
 

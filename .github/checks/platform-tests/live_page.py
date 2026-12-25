@@ -1,5 +1,7 @@
-# Live tests of the page of the published desktop app: typed text, the New Tab page, the licenses, the keys that a web
-# view would act on itself and what a user drops on the page. live_desktop.py runs them.
+# Live tests of the page of the published desktop app: typed text, the keys that edit it, the New Tab page, the
+# licenses, the keys that a web view would act on itself and what a user drops on the page. live_desktop.py runs them.
+from collections.abc import Callable
+
 from cases.drop_cases import drops_change_only_the_text_of_a_text_box
 from cases.geometry import bottom
 from cases.language_cases import language_list_keeps_the_keys
@@ -10,7 +12,6 @@ from cases.window_button import WindowButton
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import WAIT_SECONDS
 from desktop.window_steps import TITLE, controls, window_button
-from desktop.window_test_case import REST_SECONDS
 from driver.control import Control
 from driver.key import Key
 from driver.role import Role
@@ -24,6 +25,18 @@ LICENSED_CRATE = "\ntauri 2."
 # The letters of the keys that reload, print and search the page in a browser, and the one that a test types then.
 BROWSER_KEYS = "rpf"
 LETTER = "x"
+
+# The seconds in which the web view would act on those keys.
+BROWSER_KEYS_SECONDS = 1.5
+
+# The letters of the keys that select the whole text, cut, copy and paste.
+SELECT_ALL = "a"
+CUT = "x"
+COPY = "c"
+PASTE = "v"
+
+# The most characters of a control's line in the message of a failed step.
+LISTED_WIDTH = 200
 
 
 # The page.
@@ -39,18 +52,40 @@ class PageTests(DesktopTestCase):
         return session.waits.wait_until(step, f"the page buttons {names}", lambda: self.page_buttons(session),
             lambda buttons: [button.name for button in buttons] == names, WAIT_SECONDS)
 
-    # The search box is empty at first. A click gives it the keys, typed text reaches it with the caret after the text,
-    # and Left moves the caret.
-    def test_a_click_typed_text_and_keys_reach_the_search_box(self) -> None:
+    # Waits until the search box holds exactly the text.
+    def wait_for_text(self, session: Session, step: str, text: str) -> None:
+        self.wait_for_search_box(session, step, f"holding {text!r}", lambda box: box.value == text)
+
+    # Presses each letter in turn with the modifier of the system held.
+    def press_with_modifier(self, session: Session, *letters: str) -> None:
+        for letter in letters:
+            session.actions.press_keys(self.system.traits.modifier, letter)
+
+    # Waits until the window lists a control that accept takes, and returns the first one. A failure names every control
+    # that the system lists instead.
+    def wait_for_control(self, session: Session, step: str, expected: str,
+        accept: Callable[[Control], bool]) -> Control:
+        accepted, _ = session.waits.wait_until(step, expected, lambda: _accepted_and_listed(session, accept),
+            lambda state: bool(state[0]), WAIT_SECONDS)
+        return accepted[0]
+
+    # A click gives the search box the keys, and typed text reaches it. The keys that edit text in the other apps of the
+    # system cut that text and paste it again, and copy it and paste it a second time behind the first. On macOS those
+    # keys come from the menu that the app gives the system.
+    def test_the_keys_cut_copy_and_paste_the_typed_text(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
             self.click_search_box(session)
             session.actions.type_text(TYPED)
-            self.wait_for_search_box(session, f"type {TYPED!r}", f"holding {TYPED!r} with the caret after it",
-                lambda box: (box.value, box.caret) == (TYPED, len(TYPED)))
-            session.actions.press_keys(Key.LEFT)
-            self.wait_for_search_box(session, "press Left", "with the caret one character back",
-                lambda box: (box.value, box.caret) == (TYPED, len(TYPED) - 1))
+            self.wait_for_text(session, f"type {TYPED!r}", TYPED)
+            self.press_with_modifier(session, SELECT_ALL, CUT)
+            self.wait_for_text(session, "select and cut the text", "")
+            self.press_with_modifier(session, PASTE)
+            self.wait_for_text(session, "paste the cut text", TYPED)
+            self.press_with_modifier(session, SELECT_ALL, COPY)
+            session.actions.press_keys(Key.RIGHT)
+            self.press_with_modifier(session, PASTE)
+            self.wait_for_text(session, "copy the text and paste it behind itself", TYPED * 2)
 
     # The New Tab page offers every page of the app. A search keeps the page whose name holds it, and a click on its
     # button opens the page in the same tab, in the place of the New Tab page. The window keeps the title of the app.
@@ -100,13 +135,10 @@ class PageTests(DesktopTestCase):
             self.add_tab(session)
             self.click_search_box(session)
 
-            for key in BROWSER_KEYS:
-                session.actions.press_keys(self.system.traits.modifier, key)
-
-            self.clock.sleep(REST_SECONDS)
+            self.press_with_modifier(session, *BROWSER_KEYS)
+            self.clock.sleep(BROWSER_KEYS_SECONDS)
             session.actions.press_keys(LETTER)
-            self.wait_for_search_box(session, f"press the keys {BROWSER_KEYS!r} and then {LETTER!r}",
-                f"holding {LETTER!r}", lambda box: box.value == LETTER)
+            self.wait_for_text(session, f"press the keys {BROWSER_KEYS!r} and then {LETTER!r}", LETTER)
             self.assertEqual(2, self.tab_count(session))
 
     # A file, a link and a text that the user drops change nothing but the text of a text box.
@@ -114,3 +146,9 @@ class PageTests(DesktopTestCase):
         with self.session() as session:
             drag = SystemDrag(self.system.free_input_device(self.target), self.target.window_reader, self.clock)
             drops_change_only_the_text_of_a_text_box(self.shared_steps(session, Supplies(foreign_drag=drag)))
+
+
+# The controls of the window that accept takes, and a line for each control that the system lists.
+def _accepted_and_listed(session: Session, accept: Callable[[Control], bool]) -> tuple[list[Control], list[str]]:
+    root = session.read_controls()
+    return [control for control in root.walk() if accept(control)], [line[:LISTED_WIDTH] for line in root.outline(0)]

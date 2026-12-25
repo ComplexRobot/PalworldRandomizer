@@ -1,9 +1,9 @@
+import shutil
 import sys
 import unittest
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import replace
-from unittest import mock
+from pathlib import Path
 
 from cases.case_context import CaseContext
 from cases.locators import Locators
@@ -21,9 +21,6 @@ from driver.role import Role
 from driver.session import Session
 from driver.window_state import WindowState
 
-# The most characters of a control's line in the message of a failed step.
-LISTED_WIDTH = 200
-
 
 # A test of the published desktop app through the platform driver of the system that it runs on. It starts the app that
 # DESKTOP_APP names once or more, waits until the whole UI shows, which is after the splash closed, sends real input
@@ -39,15 +36,15 @@ class DesktopTestCase(unittest.TestCase):
     def new_target(self) -> DesktopTarget:
         return self.system.new_target(desktop_executable())
 
-    # A session of the test on the target that prints its evidence to the output.
-    def session(self) -> Session:
-        return Session(self.id(), self.target, self.clock, sys.stdout)
+    # A session of the test on the target that prints its evidence to the output. It begins once the app is in the
+    # foreground, or once start returned when the test gives its own way to start the app.
+    def session(self, start: Callable[[], None] | None = None) -> Session:
+        return Session(self.id(), self.target, self.clock, sys.stdout, start)
 
-    # The session of an app that start starts, without a wait for its window in the foreground.
-    @contextmanager
-    def session_started_by(self, start: Callable[[], None]) -> Iterator[Session]:
-        with mock.patch.object(self.target.app, "start", start), self.session() as session:
-            yield session
+    # Removes the folder, now and after the test.
+    def remove_folder(self, folder: Path) -> None:
+        shutil.rmtree(folder, ignore_errors=True)
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
 
     # The steps of the shared cases in the session with the supplies, once the whole UI shows.
     def shared_steps(self, session: Session, supplies: Supplies = Supplies()) -> CaseContext:
@@ -84,14 +81,6 @@ class DesktopTestCase(unittest.TestCase):
         session.actions.click(box.bounds.center)
         self.wait_for_search_box(session, "click the search box", "with the keys", lambda box: box.focused)
 
-    # Waits until the window lists a control that accept takes, and returns the first one. A failure names every control
-    # that the system lists instead.
-    def wait_for_control(self, session: Session, step: str, expected: str,
-        accept: Callable[[Control], bool]) -> Control:
-        accepted, _ = session.waits.wait_until(step, expected, lambda: _accepted_and_listed(session, accept),
-            lambda state: bool(state[0]), WAIT_SECONDS)
-        return accepted[0]
-
     # The number of tabs in the tab strip.
     def tab_count(self, session: Session) -> int:
         return len(Locators(session.read_controls()).strip().tabs)
@@ -103,17 +92,19 @@ class DesktopTestCase(unittest.TestCase):
 
     # Presses the shortcut for a new tab and waits until the strip has one more.
     def add_tab(self, session: Session) -> None:
-        before = self.tab_count(session)
-        session.actions.press_keys(self.system.traits.modifier, "t")
-        self.wait_for_tab_count(session, "press the shortcut for a new tab", before + 1)
+        self.add_tabs(session, 1)
 
-    # The language button and the settings button at the end of the first row in a page that is drawn at the scale.
+    # Presses the shortcut for a new tab as often as told, and waits until the strip has as many more.
+    def add_tabs(self, session: Session, count: int) -> None:
+        before = self.tab_count(session)
+
+        for _ in range(count):
+            session.actions.press_keys(self.system.traits.modifier, "t")
+
+        self.wait_for_tab_count(session, "press the shortcut for a new tab", before + count)
+
+    # The language button and the settings button at the end of the first row in a page that is drawn at the scale. The
+    # row is read from no tab, because the first row of a narrow window holds none at a large scale.
     def strip_end(self, session: Session, scale: float = 1) -> tuple[Control, Control]:
         first_row = replace(session.read_window().bounds, height=ROW_HEIGHT * scale)
         return Locators(session.read_controls()).strip_end(first_row)
-
-
-# The controls of the window that accept takes, and a line for each control that the system lists.
-def _accepted_and_listed(session: Session, accept: Callable[[Control], bool]) -> tuple[list[Control], list[str]]:
-    root = session.read_controls()
-    return [control for control in root.walk() if accept(control)], [line[:LISTED_WIDTH] for line in root.outline(0)]

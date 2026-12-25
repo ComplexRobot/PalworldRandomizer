@@ -9,7 +9,6 @@ from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.session import Session
 from driver.step_failure import StepFailure
-from macos.mac_app_process import MacAppProcess
 
 # The width of the room at the left of the window that the page leaves to the buttons of the system, and the width of
 # the move area beside that room.
@@ -26,14 +25,17 @@ CLEARANCE = 20
 
 # The frame of macOS, whose own buttons lie over the page at the left of its first row, with the move area beside them.
 class MacFrame(WindowFrame):
-    # Reads the area that the menu bar and the Dock leave free with free_area.
-    def __init__(self, free_area: Callable[[], Rectangle]) -> None:
+    # Reads the area that the menu bar and the Dock leave free with free_area, and gives the window its bounds with
+    # place_window.
+    def __init__(self, free_area: Callable[[], Rectangle], place_window: Callable[[Rectangle], None]) -> None:
         self._free_area = free_area
+        self._place_window = place_window
 
-    # WindowFrame: the right edge. A press on the bottom one between the corners moves each window with a title bar.
+    # WindowFrame: the right edge and the bottom right corner. A press on the bottom edge between the corners moves each
+    # window with a title bar.
     @property
     def sides(self) -> tuple[Side, ...]:
-        return ((1, 0),)
+        return (1, 0), (1, 1)
 
     # WindowFrame: beside the room for the buttons.
     def move_area(self, session: Session, scale: float) -> Point:
@@ -68,11 +70,11 @@ class MacFrame(WindowFrame):
         session.actions.click(self.move_area(session, scale), count=2)
 
     # WindowFrame: puts the window into the middle of the free area.
-    def make_room(self, session: Session, app: MacAppProcess, size: tuple[int, int]) -> None:
+    def make_room(self, session: Session, size: tuple[int, int]) -> None:
         width, height = size
         center = self._free_area().center
         goal = (round(center.left - width / 2), round(center.top - height / 2), width, height)
-        app.place_window(Rectangle(*goal))
+        self._place_window(Rectangle(*goal))
         wait_for_window(session, "place the window", f"the window at {goal}", lambda window: place(window) == goal)
 
     # WindowFrame: takes a place that keeps CLEARANCE from the edges of the free area.

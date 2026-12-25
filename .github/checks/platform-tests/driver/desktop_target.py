@@ -4,7 +4,7 @@ from driver.desktop_app import DesktopApp
 from driver.target import Target
 
 
-# One system's driver for the published desktop app.
+# One system's driver for the published desktop app, whose process is of the type App.
 @dataclass(frozen=True)
-class DesktopTarget(Target):
-    app: DesktopApp
+class DesktopTarget[App: DesktopApp](Target):
+    app: App

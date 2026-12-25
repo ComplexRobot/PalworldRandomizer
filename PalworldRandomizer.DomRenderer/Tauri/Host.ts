@@ -35,6 +35,7 @@ async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): 
         await Promise.race([shown, PageHidden()]);
     } finally {
         await AnswerHost(LogError);
+        LogPhase("PageAnswered");
     }
 
     await shown;

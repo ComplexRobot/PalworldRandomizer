@@ -14,7 +14,7 @@ from driver.window_reader import WindowReader
 # The distance that keeps the window of the drag clear of the edges of the app window, the seconds for which the pointer
 # rests before the drop, and the pixels by which the end of a drag may miss the place of the drop.
 INSET = 20
-REST_SECONDS = 0.5
+DROP_REST_SECONDS = 0.5
 END_ERROR = 1
 
 
@@ -36,7 +36,8 @@ class SystemDrag(ForeignDrag):
             start = source.start
 
             try:
-                drag(actions, self._clock, start, end.left - start.left, end.top - start.top, 0, REST_SECONDS)
+                drag(actions, self._clock, start, end.left - start.left, end.top - start.top, 0,
+                    DROP_REST_SECONDS)
             finally:
                 actions.release_held()
 

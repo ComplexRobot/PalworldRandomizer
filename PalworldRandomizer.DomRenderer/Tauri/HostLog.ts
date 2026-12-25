@@ -1,8 +1,11 @@
 import { error as WriteError, info } from "@tauri-apps/plugin-log";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 
-/** The phases of the start that end in the page. The last one ends with the first line of the app's program. */
-type PagePhase = "PageOpened" | "UIShown" | "AppAnswered";
+/**
+ * The phases of the start that end in the page. PageAnswered ends with the first answer to the host, and AppAnswered
+ * with the first line of the app's program.
+ */
+type PagePhase = "PageOpened" | "PageAnswered" | "UIShown" | "AppAnswered";
 
 /** Writes why the host wrote no line to the console of the web view. */
 function WriteToConsole(failure: unknown): void {

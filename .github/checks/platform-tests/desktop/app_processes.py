@@ -1,0 +1,89 @@
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+import psutil
+
+from desktop.dotnet_program import PROGRAM
+from driver.systems import MAC, WINDOWS
+
+# The process that runs a page and, on Windows, its argument, which the other processes of WebView2 lack.
+PAGE_PROCESS = {WINDOWS: "msedgewebview2.exe", MAC: "com.apple.WebKit.WebContent"}.get(sys.platform,
+    "WebKitWebProcess")
+PAGE_ARGUMENT = "--type=renderer"
+
+# The start of the argument that the browser process of WebView2 alone lacks.
+KIND_ARGUMENT = "--type="
+
+# The argument of a process of WebView2 that names the folder of its page, and the file in that folder which the browser
+# process holds open.
+FOLDER_ARGUMENT = "--user-data-dir="
+BROWSER_LOCK = "lockfile"
+
+
+# The processes that run the pages of the app: among those that the app started, or on macOS, which starts them itself,
+# among those that are younger than the app. None once the app ended.
+def page_processes(app: psutil.Process) -> list[psutil.Process]:
+    try:
+        if sys.platform != MAC:
+            return _accepted(app.children(recursive=True), _runs_page)
+
+        started = app.create_time()
+    except psutil.NoSuchProcess:
+        return []
+
+    return _accepted(_running_processes(), lambda process: _runs_page(process) and process.create_time() >= started)
+
+
+# The .NET programs that the process and those below it started and that still run.
+def dotnet_programs(process: psutil.Process) -> list[psutil.Process]:
+    return _accepted(process.children(recursive=True), lambda child: child.name().startswith(PROGRAM))
+
+
+# The browser processes of WebView2 among those that the app started. Each uses the folder of its page.
+def browser_processes(app: psutil.Process) -> list[psutil.Process]:
+    return _accepted(app.children(recursive=True), lambda process: process.name() == PAGE_PROCESS
+        and not any(argument.startswith(KIND_ARGUMENT) for argument in process.cmdline()))
+
+
+# The folders of the running pages on Windows.
+def page_folders() -> set[str]:
+    return {argument for process in _running_processes() for argument in _read(process, _folder_arguments, [])}
+
+
+# The running processes of each app of the executable and of the web views of all apps.
+def app_processes(executable: Path) -> list[psutil.Process]:
+    return _accepted(_running_processes(),
+        lambda process: process.name() == PAGE_PROCESS or process.exe() == str(executable))
+
+
+# Whether the process runs a page.
+def _runs_page(process: psutil.Process) -> bool:
+    return process.name() == PAGE_PROCESS and (sys.platform != WINDOWS or PAGE_ARGUMENT in process.cmdline())
+
+
+# The arguments that name the folder of the page that the process runs, none for another process.
+def _folder_arguments(process: psutil.Process) -> list[str]:
+    return [argument for argument in process.cmdline() if argument.startswith(FOLDER_ARGUMENT)] \
+        if _runs_page(process) else []
+
+
+# The running processes, each with its own name. process_iter() of psutil keeps the names of its last list, also when
+# those processes ended and Windows gave their numbers to other ones.
+def _running_processes() -> list[psutil.Process]:
+    psutil.process_iter.cache_clear()
+    return list(psutil.process_iter())
+
+
+# The processes of the list that accept takes, without those that _read cannot read.
+def _accepted(processes: list[psutil.Process], accept: Callable[[psutil.Process], bool]) -> list[psutil.Process]:
+    return [process for process in processes if _read(process, accept, False)]
+
+
+# What read returns for the process. Returns unread for a process that ended after the system listed it, and for one
+# that the system lets no other program read.
+def _read[Value](process: psutil.Process, read: Callable[[psutil.Process], Value], unread: Value) -> Value:
+    try:
+        return read(process)
+    except psutil.Error:
+        return unread

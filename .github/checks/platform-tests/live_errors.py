@@ -14,11 +14,12 @@ from unittest import mock
 
 import psutil
 
+from desktop.app_messages import OK, app_messages
+from desktop.app_processes import BROWSER_LOCK, dotnet_programs
 from desktop.desktop_test_case import DesktopTestCase
-from desktop.dotnet_program import PROGRAM, PROGRAM_ENDED
+from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
-from desktop.this_system import this_system
 from driver.app_data import DOTNET_VERSION, app_data_folder, dotnet_folder, web_views_folder
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
@@ -34,10 +35,10 @@ NOT_READ = "failed to read directory"
 # What the error log says when a test ended the .NET program or that program crashed.
 KILLED = PROGRAM_ENDED + ("ended with the exit code" if sys.platform == WINDOWS else "was ended by the signal")
 
-# What the error log says when the app cannot remove the file that a web view holds open, and the path of that file in
+# What the error log says when the app cannot remove the file that a web view holds open, and the folder of that file in
 # the numbered folder of a web view.
 NOT_REMOVED = "The app cannot remove"
-BROWSER_LOCK = Path("EBWebView", "lockfile")
+BROWSER_FOLDER = "EBWebView"
 
 # What the error log says when nothing takes the output of the app any more.
 NO_READER = "The standard output of the app takes no more lines"
@@ -46,17 +47,16 @@ NO_READER = "The standard output of the app takes no more lines"
 HOOKS = "DOTNET_STARTUP_HOOKS"
 MISSING_HOOK = "MissingHook.dll"
 
-# What the message says when the start fails, the name of its button, and the exit code of the app after it.
+# What the message says when the start fails, and the exit code of the app after it.
 NOT_STARTED = "Palworld Randomizer could not start."
 NOT_WRITTEN = "The app cannot write to"
-OK = "OK"
 FAILED = 1
 
 # The time at the start of an entry of the error log.
 TIME = r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ\n"
 
 # The seconds in which a second entry of the same error would come.
-REST_SECONDS = 2
+SECOND_ENTRY_SECONDS = 2
 
 # The seconds after which the run counts as stuck.
 RUN_SECONDS = 600
@@ -65,19 +65,21 @@ RUN_SECONDS = 600
 # The errors of an app that starts.
 class LoggedErrorTests(DesktopTestCase):
     # Starts the app, waits until its .NET program answered and ends that program when the test asks for it, and checks
-    # that the error log gets one entry, which starts with the time and holds the texts.
+    # that the error log gets one entry, which starts with the time and holds the texts. The app needs no input and no
+    # foreground, which Windows grants an app only after input for this process.
     def check_logged(self, step: str, *texts: str, has_answer: bool = False, end_program: bool = False) -> None:
-        with self.session() as session:
+        with self.session(self.target.app.launch) as session:
             session.waits.expect_error(texts[0])
 
             if has_answer:
                 self.wait_for_output(session, "start the app", APP_ANSWERED, START_SECONDS)
 
             if end_program:
-                self.end_program()
+                program, = dotnet_programs(psutil.Process())
+                program.kill()
 
             session.waits.wait_for_expected_errors(step, START_SECONDS)
-            self.clock.sleep(REST_SECONDS)
+            self.clock.sleep(SECOND_ENTRY_SECONDS)
             entry, = self.target.app.new_errors()
             print(f"The error log got this entry:\n{entry}", flush=True)
             self.assertRegex(entry, TIME)
@@ -97,18 +99,11 @@ class LoggedErrorTests(DesktopTestCase):
         wait_until(self.clock, "remove the folders of the web views", f"no folder {folders}", remove, bool,
             WAIT_SECONDS)
 
-    # Ends the one .NET program that the app started.
-    def end_program(self) -> None:
-        program, = [process for process in psutil.Process().children(recursive=True)
-            if process.name().startswith(PROGRAM)]
-        program.kill()
-
     # An error that the page meets before a .NET program runs reaches the error log: a file stands in the place of the
     # folder with the .NET that the app installed. The app goes on with the .NET of the computer.
     def test_an_error_of_the_page_before_the_program_runs_is_logged(self) -> None:
         folder = dotnet_folder()
-        shutil.rmtree(folder, ignore_errors=True)
-        self.addCleanup(shutil.rmtree, folder)
+        self.remove_folder(folder)
         folder.mkdir(parents=True)
         (folder / DOTNET_VERSION).touch()
 
@@ -120,13 +115,13 @@ class LoggedErrorTests(DesktopTestCase):
         self.remove_web_views()
         self.addCleanup(self.remove_web_views)
         folders = web_views_folder()
-        (folders / "1" / BROWSER_LOCK).mkdir(parents=True)
-        self.check_logged("start with a folder in the place of a file", NOT_REMOVED, BROWSER_LOCK.name,
+        (folders / "1" / BROWSER_FOLDER / BROWSER_LOCK).mkdir(parents=True)
+        self.check_logged("start with a folder in the place of a file", NOT_REMOVED, BROWSER_LOCK,
             has_answer=True)
 
         # Only WebView2 is sure to write into the folder that the app gives its web view.
         if sys.platform == WINDOWS:
-            self.assertTrue((folders / "2" / BROWSER_LOCK.parent).is_dir())
+            self.assertTrue((folders / "2" / BROWSER_FOLDER).is_dir())
 
     # The error log says that the .NET program ended while the app runs. The page writes this after that end.
     def test_the_end_of_the_program_is_logged(self) -> None:
@@ -146,7 +141,6 @@ class FailedStartTests(unittest.TestCase):
     # Makes sure that the data folder is there.
     def setUp(self) -> None:
         self.clock = Clock()
-        self.system = this_system(self.clock)
         app_data_folder().mkdir(parents=True, exist_ok=True)
 
     # Puts a file in the place of the folder until the test ends, so that nothing can be written into the folder. On
@@ -176,7 +170,7 @@ class FailedStartTests(unittest.TestCase):
         app = LaunchedProcess(desktop_executable())
         app.start()
         self.addCleanup(app.stop)
-        messages = self.system.messages(app.process_id)
+        messages = app_messages(app.process_id, self.clock)
 
         try:
             text, buttons = messages.wait_for_message(START_SECONDS)
@@ -205,8 +199,7 @@ class FailedStartTests(unittest.TestCase):
         self.assertEqual(1, entry.count(f"{NOT_STARTED} {NOT_WRITTEN}"))
 
 
-# An app whose output nothing reads any more. unittest runs these tests last, by the name of the class: on Windows, the
-# click on a message in the tests before them lets the later apps come to the foreground.
+# An app whose output nothing reads any more.
 class UnreadOutputTests(unittest.TestCase):
     # The app goes on when the program that started it closes its standard output and its standard error, and the error
     # log says so once.
@@ -231,7 +224,7 @@ class UnreadOutputTests(unittest.TestCase):
 
         wait_until(clock, "close the output of the app", f"{NO_READER!r} in the error log", told, bool,
             START_SECONDS, check_app)
-        clock.sleep(REST_SECONDS)
+        clock.sleep(SECOND_ENTRY_SECONDS)
         check_app()
         self.assertEqual(1, len(told()))
 

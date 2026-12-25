@@ -20,10 +20,13 @@ END_STEP = "the end of the case"
 # failure while the app still runs, then releases held input, runs the case's own cleanups in reverse order and stops
 # the app, each also when one before it failed. The failure itself goes on to the caller.
 class Session:
-    # Runs the case named case_name on the target, measures time with the clock and prints evidence to the output.
-    def __init__(self, case_name: str, target: Target, clock: Clock, output: TextIO) -> None:
+    # Runs the case named case_name on the target, measures time with the clock and prints evidence to the output. Has
+    # start start the app, by default the start of the target's app.
+    def __init__(self, case_name: str, target: Target, clock: Clock, output: TextIO,
+        start: Callable[[], None] | None = None) -> None:
         self._case_name = case_name
         self._target = target
+        self._start = target.app.start if start is None else start
         self._recorder = EvidenceRecorder(target, output)
         self._cleanups = ExitStack()
         self._actions = InputActions(target.input_device, target.window_reader)
@@ -46,7 +49,7 @@ class Session:
             started.callback(self._target.app.stop)
 
             try:
-                self._target.app.start()
+                self._start()
             except Exception as failure:
                 self._recorder.report(self._case_name, failure)
                 raise

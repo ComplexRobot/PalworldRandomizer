@@ -1,20 +1,19 @@
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import LEAST_SIZE
-from desktop.window_frame import Side
+from desktop.window_frame import Side, WindowFrame
 from desktop.window_steps import Place, place, wait_for_window
 from driver.drag import drag
 from driver.point import Point
 from driver.session import Session
+from driver.show_state import ShowState
 from driver.window_state import WindowState
 
 # The distance of a short drag in both directions, and the distance from an edge of the window at which one takes hold.
 DRAG = 20
 EDGE_INSET = 2
 
-# The seconds that the pointer rests at the end of a drag across the screen, where the system shows a preview.
-REST_SECONDS = 1.5
-
-# The distance by which a test makes the window smaller for drags in every direction.
+# The distance by which a test makes the window smaller for drags in every direction, and by which it drags an edge
+# further than the least size of the window allows.
 ROOM = 100
 
 # The rounds of repeated drags.
@@ -32,56 +31,66 @@ ROUNDING = 2
 
 # A test that also moves the window of the app and changes its size.
 class WindowTestCase(DesktopTestCase):
-    # Notes that the web view draws the page at its own scale.
+    # Notes that the web view draws the page at its own scale and that the test has dragged nothing yet.
     def setUp(self) -> None:
         super().setUp()
         self.scale = 1.0
+        self.drags = 0
+
+    # The frame of the window.
+    @property
+    def frame(self) -> WindowFrame:
+        return self.system.frame(self.target)
 
     # The middle of the move area.
     def move_area(self, session: Session) -> Point:
-        return self.system.frame.move_area(session, self.scale)
+        return self.frame.move_area(session, self.scale)
 
     # Waits until the page is laid out for the size of the window, to within the pixels by which a place may be rounded.
     def wait_for_layout(self, session: Session, rounding: int = 0) -> None:
-        self.system.frame.wait_for_layout(session, self.scale, rounding)
+        self.frame.wait_for_layout(session, self.scale, rounding)
 
     # Puts the window where a drag has an exact end, where the system needs that for the size.
     def make_room(self, session: Session, size: tuple[int, int] = DRAG_SIZE) -> None:
-        self.system.frame.make_room(session, self.target.app, size)
+        self.frame.make_room(session, size)
         self.wait_for_layout(session)
 
     # Has the user's way of maximizing the window do so, waits until the page is laid out for it, to within the
     # rounding, and returns the window's state then.
     def maximize(self, session: Session, rounding: int = 0) -> WindowState:
-        self.system.frame.toggle_maximized(session, self.scale)
-        self.system.frame.wait_for_maximized(session, "maximize the window")
+        self.frame.toggle_maximized(session, self.scale)
+        self.frame.wait_for_maximized(session, "maximize the window")
         self.wait_for_layout(session, rounding)
         return session.read_window()
+
+    # Shows the minimized window again, and waits until it is a normal one with the keys.
+    def restore(self, session: Session) -> None:
+        self.target.app.restore()
+        wait_for_window(session, "restore the window", "a normal window with the keys",
+            lambda window: window.show_state is ShowState.NORMAL and window.foreground)
 
     # Drags from the point by the distances with the input of the session, as drag does.
     def drag_by(self, session: Session, start: Point, right: float, down: float, hold: float = 0,
         rest: float = 0) -> None:
         drag(session.actions, self.clock, start, right, down, hold, rest)
 
-    # Drags the move area by the distances once the page is laid out for the window, and waits until the window moved by
-    # them.
-    def check_window_drag(self, session: Session, right: int, down: int) -> None:
-        self.wait_for_layout(session)
-        self.check_drag(session, "the move area", self.move_area(session), right, down, (right, down, 0, 0))
-
-    # Drags the move area across the screen to the point.
-    def drag_window_to(self, session: Session, end: Point) -> None:
-        start = self.move_area(session)
-        self.drag_by(session, start, end.left - start.left, end.top - start.top, rest=REST_SECONDS)
+    # Drags the move area by the distances once the page is laid out for the window, to within layout_rounding, and
+    # waits until the window moved by them, to within the rounding.
+    def check_window_drag(self, session: Session, right: int, down: int, layout_rounding: int = 0,
+        rounding: int = 0) -> None:
+        self.wait_for_layout(session, layout_rounding)
+        self.check_drag(session, "the move area", self.move_area(session), right, down, (right, down, 0, 0),
+            rounding=rounding)
 
     # Drags the point, on the named part of the window, by the distances, and waits until the window's left, top, width
-    # and height changed by those of the change, to within the rounding.
+    # and height changed by those of the change, to within the rounding. The step tells which drag of the test it is.
     def check_drag(self, session: Session, part: str, start: Point, right: float, down: float,
         change: tuple[float, float, float, float], hold: float = 0, rounding: int = 0) -> None:
-        step = f"drag {part} by {right}, {down}"
+        self.drags += 1
+        step = f"drag {self.drags}, {part} by {right}, {down}"
         before = place(session.read_window())
         expected = tuple(now + by for now, by in zip(before, change, strict=True))
-        self.system.frame.check_room(step, before, expected)
+        self.frame.check_room(step, before, expected)
         self.drag_by(session, start, right, down, hold)
         wait_for_window(session, step, f"the window at {expected}, to within {rounding}", lambda window: all(
             abs(now - then) <= rounding for now, then in zip(place(window), expected, strict=True)))
@@ -92,6 +101,16 @@ class WindowTestCase(DesktopTestCase):
         start = edge_point(place(session.read_window()), side)
         self.check_drag(session, f"the edges {across}, {down}", start, distance, distance, (distance * (across < 0),
             distance * (down < 0), distance * across, distance * down), self.system.traits.edge_hold)
+
+    # Drags the right edge or the lower right corner ROOM further than the least size of the window allows, and waits
+    # until the window has that size on the side.
+    def check_least_size(self, session: Session, side: Side) -> None:
+        window = place(session.read_window())
+        across, down = side
+        _, _, width, height = window
+        wider, higher = (LEAST_SIZE[0] - width) * across, (LEAST_SIZE[1] - height) * down
+        self.check_drag(session, f"the edges {across}, {down} past the least size", edge_point(window, side),
+            wider - ROOM * across, higher - ROOM * down, (0, 0, wider, higher), self.system.traits.edge_hold)
 
 
 # Where a drag of the side takes hold of the window at the place.

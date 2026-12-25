@@ -14,7 +14,7 @@ from windows.windows_window_reader import WindowsWindowReader
 
 # The Windows driver for the desktop app at the executable, whose readers read the app's window. Switches this process
 # to physical pixels first, so that input, the window manager and UI Automation share one set of places on the screen.
-def windows_target(executable: Path, clock: Clock) -> DesktopTarget:
+def windows_target(executable: Path, clock: Clock) -> DesktopTarget[WindowsAppProcess]:
     win32.use_physical_pixels()
     device = WindowsInputDevice(clock)
     app = WindowsAppProcess(LaunchedProcess(executable), ErrorLog(error_log_path()), device, clock)

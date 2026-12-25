@@ -17,7 +17,7 @@ from macos.text_checks import TEXT_CHECKS_OFF
 
 
 # The macOS driver for the published desktop app at the path, waiting on the clock.
-def mac_target(executable: Path, clock: Clock) -> DesktopTarget:
+def mac_target(executable: Path, clock: Clock) -> DesktopTarget[MacAppProcess]:
     core = CoreFoundation()
     accessibility = Accessibility(core, clock)
     graphics = CoreGraphics(core)

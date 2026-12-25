@@ -19,9 +19,6 @@ class SystemTraits:
     # The name of the system in the archives of .NET.
     dotnet_archive: str
 
-    # The seconds for which a window that a test minimizes during the splash stays so.
-    splash_minimized_seconds: float
-
     # The seconds for which the pointer rests after the press on an edge of the window.
     edge_hold: float
 
