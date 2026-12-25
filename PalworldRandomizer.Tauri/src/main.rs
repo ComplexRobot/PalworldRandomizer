@@ -54,8 +54,27 @@ const _notStarted: &str = "Palworld Randomizer could not start.";
 /// the page draws the buttons.
 const _hasSystemFrame: bool = cfg!(target_os = "macos");
 
+/// How much lower macOS 15 lays the buttons of a window in its title bar than macOS 26, in points.
+#[cfg(target_os = "macos")]
+const _olderButtonDrop: f64 = 4.0;
+
 /// The icon and the name of the app on the color that the window has at first.
 static _splashPicture: Image<'static> = tauri::include_image!("Pictures/Splash.png");
+
+/// The config with the buttons of macOS level with the row of tabs. The position in tauri.conf.json is right for
+/// macOS 26. Tauri moves the title bar by it, and leaves the buttons where the system lays them in that bar.
+#[cfg(target_os = "macos")]
+fn LevelButtons(config: &WindowConfig) -> WindowConfig {
+    let mut level = config.clone();
+
+    if let Some(position) = &mut level.traffic_light_position
+        && !objc2::available!(macos = 26.0)
+    {
+        position.y -= _olderButtonDrop;
+    }
+
+    level
+}
 
 /// Opens the window with the splash. Logs the time at which the splash shows, in milliseconds since 1970, as the page
 /// logs the phases after it.
@@ -92,6 +111,8 @@ fn Start(app: &App) -> Result<(), Box<dyn Error>> {
     SystemDisk::SystemDisk.MakeFolder(&logs)?;
 
     for config in &app.config().app.windows {
+        #[cfg(target_os = "macos")]
+        let config = &LevelButtons(config);
         let window = OpenWindow(app, config, &Splash)?;
         let folder = WebViewFolder::FreeFolder(&SystemDisk::SystemDisk, &data.join(_webViewFolders))?;
         let hasWebView = tauri::webview_version().is_ok();
