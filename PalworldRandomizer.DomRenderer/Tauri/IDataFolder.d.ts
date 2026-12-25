@@ -22,12 +22,12 @@ export interface IDataFolder {
     Write(path: string, data: Uint8Array): Promise<void>;
 
     /**
-     * Adds the data to the end of the file. Makes a missing file, as one that the system can start, and the missing
-     * folders above it.
+     * Loads the pieces one by one into a new file that the system can start, and makes the missing folders above it.
+     * Throws when somebody removes the file before the last piece.
      */
-    Append(path: string, data: Uint8Array): Promise<void>;
+    WriteProgram(path: string, pieces: readonly (() => Promise<Response>)[]): Promise<void>;
 
-    /** Gives the file the other path in the same folder, in place of a file that exists there. */
+    /** Gives the file the other path in the same folder. Waits up to a minute for another program that holds it. */
     Move(path: string, target: string): Promise<void>;
 
     /** Removes the file, or the folder with everything in it. */

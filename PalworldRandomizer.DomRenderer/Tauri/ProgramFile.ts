@@ -65,11 +65,8 @@ export class ProgramFile implements IProgramFile {
      */
     private async Save(path: string, count: number): Promise<void> {
         const draft = `${path}.${crypto.randomUUID()}`;
-
-        for (const index of Array.from({ length: count }).keys()) {
-            const piece = await this._load(`Program${String(index)}.bin`);
-            await this._data.Append(draft, new Uint8Array(await piece.arrayBuffer()));
-        }
+        await this._data.WriteProgram(draft, [...Array.from({ length: count }).keys()].map(
+            index => () => this._load(`Program${String(index)}.bin`)));
 
         try {
             await this._data.Move(draft, path);

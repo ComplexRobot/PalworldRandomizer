@@ -1,7 +1,7 @@
 {
     "productName": "Palworld Randomizer",
     "mainBinaryName": "PalworldRandomizer",
-    "identifier": "com.complexrobot.palworld-randomizer",
+    "identifier": "Palworld-Randomizer",
     "build": {
         "frontendDist": "../.build/Release/PalworldRandomizer.AppProcess/obj/page"
     },

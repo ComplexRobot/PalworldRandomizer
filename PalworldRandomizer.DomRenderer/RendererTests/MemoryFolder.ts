@@ -70,9 +70,10 @@ export class MemoryFolder implements IDataFolder {
         return Promise.resolve();
     }
 
-    /** Adds the data to the file, and makes a missing one. */
-    public Append(path: string, data: Uint8Array): Promise<void> {
-        return this.Write(path, new Uint8Array([...this.Files.get(path) ?? [], ...data]));
+    /** Adds a file with all pieces. */
+    public async WriteProgram(path: string, pieces: readonly (() => Promise<Response>)[]): Promise<void> {
+        const blobs = await Promise.all(pieces.map(async load => (await load()).blob()));
+        await this.Write(path, new Uint8Array(await new Blob(blobs).arrayBuffer()));
     }
 
     /** Renames the file. */

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from driver.systems import MAC, WINDOWS
 
-APP_FOLDER = "com.complexrobot.palworld-randomizer"
+APP_FOLDER = "Palworld-Randomizer"
 
 # The version of .NET that the app needs.
 DOTNET_VERSION = "11.0"

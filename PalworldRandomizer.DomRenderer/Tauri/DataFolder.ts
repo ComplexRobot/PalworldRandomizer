@@ -1,12 +1,18 @@
 import { appLocalDataDir, join } from "@tauri-apps/api/path";
-import { exists, mkdir, readDir, readFile, remove, rename, stat, writeFile } from "@tauri-apps/plugin-fs";
-import { AppDataPlace } from "./AppDataPlace.ts";
+import { exists, mkdir, open, readDir, readFile, remove, rename, stat, writeFile } from "@tauri-apps/plugin-fs";
+import { AppDataPlace, AppDataRename } from "./AppDataPlace.ts";
 import { FullDiskError } from "./FullDiskError.ts";
 import type { IDataFolder } from "./IDataFolder.js";
 import { IsSystemError } from "./IsSystemError.ts";
 
 /** The errors of the system for a full disk, on Linux and macOS and on Windows. */
 const _fullDisk: readonly number[] = [28, 112];
+
+/** The errors of Windows for a file that another program holds open. */
+const _held: readonly number[] = [5, 32];
+
+/** The milliseconds between two tries to rename a file. */
+const _pause = 100;
 
 /** The permissions of a program on Linux and macOS: its owner may change it, and everyone may start it. */
 const _programMode = 0o755;
@@ -70,16 +76,35 @@ export class DataFolder implements IDataFolder {
         }
     }
 
-    /** Adds the data to the end of the file, and makes the file and the folders above it when they are missing. */
-    public async Append(path: string, data: Uint8Array): Promise<void> {
+    /** Writes the program, and holds it open meanwhile. The open file itself takes data only as JSON, which is slow. */
+    public async WriteProgram(path: string, pieces: readonly (() => Promise<Response>)[]): Promise<void> {
         await MakeFolderOf(path);
-        await writeFile(path, data, { ...AppDataPlace, append: true, mode: _programMode });
+        const file = await open(path, { ...AppDataPlace, write: true, createNew: true, mode: _programMode });
+
+        try {
+            for (const load of pieces) {
+                const piece = new Uint8Array(await (await load()).arrayBuffer());
+                await writeFile(path, piece, { ...AppDataPlace, append: true, create: false });
+            }
+        } finally {
+            await file.close();
+        }
     }
 
-    /** Renames the file, which the system does in one step. */
-    public async Move(path: string, target: string): Promise<void> {
-        const { baseDir: place } = AppDataPlace;
-        await rename(path, target, { oldPathBaseDir: place, newPathBaseDir: place });
+    /** Renames the file. While a virus scanner or another program holds it, tries again for a minute. */
+    public async Move(path: string, target: string, tries = 600): Promise<void> {
+        try {
+            await rename(path, target, AppDataRename);
+        } catch (error: unknown) {
+            if (tries === 0 || !IsSystemError(error, _held) || await this.Holds(target)) {
+                throw error;
+            }
+
+            await new Promise(resolve => {
+                setTimeout(resolve, _pause);
+            });
+            await this.Move(path, target, tries - 1);
+        }
     }
 
     /** Removes the file, or the folder with everything in it. */

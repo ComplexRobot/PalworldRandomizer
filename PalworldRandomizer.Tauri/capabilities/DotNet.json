@@ -5,8 +5,10 @@
     "permissions": [
         "core:path:allow-join",
         "core:path:allow-resolve-directory",
+        "core:resources:allow-close",
         "fs:allow-exists",
         "fs:allow-mkdir",
+        "fs:allow-open",
         "fs:allow-read-dir",
         "fs:allow-read-file",
         "fs:allow-remove",

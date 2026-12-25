@@ -38,3 +38,29 @@ await test("another error of a write is told as it is", async () => {
         await Assert.rejects(WriteFile(), { name: "Error", message: text });
     }
 });
+
+await test("a rename waits for a program that holds the file, until the new path exists", async context => {
+    context.mock.method(globalThis, "setTimeout", queueMicrotask);
+
+    for (const [lastError, isPresent, tries] of [[null, false, 3], [2, false, 3], [32, true, 1]] as const) {
+        const errors = [32, 5, lastError];
+        FailIn("rename", "");
+        mockIPC(command => {
+            const error = command === "plugin:fs|rename" ? errors.shift() : null;
+            return typeof error === "number" ? Promise.reject(new Error(`(os error ${String(error)})`)) : isPresent;
+        });
+        const move = new DataFolder().Move("a/b.new", "a/b");
+        await (lastError === null ? move : Assert.rejects(move, /os error/));
+        Assert.equal(errors.length, 3 - tries);
+    }
+});
+
+await test("a program stays open from its first piece to its last, and no piece makes it again", async () => {
+    const calls: string[] = [];
+    FailIn("", "");
+    const tauri: unknown = Reflect.get(globalThis, "__TAURI_INTERNALS__");
+    Assert.ok(tauri instanceof Object);
+    Reflect.set(tauri, "invoke", (...call: readonly unknown[]) => Promise.resolve(calls.push(JSON.stringify(call))));
+    await new DataFolder().WriteProgram("a/b", ["c", "d"].map(text => () => Promise.resolve(new Response(text))));
+    Assert.match(calls.join("\n"), /\|open.+\n(?:.+write_file.+create\W+false.+\n){2}.+resources\|close.+$/);
+});

@@ -25,11 +25,11 @@ function CheckAlone(data: MemoryFolder): void {
 
 await test("a missing program gets its name once it is complete, and a present one is not written", async context => {
     const data = new MemoryFolder();
-    const write = context.mock.method(data, "Append");
+    const write = context.mock.method(data, "WriteProgram");
     Assert.deepEqual(await NewFile(data).Provide(), []);
     Assert.deepEqual(await NewFile(data).Provide(), []);
     CheckAlone(data);
-    Assert.equal(write.mock.callCount(), 2);
+    Assert.equal(write.mock.callCount(), 1);
     Assert.notEqual(write.mock.calls[0]?.arguments[0], _path);
 });
 
