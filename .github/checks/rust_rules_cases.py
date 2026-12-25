@@ -14,7 +14,7 @@ DISK = f"{DESKTOP_HOST}/src/IDisk.rs"
 SPLASH = f"{DESKTOP_HOST}/src/ISplash.rs"
 MAIN = f"{DESKTOP_HOST}/src/main.rs"
 DISK_USE = "use crate::IDisk::IDisk;"
-STD_USE = "use std::path::Path;"
+STD_USE = "use std::error::Error;"
 
 # The code that passes, by the rule that allows it.
 ALLOWED = {

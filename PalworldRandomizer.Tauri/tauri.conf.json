@@ -39,6 +39,7 @@
         }
     },
     "bundle": {
+        "publisher": "ComplexRobot",
         "icon": ["../PalworldRandomizer.DomRenderer/Pictures/Icon.ico", "Pictures/Icon.png"]
     }
 }

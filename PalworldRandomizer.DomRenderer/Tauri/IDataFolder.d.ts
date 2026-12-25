@@ -21,15 +21,6 @@ export interface IDataFolder {
      */
     Write(path: string, data: Uint8Array): Promise<void>;
 
-    /**
-     * Loads the pieces one by one into a new file that the system can start, and makes the missing folders above it.
-     * Throws when somebody removes the file before the last piece.
-     */
-    WriteProgram(path: string, pieces: readonly (() => Promise<Response>)[]): Promise<void>;
-
-    /** Gives the file the other path in the same folder. Waits up to a minute for another program that holds it. */
-    Move(path: string, target: string): Promise<void>;
-
-    /** Removes the file, or the folder with everything in it. */
+    /** Removes the folder with everything in it. */
     Remove(path: string): Promise<void>;
 }

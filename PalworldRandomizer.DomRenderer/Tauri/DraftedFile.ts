@@ -1,5 +1,5 @@
-import { mkdir, readTextFile, remove, rename, writeTextFile } from "@tauri-apps/plugin-fs";
-import { AppDataPlace, AppDataRename } from "./AppDataPlace.ts";
+import { BaseDirectory, mkdir, readTextFile, remove, rename, writeTextFile } from "@tauri-apps/plugin-fs";
+import { AppDataPlace } from "./AppDataPlace.ts";
 import type { IDraftedFile } from "./IDraftedFile.js";
 import { IsSystemError } from "./IsSystemError.ts";
 
@@ -63,7 +63,9 @@ export class DraftedFile implements IDraftedFile {
 
     /** Renames the draft. The system does that in one step, so that a reader finds the old text or the new one. */
     public async PutDraft(): Promise<void> {
-        await rename(this._draft, this._path, AppDataRename);
+        await rename(this._draft, this._path, {
+            oldPathBaseDir: BaseDirectory.AppLocalData, newPathBaseDir: BaseDirectory.AppLocalData,
+        });
     }
 
     /** Removes the draft. Throws when the system refuses that. */

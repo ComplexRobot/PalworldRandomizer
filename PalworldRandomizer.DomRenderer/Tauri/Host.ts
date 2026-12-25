@@ -4,7 +4,6 @@ import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import { ShowEnd, ShowFailedStart } from "./AppEnd.ts";
 import { StartAppPage } from "./AppPage.ts";
 import { AppProcess } from "./AppProcess.ts";
-import { DataFolder } from "./DataFolder.ts";
 import { EarlyEndError } from "./EarlyEndError.ts";
 import { LogError, LogPhase } from "./HostLog.ts";
 import { AnswerHost, PageHidden } from "./HostWatch.ts";
@@ -51,8 +50,7 @@ async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): 
  */
 async function Run(): Promise<void> {
     const dotNet = NewDotNetSetup();
-    const file = new ProgramFile(new DataFolder(), name => fetch(name), LogError);
-    const app = new AppProcess(dotNet, file, candidate => StartProgram(candidate, LogError, () => {
+    const app = new AppProcess(dotNet, new ProgramFile(), candidate => StartProgram(candidate, LogError, () => {
         LogPhase("AppAnswered");
     }));
     const window = getCurrentWindow();

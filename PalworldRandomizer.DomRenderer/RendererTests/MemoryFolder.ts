@@ -1,4 +1,3 @@
-import Assert from "node:assert/strict";
 import type { IDataFolder } from "../Tauri/IDataFolder.js";
 
 /** A data folder in memory. */
@@ -44,9 +43,9 @@ export class MemoryFolder implements IDataFolder {
         return Promise.resolve([...new Set(inside.map(file => file.slice(path.length + 1).split("/")[0] ?? ""))]);
     }
 
-    /** Whether the path names a file or a folder with one. */
+    /** Whether the path names a file. */
     public Holds(path: string): Promise<boolean> {
-        return Promise.resolve([...this.Files.keys()].some(file => file === path || file.startsWith(`${path}/`)));
+        return Promise.resolve(this.Files.has(path));
     }
 
     /** The age that all files and folders have. */
@@ -70,27 +69,13 @@ export class MemoryFolder implements IDataFolder {
         return Promise.resolve();
     }
 
-    /** Adds a file with all pieces. */
-    public async WriteProgram(path: string, pieces: readonly (() => Promise<Response>)[]): Promise<void> {
-        const blobs = await Promise.all(pieces.map(async load => (await load()).blob()));
-        await this.Write(path, new Uint8Array(await new Blob(blobs).arrayBuffer()));
-    }
-
-    /** Renames the file. */
-    public Move(path: string, target: string): Promise<void> {
-        this.Files.set(target, this.Files.get(path) ?? Assert.fail(`No file ${path}`));
-        this.Files.delete(path);
-        return Promise.resolve();
-    }
-
-    /** Removes the file or those in the folder, or fails when no folder can be removed. */
+    /** Removes the files in the folder, or fails when no folder can be removed. */
     public Remove(path: string): Promise<void> {
         if (this.KeepsFolders) {
             return Promise.reject(new Error(`kept ${path}`));
         }
 
-        [...this.Files.keys()].filter(file => file === path || file.startsWith(`${path}/`))
-            .forEach(file => this.Files.delete(file));
+        [...this.Files.keys()].filter(file => file.startsWith(`${path}/`)).forEach(file => this.Files.delete(file));
         return Promise.resolve();
     }
 }

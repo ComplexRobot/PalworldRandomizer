@@ -13,8 +13,6 @@
         <HostManifest>$(MSBuildProjectDirectory)\$(HostFolder)Cargo.toml</HostManifest>
         <HostManifest>$([MSBuild]::NormalizePath('$(HostManifest)'))</HostManifest>
         <ShipsHostScript>true</ShipsHostScript>
-        <PieceFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'pieces'))</PieceFolder>
-        <FileCutter>node --import jiti/register Bundling/CutFile.ts "$(PieceFolder)."</FileCutter>
         <OtherSystem>The desktop app is published with the publish profile of the present system,</OtherSystem>
         <CargoMissing>The desktop host is a Rust program, and Cargo is missing from the PATH. Install</CargoMissing>
         <CargoMissing>$(CargoMissing) Rust from https://rustup.rs/, then restart Visual Studio or the</CargoMissing>
@@ -106,16 +104,7 @@
         </PropertyGroup>
     </Target>
 
-    <!-- Cuts the program into pieces, because WebView2 takes 900 MB of memory to load it as one file. -->
-    <Target Name="CutProgram" DependsOnTargets="ResolveProjectReferences"
-        Inputs="$(PublishDir)$(AssemblyName)$(ExecutableEnding)" Outputs="$(PieceFolder)complete.txt">
-        <RemoveDir Directories="$(PieceFolder)" />
-        <Exec WorkingDirectory="$(DomRendererFolder)"
-            Command="$(FileCutter) &quot;$(PublishDir)$(AssemblyName)$(ExecutableEnding)&quot;" />
-        <Touch Files="$(PieceFolder)complete.txt" AlwaysCreate="true" />
-    </Target>
-
-    <Target Name="StagePage" DependsOnTargets="CutProgram;ResolveRendererFiles;MakeNotices">
+    <Target Name="StagePage" DependsOnTargets="ResolveProjectReferences;ResolveRendererFiles;MakeNotices">
         <MSBuild Projects="$(DomRendererProject)" Targets="GetHostScript"
             Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="HostScriptOutput" />
@@ -123,18 +112,11 @@
         <GetFileHash Files="$(PublishDir)$(AssemblyName)$(ExecutableEnding)" Algorithm="SHA256">
             <Output TaskParameter="Hash" PropertyName="ProgramHash" />
         </GetFileHash>
-        <ItemGroup>
-            <ProgramPiece Include="$(PieceFolder)*.bin" />
-        </ItemGroup>
         <!-- A part of the hash names the folder, because Windows limits the length of a path. -->
         <PropertyGroup>
             <PageStage>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'page'))</PageStage>
             <ProgramPath>Program/$(ProgramHash.Substring(0, 16))/$(AssemblyName)$(ExecutableEnding)</ProgramPath>
-            <ProgramPlace>$(ProgramPath) @(ProgramPiece->Count())</ProgramPlace>
-            <ProgramPlaceFile>$(BaseIntermediateOutputPath)Program.txt</ProgramPlaceFile>
         </PropertyGroup>
-        <WriteLinesToFile File="$(ProgramPlaceFile)" Lines="$(ProgramPlace)" Overwrite="true"
-            WriteOnlyWhenDifferent="true" />
         <ItemGroup>
             <PageFile Include="@(HostScriptOutput)"
                 StagePath="$(PageStage)%(HostScriptOutput.Filename)%(HostScriptOutput.Extension)" />
@@ -143,8 +125,8 @@
             <PageFile Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
                 StagePath="$(PageStage)Assets\%(RendererFileOutput.RendererPath)" />
             <PageFile Include="$(NoticesFile)" StagePath="$(PageStage)Assets\$(NoticesFileName)" />
-            <PageFile Include="@(ProgramPiece)" StagePath="$(PageStage)%(ProgramPiece.Filename).bin" />
-            <PageFile Include="$(ProgramPlaceFile)" StagePath="$(PageStage)Program.txt" />
+            <PageFile Include="$(PublishDir)$(AssemblyName)$(ExecutableEnding)"
+                StagePath="$(PageStage)$(ProgramPath)" />
             <StalePageFile Include="$(PageStage)**" Exclude="@(PageFile->'%(StagePath)')" />
         </ItemGroup>
         <Delete Files="@(StalePageFile)" />
@@ -162,8 +144,8 @@
 
     <!--
         Builds the host with the page and the program in it, for which Cargo first names the crates whose notices the
-        page shows. Lets the page start the program at the path that Program.txt names, and nothing else. The property
-        PublishHost leaves it and the build of the renderer out when false.
+        page shows. Lets the page start the program where the host writes it, and nothing else. The property PublishHost
+        leaves it and the build of the renderer out when false.
     -->
     <Target Name="PublishHost" AfterTargets="ComputeAndCopyFilesToPublishDirectory"
         DependsOnTargets="RequireCargo;StagePage" Condition=" '$(PublishHost)' != 'false' ">

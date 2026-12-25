@@ -202,7 +202,8 @@ TypeScript with a union of literal types.
 ## User interface
 
 TypeScript owns the screen and the user interface's state, rules and commands. C# does the game work and never decides
-what is on the screen. The desktop host supplies what only the operating system can, such as the window.
+what is on the screen. The desktop host does what only the desktop version needs, such as opening the window and
+unpacking embedded files, so that no code is written twice.
 
 Keep TypeScript's state and rules in modules separate from the drawing code, so that tests can run them without a page.
 Logic code never touches a control, dialog or window: it takes its input as plain data and returns or reports its

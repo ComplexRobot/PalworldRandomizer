@@ -16,6 +16,7 @@ mod ISplash;
 #[cfg(not(target_os = "linux"))]
 mod NativeQuestion;
 mod PageWatch;
+mod ProgramFile;
 #[cfg(not(target_os = "linux"))]
 mod SurfaceSplash;
 mod SystemDisk;
@@ -32,13 +33,14 @@ use crate::NativeQuestion::NativeQuestion as Question;
 #[cfg(not(target_os = "linux"))]
 use crate::SurfaceSplash::SurfaceSplash as Splash;
 use std::error::Error;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::image::Image;
+use tauri::ipc::InvokeError;
 use tauri::utils::config::WindowConfig;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
-use tauri::{App, Listener, LogicalPosition, LogicalSize, Manager, Theme, Window};
+use tauri::{App, AppHandle, Listener, LogicalPosition, LogicalSize, Manager, Theme, Window};
 use tauri_plugin_log::log::{error, info};
 
 /// The folder in the app's data folder that holds the folders of the web views.
@@ -125,6 +127,21 @@ fn StartOrTell(app: &App) {
     }
 }
 
+/// Writes the file of the app's program when it is missing. Returns the path that the file of each other version of
+/// the app has or had, which the app no longer needs. The page calls this, and it runs beside the main thread.
+#[tauri::command(async)]
+fn ProvideProgram(app: AppHandle) -> Result<Vec<PathBuf>, InvokeError> {
+    ProgramFile::Provide(&app, &SystemDisk::SystemDisk).map_err(|failure| failure.to_string().into())
+}
+
+/// Removes that file, so that the next start writes it again. Logs why when that fails. The page calls this too.
+#[tauri::command(async)]
+fn RemoveProgram(app: AppHandle) {
+    if let Err(failure) = ProgramFile::Remove(&app, &SystemDisk::SystemDisk) {
+        error!("{failure}");
+    }
+}
+
 /// Starts the app with the plugins through which its page starts the app's process and tells Windows 11 where it draws
 /// the maximize button.
 fn main() -> tauri::Result<()> {
@@ -139,6 +156,7 @@ fn main() -> tauri::Result<()> {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_snap_layout::init().build())
+        .invoke_handler(tauri::generate_handler![ProvideProgram, RemoveProgram])
         .setup(|app| {
             StartOrTell(app);
             Ok(())

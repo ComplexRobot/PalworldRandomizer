@@ -44,5 +44,6 @@ fi
 
 echo "The start is compared with that of the app of commit $commit."
 ls -l "$3"
+# An app of an older commit, which desktop_base_download.sh can still find, has its process beside the executable.
 app=$(compgen -G "$3/*" | grep -Fv ".AppProcess")
 printf '%s\n' "BASE_APP=$app" "BASE_COMMIT=$commit" >> "$GITHUB_ENV"
