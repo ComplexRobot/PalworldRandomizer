@@ -34,6 +34,11 @@ def controls_outside_page(window: Control) -> Iterator[Control]:
             yield from controls_outside_page(child)
 
 
+# Whether the page shows a text box.
+def shows_text_box(page: Control) -> bool:
+    return any(control.role == Role.TEXT_BOX for control in page.walk())
+
+
 # The outermost documents among the control and the controls it holds.
 def _documents(control: Control) -> Iterator[Control]:
     if control.role == Role.DOCUMENT:

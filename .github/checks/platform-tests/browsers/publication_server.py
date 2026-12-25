@@ -40,11 +40,16 @@ class PublicationServer:
     # Serves the folder through the handler, which refuses the file names.
     def __init__(self, publication: Path, refused: frozenset[str] = frozenset(),
         handler: Callable[..., PublicationHandler] = PublicationHandler) -> None:
-        self.paths: list[str] = []
+        self._paths: list[str] = []
         self._server = _PageServer((HOST, 0),
-            functools.partial(handler, self.paths, refused, directory=publication))
+            functools.partial(handler, self._paths, refused, directory=publication))
         threading.Thread(target=self._server.serve_forever, args=(POLL_SECONDS,), daemon=True).start()
         self.address = f"http://{HOST}:{self._server.server_address[1]}{SUBPATH}"
+
+    # The path of every request so far.
+    @property
+    def paths(self) -> tuple[str, ...]:
+        return tuple(self._paths)
 
     # Stops serving and gives the port back.
     def stop(self) -> None:

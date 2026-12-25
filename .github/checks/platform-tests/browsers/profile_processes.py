@@ -10,6 +10,7 @@ from browsers.browser_processes import BrowserProcesses
 from browsers.browser_program import BrowserProgram
 from driver.clock import Clock
 from driver.driver_error import DriverError
+from driver.processes import end_processes
 from driver.synchronizer import POLL_SECONDS
 
 # The file in the profile that takes the standard output and error output of the browser.
@@ -28,7 +29,7 @@ class ProfileProcesses(BrowserProcesses):
         self._profile: Path | None = None
         self._process: subprocess.Popen[bytes] | None = None
 
-    # BrowserProcesses: fails when the system cannot start the executable.
+    # BrowserProcesses: makes a fresh profile. Fails when the system cannot start the executable.
     def start(self, *addresses: str) -> None:
         self._profile = Path(tempfile.mkdtemp(prefix="browser-profile-"))
 
@@ -71,18 +72,10 @@ class ProfileProcesses(BrowserProcesses):
             for file in files if file.exists()} | {
             "the browser at its end": "still running" if code is None else f"exited with code {code}"}
 
-    # BrowserProcesses: fails when a process still runs STOP_LIMIT_SECONDS after it was ended, and when the profile
-    # cannot be deleted in that time.
+    # BrowserProcesses: ends every process and deletes the profile. Fails when a process still runs STOP_LIMIT_SECONDS
+    # after it was ended, and when the profile cannot be deleted in that time.
     def stop(self) -> None:
-        processes = self._tree()
-
-        for process in processes:
-            try:
-                process.kill()
-            except psutil.NoSuchProcess:
-                continue
-
-        _, running = psutil.wait_procs(processes, timeout=STOP_LIMIT_SECONDS)
+        running = end_processes(self._tree(), STOP_LIMIT_SECONDS)
 
         if running:
             raise DriverError(f"these processes of the browser still ran {STOP_LIMIT_SECONDS} seconds after their end: "

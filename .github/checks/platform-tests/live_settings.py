@@ -3,6 +3,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from cases.damaged_settings import DAMAGED_FILE, DAMAGED_TEXT, DAMAGED_TITLE
 from cases.language_cases import LANGUAGE, choose_language, open_language_list, require_language
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import START_SECONDS, WAIT_SECONDS
@@ -17,11 +18,8 @@ ENCODING = "utf-8"
 # The code of the language that the tests choose.
 LANGUAGE_CODE = '"de"'
 
-# A text that holds no settings, what the app says about it, and the name of the button that closes the message.
+# A text that holds no settings, and the name of the button that closes the message about it.
 DAMAGED_SETTINGS = "{"
-DAMAGED_TITLE = "Settings could not be read"
-DAMAGED_FILE = "Setup.json could not be read."
-DAMAGED_TEXT = f"{DAMAGED_FILE} Its settings start with their default values."
 CLOSE_MESSAGE = "Close notification"
 
 

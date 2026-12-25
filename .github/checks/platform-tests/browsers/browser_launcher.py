@@ -2,7 +2,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 
 
-# Starts and stops one browser on one system, as a user has it: headed, with its normal toolbar and a fresh profile.
+# Starts and stops one browser on one system, as a user has it: headed and with its normal toolbar. The app finds no
+# data of an earlier start in it.
 class BrowserLauncher(ABC):
     # Starts the browser with a blank tab first, the address in the last tab, which is selected, and one closed tab, and
     # returns once its window is in the foreground. The entries of KEPT_CHORDS hold in this state, and a key that the
@@ -21,7 +22,7 @@ class BrowserLauncher(ABC):
     def logs(self) -> Mapping[str, str]:
         pass
 
-    # Ends every process of the browser and deletes its profile. Does nothing when it does not run.
+    # Closes every window of the browser. Does nothing when it does not run.
     @abstractmethod
     def close(self) -> None:
         pass

@@ -46,7 +46,7 @@ class PublicationServerTests(unittest.TestCase):
 
         self.assertEqual((200, "text/html", PAGE), request(server.address))
         self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "Host.js"))
-        self.assertEqual(["/PalworldRandomizer/", "/PalworldRandomizer/Host.js"], server.paths)
+        self.assertEqual(("/PalworldRandomizer/", "/PalworldRandomizer/Host.js"), server.paths)
 
     # A path outside the subpath and a refused file name give 404 and are kept among the paths.
     def test_a_path_outside_the_subpath_and_a_refused_file_give_404(self) -> None:
@@ -54,7 +54,7 @@ class PublicationServerTests(unittest.TestCase):
 
         self.assertEqual(404, request(server.address.replace("PalworldRandomizer/", "Host.js"))[0])
         self.assertEqual(404, request(server.address + "Host.js")[0])
-        self.assertEqual(["/Host.js", "/PalworldRandomizer/Host.js"], server.paths)
+        self.assertEqual(("/Host.js", "/PalworldRandomizer/Host.js"), server.paths)
 
     # The server without reports adds nothing: it serves no report script and takes no message.
     def test_the_server_without_reports_takes_no_message(self) -> None:

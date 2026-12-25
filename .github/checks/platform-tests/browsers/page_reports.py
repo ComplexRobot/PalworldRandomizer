@@ -37,6 +37,10 @@ class PageReports:
         with self._lock:
             return tuple(sorted(self._reports, key=lambda report: report.position))
 
+    # The report of each load of the page, oldest first.
+    def starts(self) -> tuple[PageReport, ...]:
+        return tuple(report for report in self.all() if report.kind == ReportKind.STARTED)
+
     # The errors that the page reported, oldest first, then the messages that are no reports.
     def errors(self) -> tuple[str, ...]:
         reported = tuple(report.text for report in self.all() if report.kind == ReportKind.ERROR)

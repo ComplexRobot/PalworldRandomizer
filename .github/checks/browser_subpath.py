@@ -75,9 +75,10 @@ def cases_of(chromium, failed_dotnet_chromium, blocked_chromium, servers):
     ]
 
 
-# Runs the case on a page of its own and saves a screenshot of the page when one of its checks failed. A Chromium that
-# does not do what it is told fails the case.
+# Prints the name of the case, runs it on a page of its own and saves a screenshot of the page when one of its checks
+# failed. A Chromium that does not do what it is told fails the case.
 def run_case(case, results):
+    print(f"{case.name}:")
     failed_before = len(results.failed)
 
     try:
@@ -88,7 +89,7 @@ def run_case(case, results):
         if len(results.failed) > failed_before:
             page.save_screenshot(case.name.replace(" ", "-"))
     except (DevToolsError, StepFailure, TimeoutError, EOFError) as error:
-        results.check(case.name, False, f"the DevTools protocol failed: {error!r}")
+        results.check(case.name, False, f"the case could not run: {error!r}")
 
 
 # Runs the checks of the case on its page. A step that does not come about and an expression that fails in the page end

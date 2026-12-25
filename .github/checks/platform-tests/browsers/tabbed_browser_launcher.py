@@ -61,13 +61,13 @@ class TabbedBrowserLauncher(BrowserLauncher):
     def logs(self) -> Mapping[str, str]:
         return self._processes.logs()
 
-    # BrowserLauncher: ends the browser and deletes its profile.
+    # BrowserLauncher: closes the windows of the browser.
     def close(self) -> None:
         self._processes.stop()
 
-    # The browser's own tabs in words, such as "2 browser tabs, 1 closed".
+    # The browser's own tabs in words, such as "2 browser tabs".
     def describe_state(self) -> str:
-        return f"{len(self._tabs())} browser tabs, 1 closed"
+        return f"{len(self._tabs())} browser tabs"
 
     # Waits until the browser is in the foreground and shows the number of tabs, the one at the index selected and its
     # name holding the title. Fails the step when that takes longer than TAB_LIMIT_SECONDS or the browser exits.

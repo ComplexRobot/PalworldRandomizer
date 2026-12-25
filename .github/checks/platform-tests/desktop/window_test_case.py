@@ -1,4 +1,5 @@
 from desktop.desktop_test_case import DesktopTestCase
+from desktop.limits import LEAST_SIZE
 from desktop.window_frame import Side
 from desktop.window_steps import Place, place, wait_for_window
 from driver.drag import drag
@@ -22,8 +23,7 @@ ROUNDS = 3
 # The tabs that a test adds, more than fit side by side at their full width.
 MANY_TABS = 8
 
-# The least width and height that the app gives its window, and the size of the window for drags with an exact end.
-LEAST_SIZE = (480, 360)
+# The size of the window for drags with an exact end.
 DRAG_SIZE = (LEAST_SIZE[0] + ROOM, LEAST_SIZE[1] + ROOM)
 
 # The pixels by which the system may miss a side of a control in a page that is not drawn at 100 percent.

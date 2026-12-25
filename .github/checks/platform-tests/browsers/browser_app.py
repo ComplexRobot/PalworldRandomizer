@@ -3,17 +3,15 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from browsers.browser_launcher import BrowserLauncher
+from browsers.page_control_reader import shows_text_box
 from browsers.page_reports import PageReports
 from browsers.publication_server import PublicationServer
-from browsers.report_kind import ReportKind
 from browsers.reporting_server import reporting_server
+from browsers.start_limits import START_SECONDS
 from driver.app_process import AppProcess
 from driver.clock import Clock
 from driver.control_reader import ControlReader
-from driver.role import Role
 from driver.synchronizer import Synchronizer
-
-START_LIMIT_SECONDS = 60
 
 
 # The browser app in a real browser: the test server and the browser that shows its page. Its uncaught errors are those
@@ -34,14 +32,18 @@ class BrowserApp(AppProcess):
 
     # AppProcess: starts the server and the browser, and waits until the page's report script runs and the page shows a
     # text box, which it holds once the app drew its first window. Fails the step when the browser exits or the page
-    # reports an error first.
+    # reports an error first. Prints the seconds that the browser and then the app took.
     def start(self) -> None:
         self._reports.clear()
         self._server = reporting_server(self._publication, self._scripts, self._reports, self._worker_seconds)
+        begun = self._clock.now()
         self._launcher.open(self._server.address)
+        opened = self._clock.now()
         Synchronizer(self._clock, self).wait_until("start the app in the browser",
             "a page that reports to the tests and shows a text box", self._start_state,
-            lambda state: all(state.values()), START_LIMIT_SECONDS)
+            lambda state: all(state.values()), START_SECONDS)
+        print(f"The browser opened in {opened - begun:.1f} s, and the app started {self._clock.now() - opened:.1f} s "
+            "later.", flush=True)
 
     # AppProcess: whether the browser still runs.
     def is_running(self) -> bool:
@@ -67,6 +69,6 @@ class BrowserApp(AppProcess):
     # How far the page is: whether its report script runs and whether it shows a text box.
     def _start_state(self) -> dict[str, bool]:
         return {
-            "reports": any(report.kind == ReportKind.STARTED for report in self._reports.all()),
-            "text box": any(control.role == Role.TEXT_BOX for control in self._page_controls.read_controls().walk()),
+            "reports": bool(self._reports.starts()),
+            "text box": shows_text_box(self._page_controls.read_controls()),
         }

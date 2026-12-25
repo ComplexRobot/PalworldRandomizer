@@ -40,7 +40,7 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.assertEqual([BLANK_PAGE, ADDRESS], self.browser.names)
         self.assertEqual(1, self.browser.selected)
         self.assertEqual([CLOSED_TITLE], self.browser.closed)
-        self.assertEqual("2 browser tabs, 1 closed", self.launcher.describe_state())
+        self.assertEqual("2 browser tabs", self.launcher.describe_state())
         self.assertNotIn("activate", self.fake.events)
 
     # A browser that selects the last of the opened tabs, as Safari does, ends in the same state.

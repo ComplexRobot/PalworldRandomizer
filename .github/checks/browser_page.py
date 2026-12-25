@@ -1,20 +1,23 @@
-# The control of a page in the Chromium of browser_chromium.py: its size, its mouse and keyboard, what it holds and the
-# waits for it. A step that does not come about fails with StepFailure, which names the step and what the page held.
+# The control of a page in the Chromium of browser_chromium.py: its size, its mouse, finger and keyboard, what it holds
+# and the waits for it. A step that does not come about fails with StepFailure, which names the step and what the page
+# held.
 import base64
+import contextlib
 import itertools
 import os
-import time
 
 from browser_chromium import TEMP
 from browser_devtools_error import DevToolsError
+from driver.clock import Clock
+from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
+from driver.synchronizer import wait_until
 
 SCREENSHOTS = os.path.join(TEMP, "browser-screenshots")
 
-# The seconds to wait for the page to show a state, and between two looks.
+# The seconds to wait for the page to show a state.
 STATE_SECONDS = 20
-POLL_SECONDS = 0.1
 
 # The size of a new page in CSS pixels.
 PAGE_WIDTH = 1280
@@ -30,6 +33,15 @@ SHIFT = 8
 # The buttons of the mouse, each with its name and its flag among the buttons that are down.
 LEFT_BUTTON = ("left", 1)
 RIGHT_BUTTON = ("right", 2)
+
+# How far the wheel turns to reach the end of what scrolls, in CSS pixels: down, or up with a minus.
+WHEEL_DISTANCE = 10000
+
+# In how many steps a finger moves, the seconds between two of them, and those that the finger then rests, so that the
+# window scrolls no further once it lifts.
+FINGER_MOVES = 10
+MOVE_SECONDS = 0.03
+REST_SECONDS = 0.3
 
 # The left, the top, the width and the height of the element, or null for none or one without a size.
 AREA = """(element => {
@@ -63,6 +75,7 @@ class Page:
     # given.
     def __init__(self, chromium, script=None):
         self._chromium = chromium
+        self._clock = Clock()
         self.address = "about:blank"
         context = chromium.send("Target.createBrowserContext")["browserContextId"]
         target = chromium.send("Target.createTarget", {"url": self.address, "browserContextId": context})
@@ -101,6 +114,16 @@ class Page:
         features = [{"name": "forced-colors", "value": "active"}] if is_on else []
         self.send("Emulation.setEmulatedMedia", {"features": features})
 
+    # Makes the page act as on a touch screen inside the with block.
+    @contextlib.contextmanager
+    def touch_screen(self):
+        self.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+
+        try:
+            yield
+        finally:
+            self.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+
     # The value of the expression in the page, awaited when it is a promise. Fails with DevToolsError when it throws.
     def value(self, expression):
         result = self.send("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True})
@@ -136,24 +159,17 @@ class Page:
         return Rectangle(*self._wait_until(f"find {on_one_line(element)}", "an element that shows",
             f"{AREA}({element})", lambda area: area is not None, STATE_SECONDS))
 
-    # The value of the expression once accepts takes it. Looks once every POLL_SECONDS, and counts a look that fails,
-    # such as one during a reload, as a miss. Fails the step with what the last look found when the seconds are over.
+    # The value of the expression once accepts takes it. Counts a look that fails, such as one during a reload, as a
+    # miss. Fails the step with what the last look found when the seconds are over.
     def _wait_until(self, step, expected, expression, accepts, seconds):
-        deadline = time.monotonic() + seconds
-
-        while True:
+        # The value of the expression now. Fails the step with the error that the expression throws.
+        def look():
             try:
-                found = self.value(expression)
-
-                if accepts(found):
-                    return found
+                return self.value(expression)
             except DevToolsError as error:
-                found = error
+                raise StepFailure(step, expected, str(error)) from error
 
-            if time.monotonic() >= deadline:
-                raise StepFailure(step, f"{expected} within {seconds} seconds", repr(found))
-
-            time.sleep(POLL_SECONDS)
+        return wait_until(self._clock, step, expected, look, accepts, seconds)
 
     # Clicks the middle of the element that the expression gives, once it shows and the click would hit it. Fails the
     # step when it does not in time.
@@ -187,6 +203,42 @@ class Page:
         name, _ = button
         self._send_mouse("mouseReleased", point, name, 0, clicks)
 
+    # Presses the left button at the start, moves the mouse to the end and releases the button there.
+    def drag_by_mouse(self, start, end):
+        self.press(start)
+        self.drag(end)
+        self.release(end)
+
+    # Turns the wheel at the point by the pixels.
+    def turn_wheel(self, point, pixels):
+        self.send("Input.dispatchMouseEvent",
+            {"type": "mouseWheel", "x": point.left, "y": point.top, "deltaX": 0, "deltaY": pixels})
+
+    # Taps the point with a finger.
+    def tap(self, point):
+        with self.touch_screen():
+            self._send_touch("touchStart", point)
+            self._send_touch("touchEnd")
+
+    # Puts a finger on the start, moves it to the end in FINGER_MOVES steps, rests it there and lifts it.
+    def drag_by_finger(self, start, end):
+        with self.touch_screen():
+            self._send_touch("touchStart", start)
+
+            for step in range(1, FINGER_MOVES + 1):
+                self._clock.sleep(MOVE_SECONDS)
+                share = step / FINGER_MOVES
+                self._send_touch("touchMove", Point(start.left + (end.left - start.left) * share,
+                    start.top + (end.top - start.top) * share))
+
+            self._clock.sleep(REST_SECONDS)
+            self._send_touch("touchEnd")
+
+    # Sends the event of a touch screen with the finger at each of the points, none once it lifts.
+    def _send_touch(self, kind, *points):
+        self.send("Input.dispatchTouchEvent",
+            {"type": kind, "touchPoints": [{"x": point.left, "y": point.top} for point in points]})
+
     # Sends the event of the mouse at the point with the flags of the buttons that are down.
     def _send_mouse(self, kind, point, button, down, clicks):
         self.send("Input.dispatchMouseEvent", {"type": kind, "x": point.left, "y": point.top, "button": button,
@@ -199,6 +251,10 @@ class Page:
             "modifiers": modifiers}
         self.send("Input.dispatchKeyEvent", {**event, "type": "keyDown", "text": text})
         self.send("Input.dispatchKeyEvent", {**event, "type": "keyUp"})
+
+    # Types the text into the element with the keyboard focus.
+    def type_text(self, text):
+        self.send("Input.insertText", {"text": text})
 
     # Saves a picture of the page under the name to the folder SCREENSHOTS.
     def save_screenshot(self, name):
@@ -221,7 +277,7 @@ class Page:
 
     # The address of each request of the page before it wrote the text to the console.
     def requests_before(self, text):
-        events = (event for event in self._chromium.events if event.get("sessionId") == self._session)
+        events = self._chromium.events(self._session)
         return [event["params"]["request"]["url"]
             for event in itertools.takewhile(lambda event: not is_message(event, text), events)
             if event.get("method") == "Network.requestWillBeSent"]

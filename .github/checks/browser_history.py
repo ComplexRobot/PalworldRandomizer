@@ -4,33 +4,13 @@
 # page area, and change the history with the command that a page would use.
 import json
 
-from browser_app import wait_for_start
-from browser_languages import LEAVE_OUT_POSITION_AREA
+from browser_app import LEAVE_OUT_POSITION_AREA, SET_HISTORY, TOLERANCE, wait_for_start
 from browser_page import RIGHT_BUTTON
+from cases.new_tab_page import NEW_TAB
 
 # The buttons by their names.
 BACK = "Back"
 FORWARD = "Forward"
-
-# The title of the first entry, which has no text of its own and goes by the title of its page.
-FIRST = "New Tab"
-
-# Gives the page of the selected tab a history of six entries, of which the fourth is current.
-SET_HISTORY = """(() => {
-    const area = document.querySelector('.page-area');
-    let part = area[Object.keys(area).find(key => key.startsWith('__reactFiber$'))];
-
-    while (part.memoizedProps?.Tabs === undefined) {
-        part = part.return;
-    }
-
-    const tabs = part.memoizedProps.Tabs;
-    tabs.ChangeHistory(tabs.State.getState().SelectedId, history => ({
-        Behind: [{ Text: 'Third' }, { Text: 'Second' }, history.Current],
-        Current: { Text: 'Fourth' },
-        Ahead: [{ Text: 'Fifth' }, { Text: 'Sixth' }],
-    }));
-})()"""
 
 # Keeps for each right-click whether the app canceled the menu of the browser.
 WATCH_RIGHT_CLICKS = """(() => {
@@ -75,7 +55,7 @@ def list_place(name):
     return f"""(() => {{
         const [button, list] = [{button_of(name)}, document.querySelector('[role="menu"]:popover-open')]
             .map(element => element.getBoundingClientRect());
-        return [list.top >= button.bottom, Math.abs(list.left - button.left) < 1];
+        return [list.top >= button.bottom, Math.abs(list.left - button.left) < {TOLERANCE}];
     }})()"""
 
 
@@ -94,10 +74,10 @@ def check_closed(page, results, name, button):
     results.check_value(page, name, LIST_STATE, {"open": None, "rows": [], "focused": button})
 
 
-# Checks the list of the back button: its place, the keys that move in it, Escape and Enter. Leaves the second entry
-# current.
+# Checks the list of the back button: its place, the keys that move in it, Escape and Enter. The first entry has no text
+# of its own and goes by the title of its page. Leaves the second entry current.
 def check_back_list(page, results):
-    behind = ["Third", "Second", FIRST]
+    behind = ["Third", "Second", NEW_TAB]
     right_click(page, BACK)
     check_open(page, results, "Right-click on back", BACK, behind)
     results.check_value(page, "Back list below its button, left edges in line", list_place(BACK), [True, True])
@@ -123,7 +103,7 @@ def check_forward_list(page, results):
     page.click_element(row_at(2))
     check_closed(page, results, "Click in the forward list", FORWARD)
     right_click(page, BACK)
-    check_open(page, results, "Entries behind the clicked one", BACK, ["Fourth", "Third", "Second", FIRST])
+    check_open(page, results, "Entries behind the clicked one", BACK, ["Fourth", "Third", "Second", NEW_TAB])
 
 
 # Checks after check_forward_list, which leaves the back list open, that this one keeps its place in a web view without

@@ -1,4 +1,3 @@
-import io
 import os
 import time
 from pathlib import Path
@@ -36,7 +35,7 @@ class ReportingHandler(PublicationHandler):
         path = self.path.split("?", 1)[0]
 
         if path in PAGE_PATHS:
-            return self._send_page()
+            return self.send_content(self._page, "text/html")
 
         if path == WORKER_PATH:
             time.sleep(self._worker_seconds)
@@ -65,11 +64,3 @@ class ReportingHandler(PublicationHandler):
         self.send_response(200)
         self.send_header("Content-Length", "0")
         self.end_headers()
-
-    # Sends the headers of the page and returns it.
-    def _send_page(self) -> BinaryIO:
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html")
-        self.send_header("Content-Length", str(len(self._page)))
-        self.end_headers()
-        return io.BytesIO(self._page)

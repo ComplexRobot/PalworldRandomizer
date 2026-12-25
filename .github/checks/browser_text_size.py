@@ -3,11 +3,10 @@
 # the settings of Chromium do and read what the page draws.
 import json
 
-from browser_app import PLUS, meet_error, wait_for_start
-from browser_history import SET_HISTORY
-from browser_languages import LANGUAGE_BUTTON, LIST_IN_WINDOW
-from browser_page import PAGE_HEIGHT, PAGE_WIDTH
-from browser_pages import PAGES, page_button
+from browser_app import LONG_ERROR, NEWEST_TOAST, PLUS, SET_HISTORY, meet_error, page_button, wait_for_start
+from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
+from browser_page import PAGE_HEIGHT, PAGE_WIDTH, WHEEL_DISTANCE
+from cases.new_tab_page import PAGES
 
 # The text size of the browser in CSS pixels: the standard one and one of 200 percent.
 STANDARD = 16
@@ -19,10 +18,8 @@ WIDE = (PAGE_WIDTH, PAGE_HEIGHT)
 WINDOW = (1000, 700)
 NARROW = (360, 640)
 
-# How many errors the checks make the page meet, which is the most toasts that it shows, and the message of each, which
-# takes more than one line.
-MESSAGES = 10
-MESSAGE = "This message of the browser check is long enough to take a second line of the toast. It has the number"
+# How many errors the checks make the page meet, which is the most toasts that it shows.
+ERRORS = 10
 
 # The titles of the two pages in German that begin alike.
 GERMAN_TITLES = ["Pal-Spawn-Randomizer: Einstellungen", "Pal-Spawn-Randomizer: Erzeugen"]
@@ -99,8 +96,6 @@ SHOWN_TOASTS = """(() => {
             && toast.bottom <= content.bottom);
 })()"""
 
-NEWEST_TOAST = "[...document.querySelectorAll('.toast')].at(-1)"
-
 # Whether the stack of the toasts takes the pointer beside them.
 STACK_POINTER = "getComputedStyle(document.querySelector('.toast-stack')).pointerEvents"
 
@@ -162,20 +157,18 @@ def check_long_titles(page, results):
 # the newest one, scroll to the oldest one and take the pointer for their scroll bar. A narrow window cuts none at both
 # text sizes.
 def check_many_toasts(page, results):
-    page.value(meet_error(f"{MESSAGE} 1."))
+    page.value(meet_error(f"{LONG_ERROR} 1."))
     results.check_value(page, "One toast leaves the pointer to the page", f"[{SHOWN_TOASTS}, {STACK_POINTER}]",
         [[True], "none"])
 
-    for number in range(2, MESSAGES + 1):
-        page.value(meet_error(f"{MESSAGE} {number}."))
+    for number in range(2, ERRORS + 1):
+        page.value(meet_error(f"{LONG_ERROR} {number}."))
 
     results.check_value(page, "The newest of many toasts", f"(shown => [shown.length, shown[0], shown.at(-1)])"
-        f"({SHOWN_TOASTS})", [MESSAGES, False, True])
+        f"({SHOWN_TOASTS})", [ERRORS, False, True])
     results.check_value(page, "Many toasts take the pointer", STACK_POINTER, "auto")
     page.save_screenshot("Many-toasts")
-    middle = page.area_of(NEWEST_TOAST).center
-    page.send("Input.dispatchMouseEvent",
-        {"type": "mouseWheel", "x": middle.left, "y": middle.top, "deltaX": 0, "deltaY": -5000})
+    page.turn_wheel(page.area_of(NEWEST_TOAST).center, -WHEEL_DISTANCE)
     results.check_value(page, "The oldest of many toasts after the wheel", f"{SHOWN_TOASTS}[0]", True)
     page.save_screenshot("Many-toasts-scrolled")
     page.set_size(*NARROW)

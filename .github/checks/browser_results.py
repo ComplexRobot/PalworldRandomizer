@@ -2,7 +2,12 @@
 class Results:
     # Starts without a failed check.
     def __init__(self):
-        self.failed = []
+        self._failed = []
+
+    # The name of each failed check so far.
+    @property
+    def failed(self):
+        return tuple(self._failed)
 
     # Prints the check under the name with what it found, and keeps the name when it did not pass.
     def check(self, name, passed, found):
@@ -10,7 +15,7 @@ class Results:
             print(f"Passed: {name}: {found}")
         else:
             print(f"::error::{name}: {found}")
-            self.failed.append(name)
+            self._failed.append(name)
 
     # Checks under the name that the expression gives the value in the page in time.
     def check_value(self, page, name, expression, value):

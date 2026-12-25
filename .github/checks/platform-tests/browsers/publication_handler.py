@@ -1,4 +1,5 @@
 import http.server
+import io
 import os
 from typing import BinaryIO
 
@@ -35,6 +36,14 @@ class PublicationHandler(http.server.SimpleHTTPRequestHandler):
     # Sends the headers of the file that the path names in the publication, and returns the file, None after an error.
     def send_file(self) -> BinaryIO | None:
         return super().send_head()
+
+    # Sends the headers of a file with the content and the type, and returns the content as that file.
+    def send_content(self, content: bytes, content_type: str) -> BinaryIO:
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        return io.BytesIO(content)
 
     # Prints nothing for a request.
     def log_message(self, message_format: str, *arguments: object) -> None:

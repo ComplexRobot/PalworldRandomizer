@@ -39,13 +39,13 @@ def main(browser: Browser, pictures: Path) -> int:
         return browser_target(system.driver(browser, blocks_storage, clock, PillowCamera(pictures)), clock,
             worker_seconds=worker_seconds)
 
-    built = target_of()
-    loads = PageLoads(built.reports)
+    case_target = target_of()
+    loads = PageLoads(case_target.reports, clock)
     reload_keys = (TAB_MODIFIERS[system.operating_system], RELOAD_KEY)
-    supplies = Supplies(system.other_window(), built.key_observer,
-        SystemDrag(system.free_input_device(built.driver, clock), built.driver.window_reader, clock),
+    supplies = Supplies(system.other_window(), case_target.key_observer,
+        SystemDrag(system.free_input_device(case_target.driver, clock), case_target.driver.window_reader, clock),
         lambda session: loads.reload(session, reload_keys))
-    runner = CaseRunner(profile, built.target, clock, sys.stdout, supplies)
+    runner = CaseRunner(profile, case_target.target, clock, sys.stdout, supplies)
     passed = [runner.run() == 0,
         StartChecks(target_of(worker_seconds=WORKER_SECONDS), clock, sys.stdout).check_hard_reload(),
         StartChecks(target_of(blocks_storage=True), clock, sys.stdout).check_blocked_storage()]

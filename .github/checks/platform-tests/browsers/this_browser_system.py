@@ -1,6 +1,7 @@
 import sys
 
 from browsers.browser_system import BrowserSystem
+from driver import systems
 from driver.driver_error import DriverError
 
 
@@ -8,13 +9,13 @@ from driver.driver_error import DriverError
 # that are missing here. Fails when no browser is driven on this system.
 def this_browser_system() -> BrowserSystem:
     match sys.platform:
-        case "win32":
+        case systems.WINDOWS:
             from windows.windows_browser_system import WindowsBrowserSystem
             return WindowsBrowserSystem()
-        case "linux":
+        case systems.LINUX:
             from linux.linux_browser_system import LinuxBrowserSystem
             return LinuxBrowserSystem()
-        case "darwin":
+        case systems.MAC:
             from macos.mac_browser_system import MacBrowserSystem
             return MacBrowserSystem()
         case _:

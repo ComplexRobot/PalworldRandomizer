@@ -1,7 +1,6 @@
 # The web servers for the checks of the browser app. Each serves the published app under the same subpath, and six of
 # them hold back, refuse or replace one of its files.
 import functools
-import io
 import os
 import threading
 
@@ -44,11 +43,7 @@ class IdleWorkerHandler(PublicationHandler):
         if self.path != WORKER_PATH:
             return super().send_file()
 
-        self.send_response(200)
-        self.send_header("Content-Type", "text/javascript")
-        self.send_header("Content-Length", str(len(IDLE_WORKER)))
-        self.end_headers()
-        return io.BytesIO(IDLE_WORKER)
+        return self.send_content(IDLE_WORKER, "text/javascript")
 
 
 # The servers, started: app serves every file, without_worker answers 404 for the script of the service worker,

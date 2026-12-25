@@ -9,6 +9,9 @@ from driver.key import Key
 from driver.screen_camera import ScreenCamera
 from driver.window_reader import WindowReader
 
+# The title of the toast with which the app tells that the browser does not let .NET run.
+BLOCKED_TITLE = "The browser blocks a part of the app"
+
 
 # What a system supplies to run the cases in one browser, all of it about the browser's one window.
 @dataclass(frozen=True)
@@ -20,7 +23,7 @@ class BrowserDriver:
     window_controls: ControlReader
     # Takes the pictures of the screen for the evidence of failed cases.
     camera: ScreenCamera
-    # The browser's own state in words, such as "2 browser tabs, 1 closed".
+    # The browser's own state in words, such as "2 browser tabs".
     describe_state: Callable[[], str]
     # The chords that the browser keeps with nothing to show in the state the launcher starts it in, such as Command+9
     # in Safari, which selects the last tab, the app's own. Every other chord that the browser keeps must take the focus
@@ -28,6 +31,6 @@ class BrowserDriver:
     unseen_chords: frozenset[Chord]
     # The keys that load the page again without its service worker, by default those of Chrome and Firefox.
     hard_reload: Chord = (Key.CONTROL, Key.SHIFT, "r")
-    # The title of the toast that the app shows when the browser blocks the storage of every site, or None for the toast
-    # that .NET does not run. Chrome and Firefox then refuse service workers too, without which .NET does not run.
-    blocked_storage_title: str | None = None
+    # The title of the toast that the app shows when the browser blocks the storage of every site. Chrome and Firefox
+    # then refuse service workers too, without which .NET does not run.
+    blocked_storage_title: str = BLOCKED_TITLE

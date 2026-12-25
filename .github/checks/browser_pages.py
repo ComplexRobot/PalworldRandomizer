@@ -4,16 +4,13 @@
 # before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
 import json
 
-from browser_app import PLUS, SEARCH_BOX, TOASTS, meet_error, wait_for_start
+from browser_app import CLOSE_TOAST, PLUS, SEARCH_BOX, SHOWN_PAGE, TOASTS, meet_error, page_button, wait_for_start
 from browser_page import CONTROL, SHIFT
 from cases.geometry import point_in
+from cases.new_tab_page import FOUND_PAGE, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
 from cases.tab_cases import PAST_THE_MIDDLE
 
-# The titles of the New Tab page and of the pages that it offers, in their order, and a search with the page it finds.
-NEW_TAB = "New Tab"
-PAGES = ["Pal Spawn Randomizer Settings", "Pal Spawn Randomizer Generate", "Pal Spawn Editor", "Settings"]
-SEARCH = "edit"
-FOUND_PAGE = "Pal Spawn Editor"
+# A search that finds no page.
 UNKNOWN_SEARCH = "no such page"
 
 # The title of the window, and a script that gives each document another one before the app starts, so that only the app
@@ -32,11 +29,9 @@ FIRST_ERROR = "The first error of the browser check."
 SECOND_ERROR = "The second error of the browser check."
 
 # The elements that the checks click.
-PAGE_BUTTON = "[...document.querySelectorAll('.page-button')].find(button => button.getClientRects().length > 0)"
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
 LAST_TAB = "[...document.querySelectorAll('[role=\"tab\"]')].at(-1)"
 LAST_TAB_BUT_ONE = "[...document.querySelectorAll('[role=\"tab\"]')].at(-2)"
-FIRST_CLOSE = "document.querySelector('.toast .close-toast')"
 
 # The lines of the text that a selection of the whole page holds.
 SELECTED_LINES = """(selection => {
@@ -58,8 +53,7 @@ SHOWS_LICENSES = """(() => {
 })()"""
 
 # The character of the symbol of each page, by its title, and the family name in the file of the symbol font.
-SYMBOLS = {NEW_TAB: "\uF462", "Pal Spawn Randomizer Settings": "\uF587", "Pal Spawn Randomizer Generate": "\uEF36",
-    "Pal Spawn Editor": "\uF2EF", "Settings": "\uF6A9"}
+SYMBOLS = dict(zip((NEW_TAB, *PAGES), ("\uF462", "\uF587", "\uEF36", "\uF2EF", "\uF6A9"), strict=True))
 SYMBOL_FONT = "FluentSystemIcons-Regular"
 
 # The symbols of the strip and of the buttons at its end, without those of the closed language list.
@@ -112,9 +106,8 @@ STATE = """(() => {
     };
 })()"""
 
-# The page of the selected tab, and its place: the pixels by which it is scrolled down, and the name of the tag of its
+# The place of the page of the selected tab: the pixels by which it is scrolled down, and the name of the tag of its
 # element with the focus, which is div for the page itself, or null while the focus is elsewhere.
-SHOWN_PAGE = "[...document.querySelectorAll('.page')].find(page => page.getClientRects().length > 0)"
 PLACE = f"""(page => [page.scrollTop, page.contains(document.activeElement) ? document.activeElement.localName
     : null])({SHOWN_PAGE})"""
 
@@ -152,12 +145,6 @@ ERROR_LOGGED = f"""Object.values(localStorage).some(text => text.includes({json.
     && text.slice(text.indexOf({json.dumps(DRAWING_ERROR)})).split('\\n')[1]?.trim().startsWith('at '))"""
 
 
-# The button of the New Tab page that shows and has the title.
-def page_button(title):
-    return (f"[...document.querySelectorAll('.page-button')].find(button => button.getClientRects().length > 0 "
-        f"&& button.querySelector('.page-button-title').textContent === {json.dumps(title)})")
-
-
 # Checks under the name that the page shows each value of the expected ones, by their names in STATE, in time.
 def check_state(page, results, name, **expected):
     named = f"(state => Object.fromEntries({json.dumps([*expected])}.map(name => [name, state[name]])))({STATE})"
@@ -175,10 +162,10 @@ def check_new_tab_page(page, results):
     page.save_screenshot("New-Tab-page")
     check_place(page, results, "Focus in the search box right after the start", [0, "input"])
     check_focus_ring(page, results)
-    page.send("Input.insertText", {"text": UNKNOWN_SEARCH})
+    page.type_text(UNKNOWN_SEARCH)
     check_state(page, results, "Search that no page matches", pages=[], no_match=True)
     page.value(f"{SEARCH_BOX}.select()")
-    page.send("Input.insertText", {"text": SEARCH})
+    page.type_text(SEARCH)
     check_state(page, results, "Search that finds a page", pages=[FOUND_PAGE], no_match=False)
 
 
@@ -195,7 +182,7 @@ def check_focus_ring(page, results):
 # Checks that a click on the button of the found page, which is empty, opens the page in the same tab, and that the page
 # below the strip is that of the selected tab.
 def check_opened_page(page, results):
-    page.click_element(PAGE_BUTTON)
+    page.click_element(page_button(FOUND_PAGE))
     check_state(page, results, "Page opened in the same tab", tabs=[FOUND_PAGE], selected=0,
         page_name=FOUND_PAGE, page_text="", pages=[], history_buttons=0)
     check_state(page, results, "Window title with an opened page", window_title=WINDOW_TITLE, page_name=FOUND_PAGE)
@@ -217,7 +204,7 @@ def check_toasts(page, results):
     page.save_screenshot("Toasts")
     results.check_value(page, "Selection without the buttons", SELECTED_LINES,
         [ERROR_TITLE, FIRST_ERROR, ERROR_TITLE, SECOND_ERROR])
-    page.click_element(FIRST_CLOSE)
+    page.click_element(CLOSE_TOAST)
     check_state(page, results, "Toast closed by its X", toasts=[[ERROR_TITLE, SECOND_ERROR]], toasts_over_page=1)
 
 
@@ -279,7 +266,7 @@ def check_places(page, results):
     check_place(page, results, "Focus on the empty page after Control+Tab", [0, "div"])
     page.press_key("Tab", CONTROL)
     check_place(page, results, "Focus in the search box after Control+Tab", [0, "input"])
-    page.send("Input.insertText", {"text": SEARCH})
+    page.type_text(SEARCH)
     check_state(page, results, "Typing after Control+Tab", selected=1, pages=[FOUND_PAGE])
     page.click_element(LAST_TAB)
     check_place(page, results, "Settings page at its own place after a click on its tab", [SCROLLED, "summary"])
@@ -294,12 +281,9 @@ def check_places(page, results):
 # Checks that the Settings page, the page of the last tab but one, keeps its place while the user drags its tab past the
 # last one.
 def check_moved_tab(page, results):
-    end = point_in(page.area_of(LAST_TAB), PAST_THE_MIDDLE, 0.5)
-    page.press(page.area_of(LAST_TAB_BUT_ONE).center)
-    page.drag(end)
-    page.release(end)
+    page.drag_by_mouse(page.area_of(LAST_TAB_BUT_ONE).center, point_in(page.area_of(LAST_TAB), PAST_THE_MIDDLE, 0.5))
     last_place = len(page.value(STATE)["tabs"]) - 1
-    check_state(page, results, "Settings tab dragged to the end", selected=last_place, page_name="Settings")
+    check_state(page, results, "Settings tab dragged to the end", selected=last_place, page_name=SETTINGS_PAGE)
     check_place(page, results, "Settings page at its own place after the drag of its tab", [SCROLLED, "summary"])
 
 
@@ -307,14 +291,14 @@ def check_moved_tab(page, results):
 # that a page that comes on the screen takes the focus itself, since the focus in its search box can bring up the
 # on-screen keyboard. The New Tab page that shows then gets the focus in its search box again.
 def check_touch_screen(page, results):
-    page.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
-    large = page.waits_for(f"{SEARCH_TEXT_SIZE} >= {UNZOOMED_TEXT_SIZE}", True)
-    results.check("Text size of the search box on a touch screen", large,
-        f"the text is {page.value(SEARCH_TEXT_SIZE)} pixels large, expected at least {UNZOOMED_TEXT_SIZE}")
-    page.press_key("Tab", CONTROL)
-    page.press_key("Tab", CONTROL | SHIFT)
-    check_place(page, results, "Focus on the New Tab page itself on a touch screen", [0, "div"])
-    page.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+    with page.touch_screen():
+        large = page.waits_for(f"{SEARCH_TEXT_SIZE} >= {UNZOOMED_TEXT_SIZE}", True)
+        results.check("Text size of the search box on a touch screen", large,
+            f"the text is {page.value(SEARCH_TEXT_SIZE)} pixels large, expected at least {UNZOOMED_TEXT_SIZE}")
+        page.press_key("Tab", CONTROL)
+        page.press_key("Tab", CONTROL | SHIFT)
+        check_place(page, results, "Focus on the New Tab page itself on a touch screen", [0, "div"])
+
     page.click_element(SEARCH_BOX)
 
 
@@ -323,7 +307,7 @@ def check_touch_screen(page, results):
 def check_failed_page(page, results):
     tabs = page.value(STATE)["tabs"]
     page.value(FAIL_SEARCH)
-    page.send("Input.insertText", {"text": FAILING_SEARCH})
+    page.type_text(FAILING_SEARCH)
     shown = page.waits_for(FAILURE_HEADING, ERROR_TITLE)
     page.value(END_FAILURE)
     page.save_screenshot("Failed-page")

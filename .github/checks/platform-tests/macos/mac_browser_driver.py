@@ -3,6 +3,7 @@ from pathlib import Path
 
 from browsers.browser_driver import BrowserDriver
 from browsers.tabbed_browser_driver import tabbed_browser_driver
+from cases.damaged_settings import DAMAGED_TITLE
 from cases.operating_system import OperatingSystem
 from cases.shortcut_action import ShortcutAction
 from cases.shortcuts import TAB_MODIFIERS, shortcuts
@@ -28,18 +29,15 @@ OPENED_TAB = 2
 # The keys with which Safari loads the page again from its server, Reload Page From Origin in its menu.
 HARD_RELOAD = (Key.COMMAND, Key.ALT, "r")
 
-# The title of the toast that the app shows in a Safari that blocks the storage. Safari still runs the service worker,
-# so .NET runs too, and the app cannot read its settings.
-UNREADABLE_TITLE = "Settings could not be read"
-
 # The chords that Safari keeps with nothing to show beside a blank tab and the selected tab of the app: 2 and 9 select
 # the tab of the app itself, and no tab has a number from 3 to 8.
 UNSEEN_CHORDS = frozenset(shortcut.chord for shortcut in shortcuts(OperatingSystem.MACOS)
     if shortcut.action == ShortcutAction.SELECT_TAB and shortcut.tab_number != 1)
 
 
-# The macOS driver of the Safari at the path, which blocks the storage of every site when blocks_storage is set. The
-# camera takes the pictures of failed cases.
+# The macOS driver of the Safari at the path, which blocks the storage of every site when blocks_storage is set. Safari
+# then still runs the service worker, so .NET runs too, and the app only cannot read its settings. The camera takes the
+# pictures of failed cases.
 def mac_browser_driver(application: Path, blocks_storage: bool, clock: Clock, camera: ScreenCamera) -> BrowserDriver:
     core = CoreFoundation()
     accessibility = Accessibility(core, clock)
@@ -51,4 +49,4 @@ def mac_browser_driver(application: Path, blocks_storage: bool, clock: Clock, ca
         MacWindowReader(accessibility, window, graphics, processes),
         AppOnlyInputDevice(graphics, clock, accessibility, processes, SAFARI_EVENT_GAP_SECONDS),
         TAB_MODIFIERS[OperatingSystem.MACOS], window.activate, clock, camera, OPENED_TAB)
-    return replace(driver, unseen_chords=UNSEEN_CHORDS, hard_reload=HARD_RELOAD, blocked_storage_title=UNREADABLE_TITLE)
+    return replace(driver, unseen_chords=UNSEEN_CHORDS, hard_reload=HARD_RELOAD, blocked_storage_title=DAMAGED_TITLE)

@@ -2,10 +2,10 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 
 
-# The processes of one browser that runs with a fresh profile from start to stop.
+# The processes of one browser. The app finds no data of an earlier start in it.
 class BrowserProcesses(ABC):
-    # Makes a fresh profile and starts the browser with one tab for each address, in their order. Chrome and
-    # Firefox select the first one, and Safari the last one.
+    # Opens a window of the browser with one tab for each address, in their order. Chrome and Firefox select the first
+    # one, and Safari the last one.
     @abstractmethod
     def start(self, *addresses: str) -> None:
         pass
@@ -20,7 +20,7 @@ class BrowserProcesses(ABC):
     def logs(self) -> Mapping[str, str]:
         pass
 
-    # Ends every process of the browser and deletes the profile. Does nothing when the browser was not started.
+    # Closes every window of the browser. Does nothing when the browser was not started.
     @abstractmethod
     def stop(self) -> None:
         pass
