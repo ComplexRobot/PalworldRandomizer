@@ -34,7 +34,7 @@ jobs:
         with:
           submodules: recursive
       - name: Install the WebAssembly build tools
-        run: dotnet workload install wasm-tools
+        run: dotnet workload install wasm-tools --skip-manifest-update
       - name: Publish Web Page
         run: dotnet publish ./PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -c Release
       - name: Setup Pages

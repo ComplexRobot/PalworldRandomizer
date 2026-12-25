@@ -1,14 +1,15 @@
-# Usage: python3 -B desktop_speed.py <executable of the base commit's app> <executable of the app>
-# Compares how fast the desktop app starts with how fast the app of the base commit starts on the same computer: the
-# times from the launch until the splash shows and until the whole UI shows, which both apps log as lines
-# "Phase <name> <milliseconds since 1970>". Starts each app once to warm up and then both in turn, PAIRS times, with a
-# pause after each start so that its end takes no processor time from the next. A time is slower in a round when it
-# trails that of the base by more than the margin, the interquartile range of the base's times, with 95 percent
-# confidence, by the one-sided Wilcoxon signed-rank test of SciPy on the differences of the pairs less the margin. When
-# a time is slower, runs a second round of new pairs, and fails when the same time is slower again. On macOS, whose
-# times vary too much to judge, it names such a time and passes. Prints the phases of every start, and then a table with
-# the medians, the margin and the p-value of each time in each round. Fails on every system when a start does not log
-# both times within LIMIT_SECONDS. Needs SciPy and psutil from PyPI and the folder platform-tests on the PYTHONPATH.
+# Usage: python3 -B desktop_speed.py <executable of the base> <commit of the base> <executable of the app>
+# Compares how fast the desktop app starts with how fast the base starts on the same computer, which is the app of the
+# base commit or of an earlier one, whose SHA the messages name: the times from the launch until the splash shows and
+# until the whole UI shows, which both apps log as lines "Phase <name> <milliseconds since 1970>". Starts each app once
+# to warm up and then both in turn, PAIRS times, with a pause after each start so that its end takes no processor time
+# from the next. A time is slower in a round when it trails that of the base by more than the margin, the interquartile
+# range of the base's times, with 95 percent confidence, by the one-sided Wilcoxon signed-rank test of SciPy on the
+# differences of the pairs less the margin. When a time is slower, runs a second round of new pairs, and fails when the
+# same time is slower again. On macOS, whose times vary too much to judge, it names such a time and passes. Prints the
+# phases of every start, and then a table with the medians, the margin and the p-value of each time in each round. Fails
+# on every system when a start does not log both times within LIMIT_SECONDS. Needs SciPy and psutil from PyPI and the
+# folder platform-tests on the PYTHONPATH.
 import statistics
 import subprocess
 import sys
@@ -20,8 +21,11 @@ from pathlib import Path
 import psutil
 from scipy import stats
 
+from driver.phases import SPLASH_SHOWN, UI_SHOWN
 from driver.processes import end_processes
+from driver.systems import MAC
 from report import fail, print_error
+from text_files import ENCODING
 
 PAIRS = 10
 SIGNIFICANCE = 0.05
@@ -29,12 +33,13 @@ LIMIT_SECONDS = 60
 STOP_SECONDS = 10
 PAUSE_SECONDS = 0.5
 POLL_SECONDS = 0.05
-PHASE = "Phase"
+# The word that starts the line of each phase, and the names of the phases that end the compared times.
+PHASE, SPLASH = SPLASH_SHOWN.split()
+UI = UI_SHOWN.split()[1]
 # What the app shows at the end of each compared time, by the phase that ends then.
-SHOWN = {"SplashShown": "splash", "UIShown": "whole UI"}
+SHOWN = {SPLASH: "splash", UI: "whole UI"}
 BASE = "base"
 CHANGED = "changed"
-MACOS = "darwin"
 
 
 # One of the two compared apps, by the name that the log gives it and the command that starts it.
@@ -84,7 +89,7 @@ class App:
 # What the process wrote so far to the file. Opens the file anew, because the place at which the process writes next
 # belongs to the open file, not to the reader.
 def read(output):
-    return Path(output.name).read_text("utf-8", errors="replace")
+    return Path(output.name).read_text(ENCODING, errors="replace")
 
 
 # The name and the time of each whole phase line of the text.
@@ -105,7 +110,7 @@ def stop(process):
 
 # One compared time in one round: the medians of both apps, the margin and the p-value.
 @dataclass(frozen=True)
-class Comparison:
+class _Comparison:
     base_median: float
     changed_median: float
     margin: float
@@ -122,7 +127,7 @@ def compare_times(base_times, changed_times):
     margin = stats.iqr(base_times)
     beyond_margin = [changed - base - margin for base, changed in zip(base_times, changed_times)]
     p_value = stats.wilcoxon(beyond_margin, alternative="greater").pvalue
-    return Comparison(statistics.median(base_times), statistics.median(changed_times), margin, p_value)
+    return _Comparison(statistics.median(base_times), statistics.median(changed_times), margin, p_value)
 
 
 # Starts both apps in turn, PAIRS times, and returns the phases of the starts of each pair.
@@ -159,22 +164,25 @@ def print_table(rounds):
                 f"{compared.margin:>8.0f}{compared.p_value:>9.4f}  {'yes' if compared.is_slower else 'no'}")
 
 
-# The sentence that names the time of the phase as slower and says by how much it trailed that of the base.
-def slower_text(phase, rounds):
+# The sentence that names the time of the phase as slower than that of the base, the app of the commit, and says by how
+# much it trailed it.
+def slower_text(phase, rounds, commit):
     delays = [comparisons[phase].changed_median - comparisons[phase].base_median for comparisons in rounds]
     by_round = " and ".join(f"by {delay:.0f} ms in round {number}" for number, delay in enumerate(delays, 1))
-    return (f"The app shows its {SHOWN[phase]} later than the app of the base commit: {by_round}, as the difference of "
+    return (f"The app shows its {SHOWN[phase]} later than the app of commit {commit}: {by_round}, as the difference of "
         f"the medians of {PAIRS} starts each.")
 
 
-# Names each time that was slower in every round, and then fails unless the system is macOS.
-def judge(rounds, system):
-    slower = [slower_text(phase, rounds) for phase in SHOWN
+# Names each time that was slower than that of the base, the app of the commit, in every round. Then fails unless the
+# system is macOS.
+def judge(rounds, commit, system):
+    slower = [slower_text(phase, rounds, commit) for phase in SHOWN
         if all(comparisons[phase].is_slower for comparisons in rounds)]
 
     if not slower:
-        print(f"No time was slower than that of the base commit in {'both rounds' if len(rounds) > 1 else 'round 1'}.")
-    elif system == MACOS:
+        measured = "both rounds" if len(rounds) > 1 else "round 1"
+        print(f"No time was slower than that of commit {commit} in {measured}.")
+    elif system == MAC:
         print("\n".join(slower))
         print("The check passes all the same, because the times vary too much on macOS to judge.")
     else:
@@ -184,8 +192,8 @@ def judge(rounds, system):
         sys.exit(1)
 
 
-# Compares the app of the base with the changed one, prints their times and judges them.
-def main(base_executable, changed_executable):
+# Compares the app of the base, which the commit names, with the changed one, prints their times and judges them.
+def main(base_executable, commit, changed_executable):
     base, changed = (App(name, [Path(executable).resolve()])
         for name, executable in ((BASE, base_executable), (CHANGED, changed_executable)))
     print("The number after each phase is its end in milliseconds after the launch.")
@@ -195,7 +203,7 @@ def main(base_executable, changed_executable):
 
     rounds = compare_rounds(lambda: start_pairs(base, changed))
     print_table(rounds)
-    judge(rounds, sys.platform)
+    judge(rounds, commit, sys.platform)
 
 
 if __name__ == "__main__":

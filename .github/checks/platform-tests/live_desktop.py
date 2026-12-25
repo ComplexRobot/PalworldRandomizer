@@ -1,4 +1,4 @@
-# Usage: python3 -B .github/checks/platform-tests/live_desktop.py
+# Usage: python3 -B .github/checks/platform-tests/live_desktop.py [file to leave out, without its ending]...
 # Live tests of the published desktop app that DESKTOP_APP names, one file for each part of it, through the platform
 # driver of the system they run on. On Linux they need the session that linux_session.sh starts, on macOS the
 # Accessibility permission.
@@ -15,4 +15,5 @@ MODULES = ("live_start", "live_window", "live_tabs", "live_page", "live_page_sca
 SYSTEM_MODULES = {WINDOWS: ("live_maximize_button",), MAC: ("live_system_buttons",)}
 
 if __name__ == "__main__":
-    run_live_tests(RUN_SECONDS, *MODULES, *SYSTEM_MODULES.get(sys.platform, ()))
+    run_live_tests(RUN_SECONDS,
+        *(module for module in (*MODULES, *SYSTEM_MODULES.get(sys.platform, ())) if module not in sys.argv[1:]))

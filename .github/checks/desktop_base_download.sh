@@ -1,31 +1,36 @@
 # Usage: bash .github/checks/desktop_base_download.sh <folder>, on a runner of GitHub in a checkout that holds the
 # parent of its commit, with GH_TOKEN, which must be able to read the artifacts.
-# Downloads the desktop app of the base commit, the first parent, into the folder from an earlier run that built it. The
-# name of the artifact with an app holds the version of the runner's image, which has the build tools, and the Git tree
-# of the commit, which has the files. So the apps from the same files and tools have one name in all runs, whether a run
-# built the app of its pull request or that of its base commit. Takes no artifact from a fork. Sets the outputs app and
-# base, the names for the apps of the checked-out commit and of the base commit, and found to yes after the download.
-# Passes without an artifact and then makes no folder.
+# Downloads the desktop app that the app is compared with into the folder: that of the base commit, the first parent, or
+# else that of the newest of the commits before it, up to commit_count with the base commit, that an earlier run built.
+# The name of the artifact with an app holds the version of the runner's image, which has the build tools, and the Git
+# tree of the commit, which has the files. So the apps from the same files and tools have one name in all runs, whether
+# a run built the app of its pull request or that of its base commit. Writes the SHA of the commit whose app it
+# downloaded to the file <folder>.commit. Sets the outputs app and base, the names for the apps of the checked-out
+# commit and of the base commit, and found to yes after the download. Passes without an artifact and then makes no
+# folder.
 set -euo pipefail
+commit_count=10
+names="desktop-app-$ImageOS-$ImageVersion"
+app=$(git rev-parse --verify "HEAD^{tree}")
+base=$(git rev-parse --verify "HEAD^1^{tree}")
+base_commit=$(git rev-parse --verify HEAD^1)
+printf '%s\n' "app=$names-$app" "base=$names-$base" >> "$GITHUB_OUTPUT"
+commits=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=$base_commit&per_page=$commit_count" \
+    --jq '.[] | "\(.sha) \(.commit.tree.sha)"')
 
-# Prints the name of the artifact with the desktop app of the commit.
-artifact_name() {
-    local tree
-    tree=$(git rev-parse --verify "$1^{tree}") && echo "desktop-app-$ImageOS-$ImageVersion-$tree"
-}
+while read -r commit tree; do
+    run=$(bash "$(dirname "$0")/artifact_run.sh" "$names-$tree")
 
-app=$(artifact_name HEAD)
-base=$(artifact_name HEAD^1)
-printf '%s\n' "app=$app" "base=$base" >> "$GITHUB_OUTPUT"
-run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$base" --jq 'first(.artifacts[] | select(.expired | not)
-    | .workflow_run | select(.head_repository_id == .repository_id) | .id // empty)')
+    if [[ -n "$run" ]]; then
+        gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$names-$tree" --dir "$1"
+        chmod +x "$1"/*
+        echo "$commit" > "$1.commit"
+        echo "found=yes" >> "$GITHUB_OUTPUT"
+        echo "Downloaded the app of commit $commit, $names-$tree, from run $run."
+        exit
+    fi
 
-if [[ -z "$run" ]]; then
-    echo "No run holds the app of the base commit as $base."
-    exit
-fi
+    echo "No run holds the app of commit $commit as $names-$tree."
+done <<< "$commits"
 
-gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$base" --dir "$1"
-chmod +x "$1"/*
-echo "found=yes" >> "$GITHUB_OUTPUT"
-echo "Downloaded the app of the base commit, $base, from run $run."
+echo "None of these commits has an app."

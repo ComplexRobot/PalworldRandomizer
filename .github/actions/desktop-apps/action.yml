@@ -1,0 +1,37 @@
+name: Upload the desktop apps
+description: >-
+  Uploads the desktop app of the tested commit and the one that the run built of its base commit, each when its name is
+  given. Later runs take the app that they compare theirs with from these artifacts, by the names that
+  desktop_base_download.sh gives them.
+inputs:
+  app:
+    description: The name of the artifact for the app of the tested commit
+  app-folder:
+    description: The folder with that app
+    required: true
+  base:
+    description: The name of the artifact for the app of the base commit
+  base-folder:
+    description: The folder with that app, which is missing when the run built none
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Upload the app of the tested commit
+      if: ${{ !cancelled() && inputs.app }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.app }}
+        path: ${{ inputs.app-folder }}
+        if-no-files-found: error
+        include-hidden-files: true
+        retention-days: 7
+    - name: Upload the app of the base commit
+      if: ${{ !cancelled() && inputs.base }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.base }}
+        path: ${{ inputs.base-folder }}
+        if-no-files-found: ignore
+        include-hidden-files: true
+        retention-days: 7

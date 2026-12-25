@@ -6,6 +6,7 @@
         <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
         <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
+        <LintScripts Condition=" '$(LintScripts)' == '' ">true</LintScripts>
         <ScriptBundler>node --import jiti/register Bundling/Bundle.ts</ScriptBundler>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
@@ -87,6 +88,10 @@
             WriteOnlyWhenDifferent="true" />
     </Target>
 
+    <!--
+        Compiles, lints and bundles the scripts. The publishes of the test workflows set LintScripts to false, because
+        the build of the solution in the same run lints the same files.
+    -->
     <Target Name="CheckScripts" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="CoreCompile"
         DependsOnTargets="RequireTypeScript;RequireNode;InstallNodePackages;ListScripts"
         Inputs="@(TypeScriptSource);@(UIInput);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);
@@ -95,13 +100,16 @@
             @(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js');
             @(UIEntry->'$(ScriptOutputPath)%(BundlePath)');$(HostBundleList);$(UIBundleList)">
         <Message Importance="high"
-            Text="$(MSBuildProjectName): compiling and linting @(TypeScriptSource->Count()) TypeScript files" />
+            Text="$(MSBuildProjectName): compiling @(TypeScriptSource->Count()) TypeScript files" />
         <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath)" />
         <RemoveDir Directories="$(BundleOutputPath)" />
         <Exec Command="$(TypeScriptCompiler) --version" />
         <Exec Command="$(TypeScriptCompiler) --pretty false %(TypeScriptProject.CompileArguments)" />
-        <Exec Command="$(ScriptLinter) --version" />
-        <Exec Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
+        <Message Condition=" '$(LintScripts)' == 'true' " Importance="high"
+            Text="$(MSBuildProjectName): linting the TypeScript files" />
+        <Exec Condition=" '$(LintScripts)' == 'true' " Command="$(ScriptLinter) --version" />
+        <Exec Condition=" '$(LintScripts)' == 'true' "
+            Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
         <Exec Command="$(ScriptBundler) $(BrowserBundleOptions) @(BrowserScript, ' ')" />
         <Copy SourceFiles="@(BrowserScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />

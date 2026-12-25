@@ -17,7 +17,7 @@ abbreviations="$checks/Abbreviations.txt"
 typescript=("${packages[@]}" .editorconfig "$renderer/*tsconfig.json" "$renderer/eslint.config.ts" "$renderer/Lint/"
     "$abbreviations")
 libraries=("$checks/cases.sh" "$checks/library_*" "$tauri/deny.toml")
-# The checks in Python import each other, and those of the running app import none of them.
+# The checks in Python import each other, and none of them imports those of the running app.
 python=(.editorconfig .gitattributes "$checks/PythonPackages.txt" ":(glob)$checks/*.py" ":!$checks/browser_*"
     ":!$checks/desktop_*" ":!$checks/notices.py" ":!$checks/system_checks.py")
 

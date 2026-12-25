@@ -366,12 +366,34 @@ class StepCases(unittest.TestCase):
             self.assertEqual(1, ended.returncode)
             self.assertIn(f"No step belongs to the part {part} on {system}.", ended.stdout)
 
-    # The run under Mutter leaves a step out that the run under the other window manager covers, and the others run it.
-    def test_only_the_run_under_mutter_leaves_a_step_out(self) -> None:
-        for window_manager, expected in (("mutter", []), ("xfwm4", ["Speed"]), ("", ["Speed"])):
-            with (self.subTest(window_manager=window_manager),
-                mock.patch.dict(os.environ, {"WINDOW_MANAGER": window_manager})):
-                failed, _ = self.run_steps(("Speed", "exit 1", {"not_under_mutter": True}))
+    # A step with a window manager runs in the session of it, for which a script of the case stands, and another step
+    # runs without a session.
+    def test_a_step_runs_in_the_session_of_its_window_manager(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+            session = Path(".github/checks/platform-tests/linux_session.sh")
+            session.parent.mkdir(parents=True)
+            session.write_text('export SESSION="$1"\nshift\n"$@"\n')
+            failed, _ = self.run_steps(("Mutter", 'test "$SESSION" = mutter', {"session": "mutter"}),
+                ("xfwm4", 'test "$SESSION" = xfwm4', {"session": "xfwm4"}), ("None", 'test -z "$SESSION"', {}))
+
+        self.assertEqual([], failed)
+
+    # A step that needs a change of the app runs after one of a file that the app or the comparison may use, and is left
+    # out after one of a workflow, a document, a test or the browser version.
+    def test_a_step_that_needs_a_change_of_the_app_runs_only_after_one(self) -> None:
+        for path, expected in (("PalworldRandomizer.Core/File.cs", ["Speed"]), ("NewFolder/File.txt", ["Speed"]),
+            (".github/checks/desktop_speed.py", ["Speed"]), (".github/workflows/tests.yml", []), ("README.md", []),
+            ("PalworldRandomizer.DomRenderer/UI/App.test.tsx", []), ("PalworldRandomizer.Browser/Program.cs", [])):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as name, contextlib.chdir(name):
+                folder = Path(name)
+                checkout.git(folder, "init", "--quiet")
+                checkout.git(folder, *checkout.AUTHOR, "commit", "--quiet", "--allow-empty", "-m", "base")
+                changed = folder / path
+                changed.parent.mkdir(parents=True, exist_ok=True)
+                changed.write_text("changed")
+                checkout.git(folder, "add", path)
+                checkout.git(folder, *checkout.AUTHOR, "commit", "--quiet", "-m", "head")
+                failed, _ = self.run_steps(("Speed", "exit 1", {"needs_app_change": True}))
                 self.assertEqual(expected, failed)
 
     # A step reads what one before it wrote to GITHUB_ENV.

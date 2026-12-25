@@ -43,26 +43,15 @@ runs:
         path: ~/shared-mac/result.json
         if-no-files-found: error
         retention-days: 7
-    - name: Upload the app for the tests whose base commit has its files
-      if: steps.test.outputs.mark == 'passed'
+    - name: Upload the desktop apps for later tests
+      if: steps.test.outputs.name
       continue-on-error: true
-      uses: actions/upload-artifact@v7
+      uses: ./.github/actions/desktop-apps
       with:
-        name: ${{ steps.test.outputs.app }}
-        path: ~/shared-mac/checkout/.publish/Tauri/macOS
-        if-no-files-found: error
-        include-hidden-files: true
-        retention-days: 7
-    - name: Upload the app of the base commit for the next test
-      if: steps.test.outputs.base && steps.test.outputs.found != 'yes'
-      continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        name: ${{ steps.test.outputs.base }}
-        path: ~/shared-mac/checkout/.build/base-app
-        if-no-files-found: ignore
-        include-hidden-files: true
-        retention-days: 7
+        app: ${{ steps.test.outputs.mark == 'passed' && steps.test.outputs.app || '' }}
+        app-folder: ~/shared-mac/checkout/.publish/Tauri/macOS
+        base: ${{ steps.test.outputs.found != 'yes' && steps.test.outputs.base || '' }}
+        base-folder: ~/shared-mac/checkout/.build/base-app
     - name: Remove the repo of the scripts
       shell: bash
       run: sudo rm -rf .git

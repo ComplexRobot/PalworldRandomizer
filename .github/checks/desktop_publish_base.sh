@@ -1,12 +1,12 @@
 # Usage: bash .github/checks/desktop_publish_base.sh <Windows, Linux or macOS> <worktree folder> <app folder>
-# Provides the desktop app of the base commit, which desktop_speed.py compares the app with, in the app folder. Takes
-# the one that desktop_base_download.sh downloaded there. Without it, publishes the app in a worktree at the worktree
-# folder, through the desktop_publish.sh of the base commit itself, and moves it to the app folder once that passed. The
-# base commit is the first parent of the commit that is checked out. For a pull request, whose checked-out commit is the
-# merge of it into its base branch, that is the commit of the base branch, and for a push the commit before it. Prints
-# the base commit, and fails when the checkout does not hold it or it cannot be published. Hands the path of the
-# published executable, the one file in the app folder beside the app's process, to the later steps in the variable
-# BASE_APP.
+# Provides the desktop app that desktop_speed.py compares the app with, in the app folder. Takes the one that
+# desktop_base_download.sh downloaded there, of the commit that the file <app folder>.commit names. Without it,
+# publishes the app of the base commit in a worktree at the worktree folder, through the desktop_publish.sh of that
+# commit itself, and moves it to the app folder once that passed. The base commit is the first parent of the commit that
+# is checked out. For a pull request, whose checked-out commit is the merge of it into its base branch, that is the
+# commit of the base branch, and for a push the commit before it. Prints the base commit, and fails when the checkout
+# does not hold it or it cannot be published. Hands the path of the published executable, the one file in the app folder
+# beside the app's process, to the later steps in the variable BASE_APP, and the SHA of its commit in BASE_COMMIT.
 set -euo pipefail
 
 # Prints the message as an error annotation and fails.
@@ -27,6 +27,13 @@ else
     mv "$2/.publish/Tauri/$1" "$3"
 fi
 
+commit="$base"
+
+if [[ -f "$3.commit" ]]; then
+    commit=$(< "$3.commit")
+fi
+
+echo "The start is compared with that of the app of commit $commit."
 ls -l "$3"
 app=$(compgen -G "$3/*" | grep -Fv ".AppProcess")
-echo "BASE_APP=$app" >> "$GITHUB_ENV"
+printf '%s\n' "BASE_APP=$app" "BASE_COMMIT=$commit" >> "$GITHUB_ENV"

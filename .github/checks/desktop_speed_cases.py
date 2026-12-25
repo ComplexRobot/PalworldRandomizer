@@ -7,10 +7,10 @@ import sys
 import unittest
 
 import desktop_speed
+from desktop_speed import SPLASH, UI
+from driver.systems import MAC, WINDOWS
 
-SPLASH = "SplashShown"
-UI = "UIShown"
-WINDOWS = "win32"
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
 SPLASH_AFTER = 360
 UI_AFTER = 500
 # How far each start of a round is from the times above, in milliseconds, for the base and for the app with the change.
@@ -40,7 +40,7 @@ class DecisionTests(unittest.TestCase):
             desktop_speed.print_table(rounds)
 
             try:
-                desktop_speed.judge(rounds, system)
+                desktop_speed.judge(rounds, COMMIT, system)
             except SystemExit as exited:
                 exit_code = exited.code
 
@@ -71,12 +71,13 @@ class DecisionTests(unittest.TestCase):
 
         self.assertEqual((0, 2), (exit_code, rounds))
 
-    # A splash slower in both rounds fails, and the message names the splash alone and its delay in each round.
+    # A splash slower in both rounds fails, and the message names the splash alone, the commit of the base and the delay
+    # in each round.
     def test_a_splash_slower_in_both_rounds_fails(self):
         exit_code, output, _ = self._judge(pairs(splash_delay=DELAY), pairs(splash_delay=DELAY + 10))
 
         self.assertEqual(1, exit_code)
-        self.assertIn("::error::The app shows its splash later than the app of the base commit: by 81 ms in round 1 "
+        self.assertIn(f"::error::The app shows its splash later than the app of commit {COMMIT}: by 81 ms in round 1 "
             "and by 91 ms in round 2", output)
         self.assertNotIn("shows its whole UI", output)
 
@@ -90,7 +91,7 @@ class DecisionTests(unittest.TestCase):
 
     # On macOS the same times are named, and the check passes.
     def test_a_time_slower_in_both_rounds_passes_on_macos(self):
-        exit_code, output, _ = self._judge(pairs(DELAY, DELAY), pairs(DELAY, DELAY), system=desktop_speed.MACOS)
+        exit_code, output, _ = self._judge(pairs(DELAY, DELAY), pairs(DELAY, DELAY), system=MAC)
 
         self.assertEqual(0, exit_code)
         self.assertIn("The app shows its splash later", output)
