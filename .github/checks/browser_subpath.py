@@ -23,6 +23,7 @@ from browser_languages import check_languages
 from browser_many_tabs import check_many_tabs
 from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
+from browser_phone import check_phone
 from browser_results import Results
 from browser_servers import UI_FILES, Servers
 from browser_small_text import check_small_text
@@ -64,6 +65,7 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Text size case", check_text_size, chromium, servers.app),
         Case("Small text case", check_small_text, chromium, servers.app),
         Case("Toast scrolling case", check_toast_scrolling, chromium, servers.app),
+        Case("Phone case", check_phone, chromium, servers.app),
         Case("History case", check_history, chromium, servers.app),
         Case("User reload case", check_user_reloads, chromium, servers.app, RECORD_LOADS),
         Case("Full storage case", check_full_storage, chromium, servers.app, COUNT_REFUSED_WRITES),

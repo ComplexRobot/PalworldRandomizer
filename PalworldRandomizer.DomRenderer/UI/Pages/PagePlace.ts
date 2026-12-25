@@ -1,5 +1,7 @@
-/** The selector of a control of the tab strip that shows the keyboard focus. */
-const _focusedInStrip = "[role=tablist] :focus-visible";
+import { PlusElementId } from "../Tabs/TabElementId.ts";
+
+/** The selector of a control of the tab strip that shows the keyboard focus, but not the plus, which opens a page. */
+const _focusedInStrip = `[role=tablist] :focus-visible:not(#${PlusElementId})`;
 
 /** The selector of the control that gets the focus in a page on which nothing had it yet. */
 const _firstControl = "input[type=text]";

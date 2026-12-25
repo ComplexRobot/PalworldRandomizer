@@ -36,7 +36,8 @@ SIZES = f"""[...{json.dumps(list(FONT_SIZES))}.map(name =>
 
 # The texts and symbols that the page shows and that the user cannot see whole: those that leave their button, a part
 # that hides what leaves it, or the window at a side. A part that scrolls shows what lies above and below. Leaves out
-# the titles of the tabs, which end in an ellipsis when they are longer than the window.
+# the titles of the tabs, which end in an ellipsis when they are longer than the window, and the text of a text box,
+# whose lines the browser breaks itself.
 CUT_TEXTS = """(() => {
     const leaves = (box, area) => box.left < area.left - 1 || box.right > area.right + 1;
     const passes = (box, area) => box.top < area.top - 1 || box.bottom > area.bottom + 1;
@@ -73,7 +74,7 @@ CUT_TEXTS = """(() => {
         const range = document.createRange();
         range.selectNodeContents(text);
 
-        if (text.parentElement.checkVisibility() && text.parentElement.closest('.tab-title') === null
+        if (text.parentElement.checkVisibility() && text.parentElement.closest('.tab-title, textarea') === null
             && isCut(text.parentElement, range.getBoundingClientRect())) {
             cut.push(text.data);
         }

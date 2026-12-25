@@ -49,6 +49,7 @@
     --space-3xl: 32px;
     --text-box-padding: 10px var(--space-l);
     --list-row-padding: 6px var(--space-m);
+    --least-target-size: 24px;
     --line-width: 1px;
     --focus-width: 2px;
     --radius-s: 4px;

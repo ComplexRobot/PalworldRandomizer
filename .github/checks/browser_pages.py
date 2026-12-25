@@ -41,16 +41,14 @@ SELECTED_LINES = """(selection => {
     return lines;
 })(getSelection())"""
 
-# The section with the licenses on the Settings page: its name, which opens it, the times in milliseconds at which the
-# page asked for the file with the licenses, and whether the open section shows a text that names a package of the UI
-# and can scroll.
-LICENSES = "document.querySelector('.licenses > summary')"
+# The section with the licenses on the Settings page of the selected tab: its name, which opens it, the times in
+# milliseconds at which the page asked for the file with the licenses, and whether the open section shows a text that
+# names a package of the UI and can scroll.
+LICENSES = f"{SHOWN_PAGE}?.querySelector('.licenses > summary')"
 LICENSE_REQUESTS = """performance.getEntriesByType('resource')
     .filter(entry => entry.name.endsWith('/Assets/Notices.txt')).map(entry => entry.startTime)"""
-SHOWS_LICENSES = """(() => {
-    const box = document.querySelector('.licenses[open] > .licenses-text');
-    return box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.test(box.value) && box.scrollHeight > box.clientHeight;
-})()"""
+SHOWS_LICENSES = f"""(box => box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.test(box.value)
+    && box.scrollHeight > box.clientHeight)({SHOWN_PAGE}.querySelector('.licenses[open] > .licenses-text'))"""
 
 # The character of the symbol of each page, by its title, and the family name in the file of the symbol font.
 SYMBOLS = dict(zip((NEW_TAB, *PAGES), ("\uF462", "\uF587", "\uEF36", "\uF2EF", "\uF6A9"), strict=True))
@@ -275,6 +273,12 @@ def check_places(page, results):
     check_moved_tab(page, results)
     page.press_key("Tab", CONTROL | SHIFT)
     check_place(page, results, "Focus in the search box after Control+Shift+Tab", [0, "input"])
+
+    for key in ("Enter", "Space"):
+        page.value(f"{PLUS}.focus()")
+        page.press_key(key)
+        check_place(page, results, f"Focus in the search box after {key} on the plus", [0, "input"])
+
     page.set_size()
 
 

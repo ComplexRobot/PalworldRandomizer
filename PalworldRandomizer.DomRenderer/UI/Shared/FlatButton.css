@@ -1,8 +1,9 @@
-/* A button without a frame, which shows a background only under the pointer. */
+/* A button without a frame, which shows a background only under the pointer, and high enough for a finger. */
 .flat-button {
     display: flex;
     align-items: center;
     gap: var(--space-m);
+    min-height: var(--least-target-size);
     padding: var(--space-s) var(--space-m);
     border: var(--line-width) solid transparent;
     border-radius: var(--radius-s);

@@ -4,13 +4,15 @@
 
 .licenses > summary {
     width: fit-content;
+    min-height: var(--least-target-size);
     font-size: var(--heading-size);
     cursor: pointer;
 }
 
+/* The text is lower in a low window, such as on a phone that lies sideways, which then shows it whole. */
 .licenses-text {
     display: block;
-    height: var(--licenses-height);
+    height: clamp(10rem, 100dvh - 2 * var(--strip-row-height), var(--licenses-height));
     margin-top: var(--space-l);
     color: inherit;
     font: inherit;

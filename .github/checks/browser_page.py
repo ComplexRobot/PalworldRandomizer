@@ -23,6 +23,9 @@ STATE_SECONDS = 20
 PAGE_WIDTH = 1280
 PAGE_HEIGHT = 800
 
+# How many pixels of its screen a phone draws for one CSS pixel, across and down.
+PHONE_SCALE = 2
+
 # The code and the text of each key that the cases press, and the modifier flags of the Control key and the Shift key.
 KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "Escape": (27, ""), "Space": (32, " "), "ArrowLeft": (37, ""),
     "ArrowRight": (39, ""), "ArrowDown": (40, ""), "Delete": (46, ""), "PageUp": (33, ""), "PageDown": (34, ""),
@@ -80,6 +83,7 @@ class Page:
         self._chromium = chromium
         self._clock = Clock()
         self.address = "about:blank"
+        self._is_phone = False
         context = chromium.send("Target.createBrowserContext")["browserContextId"]
         target = chromium.send("Target.createTarget", {"url": self.address, "browserContextId": context})
         attached = chromium.send("Target.attachToTarget", {"targetId": target["targetId"], "flatten": True})
@@ -108,6 +112,14 @@ class Page:
             {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
         self.wait_for("[innerWidth, innerHeight]", [width, height])
 
+    # Gives the page the size in CSS pixels, the mobile mode and, from now on, the touch screen of a phone.
+    def become_phone(self, width, height):
+        self._is_phone = True
+        self.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+        self.send("Emulation.setDeviceMetricsOverride",
+            {"width": width, "height": height, "deviceScaleFactor": PHONE_SCALE, "mobile": True})
+        self.wait_for("[innerWidth, innerHeight]", [width, height])
+
     # Sets the text size of the browser in CSS pixels, as its settings do, and waits until the page has it.
     def set_text_size(self, pixels):
         self.send("Page.setFontSizes", {"fontSizes": {"standard": pixels}})
@@ -122,7 +134,7 @@ class Page:
         features = [{"name": "forced-colors", "value": "active"}] if is_on else []
         self.send("Emulation.setEmulatedMedia", {"features": features})
 
-    # Makes the page act as on a touch screen inside the with block.
+    # Makes the page act as on a touch screen inside the with block, which a phone does all the time.
     @contextlib.contextmanager
     def touch_screen(self):
         self.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
@@ -130,7 +142,7 @@ class Page:
         try:
             yield
         finally:
-            self.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+            self.send("Emulation.setTouchEmulationEnabled", {"enabled": self._is_phone})
 
     # The value of the expression in the page, awaited when it is a promise. Fails with DevToolsError when it throws.
     def value(self, expression):
@@ -179,12 +191,19 @@ class Page:
 
         return wait_until(self._clock, step, expected, look, accepts, seconds)
 
-    # Clicks the middle of the element that the expression gives, once it shows and the click would hit it. Fails the
-    # step when it does not in time.
+    # The middle of the element that the expression gives, once it shows and a press there would hit it. Fails the step
+    # when it does not in time.
+    def _middle_in_reach(self, element):
+        return Rectangle(*self._wait_until(f"press {on_one_line(element)}", "an element that shows and takes the press",
+            f"{AREA_IN_REACH}({element})", lambda found: found is not None, STATE_SECONDS)).center
+
+    # Clicks the middle of the element that the expression gives, once the click would hit it.
     def click_element(self, element, button=LEFT_BUTTON):
-        area = Rectangle(*self._wait_until(f"click {on_one_line(element)}", "an element that shows and takes the click",
-            f"{AREA_IN_REACH}({element})", lambda found: found is not None, STATE_SECONDS))
-        self.click(area.center, button)
+        self.click(self._middle_in_reach(element), button)
+
+    # Taps the middle of the element that the expression gives with a finger, once the finger would hit it.
+    def tap_element(self, element):
+        self.tap(self._middle_in_reach(element))
 
     # Clicks the button at the point.
     def click(self, point, button=LEFT_BUTTON):

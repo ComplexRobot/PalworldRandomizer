@@ -50,15 +50,17 @@ CONTROL_ROLES = {role for role, _, _, _ in STRIP_CONTROLS}
 
 # The key presses of the keyboard case, as check_key_presses takes them, with the state of the strip after each. They
 # start on a page with one tab and the focus in its search box and go back over the settings button and the language
-# button to the plus, the close button and the tab, and forth to the plus. They add a second tab, go back to the first
-# one, select it and close it, which leaves an Undo item in its place. Then they bring the tab back with that item,
-# which gives the tab the focus, go to the second tab and move it before the first one and back, with the focus on it.
-# The Tab key goes from there to the plus, past the close button of a tab that is not selected, and back to that of the
-# selected tab, which closes its tab and gives the focus to the other one.
+# button to the plus, the close button and the tab, and forth to the plus. They add a second tab, whose search box gets
+# the focus, go back over the same buttons and the plus to the first tab, select it and close it, which leaves an Undo
+# item in its place. Then they bring the tab back with that item, which gives the tab the focus, go to the second tab
+# and move it before the first one and back, with the focus on it. The Tab key goes from there to the plus, past the
+# close button of a tab that is not selected, and back to that of the selected tab, which closes its tab and gives the
+# focus to the other one.
 KEY_PRESSES = [("Tab", SHIFT, [-1, 1, 0, True]), ("Tab", SHIFT, [-1, 1, 0, True]),
     ("Tab", SHIFT, [2, 1, 0, True], "Focused-plus"), ("Tab", SHIFT, [1, 1, 0, True], "Focused-close-button"),
     ("Tab", SHIFT, [0, 1, 0, True], "Focused-tab"), ("Tab", 0, [1, 1, 0, True]), ("Tab", 0, [2, 1, 0, True]),
-    ("Enter", 0, [4, 2, 1, True]), ("Tab", SHIFT, [3, 2, 1, True]), ("Tab", SHIFT, [2, 2, 1, True]),
+    ("Enter", 0, [-1, 2, 1, True]), ("Tab", SHIFT, [-1, 2, 1, True]), ("Tab", SHIFT, [-1, 2, 1, True]),
+    ("Tab", SHIFT, [4, 2, 1, True]), ("Tab", SHIFT, [3, 2, 1, True]), ("Tab", SHIFT, [2, 2, 1, True]),
     ("ArrowLeft", 0, [0, 2, 1, True]), ("Enter", 0, [0, 2, 0, True]), ("Delete", 0, [1, 1, 0, True]),
     ("Tab", SHIFT, [0, 1, 0, True]), ("Enter", 0, [0, 2, 0, True]), ("ArrowLeft", 0, [2, 2, 0, True]),
     ("ArrowLeft", CONTROL, [0, 2, 1, True]), ("ArrowRight", CONTROL, [2, 2, 0, True]), ("Tab", 0, [4, 2, 0, True]),

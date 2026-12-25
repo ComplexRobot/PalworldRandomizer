@@ -1,0 +1,153 @@
+# The checks of the app on a phone in a real browser, for browser_subpath.py. They run on a page with one tab, in the
+# size, on the touch screen and in the mobile mode of a phone, which stands upright first and lies sideways then. A
+# finger alone does each time what a user does with the app, and each state that it reaches is searched for controls
+# that lie outside the screen, that something covers or that are too small for a finger.
+import json
+
+from browser_app import (CLOSE_TOAST, PAGE_AREA, PAGE_ERROR, PLUS, SEARCH_BOX, SHOWN_PAGE, TOLERANCE, meet_error,
+    page_button, wait_for_start)
+from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
+from browser_languages import BUTTON_FLAG
+from browser_page import AREA_IN_REACH
+from browser_pages import ERROR_TITLE, FIRST_TAB, LICENSES, SHOWS_LICENSES, check_state
+from browser_strip_layout import LAST_TAB
+from browser_text_size import CUT_TEXTS
+from cases.new_tab_page import FOUND_PAGE, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
+from driver.point import Point
+
+# How the user holds the phone, with the width and the height that Chrome on a screen of 360 by 800 CSS pixels then
+# leaves the page, and the place of the language that the check chooses in the list with the file name of its flag.
+HOLDS = {"upright": ((360, 696), 1, "ES.png"), "sideways": ((800, 256), 0, "US.png")}
+
+# The least width and height of what a finger hits, in CSS pixels, by success criterion 2.5.8 of WCAG 2.2.
+LEAST_TARGET = 24
+
+# How far a finger moves to scroll, and how far from the left side of the page it does so beside the text with the
+# licenses, in CSS pixels.
+SCROLL_DISTANCE = 100
+BESIDE_THE_TEXT = 16
+
+# The parts of the page that the finger uses: the whole app, the open list, which covers the app, and a toast, which
+# covers the page until the user closes it.
+APP = "#app"
+OPEN_LIST = ":popover-open"
+TOAST = ".toast"
+
+# The settings button, the X of the last tab and the text with the licenses.
+SETTINGS_BUTTON = "document.querySelector('.strip-end > button')"
+CLOSE_LAST_TAB = f"{LAST_TAB}.parentElement.querySelector('.close-tab')"
+LICENSES_TEXT = f"{SHOWN_PAGE}.querySelector('.licenses-text')"
+
+# The function that gives what is wrong with each control of the part with the selector, once the page has scrolled to
+# it as far as it must: it leaves the screen, something else takes a press on it, or it is too small. The X of a tab
+# lies over the tab. A control can take the presses beside it too, so a small one passes when it takes them that far.
+# In the end each part that scrolls is back at its place.
+CONTROL_FAULTS = f"""(selector => {{
+    const least = {LEAST_TARGET};
+    const places = [...document.querySelectorAll('.window, .page, .pop-up')].map(part => [part, part.scrollTop]);
+    const controls = [...document.querySelector(selector).querySelectorAll('button, input, textarea, summary')]
+        .filter(control => control.getClientRects().length > 0);
+    const faults = controls.flatMap(control => {{
+        control.scrollIntoView({{ block: 'nearest' }});
+        const {{ left, top, right, bottom, width, height }} = control.getBoundingClientRect();
+        const [middle, center] = [(left + right) / 2, (top + bottom) / 2];
+        const takes = (x, y) => {{
+            const hit = document.elementFromPoint(x, y);
+            return control.contains(hit) || hit?.closest('.close-tab')?.previousElementSibling === control;
+        }};
+        const isInside = Math.min(left, top, innerWidth - right, innerHeight - bottom) > -{TOLERANCE};
+        const isFree = takes(middle, center) && [left + width / 4, right - width / 4]
+            .every(x => [top + height / 4, bottom - height / 4].every(y => takes(x, y)));
+        const isLarge = Math.min(width, height) >= least || [-least / 2, least / 2]
+            .every(distance => takes(middle + distance, center) && takes(middle, center + distance));
+        const wrong = [[isInside, 'outside the screen'], [isFree, 'covered'], [isLarge, 'too small']]
+            .filter(([isRight]) => !isRight).map(([, fault]) => fault);
+        const name = control.ariaLabel ?? control.textContent;
+        return wrong.length === 0 ? [] : [`${{name}}, ${{wrong.join(' and ')}}: ${{[left, top, width, height]}}`];
+    }});
+    places.forEach(([part, top]) => {{
+        part.scrollTop = top;
+    }});
+    return controls.length === 0 ? ['no control'] : faults;
+}})"""
+
+
+# Checks under the name of the state that a finger reaches every control of the part, that the sides of the screen cut
+# no text and that the browser did not zoom.
+def check_controls(page, results, state, part=APP):
+    page.save_screenshot(f"Phone-{state.replace(' ', '-').replace(',', '')}")
+    results.check_value(page, f"Controls of {state}", f"{CONTROL_FAULTS}({json.dumps(part)})", [])
+    results.check_value(page, f"Texts of {state}", f"[{CUT_TEXTS}, visualViewport.scale]", [[], 1])
+
+
+# Taps the control of the tab strip. A window too low for the strip and the page scrolls to the page that comes, so the
+# finger first scrolls it back up when the strip is out of sight.
+def tap_in_strip(page, control):
+    if page.value(f"{AREA_IN_REACH}({control}) === null"):
+        area = page.area_of(PAGE_AREA)
+        start = Point(area.left + BESIDE_THE_TEXT, area.center.top - SCROLL_DISTANCE / 2)
+        page.drag_by_finger(start, Point(start.left, start.top + SCROLL_DISTANCE))
+
+    page.tap_element(control)
+
+
+# Opens a tab, finds a page by the search box and opens it there, and shows the first tab again.
+def check_tabs(page, results, hold):
+    tap_in_strip(page, PLUS)
+    check_state(page, results, f"Tab opened by a finger, {hold}", tabs=[NEW_TAB] * 2, selected=1, pages=PAGES)
+    check_controls(page, results, f"the New Tab page, {hold}")
+    page.tap_element(SEARCH_BOX)
+    page.type_text(SEARCH)
+    check_state(page, results, f"Search on a phone, {hold}", pages=[FOUND_PAGE])
+    check_controls(page, results, f"the search, {hold}")
+    page.tap_element(page_button(FOUND_PAGE))
+    check_state(page, results, f"Page opened by a finger, {hold}", tabs=[NEW_TAB, FOUND_PAGE], selected=1)
+    tap_in_strip(page, FIRST_TAB)
+    check_state(page, results, f"Tab chosen by a finger, {hold}", selected=0, page_name=NEW_TAB)
+
+
+# Chooses the language at the place in the list, whose flag the language button then shows.
+def check_language(page, results, hold, place, flag):
+    tap_in_strip(page, LANGUAGE_BUTTON)
+    results.check_value(page, f"Language list on the screen, {hold}", LIST_IN_WINDOW, [True] * 4)
+    check_controls(page, results, f"the language list, {hold}", OPEN_LIST)
+    page.tap_element(f"document.querySelectorAll('{OPEN_LIST} button')[{place}]")
+    results.check_value(page, f"Language chosen by a finger, {hold}", BUTTON_FLAG, flag)
+
+
+# Opens the Settings page and its licenses, scrolls these and closes the last tab, which shows them.
+def check_settings(page, results, hold):
+    tap_in_strip(page, SETTINGS_BUTTON)
+    check_state(page, results, f"Settings page opened by a finger, {hold}", page_name=SETTINGS_PAGE)
+    page.tap_element(LICENSES)
+    results.check_value(page, f"Licenses opened by a finger, {hold}", SHOWS_LICENSES, True)
+    check_controls(page, results, f"the Settings page, {hold}")
+    text = page.area_of(LICENSES_TEXT)
+    start = Point(text.center.left, text.top + SCROLL_DISTANCE)
+    page.drag_by_finger(start, Point(start.left, text.top))
+    results.check_value(page, f"Licenses scrolled by a finger, {hold}", f"{LICENSES_TEXT}.scrollTop > 0", True)
+    tap_in_strip(page, CLOSE_LAST_TAB)
+    check_state(page, results, f"Tab closed by a finger, {hold}", tabs=[NEW_TAB, FOUND_PAGE])
+
+
+# Closes the message about an error.
+def check_message(page, results, hold):
+    page.value(meet_error(PAGE_ERROR))
+    check_state(page, results, f"Message on a phone, {hold}", toasts=[[ERROR_TITLE, PAGE_ERROR]])
+    check_controls(page, results, f"the message, {hold}", TOAST)
+    page.tap_element(CLOSE_TOAST)
+    check_state(page, results, f"Message closed by a finger, {hold}", toasts=[])
+
+
+# Runs every check of this file on the page once the app runs, each time from one tab with the New Tab page on.
+def check_phone(page, results):
+    wait_for_start(page)
+
+    for hold, (size, place, flag) in HOLDS.items():
+        page.become_phone(*size)
+        check_tabs(page, results, hold)
+        check_language(page, results, hold, place, flag)
+        check_settings(page, results, hold)
+        check_message(page, results, hold)
+        tap_in_strip(page, CLOSE_LAST_TAB)
+        check_state(page, results, f"One tab left, {hold}", tabs=[NEW_TAB])
