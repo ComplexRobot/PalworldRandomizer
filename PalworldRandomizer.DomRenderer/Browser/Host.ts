@@ -1,14 +1,11 @@
 import { ErrorText } from "../Renderer/ErrorText.ts";
-import { TellInSplash } from "../Renderer/Splash.ts";
+import { FailStart } from "../Renderer/Splash.ts";
 import type { IUIHost } from "../UI/Host/IUIHost.js";
 import { BrowserErrorLog } from "./BrowserErrorLog.ts";
 import { ForgetReloads, ObstacleOf, ReloadIsolated } from "./PageIsolation.ts";
 
 /** The number of Web Workers that the .NET runtime starts for its threads before the app runs. */
 const _threadPoolSize = 16;
-
-/** What the user reads in the splash when the UI does not start. The file with the texts of the UI may be missing. */
-const _failedStart = "The app could not start. Reload the page.";
 
 /**
  * Shows the UI, which takes over the watch of the log for errors that no code of the page handles. When the UI does not
@@ -29,7 +26,7 @@ async function ShowUI(errors: BrowserErrorLog, dotNet: IUIHost["DotNet"]): Promi
             },
         });
     } catch (error: unknown) {
-        TellInSplash(document, _failedStart);
+        FailStart(document, ErrorText(error));
         throw error;
     }
 }

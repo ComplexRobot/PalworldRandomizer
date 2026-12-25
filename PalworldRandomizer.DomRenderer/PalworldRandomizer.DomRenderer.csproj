@@ -7,12 +7,14 @@
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
         <LintScripts Condition=" '$(LintScripts)' == '' ">true</LintScripts>
         <ScriptBundler>node --import jiti/register Bundling/Bundle.ts</ScriptBundler>
+        <PageMaker>node --import jiti/register Bundling/MakePage.ts</PageMaker>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts/</ScriptIntermediatePath>
         <ScriptListFile>$(ScriptCheckFolder)scripts.txt</ScriptListFile>
         <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
         <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
+        <BrowserPage>$(BrowserScriptOutputPath)index.html</BrowserPage>
         <BundleOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'bundles'))</BundleOutputPath>
         <HostBundleList>$(ScriptCheckFolder)HostBundle.json</HostBundleList>
         <UIBundleList>$(ScriptCheckFolder)UIBundle.json</UIBundleList>
@@ -92,9 +94,9 @@
     -->
     <Target Name="CheckScripts" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="CoreCompile"
         DependsOnTargets="RequireTypeScript;RequireNode;InstallNodePackages;ListScripts"
-        Inputs="@(TypeScriptSource);@(UIInput);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);
+        Inputs="@(TypeScriptSource);@(RendererPage);@(UIInput);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);
             $(MSBuildProjectFullPath)"
-        Outputs="$(ScriptCheckStamp);@(BrowserScript->'%(ScriptOutput)');
+        Outputs="$(ScriptCheckStamp);$(BrowserPage);@(BrowserScript->'%(ScriptOutput)');
             @(HostScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js');
             @(UIEntry->'$(ScriptOutputPath)%(BundlePath)');$(HostBundleList);$(UIBundleList)">
         <Message Importance="high"
@@ -111,6 +113,7 @@
         <Exec Command="$(ScriptBundler) $(BrowserBundleOptions) @(BrowserScript, ' ')" />
         <Copy SourceFiles="@(BrowserScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
+        <Exec Command="$(PageMaker) @(RendererPage) Browser/WatchFiles.ts &quot;$(BrowserPage)&quot;" />
         <Exec Command="$(ScriptBundler) $(HostBundleOptions) @(HostScript, ' ')" />
         <Exec Command="$(ScriptBundler) $(UIBundleOptions) @(UIEntry, ' ')" />
         <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
@@ -151,8 +154,10 @@
         </ItemGroup>
     </Target>
 
+    <!-- The scripts of the browser version and its page, which holds a script of its own. -->
     <Target Name="GetBrowserScripts" Returns="@(BrowserScriptOutput)">
         <ItemGroup>
+            <BrowserScriptOutput Include="$(BrowserPage)" />
             <BrowserScriptOutput Include="@(BrowserScript->'%(ScriptOutput)')" />
         </ItemGroup>
     </Target>

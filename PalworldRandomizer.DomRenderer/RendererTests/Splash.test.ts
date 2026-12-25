@@ -1,7 +1,7 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type * as jsdom from "jsdom";
-import { CloseSplash, NextFrame } from "../Renderer/Splash.ts";
+import { CloseSplash, NextFrame, WatchFiles } from "../Renderer/Splash.ts";
 import { NewWindow } from "./NewWindow.ts";
 
 /** The shared page with its mount element and its splash, which CloseSplash closes once the page is loaded. */
@@ -45,6 +45,12 @@ class SplashPage {
         });
         this._window.document.body.append(element);
         return element;
+    }
+
+    /** Adds a link to the file, which does not load, to the page with the watch of its files. */
+    public FailLink(rel: "preload" | "stylesheet", address: string): void {
+        WatchFiles(this._window);
+        this.Add("link", [["rel", rel], ["href", address]]).dispatchEvent(new this._window.Event("error"));
     }
 
     /** Closes the splash once the page is loaded. */
@@ -113,8 +119,25 @@ await test("the splash stays until every picture is loaded", async () => {
     Assert.equal(page.IsShown(), true);
 });
 
+await test("a style sheet of the app that does not load keeps the splash, and the error names it", async () => {
+    const page = new SplashPage();
+    page.FailLink("stylesheet", "Assets/UI/UI.css");
+    await Assert.rejects(page.Close(), /UI\.css/);
+    Assert.equal(page.IsShown(), false);
+});
+
+await test("a font of the app that does not load does not keep the splash", async () => {
+    const page = new SplashPage();
+    page.FailLink("preload", "Assets/Fonts/FluentSystemIcons-Regular.ttf");
+    await page.Close();
+    Assert.equal(page.IsShown(), true);
+});
+
 await test("a style sheet of a browser extension does not keep the splash", async () => {
-    await TestForeignFile("link", [["rel", "stylesheet"], ["href", "https://extension.test/content.css"]]);
+    const page = new SplashPage();
+    page.FailLink("stylesheet", "https://extension.test/content.css");
+    await page.Close();
+    Assert.equal(page.IsShown(), true);
 });
 
 await test("a picture of a browser extension does not keep the splash", async () => {

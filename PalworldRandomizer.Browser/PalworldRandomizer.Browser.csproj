@@ -81,8 +81,6 @@
         <ItemGroup>
             <WebFileCandidate Include="@(BrowserScriptOutput)" RelativePath="%(Filename)%(Extension)"
                 ContentRoot="$(BrowserScriptFolder)" />
-            <WebFileCandidate Include="@(RendererPageOutput)" RelativePath="%(Filename)%(Extension)"
-                ContentRoot="%(RootDir)%(Directory)" />
             <WebFileCandidate Include="@(RendererFileOutput)"
                 RelativePath="$(RendererWebFolder)/%(RendererFileOutput.RendererPath)"
                 ContentRoot="%(RendererFileOutput.OutputFolder)" />
@@ -109,15 +107,6 @@
         <ItemGroup>
             <ResolvedFileToPublish Include="@(BrowserScriptOutput)"
                 RelativePath="wwwroot\%(BrowserScriptOutput.Filename)%(BrowserScriptOutput.Extension)"
-                CopyToPublishDirectory="PreserveNewest" />
-        </ItemGroup>
-    </Target>
-
-    <Target Name="PublishRendererPage" AfterTargets="ComputeResolvedFilesToPublishList"
-        DependsOnTargets="ResolveRendererFiles">
-        <ItemGroup>
-            <ResolvedFileToPublish Include="@(RendererPageOutput)"
-                RelativePath="wwwroot\%(RendererPageOutput.Filename)%(RendererPageOutput.Extension)"
                 CopyToPublishDirectory="PreserveNewest" />
         </ItemGroup>
     </Target>

@@ -24,7 +24,7 @@ from browser_many_tabs import check_many_tabs
 from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
 from browser_results import Results
-from browser_servers import UI_SCRIPT, UI_STYLES, Servers
+from browser_servers import UI_FILES, Servers
 from browser_small_text import check_small_text
 from browser_starts import (COUNT_REFUSED_WRITES, RECORD_LOADS, check_blocked_storage, check_failed_dotnet,
     check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet)
@@ -58,10 +58,8 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
         Case("Failed .NET case", check_failed_dotnet, failed_file_chromium, servers.refused_dotnet),
-        Case("Failed UI script case", partial(check_failed_ui, UI_SCRIPT), failed_file_chromium,
-            servers.refused_script),
-        Case("Failed UI styles case", partial(check_failed_ui, UI_STYLES), failed_file_chromium,
-            servers.refused_styles),
+        *(Case(f"Failed {name} case", partial(check_failed_ui, name), failed_file_chromium, servers.refused_ui[name])
+            for name in UI_FILES),
         Case("Languages case", check_languages, chromium, servers.app),
         Case("Text size case", check_text_size, chromium, servers.app),
         Case("Small text case", check_small_text, chromium, servers.app),

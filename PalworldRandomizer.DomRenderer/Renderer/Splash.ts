@@ -1,5 +1,3 @@
-import { IsSecurityError } from "./IsSecurityError.ts";
-
 /** The calls of a window that wait for its next frame. */
 type FrameView = Pick<Window, "requestAnimationFrame" | "setTimeout">;
 
@@ -18,8 +16,14 @@ const _complete = "complete";
 /** The selector of the pictures of the app that load with the page, and not only once they come into view. */
 const _pictureSelector = "img[src^=\"Assets/\"]:not([loading=\"lazy\"])";
 
-/** The selector of the style sheets of the app, without those that a browser extension adds. */
-const _styleSheetSelector = "link[rel=stylesheet][href^=\"Assets/\"]";
+/**
+ * The selector of the files of the page that the UI needs: the first script and the style sheets of the app, without
+ * those that a browser extension adds. The fonts are not among them, because some users have their browser block all.
+ */
+const _neededFileSelector = "script[src=\"Host.js\"], link[rel=stylesheet][href^=\"Assets/\"]";
+
+/** The attribute of the root element that shows the message of a failed start in the splash. It holds the reason. */
+const _failureAttribute = "data-failure";
 
 /** The status of a font set that waits for no font. */
 const _loaded = "loaded";
@@ -40,43 +44,35 @@ function IsLoaded(document: Document): boolean {
         && pictures.every(picture => picture.complete);
 }
 
+/** Shows the message in the splash that the app could not start, and keeps the splash open for the reason. */
+export function FailStart(document: Document, reason: string): void {
+    document.documentElement.setAttribute(_failureAttribute, reason);
+}
+
 /**
- * Whether the style sheet of the link loaded. In place of one that did not, a browser gives none, one without rules or,
- * like Chromium, one whose rules it does not let the page read.
+ * Fails the start when a file of the page that the UI needs does not load. Ends when the user or a script leaves the
+ * page, because the browser then cancels what still loads.
  */
-function HasRules(link: HTMLLinkElement): boolean {
-    try {
-        return link.sheet !== null && link.sheet.cssRules.length > 0;
-    } catch (error: unknown) {
-        if (IsSecurityError(error)) {
-            return false;
+export function WatchFiles(page: Pick<Window, "document" | "addEventListener" | "removeEventListener">): void {
+    /** Fails the start when the event comes from a file that the UI needs. */
+    function Take(event: Event): void {
+        const failed = Array.from(page.document.querySelectorAll(_neededFileSelector))
+            .find(file => file === event.target);
+
+        if (failed !== undefined) {
+            FailStart(page.document, `This file did not load: ${failed.outerHTML}`);
         }
-
-        throw error;
     }
-}
 
-/** Throws when a style sheet of the app did not load into the loaded document. */
-function RequireStyleSheets(document: Document): void {
-    const failed = Array.from(document.querySelectorAll<HTMLLinkElement>(_styleSheetSelector))
-        .find(link => !HasRules(link));
-
-    if (failed !== undefined) {
-        throw new Error(`The style sheet ${failed.href} did not load.`);
-    }
-}
-
-/** Adds the text to the splash of the document, for an error that keeps the UI from showing. */
-export function TellInSplash(document: Document, text: string): void {
-    const message = document.createElement("p");
-    message.setAttribute("role", "alert");
-    message.textContent = text;
-    document.querySelector(SplashSelector)?.append(message);
+    page.addEventListener("error", Take, { capture: true });
+    page.addEventListener("beforeunload", () => {
+        page.removeEventListener("error", Take, { capture: true });
+    });
 }
 
 /**
  * Closes the splash after the first frame in which the document of the mount element is loaded, and lets the mount
- * element take input. Leaves the splash open and throws when one of the app's style sheets did not load.
+ * element take input. Leaves the splash open and throws when the start has failed.
  */
 export async function CloseSplash(view: FrameView, mount: HTMLElement, splash: HTMLElement): Promise<void> {
     const document = mount.ownerDocument;
@@ -85,7 +81,12 @@ export async function CloseSplash(view: FrameView, mount: HTMLElement, splash: H
         await NextFrame(view);
     } while (!IsLoaded(document));
 
-    RequireStyleSheets(document);
+    const failure = document.documentElement.getAttribute(_failureAttribute);
+
+    if (failure !== null) {
+        throw new Error(failure);
+    }
+
     splash.classList.add(_splashCloseClass);
     mount.removeAttribute(_inertAttribute);
 }
