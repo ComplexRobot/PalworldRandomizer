@@ -1,13 +1,14 @@
 # The checks of the first start of the app under the subpath of a server, for browser_subpath.py: it shows usable
 # controls and a closed splash with nothing in the error log, its accessibility tree starts with the tab strip's named
 # tab list and tab, then the strip's buttons, the language button, the settings button and the page as a tab panel with
-# the name of its tab, the page is cross-origin isolated, the service worker's scope is the subpath, the error log holds
-# an entry after the page met an error and after the browser refused a settings write, the app starts again after a
-# reload, and the keyboard reaches and uses each control of the tab strip.
+# the name of its tab, the page is cross-origin isolated, the service worker's scope is the subpath, the page asks for
+# no file of .NET before its splash has closed, the error log holds an entry after the page met an error and after the
+# browser refused a settings write, the app starts again after a reload, and the keyboard reaches and uses each control
+# of the tab strip.
 import json
 
-from browser_app import (ERROR_LOG, PAGE_ERROR, PAGE_STATE, PLUS, SETTINGS_FOLDER, START_SECONDS, STRIP_STATE,
-    check_logged, meet_error, restarts, wait_for_start)
+from browser_app import (ERROR_LOG, PAGE_ERROR, PAGE_STATE, PLUS, SETTINGS_FOLDER, SPLASH_IS_CLOSED, START_SECONDS,
+    STRIP_STATE, check_logged, meet_error, restarts, wait_for_start)
 from browser_languages import choose_second_language
 from browser_page import CONTROL, SHIFT
 
@@ -24,6 +25,20 @@ REFUSE_SETTINGS_WRITES = f"""{{
         setItem.call(this, key, value);
     }};
 }}"""
+
+# Run before every document: writes SPLASH_CLOSED to the console when the splash gets the class that closes it, before
+# the scripts of the page go on after that.
+SPLASH_CLOSED = "browserCheckSplashClosed"
+RECORD_SPLASH_CLOSE = f"""new MutationObserver((_, observer) => {{
+    if ({SPLASH_IS_CLOSED}) {{
+        observer.disconnect();
+        console.debug('{SPLASH_CLOSED}');
+    }}
+}}).observe(document, {{ subtree: true, attributes: true, attributeFilter: ['class'] }});"""
+
+# The folder of the files of .NET, and whether the page has loaded one of them.
+DOTNET_FOLDER = "/_framework/"
+DOTNET_FILE_LOADED = f"performance.getEntriesByType('resource').some(entry => entry.name.includes('{DOTNET_FOLDER}'))"
 
 # The controls that the accessibility tree of the started app holds first, each as its role, its name, whether it is
 # the selected tab, and whether it lies in the tab list, but not in a tab. ARIA allows only tabs in a tab list.
@@ -61,7 +76,7 @@ KEYBOARD_CHECK = "Tab strip by keyboard"
 SERVICE_WORKER_SCOPE = "navigator.serviceWorker.getRegistration().then(registration => registration?.scope ?? null)"
 
 
-# Runs every check of this file on the page, which ran REFUSE_SETTINGS_WRITES.
+# Runs every check of this file on the page, which ran REFUSE_SETTINGS_WRITES and RECORD_SPLASH_CLOSE.
 def check_first_start(page, results):
     wait_for_start(page)
     logged = page.value(ERROR_LOG)
@@ -73,6 +88,7 @@ def check_first_start(page, results):
     scope = page.value(SERVICE_WORKER_SCOPE)
     results.check("Service worker scope", scope == page.address,
         f"the scope is {scope}, and the subpath {page.address}")
+    check_dotnet_start(page, results)
     page.save_screenshot("Started")
     controls = accessible_controls(page)
     results.check("Accessible tab strip and page", controls[:len(STRIP_CONTROLS)] == STRIP_CONTROLS,
@@ -83,6 +99,15 @@ def check_first_start(page, results):
     check_logged(page, results, "Error log entry from a reported error", REFUSED_WRITE)
     check_reload(page, results)
     check_keyboard(page, results)
+
+
+# Checks that the page loads a file of .NET, and that it asked for none before its splash closed.
+def check_dotnet_start(page, results):
+    loaded = page.waits_for(DOTNET_FILE_LOADED, True, START_SECONDS)
+    closed = SPLASH_CLOSED in page.messages("debug")
+    early = [address for address in page.requests_before(SPLASH_CLOSED) if DOTNET_FOLDER in address]
+    results.check(".NET after the splash", loaded and closed and not early,
+        f"the page loaded a file of .NET: {loaded}, its splash closed: {closed}, and before that it asked for {early}")
 
 
 # The controls with a role of CONTROL_ROLES in Chromium's accessibility tree of the page, depth first, as STRIP_CONTROLS

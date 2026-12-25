@@ -1,6 +1,7 @@
 # The control of a page in the Chromium of browser_chromium.py: its size, its mouse and keyboard, what it holds and the
 # waits for it. A step that does not come about fails with StepFailure, which names the step and what the page held.
 import base64
+import itertools
 import os
 import time
 
@@ -48,6 +49,12 @@ AREA_IN_REACH = f"""(element => {{
 # The expression on one line, for a message.
 def on_one_line(expression):
     return " ".join(expression.split())
+
+
+# Whether the event of Chromium says that a page wrote the text to the console.
+def is_message(event, text):
+    return (event.get("method") == "Runtime.consoleAPICalled"
+        and [argument.get("value") for argument in event["params"]["args"]] == [text])
 
 
 # A page in a browser context of its own.
@@ -211,3 +218,10 @@ class Page:
     def requests(self):
         return [event["request"]["url"]
             for event in self._chromium.events_of("Network.requestWillBeSent", self._session)]
+
+    # The address of each request of the page before it wrote the text to the console.
+    def requests_before(self, text):
+        events = (event for event in self._chromium.events if event.get("sessionId") == self._session)
+        return [event["params"]["request"]["url"]
+            for event in itertools.takewhile(lambda event: not is_message(event, text), events)
+            if event.get("method") == "Network.requestWillBeSent"]

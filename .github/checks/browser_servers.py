@@ -15,16 +15,19 @@ DOTNET_SCRIPT = "dotnet.js"
 IDLE_WORKER = b"addEventListener('install', () => skipWaiting());"
 
 
-# Answers as PublicationHandler does, but sends the script that starts .NET only once the event is set.
+# Answers as PublicationHandler does, but sets the event requested on a request for the script that starts .NET, and
+# sends that script only once the event released is set.
 class HeldDotnetHandler(PublicationHandler):
     # Answers the one request that the further arguments hold.
-    def __init__(self, released, *arguments, **options):
+    def __init__(self, requested, released, *arguments, **options):
+        self._requested = requested
         self._released = released
         super().__init__(*arguments, **options)
 
-    # Sends the file, and waits for the event before it sends the script that starts .NET.
+    # Sends the file. Reports a request for the script that starts .NET and waits for the release before it sends that.
     def send_file(self):
         if os.path.basename(self.path) == DOTNET_SCRIPT:
+            self._requested.set()
             self._released.wait()
 
         return super().send_file()
@@ -50,18 +53,19 @@ class IdleWorkerHandler(PublicationHandler):
 class Servers:
     # Starts the servers.
     def __init__(self):
+        self._dotnet_requested = threading.Event()
         self._dotnet_released = threading.Event()
         self.app = PublicationServer(PUBLICATION)
         self.without_worker = PublicationServer(PUBLICATION, frozenset({os.path.basename(WORKER_PATH)}))
         self.idle_worker = PublicationServer(PUBLICATION, handler=IdleWorkerHandler)
         self.held_dotnet = PublicationServer(PUBLICATION,
-            handler=functools.partial(HeldDotnetHandler, self._dotnet_released))
+            handler=functools.partial(HeldDotnetHandler, self._dotnet_requested, self._dotnet_released))
         self.refused_dotnet = PublicationServer(PUBLICATION, frozenset({DOTNET_SCRIPT}))
         self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet, self.refused_dotnet)
 
-    # The path of each request so far for the script that held_dotnet holds back.
-    def held_requests(self):
-        return [path for path in self.held_dotnet.paths if os.path.basename(path.split("?", 1)[0]) == DOTNET_SCRIPT]
+    # Whether a page asks held_dotnet for the script that it holds back within the seconds.
+    def holds_dotnet(self, seconds):
+        return self._dotnet_requested.wait(seconds)
 
     # Lets held_dotnet send the script that starts .NET.
     def release_dotnet(self):

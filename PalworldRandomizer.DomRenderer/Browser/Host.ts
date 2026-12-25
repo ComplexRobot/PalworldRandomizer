@@ -33,11 +33,12 @@ async function RunDotnet(): Promise<void> {
 }
 
 /**
- * Shows the UI and starts .NET beside it, neither of which waits for the other. Reports the error of each as one that
- * no code of the page handles.
+ * Shows the UI and starts .NET once the splash has closed or the start of the UI has failed, so that no file of .NET
+ * loads before those of the UI. Reports the error of each start as one that no code of the page handles.
  */
 async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
-    await Promise.all([ShowUI(errors, null).catch(reportError), RunDotnet().catch(reportError)]);
+    await ShowUI(errors, null).catch(reportError);
+    await RunDotnet().catch(reportError);
 }
 
 /** Shows the UI alone, which tells the user that .NET does not run. Tells the console and the log why it does not. */

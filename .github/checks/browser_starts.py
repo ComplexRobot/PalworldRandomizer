@@ -104,12 +104,12 @@ def loads_of(page):
 # all the same, and that the error log holds an error of the page before that.
 def check_without_dotnet(servers, page, results):
     wait_for_start(page)
+    held = servers.holds_dotnet(START_SECONDS)
     page.click_element(PLUS)
     added = page.waits_for(f"{STRIP_STATE}[1]", 2)
-    held = servers.held_requests()
-    results.check("Usable before .NET has loaded", added and len(held) > 0,
-        f"the strip is in the state {page.described(STRIP_STATE)} after a click on the plus, while the server holds "
-        f"back {held}")
+    results.check("Usable before .NET has loaded", held and added,
+        f"the server held back {DOTNET_SCRIPT} before a click on the plus: {held}, and the strip is in the state "
+        f"{page.described(STRIP_STATE)} after it")
     page.value(meet_error(PAGE_ERROR))
     check_logged(page, results, "Error log entry from an error before .NET has loaded", PAGE_ERROR)
     servers.release_dotnet()
