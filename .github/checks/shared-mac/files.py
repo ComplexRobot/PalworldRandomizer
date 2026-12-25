@@ -7,7 +7,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-MACOS = "darwin"
+MAC = "darwin"
 
 # macOS keeps files of its own under names that start so, some of which nobody else may remove.
 SYSTEM_NAME = "com.apple."
@@ -15,13 +15,13 @@ SYSTEM_NAME = "com.apple."
 
 # The names of the entries of each folder that exists and that macOS lets this user read.
 def entries(folders: list[Path]) -> dict[str, list[str]]:
-    found = {}
+    listed = {}
 
     for folder in folders:
         with contextlib.suppress(OSError):
-            found[str(folder)] = os.listdir(folder)
+            listed[str(folder)] = os.listdir(folder)
 
-    return found
+    return listed
 
 
 # Removes each entry that is not among the known ones of its folder and has no path among the kept, and prints it.
@@ -38,10 +38,18 @@ def remove_new(known: dict[str, list[str]], kept: set[Path]) -> list[Path]:
 
 
 # Copies the file or folder to the place with the times of its files. On macOS the copy shares the storage until one of
-# the two changes.
-def copy(source: Path, place: Path) -> None:
+# the two changes. Returns whether the place got all of it, which macOS refuses for some of its folders.
+def copy(source: Path, place: Path) -> bool:
     place.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["cp", "-cRp" if sys.platform == MACOS else "-Rp", str(source), str(place)])
+    return subprocess.run(["cp", "-cRp" if sys.platform == MAC else "-Rp", str(source), str(place)]).returncode == 0
+
+
+# Puts a new copy of the original in the place of the folder, whatever that holds. Returns the folder when a part of the
+# old one stayed or a part of the new one is missing.
+def replace(folder: Path, original: Path) -> list[Path]:
+    print(f"Replacing {folder}", flush=True)
+    subprocess.run(["sudo", "rm", "-rf", str(folder)])
+    return [] if not os.path.lexists(folder) and copy(original, folder) else [folder]
 
 
 # Gives the file or folder what its copy holds, and prints each path that differs. Returns those that still do, without
@@ -65,11 +73,12 @@ def differences(path: Path, original: Path) -> Iterator[Path]:
 
     # macOS refuses to list some of its folders.
     with contextlib.suppress(PermissionError):
-        found = filecmp.dircmp(path, original, ignore=[], hide=[])
-        names = (*found.left_only, *found.right_only, *found.common_funny, *found.diff_files, *found.funny_files)
+        compared = filecmp.dircmp(path, original, ignore=[], hide=[])
+        names = (*compared.left_only, *compared.right_only, *compared.common_funny, *compared.diff_files,
+            *compared.funny_files)
         yield from (path / name for name in names if not are_same_links(path / name, original / name))
 
-        for name in found.common_dirs:
+        for name in compared.common_dirs:
             if not are_same_links(path / name, original / name):
                 yield from differences(path / name, original / name)
 

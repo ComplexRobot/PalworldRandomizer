@@ -17,6 +17,11 @@ def print_error(message):
     print(f"::error::{message}", flush=True)
 
 
+# Prints the message as a warning of GitHub Actions, at once, so that it stands before the output of a later process.
+def print_warning(message):
+    print(f"::warning::{message}", flush=True)
+
+
 # Prints the message as an error of GitHub Actions and exits with 1.
 def fail(message):
     print_error(message)

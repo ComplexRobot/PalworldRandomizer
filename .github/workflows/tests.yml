@@ -117,7 +117,7 @@ jobs:
       - name: Download the crates that an earlier run compiled
         id: crates
         continue-on-error: true
-        run: bash .github/checks/desktop_crates.sh download
+        run: bash .github/checks/desktop_crates.sh download .build/crates
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Download the app of the base commit or an earlier one
@@ -143,15 +143,15 @@ jobs:
           base-folder: .build/base-app
       # Only after every step passed, so that the crates hold what Clippy made too.
       - name: Pack the crates for later runs
-        if: steps.crates.outputs.found != 'yes'
-        run: bash .github/checks/desktop_crates.sh pack
+        if: steps.crates.outputs.crates-found != 'yes'
+        run: bash .github/checks/desktop_crates.sh pack .build/crates
       - name: Upload the crates for later runs
-        if: steps.crates.outputs.found != 'yes'
+        if: steps.crates.outputs.crates-found != 'yes'
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.crates.outputs.name }}
-          path: .build/crates
+          name: ${{ steps.crates.outputs.crates }}
+          path: .build/crates/${{ steps.crates.outputs.crates }}
           if-no-files-found: error
           include-hidden-files: true
           compression-level: 0

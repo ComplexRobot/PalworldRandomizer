@@ -2,9 +2,14 @@
 import json
 
 from mark import Mark
-from status import ERROR, PENDING, Status
+from status import ERROR, FAILURE, PENDING, SUCCESS, Status
 
-STATES = {Mark.PASSED: "success", Mark.FAILED: "failure", Mark.INCOMPLETE: ERROR, Mark.LOST: PENDING}
+RESULT_FILE = "result.json"
+
+# What a Mac hands over when a head ended the script that runs its tests.
+SCRIPT_ENDED = "The script that runs the tests ended early"
+
+STATES = {Mark.PASSED: SUCCESS, Mark.FAILED: FAILURE, Mark.INCOMPLETE: ERROR, Mark.LOST: PENDING}
 
 # GitHub takes at most 140 characters as the description of a status.
 MOST_CHARACTERS = 140

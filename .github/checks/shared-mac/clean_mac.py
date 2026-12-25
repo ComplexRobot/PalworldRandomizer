@@ -12,7 +12,8 @@ from pathlib import Path
 import files
 import mac_settings
 import processes
-from context import FOLDER, NOTED, STATE, TESTED
+from checks import ENCODING, print_error
+from folders import CRATES, FOLDER, LAST_TEST, NOTED, STATE
 
 HOME = Path.home()
 LIBRARY = HOME / "Library"
@@ -22,8 +23,11 @@ TEMPORARY = Path(tempfile.gettempdir()).resolve()
 RESTORED = ("Library/Preferences", "Library/LaunchAgents", "Library/Safari", "Library/Containers/com.apple.Safari",
     ".dotnet", ".config")
 
+# Those of RESTORED that hold so many files that a new copy takes less time than a comparison.
+REPLACED = (".dotnet",)
+
 # The entries that may come during a test and stay.
-KEPT = {HOME / ".cargo", HOME / ".cargo/registry", HOME / ".cargo/git", HOME / ".nuget", HOME / ".npm",
+KEPT = {CRATES, HOME / ".cargo", HOME / ".cargo/registry", HOME / ".cargo/git", HOME / ".nuget", HOME / ".npm",
     LIBRARY / "Caches/pip"}
 
 
@@ -37,34 +41,33 @@ def watched() -> list[Path]:
 # Writes down the state of the computer.
 def note() -> None:
     NOTED.mkdir(parents=True)
-    TESTED.touch()
+    LAST_TEST.touch()
     copied = [name for name in RESTORED if (HOME / name).exists()]
     copied += [path.name for path in HOME.iterdir() if path.is_file() and not path.is_symlink()]
 
     for name in copied:
         files.copy(HOME / name, NOTED / "home" / name)
 
-    if sys.platform == files.MACOS:
+    if sys.platform == files.MAC:
         mac_settings.note(NOTED / "settings")
 
     STATE.write_text(json.dumps({"copied": copied, "entries": files.entries(watched()),
-        "processes": [processes.key(process) for process in processes.running()]}), encoding="utf-8")
+        "processes": [processes.key(process) for process in processes.running()]}), encoding=ENCODING)
 
 
 # Brings the computer back to the noted state, and returns what stays.
 def clean() -> list[object]:
-    noted = json.loads(STATE.read_text(encoding="utf-8"))
+    noted = json.loads(STATE.read_text(encoding=ENCODING))
     left: list[object] = list(processes.end_new(set(noted["processes"])))
     left += files.remove_new(noted["entries"], KEPT)
 
     for name in noted["copied"]:
-        left += files.restore(HOME / name, NOTED / "home" / name)
+        bring_back = files.replace if name in REPLACED else files.restore
+        left += bring_back(HOME / name, NOTED / "home" / name)
 
-    if sys.platform == files.MACOS:
+    if sys.platform == files.MAC:
         left += mac_settings.restore(NOTED / "settings")
-
-        if not mac_settings.restart_programs():
-            left.append("a Dock that did not start again")
+        left += mac_settings.restart_programs()
 
     return left
 
@@ -77,6 +80,6 @@ if __name__ == "__main__":
     remaining = clean()
 
     for item in remaining:
-        print(f"::error::The cleaning after a pull request left {item}")
+        print_error(f"The cleaning after a pull request left {item}")
 
     sys.exit(1 if remaining else 0)

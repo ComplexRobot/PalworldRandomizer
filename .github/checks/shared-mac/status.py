@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from mark import Mark
 
 PENDING = "pending"
+SUCCESS = "success"
+FAILURE = "failure"
 ERROR = "error"
 
 

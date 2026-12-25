@@ -4,6 +4,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from checks import print_warning
 from processes import key, running
 
 DOCK = "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock"
@@ -38,7 +39,7 @@ def note(folder: Path) -> None:
         subprocess.run(["sudo", "cp", "-p", str(path), str(_place(folder, path))])
 
         if not _content(path):
-            print(f"::warning::{path} cannot be read or is empty, so a change of it stays.", flush=True)
+            print_warning(f"{path} cannot be read or is empty, so a change of it stays.")
 
 
 # Restores each file that holds something else than its copy and ends its reader. Returns those that still differ.
@@ -55,8 +56,8 @@ def restore(folder: Path) -> list[Path]:
 
 
 # Ends the programs that hold the settings of the user and the state of the Dock in memory, and waits until the Dock is
-# back. Returns whether it is.
-def restart_programs() -> bool:
+# back. Returns what is missing then.
+def restart_programs() -> list[str]:
     subprocess.run(["killall", "-9", "cfprefsd"])
     before = _docks()
     subprocess.run(["killall", "-9", "Dock"])
@@ -65,11 +66,11 @@ def restart_programs() -> bool:
     while time.monotonic() < limit:
         if _docks() - before:
             time.sleep(SETTLE_SECONDS)
-            return True
+            return []
 
         time.sleep(1)
 
-    return False
+    return ["a Dock that did not start again"]
 
 
 # The keys of the running processes of the Dock.

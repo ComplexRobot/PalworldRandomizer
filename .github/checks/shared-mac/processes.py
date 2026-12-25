@@ -13,8 +13,8 @@ SYSTEM_FOLDERS = ("/System/", "/usr/libexec/", "/usr/sbin/")
 
 # The processes of this user that have not ended.
 def running() -> list[psutil.Process]:
-    found = psutil.process_iter(["uids", "status", "create_time", "exe", "cmdline"])
-    return [process for process in found if process.info["uids"] is not None
+    listed = psutil.process_iter(["uids", "status", "create_time", "exe", "cmdline"])
+    return [process for process in listed if process.info["uids"] is not None
         and process.info["uids"].real == os.getuid() and process.info["status"] != psutil.STATUS_ZOMBIE]
 
 

@@ -1,45 +1,59 @@
-# Usage: bash .github/checks/desktop_crates.sh <download or pack>, on a runner of GitHub, with GH_TOKEN for download,
-# which must be able to read the artifacts.
+# Usage: bash .github/checks/desktop_crates.sh <download or pack> <folder>, on a runner of GitHub, with GH_TOKEN for
+# download, which must be able to read the artifacts.
 # Hands the crates of the desktop host and what Cargo made of them from one run to the runs of all pull requests, for
 # which GitHub's cache does not serve, because it gives what one pull request saved to no other. pack packs them into
-# .build/crates, which the job uploads. download unpacks them from the newest run that has them, and sets the outputs
-# name, that of the artifact, and found to yes after the download. The name holds the version of the runner's image,
-# which brings Rust and the libraries of the system, and the hash of Cargo.toml and Cargo.lock. tar keeps the times of
-# the files, by which Cargo tells that nothing has changed. Passes without an artifact.
+# <folder>/<name>, which the job uploads. download unpacks what is there, as on a Mac that tested another pull request
+# before, or else gets it from the newest run that has it. It sets the outputs crates, the name, and crates-found to yes
+# after it unpacked them while a run has them. The name holds the version of the runner's image, which brings Rust and
+# the libraries of the system, and the hash of Cargo.toml and Cargo.lock. tar keeps the times of the files, by which
+# Cargo tells that nothing has changed. Passes without an artifact.
 set -euo pipefail
-folder=.build/crates
-archive="$folder/crates.tar.zst"
+folder=$2
 compiled=.build/Release/PalworldRandomizer.AppProcess/obj/cargo
+manifests=$(git ls-tree HEAD PalworldRandomizer.Tauri/Cargo.toml PalworldRandomizer.Tauri/Cargo.lock)
+name="desktop-crates-$ImageOS-$ImageVersion-$(git hash-object --stdin <<< "$manifests")"
+crates="$folder/$name"
+archive="$crates/crates.tar.zst"
 
 pack() {
-    mkdir -p "$folder"
-    tar -cP ~/.cargo/registry "$compiled" | zstd -T0 -q -o "$archive"
-    ls -l "$folder"
+    mkdir -p "$crates"
+    tar -cP ~/.cargo/registry "$compiled" | zstd -T0 -q -f -o "$folder/new"
+    mv "$folder/new" "$archive"
+    ls -l "$crates"
 }
 
 download() {
-    local manifests name run
-    manifests=$(git ls-tree HEAD PalworldRandomizer.Tauri/Cargo.toml PalworldRandomizer.Tauri/Cargo.lock)
-    name="desktop-crates-$ImageOS-$ImageVersion-$(git hash-object --stdin <<< "$manifests")"
-    echo "name=$name" >> "$GITHUB_OUTPUT"
+    local run
+    echo "crates=$name" >> "$GITHUB_OUTPUT"
     run=$(bash "$(dirname "$0")/artifact_run.sh" "$name")
 
-    if [[ -z "$run" ]]; then
+    if [[ -n "$run" && ! -f "$archive" ]]; then
+        gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$crates"
+    fi
+
+    if [[ ! -f "$archive" ]]; then
         echo "No run holds the crates as $name."
         exit
     fi
 
-    gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$folder"
-    zstd -dc "$archive" | tar -xP
-    echo "found=yes" >> "$GITHUB_OUTPUT"
-    echo "Took the crates $name from run $run."
+    if ! zstd -dc "$archive" | tar -xP; then
+        rm -rf "$compiled" "$crates"
+        echo "::error::The crates $name are damaged."
+        exit 1
+    fi
+
+    if [[ -n "$run" ]]; then
+        echo "crates-found=yes" >> "$GITHUB_OUTPUT"
+    fi
+
+    echo "Took the crates $name, which run ${run:-none} holds."
 }
 
 case "$1" in
     download) download ;;
     pack) pack ;;
     *)
-        echo "::error::Usage: bash .github/checks/desktop_crates.sh <download or pack>"
+        echo "::error::Usage: bash .github/checks/desktop_crates.sh <download or pack> <folder>"
         exit 1
         ;;
 esac

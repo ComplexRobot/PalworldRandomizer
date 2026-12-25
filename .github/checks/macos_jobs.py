@@ -17,6 +17,7 @@ import re
 import yaml
 
 from report import fail, fail_on_any
+from text_files import ENCODING
 
 WORKFLOWS = pathlib.Path(".github", "workflows")
 SUFFIXES = {".yml", ".yaml"}
@@ -99,19 +100,27 @@ def broken_rules(path, jobs):
     return broken
 
 
-paths = sorted(path for path in WORKFLOWS.glob("*") if path.suffix in SUFFIXES)
+# The jobs of the workflow at the path. Fails when it has none.
+def jobs_of(path):
+    jobs = yaml.safe_load(path.read_text(encoding=ENCODING)).get("jobs")
 
-if not paths:
-    fail(f"No workflow found in {WORKFLOWS.as_posix()}")
-offenders = []
+    if not jobs:
+        fail(f"No job found in {path.as_posix()}")
+    return jobs
 
-for workflow in paths:
-    found = yaml.safe_load(workflow.read_text(encoding="utf-8")).get("jobs")
 
-    if not found:
-        fail(f"No job found in {workflow.as_posix()}")
-    offenders += broken_rules(workflow, found)
-print(f"{len(paths)} workflows checked for macOS jobs.")
-fail_on_any(offenders, "breaks of the rules for macOS jobs",
-    "GitHub has few free macOS runners. Add the work as a step of system_checks.py, which the one macOS job runs, and "
-    "name each runner by a label of its system.")
+# Checks the workflows, and exits with 1 when one breaks a rule.
+def main():
+    paths = sorted(path for path in WORKFLOWS.glob("*") if path.suffix in SUFFIXES)
+
+    if not paths:
+        fail(f"No workflow found in {WORKFLOWS.as_posix()}")
+    offenders = [rule for path in paths for rule in broken_rules(path, jobs_of(path))]
+    print(f"{len(paths)} workflows checked for macOS jobs.")
+    fail_on_any(offenders, "breaks of the rules for macOS jobs",
+        "GitHub has few free macOS runners. Add the work as a step of system_checks.py, which the one macOS job runs, "
+        "and name each runner by a label of its system.")
+
+
+if __name__ == "__main__":
+    main()

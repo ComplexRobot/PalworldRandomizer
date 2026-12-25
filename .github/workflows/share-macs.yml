@@ -1,15 +1,23 @@
 # Coordinates the Macs of mac-tests.yml: hands each one pull request after the other, writes every result as the status
 # Checks on macOS, and asks for the Macs that are missing. One run works at a time and is the only writer. It ends when
-# no Mac works and no pull request waits for one, and the start or the end of another run starts the next one, which
-# goes on from the statuses alone. It has no schedule, because GitHub starts scheduled runs hours late or not at all.
-# After a run that failed, start it by hand. This job may write to the repo and therefore runs no code of a pull
-# request, which the Mac does.
+# no Mac works and no pull request waits for one or is in test, and the start or the end of another run or the end of a
+# pull request, for which others may have waited, starts the next one, which goes on from the statuses alone. It has no
+# schedule, because GitHub starts scheduled runs hours late or not at all. After a run that failed it starts again by
+# itself, up to five times in a row. This job may write to the repo and therefore runs no code of a pull request, which
+# the Mac does, not even after a pull request of a fork ended.
 name: Share the Macs
 on:
   workflow_run:
     workflows: [Tests, Mac tests]
     types: [in_progress, completed]
+  pull_request_target:
+    types: [closed]
   workflow_dispatch:
+    inputs:
+      failures:
+        description: The number of the runs in a row that failed right before this one
+        default: "0"
+        type: string
 concurrency:
   group: share-macs
 permissions:
@@ -30,4 +38,16 @@ jobs:
       - name: Hand over the pull requests, show their results and ask for Macs
         run: python3 -B .github/checks/shared-mac/share_macs.py
         env:
+          GH_TOKEN: ${{ github.token }}
+  start-again:
+    needs: share
+    if: ${{ failure() && fromJSON(inputs.failures || '0') < 5 }}
+    runs-on: ubuntu-latest
+    name: Start again after the failure
+    steps:
+      - name: Start the next coordinator
+        run: gh workflow run share-macs.yml -R "$GITHUB_REPOSITORY" -r "$BRANCH" -f failures="$((FAILURES + 1))"
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+          FAILURES: ${{ inputs.failures || '0' }}
           GH_TOKEN: ${{ github.token }}

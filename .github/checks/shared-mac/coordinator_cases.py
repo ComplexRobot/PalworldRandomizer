@@ -1,151 +1,28 @@
-# The cases of the list that all Macs share: its order, the hand-over between the coordinator and the Macs, the end of
-# either side, what a failed head does to those above it, the requests for a Mac and what the pull requests show. They
-# run on a stand-in for GitHub.
+# The cases of the list that all Macs share: its order, the end of a Mac or of the coordinator, what a failed head does
+# to those above it, the requests for a Mac and what the pull requests show. They run on a stand-in for GitHub.
 import contextlib
 import io
 import subprocess
 import time
 import unittest
 from collections.abc import Callable
-from dataclasses import replace
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 from unittest import mock
 
-import context
 import coordinator
-import next_head
-import test_head
-from board import Board
-from coordinator import ASK_SECONDS, LOST_SECONDS, PUBLICATION, SCRIPT_ENDED, Coordinator
-from mac_run import COMPLETED, IN_PROGRESS, MacRun
+from artifacts import PUBLICATION
+from coordinator import ASK_SECONDS, ENDED_SECONDS, LOST_SECONDS
+from fake_hub import QUEUED, FakeHub, waiting, work
+from mac_run import COMPLETED, IN_PROGRESS
 from mark import Mark
 from pull_request import PullRequest
-from result import read_result, write_result
+from result import SCRIPT_ENDED
 from status import Status
 from tests_state import TestsState
 
-QUEUED = "queued"
 OUTAGE = subprocess.CalledProcessError(1, "gh", "", "HTTP 502")
 
 # The state and the text that a pull request shows at the end of its way through the Macs.
 GREEN = ("success", "Passed")
-
-
-# Holds what the coordinator and the Macs read and write. Contains names the numbers of the pull requests whose heads
-# each number contains.
-class FakeHub:
-    run_url = "https://github.com/owner/repo/actions/runs"
-
-    # Holds the pull requests and no run.
-    def __init__(self, *found: PullRequest, contains: dict[int, set[int]] | None = None) -> None:
-        self.found = {each.head: each for each in found}
-        self.mac_runs: dict[int, MacRun] = {}
-        self.results: dict[str, tuple[Mark, bool, str]] = {}
-        self.shown: list[tuple[str, Status]] = []
-        self.canceled: list[int] = []
-        self.asked: list[str] = []
-        self.published: set[int] = set()
-        self._contains = contains or {}
-
-    # Adds a run that asks for a Mac for the pull request, which is as old as the seconds say.
-    def request(self, number: int, status: str = QUEUED, age: float = 0, is_asked_for: bool = False) -> None:
-        run = 100 + len(self.mac_runs)
-        self.mac_runs[run] = MacRun(run, f"head{number}", status, time.time() - age, is_asked_for)
-
-    # Adds the Macs of the runs.
-    def add_macs(self, *runs: int) -> None:
-        self.mac_runs |= {run: MacRun(run, "", IN_PROGRESS, 0) for run in runs}
-
-    # Ends the run.
-    def end(self, run: int) -> None:
-        self.mac_runs[run] = replace(self.mac_runs[run], status=COMPLETED)
-
-    # Changes the pull request with the number.
-    def change(self, number: int, **fields: object) -> None:
-        self.found[f"head{number}"] = replace(self.found[f"head{number}"], **fields)
-
-    # What the pull request with the number shows: the state and the text.
-    def text(self, number: int) -> tuple[str, str]:
-        status = self.found[f"head{number}"].status
-        return status.state, status.description
-
-    # The number of the pull request that the Mac of the run tests, or None.
-    def tested_by(self, run: int) -> int | None:
-        return next((each.number for each in self.found.values() if each.is_tested_by(run)), None)
-
-    # Lets the Mac of the run hand over the result of the head that it tests.
-    def hand_over(self, run: int, mark: Mark = Mark.PASSED, is_last: bool = False, text: str = "") -> None:
-        self.results[f"head{self.tested_by(run)}"] = mark, is_last, text or mark.value
-
-    # Lets the time pass after which a lost head is free again.
-    def age_status(self, number: int) -> None:
-        status = self.found[f"head{number}"].status
-        self.change(number, status=replace(status, written=status.written - LOST_SECONDS - 1))
-
-    # The rest are the methods of GitHubHub.
-    def runs(self) -> list[MacRun]:
-        return list(self.mac_runs.values())
-
-    # The open pull requests.
-    def pull_requests(self) -> list[PullRequest]:
-        return list(self.found.values())
-
-    # The pull requests with the heads that each one contains.
-    def board(self) -> Board:
-        return Board(dict(self.found), {each.head: {f"head{number}" for number in self._contains.get(each.number, ())}
-            for each in self.found.values()})
-
-    # Whether the run has ended.
-    def has_ended(self, run: int) -> bool:
-        return self.mac_runs[run].has_ended
-
-    # The number of the publication when the Tests run has one, or None.
-    def artifact(self, run: int, name: str) -> int | None:
-        return 1 if run in self.published and name == test_head.PUBLICATION else None
-
-    # What a Mac handed over for the pull request, or None. Each result comes once.
-    def result(self, found: PullRequest) -> tuple[Status, bool] | None:
-        handed = self.results.pop(found.head, None)
-        address = f"{self.run_url}/{found.status.run}/artifacts/1"
-        return read_result(write_result(handed[0], handed[2], handed[1]), address) if handed else None
-
-    # Gives the head the status, and keeps it in shown.
-    def show(self, head: str, status: Status) -> None:
-        self.shown.append((head, status))
-        self.found[head] = replace(self.found[head], status=Status.read(status.state, status.description, status.url,
-            time.time()))
-
-    # Ends the run, and keeps it in canceled.
-    def cancel(self, run: int) -> None:
-        self.canceled.append(run)
-        self.end(run)
-
-    # Keeps the head in asked.
-    def ask(self, head: str, _: MacRun | None) -> None:
-        self.asked.append(head)
-
-
-# The pull request with the number.
-def waiting(number: int, tests: TestsState = TestsState.GREEN, **fields: object) -> PullRequest:
-    return PullRequest(number, f"head{number}", "main", number, **{"tests": tests, "tests_changed": 0,
-        "status": Status(), **fields})
-
-
-# Lets the Mac of the run test every head that it gets, and returns their numbers in order. Those in failing fail.
-def work(hub: FakeHub, run: int, failing: tuple[int, ...] = ()) -> list[int]:
-    hub.add_macs(run)
-    macs = Coordinator(hub)
-    macs.look()
-    numbers = []
-
-    while (number := hub.tested_by(run)) is not None:
-        numbers.append(number)
-        hub.hand_over(run, Mark.FAILED if number in failing else Mark.PASSED)
-        macs.look()
-
-    hub.end(run)
-    return numbers
 
 
 # The order in which the Macs get the heads.
@@ -184,36 +61,28 @@ class OrderCases(unittest.TestCase):
     # GitHub fails at the question about the first head, and the Mac gets the second.
     def test_an_error_with_the_publication_of_one_head_does_not_stop_the_others(self) -> None:
         hub = FakeHub(waiting(1, TestsState.RUNNING), waiting(2, TestsState.RUNNING))
-        hub.add_macs(1)
 
         with mock.patch.object(hub, "artifact", side_effect=[OUTAGE, 1]):
-            Coordinator(hub).look()
+            hub.start(1)
 
         self.assertEqual(2, hub.tested_by(1))
 
     # Two Macs get different heads. After each result comes the next head, also one that is new.
     def test_macs_share_the_list_and_take_what_comes_later(self) -> None:
         hub = FakeHub(waiting(1), waiting(2), waiting(3))
-        hub.add_macs(1, 2)
-        macs = Coordinator(hub)
-        macs.look()
+        macs = hub.start(1, 2)
         self.assertEqual((1, 2), (hub.tested_by(1), hub.tested_by(2)))
-        hub.found["head4"] = waiting(4)
-        hub.hand_over(2)
-        macs.look()
+        hub.heads["head4"] = waiting(4)
+        hub.finish(macs, 2)
         self.assertEqual((1, 3), (hub.tested_by(1), hub.tested_by(2)))
-        hub.hand_over(1)
-        macs.look()
+        hub.finish(macs, 1)
         self.assertEqual((4, 3, GREEN), (hub.tested_by(1), hub.tested_by(2), hub.text(1)))
 
     # A Mac that hands over its last result gets no head. The one that is left goes to the next Mac.
     def test_a_mac_without_time_gets_no_further_head(self) -> None:
         hub = FakeHub(waiting(1), waiting(2))
-        hub.add_macs(1)
-        macs = Coordinator(hub)
-        macs.look()
-        hub.hand_over(1, is_last=True)
-        macs.look()
+        macs = hub.start(1)
+        hub.finish(macs, 1, is_last=True)
         self.assertEqual((None, GREEN), (hub.tested_by(1), hub.text(1)))
         hub.end(1)
         macs.look()
@@ -221,28 +90,37 @@ class OrderCases(unittest.TestCase):
         macs.look()
         self.assertEqual(2, hub.tested_by(1))
 
+    # A request that was canceled before it got a Mac is still in progress. It gets no head, until one with a Mac has
+    # the same ID.
+    def test_a_run_without_a_machine_gets_no_head(self) -> None:
+        hub = FakeHub(waiting(1))
+        run = hub.request(1, IN_PROGRESS)
+        macs = hub.coordinator()
+        macs.look()
+        self.assertEqual((None, ("pending", "Waits for a Mac")), (hub.tested_by(run), hub.text(1)))
+        hub.add_macs(run)
+        macs.look()
+        self.assertEqual(1, hub.tested_by(run))
+
 
 # The end of one side while the other goes on, and faults of GitHub or the Mac.
 class DeathCases(unittest.TestCase):
     # A second coordinator shows nothing anew, and takes the result that the first one waited for.
     def test_the_next_coordinator_goes_on_from_the_statuses(self) -> None:
         hub = FakeHub(waiting(1), waiting(2), waiting(3))
-        hub.add_macs(1, 2)
-        Coordinator(hub).look()
+        hub.start(1, 2)
         before = len(hub.shown)
-        Coordinator(hub).look()
+        hub.coordinator().look()
         self.assertEqual(before, len(hub.shown))
-        hub.hand_over(1)
-        Coordinator(hub).look()
+        hub.finish(hub.coordinator(), 1)
         self.assertEqual((3, 2, GREEN), (hub.tested_by(1), hub.tested_by(2), hub.text(1)))
 
     # The Mac of the first head ends without a result. The head waits, and another Mac tests it after the second one.
     def test_the_head_of_a_mac_that_dies_goes_to_another(self) -> None:
         hub = FakeHub(waiting(1), waiting(2))
-        hub.add_macs(1)
-        Coordinator(hub).look()
+        hub.start(1)
         hub.end(1)
-        Coordinator(hub).look()
+        hub.coordinator().look()
         self.assertEqual(("pending",
             "Waits for a Mac. The last one gave no result. Macs that ended during its test: 1"), hub.text(1))
         self.assertEqual([2, 1], work(hub, 2))
@@ -251,39 +129,39 @@ class DeathCases(unittest.TestCase):
     # A fault loses the result. The same Mac gets the other head, and another Mac tests the lost one.
     def test_a_fault_is_no_result_and_leaves_the_head_to_another_mac(self) -> None:
         hub = FakeHub(waiting(1), waiting(2))
-        hub.add_macs(1)
-        macs = Coordinator(hub)
-        macs.look()
-        hub.hand_over(1, Mark.LOST)
-        macs.look()
+        macs = hub.start(1)
+        hub.finish(macs, 1, Mark.LOST)
         self.assertEqual((2, "pending"), (hub.tested_by(1), hub.text(1)[0]))
-        hub.hand_over(1)
-        macs.look()
+        hub.finish(macs, 1)
         self.assertIsNone(hub.tested_by(1))
         self.assertEqual([1], work(hub, 2))
 
-    # A Mac loses the only head. A new Mac is asked for only after the wait, and the run may get the head again.
-    def test_a_repeated_run_gets_the_head_that_it_lost_after_the_wait(self) -> None:
-        hub = FakeHub(waiting(1))
-        hub.request(1, IN_PROGRESS, ASK_SECONDS + 1)
-        Coordinator(hub).look()
-        hub.hand_over(100, Mark.LOST)
-        Coordinator(hub).look()
-        hub.end(100)
-        Coordinator(hub).look()
-        self.assertEqual([], hub.asked)
-        hub.age_status(1)
-        Coordinator(hub).look()
-        self.assertEqual(["head1"], hub.asked)
-        self.assertTrue(hub.found["head1"].is_open_to(100))
-        self.assertEqual([1], work(hub, 100))
-        self.assertEqual(GREEN, hub.text(1))
+    # A Mac loses the only head. While that Mac works, the head stays closed to it for LOST_SECONDS. Once its run has
+    # ended, a new Mac is asked for after ENDED_SECONDS, and the repeated run may get the head again.
+    def test_a_lost_head_waits_long_for_the_mac_that_works_and_shortly_after_its_end(self) -> None:
+        for has_ended, seconds in ((False, LOST_SECONDS), (True, ENDED_SECONDS)):
+            with self.subTest(has_ended=has_ended):
+                hub = FakeHub(waiting(1))
+                run = hub.request(1, age=ASK_SECONDS + 1)
+                hub.finish(hub.start(run), run, Mark.LOST)
+
+                if has_ended:
+                    hub.end(run)
+
+                hub.age_status(1, seconds - 60)
+                hub.coordinator().look()
+                self.assertEqual((None, []), (hub.tested_by(run), hub.asked))
+                hub.age_status(1, seconds + 1)
+                hub.coordinator().look()
+                self.assertEqual((None, ["head1"]) if has_ended else (1, []), (hub.tested_by(run), hub.asked))
+
+                if has_ended:
+                    self.assertEqual([1], work(hub, run))
+                    self.assertEqual(GREEN, hub.text(1))
 
     # Three Macs in a row end during the test of a head, or their script does. The head gets no further Mac until
     # somebody asks for one.
     def test_a_head_that_ends_three_macs_gets_no_further_one_until_somebody_asks(self) -> None:
-        self.assertIn(SCRIPT_ENDED, Path(__file__).with_name("test_head.py").read_text(encoding="utf-8"))
-
         for lose in (FakeHub.end, lambda hub, run: hub.hand_over(run, Mark.LOST, text=SCRIPT_ENDED)):
             hub = FakeHub(waiting(1))
 
@@ -311,40 +189,73 @@ class DeathCases(unittest.TestCase):
     # Gives the head to the Mac of the run, which loses it in the way of the function and ends, and lets the wait pass.
     # Each look belongs to a coordinator of its own.
     def lose(self, hub: FakeHub, run: int, lose: Callable[[FakeHub, int], None]) -> None:
-        hub.add_macs(run)
-        Coordinator(hub).look()
+        hub.start(run)
         self.assertEqual(1, hub.tested_by(run))
         lose(hub, run)
-        Coordinator(hub).look()
+        hub.coordinator().look()
         hub.end(run)
-        hub.age_status(1)
-        Coordinator(hub).look()
+        hub.age_status(1, ENDED_SECONDS + 1)
+        hub.coordinator().look()
 
     # GitHub fails at the result of the first head, which stays with its Mac. The second gets its result, and the third
     # a Mac.
     def test_an_error_with_one_head_keeps_its_status_and_does_not_stop_the_others(self) -> None:
         hub = FakeHub(waiting(1), waiting(2), waiting(3))
-        hub.add_macs(1, 2)
-        macs = Coordinator(hub)
-        macs.look()
-        hub.hand_over(2)
+        macs = hub.start(1, 2)
         result = hub.result
 
         # Fails for the first pull request and gives the result of the others.
-        def fail_for_first(found: PullRequest) -> tuple[Status, bool] | None:
-            if found.number == 1:
+        def fail_for_first(pull_request: PullRequest) -> tuple[Status, bool] | None:
+            if pull_request.number == 1:
                 raise OUTAGE
 
-            return result(found)
+            return result(pull_request)
 
         with mock.patch.object(hub, "result", side_effect=fail_for_first):
-            self.assertTrue(macs.look())
+            hub.finish(macs, 2)
 
         self.assertEqual((1, 3, GREEN), (hub.tested_by(1), hub.tested_by(2), hub.text(2)))
 
+    # The last Mac has ended, and the look at its result fails. The coordinator stays, and the next look takes it.
+    def test_the_coordinator_stays_for_a_head_in_test_whose_mac_ended(self) -> None:
+        hub = FakeHub(waiting(1))
+        macs = hub.start(1)
+        hub.hand_over(1)
+        hub.end(1)
+
+        with mock.patch.object(hub, "result", side_effect=OUTAGE):
+            self.assertTrue(macs.look())
+
+        self.assertEqual("pending", hub.text(1)[0])
+        macs.look()
+        self.assertEqual(GREEN, hub.text(1))
+        self.assertFalse(macs.look())
+
+    # GitHub does not take the new status of the first of two heads. The second one gets its own, and the coordinator
+    # stays until the first one has it, too.
+    def test_the_coordinator_stays_until_github_took_each_status(self) -> None:
+        hub = FakeHub(waiting(1, TestsState.RED), waiting(2, TestsState.RED))
+        macs = hub.coordinator()
+        show = hub.show
+
+        # Refuses the status of the first head and takes that of the other.
+        def refuse_first(head: str, status: Status) -> None:
+            if head == "head1":
+                raise OUTAGE
+
+            show(head, status)
+
+        with mock.patch.object(hub, "show", side_effect=refuse_first):
+            self.assertTrue(macs.look())
+
+        self.assertEqual("", hub.text(1)[0])
+        self.assertEqual("error", hub.text(2)[0])
+        self.assertFalse(macs.look())
+        self.assertEqual("error", hub.text(1)[0])
+
     # Two looks fail, and the coordinator looks on until nothing is left to do.
     def test_an_outage_is_waited_out(self) -> None:
-        macs = Coordinator(FakeHub())
+        macs = FakeHub().coordinator()
 
         with mock.patch.object(coordinator, "LOOK_SECONDS", 0), \
             mock.patch.object(macs, "look", side_effect=[True, OUTAGE, OUTAGE, True, False]) as look:
@@ -352,55 +263,9 @@ class DeathCases(unittest.TestCase):
 
         self.assertEqual(5, look.call_count)
 
-    # Without any time the coordinator returns that something is left.
-    def test_a_coordinator_at_its_limit_says_that_a_mac_works(self) -> None:
-        self.assertTrue(Coordinator(FakeHub()).work(0))
-
-
-# How a Mac gets its next head.
-class NextCases(unittest.TestCase):
-    # Gives each case a Mac that just started and no pause between two looks.
-    def setUp(self) -> None:
-        state = NamedTemporaryFile()
-        self.addCleanup(state.close)
-
-        for patch in (mock.patch.object(context, "STATE", Path(state.name)),
-            mock.patch.object(next_head, "POLL_SECONDS", 0.01)):
-            patch.start()
-            self.addCleanup(patch.stop)
-
-    # The Mac of run 2 gets the head whose status names this run, and does not get it twice.
-    def test_a_mac_gets_only_what_names_its_run(self) -> None:
-        hub = FakeHub(waiting(1), waiting(2))
-        hub.add_macs(1, 2)
-        Coordinator(hub).look()
-        found = next_head.wait(hub, 2, "", 1)
-        self.assertEqual(2, found.number)
-        self.assertIsNone(next_head.wait(hub, 2, found.test_name, 0.05))
-
-    # No head is open to a Mac, and then one is, but the time to start a test is over.
-    def test_a_mac_ends_when_no_head_waits_or_no_time_is_left(self) -> None:
-        contains_failed = waiting(2, status=Status("error", "Contains the head of #1, which failed on macOS"))
-        self.assertIsNone(next_head.wait(FakeHub(waiting(1, TestsState.RED), contains_failed), 1, "", 60))
-
-        with mock.patch.object(context, "LAST_START_MINUTES", -1):
-            self.assertIsNone(next_head.wait(FakeHub(waiting(1)), 1, "", 60))
-
-    # Nobody hands out a head. The Mac looks on after ten failures and ends at its limit.
-    def test_a_mac_without_a_coordinator_ends_and_waits_out_an_outage(self) -> None:
-        failures = iter([OUTAGE] * 10)
-
-        # Fails as long as a failure is left, and then lists one pull request.
-        def answer() -> list[PullRequest]:
-            time.sleep(0.01)
-
-            if (failure := next(failures, None)) is not None:
-                raise failure
-
-            return [waiting(1)]
-
-        self.assertIsNone(next_head.wait(mock.Mock(pull_requests=answer), 1, "", 0.05))
-        self.assertIsNone(next(failures, None))
+    # A coordinator whose time is over before its first look returns that something may be left.
+    def test_a_coordinator_without_time_for_a_look_leaves_the_work_to_the_next(self) -> None:
+        self.assertTrue(FakeHub().coordinator().work(0))
 
 
 # What the end of a test means for its head and for those that contain it.
@@ -420,14 +285,10 @@ class FailureCases(unittest.TestCase):
     # passed.
     def test_a_passed_head_waits_for_the_one_below_and_keeps_its_result(self) -> None:
         hub = FakeHub(waiting(1), waiting(2), contains={2: {1}})
-        hub.add_macs(1, 2)
-        macs = Coordinator(hub)
-        macs.look()
-        hub.hand_over(2)
-        macs.look()
+        macs = hub.start(1, 2)
+        hub.finish(macs, 2)
         self.assertEqual(("pending", "Passed. Waits for #1, whose head it contains"), hub.text(2))
-        hub.hand_over(1, Mark.FAILED)
-        macs.look()
+        hub.finish(macs, 1, Mark.FAILED)
         self.assertEqual("error", hub.text(2)[0])
         hub.end(1)
         hub.end(2)
@@ -438,9 +299,7 @@ class FailureCases(unittest.TestCase):
     # The first head fails during the test of the second, which contains it. That test stops, and a Mac gets the third.
     def test_a_test_stops_when_a_head_below_failed(self) -> None:
         hub = FakeHub(waiting(1), waiting(2), waiting(3), contains={2: {1}})
-        hub.add_macs(1, 2)
-        macs = Coordinator(hub)
-        macs.look()
+        macs = hub.start(1, 2)
         self.assertEqual(2, hub.tested_by(2))
         hub.change(1, status=Status("failure", "failed", f"{hub.run_url}/1", Mark.FAILED))
         macs.look()
@@ -451,14 +310,11 @@ class FailureCases(unittest.TestCase):
     def test_a_result_stays_when_another_test_fails_during_the_test(self) -> None:
         for mark, shown in ((Mark.PASSED, GREEN), (Mark.FAILED, ("failure", "failed"))):
             hub = FakeHub(waiting(1))
-            hub.add_macs(1)
-            macs = Coordinator(hub)
-            macs.look()
+            macs = hub.start(1)
             hub.change(1, tests=TestsState.RED)
             macs.look()
             self.assertEqual(1, hub.tested_by(1))
-            hub.hand_over(1, mark)
-            macs.look()
+            hub.finish(macs, 1, mark)
             hub.end(1)
             hub.change(1, tests=TestsState.GREEN, tests_changed=time.time() + 1)
             self.assertEqual(([], shown), (work(hub, 2), hub.text(1)))
@@ -474,11 +330,7 @@ class FailureCases(unittest.TestCase):
     # An incomplete head gets no Mac until its other tests have run again.
     def test_a_head_that_lacks_something_is_tested_after_its_tests_ran_again(self) -> None:
         hub = FakeHub(waiting(1))
-        hub.add_macs(1)
-        macs = Coordinator(hub)
-        macs.look()
-        hub.hand_over(1, Mark.INCOMPLETE)
-        macs.look()
+        hub.finish(hub.start(1), 1, Mark.INCOMPLETE)
         self.assertEqual(("error", "incomplete"), hub.text(1))
         hub.end(1)
         self.assertEqual([], work(hub, 2))
@@ -490,56 +342,73 @@ class FailureCases(unittest.TestCase):
         for tests in TestsState:
             for mark in set(Mark) - {Mark.PASSED}:
                 hub = FakeHub(waiting(1, tests, status=Status("pending", "", f"{FakeHub.run_url}/1", mark)))
-                hub.add_macs(1)
-                Coordinator(hub).look()
+                hub.start(1)
                 self.assertNotEqual("success", hub.text(1)[0])
 
 
 # The requests for a Mac.
 class RequestCases(unittest.TestCase):
-    # The requests of a red head and of an unknown one and a second one for the same head are canceled. That of the
-    # tested head stays until the result.
-    def test_a_request_is_canceled_only_after_the_result_or_a_red_test(self) -> None:
+    # The requests of a red head and of an unknown one and the older of two for the same head are canceled at once, and
+    # that of the head in test after its result.
+    def test_each_request_is_canceled_once_no_head_needs_it(self) -> None:
         hub = FakeHub(waiting(1), waiting(2, TestsState.RED), waiting(3, TestsState.RUNNING))
 
         for number in (1, 2, 3, 3, 4):
             hub.request(number)
 
-        hub.add_macs(1)
-        macs = Coordinator(hub)
-        macs.look()
+        macs = hub.start(1)
         self.assertEqual([101, 102, 104], sorted(hub.canceled))
-        hub.hand_over(1)
-        macs.look()
+        hub.finish(macs, 1)
         self.assertEqual([100, 101, 102, 104], sorted(hub.canceled))
 
-    # A request that ended without a test is replaced after the wait, but not for a red head.
-    def test_an_ended_request_is_replaced_without_a_limit(self) -> None:
-        for status, age, asked in ((COMPLETED, ASK_SECONDS + 1, ["head1"]), (COMPLETED, 0, []),
-            (QUEUED, ASK_SECONDS + 1, [])):
+    # Each of many requests in a row ends without a test and is replaced after the wait.
+    def test_ended_requests_are_replaced_again_and_again(self) -> None:
+        hub = FakeHub(waiting(1))
+
+        for count in range(1, 6):
+            hub.request(1, COMPLETED, ASK_SECONDS + 1)
+            hub.coordinator().look()
+            self.assertEqual(["head1"] * count, hub.asked)
+
+    # A request that just ended or still waits is not replaced, and no request of a red head is.
+    def test_no_request_is_replaced_too_early_or_for_a_red_head(self) -> None:
+        for status, age in ((COMPLETED, 0), (QUEUED, ASK_SECONDS + 1)):
             hub = FakeHub(waiting(1), waiting(2, TestsState.RED, tests_changed=time.time()))
             hub.request(1, status, age)
-            hub.request(2, status, age)
-            Coordinator(hub).look()
-            self.assertEqual(asked, hub.asked)
+            hub.request(2, COMPLETED, ASK_SECONDS + 1)
+            hub.coordinator().look()
+            self.assertEqual([], hub.asked)
 
     # A head whose tests ended long ago gets a request, and one whose tests just ended gets none.
     def test_a_head_without_a_request_gets_one(self) -> None:
         for changed, asked in ((time.time(), []), (0, ["head1"])):
             hub = FakeHub(waiting(1, tests_changed=changed))
-            Coordinator(hub).look()
+            hub.coordinator().look()
             self.assertEqual(asked, hub.asked)
+
+    # GitHub refuses to cancel one request and to start another. The look goes on, and the next one tries both again.
+    def test_a_refusal_is_tried_again_at_the_next_look(self) -> None:
+        hub = FakeHub(waiting(1), waiting(2, TestsState.RED))
+        run = hub.request(2)
+        macs = hub.coordinator()
+
+        with mock.patch.object(hub, "cancel", side_effect=OUTAGE), mock.patch.object(hub, "ask", side_effect=OUTAGE):
+            self.assertTrue(macs.look())
+
+        self.assertEqual(([], []), (hub.canceled, hub.asked))
+        macs.look()
+        self.assertEqual(([run], ["head1"]), (hub.canceled, hub.asked))
 
     # The coordinator stays for a head that a Mac may still test, and not for a canceled, red or failed one.
     def test_the_coordinator_stays_as_long_as_a_head_waits(self) -> None:
-        lost = Status("pending", "", f"{FakeHub.run_url}/1", Mark.LOST)
-        failed = Status("failure", "", f"{FakeHub.run_url}/1", Mark.FAILED)
+        lost = Status("pending", "", f"{FakeHub.run_url}/100", Mark.LOST)
+        failed = Status("failure", "", f"{FakeHub.run_url}/100", Mark.FAILED)
 
         for stays, fields in ((True, {}), (True, {"tests": TestsState.RUNNING}), (True, {"status": lost}),
             (False, {"tests": TestsState.CANCELED}), (False, {"tests": TestsState.RED}), (False, {"status": failed})):
             hub = FakeHub(waiting(1, **fields))
             hub.request(1)
-            self.assertEqual(stays, Coordinator(hub).look())
+            self.assertEqual(stays, hub.coordinator().look())
 
 
 if __name__ == "__main__":

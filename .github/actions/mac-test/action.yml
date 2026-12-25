@@ -1,18 +1,25 @@
 name: Test the next pull request on this Mac
 description: >-
-  Cleans the Mac, waits for the next pull request that share-macs.yml hands it, runs the Mac tests of its own checkout
-  and uploads their log and result, from which share-macs.yml writes the status, and the desktop apps that it built,
-  from which later tests take that of their base commit. Sets SHARED_MAC_DONE when none is left. Needs a new
-  checkout of the default branch as the working folder and removes the repo in it, so that the next checkout starts from
-  nothing.
+  Looks whether a pull request waits, cleans the Mac, waits for the one that share-macs.yml hands it, runs the Mac tests
+  of its own checkout and uploads their log and result, from which share-macs.yml writes the status, the desktop apps
+  that it built, from which later tests take that of their base commit, and the compiled crates, which other Macs then
+  need not compile. Sets SHARED_MAC_DONE when none is left. Needs a new checkout of the default branch as the working
+  folder and removes the repo in it, so that the next checkout starts from nothing.
 runs:
   using: composite
   steps:
+    - name: Look whether a pull request waits for this Mac
+      shell: bash
+      run: python3 -B .github/checks/shared-mac/look_for_head.py
+      env:
+        GH_TOKEN: ${{ github.token }}
     - name: Note the state of the Mac or bring it back
+      if: env.SHARED_MAC_DONE != 'yes'
       shell: bash
       run: PYTHONPATH="$HOME/shared-mac/packages" python3 -B .github/checks/shared-mac/clean_mac.py
     - name: Run the Mac tests of the next pull request
       id: test
+      if: env.SHARED_MAC_DONE != 'yes'
       continue-on-error: true
       shell: bash
       run: python3 -B .github/checks/shared-mac/test_head.py
@@ -32,15 +39,15 @@ runs:
       uses: actions/upload-artifact@v7
       with:
         name: case-screenshots-${{ steps.test.outputs.name }}
-        path: ${{ steps.test.outputs.pictures }}
+        path: ${{ steps.test.outputs.screenshots }}
         if-no-files-found: ignore
         retention-days: 7
     - name: Hand the result over
       if: steps.test.outputs.name
       uses: actions/upload-artifact@v7
       with:
-        name: result-${{ steps.test.outputs.name }}
-        path: ~/shared-mac/result.json
+        name: ${{ steps.test.outputs.result-name }}
+        path: ${{ steps.test.outputs.result }}
         if-no-files-found: error
         retention-days: 7
     - name: Upload the desktop apps for later tests
@@ -49,9 +56,29 @@ runs:
       uses: ./.github/actions/desktop-apps
       with:
         app: ${{ steps.test.outputs.mark == 'passed' && steps.test.outputs.app || '' }}
-        app-folder: ~/shared-mac/checkout/.publish/Tauri/macOS
+        app-folder: ${{ steps.test.outputs.app-folder }}
         base: ${{ steps.test.outputs.found != 'yes' && steps.test.outputs.base || '' }}
-        base-folder: ~/shared-mac/checkout/.build/base-app
+        base-folder: ${{ steps.test.outputs.base-folder }}
+    - name: Pack the compiled crates for the tests that follow
+      id: pack
+      if: steps.test.outputs.crates && steps.test.outputs.crates-found != 'yes'
+      continue-on-error: true
+      shell: bash
+      working-directory: ${{ steps.test.outputs.checkout }}
+      run: bash "$GITHUB_WORKSPACE/.github/checks/desktop_crates.sh" pack "$CRATES"
+      env:
+        CRATES: ${{ steps.test.outputs.crates-folder }}
+    # Only after every test passed, so that the crates hold what Clippy made too.
+    - name: Upload the compiled crates for the other Macs
+      if: steps.pack.outcome == 'success' && steps.test.outputs.mark == 'passed'
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.test.outputs.crates }}
+        path: ${{ steps.test.outputs.crates-folder }}/${{ steps.test.outputs.crates }}
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 7
     - name: Remove the repo of the scripts
       shell: bash
       run: sudo rm -rf .git

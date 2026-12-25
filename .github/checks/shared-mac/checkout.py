@@ -5,8 +5,8 @@ import subprocess
 from pathlib import Path
 
 import commands
+from git import GIT_SECONDS, git
 
-GIT_SECONDS = 300
 AUTHOR = ("-c", "user.name=Checks on macOS", "-c", "user.email=checks@localhost")
 
 
@@ -52,9 +52,3 @@ def join_landed(head: str, base: str, folder: Path) -> None:
 
         if files in contained:
             git(folder, "replace", "--graft", landed, contained[files])
-
-
-# What git printed for the arguments in the folder.
-def git(folder: Path, *arguments: str) -> str:
-    return subprocess.run(["git", "-C", str(folder), *arguments], check=True, stdout=subprocess.PIPE, text=True,
-        timeout=GIT_SECONDS).stdout.strip()

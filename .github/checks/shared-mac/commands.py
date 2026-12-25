@@ -15,6 +15,7 @@ def run(command: list[str], seconds: float, is_final: Callable[[Exception], bool
             return _run_once(command, seconds)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as failure:
             if is_final(failure):
+                print(f"{command[0]} was refused: {failure.stderr}", flush=True)
                 raise
 
             print(f"{command[0]} failed and is tried again after {pause} s: {failure.stderr}", flush=True)

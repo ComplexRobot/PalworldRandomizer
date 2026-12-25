@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 
 from mark import Mark
 from pull_request import PullRequest
-from status import ERROR, PENDING, Status
+from status import ERROR, PENDING, SUCCESS, Status
 from tests_state import TestsState
 
 RESULTS = (Mark.PASSED, Mark.FAILED, Mark.INCOMPLETE)
@@ -24,8 +24,8 @@ ENDED_MACS = re.compile(r"Macs that ended during its test: (\d+)$")
 
 # The number of Macs that the text of the status counts.
 def ended_macs(status: Status) -> int:
-    found = ENDED_MACS.search(status.description)
-    return int(found[1]) if found else 0
+    counted = ENDED_MACS.search(status.description)
+    return int(counted[1]) if counted else 0
 
 
 # The text with the number of Macs that ended during the test, if any, so that the next status can count on.
@@ -46,30 +46,35 @@ class Board:
 
     # The pull requests whose heads the pull request contains.
     def lower(self, upper: PullRequest) -> list[PullRequest]:
-        return [found for head, found in self.pull_requests.items() if head in self.below[upper.head]]
+        return [lower for head, lower in self.pull_requests.items() if head in self.below[upper.head]]
 
     # The first pull request that failed on a Mac and whose head the pull request contains, or None.
     def failed_below(self, upper: PullRequest) -> PullRequest | None:
-        return next((found for found in self.lower(upper) if found.status.mark is Mark.FAILED), None)
+        return next((lower for lower in self.lower(upper) if lower.status.mark is Mark.FAILED), None)
+
+    # Whether one of the heads shows that a Mac tests it.
+    def has_test(self) -> bool:
+        return any(each.status.mark is Mark.TESTING for each in self.pull_requests.values())
 
     # Whether the head still needs the result of a Mac, also while one tests it. A Mac goes on when another test of the
     # head fails, because its result still counts after that test ran again.
-    def needs_mac(self, found: PullRequest) -> bool:
-        return ((found.tests is not TestsState.RED or found.status.mark is Mark.TESTING)
-            and found.status.mark not in RESULTS and self.failed_below(found) is None)
+    def needs_mac(self, pull_request: PullRequest) -> bool:
+        mark = pull_request.status.mark
+        return ((pull_request.tests is not TestsState.RED or mark is Mark.TESTING) and mark not in RESULTS
+            and self.failed_below(pull_request) is None)
 
     # The pull requests that the Mac of the run may test, in their order: first those whose other tests are all green,
     # and among these and the rest first those that no Mac gave back, then the one that the most others contain.
     def waiting(self, run: int = 0) -> list[PullRequest]:
         containing = [head for heads in self.below.values() for head in heads]
-        return sorted((found for found in self.pull_requests.values() if found.is_open_to(run)
-            and self.needs_mac(found)), key=lambda found: (found.tests is not TestsState.GREEN,
-            found.status.mark is Mark.LOST, -containing.count(found.head), found.number))
+        return sorted((each for each in self.pull_requests.values() if each.is_open_to(run) and self.needs_mac(each)),
+            key=lambda each: (each.tests is not TestsState.GREEN, each.status.mark is Mark.LOST,
+            -containing.count(each.head), each.number))
 
     # The status that the head must show. It is green only when the head and every head that it contains passed.
-    def shown(self, found: PullRequest, run_url: str) -> Status:
-        own = found.status
-        failed = self.failed_below(found)
+    def shown(self, pull_request: PullRequest, run_url: str) -> Status:
+        own = pull_request.status
+        failed = self.failed_below(pull_request)
 
         if own.mark in (Mark.TESTING, Mark.FAILED, Mark.INCOMPLETE):
             return own
@@ -79,15 +84,15 @@ class Board:
             return Status(ERROR, text, own.address, own.mark) if own.mark is Mark.PASSED else Status(ERROR, text)
 
         if own.mark is Mark.PASSED:
-            untested = next((lower.number for lower in self.lower(found) if self.needs_mac(lower)), None)
-            return Status("success", "Passed", own.address, own.mark) if untested is None else Status(PENDING,
+            untested = next((lower.number for lower in self.lower(pull_request) if self.needs_mac(lower)), None)
+            return Status(SUCCESS, "Passed", own.address, own.mark) if untested is None else Status(PENDING,
                 f"Passed. Waits for #{untested}, whose head it contains", own.address, own.mark)
 
-        if found.tests is TestsState.RED:
-            return Status(ERROR, "Not tested: another test failed", f"{run_url}/{found.tests_run}")
+        if pull_request.tests is TestsState.RED:
+            return Status(ERROR, "Not tested: another test failed", f"{run_url}/{pull_request.tests_run}")
 
         if own.mark is Mark.LOST:
             text = with_ended("Waits for a Mac. The last one gave no result", ended_macs(own))
             return Status(PENDING, text, own.address, own.mark)
 
-        return Status(PENDING, with_ended(WAITING_TEXTS[found.tests], ended_macs(own)))
+        return Status(PENDING, with_ended(WAITING_TEXTS[pull_request.tests], ended_macs(own)))

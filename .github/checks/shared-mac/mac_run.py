@@ -15,9 +15,9 @@ class MacRun:
     started: float
     is_asked_for: bool = False
 
-    # Whether the run has a Mac.
+    # Whether GitHub calls the run one in progress. It has a Mac then, unless somebody canceled it before it got one.
     @property
-    def has_mac(self) -> bool:
+    def is_in_progress(self) -> bool:
         return self.status == IN_PROGRESS
 
     # Whether the run ended.

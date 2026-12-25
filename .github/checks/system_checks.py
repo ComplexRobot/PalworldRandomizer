@@ -19,6 +19,7 @@ from string import Template
 
 from file_kinds import DESKTOP_HOST
 from report import fail, print_error
+from step_notes import BASE_APP, NOTES_FILE, SCREENSHOTS_FOLDER, Note, write_note
 from text_files import ENCODING
 
 WINDOWS = "Windows"
@@ -55,11 +56,11 @@ COMPARISON_FILES = (f"{CHECKS}/desktop_*",)
 
 # The files of RUNNER_TEMP that note the steps and take the variables that a step hands to the later ones through
 # GITHUB_ENV.
-NOTES = Path(os.environ["RUNNER_TEMP"], "system-checks.txt")
+NOTES = Path(os.environ["RUNNER_TEMP"], NOTES_FILE)
 VARIABLES = Path(os.environ["RUNNER_TEMP"], "system-checks-variables.txt")
 
-# The folder whose pictures the job with a Mac uploads.
-PICTURES = str(Path(os.environ["RUNNER_TEMP"], "case-screenshots"))
+# The folder whose screenshots the job with a Mac uploads.
+SCREENSHOTS = str(Path(os.environ["RUNNER_TEMP"], SCREENSHOTS_FOLDER))
 
 
 # One step: its name, its command, the part and the systems to which it belongs, whether it needs that no step before it
@@ -116,12 +117,14 @@ def steps(system: str) -> list[Step]:
             environment=packages),
         Step("Unused private Rust names passing and failing cases", [BASH, f"{CHECKS}/rust_unused_cases.sh", PYTHON],
             systems=(LINUX,), environment=packages),
-        Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", ".build/base-app"],
+        Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", BASE_APP],
             needs_all=True, needs_app_change=True, environment=NO_LINT),
         Step("Dismiss the Local Network alert",
             [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_network_alert.py"], systems=(MACOS,), needs_all=True),
         Step("Small icons in the Dock", [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_dock.py"],
             systems=(MACOS,)),
+        Step("Release each key and mouse button",
+            [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_held_input.py"], systems=(MACOS,)),
         Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], session=XFWM4,
             environment={**driver, **runtime}),
         Step("Desktop page policy", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_page_policy.py"], needs=PUBLISH,
@@ -144,7 +147,7 @@ def steps(system: str) -> list[Step]:
         Step("Driver contract and shared case tests", [BASH, f"{CHECKS}/platform_tests.sh"], PLATFORM,
             environment=packages),
         Step("Shared cases in Safari",
-            [PYTHON, "-B", "-u", "-W", "error", f"{PLATFORM_TESTS}/browser_cases.py", "Safari", PICTURES],
+            [PYTHON, "-B", "-u", "-W", "error", f"{PLATFORM_TESTS}/browser_cases.py", "Safari", SCREENSHOTS],
             PLATFORM, systems=(MACOS,), environment=packages),
     ]
 
@@ -191,15 +194,15 @@ def run_part(system: str, part: str, notes) -> list[str]:
             print(f"{step.name}: left out, because a step before it failed.", flush=True)
             continue
 
-        print(f"started\t{step.name}", file=notes, flush=True)
+        write_note(notes, Note.STARTED, step.name)
         print(f"::group::{step.name}", flush=True)
         started = time.monotonic()
         exit_code = run(step, system)
         print("::endgroup::", flush=True)
-        word = "failed" if exit_code else "passed"
+        result = Note.FAILED if exit_code else Note.PASSED
         (failed if exit_code else passed).append(step.name)
-        print(f"{'unavailable' if exit_code and step.is_download else word}\t{step.name}", file=notes, flush=True)
-        print(f"{step.name}: {word} after {time.monotonic() - started:.0f} s.", flush=True)
+        write_note(notes, Note.UNAVAILABLE if exit_code and step.is_download else result, step.name)
+        print(f"{step.name}: {result.value} after {time.monotonic() - started:.0f} s.", flush=True)
 
         if exit_code:
             print_error(f"{step.name} failed with exit code {exit_code}.")
