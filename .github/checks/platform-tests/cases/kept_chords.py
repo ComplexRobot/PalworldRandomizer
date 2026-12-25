@@ -1,5 +1,6 @@
 from cases.browser import Browser
 from cases.operating_system import OperatingSystem
+from cases.shortcuts import TAB_NUMBERS
 from cases.target_profile import TargetProfile
 
 # The chords of the cases that each browser on each system keeps for itself, as chord_text writes them. A press of any
@@ -11,21 +12,16 @@ KEPT_CHORDS: dict[tuple[Browser | None, OperatingSystem], frozenset[str]] = {
         "Control+T", "Control+W", "Control+Shift+T", "Control+Tab", "Control+Shift+Tab"}),
     (Browser.CHROME, OperatingSystem.LINUX): frozenset({
         "Control+T", "Control+W", "Control+Shift+T", "Control+Tab", "Control+Shift+Tab"}),
-    (Browser.CHROME, OperatingSystem.MACOS): frozenset({
-        "Command+T", "Command+W", "Command+Shift+T", "Shift+Command+]", "Shift+Command+[", "Control+Tab",
-        "Control+Shift+Tab"}),
     (Browser.FIREFOX, OperatingSystem.WINDOWS): frozenset({
         "Control+T", "Control+W", "Control+Tab", "Control+Shift+Tab"}),
     (Browser.FIREFOX, OperatingSystem.LINUX): frozenset({
         "Control+T", "Control+W", "Control+Tab", "Control+Shift+Tab"}),
-    (Browser.FIREFOX, OperatingSystem.MACOS): frozenset({
-        "Command+T", "Command+W", "Control+Tab", "Control+Shift+Tab"}),
     (Browser.SAFARI, OperatingSystem.MACOS): frozenset({
-        "Command+T", "Command+W", *(f"Command+{number}" for number in range(1, 10)), "Shift+Command+]",
+        "Command+T", "Command+W", *(f"Command+{number}" for number in TAB_NUMBERS), "Shift+Command+]",
         "Shift+Command+[", "Control+Tab", "Control+Shift+Tab"}),
 }
 
 
-# The chords that the browser of the target keeps for itself, as chord_text writes them. None in the desktop app.
+# The chords that the browser of the target keeps for itself, as chord_text writes them.
 def kept_chords(profile: TargetProfile) -> frozenset[str]:
-    return frozenset() if profile.is_desktop else KEPT_CHORDS[profile.browser, profile.operating_system]
+    return KEPT_CHORDS[profile.browser, profile.operating_system]

@@ -1,6 +1,11 @@
 import io
+from collections.abc import Callable, Mapping
+from types import MappingProxyType
 
+from case_fakes.browser_reaction import BrowserReaction
+from case_fakes.desktop_steps import DESKTOP_STEPS
 from case_fakes.fault import Fault
+from case_fakes.key_press import KeyPress
 from case_fakes.simulated_app import SimulatedApp
 from case_fakes.simulated_browser import SimulatedBrowser
 from case_fakes.simulated_drag import SimulatedDrag
@@ -14,45 +19,63 @@ from cases.runner import CaseRunner
 from cases.shortcuts import TAB_MODIFIERS
 from cases.supplies import Supplies
 from cases.target_profile import TargetProfile
+from driver.clock import Clock
 from driver.input_device import InputDevice
 from driver.session import Session
 from driver.target import Target
 from fakes.fake_clock import FakeClock
 
+# Gives the input device of a target in a simulated browser and the key observer that its driver supplies, or None for a
+# driver that supplies none. Takes the browser, the app in it and the clock.
+type Observation = Callable[[SimulatedBrowser, SimulatedApp, Clock], tuple[InputDevice, KeyObserver | None]]
+
+
+# The simulated browser as its own input device and key observer.
+def observed_by_the_browser(browser: SimulatedBrowser, _app: SimulatedApp,
+    _clock: Clock) -> tuple[InputDevice, KeyObserver]:
+    return browser, browser
+
 
 # A target of the simulated app for the profile, with the faults planted, a fake clock, the other window, the drag, in a
-# browser the simulated browser as its input and its key observer, and an output that collects what the cases print.
+# browser the simulated browser with its input and its key observer, and an output that collects what the cases print.
 class SimulatedTarget:
-    # Builds the simulated app and its target.
-    def __init__(self, profile: TargetProfile, faults: frozenset[Fault] = frozenset()) -> None:
+    # Builds the simulated app and its target. In a browser, the changed reactions replace those of the simulated one,
+    # which starts with the closed tabs, and observe gives the input device and the key observer.
+    def __init__(self, profile: TargetProfile, faults: frozenset[Fault] = frozenset(),
+        changed_reactions: Mapping[KeyPress, BrowserReaction] = MappingProxyType({}), closed_browser_tabs: int = 1,
+        observe: Observation = observed_by_the_browser) -> None:
         self.profile = profile
         self.clock = FakeClock()
         self.app = SimulatedApp(profile, self.clock, faults)
-        self.browser = None if profile.browser is None else \
-            SimulatedBrowser(profile.browser, profile.operating_system, self.app)
-        device: InputDevice = self.app if self.browser is None else self.browser
+        device: InputDevice = self.app
+        observer: KeyObserver | None = None
+
+        if profile.browser is not None:
+            browser = SimulatedBrowser(profile.browser, profile.operating_system, self.app, changed_reactions,
+                closed_browser_tabs)
+            device, observer = observe(browser, self.app, self.clock)
+
         self.target = Target(device, self.app, self.app, self.app)
-        self.other_window = SimulatedOtherWindow(self.app)
-        self.key_observer: KeyObserver | None = self.browser
+        self.supplies = Supplies(SimulatedOtherWindow(self.app), observer, SimulatedDrag(self.app), self._reload)
         self.output = io.StringIO()
 
-    # What the driver of the target supplies, in a browser with its reload key.
-    @property
-    def supplies(self) -> Supplies:
-        return Supplies(self.other_window, self.key_observer, SimulatedDrag(self.app),
-            None if self.browser is None else self._press_reload)
+    # Loads the page of the session again: with the reload key of the browser, and in the desktop app, which has no such
+    # key, without one.
+    def _reload(self, session: Session) -> None:
+        if self.profile.is_desktop:
+            self.app.reload()
+        else:
+            session.actions.press_keys(TAB_MODIFIERS[self.profile.operating_system], "r")
 
-    # Presses the reload key of the browser in the session.
-    def _press_reload(self, session: Session) -> None:
-        session.actions.press_keys(TAB_MODIFIERS[self.profile.operating_system], "r")
+    # Every case of the target, and on the desktop the steps that only its live tests share.
+    def cases(self) -> tuple[Case, ...]:
+        return cases_for(self.profile) + (DESKTOP_STEPS if self.profile.is_desktop else ())
 
     # Runs the case of the name in a session, as the runner does, lets its failure go on to the caller and returns the
-    # key presses the simulated browser measured.
-    def run_case(self, name: str) -> list[KeyPressRecord]:
-        return self.run(next(case for case in cases_for(self.profile) if case.name == name))
+    # key presses that the browser's observer measured.
+    def run_case(self, name: str) -> tuple[KeyPressRecord, ...]:
+        case = next(case for case in self.cases() if case.name == name)
 
-    # Runs the case as run_case does, also one that the catalog leaves out for the target.
-    def run(self, case: Case) -> list[KeyPressRecord]:
         with Session(case.name, self.target, self.clock, self.output) as session:
             context = CaseContext(session, self.profile, self.supplies)
             case.run(context)

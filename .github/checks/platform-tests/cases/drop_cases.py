@@ -5,11 +5,11 @@ from cases.case import Case
 from cases.case_context import CaseContext
 from cases.drag_kind import DragKind
 from cases.geometry import bottom
+from cases.search_cases import TYPED
 from driver.point import Point
 
-# What a user drops beside a file: the address of a page on the internet and a text.
+# What a user drops beside a file and the text TYPED: the address of a page on the internet.
 LINK = "https://example.com/"
-TEXT = "pal"
 
 # How far above the bottom of the window a value is dropped on the page.
 PAGE_INSET = 60
@@ -29,7 +29,7 @@ def drops_change_only_the_text_of_a_text_box(context: CaseContext) -> None:
         _drop(context, "drop a file on the search box", DragKind.ADDRESS, file.as_uri(), search_box, "")
         _drop(context, "drop a link on the page", DragKind.ADDRESS, LINK, page, "")
         _drop(context, "drop a text on the page", DragKind.TEXT, LINK, page, "")
-        _drop(context, "drop a text on the search box", DragKind.TEXT, TEXT, search_box, TEXT)
+        _drop(context, "drop a text on the search box", DragKind.TEXT, TYPED, search_box, TYPED)
 
 
 # Drops the value of the kind at the point, and requires one tab whose search box holds the text.

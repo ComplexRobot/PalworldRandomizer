@@ -72,9 +72,12 @@ def _wrap_tabs(context: CaseContext) -> None:
             f"{context.strip()!r}")
 
 
-# The browser build draws no window button: the browser's own window has them.
-def browser_shows_no_window_buttons(context: CaseContext) -> None:
-    context.strip()
+# Requires that the page in a browser draws no window button, since the browser's own window has them. Does nothing in
+# the desktop app, whose window shows them.
+def require_no_window_buttons(context: CaseContext) -> None:
+    if context.profile.is_desktop:
+        return
+
     buttons = context.locators().window_buttons()
 
     if buttons:
@@ -94,17 +97,11 @@ def _wrapped(strip: StripView) -> bool:
     return any(entry.bounds.top >= first_row_bottom for entry in strip.entries)
 
 
-# The window cases of the target: in the desktop app that the strip leaves the window buttons clear, whose other window
-# tests are the live ones, and in a browser that the page draws no window button. Firefox runs in no desktop app, so its
-# layout of wrapped tabs has a case of its own.
+# The window case of Firefox, which runs in no desktop app, so that no live test covers its layout of wrapped tabs.
+# Every other target has none.
 def window_cases(profile: TargetProfile) -> tuple[Case, ...]:
-    if profile.is_desktop:
-        return (Case("The strip leaves the window buttons clear", strip_leaves_the_window_buttons_clear),)
-
-    no_buttons = Case("A browser page shows no window buttons", browser_shows_no_window_buttons)
-
     if profile.browser is not Browser.FIREFOX:
-        return (no_buttons,)
+        return ()
 
-    return no_buttons, Case("Wrapped tabs leave the language and the settings button at the end of the first row",
-        wrapped_tabs_leave_the_end_of_the_first_row)
+    return (Case("Wrapped tabs leave the language and the settings button at the end of the first row",
+        wrapped_tabs_leave_the_end_of_the_first_row),)

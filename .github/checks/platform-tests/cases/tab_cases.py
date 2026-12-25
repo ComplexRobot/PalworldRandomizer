@@ -1,11 +1,16 @@
+from cases.browser import Browser
 from cases.case import Case
 from cases.case_context import TAB_WORDS, CaseContext
 from cases.entry_kind import EntryKind
 from cases.geometry import point_in
 from cases.operating_system import OperatingSystem
+from cases.search_cases import TYPED
 from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
+from cases.target_profile import TargetProfile
+from cases.window_cases import require_no_window_buttons
 from driver.key import Key
+from driver.mouse_button import MouseButton
 from driver.point import Point
 
 # Where in another tab a drag moves the pointer, as a fraction of that tab's width: past its middle, so that the dragged
@@ -20,34 +25,28 @@ SECOND_TAB_CLOSED = (EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKin
 THREE_TABS = (EntryKind.TAB, EntryKind.TAB, EntryKind.TAB, EntryKind.PLUS)
 
 
-# The plus adds one tab, after the others, selects it, and its page's search box is empty. No second tab follows.
+# The plus adds one tab, after the others, selects it, and its page's search box is empty. No second tab follows. A
+# browser page shows no window buttons beside the tabs.
 def plus_adds_one_selected_tab(context: CaseContext) -> None:
-    context.type_in_search("pal")
+    require_no_window_buttons(context)
+    context.type_in_search(TYPED)
     count = len(context.strip().tabs)
     context.add_tab()
     context.hold("click the plus", f"{count + 1} tabs, the last selected", context.strip,
         lambda strip: (len(strip.tabs), strip.selected_index) == (count + 1, count))
 
 
-# A click on a tab selects it, and its page shows again with its search box as it was.
-def clicking_a_tab_selects_it(context: CaseContext) -> None:
-    context.prepare_tabs()
-    context.click_tab(0)
-    context.wait_selected("click tab 1", 0, TAB_WORDS[0])
-
-
-# A middle click on a tab that is not selected leaves an Undo item in its place and keeps the selected tab.
-def middle_click_closes_a_tab(context: CaseContext) -> None:
-    context.prepare_tabs()
-    context.middle_click_tab(1)
-    context.wait_selected("middle-click tab 2", 1, TAB_WORDS[2])
-
-
 # A middle click on the selected tab closes it and pastes nothing into the search box of the page that shows then,
-# although Linux pastes the text marked last on a middle click. The text is marked in the page of the closed tab.
+# although Linux pastes the text marked last on a middle click. The text is marked in the page of the closed tab. A
+# middle click into the search box of that page first shows that marked text can be pasted: the key Right ends the
+# marking before it, because a paste over the marked text would leave the same text.
 def middle_click_on_the_selected_tab_pastes_nothing(context: CaseContext) -> None:
     context.add_tab()
-    context.type_in_search("pal")
+    context.type_in_search(TYPED)
+    context.actions.press_keys(Key.CONTROL, "a")
+    context.actions.press_keys(Key.RIGHT)
+    context.actions.click(context.locators().search_box().bounds.center, MouseButton.MIDDLE)
+    context.wait_search_box("middle-click the search box", TYPED * 2, len(TYPED * 2))
     context.actions.press_keys(Key.CONTROL, "a")
     context.middle_click_tab(1)
     context.wait_selected("middle-click tab 2", 0, "")
@@ -59,11 +58,9 @@ def close_button_closes_a_tab(context: CaseContext) -> None:
     context.prepare_tabs()
     context.click_tab(1)
     control_click_leaves_the_tab_open(context, 1)
-    close_button = context.locators().close_button(context.strip().tab(1))
-    context.actions.click(close_button.bounds.center)
-    context.settle("click the X of tab 2", "an Undo item in the place of tab 2", context.strip,
-        lambda strip: strip.kinds == SECOND_TAB_CLOSED)
-    context.wait_selected("click the X of tab 2", 1, TAB_WORDS[2])
+    context.actions.click(context.strip().tab(1).require_close_button().bounds.center)
+    context.wait_strip("click the X of tab 2", "an Undo item in the place of tab 2", SECOND_TAB_CLOSED, 1,
+        TAB_WORDS[2])
 
 
 # On a Mac, where a click with Control held is a right click, such a click on the X of the tab at the place, counting
@@ -73,33 +70,31 @@ def control_click_leaves_the_tab_open(context: CaseContext, index: int) -> None:
         return
 
     before = context.strip()
-    context.control_click(context.locators().close_button(before.tab(index)).bounds.center)
-    context.hold(f"click the X of tab {index + 1} with Control held", f"{before!r} unchanged", context.strip,
-        lambda strip: _same_order(strip, before))
+    context.control_click(before.tab(index).require_close_button().bounds.center)
+    _hold_strip(context, f"click the X of tab {index + 1} with Control held", before)
 
 
 # A double-click on the X of a tab leaves an Undo item in its place and the last tab selected, although the second tab
 # then lies under the pointer.
 def double_click_on_a_close_button_closes_one_tab(context: CaseContext) -> None:
     context.prepare_tabs()
-    context.actions.click(context.locators().close_button(context.strip().tab(0)).bounds.center, count=2)
-    context.settle("double-click the X of tab 1", "an Undo item in the place of tab 1", context.strip,
-        lambda strip: strip.kinds == FIRST_TAB_CLOSED)
-    context.wait_selected("double-click the X of tab 1", 1, TAB_WORDS[2])
+    context.actions.click(context.strip().tab(0).require_close_button().bounds.center, count=2)
+    context.wait_strip("double-click the X of tab 1", "an Undo item in the place of tab 1", FIRST_TAB_CLOSED, 1,
+        TAB_WORDS[2])
 
 
-# A click on an Undo item brings back the same tab in its place, with its page as it was, and selects it.
-def undo_brings_the_tab_back(context: CaseContext) -> None:
+# A middle click on a tab that is not selected leaves an Undo item in its place and keeps the selected tab. A click on
+# that item brings back the same tab in its place, with its page as it was, and selects it.
+def undo_item_brings_a_closed_tab_back(context: CaseContext) -> None:
     context.prepare_tabs()
     context.middle_click_tab(1)
+    context.wait_selected("middle-click tab 2", 1, TAB_WORDS[2])
     context.actions.click(context.strip().undo_items[0].bounds.center)
-    context.settle("click the Undo item", "tab 2 back in its place", context.strip,
-        lambda strip: strip.kinds == THREE_TABS)
-    context.wait_selected("click the Undo item", 1, TAB_WORDS[1])
+    context.wait_strip("click the Undo item", "tab 2 back in its place", THREE_TABS, 1, TAB_WORDS[1])
 
 
 # A drag of the first tab past the middle of the second moves it after the second, while the button is held, and it
-# stays there after the release.
+# stays there after the release. A click on the tab that is first then selects it, with its page as it was.
 def dragging_a_tab_reorders_the_tabs(context: CaseContext) -> None:
     context.prepare_tabs()
     context.click_tab(0)
@@ -111,7 +106,7 @@ def dragging_a_tab_reorders_the_tabs(context: CaseContext) -> None:
 
 
 # After a release over another app's window, moves of the pointer across the strip move no tab: the drag ended with the
-# release (platform decisions 10 and 18). Nothing is required while the button is still held.
+# release. Nothing is required while the button is still held.
 def release_over_another_window_ends_the_drag(context: CaseContext) -> None:
     other_window = context.other_window("open another window over the strip")
     context.prepare_tabs()
@@ -146,8 +141,7 @@ def sweep_over_tabs(context: CaseContext) -> None:
     for tab in before.tabs:
         context.actions.move(_past_the_middle(tab))
 
-    context.hold("move the pointer across the strip after the release", f"{before!r} unchanged", context.strip,
-        lambda strip: _same_order(strip, before))
+    _hold_strip(context, "move the pointer across the strip after the release", before)
 
 
 # The point past the middle of the tab, on its right half.
@@ -155,24 +149,28 @@ def _past_the_middle(tab: StripEntry) -> Point:
     return point_in(tab.bounds, PAST_THE_MIDDLE, 0.5)
 
 
-# Whether the two reads of the strip hold the same kinds with the same tab selected.
-def _same_order(first: StripView, second: StripView) -> bool:
-    return (first.kinds, first.selected_index) == (second.kinds, second.selected_index)
+# Requires the strip to keep its kinds and its selected tab.
+def _hold_strip(context: CaseContext, step: str, before: StripView) -> None:
+    context.hold(step, f"{before!r} unchanged", context.strip,
+        lambda strip: (strip.kinds, strip.selected_index) == (before.kinds, before.selected_index))
 
 
 # The cases of the tabs that are the same on every target.
 TAB_CASES = (
     Case("The plus adds one selected tab", plus_adds_one_selected_tab),
-    Case("A click on a tab selects it", clicking_a_tab_selects_it),
-    Case("A middle click closes a tab into an Undo item", middle_click_closes_a_tab),
     Case("The X of a tab closes it into an Undo item", close_button_closes_a_tab),
     Case("A double-click on the X of a tab closes it alone", double_click_on_a_close_button_closes_one_tab),
-    Case("A click on an Undo item brings its tab back", undo_brings_the_tab_back),
+    Case("A middle click closes a tab into an Undo item, which brings it back", undo_item_brings_a_closed_tab_back),
     Case("Dragging a tab reorders the tabs", dragging_a_tab_reorders_the_tabs),
     Case("A release over another window ends a tab drag", release_over_another_window_ends_the_drag),
 )
 
-# The cases of the tabs on Linux alone, which pastes on a middle click.
-LINUX_TAB_CASES = (
-    Case("A middle click on the selected tab pastes nothing", middle_click_on_the_selected_tab_pastes_nothing),
-)
+
+# The cases of the tabs on the target. Linux alone pastes on a middle click. Firefox pastes only on a click into a text
+# box, so that a click on a tab would prove nothing in it.
+def tab_cases(profile: TargetProfile) -> tuple[Case, ...]:
+    if profile.operating_system != OperatingSystem.LINUX or profile.browser == Browser.FIREFOX:
+        return TAB_CASES
+
+    return (*TAB_CASES,
+        Case("A middle click on the selected tab pastes nothing", middle_click_on_the_selected_tab_pastes_nothing))

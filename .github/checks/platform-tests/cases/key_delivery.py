@@ -11,7 +11,7 @@ class KeyDelivery(Enum):
     # The page received the chord and the browser handled it as well: the app's expected reaction still applies.
     DELIVERED_AND_HANDLED = "delivered to the page and handled by the browser as well"
     # The browser kept the chord and the page never received it: a headless test covers the app's reaction.
-    INTERCEPTED = "kept by the browser"
+    KEPT = "kept by the browser"
     # The page received the chord and the browser took the focus from it, as when it goes to another tab of its own.
     FOCUS_TAKEN = "delivered to the page, and the browser took the focus"
     # The page lost the keyboard focus while the browser left the chord alone.
@@ -34,7 +34,7 @@ def delivery_of(chord: Chord, observation: KeyObservation, presses: int) -> KeyD
         return KeyDelivery.UNKNOWN
 
     if not received and handled:
-        return KeyDelivery.INTERCEPTED
+        return KeyDelivery.KEPT
 
     if not focused:
         return KeyDelivery.FOCUS_TAKEN if handled else KeyDelivery.FOCUS_LOST

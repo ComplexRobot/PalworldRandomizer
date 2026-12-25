@@ -68,8 +68,7 @@ class TabTests(WindowTestCase):
             steps = self.shared_steps(session)
             steps.prepare_tabs()
             control_click_leaves_the_tab_open(steps, 1)
-            locators = steps.locators()
-            points = [locators.close_button(tab).bounds.center for tab in reversed(locators.strip().tabs[1:])]
+            points = [tab.require_close_button().bounds.center for tab in reversed(steps.strip().tabs[1:])]
 
             for point in points:
                 session.actions.click(point)

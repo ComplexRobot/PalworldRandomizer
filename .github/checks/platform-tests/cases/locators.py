@@ -19,9 +19,9 @@ LEAST_EMPTY_WIDTH = 16
 CLEARANCE_ROLES = frozenset({Role.TAB, Role.BUTTON, Role.TEXT_BOX})
 
 
-# Finds the app's controls in the tree a driver read, by role, order and place, never by a test id. The tab strip is
-# the one control with the role TAB_LIST, which holds the tabs. ARIA allows it no buttons, so another control with its
-# name holds those of the strip. In the order of the screen, the BUTTON right after a tab is the tab's close button.
+# Finds the app's controls in the tree a driver read, by role, name, order and place, never by a test id. The tab strip
+# is the one control with the role TAB_LIST, which holds the tabs. ARIA allows it no buttons, so another control with
+# its name holds those of the strip. In the order of the screen, the BUTTON right after a tab is the tab's close button.
 # Each other BUTTON is an Undo item, except the last, which is the plus.
 class Locators:
     # Finds controls in the tree whose root holds the app window's content.
@@ -54,13 +54,6 @@ class Locators:
     # The one text box, the search box of the selected tab's page. Fails the step unless the tree holds exactly one.
     def search_box(self) -> Control:
         return self._only(Role.TEXT_BOX, "the search box")
-
-    # The close button beside the tab. Fails the step when no button comes right after the tab.
-    def close_button(self, tab: StripEntry) -> Control:
-        if tab.close_button is None:
-            raise StepFailure("find the close button of a tab", "a button right after the tab", "none")
-
-        return tab.close_button
 
     # The first row of the strip, over the whole width of the page and down to the bottom of the first tab.
     def first_row(self) -> Rectangle:

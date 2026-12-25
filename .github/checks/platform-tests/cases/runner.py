@@ -3,7 +3,6 @@ from typing import TextIO
 from cases.case import Case
 from cases.case_context import CaseContext
 from cases.catalog import cases_for
-from cases.key_press_record import KeyPressRecord
 from cases.supplies import Supplies
 from cases.target_profile import TargetProfile
 from driver.clock import Clock
@@ -14,7 +13,8 @@ from driver.step_failure import StepFailure
 from driver.target import Target
 
 
-# Runs the cases on one target, each in a session of its own, so that one failed case leaves the others to run.
+# Runs the cases on one target, a browser or the simulated app, each in a session of its own, so that one failed case
+# leaves the others to run.
 class CaseRunner:
     # Runs on the target that the profile describes with what its driver supplies, measures time with the clock and
     # prints to the output.
@@ -47,12 +47,11 @@ class CaseRunner:
     # a runner's fault from the app's. Any other failure fails the case at once. The refusal is the one that the case
     # is retried after, or None on the case's first run.
     def _run_case(self, case: Case, refusal: PermissionRefused | None = None) -> bool:
-        presses: list[KeyPressRecord] = []
+        session = Session(case.name, self._target, self._clock, self._output)
+        context = CaseContext(session, self._profile, self._supplies)
 
         try:
-            with Session(case.name, self._target, self._clock, self._output) as session:
-                context = CaseContext(session, self._profile, self._supplies)
-                presses = context.key_presses
+            with session:
                 case.run(context)
         except PermissionRefused as refused:
             if refusal is None:
@@ -65,19 +64,19 @@ class CaseRunner:
             return False
         except (StepFailure, DriverError) as failure:
             self._print(f"FAIL {case.name}: {failure}")
-            self._print_presses(case, presses)
+            self._print_presses(case, context)
             return False
 
-        kept = [press.chord for press in presses if press.kept]
+        kept = [press.chord for press in context.key_presses if press.kept]
         retried = "" if refusal is None else f", on the one retry after {refusal}"
         browser_kept = f", with keys the browser kept: {', '.join(kept)}" if kept else ""
         self._print(f"PASS {case.name}{retried}{browser_kept}")
-        self._print_presses(case, presses)
+        self._print_presses(case, context)
         return True
 
-    # Prints each of the case's measured key presses, one line each.
-    def _print_presses(self, case: Case, presses: list[KeyPressRecord]) -> None:
-        for press in presses:
+    # Prints each measured key press of the case's context, one line each.
+    def _print_presses(self, case: Case, context: CaseContext) -> None:
+        for press in context.key_presses:
             self._print(f"KEY {case.name}: {press.text}")
 
     # Prints the line.

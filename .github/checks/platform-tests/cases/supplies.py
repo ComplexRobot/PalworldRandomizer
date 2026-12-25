@@ -5,6 +5,7 @@ from cases.foreign_drag import ForeignDrag
 from cases.key_observer import KeyObserver
 from cases.other_window import OtherWindow
 from driver.session import Session
+from driver.step_failure import StepFailure
 
 
 # What a system's driver supplies to the cases beside its Target, each None where the driver supplies none.
@@ -15,3 +16,11 @@ class Supplies:
     foreign_drag: ForeignDrag | None = None
     # Has the browser load the page of the session again, and returns once the app shows.
     reload: Callable[[Session], None] | None = None
+
+
+# What the driver supplies. Fails the step when that is None, naming what is missing.
+def supplied[Supply](supply: Supply | None, step: str, name: str) -> Supply:
+    if supply is None:
+        raise StepFailure(step, f"{name} from the driver", "the driver supplies none")
+
+    return supply

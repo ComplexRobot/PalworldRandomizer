@@ -1,7 +1,7 @@
 from enum import Enum
 
 
-# What a key chord does in the app, as the owner decided per system (platform decisions 8, 11, 12, 29 and 33).
+# What a key chord does in the app.
 class ShortcutAction(Enum):
     NEW_TAB = "new tab"
     CLOSE_TAB = "close tab"

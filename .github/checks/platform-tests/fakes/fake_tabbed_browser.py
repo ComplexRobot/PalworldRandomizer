@@ -59,6 +59,6 @@ class FakeTabbedBrowser(FakeInputDevice, BrowserProcesses, ControlReader):
     # ControlReader: the window with the tabs.
     def read_controls(self) -> Control:
         tabs = [tab(name, index == self.selected) for index, name in enumerate(self.names)]
-        strip = Control(Role.TAB_LIST, "", Rectangle(0, 0, 900, 40), "", None, False, False, tuple(tabs))
+        strip = Control(Role.TAB_LIST, "", Rectangle(0, 0, 900, 40), children=tuple(tabs))
         window = content(strip, button("Reload"), content(tab("a tab of the page", True)))
         return replace(window, role=Role.OTHER)

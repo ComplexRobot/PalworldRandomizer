@@ -22,7 +22,7 @@ STRIP_NAME = "Open tabs"
 
 # The control with the name of the strip that holds the controls.
 def holder(role: Role, controls: list[Control]) -> Control:
-    return Control(role, STRIP_NAME, Rectangle(40, 40, 900, 30), "", None, False, False, tuple(controls))
+    return Control(role, STRIP_NAME, Rectangle(40, 40, 900, 30), children=tuple(controls))
 
 
 # The strip of the rows of controls, each row side by side below the one before: the tab list with the tabs and the
@@ -39,15 +39,14 @@ class LocatorsTests(unittest.TestCase):
     # Each tab with the button right after it as its close button, then each other button as an Undo item, the last
     # button as the plus.
     def test_the_strip_reads_tabs_undo_items_and_the_plus_in_order(self) -> None:
-        locators = Locators(content(*strip_of([tab("New Tab", False), button("Close tab"), button("Undo"),
-            button("Undo"), tab("New Tab", True), button("Close tab"), button("New tab")])))
-        strip = locators.strip()
+        strip = Locators(content(*strip_of([tab("New Tab", False), button("Close tab"), button("Undo"),
+            button("Undo"), tab("New Tab", True), button("Close tab"), button("New tab")]))).strip()
 
         self.assertEqual((EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKind.PLUS),
             strip.kinds)
         self.assertEqual(1, strip.selected_index)
         self.assertEqual("New tab", strip.plus.control.name)
-        self.assertEqual(Rectangle(140, 40, 90, 30), locators.close_button(strip.tab(0)).bounds)
+        self.assertEqual(Rectangle(140, 40, 90, 30), strip.tab(0).require_close_button().bounds)
         self.assertEqual(Rectangle(40, 40, 190, 30), strip.tab(0).bounds)
 
     # The entries of a second row come after those of the first, although they start further left.
@@ -60,11 +59,11 @@ class LocatorsTests(unittest.TestCase):
 
     # A fault: two tabs follow each other, so the first has no close button. Asking for it fails the step.
     def test_a_tab_without_a_button_after_it_has_no_close_button(self) -> None:
-        locators = Locators(content(*strip_of([tab("New Tab", False), tab("New Tab", True), button("Close tab"),
-            button("New tab")])))
+        strip = Locators(content(*strip_of([tab("New Tab", False), tab("New Tab", True), button("Close tab"),
+            button("New tab")]))).strip()
 
         with self.assertRaises(StepFailure) as raised:
-            locators.close_button(locators.strip().tab(0))
+            strip.tab(0).require_close_button()
 
         self.assertEqual("find the close button of a tab: expected a button right after the tab; last observed none",
             str(raised.exception))

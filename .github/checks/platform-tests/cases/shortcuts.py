@@ -7,24 +7,24 @@ from driver.key import Key
 # The tab numbers that a key with a digit selects.
 TAB_NUMBERS = range(1, 10)
 
-# The actions whose key moves from Control to Command on the Mac, where Control stops working for them (decision 11).
+# The actions whose keys take Command on the Mac, where Control does nothing for them, and Control on the other systems.
 TAB_MODIFIER_ACTIONS = frozenset({ShortcutAction.NEW_TAB, ShortcutAction.CLOSE_TAB, ShortcutAction.RESTORE_TAB,
     ShortcutAction.SELECT_TAB})
 
-# The modifier of the actions of TAB_MODIFIER_ACTIONS on each system (decisions 11 and 29).
+# The modifier of the actions of TAB_MODIFIER_ACTIONS on each system.
 TAB_MODIFIERS = {OperatingSystem.WINDOWS: Key.CONTROL, OperatingSystem.LINUX: Key.CONTROL,
     OperatingSystem.MACOS: Key.COMMAND}
 
-# The shortcuts every system shares: next and previous tab on Control+Tab and Control+Shift+Tab (decision 8).
+# The shortcuts every system shares: next and previous tab on Control+Tab and Control+Shift+Tab.
 SHARED_SHORTCUTS = (Shortcut((Key.CONTROL, Key.TAB), ShortcutAction.NEXT_TAB),
     Shortcut((Key.CONTROL, Key.SHIFT, Key.TAB), ShortcutAction.PREVIOUS_TAB))
 
-# Back and forward on Alt+Left and Alt+Right, as on Windows and Linux (decision 12).
+# Back and forward on Alt+Left and Alt+Right, the keys of Windows and Linux.
 ALT_HISTORY_SHORTCUTS = (Shortcut((Key.ALT, Key.LEFT), ShortcutAction.BACK),
     Shortcut((Key.ALT, Key.RIGHT), ShortcutAction.FORWARD))
 
-# The shortcuts only one system has: on the Mac Shift+Command+] and [ (decision 8), back and forward on Command+[ and ]
-# (decision 12) and Option+Left and Right moving by a word; elsewhere ALT_HISTORY_SHORTCUTS.
+# The shortcuts that not every system has: on the Mac Shift+Command+] and [ for the next and the previous tab, back and
+# forward on Command+[ and ] and Option+Left and Right moving by a word, and on Windows and Linux ALT_HISTORY_SHORTCUTS.
 SYSTEM_SHORTCUTS = {
     OperatingSystem.MACOS: (Shortcut((Key.SHIFT, Key.COMMAND, "]"), ShortcutAction.NEXT_TAB),
         Shortcut((Key.SHIFT, Key.COMMAND, "["), ShortcutAction.PREVIOUS_TAB),
@@ -36,8 +36,7 @@ SYSTEM_SHORTCUTS = {
 }
 
 
-# Every shortcut of the system, the same in the desktop app and the browser build (decisions 19 and 29), apart from
-# those that the app leaves to a browser (see left_chords).
+# Every shortcut of the system, the same in the desktop app and in each browser that a test drives.
 def shortcuts(system: OperatingSystem) -> tuple[Shortcut, ...]:
     modifier = TAB_MODIFIERS[system]
     tab_shortcuts = (Shortcut((modifier, "t"), ShortcutAction.NEW_TAB),
@@ -52,8 +51,8 @@ def shortcut_for(system: OperatingSystem, action: ShortcutAction) -> Shortcut:
     return next(shortcut for shortcut in shortcuts(system) if shortcut.action == action)
 
 
-# The chords that stop working on the system: on the Mac, Control in the place of Command for the actions of
-# TAB_MODIFIER_ACTIONS (decision 11). None elsewhere.
+# The chords that must do nothing on the system: on the Mac, Control in the place of Command for the actions of
+# TAB_MODIFIER_ACTIONS. None elsewhere.
 def inert_shortcuts(system: OperatingSystem) -> tuple[InertShortcut, ...]:
     return tuple(InertShortcut.on_control(shortcut) for shortcut in shortcuts(system)
         if shortcut.action in TAB_MODIFIER_ACTIONS and Key.COMMAND in shortcut.chord)

@@ -1,5 +1,6 @@
 from collections.abc import Callable, Mapping
 
+from case_fakes.entry import Entry
 from case_fakes.fault import Fault
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
@@ -26,20 +27,18 @@ from driver.role import Role
 from driver.show_state import ShowState
 from driver.window_reader import WindowReader
 from driver.window_state import WindowState
+from fakes.controls import APP_TITLE
 
 BOUNDS = Rectangle(100, 100, 800, 600)
 DRAG_THRESHOLD = 4
 LATE_SECONDS = 0.5
 MODIFIERS = frozenset({Key.CONTROL, Key.SHIFT, Key.ALT, Key.COMMAND})
-TITLE = "Palworld Randomizer"
-
-type Entry = SimulatedTab | SimulatedUndoItem
 
 
-# The app as the decisions of #161 say it behaves, in one object that is all four services of a Target: real input
-# lands where the pointer is, keys go to the focused search box unless a shortcut takes them, and every read reports
-# the state at once. Each fault in faults changes one behavior. A late reaction waits on the clock. Its window keeps its
-# place and state, which the live tests of the desktop app cover.
+# The app as it is meant to behave, in one object that is all four services of a Target: real input lands where the
+# pointer is, keys go to the focused search box unless a shortcut takes them, and every read reports the state at once.
+# Each fault in faults changes one behavior. A late reaction waits on the clock. Its window keeps its place and state,
+# which the live tests of the desktop app cover.
 class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # Behaves as the app on the target of the profile, and draws window buttons in the desktop app.
     def __init__(self, profile: TargetProfile, clock: Clock, faults: frozenset[Fault]) -> None:
@@ -47,7 +46,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._clock = clock
         self._faults = faults
         self._draws_window_buttons = profile.is_desktop or Fault.BROWSER_DRAWS_WINDOW_BUTTONS in faults
-        self._shortcuts = simulated_shortcuts(profile, faults)
+        self._shortcuts = simulated_shortcuts(profile.operating_system, faults)
         self._running = False
         self._errors: list[str] = []
         self._start_callbacks: list[Callable[[], None]] = []
@@ -71,7 +70,6 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._dragged: SimulatedTab | None = None
         self._drag_start = Point(0, 0)
         self._dragging = False
-        self._cycled = False
         self.canceled_key = False
         self._late_tab_at: float | None = None
 
@@ -117,14 +115,14 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._catch_up()
 
         if self._opened_address is not None:
-            text = Control(Role.OTHER, self._opened_address, BOUNDS, "", None, False, False, ())
-            return Control(Role.DOCUMENT, self._opened_address, BOUNDS, "", None, False, False, (text,))
+            text = Control(Role.OTHER, self._opened_address, BOUNDS)
+            return Control(Role.DOCUMENT, self._opened_address, BOUNDS, children=(text,))
 
         return self._layout().root
 
     # WindowReader: the window's state now.
     def read_window(self) -> WindowState:
-        return WindowState(TITLE, BOUNDS, True, self._foreground, ShowState.NORMAL)
+        return WindowState(APP_TITLE, BOUNDS, True, self._foreground, ShowState.NORMAL)
 
     # Opens another window over the area, which takes the foreground.
     def cover(self, area: Rectangle) -> None:
@@ -139,10 +137,6 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # Gives the keyboard focus away, as the page does when its browser opens or shows another of its own tabs.
     def lose_focus(self) -> None:
         self._shown = False
-
-    # Takes the keyboard focus back, as the page does when its browser shows its tab again.
-    def regain_focus(self) -> None:
-        self._shown = True
 
     # Closes the other window, which gives the foreground back.
     def uncover(self) -> None:
@@ -236,7 +230,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         elif key == Key.TAB:
             self._leave_language_row(Key.SHIFT in modifiers)
         elif key == "a" and modifiers == {Key.CONTROL}:
-            self._marked_text = self._selected.text
+            self._mark_text()
         elif key in (Key.LEFT, Key.RIGHT):
             self._move_caret(key, modifiers)
         elif isinstance(key, str) and (not modifiers & {Key.CONTROL, Key.COMMAND} or Key.ALT in modifiers):
@@ -282,18 +276,24 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             return
 
         if button == MouseButton.MIDDLE:
-            if region.kind == RegionKind.TAB and isinstance(region.item, SimulatedTab):
-                self._close(region.item, Fault.MIDDLE_CLICK_LEAVES_NO_UNDO_ITEM in self._faults)
+            self._middle_click(region)
+        else:
+            self._left_click(region)
+
+    # Acts on a middle click on the region: it closes a tab, and on Linux it pastes the marked text into the search box.
+    def _middle_click(self, region: Region) -> None:
+        match region.kind, region.item:
+            case RegionKind.TAB, SimulatedTab() as tab:
+                self._close(tab, Fault.MIDDLE_CLICK_LEAVES_NO_UNDO_ITEM in self._faults)
 
                 if Fault.UNCAUGHT_ERROR_ON_A_MIDDLE_CLICK in self._faults:
                     self._errors.append("NullReferenceException in the strip")
 
                 if Fault.MIDDLE_CLICK_PASTES_THE_MARKED_TEXT in self._faults:
                     self._insert(self._marked_text)
-
-            return
-
-        self._left_click(region)
+            case RegionKind.SEARCH_BOX, _ if self._system == OperatingSystem.LINUX:
+                self._focus_search_box()
+                self._insert(self._marked_text)
 
     # Acts on a left click on the region.
     def _left_click(self, region: Region) -> None:
@@ -311,13 +311,17 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 if Fault.PLUS_ADDS_A_LATE_SECOND_TAB in self._faults:
                     self._late_tab_at = self._clock.now() + LATE_SECONDS
             case RegionKind.SEARCH_BOX, _:
-                self._search_focused = True
-                self._selected.caret = len(self._selected.text)
+                self._focus_search_box()
             case RegionKind.LANGUAGE_BUTTON, _:
                 self._search_focused = False
                 self._languages.open()
             case RegionKind.LANGUAGE_ROW, _ if region.language is not None:
                 self._languages.choose(region.language)
+
+    # Gives the search box the keys, with the caret after its text.
+    def _focus_search_box(self) -> None:
+        self._search_focused = True
+        self._selected.caret = len(self._selected.text)
 
     # Selects the clicked tab, unless the matching fault leaves the selection.
     def _click_tab(self, tab: SimulatedTab) -> None:
@@ -399,12 +403,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 self._selected.caret = 0
 
     # Selects the tab one step on from the selected one, after the last the first and before the first the last. The
-    # matching faults ignore every cycling key after the first, step the other way or stop at both ends.
+    # matching faults step the other way or stop at both ends.
     def _cycle(self, tabs: list[SimulatedTab], step: int) -> None:
-        if self._cycled and Fault.SECOND_CYCLING_KEY_DOES_NOTHING in self._faults:
-            return
-
-        self._cycled = True
         direction = -1 if Fault.NEXT_AND_PREVIOUS_TAB_ARE_SWAPPED in self._faults else 1
         place = tabs.index(self._selected) + direction * step
 
@@ -419,6 +419,11 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._search_focused = True
         else:
             self._languages.move(-1 if back else 1)
+
+    # Marks the text of the search box, which a middle click on Linux pastes unless the matching fault is planted.
+    def _mark_text(self) -> None:
+        if Fault.MARKED_TEXT_CANNOT_BE_PASTED not in self._faults:
+            self._marked_text = self._selected.text
 
     # Moves the caret of the focused search box: by a word with Option on the Mac, by a character with no modifier.
     def _move_caret(self, key: Key, modifiers: frozenset[Key]) -> None:

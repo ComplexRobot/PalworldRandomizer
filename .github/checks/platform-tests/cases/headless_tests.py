@@ -1,5 +1,7 @@
 from cases.operating_system import OperatingSystem
+from cases.shortcut import Shortcut
 from cases.shortcut_action import ShortcutAction
+from driver.key import Key
 
 # The headless tests in PalworldRandomizer.DomRenderer/UI/History/HistoryShortcuts.test.ts of the keys of back and
 # forward: with nowhere to go, and with an entry to go to on Windows and Linux and on the Mac.
@@ -18,14 +20,12 @@ MAC_CYCLING_TESTS = ("Shift+Command and a bracket select the next and the previo
 WORD_TESTS = ("the word moves of a Mac keep their default",)
 
 # The headless tests that cover the app's reaction to each action's keys on Windows and Linux, for a key a browser
-# keeps.
+# keeps. CYCLING_TESTS cover the keys with Tab.
 CONTROL_TESTS: dict[ShortcutAction, tuple[str, ...]] = {
     ShortcutAction.NEW_TAB: CONTROL_TAB_TESTS,
     ShortcutAction.CLOSE_TAB: CONTROL_TAB_TESTS,
     ShortcutAction.RESTORE_TAB: CONTROL_TAB_TESTS,
     ShortcutAction.SELECT_TAB: ("Control and a digit select the tab at that place",),
-    ShortcutAction.NEXT_TAB: CYCLING_TESTS,
-    ShortcutAction.PREVIOUS_TAB: CYCLING_TESTS,
     ShortcutAction.BACK: CONTROL_HISTORY_TESTS,
     ShortcutAction.FORWARD: CONTROL_HISTORY_TESTS,
 }
@@ -44,10 +44,13 @@ MAC_TESTS: dict[ShortcutAction, tuple[str, ...]] = {
     ShortcutAction.MOVE_WORD_RIGHT: WORD_TESTS,
 }
 
-# The headless test that covers the Mac's Control keys that stopped working (decision 11).
+# The headless test that covers the Mac's Control keys that do nothing there.
 MAC_CONTROL_TESTS = ("the Control keys of the other systems do nothing on a Mac",)
 
 
-# The headless tests that cover the app's reaction to the system's keys of the action, or none.
-def headless_tests(system: OperatingSystem, action: ShortcutAction) -> tuple[str, ...]:
-    return (MAC_TESTS if system == OperatingSystem.MACOS else CONTROL_TESTS).get(action, ())
+# The headless tests that cover the app's reaction to the shortcut of the system.
+def headless_tests(system: OperatingSystem, shortcut: Shortcut) -> tuple[str, ...]:
+    if Key.TAB in shortcut.chord:
+        return CYCLING_TESTS
+
+    return (MAC_TESTS if system == OperatingSystem.MACOS else CONTROL_TESTS)[shortcut.action]

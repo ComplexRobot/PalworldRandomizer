@@ -1,17 +1,16 @@
 from collections.abc import Callable
+from dataclasses import replace
 
 from cases.case import Case
 from cases.case_context import CaseContext
-from cases.headless_tests import headless_tests
 from cases.new_tab_page import SEARCH
 from cases.shortcut import Shortcut
 from cases.shortcut_action import ShortcutAction
 from cases.shortcuts import shortcuts
 from cases.target_profile import TargetProfile
 from driver.key import Key
-from driver.step_failure import StepFailure
 
-# The text that is typed into the first page.
+# The text that the cases type into a search box when any will do.
 TYPED = "pal"
 
 # The text that the caret cases type, two words.
@@ -59,26 +58,23 @@ def _word_moves_case(left: Shortcut, right: Shortcut) -> Case:
 # Presses the shortcut in the focused search box, and when the app received it requires the caret at the place with
 # the text unchanged.
 def _press_and_wait_for_caret(context: CaseContext, shortcut: Shortcut, caret: int) -> None:
-    value = context.snapshot().search_value
+    step = f"press {shortcut.text}"
+    before = context.snapshot()
 
-    if context.press_shortcut(shortcut.chord, headless_tests(context.profile.operating_system, shortcut.action)):
-        context.settle(f"press {shortcut.text}", f"{value!r} with the caret at {caret}", context.snapshot,
-            lambda snapshot: (snapshot.search_value, snapshot.caret) == (value, caret))
+    if not context.press_shortcut(shortcut).kept:
+        context.wait_search_box(step, before.search_value, caret)
+        context.hold_unchanged(step, replace(before, caret=caret))
 
 
 # Presses Left in the focused search box until the caret is at the place, and requires it there with the text
 # unchanged. No browser keeps a plain Left in a text box, so the press is not measured.
 def _move_caret_left_to(context: CaseContext, place: int) -> None:
-    before = context.snapshot()
+    value, caret = context.read_search_box("move the caret")
 
-    if before.caret is None:
-        raise StepFailure("move the caret", "the search box's caret", "no caret")
-
-    for _ in range(before.caret - place):
+    for _ in range(caret - place):
         context.actions.press_keys(Key.LEFT)
 
-    context.wait(f"press Left to the place {place}", f"{before.search_value!r} with the caret at {place}",
-        context.snapshot, lambda snapshot: (snapshot.search_value, snapshot.caret) == (before.search_value, place))
+    context.wait_search_box(f"press Left to the place {place}", value, place)
 
 
 # The cases of the search box and its caret on the target: typing everywhere, and the word moves where the system has

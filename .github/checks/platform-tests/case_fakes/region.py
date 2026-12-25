@@ -1,8 +1,7 @@
 from dataclasses import dataclass
 
+from case_fakes.entry import Entry
 from case_fakes.region_kind import RegionKind
-from case_fakes.simulated_tab import SimulatedTab
-from case_fakes.simulated_undo_item import SimulatedUndoItem
 from driver.rectangle import Rectangle
 
 
@@ -12,5 +11,5 @@ from driver.rectangle import Rectangle
 class Region:
     kind: RegionKind
     area: Rectangle
-    item: SimulatedTab | SimulatedUndoItem | None = None
+    item: Entry | None = None
     language: int | None = None

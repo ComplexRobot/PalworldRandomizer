@@ -1,4 +1,4 @@
-# Tests of CaseRunner, the entry point a system's driver calls: one case's failure leaves the others to run, a refused
+# Tests of CaseRunner, which browser_cases.py runs in a browser: one case's failure leaves the others to run, a refused
 # permission is named and retried once, a missing other window fails its step, and a target with no case fails.
 import unittest
 from unittest import mock
@@ -7,6 +7,9 @@ from case_fakes.fault import Fault
 from case_fakes.profiles import CHROME_ON_WINDOWS, MAC_DESKTOP, WINDOWS_DESKTOP
 from case_fakes.simulated_target import SimulatedTarget
 from cases.case_context import CaseContext
+from cases.catalog import cases_for
+from cases.operating_system import OperatingSystem
+from cases.shortcut_cases import shortcut_cases
 from cases.supplies import Supplies
 from driver.control import Control
 from driver.driver_error import DriverError
@@ -14,6 +17,10 @@ from driver.permission_refused import PermissionRefused
 from driver.session import Session
 from driver.step_failure import StepFailure
 from driver.window_state import WindowState
+
+
+# The number of cases on the simulated macOS desktop.
+MAC_CASES = len(cases_for(MAC_DESKTOP))
 
 
 # CaseRunner on the simulated app.
@@ -24,13 +31,16 @@ class CaseRunnerTests(unittest.TestCase):
 
         exit_code = simulated.runner().run()
 
-        output = simulated.output.getvalue()
+        lines = simulated.output.getvalue().splitlines()
+        count = len(cases_for(WINDOWS_DESKTOP))
+        passed = sum(line.startswith("PASS ") for line in lines)
         self.assertEqual(1, exit_code)
-        self.assertIn("FAIL A click on a tab selects it: click tab 1: expected tab 1 selected within 10.0 seconds",
-            output)
-        self.assertIn("PASS The plus adds one selected tab", output)
-        self.assertIn("PASS The strip leaves the window buttons clear", output)
-        self.assertNotIn("26 of 26 cases passed", output)
+        self.assertTrue(any(line.startswith("FAIL Dragging a tab reorders the tabs: click tab 1: expected tab 1 "
+            "selected within 10.0 seconds") for line in lines))
+        self.assertIn("PASS The plus adds one selected tab", lines)
+        self.assertIn("PASS Alt+Left and Alt+Right do nothing while no page has a history", lines)
+        self.assertLess(passed, count)
+        self.assertEqual(f"{passed} of {count} cases passed on Windows desktop.", lines[-1])
 
     # A fault: the system refuses the Accessibility permission for every read during the first case's first run, and
     # grants it again on the retry. The case runs once more, the refusal is named on both runs, and every case passes.
@@ -42,8 +52,8 @@ class CaseRunnerTests(unittest.TestCase):
             "refused the permission Accessibility. Retrying the case once.\n", output)
         self.assertIn("PASS The plus adds one selected tab, on the one retry after the system refused the permission "
             "Accessibility\n", output)
-        self.assertEqual(33, starts)
-        self.assertIn("32 of 32 cases passed on macOS desktop.", output)
+        self.assertEqual(MAC_CASES + 1, starts)
+        self.assertIn(f"{MAC_CASES} of {MAC_CASES} cases passed on macOS desktop.", output)
 
     # A fault: the system refuses the Accessibility permission for every read on the first case's first run and on its
     # retry. The case fails under an annotation that names the refusal, after one retry and no second one.
@@ -56,8 +66,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("::error title=Permission refused::macOS desktop, The plus adds one selected tab: the system "
             "refused the permission Accessibility, also on the one retry.\n", output)
         self.assertEqual(1, output.count("Retrying the case once."))
-        self.assertEqual(33, starts)
-        self.assertIn("31 of 32 cases passed on macOS desktop.", output)
+        self.assertEqual(MAC_CASES + 1, starts)
+        self.assertIn(f"{MAC_CASES - 1} of {MAC_CASES} cases passed on macOS desktop.", output)
 
     # A fault: every read during the first case's first run fails with a driver error that names no refusal. The case
     # fails at once, with no retry.
@@ -68,8 +78,8 @@ class CaseRunnerTests(unittest.TestCase):
         self.assertIn("FAIL The plus adds one selected tab: a planted read failure\n", output)
         self.assertNotIn("Retrying", output)
         self.assertNotIn("Permission refused", output)
-        self.assertEqual(32, starts)
-        self.assertIn("31 of 32 cases passed on macOS desktop.", output)
+        self.assertEqual(MAC_CASES, starts)
+        self.assertIn(f"{MAC_CASES - 1} of {MAC_CASES} cases passed on macOS desktop.", output)
 
     # A fault: the driver supplies no other window. The step that opens one fails and names it.
     def test_a_missing_other_window_fails_its_step(self) -> None:
@@ -97,9 +107,9 @@ class CaseRunnerTests(unittest.TestCase):
             "keydown not seen in the page, browser handled the key; the headless tests "
             "Control keys add, close and bring back tabs cover the app's reaction", lines)
         self.assertIn("PASS Control+Tab selects the next tab, with keys the browser kept: Control+Tab", lines)
-        self.assertIn("PASS Control+1 selects tab 1", lines)
-        self.assertIn("KEY Control+1 selects tab 1: Control+1 delivered to the page with 2 browser tabs, 1 closed: "
-            "keydown seen in the page, browser left the key", lines)
+        self.assertIn("PASS Control+1 to Control+3 select their tabs", lines)
+        self.assertIn("KEY Control+1 to Control+3 select their tabs: Control+1 delivered to the page with 2 browser "
+            "tabs, 1 closed: keydown seen in the page, browser left the key", lines)
         self.assertTrue(any(line.startswith("KEY Control+Shift+T brings back the tab closed last: Control+Shift+T kept "
             "by the browser with 2 browser tabs, 1 closed") for line in lines))
         self.assertEqual(5, sum(" kept by the browser " in line for line in lines if line.startswith("KEY ")))
@@ -107,16 +117,16 @@ class CaseRunnerTests(unittest.TestCase):
 
     # A fault: the browser driver supplies no key observer. Each key case fails, and no other case.
     def test_a_missing_key_observer_fails_every_key_case(self) -> None:
-        simulated = SimulatedTarget(CHROME_ON_WINDOWS)
-        simulated.key_observer = None
+        simulated = SimulatedTarget(CHROME_ON_WINDOWS, observe=lambda browser, app, clock: (browser, None))
 
         exit_code = simulated.runner().run()
 
-        output = simulated.output.getvalue()
+        failures = [line for line in simulated.output.getvalue().splitlines() if line.startswith("FAIL ")]
         self.assertEqual(1, exit_code)
-        self.assertIn("FAIL Control+T adds a selected tab: press Control+T: expected the browser driver's measure of "
-            "where the key went; last observed no key observer", output)
-        self.assertIn("12 of 23 cases passed on Chrome on Windows.", output)
+        self.assertIn("FAIL Control+T adds a selected tab: press Control+T: expected a measure of where the key went "
+            "from the driver; last observed the driver supplies none", failures)
+        self.assertEqual([case.name for case in shortcut_cases(OperatingSystem.WINDOWS)],
+            [failure.removeprefix("FAIL ").split(": ")[0] for failure in failures])
 
     # A fault: no case applies to the target. The runner fails rather than passing on nothing.
     def test_a_target_with_no_case_fails(self) -> None:

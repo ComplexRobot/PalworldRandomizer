@@ -1,7 +1,9 @@
+import operator
+from collections.abc import Callable
+
 from cases.case import Case
 from cases.case_context import CaseContext
 from cases.geometry import bottom
-from cases.target_profile import TargetProfile
 from driver.control import Control
 from driver.key import Key
 from driver.role import Role
@@ -27,13 +29,18 @@ def open_language_list(context: CaseContext) -> Control:
 def language_list_keeps_the_keys(context: CaseContext) -> None:
     first = open_language_list(context)
     context.actions.press_keys(Key.SHIFT, Key.TAB)
-    last, = context.wait("press Shift+Tab", "a row under the first with the keys", lambda: context.locators().focused(),
-        lambda rows: len(rows) == 1 and rows[0].bounds.left == first.bounds.left
-            and rows[0].bounds.top > first.bounds.top)
+    last = _wait_for_other_row(context, "press Shift+Tab", "a row under the first with the keys", first, operator.gt)
     context.actions.press_keys(Key.TAB)
-    context.wait("press Tab", "a row above the last with the keys", lambda: context.locators().focused(),
-        lambda rows: len(rows) == 1 and rows[0].bounds.left == last.bounds.left
-            and rows[0].bounds.top < last.bounds.top)
+    _wait_for_other_row(context, "press Tab", "a row above the last with the keys", last, operator.lt)
+
+
+# Waits until one row alone has the keys, which lies in the column of the given one and whose top compares with that of
+# the given one as asked, and returns it.
+def _wait_for_other_row(context: CaseContext, step: str, expected: str, row: Control,
+    compare: Callable[[float, float], bool]) -> Control:
+    other, = context.wait(step, expected, lambda: context.locators().focused(), lambda rows: len(rows) == 1
+        and rows[0].bounds.left == row.bounds.left and compare(rows[0].bounds.top, row.bounds.top))
+    return other
 
 
 # Clicks LANGUAGE in the open list, and requires the list closed.
@@ -61,11 +68,7 @@ def chosen_language_survives_a_reload(context: CaseContext) -> None:
     require_language(context)
 
 
-# The case of the language list on the target. A browser also loads the page again, in the same session. The live tests
-# of the desktop app start the app again instead.
-def language_cases(profile: TargetProfile) -> tuple[Case, ...]:
-    if profile.is_desktop:
-        return (Case("The language list keeps the keys", language_list_keeps_the_keys),)
-
-    return (Case("The language list keeps the keys, and a reload the chosen language",
-        chosen_language_survives_a_reload),)
+# The case of the language list, the same in every browser. The live tests of the desktop app take its steps apart and
+# start the app again in the place of the reload.
+LANGUAGE_CASES = (Case("The language list keeps the keys, and a reload the chosen language",
+    chosen_language_survives_a_reload),)

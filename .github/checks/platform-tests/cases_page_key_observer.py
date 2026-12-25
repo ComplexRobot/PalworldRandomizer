@@ -7,28 +7,28 @@ from collections.abc import Callable
 from browsers.page_key_observer import PageKeyObserver
 from browsers.page_reports import PageReports
 from browsers.report_kind import ReportKind
-from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_MAC, SAFARI_ON_MAC
+from case_fakes.deliveries import deliveries
+from case_fakes.profiles import CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, SAFARI_ON_MAC
 from case_fakes.reported_page import ReportedPage
+from case_fakes.simulated_app import SimulatedApp
+from case_fakes.simulated_browser import START_STATE, UNSEEN_DIGITS, SimulatedBrowser
 from case_fakes.simulated_target import SimulatedTarget
 from cases.catalog import cases_for
 from cases.key_delivery import KeyDelivery, delivery_of
 from cases.key_observation import KeyObservation
-from cases.key_press_record import KeyPressRecord
+from cases.key_observer import KeyObserver
 from cases.shortcut import Chord
-from cases.target_profile import TargetProfile
+from driver.clock import Clock
+from driver.input_device import InputDevice
 from driver.key import Key
 from driver.step_failure import StepFailure
-from driver.target import Target
 from fakes.fake_clock import FakeClock
 from fakes.page_messages import PageMessages
 
 NEW_TAB = (Key.CONTROL, "t")
 
-# The chords that the simulated Safari keeps with nothing to show, since they select the page's own tab, the last of
-# two, or none.
-UNSEEN_CHORDS: frozenset[Chord] = frozenset((Key.COMMAND, digit) for digit in "23456789")
-
-STATE = "2 browser tabs, 1 closed"
+# The chords that the simulated Safari keeps with nothing to show.
+UNSEEN_CHORDS: frozenset[Chord] = frozenset((Key.COMMAND, digit) for digit in UNSEEN_DIGITS)
 
 
 # PageKeyObserver on scripted reports of a press of Control+T.
@@ -58,15 +58,15 @@ class PageKeyObserverTests(unittest.TestCase):
     # Observes Control+T while press sends the page's reports. The browser is in the state before the press, and in
     # state_after from then on.
     def observe(self, press: Callable[[], None], unseen_chords: frozenset[Chord] = frozenset(),
-        state_after: str = STATE) -> KeyObservation:
-        states = itertools.chain([STATE], itertools.repeat(state_after))
+        state_after: str = START_STATE) -> KeyObservation:
+        states = itertools.chain([START_STATE], itertools.repeat(state_after))
         return PageKeyObserver(self.reports, FakeClock(), lambda: next(states), unseen_chords).observe(NEW_TAB, press)
 
     # Requires the delivery and the facts of the observation: received, handled and focused.
     def check(self, observation: KeyObservation, delivery: KeyDelivery, *facts: bool | None) -> None:
         self.assertEqual(facts, (observation.page_received, observation.browser_handled, observation.page_focused))
         self.assertEqual(delivery, delivery_of(NEW_TAB, observation, 1))
-        self.assertEqual(STATE, observation.browser_state)
+        self.assertEqual(START_STATE, observation.browser_state)
 
     # The page canceled the key, so the browser left it alone.
     def test_a_canceled_key_is_delivered(self) -> None:
@@ -89,20 +89,20 @@ class PageKeyObserverTests(unittest.TestCase):
             self.key("ControlLeft")
             self.send(ReportKind.FOCUS_LOST)
 
-        self.check(self.observe(press), KeyDelivery.INTERCEPTED, False, True, False)
+        self.check(self.observe(press), KeyDelivery.KEPT, False, True, False)
 
     # The browser kept the key and closed the page, whose last report did not get out, as Safari does at times.
     def test_a_page_that_closed_without_its_last_report_kept_no_key(self) -> None:
         observation = self.observe(lambda: self.key("ControlLeft"), state_after="0 browser tabs, 1 closed")
 
-        self.check(observation, KeyDelivery.INTERCEPTED, False, True, False)
+        self.check(observation, KeyDelivery.KEPT, False, True, False)
         self.assertIn("press 1 left to the browser, and then 0 browser tabs, 1 closed", observation.evidence)
 
     # The page never saw the key and kept the focus. The browser kept the key when it keeps that chord with nothing to
     # show, and the observation is unknown for any other chord.
     def test_a_key_that_shows_nothing_is_kept_only_for_an_unseen_chord(self) -> None:
         self.check(self.observe(lambda: self.within_control(lambda: None), frozenset({NEW_TAB})),
-            KeyDelivery.INTERCEPTED, False, True, True)
+            KeyDelivery.KEPT, False, True, True)
         self.check(self.observe(lambda: self.within_control(lambda: None), UNSEEN_CHORDS),
             KeyDelivery.UNKNOWN, False, None, True)
 
@@ -150,26 +150,18 @@ class PageKeyObserverTests(unittest.TestCase):
                 self.assertIn(reported, str(raised.exception))
 
 
+# The input device whose page reports each key, and the key observer that reads the reports.
+def observed_by_reports(browser: SimulatedBrowser, app: SimulatedApp, clock: Clock) -> tuple[InputDevice, KeyObserver]:
+    reports = PageReports()
+    return ReportedPage(browser, app, reports), PageKeyObserver(reports, clock, lambda: START_STATE, UNSEEN_CHORDS)
+
+
 # The shared cases with a PageKeyObserver on the reports of the simulated browsers' page.
 class CasesWithPageReportsTests(unittest.TestCase):
-    # A simulated target whose key observer reads the page's reports.
-    def reported_target(self, profile: TargetProfile) -> SimulatedTarget:
-        simulated = SimulatedTarget(profile)
-        assert simulated.browser is not None
-        reports = PageReports()
-        app = simulated.app
-        simulated.target = Target(ReportedPage(simulated.browser, app, reports), app, app, app)
-        simulated.key_observer = PageKeyObserver(reports, simulated.clock, lambda: STATE, UNSEEN_CHORDS)
-        return simulated
-
     # Each case passes, and each press went where the simulated browser itself says it went.
     def test_every_case_reads_each_press_as_the_browser_does(self) -> None:
-        # The chord of each press with where it went.
-        def deliveries(presses: list[KeyPressRecord]) -> list[tuple[str, KeyDelivery]]:
-            return [(press.chord, press.delivery) for press in presses]
-
-        for profile in (CHROME_ON_WINDOWS, FIREFOX_ON_MAC, SAFARI_ON_MAC):
+        for profile in (CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, SAFARI_ON_MAC):
             for case in cases_for(profile):
                 with self.subTest(target=profile.name, case=case.name):
                     self.assertEqual(deliveries(SimulatedTarget(profile).run_case(case.name)),
-                        deliveries(self.reported_target(profile).run_case(case.name)))
+                        deliveries(SimulatedTarget(profile, observe=observed_by_reports).run_case(case.name)))

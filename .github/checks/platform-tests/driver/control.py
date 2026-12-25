@@ -17,11 +17,11 @@ class Control:
     role: Role
     name: str
     bounds: Rectangle
-    value: str
-    caret: int | None
-    focused: bool
-    selected: bool
-    children: tuple[Control, ...]
+    value: str = ""
+    caret: int | None = None
+    focused: bool = False
+    selected: bool = False
+    children: tuple[Control, ...] = ()
 
     # Yields this control, then the controls it holds, depth first in their order.
     def walk(self) -> Iterator[Control]:

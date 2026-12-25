@@ -1,20 +1,16 @@
 from case_fakes.fault import Fault
-from cases.browser import Browser
+from case_fakes.key_press import KeyPress
 from cases.operating_system import OperatingSystem
 from cases.shortcut_action import ShortcutAction
-from cases.target_profile import TargetProfile
 from driver.key import Key
 
-type KeyPress = tuple[frozenset[Key], Key | str]
 type ShortcutEntry = tuple[ShortcutAction, int | None]
 
 
-# The simulated app's own table of the keys it acts on, written from the owner's decisions apart from the cases'
-# table in cases.shortcuts, so that a mistake in either shows as a failed test: the modifiers held and the key pressed,
-# to the action and the tab number of a digit. In Firefox on a Mac it holds no brackets with Shift+Command, unless the
-# matching fault is planted.
-def simulated_shortcuts(profile: TargetProfile, faults: frozenset[Fault]) -> dict[KeyPress, ShortcutEntry]:
-    mac = profile.operating_system == OperatingSystem.MACOS
+# The simulated app's own table of the keys that it acts on, written apart from the cases' table in cases.shortcuts, so
+# that a mistake in either shows as a failed test: each key press, to the action and the tab number of a digit.
+def simulated_shortcuts(system: OperatingSystem, faults: frozenset[Fault]) -> dict[KeyPress, ShortcutEntry]:
+    mac = system == OperatingSystem.MACOS
     tab_modifiers = [Key.COMMAND] if mac else [Key.CONTROL]
 
     if mac and Fault.MAC_TAKES_CONTROL_FOR_COMMAND in faults:
@@ -32,11 +28,9 @@ def simulated_shortcuts(profile: TargetProfile, faults: frozenset[Fault]) -> dic
         table.update({(frozenset({modifier}), str(number)): (ShortcutAction.SELECT_TAB, number)
             for number in range(1, 10)})
 
-    if mac and (profile.browser != Browser.FIREFOX or Fault.APP_ACTS_ON_THE_BRACKETS_OF_FIREFOX in faults):
+    if mac:
         table[(frozenset({Key.SHIFT, Key.COMMAND}), "]")] = (ShortcutAction.NEXT_TAB, None)
         table[(frozenset({Key.SHIFT, Key.COMMAND}), "[")] = (ShortcutAction.PREVIOUS_TAB, None)
-
-    if mac:
         table[(frozenset({Key.COMMAND}), "[")] = (ShortcutAction.BACK, None)
         table[(frozenset({Key.COMMAND}), "]")] = (ShortcutAction.FORWARD, None)
     else:
