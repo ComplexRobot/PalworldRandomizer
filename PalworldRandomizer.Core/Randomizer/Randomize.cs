@@ -2242,9 +2242,9 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
                 && !data.IsBoss(entry.SpawnList[0]), ref spawnsUsed, ref originalsUsed);
             separateAggroHumansApplied = true;
         } else if (data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == CharacterNames.KillAllResponse
-                  || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == CharacterNames.WarlikeResponse
-                  || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == CharacterNames.BossResponse
-                  || data.IsBoss(spawnEntry.SpawnList[^1])) {
+            || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == CharacterNames.WarlikeResponse
+            || data.PalData[spawnEntry.SpawnList[^1].Name].AIResponse == CharacterNames.BossResponse
+            || data.IsBoss(spawnEntry.SpawnList[^1])) {
             FilterGroupsByCondition(entry =>
                 data.PalData[entry.SpawnList[0].Name].IsPal
                 || data.PalData[entry.SpawnList[0].Name].AIResponse == CharacterNames.KillAllResponse,

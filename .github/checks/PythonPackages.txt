@@ -3,10 +3,8 @@
 # its newest version.
 comtypes~=1.5.1
 EditorConfig~=0.17.1
-markdown-it-py~=4.4.0
 Pillow~=13.0
 psutil~=7.2.2
-Pygments~=2.21.0
 PyGObject~=3.58.2
 PyYAML~=6.0.3
 ruff==0.17.8

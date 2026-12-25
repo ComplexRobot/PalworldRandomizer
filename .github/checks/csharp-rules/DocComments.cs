@@ -16,17 +16,19 @@ internal static class DocComments {
     /// <summary>
     /// Yields each type and member of the tree, with its file, line, kind and name, and whether it has the comment.
     /// </summary>
-    public static IEnumerable<Verdict> Check(SyntaxTree tree) {
-        foreach (MemberDeclarationSyntax member in tree.GetRoot().DescendantNodes().OfType<MemberDeclarationSyntax>()) {
-            if (member is BaseNamespaceDeclarationSyntax or GlobalStatementSyntax) {
-                continue;
-            }
+    public static IEnumerable<Verdict> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
+        .OfType<MemberDeclarationSyntax>()
+        .Where(member => member is not (BaseNamespaceDeclarationSyntax or GlobalStatementSyntax))
+        .Select(Judge);
 
-            string name = string.Join(".", member.Ancestors().OfType<BaseTypeDeclarationSyntax>()
-                .Reverse().Select(TypeName).Append(Name(member)));
-            string location = Lines.Location(tree, Lines.DeclarationStart(member));
-            yield return ($"{location}: {Kind(member)} {name}", Documented(member));
-        }
+    /// <summary>
+    /// The line of a type or member, with its name after those of the types around it, and whether it has the comment.
+    /// </summary>
+    private static Verdict Judge(MemberDeclarationSyntax member) {
+        string name = string.Join(".", member.Ancestors().OfType<BaseTypeDeclarationSyntax>()
+            .Reverse().Select(TypeName).Append(Name(member)));
+        string location = Lines.Location(member.SyntaxTree, Lines.DeclarationStart(member));
+        return ($"{location}: {Kind(member)} {name}", Documented(member));
     }
 
     /// <summary>

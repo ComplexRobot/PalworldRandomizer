@@ -1,56 +1,51 @@
-# Usage: python -B .github/checks/writing.py <check>, where the check is a name in CHECKS.
-# Fails on each match of the check's phrases in the prose that prose.py reads: the comments in the tracked text files
-# and the text of the Markdown documents, the HTML files and the .txt files. A phrase matches in any letter case and as
-# whole words, with any white space between its words, so it matches when it is split across the lines of a comment. Run
-# it with -B, so that importing prose.py writes no cache folder into the repo. Prints each match as "path:line: match"
-# and exits 1 on any match or when prose.py fails. Exits 2 on an unknown check or a missing argument.
+# Usage: python -B .github/checks/writing.py, after the tracked text files are listed.
+# Fails on each of PHRASES in the files of files.txt, the tracked files .gitattributes declares text. Reads their whole
+# text, so that a phrase counts in a comment, a document, a string of the code and a text of the app alike. A phrase
+# matches in any letter case and as whole words. It matches also when a line break splits it, with the signs between its
+# words that start a line of a comment or join two strings. Leaves out the license of the app, which others wrote, and
+# this file, which holds the list. Prints each match as "path:line: match" and exits 1 on any.
 import re
-import sys
 
-import prose
-import report
+from file_kinds import LICENSE
+from report import at_line, fail_on_any
+from text_files import read, text_files
 
-WHERE = "comments, Markdown documents, HTML files and .txt files"
+PHRASES = (
+    # Connecting phrases, which one word replaces.
+    "in order to",
+    "due to the fact that",
+    # Intensifiers.
+    "very",
+    "really",
+    "extremely",
+    # Phrases that keep the thing that exists or acts from being the subject.
+    "there is",
+    "there are",
+    "the fact that",
+)
+LEFT_OUT = (LICENSE, ".github/checks/writing.py")
 
-
-# A finder of the phrases: a function that takes a text and yields a match for each phrase in it.
-def phrases(*listed):
-    words = [r"\s+".join(re.escape(word) for word in phrase.split()) for phrase in listed]
-    return re.compile(rf"\b(?:{'|'.join(words)})\b", re.IGNORECASE).finditer
-
-
-# Each check by its name: what its matches are, what to do with them and its finder.
-CHECKS = {
-    "connecting-phrases": (
-        "connecting phrases",
-        "Replace each with the one connecting word that means the same.",
-        phrases("in order to", "due to the fact that"),
-    ),
-    "intensifiers": (
-        "intensifiers",
-        "Delete each, or replace the phrase with a word that says what is meant.",
-        phrases("very", "really", "extremely"),
-    ),
-    "empty-phrases": (
-        "empty phrases",
-        "Rewrite each sentence with the thing that exists or acts as its subject.",
-        phrases("there is", "there are", "the fact that"),
-    ),
-}
+# What may stand between two words of a phrase.
+BETWEEN = r"""[\s#/*"'+]+"""
+PATTERN = re.compile(rf"\b(?:{'|'.join(BETWEEN.join(phrase.split()) for phrase in PHRASES)})\b", re.IGNORECASE)
+PASSED = "No text file holds one of the phrases of writing.py."
 
 
-# Checks the prose for the phrases of the check that the argument names.
+# The reports of the phrases in the file at the path.
+def phrases_in(path):
+    text = read(path)
+    return [at_line(path, text.count("\n", 0, match.start()) + 1, re.sub(BETWEEN, " ", match.group()))
+        for match in PATTERN.finditer(text)]
+
+
+# Checks the text files, and exits with 1 when one holds a phrase.
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in CHECKS:
-        report.print_error(
-            f"Usage: python -B .github/checks/writing.py <check>, where the check is one of {', '.join(CHECKS)}")
-        sys.exit(2)
-
-    what, advice, find = CHECKS[sys.argv[1]]
-    matches = [report.at_line(path, line + text.count("\n", 0, match.start()), " ".join(match.group().split()))
-        for path, line, text in prose.texts() for match in find(text)]
-    report.fail_on_any(matches, f"{what} in {WHERE}", advice)
-    print(f"No {what} in {WHERE}.")
+    files = [path for path in text_files() if path not in LEFT_OUT]
+    print(f"{len(files)} text files searched.")
+    fail_on_any([report for path in files for report in phrases_in(path)], "empty phrases in text files",
+        "Write the one connecting word that means the same, leave an intensifier out, and make the thing that exists "
+        "or acts the subject.")
+    print(PASSED)
 
 
 if __name__ == "__main__":

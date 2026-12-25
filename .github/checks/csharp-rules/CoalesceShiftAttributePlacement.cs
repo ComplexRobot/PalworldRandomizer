@@ -8,14 +8,14 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// ?? and &gt;&gt;&gt;, which RCS0027 skips, and every binary operator inside an attribute argument, where RCS0027
 /// raised nothing on a hosted run. The operator of such a wrapped expression starts the line of its right operand. It
 /// is not at the end of a line or on a line of its own. An expression is wrapped when its left operand ends on another
-/// line than its right operand starts. Text inside a string or a comment is no operator. format_settings.py fails a C#
+/// line than its right operand starts. Text inside a string or a comment is no operator. text_settings.py fails a C#
 /// file whose setting is not before.
 /// </summary>
 internal static class CoalesceShiftAttributePlacement {
     /// <summary>
     /// The kinds of the binary expressions that the rule judges outside attribute arguments: ?? and &gt;&gt;&gt;.
     /// </summary>
-    private static readonly SyntaxKind[] _kinds =
+    private static readonly IReadOnlyList<SyntaxKind> _kinds =
         [SyntaxKind.CoalesceExpression, SyntaxKind.UnsignedRightShiftExpression];
 
     /// <summary>

@@ -21,13 +21,9 @@ internal static class Abbreviations {
     /// Yields each judged name of the tree, with its file, line, kind and text, and whether it has no part that the
     /// pattern matches.
     /// </summary>
-    public static IEnumerable<Verdict> Check(SyntaxTree tree, Regex pattern) => tree.GetRoot().DescendantNodes()
-        .Where(node => !IsDeclaredElsewhere(node))
-        .Select(node => (Node: node, Declared: Declarations.Declared(node)))
-        .Where(item => item.Declared.Name.ValueText.Length > 0)
-        .Select(item => (
-            $"{Lines.Location(tree, item.Declared.Name.Span)}: {item.Declared.Kind} {item.Declared.Name.ValueText}",
-            !pattern.IsMatch(WithoutPrefix(item.Node, item.Declared.Name.ValueText))));
+    public static IEnumerable<Verdict> Check(SyntaxTree tree, Regex pattern) => Declarations.All(tree)
+        .Where(item => !IsDeclaredElsewhere(item.Node))
+        .Select(item => (item.Line, !pattern.IsMatch(WithoutPrefix(item.Node, item.Name))));
 
     /// <summary>
     /// The name that the node declares, without the I of an interface or the T of a type parameter before a capital.

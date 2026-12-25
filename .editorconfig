@@ -102,11 +102,8 @@ dotnet_diagnostic.IDE0005.severity = warning
 # Do not declare visible instance fields
 dotnet_diagnostic.CA1051.severity = warning
 
-# Missing XML comment for publicly visible type or member
-dotnet_diagnostic.CS1591.severity = warning
-
-# Non-constant fields should not be visible
-dotnet_diagnostic.CA2211.severity = warning
+# Missing XML comment for publicly visible type or member, which the rule doc-comments of csharp-rules finds as well
+dotnet_diagnostic.CS1591.severity = none
 
 # this. and Me. preferences
 dotnet_style_qualification_for_event = false:warning

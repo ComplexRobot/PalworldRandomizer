@@ -1,9 +1,8 @@
 # Fails on any whitespace or code style difference in the tracked C# files.
 # Whitespace: dotnet format formats the repo folder in place without loading the solution, and the files must then
 # show no git diff. Also fails when the file count in the tool's last line ("Formatted <changed> of <checked> files.")
-# is missing or below the number of tracked C# files, and when format_settings.py finds a C# file without a value that
-# its checks support for a setting they read, which needs the EditorConfig package from PyPI on the PYTHONPATH.
-# Restores the files after.
+# is missing or below the number of tracked C# files. Restores the files after. text_settings.py makes sure that each C#
+# file has the settings that this check needs.
 # Code style: runs dotnet format style --verify-no-changes --severity warn on each project that csharp_project_list.sh
 # names, one at a time. It fails on each diagnostic of a code style analyzer with warning severity or above in
 # .editorconfig, such as IDE0003, IDE0038, IDE0049 and IDE0065, and on using directives that
@@ -34,7 +33,6 @@ run_format() {
     fi
 }
 
-python -B .github/checks/format_settings.py || failed=1
 tracked=$(git ls-files '*.cs' | wc -l)
 echo "$tracked tracked C# files."
 run_format "$tracked" whitespace . --folder

@@ -75,8 +75,21 @@ internal static class TypeCycles {
     /// method of a positional pattern and a user-defined operator.
     /// </summary>
     private static IEnumerable<ISymbol?> Referred(SemanticModel model, SyntaxNode node) {
-        IEnumerable<ITypeSymbol?> types = node is ExpressionSyntax expression ? Symbols.Types(model, expression) : [];
-        return [Symbols.Resolved(model.GetSymbolInfo(node)), .. types, .. Called(model, node)];
+        IEnumerable<ITypeSymbol?> types = node is ExpressionSyntax expression ? Types(model, expression) : [];
+        return [Resolved(model.GetSymbolInfo(node)), .. types, .. Called(model, node)];
+    }
+
+    /// <summary>
+    /// The symbol that the compiler picked, or its first candidate when it could not pick one.
+    /// </summary>
+    private static ISymbol? Resolved(SymbolInfo info) => info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
+
+    /// <summary>
+    /// The type and the converted type of an expression.
+    /// </summary>
+    private static IEnumerable<ITypeSymbol?> Types(SemanticModel model, ExpressionSyntax expression) {
+        TypeInfo type = model.GetTypeInfo(expression);
+        return [type.Type, type.ConvertedType];
     }
 
     /// <summary>
@@ -94,7 +107,7 @@ internal static class TypeCycles {
         AwaitExpressionSyntax awaited => Awaited(model.GetAwaitExpressionInfo(awaited)),
         InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.CollectionInitializerExpression) =>
             initializer.Expressions
-                .Select(element => Symbols.Resolved(model.GetCollectionInitializerSymbolInfo(element))),
+                .Select(element => Resolved(model.GetCollectionInitializerSymbolInfo(element))),
         ElementAccessExpressionSyntax or ListPatternSyntax => Indexed(model.GetOperation(node)),
         _ => [],
     };
@@ -118,7 +131,7 @@ internal static class TypeCycles {
     /// The Cast method of a range variable with a type and the operator method of a query clause.
     /// </summary>
     private static IEnumerable<ISymbol?> Queried(QueryClauseInfo info) =>
-        [Symbols.Resolved(info.CastInfo), Symbols.Resolved(info.OperationInfo)];
+        [Resolved(info.CastInfo), Resolved(info.OperationInfo)];
 
     /// <summary>
     /// The GetAwaiter method, the IsCompleted property and the GetResult method that an await calls.

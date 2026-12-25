@@ -8,7 +8,7 @@ import { RunRule } from "./RuleRunner.ts";
 import { SettingError } from "./SettingError.ts";
 
 /**
- * The keys that `.editorconfig` gives TypeScript files and no lint rule reads: those that the Python checks read for
+ * The keys that `.editorconfig` gives TypeScript files and no lint rule reads: those that text_format.sh reads for
  * every file type, and tab_width, which the editorconfig package fills in from indent_size.
  */
 export const KeysOfOtherChecks: readonly string[] = [

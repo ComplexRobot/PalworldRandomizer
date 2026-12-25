@@ -2,13 +2,18 @@
 RENDERER = "PalworldRandomizer.DomRenderer"
 DESKTOP_HOST = "PalworldRandomizer.Tauri"
 NPM_LOCKFILE = f"{RENDERER}/package-lock.json"
-CARGO_LOCKFILE = f"{DESKTOP_HOST}/Cargo.lock"
+LICENSE = "LICENSE"
 CSHARP = (".cs",)
 RUST = (".rs",)
 PYTHON = (".py",)
-SHELL = (".sh",)
-JAVASCRIPT = (".js", ".mjs", ".cjs")
+JAVASCRIPT = (".js", ".mjs", ".cjs", ".jsx")
 TYPESCRIPT = (".ts", ".mts", ".cts", ".tsx")
+
+# The files in which the cases of several checks plant their faults.
+MARKDOWN_FILE = "AGENTS.md"
+JSON_FILE = "global.json"
+CSHARP_FILE = ".github/checks/csharp-rules/BlankLines.cs"
+TYPESCRIPT_FILE = f"{RENDERER}/Lint/TypedRules.ts"
 
 
 # Whether the path ends in one of the extensions, in any letter case.

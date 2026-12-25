@@ -1,42 +1,52 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 /// <summary>
 /// The rule blank-lines. Every if, for, foreach, while, do, switch, try, using with a body, lock, fixed, checked,
 /// unchecked and bare block statement has an empty line before it, or before the // comment and # directive lines
 /// directly above it. None is needed for the first statement of a block or switch section, the if of an else if, the
 /// body of another statement without braces, a statement that does not start its line, or one with only such lines
-/// above it in the file.
+/// above it in the file. No such statement that starts its line has an empty line between it and a // comment above.
 /// </summary>
 internal static class BlankLines {
     /// <summary>
-    /// Yields each statement of the tree that opens a scoped block, with its file, line and keyword, and whether it has
-    /// the empty line it needs.
+    /// Yields each statement of the tree that opens a scoped block, with its file, line and keyword, and whether the
+    /// empty lines above it are right.
     /// </summary>
     public static IEnumerable<Verdict> Check(SyntaxTree tree) {
-        string[] lines = [.. tree.GetText().Lines.Select(line => line.ToString())];
-
-        foreach (StatementSyntax statement in tree.GetRoot().DescendantNodes().OfType<StatementSyntax>()) {
-            string? kind = BlockKind(statement);
-
-            if (kind == null) {
-                continue;
-            }
-
-            FileLinePositionSpan start = tree.GetLineSpan(statement.GetFirstToken().Span);
-            int line = start.StartLinePosition.Line;
-            int top = line;
-
-            while (top > 0 && lines[top - 1].TrimStart() is ['/', '/', ..] or ['#', ..]) {
-                top--;
-            }
-
-            bool required = !IsFirst(statement)
-                && lines[line].Length - lines[line].TrimStart().Length == start.StartLinePosition.Character
-                && top > 0;
-            yield return ($"{Lines.Location(statement)}: {kind}", !required || lines[top - 1].Trim().Length == 0);
-        }
+        string[] lines = [.. tree.GetText().Lines.Select(line => line.ToString().Trim())];
+        return tree.GetRoot().DescendantNodes().OfType<StatementSyntax>()
+            .Select(statement => (Statement: statement, Kind: BlockKind(statement)))
+            .Where(item => item.Kind != null)
+            .Select(item => ($"{Lines.Location(item.Statement)}: {item.Kind}",
+                !StartsLine(item.Statement) || IsSpaced(item.Statement, lines)));
     }
+
+    /// <summary>
+    /// Whether nothing but white space stands before the statement on its line.
+    /// </summary>
+    private static bool StartsLine(StatementSyntax statement) {
+        TextLine line = statement.SyntaxTree.GetText().Lines.GetLineFromPosition(statement.SpanStart);
+        return string.IsNullOrWhiteSpace(line.ToString()[..(statement.SpanStart - line.Start)]);
+    }
+
+    /// <summary>
+    /// Whether the statement, which starts its line, has the empty line it needs above it and none below its comment.
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="lines">The lines of its file without the white space around them.</param>
+    private static bool IsSpaced(StatementSyntax statement, IReadOnlyList<string> lines) {
+        string[] above = [.. lines.Take(Lines.Line(statement.SyntaxTree, statement.Span) - 1).Reverse()];
+        string[] unattached = [.. above.SkipWhile(line => IsComment(line) || line is ['#', ..])];
+        bool hasGap = above is ["", ..] && IsComment(above.FirstOrDefault(line => line.Length > 0, ""));
+        return !hasGap && (IsFirst(statement) || unattached is [] or ["", ..]);
+    }
+
+    /// <summary>
+    /// Whether the line is a // comment.
+    /// </summary>
+    private static bool IsComment(string line) => line is ['/', '/', ..];
 
     /// <summary>
     /// The keyword of a statement that opens a scoped block, "block" for a bare block, or null for any other statement.

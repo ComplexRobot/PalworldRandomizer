@@ -2,21 +2,17 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
-/// The rule single-letter-names. No declared name is one character long, except _, the counter of a for statement, a
-/// lambda parameter, a variable declared by a pattern and a type parameter. Judged are the names that
-/// <see cref="Declarations"/> finds. A parameter of an anonymous method is no lambda parameter.
+/// The rule single-letter-names. No declared name is one character long, without the underscores before it, except the
+/// counter of a for statement, a lambda parameter, a variable declared by a pattern and a type parameter. Judged are
+/// the names that <see cref="Declarations"/> finds. A parameter of an anonymous method is no lambda parameter.
 /// </summary>
 internal static class SingleLetterNames {
     /// <summary>
-    /// Yields each declared name of the tree, with its file, line, kind and text, and whether it is longer than one
-    /// character, is _ or is exempt.
+    /// Yields each declared name of the tree, with its file, line, kind and text, and whether it is no single character
+    /// behind its underscores or is exempt.
     /// </summary>
-    public static IEnumerable<Verdict> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
-        .Select(node => (Node: node, Declared: Declarations.Declared(node)))
-        .Where(item => item.Declared.Name.ValueText.Length > 0)
-        .Select(item => (
-            $"{Lines.Location(tree, item.Declared.Name.Span)}: {item.Declared.Kind} {item.Declared.Name.ValueText}",
-            IsExempt(item.Node) || item.Declared.Name.ValueText.Length != 1 || item.Declared.Name.ValueText == "_"));
+    public static IEnumerable<Verdict> Check(SyntaxTree tree) => Declarations.All(tree)
+        .Select(item => (item.Line, IsExempt(item.Node) || item.Name.TrimStart('_').Length != 1));
 
     /// <summary>
     /// Whether the rule exempts the name that the node declares: the counter of a for statement, a lambda parameter, a

@@ -38,7 +38,7 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
             compilations.Add(compilation);
         }
 
-        problems.AddRange(Errors(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
+        problems.AddRange(CompileErrors.Among(compilations.SelectMany(compilation => compilation.GetDiagnostics())));
         problems.AddRange(NotInOneProject(files, compilations));
         return new(compilations, files.ToHashSet(), problems);
     }
@@ -118,20 +118,14 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
         List<ISourceGenerator> generators = [.. project.Analyzers
             .SelectMany(path => new AnalyzerFileReference(path, loader).GetGenerators(LanguageNames.CSharp))];
         string config = project.GeneratedConfig;
-        OptionsProvider provider = new(File.Exists(config) ? File.ReadAllText(config) : "");
+        OptionsProvider provider = new(AnalyzerConfigSet.Create<AnalyzerConfig[]>(
+            File.Exists(config) ? [AnalyzerConfig.Parse(ReadText(config), config)] : []));
         IEnumerable<AdditionalText> additionalFiles = project.AdditionalFiles.Select(path => new AdditionalFile(path));
         CSharpGeneratorDriver.Create(generators, additionalFiles, project.ParseOptions, provider)
             .RunGeneratorsAndUpdateCompilation(compilation, out Compilation updated, out var diagnostics);
-        problems.AddRange(Errors(diagnostics));
+        problems.AddRange(CompileErrors.Among(diagnostics));
         return (CSharpCompilation)updated;
     }
-
-    /// <summary>
-    /// The text of each diagnostic that is an error.
-    /// </summary>
-    public static IEnumerable<string> Errors(IEnumerable<Diagnostic> diagnostics) => diagnostics
-        .Where(item => item.Severity == DiagnosticSeverity.Error)
-        .Select(item => item.ToString());
 
     /// <summary>
     /// A line for each file of the list that is in no project or in more than one.
@@ -176,32 +170,30 @@ internal sealed class Projects(IReadOnlyList<CSharpCompilation> compilations, IR
     }
 
     /// <summary>
-    /// The options the source generators read: every key of the generated editor config for the whole compilation, and
-    /// none for a single file.
+    /// The options the source generators read for the whole compilation and for a single file, as the compiler gives
+    /// them.
     /// </summary>
-    /// <param name="config">The text of the editor config that MSBuild generated.</param>
-    private sealed class OptionsProvider(string config) : AnalyzerConfigOptionsProvider {
+    /// <param name="configs">The editor config that MSBuild generated, or an empty set without one.</param>
+    private sealed class OptionsProvider(AnalyzerConfigSet configs) : AnalyzerConfigOptionsProvider {
         /// <inheritdoc/>
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(config.Split('\n')
-            .Where(line => !line.StartsWith('[') && line.IndexOf('=') > 0)
-            .Select(line => line.Split('=', 2))
-            .GroupBy(parts => parts[0].Trim())
-            .ToDictionary(group => group.Key, group => group.Last()[1].Trim()));
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(configs.GlobalConfigOptions);
 
         /// <inheritdoc/>
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Options([]);
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) =>
+            new Options(configs.GetOptionsForSourcePath(tree.FilePath));
 
         /// <inheritdoc/>
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Options([]);
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) =>
+            new Options(configs.GetOptionsForSourcePath(textFile.Path));
 
         /// <summary>
-        /// Options read from a dictionary.
+        /// The options of a result of an editor config.
         /// </summary>
-        /// <param name="values">The options by key.</param>
-        private sealed class Options(Dictionary<string, string> values) : AnalyzerConfigOptions {
+        /// <param name="result">The result.</param>
+        private sealed class Options(AnalyzerConfigOptionsResult result) : AnalyzerConfigOptions {
             /// <inheritdoc/>
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value) =>
-                values.TryGetValue(key, out value);
+                result.AnalyzerOptions.TryGetValue(key, out value);
         }
     }
 }

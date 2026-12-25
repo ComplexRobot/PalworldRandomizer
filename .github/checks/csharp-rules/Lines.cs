@@ -30,5 +30,10 @@ internal static class Lines {
     /// <summary>
     /// The first line of the node's text, without the white space around it.
     /// </summary>
-    public static string FirstLine(SyntaxNode node) => node.ToString().Split('\n')[0].Trim();
+    public static string FirstLine(SyntaxNode node) => FirstLine(node.ToString());
+
+    /// <summary>
+    /// The first line of the text, without the white space around it.
+    /// </summary>
+    public static string FirstLine(string text) => text.Split('\n')[0].Trim();
 }

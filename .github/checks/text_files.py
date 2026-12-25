@@ -3,7 +3,7 @@
 import os
 
 from file_kinds import has_extension
-from report import at_line, fail
+from report import fail
 
 LIST = "files.txt"
 ENCODING = "utf-8"
@@ -43,11 +43,4 @@ def write(path, text):
 
 # The lines of the text file at the path.
 def lines(path):
-    with open(path, encoding=ENCODING) as file:
-        return file.read().split("\n")
-
-
-# A report of each line of the text file at the path that breaks a rule: breaks tells whether a line does, and describe
-# gives the text of its report.
-def broken_lines(path, breaks, describe):
-    return [at_line(path, number, describe(line)) for number, line in enumerate(lines(path), 1) if breaks(line)]
+    return read(path).split("\n")

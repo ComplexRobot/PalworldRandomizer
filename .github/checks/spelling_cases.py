@@ -1,14 +1,10 @@
 # Usage: python -B .github/checks/spelling_cases.py, in the job of the spelling after the tracked text files are listed
 # and with typos from PyPI on the PYTHONPATH. Runs spelling.sh on the clean tree and once for each case, as
 # planted_cases.py runs them. Each word that typos must find is written in two parts, so that this file holds none.
-from file_kinds import NPM_LOCKFILE, RENDERER
+from file_kinds import CSHARP_FILE, JSON_FILE, MARKDOWN_FILE, NPM_LOCKFILE, TYPESCRIPT_FILE
 from planted_cases import Case, append, replace, run_cases
 
 CHECK = ["bash", ".github/checks/spelling.sh"]
-CSHARP_FILE = ".github/checks/csharp-rules/BlankLines.cs"
-TYPESCRIPT_FILE = f"{RENDERER}/Lint/TypedRules.ts"
-JSON_FILE = "global.json"
-MARKDOWN = "AGENTS.md"
 LOCKFILE_VERSION = '"lockfileVersion": 3,'
 
 BRITISH = "colo" + "ur"
@@ -36,8 +32,8 @@ def cases():
         Case("Clean tree", True, [], []),
         Case(f"{BRITISH} in the npm lock file", True,
             [replace(NPM_LOCKFILE, LOCKFILE_VERSION, f'{LOCKFILE_VERSION}\n    "{BRITISH}": true,')], []),
-        found("a document", MARKDOWN, f"The {BRITISH} of a tab.", BRITISH, AMERICAN),
-        found("a document", MARKDOWN, f"The {MISSPELLED} button.", MISSPELLED, "receive"),
+        found("a document", MARKDOWN_FILE, f"The {BRITISH} of a tab.", BRITISH, AMERICAN),
+        found("a document", MARKDOWN_FILE, f"The {MISSPELLED} button.", MISSPELLED, "receive"),
         found("a comment", TYPESCRIPT_FILE, f"/** The {ADDED}. */", ADDED, "randomizer"),
         found("a string", JSON_FILE, f'"{BRITISH}"', BRITISH, AMERICAN),
         found("a name of C#", CSHARP_FILE, f"class UI{BRITISH.capitalize()} {{ }}", BRITISH.capitalize(),

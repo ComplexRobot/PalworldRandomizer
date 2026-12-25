@@ -186,21 +186,21 @@ public static class FileModify {
         if (palSpawnSchema.Count != 0) {
             schemas.Add(new() {
                 FilePath = $"blueprints/PalSpawns.json",
-                JsonData = JsonConvert.SerializeObject(palSpawnSchema, Formatting.Indented, JsonSerializerSettings),
+                JsonData = Serialize(palSpawnSchema),
             });
         }
 
         if (humanBossSchema.Count != 0) {
             schemas.Add(new() {
                 FilePath = $"blueprints/HumanBossSpawns.json",
-                JsonData = JsonConvert.SerializeObject(humanBossSchema, Formatting.Indented, JsonSerializerSettings),
+                JsonData = Serialize(humanBossSchema),
             });
         }
 
         if (eggSchema.Count != 0) {
             schemas.Add(new() {
                 FilePath = $"blueprints/EggSpawns.json",
-                JsonData = JsonConvert.SerializeObject(eggSchema, Formatting.Indented, JsonSerializerSettings),
+                JsonData = Serialize(eggSchema),
             });
         }
 
@@ -367,7 +367,7 @@ public static class FileModify {
 
             schemas.Add(new() {
                 FilePath = "raw/Cages.json",
-                JsonData = JsonConvert.SerializeObject(cageSchema, Formatting.Indented, JsonSerializerSettings),
+                JsonData = Serialize(cageSchema),
             });
         }
     }
@@ -472,11 +472,13 @@ public static class FileModify {
         }
     }
 
-    /// <summary>JSON serializer settings with a custom converter for <see cref="GameStruct"/>s.</summary>
-    public static JsonSerializerSettings JsonSerializerSettings { get; } =
-        new() { Converters = [new JsonConverterGameStruct()] };
-    /// <summary>JSON serializer with a custom <see cref="GameStruct"/> converter.</summary>
-    public static JsonSerializer JsonSerializer { get; } = JsonSerializer.CreateDefault(JsonSerializerSettings);
+    /// <summary>The schema as indented JSON, written with a custom <see cref="GameStruct"/> converter.</summary>
+    private static string Serialize(object schema) =>
+        JsonConvert.SerializeObject(schema, Formatting.Indented, new JsonConverterGameStruct());
+
+    /// <summary>Creates a JSON serializer with a custom <see cref="GameStruct"/> converter.</summary>
+    private static JsonSerializer CreateSerializer() =>
+        JsonSerializer.CreateDefault(new() { Converters = [new JsonConverterGameStruct()] });
 
     /// <summary>
     /// Replaces the data in the area list with that of a PalSchema json file.
@@ -505,7 +507,7 @@ public static class FileModify {
     /// table reads as null.
     /// </summary>
     private static void ApplyCageTable(List<AreaData> areaList, JObject value) {
-        var dataTable = value.ToObject<Dictionary<string, GameStruct>>(JsonSerializer);
+        var dataTable = value.ToObject<Dictionary<string, GameStruct>>(CreateSerializer());
 
         if (dataTable == null) {
             return;
@@ -555,7 +557,7 @@ public static class FileModify {
             return;
         }
 
-        var spawner = value.ToObject<GameStruct>(JsonSerializer);
+        var spawner = value.ToObject<GameStruct>(CreateSerializer());
 
         if (spawner == null) {
             return;

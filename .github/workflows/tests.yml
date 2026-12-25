@@ -308,6 +308,85 @@ jobs:
       - name: Rust crates passing and failing cases
         if: ${{ !cancelled() && steps.cases.outputs.left-out != 'yes' }}
         run: bash .github/checks/crates_cases.sh
+  text-checks:
+    runs-on: ubuntu-latest
+    name: Text checks
+    steps:
+      - *checkout-with-base
+      - name: Name the folder of the Python packages
+        run: echo "PYTHONPATH=$RUNNER_TEMP/packages" >> "$GITHUB_ENV"
+      - name: Install the Python packages from PyPI
+        run: python -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
+        env:
+          PACKAGES: EditorConfig PyYAML ruff tree-sitter tree-sitter-rust typos
+      - &list-text-files
+        name: List the tracked text files
+        run: git ls-files -z ':(attr:text)' > "$RUNNER_TEMP/files.txt"
+      # Each check is a step of its own, which also runs after another one failed. The cases come after every check,
+      # because they plant their faults in the checkout.
+      - name: Text format
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/text_format.sh
+      - name: File types
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/file_types.py
+      - name: Names of files and folders
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/file_names.sh
+      - name: Spelling
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/spelling.sh
+      - name: Phrases
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/writing.py
+      - name: Inline scripts
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/inline_scripts.py
+      - name: One macOS job per run
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/macos_jobs.py
+      - name: Python rules
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/python_rules.py
+      - name: Rust format
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/rust_format.py
+      - name: Rust rules
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/rust_rules.py
+      - name: Rust names
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/rust_names.py
+      - name: Text format passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Text format" python -B .github/checks/editorconfig_cases.py text-format
+      - name: File types passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "File types" bash .github/checks/file_types_cases.sh
+      - name: Spelling passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Spelling" python -B .github/checks/spelling_cases.py
+      - name: Phrases passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Phrases" python -B .github/checks/writing_cases.py
+      - name: Inline scripts passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Inline scripts" bash .github/checks/inline_scripts_cases.sh
+      - name: One macOS job per run passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "One macOS job per run" bash .github/checks/macos_jobs_cases.sh
+      - name: Python rules passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Python rules" python -B .github/checks/python_rules_cases.py
+      - name: Rust format passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Rust format" python -B .github/checks/editorconfig_cases.py rust-format
+      - name: Rust rules passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Rust rules" python -B .github/checks/rust_rules_cases.py
+      - name: Rust names passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Rust names" python -B .github/checks/rust_names_cases.py
   check:
     runs-on: ubuntu-latest
     name: ${{ matrix.name }}
@@ -320,48 +399,9 @@ jobs:
             webassembly: true
             packages: EditorConfig
             cases: python -B .github/checks/editorconfig_cases.py format
-          - name: Rust format
-            run: python -B .github/checks/rust_format.py
-            packages: EditorConfig
-            cases: python -B .github/checks/editorconfig_cases.py rust-format
-          - name: Rust rules
-            run: python -B .github/checks/rust_rules.py
-            packages: tree-sitter tree-sitter-rust
-            cases: python -B .github/checks/rust_rules_cases.py
-          - name: Line length
-            run: python -B .github/checks/line_length.py
-            packages: EditorConfig
-            cases: python -B .github/checks/editorconfig_cases.py line-length
-          - name: Indentation
-            run: python -B .github/checks/indentation.py
-            packages: EditorConfig
-            cases: python -B .github/checks/editorconfig_cases.py indentation
-          - name: Line endings and byte order mark
-            run: python -B .github/checks/line_endings.py
-            packages: EditorConfig
-            cases: python -B .github/checks/editorconfig_cases.py line-endings
-          - name: Trailing whitespace
-            run: python -B .github/checks/trailing_whitespace.py
-            packages: EditorConfig
-            cases: python -B .github/checks/editorconfig_cases.py trailing-whitespace
-          - name: File types
-            run: python -B .github/checks/file_types.py
-            cases: bash .github/checks/file_types_cases.sh
           - name: C# rules
             run: bash .github/checks/csharp_rules.sh all
             cases: bash .github/checks/csharp_rules_cases.sh && bash .github/checks/abbreviations_cases.sh
-          - name: Names of files and folders
-            run: bash .github/checks/file_names.sh
-          - name: Python rules
-            run: python -B .github/checks/python_rules.py
-            packages: ruff
-            cases: python -B .github/checks/python_rules_cases.py
-          - name: Spelling
-            run: bash .github/checks/spelling.sh
-            packages: typos
-            cases: python -B .github/checks/spelling_cases.py
-          - name: Re-run of unstarted jobs
-            run: bash .github/checks/rerun_unstarted_cases.sh
           - name: Linux package download
             run: bash .github/checks/linux_packages_cases.sh
           - name: Known faults of the npm packages
@@ -375,31 +415,10 @@ jobs:
             cases: bash .github/checks/npm_licenses_cases.sh
           - name: Licenses of the NuGet packages
             run: bash .github/checks/nuget_licenses.sh
-            webassembly: true
             cases: bash .github/checks/nuget_licenses_cases.sh
-          - name: Inline scripts
-            run: python .github/checks/inline_scripts.py
-            cases: bash .github/checks/inline_scripts_cases.sh
           - name: Shared Mac
             packages: psutil
             cases: python -B -m unittest discover -bv -s .github/checks/shared-mac -p '*_cases.py'
-          - name: One macOS job per run
-            run: python -B .github/checks/macos_jobs.py
-            packages: PyYAML
-            cases: bash .github/checks/macos_jobs_cases.sh
-          - name: Connecting phrases
-            run: python -B .github/checks/writing.py connecting-phrases
-            packages: markdown-it-py Pygments
-          - name: Intensifiers
-            run: python -B .github/checks/writing.py intensifiers
-            packages: markdown-it-py Pygments
-          - name: Empty phrases
-            run: python -B .github/checks/writing.py empty-phrases
-            packages: markdown-it-py Pygments
-          - name: Rust names
-            run: python -B .github/checks/rust_names.py
-            packages: EditorConfig tree-sitter tree-sitter-rust
-            cases: python -B .github/checks/rust_names_cases.py
     steps:
       - uses: actions/checkout@v7
         with:
@@ -419,8 +438,7 @@ jobs:
         env:
           PACKAGES: ${{ matrix.packages }}
           PYTHONPATH: &packages ${{ matrix.packages && format('{0}/packages', runner.temp) || '' }}
-      - name: List the tracked text files
-        run: git ls-files -z ':(attr:text)' > "$RUNNER_TEMP/files.txt"
+      - *list-text-files
       - name: ${{ matrix.name }}
         if: matrix.run
         run: ${{ matrix.run }}

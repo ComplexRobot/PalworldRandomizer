@@ -4,14 +4,14 @@ using Microsoft.CodeAnalysis.Text;
 
 /// <summary>
 /// The rule method-length. Every method, constructor, accessor, local function and property or indexer with an
-/// expression body is 60 lines at most. Its lines count from the line of its first modifier or of its return type,
-/// below its attribute lines and its /// comment, to the line of its closing brace or of the semicolon of an expression
-/// body. A lambda counts toward the member it is written in. Top-level statements, operators, conversion operators and
-/// destructors are not judged.
+/// expression body has about 50 lines at most. Its lines count from the line of its first modifier or of its return
+/// type, below its attribute lines and its /// comment, to the line of its closing brace or of the semicolon of an
+/// expression body. A lambda counts toward the member it is written in. Top-level statements, operators, conversion
+/// operators and destructors are not judged.
 /// </summary>
 internal static class MethodLength {
     /// <summary>
-    /// The most lines a judged member may have.
+    /// The number of lines above which a judged member fails.
     /// </summary>
     private const int _maximumLines = 60;
 
@@ -22,7 +22,7 @@ internal static class MethodLength {
 
     /// <summary>
     /// Yields each judged member of the tree, with its file, first line, kind, name and number of lines, and whether it
-    /// has 60 lines at most.
+    /// is short enough.
     /// </summary>
     public static IEnumerable<Verdict> Check(SyntaxTree tree) => tree.GetRoot().DescendantNodes()
         .Select(node => (Node: node, Name: Name(node)))
@@ -30,7 +30,7 @@ internal static class MethodLength {
         .Select(member => Judge(tree, member.Node, member.Name!));
 
     /// <summary>
-    /// The failure line of a judged member and whether it has 60 lines at most.
+    /// The failure line of a judged member and whether it is short enough.
     /// </summary>
     private static Verdict Judge(SyntaxTree tree, SyntaxNode member, string name) {
         TextSpan start = Lines.DeclarationStart(member);

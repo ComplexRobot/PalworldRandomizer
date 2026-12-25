@@ -28,22 +28,23 @@ case "$1" in
         ;;
     "C# rules")
         files=("${projects[@]}" "$checks/cases.sh" "$checks/csharp-rules/" "$checks/csharp_rules*"
-            "$checks/abbreviations_cases.sh" "$abbreviations" "$core/Serializer/TexturePng.cs"
-            "$core/Serializer/StreamSource.cs" "$core/PalworldDefinitions/NamePatterns.cs")
+            "$checks/csharp_project_list.sh" "$checks/abbreviations_cases.sh" "$abbreviations"
+            "$core/Serializer/TexturePng.cs" "$core/Serializer/StreamSource.cs"
+            "$core/PalworldDefinitions/NamePatterns.cs")
         ;;
     Format)
         files=("${python[@]}" "${projects[@]}" "$checks/format.sh" "$checks/csharp_project_list.sh"
             "$checks/csharp-rules/BlankLines.cs")
         ;;
-    "Rust format" | "Rust rules" | "Rust names" | "Python rules" | Spelling | "Line length" | Indentation | \
-        "Line endings"* | "Trailing whitespace")
+    "Rust format" | "Rust rules" | "Rust names" | "Python rules" | Spelling | "Text format" | Phrases)
         files=("${python[@]}" AGENTS.md global.json "$abbreviations" "$checks/spelling.sh" "$checks/Spelling.toml"
-            "$checks/format.sh" "$checks/csharp-rules/BlankLines.cs" "$core/$core.csproj" "$core/Metadata/Languages.yml"
-            "$renderer/package-lock.json" "$renderer/Lint/TypedRules.ts" "$tauri/*.rs" "$tauri/*.toml")
+            "$checks/format.sh" "$checks/text_format.sh" "$checks/tool_download.sh" "$checks/run_cases.sh"
+            "$checks/csharp-rules/BlankLines.cs" "$core/Metadata/Languages.yml" "$renderer/package-lock.json"
+            "$renderer/Lint/TypedRules.ts" "$tauri/*.rs" "$tauri/*.toml")
         ;;
     "File types" | "Inline scripts" | "One macOS job per run")
-        files=("${python[@]}" "$checks/cases.sh" "$checks/file_types_cases.sh" "$checks/inline_scripts_cases.sh"
-            "$checks/macos_jobs_cases.sh")
+        files=("${python[@]}" "$checks/cases.sh" "$checks/run_cases.sh" "$checks/file_types_cases.sh"
+            "$checks/inline_scripts_cases.sh" "$checks/macos_jobs_cases.sh")
         ;;
     "Known faults of the npm packages" | "Licenses of the npm packages")
         files=("${libraries[@]}" "${packages[@]}" "$checks/npm_*" "$checks/NpmLicenses.json")

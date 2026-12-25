@@ -78,10 +78,26 @@ check_lines() {
     done
 }
 
+# Runs the command after the first argument in the folder that the first argument names.
+run_in() {
+    (cd "$1" && "${@:2}")
+}
+
+# Runs the command in the array check_command with run_logged for the case named in the first argument. Then judges the
+# run with check_exit by the second argument, pass or fail, and with check_lines by the further arguments. Sets log and
+# status as run_logged does.
+judge_run() {
+    local name="$1" expected="$2"
+    shift 2
+    run_logged "$name" "${check_command[@]}"
+    check_exit "$name" "$expected"
+    check_lines "$name" "$@"
+}
+
 # Runs the case named in the first argument, planted in the tracked files of the array planted: fails it when git
-# shows no change to them, unless the third argument is clean, shows the change, runs the command in the array
-# check_command with run_logged and undoes the change with git. Then judges the run with check_exit by the second
-# argument, pass or fail, and with check_lines by the arguments after the third. Sets log and status as run_logged does.
+# shows no change to them, unless the third argument is clean, shows the change, runs and judges the command in the
+# array check_command with judge_run by the second argument and those after the third, and undoes the change with git.
+# Sets log and status as run_logged does.
 run_planted_case() {
     local name="$1" expected="$2" state="$3"
     shift 3
@@ -91,10 +107,8 @@ run_planted_case() {
     fi
 
     git diff -- "${planted[@]}"
-    run_logged "$name" "${check_command[@]}"
+    judge_run "$name" "$expected" "$@"
     git checkout -q -- "${planted[@]}"
-    check_exit "$name" "$expected"
-    check_lines "$name" "$@"
 }
 
 # Prints each recorded failure under an error annotation that counts them as the first argument, the cases that did

@@ -9,7 +9,10 @@
 # nuget-license reads the license from the metadata of the package, or compares the license file in it with the texts
 # of SPDX. NuGetLicenses.json names the packages whose metadata only links to a license, each in one version, with the
 # license that the linked file states. That license must be on the list as well.
+#
+# Restores the programs in Debug, which needs no WebAssembly build tools for the browser app.
 set -euo pipefail
+export Configuration=Debug
 source .github/checks/csharp_project_list.sh
 source .github/checks/library_licenses.sh
 tools="$RUNNER_TEMP/nuget-license"

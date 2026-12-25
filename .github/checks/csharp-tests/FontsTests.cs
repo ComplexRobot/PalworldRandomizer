@@ -103,7 +103,7 @@ public sealed class FontsTests {
     /// </summary>
     /// <returns>The characters, one after the other.</returns>
     private static string ReadSymbols() {
-        using StreamReader reader = new(OpenResource(_symbolResource));
+        using StreamReader reader = new(EmbeddedFile.Open(_symbolResource));
         return string.Concat(Regex.Matches(reader.ReadToEnd(), _symbolLine, RegexOptions.Multiline)
             .Select(line => Regex.Unescape(line.Groups[1].Value)));
     }
@@ -129,18 +129,8 @@ public sealed class FontsTests {
     /// <exception cref="FileNotFoundException">The C# tests embed no font of that name.</exception>
     /// <exception cref="InvalidDataException">SkiaSharp cannot read the font.</exception>
     private static SKTypeface LoadFont(string fontFile) {
-        using Stream stream = OpenResource(_fontResourcePrefix + fontFile);
+        using Stream stream = EmbeddedFile.Open(_fontResourcePrefix + fontFile);
         using var data = SKData.Create(stream);
         return SKTypeface.FromData(data) ?? throw new InvalidDataException($"SkiaSharp cannot read {fontFile}.");
     }
-
-    /// <summary>
-    /// Opens the file that the C# tests embed under the name given.
-    /// </summary>
-    /// <param name="name">The name of the embedded file.</param>
-    /// <returns>The stream of the file.</returns>
-    /// <exception cref="FileNotFoundException">The C# tests embed no file of that name.</exception>
-    private static Stream OpenResource(string name) =>
-        typeof(FontsTests).Assembly.GetManifestResourceStream(name)
-            ?? throw new FileNotFoundException($"The C# tests embed no file {name}.");
 }

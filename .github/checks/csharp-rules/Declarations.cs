@@ -25,6 +25,21 @@ internal static class Declarations {
     private const string _tupleElement = "tuple element";
 
     /// <summary>
+    /// Each node of the tree that declares a name, with the name and the line that a rule reports for it.
+    /// </summary>
+    public static IEnumerable<(SyntaxNode Node, string Name, string Line)> All(SyntaxTree tree) =>
+        tree.GetRoot().DescendantNodes()
+            .Select(node => (Node: node, Declared: Declared(node)))
+            .Where(item => item.Declared.Name.ValueText.Length > 0)
+            .Select(item => (item.Node, item.Declared.Name.ValueText, NameLine(tree, item.Declared)));
+
+    /// <summary>
+    /// The file and line of the name, its kind and its text.
+    /// </summary>
+    private static string NameLine(SyntaxTree tree, (SyntaxToken Name, string Kind) declared) =>
+        $"{Lines.Location(tree, declared.Name.Span)}: {declared.Kind} {declared.Name.ValueText}";
+
+    /// <summary>
     /// The name the node declares and its kind. A node that declares no name gives an empty name.
     /// </summary>
     public static (SyntaxToken Name, string Kind) Declared(SyntaxNode node) => node switch {
