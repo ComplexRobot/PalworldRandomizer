@@ -4,6 +4,7 @@
 # each part of the .NET runtime that the notices of .NET leave out. Fails when notices.py passes such a copy or does not
 # name what is missing, or when it fails the file as the build made it. Then names another version of the .NET runtime
 # in a copy of the file of the browser app, and fails when notices.py fails that copy or does not warn of the version.
+# Does the same with the version of Blake3 in the desktop app, for which notices.py has to fail and say what to change.
 set -euo pipefail
 app="$1"
 python="${2:-python3}"
@@ -40,6 +41,19 @@ for name in "${names[@]}"; do
 
     echo "Without $name: fails and names it."
 done
+
+if [[ "$app" == desktop ]]; then
+    sed -E 's/^Blake3 \S+ \(/Blake3 0.0.0 (/' "$notices" > "$copy"
+
+    if "$python" -B .github/checks/notices.py "$app" "$copy" > "$log" 2>&1 \
+        || ! grep -q "^The desktop app now ships Blake3 0\.0\.0, .* BLAKE3 and UNIX_BLAKE3 " "$log"; then
+        sed 's/^::/planted: /' "$log"
+        echo "::error::notices.py passes a file with another version of Blake3 or does not say what to change."
+        exit 1
+    fi
+
+    echo "With another version of Blake3: fails and says what to change."
+fi
 
 if [[ "$app" == browser ]]; then
     sed -E 's/^(Microsoft\.NETCore\.App\.Runtime\.Mono\.\S+) \S+ \(/\1 0.0.0 (/' "$notices" > "$copy"

@@ -54,6 +54,7 @@ run_case "Two lines in the cases of a matrix row" fail "$workflow:7: a script on
     "$row"$'\n            cases: |\n              echo one\n              echo two'
 run_case "Two lines in a list of a matrix" fail "$workflow:3: a script on more than one line" "$workflow" \
     $'matrix:\n  command:\n    - |\n      echo one\n      echo two'
+run_case "Broken YAML" fail "  in \"$second\", line 1, column 10" "$workflow" "$one" "$second" "run: echo: one"
 run_case "No script" fail "::error::No script found in .github/workflows and .github/actions" \
     "$workflow" "name: Case" "$action" "name: Case"
 run_case "No file" fail "::error::No script found in .github/workflows and .github/actions"

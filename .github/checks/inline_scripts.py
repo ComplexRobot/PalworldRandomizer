@@ -9,7 +9,7 @@ import pathlib
 import yaml
 
 from report import at_line, fail, fail_on_any
-from text_files import read
+from text_files import ENCODING
 
 # GitHub reads the workflows in their folder alone, and an action from any folder.
 FILES = (".github/workflows/*.yml", ".github/workflows/*.yaml", ".github/actions/**/action.yml",
@@ -31,9 +31,10 @@ def scripts(node, in_script=False):
         yield node
 
 
-# The scripts of the file at the path.
+# The scripts of the file at the path. PyYAML gets the open file, whose path it names in its errors.
 def scripts_of(path):
-    return [script for document in yaml.compose_all(read(path), yaml.SafeLoader) for script in scripts(document)]
+    with open(path, encoding=ENCODING, newline="") as file:
+        return [script for document in yaml.compose_all(file, yaml.SafeLoader) for script in scripts(document)]
 
 
 # Whether the script holds more than one line, or one that the file breaks.

@@ -1,7 +1,7 @@
 import enum
 from types import ModuleType, SimpleNamespace
 
-from fakes.fake_accessible import FakeAccessible
+from fakes.fake_accessible import DEFUNCT, FakeAccessible
 from fakes.fake_bus_error import FakeBusError
 
 
@@ -29,6 +29,7 @@ def fake_bindings(desktop: FakeAccessible) -> dict[str, ModuleType]:
     repository.Atspi = SimpleNamespace(Accessible=FakeAccessible, Text=FakeAccessible, Role=Role,
         CoordType=SimpleNamespace(SCREEN="screen"),
         StateSet=SimpleNamespace,
-        StateType=SimpleNamespace(FOCUSED="focused", SELECTED="selected", CHECKED="checked", SHOWING="showing"),
+        StateType=SimpleNamespace(FOCUSED="focused", SELECTED="selected", CHECKED="checked", SHOWING="showing",
+            DEFUNCT=DEFUNCT),
         get_desktop=lambda index: desktop)
     return {"gi": bindings, "gi.repository": repository}

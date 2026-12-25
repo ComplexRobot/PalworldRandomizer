@@ -5,7 +5,7 @@ from driver.driver_error import DriverError
 from driver.no_window_error import NoWindowError
 from driver.transient_error import TransientError
 from linux.atspi import Atspi, GLib
-from linux.bus_calls import bus_call
+from linux.bus_calls import bus_call, control_call
 
 DESKTOP = 0
 
@@ -61,13 +61,33 @@ class AccessibleWindows:
                 yield application
 
 
-# The children of the accessible in their order, without any that left the bus during the read. Fails with a
-# TransientError when the app does not tell their number in time, for which libatspi gives -1 without an error.
+# The children of the accessible in their order, without any that left the bus during the read. Fails when the
+# accessible itself left or its app does not tell their number in time, for which libatspi gives -1 without an error.
 def children(accessible: Atspi.Accessible) -> list[Atspi.Accessible]:
     count = accessible.get_child_count()
 
     if count < 0:
+        _require_answer(accessible)
         raise TransientError("the app gave no answer when asked how many controls one of its controls holds")
 
-    found = (accessible.get_child_at_index(index) for index in range(count))
+    found = (_child(accessible, index) for index in range(count))
     return [child for child in found if child is not None]
+
+
+# The child of the accessible at the index, or None when no child is there any more. libatspi also gives None for a lost
+# answer, without its error, so None counts only once the app answers again.
+def _child(accessible: Atspi.Accessible, index: int) -> Atspi.Accessible | None:
+    child = accessible.get_child_at_index(index)
+
+    if child is None:
+        _require_answer(accessible)
+        child = accessible.get_child_at_index(index)
+
+    return child
+
+
+# Asks for the role of the accessible, whose error libatspi keeps. Fails with a ControlLeftError when the accessible has
+# left the bus and with a TransientError when its app gives no answer in time.
+def _require_answer(accessible: Atspi.Accessible) -> None:
+    with control_call("ask whether a control is still there", accessible):
+        accessible.get_role()

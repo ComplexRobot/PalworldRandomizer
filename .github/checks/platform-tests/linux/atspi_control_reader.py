@@ -1,4 +1,5 @@
 from driver.control import Control
+from driver.control_left_error import ControlLeftError
 from driver.rectangle import Rectangle
 from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
@@ -67,11 +68,16 @@ def _role(accessible: Atspi.Accessible, states: Atspi.StateSet) -> Role:
     return Role.OTHER if role is Role.DOCUMENT and not states.contains(Atspi.StateType.SHOWING) else role
 
 
-# The control that the accessible reports now, with the controls it holds.
+# The control that the accessible reports now, with the controls it holds. Fails with a ControlLeftError when the states
+# are those of a control that is gone, which libatspi also gives for a lost answer, without its error.
 def _control(accessible: Atspi.Accessible) -> Control:
     with control_call("read the controls of the app's frame", accessible):
         states = accessible.get_state_set()
         role = _role(accessible, states)
+
+        if states.contains(Atspi.StateType.DEFUNCT):
+            raise ControlLeftError("a control of the app's frame is gone or did not tell its states")
+
         extents = accessible.get_extents(Atspi.CoordType.SCREEN)
         text_box = role is Role.TEXT_BOX
         value = Atspi.Text.get_text(accessible, *WHOLE_TEXT) if text_box else ""

@@ -46,13 +46,13 @@ class AtspiControlReaderTests(unittest.TestCase):
     def names(self) -> list[str]:
         return [control.name for control in self.reader.read_controls().children]
 
-    # The control is in the listing and leaves before its role or its place is read. GDBus answers that it does not
-    # exist, or, when the call already waited, that it lacks the interface, and libatspi may know that it is gone. The
-    # reader reads again and returns the controls that are left.
+    # The control is in the listing and leaves before it is read whole. GDBus answers that it does not exist, or, when
+    # the call already waited, that it lacks the interface, and libatspi may know that it is gone. When asked for the
+    # number of its children, libatspi drops the error. The reader reads again and returns the controls that are left.
     def test_a_control_that_leaves_between_the_listing_and_its_read_is_read_again(self) -> None:
         for method, leaving in (("get_role", FakeBusError(no_interface("Accessible"))),
             ("get_extents", FakeBusError(no_interface("Component"))), ("get_extents", FakeBusError(NO_CONTROL)),
-            ("get_extents", FakeBusError(NO_CONTROL_OF_ATK)),
+            ("get_extents", FakeBusError(NO_CONTROL_OF_ATK)), ("get_child_count", FakeBusError(NO_CONTROL)),
             ("get_name", FakeBusError("The application no longer exists", GONE_CODE))):
             with self.subTest(method=method, leaving=leaving.message):
                 self.setUp()
@@ -132,11 +132,33 @@ class AtspiControlReaderTests(unittest.TestCase):
     # The app gives no answer in time to one question, which libatspi reports as an error or, for the number of
     # children, as -1. A wait reads again.
     def test_a_wait_goes_on_after_a_question_without_an_answer(self) -> None:
-        for control, method, answers in ((self.app, "get_child_count", [-1, 1]),
-            *((self.tab, "get_name", [FakeBusError(text), "New Tab"]) for text in NO_REPLIES)):
-            with self.subTest(first=answers[0]), mock.patch.object(control, method, side_effect=answers):
+        for control, method, text in ((self.app, "get_child_count", NO_REPLIES[0]),
+            *((self.tab, "get_role", text) for text in NO_REPLIES)):
+            with self.subTest(method=method, text=text):
+                control.first_errors[method] = FakeBusError(text)
                 wait_until(FakeClock(), "read the controls", "both controls", self.names,
                     lambda names: names == ["New Tab", "New tab"], 1)
+
+    # The app gives no answer in time to one question whose error libatspi drops: the one for its frame or the one for
+    # the states of the selected tab. The read asks again and finds both.
+    def test_a_read_asks_again_after_an_answer_that_was_lost_without_an_error(self) -> None:
+        self.tab.states.add("selected")
+
+        for control, method in ((self.app, "get_child_at_index"), (self.tab, "get_state_set")):
+            with self.subTest(method=method):
+                control.first_errors[method] = FakeBusError(NO_REPLIES[0])
+                self.assertEqual([True, False], [found.selected for found in self.reader.read_controls().children])
+
+    # A fault: the app answers no question. The read says so, and not that a control left or that the app has no window.
+    def test_an_app_without_answers_does_not_pass_for_one_without_a_window(self) -> None:
+        for method in ("get_child_count", "get_child_at_index"):
+            with self.subTest(method=method):
+                self.app.errors = {name: FakeBusError(NO_REPLIES[0]) for name in (method, "get_role")}
+
+                with self.assertRaises(TransientError) as raised:
+                    self.reader.read_controls()
+
+                self.assertIs(TransientError, type(raised.exception))
 
     # Checks that the read fails with the message after one read of the frame, and with an error that ends a wait.
     def check_failure(self, message: str) -> None:

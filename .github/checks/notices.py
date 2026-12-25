@@ -42,6 +42,7 @@ BLAKE3 = ["Blake3 2.2.1", "blake3 1.8.2", "constant_time_eq 0.3.1", "arrayref 0.
     "cfg-if 1.0.1", "cfg-if 1.0.4", "rustc-demangle 0.1.26", "hashbrown 0.15.5", "Rust 1.92.0 standard library"]
 UNIX_BLAKE3 = ["libc 0.2.177", "addr2line 0.25.0", "gimli 0.32.0", "object 0.37.3", "memchr 2.7.5", "adler2 2.0.1",
     "miniz_oxide 0.8.9"]
+OF_BLAKE3 = "parts of Blake3"
 
 # The parts of Rust and .NET that each app ships beside its crates and packages, and what only the desktop app for
 # Windows ships beside them.
@@ -123,6 +124,17 @@ def missing(names, text):
         or title.startswith(f"{name.lower()} ") for title in titles)]
 
 
+# What to do about the parts of Blake3 when the text names another version of the package than BLAKE3, or else None.
+def advice_on_blake3(text):
+    version = re.search(r"^Blake3 \S+(?= \()", text, re.MULTILINE)
+
+    if version is None or version.group() == BLAKE3[0]:
+        return None
+    return (f"The desktop app now ships {version.group()}, and the parts fit {BLAKE3[0]}. Look through the library of "
+        f"the new version, then change the parts of Blake3 in {APPS['desktop'][0]}.csproj and the lists BLAKE3 and "
+        "UNIX_BLAKE3 in notices.py.")
+
+
 # Prints a warning annotation when the text names another version of the browser app's runtime than the reviewed one.
 def warn_of_new_runtime(text):
     version = re.search(rf"^{re.escape(BROWSER_RUNTIME)} (\S+) \(", text, re.IGNORECASE | re.MULTILINE).group(1)
@@ -142,7 +154,7 @@ def main(app, given=None):
 
     if app == "desktop":
         shipped["crates"] = crates()
-        shipped["parts of Blake3"] = BLAKE3 + ([] if sys.platform == "win32" else UNIX_BLAKE3)
+        shipped[OF_BLAKE3] = BLAKE3 + ([] if sys.platform == "win32" else UNIX_BLAKE3)
 
     if app == "desktop" and sys.platform == "win32":
         shipped["parts of WebView2"] = WINDOWS_PARTS
@@ -154,8 +166,10 @@ def main(app, given=None):
         print(f"The {app} app ships {len(names)} {kind}.")
 
     licenses = [path.relative_to(page).as_posix() for path in page.rglob("*") if "license" in path.name.lower()]
-    exit_if_any([report_any(missing(names, text), f"{kind} without a notice in {NOTICES} of the {app} app")
-        for kind, names in shipped.items()] + [report_any(licenses, f"license files of their own in the {app} app")])
+    advice = {OF_BLAKE3: advice_on_blake3(text)}
+    exit_if_any([report_any(missing(names, text), f"{kind} without a notice in {NOTICES} of the {app} app",
+        advice.get(kind)) for kind, names in shipped.items()]
+        + [report_any(licenses, f"license files of their own in the {app} app")])
 
     if app == "browser":
         warn_of_new_runtime(text)

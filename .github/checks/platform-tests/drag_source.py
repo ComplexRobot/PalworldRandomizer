@@ -12,18 +12,19 @@ from driver.driver_error import DriverError
 from driver.point import Point
 from driver.systems import LINUX, MAC, WINDOWS
 
-# The width and the height of the window, and how far from its lower left corner a drag starts. The window lies under
-# most of the way up or to the right, because Mutter breaks a drag off when the pointer has left the window before
-# Mutter takes the drag over from it, which took more than 150 milliseconds at times.
+# The width and the height of the window, and how far from its lower left corner a drag starts. The first step of a drag
+# up or to the right ends in the window, because Mutter breaks a drag off when the pointer has left the window before
+# Mutter takes the drag over from it, which took more than half a second at times.
 SIZE = 400
 START_INSET = 10
 
 # The seconds for the window to show and for a drag to end.
 WAIT_SECONDS = 30
 
-# The words that the program writes: the first once its window shows and takes a press, and the second at the end of a
-# drag, before the place of the pointer.
+# The words that the program writes: the first once its window shows and takes a press, the second, on Linux alone, once
+# the window manager has taken a drag over, and the third at the end of a drag, before the place of the pointer.
 READY = "ready"
+TAKEN_OVER = "taken-over"
 ENDED = "ended"
 
 # The environment variables that tell the program what a drag holds and where the window lies.
@@ -121,11 +122,14 @@ panel.orderFrontRegardless;
 app.run;
 """
 
+# Mutter takes a drag over when it hears that the program owns the selection of the drag, which GTK claims right after
+# the signal drag-begin. The X server hands Mutter its events in their order, so when Mutter answers a later question
+# for WM_S0, the selection that each window manager owns, it has taken the drag over.
 LINUX_PROGRAM = r"""
 import os
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, GLib, Gtk
 is_text = os.environ["DRAG_KIND"] == "text"
 value = os.environ["DRAG_VALUE"]
 window = Gtk.Window(type=Gtk.WindowType.POPUP)
@@ -136,6 +140,10 @@ window.drag_source_add_text_targets() if is_text else window.drag_source_add_uri
 window.connect("drag-data-get", lambda source, context, data, info, time:
     data.set_text(value, -1) if is_text else data.set_uris([value]))
 window.connect("map-event", lambda source, event: print("ready", flush=True))
+window.connect("drag-begin", lambda source, context: GLib.idle_add(lambda: Gtk.selection_convert(window,
+    Gdk.atom_intern("WM_S0", False), Gdk.atom_intern("TIMESTAMP", False), Gdk.CURRENT_TIME) is None))
+window.connect("selection-received", lambda source, data, time:
+    print("taken-over", flush=True) if data.get_length() > 0 else None)
 window.connect("drag-end", lambda source, context:
     print("ended", *context.get_device().get_position()[1:], flush=True))
 window.show_all()
@@ -176,6 +184,12 @@ class DragSource:
 
         return self
 
+    # Waits under Mutter until it has taken the drag over, and returns at once elsewhere. The pointer must be in the
+    # window until then. Fails when Mutter does not take the drag over.
+    def wait_until_taken_over(self) -> None:
+        if _runs_mutter():
+            self._read(TAKEN_OVER, "Mutter did not take the drag over")
+
     # Waits for the end of a drag from the window and returns where it ended. Fails when none ends, as when the press
     # did not reach the window.
     def drag_end(self) -> Point:
@@ -211,3 +225,12 @@ class DragSource:
 
         if written:
             print(f"The window to drag from wrote: {written}", flush=True)
+
+
+# Whether Mutter manages the windows.
+def _runs_mutter() -> bool:
+    if sys.platform != LINUX:
+        return False
+
+    from linux.mutter_input_device import has_mutter_pointer
+    return has_mutter_pointer()

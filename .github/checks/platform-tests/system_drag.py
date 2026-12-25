@@ -37,7 +37,7 @@ class SystemDrag(ForeignDrag):
 
             try:
                 drag(actions, self._clock, start, end.left - start.left, end.top - start.top, 0,
-                    DROP_REST_SECONDS)
+                    DROP_REST_SECONDS, source.wait_until_taken_over)
             finally:
                 actions.release_held()
 

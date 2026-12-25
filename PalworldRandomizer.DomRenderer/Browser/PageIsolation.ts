@@ -1,3 +1,4 @@
+import { MillisecondsPerSecond } from "../Renderer/MillisecondsPerSecond.ts";
 import type { DotNetObstacle } from "../UI/Host/DotNetObstacle.js";
 import { IsolationError } from "./IsolationError.ts";
 
@@ -16,9 +17,6 @@ const _activationSeconds = 15;
  */
 const _refusals: readonly string[] = ["SecurityError", "NotSupportedError"];
 
-/** The milliseconds in a second. */
-const _millisecondsPerSecond = 1000;
-
 /**
  * Registers the service worker and waits until it is active. Throws when the browser refuses it and when it is not
  * active in time.
@@ -27,7 +25,7 @@ async function StartIsolationWorker(container: ServiceWorkerContainer): Promise<
     const { promise: timedOut, reject: timeOut } = Promise.withResolvers<never>();
     const timer = setTimeout(() => {
         timeOut(new IsolationError("WorkerLate", `no active service worker after ${String(_activationSeconds)} s`));
-    }, _activationSeconds * _millisecondsPerSecond);
+    }, _activationSeconds * MillisecondsPerSecond);
 
     try {
         await Promise.race([container.register(_isolationWorkerUrl).then(() => container.ready), timedOut]);

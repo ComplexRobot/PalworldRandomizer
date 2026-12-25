@@ -42,12 +42,14 @@ TOAST_COUNT = f"{ALL_TOASTS}.length"
 
 # Runs every check of this file on the page once the app runs. The page of the tab starts at its end, because in
 # Chromium the first turn of the wheel over a toast scrolls that page while it can, and only a later turn the window.
+# The picture makes the browser draw the page at its end before that turn.
 def check_toast_scrolling(page, results):
     wait_for_start(page)
     page.set_size(*LOW)
     page.value(f"{SHOWN_PAGE}.scrollTop = {SHOWN_PAGE}.scrollHeight")
     page.value(meet_error(SHORT))
     page.wait_for(f"[{AT_TOP}, {FITS}]", [True, True])
+    page.save_screenshot("Short-toast")
     turns = turns_to(page, AT_END)
     results.check("The wheel over a toast scrolls the window", turns == 1,
         f"the window is {page.value(DOWN)} down, after {turns} turns, expected 1")

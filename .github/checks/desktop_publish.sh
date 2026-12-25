@@ -1,11 +1,12 @@
 # Usage: bash .github/checks/desktop_publish.sh <Windows, Linux or macOS>
 # Publishes the desktop app with the publish profile of the system into .publish/Tauri/<system>. Fails when that folder
 # then holds anything but two files, the host and the app's process, which the host starts. Fails on Windows when the
-# file properties of the host name another version than Directory.Build.props. Then publishes the app again without a
-# change, and fails when that compiles the Rust host again.
+# file properties of the host name another version than Directory.Build.props. Then empties the folder and publishes the
+# app again without a change and without the target Publish, which Visual Studio may leave out. Fails when the folder
+# then does not hold the two files again, and when that compiles the Rust host again or does not run Cargo once.
 set -euo pipefail
-publish=(dotnet publish PalworldRandomizer.AppProcess -p:PublishProfile="$1")
-"${publish[@]}"
+steps="Build;PrepareForPublish;ComputeAndCopyFilesToPublishDirectory"
+dotnet publish PalworldRandomizer.AppProcess -p:PublishProfile="$1"
 ending=""
 
 if [[ "$1" == Windows ]]; then
@@ -34,10 +35,16 @@ if [[ "$1" == Windows ]]; then
     fi
 fi
 
-unchanged=$("${publish[@]}")
+rm -r ".publish/Tauri/$1"
+unchanged=$(dotnet msbuild PalworldRandomizer.AppProcess -v:minimal -t:"$steps" -p:PublishProfile="$1")
 echo "$unchanged"
 
-if grep -q 'Compiling ' <<< "$unchanged" || ! grep -q 'Finished ' <<< "$unchanged"; then
-    echo "::error::A publish without a change compiled the desktop host again or did not run Cargo."
+if [[ "$(LC_ALL=C ls -A ".publish/Tauri/$1")" != "$expected" ]]; then
+    echo "::error::A publish without the target Publish does not give the same two files."
+    exit 1
+fi
+
+if grep -q 'Compiling ' <<< "$unchanged" || [[ $(grep -c 'Finished ' <<< "$unchanged") != 1 ]]; then
+    echo "::error::A publish without a change compiled the desktop host again or did not run Cargo once."
     exit 1
 fi
