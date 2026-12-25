@@ -55,7 +55,7 @@ await test("the section starts closed and loads nothing", () => {
     const { Asked: asked } = DrawSection(() => new Response(_notices));
     Assert.equal(IsOpen(), false);
     Assert.deepEqual(asked, []);
-    Assert.equal(screen.queryByRole("textbox"), null);
+    Assert.ok(screen.queryByRole("textbox") === null);
 });
 
 await test("the open section shows the licenses as text that nobody can change, and loads them once", async () => {

@@ -65,10 +65,11 @@ function KeepsDefault(control: HTMLElement, press: KeyboardEventInit): boolean {
     return fireEvent.keyDown(control, press);
 }
 
-/** Puts the entries of the strip side by side in one row, each at its place among the others. */
+/** Puts the entries of the strip side by side in one row, each at its place among the others with its buttons. */
 function LayOutEntries(): void {
     mock.method(Element.prototype, "getBoundingClientRect", function (this: Element) {
-        const place = Array.from(this.parentElement?.children ?? []).indexOf(this);
+        const entry = this.closest("[role=tablist] > *") ?? this;
+        const place = Array.from(entry.parentElement?.children ?? []).indexOf(entry);
         return new DOMRect(place * _entryWidth, 0, _entryWidth, _entryWidth);
     });
 }
@@ -198,6 +199,7 @@ await test("a double click on an X closes its tab and leaves alone what then lie
 
 await test("a double click on the plus adds one tab and leaves what then lies under the pointer", async context => {
     const inPage = FocusedBox(context);
+    LayOutEntries();
 
     for (const below of [() => screen.getByRole("tablist"), () => CloseAt(2), () => inPage]) {
         const onDoubleClick = mock.fn();
@@ -209,6 +211,38 @@ await test("a double click on the plus adds one tab and leaves what then lies un
         Assert.deepEqual([onDoubleClick.mock.callCount(), onClick.mock.callCount()], [0, 0]);
         cleanup();
     }
+});
+
+await test("a quick second click beside a tab that stays acts on its own, and is no double click", async () => {
+    const onDoubleClick = mock.fn();
+    const tabs = DrawThreeTabs(onDoubleClick);
+    LayOutEntries();
+    await userEvent.pointer([
+        { keys: "[MouseLeft]", target: TabAt(1) }, { keys: "[MouseLeft]", target: screen.getByRole("tablist") },
+    ]);
+    Assert.equal(onDoubleClick.mock.callCount(), 0);
+    await userEvent.pointer([
+        { keys: "[MouseLeft]", target: TabAt(0) }, { keys: "[MouseLeft]", target: CloseAt(0) },
+        { keys: "[MouseLeft]", target: CloseAt(1) },
+    ]);
+    Assert.deepEqual(OpenAndSelected(tabs), [[2, 3], 2]);
+    act(() => {
+        tabs.Restore();
+    });
+});
+
+await test("a press from before the window lost the focus drops no click", async context => {
+    const inPage = FocusedBox(context);
+    const onClick = mock.fn();
+    inPage.addEventListener("click", onClick);
+    DrawThreeTabs();
+    LayOutEntries();
+    await userEvent.click(Plus());
+    window.dispatchEvent(new FocusEvent("blur"));
+    const second: MouseEventInit = { detail: 2 };
+    fireEvent.mouseDown(inPage, second);
+    fireEvent.click(inPage, second);
+    Assert.equal(onClick.mock.callCount(), 1);
 });
 
 await test("a click on one X right after a click on another closes both tabs", () => {
@@ -237,7 +271,7 @@ await test("an Undo item leaves the screen 30 seconds after the close", context 
     act(() => {
         context.mock.timers.tick(1);
     });
-    Assert.equal(screen.queryByRole("button", { name: "Undo" }), null);
+    Assert.ok(screen.queryByRole("button", { name: "Undo" }) === null);
     Assert.equal(screen.getAllByRole("tab").length, 2);
 });
 
@@ -428,7 +462,7 @@ await test("a dragged tab moves with the button down, keeps its element and stay
     LayOutEntries();
     await user.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.75)]);
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
-    Assert.equal(TabAt(1), dragged);
+    Assert.ok(TabAt(1) === dragged);
     await user.pointer(["[/MouseLeft]", Over(2, 0.75)]);
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
 });

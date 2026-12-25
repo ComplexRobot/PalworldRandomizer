@@ -4,6 +4,9 @@ import type { FetchFile } from "./FetchFile.js";
 /** The milliseconds without any data after which a download counts as cut off. */
 export const LongestSilence = 30_000;
 
+/** The milliseconds in a second. */
+const _millisecondsPerSecond = 1000;
+
 /** The number of percent in a whole. */
 const _whole = 100;
 
@@ -70,7 +73,9 @@ export async function LoadFile(fetchFile: FetchFile, address: string,
         });
         return await new Response(body).arrayBuffer();
     } catch (error: unknown) {
-        throw error instanceof DotNetSetupError ? error : new DotNetSetupError("NoConnection", error);
+        const seconds = String(LongestSilence / _millisecondsPerSecond);
+        const details = silence.Signal.aborted ? `${address} sent nothing for ${seconds} seconds` : error;
+        throw error instanceof DotNetSetupError ? error : new DotNetSetupError("NoConnection", details);
     } finally {
         silence.Stop();
     }

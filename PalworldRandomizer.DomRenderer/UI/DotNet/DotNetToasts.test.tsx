@@ -114,7 +114,7 @@ await test("one toast shows how far the download is, and stays without interrupt
     context.mock.timers.tick(60_000);
     Assert.equal(bar.getAttribute("value"), "42");
     Assert.equal(bar.max, 100);
-    Assert.equal(screen.queryByRole("alert"), null);
+    Assert.ok(screen.queryByRole("alert") === null);
     Assert.deepEqual(Titles(), ["Installing .NET"]);
 });
 
@@ -124,7 +124,7 @@ await test("the end of the installation takes the place of its progress and then
     setup.Change({ Kind: "Installing", Percent: 100 });
     setup.Change({ Kind: "Installed" });
     Assert.deepEqual(Titles(), [".NET is installed"]);
-    Assert.equal(screen.queryByRole("progressbar"), null);
+    Assert.ok(screen.queryByRole("progressbar") === null);
     act(() => {
         context.mock.timers.tick(60_000);
     });

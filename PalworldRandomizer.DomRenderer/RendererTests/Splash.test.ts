@@ -31,9 +31,20 @@ class SplashPage {
         this._mount.toggleAttribute("inert", true);
         this._splash = document.createElement("div");
         const picture = document.createElement("img");
+        picture.setAttribute("src", "Assets/Pictures/Icon.ico");
         Object.defineProperty(picture, "complete", { get: () => this.IsPictureLoaded });
         this._splash.append(picture);
         document.body.append(this._mount, this._splash);
+    }
+
+    /** Adds an element with the attributes to the page, as a browser extension does, and returns it. */
+    public Add(tag: "img" | "link", attributes: readonly (readonly [string, string])[]): HTMLElement {
+        const element = this._window.document.createElement(tag);
+        attributes.forEach(([name, value]) => {
+            element.setAttribute(name, value);
+        });
+        this._window.document.body.append(element);
+        return element;
     }
 
     /** Closes the splash once the page is loaded. */
@@ -54,6 +65,21 @@ class SplashPage {
         await NextFrame(this._window);
         await NextFrame(this._window);
         Assert.equal(this._window.document.readyState, "complete");
+    }
+}
+
+/** Tests that the splash closes although the page also holds an element whose file, from elsewhere, does not load. */
+async function TestForeignFile(...element: Parameters<SplashPage["Add"]>): Promise<void> {
+    const page = new SplashPage();
+    const added = page.Add(...element);
+    const closed = page.Close();
+
+    try {
+        await page.DrawFrames();
+        Assert.equal(page.IsShown(), true);
+    } finally {
+        added.remove();
+        await closed;
     }
 }
 
@@ -85,4 +111,12 @@ await test("the splash stays until every picture is loaded", async () => {
     page.IsPictureLoaded = true;
     await closed;
     Assert.equal(page.IsShown(), true);
+});
+
+await test("a style sheet of a browser extension does not keep the splash", async () => {
+    await TestForeignFile("link", [["rel", "stylesheet"], ["href", "https://extension.test/content.css"]]);
+});
+
+await test("a picture of a browser extension does not keep the splash", async () => {
+    await TestForeignFile("img", [["src", "https://extension.test/picture.png"]]);
 });

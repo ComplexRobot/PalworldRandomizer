@@ -120,7 +120,7 @@ await test("a button that opens the list on a click names it to the browser and 
     DrawList();
     Assert.equal(Opener().getAttribute("popovertarget"), List().id);
     Assert.equal(fireEvent.click(Opener()), true);
-    Assert.equal(document.activeElement, Opener());
+    Assert.ok(document.activeElement === Opener());
 });
 
 await test("a button that opens the list on a right-click acts on a plain click alone", async () => {

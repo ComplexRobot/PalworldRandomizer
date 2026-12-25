@@ -15,11 +15,11 @@ const _inertAttribute = "inert";
 /** The state of a document whose style sheets and pictures have loaded. */
 const _complete = "complete";
 
-/** The selector of the pictures that load with the page, without those that load once they come into view. */
-const _pictureSelector = "img:not([loading=\"lazy\"])";
+/** The selector of the pictures of the app that load with the page, and not only once they come into view. */
+const _pictureSelector = "img[src^=\"Assets/\"]:not([loading=\"lazy\"])";
 
-/** The selector of the style sheets that the page loads. */
-const _styleSheetSelector = "link[rel=stylesheet]";
+/** The selector of the style sheets of the app, without those that a browser extension adds. */
+const _styleSheetSelector = "link[rel=stylesheet][href^=\"Assets/\"]";
 
 /** The status of a font set that waits for no font. */
 const _loaded = "loaded";
@@ -33,7 +33,7 @@ export function NextFrame(view: FrameView): Promise<void> {
     });
 }
 
-/** Whether the document has loaded its style sheets, its fonts and its pictures. */
+/** Whether the document has loaded its style sheets and its fonts, and the pictures of the app. */
 function IsLoaded(document: Document): boolean {
     const pictures = Array.from(document.querySelectorAll<HTMLImageElement>(_pictureSelector));
     return document.readyState === _complete && document.fonts.status === _loaded
@@ -56,7 +56,7 @@ function HasRules(link: HTMLLinkElement): boolean {
     }
 }
 
-/** Throws when a style sheet of the loaded document did not load. */
+/** Throws when a style sheet of the app did not load into the loaded document. */
 function RequireStyleSheets(document: Document): void {
     const failed = Array.from(document.querySelectorAll<HTMLLinkElement>(_styleSheetSelector))
         .find(link => !HasRules(link));
@@ -76,7 +76,7 @@ export function TellInSplash(document: Document, text: string): void {
 
 /**
  * Closes the splash after the first frame in which the document of the mount element is loaded, and lets the mount
- * element take input. Leaves the splash open and throws when a style sheet did not load.
+ * element take input. Leaves the splash open and throws when one of the app's style sheets did not load.
  */
 export async function CloseSplash(view: FrameView, mount: HTMLElement, splash: HTMLElement): Promise<void> {
     const document = mount.ownerDocument;

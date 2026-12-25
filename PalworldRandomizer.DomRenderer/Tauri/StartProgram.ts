@@ -69,8 +69,9 @@ function FirstLine(command: Command<Uint8Array>, logError: (line: string) => voi
  * Starts the app's program, which ends with the host, with the .NET, or with one that its launcher finds in the places
  * that Microsoft documents. Settles once the program wrote its first line or ended. Throws an UnfitDotNetError when its
  * launcher cannot use that .NET. Hands logError the end of the process as one error, with what the process wrote to its
- * standard error, unless its launcher found no .NET in those places. Hands it each line after the first one too, which
- * tells why a .NET that the app no longer needs stays, and calls tellAnswer after the first line.
+ * standard error, unless its launcher found no .NET in those places or none that it could load. Hands it each line
+ * after the first one too, which tells why a .NET that the app no longer needs stays, and calls tellAnswer after the
+ * first line.
  */
 export async function StartProgram(dotNet: IDotNetCandidate, logError: (error: unknown) => void,
     tellAnswer: () => void): Promise<IAppProgram> {

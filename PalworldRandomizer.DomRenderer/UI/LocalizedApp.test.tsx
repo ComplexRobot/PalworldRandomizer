@@ -113,7 +113,7 @@ await test("the settings button opens one tab with the Settings page and then se
     await ClickGear();
     Assert.deepEqual(TabNames(), ["New Tab", "Settings*"]);
     Assert.ok(screen.getByRole("tabpanel", { name: "Settings" }));
-    Assert.equal(screen.queryByRole("textbox"), null);
+    Assert.ok(screen.queryByRole("textbox") === null);
     await userEvent.click(screen.getByRole("button", { name: "New tab" }));
     Assert.deepEqual(TabNames(), ["New Tab", "Settings", "New Tab*"]);
     Assert.ok(screen.getByRole("tabpanel", { name: "New Tab" }));

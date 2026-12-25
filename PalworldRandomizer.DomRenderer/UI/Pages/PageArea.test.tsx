@@ -96,7 +96,7 @@ await test("a page button goes by its title, and its description says more", () 
 await test("a click gives the search box the focus, and typing narrows the buttons until it is empty", async () => {
     DrawPages();
     await userEvent.click(SearchBox());
-    Assert.equal(document.activeElement, SearchBox());
+    Assert.ok(HasFocus(SearchBox()));
     await userEvent.keyboard("edit");
     Assert.equal(SearchBox().value, "edit");
     Assert.deepEqual(ButtonTitles(), ["Pal Spawn Editor"]);
@@ -117,9 +117,9 @@ await test("a search that no page matches shows no button but a text, whose elem
     const text = screen.getByRole("status");
     Assert.equal(text.textContent, "");
     await userEvent.type(SearchBox(), "no such page");
-    Assert.deepEqual(screen.queryAllByRole("button"), []);
+    Assert.equal(screen.queryAllByRole("button").length, 0);
     Assert.equal(text.textContent, "No page matches the search.");
-    Assert.equal(screen.getByRole("status"), text);
+    Assert.ok(screen.getByRole("status") === text);
 });
 
 await test("a change of the language searches the pages again by their titles in it", async () => {
@@ -140,7 +140,7 @@ await test("a click on a page button opens its page in the same tab, with no way
     Assert.equal(SelectedTab(state).Page.Name, "SpawnEditor");
     Assert.deepEqual(SelectedTab(state).Page.History.Behind, []);
     Assert.equal(screen.getByRole("tabpanel").textContent, "");
-    Assert.equal(screen.queryByRole("textbox"), null);
+    Assert.ok(screen.queryByRole("textbox") === null);
 });
 
 await test("a new page has the focus in its search box or on itself, and a tab where the user left it", async () => {

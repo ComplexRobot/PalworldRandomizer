@@ -70,7 +70,7 @@ export function ForgetReloads(): void {
  */
 export async function ReloadIsolated(): Promise<void> {
     if (!("serviceWorker" in navigator)) {
-        throw new IsolationError("Blocked", "This browser does not allow service workers here.");
+        throw new IsolationError("NotIsolated", "This browser does not allow service workers here.");
     }
 
     const reloads = ReloadCount();

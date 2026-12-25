@@ -97,6 +97,13 @@ async function TestInput(context: TestContext): Promise<void> {
         Assert.equal(KeepsDefault(Press("c")), true);
     });
 
+    await context.test("a held Enter on the plus adds one tab", async () => {
+        const count = TabCount();
+        screen.getByRole("button", { name: "New tab" }).focus();
+        await userEvent.keyboard("{Enter>3/}");
+        Assert.equal(TabCount(), count + 1);
+    });
+
     await context.test("a key of back and a side button of the mouse keep their default with no way back", () => {
         const options: EventInit = { bubbles: true, cancelable: true };
         Assert.equal(KeepsDefault(new KeyboardEvent("keydown", { code: "ArrowLeft", altKey: true, ...options })), true);
@@ -134,7 +141,7 @@ async function TestInput(context: TestContext): Promise<void> {
 /** Tests how the started UI keeps the language and reports errors to the host, which adds them to the list. */
 async function TestReports(context: TestContext, errors: readonly string[]): Promise<void> {
     await context.test("the host gets the text of an error that no code handles, and a toast shows its message", () => {
-        Assert.equal(screen.queryByRole("alert"), null);
+        Assert.ok(screen.queryByRole("alert") === null);
         act(() => {
             window.dispatchEvent(new ErrorEvent("error", { error: new Error("planted"), message: "planted" }));
         });

@@ -41,7 +41,7 @@ await test("each window button asks for its own action once", async () => {
 
 await test("a window with the buttons of the system gets a move area and no button of the UI", async () => {
     const asked = DrawControls({ Buttons: "System" });
-    Assert.deepEqual(screen.queryAllByRole("button"), []);
+    Assert.equal(screen.queryAllByRole("button").length, 0);
     await ClickEach(OfClass("move-area"), "[MouseLeft]");
     Assert.deepEqual(asked, ["Move mousedown"]);
 });

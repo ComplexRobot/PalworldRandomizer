@@ -130,9 +130,9 @@ await test("of two entries with the same text, the chosen one is current", async
 await test("the list of back opens with the focus on its first row, and Down moves it to the next", async () => {
     DrawButtons("Second", "Third");
     await RightClick("Back");
-    Assert.equal(document.activeElement, OpenRows()[0]);
+    Assert.ok(document.activeElement === OpenRows()[0]);
     await userEvent.keyboard("{ArrowDown}");
-    Assert.equal(document.activeElement, OpenRows()[1]);
+    Assert.ok(document.activeElement === OpenRows()[1]);
 });
 
 await test("the first entry goes by the title of its page in the chosen language", async () => {
@@ -154,7 +154,7 @@ await test("an open list follows the history and closes when no entry is left in
     StepBack(tabs);
     Assert.deepEqual(OpenTitles(), ["New Tab"]);
     StepBack(tabs);
-    Assert.equal(screen.queryByRole("menu"), null);
+    Assert.ok(screen.queryByRole("menu") === null);
     await RightClick("Forward");
     Assert.deepEqual(OpenTitles(), ["Second", "Third"]);
 });

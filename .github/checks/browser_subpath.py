@@ -50,17 +50,17 @@ class Case:
 
 # The cases in their order, in Chromium, in the one whose pages meet the uncaught error of a file that does not load or
 # in the one that blocks the storage of every site.
-def cases_of(chromium, failed_dotnet_chromium, blocked_chromium, servers):
+def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
         Case("Tab strip case", check_strip, chromium, servers.app),
         Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
-        Case("Failed .NET case", check_failed_dotnet, failed_dotnet_chromium, servers.refused_dotnet),
-        Case("Failed UI script case", partial(check_failed_ui, UI_SCRIPT), failed_dotnet_chromium,
+        Case("Failed .NET case", check_failed_dotnet, failed_file_chromium, servers.refused_dotnet),
+        Case("Failed UI script case", partial(check_failed_ui, UI_SCRIPT), failed_file_chromium,
             servers.refused_script),
-        Case("Failed UI styles case", partial(check_failed_ui, UI_STYLES), failed_dotnet_chromium,
+        Case("Failed UI styles case", partial(check_failed_ui, UI_STYLES), failed_file_chromium,
             servers.refused_styles),
         Case("Languages case", check_languages, chromium, servers.app),
         Case("Text size case", check_text_size, chromium, servers.app),
@@ -137,15 +137,15 @@ def print_log(chromium):
 def main():
     servers = Servers()
     chromium = Chromium(os.path.join(TEMP, "chromium-subpath.txt"))
-    failed_dotnet_chromium = Chromium(os.path.join(TEMP, "chromium-failed-dotnet.txt"),
+    failed_file_chromium = Chromium(os.path.join(TEMP, "chromium-failed-file.txt"),
         f"--user-data-dir={user_data({})}")
     blocked_chromium = Chromium(os.path.join(TEMP, "chromium-blocked-storage.txt"),
         f"--user-data-dir={user_data(CHROME_BLOCKED_STORAGE)}")
-    chromiums = [chromium, failed_dotnet_chromium, blocked_chromium]
+    chromiums = [chromium, failed_file_chromium, blocked_chromium]
     results = Results()
 
     try:
-        for case in cases_of(chromium, failed_dotnet_chromium, blocked_chromium, servers):
+        for case in cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
             run_case(case, results)
 
         check_requests(chromiums, servers.all, results)

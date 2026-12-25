@@ -98,7 +98,7 @@ await test("a page that fails leaves the other parts and the other tabs, and its
     const host = TestHost({ ReportError: text => errors.push(text) });
     render(DrawnApp(host, tabs, TextsWithout("SearchPagesHint")));
     const parts = PartNames();
-    Assert.equal(screen.queryByRole("alert"), null);
+    Assert.ok(screen.queryByRole("alert") === null);
     act(() => {
         tabs.Add();
     });
@@ -112,7 +112,7 @@ await test("a page that fails leaves the other parts and the other tabs, and its
     act(() => {
         tabs.SelectAt(0);
     });
-    Assert.equal(screen.queryByRole("alert"), null);
+    Assert.ok(screen.queryByRole("alert") === null);
 });
 
 await test("a part outside the pages that fails leaves the window buttons, and a message shows", async context => {
@@ -122,7 +122,7 @@ await test("a part outside the pages that fails leaves the window buttons, and a
     const host = TestHost({ Window: TestWindow(asked), ReportError: text => errors.push(text) });
     render(DrawnApp(host, new TabCommands(), TextsWithout("TabListName")));
     Assert.equal(screen.getByRole("alert").querySelector("p")?.textContent, EnglishTexts.FailedWindowText);
-    Assert.equal(screen.queryByRole("tablist"), null);
+    Assert.ok(screen.queryByRole("tablist") === null);
     Assert.equal(errors.length, 1);
     Assert.match(errors[0] ?? "", /TabListName/);
     const before = asked.length;

@@ -114,7 +114,10 @@ await test("a server that is not reached and a connection that breaks count as n
 
 await test("a server that falls silent counts as no connection after a while", async context => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
-    const download = Assert.rejects(Download(StaySilent), { Reason: "NoConnection" });
+    const download = Assert.rejects(Download(StaySilent), {
+        Reason: "NoConnection",
+        message: `.NET could not be installed (NoConnection): ${_listAddress} sent nothing for 30 seconds`,
+    });
     context.mock.timers.tick(LongestSilence);
     await download;
 });
