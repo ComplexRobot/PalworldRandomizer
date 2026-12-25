@@ -42,6 +42,12 @@
     outline-offset: calc(-1 * var(--focus-width));
 }
 
+/* A right-click on macOS selects the word or the symbol under the pointer, except in a button. */
+button {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
 /* The content holds the page under its history buttons, with the toasts laid over both. */
 .content {
     position: relative;

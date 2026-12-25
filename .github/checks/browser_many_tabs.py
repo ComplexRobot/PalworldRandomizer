@@ -2,9 +2,9 @@
 # run on a page with one tab, in the size of the least window of the desktop app, and add tabs: the page under the tabs
 # keeps room to work, and the wheel, the keyboard and a finger scroll the window as a whole. In the scrolled window the
 # language list, a drag of a tab and the window buttons work, a toast shows whole, and the page of a tab comes into view
-# unless a press on an entry of the strip selects the tab. A window whose tabs fit does not scroll, shows a toast at the
-# top of the content, and lets a finger drag a tab up to another row. The parts of a desktop window come from
-# browser_strip.py.
+# unless a press on an entry of the strip selects the tab. A window too low for a toast shows the title and the button
+# that closes it. A window whose tabs fit does not scroll, shows a toast at the top of the content, and lets a finger
+# drag a tab up to another row. The parts of a desktop window come from browser_strip.py.
 import time
 from functools import partial
 
@@ -14,6 +14,7 @@ from browser_page import CONTROL, SHIFT
 from browser_pages import SHOWN_PAGE
 from browser_strip import (BEFORE_THE_MIDDLE, CLICK_PLUS, KINDS, LIST, NAME_ENTRIES, NAMES, SELECTED, SHOW_WINDOW,
     check_names, close_button, halfway_down, layout_of)
+from browser_text_size import MESSAGE, NEWEST_TOAST
 from cases.geometry import bottom, right, union
 from driver.point import Point
 
@@ -23,6 +24,9 @@ WIDTH = 480
 HEIGHT = 360
 FITTING_TABS = 4
 MANY_TABS = 40
+
+# The width and the height of the page in the least window of Safari on macOS.
+LEAST_PAGE = (574, 130)
 
 # The kinds of the window buttons: those of the system at the left, as on macOS, and those that the page draws.
 WINDOW_KINDS = ("System", "Drawn")
@@ -67,13 +71,17 @@ ROOM_IN_PAGE = f"""(page => ['.search-box', '.page-button'].map(part => page.que
 CONTENT_IN_WINDOW = f"""(([content, bar]) => [content.top >= 0, Math.abs(bar.bottom - {HEIGHT}) < 1])(
     ['.content', '.status-bar'].map(part => document.querySelector(part).getBoundingClientRect()))"""
 
-# Whether the window shows each toast whole and below the window buttons, with nothing over its middle.
-TOASTS_IN_WINDOW = f"""[...document.querySelectorAll('.toast')].map(toast => {{
-    const {{ left, top, right, bottom }} = toast.getBoundingClientRect();
+# Whether the window shows the element whole and below the window buttons, with nothing over its middle, for each toast
+# and for the title and the close button of the newest one.
+IN_WINDOW = f"""element => {{
+    const {{ left, top, right, bottom }} = element.getBoundingClientRect();
     const buttons = document.querySelector('.window-buttons')?.getBoundingClientRect().bottom ?? 0;
     return left >= 0 && top >= buttons && bottom <= innerHeight && right <= {OWNER}.clientWidth
-        && toast.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
-}})"""
+        && element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+}}"""
+TOASTS_IN_WINDOW = f"[...document.querySelectorAll('.toast')].map({IN_WINDOW})"
+TITLE_IN_WINDOW = f"""['.toast-title', '.close-toast'].map(part => {NEWEST_TOAST}.querySelector(part))
+    .map({IN_WINDOW})"""
 
 # How far the stack of toasts lies below the top of the content and before its right end, and the button that closes a
 # toast.
@@ -127,6 +135,7 @@ def check_many_tabs(page, results):
     check_presses(page, results)
     check_shown_page(page, results)
     check_toast(page, results)
+    check_low_window(page, results)
 
 
 # Checks that the window with one tab fits, in a browser and with both kinds of window buttons, the wider of which
@@ -374,3 +383,14 @@ def check_toast(page, results):
     scroll_window(page, page.value(SCROLL_ROOM))
     results.check_value(page, "A toast in a scrolled window", TOASTS_IN_WINDOW, [True])
     page.save_screenshot("Many-tabs-toast")
+
+
+# Checks in a window too low for a toast that the title and the close button of the newest one show, once for the toast
+# of the check before and once more for a longer one that comes.
+def check_low_window(page, results):
+    page.set_size(*LEAST_PAGE)
+    results.check_value(page, "A toast in a low window", TITLE_IN_WINDOW, [True, True])
+    page.value(meet_error(MESSAGE))
+    page.wait_for("document.querySelectorAll('.toast').length", 2)
+    results.check_value(page, "The newest toast in a low window", TITLE_IN_WINDOW, [True, True])
+    page.save_screenshot("Low-window-toast")

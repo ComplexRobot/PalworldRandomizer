@@ -62,6 +62,21 @@
     gap: var(--space-l);
 }
 
+/*
+    A window this low can have too little room for a single toast. The newest toast lies at the top there, and the
+    stack starts at its upper end, so that the title and the close button of that toast show.
+*/
+@media (max-height: 15rem) {
+    .toast-stack {
+        flex-direction: column;
+        padding-top: var(--space-s);
+    }
+
+    .toasts {
+        flex-direction: column-reverse;
+    }
+}
+
 .toast {
     display: flex;
     align-items: flex-start;

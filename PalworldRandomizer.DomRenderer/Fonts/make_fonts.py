@@ -4,13 +4,15 @@
 #   to regular weight and cuts it to the characters of the language's name in
 #   PalworldRandomizer.Core/Metadata/Languages.yml. These fonts go into the folder Noto.
 # - It downloads Fluent System Icons from Microsoft's repo of the icons at SYMBOL_COMMIT and cuts it to the characters
-#   that UI/Shared/SymbolText.tsx names.
+#   that UI/Shared/SymbolText.tsx names. It makes all outer outlines of a symbol turn the same way and its holes the
+#   other way, and leaves the symbol at its place. macOS draws an outline that turns against the others with thinner
+#   strokes.
 # A cut font keeps the time stamp of its source, so that a run on unchanged characters writes the same bytes, and every
 # English name record, the copyright and license fields among them. The license text of each font comes from the repo of
 # the font, without the spaces at the ends of its lines. Fails when two fonts that share a license file come with
 # different texts, when a font lacks a character and when the family name of a Noto font holds RESERVED_NAME. Prints
-# each font's characters, size and family name. Needs the network and the Python packages fonttools and pyyaml, and runs
-# by hand only: python3 -B PalworldRandomizer.DomRenderer/Fonts/make_fonts.py
+# each font's characters, size and family name. Needs the network and the Python packages fonttools, pyyaml and
+# skia-pathops, and runs by hand only: python3 -B PalworldRandomizer.DomRenderer/Fonts/make_fonts.py
 import io
 import re
 import sys
@@ -21,6 +23,7 @@ from pathlib import Path
 import yaml
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.varLib import instancer
 
 NOTO_COMMIT = "97b86ff6f36da243cc5de16185f9e82eebec2970"
@@ -129,8 +132,13 @@ def make_language_fonts(written):
 def make_symbol_font(written):
     escapes = SYMBOL_ESCAPE.findall(SYMBOLS.read_text(encoding="utf-8"))
     print(f"Fluent System Icons repo at {SYMBOL_COMMIT}")
-    write_font(read_font(download(SYMBOL_SOURCE + SYMBOL_SOURCE_FONT)),
-        "".join(sorted({chr(int(escape, 16)) for escape in escapes})), SYMBOL_FONT)
+    font = read_font(download(SYMBOL_SOURCE + SYMBOL_SOURCE_FONT))
+    characters = sorted({chr(int(escape, 16)) for escape in escapes})
+    glyphs = font.getBestCmap()
+    places = dict(font["hmtx"].metrics)
+    removeOverlaps(font, [glyphs[ord(character)] for character in characters])
+    font["hmtx"].metrics = places
+    write_font(font, "".join(characters), SYMBOL_FONT)
     write_license(f"{SYMBOL_SOURCE}LICENSE", SYMBOL_LICENSE, written)
 
 

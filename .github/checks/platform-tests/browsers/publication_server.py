@@ -1,6 +1,7 @@
 import functools
 import http.server
 import socketserver
+import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -26,6 +27,11 @@ class _PageServer(http.server.ThreadingHTTPServer):
     def server_bind(self) -> None:
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
+
+    # Prints the error that ended the answer to a request, unless the browser closed the connection.
+    def handle_error(self, request: object, client_address: object) -> None:
+        if not isinstance(sys.exception(), ConnectionError):
+            super().handle_error(request, client_address)
 
 
 # A web server on 127.0.0.1 that serves the publication under SUBPATH, on a port the system picks, until it is stopped.

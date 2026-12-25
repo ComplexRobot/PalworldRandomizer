@@ -1,9 +1,13 @@
 # Contract tests of the server of the published browser app, alone and with the report script, on a small publication.
+import io
 import time
 import unittest
+from contextlib import redirect_stderr
+from http.client import RemoteDisconnected
 from unittest import mock
 
 from browsers.page_reports import PageReports
+from browsers.publication_handler import PublicationHandler
 from browsers.publication_server import PublicationServer
 from browsers.report_kind import ReportKind
 from browsers.reporting_server import reporting_server
@@ -63,6 +67,17 @@ class PublicationServerTests(unittest.TestCase):
     def test_the_start_looks_for_no_name(self) -> None:
         with mock.patch("socket.getfqdn", side_effect=AssertionError("a look for the name")):
             self.plain_server()
+
+    # The server prints nothing when the browser closes the connection during an answer, and prints every other error.
+    def test_a_closed_connection_prints_no_error(self) -> None:
+        server = self.plain_server()
+
+        for error, is_printed in ((BrokenPipeError, False), (ConnectionResetError, False),
+            (ConnectionAbortedError, False), (PermissionError, True)):
+            with (self.subTest(error.__name__), redirect_stderr(io.StringIO()) as printed,
+                mock.patch.object(PublicationHandler, "send_file", side_effect=error)):
+                self.assertRaises(RemoteDisconnected, request, server.address)
+                self.assertEqual(is_printed, error.__name__ in printed.getvalue())
 
     # The server holds back the script of the service worker for the seconds, and no other file.
     def test_the_script_of_the_service_worker_is_held_back(self) -> None:

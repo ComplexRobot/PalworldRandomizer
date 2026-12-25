@@ -4,6 +4,7 @@
 # need psutil from PyPI, on Linux the session that linux_session.sh starts and on macOS the Accessibility permission.
 # More tests on Windows look at the folder that the web view of the app takes when an earlier one still uses its folder
 # or left a file behind there.
+import contextlib
 import os
 import subprocess
 import sys
@@ -150,9 +151,15 @@ class ProcessListTests(unittest.TestCase):
 
         self.fail(f"Windows gave none of the numbers {numbers} to {MOST_PROCESSES} new processes.")
 
-    # The names of the running processes by their numbers.
+    # The names of the running processes by their numbers, without the processes that end before their name is read.
     def names(self) -> dict[int, str]:
-        return {process.pid: process.name() for process in running_processes()}
+        names = {}
+
+        for process in running_processes():
+            with contextlib.suppress(psutil.NoSuchProcess):
+                names[process.pid] = process.name()
+
+        return names
 
     # A process that has the number of an ended one shows with its own name.
     @unittest.skipUnless(sys.platform == WINDOWS, "psutil keeps the names of processes on Windows alone.")

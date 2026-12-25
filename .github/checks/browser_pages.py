@@ -38,6 +38,14 @@ LAST_TAB = "[...document.querySelectorAll('[role=\"tab\"]')].at(-1)"
 LAST_TAB_BUT_ONE = "[...document.querySelectorAll('[role=\"tab\"]')].at(-2)"
 FIRST_CLOSE = "document.querySelector('.toast .close-toast')"
 
+# The lines of the text that a selection of the whole page holds.
+SELECTED_LINES = """(selection => {
+    selection.selectAllChildren(document.body);
+    const lines = String(selection).split('\\n').filter(line => line.trim() !== '');
+    selection.removeAllRanges();
+    return lines;
+})(getSelection())"""
+
 # The section with the licenses on the Settings page: its name, which opens it, the times in milliseconds at which the
 # page asked for the file with the licenses, and whether the open section shows a text that names a package of the UI
 # and can scroll.
@@ -199,13 +207,16 @@ def check_opened_page(page, results):
         page_name=FOUND_PAGE, page_text="", pages=[], page_below_strip=True)
 
 
-# Checks that each error of the page shows a toast over the page, and that the X of the first one closes it alone.
+# Checks that each error of the page shows a toast over the page, that a selection of the whole page holds the texts of
+# the toasts and nothing of a button, and that the X of the first toast closes it alone.
 def check_toasts(page, results):
     page.value(meet_error(FIRST_ERROR))
     page.value(meet_error(SECOND_ERROR))
     check_state(page, results, "Toasts over the page",
         toasts=[[ERROR_TITLE, FIRST_ERROR], [ERROR_TITLE, SECOND_ERROR]], toasts_over_page=2)
     page.save_screenshot("Toasts")
+    results.check_value(page, "Selection without the buttons", SELECTED_LINES,
+        [ERROR_TITLE, FIRST_ERROR, ERROR_TITLE, SECOND_ERROR])
     page.click_element(FIRST_CLOSE)
     check_state(page, results, "Toast closed by its X", toasts=[[ERROR_TITLE, SECOND_ERROR]], toasts_over_page=1)
 
