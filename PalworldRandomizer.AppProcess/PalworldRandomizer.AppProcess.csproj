@@ -19,13 +19,6 @@
         <CargoMissing>$(CargoMissing) command prompt and publish again.</CargoMissing>
     </PropertyGroup>
 
-    <!-- What the publish profiles share. Visual Studio gives the path of one in WebPublishProfileFile. -->
-    <PropertyGroup Condition=" '$(PublishProfile)$(WebPublishProfileFile)' != '' ">
-        <PublishFolder>$(MSBuildProjectDirectory)\..\.publish\Tauri\</PublishFolder>
-        <PublishProtocol>FileSystem</PublishProtocol>
-        <PublishSingleFile>true</PublishSingleFile>
-    </PropertyGroup>
-
     <PropertyGroup Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">
         <PresentSystem>win-x64</PresentSystem>
         <RustSystem>x86_64-pc-windows-msvc</RustSystem>

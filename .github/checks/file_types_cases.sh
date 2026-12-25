@@ -10,6 +10,7 @@
 # - the files in PalworldRandomizer.DomRenderer.Tests/, whose name starts with the renderer's, fail, each named;
 # - JavaScript files in PalworldRandomizer.Browser/Scripts/ and in PalworldRandomizer.DomRenderer/ fail, each named;
 # - a file fails that no line of .gitattributes covers, that is text without eol=lf or that is text=auto;
+# - a publish profile fails without PublishProtocol and with a property in its folder, and passes otherwise;
 # - a line of .gitattributes that covers every path fails at the two probe paths of each folder.
 # Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
 set -uo pipefail
@@ -24,6 +25,7 @@ probes="probe paths that a catch-all line covers. .gitattributes must name each 
 identity=(-c user.name="File types cases" -c user.email=file-types-cases@users.noreply.github.com)
 attributes='.gitattributes text eol=lf\n*.ts text eol=lf\n*.mts text eol=lf\n*.cts text eol=lf\n*.tsx text eol=lf\n'
 attributes+='*.js text eol=lf\n*.mjs text eol=lf\n*.cjs text eol=lf\n*.jsx text eol=lf\n*.bin binary\n'
+attributes+='*.pubxml text eol=lf\n'
 typescript=(Case.ts Case.d.ts Case.mts Case.cts Case.tsx)
 javascript=(Case.js Case.mjs Case.cjs Case.jsx)
 
@@ -108,6 +110,18 @@ attributes_case() {
         "::error::1 files are not declared text eol=lf or binary" "${core}Case.part: $3"
 }
 
+# Plants a publish profile that sets PublishSingleFile and the values in the third argument, for the case named in the
+# first argument, and runs it with the further arguments, as run_case takes them.
+profile_case() {
+    local name="$1" expected="$2" values="<PublishSingleFile>true</PublishSingleFile>$3"
+    shift 3
+    plant "$name" "$renderer"
+    echo "<Project><PropertyGroup>$values</PropertyGroup></Project>" > "$repo/Case.pubxml"
+    git -C "$repo" add -A
+    git -C "$repo" "${identity[@]}" commit -q -m Profile
+    run_case "$name" "$expected" "$@"
+}
+
 plant "TypeScript in the renderer" "$renderer" "$core" Case.bin
 run_case "TypeScript in the renderer" pass "7 files checked: 6 declared text, 1 declared binary." \
     "7 files checked for JavaScript." "2 files outside $renderer checked for TypeScript." \
@@ -119,6 +133,11 @@ javascript_case "JavaScript in the renderer" "$renderer"
 attributes_case "File that no line covers" "" "no line in .gitattributes covers this file"
 attributes_case "Text without its line endings" "*.part text" "declared text without eol=lf (eol: unspecified)"
 attributes_case "Text by the choice of git" "*.part text=auto" "declared text=auto, not text eol=lf or binary"
+profile_case "Profile that sets what it needs" pass "<PublishProtocol>FileSystem</PublishProtocol>" \
+    "7 files checked: 7 declared text, 0 declared binary."
+profile_case "Profile without its protocol and with a property" fail "<PublishDir>\$(PublishFolder)Case</PublishDir>" \
+    "::error::2 values of publish profiles with which Visual Studio publishes wrongly" \
+    "Case.pubxml: PublishProtocol is not FileSystem" "Case.pubxml: PublishDir names a property"
 probe="a catch-all line covers this path, which names no file type (text: unset)"
 attributes="* binary\n$attributes"
 plant "Line that covers every path" "$renderer"

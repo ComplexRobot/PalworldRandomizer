@@ -1,9 +1,9 @@
 # Usage: python -B .github/checks/python_rules.py, with ruff from PyPI on the PYTHONPATH.
 # Fails on each place in a Python file of files.txt, the tracked files .gitattributes declares text, that breaks a rule
 # of CODING_STANDARDS.md. The ast module of Python finds the statements that open a block without an empty line above
-# them, the classes and functions without a comment above them, the functions that are too long and the abbreviations in
-# the wrong case in the names of classes. Ruff finds the breaks of RUFF_RULES and of NESTING_RULE. Fails also when
-# files.txt lists no Python file and when a file has a syntax error.
+# them, the classes and functions without a comment above them, the functions that are too long, the global statements
+# and the abbreviations in the wrong case in the names of classes. Ruff finds the breaks of RUFF_RULES and of
+# NESTING_RULE. Fails also when files.txt lists no Python file and when a file has a syntax error.
 import ast
 import json
 import os
@@ -32,8 +32,8 @@ OPENING = {
 }
 
 # The rules of Ruff: unused imports and variables, an except without a type, an except that catches every error and one
-# that only passes, the casing of the names of classes, functions, arguments and variables, and global statements.
-RUFF_RULES = ("F401", "F841", "E722", "BLE001", "S110", "N801", "N802", "N803", "N806", "N815", "N816", "PLW0603")
+# that only passes, and the casing of the names of classes, functions, arguments and variables.
+RUFF_RULES = ("F401", "F841", "E722", "BLE001", "S110", "N801", "N802", "N803", "N806", "N815", "N816")
 # The rule of Ruff for the nesting of blocks in a function, and its settings. It runs apart from RUFF_RULES, because it
 # needs --preview, which changes what F401 finds.
 NESTING_RULE = "PLR1702"
@@ -95,6 +95,11 @@ def long_functions(tree):
                 yield node.lineno, f"{node.name} is {length} lines"
 
 
+# Each global statement. PLW0603 of Ruff misses one whose names only an unpacking, a for or a with sets.
+def global_statements(tree):
+    return ((node.lineno, f"global {', '.join(node.names)}") for node in ast.walk(tree) if isinstance(node, ast.Global))
+
+
 # Each class whose name holds an abbreviation that the pattern finds.
 def wrong_abbreviations(tree, pattern):
     return ((node.lineno, node.name) for node in ast.walk(tree)
@@ -133,6 +138,7 @@ def main():
     comments = [at_line(path, line, f"{name} without a comment above it")
         for path, tree in trees.items() for line, name in missing_comments(tree, texts[path])]
     long = [at_line(path, line, text) for path, tree in trees.items() for line, text in long_functions(tree)]
+    shared = [at_line(path, line, text) for path, tree in trees.items() for line, text in global_statements(tree)]
     names = [at_line(path, line, f"class {name} {WRONG_CASE}")
         for path, tree in trees.items() for line, name in wrong_abbreviations(tree, pattern)]
     ruff = ruff_reports(paths, RUFF_RULES) + ruff_reports(paths, [NESTING_RULE], NESTING_SETTINGS)
@@ -142,6 +148,7 @@ def main():
             "Put one empty line above the statement and above its comment."),
         report_any(comments, "classes and functions without a comment", "Say in a comment above each what it does."),
         report_any(long, TOO_LONG, "Count from the def through the last line, with empty lines and comments."),
+        report_any(shared, "global statements", "Return the value, or keep it in an object."),
         report_any(names, "names of classes with an abbreviation in the wrong case", ADVICE),
         report_any(ruff, "places that break a rule of Ruff", "https://docs.astral.sh/ruff/rules/"),
     ])

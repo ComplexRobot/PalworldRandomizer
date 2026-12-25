@@ -113,8 +113,8 @@ def planted(paths):
     "A global statement": ("""\
 # Counts.
 def planted():
-    global count
-    count = 1""", {3: "PLW0603 Using the global statement to update `count` is discouraged"}),
+    global count, rest
+    count, rest = 1, 2""", {3: "global count, rest"}),
 }
 
 
