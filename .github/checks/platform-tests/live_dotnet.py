@@ -1,6 +1,8 @@
-# Live tests of the .NET that the published desktop app needs: its installation, its update and a damaged one.
-# live_desktop.py runs them.
+# Live tests of the .NET that the published desktop app needs: its installation, its update and a damaged one. They also
+# test the .NET program that the app writes into its data folder. live_desktop.py runs them.
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 from collections.abc import Iterator
@@ -10,11 +12,11 @@ from unittest import mock
 
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_archive import DOTNET_ARCHIVE, unpack_archive
-from desktop.dotnet_program import PROGRAM_ENDED
+from desktop.dotnet_program import PROGRAM, PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.system_traits import EMPTIED_LIBRARY
 from desktop.window_steps import controls
-from driver.app_data import DOTNET_VERSION, dotnet_folder
+from driver.app_data import DOTNET_VERSION, dotnet_folder, program_folder
 from driver.control import Control
 from driver.phases import APP_ANSWERED
 from driver.role import Role
@@ -48,6 +50,9 @@ OPEN_PAGE = "Open download page"
 DOWNLOAD_PAGE = f"https://dotnet.microsoft.com/download/dotnet/{DOTNET_VERSION}"
 
 INSTALL_SECONDS = 180
+
+# What the page tells the program about .NET when the app installed none.
+NO_DOTNET = {"PALWORLD_RANDOMIZER_DOTNET": '{"Used":null,"Unneeded":[]}'}
 
 
 # The .NET of the app.
@@ -208,3 +213,40 @@ class DotnetTests(DesktopTestCase):
             with self.session() as session:
                 self.wait_for_start(session, "start with the newest patch", WAIT_SECONDS)
                 self.wait_for_removal(session, "remove the older patch", older)
+
+    # The one program in the folder for programs, which holds nothing else, after a start of the app.
+    def started_program(self, step: str) -> Path:
+        self.check_start(step, WAIT_SECONDS)
+        program, = (path for path in program_folder().rglob("*") if path.is_file())
+        self.assertTrue(program.name.startswith(PROGRAM))
+        return program
+
+    # A start without the program writes it, and the next start leaves the file alone. The program of another version
+    # keeps its file while it runs, which the error log tells, and a later start removes that.
+    def test_a_start_writes_a_missing_program_and_removes_an_older_one(self) -> None:
+        wait_until(self.clock, "remove the program", "a program that no process uses",
+            lambda: self.remove_folder(program_folder()) or program_folder().exists(), lambda exists: not exists,
+            WAIT_SECONDS)
+        program = self.started_program("write the program")
+        written = program.stat().st_mtime_ns
+        self.assertEqual(program, self.started_program("start the present program"))
+        self.assertEqual(written, program.stat().st_mtime_ns)
+        older = program_folder() / "older" / program.name
+        older.parent.mkdir()
+        shutil.copy2(program, older)
+
+        with subprocess.Popen([older], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            env={**os.environ, **NO_DOTNET}) as running:
+            self.assertEqual(b"Ready", running.stdout.readline().strip())
+
+            with self.session() as session:
+                session.waits.expect_error(str(Path("older", program.name)))
+                self.wait_for_start(session, "start beside the older program", WAIT_SECONDS)
+                session.waits.wait_for_expected_errors("keep the older program", WAIT_SECONDS)
+
+            self.assertTrue(older.exists())
+
+        with self.session() as session:
+            self.wait_for_start(session, "start after the older program", WAIT_SECONDS)
+            session.waits.wait_until("remove the older program", f"no folder {older.parent}", older.parent.exists,
+                lambda exists: not exists, WAIT_SECONDS)

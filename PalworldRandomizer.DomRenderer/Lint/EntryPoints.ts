@@ -8,6 +8,7 @@ export const EntryPoints: readonly string[] = [
     "Browser/ServiceWorker/IsolationWorker.ts",
     "Browser/WatchFiles.ts",
     "Bundling/Bundle.ts",
+    "Bundling/CutFile.ts",
     "Bundling/MakePage.ts",
     "eslint.config.ts",
     "Notices/MakeNotices.ts",

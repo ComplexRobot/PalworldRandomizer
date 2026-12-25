@@ -42,7 +42,7 @@ LOOK_SECONDS = 180
 POLL_SECONDS = 1
 
 SCRIPT = ".github/checks/system_checks.py"
-APP_FOLDER = ".publish/Tauri/macOS"
+APP_FOLDER = ".publish/macOS"
 PUBLICATION_FOLDER = ".publish/Browser"
 
 # The start of the names of the variables that a step of GitHub Actions gets and the tests must not see.

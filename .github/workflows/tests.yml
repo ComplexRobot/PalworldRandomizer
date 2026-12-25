@@ -140,7 +140,7 @@ jobs:
         uses: ./.github/actions/desktop-apps
         with:
           app: ${{ job.status == 'success' && steps.base-app.outputs.app || '' }}
-          app-folder: .publish/Tauri/${{ runner.os }}
+          app-folder: .publish/${{ runner.os }}
           base: ${{ steps.base-app.outputs.found != 'yes' && steps.base-app.outputs.base || '' }}
           base-folder: .build/base-app
       # Only after every step passed, so that the crates hold what Clippy made too.

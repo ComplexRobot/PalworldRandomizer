@@ -12,7 +12,8 @@ public sealed class InstalledDotNets {
     public required string? Used { get; init; }
 
     /// <summary>
-    /// The marks of those that the app no longer needs.
+    /// The marks of those that the app no longer needs. The program of another version of the app, which has a folder
+    /// of its own too, stands among them and is its own mark.
     /// </summary>
     public required IReadOnlyList<string> Unneeded { get; init; }
 

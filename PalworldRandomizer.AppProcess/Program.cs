@@ -14,14 +14,16 @@ internal static class Program {
     private const string _installedDotNets = "PALWORLD_RANDOMIZER_DOTNET";
 
     /// <summary>
-    /// Holds the .NET that the app installed, if the process runs on one, and writes one line to the standard output,
-    /// which tells the host that .NET runs the program. Then removes each .NET that the app no longer needs, and writes
-    /// a line for each that stays, which the host adds to the error log. Runs until the standard input ends. The host
-    /// ends this process when it closes, and when the host is killed, the standard input ends.
+    /// Holds its own file and the .NET that the app installed, if the process runs on one, and writes one line to the
+    /// standard output, which tells the host that .NET runs the program. Then removes each .NET and each program that
+    /// the app no longer needs, and writes a line for each that stays, which the host adds to the error log. Runs until
+    /// the standard input ends. The host ends this process when it closes, and when the host is killed, the standard
+    /// input ends.
     /// </summary>
     private static async Task Main() {
         InstalledDotNets installed = ReadInstalled();
 
+        using (Environment.ProcessPath is string program ? File.OpenRead(program) : null)
         using (installed.Hold()) {
             using StreamWriter output = new(Console.OpenStandardOutput()) { AutoFlush = true };
             output.WriteLine("Ready");

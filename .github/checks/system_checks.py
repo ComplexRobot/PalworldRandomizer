@@ -95,7 +95,7 @@ def mutter_steps(driver: dict[str, str]) -> list[Step]:
 
 # The steps of all systems in their order, for the system with the given name.
 def steps(system: str) -> list[Step]:
-    app = f".publish/Tauri/{system}/PalworldRandomizer{'.exe' if system == WINDOWS else ''}"
+    app = f".publish/{system}/PalworldRandomizer{'.exe' if system == WINDOWS else ''}"
     packages = {"PYTHONPATH": f"{BUILD}/python-packages"}
     driver = {**packages, "DESKTOP_APP": app}
     speed = {"PYTHONPATH": os.pathsep.join([packages["PYTHONPATH"], PLATFORM_TESTS])}

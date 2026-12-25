@@ -7,7 +7,7 @@ export interface IDotNetCandidate {
 
     /**
      * The whole paths of the marks of each .NET that the app installed and no longer needs once the program runs on
-     * this one. The program removes those that no other process uses.
+     * this one, and the files of the program of other versions. The program removes those that no other process uses.
      */
     readonly Unneeded: readonly string[];
 }

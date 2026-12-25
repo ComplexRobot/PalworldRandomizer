@@ -1,6 +1,7 @@
 /.vs/
 /.build/
 /.publish/
+/PalworldRandomizer.Tauri/capabilities/Program.json
 /PalworldRandomizer.Tauri/gen/
 *.user
 /*.txt

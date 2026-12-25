@@ -1,7 +1,9 @@
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
+import { EarlyEndError } from "./EarlyEndError.ts";
 import type { IAppProcess } from "./IAppProcess.js";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
+import type { IProgramFile } from "./IProgramFile.js";
 import type { ProgramStart } from "./ProgramStart.js";
 import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 
@@ -9,6 +11,9 @@ import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 export class AppProcess implements IAppProcess {
     /** Gives each .NET to try. */
     private readonly _dotNet: IDotNetSource;
+
+    /** The file of the program. */
+    private readonly _file: IProgramFile;
 
     /** Starts the program. */
     private readonly _start: ProgramStart;
@@ -19,9 +24,10 @@ export class AppProcess implements IAppProcess {
     /** Settles with the running program, and rejects when it did not start. Null before the start. */
     private _program: Promise<IAppProgram> | null = null;
 
-    /** Takes what gives each .NET to try and what starts the program with one. */
-    public constructor(dotNet: IDotNetSource, start: ProgramStart) {
+    /** Takes what gives each .NET to try, the file of the program and what starts it with a .NET. */
+    public constructor(dotNet: IDotNetSource, file: IProgramFile, start: ProgramStart) {
         this._dotNet = dotNet;
+        this._file = file;
         this._start = start;
     }
 
@@ -57,18 +63,35 @@ export class AppProcess implements IAppProcess {
     }
 
     /**
-     * Starts the program with each .NET until one fits. A program that ends before its first line on a whole .NET fails
-     * by its own fault, so that no other .NET is tried.
+     * Writes the file of the program when it is missing and starts the program. Removes the file when that fails, since
+     * it may be the cause, and the next start of the app writes it again.
      */
     private async Launch(): Promise<IAppProgram> {
+        try {
+            return await this.StartOnAny(await this._file.Provide());
+        } catch (error: unknown) {
+            await this._file.Remove();
+            throw error;
+        }
+    }
+
+    /**
+     * Starts the program with each .NET until one fits, and has it remove the other files. A program that ends before
+     * its first line on a whole .NET fails by its own fault, so that no other .NET is tried.
+     */
+    private async StartOnAny(otherFiles: readonly string[]): Promise<IAppProgram> {
         for await (const dotNet of this._dotNet.Candidates()) {
             try {
-                const program = await this._start(dotNet);
+                const program = await this._start({ ...dotNet, Unneeded: [...dotNet.Unneeded, ...otherFiles] });
 
-                if (program.HasAnswered || !await this._dotNet.IsDamaged(dotNet)) {
+                if (program.HasAnswered) {
                     this._dotNet.Fits();
                     this.AwaitEnd(program).catch(this._ended.reject);
                     return program;
+                }
+
+                if (!await this._dotNet.IsDamaged(dotNet)) {
+                    throw new EarlyEndError(await program.Ended);
                 }
             } catch (error: unknown) {
                 if (!(error instanceof UnfitDotNetError)) {
@@ -80,11 +103,11 @@ export class AppProcess implements IAppProcess {
         throw new UnfitDotNetError();
     }
 
-    /** Waits until the program ends. Starts it again when it had answered and its .NET turns out to be damaged. */
+    /** Waits until the program ends. Starts it again when its .NET turns out to be damaged. */
     private async AwaitEnd(program: IAppProgram): Promise<void> {
         const end = await program.Ended;
 
-        if (program.HasAnswered && await this._dotNet.IsDamaged(program.DotNet)) {
+        if (await this._dotNet.IsDamaged(program.DotNet)) {
             this._program = this.Launch();
             await this._program;
         } else {

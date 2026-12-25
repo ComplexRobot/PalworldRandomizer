@@ -4,11 +4,13 @@ import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { AppProcess } from "./AppProcess.ts";
 import { DotNetSetup } from "./DotNetSetup.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
+import { EarlyEndError } from "./EarlyEndError.ts";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetCandidate } from "./IDotNetCandidate.js";
 import type { IDotNetFolders } from "./IDotNetFolders.js";
 import type { IDotNetServer } from "./IDotNetServer.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
+import type { IProgramFile } from "./IProgramFile.js";
 import type { ProgramStart } from "./ProgramStart.js";
 import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 
@@ -20,6 +22,9 @@ const _crash: Readonly<TerminatedPayload> = { code: null, signal: 6 };
 
 /** How the program of the tests ends. */
 const _end: Readonly<TerminatedPayload> = { code: 0, signal: null };
+
+/** The file of the program, for a test that does not look at it. */
+const _file: IProgramFile = { Provide: () => Promise.resolve([]), Remove: () => Promise.resolve() };
 
 /** The .NET of the name. */
 function Candidate(name: Name): IDotNetCandidate {
@@ -87,22 +92,22 @@ function StartOn(fitting: Name): ProgramStart {
 
 await test("the program starts with the first .NET that fits, and no further one is asked for", async () => {
     const asked: Name[] = [];
-    const app = new AppProcess(Source(asked, ["old", null, "new"]), StartOn(null));
+    const app = new AppProcess(Source(asked, ["old", null, "new"]), _file, StartOn(null));
     Assert.deepEqual(await RunToEnd(app), _end);
     Assert.deepEqual(asked, ["old", null, "fits"]);
 });
 
 await test("the process tells whether it runs on a .NET that the app installed", async () => {
-    const own = new AppProcess(Source([], [null, "own"]), StartOn("own"));
+    const own = new AppProcess(Source([], [null, "own"]), _file, StartOn("own"));
     Assert.equal(await own.RunsOnOwnDotNet(), true);
-    const other = new AppProcess(Source([], [null, "own"]), StartOn(null));
+    const other = new AppProcess(Source([], [null, "own"]), _file, StartOn(null));
     Assert.equal(await other.RunsOnOwnDotNet(), false);
 });
 
 await test("a program that ends on a damaged .NET, at once or later, starts with the next one", async () => {
     for (const hasAnswered of [false, true]) {
         const asked: Name[] = [];
-        const app = new AppProcess(Source(asked, ["damaged", null], ["damaged"]), dotNet =>
+        const app = new AppProcess(Source(asked, ["damaged", null], ["damaged"]), _file, dotNet =>
             Promise.resolve(NameOf(dotNet) === null ? EndedProgram(dotNet, _end, true)
                 : EndedProgram(dotNet, _crash, hasAnswered)));
         Assert.deepEqual(await RunToEnd(app), _end);
@@ -111,30 +116,49 @@ await test("a program that ends on a damaged .NET, at once or later, starts with
 });
 
 await test("another start that fails after the program ended on a damaged .NET is told", async () => {
-    const app = new AppProcess(Source([], ["damaged", null], ["damaged"]), dotNet => NameOf(dotNet) === null
+    const app = new AppProcess(Source([], ["damaged", null], ["damaged"]), _file, dotNet => NameOf(dotNet) === null
         ? Promise.reject(new TypeError("planted")) : Promise.resolve(EndedProgram(dotNet, _crash, true)));
     await Assert.rejects(RunToEnd(app), TypeError);
 });
 
 await test("a crash of the program on a whole .NET tries no other one and is told", async () => {
     for (const name of ["whole", null]) {
-        for (const hasAnswered of [false, true]) {
-            const asked: Name[] = [];
-            const app = new AppProcess(Source(asked, [name, "other"]), dotNet =>
-                Promise.resolve(EndedProgram(dotNet, _crash, hasAnswered)));
-            Assert.deepEqual(await RunToEnd(app), _crash);
-            Assert.deepEqual(asked, [name, "fits"]);
-        }
+        const asked: Name[] = [];
+        const later = new AppProcess(Source(asked, [name, "other"]), _file, dotNet =>
+            Promise.resolve(EndedProgram(dotNet, _crash, true)));
+        Assert.deepEqual(await RunToEnd(later), _crash);
+        Assert.deepEqual(asked, [name, "fits"]);
+        const early = new AppProcess(Source(asked, [name, "other"]), _file, dotNet =>
+            Promise.resolve(EndedProgram(dotNet, _crash, false)));
+        await Assert.rejects(early.Start(), EarlyEndError);
+        Assert.deepEqual(asked, [name, "fits", name]);
     }
 });
 
 await test("the start fails when no .NET fits, and at once with any other error", async () => {
     const asked: Name[] = [];
-    await Assert.rejects(new AppProcess(Source(asked, [null, "new"]), StartOn("other")).Start(), UnfitDotNetError);
+    const unfit = new AppProcess(Source(asked, [null, "new"]), _file, StartOn("other"));
+    await Assert.rejects(unfit.Start(), UnfitDotNetError);
     Assert.deepEqual(asked, [null, "new"]);
-    const broken = new AppProcess(Source(asked, [null, "new"]), () => Promise.reject(new TypeError("planted")));
+    const broken = new AppProcess(Source(asked, [null, "new"]), _file, () => Promise.reject(new TypeError("planted")));
     await Assert.rejects(broken.Start(), TypeError);
     Assert.deepEqual(asked, [null, "new", null]);
+});
+
+await test("the file of the program goes when it cannot be written or started, and only then", async context => {
+    const failure = new Error("planted");
+    const cases: readonly (readonly [IProgramFile["Provide"], ProgramStart, number])[] = [
+        [() => Promise.resolve(["older"]), dotNet => StartOn(dotNet.Unneeded[0] === "older" ? null : "")(dotNet), 0],
+        [() => Promise.reject(failure), StartOn(null), 1],
+        [() => Promise.resolve([]), () => Promise.reject(failure), 1],
+    ];
+
+    for (const [provide, start, removals] of cases) {
+        const remove = context.mock.fn(() => Promise.resolve());
+        const app = new AppProcess(Source([], [null]), { Provide: provide, Remove: remove }, start);
+        await (removals === 0 ? app.Start() : Assert.rejects(app.Start(), /planted/));
+        Assert.equal(remove.mock.callCount(), removals);
+    }
 });
 
 await test("another try after a failed installation takes the .NET that the user installed meanwhile", async () => {
@@ -161,7 +185,7 @@ await test("another try after a failed installation takes the .NET that the user
             setup.Retry();
         }
     });
-    const app = new AppProcess(setup, dotNet => isInstalled ? StartOn(null)(dotNet)
+    const app = new AppProcess(setup, _file, dotNet => isInstalled ? StartOn(null)(dotNet)
         : Promise.reject(new UnfitDotNetError()));
     Assert.deepEqual(await RunToEnd(app), _end);
     Assert.deepEqual(kinds, ["Installing", "Failed", "Installing", "Installed"]);

@@ -13,6 +13,8 @@
         <HostManifest>$(MSBuildProjectDirectory)\$(HostFolder)Cargo.toml</HostManifest>
         <HostManifest>$([MSBuild]::NormalizePath('$(HostManifest)'))</HostManifest>
         <ShipsHostScript>true</ShipsHostScript>
+        <PieceFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'pieces'))</PieceFolder>
+        <FileCutter>node --import jiti/register Bundling/CutFile.ts "$(PieceFolder)."</FileCutter>
         <OtherSystem>The desktop app is published with the publish profile of the present system,</OtherSystem>
         <CargoMissing>The desktop host is a Rust program, and Cargo is missing from the PATH. Install</CargoMissing>
         <CargoMissing>$(CargoMissing) Rust from https://rustup.rs/, then restart Visual Studio or the</CargoMissing>
@@ -96,7 +98,7 @@
         </ItemGroup>
     </Target>
 
-    <!-- Cargo puts the program beside the host, and both go into the publish folder together. -->
+    <!-- The host carries the program, so that the publish folder gets the host alone. -->
     <Target Name="StageProgram" BeforeTargets="PrepareForPublish">
         <PropertyGroup>
             <HostPublishDir>$(PublishDir)</HostPublishDir>
@@ -104,14 +106,35 @@
         </PropertyGroup>
     </Target>
 
-    <Target Name="StagePage" DependsOnTargets="ResolveProjectReferences;ResolveRendererFiles;MakeNotices">
+    <!-- Cuts the program into pieces, because WebView2 takes 900 MB of memory to load it as one file. -->
+    <Target Name="CutProgram" DependsOnTargets="ResolveProjectReferences"
+        Inputs="$(PublishDir)$(AssemblyName)$(ExecutableEnding)" Outputs="$(PieceFolder)complete.txt">
+        <RemoveDir Directories="$(PieceFolder)" />
+        <Exec WorkingDirectory="$(DomRendererFolder)"
+            Command="$(FileCutter) &quot;$(PublishDir)$(AssemblyName)$(ExecutableEnding)&quot;" />
+        <Touch Files="$(PieceFolder)complete.txt" AlwaysCreate="true" />
+    </Target>
+
+    <Target Name="StagePage" DependsOnTargets="CutProgram;ResolveRendererFiles;MakeNotices">
         <MSBuild Projects="$(DomRendererProject)" Targets="GetHostScript"
             Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="HostScriptOutput" />
         </MSBuild>
+        <GetFileHash Files="$(PublishDir)$(AssemblyName)$(ExecutableEnding)" Algorithm="SHA256">
+            <Output TaskParameter="Hash" PropertyName="ProgramHash" />
+        </GetFileHash>
+        <ItemGroup>
+            <ProgramPiece Include="$(PieceFolder)*.bin" />
+        </ItemGroup>
+        <!-- A part of the hash names the folder, because Windows limits the length of a path. -->
         <PropertyGroup>
             <PageStage>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'page'))</PageStage>
+            <ProgramPath>Program/$(ProgramHash.Substring(0, 16))/$(AssemblyName)$(ExecutableEnding)</ProgramPath>
+            <ProgramPlace>$(ProgramPath) @(ProgramPiece->Count())</ProgramPlace>
+            <ProgramPlaceFile>$(BaseIntermediateOutputPath)Program.txt</ProgramPlaceFile>
         </PropertyGroup>
+        <WriteLinesToFile File="$(ProgramPlaceFile)" Lines="$(ProgramPlace)" Overwrite="true"
+            WriteOnlyWhenDifferent="true" />
         <ItemGroup>
             <PageFile Include="@(HostScriptOutput)"
                 StagePath="$(PageStage)%(HostScriptOutput.Filename)%(HostScriptOutput.Extension)" />
@@ -120,6 +143,8 @@
             <PageFile Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
                 StagePath="$(PageStage)Assets\%(RendererFileOutput.RendererPath)" />
             <PageFile Include="$(NoticesFile)" StagePath="$(PageStage)Assets\$(NoticesFileName)" />
+            <PageFile Include="@(ProgramPiece)" StagePath="$(PageStage)%(ProgramPiece.Filename).bin" />
+            <PageFile Include="$(ProgramPlaceFile)" StagePath="$(PageStage)Program.txt" />
             <StalePageFile Include="$(PageStage)**" Exclude="@(PageFile->'%(StagePath)')" />
         </ItemGroup>
         <Delete Files="@(StalePageFile)" />
@@ -136,27 +161,27 @@
     </Target>
 
     <!--
-        Builds the host with the page in it, for which Cargo first names the crates whose notices the page shows. Runs
-        after the target that fills the publish folder, because Visual Studio may leave out the target Publish. The
-        property PublishHost leaves it and the build of the renderer out when false.
+        Builds the host with the page and the program in it, for which Cargo first names the crates whose notices the
+        page shows. Lets the page start the program at the path that Program.txt names, and nothing else. The property
+        PublishHost leaves it and the build of the renderer out when false.
     -->
     <Target Name="PublishHost" AfterTargets="ComputeAndCopyFilesToPublishDirectory"
         DependsOnTargets="RequireCargo;StagePage" Condition=" '$(PublishHost)' != 'false' ">
         <PropertyGroup>
             <HostBuild>$([MSBuild]::NormalizePath('$(BaseIntermediateOutputPath)', 'cargo'))</HostBuild>
+            <ProgramStart>{"name":"AppProcess","cmd":"$APPLOCALDATA/$(ProgramPath)"}</ProgramStart>
+            <ProgramStart>{"identifier":"shell:allow-spawn","allow":[$(ProgramStart)]}</ProgramStart>
+            <ProgramStart>{"identifier":"program","windows":["main"],"permissions":[$(ProgramStart)]}</ProgramStart>
             <HostSettings>{"version":"$(Version)"}</HostSettings>
         </PropertyGroup>
-        <Copy SourceFiles="$(PublishDir)$(AssemblyName)$(ExecutableEnding)" SkipUnchangedFiles="true"
-            DestinationFiles="$(HostFolder)gen\$(AssemblyName)-$(RustSystem)$(ExecutableEnding)" />
+        <WriteLinesToFile File="$(HostFolder)capabilities\Program.json" Lines="$(ProgramStart)" Overwrite="true"
+            WriteOnlyWhenDifferent="true" />
         <!-- Tauri adds the settings in TAURI_CONFIG to those of tauri.conf.json. -->
         <Exec WorkingDirectory="$(HostFolder)" IgnoreStandardErrorWarningFormat="true"
             EnvironmentVariables="TAURI_CONFIG=$(HostSettings)"
             Command="cargo build --release --locked --target-dir &quot;$(HostBuild)&quot;" />
-        <ItemGroup>
-            <HostFile Include="$(HostBuild)\release\PalworldRandomizer$(ExecutableEnding)" />
-            <HostFile Include="$(HostBuild)\release\$(AssemblyName)$(ExecutableEnding)" />
-        </ItemGroup>
-        <Copy SourceFiles="@(HostFile)" DestinationFolder="$(HostPublishDir)" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="$(HostBuild)\release\PalworldRandomizer$(ExecutableEnding)"
+            DestinationFolder="$(HostPublishDir)" SkipUnchangedFiles="true" />
     </Target>
 
 </Project>

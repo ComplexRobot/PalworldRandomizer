@@ -32,6 +32,11 @@ def web_views_folder() -> Path:
     return app_data_folder() / "WebView"
 
 
+# The folder in which the app keeps its .NET program, in a folder for each version of the app.
+def program_folder() -> Path:
+    return app_data_folder() / "Program"
+
+
 # The folder in which the app keeps each .NET that it installs, by its version.
 def dotnet_folder() -> Path:
     return app_data_folder() / "DotNet"

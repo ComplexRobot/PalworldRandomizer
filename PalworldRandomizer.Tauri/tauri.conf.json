@@ -39,7 +39,6 @@
         }
     },
     "bundle": {
-        "externalBin": ["gen/PalworldRandomizer.AppProcess"],
         "icon": ["../PalworldRandomizer.DomRenderer/Pictures/Icon.ico", "Pictures/Icon.png"]
     }
 }

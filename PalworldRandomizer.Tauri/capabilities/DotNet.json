@@ -1,6 +1,6 @@
 {
     "identifier": "dotnet",
-    "description": "Lets the page load .NET from Microsoft into its own folder and open Microsoft's page for it.",
+    "description": "Lets the page save .NET and the app's program in their folders and open Microsoft's page.",
     "windows": ["main"],
     "permissions": [
         "core:path:allow-join",
@@ -10,6 +10,7 @@
         "fs:allow-read-dir",
         "fs:allow-read-file",
         "fs:allow-remove",
+        "fs:allow-rename",
         "fs:allow-stat",
         "fs:allow-write-file",
         {
@@ -17,7 +18,9 @@
             "allow": [
                 { "path": "$APPLOCALDATA/DotNet" },
                 { "path": "$APPLOCALDATA/DotNet/**" },
-                { "path": "$APPLOCALDATA/DotNet/**/.version" }
+                { "path": "$APPLOCALDATA/DotNet/**/.version" },
+                { "path": "$APPLOCALDATA/Program" },
+                { "path": "$APPLOCALDATA/Program/**" }
             ]
         },
         {

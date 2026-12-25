@@ -6,8 +6,8 @@ import type { IDotNetCandidate } from "./IDotNetCandidate.js";
 import { LacksFittingDotNet } from "./LauncherExit.ts";
 import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 
-/** The app's program, as tauri.conf.json and the capability of the page name it. */
-const _program = "gen/PalworldRandomizer.AppProcess";
+/** The app's program, as the capability names it that the build writes for the file of the program. */
+const _program = "AppProcess";
 
 /** The key under which the page notes the id of the process, for the page that the window loads in its place. */
 const _processKey = "AppProcess";
@@ -28,7 +28,7 @@ const _installedDotNets = "PALWORLD_RANDOMIZER_DOTNET";
 function ProgramCommand({ Installed: installed, Unneeded: unneeded }: IDotNetCandidate): Command<Uint8Array> {
     const folder = installed === null ? {} : { [DotNetSystem().FolderVariable]: installed.Path };
     const marks = JSON.stringify({ Used: installed?.Mark ?? null, Unneeded: unneeded });
-    return Command.sidecar(_program, [], {
+    return Command.create(_program, [], {
         encoding: "raw",
         env: { [_silentLauncher]: "1", [_installedDotNets]: marks, ...folder },
     });

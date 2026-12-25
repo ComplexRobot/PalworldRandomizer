@@ -4,6 +4,8 @@ import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import { ShowEnd, ShowFailedStart } from "./AppEnd.ts";
 import { StartAppPage } from "./AppPage.ts";
 import { AppProcess } from "./AppProcess.ts";
+import { DataFolder } from "./DataFolder.ts";
+import { EarlyEndError } from "./EarlyEndError.ts";
 import { LogError, LogPhase } from "./HostLog.ts";
 import { AnswerHost, PageHidden } from "./HostWatch.ts";
 import { HostWindow } from "./HostWindow.ts";
@@ -13,6 +15,7 @@ import { AskForKeys } from "./PageKeys.ts";
 import { PageTexts } from "./PageTexts.ts";
 import { PageView } from "./PageView.ts";
 import { PageZoom } from "./PageZoom.ts";
+import { ProgramFile } from "./ProgramFile.ts";
 import { ShowSnapLayouts } from "./SnapLayouts.ts";
 import { StartProgram } from "./StartProgram.ts";
 import { UpdateDotNet } from "./UpdateDotNet.ts";
@@ -48,7 +51,8 @@ async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): 
  */
 async function Run(): Promise<void> {
     const dotNet = NewDotNetSetup();
-    const app = new AppProcess(dotNet, candidate => StartProgram(candidate, LogError, () => {
+    const file = new ProgramFile(new DataFolder(), name => fetch(name), LogError);
+    const app = new AppProcess(dotNet, file, candidate => StartProgram(candidate, LogError, () => {
         LogPhase("AppAnswered");
     }));
     const window = getCurrentWindow();
@@ -57,9 +61,12 @@ async function Run(): Promise<void> {
     const frame = new HostWindow(window, LogError);
     const message = new Message(view, frame, PageTexts, LogError);
 
-    /** Logs the error and tells the user that the app did not start. */
+    /** Tells the user that the app did not start. Logs the error unless StartProgram did. */
     function ShowFailure(error: unknown): void {
-        LogError(error);
+        if (!(error instanceof EarlyEndError)) {
+            LogError(error);
+        }
+
         ShowFailedStart(message, error);
     }
 
