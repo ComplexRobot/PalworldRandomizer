@@ -25,7 +25,12 @@ else
     # Cargo finds the crates that it compiled for this checkout and compiles only the app itself.
     cargo=$(< .github/checks/CargoFolder.txt)
     mkdir -p "$2/$cargo"
-    cp -a "$cargo/." "$2/$cargo"
+
+    if ! cp -a "$cargo/." "$2/$cargo"; then
+        rm -rf "$2/$cargo"
+        echo "The compiled crates could not be copied, so Cargo compiles them again."
+    fi
+
     (cd "$2" && bash .github/checks/desktop_publish.sh "$1") ||
         fail "the desktop app of the base commit $base could not be published."
     mv "$2/.publish/Tauri/$1" "$3"

@@ -102,9 +102,10 @@ class ShortcutTableTests(unittest.TestCase):
 
     # The keys with Tab name the test that presses them on each system, and the Mac's brackets their own.
     def test_each_cycling_key_names_the_test_that_presses_it(self) -> None:
-        for system in OperatingSystem:
-            for shortcut in shortcuts(system):
-                if shortcut.action in (ShortcutAction.NEXT_TAB, ShortcutAction.PREVIOUS_TAB):
-                    with self.subTest(system=system.name, key=shortcut.text):
-                        self.assertEqual(CYCLING_TESTS if Key.TAB in shortcut.chord else MAC_CYCLING_TESTS,
-                            headless_tests(system, shortcut))
+        cycling = [(system, shortcut) for system in OperatingSystem for shortcut in shortcuts(system)
+            if shortcut.action in (ShortcutAction.NEXT_TAB, ShortcutAction.PREVIOUS_TAB)]
+
+        for system, shortcut in cycling:
+            with self.subTest(system=system.name, key=shortcut.text):
+                self.assertEqual(CYCLING_TESTS if Key.TAB in shortcut.chord else MAC_CYCLING_TESTS,
+                    headless_tests(system, shortcut))

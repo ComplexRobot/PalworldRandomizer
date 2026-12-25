@@ -14,6 +14,7 @@ import rust_modules
 import rust_size
 import rust_statics
 import rust_types
+from function_limits import TOO_LONG
 from report import at_line, exit_if_any, report_any
 from rust_syntax import read_files
 
@@ -39,7 +40,7 @@ RULES = [
         "Put every use below the mod declarations, without an empty line between them."),
     Rule(in_each(rust_layout.spaced_placeholder), "placeholders of a format text with a space within the braces",
         "Write {name}."),
-    Rule(in_each(rust_size.function_length), "functions to split into functions of about 50 lines",
+    Rule(in_each(rust_size.function_length), TOO_LONG,
         "Count from the declaration through the closing brace, with empty lines and comments."),
     Rule(in_each(rust_size.nesting), "statements deeper than three levels",
         "Return early, or move the inner statements into a function."),

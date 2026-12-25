@@ -44,6 +44,8 @@ class UIPart:
 # A tag.
 class HtmlTag:
     pass""",
+    "A function of 60 lines below its comment and decorator": "\n".join(
+        ["# Shows lines.", "@first", "def planted():", *["    print()"] * 59]),
 }
 
 # The code that fails, with the reports that it gets by the line of the code, counted from 1.
@@ -98,6 +100,21 @@ except Exception:
 # Counts.
 def countParts():
     return 1""", {2: "N802 Function name `countParts` should be lowercase"}),
+    "A function of 61 lines": ("\n".join(["# Shows lines.", "def planted():", *["    print()"] * 60]),
+        {2: "planted is 61 lines"}),
+    "Four nested blocks": ("""\
+# Shows the files.
+def planted(paths):
+    for path in paths:
+        if path:
+            with open(path) as file:
+                while file:
+                    print(file)""", {3: "PLR1702 Too many nested blocks (4 > 3)"}),
+    "A global statement": ("""\
+# Counts.
+def planted():
+    global count
+    count = 1""", {3: "PLW0603 Using the global statement to update `count` is discouraged"}),
 }
 
 

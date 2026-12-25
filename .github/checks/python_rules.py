@@ -1,9 +1,9 @@
 # Usage: python -B .github/checks/python_rules.py, with ruff from PyPI on the PYTHONPATH.
 # Fails on each place in a Python file of files.txt, the tracked files .gitattributes declares text, that breaks a rule
 # of CODING_STANDARDS.md. The ast module of Python finds the statements that open a block without an empty line above
-# them, the classes and functions without a comment above them and the abbreviations in the wrong case in the names of
-# classes. Ruff finds the breaks of RUFF_RULES. Fails also when files.txt lists no Python file and when a file has a
-# syntax error.
+# them, the classes and functions without a comment above them, the functions that are too long and the abbreviations in
+# the wrong case in the names of classes. Ruff finds the breaks of RUFF_RULES and of NESTING_RULE. Fails also when
+# files.txt lists no Python file and when a file has a syntax error.
 import ast
 import json
 import os
@@ -12,6 +12,7 @@ import sys
 
 from abbreviation_pattern import ADVICE, WRONG_CASE, read_pattern
 from file_kinds import PYTHON
+from function_limits import MOST_LEVELS, MOST_LINES, TOO_LONG
 from report import at_line, exit_if_any, fail, report_any
 from text_files import files_of, lines
 
@@ -31,8 +32,12 @@ OPENING = {
 }
 
 # The rules of Ruff: unused imports and variables, an except without a type, an except that catches every error and one
-# that only passes, and the casing of the names of classes, functions, arguments and variables.
-RUFF_RULES = ("F401", "F841", "E722", "BLE001", "S110", "N801", "N802", "N803", "N806", "N815", "N816")
+# that only passes, the casing of the names of classes, functions, arguments and variables, and global statements.
+RUFF_RULES = ("F401", "F841", "E722", "BLE001", "S110", "N801", "N802", "N803", "N806", "N815", "N816", "PLW0603")
+# The rule of Ruff for the nesting of blocks in a function, and its settings. It runs apart from RUFF_RULES, because it
+# needs --preview, which changes what F401 finds.
+NESTING_RULE = "PLR1702"
+NESTING_SETTINGS = ("--preview", "--config", f"lint.pylint.max-nested-blocks={MOST_LEVELS}")
 # The newest syntax that the Pythons of the jobs read.
 RUFF_TARGET = "py314"
 # The exit code of Ruff when it found breaks, which is 0 when it found none and another one when it could not run.
@@ -80,6 +85,16 @@ def missing_comments(tree, text):
                 yield node.lineno, node.name
 
 
+# Each function that has too many lines from its def, which stands below its decorators, to its last line.
+def long_functions(tree):
+    for node in ast.walk(tree):
+        if isinstance(node, FUNCTIONS):
+            length = node.end_lineno - node.lineno + 1
+
+            if length > MOST_LINES:
+                yield node.lineno, f"{node.name} is {length} lines"
+
+
 # Each class whose name holds an abbreviation that the pattern finds.
 def wrong_abbreviations(tree, pattern):
     return ((node.lineno, node.name) for node in ast.walk(tree)
@@ -94,10 +109,11 @@ def parsed(path, text):
         fail(at_line(path, error.lineno, f"Python finds a syntax error: {error.msg}"))
 
 
-# What Ruff reports for the files at the paths.
-def ruff_reports(paths):
+# What Ruff reports for the files at the paths by the rules, with the settings.
+def ruff_reports(paths, rules, settings=()):
     run = subprocess.run([sys.executable, "-m", "ruff", "check", "--isolated", "--no-cache", "--output-format", "json",
-        "--target-version", RUFF_TARGET, "--select", ",".join(RUFF_RULES), *paths], stdout=subprocess.PIPE, text=True)
+        "--target-version", RUFF_TARGET, "--select", ",".join(rules), *settings, *paths], stdout=subprocess.PIPE,
+        text=True)
 
     if run.returncode not in (0, RUFF_FOUND):
         fail(f"Ruff could not run and exited {run.returncode}")
@@ -116,15 +132,18 @@ def main():
         for path, tree in trees.items() for line, word in missing_empty_lines(tree, texts[path])]
     comments = [at_line(path, line, f"{name} without a comment above it")
         for path, tree in trees.items() for line, name in missing_comments(tree, texts[path])]
+    long = [at_line(path, line, text) for path, tree in trees.items() for line, text in long_functions(tree)]
     names = [at_line(path, line, f"class {name} {WRONG_CASE}")
         for path, tree in trees.items() for line, name in wrong_abbreviations(tree, pattern)]
+    ruff = ruff_reports(paths, RUFF_RULES) + ruff_reports(paths, [NESTING_RULE], NESTING_SETTINGS)
     print(f"{len(paths)} Python files checked.")
     exit_if_any([
         report_any(openings, "statements that open a block without the empty line they need",
             "Put one empty line above the statement and above its comment."),
         report_any(comments, "classes and functions without a comment", "Say in a comment above each what it does."),
+        report_any(long, TOO_LONG, "Count from the def through the last line, with empty lines and comments."),
         report_any(names, "names of classes with an abbreviation in the wrong case", ADVICE),
-        report_any(ruff_reports(paths), "places that break a rule of Ruff", "https://docs.astral.sh/ruff/rules/"),
+        report_any(ruff, "places that break a rule of Ruff", "https://docs.astral.sh/ruff/rules/"),
     ])
     print(PASSED)
 

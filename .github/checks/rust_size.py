@@ -1,10 +1,8 @@
 # The rules of rust_rules.py for the size of functions: their length and their nesting, which these rules judge as
 # MethodLength.cs and Nesting.cs of the csharp-rules tool do, and functions without any code. Each rule takes a RustFile
 # and yields each node that breaks it, with the text of its report.
+from function_limits import MOST_LEVELS, MOST_LINES
 from rust_syntax import NOT_PARTS, last_row, parts, text_of
-
-MOST_LINES = 60
-MOST_LEVELS = 3
 
 # The parts of each expression or statement that put their statements one level down, by the names of their fields.
 NESTING = {
