@@ -5,6 +5,7 @@ import type { PageName } from "../Pages/PageName.ts";
 import { PlaceAfter } from "../Shared/PlaceAfter.ts";
 import type { ITab } from "./ITab.ts";
 import type { ITabState } from "./ITabState.ts";
+import type { TabChange } from "./TabChange.ts";
 
 /** The page of the name as it opens. */
 function NewPage(name: PageName): IPage {
@@ -110,7 +111,7 @@ export function RestoreTab(state: ITabState, id: number): ITabState {
 }
 
 /** The change without its call for the page of the tab that it selects, so that the window stays where it is. */
-export function InPlace(change: (state: ITabState) => ITabState): (state: ITabState) => ITabState {
+export function InPlace(change: TabChange): TabChange {
     return state => ({ ...change(state), PageCalls: state.PageCalls });
 }
 

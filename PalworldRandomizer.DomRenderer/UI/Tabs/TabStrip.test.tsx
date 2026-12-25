@@ -1,14 +1,15 @@
 import Assert from "node:assert/strict";
-import { afterEach, mock, test, type TestContext } from "node:test";
+import { afterEach, mock, test } from "node:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Profiler, type ProfilerOnRenderCallback } from "react";
 import { MiddleButton } from "../Shared/MouseButtons.ts";
+import { FocusedBox } from "../Shared/TestFocus.ts";
 import { RunOnMac } from "../Shared/TestSystem.ts";
-import { TabCommands } from "./TabCommands.ts";
+import type { TabCommands } from "./TabCommands.ts";
 import { OpenTabs } from "./TabRules.ts";
 import { TabStrip } from "./TabStrip.tsx";
-import { AddLayout } from "./TestLayout.ts";
+import { NewThreeTabs } from "./TestTabs.ts";
 
 /** The width of each entry of the strip, which jsdom does not lay out. */
 const _entryWidth = 100;
@@ -18,9 +19,7 @@ type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | re
 
 /** Draws the strip of a window with the tabs 1, 2 and 3, of which 3 is selected, and calls onDraw at each drawing. */
 function DrawThreeTabs(onEmptySpaceDoubleClick = mock.fn(), onDraw: ProfilerOnRenderCallback = mock.fn()): TabCommands {
-    const tabs = new TabCommands();
-    tabs.Add();
-    tabs.Add();
+    const tabs = NewThreeTabs();
     const texts = {
         NewTabPageName: "New Tab", CloseTabButtonName: "Close tab", NewTabButtonName: "New tab",
         TabListName: "Open tabs", UndoClosedTab: "Undo", SettingsPageName: "Settings",
@@ -88,18 +87,6 @@ function FocusedTab(place: number): HTMLElement {
     return tab;
 }
 
-/** Adds a text box beside the strip, as a page has one, which gets the focus. The end of the test removes it. */
-function FocusedBox(context: TestContext): HTMLElement {
-    const box = document.createElement("input");
-    document.body.append(box);
-    box.focus();
-    context.after(() => {
-        box.remove();
-    });
-    return box;
-}
-
-AddLayout();
 afterEach(() => {
     cleanup();
     mock.restoreAll();
@@ -205,6 +192,21 @@ await test("a double click on an X closes its tab and leaves alone what then lie
         act(() => {
             tabs.Restore();
         });
+        cleanup();
+    }
+});
+
+await test("a double click on the plus adds one tab and leaves what then lies under the pointer", async context => {
+    const inPage = FocusedBox(context);
+
+    for (const below of [() => screen.getByRole("tablist"), () => CloseAt(2), () => inPage]) {
+        const onDoubleClick = mock.fn();
+        const tabs = DrawThreeTabs(onDoubleClick);
+        const onClick = mock.fn();
+        inPage.addEventListener("click", onClick);
+        await userEvent.pointer([{ keys: "[MouseLeft]", target: Plus() }, { keys: "[MouseLeft]", target: below() }]);
+        Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3, 4], 4]);
+        Assert.deepEqual([onDoubleClick.mock.callCount(), onClick.mock.callCount()], [0, 0]);
         cleanup();
     }
 });

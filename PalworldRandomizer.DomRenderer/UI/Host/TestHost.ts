@@ -21,16 +21,6 @@ export function TestWindow(asked: string[], changes: Partial<IHostWindow> = {}):
     };
 }
 
-/** Makes a watch of the state of a window, which adds what it calls to the set until its end. */
-export function TestWatch(watchers: Set<(state: boolean) => void>): IHostWindow["WatchMaximized"] {
-    return changed => {
-        watchers.add(changed);
-        return () => {
-            watchers.delete(changed);
-        };
-    };
-}
-
 /**
  * Makes the host of a browser that lets .NET run, which fails the test on an error. The changes take the place of its
  * own members.

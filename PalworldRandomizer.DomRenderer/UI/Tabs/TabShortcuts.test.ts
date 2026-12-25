@@ -2,6 +2,7 @@ import Assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { TabCommands } from "./TabCommands.ts";
 import { TabShortcuts } from "./TabShortcuts.ts";
+import { NewThreeTabs } from "./TestTabs.ts";
 
 /**
  * The number of the selected tab and the numbers of the closed ones after the chords, pressed one after the other in a
@@ -10,9 +11,7 @@ import { TabShortcuts } from "./TabShortcuts.ts";
 function After(context: TestContext, isMac: boolean,
     ...chords: readonly string[]): readonly [number, readonly number[]] {
     context.mock.timers.enable({ apis: ["setTimeout"] });
-    const tabs = new TabCommands();
-    tabs.Add();
-    tabs.Add();
+    const tabs = NewThreeTabs();
     tabs.Select(2);
     const shortcuts = TabShortcuts(tabs, isMac, false);
     chords.forEach(chord => {

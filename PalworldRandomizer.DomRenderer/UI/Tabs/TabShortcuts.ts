@@ -1,11 +1,19 @@
+import { ShortcutKey } from "../Shortcuts/KeyPress.ts";
 import type { Shortcuts } from "../Shortcuts/Shortcuts.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 
 /** The number of digit keys that select a tab by its place, from 1 up. */
 const _digitCount = 9;
 
+/** The chords that select the next and the previous tab on every system. */
+const _neighborChords = { Next: "Control+Tab", Previous: "Control+Shift+Tab" } as const;
+
 /** The chords that select the next and the previous tab on a Mac beside those of every system. */
 const _macNeighborChords = { Next: "Shift+Meta+BracketRight", Previous: "Shift+Meta+BracketLeft" } as const;
+
+/** The chords that act again and again while their keys are held: those that go from tab to tab. */
+export const RepeatedTabChords: ReadonlySet<string> =
+    new Set([...Object.values(_neighborChords), ...Object.values(_macNeighborChords)]);
 
 /**
  * The shortcuts of the tabs. The Command key of a Mac and the Control key of every other system add, close and bring
@@ -14,7 +22,7 @@ const _macNeighborChords = { Next: "Shift+Meta+BracketRight", Previous: "Shift+M
  * app leaves these to it.
  */
 export function TabShortcuts(tabs: ITabCommands, isMac: boolean, isFirefox: boolean): Shortcuts {
-    const modifier = isMac ? "Meta" : "Control";
+    const modifier = ShortcutKey(isMac);
     const shiftModifier = isMac ? "Shift+Meta" : "Control+Shift";
 
     /** Selects the next tab. */
@@ -41,8 +49,8 @@ export function TabShortcuts(tabs: ITabCommands, isMac: boolean, isFirefox: bool
             tabs.Restore();
         }],
         ...digits,
-        ["Control+Tab", SelectNext],
-        ["Control+Shift+Tab", SelectPrevious],
+        [_neighborChords.Next, SelectNext],
+        [_neighborChords.Previous, SelectPrevious],
         ...isMac && !isFirefox
             ? [[_macNeighborChords.Next, SelectNext], [_macNeighborChords.Previous, SelectPrevious]] as const : [],
     ]);

@@ -20,7 +20,7 @@ import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
 import { TabElementId } from "./Tabs/TabElementId.ts";
-import { TabShortcuts } from "./Tabs/TabShortcuts.ts";
+import { RepeatedTabChords, TabShortcuts } from "./Tabs/TabShortcuts.ts";
 import { TextOf } from "./Texts/Texts.ts";
 import type { IToastCommands } from "./Toasts/IToastCommands.ts";
 import { ToastCommands } from "./Toasts/ToastCommands.ts";
@@ -92,7 +92,7 @@ export const StartUI: UIStart = async host => {
     const licenses = new LicensesCommands(LoadNotices, host);
     const isMac = IsMac();
     const tabShortcuts = TabShortcuts(tabs, isMac, IsFirefox());
-    ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]));
+    ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]), RepeatedTabChords);
     flushSync(() => {
         createRoot(mount).render(<LocalizedApp Host={host} Tabs={tabs} Licenses={licenses} Toasts={toasts}
             Settings={settings} Languages={Languages} LanguageTexts={LanguageTexts} />);

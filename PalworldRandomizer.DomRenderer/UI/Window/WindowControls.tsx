@@ -1,5 +1,6 @@
 import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
 import type { IHostWindow } from "../Host/IHostWindow.js";
+import { KeepFocus } from "../Shared/KeepFocus.ts";
 import { LeftButton } from "../Shared/MouseButtons.ts";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
@@ -51,12 +52,19 @@ function MoveHandler(frame: IHostWindow): (event: MouseEvent) => void {
 /** A button of the window, which leaves the keyboard focus where it is, as the buttons of a system do. */
 function WindowButton(properties: IWindowButtonProperties): ReactNode {
     return <button type="button" id={properties.Id} className="window-button" aria-label={properties.Name} tabIndex={-1}
-        onMouseDown={event => {
-            event.preventDefault();
-        }}
-        onClick={properties.OnClick}>
+        onMouseDown={KeepFocus} onClick={properties.OnClick}>
         <SymbolText Name={properties.Symbol} />
     </button>;
+}
+
+/**
+ * The room behind the buttons of the window and the move area, which hides the rows of tabs that pass there. A
+ * double-click on it does what one on the empty space of the strip does.
+ */
+function WindowButtonRoom(properties: Pick<IWindowControlsProperties, "Window">): ReactNode {
+    return <div className="window-button-room" role="presentation" onMouseDown={KeepFocus} onDoubleClick={() => {
+        properties.Window.ToggleMaximized();
+    }} />;
 }
 
 /** The cursors over the edges of the window. */
@@ -65,15 +73,16 @@ function WindowEdges(): ReactNode {
 }
 
 /**
- * The buttons that minimize, maximize and close the window, unless the system shows its own, the move area beside them
- * and, where the window needs them, the cursors over its edges. While the window is maximized, the button that
- * maximizes it shows that it restores the window, and the page gets the presses at the edges.
+ * The buttons that minimize, maximize and close the window, unless the system shows its own, the move area beside them,
+ * the room behind both and, where the window needs them, the cursors over its edges. While the window is maximized, the
+ * button that maximizes it shows that it restores the window, and the page gets the presses at the edges.
  */
 export function WindowControls(properties: IWindowControlsProperties): ReactNode {
     const { Window: frame, Texts: texts } = properties;
     const [isMaximized, setIsMaximized] = useState(false);
     useEffect(() => frame.WatchMaximized(setIsMaximized), [frame]);
     return <>
+        <WindowButtonRoom Window={frame} />
         {frame.Buttons === "Drawn" && <div className="window-buttons">
             <WindowButton Name={TextOf(texts, "MinimizeButtonName")} Symbol="Subtract" OnClick={() => {
                 frame.Minimize();

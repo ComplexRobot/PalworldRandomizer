@@ -1,16 +1,14 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
-import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import { GoBack, Visit } from "./HistoryRules.ts";
 import { HistoryShortcuts } from "./HistoryShortcuts.ts";
+import { CurrentText, VisitEach } from "./TestHistory.ts";
 
 /** The tabs of a window with one tab, whose page stands on the second of three entries. */
 function OnSecondOfThree(): TabCommands {
     const tabs = new TabCommands();
-    ["Second", "Third"].forEach(text => {
-        tabs.ChangeHistory(1, history => Visit(history, { Text: text }));
-    });
+    VisitEach(tabs, ["Second", "Third"]);
     tabs.ChangeHistory(1, GoBack);
     return tabs;
 }
@@ -19,7 +17,7 @@ function OnSecondOfThree(): TabCommands {
 function After(isMac: boolean, chord: string): string | null {
     const tabs = OnSecondOfThree();
     HistoryShortcuts(tabs, isMac).get(chord)?.();
-    return SelectedTab(tabs.State.getState()).Page.History.Current.Text;
+    return CurrentText(tabs);
 }
 
 /** The chords that act on a Mac or on another system. */

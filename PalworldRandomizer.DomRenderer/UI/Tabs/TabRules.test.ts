@@ -2,13 +2,11 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { GoBack, Visit } from "../History/HistoryRules.ts";
 import type { ITabState } from "./ITabState.ts";
+import type { TabChange } from "./TabChange.ts";
 import {
     AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, MoveTab, MoveTabBy, OpenPage, RestoreTab, SearchIn,
     SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt, TabNear, TabsByAge,
 } from "./TabRules.ts";
-
-/** A change of the tabs. */
-type TabChange = (state: ITabState) => ITabState;
 
 /** The change that applies the rule to the tab of the number or at the place. */
 function On(rule: (state: ITabState, tab: number) => ITabState, tab: number): TabChange {

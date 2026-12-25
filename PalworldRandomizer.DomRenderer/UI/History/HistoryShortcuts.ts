@@ -1,13 +1,13 @@
-import type { Shortcuts } from "../Shortcuts/Shortcuts.ts";
+import { BackButtonChord, ForwardButtonChord, type Shortcuts } from "../Shortcuts/Shortcuts.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { CanGoBack, CanGoForward, GoBack, GoForward } from "./HistoryRules.ts";
 
 /** The chords that go back on every system: the Back key and the back button of a mouse. */
-const _backChords: readonly string[] = ["BrowserBack", "MouseBack"];
+const _backChords: readonly string[] = ["BrowserBack", BackButtonChord];
 
 /** The chords that go forward on every system: the Forward key and the forward button of a mouse. */
-const _forwardChords: readonly string[] = ["BrowserForward", "MouseForward"];
+const _forwardChords: readonly string[] = ["BrowserForward", ForwardButtonChord];
 
 /**
  * The shortcuts that go back and forward in the history of the page of the selected tab, of which only those act whose

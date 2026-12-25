@@ -7,7 +7,7 @@
 .tab-strip {
     --strip-end-width: 0px;
 
-    flex: none;
+    grid-area: 1 / 1;
     display: flow-root;
     border-bottom: var(--line-width) solid var(--color-line);
     background: var(--color-chrome);

@@ -1,6 +1,10 @@
-/* The controls at the right end of the strip, in the room that it keeps for them beside that for the window buttons. */
+/*
+    The controls at the right end of the strip, in the room that it keeps for them beside that for the window buttons.
+    The symbols and the flag in the two buttons grow with the text size and take 3.0625rem, and the spaces and the lines
+    around them keep their 64 pixels.
+*/
 .window > .tab-strip {
-    --strip-end-width: 7.25rem;
+    --strip-end-width: calc(3.25rem + 64px);
 }
 
 .strip-end {

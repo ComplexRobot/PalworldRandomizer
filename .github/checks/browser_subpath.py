@@ -25,10 +25,12 @@ from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
 from browser_results import Results
 from browser_servers import UI_SCRIPT, UI_STYLES, Servers
+from browser_small_text import check_small_text
 from browser_starts import (COUNT_REFUSED_WRITES, RECORD_LOADS, check_blocked_storage, check_failed_dotnet,
     check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet)
 from browser_strip import check_strip
 from browser_text_size import check_text_size
+from browser_toast_scrolling import check_toast_scrolling
 from browsers.browser_programs import CHROME_BLOCKED_STORAGE
 from browsers.publication_handler import SUBPATH
 from browsers.publication_server import PublicationServer
@@ -62,6 +64,8 @@ def cases_of(chromium, failed_dotnet_chromium, blocked_chromium, servers):
             servers.refused_styles),
         Case("Languages case", check_languages, chromium, servers.app),
         Case("Text size case", check_text_size, chromium, servers.app),
+        Case("Small text case", check_small_text, chromium, servers.app),
+        Case("Toast scrolling case", check_toast_scrolling, chromium, servers.app),
         Case("History case", check_history, chromium, servers.app),
         Case("User reload case", check_user_reloads, chromium, servers.app, RECORD_LOADS),
         Case("Full storage case", check_full_storage, chromium, servers.app, COUNT_REFUSED_WRITES),

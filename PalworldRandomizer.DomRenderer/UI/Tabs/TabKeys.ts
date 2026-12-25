@@ -1,5 +1,5 @@
 import { PlaceAfter } from "../Shared/PlaceAfter.ts";
-import { ChordOf, type KeyPress } from "../Shortcuts/KeyPress.ts";
+import { ChordOf, type KeyPress, ShortcutKey } from "../Shortcuts/KeyPress.ts";
 
 /** The key that closes the tab with the focus. */
 const _closeKey = "Delete";
@@ -9,7 +9,7 @@ const _closeKey = "Delete";
  * Command key on a Mac and the Control key on every other system, as those of Chrome's own tabs do.
  */
 function MoveChords(isMac: boolean): ReadonlyMap<string, number> {
-    const modifier = isMac ? "Meta" : "Control";
+    const modifier = ShortcutKey(isMac);
     return new Map([[`${modifier}+ArrowLeft`, -1], [`${modifier}+ArrowRight`, 1]]);
 }
 

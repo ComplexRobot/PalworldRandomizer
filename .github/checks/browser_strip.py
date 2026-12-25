@@ -91,8 +91,8 @@ ICON_PICTURE = "(icon => [icon.naturalWidth, icon.naturalHeight])(document.query
 # The parts that the page draws for the window of a desktop app.
 WINDOW_PARTS = "[...document.querySelectorAll('.window-buttons, .move-area')]"
 
-# Marks the window with the kind of its buttons, as App.tsx does, and gives it the move area and, for the kind Drawn,
-# the three buttons, as WindowControls.tsx does. The system shows those of the kind System.
+# Marks the window with the kind of its buttons, as App.tsx does, and gives it the room behind them, the move area and,
+# for the kind Drawn, the three buttons, as WindowControls.tsx does. The system shows those of the kind System.
 SHOW_WINDOW = f"""(kind => {{
     const owner = document.querySelector('.window');
     const add = (parent, name) => {{
@@ -103,6 +103,10 @@ SHOW_WINDOW = f"""(kind => {{
     }};
     {WINDOW_PARTS}.forEach(part => {{ part.remove(); }});
     owner.dataset.windowButtons = kind;
+
+    if (owner.querySelector('.window-button-room') === null) {{
+        add(owner, 'window-button-room');
+    }}
 
     if (kind === 'Drawn') {{
         const buttons = add(owner, 'window-buttons');

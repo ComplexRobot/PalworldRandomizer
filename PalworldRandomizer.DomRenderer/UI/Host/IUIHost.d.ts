@@ -17,6 +17,6 @@ export interface IUIHost {
     /** The settings of the user, or null where the web page keeps them in its own storage. */
     readonly Settings: ISettingsStorage | null;
 
-    /** Logs the text of an error that no code of the page handled. */
+    /** Logs the text of an error that the page met, whether code of the page handled it or not. */
     ReportError(text: string): void;
 }

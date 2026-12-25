@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { PressButton } from "../Shared/PressButton.tsx";
@@ -6,7 +6,6 @@ import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { StripDragHandlers } from "./DragHandlers.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
-import { NoteScrolling } from "./NoteScrolling.ts";
 import { OpenTab } from "./OpenTab.tsx";
 import { DropStrayClicks } from "./StrayClicks.ts";
 import { StripEntry } from "./StripEntry.tsx";
@@ -25,6 +24,9 @@ interface ITabStripProperties {
 
     /** Acts on a double-click on the empty space of the strip. */
     readonly OnEmptySpaceDoubleClick: () => void;
+
+    /** Takes the element of the strip. */
+    readonly ref?: Ref<HTMLDivElement>;
 }
 
 /** The address of the app icon, relative to the page. */
@@ -71,12 +73,11 @@ function UndoItem(properties: IUndoItemProperties): ReactNode {
  * list nothing but tabs, so an empty group beside the list owns the buttons for assistive technology.
  */
 export function TabStrip(properties: ITabStripProperties): ReactNode {
-    const { Tabs: tabs, Texts: texts } = properties;
+    const { Tabs: tabs, Texts: texts, ref: strip } = properties;
     const ids = useStore(tabs.State, useShallow(state => state.Tabs.map(tab => tab.Id)));
     const openIds = useStore(tabs.State, useShallow(state => OpenTabs(state).map(tab => tab.Id)));
     const buttonIds = ids.map(id => openIds.includes(id) ? CloseElementId(id) : UndoElementId(id));
     const drag = useMemo(() => new TabDrag(tabs), [tabs]);
-    const strip = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLDivElement>(null);
     const leftPlace = useRef<number | null>(null);
     const noteLeftPlace = useCallback((entry: Element) => {
@@ -88,7 +89,6 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
             leftPlace.current = null;
         }
     });
-    useEffect(() => strip.current === null ? undefined : NoteScrolling(strip.current), []);
     useEffect(() => list.current === null ? undefined : DropStrayClicks(list.current), []);
     return <div className="tab-strip" role="presentation" ref={strip} onMouseDown={LeaveFocusInPage}
         onDoubleClick={event => {

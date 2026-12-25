@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { Timers } from "../Shared/Timers.ts";
 import type { IToastCommands } from "./IToastCommands.ts";
 import type { IToastContent } from "./IToastContent.ts";
 import type { IToastState } from "./IToastState.ts";
@@ -15,7 +16,7 @@ export class ToastCommands implements IToastCommands {
     private readonly _store: StoreApi<IToastState> = createStore<IToastState>(() => ({ Toasts: [], NextId: 1 }));
 
     /** The timer of each toast that closes by itself, by the number of the toast. */
-    private readonly _timers = new Map<number, ReturnType<typeof setTimeout>>();
+    private readonly _timers = new Timers();
 
     /** The state of the toasts, which only the commands change. */
     public get State(): IToastCommands["State"] {
@@ -35,7 +36,7 @@ export class ToastCommands implements IToastCommands {
         this.StartTimer(id, content);
 
         if (surplus !== undefined) {
-            this.StopTimer(surplus.Id);
+            this._timers.Stop(surplus.Id);
         }
 
         return id;
@@ -56,7 +57,7 @@ export class ToastCommands implements IToastCommands {
 
     /** Closes the toast of the number, or does nothing when it is closed already. */
     public Close(id: number): void {
-        this.StopTimer(id);
+        this._timers.Stop(id);
         this._store.setState(state => ({ Toasts: state.Toasts.filter(toast => toast.Id !== id) }));
     }
 
@@ -65,18 +66,12 @@ export class ToastCommands implements IToastCommands {
      * no progress, and stay otherwise.
      */
     private StartTimer(id: number, content: IToastContent): void {
-        this.StopTimer(id);
-
-        if (!content.Important && content.Progress === undefined) {
-            this._timers.set(id, setTimeout(() => {
+        if (content.Important || content.Progress !== undefined) {
+            this._timers.Stop(id);
+        } else {
+            this._timers.Start(id, MinorToastMilliseconds, () => {
                 this.Close(id);
-            }, MinorToastMilliseconds));
+            });
         }
-    }
-
-    /** Stops the timer of the toast of the number, if it has one. */
-    private StopTimer(id: number): void {
-        clearTimeout(this._timers.get(id));
-        this._timers.delete(id);
     }
 }

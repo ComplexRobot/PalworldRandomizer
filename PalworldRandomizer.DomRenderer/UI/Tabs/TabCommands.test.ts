@@ -1,15 +1,13 @@
 import Assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { GoBack, Visit } from "../History/HistoryRules.ts";
-import { ClosedTabMilliseconds, TabCommands } from "./TabCommands.ts";
+import { ClosedTabMilliseconds, type TabCommands } from "./TabCommands.ts";
+import { NewThreeTabs } from "./TestTabs.ts";
 
 /** Makes a window with the tabs 1, 2 and 3 whose time passes only when the test says so. */
 function ThreeTabs(context: TestContext): TabCommands {
     context.mock.timers.enable({ apis: ["setTimeout"] });
-    const tabs = new TabCommands();
-    tabs.Add();
-    tabs.Add();
-    return tabs;
+    return NewThreeTabs();
 }
 
 /** The numbers of the tabs that closed and can still come back. */

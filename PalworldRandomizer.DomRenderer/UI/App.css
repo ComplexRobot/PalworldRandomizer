@@ -1,6 +1,7 @@
 /*
-    The window covers the whole page and holds its rows, of which the content takes the free space. When the rows are
-    higher than the page, the window scrolls as a whole, and a tab that comes or goes leaves it at its place.
+    The window covers the whole page and holds three rows: the tab strip, the content, which takes the free space, and
+    the status bar. When the rows are higher than the page, the window scrolls as a whole. No browser then moves it by
+    itself when a row of tabs comes or goes, and PageArea.tsx scrolls it to a page that a selection calls for.
 */
 .window {
     --window-button-room-left: 0px;
@@ -9,8 +10,8 @@
     --window-controls-height: max(var(--strip-row-height), var(--window-buttons-height));
 
     position: relative;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template: auto minmax(var(--content-least-height), 1fr) auto / minmax(0, 1fr);
     gap: var(--space-s);
     height: 100%;
     overflow: hidden auto;
@@ -48,19 +49,17 @@ button {
     user-select: none;
 }
 
-/* The content holds the page under its history buttons, with the toasts laid over both. */
+/* The content holds the page under its history buttons. The toasts lie over both. */
 .content {
-    position: relative;
-    flex: 1;
+    grid-area: 2 / 1;
     display: flex;
     flex-direction: column;
     gap: var(--space-s);
-    min-height: var(--content-least-height);
     overflow: hidden;
 }
 
 .status-bar {
-    flex: none;
+    grid-area: 3 / 1;
     height: var(--status-bar-height);
     border-top: var(--line-width) solid var(--color-line);
 }

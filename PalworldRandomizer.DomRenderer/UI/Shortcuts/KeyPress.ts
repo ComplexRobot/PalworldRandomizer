@@ -4,6 +4,14 @@ const _modifiers = [["Control", "ctrlKey"], ["Shift", "shiftKey"], ["Alt", "altK
 /** What a press of a key tells: the key, its place on the keyboard and the modifier keys held with it. */
 export type KeyPress = Pick<KeyboardEvent, "key" | "code" | (typeof _modifiers)[number][1]>;
 
+/**
+ * The key that shortcuts hold, by its name in a chord: the Command key on a Mac and the Control key on every other
+ * system.
+ */
+export function ShortcutKey(isMac: boolean): "Meta" | "Control" {
+    return isMac ? "Meta" : "Control";
+}
+
 /** A key value that is one Latin letter, the letter that the layout of the keyboard puts on the key. */
 const _latinLetter = /^[a-z]$/i;
 

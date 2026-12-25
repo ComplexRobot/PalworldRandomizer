@@ -1,9 +1,11 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { IHostWindow } from "../Host/IHostWindow.js";
-import { TestWatch, TestWindow } from "../Host/TestHost.ts";
+import { TestWindow } from "../Host/TestHost.ts";
+import { TestWatch } from "../Host/TestWatch.ts";
+import { FocusedBox } from "../Shared/TestFocus.ts";
 import { WindowControls } from "./WindowControls.tsx";
 
 /** Draws the controls of the test window with the changes, and returns what they ask the host for. */
@@ -47,9 +49,9 @@ await test("a window with the buttons of the system gets a move area and no butt
 await test("neither the Tab key nor a click gives a window button the keyboard focus", async () => {
     DrawControls();
     await userEvent.tab();
-    Assert.equal(document.activeElement, document.body);
+    Assert.ok(document.activeElement === document.body);
     await ClickEach(screen.getAllByRole("button"), "[MouseLeft]");
-    Assert.equal(document.activeElement, document.body);
+    Assert.ok(document.activeElement === document.body);
 });
 
 await test("the left button on the move area starts to move the window, and no other button does", async () => {
@@ -57,6 +59,16 @@ await test("the left button on the move area starts to move the window, and no o
     await ClickEach(OfClass("move-area"), "[MouseLeft]");
     await ClickEach(OfClass("move-area"), "[MouseRight]");
     Assert.deepEqual(asked, ["Move mousedown"]);
+});
+
+await test("a double-click behind the window buttons maximizes the window and leaves the focus", async context => {
+    const asked = DrawControls({ Buttons: "System" });
+    const box = FocusedBox(context);
+    const [room] = OfClass("window-button-room");
+    Assert.ok(room);
+    await userEvent.dblClick(room);
+    Assert.deepEqual(asked, ["ToggleMaximized"]);
+    Assert.ok(document.activeElement === box);
 });
 
 await test("each side and each corner has a cursor in a window that needs them", () => {
@@ -67,34 +79,26 @@ await test("each side and each corner has a cursor in a window that needs them",
 });
 
 await test("the maximize button shows two squares and the name Restore while the window is maximized", () => {
-    const watchers = new Set<(isMaximized: boolean) => void>();
-    DrawControls({ WatchMaximized: TestWatch(watchers) });
-    const [watcher] = watchers;
-    Assert.ok(watcher);
+    const maximized = new TestWatch();
+    DrawControls({ WatchMaximized: maximized.Watch });
     const button = screen.getByRole("button", { name: "Maximize" });
     const looks = [true, false].map(isMaximized => {
-        act(() => {
-            watcher(isMaximized);
-        });
+        maximized.Tell(isMaximized);
         return [button.getAttribute("aria-label"), button.textContent];
     });
     Assert.deepEqual(looks, [["Restore", "\uEB96"], ["Maximize", "\uE7EB"]]);
 });
 
 await test("a maximized window has no edge over the page, and a restored one has each again", () => {
-    const watchers = new Set<(isMaximized: boolean) => void>();
-    DrawControls({ NeedsEdgeCursors: true, WatchMaximized: TestWatch(watchers) });
-    const [watcher] = watchers;
-    Assert.ok(watcher);
+    const maximized = new TestWatch();
+    DrawControls({ NeedsEdgeCursors: true, WatchMaximized: maximized.Watch });
     const counts = [true, false].map(isMaximized => {
-        act(() => {
-            watcher(isMaximized);
-        });
+        maximized.Tell(isMaximized);
         return OfClass("window-edge").length;
     });
     Assert.deepEqual(counts, [0, 8]);
     cleanup();
-    Assert.equal(watchers.size, 0);
+    Assert.equal(maximized.Count, 0);
 });
 
 await test("no edge has a cursor of the page in a window that shows its own", () => {

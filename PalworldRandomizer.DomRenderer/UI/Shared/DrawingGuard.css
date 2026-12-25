@@ -12,7 +12,8 @@
     margin: 0;
 }
 
-/* The message in place of the whole UI lies below the row of the window buttons. */
+/* The message in place of the whole UI takes all rows of the window and lies below the window buttons. */
 .window > .drawing-failure {
+    grid-row: 1 / -1;
     margin-top: calc(var(--strip-row-height) + var(--space-3xl));
 }

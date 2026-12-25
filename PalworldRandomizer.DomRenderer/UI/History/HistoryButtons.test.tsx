@@ -6,25 +6,19 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
-import type { Texts } from "../Texts/Texts.ts";
+import { NotedTexts } from "../Texts/TestTexts.ts";
 import { HistoryButtons } from "./HistoryButtons.tsx";
 import { GoBack, Visit } from "./HistoryRules.ts";
+import { CurrentText, VisitEach } from "./TestHistory.ts";
 
 /** Draws the buttons of a window with one tab, whose page then visits an entry with each of the texts. */
 function DrawButtons(...visited: readonly string[]): TabCommands {
     const tabs = new TabCommands();
     render(<HistoryButtons Tabs={tabs} Texts={EnglishTexts} />);
     act(() => {
-        visited.forEach(text => {
-            tabs.ChangeHistory(1, history => Visit(history, { Text: text }));
-        });
+        VisitEach(tabs, visited);
     });
     return tabs;
-}
-
-/** The text of the current entry of the page of the selected tab. */
-function CurrentText(tabs: TabCommands): string | null {
-    return SelectedTab(tabs.State.getState()).Page.History.Current.Text;
 }
 
 /** The name of each button that shows, with whether it is enabled. */
@@ -146,7 +140,7 @@ await test("the first entry goes by the title of its page in the chosen language
     const { rerender } = render(<HistoryButtons Tabs={tabs} Texts={EnglishTexts} />);
     act(() => {
         tabs.OpenPage(1, "Settings");
-        tabs.ChangeHistory(1, history => Visit(history, { Text: "Second" }));
+        VisitEach(tabs, ["Second"]);
     });
     await RightClick("Back");
     Assert.deepEqual(OpenTitles(), ["Settings"]);
@@ -168,15 +162,8 @@ await test("an open list follows the history and closes when no entry is left in
 await test("a letter in a search box does not draw the buttons again", () => {
     const names: (string | symbol)[] = [];
     const tabs = new TabCommands();
-    tabs.ChangeHistory(1, history => Visit(history, { Text: "Second" }));
-    const texts = new Proxy<Texts>(EnglishTexts, {
-        /** The text of the name, which the list notes. */
-        get(target, name) {
-            names.push(name);
-            return Reflect.get(target, name) as unknown;
-        },
-    });
-    render(<HistoryButtons Tabs={tabs} Texts={texts} />);
+    VisitEach(tabs, ["Second"]);
+    render(<HistoryButtons Tabs={tabs} Texts={NotedTexts(names)} />);
     const drawn = names.length;
     Assert.ok(drawn > 0);
     act(() => {

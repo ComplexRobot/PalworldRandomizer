@@ -13,8 +13,8 @@ import { AppPages } from "./Pages/AppPage.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { LanguagesOf, NewSettings } from "./Settings/TestSettings.ts";
+import { AddLayout } from "./Shared/TestLayout.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
-import { AddLayout } from "./Tabs/TestLayout.ts";
 import type { Texts } from "./Texts/Texts.ts";
 import { ToastCommands } from "./Toasts/ToastCommands.ts";
 

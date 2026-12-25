@@ -6,9 +6,10 @@ import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
+import { AddLayout } from "../Shared/TestLayout.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
-import { AddLayout } from "../Tabs/TestLayout.ts";
+import { NotedTexts } from "../Texts/TestTexts.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import { PageArea } from "./PageArea.tsx";
 
@@ -16,6 +17,9 @@ import { PageArea } from "./PageArea.tsx";
 const _titles: readonly string[] = [
     "Pal Spawn Randomizer Settings", "Pal Spawn Randomizer Generate", "Pal Spawn Editor", "Settings",
 ];
+
+/** The name of the hint in a search box, which each drawn New Tab page reads once. */
+const _hintName = "SearchPagesHint";
 
 /** The one visible search box. */
 function SearchBox(): HTMLInputElement {
@@ -211,25 +215,15 @@ await test("the page area comes into view when a tab is selected, unless the win
 });
 
 await test("a letter in a search box draws the page of no other tab", () => {
-    const hints: string[] = [];
+    const names: (string | symbol)[] = [];
     const tabs = new TabCommands();
     tabs.Add();
-    const texts = new Proxy<Texts>(EnglishTexts, {
-        /** The text of the name. Notes each read of the hint of a search box. */
-        get(target, name) {
-            if (name === "SearchPagesHint") {
-                hints.push(name);
-            }
-
-            return Reflect.get(target, name) as unknown;
-        },
-    });
-    render(DrawnPages(tabs, texts));
-    Assert.equal(hints.length, 2);
+    render(DrawnPages(tabs, NotedTexts(names)));
+    Assert.equal(names.filter(name => name === _hintName).length, 2);
     act(() => {
         tabs.SearchIn(2, "p");
     });
-    Assert.equal(hints.length, 3);
+    Assert.equal(names.filter(name => name === _hintName).length, 3);
 });
 
 await test("the licenses load once for all tabs with the Settings page", async () => {

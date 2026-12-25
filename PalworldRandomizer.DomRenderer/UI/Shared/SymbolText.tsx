@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
-/** The character of each symbol in the font Fluent System Icons, by the name of the symbol in the font. */
+/**
+ * The character of each symbol in the font Fluent System Icons, by the name of the symbol in the font. The font calls
+ * the symbol of Restore square_multiple.
+ */
 const _characters = {
     Add: "\uF109",
     ArrowLeft: "\uF15B",

@@ -35,11 +35,10 @@
 }
 
 /*
-    The window buttons and the move area stay at the top while the window scrolls. The strip draws its own color under
-    them, which hides the rows of tabs that pass there.
+    The window buttons and the move area stay at the top while the window scrolls. The room behind them has the color of
+    the strip, which hides the rows of tabs that pass there.
 */
-.window[data-window-buttons] > .tab-strip::after {
-    content: "";
+.window-button-room {
     position: fixed;
     inset: 0 0 auto auto;
     z-index: var(--layer-window-buttons);
@@ -48,7 +47,7 @@
     background: var(--color-chrome);
 }
 
-.window[data-window-buttons="System"] > .tab-strip::after {
+.window[data-window-buttons="System"] > .window-button-room {
     inset: 0 auto auto 0;
     width: var(--window-button-room-left);
 }

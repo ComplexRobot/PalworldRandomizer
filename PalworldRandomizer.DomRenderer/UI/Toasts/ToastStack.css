@@ -1,16 +1,17 @@
 /*
-    The toasts stack at the top right of the content. When they are higher than the content, the stack scrolls and
-    starts at its lower end, at the newest toast, since the reversed column measures the scrolling from there. The
-    padding holds the shadows of the toasts, and is narrower at the left where the window is.
+    The toasts stack at the top right of the content, in the same row of the window. When they are higher than the
+    content, the stack scrolls and starts at its lower end, at the newest toast, since the reversed column measures the
+    scrolling from there. The padding holds the shadows of the toasts, and is narrower at the left where the window is.
 
     WebKit scrolls no element that leaves the pointer to what lies below it, so the stack takes the pointer beside its
     toasts too. A browser that runs an animation by the scrolling leaves it to the page there while the stack does not
     scroll, since the animation then does not run.
 */
 .toast-stack {
-    position: absolute;
-    top: 0;
-    right: 0;
+    position: relative;
+    grid-area: 2 / 1;
+    align-self: start;
+    justify-self: end;
     display: flex;
     flex-direction: column-reverse;
     width: min(var(--space-3xl) + var(--toast-width) + var(--space-xl), 100%);
@@ -23,15 +24,15 @@
 
 /*
     In a window that can scroll, which NoteScrolling.ts marks, the stack stays below the window buttons while the rest
-    scrolls. Without a place of its own from the left or the right, it lies at the right end of the content, beside the
-    scroll bar.
+    scrolls. It starts at the top of the window and can go down through all its rows. The wheel, a finger and the keys
+    scroll the window from a toast too. They would not if the stack were fixed, because browsers pass the scrolling on
+    to the box that an element is placed in.
 */
-[data-can-scroll] .toast-stack {
-    position: fixed;
+[data-can-scroll] > .toast-stack {
+    position: sticky;
     top: var(--window-controls-height);
-    right: auto;
-    align-self: flex-end;
-    max-height: calc(100% - var(--window-controls-height));
+    grid-row: 1 / -1;
+    max-height: calc(100dvh - var(--window-controls-height));
 }
 
 /* The stack can keep the keyboard focus after its last toast went, and then holds nothing to outline or to press. */

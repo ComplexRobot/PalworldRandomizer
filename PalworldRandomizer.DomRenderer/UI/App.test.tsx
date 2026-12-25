@@ -7,10 +7,11 @@ import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml"
 import { App } from "./App.tsx";
 import { Visit } from "./History/HistoryRules.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
-import { TestHost, TestWatch, TestWindow } from "./Host/TestHost.ts";
+import { TestHost, TestWindow } from "./Host/TestHost.ts";
+import { TestWatch } from "./Host/TestWatch.ts";
 import { NewLicenses } from "./Licenses/TestLicenses.ts";
+import { AddLayout } from "./Shared/TestLayout.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
-import { AddLayout } from "./Tabs/TestLayout.ts";
 import type { Texts } from "./Texts/Texts.ts";
 import { ToastCommands } from "./Toasts/ToastCommands.ts";
 
@@ -130,19 +131,15 @@ await test("a part outside the pages that fails leaves the window buttons, and a
 });
 
 await test("the UI notes for its style whether its window is in full screen, and stops when it goes", () => {
-    const watchers = new Set<(isFullScreen: boolean) => void>();
-    const frame = TestWindow([], { Buttons: "System", WatchFullScreen: TestWatch(watchers) });
+    const fullScreen = new TestWatch();
+    const frame = TestWindow([], { Buttons: "System", WatchFullScreen: fullScreen.Watch });
     render(DrawnApp(TestHost({ Window: frame }), new TabCommands(), EnglishTexts));
-    Assert.equal(watchers.size, 1);
-    const [watcher] = watchers;
-    Assert.ok(watcher);
+    Assert.equal(fullScreen.Count, 1);
     const noted = [true, false].map(isFullScreen => {
-        act(() => {
-            watcher(isFullScreen);
-        });
+        fullScreen.Tell(isFullScreen);
         return document.querySelector("[data-window-buttons=System]")?.getAttribute("data-full-screen");
     });
     Assert.deepEqual(noted, ["true", "false"]);
     cleanup();
-    Assert.equal(watchers.size, 0);
+    Assert.equal(fullScreen.Count, 0);
 });
