@@ -9,7 +9,7 @@ from pathlib import Path
 from checks import CHECKS_FOLDER
 from git import git
 
-CRATE = ".build/Release/PalworldRandomizer.AppProcess/obj/cargo/release/deps/libserde.rlib"
+CRATE = f"{(CHECKS_FOLDER / 'CargoFolder.txt').read_text()}/release/deps/libserde.rlib"
 LOCK = "PalworldRandomizer.Tauri/Cargo.lock"
 
 # Prints RUN as the run that has the crates, and downloads ARTIFACT as its archive.

@@ -4,8 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-import commands
-from git import GIT_SECONDS, git
+from git import fetch, git
 
 AUTHOR = ("-c", "user.name=Checks on macOS", "-c", "user.email=checks@localhost")
 
@@ -21,8 +20,7 @@ def check_out(head: str, base: str, folder: Path) -> None:
     folder.mkdir(parents=True)
     git(folder, "init", "--quiet")
     git(folder, "remote", "add", "origin", f"https://github.com/{os.environ['GITHUB_REPOSITORY']}.git")
-    commands.run(["git", "-C", str(folder), "fetch", "--quiet", "--no-tags", "origin",
-        f"+refs/heads/{base}:refs/remotes/origin/{base}", head], GIT_SECONDS)
+    fetch(folder, "origin", f"+refs/heads/{base}:refs/remotes/origin/{base}", head)
     merge(head, f"refs/remotes/origin/{base}", folder)
     print(f"Checked out {git(folder, 'log', '-1', '--format=%s, parents %P')}.", flush=True)
 

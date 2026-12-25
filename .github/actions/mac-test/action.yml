@@ -59,9 +59,12 @@ runs:
         app-folder: ${{ steps.test.outputs.app-folder }}
         base: ${{ steps.test.outputs.found != 'yes' && steps.test.outputs.base || '' }}
         base-folder: ${{ steps.test.outputs.base-folder }}
+    # Not after a test that was broken off, because Cargo may have compiled only a part of the crates.
     - name: Pack the compiled crates for the tests that follow
       id: pack
-      if: steps.test.outputs.crates && steps.test.outputs.crates-found != 'yes'
+      if: >-
+        steps.test.outputs.crates && steps.test.outputs.crates-found != 'yes' && steps.test.outputs.mark &&
+        steps.test.outputs.mark != 'lost'
       continue-on-error: true
       shell: bash
       working-directory: ${{ steps.test.outputs.checkout }}

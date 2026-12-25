@@ -79,6 +79,7 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(1, exit_code)
         self.assertIn(f"::error::The app shows its splash later than the app of commit {COMMIT}: by 81 ms in round 1 "
             "and by 91 ms in round 2", output)
+        self.assertIn("Everything that landed after that commit counts too.", output)
         self.assertNotIn("shows its whole UI", output)
 
     # A whole UI slower in both rounds fails, and the message names the whole UI alone.

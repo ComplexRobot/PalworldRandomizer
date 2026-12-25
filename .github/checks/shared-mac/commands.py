@@ -6,6 +6,9 @@ from collections.abc import Callable
 # The seconds before each further try, five minutes in all.
 PAUSES = (10, 20, 40, 80, 160)
 
+# The errors of a command that failed, ended at its limit or could not start.
+FAULTS = (subprocess.SubprocessError, OSError)
+
 
 # What the command printed. Each try ends after the seconds. Tries again after a failure, unless is_final says that a
 # further try would fail as well, and raises the failure of the last try.

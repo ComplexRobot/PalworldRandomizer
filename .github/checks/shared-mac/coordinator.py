@@ -1,11 +1,11 @@
 # The one writer for all Macs: hands them the heads, takes their results, shows both and asks for Macs.
-import subprocess
 import time
 from collections.abc import Mapping, Set
 
 from artifacts import PUBLICATION
 from board import RESULTS, Board, ended_macs, with_ended
 from checks import print_warning
+from commands import FAULTS
 from coordinator_hub import CoordinatorHub
 from history import History
 from mac_run import MacRun
@@ -34,9 +34,6 @@ ENDED_SECONDS = 300
 
 # The Macs in a row that may end during the test of a head before no further one gets it.
 MOST_ENDED_MACS = 3
-
-# The errors of a request to GitHub that got no answer or was refused.
-FAULTS = (subprocess.SubprocessError, OSError)
 
 
 # Works through the hub. All that it must know after its end stands in the statuses.
@@ -216,9 +213,9 @@ class Coordinator:
         for pull_request in board.waiting():
             request = newest.get(pull_request.head)
             since = (request.started if request is not None else pull_request.tests_changed) + ASK_SECONDS
-            is_free = pull_request.status.mark is not Mark.LOST and (request is None or request.has_ended)
+            needs_request = pull_request.status.mark is not Mark.LOST and (request is None or request.has_ended)
 
-            if is_free and time.time() > since:
+            if needs_request and time.time() > since:
                 try:
                     self._hub.ask(pull_request.head, request)
                 except FAULTS as failure:

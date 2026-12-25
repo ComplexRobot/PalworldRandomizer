@@ -9,7 +9,7 @@ from text_files import ENCODING
 NOTES_FILE = "system-checks.txt"
 SCREENSHOTS_FOLDER = "case-screenshots"
 
-# The folder in the checkout with the app of the base commit.
+# The folder in the checkout with the app that the start is compared with.
 BASE_APP = ".build/base-app"
 
 

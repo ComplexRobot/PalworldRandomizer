@@ -117,12 +117,14 @@ jobs:
       - name: Download the crates that an earlier run compiled
         id: crates
         continue-on-error: true
+        timeout-minutes: 5
         run: bash .github/checks/desktop_crates.sh download .build/crates
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Download the app of the base commit or an earlier one
         id: base-app
         continue-on-error: true
+        timeout-minutes: 5
         run: bash .github/checks/desktop_base_download.sh .build/base-app
         env:
           GH_TOKEN: ${{ github.token }}
@@ -144,6 +146,7 @@ jobs:
       # Only after every step passed, so that the crates hold what Clippy made too.
       - name: Pack the crates for later runs
         if: steps.crates.outputs.crates-found != 'yes'
+        continue-on-error: true
         run: bash .github/checks/desktop_crates.sh pack .build/crates
       - name: Upload the crates for later runs
         if: steps.crates.outputs.crates-found != 'yes'
@@ -158,6 +161,7 @@ jobs:
           retention-days: 7
       - name: Upload the logs of the desktop sessions
         if: ${{ !cancelled() && runner.os == 'Linux' }}
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: desktop-sessions
@@ -205,6 +209,7 @@ jobs:
           PYTHONPATH: .github/checks/platform-tests
       - name: Upload the screenshots of the browser cases
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: browser-screenshots
@@ -265,6 +270,7 @@ jobs:
           SESSION: ${{ matrix.session }}
       - name: Upload the screenshots of the failed cases
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: case-screenshots-${{ matrix.browser }}-${{ matrix.system }}
@@ -420,9 +426,7 @@ jobs:
             packages: psutil
             cases: python -B -m unittest discover -bv -s .github/checks/shared-mac -p '*_cases.py'
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
+      - *checkout-with-base
       - name: Look whether the cases must run
         id: cases
         if: matrix.cases

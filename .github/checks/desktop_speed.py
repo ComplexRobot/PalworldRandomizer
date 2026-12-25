@@ -165,12 +165,12 @@ def print_table(rounds):
 
 
 # The sentence that names the time of the phase as slower than that of the base, the app of the commit, and says by how
-# much it trailed it.
+# much it trailed it. That commit can be older than the base commit.
 def slower_text(phase, rounds, commit):
     delays = [comparisons[phase].changed_median - comparisons[phase].base_median for comparisons in rounds]
     by_round = " and ".join(f"by {delay:.0f} ms in round {number}" for number, delay in enumerate(delays, 1))
     return (f"The app shows its {SHOWN[phase]} later than the app of commit {commit}: {by_round}, as the difference of "
-        f"the medians of {PAIRS} starts each.")
+        f"the medians of {PAIRS} starts each. Everything that landed after that commit counts too.")
 
 
 # Names each time that was slower than that of the base, the app of the commit, in every round. Then fails unless the

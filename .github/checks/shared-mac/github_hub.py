@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 from datetime import datetime
+from functools import cached_property
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -23,10 +24,14 @@ TESTS = "Tests"
 MAC_WORKFLOW = "actions/workflows/mac-tests.yml"
 COORDINATOR = "actions/workflows/share-macs.yml"
 
-# The event of a start by hand, and the events that start MAC_WORKFLOW as it stands on the default branch. GitHub lists
-# a run by the path of its file alone, so a run of a fork or of a push to a trial branch stands in the same list.
+# The event of a start by hand, and all events that start MAC_WORKFLOW. GitHub lists a run by the path of its file
+# alone, so a run of a fork or of a push to a trial branch stands in the same list. A start by hand can name another
+# branch than the default one, and GitHub then runs the file of that branch.
 BY_HAND = "workflow_dispatch"
 EVENTS = ("workflow_run", BY_HAND)
+
+# How a run ended whose only job the condition in MAC_WORKFLOW left out, such as one that a fork caused.
+SKIPPED = "skipped"
 
 # The head at the end of the title of a run of MAC_WORKFLOW.
 HEAD = re.compile(r"[0-9a-f]{40}$")
@@ -86,12 +91,14 @@ class GitHubHub(MacHub, CoordinatorHub):
         self.run_url = f"https://github.com/{repository}/actions/runs"
         self._repository = repository
 
-    # The newest runs that ask for a Mac, and every one in progress, each started by one of EVENTS.
+    # The newest runs that ask for a Mac, and every one in progress: those of the default branch that one of EVENTS
+    # started and GitHub did not skip.
     def runs(self) -> list[MacRun]:
         lists = [self._read(f"{MAC_WORKFLOW}/runs?per_page=100{state}")["workflow_runs"]
             for state in ("", f"&status={IN_PROGRESS}")]
         return list({run["id"]: read_run(run) for listed in lists for run in listed
-            if run["event"] in EVENTS}.values())
+            if run["event"] in EVENTS and run["head_branch"] == self._default_branch
+            and run["conclusion"] != SKIPPED}.values())
 
     # The open pull requests of this repo's branches. Of several with the same head it gives the oldest.
     def pull_requests(self) -> list[PullRequest]:
@@ -178,9 +185,14 @@ class GitHubHub(MacHub, CoordinatorHub):
     def start_next(self) -> None:
         self._start("started the next coordinator", COORDINATOR)
 
+    # The name of the default branch, for which the hub asks GitHub once.
+    @cached_property
+    def _default_branch(self) -> str:
+        return self._read("")["default_branch"]
+
     # Starts a run of the workflow on the default branch, with the further fields, and prints the text.
     def _start(self, text: str, workflow: str, *fields: str) -> None:
-        self._post(text, f"{workflow}/dispatches", f"ref={self._read('')['default_branch']}", *fields)
+        self._post(text, f"{workflow}/dispatches", f"ref={self._default_branch}", *fields)
 
     # What GitHub's REST API gives at the path within the repo.
     def _read(self, path: str):

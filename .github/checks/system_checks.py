@@ -32,7 +32,7 @@ PLATFORM = "platform"
 CHECKS = ".github/checks"
 PLATFORM_TESTS = f"{CHECKS}/platform-tests"
 BUILD = Path(".build").resolve().as_posix()
-RUST_TARGET = ".build/Release/PalworldRandomizer.AppProcess/obj/cargo"
+RUST_TARGET = Path(__file__).with_name("CargoFolder.txt").read_text(encoding=ENCODING)
 PUBLISH = "Publish"
 PROVIDE_BASE = "Provide the app to compare the start with"
 BASH = os.environ.get("BASH_PROGRAM", "bash")

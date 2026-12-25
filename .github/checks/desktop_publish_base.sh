@@ -19,9 +19,13 @@ base=$(git rev-parse --verify HEAD^1) || fail "the checkout does not hold the pa
 echo "The base commit is $(git log -1 --format='%H, %s' "$base")."
 
 if [[ -d "$3" ]]; then
-    echo "An earlier run built its app."
+    echo "An earlier run built the app to compare with."
 else
     git worktree add --detach "$2" "$base" || fail "the base commit $base could not be checked out."
+    # Cargo finds the crates that it compiled for this checkout and compiles only the app itself.
+    cargo=$(< .github/checks/CargoFolder.txt)
+    mkdir -p "$2/$cargo"
+    cp -a "$cargo/." "$2/$cargo"
     (cd "$2" && bash .github/checks/desktop_publish.sh "$1") ||
         fail "the desktop app of the base commit $base could not be published."
     mv "$2/.publish/Tauri/$1" "$3"

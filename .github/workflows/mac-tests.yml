@@ -4,7 +4,7 @@
 # Mac tests every pull request that waits for one, each by itself. share-macs.yml coordinates all Macs from Linux: it
 # hands them the pull requests and shows each result as the status Checks on macOS of that pull request. GitHub runs
 # this file and its scripts as they stand on the default branch. The run belongs to no pull request, so it does not
-# appear among the checks of one.
+# appear among the checks of one. A start by hand on another branch gets no pull request.
 #
 # A tested pull request can become root on the Mac. The job's token may only read, so that such code cannot write to the
 # repo. It can forge its own result, those of the pull requests that the same Mac tests after it, and what the job

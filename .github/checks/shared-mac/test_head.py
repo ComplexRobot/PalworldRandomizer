@@ -27,6 +27,7 @@ import publication
 from artifacts import log_name, result_name
 from checkout import Conflict, check_out
 from checks import BASE_APP, CHECKS_FOLDER, ENCODING, NOTES_FILE, SCREENSHOTS_FOLDER, Note, noted_steps, print_warning
+from commands import FAULTS
 from github_hub import DOWNLOAD_SECONDS, GitHubHub
 from handover import end_work, set_output
 from limits import PUBLICATION_MINUTES, SPARE_MINUTES, TEST_MINUTES, WAIT_MINUTES
@@ -70,7 +71,7 @@ class HeadTest:
         except Conflict:
             mark = Mark.INCOMPLETE
             description = f"Not tested: conflicts with the newest {self._pull_request.base}. Merge that and push"
-        except (subprocess.SubprocessError, OSError) as failure:
+        except FAULTS as failure:
             print_warning(str(failure))
             mark, description = Mark.LOST, "A command outside the tests failed"
 

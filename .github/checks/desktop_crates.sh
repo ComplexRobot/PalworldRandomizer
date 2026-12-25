@@ -4,12 +4,12 @@
 # which GitHub's cache does not serve, because it gives what one pull request saved to no other. pack packs them into
 # <folder>/<name>, which the job uploads. download unpacks what is there, as on a Mac that tested another pull request
 # before, or else gets it from the newest run that has it. It sets the outputs crates, the name, and crates-found to yes
-# after it unpacked them while a run has them. The name holds the version of the runner's image, which brings Rust and
-# the libraries of the system, and the hash of Cargo.toml and Cargo.lock. tar keeps the times of the files, by which
-# Cargo tells that nothing has changed. Passes without an artifact.
+# after it unpacked them while a run has them. The name holds the version of the runner's image, which brings Rust, and
+# the hash of Cargo.toml and Cargo.lock. tar keeps the times of the files, by which Cargo tells that nothing has
+# changed. Passes without an artifact.
 set -euo pipefail
 folder=$2
-compiled=.build/Release/PalworldRandomizer.AppProcess/obj/cargo
+compiled=$(< "$(dirname "$0")/CargoFolder.txt")
 manifests=$(git ls-tree HEAD PalworldRandomizer.Tauri/Cargo.toml PalworldRandomizer.Tauri/Cargo.lock)
 name="desktop-crates-$ImageOS-$ImageVersion-$(git hash-object --stdin <<< "$manifests")"
 crates="$folder/$name"

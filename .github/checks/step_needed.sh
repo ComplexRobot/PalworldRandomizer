@@ -60,7 +60,7 @@ case "$1" in
     "Shared Mac")
         files=("$checks/shared-mac/" "$checks/system_checks.py" "$checks/file_kinds.py" "$checks/report.py"
             "$checks/step_notes.py" "$checks/text_files.py" "$checks/desktop_base_download.sh"
-            "$checks/desktop_crates.sh" "$checks/artifact_run.sh")
+            "$checks/desktop_crates.sh" "$checks/artifact_run.sh" "$checks/CargoFolder.txt")
         ;;
     *)
         echo "$1 runs, because step_needed.sh names no files for it."

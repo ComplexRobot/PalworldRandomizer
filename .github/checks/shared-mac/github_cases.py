@@ -40,7 +40,7 @@ def node(number: int, *suites: dict, base: str = "main") -> dict:
 # A run that asks for a Mac as GitHub lists it, with the other fields.
 def mac_run(**fields: object) -> dict:
     return {"id": 1, "display_title": f"Mac tests asked for by {HEAD}", "status": COMPLETED, "run_started_at": MOMENT,
-        "event": "workflow_run", "run_attempt": 1, **fields}
+        "event": "workflow_run", "head_branch": "main", "conclusion": None, "run_attempt": 1, **fields}
 
 
 # What GitHubHub reads from GitHub and asks of it.
@@ -87,12 +87,13 @@ class HubCases(unittest.TestCase):
             pull_request = self.hub.pull_requests()[0]
             self.assertEqual(expected, (pull_request.tests_run, pull_request.tests))
 
-    # A run of a fork and a push to a trial branch stand in GitHub's list under the same file, and neither asks for a
-    # Mac or has one.
+    # A run of a fork, a push to a trial branch, a start by hand on one and a skipped run stand in GitHub's list under
+    # the same file, and none of them asks for a Mac or has one.
     def test_only_a_run_from_the_default_branch_counts_as_a_mac(self) -> None:
         runs = [mac_run(id=number, event=event, status=IN_PROGRESS) for number, event in enumerate(("pull_request",
             "push", "pull_request_target", "schedule", "workflow_run", "workflow_dispatch"))]
-        self.answer = lambda _: {"workflow_runs": runs}
+        runs += [mac_run(id=6, event="workflow_dispatch", head_branch="trial/mac"), mac_run(id=7, conclusion="skipped")]
+        self.answer = lambda _: {"workflow_runs": runs, "default_branch": "main"}
         self.assertEqual([4, 5], [run.id for run in self.hub.runs()])
 
     # A request that was canceled before it got a Mac has a job without a runner.
