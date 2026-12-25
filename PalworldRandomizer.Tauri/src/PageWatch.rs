@@ -20,7 +20,7 @@ const _startLimit: Duration = Duration::from_secs(60);
 /// The time in which the page has to answer.
 const _answerLimit: Duration = Duration::from_secs(10);
 
-/// The time from an answer to the next question.
+/// The time from an answer, or from a question without one, to the next question.
 const _pause: Duration = Duration::from_secs(2);
 
 /// The time in which the main thread has to end the app.
@@ -46,24 +46,32 @@ pub(crate) fn WatchPage(app: AppHandle, user: impl IQuestion + Send + 'static) -
     watch
 }
 
-/// Asks the page again and again whether it still runs, and the user what to do each time that it does not answer.
-/// Returns once no answer can come.
+/// Asks the page again and again whether it still runs, and the user what to do each time that the limit passes without
+/// an answer. Asks also while it waits, because Tauri can put an answer aside until a later one arrives. Returns once
+/// no answer can come.
 fn Watch(app: &AppHandle, user: &impl IQuestion, answers: &Receiver<()>) -> Result<(), Box<dyn Error>> {
     let mut limit = _startLimit;
+    let mut waited = Duration::ZERO;
 
     loop {
-        match answers.recv_timeout(limit) {
+        match answers.recv_timeout(_pause) {
             Ok(()) => {
                 limit = _answerLimit;
+                waited = Duration::ZERO;
                 thread::sleep(_pause);
+                // A page that hung for a while answers every question of that time.
+                answers.try_iter().for_each(drop);
             }
             Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            Err(RecvTimeoutError::Timeout) if waited + _pause < limit => waited += _pause,
             Err(RecvTimeoutError::Timeout) => {
                 error!("{_noAnswer}");
 
                 if user.Ask(_noAnswer, "Restart", "Wait")? {
                     Restart(app);
                 }
+
+                waited = Duration::ZERO;
             }
         }
 

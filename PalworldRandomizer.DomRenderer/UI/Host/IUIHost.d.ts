@@ -1,3 +1,4 @@
+import type { DotNetObstacle } from "./DotNetObstacle.js";
 import type { IDotNetSetup } from "./IDotNetSetup.js";
 import type { IHostWindow } from "./IHostWindow.js";
 import type { ISettingsStorage } from "./ISettingsStorage.js";
@@ -8,10 +9,10 @@ export interface IUIHost {
     readonly Window: IHostWindow | null;
 
     /**
-     * The installation of .NET, null where the host brings .NET along, or "Blocked" where it does but the browser does
-     * not let .NET run.
+     * The installation of .NET, null where the host brings .NET along, or why .NET does not run although the host
+     * brings it along.
      */
-    readonly DotNet: IDotNetSetup | "Blocked" | null;
+    readonly DotNet: IDotNetSetup | DotNetObstacle | null;
 
     /** The settings of the user, or null where the web page keeps them in its own storage. */
     readonly Settings: ISettingsStorage | null;

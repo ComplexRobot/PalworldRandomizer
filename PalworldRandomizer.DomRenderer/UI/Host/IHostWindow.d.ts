@@ -22,8 +22,8 @@ export interface IHostWindow {
     Close(): void;
 
     /**
-     * Calls changed, after each change of it, with whether the window is in full screen, where the system hides its
-     * buttons. Returns a function that ends the calls.
+     * Calls changed with whether the window is in full screen, where the system hides its buttons, now and after each
+     * change of it. Returns a function that ends the calls.
      */
     WatchFullScreen(changed: (isFullScreen: boolean) => void): () => void;
 

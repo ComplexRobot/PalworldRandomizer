@@ -1,0 +1,24 @@
+# The checks of a start in which a file of the UI does not load, for browser_subpath.py.
+from browser_app import START_SECONDS, check_logged
+from browser_servers import DOTNET_SCRIPT
+
+# The lines of text that the open splash shows, or nothing once it has closed.
+SPLASH_LINES = """document.querySelector('.splash:not(.splash-close)')?.innerText.split('\\n')
+    .filter(line => line !== '')"""
+FAILED_START = ["Palworld Randomizer", "The app could not start. Reload the page."]
+
+# Whether the page has loaded the script that starts .NET, and the seconds in which it would.
+DOTNET_LOADED = f"performance.getEntriesByType('resource').some(entry => entry.name.endsWith('/{DOTNET_SCRIPT}'))"
+DOTNET_SECONDS = 2
+
+
+# Checks on a server that refuses the file that the splash stays and tells the user to reload the page, that the error
+# log names the file, and that the page loads no .NET.
+def check_failed_ui(file_name, page, results):
+    told = page.waits_for(SPLASH_LINES, FAILED_START, START_SECONDS)
+    page.save_screenshot(f"Start-without-{file_name}")
+    results.check(f"Splash without {file_name}", told,
+        f"the splash shows {page.described(SPLASH_LINES)}, expected {FAILED_START}")
+    check_logged(page, results, f"Error log entry without {file_name}", file_name)
+    loaded = page.waits_for(DOTNET_LOADED, True, DOTNET_SECONDS)
+    results.check(f"No .NET without {file_name}", not loaded, f"the page loaded {DOTNET_SCRIPT}: {loaded}")

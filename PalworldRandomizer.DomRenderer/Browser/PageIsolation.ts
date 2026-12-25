@@ -1,3 +1,6 @@
+import type { DotNetObstacle } from "../UI/Host/DotNetObstacle.js";
+import { IsolationError } from "./IsolationError.ts";
+
 /** The most times the page reloads to become cross-origin isolated before it gives up. */
 const _maximumReloads = 3;
 
@@ -6,6 +9,12 @@ const _isolationWorkerUrl = "./IsolationWorker.js";
 
 /** The seconds the page waits for the service worker to become active. */
 const _activationSeconds = 15;
+
+/**
+ * The names of the errors with which a browser that blocks the storage refuses the service worker. Chromium throws the
+ * second one.
+ */
+const _refusals: readonly string[] = ["SecurityError", "NotSupportedError"];
 
 /** The milliseconds in a second. */
 const _millisecondsPerSecond = 1000;
@@ -17,7 +26,7 @@ const _millisecondsPerSecond = 1000;
 async function StartIsolationWorker(container: ServiceWorkerContainer): Promise<void> {
     const { promise: timedOut, reject: timeOut } = Promise.withResolvers<never>();
     const timer = setTimeout(() => {
-        timeOut(new Error(`no active service worker after ${String(_activationSeconds)} s`));
+        timeOut(new IsolationError("WorkerLate", `no active service worker after ${String(_activationSeconds)} s`));
     }, _activationSeconds * _millisecondsPerSecond);
 
     try {
@@ -61,17 +70,27 @@ export function ForgetReloads(): void {
  */
 export async function ReloadIsolated(): Promise<void> {
     if (!("serviceWorker" in navigator)) {
-        throw new Error("This browser does not allow service workers here.");
+        throw new IsolationError("Blocked", "This browser does not allow service workers here.");
     }
 
     const reloads = ReloadCount();
 
     if (reloads >= _maximumReloads) {
         ForgetReloads();
-        throw new Error(`The page reloaded ${String(reloads)} times and is still not cross-origin isolated.`);
+        throw new IsolationError("NotIsolated",
+            `The page reloaded ${String(reloads)} times and is still not cross-origin isolated.`);
     }
 
     await StartIsolationWorker(navigator.serviceWorker);
     history.replaceState(reloads + 1, "");
     Reload();
+}
+
+/** Why the page runs without .NET after the error of ReloadIsolated. */
+export function ObstacleOf(error: unknown): DotNetObstacle {
+    if (error instanceof IsolationError) {
+        return error.Obstacle;
+    }
+
+    return error instanceof DOMException && _refusals.includes(error.name) ? "Blocked" : "WorkerFailed";
 }

@@ -1,9 +1,10 @@
-# A live test of the Content Security Policy that tauri.conf.json gives the page of the desktop app. Builds the host
-# again in the folder in which Cargo built the published one, with a page that also loads a script of the test. That
-# script puts code as text into the page and opens each part of the page that loads something. It writes to the output
-# of the app which code ran and what the policy blocked. The policy must block all of that code and nothing else. The
-# test needs the publish of the desktop app before it, and on Linux the session that linux_session.sh starts. It sends
-# no input, because Windows gives the foreground to no app that a second run of Python starts.
+# Live tests of the desktop app with a script of the tests in its page. They build the host again in the folder in which
+# Cargo built the published one, with a page that also loads that script. The script puts code as text into the page and
+# opens each part of the page that loads something. It writes to the output of the app which code ran and what the
+# Content Security Policy of tauri.conf.json blocked. The policy must block all of that code and nothing else. The
+# script also loses one answer of the page to the host, which must ask again. The tests need the publish of the desktop
+# app before them, and on Linux the session that linux_session.sh starts. They send no input, because Windows gives the
+# foreground to no app that a second run of Python starts.
 import json
 import os
 import shutil
@@ -32,12 +33,14 @@ HEAD = "<head>\n"
 SCRIPT = "Planted.js"
 
 # What the lines of the script in the output start with, and the lines of code that ran, of a blocked address or code
-# with its directive, of the refused call of eval and of the end, once the page shows the licenses.
+# with its directive, of the refused call of eval, of the end, once the page shows the licenses, and of the first answer
+# of the page after the lost one.
 PLANTED = "Planted "
 RAN = "ran "
 BLOCKED = "blocked "
 REFUSED = "refused eval"
 DONE = "done"
+ANSWERED = "answered again"
 
 # The directive and the address or the kind of each piece of code that the policy blocks, in alphabetical order.
 BLOCKED_CODE = ["script-src eval", "script-src-attr inline", "script-src-elem data", "script-src-elem inline"]
@@ -46,9 +49,25 @@ BLOCKED_CODE = ["script-src eval", "script-src-attr inline", "script-src-elem da
 # link step, which optimizes all crates together, then takes a quarter of its time.
 UNOPTIMIZED = 'profile.release.package."palworld-randomizer".opt-level=0'
 
-# The script. It adds code to the page as an element, as an address, as a handler in markup and through eval.
+# The script. It adds code to the page as an element, as an address, as a handler in markup and through eval. Of the
+# answers of the page, which go to the host through fetch, it sends the first one, that the UI shows, and loses the
+# second.
 PLANTED_CODE = """
 const log = text => __TAURI_INTERNALS__.invoke("plugin:log|log", { level: 3, message: `Planted ${text}` });
+const send = globalThis.fetch;
+let answers = 0;
+globalThis.fetch = (address, options) => {
+    if (/"event":"PageAnswered"/.test(options?.body)) {
+        answers++;
+        if (answers === 2) {
+            return new Promise(() => {});
+        }
+        if (answers === 3) {
+            log("answered again");
+        }
+    }
+    return send(address, options);
+};
 globalThis.ran = way => log(`ran ${way}`);
 addEventListener("securitypolicyviolation", event => log(`blocked ${event.effectiveDirective} ${event.blockedURI}`));
 const find = async (selector, accept = () => true) => {
@@ -98,8 +117,8 @@ def build_planted_host() -> None:
         str(BUILT / "cargo")], cwd=HOST, env={**os.environ, "TAURI_CONFIG": settings}, check=True)
 
 
-# Runs the app until its script is done, for at most RUN_SECONDS, prints its output and returns the lines of the script
-# without what they start with.
+# Runs the app until its script is done and the page has answered again, for at most RUN_SECONDS, prints its output and
+# returns the lines of the script without what they start with.
 def run_planted_host() -> list[str]:
     output = Path(tempfile.mkdtemp()) / "output.txt"
     deadline = time.monotonic() + RUN_SECONDS
@@ -109,7 +128,7 @@ def run_planted_host() -> list[str]:
         app = subprocess.Popen([EXECUTABLE], stdin=subprocess.DEVNULL, stdout=file, stderr=subprocess.STDOUT)
 
     try:
-        while DONE not in lines and app.poll() is None and time.monotonic() < deadline:
+        while not {DONE, ANSWERED}.issubset(lines) and app.poll() is None and time.monotonic() < deadline:
             time.sleep(POLL_SECONDS)
             text = output.read_text(encoding="utf-8", errors="replace")
             lines = [line.removeprefix(PLANTED) for line in text.splitlines() if line.startswith(PLANTED)]
@@ -121,18 +140,27 @@ def run_planted_host() -> list[str]:
     return lines
 
 
-# The desktop app whose page also runs the script of the test.
-class PagePolicyTests(unittest.TestCase):
+# The desktop app whose page also runs the script of the tests.
+class PlantedPageTests(unittest.TestCase):
+    # Builds and runs the app once for all tests.
+    @classmethod
+    def setUpClass(cls) -> None:
+        build_planted_host()
+        cls.lines = run_planted_host()
+
     # The policy blocks every script that comes into the page as text, each once, and nothing that the page itself
     # loads: its styles, fonts and pictures, the connection to the host and the file with the licenses.
     def test_only_the_scripts_of_the_app_run(self) -> None:
-        build_planted_host()
-        lines = run_planted_host()
-        blocked = sorted(line.removeprefix(BLOCKED) for line in lines if line.startswith(BLOCKED))
-        self.assertEqual([], [line for line in lines if line.startswith(RAN)])
-        self.assertIn(REFUSED, lines)
+        blocked = sorted(line.removeprefix(BLOCKED) for line in self.lines if line.startswith(BLOCKED))
+        self.assertEqual([], [line for line in self.lines if line.startswith(RAN)])
+        self.assertIn(REFUSED, self.lines)
         self.assertEqual(BLOCKED_CODE, blocked)
-        self.assertIn(DONE, lines)
+        self.assertIn(DONE, self.lines)
+
+    # The host asks a page again whose answer got lost, long before it would tell the user that the app does not
+    # respond.
+    def test_a_lost_answer_is_asked_for_again(self) -> None:
+        self.assertIn(ANSWERED, self.lines)
 
 
 if __name__ == "__main__":

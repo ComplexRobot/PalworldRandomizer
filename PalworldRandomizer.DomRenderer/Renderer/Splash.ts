@@ -1,5 +1,10 @@
+import { IsSecurityError } from "./IsSecurityError.ts";
+
 /** The calls of a window that wait for its next frame. */
 type FrameView = Pick<Window, "requestAnimationFrame" | "setTimeout">;
+
+/** The selector of the splash of the shared page, which covers the page until the whole UI is loaded. */
+export const SplashSelector = ".splash";
 
 /** The class that closes the splash. */
 const _splashCloseClass = "splash-close";
@@ -12,6 +17,9 @@ const _complete = "complete";
 
 /** The selector of the pictures that load with the page, without those that load once they come into view. */
 const _pictureSelector = "img:not([loading=\"lazy\"])";
+
+/** The selector of the style sheets that the page loads. */
+const _styleSheetSelector = "link[rel=stylesheet]";
 
 /** The status of a font set that waits for no font. */
 const _loaded = "loaded";
@@ -33,8 +41,42 @@ function IsLoaded(document: Document): boolean {
 }
 
 /**
+ * Whether the style sheet of the link loaded. In place of one that did not, a browser gives none, one without rules or,
+ * like Chromium, one whose rules it does not let the page read.
+ */
+function HasRules(link: HTMLLinkElement): boolean {
+    try {
+        return link.sheet !== null && link.sheet.cssRules.length > 0;
+    } catch (error: unknown) {
+        if (IsSecurityError(error)) {
+            return false;
+        }
+
+        throw error;
+    }
+}
+
+/** Throws when a style sheet of the loaded document did not load. */
+function RequireStyleSheets(document: Document): void {
+    const failed = Array.from(document.querySelectorAll<HTMLLinkElement>(_styleSheetSelector))
+        .find(link => !HasRules(link));
+
+    if (failed !== undefined) {
+        throw new Error(`The style sheet ${failed.href} did not load.`);
+    }
+}
+
+/** Adds the text to the splash of the document, for an error that keeps the UI from showing. */
+export function TellInSplash(document: Document, text: string): void {
+    const message = document.createElement("p");
+    message.setAttribute("role", "alert");
+    message.textContent = text;
+    document.querySelector(SplashSelector)?.append(message);
+}
+
+/**
  * Closes the splash after the first frame in which the document of the mount element is loaded, and lets the mount
- * element take input.
+ * element take input. Leaves the splash open and throws when a style sheet did not load.
  */
 export async function CloseSplash(view: FrameView, mount: HTMLElement, splash: HTMLElement): Promise<void> {
     const document = mount.ownerDocument;
@@ -43,6 +85,7 @@ export async function CloseSplash(view: FrameView, mount: HTMLElement, splash: H
         await NextFrame(view);
     } while (!IsLoaded(document));
 
+    RequireStyleSheets(document);
     splash.classList.add(_splashCloseClass);
     mount.removeAttribute(_inertAttribute);
 }

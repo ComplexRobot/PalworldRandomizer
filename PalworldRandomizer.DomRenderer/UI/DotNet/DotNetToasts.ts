@@ -1,11 +1,12 @@
 import type { DotNetFailure } from "../Host/DotNetFailure.js";
+import type { DotNetObstacle } from "../Host/DotNetObstacle.js";
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
 import { TextOf, type Texts, TextWith } from "../Texts/Texts.ts";
 import type { IToastAction } from "../Toasts/IToastAction.ts";
 import type { IToastCommands } from "../Toasts/IToastCommands.ts";
 import type { IToastContent } from "../Toasts/IToastContent.ts";
-import { ShowBlockedDotNet } from "./BlockedDotNet.ts";
+import { ShowMissingDotNet } from "./MissingDotNet.ts";
 
 /** The toast of the installation. */
 interface ISetupToast {
@@ -69,11 +70,11 @@ function ContentOf(state: DotNetState, setup: IDotNetSetup): IToastContent {
 
 /**
  * Shows the installation of .NET in one toast at a time. A new kind of state gets a new toast, so that the user sees it
- * also after closing the one before. Shows one toast that the browser blocks .NET when it does.
+ * also after closing the one before. Shows one toast that says why when .NET does not run.
  */
-export function ShowDotNetSetup(setup: IDotNetSetup | "Blocked", toasts: IToastCommands): void {
-    if (setup === "Blocked") {
-        ShowBlockedDotNet(toasts);
+export function ShowDotNetSetup(setup: IDotNetSetup | DotNetObstacle, toasts: IToastCommands): void {
+    if (typeof setup === "string") {
+        ShowMissingDotNet(setup, toasts);
         return;
     }
 

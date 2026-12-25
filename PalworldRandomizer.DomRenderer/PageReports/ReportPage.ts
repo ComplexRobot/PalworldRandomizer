@@ -1,3 +1,5 @@
+import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
+import { IsSecurityError } from "../Renderer/IsSecurityError.ts";
 import { PageReporter } from "./PageReporter.ts";
 
 /** The address of the test server that takes the messages, in the folder above that of this script. */
@@ -5,9 +7,6 @@ const _messagesAddress = "../reports";
 
 /** The method of a request that carries a message, which the test server takes for nothing else. */
 const _messageMethod = "report";
-
-/** The key of local storage under which the browser app keeps its error log. */
-const _errorLogKey = "Palworld-Randomizer/error-log.txt";
 
 /** The name of the global function that gives the .NET runtime of a number, once that runtime has loaded. */
 const _runtimeFinder = "getDotnetRuntime";
@@ -29,9 +28,9 @@ function Send(message: string): void {
 /** The app's error log, empty when the app logged nothing or the browser blocks the storage. */
 function ReadErrorLog(): string {
     try {
-        return localStorage.getItem(_errorLogKey) ?? "";
+        return localStorage.getItem(ErrorLogKey) ?? "";
     } catch (error: unknown) {
-        if (error instanceof DOMException && error.name === "SecurityError") {
+        if (IsSecurityError(error)) {
             return "";
         }
 

@@ -111,11 +111,11 @@ class SnapLayouts {
 }
 
 /** Lets Windows 11 show its snap layouts over the page's maximize button. Other systems have no plugin to ask. */
-export async function ShowSnapLayouts(frame: TauriWindow, fail: (error: unknown) => void): Promise<void> {
+export async function ShowSnapLayouts(tauriWindow: TauriWindow, fail: (error: unknown) => void): Promise<void> {
     const page: IPluginWindow = window;
     const button = document.getElementById(MaximizeButtonId);
 
     if (page.snapLayout !== undefined && button !== null) {
-        await new SnapLayouts(frame, page.snapLayout, button).Attach(fail);
+        await new SnapLayouts(tauriWindow, page.snapLayout, button).Attach(fail);
     }
 }

@@ -83,12 +83,12 @@ export class HostWindow implements IHostWindow {
     }
 
     /**
-     * Calls changed with whether the window is in full screen after each change of its size on macOS, until the
-     * returned call. The other systems offer the window no full screen.
+     * Calls changed with whether the window is in full screen, now and after each change of its size on macOS, until
+     * the returned call. The other systems offer the window no full screen.
      */
     public WatchFullScreen(changed: (isFullScreen: boolean) => void): () => void {
         return IsMac()
-            ? this.AskAfterResizes(new NewestAnswer(() => this._window.isFullscreen(), changed)) : () => undefined;
+            ? this.Follow(new NewestAnswer(() => this._window.isFullscreen(), changed)) : () => undefined;
     }
 
     /**
@@ -96,9 +96,7 @@ export class HostWindow implements IHostWindow {
      * call.
      */
     public WatchMaximized(changed: (isMaximized: boolean) => void): () => void {
-        const state = new NewestAnswer(() => this._window.isMaximized(), changed);
-        state.Ask().catch(this._fail);
-        return this.AskAfterResizes(state);
+        return this.Follow(new NewestAnswer(() => this._window.isMaximized(), changed));
     }
 
     /**
@@ -119,12 +117,14 @@ export class HostWindow implements IHostWindow {
         }
     }
 
-    /** Asks for the state after each change of the size of the window, until the returned call. */
-    private AskAfterResizes(state: NewestAnswer<boolean>): () => void {
-        const listening = this._window.onResized(() => {
+    /** Asks for the state now and after each change of the size of the window, until the returned call. */
+    private Follow(state: NewestAnswer<boolean>): () => void {
+        /** Asks for the state. */
+        const ask = (): void => {
             state.Ask().catch(this._fail);
-        });
-        listening.catch(this._fail);
+        };
+        const listening = this._window.onResized(ask);
+        listening.then(ask).catch(this._fail);
         return () => {
             state.End();
             listening.then(stop => {

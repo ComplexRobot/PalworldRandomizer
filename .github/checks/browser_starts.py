@@ -16,9 +16,15 @@ BLOCKED_ERROR = "SecurityError"
 # The start of the error that the app logs when the browser does not let it read the settings.
 UNREAD_SETTINGS = f"Setup.json could not be read. {BLOCKED_ERROR}"
 
-# The title and the text of the toast that a page without .NET shows.
+# The title and the text of the toast that a page without .NET shows: in a browser that blocks the storage, without the
+# script of the service worker, and at the limit of the reloads.
 BLOCKED_TOAST = [BLOCKED_TITLE,
     "To work on the game files, allow cookies and site data for this page and then reload it."]
+MISSING_TITLE = "A part of the app did not start"
+FAILED_WORKER_TOAST = [MISSING_TITLE,
+    "A file for the work on the game files did not load or start. Reload the page to try again."]
+RELOAD_LIMIT_TOAST = [MISSING_TITLE,
+    "The browser does not let this page work on the game files. Reload it, or try another browser."]
 
 # Run before every document: writes to the console whether the document is cross-origin isolated. The servers send no
 # isolation headers, so an isolated document came through the service worker and any other one did not. Chromium sends
@@ -138,23 +144,23 @@ def check_user_reloads(page, results):
             return
 
 
-# Checks that the app runs on a page that the browser does not let run .NET, that its only toast says so and that a
-# warning in the console holds the reason.
-def check_without_isolation(page, results, name, reason):
+# Checks that the app runs on a page that cannot run .NET, that the toast is its only one and that a warning in the
+# console holds the reason.
+def check_without_isolation(page, results, name, toast, reason):
     started = page.waits_for(STARTED, True, START_SECONDS)
-    shown = page.waits_for(TOASTS, [BLOCKED_TOAST])
+    shown = page.waits_for(TOASTS, [toast])
     warnings = page.messages("warning")
     isolated = page.described("crossOriginIsolated")
     page.save_screenshot(name.replace(" ", "-"))
     results.check(name, started and shown and isolated == "False" and any(reason in text for text in warnings),
         f"the app runs: {started}, isolated: {isolated}, toasts: {page.described(TOASTS)}, the console warnings: "
-        f"{warnings}, expected with {reason!r}")
+        f"{warnings}, expected the toast {toast} and a warning with {reason!r}")
 
 
 # Checks that the app starts without .NET once the page, whose service worker isolates no page, stopped its reloads at
 # RELOAD_LIMIT. The page ran RECORD_LOADS.
 def check_reload_limit(page, results):
-    check_without_isolation(page, results, "Start at the reload limit", RELOAD_LIMIT_REASON)
+    check_without_isolation(page, results, "Start at the reload limit", RELOAD_LIMIT_TOAST, RELOAD_LIMIT_REASON)
     loads = loads_of(page)
     results.check("Reloads stop at the limit", loads == [False] * (RELOAD_LIMIT + 1),
         f"whether each load was isolated: {loads}, expected one load and {RELOAD_LIMIT} reloads that were not")
@@ -163,7 +169,8 @@ def check_reload_limit(page, results):
 # Checks that the app starts without .NET on a server that refuses the script of the service worker, and that the error
 # log holds the reason and an error of the page.
 def check_failed_registration(page, results):
-    check_without_isolation(page, results, "Start without a service worker", FAILED_REGISTRATION_REASON)
+    check_without_isolation(page, results, "Start without a service worker", FAILED_WORKER_TOAST,
+        FAILED_REGISTRATION_REASON)
     check_logged(page, results, "Error log entry with the reason of a start without .NET", FAILED_REGISTRATION_REASON)
     page.value(meet_error(PAGE_ERROR))
     check_logged(page, results, "Error log entry from an error without .NET", PAGE_ERROR)
@@ -172,7 +179,7 @@ def check_failed_registration(page, results):
 # Checks that the app starts without .NET in a browser that blocks the storage, that this browser does block it, without
 # which that start would prove nothing, and that the console holds the error of the settings.
 def check_blocked_storage(page, results):
-    check_without_isolation(page, results, "Start with blocked storage", BLOCKED_STORAGE_REASON)
+    check_without_isolation(page, results, "Start with blocked storage", BLOCKED_TOAST, BLOCKED_STORAGE_REASON)
     answer = page.described(STORAGE_ACCESS)
     results.check("Storage blocked by the browser", BLOCKED_ERROR in answer, f"{STORAGE_ACCESS} gives {answer}")
     errors = page.messages("error")

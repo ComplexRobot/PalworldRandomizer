@@ -13,7 +13,7 @@ const _sharingViolation: i32 = 32;
 /// file stands in the place of such a folder.
 const _noFile: [ErrorKind; 2] = [ErrorKind::NotFound, ErrorKind::NotADirectory];
 
-/// The files of the computer, as the system lists them.
+/// The files of the computer, which the system makes and removes.
 pub(crate) struct SystemDisk;
 
 /// What the user reads when the system does not let the app write to the path. The failure itself does not name it.

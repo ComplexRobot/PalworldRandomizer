@@ -1,6 +1,8 @@
 # What the checks of several files know of the browser app: when it runs, its controls and messages, what it keeps in
 # local storage, and how to start it again and make it meet an error.
 import json
+import re
+from pathlib import Path
 
 from driver.step_failure import StepFailure
 
@@ -22,8 +24,10 @@ PAGE_STATE = """({ isolated: crossOriginIsolated, controlled: navigator.serviceW
 # The mark set on the page before a reload, which the reloaded page no longer holds.
 RELOAD_MARK = "browserCheckBeforeReload"
 
-# The keys in local storage of the error log and of the settings, whose folder starts the key of every settings file.
-ERROR_LOG_KEY = "Palworld-Randomizer/error-log.txt"
+# The keys in local storage of the error log, which the script of the app names, and of the settings, whose folder
+# starts the key of every settings file.
+ERROR_LOG_SCRIPT = Path("PalworldRandomizer.DomRenderer/Renderer/ErrorLogKey.ts")
+ERROR_LOG_KEY = re.search('ErrorLogKey = "(.+)"', ERROR_LOG_SCRIPT.read_text(encoding="utf-8"))[1]
 SETTINGS_FOLDER = "Palworld-Randomizer/Config/"
 SETTINGS_KEY = f"{SETTINGS_FOLDER}Setup.json"
 

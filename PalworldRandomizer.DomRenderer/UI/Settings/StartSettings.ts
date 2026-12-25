@@ -1,4 +1,5 @@
 import { ErrorText } from "../../Renderer/ErrorText.ts";
+import { IsSecurityError } from "../../Renderer/IsSecurityError.ts";
 import type { IUIHost } from "../Host/IUIHost.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
 import { TextOf, TextWith } from "../Texts/Texts.ts";
@@ -23,8 +24,7 @@ function ShowMessage(toasts: IToastCommands, titleName: string, textName: string
  * about .NET then names the cure of both.
  */
 function IsBlocked(host: IUIHost, error: unknown): boolean {
-    return host.DotNet === "Blocked" && error instanceof Error && error.cause instanceof DOMException
-        && error.cause.name === "SecurityError";
+    return host.DotNet === "Blocked" && error instanceof Error && IsSecurityError(error.cause);
 }
 
 /**

@@ -80,6 +80,7 @@ await test("an older answer that comes last changes neither the maximized nor th
         window.Host[watch](state => {
             told.push(state);
         });
+        await NextTurn();
 
         for (const state of [true, false]) {
             window.Resize();
@@ -91,16 +92,21 @@ await test("an older answer that comes last changes neither the maximized nor th
     }
 });
 
-await test("a watch tells the state now, and ends with its listener and the answers still to come", async () => {
-    const window = new PlannedWindow();
-    const told: boolean[] = [];
-    const end = window.Host.WatchMaximized(state => {
-        told.push(state);
-    });
-    await window.AnswerNewestFirst(true);
-    Assert.deepEqual([told, window.ListenerCount], [[true], 1]);
-    window.Resize();
-    end();
-    await window.AnswerNewestFirst(false);
-    Assert.deepEqual([told, window.ListenerCount], [[true], 0]);
+await test("a watch tells the state now, and ends with its listener and the answers still to come", async context => {
+    RunOnMac(context);
+
+    for (const watch of ["WatchMaximized", "WatchFullScreen"] as const) {
+        const window = new PlannedWindow();
+        const told: boolean[] = [];
+        const end = window.Host[watch](state => {
+            told.push(state);
+        });
+        await NextTurn();
+        await window.AnswerNewestFirst(true);
+        Assert.deepEqual([told, window.ListenerCount], [[true], 1], watch);
+        window.Resize();
+        end();
+        await window.AnswerNewestFirst(false);
+        Assert.deepEqual([told, window.ListenerCount], [[true], 0], watch);
+    }
 });

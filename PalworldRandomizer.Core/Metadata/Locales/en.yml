@@ -52,5 +52,9 @@ DotNetWrongHashText: The download was damaged on its way and was thrown away. Tr
 DotNetFullDiskText: The disk is full. Free at least 100 MB and try again.
 DotNetBlockedTitle: The browser blocks a part of the app
 DotNetBlockedText: To work on the game files, allow cookies and site data for this page and then reload it.
+DotNetMissingTitle: A part of the app did not start
+DotNetWorkerLateText: The browser took too long to prepare the work on the game files. Reload the page to try again.
+DotNetWorkerFailedText: A file for the work on the game files did not load or start. Reload the page to try again.
+DotNetNotIsolatedText: The browser does not let this page work on the game files. Reload it, or try another browser.
 DotNetNotSavedText: The files of .NET could not be saved in the app's data folder. Try again.
 DotNetUnusableText: .NET was installed but does not work on this computer. Restart the computer and try again.

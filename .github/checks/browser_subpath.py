@@ -1,7 +1,8 @@
 # Serves the published browser app from .publish/Browser/wwwroot under the subpath /PalworldRandomizer/ of web servers
 # on 127.0.0.1, which browser_servers.py starts, and runs the cases of cases_of in headless Chromium, each in a browser
 # context of its own. The file of each case says at its top what the case checks. Then every request that reached a
-# server or left a page lies under the subpath, and no page but that of the failed .NET threw an uncaught error.
+# server or left a page lies under the subpath, and no page but those of a file that does not load threw an uncaught
+# error.
 # A step of a case that does not come about, such as a click on a button that does not show, ends that case and fails it
 # by its name. The other cases still run.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose packages it imports.
@@ -15,6 +16,7 @@ from functools import partial
 
 from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
+from browser_failed_ui import check_failed_ui
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
 from browser_history import check_history
 from browser_languages import check_languages
@@ -22,7 +24,7 @@ from browser_many_tabs import check_many_tabs
 from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
 from browser_results import Results
-from browser_servers import Servers
+from browser_servers import UI_SCRIPT, UI_STYLES, Servers
 from browser_starts import (COUNT_REFUSED_WRITES, RECORD_LOADS, check_blocked_storage, check_failed_dotnet,
     check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet)
 from browser_strip import check_strip
@@ -44,8 +46,8 @@ class Case:
     script: str | None = None
 
 
-# The cases in their order, in Chromium, in the one whose page meets the uncaught error of a failed .NET or in the one
-# that blocks the storage of every site.
+# The cases in their order, in Chromium, in the one whose pages meet the uncaught error of a file that does not load or
+# in the one that blocks the storage of every site.
 def cases_of(chromium, failed_dotnet_chromium, blocked_chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
@@ -54,6 +56,10 @@ def cases_of(chromium, failed_dotnet_chromium, blocked_chromium, servers):
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
         Case("Failed .NET case", check_failed_dotnet, failed_dotnet_chromium, servers.refused_dotnet),
+        Case("Failed UI script case", partial(check_failed_ui, UI_SCRIPT), failed_dotnet_chromium,
+            servers.refused_script),
+        Case("Failed UI styles case", partial(check_failed_ui, UI_STYLES), failed_dotnet_chromium,
+            servers.refused_styles),
         Case("Languages case", check_languages, chromium, servers.app),
         Case("Text size case", check_text_size, chromium, servers.app),
         Case("History case", check_history, chromium, servers.app),

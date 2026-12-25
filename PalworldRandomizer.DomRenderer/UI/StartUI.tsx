@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import Languages from "../../PalworldRandomizer.Core/Metadata/Languages.yml";
 import LanguageTexts from "../../PalworldRandomizer.Core/Metadata/Locales";
 import { ErrorText } from "../Renderer/ErrorText.ts";
-import { CloseSplash } from "../Renderer/Splash.ts";
+import { CloseSplash, SplashSelector } from "../Renderer/Splash.ts";
 import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
@@ -27,9 +27,6 @@ import { ToastCommands } from "./Toasts/ToastCommands.ts";
 
 /** The selector of the element of the page that holds the UI. */
 const _mountSelector = "#app";
-
-/** The selector of the splash of the page, which covers the page until the whole UI is loaded. */
-const _splashSelector = ".splash";
 
 /** The element of the page that the selector finds, which must exist. */
 function RequiredElement(selector: string): HTMLElement {
@@ -90,7 +87,7 @@ export const StartUI: UIStart = async host => {
     }
 
     const mount = RequiredElement(_mountSelector);
-    const splash = RequiredElement(_splashSelector);
+    const splash = RequiredElement(SplashSelector);
     const tabs = new TabCommands();
     const licenses = new LicensesCommands(LoadNotices, host);
     const isMac = IsMac();

@@ -1,7 +1,5 @@
+import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
-
-/** The key of the error log in the local storage of the page. */
-const _errorLogKey = "Palworld-Randomizer/error-log.txt";
 
 /** The most characters that the log holds, which leave room for the settings in the same storage. */
 const _maximumLogLength = 100_000;
@@ -54,8 +52,8 @@ export class BrowserErrorLog {
         const entry = `${Time()}\n${text}\n\n\n`;
 
         try {
-            const log = `${this._page.localStorage.getItem(_errorLogKey) ?? ""}${entry}`;
-            this._page.localStorage.setItem(_errorLogKey, log.slice(-_maximumLogLength));
+            const log = `${this._page.localStorage.getItem(ErrorLogKey) ?? ""}${entry}`;
+            this._page.localStorage.setItem(ErrorLogKey, log.slice(-_maximumLogLength));
         } catch (error: unknown) {
             console.error(`${String(error)}\n${entry}`);
         }
