@@ -16,19 +16,20 @@ internal static class Program {
     /// <summary>
     /// Holds its own file and the .NET that the app installed, if the process runs on one, and writes one line to the
     /// standard output, which tells the host that .NET runs the program. Then removes each .NET and each program that
-    /// the app no longer needs, and writes a line for each that stays, which the host adds to the error log. Runs until
-    /// the standard input ends. The host ends this process when it closes, and when the host is killed, the standard
-    /// input ends.
+    /// the app no longer needs, and writes a line for each that stays, which the host adds to the error log. The host
+    /// ends this process when it closes, and when the host is killed, the standard input ends. The process then ends at
+    /// once, whatever its other threads do: this thread alone waits for that end, and Exit waits for no other one.
     /// </summary>
-    private static async Task Main() {
+    private static void Main() {
         InstalledDotNets installed = ReadInstalled();
 
         using (Environment.ProcessPath is string program ? File.OpenRead(program) : null)
         using (installed.Hold()) {
             using StreamWriter output = new(Console.OpenStandardOutput()) { AutoFlush = true };
             output.WriteLine("Ready");
-            await Task.WhenAll(Task.Run(() => installed.RemoveUnneeded(output)),
-                Console.OpenStandardInput().CopyToAsync(Stream.Null));
+            _ = Task.Run(() => installed.RemoveUnneeded(output));
+            Console.OpenStandardInput().CopyTo(Stream.Null);
+            Environment.Exit(0);
         }
     }
 

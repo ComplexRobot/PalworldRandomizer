@@ -21,18 +21,22 @@ FOLDER_ARGUMENT = "--user-data-dir="
 BROWSER_LOCK = "lockfile"
 
 
-# The processes that run the pages of the app: among those that the app started, or on macOS, which starts them itself,
-# among those that are younger than the app. None once the app ended.
-def page_processes(app: psutil.Process) -> list[psutil.Process]:
+# The processes that belong to the app: those that it started, and on macOS, which starts those of a web view itself,
+# also each one younger than the app whose name starts as that of the page does. None once the app ended.
+def started_processes(app: psutil.Process) -> list[psutil.Process]:
     try:
-        if sys.platform != MAC:
-            return _accepted(app.children(recursive=True), _runs_page)
-
+        processes = app.children(recursive=True)
         started = app.create_time()
     except psutil.NoSuchProcess:
         return []
 
-    return _accepted(_running_processes(), lambda process: _runs_page(process) and process.create_time() >= started)
+    return processes if sys.platform != MAC else processes + _accepted(_running_processes(),
+        lambda process: process.name().startswith(PAGE_PROCESS.rpartition(".")[0]) and process.create_time() >= started)
+
+
+# The processes that run the pages of the app. None once the app ended.
+def page_processes(app: psutil.Process) -> list[psutil.Process]:
+    return _accepted(started_processes(app), _runs_page)
 
 
 # The .NET programs that the process and those below it started and that still run.

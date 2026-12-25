@@ -2,16 +2,20 @@
 # minimized during the splash, the close button and, on macOS, Command+Q. live_desktop.py runs them.
 import sys
 import unittest
+from collections.abc import Callable
 from contextlib import closing
+
+import psutil
 
 from cases.window_button import WindowButton
 from cases.window_cases import TOLERANCE
+from desktop.app_processes import dotnet_programs, page_processes, started_processes
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.window_steps import TITLE, Place, click_window_button, place, wait_for_place
 from desktop.window_test_case import LEAST_SIZE, ROUNDING, WindowTestCase
 from driver.driver_error import DriverError
 from driver.key import Key
-from driver.phases import PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
+from driver.phases import APP_ANSWERED, PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
 from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
@@ -172,3 +176,26 @@ class StartTests(WindowTestCase):
             self.wait_for_ui(session)
             self.clock.sleep(REOPENED_SECONDS)
             self.click_search_box(session)
+
+    # Starts the app, waits until its .NET program answered, and has end end the app in the step. Checks that the
+    # processes that belonged to the app are gone in time after it.
+    def check_nothing_stays(self, step: str, end: Callable[[Session, psutil.Process], None]) -> None:
+        with self.session() as session:
+            self.wait_for_ui(session)
+            self.wait_for_output(session, "start the .NET program", APP_ANSWERED, START_SECONDS)
+            app = psutil.Process(self.target.app.process_id)
+            self.assertEqual(1, len(dotnet_programs(app)))
+            self.assertNotEqual([], page_processes(app))
+            processes = started_processes(app)
+            end(session, app)
+            session.expect_clean_exit(step, WAIT_SECONDS)
+
+        self.assertEqual([], psutil.wait_procs(processes, timeout=WAIT_SECONDS)[1])
+
+    # A click on the close button leaves no process of the app behind.
+    def test_a_closed_app_leaves_no_process(self) -> None:
+        self.check_nothing_stays("close the app", lambda session, _: click_window_button(session, WindowButton.CLOSE))
+
+    # An app of which only its own process is killed leaves none behind.
+    def test_a_killed_app_leaves_no_process(self) -> None:
+        self.check_nothing_stays("kill the app", lambda _, app: app.kill())
