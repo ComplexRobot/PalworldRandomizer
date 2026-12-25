@@ -7,18 +7,13 @@ from browsers.browser_target import browser_target
 from browsers.report_kind import ReportKind
 from browsers.start_checks import StartChecks
 from browsers.start_limits import RELOAD_SECONDS
-from driver.control import Control
 from driver.key import Key
-from driver.rectangle import Rectangle
-from driver.role import Role
-from fakes.controls import content
+from fakes.controls import SEARCH_BOX, content
 from fakes.fake_browser_launcher import FakeBrowserLauncher
 from fakes.fake_camera import FakeCamera
 from fakes.fake_publication import FakePublication, request
 from fakes.fake_target import FakeTarget
 from fakes.page_messages import PageMessages
-
-SEARCH_BOX = Control(Role.TEXT_BOX, "Search", Rectangle(300, 100, 400, 30), "", 0, False, False, ())
 
 
 # The checks on fakes.

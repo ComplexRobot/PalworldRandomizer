@@ -1,14 +1,14 @@
 from collections.abc import Callable
 
 from cases.case import Case
-from cases.case_context import TAB_WORDS, CaseContext
+from cases.case_context import FIRST_TAB, LAST_TAB, MIDDLE_TAB, TAB_WORDS, CaseContext
 from cases.entry_kind import EntryKind
-from cases.headless_tests import MAC_CONTROL_TESTS, headless_tests
+from cases.headless_tests import MAC_CONTROL_TESTS
 from cases.inert_shortcut import InertShortcut
 from cases.key_press_record import KeyPressRecord
 from cases.operating_system import OperatingSystem
 from cases.search_cases import TYPED
-from cases.shortcut import Chord, Shortcut, chord_text
+from cases.shortcut import Shortcut
 from cases.shortcut_action import ShortcutAction
 from cases.shortcut_check import ShortcutCheck
 from cases.shortcuts import inert_shortcuts, shortcut_for, shortcuts
@@ -17,10 +17,7 @@ from cases.tab_cases import SECOND_TAB_CLOSED, THREE_TABS
 # The kinds of the strip of prepare_tabs after one tab more.
 FOUR_TABS = (EntryKind.TAB, EntryKind.TAB, EntryKind.TAB, EntryKind.TAB, EntryKind.PLUS)
 
-# The tabs of prepare_tabs that the keys start from and select, counting from 0, and the one that a key adds.
-FIRST_TAB = 0
-MIDDLE_TAB = 1
-LAST_TAB = len(TAB_WORDS) - 1
+# The place of the tab that a key adds to those of prepare_tabs, counting from 0.
 ADDED_TAB = len(TAB_WORDS)
 
 
@@ -100,22 +97,22 @@ def _press(context: CaseContext, shortcut: Shortcut, require_effect: Callable[[C
         require_effect(context)
 
 
-# Presses the chord, which the covering tests cover, with the search box focused, and requires the strip, the search box
-# and its caret to stay as they were. The press itself checks that for a key that the browser kept.
-def _press_without_effect(context: CaseContext, chord: Chord, covering_tests: tuple[str, ...]) -> KeyPressRecord:
+# Runs the press of a key with the search box focused, and requires the strip, the search box and its caret to stay as
+# they were. The press itself checks that for a key that the browser kept.
+def _press_without_effect(context: CaseContext, press: Callable[[], KeyPressRecord]) -> KeyPressRecord:
     context.focus_search()
     before = context.snapshot()
-    record = context.press_chord(chord, covering_tests)
+    record = press()
 
     if not record.kept:
-        context.hold_unchanged(f"press {chord_text(chord)}", before)
+        context.hold_unchanged(f"press {record.chord}", before)
 
     return record
 
 
 # Presses the Control key, which must do nothing on a Mac.
 def _press_inert(context: CaseContext, inert: InertShortcut) -> None:
-    _press_without_effect(context, inert.chord, MAC_CONTROL_TESTS)
+    _press_without_effect(context, lambda: context.press_chord(inert.chord, MAC_CONTROL_TESTS))
 
 
 # The case of the shortcut: prepare as its check says, press it in the focused search box, require its effect. On a Mac,
@@ -169,7 +166,7 @@ def _past_the_last_tab_case(beyond: list[Shortcut]) -> Case:
         context.click_tab(FIRST_TAB)
 
         for shortcut in beyond:
-            _press_shortcut_without_effect(context, shortcut).require_canceled()
+            _press_without_effect(context, lambda: context.press_shortcut(shortcut)).require_canceled()
 
     return Case(f"{beyond[0].text} to {beyond[-1].text} do nothing with {len(TAB_WORDS)} tabs", run)
 
@@ -182,15 +179,9 @@ def _history_case(back: Shortcut, forward: Shortcut) -> Case:
         context.type_in_search(TYPED)
 
         for shortcut in (back, forward):
-            _press_shortcut_without_effect(context, shortcut)
+            _press_without_effect(context, lambda: context.press_shortcut(shortcut))
 
     return Case(f"{back.text} and {forward.text} do nothing while no page has a history", run)
-
-
-# Presses the shortcut as _press_without_effect does, with the headless tests that cover it on the target's system.
-def _press_shortcut_without_effect(context: CaseContext, shortcut: Shortcut) -> KeyPressRecord:
-    return _press_without_effect(context, shortcut.chord,
-        headless_tests(context.profile.operating_system, shortcut))
 
 
 # A middle click on tab 2 closes it, the shortcut for that brings it back, and each pair of keys for the next and the

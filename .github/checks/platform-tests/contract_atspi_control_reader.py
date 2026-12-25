@@ -1,22 +1,30 @@
-# Contract tests of the Linux driver's reads of the accessibility bus when a control leaves during a read and when a
-# control that stays answers with an error. They run the driver's own code on every system, on stand-ins for PyGObject
-# whose errors have the texts of GDBus.
+# Contract tests of the Linux driver's reads of the accessibility bus when a control leaves during a read, when one that
+# stays answers with an error and when no answer comes in time. They run the driver's own code on every system, on
+# stand-ins for PyGObject whose errors have the texts of GDBus, libdbus, libatspi and the message bus.
 import importlib
 import sys
 import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from driver.control_left_error import ControlLeftError
 from driver.driver_error import DriverError
 from driver.role import Role as ControlRole
+from driver.synchronizer import wait_until
+from driver.transient_error import TransientError
 from fakes.fake_accessible import NO_CONTROL, NO_CONTROL_OF_ATK, FakeAccessible, no_interface
 from fakes.fake_atspi import Role, fake_bindings
 from fakes.fake_bus_error import GONE_CODE, FakeBusError
+from fakes.fake_clock import FakeClock
 
 PROCESS = 7
 READ = "read the controls of the app's frame"
-HUNG = "The process appears to be hung."
+
+# The text of the message bus for an app that ended during a call, and those of libdbus and libatspi for one that gave
+# no answer in time.
+ENDED = "Message recipient disconnected from message bus without replying"
+NO_REPLIES = ("Did not receive a reply. Possible causes include: the remote application did not send a reply, the "
+    "message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.",
+    "timeout from dbind")
 
 
 # The Linux driver's reads of an app with one frame that holds a tab and a button.
@@ -26,7 +34,8 @@ class AtspiControlReaderTests(unittest.TestCase):
         self.tab = FakeAccessible(Role.PAGE_TAB, "New Tab")
         self.button = FakeAccessible(Role.PUSH_BUTTON, "New tab")
         self.frame = FakeAccessible(Role.FRAME, "", self.tab, self.button)
-        desktop = FakeAccessible(None, "", FakeAccessible(None, "", self.frame, process_id=PROCESS))
+        self.app = FakeAccessible(None, "", self.frame, process_id=PROCESS)
+        desktop = FakeAccessible(None, "", self.app)
 
         with mock.patch.dict(sys.modules, fake_bindings(desktop)):
             self.windows = importlib.import_module("linux.accessible_windows").AccessibleWindows()
@@ -112,20 +121,29 @@ class AtspiControlReaderTests(unittest.TestCase):
 
     # A fault: the bus reports another error. The read fails at once, also when the control leaves with that error.
     def test_another_error_fails_the_read(self) -> None:
-        self.tab.errors["get_name"] = FakeBusError(HUNG)
-        self.check_failure(f"{READ}: {HUNG}")
+        self.tab.errors["get_name"] = FakeBusError(ENDED)
+        self.check_failure(f"{READ}: {ENDED}")
 
         self.setUp()
         self.tab.leaves_during = "get_name"
-        self.tab.leaving = FakeBusError(HUNG)
-        self.check_failure(f"{READ}: {HUNG}")
+        self.tab.leaving = FakeBusError(ENDED)
+        self.check_failure(f"{READ}: {ENDED}")
 
-    # Checks that the read fails with the message after one read of the frame, and not as for a control that left.
+    # The app gives no answer in time to one question, which libatspi reports as an error or, for the number of
+    # children, as -1. A wait reads again.
+    def test_a_wait_goes_on_after_a_question_without_an_answer(self) -> None:
+        for control, method, answers in ((self.app, "get_child_count", [-1, 1]),
+            *((self.tab, "get_name", [FakeBusError(text), "New Tab"]) for text in NO_REPLIES)):
+            with self.subTest(first=answers[0]), mock.patch.object(control, method, side_effect=answers):
+                wait_until(FakeClock(), "read the controls", "both controls", self.names,
+                    lambda names: names == ["New Tab", "New tab"], 1)
+
+    # Checks that the read fails with the message after one read of the frame, and with an error that ends a wait.
     def check_failure(self, message: str) -> None:
         with self.assertRaises(DriverError) as raised:
             self.reader.read_controls()
 
-        self.assertNotIsInstance(raised.exception, ControlLeftError)
+        self.assertNotIsInstance(raised.exception, TransientError)
         self.assertEqual(message, str(raised.exception))
         self.assertEqual(1, self.frame.calls.count("get_extents"))
 
@@ -140,7 +158,7 @@ class AtspiControlReaderTests(unittest.TestCase):
 
     # A fault: the search for the frame meets another error. The start fails with it.
     def test_another_error_during_the_start_fails_the_search(self) -> None:
-        self.frame.errors["get_role"] = FakeBusError(HUNG)
+        self.frame.errors["get_role"] = FakeBusError(ENDED)
 
-        with self.assertRaisesRegex(DriverError, HUNG):
+        with self.assertRaisesRegex(DriverError, ENDED):
             self.windows.has_one(PROCESS)

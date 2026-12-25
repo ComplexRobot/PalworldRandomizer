@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from driver.control_left_error import ControlLeftError
 from driver.driver_error import DriverError
 from driver.no_window_error import NoWindowError
+from driver.transient_error import TransientError
 from linux.atspi import Atspi, GLib
 from linux.bus_calls import bus_call
 
@@ -60,7 +61,13 @@ class AccessibleWindows:
                 yield application
 
 
-# The children of the accessible in their order, without any that left the bus during the read.
+# The children of the accessible in their order, without any that left the bus during the read. Fails with a
+# TransientError when the app does not tell their number in time, for which libatspi gives -1 without an error.
 def children(accessible: Atspi.Accessible) -> list[Atspi.Accessible]:
-    found = (accessible.get_child_at_index(index) for index in range(accessible.get_child_count()))
+    count = accessible.get_child_count()
+
+    if count < 0:
+        raise TransientError("the app gave no answer when asked how many controls one of its controls holds")
+
+    found = (accessible.get_child_at_index(index) for index in range(count))
     return [child for child in found if child is not None]

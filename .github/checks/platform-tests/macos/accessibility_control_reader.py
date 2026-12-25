@@ -55,7 +55,7 @@ class AccessibilityControlReader(RepeatingControlReader):
         with self._window.element() as window, self._window.focused_element() as focused:
             controls = self._controls(window, focused)
 
-        return controls[0] if controls else Control(Role.DOCUMENT, "", NO_AREA, "", None, False, False, ())
+        return controls[0] if controls else Control(Role.DOCUMENT, "", NO_AREA)
 
     # The control of the element with the controls it holds, or those controls alone when the element gives way to
     # them. Nothing for an element that no longer exists.

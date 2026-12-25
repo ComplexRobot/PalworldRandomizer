@@ -1,10 +1,15 @@
-# Contract tests of what the macOS driver says about the focus of the app window. They run the driver's own code on
-# every system, on stand-ins for the accessibility calls and for the command that lists the running apps.
+# Contract tests of what the macOS driver says about the focus of the app window and about the element at a point. They
+# run the driver's own code on every system, on stand-ins for the accessibility calls and for the command that lists the
+# running apps.
 import subprocess
 import unittest
 from contextlib import nullcontext
 from unittest import mock
 
+from driver.point import Point
+from driver.synchronizer import wait_until
+from fakes.fake_clock import FakeClock
+from macos.accessibility import INVALID_ELEMENT, NOT_IMPLEMENTED, SUCCESS, Accessibility
 from macos.accessibility_attributes import FOCUSED_WINDOW, FRONTMOST
 from macos.app_window import AppWindow
 
@@ -22,7 +27,7 @@ def run_lsappinfo(command: list[str], **options: object) -> subprocess.Completed
     return subprocess.CompletedProcess(command, 0, ANSWERS[tuple(command[1:])])
 
 
-# The focus of the app window.
+# The focus of the app window and the element at a point.
 class AppWindowTests(unittest.TestCase):
     # What the driver reads of the window's focus while the app reports the two values.
     def read_focus(self, frontmost: bool, focused: int) -> tuple[bool, str]:
@@ -49,6 +54,15 @@ class AppWindowTests(unittest.TestCase):
         self.assertEqual((False, "the app is the frontmost app, and the window is not its focused window"),
             self.read_focus(True, OTHER_WINDOW))
 
+    # The system fails the first question for the element at a point. A wait asks again, and takes the answer for an
+    # element that has gone since.
+    def test_a_wait_bears_one_failed_question_for_the_element_at_a_point(self) -> None:
+        clock = FakeClock()
 
-if __name__ == "__main__":
-    unittest.main()
+        with mock.patch("ctypes.CDLL") as load:
+            window = AppWindow(Accessibility(mock.Mock(), clock), mock.Mock(), mock.Mock())
+
+        load.return_value.AXUIElementCopyElementAtPosition.side_effect = [NOT_IMPLEMENTED, SUCCESS]
+        load.return_value.AXUIElementCopyMultipleAttributeValues.return_value = INVALID_ELEMENT
+        wait_until(clock, "look at the point", "no subrole", lambda: window.subrole_at(Point(10, 20)),
+            lambda subrole: subrole is None, 1)

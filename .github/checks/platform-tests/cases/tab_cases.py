@@ -1,6 +1,6 @@
 from cases.browser import Browser
 from cases.case import Case
-from cases.case_context import TAB_WORDS, CaseContext
+from cases.case_context import FIRST_TAB, LAST_TAB, MIDDLE_TAB, TAB_WORDS, CaseContext
 from cases.entry_kind import EntryKind
 from cases.geometry import point_in
 from cases.operating_system import OperatingSystem
@@ -48,19 +48,19 @@ def middle_click_on_the_selected_tab_pastes_nothing(context: CaseContext) -> Non
     context.actions.click(context.locators().search_box().bounds.center, MouseButton.MIDDLE)
     context.wait_search_box("middle-click the search box", TYPED * 2, len(TYPED * 2))
     context.actions.press_keys(Key.CONTROL, "a")
-    context.middle_click_tab(1)
-    context.wait_selected("middle-click tab 2", 0, "")
+    context.middle_click_tab(context.strip().selected_index)
+    context.wait_selected("middle-click tab 2", FIRST_TAB, "")
 
 
 # A click on the X of the selected tab leaves an Undo item in its place and selects the tab to its right. On a Mac, a
 # click with Control held leaves the tab open before that.
 def close_button_closes_a_tab(context: CaseContext) -> None:
     context.prepare_tabs()
-    context.click_tab(1)
-    control_click_leaves_the_tab_open(context, 1)
-    context.actions.click(context.strip().tab(1).require_close_button().bounds.center)
-    context.wait_strip("click the X of tab 2", "an Undo item in the place of tab 2", SECOND_TAB_CLOSED, 1,
-        TAB_WORDS[2])
+    context.click_tab(MIDDLE_TAB)
+    control_click_leaves_the_tab_open(context, MIDDLE_TAB)
+    context.actions.click(context.strip().tab(MIDDLE_TAB).require_close_button().bounds.center)
+    context.wait_strip("click the X of tab 2", "an Undo item in the place of tab 2", SECOND_TAB_CLOSED, MIDDLE_TAB,
+        TAB_WORDS[LAST_TAB])
 
 
 # On a Mac, where a click with Control held is a right click, such a click on the X of the tab at the place, counting
@@ -78,31 +78,32 @@ def control_click_leaves_the_tab_open(context: CaseContext, index: int) -> None:
 # then lies under the pointer.
 def double_click_on_a_close_button_closes_one_tab(context: CaseContext) -> None:
     context.prepare_tabs()
-    context.actions.click(context.strip().tab(0).require_close_button().bounds.center, count=2)
-    context.wait_strip("double-click the X of tab 1", "an Undo item in the place of tab 1", FIRST_TAB_CLOSED, 1,
-        TAB_WORDS[2])
+    context.actions.click(context.strip().tab(FIRST_TAB).require_close_button().bounds.center, count=2)
+    context.wait_strip("double-click the X of tab 1", "an Undo item in the place of tab 1", FIRST_TAB_CLOSED,
+        MIDDLE_TAB, TAB_WORDS[LAST_TAB])
 
 
 # A middle click on a tab that is not selected leaves an Undo item in its place and keeps the selected tab. A click on
 # that item brings back the same tab in its place, with its page as it was, and selects it.
 def undo_item_brings_a_closed_tab_back(context: CaseContext) -> None:
     context.prepare_tabs()
-    context.middle_click_tab(1)
-    context.wait_selected("middle-click tab 2", 1, TAB_WORDS[2])
+    context.middle_click_tab(MIDDLE_TAB)
+    context.wait_selected("middle-click tab 2", MIDDLE_TAB, TAB_WORDS[LAST_TAB])
     context.actions.click(context.strip().undo_items[0].bounds.center)
-    context.wait_strip("click the Undo item", "tab 2 back in its place", THREE_TABS, 1, TAB_WORDS[1])
+    context.wait_strip("click the Undo item", "tab 2 back in its place", THREE_TABS, MIDDLE_TAB,
+        TAB_WORDS[MIDDLE_TAB])
 
 
 # A drag of the first tab past the middle of the second moves it after the second, while the button is held, and it
 # stays there after the release. A click on the tab that is first then selects it, with its page as it was.
 def dragging_a_tab_reorders_the_tabs(context: CaseContext) -> None:
     context.prepare_tabs()
-    context.click_tab(0)
+    context.click_tab(FIRST_TAB)
     drag_first_tab_after_second(context)
     context.actions.release()
-    context.wait_selected("release the dragged tab", 1, TAB_WORDS[0])
-    context.click_tab(0)
-    context.wait_selected("click tab 1 after the drag", 0, TAB_WORDS[1])
+    context.wait_selected("release the dragged tab", MIDDLE_TAB, TAB_WORDS[FIRST_TAB])
+    context.click_tab(FIRST_TAB)
+    context.wait_selected("click tab 1 after the drag", FIRST_TAB, TAB_WORDS[MIDDLE_TAB])
 
 
 # After a release over another app's window, moves of the pointer across the strip move no tab: the drag ended with the
@@ -110,7 +111,7 @@ def dragging_a_tab_reorders_the_tabs(context: CaseContext) -> None:
 def release_over_another_window_ends_the_drag(context: CaseContext) -> None:
     other_window = context.other_window("open another window over the strip")
     context.prepare_tabs()
-    context.click_tab(0)
+    context.click_tab(FIRST_TAB)
     strip_area = context.locators().tab_list().bounds
     drag_first_tab_after_second(context)
     context.defer(other_window.close)
@@ -127,10 +128,10 @@ def release_over_another_window_ends_the_drag(context: CaseContext) -> None:
 # button is held, so that a press that started no drag fails the case.
 def drag_first_tab_after_second(context: CaseContext) -> None:
     strip = context.strip()
-    context.actions.press(strip.tab(0).bounds.center)
-    context.actions.move(_past_the_middle(strip.tab(1)))
+    context.actions.press(strip.tab(FIRST_TAB).bounds.center)
+    context.actions.move(_past_the_middle(strip.tab(MIDDLE_TAB)))
     context.wait("drag tab 1 past the middle of tab 2", "the dragged tab second", context.strip,
-        lambda moved: moved.selected_index == 1)
+        lambda moved: moved.selected_index == MIDDLE_TAB)
 
 
 # Moves the pointer past the middle of each tab in order with no button held, where a drag would move its tab after that

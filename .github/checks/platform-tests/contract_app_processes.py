@@ -1,5 +1,5 @@
 # Contract tests of how the live tests find the processes of the desktop app, on stand-ins for processes and without
-# psutil, which the job of these tests lacks.
+# psutil, which the job of these tests lacks on Linux and Windows.
 import sys
 import unittest
 from unittest import mock

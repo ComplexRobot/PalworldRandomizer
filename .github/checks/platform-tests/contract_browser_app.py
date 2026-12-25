@@ -6,21 +6,16 @@ import unittest
 from browsers.browser_driver import BrowserDriver
 from browsers.browser_target import browser_target
 from browsers.report_kind import ReportKind
-from driver.control import Control
 from driver.driver_error import DriverError
-from driver.rectangle import Rectangle
-from driver.role import Role
 from driver.session import Session
 from driver.step_failure import StepFailure
-from fakes.controls import button, content
+from fakes.controls import SEARCH_BOX, button, content
 from fakes.fake_browser_launcher import FakeBrowserLauncher
 from fakes.fake_camera import FakeCamera
 from fakes.fake_publication import FakePublication, request
 from fakes.fake_target import FakeTarget
 from fakes.leaving_control_reader import LeavingControlReader
 from fakes.page_messages import PageMessages
-
-SEARCH_BOX = Control(Role.TEXT_BOX, "Search", Rectangle(300, 100, 400, 30), "", 0, False, False, ())
 
 
 # The target of a browser on fakes.

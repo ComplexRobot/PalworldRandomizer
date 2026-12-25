@@ -9,7 +9,6 @@ from cases.window_cases import TOLERANCE
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.window_steps import TITLE, Place, click_window_button, place, wait_for_place
 from desktop.window_test_case import LEAST_SIZE, ROUNDING, WindowTestCase
-from driver.desktop_executable import desktop_executable
 from driver.driver_error import DriverError
 from driver.key import Key
 from driver.phases import PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
@@ -113,13 +112,11 @@ class StartTests(WindowTestCase):
     @unittest.skipUnless(sys.platform == LINUX, "Only X tells another program the least size of a window.")
     def test_the_window_has_its_least_size_from_its_first_moment(self) -> None:
         from linux.app_windows import AppWindows
-        from linux.linux_target import linux_target
         from linux.x_server import XServer
-        self.target = target = linux_target(XServer(), desktop_executable(), self.clock)
 
-        with closing(XServer()) as server, self.session(target.app.launch) as session:
+        with closing(XServer()) as server, self.session(self.target.app.launch) as session:
             windows = AppWindows(server)
-            process_id = target.app.process_id
+            process_id = self.target.app.process_id
             session.waits.wait_until("show the window", "one window of the app", lambda: windows.shows_one(process_id),
                 bool, START_SECONDS)
             hints = server.values(SIZE_HINTS, windows.only_window(process_id))
@@ -151,10 +148,7 @@ class StartTests(WindowTestCase):
     # and shows it then, so that the window opens as from any other shortcut.
     @unittest.skipUnless(sys.platform == WINDOWS, "Only shortcuts of Windows hold how the window shows.")
     def test_a_shortcut_that_starts_minimized_opens_the_app(self) -> None:
-        from windows.windows_target import windows_target
-        self.target = target = windows_target(desktop_executable(), self.clock)
-
-        with self.session(target.app.launch_minimized) as session:
+        with self.session(self.target.app.launch_minimized) as session:
             self.check_start_place(session)
             self.add_tab(session)
 

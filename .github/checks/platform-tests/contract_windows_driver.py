@@ -14,6 +14,7 @@ from driver.phases import UI_SHOWN
 from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.synchronizer import wait_until
+from driver.systems import WINDOWS
 
 AREA = Rectangle(100, 100, 300, 200)
 LIMIT_SECONDS = 10
@@ -24,7 +25,7 @@ MOVE = 0xF010
 
 
 # The Windows driver without the app.
-@unittest.skipUnless(sys.platform == "win32", "the windows of the tests are those of Windows")
+@unittest.skipUnless(sys.platform == WINDOWS, "the windows of the tests are those of Windows")
 class WindowsDriverTests(unittest.TestCase):
     # The signs of a frozen app name the time since its UI showed, the left button and whether Windows moves its window.
     def test_the_signs_of_a_frozen_app_tell_of_a_window_that_windows_moves(self) -> None:

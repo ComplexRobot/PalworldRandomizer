@@ -12,9 +12,11 @@ from driver.window_state import WindowState
 DRAG = 20
 EDGE_INSET = 2
 
-# The distance by which a test makes the window smaller for drags in every direction, and by which it drags an edge
-# further than the least size of the window allows.
+# The distance by which a test makes the window smaller for drags in every direction.
 ROOM = 100
+
+# The distance by which a test drags an edge further than the least size of the window allows.
+PAST_LEAST_SIZE = 100
 
 # The rounds of repeated drags.
 ROUNDS = 3
@@ -102,15 +104,16 @@ class WindowTestCase(DesktopTestCase):
         self.check_drag(session, f"the edges {across}, {down}", start, distance, distance, (distance * (across < 0),
             distance * (down < 0), distance * across, distance * down), self.system.traits.edge_hold)
 
-    # Drags the right edge or the lower right corner ROOM further than the least size of the window allows, and waits
-    # until the window has that size on the side.
+    # Drags the right edge or the lower right corner PAST_LEAST_SIZE further than the window allows, and waits until it
+    # has its least size on the side.
     def check_least_size(self, session: Session, side: Side) -> None:
         window = place(session.read_window())
         across, down = side
         _, _, width, height = window
         wider, higher = (LEAST_SIZE[0] - width) * across, (LEAST_SIZE[1] - height) * down
         self.check_drag(session, f"the edges {across}, {down} past the least size", edge_point(window, side),
-            wider - ROOM * across, higher - ROOM * down, (0, 0, wider, higher), self.system.traits.edge_hold)
+            wider - PAST_LEAST_SIZE * across, higher - PAST_LEAST_SIZE * down, (0, 0, wider, higher),
+            self.system.traits.edge_hold)
 
 
 # Where a drag of the side takes hold of the window at the place.

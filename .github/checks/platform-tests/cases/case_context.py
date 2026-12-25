@@ -33,6 +33,11 @@ MENU_SECONDS = 1.0
 # The word that prepare_tabs types into the search box of each tab, in the tabs' order, which tells the tabs apart.
 TAB_WORDS = ("one", "two", "three")
 
+# The places of those tabs, counting from 0.
+FIRST_TAB = 0
+MIDDLE_TAB = 1
+LAST_TAB = len(TAB_WORDS) - 1
+
 
 # The steps that the cases share, on one case's session on one target: reads of the app's controls and window, waits
 # for their states, and the input that changes them, each step checked by what the driver reads back.

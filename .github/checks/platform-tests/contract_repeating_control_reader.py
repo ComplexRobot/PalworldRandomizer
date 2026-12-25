@@ -6,6 +6,7 @@ from unittest import mock
 from driver.control_left_error import ControlLeftError
 from driver.driver_error import DriverError
 from driver.repeating_control_reader import READS
+from driver.systems import WINDOWS
 from fakes.fake_control_reader import FakeControlReader
 from fakes.leaving_control_reader import LeavingControlReader
 
@@ -42,7 +43,7 @@ class RepeatingControlReaderTests(unittest.TestCase):
 
     # A fault: UI Automation fails the call for the window, which has gone. The Windows reader reads as often as for a
     # control that left, and its failure says that a call failed.
-    @unittest.skipUnless(sys.platform == "win32", "UI Automation is part of Windows")
+    @unittest.skipUnless(sys.platform == WINDOWS, "UI Automation is part of Windows")
     def test_a_failed_call_of_ui_automation_is_read_again(self) -> None:
         from windows.windows_control_reader import WindowsControlReader
 

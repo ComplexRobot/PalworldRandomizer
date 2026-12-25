@@ -17,6 +17,7 @@ SUCCESS = 0
 API_DISABLED = -25211
 INVALID_ELEMENT = -25202
 CANNOT_COMPLETE = -25204
+NOT_IMPLEMENTED = -25208
 VALUE_POINT = 1
 VALUE_SIZE = 2
 VALUE_RANGE = 4
@@ -71,13 +72,16 @@ class Accessibility:
             yield element
 
     # The element at the point on the screen, the one that a click there reaches, of whichever app shows it, released
-    # when the block ends.
+    # when the block ends. Fails with NoAnswer for NOT_IMPLEMENTED too, so that a wait asks again.
     @contextmanager
     def element_at(self, point: Point) -> Iterator[Element]:
         found = c_void_p()
 
         with self._made(self._library.AXUIElementCreateSystemWide()) as system:
             error = self._library.AXUIElementCopyElementAtPosition(system, point.left, point.top, ctypes.byref(found))
+
+        if error == NOT_IMPLEMENTED:
+            raise NoAnswer(f"the accessibility interface failed to find the element at {point} with error {error}")
 
         self._check(error, f"find the element at {point}")
 

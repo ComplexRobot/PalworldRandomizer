@@ -13,7 +13,6 @@ from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import WAIT_SECONDS
 from desktop.window_steps import TITLE, controls, window_button
 from driver.control import Control
-from driver.key import Key
 from driver.role import Role
 from driver.session import Session
 from system_drag import SystemDrag
@@ -22,7 +21,7 @@ from system_drag import SystemDrag
 LICENSES = "Licenses"
 LICENSED_CRATE = "\ntauri 2."
 
-# The letters of the keys that reload, print and search the page in a browser, and the one that a test types then.
+# The letters of the keys that reload, print and search the page in a browser, and a letter that a test types.
 BROWSER_KEYS = "rpf"
 LETTER = "x"
 
@@ -70,8 +69,9 @@ class PageTests(DesktopTestCase):
         return accepted[0]
 
     # A click gives the search box the keys, and typed text reaches it. The keys that edit text in the other apps of the
-    # system cut that text and paste it again, and copy it and paste it a second time behind the first. On macOS those
-    # keys come from the menu that the app gives the system.
+    # system cut that text and paste it again. They then copy a longer text and paste it twice, first in its own place:
+    # the clipboard still holds the cut text, so that a key that copies nothing shows. On macOS those keys come from the
+    # menu that the app gives the system.
     def test_the_keys_cut_copy_and_paste_the_typed_text(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
@@ -82,10 +82,9 @@ class PageTests(DesktopTestCase):
             self.wait_for_text(session, "select and cut the text", "")
             self.press_with_modifier(session, PASTE)
             self.wait_for_text(session, "paste the cut text", TYPED)
-            self.press_with_modifier(session, SELECT_ALL, COPY)
-            session.actions.press_keys(Key.RIGHT)
-            self.press_with_modifier(session, PASTE)
-            self.wait_for_text(session, "copy the text and paste it behind itself", TYPED * 2)
+            session.actions.type_text(LETTER)
+            self.press_with_modifier(session, SELECT_ALL, COPY, PASTE, PASTE)
+            self.wait_for_text(session, "copy the longer text and paste it twice", (TYPED + LETTER) * 2)
 
     # The New Tab page offers every page of the app. A search keeps the page whose name holds it, and a click on its
     # button opens the page in the same tab, in the place of the New Tab page. The window keeps the title of the app.

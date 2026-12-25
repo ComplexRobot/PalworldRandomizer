@@ -9,9 +9,9 @@ from macos.core_graphics import CoreGraphics
 from macos.quartz_input_device import CHARACTER_CODES, QuartzInputDevice
 
 
-# Releases them all, those that are not down, too.
+# Releases them all, those that are not down, too, without a pause after each.
 def main() -> None:
-    device = QuartzInputDevice(CoreGraphics(CoreFoundation()), Clock())
+    device = QuartzInputDevice(CoreGraphics(CoreFoundation()), Clock(), 0)
 
     for key in (*Key, *CHARACTER_CODES):
         device.release_key(key)

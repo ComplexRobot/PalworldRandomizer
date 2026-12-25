@@ -8,7 +8,7 @@ from driver.control_left_error import ControlLeftError
 from driver.driver_error import DriverError
 from driver.permission_refused import PermissionRefused
 from driver.step_failure import StepFailure
-from driver.synchronizer import POLL_SECONDS, Synchronizer
+from driver.synchronizer import ANSWER_SECONDS, POLL_SECONDS, Synchronizer
 from fakes.fake_target import FakeTarget
 from macos.no_answer import NoAnswer
 
@@ -195,6 +195,30 @@ class SynchronizerTests(unittest.TestCase):
         self.assertEqual("start: expected a tab for 5 seconds; last observed read the controls: expected at least one "
             "control; last observed no control", str(raised.exception))
         self.assertEqual(0, self.fake.clock.seconds)
+
+    # The app gives no answer for a second at the end of a hold. The hold ends once a read gets one again.
+    def test_a_hold_goes_on_after_an_unanswered_read(self) -> None:
+        # Gives no answer in the third second.
+        def read() -> int:
+            if 2 <= self.fake.clock.seconds < 3:
+                raise NoAnswer("no answer")
+
+            return 1
+
+        self.waits.hold("start", "a tab", read, lambda count: count == 1, 2)
+        self.assertGreaterEqual(self.fake.clock.seconds, 3)
+
+    # A fault: no read of a hold gets an answer. The hold fails ANSWER_SECONDS after its end and names the call.
+    def test_a_hold_without_any_answer_names_the_unanswered_call(self) -> None:
+        read = mock.Mock(side_effect=NoAnswer("no answer to the read of the tabs"))
+
+        with self.assertRaises(StepFailure) as raised:
+            self.waits.hold("start", "a tab", read, lambda count: count == 1, 2)
+
+        self.assertEqual("start: expected a tab for 2 seconds; last observed no answer to the read of the tabs",
+            str(raised.exception))
+        self.assertGreaterEqual(self.fake.clock.seconds, 2 + ANSWER_SECONDS)
+        self.assertLess(self.fake.clock.seconds, 2 + ANSWER_SECONDS + 2 * POLL_SECONDS)
 
     # A fault: the app exits within the seconds of a hold, as an app that dies after its window opened does.
     def test_a_hold_fails_when_the_app_exits_within_its_seconds(self) -> None:

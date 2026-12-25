@@ -12,8 +12,8 @@ from fakes.controls import button, content, tab
 class ControlTests(unittest.TestCase):
     # A walk yields a control before the controls it holds, and those in their order, depth first.
     def test_a_walk_yields_a_control_then_what_it_holds_depth_first(self) -> None:
-        strip = Control(Role.TAB_LIST, "Tabs", Rectangle(40, 40, 900, 30), "", None, False, False,
-            (tab("First", True), tab("Second", False)))
+        strip = Control(Role.TAB_LIST, "Tabs", Rectangle(40, 40, 900, 30),
+            children=(tab("First", True), tab("Second", False)))
         root = content(strip, button("New tab"))
 
         self.assertEqual(["Palworld Randomizer", "Tabs", "First", "Second", "New tab"],
@@ -21,7 +21,7 @@ class ControlTests(unittest.TestCase):
 
     # The outline gives one line per control, indented by depth, with its role, name, value, caret, states and place.
     def test_the_outline_indents_each_control_by_its_depth_and_names_its_state(self) -> None:
-        search = Control(Role.TEXT_BOX, "Search", Rectangle(300, 100, 400, 30), "pal", 3, True, False, ())
+        search = Control(Role.TEXT_BOX, "Search", Rectangle(300, 100, 400, 30), "pal", 3, True)
         root = content(tab("New Tab", True), search)
 
         self.assertEqual([

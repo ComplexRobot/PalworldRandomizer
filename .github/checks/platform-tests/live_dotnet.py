@@ -186,8 +186,7 @@ class DotnetTests(DesktopTestCase):
 
             with mock.patch.dict(os.environ, OFFLINE), self.session() as session:
                 session.waits.expect_error(NOT_INSTALLED)
-                self.wait_for_ui(session)
-                self.wait_for_answer(session, "start without the internet", WAIT_SECONDS)
+                self.wait_for_start(session, "start without the internet", WAIT_SECONDS)
                 session.waits.wait_for_expected_errors("look for a newer patch", WAIT_SECONDS)
 
             for library in self.system.traits.damaged_libraries:

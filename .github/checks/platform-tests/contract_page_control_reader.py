@@ -19,7 +19,7 @@ WINDOW = Rectangle(0, 0, 1000, 700)
 
 # A control of the role that holds the children.
 def holder(role: Role, *children: Control) -> Control:
-    return Control(role, "", WINDOW, "", None, False, False, children)
+    return Control(role, "", WINDOW, children=children)
 
 
 # The page of the simulated app with the number of tabs, the last one selected with the text in its search box.

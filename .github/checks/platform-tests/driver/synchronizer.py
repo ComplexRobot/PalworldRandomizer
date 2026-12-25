@@ -7,6 +7,9 @@ from driver.transient_error import TransientError
 
 POLL_SECONDS = 0.03
 
+# The seconds after the end of a hold in which a read can still succeed. A Mac's app has as long for one answer.
+ANSWER_SECONDS = 5
+
 
 # Runs check, if any, then reads, until accept takes the value read, and returns that value. Fails the step once
 # limit_seconds of real time on the clock passed without it, naming the value last read. A read that fails its own step
@@ -121,10 +124,12 @@ class Synchronizer:
         return wait_until(self._clock, step, expected, read, accept, limit_seconds, lambda: self.check_app(step))
 
     # Reads until seconds of real time passed, the last read at or after that moment, and returns the last value.
-    # Fails the step at the first value that accept does not take, and at the first read that fails its own step.
+    # Fails the step at the first value that accept does not take, and at the first read that fails its own step. Reads
+    # again after a TransientError, and fails the step with it when no read succeeds until ANSWER_SECONDS later.
     def hold[Value](self, step: str, expected: str, read: Callable[[], Value], accept: Callable[[Value], bool],
         seconds: float) -> Value:
         deadline = self._clock.now() + seconds
+        state = f"{expected} for {seconds} seconds"
 
         while True:
             self.check_app(step)
@@ -132,12 +137,15 @@ class Synchronizer:
             try:
                 value = read()
             except StepFailure as unreadable:
-                raise StepFailure(step, f"{expected} for {seconds} seconds", f"{unreadable}") from unreadable
+                raise StepFailure(step, state, f"{unreadable}") from unreadable
+            except TransientError as unreadable:
+                if self._clock.now() >= deadline + ANSWER_SECONDS:
+                    raise StepFailure(step, state, f"{unreadable}") from unreadable
+            else:
+                if not accept(value):
+                    raise StepFailure(step, state, repr(value))
 
-            if not accept(value):
-                raise StepFailure(step, f"{expected} for {seconds} seconds", repr(value))
-
-            if self._clock.now() >= deadline:
-                return value
+                if self._clock.now() >= deadline:
+                    return value
 
             self._clock.sleep(POLL_SECONDS)

@@ -6,6 +6,9 @@ from driver.role import Role
 APP_TITLE = "Palworld Randomizer"
 APP_WINDOW = Rectangle(40, 40, 900, 600)
 
+# An empty text box with the caret in it.
+SEARCH_BOX = Control(Role.TEXT_BOX, "Search", Rectangle(300, 100, 400, 30), caret=0)
+
 
 # The control that holds the app window's content, holding the children.
 def content(*children: Control) -> Control:
