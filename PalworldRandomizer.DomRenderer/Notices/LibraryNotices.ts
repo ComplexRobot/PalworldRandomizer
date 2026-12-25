@@ -16,7 +16,7 @@ const _thirdParty = /third.?party/i;
 const _sourceLicense = /\b(?:AGPL|CDDL|CECILL|EPL|EUPL|GPL|LGPL|MPL|OSL)-/;
 
 /** The line of a text of the SPDX list that has blanks for the year and the holder, with the empty lines below it. */
-const _blankCopyright = /^copyright .*(?:<[^>]+>|\.{3}).*\n+/im;
+const _blankCopyright = /^copyright .*(?:<year>|\[(?:year|xxxx)\]|year by|\.{3}).*\n+/im;
 
 /** Whether the user of the library may take one of several licenses. */
 function IsChoice(license: string): boolean {

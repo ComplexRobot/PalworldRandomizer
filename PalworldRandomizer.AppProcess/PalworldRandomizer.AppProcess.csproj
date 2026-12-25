@@ -19,8 +19,8 @@
         <CargoMissing>$(CargoMissing) command prompt and publish again.</CargoMissing>
     </PropertyGroup>
 
-    <!-- What the publish profiles of all systems share. Each adds its folder and its system. -->
-    <PropertyGroup Condition=" '$(PublishProfile)' != '' ">
+    <!-- What the publish profiles share. Visual Studio gives the path of one in WebPublishProfileFile. -->
+    <PropertyGroup Condition=" '$(PublishProfile)$(WebPublishProfileFile)' != '' ">
         <PublishFolder>$(MSBuildProjectDirectory)\..\.publish\Tauri\</PublishFolder>
         <PublishProtocol>FileSystem</PublishProtocol>
         <PublishSingleFile>true</PublishSingleFile>
@@ -43,6 +43,9 @@
     </PropertyGroup>
 
     <PropertyGroup>
+        <DualMIT>MIT OR Apache-2.0</DualMIT>
+        <RustTeam>The Rust Project Developers</RustTeam>
+        <MinizAuthors>2010-2014 Rich Geldreich and Tenacious Software LLC</MinizAuthors>
         <NoticeOptions>"--manifest=$(HostManifest)" "--target=$(RustSystem)"</NoticeOptions>
     </PropertyGroup>
 
@@ -56,6 +59,42 @@
         <ShippedAsset Include="WebView2Loader\LICENSE.txt" License="BSD-3-Clause" Covers="WebView2 loader"
             Condition=" $([MSBuild]::IsOSPlatform('Windows')) " />
         <NoticeInput Include="$(HostFolder)Cargo.toml;$(HostFolder)Cargo.lock" />
+    </ItemGroup>
+
+    <!--
+        The Rust code in the library of the NuGet package Blake3 2.2.1, which has no notices for it. Its Cargo.toml asks
+        for blake3 and libc and has no lock file, so each version is the newest that fitted when the library was built
+        with Rust 1.92.0, on December 24, 2025. The second group comes with that Rust on every system but Windows.
+    -->
+    <ItemGroup>
+        <ShippedPart Include="blake3 1.8.2" License="CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception"
+            Copyright="by Jack O'Connor and Samuel Neves" />
+        <ShippedPart Include="constant_time_eq 0.3.1" License="CC0-1.0 OR MIT-0 OR Apache-2.0"
+            Copyright="by Cesar Eduardo Barros" />
+        <ShippedPart Include="arrayref 0.3.9" License="BSD-2-Clause" Copyright="Copyright (c) 2015 David Roundy" />
+        <ShippedPart Include="arrayvec 0.7.6" License="$(DualMIT)"
+            Copyright="Copyright (c) Ulrik Sverdrup &quot;bluss&quot; 2015-2023" />
+        <ShippedPart Include="crossbeam-deque 0.8.6;crossbeam-epoch 0.9.18;crossbeam-utils 0.8.21" License="$(DualMIT)"
+            Copyright="Copyright (c) 2019 The Crossbeam Project Developers" />
+        <ShippedPart Include="rayon-core 1.13.0" License="$(DualMIT)" Copyright="Copyright (c) 2010 $(RustTeam)" />
+        <ShippedPart Include="libc 0.2.178" License="$(DualMIT)" Copyright="Copyright (c) 2014-2020 $(RustTeam)" />
+        <ShippedPart Include="cfg-if 1.0.1;cfg-if 1.0.4;rustc-demangle 0.1.26" License="$(DualMIT)"
+            Copyright="Copyright (c) 2014 Alex Crichton" />
+        <ShippedPart Include="hashbrown 0.15.5" License="$(DualMIT)" Copyright="Copyright (c) 2016 Amanieu d'Antras" />
+        <ShippedPart Include="Rust 1.92.0 standard library" License="MIT AND Unicode-3.0"
+            Copyright="Copyright $(RustTeam)" />
+    </ItemGroup>
+    <ItemGroup Condition=" !$([MSBuild]::IsOSPlatform('Windows')) ">
+        <ShippedPart Include="libc 0.2.177" License="$(DualMIT)" Copyright="Copyright (c) 2014-2020 $(RustTeam)" />
+        <ShippedPart Include="gimli 0.32.0" License="$(DualMIT)" Copyright="Copyright (c) 2015 $(RustTeam)" />
+        <ShippedPart Include="addr2line 0.25.0" License="$(DualMIT)"
+            Copyright="Copyright (c) 2016-2018 The gimli Developers" />
+        <ShippedPart Include="object 0.37.3" License="$(DualMIT)" Copyright="Copyright (c) 2015 The Gimli Developers" />
+        <ShippedPart Include="memchr 2.7.5" License="Unlicense OR MIT" Copyright="Copyright (c) 2015 Andrew Gallant" />
+        <ShippedPart Include="adler2 2.0.1" License="0BSD OR MIT OR Apache-2.0"
+            Copyright="by Jonas Schievink, oyvindln" />
+        <ShippedPart Include="miniz_oxide 0.8.9" License="MIT OR Zlib OR Apache-2.0"
+            Copyright="Copyright 2013-2014 RAD Game Tools and Valve Software, $(MinizAuthors), 2017 Frommi" />
     </ItemGroup>
 
     <Target Name="LeaveOutNativeSymbols" AfterTargets="ComputeResolvedFilesToPublishList">

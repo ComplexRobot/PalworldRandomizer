@@ -97,11 +97,16 @@ await test("a library with only the notices of others gets the text of its licen
 });
 
 await test("a license from the SPDX list shows no blank for the year or the holder", async () => {
-    for (const license of ["BSD-2-Clause", "BSD-3-Clause", "Boehm-GC", "MIT"]) {
+    for (const license of ["0BSD", "BSD-2-Clause", "BSD-3-Clause-Clear", "Boehm-GC", "MIT", "UPL-1.0"]) {
         const [text = ""] = await TextsOf(Library(license));
         Assert.doesNotMatch(text, /<|\.{3}|^copyright/im);
         Assert.match(text, /permi(?:ssion|tted)/i);
     }
+});
+
+await test("a license from the SPDX list keeps a true copyright line with an address", async () => {
+    const [text = ""] = await TextsOf(Library("LGPL-3.0"));
+    Assert.match(text, /^Copyright \(C\) 2007 Free Software Foundation, Inc\. <http:\/\/fsf\.org\/>$/m);
 });
 
 await test("a library without a license file fails when nothing names its holder", async () => {

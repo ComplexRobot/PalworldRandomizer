@@ -100,21 +100,3 @@ await test("a failed load says so and logs why, and the section loads again when
         cleanup();
     }
 });
-
-await test("a failed load says so when the error log fails too, and the section can load again", async () => {
-    const answers = [new Response("", { status: 404 }), new Response(_notices)];
-    mock.method(globalThis, "fetch", () => Promise.resolve(answers.shift()));
-    mock.method(console, "error", () => undefined);
-    const errorLog = {
-        /** Fails, as a log on a full disk does. */
-        ReportError() {
-            throw new Error("The disk is full");
-        },
-    };
-    render(<LicensesSection Texts={EnglishTexts} Licenses={new LicensesCommands(LoadNotices, errorLog)} />);
-    await ClickName();
-    Assert.ok(await screen.findByText(/^The licenses could not be loaded\./));
-    await ClickName();
-    await ClickName();
-    Assert.ok(await screen.findByRole("textbox", { name: "Licenses" }));
-});

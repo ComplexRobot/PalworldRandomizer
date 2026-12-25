@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/notices_cases.sh <browser or desktop> [python], after the publish of that app.
 # Takes the line of one thing after the other out of a copy of the file Notices.txt of the app: a font, the flags, a
-# NuGet package, an npm package, in the desktop app a crate and the standard library of Rust, and in the browser app
+# NuGet package, an npm package, in the desktop app three crates and Rust's standard library, and in the browser app
 # each part of the .NET runtime that the notices of .NET leave out. Fails when notices.py passes such a copy or does not
 # name what is missing, or when it fails the file as the build made it. Then names another version of the .NET runtime
 # in a copy of the file of the browser app, and fails when notices.py fails that copy or does not warn of the version.
@@ -14,7 +14,7 @@ log="$RUNNER_TEMP/planted-notices.log"
 
 if [[ "$app" == desktop ]]; then
     page=".build/Release/PalworldRandomizer.AppProcess/obj/page"
-    names+=("tauri" "Rust standard library")
+    names+=("tauri" "Rust standard library" "blake3 1.8.2" "arrayref 0.3.9")
 else
     names+=("Emscripten" "musl" "compiler-rt" "libc++" "libc++abi" "libunwind" "dlmalloc" "NetBSD bsearch"
         "Boehm GC" "giconv of Mono" "JSIL" "wasm-feature-detect")

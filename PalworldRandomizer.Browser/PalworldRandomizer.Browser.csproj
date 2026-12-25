@@ -32,7 +32,7 @@
     <Import Project="$(DomRendererFolder)Notices.targets" />
 
     <!--
-        The code of others in dotnet.native.wasm and the scripts of .NET that the notices of .NET 11.0.1 leave out, or
+        The code of others in dotnet.native.wasm and the scripts of .NET that the notices of .NET leave out, or
         as for musl name without all its authors: first what Emscripten links, whose package has the license files, then
         what Mono and the scripts contain.
     -->
