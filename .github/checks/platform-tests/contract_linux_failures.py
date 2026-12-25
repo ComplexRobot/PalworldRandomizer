@@ -1,5 +1,6 @@
-# Contract tests of failed calls of the Linux driver: an error of the X server or of the session bus, and a key that the
-# keyboard does not offer. They run the driver's own code on every system, on stand-ins for PyGObject and Xlib.
+# Contract tests of the Linux driver on a system that fails: an error of the X server or of the session bus, a key that
+# the keyboard does not offer, and a pointer that Mutter would not see move. They run the driver's own code on every
+# system, on stand-ins for PyGObject and Xlib.
 import importlib
 import sys
 import unittest
@@ -7,6 +8,7 @@ from types import ModuleType
 from unittest import mock
 
 from driver.driver_error import DriverError
+from driver.point import Point
 from driver.rectangle import Rectangle
 from fakes.fake_accessible import FakeAccessible
 from fakes.fake_atspi import fake_bindings
@@ -17,7 +19,7 @@ XLIB = ("Xlib", "Xlib.display", "Xlib.protocol", "Xlib.protocol.event", "Xlib.xo
 XLIB_ERRORS = ("BadWindow", "ConnectionClosedError", "DisplayError", "XError")
 
 
-# The Linux driver on a system whose calls fail.
+# The Linux driver on a system whose calls fail or have no effect.
 class LinuxFailureTests(unittest.TestCase):
     # Loads the driver's modules on the stand-ins.
     def setUp(self) -> None:
@@ -49,6 +51,21 @@ class LinuxFailureTests(unittest.TestCase):
     def test_a_missing_session_bus_fails_as_a_driver_does(self) -> None:
         with self.assertRaisesRegex(DriverError, "connect to the session bus: no bus"):
             self.mutter.has_mutter_pointer()
+
+    # A pointer that already stands at the target goes to the pixel beside it first, and on to the target only once the
+    # X server has it there, which is here at the second look. Each move starts in the corner of the screen.
+    def test_a_pointer_at_the_target_goes_to_another_pixel_first(self) -> None:
+        target, beside = (420, 300), (419, 300)
+        corner = (self.mutter.FAR, self.mutter.FAR)
+        self.mutter.Gio.bus_get_sync = mock.MagicMock()
+        self.mutter.Gio.bus_get_sync().call_sync().unpack.return_value = ("session",)
+        server = mock.Mock()
+        server.pointer_position.side_effect = [target, target, beside, target]
+
+        self.mutter.MutterInputDevice(server, FakeClock()).move_pointer(Point(*target))
+
+        self.assertEqual([mock.call("(dd)", place) for place in (corner, beside, corner, beside, corner, target)],
+            self.mutter.GLib.Variant.call_args_list)
 
     # A character that its key types only with Shift is refused, as on the other systems, and no key is sent.
     def test_a_key_that_needs_shift_is_refused(self) -> None:

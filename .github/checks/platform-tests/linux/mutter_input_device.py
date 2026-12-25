@@ -42,13 +42,19 @@ class MutterInputDevice(XTestInputDevice):
 
     # Moves the pointer to the point, rounded to whole pixels. The interface takes only distances: a move without a held
     # button starts in the corner of the screen, and one with a held button where the last one ended. The first one is
-    # repeated until the X server has the pointer there, because Xwayland knows a new pointer only after a moment.
+    # repeated until the X server has the pointer there, because Xwayland knows a new pointer only after a moment. A
+    # pointer that already stands at the point goes to the pixel beside it first. While Mutter draws, it can take the
+    # moves to the corner and back as one that ends where it began, and then sends Xwayland nothing of a new pointer,
+    # not even a click, before the next move.
     def move_pointer(self, point: Point) -> None:
         target = Point(round(point.left), round(point.top))
 
         if self._is_held:
             self._move_by(target.left - self._pointer.left, target.top - self._pointer.top)
         else:
+            if self._server.pointer_position() == (target.left, target.top):
+                self._move_from_corner(Point(abs(target.left - 1), target.top))
+
             self._move_from_corner(target)
 
         self._pointer = target
