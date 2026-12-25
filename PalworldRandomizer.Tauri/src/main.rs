@@ -62,14 +62,14 @@ const _olderButtonDrop: f64 = 4.0;
 static _splashPicture: Image<'static> = tauri::include_image!("Pictures/Splash.png");
 
 /// The config with the buttons of macOS level with the row of tabs. The position in tauri.conf.json is right for
-/// macOS 26. Tauri moves the title bar by it, and leaves the buttons where the system lays them in that bar.
+/// macOS 26. Tauri sets the height of the title bar and the left edges of the buttons from it, but keeps the height at
+/// which the system lays the buttons in that bar.
 #[cfg(target_os = "macos")]
 fn LevelButtons(config: &WindowConfig) -> WindowConfig {
     let mut level = config.clone();
+    let isOlder = !objc2::available!(macos = 26.0);
 
-    if let Some(position) = &mut level.traffic_light_position
-        && !objc2::available!(macos = 26.0)
-    {
+    if isOlder && let Some(position) = &mut level.traffic_light_position {
         position.y -= _olderButtonDrop;
     }
 
