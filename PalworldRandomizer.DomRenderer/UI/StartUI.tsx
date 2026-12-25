@@ -102,4 +102,5 @@ export const StartUI: UIStart = async host => {
     });
     await CloseSplash(window, mount, splash);
     FocusSelectedPage(mount, tabs);
+    return toasts;
 };

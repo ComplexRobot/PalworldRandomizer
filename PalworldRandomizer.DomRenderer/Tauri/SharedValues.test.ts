@@ -16,7 +16,6 @@ const _nameHolders: readonly Holder[] = [
     ["PalworldRandomizer.Core/Metadata/Locales/en.yml", /^WindowTitle: (.+)$/m],
     ["PalworldRandomizer.DomRenderer/Page/index.html", /<title>(.+)<\/title>/],
     ["PalworldRandomizer.DomRenderer/Page/index.html", /<h2>(.+)<\/h2>/],
-    ["PalworldRandomizer.DomRenderer/Tauri/EditMenu.ts", /text: "(.+)", items: \[\{ item: "Hide" \}/],
     ["PalworldRandomizer.Tauri/src/IQuestion.rs", /_title: &str = "(.+)";/],
     ["PalworldRandomizer.Tauri/tauri.conf.json", /"title": "(.+)"/],
 ];

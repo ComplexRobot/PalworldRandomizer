@@ -27,13 +27,17 @@ from driver.error_log import marked_error_log
 from driver.launched_process import LaunchedProcess
 from driver.phases import APP_ANSWERED, SPLASH_SHOWN
 from driver.synchronizer import wait_until
-from driver.systems import MAC, WINDOWS
+from driver.systems import LINUX, MAC, WINDOWS
+from live_settings import CLOSE_MESSAGE
 
 # What the error log says when the page cannot read the folder with its .NET.
 NOT_READ = "failed to read directory"
 
 # What the error log says when a test ended the .NET program or that program crashed.
 KILLED = PROGRAM_ENDED + ("ended with the exit code" if sys.platform == WINDOWS else "was ended by the signal")
+
+# What the toast about that shows: the button that closes it, and its title, which WebKitGTK does not list.
+TOAST = {CLOSE_MESSAGE, *([] if sys.platform == LINUX else ["The app cannot work on the game files"])}
 
 # What the error log says when the app cannot remove the file that a web view holds open, and the folder of that file in
 # the numbered folder of a web view.
@@ -86,6 +90,12 @@ class LoggedErrorTests(DesktopTestCase):
 
             for text in texts:
                 self.assertIn(text, entry)
+
+            # A toast tells of the end of the program, and the window still shows its tab.
+            if KILLED in texts:
+                session.waits.wait_until(step, f"the controls {TOAST}",
+                    lambda: {control.name for control in session.read_controls().walk()}, TOAST.issubset, WAIT_SECONDS)
+                self.assertEqual(1, self.tab_count(session))
 
     # Removes the folders of the web views. On Windows an app that ended just now can still use them for a moment.
     def remove_web_views(self) -> None:

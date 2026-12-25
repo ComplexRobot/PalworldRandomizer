@@ -8,8 +8,8 @@ const _maximumReloads = 3;
 /** The address of the service worker that makes the page cross-origin isolated, relative to the page. */
 const _isolationWorkerUrl = "./IsolationWorker.js";
 
-/** The seconds the page waits for the service worker to become active. */
-const _activationSeconds = 15;
+/** The seconds the page waits for an active service worker. Firefox can freeze for over 15 while the disk is busy. */
+const _activationSeconds = 60;
 
 /**
  * The names of the errors with which a browser that blocks the storage refuses the service worker. Chromium throws the

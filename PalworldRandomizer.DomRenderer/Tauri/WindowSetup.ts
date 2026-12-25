@@ -1,6 +1,7 @@
 import type { Window as TauriWindow } from "@tauri-apps/api/window";
 import { IsMac, IsWindows } from "../UI/Shared/System.ts";
 import { SetEditMenu } from "./EditMenu.ts";
+import { PageTexts } from "./PageTexts.ts";
 
 /**
  * Gives the app on macOS its menu and the window on Windows the edges that resize it. Tauri lays those over a web view
@@ -8,7 +9,7 @@ import { SetEditMenu } from "./EditMenu.ts";
  */
 export async function SetUpWindow(window: TauriWindow): Promise<void> {
     if (IsMac()) {
-        await SetEditMenu();
+        await SetEditMenu(PageTexts());
     }
 
     if (IsWindows()) {

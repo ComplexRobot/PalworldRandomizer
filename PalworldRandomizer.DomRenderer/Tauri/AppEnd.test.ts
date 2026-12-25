@@ -4,14 +4,15 @@ import { test } from "node:test";
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { parse } from "yaml";
 import type { Texts } from "../UI/Texts/Texts.ts";
+import { ToastCommands } from "../UI/Toasts/ToastCommands.ts";
 import { EndText, ShowEnd, ShowFailedStart } from "./AppEnd.ts";
 import type { IMessage } from "./IMessage.js";
 
 /** The address of the language file with the English texts. */
 const _english = new URL("../../PalworldRandomizer.Core/Metadata/Locales/en.yml", import.meta.url).href;
 
-/** The last sentence that the user reads about the end of the process. */
-const _help = "Start Palworld Randomizer again.";
+/** What the user reads before the cause. */
+const _help = "The rest still works. Close the app and open it again to work on the game files. Cause: ";
 
 /** The English texts of the language file. */
 async function EnglishTexts(): Promise<Texts> {
@@ -33,11 +34,13 @@ async function ShownBy(show: (message: IMessage) => void): Promise<readonly stri
     return shown;
 }
 
-/** The heading and the text that the user reads about the end of the process. */
-function ShownFor(end: TerminatedPayload): Promise<readonly string[]> {
-    return ShownBy(message => {
-        ShowEnd(message, end);
-    });
+/** The title and the text of each important toast that tells the user about the end of the process. */
+async function ShownFor(end: TerminatedPayload): Promise<readonly string[]> {
+    const texts = await EnglishTexts();
+    const toasts = new ToastCommands();
+    ShowEnd(toasts, end);
+    return toasts.State.getState().Toasts.filter(toast => toast.Important)
+        .flatMap(toast => [toast.Title(texts), toast.Text(texts)]);
 }
 
 await test("the text for the error log tells the exit code and holds the whole crash", () => {
@@ -51,11 +54,11 @@ await test("the text for the error log tells the signal that ended the process, 
 });
 
 await test("the user reads the exit code of a process that ended, or the signal that ended it", async () => {
-    const part = "The part of the app that works on the game files";
+    const title = "The app cannot work on the game files";
     Assert.deepEqual(await ShownFor({ code: 134, signal: null }),
-        ["Palworld Randomizer stopped", `${part} ended with the exit code 134. ${_help}`]);
+        [title, `${_help}The program for this work ended with the exit code 134.`]);
     Assert.deepEqual(await ShownFor({ code: null, signal: 9 }),
-        ["Palworld Randomizer stopped", `${part} was ended by the signal 9. ${_help}`]);
+        [title, `${_help}The program for this work was ended by the signal 9.`]);
 });
 
 await test("the user reads that the app did not start, and the error", async () => {

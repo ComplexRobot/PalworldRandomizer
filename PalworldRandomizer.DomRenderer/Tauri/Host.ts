@@ -1,7 +1,8 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
-import { ShowEnd, ShowFailedStart } from "./AppEnd.ts";
+import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
+import { ShowEnd, ShowFailedStart, ShowProgramFault } from "./AppEnd.ts";
 import { StartAppPage } from "./AppPage.ts";
 import { AppProcess } from "./AppProcess.ts";
 import { EarlyEndError } from "./EarlyEndError.ts";
@@ -21,16 +22,17 @@ import { UpdateDotNet } from "./UpdateDotNet.ts";
 import { SetUpWindow } from "./WindowSetup.ts";
 
 /** Draws the UI beside the splash of the host and then puts it over the splash. */
-async function CoverSplash(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): Promise<void> {
-    await Promise.all([view.StepAside(), StartAppPage(dotNet, frame)]);
+async function CoverSplash(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): Promise<IToastCommands> {
+    const [, toasts] = await Promise.all([view.StepAside(), StartAppPage(dotNet, frame)]);
     await view.Cover();
+    return toasts;
 }
 
 /**
  * Shows the UI. From then on the page answers the host, also after an error, because the page can still show that. A
  * hidden page answers before its UI shows, which can take until the user restores the window.
  */
-async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): Promise<void> {
+async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): Promise<IToastCommands> {
     const shown = CoverSplash(dotNet, frame, view);
 
     try {
@@ -40,13 +42,13 @@ async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): 
         LogPhase("PageAnswered");
     }
 
-    await shown;
+    return shown;
 }
 
 /**
  * Shows the UI. The app's process, which would take processor time from the UI, and what the window needs only once the
  * user can reach it follow. Logs an error of the start and shows it to the user, as it shows that the process ended by
- * itself.
+ * itself: in a toast once the UI shows, and in a message that ends the app before.
  */
 async function Run(): Promise<void> {
     const dotNet = NewDotNetSetup();
@@ -58,28 +60,34 @@ async function Run(): Promise<void> {
     const view = new PageView(webView, window);
     const frame = new HostWindow(window, LogError);
     const message = new Message(view, frame, PageTexts, LogError);
+    let toasts: IToastCommands | null = null;
 
-    /** Tells the user that the app did not start. Logs the error unless StartProgram did. */
+    /** Tells the user that the app or its process did not start or ended. Logs the error unless StartProgram did. */
     function ShowFailure(error: unknown): void {
-        if (!(error instanceof EarlyEndError)) {
+        if (toasts === null) {
             LogError(error);
+            ShowFailedStart(message, error);
+        } else if (error instanceof EarlyEndError) {
+            ShowEnd(toasts, error.End);
+        } else {
+            LogError(error);
+            ShowProgramFault(toasts, () => error instanceof Error ? error.message : String(error));
         }
-
-        ShowFailedStart(message, error);
     }
 
     LogPhase("PageOpened", 0);
     app.Ended.then(end => {
-        ShowEnd(message, end);
+        ShowFailure(new EarlyEndError(end));
     }).catch(ShowFailure);
 
     try {
-        await ShowUI(dotNet, frame, view);
+        toasts = await ShowUI(dotNet, frame, view);
         LogPhase("UIShown");
         new PageZoom(webView, document).Attach(LogError);
         AskForKeys(webView, window, LogError);
-        await Promise.all([app.Start(), view.Attach(), SetUpWindow(window), UpdateDotNet(app),
-            ShowSnapLayouts(window, LogError).catch(LogError)]);
+        // The UI logs an error that reaches the window and shows it in a toast.
+        await Promise.all([app.Start(), view.Attach().catch(reportError), SetUpWindow(window).catch(reportError),
+            UpdateDotNet(app), ShowSnapLayouts(window, LogError).catch(LogError)]);
     } catch (error: unknown) {
         ShowFailure(error);
     }

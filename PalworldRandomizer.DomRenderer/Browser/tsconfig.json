@@ -3,8 +3,9 @@
     "compilerOptions": {
         "types": [],
         "noEmit": true,
-        "skipLibCheck": false
+        "skipLibCheck": false,
+        "paths": { "UIStart": ["../UI/Host/UIStart.d.ts"] }
     },
-    "include": ["*.ts", "_framework/*.d.ts", "Assets/**/*.d.ts"],
+    "include": ["*.ts", "_framework/*.d.ts"],
     "exclude": []
 }

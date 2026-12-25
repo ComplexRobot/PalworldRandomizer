@@ -6,10 +6,11 @@ RestoreButtonName: Restore
 CloseWindowButtonName: Close
 UnhandledErrorTitle: Something went wrong
 FailedPageText: This page could not be shown. The other tabs still work. Close this tab and open the page in a new one.
-AppStoppedTitle: Palworld Randomizer stopped
-AppStoppedCodeText: "The part of the app that works on the game files ended with the exit code {0}."
-AppStoppedSignalText: "The part of the app that works on the game files was ended by the signal {0}."
-AppStoppedHelpText: Start Palworld Randomizer again.
+EditMenuName: Edit
+ProgramFaultTitle: The app cannot work on the game files
+ProgramFaultText: "The rest still works. Close the app and open it again to work on the game files. Cause: {0}"
+ProgramEndedCodeText: "The program for this work ended with the exit code {0}."
+ProgramEndedSignalText: "The program for this work was ended by the signal {0}."
 AppNotStartedTitle: Palworld Randomizer did not start
 FailedWindowText: Palworld Randomizer could not show its window. Close it and open it again.
 UnreadableSettingsTitle: Settings could not be read
