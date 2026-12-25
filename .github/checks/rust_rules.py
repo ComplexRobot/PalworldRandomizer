@@ -6,10 +6,14 @@
 # error.
 import collections
 
+import rust_attributes
+import rust_bindings
+import rust_errors
 import rust_layout
 import rust_modules
 import rust_size
-import rust_structure
+import rust_statics
+import rust_types
 from report import at_line, exit_if_any, report_any
 from rust_syntax import read_files
 
@@ -39,23 +43,25 @@ RULES = [
         "Count from the declaration through the closing brace, with empty lines and comments."),
     Rule(in_each(rust_size.nesting), "statements deeper than three levels",
         "Return early, or move the inner statements into a function."),
-    Rule(in_each(rust_structure.public_types), "files with more than one public type",
+    Rule(in_each(rust_types.second_public_type), "files with more than one public type",
         "Give each public type a file of its own."),
-    Rule(rust_structure.changeable_static, "statics that can be assigned",
+    Rule(rust_statics.changeable_static, "statics that can be assigned",
         "Keep the state in a value that the code which needs it takes."),
-    Rule(in_each(rust_structure.module_path), "modules with an attribute path",
+    Rule(in_each(rust_attributes.module_path), "modules with an attribute path",
         "Name the file for its module and put it into the folder of the module above."),
-    Rule(in_each(rust_structure.dropped_error), "places that drop an Err",
-        "Handle the error, or return it with a question mark."),
-    Rule(in_each(rust_structure.empty_function), "functions and closures with an empty block",
+    Rule(in_each(rust_attributes.switched_off), "attributes that switch off a lint or rustfmt",
+        "Remove each, and change the code until the lint or rustfmt accepts it."),
+    Rule(in_each(rust_errors.dropped_error), "places that drop an Err",
+        "Handle the error, name the one that needs nothing in a match arm, or return it with a question mark."),
+    Rule(in_each(rust_size.empty_function), "functions and closures with an empty block",
         "Remove each, or state in a comment what it does."),
-    Rule(in_each(rust_structure.text_error), "results with a text or () as the error",
+    Rule(in_each(rust_errors.text_error), "results with a text or () as the error",
         "Return a type that implements Error."),
-    Rule(rust_structure.grouping_struct, "structs without fields that only group functions",
+    Rule(rust_types.grouping_struct, "structs without fields that only group functions",
         "Write the functions into the module, without the struct."),
-    Rule(in_each(rust_structure.packed_tuple), "tuples read only by the numbers of their elements",
+    Rule(in_each(rust_bindings.packed_tuple), "tuples read only by the numbers of their elements",
         "Bind a name to each element, as in let (first, second) = pair."),
-    Rule(in_each(rust_structure.named_closure), "named closures that read no variable around them",
+    Rule(in_each(rust_bindings.named_closure), "named closures that read no variable around them",
         "Write a function."),
     Rule(rust_modules.module_cycle, "dependencies in a cycle of modules",
         "Move what both modules need into a module that depends on neither."),

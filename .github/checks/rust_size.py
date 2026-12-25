@@ -1,6 +1,6 @@
-# The rules of rust_rules.py for the length and the nesting of functions, which judge as MethodLength.cs and Nesting.cs
-# of the csharp-rules tool do. Each rule takes a RustFile and yields each node that breaks it, with the text of its
-# report.
+# The rules of rust_rules.py for the size of functions: their length and their nesting, which these rules judge as
+# MethodLength.cs and Nesting.cs of the csharp-rules tool do, and functions without any code. Each rule takes a RustFile
+# and yields each node that breaks it, with the text of its report.
 from rust_syntax import NOT_PARTS, last_row, parts, text_of
 
 MOST_LINES = 60
@@ -25,6 +25,16 @@ def function_length(file):
 
         if lines > MOST_LINES:
             yield function, f"{text_of(function.child_by_field_name('name'))} is {lines} lines"
+
+
+# No function and no closure has a block without a statement or a comment.
+def empty_function(file):
+    for function in file.of("function_item", "closure_expression"):
+        body = function.child_by_field_name("body")
+
+        if body.type == "block" and not body.named_children:
+            name = function.child_by_field_name("name")
+            yield function, "closure" if name is None else text_of(name)
 
 
 # Whether the child is a part of the node that puts its statements one level down. The if of an else if stays at the

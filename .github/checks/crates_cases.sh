@@ -14,12 +14,16 @@ source .github/checks/cases.sh
 cd PalworldRandomizer.Tauri
 planted=(Cargo.toml Cargo.lock deny.toml src/SystemDisk.rs)
 faulty=rustc-serialize
+faulty_version=0.3.24
 fault="Stack overflow in rustc_serialize when parsing deeply nested JSON"
 place="file=PalworldRandomizer.Tauri/Cargo.lock,title=Known fault in a crate"
 
-# Adds the crate that the arguments name to Cargo.toml, as cargo add takes them, and then to Cargo.lock.
+# Adds the crate that the arguments name to Cargo.toml, as cargo add takes them, and then to Cargo.lock. Records a
+# failure when Cargo cannot add it, because a case without its crate can still pass.
 add_crate() {
-    cargo add "$@" && cargo update --workspace
+    if ! cargo add "$@" || ! cargo update --workspace; then
+        fail "Cargo could not add $* for a case of $checked"
+    fi
 }
 
 # Has cargo-deny read the list of known faults from the address in the argument.
@@ -41,11 +45,11 @@ license_case() {
 
 checked=cargo-shear
 check_command=(cargo shear --locked --deny-warnings)
-add_crate "$faulty@=0.3.24"
+add_crate "$faulty@=$faulty_version"
 position="file=Cargo.toml,line=$(line_of Cargo.toml "$faulty"),col=1"
 run_planted_case "Crate that nothing uses" fail planted \
     "::error $position,title=shear/unused_dependency::unused dependency \`$faulty\` (remove this dependency)"
-add_crate "$faulty@=0.3.24"
+add_crate "$faulty@=$faulty_version"
 printf '\n\n#[cfg(target_os = "android")]\nuse rustc_serialize as _;' >> src/SystemDisk.rs
 run_planted_case "Crate that only code for another system uses" pass planted
 
@@ -58,9 +62,9 @@ license_case "Crate under a choice of licenses" "GPL-2.0-only OR MIT" pass plant
 checked=crate_faults.sh
 check_command=(bash ../.github/checks/crate_faults.sh)
 compared="cargo-deny compared the crates with the list of known faults."
-add_crate "$faulty@=0.3.24"
+add_crate "$faulty@=$faulty_version"
 run_planted_case "Crate with a known fault" pass planted "$compared" \
-    "::warning $place::$faulty 0.3.24, vulnerability: $fault. https://rustsec.org/advisories/RUSTSEC-2022-0004"
+    "::warning $place::$faulty $faulty_version, vulnerability: $fault. https://rustsec.org/advisories/RUSTSEC-2022-0004"
 set_fault_list https://localhost:9/list
 run_planted_case "List of known faults out of reach" pass planted \
     "::warning::A network fault kept cargo-deny from the list of known faults. This run compared no crate with it."

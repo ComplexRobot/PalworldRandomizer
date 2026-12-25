@@ -1,7 +1,8 @@
 # The tracked files .gitattributes declares text, which the step "List the tracked text files" of tests.yml writes to
-# files.txt in RUNNER_TEMP with git ls-files -z, each path followed by a NUL character, and the lines of such a file.
+# files.txt in RUNNER_TEMP with git ls-files -z, each path followed by a NUL character, and the text of such a file.
 import os
 
+from file_kinds import has_extension
 from report import at_line, fail
 
 LIST = "files.txt"
@@ -17,6 +18,27 @@ def text_files():
     if not paths:
         fail(f"{LIST} lists no text file")
     return paths
+
+
+# The paths that files.txt lists for the language, whose files have one of the extensions. Fails when it lists none.
+def files_of(language, extensions):
+    paths = [path for path in text_files() if has_extension(path, extensions)]
+
+    if not paths:
+        fail(f"{LIST} lists no {language} file")
+    return paths
+
+
+# The text of the file at the path, with its line breaks as they are.
+def read(path):
+    with open(path, encoding=ENCODING, newline="") as file:
+        return file.read()
+
+
+# Writes the text to the file at the path, with its line breaks as they are.
+def write(path, text):
+    with open(path, "w", encoding=ENCODING, newline="") as file:
+        file.write(text)
 
 
 # The lines of the text file at the path.

@@ -6,6 +6,7 @@
 # cargo-deny exits nonzero when it cannot compare them. When a network fault kept it from fetching the list, which Git
 # reports in the words that network_fault matches, prints a warning annotation and passes. Any other cause fails.
 set -euo pipefail
+source ../.github/checks/library_faults.sh
 report="$RUNNER_TEMP/crate-faults.json"
 network_fault="Could not resolve host|Failed to connect|timed out|Connection reset|returned error: 5|RPC failed"
 network_fault+="|early EOF"
@@ -13,8 +14,9 @@ network_fault+="|early EOF"
 if cargo deny --locked --format json check --warn vulnerability --warn unsound --warn unmaintained --warn notice \
     advisories 2> "$report"; then
     jq -r -R 'fromjson? | .fields | select(.advisory) | .graphs[0].Krate as $crate
-        | "::warning file=PalworldRandomizer.Tauri/Cargo.lock,title=Known fault in a crate::\($crate.name)"
-        + " \($crate.version), \(.code): \(.advisory.title). https://rustsec.org/advisories/\(.advisory.id)"' "$report"
+        | "\($crate.name) \($crate.version), \(.code): \(.advisory.title). "
+        + "https://rustsec.org/advisories/\(.advisory.id)"' "$report" |
+        warn_of_faults "a crate" PalworldRandomizer.Tauri/Cargo.lock
     echo "cargo-deny compared the crates with the list of known faults."
 elif grep -qE "failed to fetch advisory database.*($network_fault)" "$report"; then
     cat "$report"

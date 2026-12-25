@@ -12,9 +12,9 @@ import sys
 import tomllib
 
 from editorconfig_settings import CONFIG, COUNT, choice, settings
-from file_kinds import RUST, has_extension
-from report import exit_if_any, fail, report_any
-from text_files import ENCODING, LIST, text_files
+from file_kinds import RUST
+from report import exit_if_any, report_any
+from text_files import ENCODING, files_of, read, write
 
 WRITE = "--write"
 RUSTFMT = "rustfmt"
@@ -54,24 +54,9 @@ def other_settings(path, values):
         for name, value in wanted(values).items() if current[name] != value]
 
 
-# The text of the file at the path, with its line breaks as they are.
-def read(path):
-    with open(path, encoding=ENCODING, newline="") as file:
-        return file.read()
-
-
 # The text of the file as rustfmt formats it, without the line break at the end.
 def formatted(path):
     return rustfmt(folder=os.path.dirname(os.path.abspath(path)), text=read(path)).removesuffix("\n")
-
-
-# Writes the files as the check wants them.
-def write(files):
-    for path in files:
-        text = formatted(path)
-
-        with open(path, "w", encoding=ENCODING, newline="") as file:
-            file.write(text)
 
 
 # Prints how the file at the path differs from what rustfmt makes of it, and returns whether it does.
@@ -83,13 +68,11 @@ def differs(path):
 
 # Checks the Rust files, and writes them before that when the argument is WRITE.
 def main():
-    files = [path for path in text_files() if has_extension(path, RUST)]
-
-    if not files:
-        fail(f"{LIST} lists no Rust file")
+    files = files_of("Rust", RUST)
 
     if sys.argv[1:] == [WRITE]:
-        write(files)
+        for path in files:
+            write(path, formatted(path))
     values, unsettled = settings(files, SUPPORTED)
     others = [report for path in values for report in other_settings(path, values[path])]
     print(f"{len(files)} Rust files checked.")

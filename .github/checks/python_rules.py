@@ -10,10 +10,10 @@ import os
 import subprocess
 import sys
 
-from abbreviation_pattern import read_pattern
-from file_kinds import PYTHON, has_extension
+from abbreviation_pattern import ADVICE, WRONG_CASE, read_pattern
+from file_kinds import PYTHON
 from report import at_line, exit_if_any, fail, report_any
-from text_files import LIST, lines, text_files
+from text_files import files_of, lines
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -108,11 +108,7 @@ def ruff_reports(paths):
 
 # Checks the Python files, and exits with 1 when one breaks a rule.
 def main():
-    paths = [path for path in text_files() if has_extension(path, PYTHON)]
-
-    if not paths:
-        fail(f"{LIST} lists no Python file")
-
+    paths = files_of("Python", PYTHON)
     texts = {path: lines(path) for path in paths}
     trees = {path: parsed(path, text) for path, text in texts.items()}
     pattern = read_pattern()
@@ -120,16 +116,14 @@ def main():
         for path, tree in trees.items() for line, word in missing_empty_lines(tree, texts[path])]
     comments = [at_line(path, line, f"{name} without a comment above it")
         for path, tree in trees.items() for line, name in missing_comments(tree, texts[path])]
-    names = [at_line(path, line, f"class {name} holds an abbreviation in the wrong case")
+    names = [at_line(path, line, f"class {name} {WRONG_CASE}")
         for path, tree in trees.items() for line, name in wrong_abbreviations(tree, pattern)]
     print(f"{len(paths)} Python files checked.")
     exit_if_any([
         report_any(openings, "statements that open a block without the empty line they need",
             "Put one empty line above the statement and above its comment."),
         report_any(comments, "classes and functions without a comment", "Say in a comment above each what it does."),
-        report_any(names, "names of classes with an abbreviation in the wrong case",
-            "Case an abbreviation as a word, as in HtmlTag, keep both capitals of one with two letters, as in UIColor, "
-            "and write Id and Ok."),
+        report_any(names, "names of classes with an abbreviation in the wrong case", ADVICE),
         report_any(ruff_reports(paths), "places that break a rule of Ruff", "https://docs.astral.sh/ruff/rules/"),
     ])
     print(PASSED)

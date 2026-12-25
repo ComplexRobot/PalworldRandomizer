@@ -14,7 +14,7 @@ import os
 import re
 
 import rust_declarations as rust
-from abbreviation_pattern import read_pattern
+from abbreviation_pattern import ADVICE, WRONG_CASE, read_pattern
 from editorconfig_settings import CONFIG, choice, settings
 from report import at_line, exit_if_any, fail, report_any
 from rust_syntax import read_files, text_of
@@ -66,12 +66,12 @@ def faults(kind, name, values, abbreviation):
         yield f"{kind} {name} is a single letter"
 
     if abbreviation.search(without_prefix(kind, name)):
-        yield f"{kind} {name} holds an abbreviation in the wrong case"
+        yield f"{kind} {name} {WRONG_CASE}"
 
 
 # The names of the types that the file holds for other files.
-def file_types(file):
-    return [text_of(node) for node in file.captured(rust.QUERY).get(rust.FILE_TYPE, [])]
+def shared_types(file):
+    return [text_of(item.child_by_field_name("name")) for item in rust.public_types(file.root)]
 
 
 # Whether the file at the path holds types for other files and has the name of none of them.
@@ -92,15 +92,14 @@ def main():
     abbreviation = read_pattern()
     broken = [at_line(path, line, fault) for path, line, kind, name in names if path in values
         for fault in faults(kind, name, values[path], abbreviation)]
-    types = {file.path: file_types(file) for file in files}
+    types = {file.path: shared_types(file) for file in files}
     misnamed = [f"{path}: holds {', '.join(held)}" for path, held in types.items() if is_misnamed(path, held)]
     print(f"{len(names)} declared names in {len(files)} Rust files checked.")
     exit_if_any([
         report_any(unsettled, f"naming settings in {CONFIG} that the check does not support"),
         report_any(broken, "Rust names that break the naming rules",
             f"{CONFIG} gives the style of each kind of name, and only loop counters, lambda parameters, generic "
-            "parameters and pattern variables may be a single letter. Case an abbreviation as a word, as in HtmlTag, "
-            "keep both capitals of one with two letters, as in UIColor, and write Id and Ok."),
+            f"parameters and pattern variables may be a single letter. {ADVICE}"),
         report_any(misnamed, "Rust files that do not have the name of a type they hold",
             "Name each file like the type that other files use from it."),
     ])

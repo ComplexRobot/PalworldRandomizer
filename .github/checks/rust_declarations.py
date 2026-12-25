@@ -1,7 +1,8 @@
 # The names that a Rust file declares, for rust_names.py: the query of Tree-sitter that captures them, the kind of
 # declaration of each and the names that a declaration only takes over. The names of items, such as functions, types and
 # constants, of fields, parameters, generic parameters, lifetimes and labels are declared names, and so are the aliases
-# of use and the names that patterns bind. Tree-sitter reads no declaration inside the call or the body of a macro.
+# of use and the names that patterns bind. Tree-sitter reads no declaration inside the call or the body of a macro. The
+# rules of rust_rules.py take the kinds of types and the public types from here.
 #
 # Rust or a library dictates these names, which are no declared names: main in the files that Rust starts at, the
 # members of an impl of a trait, which the trait declares, and the items of an extern block. A trait of the repo gives
@@ -12,7 +13,7 @@
 # imports the name, or when it is None, and it binds a variable otherwise.
 import os
 
-from rust_syntax import text_of
+from rust_syntax import parts, text_of
 
 # The kinds of declaration. As in C#, a constant and a static count as fields, except inside a function, where they are
 # locals. Only pub makes a field public, because pub(crate) is what C# calls internal. The fields of an enum case and
@@ -37,11 +38,11 @@ LOOP_COUNTER = "loop counter"
 PATTERN_VARIABLE = "pattern variable"
 LABEL = "label"
 
-# The node types of Tree-sitter whose field name holds the name that they declare: the types that a file can hold, the
-# items of one kind each, and the fields and constants.
-FILE_TYPES = {"struct_item": TYPE, "enum_item": TYPE, "union_item": TYPE, "type_item": TYPE, "trait_item": TRAIT}
+# The node types of Tree-sitter whose field name holds the name that they declare: the types and traits, all items of
+# one kind each, and the fields and constants.
+TYPE_ITEMS = {"struct_item": TYPE, "enum_item": TYPE, "union_item": TYPE, "type_item": TYPE, "trait_item": TRAIT}
 ITEMS = {
-    **FILE_TYPES,
+    **TYPE_ITEMS,
     "associated_type": TYPE,
     "enum_variant": ENUM_CASE,
     "type_parameter": TYPE_PARAMETER,
@@ -63,18 +64,15 @@ BINDING_PATTERNS = ("tuple_pattern", "slice_pattern", "reference_pattern", "ref_
 PATTERNS = {*BINDING_PATTERNS, "tuple_struct_pattern", "struct_pattern", "field_pattern"}
 LABELED = ("loop_expression", "while_expression", "for_expression", "block")
 
-# The capture of the declared names, that of the names that stand for a constant in a pattern, and that of the names of
-# the types that the file holds and lets other files use.
+# The capture of the declared names, and that of the names that stand for a constant in a pattern.
 NAME = "name"
 IN_SCOPE = "in_scope"
-FILE_TYPE = "file_type"
 
 # The mark before a name that is also a keyword, which is no part of the name.
 RAW_NAME = "r#"
 
-# The query for the declared names, which it captures as NAME, and for the names of IN_SCOPE and FILE_TYPE. The first
-# identifier of a pattern of a tuple struct is the type, and an identifier after the pattern of a match arm is its
-# condition.
+# The query for the declared names, which it captures as NAME, and for the names of IN_SCOPE. The first identifier of a
+# pattern of a tuple struct is the type, and an identifier after the pattern of a match arm is its condition.
 QUERY = f"""
     {" ".join(f"({item} name: _ @name)" for item in (*ITEMS, *FIELDS))}
     {" ".join(f"({pattern} (identifier) @name)" for pattern in BINDING_PATTERNS)}
@@ -91,7 +89,6 @@ QUERY = f"""
         (use_declaration argument: (scoped_identifier name: (identifier) @{IN_SCOPE}))
         (use_list (identifier) @{IN_SCOPE}) (use_list (scoped_identifier name: (identifier) @{IN_SCOPE}))
         (use_as_clause alias: (identifier) @{IN_SCOPE})]
-    {" ".join(f"(source_file ({item} (visibility_modifier) name: _ @{FILE_TYPE}))" for item in FILE_TYPES)}
 """
 
 # The function that Rust starts at and the files in which it does, the name that binds nothing and the constant that
@@ -109,6 +106,12 @@ COUNTING_METHODS = {b"rev", b"step_by"}
 # Whether Rust starts at the file at the path, which gives the file its name.
 def is_main_file(path):
     return os.path.basename(path) in MAIN_FILES
+
+
+# The types and traits directly in the file or the body of a module that have a pub of any kind, also a pub(crate).
+def public_types(holder):
+    return [item for item in parts(holder) if item.type in TYPE_ITEMS
+        and any(child.type == "visibility_modifier" for child in item.children)]
 
 
 # Whether the item is marked as public to every crate.

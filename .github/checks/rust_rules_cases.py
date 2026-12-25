@@ -1,17 +1,18 @@
 # Usage: python -B .github/checks/rust_rules_cases.py, in the job of the Rust rules after the tracked text files are
 # listed and with the packages of rust_syntax.py from PyPI on the PYTHONPATH. Runs rust_rules.py on the clean tree and
 # once for each case, as planted_cases.py runs them. Most cases add code to the end of RUST_FILE. A failing case names
-# each line that its rule reports. The code is only parsed, so it calls functions that do not exist.
+# each line that a rule reports, and a report of another line fails it. The code is only parsed, so it calls functions
+# that do not exist.
 import rust_rules
-from planted_cases import Case, append, python_command, read, replace, run_cases
+from file_kinds import DESKTOP_HOST
+from planted_cases import RUST_FILE, Case, clean_tree, planted_code, python_command, replace, run_cases
 from report import at_line
+from text_files import read
 
-PROJECT = "PalworldRandomizer.Tauri"
-RUST_FILE = f"{PROJECT}/build.rs"
-SYSTEM_DISK = f"{PROJECT}/src/SystemDisk.rs"
-DISK = f"{PROJECT}/src/IDisk.rs"
-SPLASH = f"{PROJECT}/src/ISplash.rs"
-MAIN = f"{PROJECT}/src/main.rs"
+SYSTEM_DISK = f"{DESKTOP_HOST}/src/SystemDisk.rs"
+DISK = f"{DESKTOP_HOST}/src/IDisk.rs"
+SPLASH = f"{DESKTOP_HOST}/src/ISplash.rs"
+MAIN = f"{DESKTOP_HOST}/src/main.rs"
 DISK_USE = "use crate::IDisk::IDisk;"
 STD_USE = "use std::path::Path;"
 
@@ -115,6 +116,54 @@ fn Planted(result: Result<u32, Error>, choice: Option<u32>) {
         None => {}
     }
 }""",
+    "Match arms that know the error": """\
+fn Planted(answers: Receiver<u32>) {
+    loop {
+        match answers.recv_timeout(Limit()) {
+            Ok(count) => Show(count),
+            Err(RecvTimeoutError::Disconnected) => return,
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+
+        match Run() {
+            Ok(0) => Stop(),
+            Err(error) if error.kind() == ErrorKind::NotFound => continue,
+            Err(error) => Log(error),
+            _ => {}
+        }
+    }
+}""",
+    "An else that handles the Err beside an Ok": """\
+fn Planted() {
+    if let Ok(count) = Run() {
+        Show(count);
+    } else {
+        Log("The first run failed.");
+    }
+
+    let Ok(count) = Run() else {
+        Log("The second run failed.");
+        return;
+    };
+    Show(count);
+
+    while let Some(count) = Next() {
+        Show(count);
+    }
+
+    match Next() {
+        Some(count) => Show(count),
+        _ => {}
+    }
+}""",
+    "Attributes that switch off nothing": """\
+#[cfg(unix)]
+#[deny(dead_code)]
+#[doc = "allow"]
+#[cfg_attr(unix, must_use)]
+fn Planted() -> u32 {
+    Run().expect("allow")
+}""",
     "A function and a closure that hold a comment": """\
 fn Planted() {
     // The system needs no change.
@@ -217,8 +266,14 @@ fn Planted(count: u32) {
     {
         Run();
     }
-}""", {line: f"{word} without an empty line above it"
-        for line, word in {3: "match", 7: "for", 10: "while", 13: "loop", 16: "unsafe", 19: "block"}.items()}),
+    async {
+        Run();
+    }
+    const {
+        Run();
+    }
+}""", {line: f"{word} without an empty line above it" for line, word in {3: "match", 7: "for", 10: "while", 13: "loop",
+        16: "unsafe", 19: "block", 22: "async", 25: "const"}.items()}),
     "An empty line between a comment and its if": ("""\
 fn Planted(count: u32) {
     Run();
@@ -283,6 +338,27 @@ fn Planted(count: u32) {
         }
     }
 }""", {6: "level 4", 7: "level 4"}),
+    "A statement at level 4 in a loop and the else of a let": ("""\
+fn Planted(count: u32) {
+    loop {
+        for index in 0..count {
+            let Some(last) = Find(index) else {
+                while Runs() {
+                    Stop();
+                }
+
+                return;
+            };
+            Show(last);
+        }
+    }
+}""", {6: "level 4"}),
+    "A public trait, a public alias and a public union": ("""\
+pub trait IFirst {}
+pub type Second = u32;
+pub union Third {
+    pub First: u32,
+}""", {2: "3 public types"}),
     "Two public types": ("""\
 pub struct First;
 pub(crate) enum Second {
@@ -303,6 +379,63 @@ thread_local! {
 mod Planted;
 #[cfg_attr(unix, path = "Unix.rs")]
 mod System;""", {1: "path of the module Planted", 3: "path of the module System"}),
+    "Attributes that switch off a lint or rustfmt": ("""\
+#![allow(dead_code)]
+#![expect(dead_code, reason = "Another system uses it.")]
+#[allow(dead_code)]
+#[expect(clippy::unwrap_used, reason = "The value exists.")]
+#[cfg_attr(unix, expect(dead_code))]
+#[rustfmt::skip]
+#[cfg_attr(unix, rustfmt::skip)]
+fn Planted() {
+    Run();
+}""", {1: "attribute allow", 2: "attribute expect", 3: "attribute allow", 4: "attribute expect", 5: "attribute expect",
+        6: "attribute rustfmt::skip", 7: "attribute rustfmt::skip"}),
+    "Match arms that leave without a word of the error": ("""\
+fn Planted() -> Result<(), Error> {
+    for index in 0..9 {
+        match Run(index) {
+            Ok(count) => Show(count),
+            Err(_) => continue,
+        }
+
+        match Run(index) {
+            Ok(count) => Show(count),
+            _ => {}
+        }
+    }
+
+    match Run(0) {
+        Ok(count) => Show(count),
+        Err(Error::Timeout) => Stop(),
+        Err(error) if Stops() => return Ok(()),
+        other => return,
+    }
+}""", {line: "match arm that drops an Err" for line in (5, 10, 17, 18)}),
+    "Errors beside an Ok": ("""\
+fn Planted() {
+    if let Ok(count) = Run() {
+        Show(count);
+    }
+
+    if let Ok(count) = Run() && count > 1 {
+        Show(count);
+    } else {
+        return;
+    }
+
+    while let Ok(count) = Run() {
+        Show(count);
+    }
+
+    while let Err(_) = Run() {}
+
+    let Ok(count) = Run() else {
+        return;
+    };
+    Show(count);
+}""", {2: "if let that drops an Err", 6: "if let that drops an Err", 12: "while let that drops an Err",
+        16: "while let that drops an Err", 18: "let with an else that drops an Err"}),
     "Dropped errors": ("""\
 fn Planted(result: Result<u32, Error>) {
     match result {
@@ -358,13 +491,9 @@ fn Planted(count: u32) -> u32 {
 }
 
 
-# A case that adds the code to the end of the file at the path, below an empty line, with the reports of lines of the
-# code and of other lines.
+# A case that adds the code to the end of the file at the path, with the reports of its lines and those of other lines.
 def planted(name, code, reports, path=RUST_FILE, others=()):
-    plant, numbers = append([path], f"\n\n{code}\n")
-    above = numbers[path] - code.count("\n") - 1
-    lines = [*others, *(at_line(path, above + number, text) for number, text in reports.items())]
-    return Case(name, not reports, [plant], lines or [rust_rules.PASSED])
+    return planted_code(name, path, code, reports, rust_rules.PASSED, others)
 
 
 # The report of the first line of the file at the path that holds the code.
@@ -395,7 +524,7 @@ def cycle_cases():
 def cases():
     std_line = read(SYSTEM_DISK).split("\n").index(STD_USE) + 1
     return [
-        Case("Clean tree", True, [], [rust_rules.PASSED]),
+        clean_tree(rust_rules.PASSED),
         *[planted(name, code, {}) for name, code in ALLOWED.items()],
         *[planted(name, code, reports) for name, (code, reports) in FAULTS.items()],
         Case("An empty line between two uses", False, [replace(SYSTEM_DISK, STD_USE, f"\n{STD_USE}")],
@@ -405,4 +534,4 @@ def cases():
 
 
 if __name__ == "__main__":
-    run_cases("rust-rules", python_command(rust_rules), cases())
+    run_cases("rust-rules", python_command(rust_rules), cases(), names_every_report=True)

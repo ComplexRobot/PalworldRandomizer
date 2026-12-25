@@ -2,8 +2,7 @@
 # listed and with ruff from PyPI on the PYTHONPATH. Runs python_rules.py on the clean tree and once for each case, as
 # planted_cases.py runs them. Each case adds code to the end of PYTHON_FILE, which the check only parses.
 import python_rules
-from planted_cases import Case, append, python_command, run_cases
-from report import at_line
+from planted_cases import clean_tree, planted_code, python_command, run_cases
 
 PYTHON_FILE = ".github/checks/writing.py"
 
@@ -102,22 +101,11 @@ def countParts():
 }
 
 
-# A case that adds the code to the end of PYTHON_FILE and gets the reports, each by its line in the code. It passes when
-# it gets none.
-def planted(name, code, reports):
-    plant, numbers = append([PYTHON_FILE], f"\n\n{code}\n")
-    above = numbers[PYTHON_FILE] - code.count("\n") - 1
-    lines = [at_line(PYTHON_FILE, above + number, text) for number, text in reports.items()]
-    return Case(name, not reports, [plant], lines or [python_rules.PASSED])
-
-
 # The case of the clean tree and those of ALLOWED and FAULTS.
 def cases():
-    return [
-        Case("Clean tree", True, [], [python_rules.PASSED]),
-        *[planted(name, code, {}) for name, code in ALLOWED.items()],
-        *[planted(name, code, reports) for name, (code, reports) in FAULTS.items()],
-    ]
+    planted = {**{name: (code, {}) for name, code in ALLOWED.items()}, **FAULTS}
+    return [clean_tree(python_rules.PASSED), *[planted_code(name, PYTHON_FILE, code, reports, python_rules.PASSED)
+        for name, (code, reports) in planted.items()]]
 
 
 if __name__ == "__main__":

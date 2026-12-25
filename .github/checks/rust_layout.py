@@ -40,21 +40,29 @@ def top_of(file, statement):
     return top, parted
 
 
+# What is wrong with the empty lines above the statement, or None. is_first tells whether it is the first of its block.
+def fault_above(file, statement, is_first):
+    word = opening(statement)
+
+    if not word or not file.starts_line(statement):
+        return None
+    top, parted = top_of(file, statement)
+
+    if parted:
+        return f"{word} below an empty line that parts it from its comment"
+    return None if is_first or file.is_blank(top - 1) else f"{word} without an empty line above it"
+
+
 # Each statement that opens a block and starts its line has an empty line above it or above its comments and attributes,
 # unless it is the first of its block, and no empty line between it and its comment. An if, a match or another block
 # whose value goes to a let, a call or a return is no such statement, and neither is a let with an else.
 def blank_before_block(file):
     for block in file.of("block"):
         for index, statement in enumerate(parts(block)):
-            word = opening(statement)
+            fault = fault_above(file, statement, index == 0)
 
-            if word and file.starts_line(statement):
-                top, parted = top_of(file, statement)
-
-                if parted:
-                    yield statement, f"{word} below an empty line that parts it from its comment"
-                elif index and not file.is_blank(top - 1):
-                    yield statement, f"{word} without an empty line above it"
+            if fault:
+                yield statement, fault
 
 
 # Each statement below a statement that ends with a block, such as an if, a loop or a nested function, has an empty line

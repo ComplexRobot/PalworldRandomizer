@@ -53,7 +53,8 @@ case "$1" in
             "$checks/csharp_project_list.sh")
         ;;
     "Rust crates")
-        files=("$checks/cases.sh" "$checks/crate*" "$tauri/Cargo.*" "$tauri/*.toml" "$tauri/src/SystemDisk.rs")
+        files=("$checks/cases.sh" "$checks/crate*" "$checks/library_faults.sh" "$tauri/Cargo.*" "$tauri/*.toml"
+            "$tauri/src/SystemDisk.rs")
         ;;
     "Shared Mac")
         files=("$checks/shared-mac/" "$checks/system_checks.py" "$checks/file_kinds.py" "$checks/report.py"

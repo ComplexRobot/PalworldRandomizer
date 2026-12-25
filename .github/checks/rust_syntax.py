@@ -1,13 +1,13 @@
-# The syntax trees of the Rust files of files.txt, as Tree-sitter reads them, and what rust_names.py and several rules
-# of rust_rules.py read from them. Needs tree-sitter and tree-sitter-rust from PyPI on the PYTHONPATH. Tree-sitter
+# The syntax trees of Rust files, as Tree-sitter reads them, and what rust_names.py, rust_unused.py and several rules of
+# rust_rules.py read from them. Needs tree-sitter and tree-sitter-rust from PyPI on the PYTHONPATH. Tree-sitter
 # counts the rows of a file from 0.
 import collections
 import re
 import string
 
-from file_kinds import RUST, has_extension
-from report import fail, fail_on_any, not_installed
-from text_files import ENCODING, LIST, text_files
+from file_kinds import RUST
+from report import fail_on_any, not_installed
+from text_files import files_of, read
 
 try:
     import tree_sitter_rust
@@ -22,6 +22,7 @@ COMMENTS = {"line_comment", "block_comment"}
 ABOVE = {*COMMENTS, "attribute_item"}
 NOT_PARTS = {*ABOVE, "inner_attribute_item", "label"}
 USE = "use_declaration"
+IDENTIFIER = "identifier"
 
 # The name of an argument that sets a width or a precision in the format of a placeholder, as in {text:>width$}.
 FORMAT_ARGUMENT = re.compile(r"\w+(?=\$)")
@@ -57,21 +58,17 @@ class RustFile:
         return len(line) - len(line.lstrip()) == node.start_point.column
 
 
-# The Rust files of files.txt. Fails when it lists none and when Tree-sitter finds a syntax error in one.
-def read_files():
-    files = []
-
-    for path in text_files():
-        if has_extension(path, RUST):
-            with open(path, encoding=ENCODING) as source:
-                files.append(RustFile(path, source.read()))
-
-    if not files:
-        fail(f"{LIST} lists no Rust file")
-
+# The Rust files at the paths. Fails when Tree-sitter finds a syntax error in one.
+def parsed(paths):
+    files = [RustFile(path, read(path)) for path in paths]
     fail_on_any([file.path for file in files if file.root.has_error],
         "Rust files in which Tree-sitter finds a syntax error")
     return files
+
+
+# The Rust files of files.txt. Fails also when it lists none.
+def read_files():
+    return parsed(files_of("Rust", RUST))
 
 
 # The node and every node in it, each before the nodes in it and after those above it.

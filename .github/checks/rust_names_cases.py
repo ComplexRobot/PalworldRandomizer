@@ -3,14 +3,14 @@
 # once for each case, as planted_cases.py runs them. Most cases add a line of Rust code to the end of RUST_FILE. The
 # code is only parsed, so it calls functions that do not exist.
 import rust_names
+from abbreviation_pattern import WRONG_CASE
 from editorconfig_settings import CONFIG
-from planted_cases import Case, append, python_command, replace, run_cases
+from file_kinds import DESKTOP_HOST
+from planted_cases import RUST_FILE, Case, append, clean_tree, python_command, replace, run_cases
 from report import at_line
 
-RUST_FILE = "PalworldRandomizer.Tauri/build.rs"
-RUST_TRAIT_FILE = "PalworldRandomizer.Tauri/src/IDisk.rs"
-RUST_FUNCTION_FILE = "PalworldRandomizer.Tauri/src/PageWatch.rs"
-WRONG_ABBREVIATION = "holds an abbreviation in the wrong case"
+RUST_TRAIT_FILE = f"{DESKTOP_HOST}/src/IDisk.rs"
+RUST_FUNCTION_FILE = f"{DESKTOP_HOST}/src/PageWatch.rs"
 
 # Rust code whose name breaks a rule, by the report that the check rust-names gives of it.
 WRONG_RUST_NAMES = {
@@ -72,10 +72,10 @@ WRONG_RUST_NAMES = {
     "local i is a single letter": "fn Read() { for (i, part) in Parts().enumerate() { Next(); } }",
     "parameter x is a single letter": "fn Read(x: u8) {}",
     "label a is a single letter": "fn Read() { 'a: loop { Next(); } }",
-    f"type HTMLPart {WRONG_ABBREVIATION}": "struct HTMLPart;",
-    f"local uiID {WRONG_ABBREVIATION}": "fn Read() { let uiID = 1; }",
-    f"public field NPCID {WRONG_ABBREVIATION}": "pub const NPCID: u8 = 1;",
-    f"function LoadJs {WRONG_ABBREVIATION}": "fn LoadJs() {}",
+    f"type HTMLPart {WRONG_CASE}": "struct HTMLPart;",
+    f"local uiID {WRONG_CASE}": "fn Read() { let uiID = 1; }",
+    f"public field NPCID {WRONG_CASE}": "pub const NPCID: u8 = 1;",
+    f"function LoadJs {WRONG_CASE}": "fn LoadJs() {}",
 }
 
 # Rust code whose names follow the rules, whose single letters the rules allow or whose names Rust or a library
@@ -130,7 +130,7 @@ def cases():
     supported = "not pascal_case, begins_with_i, camel_case or underscore_camel_case"
     renamed = rust_case("fn Read() {}", "function Read is not camel_case")
     return [
-        Case("Clean tree", True, [], [rust_names.PASSED]),
+        clean_tree(rust_names.PASSED),
         Case("palworld_rs_naming_traits left out", False,
             [replace(CONFIG, setting.format("traits", "begins_with_i"), "")],
             [f"{RUST_FILE}: palworld_rs_naming_traits is missing, {supported}"]),
