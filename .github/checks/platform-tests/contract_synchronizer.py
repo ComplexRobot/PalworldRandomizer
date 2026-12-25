@@ -4,10 +4,13 @@ from collections.abc import Callable
 from unittest import mock
 
 from driver.clock import Clock
+from driver.control_left_error import ControlLeftError
+from driver.driver_error import DriverError
 from driver.permission_refused import PermissionRefused
 from driver.step_failure import StepFailure
 from driver.synchronizer import POLL_SECONDS, Synchronizer
 from fakes.fake_target import FakeTarget
+from macos.no_answer import NoAnswer
 
 
 # Synchronizer on fakes.
@@ -116,6 +119,31 @@ class SynchronizerTests(unittest.TestCase):
             self.waits.wait_until("load", "2 tabs", read, lambda count: count == 2, 5)
 
         self.assertEqual("load: expected 2 tabs within 5 seconds; last observed no control", str(raised.exception))
+
+    # A read without an answer and one that a control left count as reads of a state not there yet.
+    def test_a_wait_goes_on_after_an_unanswered_read_and_a_control_that_left(self) -> None:
+        read = mock.Mock(side_effect=[NoAnswer("no answer"), ControlLeftError("a control left"), 2])
+
+        self.assertEqual(2, self.waits.wait_until("load", "2 tabs", read, lambda count: count == 2, 5))
+
+    # A fault: no read gets an answer. The wait fails at its limit and names the call without an answer.
+    def test_a_wait_without_any_answer_names_the_unanswered_call(self) -> None:
+        read = mock.Mock(side_effect=NoAnswer("no answer to the read of the tabs"))
+
+        with self.assertRaises(StepFailure) as raised:
+            self.waits.wait_until("load", "2 tabs", read, lambda count: count == 2, 5)
+
+        self.assertEqual("load: expected 2 tabs within 5 seconds; last observed no answer to the read of the tabs",
+            str(raised.exception))
+        self.assertGreaterEqual(self.fake.clock.seconds, 5)
+
+    # A fault: a read fails for a reason that stays. The wait ends at once with the failure's own message.
+    def test_another_failure_of_the_driver_ends_a_wait_at_once(self) -> None:
+        with self.assertRaisesRegex(DriverError, "^the app shows 2 windows$"):
+            self.waits.wait_until("load", "2 tabs", mock.Mock(side_effect=DriverError("the app shows 2 windows")),
+                lambda count: count == 2, 60)
+
+        self.assertEqual(0, self.fake.clock.seconds)
 
     # A fault: the system refuses a permission during a wait. The wait ends at once with the refusal.
     def test_a_permission_refusal_ends_a_wait_at_once(self) -> None:

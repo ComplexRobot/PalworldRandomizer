@@ -19,10 +19,11 @@ from desktop.dotnet_program import PROGRAM, PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
 from desktop.this_system import this_system
-from driver.app_data import DOTNET_VERSION, app_data_folder, dotnet_folder, error_log_path, web_views_folder
+from driver.app_data import DOTNET_VERSION, app_data_folder, dotnet_folder, web_views_folder
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
-from driver.error_log import ErrorLog
+from driver.error_log import marked_error_log
+from driver.launched_process import LaunchedProcess
 from driver.phases import APP_ANSWERED, SPLASH_SHOWN
 from driver.synchronizer import wait_until
 from driver.systems import MAC, WINDOWS
@@ -59,13 +60,6 @@ REST_SECONDS = 2
 
 # The seconds after which the run counts as stuck.
 RUN_SECONDS = 600
-
-
-# The error log of the app, marked at its end as it is now.
-def marked_error_log() -> ErrorLog:
-    log = ErrorLog(error_log_path())
-    log.mark()
-    return log
 
 
 # The errors of an app that starts.
@@ -149,11 +143,10 @@ class LoggedErrorTests(DesktopTestCase):
 
 # An app that cannot write to its data folder.
 class FailedStartTests(unittest.TestCase):
-    # Chooses a file for the output of the app.
+    # Makes sure that the data folder is there.
     def setUp(self) -> None:
         self.clock = Clock()
         self.system = this_system(self.clock)
-        self.output = Path(tempfile.mkdtemp(prefix="failed-start-"), "output.txt")
         app_data_folder().mkdir(parents=True, exist_ok=True)
 
     # Puts a file in the place of the folder until the test ends, so that nothing can be written into the folder. On
@@ -177,25 +170,13 @@ class FailedStartTests(unittest.TestCase):
         self.addCleanup(folder.unlink)
         folder.touch()
 
-    # Starts the app, and ends it when it still runs at the end of the test.
-    def start(self) -> subprocess.Popen[bytes]:
-        with self.output.open("wb") as output:
-            app = subprocess.Popen([desktop_executable()], stdin=subprocess.DEVNULL, stdout=output,
-                stderr=subprocess.STDOUT)
-
-        self.addCleanup(app.wait)
-        self.addCleanup(app.kill)
-        return app
-
-    # What the app wrote to its output.
-    def written(self) -> str:
-        return self.output.read_text("utf-8", errors="replace")
-
     # Starts the app, checks that its message says what went wrong and clicks the button, and checks that the app then
     # ends and wrote the reason to its output.
     def check_failed_start(self) -> None:
-        app = self.start()
-        messages = self.system.messages(app.pid)
+        app = LaunchedProcess(desktop_executable())
+        app.start()
+        self.addCleanup(app.stop)
+        messages = self.system.messages(app.process_id)
 
         try:
             text, buttons = messages.wait_for_message(START_SECONDS)
@@ -204,9 +185,9 @@ class FailedStartTests(unittest.TestCase):
             messages.click(buttons[OK])
             self.assertEqual(FAILED, app.wait(WAIT_SECONDS))
         finally:
-            print(f"Output of the app:\n{self.written()}", flush=True)
+            print(f"Output of the app:\n{app.output()}", flush=True)
 
-        self.assertIn(f"{NOT_STARTED} {NOT_WRITTEN}", self.written())
+        self.assertIn(f"{NOT_STARTED} {NOT_WRITTEN}", app.output())
 
     # An app without a data folder says why it cannot start, and ends.
     def test_a_start_without_a_data_folder_says_why_it_fails(self) -> None:

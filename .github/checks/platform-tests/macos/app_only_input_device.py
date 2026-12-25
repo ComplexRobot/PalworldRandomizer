@@ -1,15 +1,21 @@
 from driver.clock import Clock
+from driver.driver_error import DriverError
 from driver.mouse_button import MouseButton
+from driver.permission_refused import PermissionRefused
+from driver.point import Point
 from driver.step_failure import StepFailure
+from driver.synchronizer import POLL_SECONDS
+from driver.window_owner import WindowOwner
 from macos.accessibility import Accessibility, Element
 from macos.accessibility_attributes import DESCRIPTION, ROLE, SUBROLE, TITLE
 from macos.core_graphics import OWNER_ID, OWNER_NAME, CoreGraphics
 from macos.quartz_input_device import EVENT_GAP_SECONDS, QuartzInputDevice
-from macos.window_owner import WindowOwner
 
 EXPECTED = "an element of the app under the pointer"
 DESCRIBED = (ROLE, SUBROLE, TITLE, DESCRIPTION)
 NO_WINDOW = "a process with no window on the screen"
+# The seconds after a first failed question about the element under the pointer in which another one can succeed.
+ANSWER_SECONDS = 1
 
 
 # A QuartzInputDevice that clicks or presses a button only where the element under the pointer, the one the
@@ -34,10 +40,28 @@ class AppOnlyInputDevice(QuartzInputDevice):
         self._require_app(f"press the {button.value} button")
         super().press_button(button)
 
-    # Fails the step unless the element under the pointer belongs to the app's process.
+    # Fails the step unless the element under the pointer belongs to the app's process. Asks again after a failed call
+    # until ANSWER_SECONDS passed since the first one, but not after a refused permission.
     def _require_app(self, step: str) -> None:
         point = self._where()
+        deadline = None
 
+        while True:
+            try:
+                self._check_owner(step, point)
+                return
+            except PermissionRefused:
+                raise
+            except DriverError:
+                deadline = deadline or self._clock.now() + ANSWER_SECONDS
+
+                if self._clock.now() >= deadline:
+                    raise
+
+            self._clock.sleep(POLL_SECONDS)
+
+    # Asks once which process owns the element at the point, and fails the step unless it is the app's.
+    def _check_owner(self, step: str, point: Point) -> None:
         with self._accessibility.element_at(point) as element:
             owner = self._accessibility.process_id(element)
 

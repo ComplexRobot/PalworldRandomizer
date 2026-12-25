@@ -35,10 +35,15 @@ class PopUpWindow:
         if self._failure is not None:
             raise self._failure
 
-    # Closes the window and waits for its thread to end. Fails when the thread still runs after the wait or failed.
+    # Closes the window, also one that showed only after show gave up, and waits for its thread to end. Fails when the
+    # thread still runs after the wait or failed.
     def close(self) -> None:
-        win32.post_close(self._handle)
-        win32.post_quit(self._thread_id)
+        if self._handle:
+            win32.post_close(self._handle)
+
+        if self._thread.is_alive():
+            win32.post_quit(self._thread_id)
+
         self._thread.join(THREAD_LIMIT_SECONDS)
 
         if self._thread.is_alive():

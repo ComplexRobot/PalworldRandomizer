@@ -32,7 +32,7 @@ class AppWindowTests(unittest.TestCase):
         core = mock.Mock(equal=lambda first, second: first == second)
 
         with mock.patch("subprocess.run", run_lsappinfo):
-            return AppWindow(accessibility, core, mock.Mock(), mock.Mock()).read_focus(WINDOW)
+            return AppWindow(accessibility, core, mock.Mock()).read_focus(WINDOW)
 
     # The focused window of the app in front has the keys.
     def test_the_focused_window_of_the_front_app_has_the_keys(self) -> None:

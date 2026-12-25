@@ -2,6 +2,7 @@ import subprocess
 import threading
 
 from cases.other_window import OtherWindow
+from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.rectangle import Rectangle
 from macos.accessibility import Accessibility
@@ -12,19 +13,26 @@ START_SECONDS = 30
 READY = "ready"
 
 # Shows a window without a title bar above all others and says so. Its arguments are the window's left, top, width and
-# height in points from the top left corner of the main screen.
+# height in points from the top left corner of the main screen. The first five names hold numbers of AppKit: an app that
+# shows no icon in the Dock, a window without a frame, which draws into a buffer, the level above the usual windows and
+# the encoding UTF-8.
 PROGRAM = r"""
 ObjC.import("AppKit");
+const accessoryApp = 1;
+const withoutFrame = 0;
+const buffered = 2;
+const floatingLevel = 3;
+const utf8 = 4;
 function run(place) {
     const [left, top, width, height] = place.map(Number);
     const app = $.NSApplication.sharedApplication;
-    app.setActivationPolicy(1);
+    app.setActivationPolicy(accessoryApp);
     const screenHeight = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
     const area = $.NSMakeRect(left, screenHeight - top - height, width, height);
-    const panel = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(area, 0, 2, false);
-    panel.setLevel(3);
+    const panel = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(area, withoutFrame, buffered, false);
+    panel.setLevel(floatingLevel);
     panel.orderFrontRegardless;
-    $.NSFileHandle.fileHandleWithStandardOutput.writeData($("ready\n").dataUsingEncoding(4));
+    $.NSFileHandle.fileHandleWithStandardOutput.writeData($("ready\n").dataUsingEncoding(utf8));
     app.run;
 }
 """
@@ -51,7 +59,7 @@ class MacOtherWindow(OtherWindow):
             self.close()
             raise DriverError(f"the other window did not show: {written}")
 
-        accessibility = Accessibility(CoreFoundation())
+        accessibility = Accessibility(CoreFoundation(), Clock())
 
         with accessibility.application(self._process.pid) as application:
             accessibility.set_boolean(application, FRONTMOST, True)

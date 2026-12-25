@@ -20,10 +20,10 @@ from desktop.dotnet_program import PROGRAM
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
 from desktop.this_system import this_system
-from driver.app_data import error_log_path
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
-from driver.error_log import ErrorLog
+from driver.error_log import marked_error_log
+from driver.launched_process import LaunchedProcess
 from driver.phases import APP_ANSWERED, UI_SHOWN
 from driver.processes import end_processes
 from driver.synchronizer import wait_until
@@ -179,20 +179,18 @@ class ProcessListTests(unittest.TestCase):
 
 # The desktop app without a page that goes on.
 class RecoveryTests(unittest.TestCase):
-    # Chooses a new folder for the output of the apps and notes how long the error log is.
+    # Notes how long the error log is.
     def setUp(self) -> None:
         self.clock = Clock()
         self.system = this_system(self.clock)
         self.executable = desktop_executable()
-        self.folder = Path(tempfile.mkdtemp(prefix="recovery-"))
-        self.outputs: list[Path] = []
-        self.log = ErrorLog(error_log_path())
-        self.log.mark()
+        self.apps: list[LaunchedProcess] = []
+        self.log = marked_error_log()
         self.addCleanup(self.stop_all)
 
     # Ends every process of the app, also of one that the app started in its place, and waits until all are gone.
     def stop_all(self) -> None:
-        for number in range(len(self.outputs)):
+        for number in range(len(self.apps)):
             print(f"Output of the app:\n{self.written(number)}", flush=True)
 
         running = [process for process in running_processes() if belongs(process, self.executable)]
@@ -219,19 +217,18 @@ class RecoveryTests(unittest.TestCase):
             WAIT_SECONDS)
 
     # Starts the app with its output in a new file, which an app that takes its place goes on with.
-    def start(self) -> psutil.Popen:
-        self.outputs.append(self.folder / f"output-{len(self.outputs)}.txt")
+    def start(self) -> psutil.Process:
+        self.apps.append(LaunchedProcess(self.executable))
+        self.apps[-1].start()
+        return psutil.Process(self.apps[-1].process_id)
 
-        with self.outputs[-1].open("wb") as output:
-            return psutil.Popen([self.executable], stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
-
-    # The output in the file of this number.
+    # The output of the app of this number.
     def written(self, number: int) -> str:
-        return self.outputs[number].read_text("utf-8", errors="replace")
+        return self.apps[number].output()
 
     # How often an app wrote to its output that its whole UI shows.
     def shown_times(self) -> int:
-        return sum(self.written(number).count(UI_SHOWN) for number in range(len(self.outputs)))
+        return sum(self.written(number).count(UI_SHOWN) for number in range(len(self.apps)))
 
     # Waits until the whole UI of the app and of each one started in its place has shown.
     def wait_for_ui(self, times: int) -> None:
@@ -253,7 +250,7 @@ class RecoveryTests(unittest.TestCase):
         return sum(text in entry for entry in self.log.new_entries())
 
     # Freezes the pages of the app, as an endless loop does, and returns their processes.
-    def freeze(self, app: psutil.Popen) -> list[psutil.Process]:
+    def freeze(self, app: psutil.Process) -> list[psutil.Process]:
         pages = page_processes(app)
         self.assertNotEqual([], pages)
 
@@ -264,7 +261,7 @@ class RecoveryTests(unittest.TestCase):
 
     # Waits until the app says that it does not respond and logs it, which is the entry of this number, chooses the
     # restart and waits until the app is gone.
-    def restart(self, app: psutil.Popen, limit_seconds: float, entries: int = 1) -> None:
+    def restart(self, app: psutil.Process, limit_seconds: float, entries: int = 1) -> None:
         messages = self.system.messages(app.pid)
         text, buttons = messages.wait_for_message(limit_seconds)
         self.assertIn(NO_ANSWER, text)
@@ -274,7 +271,7 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(0, app.wait(WAIT_SECONDS))
 
     # Restarts the app and checks that the one in its place shows its whole UI, as the time of this number.
-    def check_restart(self, app: psutil.Popen, limit_seconds: float, times: int) -> None:
+    def check_restart(self, app: psutil.Process, limit_seconds: float, times: int) -> None:
         self.restart(app, limit_seconds)
         self.wait_for_ui(times)
 
@@ -297,7 +294,7 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(1, len(after), f"{before} ran for the old page, and {after} run for the new one.")
         self.assertNotEqual(before, after)
         self.clock.sleep(QUIET_SECONDS)
-        self.assertIsNone(app.poll())
+        self.assertTrue(self.apps[-1].is_running())
         self.assertEqual(0, self.error_count(NO_ANSWER))
 
     # An app whose page ended offers a restart, which brings a working page.
@@ -328,7 +325,7 @@ class RecoveryTests(unittest.TestCase):
         messages.click(buttons[WAIT])
         self.clock.sleep(QUIET_SECONDS)
         self.assertEqual([], messages.controls())
-        self.assertIsNone(app.poll())
+        self.assertTrue(self.apps[-1].is_running())
         self.assertEqual(1, self.error_count(NO_ANSWER))
         self.freeze(app)
         self.restart(app, MESSAGE_SECONDS, 2)

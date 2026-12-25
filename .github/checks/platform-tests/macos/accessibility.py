@@ -1,13 +1,13 @@
 import ctypes
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from ctypes import c_bool, c_double, c_float, c_int32, c_long, c_uint32, c_ulong, c_void_p
 
+from driver.c_calls import declare
+from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.permission_refused import PermissionRefused
 from driver.point import Point
-from macos.c_calls import declare
 from macos.core_foundation import CoreFoundation
 from macos.no_answer import NoAnswer
 
@@ -31,11 +31,12 @@ type Element = int
 # that the values of attributes owns otherwise. Fails with PermissionRefused when the system refuses the Accessibility
 # permission, with NoAnswer when the app does not answer, and with DriverError for every other failed call.
 class Accessibility:
-    # Loads the framework and declares the calls.
-    def __init__(self, core: CoreFoundation) -> None:
+    # Loads the framework, declares the calls and times the reads with the clock.
+    def __init__(self, core: CoreFoundation, clock: Clock) -> None:
         library = ctypes.CDLL(PATH)
         self._library = library
         self._core = core
+        self._clock = clock
         declare(library.AXIsProcessTrusted, c_bool)
         declare(library.AXUIElementCreateApplication, c_void_p, c_int32)
         declare(library.AXUIElementSetMessagingTimeout, c_int32, c_void_p, c_float)
@@ -105,7 +106,7 @@ class Accessibility:
     def attributes(self, element: Element, names: tuple[str, ...]) -> Iterator[dict[str, object] | None]:
         array = self._core.string_array(names)
         values = c_void_p()
-        started = time.monotonic()
+        started = self._clock.now()
 
         try:
             error = self._library.AXUIElementCopyMultipleAttributeValues(element, array, 0, ctypes.byref(values))
@@ -116,7 +117,7 @@ class Accessibility:
             yield None
             return
 
-        seconds = time.monotonic() - started
+        seconds = self._clock.now() - started
         self._check(error, f"read the attributes {', '.join(names)}, for {seconds:.1f} seconds")
 
         try:

@@ -23,8 +23,9 @@ GONE_SECONDS = 10
 
 # Presses Don't Allow on each alert and waits until none is left. Prints what it did, or the failure as an error.
 def main() -> int:
+    clock = Clock()
     core = CoreFoundation()
-    alerts = SystemAlerts(Accessibility(core), CoreGraphics(core))
+    alerts = SystemAlerts(Accessibility(core, clock), CoreGraphics(core))
 
     try:
         pressed = alerts.press(ALERT_TEXT, DONT_ALLOW)
@@ -33,7 +34,7 @@ def main() -> int:
             print(f"No Local Network alert of {ALERT_OWNER} is on the screen.")
             return 0
 
-        wait_until(Clock(), f"press {DONT_ALLOW}", "no Local Network alert on the screen",
+        wait_until(clock, f"press {DONT_ALLOW}", "no Local Network alert on the screen",
             lambda: alerts.count(ALERT_TEXT), lambda count: count == 0, GONE_SECONDS)
     except (DriverError, StepFailure) as failure:
         print(f"::error::The Local Network alert could not be dismissed: {failure}")

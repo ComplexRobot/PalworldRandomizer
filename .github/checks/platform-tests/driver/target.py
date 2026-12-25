@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from driver.app_process import AppProcess
@@ -16,3 +17,5 @@ class Target:
     app: AppProcess
     # Takes the picture that the evidence of a failed case names, or None when the driver takes none.
     camera: ScreenCamera | None = None
+    # Says what the system tells of the app when it does not react, or None when the driver asks for nothing.
+    describe_freeze: Callable[[], str] | None = None

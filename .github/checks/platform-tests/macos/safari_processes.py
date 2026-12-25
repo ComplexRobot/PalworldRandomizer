@@ -1,4 +1,3 @@
-import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -6,17 +5,17 @@ import psutil
 
 from browsers.browser_processes import BrowserProcesses
 from driver.clock import Clock
+from driver.commands import run_command
 from driver.driver_error import DriverError
+from driver.processes import end_processes
 from driver.step_failure import StepFailure
 from driver.synchronizer import wait_until
 from macos.accessibility import VALUE_SIZE, Accessibility, Element
-from macos.accessibility_attributes import SIZE, WINDOWS
-from macos.mac_target import TEXT_CHECKS_OFF
+from macos.accessibility_attributes import CLOSE_BUTTON, SIZE, WINDOWS
+from macos.text_checks import TEXT_CHECKS_OFF
 
 # The end of the path of Safari's executable, which macOS runs from a volume of its own.
 EXECUTABLE_END = "/Safari.app/Contents/MacOS/Safari"
-
-CLOSE_BUTTON = "AXCloseButton"
 
 # The settings that "Block all cookies" in Safari's settings writes, as arguments for one start.
 STORAGE_BLOCKED = ("-BlockStoragePolicy", "0", "-WebKitStorageBlockingPolicy", "2",
@@ -60,9 +59,10 @@ class SafariProcesses(BrowserProcesses):
 
         return self._process.pid
 
-    # WindowOwner: None, because macOS watches the process.
-    def exit_code(self) -> int | None:
-        return None
+    # RunningOwner: whether Safari still runs, without its exit code, which only macOS gets.
+    def require_running(self) -> None:
+        if not self.is_running():
+            raise DriverError("Safari does not run")
 
     # BrowserProcesses: whether the Safari that start launched still runs.
     def is_running(self) -> bool:
@@ -100,24 +100,23 @@ class SafariProcesses(BrowserProcesses):
         end_safari()
         self._open("--args", *TEXT_CHECKS_OFF, *self._settings)
         self._process = wait_until(self._clock, "start Safari", "a process of Safari", _safari,
-            lambda process: process is not None, START_LIMIT_SECONDS, _no_check)
+            lambda process: process is not None, START_LIMIT_SECONDS)
         wait_until(self._clock, "start Safari", "a window of Safari", lambda: self._for_each_window(self._resize),
-            lambda count: count > 0, START_LIMIT_SECONDS, _no_check)
+            lambda count: count > 0, START_LIMIT_SECONDS)
         self._close_windows()
 
     # Hands the arguments to Safari through the command open, which starts it when it does not run. The command also
-    # fails when Safari takes long to answer, and the wait for the windows then decides.
+    # fails or hangs when Safari takes long to answer, and the wait for the windows then decides.
     def _open(self, *arguments: str) -> None:
-        command = ["open", "-F", "-a", str(self._application), *arguments]
-        ended = subprocess.run(command, capture_output=True, text=True, timeout=OPEN_LIMIT_SECONDS)
-
-        if ended.returncode:
-            print(f"The command open ended with the exit code {ended.returncode}: {ended.stderr.strip()}", flush=True)
+        try:
+            run_command(["open", "-F", "-a", self._application, *arguments], OPEN_LIMIT_SECONDS)
+        except DriverError as failure:
+            print(f"::warning::{failure}", flush=True)
 
     # Closes the windows until none is left. Fails the step when one stays for CLOSE_LIMIT_SECONDS.
     def _close_windows(self) -> None:
         wait_until(self._clock, "close the windows of Safari", "no window",
-            lambda: self._for_each_window(self._press_close), lambda count: count == 0, CLOSE_LIMIT_SECONDS, _no_check)
+            lambda: self._for_each_window(self._press_close), lambda count: count == 0, CLOSE_LIMIT_SECONDS)
 
     # Does the action with each window and returns their number. Fails the step when Safari gives no answer.
     def _for_each_window(self, act: Callable[[Element], None]) -> int:
@@ -152,21 +151,15 @@ class SafariProcesses(BrowserProcesses):
                 self._accessibility.press(button)
 
 
-# Ends the running Safari, if any.
+# Ends the running Safari, if any. Fails when it still runs after CLOSE_LIMIT_SECONDS.
 def end_safari() -> None:
     process = _safari()
 
-    if process is not None:
-        process.kill()
-        process.wait(CLOSE_LIMIT_SECONDS)
+    if process is not None and end_processes([process], CLOSE_LIMIT_SECONDS):
+        raise DriverError(f"Safari still ran {CLOSE_LIMIT_SECONDS} seconds after its end")
 
 
 # The process of the running Safari, None without one.
 def _safari() -> psutil.Process | None:
     return next((process for process in psutil.process_iter(["exe"])
         if (process.info["exe"] or "").endswith(EXECUTABLE_END)), None)
-
-
-# Checks nothing while a wait goes on.
-def _no_check() -> None:
-    pass

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from driver.app_messages import AppMessages
 from driver.clock import Clock
-from linux.accessible_frames import AccessibleFrames
+from linux.accessible_windows import AccessibleWindows
 from linux.atspi import Atspi
 from linux.atspi_control_reader import AtspiControlReader
 from linux.x_server import XServer
@@ -17,5 +17,5 @@ class _StartedApp:
 
 # The messages of the app with the process id, which are alerts of GTK.
 def linux_messages(process_id: int, clock: Clock) -> AppMessages:
-    reader = AtspiControlReader(AccessibleFrames(Atspi.Role.ALERT), _StartedApp(process_id))
+    reader = AtspiControlReader(AccessibleWindows(Atspi.Role.ALERT), _StartedApp(process_id))
     return AppMessages(reader, XTestInputDevice(XServer(), clock), clock)

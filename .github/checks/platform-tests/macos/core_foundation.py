@@ -1,7 +1,8 @@
 import ctypes
 from ctypes import c_bool, c_char_p, c_double, c_int64, c_long, c_uint32, c_ulong, c_void_p
 
-from macos.c_calls import declare
+from driver.c_calls import declare
+from driver.driver_error import DriverError
 
 PATH = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
 UTF8 = 0x08000100
@@ -90,26 +91,25 @@ class CoreFoundation:
         convert = self._converters.get(self.type_id(reference))
         return reference if convert is None else convert(reference)
 
-    # The text of the string.
+    # The text of the string. Fails when it is no valid text.
     def _string_value(self, reference: int) -> str:
         size = self._library.CFStringGetMaximumSizeForEncoding(self._library.CFStringGetLength(reference), UTF8) + 1
         buffer = ctypes.create_string_buffer(size)
 
         if not self._library.CFStringGetCString(reference, buffer, size, UTF8):
-            return ""
+            raise DriverError("the system could not give a string as UTF-8")
 
         return buffer.value.decode("utf-8")
 
-    # The value of the number, a float for a number of a floating type.
+    # The value of the number, a float for a number of a floating type. Fails when the number does not fit.
     def _number_value(self, reference: int) -> int | float:
-        if self._library.CFNumberIsFloatType(reference):
-            real = c_double()
-            self._library.CFNumberGetValue(reference, NUMBER_DOUBLE, ctypes.byref(real))
-            return real.value
+        is_float = self._library.CFNumberIsFloatType(reference)
+        value, kind = (c_double(), NUMBER_DOUBLE) if is_float else (c_int64(), NUMBER_INT64)
 
-        whole = c_int64()
-        self._library.CFNumberGetValue(reference, NUMBER_INT64, ctypes.byref(whole))
-        return whole.value
+        if not self._library.CFNumberGetValue(reference, kind, ctypes.byref(value)):
+            raise DriverError("the system could not give a number without a loss")
+
+        return value.value
 
     # The entries of the dictionary, keys and values turned into Python values.
     def _dictionary_value(self, reference: int) -> dict[object, object]:

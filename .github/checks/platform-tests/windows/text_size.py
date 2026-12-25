@@ -1,6 +1,5 @@
-import subprocess
-
-from driver.driver_error import DriverError
+from driver.commands import run_command
+from windows.powershell import POWERSHELL
 
 LIMIT_SECONDS = 60
 
@@ -23,13 +22,5 @@ if ($reader::new().TextScaleFactor -ne {factor}) {{ throw 'Windows kept its text
 # Sets the text size that the user chooses in the accessibility settings of Windows, in percent from 100 to 225, and
 # returns the one before.
 def set_text_size(percent: int) -> int:
-    try:
-        before = subprocess.run(["powershell", "-NoProfile", "-Command",
-            SET_TEXT_SIZE.format(factor=percent / 100)], capture_output=True, check=True, text=True,
-            timeout=LIMIT_SECONDS).stdout
-    except subprocess.CalledProcessError as error:
-        raise DriverError(f"the text size could not be set to {percent} %: {error.stderr}") from error
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise DriverError(f"the text size could not be set to {percent} %: {error}") from error
-
+    before = run_command([*POWERSHELL, SET_TEXT_SIZE.format(factor=percent / 100)], LIMIT_SECONDS)
     return round(float(before) * 100)

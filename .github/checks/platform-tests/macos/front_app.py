@@ -1,4 +1,5 @@
-import subprocess
+from driver.commands import run_command
+from driver.driver_error import DriverError
 
 LIMIT_SECONDS = 10
 
@@ -8,11 +9,10 @@ LIMIT_SECONDS = 10
 def describe_front_app() -> str:
     try:
         return " ".join(_ask("info", "-only", "name,pid", _ask("front").strip()).split())
-    except subprocess.SubprocessError as error:
+    except DriverError as error:
         return f"unknown: {error}"
 
 
 # The output of the command with which macOS lists the running apps.
 def _ask(*arguments: str) -> str:
-    return subprocess.run(["lsappinfo", *arguments], check=True, capture_output=True, text=True,
-        timeout=LIMIT_SECONDS).stdout
+    return run_command(["lsappinfo", *arguments], LIMIT_SECONDS)

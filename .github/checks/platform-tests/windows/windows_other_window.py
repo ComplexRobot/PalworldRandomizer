@@ -13,10 +13,9 @@ class WindowsOtherWindow(OtherWindow):
 
     # Shows a pop-up window over the area and asks the system to bring it to the foreground.
     def open_over(self, area: Rectangle) -> None:
-        window = PopUpWindow(area)
-        window.show()
-        self._window = window
-        win32.request_foreground(window.handle)
+        self._window = PopUpWindow(area)
+        self._window.show()
+        win32.request_foreground(self._window.handle)
 
     # Closes the pop-up window, when one is open.
     def close(self) -> None:

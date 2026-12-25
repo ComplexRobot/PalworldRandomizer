@@ -29,9 +29,9 @@ class AtspiControlReaderTests(unittest.TestCase):
         desktop = FakeAccessible(None, "", FakeAccessible(None, "", self.frame, process_id=PROCESS))
 
         with mock.patch.dict(sys.modules, fake_bindings(desktop)):
-            self.frames = importlib.import_module("linux.accessible_frames").AccessibleFrames()
+            self.windows = importlib.import_module("linux.accessible_windows").AccessibleWindows()
             reader = importlib.import_module("linux.atspi_control_reader").AtspiControlReader
-            self.reader = reader(self.frames, SimpleNamespace(process_id=PROCESS))
+            self.reader = reader(self.windows, SimpleNamespace(process_id=PROCESS))
 
     # The names of the controls that the frame holds in one read of the driver.
     def names(self) -> list[str]:
@@ -133,14 +133,14 @@ class AtspiControlReaderTests(unittest.TestCase):
     # and finds it when it is back.
     def test_a_frame_that_leaves_during_the_start_is_not_there_yet(self) -> None:
         self.frame.errors["get_role"] = FakeBusError("The application no longer exists", GONE_CODE)
-        self.assertFalse(self.frames.has_one(PROCESS))
+        self.assertFalse(self.windows.has_one(PROCESS))
 
         self.frame.errors.clear()
-        self.assertTrue(self.frames.has_one(PROCESS))
+        self.assertTrue(self.windows.has_one(PROCESS))
 
     # A fault: the search for the frame meets another error. The start fails with it.
     def test_another_error_during_the_start_fails_the_search(self) -> None:
         self.frame.errors["get_role"] = FakeBusError(HUNG)
 
         with self.assertRaisesRegex(DriverError, HUNG):
-            self.frames.has_one(PROCESS)
+            self.windows.has_one(PROCESS)

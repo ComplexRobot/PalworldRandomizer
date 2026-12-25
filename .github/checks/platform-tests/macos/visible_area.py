@@ -1,6 +1,6 @@
 import json
-import subprocess
 
+from driver.commands import run_command
 from driver.rectangle import Rectangle
 
 LIMIT_SECONDS = 10
@@ -29,6 +29,5 @@ def read_screen_frame() -> Rectangle:
 # screen an app with an icon in the Dock, which macOS may put in front of the tested app, where it takes the keys. It
 # never does so with osascript, which has no bundle.
 def _read(name: str) -> Rectangle:
-    output = subprocess.run(["osascript", "-l", "JavaScript", "-e", PROGRAM.format(name=name)], check=True,
-        capture_output=True, text=True, timeout=LIMIT_SECONDS).stdout
+    output = run_command(["osascript", "-l", "JavaScript", "-e", PROGRAM.format(name=name)], LIMIT_SECONDS)
     return Rectangle(*json.loads(output))

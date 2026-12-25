@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 from driver.input_device import InputDevice
 from driver.key import Key
@@ -64,31 +64,27 @@ class InputActions:
             pass
 
     # Presses the keys in order, holds them for the time of the block and releases them in reverse order, also when a
-    # press fails.
+    # press or the release of another one fails.
     @contextmanager
     def _holding(self, *keys: Key | str) -> Iterator[None]:
-        pressed: list[Held] = []
-
-        try:
+        with ExitStack() as releases:
             for key in keys:
                 self._device.press_key(key)
                 self._held.append(key)
-                pressed.append(key)
+                releases.callback(self._release, key)
 
             yield
-        finally:
-            for key in reversed(pressed):
-                self._release(key)
 
     # Types the text.
     def type_text(self, text: str) -> None:
         self.require_foreground(f"type {text!r}")
         self._device.type_text(text)
 
-    # Releases every button and key still held, the last pressed first.
+    # Releases every button and key still held, the last pressed first, also when the release of another one fails.
     def release_held(self) -> None:
-        for held in reversed(list(self._held)):
-            self._release(held)
+        with ExitStack() as releases:
+            for held in self._held:
+                releases.callback(self._release, held)
 
     # Releases the held button or key and stops tracking it.
     def _release(self, held: Held) -> None:

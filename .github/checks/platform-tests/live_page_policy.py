@@ -10,18 +10,22 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
-import time
 import unittest
 from pathlib import Path
 
+from desktop.live_run import run_live_tests
+from driver.clock import Clock
+from driver.launched_process import LaunchedProcess
+from driver.synchronizer import wait_until
 from driver.systems import WINDOWS
 
 HOST = Path("PalworldRandomizer.Tauri").resolve()
 BUILT = Path(".build/Release/PalworldRandomizer.AppProcess/obj").resolve()
 EXECUTABLE = BUILT / "cargo" / "release" / f"PalworldRandomizer{'.exe' if sys.platform == WINDOWS else ''}"
 RUN_SECONDS = 90
-POLL_SECONDS = 0.1
+
+# The seconds after which the build and the run count as stuck.
+LIMIT_SECONDS = 1200
 
 # The folder of the page with the script. Tauri takes a path that starts with the letter of a drive for an address, so
 # the settings name it from the folder of the host.
@@ -120,24 +124,19 @@ def build_planted_host() -> None:
 # Runs the app until its script is done and the page has answered again, for at most RUN_SECONDS, prints its output and
 # returns the lines of the script without what they start with.
 def run_planted_host() -> list[str]:
-    output = Path(tempfile.mkdtemp()) / "output.txt"
-    deadline = time.monotonic() + RUN_SECONDS
-    lines = []
+    app = LaunchedProcess(EXECUTABLE)
+    app.start()
 
-    with output.open("wb") as file:
-        app = subprocess.Popen([EXECUTABLE], stdin=subprocess.DEVNULL, stdout=file, stderr=subprocess.STDOUT)
+    # The lines that the script wrote so far.
+    def written() -> list[str]:
+        return [line.removeprefix(PLANTED) for line in app.output().splitlines() if line.startswith(PLANTED)]
 
     try:
-        while not {DONE, ANSWERED}.issubset(lines) and app.poll() is None and time.monotonic() < deadline:
-            time.sleep(POLL_SECONDS)
-            text = output.read_text(encoding="utf-8", errors="replace")
-            lines = [line.removeprefix(PLANTED) for line in text.splitlines() if line.startswith(PLANTED)]
+        return wait_until(Clock(), "run the script of the test", f"the lines {DONE!r} and {ANSWERED!r}", written,
+            lambda lines: {DONE, ANSWERED}.issubset(lines), RUN_SECONDS, app.require_running)
     finally:
-        app.kill()
-        app.wait()
-
-    print(output.read_text(encoding="utf-8", errors="replace"), flush=True)
-    return lines
+        app.stop()
+        print(app.output(), flush=True)
 
 
 # The desktop app whose page also runs the script of the tests.
@@ -155,7 +154,6 @@ class PlantedPageTests(unittest.TestCase):
         self.assertEqual([], [line for line in self.lines if line.startswith(RAN)])
         self.assertIn(REFUSED, self.lines)
         self.assertEqual(BLOCKED_CODE, blocked)
-        self.assertIn(DONE, self.lines)
 
     # The host asks a page again whose answer got lost, long before it would tell the user that the app does not
     # respond.
@@ -164,4 +162,4 @@ class PlantedPageTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    run_live_tests(LIMIT_SECONDS)

@@ -40,13 +40,17 @@ class AppWindows:
 
     # Asks the window manager to minimize the one managed window of the process.
     def minimize(self, process_id: int) -> None:
-        self._ask(MINIMIZE, process_id)
+        self._ask(MINIMIZE, self.only_window(process_id))
 
     # Asks the window manager to show the one managed window of the process again, in front of the others.
     def restore(self, process_id: int) -> None:
-        self._ask(RESTORE, process_id)
+        self.bring_to_front(self.only_window(process_id))
 
-    # Sends the window manager the message with its value about the one managed window of the process.
-    def _ask(self, message: tuple[str, int], process_id: int) -> None:
+    # Asks the window manager to show the window in front of the others and to give it the keys.
+    def bring_to_front(self, window: int) -> None:
+        self._ask(RESTORE, window)
+
+    # Sends the window manager the message with its value about the window.
+    def _ask(self, message: tuple[str, int], window: int) -> None:
         name, value = message
-        self._server.ask_manager(name, self.only_window(process_id), value)
+        self._server.ask_manager(name, window, value)

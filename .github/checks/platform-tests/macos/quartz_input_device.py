@@ -1,3 +1,5 @@
+from typing import NamedTuple
+
 from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.input_device import InputDevice
@@ -10,21 +12,35 @@ EVENT_GAP_SECONDS = 0.05
 FLAGS_CHANGED = 12
 MOUSE_MOVED = 5
 CHARACTER_CODE = 0
-# The event kinds of each button: press, release and move while held, and the button's number.
+
+
+# The kinds of the events of a button, press, release and move while held, and the button's number.
+class _ButtonEvents(NamedTuple):
+    pressed: int
+    released: int
+    dragged: int
+    number: int
+
+
+# The code of a key and the flag that it holds down as a modifier, 0 for a key that is none.
+class _KeyCode(NamedTuple):
+    code: int
+    modifier: int = 0
+
+
 BUTTON_EVENTS = {
-    MouseButton.LEFT: (1, 2, 6, 0),
-    MouseButton.MIDDLE: (25, 26, 27, 2),
+    MouseButton.LEFT: _ButtonEvents(pressed=1, released=2, dragged=6, number=0),
+    MouseButton.MIDDLE: _ButtonEvents(pressed=25, released=26, dragged=27, number=2),
 }
-# The key code of each key that types no character, and the modifier flag it holds down for a modifier.
 KEY_CODES = {
-    Key.CONTROL: (59, 1 << 18),
-    Key.SHIFT: (56, 1 << 17),
-    Key.ALT: (58, 1 << 19),
-    Key.COMMAND: (55, 1 << 20),
-    Key.TAB: (48, 0),
-    Key.LEFT: (123, 0),
-    Key.RIGHT: (124, 0),
-    Key.ESCAPE: (53, 0),
+    Key.CONTROL: _KeyCode(59, 1 << 18),
+    Key.SHIFT: _KeyCode(56, 1 << 17),
+    Key.ALT: _KeyCode(58, 1 << 19),
+    Key.COMMAND: _KeyCode(55, 1 << 20),
+    Key.TAB: _KeyCode(48),
+    Key.LEFT: _KeyCode(123),
+    Key.RIGHT: _KeyCode(124),
+    Key.ESCAPE: _KeyCode(53),
 }
 # The key code of the key that types each character without Shift on the US keyboard layout the runner uses.
 CHARACTER_CODES = {
@@ -51,8 +67,8 @@ class QuartzInputDevice(InputDevice):
     # Moves the pointer to the point, dragging the button held last.
     def move_pointer(self, point: Point) -> None:
         if self._held_buttons:
-            _, _, dragged, number = BUTTON_EVENTS[self._held_buttons[-1]]
-            self._post_mouse(dragged, point, number, 1)
+            events = BUTTON_EVENTS[self._held_buttons[-1]]
+            self._post_mouse(events.dragged, point, events.number, 1)
         else:
             self._post_mouse(MOUSE_MOVED, point, 0, 0)
 
@@ -61,35 +77,43 @@ class QuartzInputDevice(InputDevice):
     # Clicks the button count times in a row where the pointer is, each click numbered so that the system counts
     # them as one multiple click.
     def click(self, button: MouseButton, count: int) -> None:
-        pressed, released, _, number = BUTTON_EVENTS[button]
+        events = BUTTON_EVENTS[button]
         point = self._where()
 
         for click_count in range(1, count + 1):
-            self._post_mouse(pressed, point, number, click_count)
-            self._post_mouse(released, point, number, click_count)
+            self._post_mouse(events.pressed, point, events.number, click_count)
+            self._post_mouse(events.released, point, events.number, click_count)
 
     # Presses the button where the pointer is and holds it.
     def press_button(self, button: MouseButton) -> None:
-        pressed, _, _, number = BUTTON_EVENTS[button]
-        self._post_mouse(pressed, self._where(), number, 1)
+        events = BUTTON_EVENTS[button]
+        self._post_mouse(events.pressed, self._where(), events.number, 1)
         self._held_buttons.append(button)
 
     # Releases the held button where the pointer is.
     def release_button(self, button: MouseButton) -> None:
-        _, released, _, number = BUTTON_EVENTS[button]
-        self._post_mouse(released, self._where(), number, 1)
+        events = BUTTON_EVENTS[button]
+        self._post_mouse(events.released, self._where(), events.number, 1)
 
         if button in self._held_buttons:
             self._held_buttons.remove(button)
 
-    # Presses the key and holds it. A modifier key changes the flags of the events that follow.
+    # Presses the key and holds it. A modifier key changes the flags of its own event and of those that follow, unless
+    # its event could not be sent.
     def press_key(self, key: Key | str) -> None:
         code, modifier = _code(key)
 
-        if isinstance(key, Key) and modifier:
-            self._held_modifiers.append(key)
+        if not modifier:
+            self._post_key(code, True)
+            return
 
-        self._post_key(code, True, FLAGS_CHANGED if modifier else None)
+        self._held_modifiers.append(key)
+
+        try:
+            self._post_key(code, True, FLAGS_CHANGED)
+        except DriverError:
+            self._held_modifiers.remove(key)
+            raise
 
     # Releases the held key.
     def release_key(self, key: Key | str) -> None:
@@ -106,15 +130,6 @@ class QuartzInputDevice(InputDevice):
             code = CHARACTER_CODES.get(character.lower(), CHARACTER_CODE)
             self._post_key(code, True, text=character)
             self._post_key(code, False, text=character)
-
-    # Whether the system has the button or key down, read from the session's input state rather than from what this
-    # device sent.
-    def system_holds(self, held: MouseButton | Key | str) -> bool:
-        if isinstance(held, MouseButton):
-            return self._graphics.button_down(BUTTON_EVENTS[held][3])
-
-        code, modifier = _code(held)
-        return bool(self._graphics.modifier_flags() & modifier) if modifier else self._graphics.key_down(code)
 
     # Posts a mouse event with the held modifiers and waits a moment for the system to route it.
     def _post_mouse(self, kind: int, point: Point, number: int, click_count: int) -> None:
@@ -135,17 +150,17 @@ class QuartzInputDevice(InputDevice):
         flags = 0
 
         for key in self._held_modifiers:
-            flags |= KEY_CODES[key][1]
+            flags |= KEY_CODES[key].modifier
 
         return flags
 
 
-# The key code of the key and its modifier flag, 0 for a key that is no modifier.
-def _code(key: Key | str) -> tuple[int, int]:
+# The code of the key.
+def _code(key: Key | str) -> _KeyCode:
     if isinstance(key, Key):
         return KEY_CODES[key]
 
     if key not in CHARACTER_CODES:
         raise DriverError(f"no key types {key!r} without Shift on the runner's keyboard layout")
 
-    return CHARACTER_CODES[key], 0
+    return _KeyCode(CHARACTER_CODES[key])

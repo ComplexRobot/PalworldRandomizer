@@ -1,9 +1,12 @@
+from typing import NamedTuple
+
 from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.mouse_button import MouseButton
 from driver.point import Point
+from driver.synchronizer import wait_until
 from windows import win32
 from windows.input_record import InputRecord
 
@@ -16,10 +19,25 @@ UNICODE = 0x0004
 NORMALIZED_SPAN = 65536
 POINTER_LIMIT_SECONDS = 2
 POLL_SECONDS = 0.01
-BUTTON_FLAGS = {MouseButton.LEFT: (0x0002, 0x0004), MouseButton.MIDDLE: (0x0020, 0x0040)}
-KEYS = {Key.CONTROL: (0x11, False), Key.SHIFT: (0x10, False), Key.ALT: (0x12, False), Key.COMMAND: (0x5B, True),
-    Key.TAB: (0x09, False), Key.LEFT: (0x25, True), Key.RIGHT: (0x27, True),
-    Key.ESCAPE: (0x1B, False)}
+
+
+# The flags of the events that press and release a button.
+class _ButtonFlags(NamedTuple):
+    pressed: int
+    released: int
+
+
+# The virtual key of a key, and whether its scan code is one of the extended ones.
+class _KeyCode(NamedTuple):
+    virtual_key: int
+    is_extended: bool = False
+
+
+BUTTON_FLAGS = {MouseButton.LEFT: _ButtonFlags(0x0002, 0x0004), MouseButton.MIDDLE: _ButtonFlags(0x0020, 0x0040)}
+KEYS = {Key.CONTROL: _KeyCode(0x11), Key.SHIFT: _KeyCode(0x10), Key.ALT: _KeyCode(0x12),
+    Key.COMMAND: _KeyCode(0x5B, is_extended=True), Key.TAB: _KeyCode(0x09),
+    Key.LEFT: _KeyCode(0x25, is_extended=True), Key.RIGHT: _KeyCode(0x27, is_extended=True),
+    Key.ESCAPE: _KeyCode(0x1B)}
 
 
 # Sends real input through SendInput, the system's input stream that a mouse and keyboard feed, so that it reaches
@@ -36,14 +54,8 @@ class WindowsInputDevice(InputDevice):
         screen = win32.virtual_screen()
         win32.send_input([InputRecord.mouse(MOVE | ABSOLUTE | WHOLE_SCREEN,
             _normalized(target[0] - screen.left, screen.width), _normalized(target[1] - screen.top, screen.height))])
-        deadline = self._clock.now() + POINTER_LIMIT_SECONDS
-
-        while (position := win32.cursor_position()) != target:
-            if self._clock.now() >= deadline:
-                raise DriverError(f"the pointer is at {position}, not at {target}, {POINTER_LIMIT_SECONDS} seconds "
-                    "after the move")
-
-            self._clock.sleep(POLL_SECONDS)
+        wait_until(self._clock, "move the pointer", f"the pointer at {target}", win32.cursor_position,
+            lambda position: position == target, POINTER_LIMIT_SECONDS, pause_seconds=POLL_SECONDS)
 
     # Clicks the button count times in one SendInput call, so that the system counts them as one multiple click.
     def click(self, button: MouseButton, count: int) -> None:
@@ -51,11 +63,11 @@ class WindowsInputDevice(InputDevice):
 
     # Presses the button.
     def press_button(self, button: MouseButton) -> None:
-        win32.send_input([InputRecord.mouse(BUTTON_FLAGS[button][0])])
+        win32.send_input([InputRecord.mouse(BUTTON_FLAGS[button].pressed)])
 
     # Releases the button.
     def release_button(self, button: MouseButton) -> None:
-        win32.send_input([InputRecord.mouse(BUTTON_FLAGS[button][1])])
+        win32.send_input([InputRecord.mouse(BUTTON_FLAGS[button].released)])
 
     # Presses the key.
     def press_key(self, key: Key | str) -> None:

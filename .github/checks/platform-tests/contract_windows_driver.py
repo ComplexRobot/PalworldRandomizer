@@ -1,0 +1,77 @@
+# Contract tests of the Windows driver on real windows of the test process: what it says about a window that does not
+# react, how it reads a window, and the other window of the cases when it shows too late.
+import ctypes
+import os
+import sys
+import time
+import unittest
+from ctypes import wintypes
+from unittest import mock
+
+from driver.clock import Clock
+from driver.driver_error import DriverError
+from driver.phases import UI_SHOWN
+from driver.rectangle import Rectangle
+from driver.role import Role
+from driver.synchronizer import wait_until
+
+AREA = Rectangle(100, 100, 300, 200)
+LIMIT_SECONDS = 10
+
+# The message and the command with which the menu of a window starts to move it with the keys.
+SYSTEM_COMMAND = 0x0112
+MOVE = 0xF010
+
+
+# The Windows driver without the app.
+@unittest.skipUnless(sys.platform == "win32", "the windows of the tests are those of Windows")
+class WindowsDriverTests(unittest.TestCase):
+    # The signs of a frozen app name the time since its UI showed, the left button and whether Windows moves its window.
+    def test_the_signs_of_a_frozen_app_tell_of_a_window_that_windows_moves(self) -> None:
+        from windows.pop_up_window import PopUpWindow
+        from windows.windows_app_process import WindowsAppProcess
+
+        window = PopUpWindow(AREA)
+        self.addCleanup(window.close)
+        window.show()
+        shown = f"{UI_SHOWN}{time.time_ns() // 1_000_000 - 5000}\n"
+        process = mock.Mock(process_id=os.getpid(), output=lambda: shown)
+        app = WindowsAppProcess(process, mock.Mock(), mock.Mock(), Clock())
+        self.assertRegex(app.describe_freeze(), r"^The UI showed [5-9]\.\d seconds ago, and the left button is up\.\n"
+            r"'': moving or sizing False, hung False, at Rectangle\(")
+
+        ctypes.windll.user32.PostMessageW(wintypes.HWND(window.handle), SYSTEM_COMMAND, MOVE, 0)
+
+        wait_until(Clock(), "move the window", "a window that Windows moves", app.describe_freeze,
+            lambda signs: "moving or sizing True, hung False" in signs, LIMIT_SECONDS)
+
+    # The reader reads a window through UI Automation, with its place on the screen.
+    def test_the_reader_reads_a_window(self) -> None:
+        from windows import win32
+        from windows.pop_up_window import PopUpWindow
+        from windows.windows_control_reader import WindowsControlReader
+
+        win32.use_physical_pixels()
+        window = PopUpWindow(AREA)
+        self.addCleanup(window.close)
+        window.show()
+
+        control = WindowsControlReader(lambda: window.handle).read_controls()
+
+        self.assertEqual((Role.OTHER, AREA), (control.role, control.bounds))
+
+    # A fault: the other window does not show in time. It still closes, so that it covers no later case.
+    def test_another_window_that_shows_too_late_is_closed(self) -> None:
+        from windows.pop_up_window import PopUpWindow
+        from windows.windows_other_window import WindowsOtherWindow
+
+        other = WindowsOtherWindow()
+
+        with (mock.patch.object(PopUpWindow, "show", side_effect=DriverError("not shown")),
+            mock.patch.object(PopUpWindow, "close") as close):
+            with self.assertRaisesRegex(DriverError, "not shown"):
+                other.open_over(AREA)
+
+            other.close()
+
+        close.assert_called_once()

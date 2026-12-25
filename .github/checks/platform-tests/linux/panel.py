@@ -1,8 +1,8 @@
-from Xlib import X, Xatom
 from Xlib.display import Display
 
-STRUT = "_NET_WM_STRUT"
-STRUT_BITS = 32
+from driver.rectangle import Rectangle
+from linux.shown_window import show_window
+from linux.x_server import x_call
 
 
 # A panel of the desktop for the time of a test: a window over the whole width of the screen, whose height the window
@@ -10,20 +10,15 @@ STRUT_BITS = 32
 class Panel:
     # Shows the panel with the heights at the top and at the bottom of the screen.
     def __init__(self, top: int, bottom: int) -> None:
-        self._display = Display()
-        screen = self._display.screen()
-        window = screen.root.create_window(0, screen.height_in_pixels - bottom, screen.width_in_pixels, bottom, 0,
-            screen.root_depth, X.InputOutput, X.CopyFromParent, background_pixel=screen.white_pixel)
-        window.change_property(self._atom("_NET_WM_WINDOW_TYPE"), Xatom.ATOM, STRUT_BITS,
-            [self._atom("_NET_WM_WINDOW_TYPE_DOCK")])
-        window.change_property(self._atom(STRUT), Xatom.CARDINAL, STRUT_BITS, [0, 0, top, bottom])
-        window.map()
-        self._display.sync()
+        with x_call("show the panel"):
+            self._display = Display()
+            screen = self._display.screen()
+            area = Rectangle(0, screen.height_in_pixels - bottom, screen.width_in_pixels, bottom)
+            show_window(self._display, area, {
+                "_NET_WM_WINDOW_TYPE": ("ATOM", ["_NET_WM_WINDOW_TYPE_DOCK"]),
+                "_NET_WM_STRUT": ("CARDINAL", [0, 0, top, bottom]),
+            })
 
     # Closes the panel.
     def close(self) -> None:
         self._display.close()
-
-    # The number of the atom with the name.
-    def _atom(self, name: str) -> int:
-        return self._display.intern_atom(name)

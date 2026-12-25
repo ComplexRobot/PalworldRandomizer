@@ -4,6 +4,7 @@ from driver.app_data import error_log_path
 from driver.clock import Clock
 from driver.desktop_target import DesktopTarget
 from driver.error_log import ErrorLog
+from driver.launched_process import LaunchedProcess
 from windows import win32
 from windows.windows_app_process import WindowsAppProcess
 from windows.windows_control_reader import WindowsControlReader
@@ -16,5 +17,6 @@ from windows.windows_window_reader import WindowsWindowReader
 def windows_target(executable: Path, clock: Clock) -> DesktopTarget:
     win32.use_physical_pixels()
     device = WindowsInputDevice(clock)
-    app = WindowsAppProcess(executable, ErrorLog(error_log_path()), device, clock)
-    return DesktopTarget(device, WindowsControlReader(app.window_handle), WindowsWindowReader(app.window_handle), app)
+    app = WindowsAppProcess(LaunchedProcess(executable), ErrorLog(error_log_path()), device, clock)
+    return DesktopTarget(device, WindowsControlReader(app.window_handle), WindowsWindowReader(app.window_handle), app,
+        describe_freeze=app.describe_freeze)

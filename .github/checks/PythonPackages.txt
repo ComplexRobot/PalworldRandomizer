@@ -1,6 +1,7 @@
 # The version of each package from PyPI that a check, a test or a tool of this repo takes. Each step that installs one
 # names it without a version and passes this file to pip with --constraint. A package that the file leaves out comes in
 # its newest version.
+comtypes~=1.5.1
 EditorConfig~=0.17.1
 markdown-it-py~=4.4.0
 Pillow~=13.0

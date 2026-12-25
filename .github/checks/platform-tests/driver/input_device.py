@@ -6,7 +6,7 @@ from driver.point import Point
 
 
 # Sends real input through the system's own input path, as a user's mouse and keyboard would, to whichever window the
-# system routes it to. A driver implements it once per system.
+# system routes it to. A driver implements it for each way in which its system takes input.
 class InputDevice(ABC):
     # Moves the pointer to the point.
     @abstractmethod

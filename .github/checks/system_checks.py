@@ -101,7 +101,7 @@ def steps(system: str) -> list[Step]:
     # The folder in which the app finds .NET on a Mac of GitHub.
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
     return [
-        Step("Install SciPy, psutil and Tree-sitter, on Linux PyGObject and on macOS Pillow, from PyPI",
+        Step("Install SciPy, psutil and Tree-sitter, and the package of the system's driver or pictures, from PyPI",
             [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
         Step(PUBLISH, [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True, environment=NO_LINT),
@@ -138,7 +138,11 @@ def steps(system: str) -> list[Step]:
             [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", "${BASE_COMMIT}", app], needs=PROVIDE_BASE,
             needs_app_change=True, session=XFWM4, environment={**speed, **runtime}),
         *mutter_steps(driver),
-        Step("Driver contract and shared case tests", [BASH, f"{CHECKS}/platform_tests.sh"], PLATFORM),
+        Step("Install comtypes for the Windows driver from PyPI",
+            [PYTHON, "-m", "pip", "install", "--target", packages["PYTHONPATH"], "--constraint",
+            f"{CHECKS}/PythonPackages.txt", "comtypes"], PLATFORM, systems=(WINDOWS,), is_download=True),
+        Step("Driver contract and shared case tests", [BASH, f"{CHECKS}/platform_tests.sh"], PLATFORM,
+            environment=packages),
         Step("Shared cases in Safari",
             [PYTHON, "-B", "-u", "-W", "error", f"{PLATFORM_TESTS}/browser_cases.py", "Safari", PICTURES],
             PLATFORM, systems=(MACOS,), environment=packages),

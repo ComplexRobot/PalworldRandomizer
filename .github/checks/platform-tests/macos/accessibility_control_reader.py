@@ -1,14 +1,14 @@
 from driver.control import Control
 from driver.control_left_error import ControlLeftError
-from driver.rectangle import Rectangle
 from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
 from macos.accessibility import Accessibility, Element
-from macos.accessibility_attributes import (CHILDREN, DESCRIPTION, FOCUSED, POSITION, ROLE, ROLE_DESCRIPTION, SELECTED,
-    SIZE, SUBROLE, TEXT_RANGE, TITLE, VALUE)
+from macos.accessibility_attributes import (BUTTON_ROLE, CHILDREN, DESCRIPTION, FOCUSED, FULL_SCREEN_BUTTON, POSITION,
+    ROLE, ROLE_DESCRIPTION, SELECTED, SIZE, SUBROLE, TEXT_RANGE, TITLE, VALUE, WINDOW_ROLE, ZOOM_BUTTON)
 from macos.control_window import ControlWindow
 from macos.core_foundation import CoreFoundation
 from macos.no_answer import NoAnswer
+from macos.places import NO_AREA, area_of
 
 ATTRIBUTES = (ROLE, SUBROLE, TITLE, DESCRIPTION, VALUE, POSITION, SIZE, FOCUSED, SELECTED, TEXT_RANGE, CHILDREN,
     ROLE_DESCRIPTION)
@@ -17,9 +17,9 @@ UNKNOWN_SUBROLE = "AXUnknown"
 # The role of each accessibility role that maps to one other than OTHER. A tab is a radio button to the system: AppKit
 # gives it the subrole AXTabButton and WebKit gives it none. The app has no radio buttons of its own.
 ROLES = {
-    "AXWindow": Role.DOCUMENT,
+    WINDOW_ROLE: Role.DOCUMENT,
     "AXWebArea": Role.DOCUMENT,
-    "AXButton": Role.BUTTON,
+    BUTTON_ROLE: Role.BUTTON,
     "AXTabGroup": Role.TAB_LIST,
     "AXRadioButton": Role.TAB,
     "AXTextField": Role.TEXT_BOX,
@@ -32,8 +32,8 @@ CHOICES = ("AXRadioButton", "AXMenuItem")
 WINDOW_BUTTONS = {
     "AXCloseButton": "Close",
     "AXMinimizeButton": "Minimize",
-    "AXFullScreenButton": "Maximize",
-    "AXZoomButton": "Maximize",
+    FULL_SCREEN_BUTTON: "Maximize",
+    ZOOM_BUTTON: "Maximize",
 }
 # The roles whose name comes from the texts they hold when the system gives them none.
 NAMED_FROM_CONTENT = (Role.TAB, Role.BUTTON)
@@ -55,8 +55,7 @@ class AccessibilityControlReader(RepeatingControlReader):
         with self._window.element() as window, self._window.focused_element() as focused:
             controls = self._controls(window, focused)
 
-        return controls[0] if controls else Control(Role.DOCUMENT, "", Rectangle(0, 0, 0, 0), "", None, False, False,
-            ())
+        return controls[0] if controls else Control(Role.DOCUMENT, "", NO_AREA, "", None, False, False, ())
 
     # The control of the element with the controls it holds, or those controls alone when the element gives way to
     # them. Nothing for an element that no longer exists.
@@ -96,7 +95,7 @@ def _control(values: dict[str, object], focused: bool, held: tuple[Control, ...]
 
     text_range = values[TEXT_RANGE]
     caret = int(text_range[0]) if role == Role.TEXT_BOX and isinstance(text_range, tuple) else None
-    return (Control(role, name, _bounds(values), text if role == Role.TEXT_BOX else "", caret, focused, selected,
+    return (Control(role, name, area_of(values), text if role == Role.TEXT_BOX else "", caret, focused, selected,
         held),)
 
 
@@ -124,14 +123,3 @@ def _name(values: dict[str, object], role: Role, held: tuple[Control, ...]) -> s
 # The value when it is a text, empty otherwise.
 def _text(value: object) -> str:
     return value if isinstance(value, str) else ""
-
-
-# The element's place on the screen, empty when the system gives none.
-def _bounds(values: dict[str, object]) -> Rectangle:
-    position = values[POSITION]
-    size = values[SIZE]
-
-    if not isinstance(position, tuple) or not isinstance(size, tuple):
-        return Rectangle(0, 0, 0, 0)
-
-    return Rectangle(position[0], position[1], size[0], size[1])

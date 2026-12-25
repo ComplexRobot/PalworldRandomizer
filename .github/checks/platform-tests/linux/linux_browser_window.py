@@ -1,29 +1,30 @@
 from browsers.profile_processes import ProfileProcesses
 from driver.step_failure import StepFailure
-from linux.accessible_frames import AccessibleFrames
+from driver.window_owner import WindowOwner
+from linux.accessible_windows import AccessibleWindows
 from linux.app_windows import AppWindows
-from linux.window_owner import WindowOwner
 
 
 # The one window of a browser that runs in the processes.
 class LinuxBrowserWindow(WindowOwner):
-    # Looks for it among the windows on the X server and the frames on the accessibility bus.
-    def __init__(self, processes: ProfileProcesses, windows: AppWindows, frames: AccessibleFrames) -> None:
+    # Looks for it among the windows on the X server and those on the accessibility bus.
+    def __init__(self, processes: ProfileProcesses, windows: AppWindows,
+        accessible_windows: AccessibleWindows) -> None:
         self._processes = processes
         self._windows = windows
-        self._frames = frames
+        self._accessible_windows = accessible_windows
 
     # WindowOwner: the id of the browser's first process, which owns its windows. Fails the step unless the browser
-    # shows one window and the accessibility bus lists one frame for it.
+    # shows one window and the accessibility bus lists one for it.
     @property
     def process_id(self) -> int:
         process_id = self._processes.process_id
         windows = self._windows.of_process(process_id)
-        listed = self._frames.has_one(process_id)
+        listed = self._accessible_windows.has_one(process_id)
 
         if len(windows) != 1 or not listed:
-            raise StepFailure("find the browser's window", "one window with one frame on the accessibility bus",
-                f"{len(windows)} windows, {'one frame' if listed else 'not one frame'}")
+            raise StepFailure("find the browser's window", "one window that the accessibility bus lists too",
+                f"{len(windows)} windows, and {'one' if listed else 'not one'} on the accessibility bus")
 
         return process_id
 

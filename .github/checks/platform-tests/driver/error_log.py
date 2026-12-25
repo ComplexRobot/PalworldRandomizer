@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from driver.app_data import error_log_path
 from driver.driver_error import DriverError
 
 ENTRY_END = "\n\n\n"
@@ -33,3 +34,10 @@ class ErrorLog:
             raise DriverError(f"the error log {self._path} could not be read: {error}") from error
 
         return tuple(entry.strip() for entry in added.split(ENTRY_END) if entry.strip())
+
+
+# The error log of the desktop app, marked at its end as it is now.
+def marked_error_log() -> ErrorLog:
+    log = ErrorLog(error_log_path())
+    log.mark()
+    return log

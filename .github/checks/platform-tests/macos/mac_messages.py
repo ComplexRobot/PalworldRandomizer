@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from driver.app_messages import AppMessages
 from driver.clock import Clock
 from driver.driver_error import DriverError
+from driver.no_window_error import NoWindowError
 from macos.accessibility import Accessibility, Element
 from macos.accessibility_control_reader import AccessibilityControlReader
 from macos.control_window import ControlWindow
@@ -23,7 +24,10 @@ class _AlertWindow(ControlWindow):
     @contextmanager
     def element(self) -> Iterator[Element]:
         with self._alerts.windows() as windows:
-            if len(windows) != 1:
+            if not windows:
+                raise NoWindowError("macOS shows no alert")
+
+            if len(windows) > 1:
                 raise DriverError(f"macOS shows {len(windows)} alerts")
 
             yield windows[0]
@@ -37,7 +41,7 @@ class _AlertWindow(ControlWindow):
 # The messages of an app, which macOS shows for it as alerts without telling whose they are.
 def mac_messages(clock: Clock) -> AppMessages:
     core = CoreFoundation()
-    accessibility = Accessibility(core)
+    accessibility = Accessibility(core, clock)
     graphics = CoreGraphics(core)
     reader = AccessibilityControlReader(accessibility, core, _AlertWindow(SystemAlerts(accessibility, graphics)))
     return AppMessages(reader, QuartzInputDevice(graphics, clock), clock)

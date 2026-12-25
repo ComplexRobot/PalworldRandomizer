@@ -110,7 +110,7 @@ class InputActionsTests(unittest.TestCase):
 
         self.assertEqual(["move 1,2", "press left", "release left"], self.fake.events)
 
-    # A fault: the release of a key fails. The keys still down are released by release_held.
+    # A fault: the release of a key fails. The other keys come up, and the key still down is released by release_held.
     def test_keys_left_down_by_a_failing_release_are_released_by_release_held(self) -> None:
         self.fake.input_device.failing_release = "t"
 
@@ -119,5 +119,17 @@ class InputActionsTests(unittest.TestCase):
 
         self.actions.release_held()
 
-        self.assertEqual(["read window", "press Control", "press t", "release t", "release Control"],
+        self.assertEqual(["read window", "press Control", "press t", "release Control", "release t"],
             self.fake.events)
+
+    # A fault: the release of a key fails again in release_held. The button held before it still comes up.
+    def test_release_held_goes_on_after_a_failing_release(self) -> None:
+        self.actions.press(Point(1, 2))
+
+        for step in (lambda: self.actions.press_keys("t"), self.actions.release_held):
+            self.fake.input_device.failing_release = "t"
+
+            with self.assertRaises(DriverError):
+                step()
+
+        self.assertEqual("release left", self.fake.events[-1])

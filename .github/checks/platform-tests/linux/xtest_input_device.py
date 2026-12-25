@@ -1,6 +1,7 @@
 from Xlib import X, XK
 
 from driver.clock import Clock
+from driver.driver_error import DriverError
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.mouse_button import MouseButton
@@ -70,10 +71,17 @@ class XTestInputDevice(InputDevice):
                 if shifted:
                     self.release_key(Key.SHIFT)
 
-    # The keycode of the key.
+    # The keycode of the key. Fails for a character that its key types only with Shift.
     def _keycode(self, key: Key | str) -> int:
-        keysym = XK.string_to_keysym(KEYSYM_NAMES[key]) if isinstance(key, Key) else _keysym(key)
-        return self._server.key(keysym)[0]
+        if isinstance(key, Key):
+            return self._server.key(XK.string_to_keysym(KEYSYM_NAMES[key]))[0]
+
+        keycode, shifted = self._server.key(_keysym(key))
+
+        if shifted:
+            raise DriverError(f"the keyboard layout types {key!r} only with Shift held")
+
+        return keycode
 
 
 # The keysym of the character: its code for Latin-1, else its code in the keysym range for Unicode.

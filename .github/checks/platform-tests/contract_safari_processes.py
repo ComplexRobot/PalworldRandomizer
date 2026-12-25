@@ -35,9 +35,10 @@ class SafariProcessesTests(unittest.TestCase):
         self.accessibility.attributes.side_effect = self.attributes
         self.accessibility.press.side_effect = self.press
         self.processes = self.new_processes()
-        self.commands = self.replace(safari_processes.subprocess, "run", side_effect=self.run_command)
+        self.commands = self.replace(safari_processes, "run_command", side_effect=self.run_command)
         self.end_safari = self.replace(safari_processes, "end_safari")
-        self.replace(safari_processes, "_safari", return_value=mock.Mock(pid=5))
+        self.safari = mock.Mock(pid=5)
+        self.replace(safari_processes, "_safari", return_value=self.safari)
 
     # The processes of a Safari that no start launched yet.
     def new_processes(self) -> safari_processes.SafariProcesses:
@@ -50,10 +51,10 @@ class SafariProcessesTests(unittest.TestCase):
         return patch.start()
 
     # Runs the command open, which opens a window.
-    def run_command(self, command: list[str], **_: object) -> mock.Mock:
+    def run_command(self, command: list[str | Path], _: float) -> str:
         self.launches += "--args" in command
         self.windows = [WINDOW]
-        return mock.Mock(returncode=0)
+        return ""
 
     # The windows of the application, or the close button of a window.
     @contextmanager
@@ -84,6 +85,31 @@ class SafariProcessesTests(unittest.TestCase):
 
         self.assertEqual(1, self.launches)
 
+    # A fault: the command open opens the window and hangs. The start goes on.
+    def test_a_command_that_hangs_after_the_window_opened_stops_no_start(self) -> None:
+        # Opens the window and fails as a command that hangs does.
+        def hang(command: list[str | Path], limit_seconds: float) -> str:
+            self.run_command(command, limit_seconds)
+            raise DriverError("the command open still ran after 60 seconds")
+
+        self.commands.side_effect = hang
+
+        self.processes.start(ADDRESS)
+
+        self.assertEqual(1, self.launches)
+
+    # A Safari that never started or that ended does not run, which the reader of its window says.
+    def test_a_safari_that_ended_does_not_run(self) -> None:
+        with self.assertRaisesRegex(DriverError, "Safari does not run"):
+            self.processes.require_running()
+
+        self.processes.start(ADDRESS)
+        self.processes.require_running()
+        self.safari.is_running.return_value = False
+
+        with self.assertRaisesRegex(DriverError, "Safari does not run"):
+            self.processes.require_running()
+
     # A launch whose window stays open is repeated once, and the start fails when that window stays too.
     def test_a_launch_whose_window_stays_open_is_repeated_once(self) -> None:
         self.stays_open = 1
@@ -106,3 +132,19 @@ class SafariProcessesTests(unittest.TestCase):
         self.processes.stop()
 
         self.end_safari.assert_called_once()
+
+
+
+# The end of a Safari that runs.
+class SafariEndTests(unittest.TestCase):
+    # A Safari that ends passes. A fault: it still runs after the limit. The end fails as a driver does.
+    def test_a_safari_that_does_not_end_fails_as_a_driver_does(self) -> None:
+        process = mock.Mock()
+
+        with (mock.patch.object(safari_processes, "_safari", return_value=process),
+            mock.patch.object(safari_processes, "end_processes", return_value=[]) as end):
+            safari_processes.end_safari()
+            end.return_value = [process]
+
+            with self.assertRaisesRegex(DriverError, "Safari still ran"):
+                safari_processes.end_safari()

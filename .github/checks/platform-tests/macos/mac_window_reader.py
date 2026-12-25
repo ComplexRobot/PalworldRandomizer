@@ -2,6 +2,7 @@ from functools import cached_property
 
 from driver.rectangle import Rectangle
 from driver.show_state import ShowState
+from driver.window_owner import WindowOwner
 from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 from macos.accessibility import Accessibility
@@ -9,8 +10,8 @@ from macos.accessibility_attributes import MINIMIZED, POSITION, SIZE, TITLE
 from macos.app_window import AppWindow
 from macos.core_graphics import OWNER_ID, CoreGraphics
 from macos.mac_window_state import MacWindowState
+from macos.places import NO_AREA, area_of
 from macos.visible_area import read_visible_area
-from macos.window_owner import WindowOwner
 
 LAYER = "kCGWindowLayer"
 BOUNDS = "kCGWindowBounds"
@@ -35,7 +36,7 @@ class MacWindowReader(WindowReader):
         with self._window.element() as window:
             with self._accessibility.attributes(window, (TITLE, POSITION, SIZE, MINIMIZED)) as values:
                 values = values or {}
-                bounds = _rectangle(values.get(POSITION), values.get(SIZE))
+                bounds = area_of(values)
                 title = values.get(TITLE)
                 minimized = values.get(MINIMIZED) is True
 
@@ -64,18 +65,10 @@ class MacWindowReader(WindowReader):
         return ShowState.MAXIMIZED if fills else ShowState.NORMAL
 
 
-# The rectangle of an accessibility position and size, empty when either is missing.
-def _rectangle(position: object, size: object) -> Rectangle:
-    if not isinstance(position, tuple) or not isinstance(size, tuple):
-        return Rectangle(0, 0, 0, 0)
-
-    return Rectangle(position[0], position[1], size[0], size[1])
-
-
-# The rectangle of the window server's bounds dictionary, empty when it is missing.
+# The rectangle of the window server's bounds dictionary, NO_AREA when it is missing.
 def _server_bounds(bounds: object) -> Rectangle:
     if not isinstance(bounds, dict):
-        return Rectangle(0, 0, 0, 0)
+        return NO_AREA
 
     return Rectangle(bounds["X"], bounds["Y"], bounds["Width"], bounds["Height"])
 

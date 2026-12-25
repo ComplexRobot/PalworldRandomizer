@@ -1,8 +1,8 @@
 from driver.show_state import ShowState
+from driver.window_owner import WindowOwner
 from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 from linux.app_windows import AppWindows
-from linux.window_owner import WindowOwner
 from linux.x_server import XServer
 
 TITLE = "_NET_WM_NAME"

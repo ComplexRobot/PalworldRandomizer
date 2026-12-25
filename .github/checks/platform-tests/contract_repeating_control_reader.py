@@ -40,19 +40,16 @@ class RepeatingControlReaderTests(unittest.TestCase):
 
         self.assertEqual([READ], self.events)
 
-    # A fault: every call of UI Automation fails. The Windows reader reads as often as for a control that left, and its
-    # failure names the call.
+    # A fault: UI Automation fails the call for the window, which has gone. The Windows reader reads as often as for a
+    # control that left, and its failure says that a call failed.
     @unittest.skipUnless(sys.platform == "win32", "UI Automation is part of Windows")
     def test_a_failed_call_of_ui_automation_is_read_again(self) -> None:
-        from windows.com_error import ComError
-        from windows.com_object import ComObject
         from windows.windows_control_reader import WindowsControlReader
 
         handles = mock.Mock(return_value=0)
         reader = WindowsControlReader(handles)
 
-        with (mock.patch.object(ComObject, "call", side_effect=ComError("GetElement failed")),
-            self.assertRaisesRegex(ControlLeftError, "GetElement failed")):
+        with self.assertRaisesRegex(ControlLeftError, "a call failed"):
             reader.read_controls()
 
         self.assertEqual(READS, handles.call_count)

@@ -223,7 +223,7 @@ jobs:
         include:
           - system: Windows
             runner: windows-latest
-            packages: psutil Pillow
+            packages: psutil Pillow comtypes
           - system: Linux
             runner: ubuntu-latest
             packages: psutil Pillow PyGObject

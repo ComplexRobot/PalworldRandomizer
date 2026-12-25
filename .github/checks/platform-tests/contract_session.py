@@ -201,6 +201,21 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(["start", "save picture", "read controls", "read window", "stop"], self.fake.events)
         self.assertIn("Picture of the screen:\nplus adds a tab.png\n", self.output.getvalue())
 
+    # The evidence of a failed case starts with the signs of a frozen app when the target asks for them, or says why the
+    # system gives none.
+    def test_a_failing_case_on_a_target_that_asks_for_the_signs_of_a_frozen_app_prints_them(self) -> None:
+        for signs, printed in (({"return_value": "hung"}, "Signs of a frozen app:\nhung\nControls of the"),
+            ({"side_effect": DriverError("no answer")},
+            "Signs of a frozen app could not be read: no answer\nControls")):
+            with self.subTest(signs=signs):
+                self.setUp()
+                self.fake.target = replace(self.fake.target, describe_freeze=mock.Mock(**signs))
+
+                with self.assertRaises(StepFailure), self.session():
+                    raise StepFailure("add a tab", "2 tabs", "1")
+
+                self.assertIn(printed, self.output.getvalue())
+
     # A fault: the window holds no control. The read fails, so that an empty tree never passes a check.
     def test_a_window_with_no_control_fails_the_read(self) -> None:
         self.fake.control_reader.root = content()

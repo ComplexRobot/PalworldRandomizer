@@ -2,6 +2,7 @@ import ctypes
 from collections.abc import Sequence
 from ctypes import wintypes
 
+from driver.c_calls import declare
 from driver.driver_error import DriverError
 from driver.point import Point
 from driver.rectangle import Rectangle
@@ -26,10 +27,7 @@ KEY_DOWN_BIT = 0x8000
 WORK_AREA = 0x30
 PER_MONITOR_AWARE_V2 = -4
 ACCESS_DENIED = 5
-MILLISECONDS_PER_SECOND = 1000
 CLASS_NAME_LENGTH = 256
-IMAGE_PATH_LENGTH = 1024
-QUERY_LIMITED_INFORMATION = 0x1000
 POP_UP = 0x80000000
 SHOWN = 0x10000000
 BORDER = 0x00800000
@@ -40,6 +38,8 @@ CLOSE = 0x0010
 QUIT = 0x0012
 MESSAGE_FAILED = -1
 HIT_TEST = 0x0084
+LEFT_BUTTON = 1
+MOVING_OR_SIZING = 2
 
 _WINDOW_CALLBACK = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
@@ -52,62 +52,58 @@ class _WindowClass(ctypes.Structure):
         ("lpszMenuName", wintypes.LPCWSTR), ("lpszClassName", wintypes.LPCWSTR), ("hIconSm", wintypes.HICON)]
 
 
-# Sets the result and argument types of the function and returns it.
-def _declare[Function](function: Function, result: type | None, *arguments: type) -> Function:
-    function.restype = result
-    function.argtypes = arguments
-    return function
+# The system's GUITHREADINFO structure, which describes what the windows of a thread are doing.
+class _GuiThreadInfo(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("windows", wintypes.HWND * 6),
+        ("rcCaret", wintypes.RECT)]
 
 
-_send_input = _declare(_user32.SendInput, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, ctypes.c_int)
-_get_cursor_pos = _declare(_user32.GetCursorPos, wintypes.BOOL, ctypes.c_void_p)
-_get_system_metrics = _declare(_user32.GetSystemMetrics, ctypes.c_int, ctypes.c_int)
-_enum_windows = _declare(_user32.EnumWindows, wintypes.BOOL, _WINDOW_CALLBACK, wintypes.LPARAM)
-_get_window_thread_process_id = _declare(_user32.GetWindowThreadProcessId, wintypes.DWORD, wintypes.HWND,
+_send_input = declare(_user32.SendInput, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, ctypes.c_int)
+_get_cursor_pos = declare(_user32.GetCursorPos, wintypes.BOOL, ctypes.c_void_p)
+_get_system_metrics = declare(_user32.GetSystemMetrics, ctypes.c_int, ctypes.c_int)
+_enum_windows = declare(_user32.EnumWindows, wintypes.BOOL, _WINDOW_CALLBACK, wintypes.LPARAM)
+_get_window_thread_process_id = declare(_user32.GetWindowThreadProcessId, wintypes.DWORD, wintypes.HWND,
     ctypes.c_void_p)
-_get_window_text_length = _declare(_user32.GetWindowTextLengthW, ctypes.c_int, wintypes.HWND)
-_get_window_text = _declare(_user32.GetWindowTextW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
-_is_window_visible = _declare(_user32.IsWindowVisible, wintypes.BOOL, wintypes.HWND)
-_get_window = _declare(_user32.GetWindow, wintypes.HWND, wintypes.HWND, wintypes.UINT)
-_get_ancestor = _declare(_user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT)
-_is_zoomed = _declare(_user32.IsZoomed, wintypes.BOOL, wintypes.HWND)
-_is_iconic = _declare(_user32.IsIconic, wintypes.BOOL, wintypes.HWND)
-_get_foreground_window = _declare(_user32.GetForegroundWindow, wintypes.HWND)
-_set_foreground_window = _declare(_user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
-_show_window = _declare(_user32.ShowWindow, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
-_vk_key_scan = _declare(_user32.VkKeyScanW, ctypes.c_short, wintypes.WCHAR)
-_map_virtual_key = _declare(_user32.MapVirtualKeyW, wintypes.UINT, wintypes.UINT, wintypes.UINT)
-_get_async_key_state = _declare(_user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int)
-_get_double_click_time = _declare(_user32.GetDoubleClickTime, wintypes.UINT)
-_system_parameters_info = _declare(_user32.SystemParametersInfoW, wintypes.BOOL, wintypes.UINT, wintypes.UINT,
+_get_window_text_length = declare(_user32.GetWindowTextLengthW, ctypes.c_int, wintypes.HWND)
+_get_window_text = declare(_user32.GetWindowTextW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
+_is_window_visible = declare(_user32.IsWindowVisible, wintypes.BOOL, wintypes.HWND)
+_get_window = declare(_user32.GetWindow, wintypes.HWND, wintypes.HWND, wintypes.UINT)
+_get_ancestor = declare(_user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT)
+_is_zoomed = declare(_user32.IsZoomed, wintypes.BOOL, wintypes.HWND)
+_is_iconic = declare(_user32.IsIconic, wintypes.BOOL, wintypes.HWND)
+_get_foreground_window = declare(_user32.GetForegroundWindow, wintypes.HWND)
+_get_gui_thread_info = declare(_user32.GetGUIThreadInfo, wintypes.BOOL, wintypes.DWORD, ctypes.c_void_p)
+_is_hung_app_window = declare(_user32.IsHungAppWindow, wintypes.BOOL, wintypes.HWND)
+_set_foreground_window = declare(_user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
+_show_window = declare(_user32.ShowWindow, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
+_vk_key_scan = declare(_user32.VkKeyScanW, ctypes.c_short, wintypes.WCHAR)
+_map_virtual_key = declare(_user32.MapVirtualKeyW, wintypes.UINT, wintypes.UINT, wintypes.UINT)
+_get_async_key_state = declare(_user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int)
+_system_parameters_info = declare(_user32.SystemParametersInfoW, wintypes.BOOL, wintypes.UINT, wintypes.UINT,
     ctypes.c_void_p, wintypes.UINT)
-_set_process_dpi_awareness_context = _declare(_user32.SetProcessDpiAwarenessContext, wintypes.BOOL,
+_set_process_dpi_awareness_context = declare(_user32.SetProcessDpiAwarenessContext, wintypes.BOOL,
     ctypes.c_ssize_t)
-_dwm_get_window_attribute = _declare(_dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD,
+_dwm_get_window_attribute = declare(_dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD,
     ctypes.c_void_p, wintypes.DWORD)
-_window_from_point = _declare(_user32.WindowFromPoint, wintypes.HWND, wintypes.POINT)
-_get_class_name = _declare(_user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
-_register_class = _declare(_user32.RegisterClassExW, wintypes.ATOM, ctypes.c_void_p)
-_unregister_class = _declare(_user32.UnregisterClassW, wintypes.BOOL, wintypes.LPCWSTR, wintypes.HINSTANCE)
-_create_window = _declare(_user32.CreateWindowExW, wintypes.HWND, wintypes.DWORD, wintypes.LPCWSTR,
+_window_from_point = declare(_user32.WindowFromPoint, wintypes.HWND, wintypes.POINT)
+_get_class_name = declare(_user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
+_register_class = declare(_user32.RegisterClassExW, wintypes.ATOM, ctypes.c_void_p)
+_unregister_class = declare(_user32.UnregisterClassW, wintypes.BOOL, wintypes.LPCWSTR, wintypes.HINSTANCE)
+_create_window = declare(_user32.CreateWindowExW, wintypes.HWND, wintypes.DWORD, wintypes.LPCWSTR,
     wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND,
     wintypes.HMENU, wintypes.HINSTANCE, ctypes.c_void_p)
-_get_message = _declare(_user32.GetMessageW, wintypes.BOOL, ctypes.c_void_p, wintypes.HWND, wintypes.UINT,
+_get_message = declare(_user32.GetMessageW, wintypes.BOOL, ctypes.c_void_p, wintypes.HWND, wintypes.UINT,
     wintypes.UINT)
-_translate_message = _declare(_user32.TranslateMessage, wintypes.BOOL, ctypes.c_void_p)
-_dispatch_message = _declare(_user32.DispatchMessageW, ctypes.c_ssize_t, ctypes.c_void_p)
-_post_message = _declare(_user32.PostMessageW, wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
+_translate_message = declare(_user32.TranslateMessage, wintypes.BOOL, ctypes.c_void_p)
+_dispatch_message = declare(_user32.DispatchMessageW, ctypes.c_ssize_t, ctypes.c_void_p)
+_post_message = declare(_user32.PostMessageW, wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
     wintypes.LPARAM)
-_send_message = _declare(_user32.SendMessageW, ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
+_send_message = declare(_user32.SendMessageW, ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
     wintypes.LPARAM)
-_post_thread_message = _declare(_user32.PostThreadMessageW, wintypes.BOOL, wintypes.DWORD, wintypes.UINT,
+_post_thread_message = declare(_user32.PostThreadMessageW, wintypes.BOOL, wintypes.DWORD, wintypes.UINT,
     wintypes.WPARAM, wintypes.LPARAM)
-_get_module_handle = _declare(_kernel32.GetModuleHandleW, wintypes.HMODULE, wintypes.LPCWSTR)
-_get_current_thread_id = _declare(_kernel32.GetCurrentThreadId, wintypes.DWORD)
-_open_process = _declare(_kernel32.OpenProcess, wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
-_query_image_name = _declare(_kernel32.QueryFullProcessImageNameW, wintypes.BOOL, wintypes.HANDLE, wintypes.DWORD,
-    wintypes.LPWSTR, ctypes.c_void_p)
-_close_handle = _declare(_kernel32.CloseHandle, wintypes.BOOL, wintypes.HANDLE)
+_get_module_handle = declare(_kernel32.GetModuleHandleW, wintypes.HMODULE, wintypes.LPCWSTR)
+_get_current_thread_id = declare(_kernel32.GetCurrentThreadId, wintypes.DWORD)
 
 
 # The DriverError for the failed call, with the system's last error.
@@ -201,6 +197,21 @@ def is_minimized(handle: int) -> bool:
     return bool(_is_iconic(handle))
 
 
+# Whether the thread of the window is in the loop in which the system moves and sizes a window.
+def is_moving_or_sizing(handle: int) -> bool:
+    info = _GuiThreadInfo(cbSize=ctypes.sizeof(_GuiThreadInfo))
+
+    if not _get_gui_thread_info(_get_window_thread_process_id(handle, None), ctypes.byref(info)):
+        raise _fail("GetGUIThreadInfo")
+
+    return bool(info.flags & MOVING_OR_SIZING)
+
+
+# Whether the system counts the window as one that does not respond.
+def is_hung(handle: int) -> bool:
+    return bool(_is_hung_app_window(handle))
+
+
 # The top-level window that owns the window the system sends keys to, 0 when none has the keys.
 def foreground_window() -> int:
     foreground = _get_foreground_window()
@@ -223,14 +234,6 @@ def window_at(point: Point) -> int:
 def hit_test(point: Point) -> int:
     left, top = round(point.left), round(point.top)
     return _send_message(_window_from_point(wintypes.POINT(left, top)), HIT_TEST, 0, top << 16 | left)
-
-
-# The window's handle, class and process image, which name it in a message without its text; none for 0.
-def describe(handle: int) -> str:
-    if not handle:
-        return "none"
-
-    return f"window 0x{handle:X} of class {window_class(handle)} in {_image_name(window_process_id(handle))}"
 
 
 # The id of the thread that calls this.
@@ -338,11 +341,6 @@ def is_down(virtual_key: int) -> bool:
     return bool(_get_async_key_state(virtual_key) & KEY_DOWN_BIT)
 
 
-# The most seconds between two clicks that the system counts as one double-click.
-def double_click_seconds() -> float:
-    return _get_double_click_time() / MILLISECONDS_PER_SECOND
-
-
 # Makes the process take and give every place on the screen in physical pixels, as UI Automation reports them. Does
 # nothing when the process already chose.
 def use_physical_pixels() -> None:
@@ -353,19 +351,3 @@ def use_physical_pixels() -> None:
 # The rectangle of the system's RECT.
 def _rectangle(rect: wintypes.RECT) -> Rectangle:
     return Rectangle(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
-
-
-# The file name of the process's image, or the process's id when the system does not give the name.
-def _image_name(process: int) -> str:
-    handle = _open_process(QUERY_LIMITED_INFORMATION, False, process)
-
-    if not handle:
-        return f"process {process}"
-
-    try:
-        path = ctypes.create_unicode_buffer(IMAGE_PATH_LENGTH)
-        length = wintypes.DWORD(IMAGE_PATH_LENGTH)
-        named = _query_image_name(handle, 0, path, ctypes.byref(length))
-        return path.value.rsplit("\\", 1)[-1] if named else f"process {process}"
-    finally:
-        _close_handle(handle)

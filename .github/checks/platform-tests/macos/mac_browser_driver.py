@@ -1,12 +1,12 @@
+from dataclasses import replace
 from pathlib import Path
 
 from browsers.browser_driver import BrowserDriver
-from browsers.tabbed_browser_launcher import TabbedBrowserLauncher
+from browsers.tabbed_browser_driver import tabbed_browser_driver
 from cases.operating_system import OperatingSystem
 from cases.shortcut_action import ShortcutAction
-from cases.shortcuts import TAB_MODIFIERS, shortcut_for, shortcuts
+from cases.shortcuts import TAB_MODIFIERS, shortcuts
 from driver.clock import Clock
-from driver.input_actions import InputActions
 from driver.key import Key
 from driver.screen_camera import ScreenCamera
 from macos.accessibility import Accessibility
@@ -18,12 +18,9 @@ from macos.core_graphics import CoreGraphics
 from macos.mac_window_reader import MacWindowReader
 from macos.safari_processes import STORAGE_BLOCKED, SafariProcesses
 
-# The key with which, beside the modifier of the tabs, Safari selects its last tab.
-LAST_TAB_KEY = "9"
-
 # The seconds after each key and mouse event. Safari takes the events in their order without the longer pause of the
 # desktop driver.
-EVENT_GAP_SECONDS = 0.01
+SAFARI_EVENT_GAP_SECONDS = 0.01
 
 # The place among three opened addresses of the one whose tab Safari selects.
 OPENED_TAB = 2
@@ -45,16 +42,13 @@ UNSEEN_CHORDS = frozenset(shortcut.chord for shortcut in shortcuts(OperatingSyst
 # camera takes the pictures of failed cases.
 def mac_browser_driver(application: Path, blocks_storage: bool, clock: Clock, camera: ScreenCamera) -> BrowserDriver:
     core = CoreFoundation()
-    accessibility = Accessibility(core)
+    accessibility = Accessibility(core, clock)
     graphics = CoreGraphics(core)
     processes = SafariProcesses(application, STORAGE_BLOCKED if blocks_storage else (), accessibility, clock)
-    window = AppWindow(accessibility, core, processes, clock)
-    window_controls = AccessibilityControlReader(accessibility, core, window)
-    window_reader = MacWindowReader(accessibility, window, graphics, processes)
-    input_device = AppOnlyInputDevice(graphics, clock, accessibility, processes, EVENT_GAP_SECONDS)
-    close_tab = shortcut_for(OperatingSystem.MACOS, ShortcutAction.CLOSE_TAB)
-    launcher = TabbedBrowserLauncher(processes, window_controls, window_reader,
-        InputActions(input_device, window_reader), (TAB_MODIFIERS[OperatingSystem.MACOS], LAST_TAB_KEY),
-        close_tab.chord, window.activate, clock, OPENED_TAB)
-    return BrowserDriver(launcher, input_device, window_reader, window_controls, camera, launcher.describe_state,
-        UNSEEN_CHORDS, HARD_RELOAD, UNREADABLE_TITLE)
+    window = AppWindow(accessibility, core, processes)
+    driver = tabbed_browser_driver(OperatingSystem.MACOS, processes,
+        AccessibilityControlReader(accessibility, core, window),
+        MacWindowReader(accessibility, window, graphics, processes),
+        AppOnlyInputDevice(graphics, clock, accessibility, processes, SAFARI_EVENT_GAP_SECONDS),
+        TAB_MODIFIERS[OperatingSystem.MACOS], window.activate, clock, camera, OPENED_TAB)
+    return replace(driver, unseen_chords=UNSEEN_CHORDS, hard_reload=HARD_RELOAD, blocked_storage_title=UNREADABLE_TITLE)

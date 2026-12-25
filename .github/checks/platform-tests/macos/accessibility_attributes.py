@@ -1,4 +1,5 @@
-# The names of the attributes that the accessibility interface gives the elements of apps and windows.
+# The names of the attributes that the accessibility interface gives the elements of apps and windows, and the values of
+# the role and the subrole that more than one module looks for.
 ROLE = "AXRole"
 SUBROLE = "AXSubrole"
 ROLE_DESCRIPTION = "AXRoleDescription"
@@ -16,3 +17,9 @@ FOCUSED_WINDOW = "AXFocusedWindow"
 FOCUSED_ELEMENT = "AXFocusedUIElement"
 FRONTMOST = "AXFrontmost"
 MINIMIZED = "AXMinimized"
+
+CLOSE_BUTTON = "AXCloseButton"
+WINDOW_ROLE = "AXWindow"
+BUTTON_ROLE = "AXButton"
+FULL_SCREEN_BUTTON = "AXFullScreenButton"
+ZOOM_BUTTON = "AXZoomButton"

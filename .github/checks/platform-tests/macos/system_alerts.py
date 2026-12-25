@@ -3,11 +3,10 @@ from contextlib import ExitStack, contextmanager
 
 from driver.driver_error import DriverError
 from macos.accessibility import Accessibility, Element
-from macos.accessibility_attributes import CHILDREN, ROLE, TITLE, VALUE, WINDOWS
+from macos.accessibility_attributes import BUTTON_ROLE, CHILDREN, ROLE, TITLE, VALUE, WINDOWS
 from macos.core_graphics import OWNER_ID, OWNER_NAME, CoreGraphics
 
 ALERT_OWNER = "UserNotificationCenter"
-BUTTON = "AXButton"
 READ = (ROLE, TITLE, VALUE)
 
 # An element of an alert with its role, title and value, empty for an element that no longer exists.
@@ -40,7 +39,7 @@ class SystemAlerts:
         with self._with_text(text) as alerts:
             for parts in alerts:
                 button = next((element for element, values in parts
-                    if (values.get(ROLE), values.get(TITLE)) == (BUTTON, title)), None)
+                    if (values.get(ROLE), values.get(TITLE)) == (BUTTON_ROLE, title)), None)
 
                 if button is None:
                     raise DriverError(

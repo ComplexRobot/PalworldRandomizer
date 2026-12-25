@@ -2,9 +2,10 @@ from driver.control import Control
 from driver.rectangle import Rectangle
 from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
-from linux.accessible_frames import AccessibleFrames, children, control_call
+from driver.window_owner import WindowOwner
+from linux.accessible_windows import AccessibleWindows, children
 from linux.atspi import Atspi
-from linux.window_owner import WindowOwner
+from linux.bus_calls import control_call
 
 ROLES = {
     Atspi.Role.DOCUMENT_FRAME: Role.DOCUMENT,
@@ -27,16 +28,16 @@ NO_CARET = -1
 # the window shows, since Firefox also lists the pages of its other tabs. A control without a name that holds no other
 # is named by its text, because Firefox lists a text only as that of the control around it.
 class AtspiControlReader(RepeatingControlReader):
-    # Reads the frame of the app's process.
-    def __init__(self, frames: AccessibleFrames, app: WindowOwner) -> None:
-        self._frames = frames
+    # Reads the one window of the app's process among the windows.
+    def __init__(self, windows: AccessibleWindows, app: WindowOwner) -> None:
+        self._windows = windows
         self._app = app
 
     # RepeatingControlReader: the app's frame with its controls. Fails unless the app has exactly one frame on the
     # bus. Asks for the attributes of the frame first, as a screen reader does, because Chrome lists what a frame holds
     # only once it was asked for them.
     def _read_once(self) -> Control:
-        frame = self._frames.only_frame(self._app.process_id)
+        frame = self._windows.only_window(self._app.process_id)
 
         with control_call("ask for the attributes of the app's frame", frame):
             frame.get_attributes()
