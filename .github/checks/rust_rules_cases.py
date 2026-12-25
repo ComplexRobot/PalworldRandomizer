@@ -1,4 +1,4 @@
-# Usage: python -B .github/checks/rust_rules_cases.py, in the job of the Rust rules after the tracked text files are
+# Usage: python -B .github/checks/rust_rules_cases.py, in the job Text checks after the tracked text files are
 # listed and with the packages of rust_syntax.py from PyPI on the PYTHONPATH. Runs rust_rules.py on the clean tree and
 # once for each case, as planted_cases.py runs them. Most cases add code to the end of RUST_FILE. A failing case names
 # each line that a rule reports, and a report of another line fails it. The code is only parsed, so it calls functions

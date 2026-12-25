@@ -52,7 +52,8 @@ RULES = [
     Rule(in_each(rust_attributes.switched_off), "attributes that switch off a lint or rustfmt",
         "Remove each, and change the code until the lint or rustfmt accepts it."),
     Rule(in_each(rust_errors.dropped_error), "places that drop an Err",
-        "Handle the error, name the one that needs nothing in a match arm, or return it with a question mark."),
+        "Handle the error, name the one that needs nothing in a match arm, or return it with a question mark. Read a "
+        "channel with a for."),
     Rule(in_each(rust_size.empty_function), "functions and closures with an empty block",
         "Remove each, or state in a comment what it does."),
     Rule(in_each(rust_errors.text_error), "results with a text or () as the error",

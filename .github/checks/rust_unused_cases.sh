@@ -15,7 +15,7 @@ source .github/checks/cases.sh
 # Runs the case named in the first argument on a package whose src/main.rs is the input of the function. The second
 # argument is pass or fail, and each further argument is a line that the log must hold exactly once.
 run_case() {
-    local name="$1" expected="$2" package log status
+    local name="$1" expected="$2" package check_command log status
     shift 2
     package="$(case_path "$name")"
     mkdir -p "$package/src"
@@ -32,9 +32,8 @@ non_snake_case = "allow"
 non_upper_case_globals = "allow"
 MANIFEST
     cargo generate-lockfile --offline --manifest-path "$package/Cargo.toml"
-    run_logged "$name" "$python" -B .github/checks/rust_unused.py "$package" "$cases_folder/target"
-    check_exit "$name" "$expected"
-    check_lines "$name" "$@"
+    check_command=("$python" -B .github/checks/rust_unused.py "$package" "$cases_folder/target")
+    judge_run "$name" "$expected" "$@"
 }
 
 run_case "Private names that nothing uses" fail "5 private names in 1 Rust files checked." \

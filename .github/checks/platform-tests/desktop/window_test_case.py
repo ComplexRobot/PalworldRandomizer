@@ -1,5 +1,5 @@
 from desktop.desktop_test_case import DesktopTestCase
-from desktop.limits import LEAST_SIZE
+from desktop.least_window import LEAST_SIZE
 from desktop.window_frame import Side, WindowFrame
 from desktop.window_steps import Place, place, wait_for_window
 from driver.drag import drag

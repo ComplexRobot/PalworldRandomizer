@@ -46,8 +46,6 @@ unused_extern_crates = "warn"
 unused_qualifications = "warn"
 
 [lints.clippy]
-allow_attributes = "warn"
-allow_attributes_without_reason = "warn"
 collapsible_else_if = "warn"
 default_numeric_fallback = "warn"
 expect_used = "warn"

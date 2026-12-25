@@ -2,8 +2,9 @@
 # Fails on each of PHRASES in the files of files.txt, the tracked files .gitattributes declares text. Reads their whole
 # text, so that a phrase counts in a comment, a document, a string of the code and a text of the app alike. A phrase
 # matches in any letter case and as whole words. It matches also when a line break splits it, with the signs between its
-# words that start a line of a comment or join two strings. Leaves out the license of the app, which others wrote, and
-# this file, which holds the list. Prints each match as "path:line: match" and exits 1 on any.
+# words that start a line of a comment, join two strings, start the second one or escape the break. Leaves out the
+# license of the app, which others wrote, and this file, which holds the list. Prints each match as "path:line: match"
+# and exits 1 on any.
 import re
 
 from file_kinds import LICENSE
@@ -25,8 +26,8 @@ PHRASES = (
 )
 LEFT_OUT = (LICENSE, ".github/checks/writing.py")
 
-# What may stand between two words of a phrase.
-BETWEEN = r"""[\s#/*"'+]+"""
+# What may stand between two words of a phrase. An f counts only before the quote of its string, and a $ too.
+BETWEEN = r"""(?:[\s#/*"'+!`\\]|\bf(?=["'])|\$(?="))+"""
 PATTERN = re.compile(rf"\b(?:{'|'.join(BETWEEN.join(phrase.split()) for phrase in PHRASES)})\b", re.IGNORECASE)
 PASSED = "No text file holds one of the phrases of writing.py."
 

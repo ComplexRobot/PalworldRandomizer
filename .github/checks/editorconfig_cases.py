@@ -1,19 +1,19 @@
-# Usage: python -B .github/checks/editorconfig_cases.py <check>, where <check> is a name in CHECKS, in the check's job
-# after the tracked text files are listed and with the EditorConfig package from PyPI on the PYTHONPATH. Runs the check
-# on the clean tree and once for each of the cases that its function in CHECKS returns, as planted_cases.py runs them.
-# Each check has cases for a setting in .editorconfig that it does not support and for a file that breaks its settings,
-# and those of text-format and rust-format also for a setting that is missing. Prints each run's output and each case
-# that did not end as it must, and exits 1 when there was one.
+# Usage: python -B .github/checks/editorconfig_cases.py <check>, where <check> is a name in CHECKS, after the tracked
+# text files are listed and with the EditorConfig package from PyPI on the PYTHONPATH. The job Format runs format, and
+# the job Text checks the others. Runs the check on the clean tree and once for each of the cases that its function in
+# CHECKS returns, as planted_cases.py runs them. Each check has cases for a file that breaks its settings, and
+# text-format and rust-format also for a setting in .editorconfig that is missing or that they do not support. Prints
+# each run's output and each case that did not end as it must, and exits 1 when there was one.
 import sys
 
 import rust_format
 import text_settings
 from editorconfig_settings import CONFIG
-from file_kinds import CSHARP_FILE, MARKDOWN_FILE
-from planted_cases import RUST_FILE, Case, append, prepend, python_command, replace, run_cases
+from file_kinds import CSHARP_FILE, DESKTOP_HOST, MARKDOWN_FILE
+from planted_cases import RUST_FILE, Case, append, clean_tree, prepend, python_command, replace, run_cases
 from report import fail
 
-RUSTFMT_CONFIG = "PalworldRandomizer.Tauri/rustfmt.toml"
+RUSTFMT_CONFIG = f"{DESKTOP_HOST}/rustfmt.toml"
 LIMIT = 120
 CSHARP_NEWLINE = "# New line preferences\ninsert_final_newline = false\n"
 RUST_NEWLINE = "[*.rs]\ninsert_final_newline = false\n"
@@ -133,7 +133,7 @@ def main():
 
     check = sys.argv[1]
     command, passed, cases = CHECKS[check]
-    run_cases(check, command, [Case("Clean tree", True, [], passed), *cases()])
+    run_cases(check, command, [clean_tree(*passed), *cases()])
 
 
 if __name__ == "__main__":

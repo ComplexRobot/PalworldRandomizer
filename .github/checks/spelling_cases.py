@@ -1,8 +1,8 @@
-# Usage: python -B .github/checks/spelling_cases.py, in the job of the spelling after the tracked text files are listed
+# Usage: python -B .github/checks/spelling_cases.py, in the job Text checks after the tracked text files are listed
 # and with typos from PyPI on the PYTHONPATH. Runs spelling.sh on the clean tree and once for each case, as
 # planted_cases.py runs them. Each word that typos must find is written in two parts, so that this file holds none.
 from file_kinds import CSHARP_FILE, JSON_FILE, MARKDOWN_FILE, NPM_LOCKFILE, TYPESCRIPT_FILE
-from planted_cases import Case, append, replace, run_cases
+from planted_cases import Case, append, clean_tree, replace, run_cases
 
 CHECK = ["bash", ".github/checks/spelling.sh"]
 LOCKFILE_VERSION = '"lockfileVersion": 3,'
@@ -29,7 +29,7 @@ def found(where, path, line, word, right):
 # The case of the clean tree and those of the places in which typos finds a word or leaves it.
 def cases():
     return [
-        Case("Clean tree", True, [], []),
+        clean_tree(),
         Case(f"{BRITISH} in the npm lock file", True,
             [replace(NPM_LOCKFILE, LOCKFILE_VERSION, f'{LOCKFILE_VERSION}\n    "{BRITISH}": true,')], []),
         found("a document", MARKDOWN_FILE, f"The {BRITISH} of a tab.", BRITISH, AMERICAN),

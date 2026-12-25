@@ -54,9 +54,9 @@ def prepend(path, text):
     return lambda: write(path, text + read(path))
 
 
-# The case of the clean tree, in which the check prints the line.
-def clean_tree(line):
-    return Case("Clean tree", True, [], [line])
+# The case of the clean tree, in which the check prints each of the lines once.
+def clean_tree(*lines):
+    return Case("Clean tree", True, [], lines)
 
 
 # A case that adds the code to the end of the file at the path, below an empty line. It fails with the reports, each by

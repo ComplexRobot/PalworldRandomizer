@@ -1,4 +1,4 @@
-# What the checks of several files know of the browser app: when it and its .NET run, its controls, pages and messages,
+# What several files of checks know of the browser app: when it and its .NET run, its window, controls, pages, messages,
 # what it keeps in local storage, and how to start it again, give a page a history and make the app meet an error.
 import json
 import re
@@ -47,13 +47,29 @@ ERROR_LOG = f"localStorage.getItem({json.dumps(ERROR_LOG_KEY)})"
 PAGE_ERROR = "The browser check makes the page meet this error."
 LONG_ERROR = "This message of the browser check is long enough to take a second line of the toast. It has the number"
 
+# The element that scrolls as the window, how far it is down and can go, and whether it is at its top or at its end.
+APP_WINDOW = "document.querySelector('.window')"
+DOWN = f"{APP_WINDOW}.scrollTop"
+SCROLL_ROOM = f"(owner => owner.scrollHeight - owner.clientHeight)({APP_WINDOW})"
+AT_TOP = f"{DOWN} === 0"
+AT_END = f"{DOWN} > 0 && Math.abs({SCROLL_ROOM} - {DOWN}) < {TOLERANCE}"
+
+# Whether the window shows the element whole and below the window buttons, with nothing over its middle.
+IN_WINDOW = f"""(element => {{
+    const {{ left, top, right, bottom }} = element.getBoundingClientRect();
+    const buttons = document.querySelector('.window-buttons')?.getBoundingClientRect().bottom ?? 0;
+    return left >= 0 && top >= buttons && bottom <= innerHeight && right <= {APP_WINDOW}.clientWidth
+        && element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+}})"""
+
 # The plus, the last button of the tab strip.
 PLUS = "[...document.querySelectorAll('[role=\"tablist\"] button')].at(-1)"
 
 # The search box of the New Tab page that shows.
 SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getClientRects().length > 0)"
 
-# The page of the selected tab.
+# The area of the pages, and the page of the selected tab.
+PAGE_AREA = "document.querySelector('.page-area')"
 SHOWN_PAGE = "[...document.querySelectorAll('.page')].find(page => page.getClientRects().length > 0)"
 
 # The state of the tab strip: the place of the control with the keyboard focus among its tabs and buttons, how many tabs
@@ -66,17 +82,21 @@ STRIP_STATE = """(() => {
         focused.matches(':focus-visible')];
 })()"""
 
+# The stack of the toasts, and the toasts from the oldest to the newest.
+TOAST_STACK = "document.querySelector('.toast-stack')"
+ALL_TOASTS = "[...document.querySelectorAll('.toast')]"
+
 # The title and the text of each toast.
-TOASTS = """[...document.querySelectorAll('.toast')].map(toast => ['.toast-title', '.toast-text']
+TOASTS = f"""{ALL_TOASTS}.map(toast => ['.toast-title', '.toast-text']
     .map(part => toast.querySelector(part).textContent))"""
 
 # The newest toast, and the X of the oldest one.
-NEWEST_TOAST = "[...document.querySelectorAll('.toast')].at(-1)"
+NEWEST_TOAST = f"{ALL_TOASTS}.at(-1)"
 CLOSE_TOAST = "document.querySelector('.toast .close-toast')"
 
 # Gives the page of the selected tab a history of six entries, of which the fourth is current.
 SET_HISTORY = """(() => {
-    const area = document.querySelector('.page-area');
+    const area = """ + PAGE_AREA + """;
     let part = area[Object.keys(area).find(key => key.startsWith('__reactFiber$'))];
 
     while (part.memoizedProps?.Tabs === undefined) {

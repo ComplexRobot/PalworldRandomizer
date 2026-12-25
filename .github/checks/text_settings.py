@@ -4,7 +4,7 @@
 # the properties of every file and CSHARP_REQUIRED those that a C# file needs as well: insert_final_newline, which
 # dotnet format whitespace enforces, and the placement of the operator of a wrapped binary expression, which RCS0027 and
 # the csharp-rules rule coalesce-shift-attribute-placement enforce at the start of the line. EXCEPTIONS holds the other
-# values of the files that a tool or a foundation wrote. Fails also when files.txt lists none of these, so that no
+# values of the files that a tool or a foundation wrote. Fails also when files.txt leaves out one of these, so that no
 # exception outlives its file.
 from editorconfig_settings import CONFIG, COUNT, Supported, choice, file_settings
 from file_kinds import CSHARP, DESKTOP_HOST, LICENSE, NPM_LOCKFILE, has_extension

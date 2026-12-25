@@ -6,6 +6,7 @@ import json
 
 from browser_app import CLOSE_TOAST, PLUS, SEARCH_BOX, SHOWN_PAGE, TOASTS, meet_error, page_button, wait_for_start
 from browser_page import CONTROL, SHIFT
+from browser_strip_layout import LAST_TAB
 from cases.geometry import point_in
 from cases.new_tab_page import FOUND_PAGE, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
 from cases.tab_cases import PAST_THE_MIDDLE
@@ -30,7 +31,6 @@ SECOND_ERROR = "The second error of the browser check."
 
 # The elements that the checks click.
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
-LAST_TAB = "[...document.querySelectorAll('[role=\"tab\"]')].at(-1)"
 LAST_TAB_BUT_ONE = "[...document.querySelectorAll('[role=\"tab\"]')].at(-2)"
 
 # The lines of the text that a selection of the whole page holds.

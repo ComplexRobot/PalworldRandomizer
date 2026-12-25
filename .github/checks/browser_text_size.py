@@ -3,7 +3,8 @@
 # the settings of Chromium do and read what the page draws.
 import json
 
-from browser_app import LONG_ERROR, NEWEST_TOAST, PLUS, SET_HISTORY, meet_error, page_button, wait_for_start
+from browser_app import (ALL_TOASTS, LONG_ERROR, NEWEST_TOAST, PLUS, SET_HISTORY, TOAST_STACK, meet_error, page_button,
+    wait_for_start)
 from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH, WHEEL_DISTANCE
 from cases.new_tab_page import PAGES
@@ -32,9 +33,6 @@ HEIGHTS = {".tab": 40, ".close-tab": 18, ".strip-end": 46, ".flag": 15, ".status
 SIZES = f"""[...{json.dumps(list(FONT_SIZES))}.map(name =>
     Number.parseFloat(getComputedStyle(document.querySelector(name)).fontSize)),
     ...{json.dumps(list(HEIGHTS))}.map(name => document.querySelector(name).getBoundingClientRect().height)]"""
-
-# The font size of the root element, which is the text size of the browser.
-ROOT_SIZE = "getComputedStyle(document.documentElement).fontSize"
 
 # The texts and symbols that the page shows and that the user cannot see whole: those that leave their button, a part
 # that hides what leaves it, or the window at a side. A part that scrolls shows what lies above and below. Leaves out
@@ -89,21 +87,15 @@ WHOLE_TITLES = """[...document.querySelectorAll('.tab-title')]
     .map(title => [title.textContent, title.scrollWidth <= title.clientWidth])"""
 
 # Whether the content of the window holds each toast whole, from the oldest to the newest.
-SHOWN_TOASTS = """(() => {
+SHOWN_TOASTS = f"""(() => {{
     const content = document.querySelector('.content').getBoundingClientRect();
-    return [...document.querySelectorAll('.toast')].map(toast => toast.getBoundingClientRect())
+    return {ALL_TOASTS}.map(toast => toast.getBoundingClientRect())
         .map(toast => toast.left >= content.left && toast.right <= content.right && toast.top >= content.top
             && toast.bottom <= content.bottom);
-})()"""
+}})()"""
 
 # Whether the stack of the toasts takes the pointer beside them.
-STACK_POINTER = "getComputedStyle(document.querySelector('.toast-stack')).pointerEvents"
-
-
-# Sets the text size of the browser in CSS pixels, as its settings do, and waits until the page has it.
-def set_text_size(page, pixels):
-    page.send("Page.setFontSizes", {"fontSizes": {"standard": pixels}})
-    page.wait_for(ROOT_SIZE, f"{pixels}px")
+STACK_POINTER = f"getComputedStyle({TOAST_STACK}).pointerEvents"
 
 
 # Checks that the texts, the symbols and the parts that hold them have their sizes at the standard text size and grow
@@ -112,7 +104,7 @@ def check_sizes(page, results):
     standard = [*FONT_SIZES.values(), *HEIGHTS.values()]
 
     for pixels in (STANDARD, LARGE):
-        set_text_size(page, pixels)
+        page.set_text_size(pixels)
         results.check_value(page, f"Sizes at a text size of {pixels} pixels", SIZES,
             [size * pixels / STANDARD for size in standard])
 
@@ -124,7 +116,7 @@ def check_new_tab_page(page, results):
 
     for pixels, size in ((pixels, size) for pixels in (STANDARD, LARGE) for size in (WIDE, NARROW)):
         state = f"at a text size of {pixels} pixels in a window {size[0]} wide"
-        set_text_size(page, pixels)
+        page.set_text_size(pixels)
         page.set_size(*size)
         results.check_value(page, f"New Tab page whole {state}", CUT_TEXTS, [])
         page.save_screenshot(f"Text-{pixels}-{size[0]}")
@@ -138,7 +130,7 @@ def check_new_tab_page(page, results):
 # Opens the two pages whose titles begin alike, each in a tab of its own, and checks at the standard text size that the
 # tabs show the titles whole, in English and in German.
 def check_long_titles(page, results):
-    set_text_size(page, STANDARD)
+    page.set_text_size(STANDARD)
     page.set_size(*WINDOW)
     titles = PAGES[:2]
     page.click_element(page_button(titles[0]))
@@ -174,7 +166,7 @@ def check_many_toasts(page, results):
     page.set_size(*NARROW)
 
     for pixels in (STANDARD, LARGE):
-        set_text_size(page, pixels)
+        page.set_text_size(pixels)
         results.check_value(page, f"Toasts whole in a narrow window at a text size of {pixels} pixels", CUT_TEXTS, [])
         page.save_screenshot(f"Many-toasts-{pixels}-{NARROW[0]}")
 

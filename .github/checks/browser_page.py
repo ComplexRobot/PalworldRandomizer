@@ -43,6 +43,9 @@ FINGER_MOVES = 10
 MOVE_SECONDS = 0.03
 REST_SECONDS = 0.3
 
+# The font size of the root element, which is the text size of the browser.
+ROOT_SIZE = "getComputedStyle(document.documentElement).fontSize"
+
 # The left, the top, the width and the height of the element, or null for none or one without a size.
 AREA = """(element => {
     const { left, top, width, height } = element?.getBoundingClientRect() ?? { width: 0 };
@@ -104,6 +107,11 @@ class Page:
         self.send("Emulation.setDeviceMetricsOverride",
             {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
         self.wait_for("[innerWidth, innerHeight]", [width, height])
+
+    # Sets the text size of the browser in CSS pixels, as its settings do, and waits until the page has it.
+    def set_text_size(self, pixels):
+        self.send("Page.setFontSizes", {"fontSizes": {"standard": pixels}})
+        self.wait_for(ROOT_SIZE, f"{pixels}px")
 
     # Makes the page act as if it had the focus of the system, also while another page has it.
     def emulate_focus(self):
@@ -178,20 +186,20 @@ class Page:
             f"{AREA_IN_REACH}({element})", lambda found: found is not None, STATE_SECONDS))
         self.click(area.center, button)
 
-    # Clicks the button at the point, as the second click of a double click when clicks is 2.
-    def click(self, point, button=LEFT_BUTTON, clicks=1):
-        self.press(point, button, clicks)
-        self.release(point, button, clicks)
+    # Clicks the button at the point.
+    def click(self, point, button=LEFT_BUTTON):
+        self.press(point, button)
+        self.release(point, button)
 
     # Moves the mouse to the point with no button down.
     def hover(self, point):
         self._send_mouse("mouseMoved", point, "none", 0, 0)
 
     # Moves the mouse to the point and presses the button there.
-    def press(self, point, button=LEFT_BUTTON, clicks=1):
+    def press(self, point, button=LEFT_BUTTON):
         name, flag = button
         self._send_mouse("mouseMoved", point, name, 0, 1)
-        self._send_mouse("mousePressed", point, name, flag, clicks)
+        self._send_mouse("mousePressed", point, name, flag, 1)
 
     # Moves the mouse to the point with the left button down.
     def drag(self, point):
@@ -199,9 +207,9 @@ class Page:
         self._send_mouse("mouseMoved", point, name, flag, 1)
 
     # Releases the button at the point.
-    def release(self, point, button=LEFT_BUTTON, clicks=1):
+    def release(self, point, button=LEFT_BUTTON):
         name, _ = button
-        self._send_mouse("mouseReleased", point, name, 0, clicks)
+        self._send_mouse("mouseReleased", point, name, 0, 1)
 
     # Presses the left button at the start, moves the mouse to the end and releases the button there.
     def drag_by_mouse(self, start, end):

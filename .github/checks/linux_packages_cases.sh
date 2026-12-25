@@ -46,12 +46,10 @@ common+=" python3-dev"
 # fifth argument once. The third names the command that is slow, the fourth the slow mirrors, one on each line, and the
 # fifth the package.
 run_case() {
-    local log status
+    local log status check_command=(bash .github/checks/linux_packages.sh "$MIRRORS" "$5" xwayland)
     printf '%s\n' azure archive security > "$MIRRORS"
     export SLOW_COMMAND="$3" SLOW="$4"
-    run_logged "$1" bash .github/checks/linux_packages.sh "$MIRRORS" "$5" xwayland
-    check_exit "$1" "$2"
-    check_lines "$1" "${@:6}"
+    judge_run "$1" "$2" "${@:6}"
 }
 
 run_case "A fast first mirror" pass "" "" mutter \

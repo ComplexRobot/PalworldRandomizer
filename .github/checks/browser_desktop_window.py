@@ -1,5 +1,6 @@
 # The window of a desktop app, which the checks of the browser app imitate: they give the page the mark of the desktop
 # app and the parts that this one draws for its window, which the style of the page then places.
+from browser_app import APP_WINDOW
 
 # The kinds of the window buttons: those of the system at the left, as on macOS, and those that the page draws at the
 # right.
@@ -13,7 +14,7 @@ WINDOW_PARTS = "[...document.querySelectorAll('.window-buttons, .move-area')]"
 # Marks the window with the kind of its buttons, as App.tsx does, and gives it the room behind them, the move area
 # and, for DRAWN_BUTTONS, the three buttons, as WindowControls.tsx does.
 SHOW_WINDOW = f"""(kind => {{
-    const owner = document.querySelector('.window');
+    const owner = {APP_WINDOW};
     const add = (parent, name) => {{
         const part = document.createElement('div');
         part.className = name;

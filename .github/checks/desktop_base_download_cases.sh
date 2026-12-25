@@ -36,13 +36,12 @@ export BASE_TREE
 # there and come from the commit in the third argument, or be missing when that is empty. The log must hold each further
 # argument once as a line.
 run_case() {
-    local name="$1" built="$2" expected="$3" folder log status commit=""
+    local name="$1" built="$2" expected="$3" folder check_command log status commit=""
     shift 3
     folder="$(case_path "$name")"
     export BUILT="$built" GITHUB_OUTPUT="$folder.output"
-    run_logged "$name" bash "$script" "$folder"
-    check_exit "$name" pass
-    check_lines "$name" "$@"
+    check_command=(bash "$script" "$folder")
+    judge_run "$name" pass "$@"
 
     if [[ -f "$folder/App" && -f "$folder.commit" ]] && grep -qx "found=yes" "$GITHUB_OUTPUT"; then
         commit=$(< "$folder.commit")

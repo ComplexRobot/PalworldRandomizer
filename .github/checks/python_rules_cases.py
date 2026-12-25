@@ -1,4 +1,4 @@
-# Usage: python -B .github/checks/python_rules_cases.py, in the job of the Python rules after the tracked text files are
+# Usage: python -B .github/checks/python_rules_cases.py, in the job Text checks after the tracked text files are
 # listed and with ruff from PyPI on the PYTHONPATH. Runs python_rules.py on the clean tree and once for each case, as
 # planted_cases.py runs them. Each case adds code to the end of PYTHON_FILE, which the check only parses.
 import python_rules

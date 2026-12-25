@@ -21,9 +21,13 @@ class PageLoads:
     # Presses the keys, with which the browser loads the page again, in the started app, and requires one more load that
     # is cross-origin isolated and the text box of the app within RELOAD_SECONDS, and then .NET in that load. The app
     # has started once its .NET has loaded too. In Firefox a press before that can leave .NET with an AbortError in the
-    # page that goes away. Prints the seconds that the app and then its .NET took.
+    # page that goes away. Prints the seconds that the app and then its .NET took, and first those that the .NET of the
+    # page before the press took from this call on.
     def reload(self, session: Session, keys: Chord) -> None:
+        begun = self._clock.now()
         self._wait_for_dotnet(session, "load .NET")
+        print(f"Before {chord_text(keys)}, .NET had loaded {self._clock.now() - begun:.1f} s after the tests began to "
+            "wait for it in the started app.", flush=True)
         before = self._isolated_loads()
         session.actions.press_keys(*keys)
         pressed = self._clock.now()

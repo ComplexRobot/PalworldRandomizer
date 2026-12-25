@@ -18,15 +18,10 @@ linux='other: {runs-on: ubuntu-latest}'
 windows='third: {runs-on: windows-latest}'
 mac='mac: {runs-on: macos-latest}'
 
-# Runs macos_jobs.py in the folder of the case.
-check_folder() {
-    (cd "$folder" && python -B "$check")
-}
-
 # Runs the case named in the first argument. The second argument is pass or fail, the third the line that the log must
 # hold exactly once, and each further argument is a job of the workflow. Without a job it writes no workflow.
 run_case() {
-    local name="$1" expected="$2" line="$3" folder log status
+    local name="$1" expected="$2" line="$3" folder check_command log status
     shift 3
     folder="$(case_path "$name")"
     mkdir -p "$folder/.github/workflows"
@@ -35,9 +30,8 @@ run_case() {
         printf '%s\n' 'on: pull_request' 'jobs:' "${@/#/    }" > "$folder/$workflow"
     fi
 
-    run_logged "$name" check_folder
-    check_exit "$name" "$expected"
-    check_lines "$name" "$line"
+    check_command=(run_in "$folder" python -B "$check")
+    judge_run "$name" "$expected" "$line"
 }
 
 # Runs the case named in the first argument, which must fail because of the macOS jobs that the second argument names.

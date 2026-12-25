@@ -2,7 +2,7 @@
 # run on a page with one tab, whose buttons they use by the real mouse and keyboard of the browser.
 import json
 
-from browser_app import LEAVE_OUT_POSITION_AREA, SETTINGS_KEY, TOASTS, TOLERANCE, restarts, wait_for_start
+from browser_app import LEAVE_OUT_POSITION_AREA, PAGE_AREA, SETTINGS_KEY, TOASTS, TOLERANCE, restarts, wait_for_start
 from browser_key_presses import check_key_presses
 from browser_language_list import LANGUAGE_BUTTON, LANGUAGE_LIST, LIST_IN_WINDOW
 from browser_page import SHIFT
@@ -16,9 +16,6 @@ LOW_PAGE = 340
 
 # A width of the page at which the list, which ends at the right edge of its button, has too little room at its left.
 NARROWEST = 260
-
-# The page area, whose middle lies outside the open list.
-PAGE_AREA = "document.querySelector('.page-area')"
 
 # The state of the language list: whether it is open, the place of the row with the keyboard focus, whether the button
 # has the focus, and the place of the row with the check mark.

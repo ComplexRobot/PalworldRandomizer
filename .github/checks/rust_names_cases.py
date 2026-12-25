@@ -1,4 +1,4 @@
-# Usage: python -B .github/checks/rust_names_cases.py, in the job of the Rust names after the tracked text files are
+# Usage: python -B .github/checks/rust_names_cases.py, in the job Text checks after the tracked text files are
 # listed and with the packages of rust_names.py from PyPI on the PYTHONPATH. Runs rust_names.py on the clean tree and
 # once for each case, as planted_cases.py runs them. Most cases add a line of Rust code to the end of RUST_FILE. The
 # code is only parsed, so it calls functions that do not exist.

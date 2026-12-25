@@ -3,7 +3,7 @@
 # that this file holds none.
 import writing
 from file_kinds import CSHARP_FILE, JSON_FILE, MARKDOWN_FILE, TYPESCRIPT_FILE
-from planted_cases import Case, append, clean_tree, python_command, run_cases
+from planted_cases import RUST_FILE, Case, append, clean_tree, python_command, run_cases
 from report import at_line
 
 # How a line break splits a phrase after its first word, by a file of the kind that is written so.
@@ -13,6 +13,8 @@ SPLITS = {
     TYPESCRIPT_FILE: "/**\n * {0}\n * {1}\n */",
     ".github/checks/format.sh": "# {0}\n# {1}",
     ".github/checks/report.py": '("{0} "\n    "{1}")',
+    ".github/checks/text_files.py": '("{0} "\n    f"{1}")',
+    RUST_FILE: "//! {0}\n//! {1}",
     "PalworldRandomizer.Core/Metadata/Languages.yml": "planted: >\n    {0}\n    {1}",
 }
 

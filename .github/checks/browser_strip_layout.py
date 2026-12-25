@@ -2,7 +2,7 @@
 # names, kinds and places, the layout of the strip and of what lies around it, and the tabs that a check adds.
 from dataclasses import dataclass
 
-from browser_app import PLUS, TOLERANCE
+from browser_app import PAGE_AREA, PLUS, TOLERANCE
 from browser_desktop_window import WINDOW_PARTS
 from cases.geometry import bottom, overlaps, point_in, right
 from driver.rectangle import Rectangle
@@ -21,6 +21,11 @@ BEFORE_THE_MIDDLE = 0.25
 
 # The property that names an entry of the strip on its element, so that a name also tells that the element stayed.
 NAME = "browserCheckName"
+
+# The strip, the area of the language button and the settings button over its end, and the last tab.
+STRIP = "document.querySelector('.tab-strip')"
+STRIP_END = "document.querySelector('.strip-end')"
+LAST_TAB = "[...document.querySelectorAll('[role=\"tab\"]')].at(-1)"
 
 # The list of the entries of the strip.
 STRIP_LIST = "document.querySelector('.tab-strip [role=\"tablist\"]')"
@@ -48,7 +53,7 @@ LAYOUT = f"""(() => {{
         const {{ left, top, width, height }} = element.getBoundingClientRect();
         return [left, top, width, height];
     }};
-    const strip = document.querySelector('.tab-strip');
+    const strip = {STRIP};
     const parts = [strip, ...strip.querySelectorAll('*')];
     const isScrolling = value => value === 'auto' || value === 'scroll';
     const {{ width, height }} = getComputedStyle(strip, '::before');
@@ -58,9 +63,9 @@ LAYOUT = f"""(() => {{
         strip: areaOf(strip),
         icon: areaOf(strip.querySelector('.app-icon')),
         end: [stripLeft + stripWidth - endWidth, stripTop, endWidth, Number.parseFloat(height)],
-        controls: areaOf(document.querySelector('.strip-end')),
+        controls: areaOf({STRIP_END}),
         entries: [...{STRIP_LIST}.children].map(areaOf),
-        page: areaOf(document.querySelector('.page-area')),
+        page: areaOf({PAGE_AREA}),
         window_parts: {WINDOW_PARTS}.map(areaOf),
         scrolling: parts.filter(part => isScrolling(getComputedStyle(part).overflowX)
             || isScrolling(getComputedStyle(part).overflowY)).length + Number(strip.scrollWidth > strip.clientWidth),
