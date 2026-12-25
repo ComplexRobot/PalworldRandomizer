@@ -1,5 +1,6 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
+import { CollectErrors } from "../RendererTests/CollectErrors.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import { DotNetUpdate } from "./DotNetUpdate.ts";
 import type { IDotNetFolders } from "./IDotNetFolders.js";
@@ -27,7 +28,7 @@ function Server(steps: string[], error?: Error): IDotNetServer {
 function Folders(steps: string[], lacksPatch: boolean, lookedToday = false): IDotNetFolders {
     return {
         Complete: Assert.fail,
-        IsDamaged: () => Assert.fail(),
+        DamageOf: () => Assert.fail(),
         Lacks: () => Promise.resolve(lacksPatch),
         LookedToday: () => Promise.resolve(lookedToday),
 
@@ -43,6 +44,18 @@ function Folders(steps: string[], lacksPatch: boolean, lookedToday = false): IDo
             return Promise.resolve();
         },
     };
+}
+
+/** Tells the page whether the computer has a network, as a browser does and Node.js does not. */
+function SetOnline(isOnline: boolean): void {
+    Object.defineProperty(navigator, "onLine", { value: isOnline, configurable: true });
+}
+
+/** The errors that an update logs after the failure. */
+async function LoggedAfter(failure: Error): Promise<readonly string[]> {
+    const errors = CollectErrors();
+    await new DotNetUpdate(Folders([], true), Server([], failure), errors.Log).Run();
+    return errors.Texts;
 }
 
 await test("a newer patch is installed", async () => {
@@ -63,19 +76,22 @@ await test("the server is asked at most once a day", async () => {
     Assert.deepEqual(steps, []);
 });
 
-await test("without internet nothing happens, nothing is said and the look does not count", async () => {
+await test("without a network nothing happens, nothing is said and the look does not count", async () => {
+    SetOnline(false);
     const steps: string[] = [];
     const offline = Server(steps, new DotNetSetupError("NoConnection", "planted"));
     await new DotNetUpdate(Folders(steps, true), offline, Assert.ifError).Run();
     Assert.deepEqual(steps, ["ask"]);
 });
 
-await test("another failure is logged and does not reach the app", async () => {
-    const logged: string[] = [];
-    const broken = Server([], new DotNetSetupError("BadAnswer", "planted"));
-    await new DotNetUpdate(Folders([], true), broken, error => {
-        logged.push(String(error));
-    }).Run();
-    Assert.equal(logged.length, 1);
-    Assert.match(logged[0] ?? "", /BadAnswer.*planted/);
+await test("a server that a computer with a network does not reach is logged with the reason", async () => {
+    SetOnline(true);
+    Assert.deepEqual(await LoggedAfter(new DotNetSetupError("NoConnection", "planted")),
+        ["Error: .NET could not be installed (NoConnection): planted"]);
+});
+
+await test("another failure is logged also without a network and does not reach the app", async () => {
+    SetOnline(false);
+    Assert.deepEqual(await LoggedAfter(new DotNetSetupError("BadAnswer", "planted")),
+        ["Error: .NET could not be installed (BadAnswer): planted"]);
 });

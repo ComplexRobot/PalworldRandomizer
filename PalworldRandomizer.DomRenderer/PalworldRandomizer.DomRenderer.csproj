@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.Build.NoTargets">
 
     <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
         <DefaultItemExcludes>$(DefaultItemExcludes);node_modules\**</DefaultItemExcludes>
         <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
         <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
@@ -9,8 +8,7 @@
         <LintScripts Condition=" '$(LintScripts)' == '' ">true</LintScripts>
         <ScriptBundler>node --import jiti/register Bundling/Bundle.ts</ScriptBundler>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
-        <ScriptIntermediatePath>$(ScriptCheckFolder)scripts\</ScriptIntermediatePath>
-        <ScriptOutDir>$(ScriptCheckFolder)scripts</ScriptOutDir>
+        <ScriptIntermediatePath>$(ScriptCheckFolder)scripts/</ScriptIntermediatePath>
         <ScriptListFile>$(ScriptCheckFolder)scripts.txt</ScriptListFile>
         <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
@@ -26,18 +24,18 @@
         <InterFolder>node_modules\@fontsource\inter\</InterFolder>
         <InterLinkFolder>Fonts\Inter\</InterLinkFolder>
         <NodeMissing>$(MSBuildProjectName) compiles and lints its TypeScript with Node.js and npm,</NodeMissing>
-        <NodeMissing>$(NodeMissing) and found them missing from the PATH. Install Node.js 22.13 or</NodeMissing>
-        <NodeMissing>$(NodeMissing) later, which comes with npm, from https://nodejs.org/, then restart</NodeMissing>
-        <NodeMissing>$(NodeMissing) Visual Studio or the command prompt and build again.</NodeMissing>
+        <NodeMissing>$(NodeMissing) and found them missing from the PATH. Install the current LTS</NodeMissing>
+        <NodeMissing>$(NodeMissing) version of Node.js, which comes with npm, from https://nodejs.org/.</NodeMissing>
+        <NodeMissing>$(NodeMissing) Then restart Visual Studio or the command prompt and build again.</NodeMissing>
     </PropertyGroup>
 
     <ItemGroup>
         <TypeScriptSource Include="**\*.ts;**\*.tsx" Exclude="node_modules\**" />
         <TypeScriptProject Include="tsconfig.json;Browser\**\tsconfig.json"
-            CompileArguments="-p %(Identity) --outDir &quot;$(ScriptOutDir)/%(RelativeDir).&quot;" />
+            CompileArguments="-p %(Identity) --outDir &quot;$(ScriptIntermediatePath)%(RelativeDir).&quot;" />
         <BrowserScript Include="Browser\Host.ts;Browser\ServiceWorker\IsolationWorker.ts"
             ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
-        <BundledScript Include="Tauri\Host.ts" />
+        <HostScript Include="Tauri\Host.ts" />
         <UIEntry Include="UI\StartUI.tsx" BundlePath="UI\StartUI.js" />
         <UIEntry Include="UI\UI.css" BundlePath="UI\UI.css" />
         <UIInput Include="UI\**\*.css;$(LanguageFileFolder)*.yml;$(LanguageFileFolder)..\Languages.yml" />
@@ -73,7 +71,7 @@
     </Target>
 
     <Target Name="InstallNodePackages" Condition=" '$(DesignTimeBuild)' != 'true' " DependsOnTargets="RequireNode"
-        Inputs="package.json;package-lock.json" Outputs="$(NodePackagesStamp)">
+        Inputs="package.json;package-lock.json;.npmrc" Outputs="$(NodePackagesStamp)">
         <Exec Command="npm ci --ignore-scripts --no-audit --no-fund" />
         <Touch Files="$(NodePackagesStamp)" />
     </Target>
@@ -97,7 +95,7 @@
         Inputs="@(TypeScriptSource);@(UIInput);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);
             $(MSBuildProjectFullPath)"
         Outputs="$(ScriptCheckStamp);@(BrowserScript->'%(ScriptOutput)');
-            @(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js');
+            @(HostScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js');
             @(UIEntry->'$(ScriptOutputPath)%(BundlePath)');$(HostBundleList);$(UIBundleList)">
         <Message Importance="high"
             Text="$(MSBuildProjectName): compiling @(TypeScriptSource->Count()) TypeScript files" />
@@ -113,7 +111,7 @@
         <Exec Command="$(ScriptBundler) $(BrowserBundleOptions) @(BrowserScript, ' ')" />
         <Copy SourceFiles="@(BrowserScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
-        <Exec Command="$(ScriptBundler) $(HostBundleOptions) @(BundledScript, ' ')" />
+        <Exec Command="$(ScriptBundler) $(HostBundleOptions) @(HostScript, ' ')" />
         <Exec Command="$(ScriptBundler) $(UIBundleOptions) @(UIEntry, ' ')" />
         <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
     </Target>
@@ -159,9 +157,9 @@
         </ItemGroup>
     </Target>
 
-    <Target Name="GetBundledScripts" Returns="@(BundledScriptOutput)">
+    <Target Name="GetHostScript" Returns="@(HostScriptOutput)">
         <ItemGroup>
-            <BundledScriptOutput Include="@(BundledScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')" />
+            <HostScriptOutput Include="@(HostScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')" />
         </ItemGroup>
     </Target>
 

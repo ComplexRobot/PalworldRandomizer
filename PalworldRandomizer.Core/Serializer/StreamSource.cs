@@ -9,12 +9,6 @@ namespace PalworldRandomizer.Core.Serializer;
 /// seek and its read run at a time across all archives of the source, and a read blocks its thread until it is done,
 /// so it belongs on a background thread.
 /// </summary>
-/// <remarks>
-/// In the browser, every stream that <c>IStorageFile.OpenReadAsync</c> returns for a file picked through the page's
-/// file input reads through the same JavaScript object, and disposing any of them disposes that object for all of
-/// them. A caller therefore opens one stream per picked file, hands it to one source and keeps the source for as long
-/// as it keeps the file, and gives each <see cref="IGameFileLoader.Open"/> its own archive of that source.
-/// </remarks>
 /// <param name="stream">The stream to read.</param>
 public sealed class StreamSource(Stream stream) : IDisposable {
     /// <summary>Held from the seek of a read until the read has its bytes.</summary>

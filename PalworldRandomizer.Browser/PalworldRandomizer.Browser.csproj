@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.WebAssembly">
 
+    <Import Project="..\PalworldRandomizer.DomRenderer\RendererFiles.targets" />
+
     <PropertyGroup>
-        <TargetFramework>net11.0-browser</TargetFramework>
+        <TargetFramework>$(TargetFramework)-browser</TargetFramework>
         <OutputType>Exe</OutputType>
         <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Browser</PublishDir>
         <PublishTrimmed>false</PublishTrimmed>
         <WasmEnableThreads>true</WasmEnableThreads>
-        <DomRendererProject>..\PalworldRandomizer.DomRenderer\PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
         <RendererWebFolder>Assets</RendererWebFolder>
         <RendererPublishFolder>wwwroot\$(RendererWebFolder)\</RendererPublishFolder>
         <ResolveStaticWebAssetsInputsDependsOn>
@@ -28,7 +29,7 @@
         <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
-    <Import Project="..\PalworldRandomizer.DomRenderer\Notices.targets" />
+    <Import Project="$(DomRendererFolder)Notices.targets" />
 
     <!--
         The code of others in dotnet.native.wasm and the scripts of .NET that the notices of .NET 11.0.1 leave out, or
@@ -75,21 +76,8 @@
         </PropertyGroup>
     </Target>
 
-    <Target Name="ResolveRendererFiles">
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
-            Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
-        </MSBuild>
-    </Target>
-
-    <Target Name="ResolveRendererPage">
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage" Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="RendererPageOutput" />
-        </MSBuild>
-    </Target>
-
     <Target Name="RegisterWebFiles" Condition=" '$(DesignTimeBuild)' != 'true' "
-        DependsOnTargets="ResolveBrowserScripts;ResolveRendererFiles;ResolveRendererPage;MakeNotices">
+        DependsOnTargets="ResolveBrowserScripts;ResolveRendererFiles;MakeNotices">
         <ItemGroup>
             <WebFileCandidate Include="@(BrowserScriptOutput)" RelativePath="%(Filename)%(Extension)"
                 ContentRoot="$(BrowserScriptFolder)" />
@@ -126,7 +114,7 @@
     </Target>
 
     <Target Name="PublishRendererPage" AfterTargets="ComputeResolvedFilesToPublishList"
-        DependsOnTargets="ResolveRendererPage">
+        DependsOnTargets="ResolveRendererFiles">
         <ItemGroup>
             <ResolvedFileToPublish Include="@(RendererPageOutput)"
                 RelativePath="wwwroot\%(RendererPageOutput.Filename)%(RendererPageOutput.Extension)"

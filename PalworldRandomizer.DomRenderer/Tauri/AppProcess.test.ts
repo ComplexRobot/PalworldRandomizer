@@ -141,7 +141,7 @@ await test("another try after a failed installation takes the .NET that the user
     let isInstalled = false;
     const noFolder: IDotNetFolders = {
         Complete: () => Promise.resolve([]),
-        IsDamaged: () => Assert.fail(),
+        DamageOf: () => Assert.fail(),
         Add: () => Assert.fail(),
         Lacks: Assert.fail,
         LookedToday: Assert.fail,

@@ -21,6 +21,7 @@
 .gitattributes text eol=lf
 Cargo.lock text eol=lf
 .gitignore text eol=lf
+.npmrc text eol=lf
 LICENSE text eol=lf
 *.ico binary
 *.png binary

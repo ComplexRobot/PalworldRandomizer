@@ -46,11 +46,31 @@ async function EndEarlierProcess(): Promise<void> {
     }
 }
 
+/** Settles with null once the command wrote its first line, and hands logError each line after that. */
+function FirstLine(command: Command<Uint8Array>, logError: (line: string) => void): Promise<null> {
+    const decoder = new TextDecoder();
+    let hasAnswered = false;
+    let rest = "";
+    return new Promise(resolve => {
+        command.stdout.on("data", bytes => {
+            const lines = `${rest}${decoder.decode(new Uint8Array(bytes), { stream: true })}`.split(/\r?\n/);
+            rest = lines.pop() ?? "";
+            lines.slice(hasAnswered ? 0 : 1).forEach(logError);
+
+            if (lines.length > 0) {
+                hasAnswered = true;
+                resolve(null);
+            }
+        });
+    });
+}
+
 /**
  * Starts the app's program, which ends with the host, with the .NET, or with one that its launcher finds in the places
  * that Microsoft documents. Settles once the program wrote its first line or ended. Throws an UnfitDotNetError when its
- * launcher cannot use that .NET. Hands logError any other end of the process as one error, with what the process wrote
- * to its standard error, and calls tellAnswer after the first line.
+ * launcher cannot use that .NET. Hands logError the end of the process as one error, with what the process wrote to its
+ * standard error, unless its launcher found no .NET in those places. Hands it each line after the first one too, which
+ * tells why a .NET that the app no longer needs stays, and calls tellAnswer after the first line.
  */
 export async function StartProgram(dotNet: IDotNetCandidate, logError: (error: unknown) => void,
     tellAnswer: () => void): Promise<IAppProgram> {
@@ -63,18 +83,14 @@ export async function StartProgram(dotNet: IDotNetCandidate, logError: (error: u
     command.on("error", logError);
     const ended = new Promise<TerminatedPayload>(resolve => {
         command.on("close", end => {
-            if (!LacksFittingDotNet(end)) {
+            if (dotNet.Installed !== null || !LacksFittingDotNet(end)) {
                 logError(EndText(end, written));
             }
 
             resolve(end);
         });
     });
-    const answered = new Promise<null>(resolve => {
-        command.stdout.once("data", () => {
-            resolve(null);
-        });
-    });
+    const answered = FirstLine(command, logError);
     await EndEarlierProcess();
     const child = await command.spawn();
     sessionStorage.setItem(_processKey, String(child.pid));

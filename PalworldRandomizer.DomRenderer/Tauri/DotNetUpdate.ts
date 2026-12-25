@@ -22,13 +22,15 @@ export class DotNetUpdate {
 
     /**
      * Installs the newest patch if the app has none as new, unless it looked for one within the last day. Never fails:
-     * without internet it does nothing, and it logs why anything else went wrong.
+     * without a network it does nothing, and it logs why anything else went wrong.
      */
     public async Run(): Promise<void> {
         try {
             await this.Look();
         } catch (error: unknown) {
-            if (!(error instanceof DotNetSetupError && error.Reason === "NoConnection")) {
+            const isUnreached = error instanceof DotNetSetupError && error.Reason === "NoConnection";
+
+            if (!isUnreached || navigator.onLine) {
                 this._logError(error);
             }
         }

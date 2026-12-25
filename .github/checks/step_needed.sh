@@ -12,7 +12,7 @@ renderer=PalworldRandomizer.DomRenderer
 tauri=PalworldRandomizer.Tauri
 core=PalworldRandomizer.Core
 projects=(.editorconfig global.json '*.csproj' '*.props' '*.pubxml' '*.slnx' '*.targets')
-packages=("$renderer/package.json" "$renderer/package-lock.json")
+packages=("$renderer/package.json" "$renderer/package-lock.json" "$renderer/.npmrc")
 abbreviations="$checks/Abbreviations.txt"
 typescript=("${packages[@]}" .editorconfig "$renderer/*tsconfig.json" "$renderer/eslint.config.ts" "$renderer/Lint/"
     "$abbreviations")

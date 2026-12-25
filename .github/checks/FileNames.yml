@@ -23,10 +23,11 @@ names:
         .*.ts: regex:.*
         .tsx: regex:.*
         .*.tsx: regex:.*
-        # Git and EditorConfig.
+        # Git, EditorConfig and npm.
         .editorconfig: regex:^$
         .gitattributes: regex:^$
         .gitignore: regex:^$
+        .npmrc: regex:^$
         # The .NET SDK, npm, TypeScript and Tauri.
         .json: regex:(?:[A-Z][A-Za-z0-9]*|global|launchSettings|package|package-lock|tsconfig)
         .template.json: regex:runtimeconfig

@@ -79,8 +79,8 @@ async function ValueIn([file, pattern]: Holder): Promise<string | undefined> {
 }
 
 await test("the page installs the version of .NET for which the app's program is built", async () => {
-    const project = "PalworldRandomizer.AppProcess/PalworldRandomizer.AppProcess.csproj";
-    Assert.equal(await ValueIn([project, /<TargetFramework>net(.+)<\/TargetFramework>/]), DotNetVersion);
+    const version = await ValueIn(["Directory.Build.props", /<TargetFramework>net(.+)<\/TargetFramework>/]);
+    Assert.equal(version, DotNetVersion);
 });
 
 await test("each place that names the app, alone or in a sentence, has the name of its product", async () => {

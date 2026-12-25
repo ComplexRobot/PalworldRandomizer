@@ -35,7 +35,7 @@ public sealed class InstalledDotNetsTests {
         _ = Install("newer");
 
         using (installed.Hold()) {
-            installed.RemoveUnneeded();
+            installed.RemoveUnneeded(TextWriter.Null);
         }
 
         Assert.That(FolderNames(), Is.EqualTo(["newer", "own"]));
@@ -50,46 +50,43 @@ public sealed class InstalledDotNetsTests {
         InstalledDotNets installed = new() { Used = null, Unneeded = [mark] };
 
         using (new InstalledDotNets { Used = mark, Unneeded = [] }.Hold()) {
-            installed.RemoveUnneeded();
+            installed.RemoveUnneeded(TextWriter.Null);
             Assert.That(File.Exists(mark));
             Assert.That(File.Exists(Path.Combine(_folder, "older", "library.dll")));
         }
 
-        installed.RemoveUnneeded();
+        installed.RemoveUnneeded(TextWriter.Null);
         Assert.That(FolderNames(), Is.Empty);
     }
 
     /// <summary>
-    /// The standard error names the mark of a .NET that cannot go.
+    /// The reason for a .NET that cannot go names its mark.
     /// </summary>
     [Test]
-    public void TheStandardErrorNamesADotNetThatStays() {
+    public void TheReasonNamesADotNetThatStays() {
         string mark = Install("older");
         InstalledDotNets installed = new() { Used = mark, Unneeded = [mark] };
-        TextWriter standardError = Console.Error;
-        using StringWriter written = new();
-        Console.SetError(written);
+        using StringWriter reasons = new();
 
-        try {
-            using (installed.Hold()) {
-                installed.RemoveUnneeded();
-            }
-        } finally {
-            Console.SetError(standardError);
+        using (installed.Hold()) {
+            installed.RemoveUnneeded(reasons);
         }
 
-        Assert.That(written.ToString(), Does.Contain(mark));
+        Assert.That(reasons.ToString(), Does.Contain(mark));
     }
 
     /// <summary>
-    /// A folder that lost its mark is not touched, since an app may still be filling it, and the others go.
+    /// A folder without its mark is not touched, since an app may still be filling it, and gives no reason. The others
+    /// go.
     /// </summary>
     [Test]
     public void AFolderWithoutItsMarkStays() {
         InstalledDotNets installed = new() { Used = null, Unneeded = [Install("filling"), Install("older")] };
+        using StringWriter reasons = new();
         File.Delete(installed.Unneeded[0]);
-        installed.RemoveUnneeded();
+        installed.RemoveUnneeded(reasons);
         Assert.That(FolderNames(), Is.EqualTo(["filling"]));
+        Assert.That(reasons.ToString(), Is.Empty);
     }
 
     /// <summary>

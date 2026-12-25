@@ -35,10 +35,13 @@ OLDER_PATCH = f"{DOTNET_VERSION}.0"
 # The file that marks a .NET that the app installed completely.
 INSTALLED_MARK = "complete.txt"
 
-# What the error log says when the installation failed without the internet, and about a damaged .NET that the app
-# installed. A launcher that cannot use a .NET is no end of the program.
+# The file that an app writes when it looked for a newer patch. The next look comes a day later.
+LAST_LOOK = "last-look.txt"
+
+# What the error log says when an installation or an update failed without the internet, and about a damaged .NET that
+# the app installed.
 NOT_INSTALLED = ".NET could not be installed (NoConnection)"
-DAMAGED = " is damaged."
+DAMAGED = " is damaged: "
 
 TRY_AGAIN = "Try again"
 OPEN_PAGE = "Open download page"
@@ -166,23 +169,26 @@ class DotnetTests(DesktopTestCase):
 
         with self.session() as session:
             session.waits.expect_error(DAMAGED)
-
-            if library == EMPTIED_LIBRARY:
-                session.waits.expect_error(PROGRAM_ENDED)
-
+            session.waits.expect_error(PROGRAM_ENDED)
             self.wait_for_start(session, f"start with a damaged {library}", INSTALL_SECONDS)
             self.wait_for_removal(session, "remove the damaged .NET", damaged)
 
-    # A start without .NET installs it, and a later start uses that .NET without the internet. A start with a damaged
-    # one installs a new one.
+    # A start without .NET installs it, and a later start uses that .NET without the internet. The error log then says
+    # why the look for a newer patch failed, since the computer still has a network. A start with a damaged one installs
+    # a new one.
     def test_an_installed_dotnet_serves_later_starts_until_it_is_damaged(self) -> None:
         self.remove_folder(dotnet_folder())
 
         with self.hidden_dotnet():
             self.check_start("install .NET", INSTALL_SECONDS)
 
-            with mock.patch.dict(os.environ, OFFLINE):
-                self.check_start("start without the internet", WAIT_SECONDS)
+            (dotnet_folder() / DOTNET_VERSION / LAST_LOOK).unlink(missing_ok=True)
+
+            with mock.patch.dict(os.environ, OFFLINE), self.session() as session:
+                session.waits.expect_error(NOT_INSTALLED)
+                self.wait_for_ui(session)
+                self.wait_for_answer(session, "start without the internet", WAIT_SECONDS)
+                session.waits.wait_for_expected_errors("look for a newer patch", WAIT_SECONDS)
 
             for library in self.system.traits.damaged_libraries:
                 self.check_new_dotnet_after_damage(library)

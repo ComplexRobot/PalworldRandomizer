@@ -1,5 +1,6 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
+import { CollectErrors } from "../RendererTests/CollectErrors.ts";
 import { DotNetFolders } from "./DotNetFolders.ts";
 import { FullDiskError } from "./FullDiskError.ts";
 import type { IDataFolder } from "./IDataFolder.js";
@@ -7,6 +8,9 @@ import type { IDotNetFile } from "./IDotNetFile.js";
 
 /** The folder that holds the installations. */
 const _root = "DotNet/11.0";
+
+/** The milliseconds of a minute. */
+const _minute = 60_000;
 
 /** What an empty file holds. */
 function NoData(): Uint8Array {
@@ -109,10 +113,10 @@ await test("a saved .NET is complete, for this start and a later one", async () 
     Assert.equal(installed.Mark, `${installed.Path}/complete.txt`);
     Assert.deepEqual(await NewFolders(data).Complete(), [installed]);
     Assert.ok(data.Files.has(`${installed.Folder}/shared/11.0.2/.version`));
-    Assert.equal(await NewFolders(data).IsDamaged(installed), false);
+    Assert.equal(await NewFolders(data).DamageOf(installed), null);
 });
 
-await test("a .NET is damaged once a file of it or the list of its files is missing, empty or changed", async () => {
+await test("a missing, empty or changed file of a .NET, also the list of its files, is named with why", async () => {
     for (const file of ["dotnet", "shared/11.0.2/.version", "complete.txt"]) {
         for (const left of [undefined, NoData(), new Uint8Array(6)]) {
             const data = new MemoryFolder();
@@ -124,7 +128,9 @@ await test("a .NET is damaged once a file of it or the list of its files is miss
                 data.Files.set(`${installed.Folder}/${file}`, left);
             }
 
-            Assert.equal(await folders.IsDamaged(installed), true, `${file} with ${String(left?.length)} bytes`);
+            const [damage] = (await folders.DamageOf(installed))?.split("\n") ?? [];
+            Assert.equal(damage, left === undefined
+                ? `${file} cannot be read: Error: No file ${installed.Folder}/${file}` : `${file} changed.`);
         }
     }
 });
@@ -133,7 +139,7 @@ await test("a file that the app did not save does not make a .NET damaged", asyn
     const data = new MemoryFolder();
     const installed = await NewFolders(data).Add(_files);
     data.Files.set(`${installed.Folder}/notes.txt`, NoData());
-    Assert.equal(await NewFolders(data).IsDamaged(installed), false);
+    Assert.equal(await NewFolders(data).DamageOf(installed), null);
 });
 
 await test("two apps that save at the same time each get a complete folder", async () => {
@@ -164,38 +170,33 @@ await test("the remains of an app that ended while it saved count as no .NET", a
 await test("a new installation removes old remains, but not the files that another app may be saving", async () => {
     const remains = `${_root}/ended/dotnet`;
     const complete = [`${_root}/whole/dotnet`, `${_root}/whole/complete.txt`];
-    const minute = 60_000;
-    const recent = new MemoryFolder([remains, ...complete], minute);
+    const recent = new MemoryFolder([remains, ...complete], _minute);
     await NewFolders(recent).Add(_files);
     Assert.ok(recent.Files.has(remains));
-    const old = new MemoryFolder([remains, ...complete], 61 * minute);
+    const old = new MemoryFolder([remains, ...complete], 61 * _minute);
     await NewFolders(old).Add(_files);
     Assert.equal(old.Files.has(remains), false);
     Assert.ok(complete.every(file => old.Files.has(file)));
 });
 
 await test("remains that cannot be removed are logged, and the installation goes on", async () => {
-    const data = new MemoryFolder([`${_root}/ended/dotnet`], 61 * 60_000);
+    const data = new MemoryFolder([`${_root}/ended/dotnet`], 61 * _minute);
     data.KeepsFolders = true;
-    const logged: string[] = [];
-    const folders = NewFolders(data, error => {
-        logged.push(String(error));
-    });
+    const errors = CollectErrors();
+    const folders = NewFolders(data, errors.Log);
     const installed = await folders.Add(_files);
     Assert.deepEqual(await folders.Complete(), [installed]);
-    Assert.deepEqual(logged, [`Error: kept ${_root}/ended`]);
+    Assert.deepEqual(errors.Texts, [`Error: kept ${_root}/ended`]);
 });
 
 await test("a failed installation tells why it failed, also when its folder cannot be removed", async () => {
     const data = new MemoryFolder([], 0, 1, new FullDiskError("planted"));
     data.KeepsFolders = true;
-    const logged: string[] = [];
-    const folders = NewFolders(data, error => {
-        logged.push(String(error));
-    });
+    const errors = CollectErrors();
+    const folders = NewFolders(data, errors.Log);
     await Assert.rejects(folders.Add(_files), { Reason: "FullDisk" });
-    Assert.equal(logged.length, 1);
-    Assert.match(logged[0] ?? "", /^Error: kept DotNet/);
+    Assert.equal(errors.Texts.length, 1);
+    Assert.match(errors.Texts[0] ?? "", /^Error: kept DotNet/);
 });
 
 /** The files of a complete .NET of the version in the folder. */

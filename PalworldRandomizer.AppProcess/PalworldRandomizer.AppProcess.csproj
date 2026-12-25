@@ -1,17 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="..\PalworldRandomizer.DomRenderer\RendererFiles.targets" />
+
     <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
         <OutputType>WinExe</OutputType>
-        <ApplicationIcon>..\PalworldRandomizer.DomRenderer\Pictures\Icon.ico</ApplicationIcon>
+        <ApplicationIcon>$(DomRendererFolder)Pictures\Icon.ico</ApplicationIcon>
         <SelfContained>false</SelfContained>
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
         <PublishReadyToRun>true</PublishReadyToRun>
         <PublishDocumentationFiles>false</PublishDocumentationFiles>
-        <HostName>Tauri</HostName>
         <HostFolder>..\PalworldRandomizer.Tauri\</HostFolder>
-        <DomRendererFolder>..\PalworldRandomizer.DomRenderer\</DomRendererFolder>
-        <DomRendererProject>$(DomRendererFolder)PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
         <HostManifest>$(MSBuildProjectDirectory)\$(HostFolder)Cargo.toml</HostManifest>
         <HostManifest>$([MSBuild]::NormalizePath('$(HostManifest)'))</HostManifest>
         <ShipsHostScript>true</ShipsHostScript>
@@ -19,6 +17,13 @@
         <CargoMissing>The desktop host is a Rust program, and Cargo is missing from the PATH. Install</CargoMissing>
         <CargoMissing>$(CargoMissing) Rust from https://rustup.rs/, then restart Visual Studio or the</CargoMissing>
         <CargoMissing>$(CargoMissing) command prompt and publish again.</CargoMissing>
+    </PropertyGroup>
+
+    <!-- What the publish profiles of all systems share. Each adds its folder and its system. -->
+    <PropertyGroup Condition=" '$(PublishProfile)' != '' ">
+        <PublishFolder>$(MSBuildProjectDirectory)\..\.publish\Tauri\</PublishFolder>
+        <PublishProtocol>FileSystem</PublishProtocol>
+        <PublishSingleFile>true</PublishSingleFile>
     </PropertyGroup>
 
     <PropertyGroup Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">
@@ -67,27 +72,19 @@
         </PropertyGroup>
     </Target>
 
-    <Target Name="StagePage" DependsOnTargets="ResolveProjectReferences;MakeNotices">
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetBundledScripts"
+    <Target Name="StagePage" DependsOnTargets="ResolveProjectReferences;ResolveRendererFiles;MakeNotices">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetHostScript"
             Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="PageScriptOutput" />
-        </MSBuild>
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
-            Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
-        </MSBuild>
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage"
-            Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="PageFileOutput" />
+            <Output TaskParameter="TargetOutputs" ItemName="HostScriptOutput" />
         </MSBuild>
         <PropertyGroup>
             <PageStage>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)', 'page'))</PageStage>
         </PropertyGroup>
         <ItemGroup>
-            <PageFile Include="@(PageScriptOutput)"
-                StagePath="$(PageStage)%(PageScriptOutput.Filename)%(PageScriptOutput.Extension)" />
-            <PageFile Include="@(PageFileOutput)"
-                StagePath="$(PageStage)%(PageFileOutput.Filename)%(PageFileOutput.Extension)" />
+            <PageFile Include="@(HostScriptOutput)"
+                StagePath="$(PageStage)%(HostScriptOutput.Filename)%(HostScriptOutput.Extension)" />
+            <PageFile Include="@(RendererPageOutput)"
+                StagePath="$(PageStage)%(RendererPageOutput.Filename)%(RendererPageOutput.Extension)" />
             <PageFile Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
                 StagePath="$(PageStage)Assets\%(RendererFileOutput.RendererPath)" />
             <PageFile Include="$(NoticesFile)" StagePath="$(PageStage)Assets\$(NoticesFileName)" />

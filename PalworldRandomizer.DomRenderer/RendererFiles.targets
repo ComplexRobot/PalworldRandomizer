@@ -1,0 +1,23 @@
+<Project>
+
+    <!--
+        Tells the project of an app, which imports this file, where the renderer lies, and gives it the files of the
+        renderer in the target ResolveRendererFiles: the page in RendererPageOutput and everything that the page loads
+        in RendererFileOutput, each with the metadata that the renderer adds.
+    -->
+    <PropertyGroup>
+        <DomRendererFolder>$(MSBuildThisFileDirectory)</DomRendererFolder>
+        <DomRendererProject>$(DomRendererFolder)PalworldRandomizer.DomRenderer.csproj</DomRendererProject>
+    </PropertyGroup>
+
+    <Target Name="ResolveRendererFiles">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererFiles"
+            Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererFileOutput" />
+        </MSBuild>
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage" Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="RendererPageOutput" />
+        </MSBuild>
+    </Target>
+
+</Project>

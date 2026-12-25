@@ -1,12 +1,12 @@
 import Assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { test } from "node:test";
 import { createTarGzip } from "nanotar";
 import { DotNetServer } from "./DotNetServer.ts";
 import type { FetchFile } from "./FetchFile.js";
 import type { IDotNetFile } from "./IDotNetFile.js";
-import { LongestSilence } from "./LoadFile.ts";
+import { LoadFile, LongestSilence } from "./LoadFile.ts";
 
 /** The folder of Microsoft's server that holds what the tests ask for. */
 const _server = "https://builds.dotnet.microsoft.com/dotnet";
@@ -117,6 +117,39 @@ await test("a server that falls silent counts as no connection after a while", a
     const download = Assert.rejects(Download(StaySilent), { Reason: "NoConnection" });
     context.mock.timers.tick(LongestSilence);
     await download;
+});
+
+await test("a slow download goes on while data arrives, and breaks off once none does for a while", async context => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { readable: arriving, writable } = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>();
+    const server = writable.getWriter();
+    const arrivals = new EventEmitter();
+    let arrived = 0;
+    const download = Assert.rejects(LoadFile((...request) => {
+        const [, { signal }] = request;
+        Assert.ok(signal);
+        return Promise.resolve(new Response(arriving.pipeThrough(new TransformStream(), { signal })));
+    }, _archiveAddress, () => {
+        arrived++;
+        arrivals.emit("piece");
+    }), { Reason: "NoConnection" });
+    const pause = LongestSilence * 2 / 3;
+    const pieces = ["one", "two", "three", "four"];
+
+    for (const piece of pieces) {
+        const arrival = once(arrivals, "piece");
+        await Promise.race([download, Promise.all([server.write(new TextEncoder().encode(piece)), arrival])]);
+        context.mock.timers.tick(pause);
+    }
+
+    Assert.equal(arrived, pieces.length);
+    context.mock.timers.tick(LongestSilence - pause);
+    await download;
+});
+
+await test("an archive with the published hash that cannot be unpacked is a bad answer", async () => {
+    const archive = new TextEncoder().encode("planted");
+    await Assert.rejects(Download(Server(List(archive), () => new Response(archive))), { Reason: "BadAnswer" });
 });
 
 await test("an answer with an error, one that is no list and a list without the system are bad answers", async () => {

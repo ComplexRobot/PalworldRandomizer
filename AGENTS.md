@@ -9,6 +9,6 @@
     Tests run and the status `Checks on macOS` as `success`, which `share-macs.yml` gives it and the Tests run does not.
 - Reference an issue as `Part of #N.`, with no closing keyword.
 - Before writing code, read `CODING_STANDARDS.md`.
-- A comment states only what the code does. Read the code before writing it.
+- A comment states only what the code does or why it does it. Read the code before writing it.
 - Never loosen or exempt a check to get a green run.
 - Never force push or amend a pushed commit. Fix with a new commit on the same branch.

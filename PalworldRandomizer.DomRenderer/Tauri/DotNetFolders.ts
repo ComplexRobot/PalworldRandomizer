@@ -91,22 +91,28 @@ export class DotNetFolders implements IDotNetFolders {
         return this.InstalledIn(folder);
     }
 
-    /** Whether a file of the .NET, or the list of its files, is missing, unreadable or other than the app saved it. */
-    public async IsDamaged(dotNet: IInstalledDotNet): Promise<boolean> {
+    /**
+     * The first file of the .NET that is missing, unreadable or other than the app saved it, and why, or null when none
+     * is. The list of the files counts as one of them.
+     */
+    public async DamageOf(dotNet: IInstalledDotNet): Promise<string | null> {
+        let file = _mark;
+
         try {
             const list = new TextDecoder().decode(await this._data.Read(MarkIn(dotNet.Folder)));
 
             for (const line of list.split("\n")) {
-                const path = line.slice(line.indexOf(_separator) + 1);
+                const start = line.indexOf(_separator) + 1;
+                file = start > 0 ? line.slice(start) : _mark;
 
-                if (await LineOf({ Path: path, Data: await this._data.Read(`${dotNet.Folder}/${path}`) }) !== line) {
-                    return true;
+                if (await LineOf({ Path: file, Data: await this._data.Read(`${dotNet.Folder}/${file}`) }) !== line) {
+                    return `${file} changed.`;
                 }
             }
 
-            return false;
-        } catch {
-            return true;
+            return null;
+        } catch (error: unknown) {
+            return `${file} cannot be read: ${ErrorText(error)}`;
         }
     }
 

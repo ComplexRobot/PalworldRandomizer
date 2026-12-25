@@ -37,7 +37,7 @@ language allows one.
 
 ### Comments
 
-A comment states only what the code does. Read the code before writing it.
+A comment states only what the code does or why it does it. Read the code before writing it.
 
 ### Empty lines
 

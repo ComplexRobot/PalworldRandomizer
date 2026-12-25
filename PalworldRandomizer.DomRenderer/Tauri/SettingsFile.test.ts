@@ -1,5 +1,6 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
+import { CollectErrors } from "../RendererTests/CollectErrors.ts";
 import type { IDraftedFile } from "./IDraftedFile.js";
 import { SettingsFile } from "./SettingsFile.ts";
 
@@ -100,12 +101,10 @@ await test("a change that fails tells its error and leaves the old text and no d
 await test("a draft that a failed change cannot remove is logged, and the change tells its error", async () => {
     const file = new MemoryFile("old", null, "PutDraft");
     file.KeepsDraft = true;
-    const logged: string[] = [];
-    const settings = NewSettings(file, error => {
-        logged.push(String(error));
-    });
+    const errors = CollectErrors();
+    const settings = NewSettings(file, errors.Log);
     await Assert.rejects(settings.Change(() => "new"), /planted/);
-    Assert.deepEqual(logged, ["Error: kept"]);
+    Assert.deepEqual(errors.Texts, ["Error: kept"]);
 });
 
 await test("a draft that a killed copy of the app left behind holds up a change for five seconds", async context => {

@@ -101,12 +101,13 @@ export class DotNetSetup implements IDotNetSetup, IDotNetSource {
     /** Whether the app installed the .NET and a file of it is missing or changed since. Leaves a damaged one out. */
     public async IsDamaged(dotNet: IDotNetCandidate): Promise<boolean> {
         const installed = dotNet.Installed;
+        const damage = installed === null ? null : await this._folders.DamageOf(installed);
 
-        if (installed === null || !await this._folders.IsDamaged(installed)) {
+        if (installed === null || damage === null) {
             return false;
         }
 
-        this.LeaveOut(installed, "is damaged.");
+        this.LeaveOut(installed, `is damaged: ${damage}`);
         return true;
     }
 

@@ -7,12 +7,14 @@
 #   that UI/Shared/SymbolText.tsx names. It makes all outer outlines of a symbol turn the same way and its holes the
 #   other way, and leaves the symbol at its place. macOS draws an outline that turns against the others with thinner
 #   strokes.
-# A cut font keeps the time stamp of its source, so that a run on unchanged characters writes the same bytes, and every
-# English name record, the copyright and license fields among them. The license text of each font comes from the repo of
-# the font, without the spaces at the ends of its lines. Fails when two fonts that share a license file come with
-# different texts, when a font lacks a character and when the family name of a Noto font holds RESERVED_NAME. Prints
-# each font's characters, size and family name. Needs the network and the Python packages fonttools, pyyaml and
-# skia-pathops, and runs by hand only: python3 -B PalworldRandomizer.DomRenderer/Fonts/make_fonts.py
+# A cut font keeps the time stamp of its source, so that a run on unchanged characters with the same versions of the
+# packages writes the same bytes, and every English name record, the copyright and license fields among them. The
+# license text of each font comes from the repo of the font, without the spaces at the ends of its lines. Fails when two
+# fonts that share a license file come with different texts, when a font lacks a character and when the family name of a
+# Noto font holds RESERVED_NAME. Prints each font's characters, size and family name. Needs the network and runs by hand
+# only:
+# pip install --constraint .github/checks/PythonPackages.txt fonttools PyYAML skia-pathops
+# python3 -B PalworldRandomizer.DomRenderer/Fonts/make_fonts.py
 import io
 import re
 import sys

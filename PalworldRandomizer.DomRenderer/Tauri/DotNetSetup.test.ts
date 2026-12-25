@@ -1,6 +1,7 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DotNetState } from "../UI/Host/DotNetState.js";
+import { CollectErrors } from "../RendererTests/CollectErrors.ts";
 import { DotNetSetup } from "./DotNetSetup.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
 import type { IDotNetCandidate } from "./IDotNetCandidate.js";
@@ -34,7 +35,7 @@ function Folders(names: readonly string[], damaged: readonly string[] = []): IDo
     const complete = names.map(Installed);
     return {
         Complete: () => Promise.resolve([...complete]),
-        IsDamaged: installed => Promise.resolve(damaged.includes(installed.Folder)),
+        DamageOf: installed => Promise.resolve(damaged.includes(installed.Folder) ? "planted" : null),
         Lacks: Assert.fail,
         LookedToday: Assert.fail,
         NoteLook: Assert.fail,
@@ -160,11 +161,9 @@ await test("a start that finds .NET at once tells nothing", async () => {
 });
 
 await test("a failure is told and logged, and the next try of the user installs .NET", async () => {
-    const logged: string[] = [];
+    const errors = CollectErrors();
     const failures = [new DotNetSetupError("NoConnection", "planted"), new DotNetSetupError("WrongHash", "planted")];
-    const setup = new DotNetSetup(Folders([]), FailingServer(...failures), OpenNothing, error => {
-        logged.push(String(error));
-    });
+    const setup = new DotNetSetup(Folders([]), FailingServer(...failures), OpenNothing, errors.Log);
     const kinds: string[] = [];
     setup.Watch(state => {
         kinds.push(state.Kind === "Failed" ? state.Reason : state.Kind);
@@ -175,25 +174,25 @@ await test("a failure is told and logged, and the next try of the user installs 
     });
     Assert.deepEqual(await Given(setup, 4), [_system, _system, _system, _newName]);
     Assert.deepEqual(kinds, ["Installing", "NoConnection", "Installing", "WrongHash", "Installing"]);
-    Assert.equal(logged.length, 2);
-    Assert.match(logged[0] ?? "", /NoConnection.*planted/);
+    Assert.equal(errors.Texts.length, 2);
+    Assert.match(errors.Texts[0] ?? "", /NoConnection.*planted/);
 });
 
 await test("a damaged .NET is replaced by a new one of the same patch, and no later caller gets it", async () => {
     const name = "11.0.2 old";
-    const setup = new DotNetSetup(Folders([name], [name]), FailingServer(), OpenNothing, () => undefined);
+    const errors = CollectErrors();
+    const setup = new DotNetSetup(Folders([name], [name]), FailingServer(), OpenNothing, errors.Log);
     Assert.equal(await setup.IsDamaged({ Installed: Installed(name), Unneeded: [] }), true);
     Assert.deepEqual(await Given(setup, 2), [_system, _newName]);
     Assert.equal(await setup.IsDamaged({ Installed: null, Unneeded: [] }), false);
+    Assert.deepEqual(errors.Texts, [`The .NET in /data/${name} is damaged: planted`]);
 });
 
 await test("a .NET that cannot be read is logged once and left out, and the next start may remove it", async () => {
-    const logged: string[] = [];
+    const errors = CollectErrors();
     const unreadable: IInstalledDotNet = { ...Installed("unreadable"), Version: "", Fault: "planted" };
     const folders = { ...Folders([]), Complete: () => Promise.resolve([Installed("11.0.1"), unreadable]) };
-    const setup = new DotNetSetup(folders, FailingServer(), OpenNothing, error => {
-        logged.push(String(error));
-    });
+    const setup = new DotNetSetup(folders, FailingServer(), OpenNothing, errors.Log);
     const candidates = setup.Candidates();
 
     for (const expected of ["11.0.1", _system, _newName]) {
@@ -202,24 +201,22 @@ await test("a .NET that cannot be read is logged once and left out, and the next
         Assert.ok(candidate.Unneeded.includes(unreadable.Mark));
     }
 
-    Assert.deepEqual(logged, ["The .NET in /data/unreadable cannot be read: planted"]);
+    Assert.deepEqual(errors.Texts, ["The .NET in /data/unreadable cannot be read: planted"]);
 });
 
 await test("a start goes on when the folder of the app's .NET cannot be read, and tells a failed save", async () => {
-    const logged: string[] = [];
+    const errors = CollectErrors();
     const folders: IDotNetFolders = {
         ...Folders([]),
         Complete: () => Promise.reject(new Error("planted")),
         Add: () => Promise.reject(new DotNetSetupError("NotSaved", "planted")),
     };
-    const setup = new DotNetSetup(folders, FailingServer(), OpenNothing, error => {
-        logged.push(String(error));
-    });
+    const setup = new DotNetSetup(folders, FailingServer(), OpenNothing, errors.Log);
     const told = RetryUntil(setup, 1);
     const candidates = setup.Candidates();
     Assert.equal(NameOf((await candidates.next()).value), _system);
-    Assert.equal(logged.length, 1);
-    Assert.match(logged[0] ?? "", /planted/);
+    Assert.equal(errors.Texts.length, 1);
+    Assert.match(errors.Texts[0] ?? "", /planted/);
     const next = candidates.next();
     Assert.deepEqual(await told, ["NotSaved"]);
     setup.Retry();

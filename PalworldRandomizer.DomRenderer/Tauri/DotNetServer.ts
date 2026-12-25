@@ -12,11 +12,15 @@ import { NewestRuntime } from "./NewestRuntime.ts";
 /** The address of Microsoft's list of the releases of the version. */
 const _releases = `https://builds.dotnet.microsoft.com/dotnet/release-metadata/${DotNetVersion}/releases.json`;
 
-/** The files in the archive. */
+/** The files in the archive. Throws a DotNetSetupError when it cannot be unpacked. */
 async function FilesIn(archive: ArrayBuffer): Promise<readonly IDotNetFile[]> {
-    const entries = await parseTarGzip(archive);
-    return entries.filter(entry => entry.type === "file")
-        .map(entry => ({ Path: entry.name.replace(/^\.\//, ""), Data: entry.data ?? new Uint8Array() }));
+    try {
+        const entries = await parseTarGzip(archive);
+        return entries.filter(entry => entry.type === "file")
+            .map(entry => ({ Path: entry.name.replace(/^\.\//, ""), Data: entry.data ?? new Uint8Array() }));
+    } catch (error: unknown) {
+        throw new DotNetSetupError("BadAnswer", error);
+    }
 }
 
 /** Microsoft's server, for one system. Keeps everything that it loads in memory. */
