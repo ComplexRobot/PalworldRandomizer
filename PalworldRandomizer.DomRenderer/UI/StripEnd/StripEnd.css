@@ -17,4 +17,10 @@
     height: var(--strip-row-height);
     padding-inline: var(--space-m);
     background: var(--color-chrome);
+    pointer-events: none;
+}
+
+/* A press beside the buttons hits the empty space of the strip below. */
+.strip-end > * {
+    pointer-events: auto;
 }

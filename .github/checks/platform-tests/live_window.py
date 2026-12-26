@@ -4,6 +4,7 @@ import sys
 import unittest
 from collections.abc import Callable
 
+from cases.language_cases import LANGUAGE, open_language_list
 from cases.locators import Locators
 from cases.window_button import RESTORE, WindowButton
 from desktop.limits import WAIT_SECONDS
@@ -22,6 +23,13 @@ UP_AND_LEFT = -60
 
 # The seconds that the pointer rests at the end of a drag across the screen, where the system shows a preview.
 PREVIEW_SECONDS = 1.5
+
+# The seconds after a release in which a window that still follows the pointer would move.
+REST_SECONDS = 0.5
+
+# How far the pointer goes, across and down, during each click on the strip, and in the quick drag after it. The window
+# stays so far from the edges of the screen that xfwm4 does not pull it there.
+QUICK_WAYS = ((0, 10), (1, -10), (4, 10))
 
 
 # The window.
@@ -51,9 +59,8 @@ class WindowTests(WindowTestCase):
             session.actions.click(find(session), count=2)
             wait_for_place(session, f"double-click {part} again", before)
 
-    # Drags the move area across the screen to the point.
-    def drag_window_to(self, session: Session, end: Point) -> None:
-        start = self.move_area(session)
+    # Drags the window from the start, a point of its strip, across the screen to the end.
+    def drag_window_to(self, session: Session, start: Point, end: Point) -> None:
         self.drag_by(session, start, end.left - start.left, end.top - start.top, rest=PREVIEW_SECONDS)
 
     # A click on the maximize button maximizes the window, whose page then still has the keys, and a second click
@@ -128,18 +135,53 @@ class WindowTests(WindowTestCase):
                     self.check_edge_drag(session, side, DRAG)
                     self.check_edge_drag(session, side, -DRAG)
 
+    # Presses the empty space of the strip, moves the pointer by the distance, releases the button at once and moves the
+    # pointer away. The window goes the way and does not follow the pointer any further.
+    def check_quick_press(self, session: Session, distance: int, way: int) -> None:
+        self.wait_for_layout(session)
+        left, top, width, height = place(session.read_window())
+        point = self.empty_strip_point(session)
+        session.actions.press(point)
+        session.actions.move(Point(point.left + distance, point.top + distance))
+        session.actions.release()
+        session.actions.move(Point(point.left + 2 * DRAG, point.top))
+        self.clock.sleep(REST_SECONDS)
+        wait_for_place(session, f"drag the strip quickly by {distance}", (left + way, top + way, width, height))
+
+    # A click on the empty space of the strip leaves the window in its place, also when the pointer moves a little. A
+    # quick drag there and two slow ones after it move the window by their exact distances and leave no language list
+    # open. macOS moves the window from the press on, so the pointer rests there during a click.
+    def test_the_strip_moves_the_window_by_drags_and_not_by_clicks(self) -> None:
+        with self.session() as session:
+            steps = self.shared_steps(session)
+            self.make_room(session)
+
+            for twitch, distance in QUICK_WAYS:
+                self.check_quick_press(session, 0 if sys.platform == MAC else twitch, 0)
+
+                if sys.platform != MAC:
+                    self.check_quick_press(session, distance, distance)
+
+                open_language_list(steps)
+                self.check_strip_drag(session, DRAG)
+                self.check_strip_drag(session, -DRAG)
+                steps.wait("drag the strip", "the list closed", lambda: steps.locators().named(LANGUAGE),
+                    lambda rows: not rows)
+
+            self.add_tab(session)
+
     # The window fills the left half of the screen after a drag to its left edge, as each window of the system does, and
     # has its size back after a drag away from there.
     def test_a_drag_to_the_left_edge_fills_the_left_half(self) -> None:
         with self.session() as session:
             before = place(self.wait_for_ui(session))
             area = self.system.free_area()
-            self.drag_window_to(session, Point(area.left, area.center.top))
+            self.drag_window_to(session, self.empty_strip_point(session), Point(area.left, area.center.top))
             session.waits.wait_until("drag to the left edge", "the window at the left half of the free area",
                 lambda: self.places(session), lambda places: all(abs(now - goal) <= self.system.traits.half_error
                     for now, goal in zip(*places, strict=True)), WAIT_SECONDS)
             self.wait_for_layout(session)
-            self.drag_window_to(session, area.center)
+            self.drag_window_to(session, self.move_area(session), area.center)
             wait_for_window(session, "drag away from the edge", f"a window of the size {before[2:]}",
                 lambda window: place(window)[2:] == before[2:])
 
@@ -151,7 +193,7 @@ class WindowTests(WindowTestCase):
             maximized = self.maximize(session)
             size = place(maximized if sys.platform == MAC else before)[2:]
             end = maximized.bounds.center
-            self.drag_window_to(session, end)
+            self.drag_window_to(session, self.empty_strip_point(session), end)
             restored = wait_for_window(session, "drag the maximized window", f"a window of the size {size}",
                 lambda window: window.show_state is ShowState.NORMAL and place(window)[2:] == size)
             self.assertTrue(restored.bounds.left <= end.left <= restored.bounds.left + restored.bounds.width,

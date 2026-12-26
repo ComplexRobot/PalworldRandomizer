@@ -21,7 +21,7 @@ class PlannedWindow {
         isMaximized: () => this.WaitForAnswer(),
         onResized: listener => this.Listen(listener),
         outerPosition: FailOnUse,
-        scaleFactor: FailOnUse,
+        innerSize: FailOnUse,
         setPosition: FailOnUse,
         startDragging: FailOnUse,
     }, Assert.ifError);

@@ -193,13 +193,11 @@ await test("a change of the language renames the window buttons, the history but
         [["Minimieren", "Maximieren", "Fenster zu"], ["Vorige", "Folgende"], ["Tab zu Neuer Tab"]]);
 });
 
-await test("each double-click on the empty space of the strip asks the window once to change its size", async () => {
+await test("each press on the empty space of the strip goes to the window once", async () => {
     const asked: string[] = [];
     DrawApp(TestWindow(asked));
     await userEvent.dblClick(screen.getByRole("tablist"));
-    Assert.equal(asked.filter(name => name === "ToggleMaximized").length, 1);
-    await userEvent.dblClick(screen.getByRole("tablist"));
-    Assert.equal(asked.filter(name => name === "ToggleMaximized").length, 2);
+    Assert.equal(asked.filter(name => name === "Move mousedown").length, 2);
 });
 
 await test("the window has buttons to minimize, maximize and close it alone, which act on the release", async () => {

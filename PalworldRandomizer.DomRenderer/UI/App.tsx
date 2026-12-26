@@ -50,8 +50,8 @@ export function App(properties: IAppProperties): ReactNode {
     return <div className="window" data-window-buttons={frame?.Buttons} data-full-screen={isFullScreen} ref={owner}>
         <WindowTitle Title={TextOf(texts, "WindowTitle")} Window={frame} />
         <DrawingGuard Texts={texts} AdviceName="FailedWindowText" ErrorLog={host}>
-            <TabStrip Tabs={tabs} Texts={texts} ref={strip} OnEmptySpaceDoubleClick={() => {
-                frame?.ToggleMaximized();
+            <TabStrip Tabs={tabs} Texts={texts} ref={strip} OnEmptySpacePress={press => {
+                frame?.StartMove(press);
             }} />
             {properties.children}
             <div className="content">

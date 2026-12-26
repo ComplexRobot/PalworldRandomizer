@@ -36,14 +36,15 @@ const _edges: readonly string[] = [
 ];
 
 /**
- * The handler of the move area, which starts to move the window on a press of the left button and leaves the keyboard
+ * The handler of the move area and the room behind it, which moves the window by the left button and keeps the keyboard
  * focus where it is. It takes the mouse event, because WebKitGTK sends no pointer event for the first press after a
  * drag of the window manager.
  */
 function MoveHandler(frame: IHostWindow): (event: MouseEvent) => void {
     return event => {
+        KeepFocus(event);
+
         if (event.button === LeftButton) {
-            event.preventDefault();
             frame.StartMove(event.nativeEvent);
         }
     };
@@ -55,16 +56,6 @@ function WindowButton(properties: IWindowButtonProperties): ReactNode {
         onMouseDown={KeepFocus} onClick={properties.OnClick}>
         <SymbolText Name={properties.Symbol} />
     </button>;
-}
-
-/**
- * The room behind the buttons of the window and the move area, which hides the rows of tabs that pass there. A
- * double-click on it does what one on the empty space of the strip does.
- */
-function WindowButtonRoom(properties: Pick<IWindowControlsProperties, "Window">): ReactNode {
-    return <div className="window-button-room" role="presentation" onMouseDown={KeepFocus} onDoubleClick={() => {
-        properties.Window.ToggleMaximized();
-    }} />;
 }
 
 /** The cursors over the edges of the window. */
@@ -82,7 +73,7 @@ export function WindowControls(properties: IWindowControlsProperties): ReactNode
     const [isMaximized, setIsMaximized] = useState(false);
     useEffect(() => frame.WatchMaximized(setIsMaximized), [frame]);
     return <>
-        <WindowButtonRoom Window={frame} />
+        <div className="window-button-room" role="presentation" onMouseDown={MoveHandler(frame)} />
         {frame.Buttons === "Drawn" && <div className="window-buttons">
             <WindowButton Name={TextOf(texts, "MinimizeButtonName")} Symbol="Subtract" OnClick={() => {
                 frame.Minimize();

@@ -1,6 +1,7 @@
 import { type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
+import { IsLeftPress } from "../Shared/MouseButtons.ts";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
@@ -22,8 +23,8 @@ interface ITabStripProperties {
     /** The texts of the UI. */
     readonly Texts: Texts;
 
-    /** Acts on a double-click on the empty space of the strip. */
-    readonly OnEmptySpaceDoubleClick: () => void;
+    /** Takes each press of the left button on the empty space of the strip, where it hits no control. */
+    readonly OnEmptySpacePress: (press: MouseEvent) => void;
 
     /** Takes the element of the strip. */
     readonly ref?: Ref<HTMLDivElement>;
@@ -95,12 +96,13 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
     });
     useEffect(() => list.current === null ? undefined : WatchDrag(list.current, drag), [drag]);
     useEffect(() => list.current === null ? undefined : DropStrayClicks(list.current), []);
-    return <div className="tab-strip" role="presentation" ref={strip} onMouseDown={LeaveFocusInPage}
-        onDoubleClick={event => {
-            if (event.target === event.currentTarget || event.target === list.current) {
-                properties.OnEmptySpaceDoubleClick();
-            }
-        }}>
+    return <div className="tab-strip" role="presentation" ref={strip} onMouseDown={event => {
+        LeaveFocusInPage(event);
+
+        if (IsLeftPress(event) && event.target instanceof Element && event.target.closest("button") === null) {
+            properties.OnEmptySpacePress(event.nativeEvent);
+        }
+    }}>
         <img className="app-icon" src={_iconAddress} alt="" draggable={false} />
         <div role="tablist" className="tab-list" aria-label={TextOf(texts, "TabListName")} ref={list}
             {...StripDragHandlers(drag)}>

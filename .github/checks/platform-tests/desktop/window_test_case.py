@@ -1,3 +1,4 @@
+from cases.locators import Locators
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.least_window import LEAST_SIZE
 from desktop.window_frame import Side, WindowFrame
@@ -83,6 +84,13 @@ class WindowTestCase(DesktopTestCase):
         self.wait_for_layout(session, layout_rounding)
         self.check_drag(session, "the move area", self.move_area(session), right, down, (right, down, 0, 0),
             rounding=rounding)
+
+    # Drags the empty space of the strip by the distance right and down, as check_window_drag does the move area.
+    def check_strip_drag(self, session: Session, distance: int, rounding: int = 0) -> None:
+        self.wait_for_layout(session, rounding)
+        start = Locators(session.read_controls()).empty_strip_point()
+        self.check_drag(session, "the empty strip", start, distance, distance, (distance, distance, 0, 0),
+            self.system.traits.edge_hold, rounding or self.system.traits.move_error)
 
     # Drags the point, on the named part of the window, by the distances, and waits until the window's left, top, width
     # and height changed by those of the change, to within the rounding. The step tells which drag of the test it is.

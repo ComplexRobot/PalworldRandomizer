@@ -1,6 +1,7 @@
-import { LogicalPosition, type PhysicalPosition } from "@tauri-apps/api/dpi";
+import { invoke } from "@tauri-apps/api/core";
+import { PhysicalPosition, type PhysicalSize } from "@tauri-apps/api/dpi";
 
-/** What a drag needs of Tauri's window. Tauri's own declaration loses the type of the place. */
+/** What a drag needs of Tauri's window. Tauri's own declaration loses the types of the place and the size. */
 declare interface IDraggedWindow {
     /** Whether the window is maximized. */
     isMaximized(): Promise<boolean>;
@@ -8,21 +9,26 @@ declare interface IDraggedWindow {
     /** The place of the window in the pixels of the screen. */
     outerPosition(): Promise<PhysicalPosition>;
 
-    /** The number of pixels of the screen for each pixel of the page. */
-    scaleFactor(): Promise<number>;
+    /** The size of the window in the pixels of the screen. */
+    innerSize(): Promise<PhysicalSize>;
 
     /** Moves the window to the place. */
-    setPosition(place: LogicalPosition): Promise<void>;
+    setPosition(place: PhysicalPosition): Promise<void>;
+}
 
-    /** Has the system move the window with the pointer until the release of the button. */
-    startDragging(): Promise<void>;
+/** How far the pointer may go, across and down the screen, during a click or a double click. */
+const _clickReach = 4;
+
+/** Whether the pointer is near enough to the press for a click. */
+export function IsInClickReach(press: MouseEvent, pointer: MouseEvent): boolean {
+    return Math.abs(pointer.screenX - press.screenX) <= _clickReach
+        && Math.abs(pointer.screenY - press.screenY) <= _clickReach;
 }
 
 /**
- * A drag of the window that the window manager of Linux takes over from the page at the first move of the pointer. If
- * it took over at the press, it would miss the release of a short click and move the window until the next one. It
- * counts the distance from where the pointer is when it takes over, so the page first moves the window as far as the
- * pointer went.
+ * A drag of the window that Windows or the window manager of Linux takes over from the page once the pointer is too far
+ * from the press for a click. The system counts the distance from where the pointer is when it takes over, so the page
+ * first moves the window as far as the pointer went.
  */
 export class WindowDrag {
     /** The window. */
@@ -31,10 +37,10 @@ export class WindowDrag {
     /** The press of the button. */
     private readonly _press: MouseEvent;
 
-    /** Ends the part of the page in the drag, at the release of the button or when the window manager takes over. */
+    /** Ends the part of the page in the drag, at the release of the button or when the system takes over. */
     private readonly _end = new AbortController();
 
-    /** The last event of the pointer. */
+    /** The last event of the pointer, or the press while the pointer is near enough to it for a click. */
     private _pointer: MouseEvent;
 
     /** Starts the drag at the press. Hands fail each error of the drag. */
@@ -50,11 +56,11 @@ export class WindowDrag {
         }, { signal: this._end.signal });
     }
 
-    /** Notes where the pointer is, and hands the drag over at its first move. */
+    /** Notes where the pointer is, and hands the drag over once that is too far away for a click. */
     private Follow(move: MouseEvent, fail: (error: unknown) => void): void {
         const last = this._pointer;
 
-        if (move.screenX === last.screenX && move.screenY === last.screenY) {
+        if (last === this._press && IsInClickReach(last, move)) {
             return;
         }
 
@@ -66,22 +72,22 @@ export class WindowDrag {
     }
 
     /**
-     * Moves the window to the pointer and lets the window manager go on from there, unless the button is released by
-     * then. Leaves the place of a maximized window to the window manager.
+     * Moves the window to the pointer and has the host let the system go on from there, which it does not once the
+     * button is up. Leaves the place of a maximized window to the system.
      */
     private async HandOver(): Promise<void> {
-        const [isMaximized, scale, position] = await Promise.all([this._window.isMaximized(),
-            this._window.scaleFactor(), this._window.outerPosition()]);
+        const [isMaximized, start, size] = await Promise.all([this._window.isMaximized(),
+            this._window.outerPosition(), this._window.innerSize()]);
 
         if (!isMaximized) {
-            const start = position.toLogical(scale);
-            await this._window.setPosition(new LogicalPosition(start.x + this._pointer.screenX - this._press.screenX,
-                start.y + this._pointer.screenY - this._press.screenY));
+            // The text size of Windows enlarges the pixels in which the events count, and Tauri's scale leaves it out.
+            const scale = size.width / window.outerWidth;
+            await this._window.setPosition(new PhysicalPosition(
+                Math.round(start.x + (this._pointer.screenX - this._press.screenX) * scale),
+                Math.round(start.y + (this._pointer.screenY - this._press.screenY) * scale)));
         }
 
-        if (!this._end.signal.aborted) {
-            this._end.abort();
-            await this._window.startDragging();
-        }
+        this._end.abort();
+        await invoke("StartDrag");
     }
 }

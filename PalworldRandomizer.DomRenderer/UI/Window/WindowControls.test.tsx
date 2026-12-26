@@ -54,20 +54,13 @@ await test("neither the Tab key nor a click gives a window button the keyboard f
     Assert.ok(document.activeElement === document.body);
 });
 
-await test("the left button on the move area starts to move the window, and no other button does", async () => {
+await test("the left button alone moves the window by the move area and by the room behind it", async context => {
     const asked = DrawControls({ NeedsEdgeCursors: true });
-    await ClickEach(OfClass("move-area"), "[MouseLeft]");
-    await ClickEach(OfClass("move-area"), "[MouseRight]");
-    Assert.deepEqual(asked, ["Move mousedown"]);
-});
-
-await test("a double-click behind the window buttons maximizes the window and leaves the focus", async context => {
-    const asked = DrawControls({ Buttons: "System" });
     const box = FocusedBox(context);
-    const [room] = OfClass("window-button-room");
-    Assert.ok(room);
-    await userEvent.dblClick(room);
-    Assert.deepEqual(asked, ["ToggleMaximized"]);
+    const places = ["move-area", "window-button-room"].flatMap(OfClass);
+    await ClickEach(places, "[MouseLeft]");
+    await ClickEach(places, "[MouseRight]");
+    Assert.deepEqual(asked, ["Move mousedown", "Move mousedown"]);
     Assert.ok(document.activeElement === box);
 });
 

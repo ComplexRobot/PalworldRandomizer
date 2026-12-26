@@ -83,7 +83,7 @@ class MaximizeButtonTests(WindowTestCase):
 
     # In an app that starts with a large text, a click on the tab strip in the place that the maximize button would have
     # without it, one on the move area and one on the plus leave the window as it is. A drag of the move area moves the
-    # window, the minimize button minimizes it and the maximize button maximizes it.
+    # window, and so does one of the strip. The minimize button minimizes it and the maximize button maximizes it.
     def test_clicks_beside_the_maximize_button_do_not_maximize_at_a_large_text_size(self) -> None:
         self.set_text_size(LARGE_TEXT)
 
@@ -99,6 +99,7 @@ class MaximizeButtonTests(WindowTestCase):
                 Locators(session.read_controls()).strip().plus.bounds.center)
             self.wait_for_tab_count(session, "click the plus", tabs + 1)
             self.check_window_drag(session, DRAG, DRAG, ROUNDING)
+            self.check_strip_drag(session, -DRAG, ROUNDING)
             click_window_button(session, WindowButton.MINIMIZE)
             wait_for_window(session, "click the minimize button", "a minimized window",
                 lambda window: window.show_state is ShowState.MINIMIZED)

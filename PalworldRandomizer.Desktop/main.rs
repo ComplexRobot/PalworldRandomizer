@@ -18,6 +18,8 @@ mod ProgramFile;
 mod SurfaceSplash;
 mod SystemDisk;
 mod WebViewFolder;
+#[cfg(target_os = "windows")]
+mod Windows;
 
 use crate::IDisk::IDisk as _;
 use crate::INotice::INotice as _;
@@ -25,10 +27,14 @@ use crate::INotice::INotice as _;
 use crate::Linux::GtkQuestion::GtkQuestion as Question;
 #[cfg(target_os = "linux")]
 use crate::Linux::GtkSplash::GtkSplash as Splash;
+#[cfg(target_os = "linux")]
+use crate::Linux::WindowDrag;
 #[cfg(not(target_os = "linux"))]
 use crate::NativeQuestion::NativeQuestion as Question;
 #[cfg(not(target_os = "linux"))]
 use crate::SurfaceSplash::SurfaceSplash as Splash;
+#[cfg(target_os = "windows")]
+use crate::Windows::WindowDrag;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -144,6 +150,14 @@ fn RemoveProgram(app: AppHandle) {
     }
 }
 
+/// Has the system move the window with the pointer while the left button is down. The page calls this. It runs on the
+/// main thread, so that the app handles no event between the look at the button and the start.
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+fn StartDrag(window: Window) -> tauri::Result<()> {
+    WindowDrag::Start(&window)
+}
+
 /// Starts the app with the plugins through which its page starts the app's process and tells Windows 11 where it draws
 /// the maximize button.
 fn main() -> tauri::Result<()> {
@@ -158,7 +172,12 @@ fn main() -> tauri::Result<()> {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_snap_layout::init().build())
-        .invoke_handler(tauri::generate_handler![ProvideProgram, RemoveProgram])
+        .invoke_handler(tauri::generate_handler![
+            ProvideProgram,
+            RemoveProgram,
+            #[cfg(not(target_os = "macos"))]
+            StartDrag
+        ])
         .setup(|app| {
             StartOrTell(app);
             Ok(())

@@ -1,7 +1,7 @@
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
 import { IsLinux, IsMac } from "../UI/Shared/System.ts";
 import { NewestAnswer } from "./NewestAnswer.ts";
-import { WindowDrag } from "./WindowDrag.ts";
+import { IsInClickReach, WindowDrag } from "./WindowDrag.ts";
 
 /** What a drag needs of Tauri's window. */
 type DraggedWindow = ConstructorParameters<typeof WindowDrag>[0];
@@ -20,6 +20,9 @@ declare interface IControlledWindow extends DraggedWindow {
     /** Closes the window. */
     close(): Promise<void>;
 
+    /** Has the system move the window with the pointer until the release of the button. */
+    startDragging(): Promise<void>;
+
     /** Whether the window is in full screen. */
     isFullscreen(): Promise<boolean>;
 
@@ -27,16 +30,12 @@ declare interface IControlledWindow extends DraggedWindow {
     onResized(listener: () => void): Promise<() => void>;
 }
 
-/** The most pixels between the presses of a double click, on each axis of the screen. */
-const _doubleClickReach = 4;
-
 /**
  * Whether the press is the second one of a double click. The web views count the clicks at one place of the window, and
  * a drag takes that place along, so that they also count the press that starts a second drag.
  */
 function IsSecondPress(last: MouseEvent | null, press: MouseEvent): boolean {
-    return last !== null && press.detail % 2 === 0 && Math.abs(press.screenX - last.screenX) <= _doubleClickReach
-        && Math.abs(press.screenY - last.screenY) <= _doubleClickReach;
+    return last !== null && press.detail % 2 === 0 && IsInClickReach(last, press);
 }
 
 /** The window of the desktop host, through Tauri. */
@@ -47,7 +46,7 @@ export class HostWindow implements IHostWindow {
     /** Takes each error of the window. */
     private readonly _fail: (error: unknown) => void;
 
-    /** The last press on the move area. */
+    /** The last press that was to move the window. */
     private _lastPress: MouseEvent | null = null;
 
     /** Whether the system shows the buttons of the window or the UI draws them. */
@@ -102,15 +101,19 @@ export class HostWindow implements IHostWindow {
     /**
      * Has the system move the window with the pointer from the press of the left button until its release. The second
      * press of a double click maximizes the window or brings it back instead. In WebView2 the style app-region of the
-     * move area does both, and the page gets no press there.
+     * move area does both, and the page gets no press there. Closes each open list, which the browser does only at the
+     * release, because the system can keep that from the page.
      */
     public StartMove(press: MouseEvent): void {
         const last = this._lastPress;
         this._lastPress = press;
+        document.querySelectorAll<HTMLElement>("[popover]").forEach(list => {
+            list.hidePopover();
+        });
 
         if (IsSecondPress(last, press)) {
             this.ToggleMaximized();
-        } else if (IsLinux()) {
+        } else if (!IsMac()) {
             new WindowDrag(this._window, press, this._fail);
         } else {
             this._window.startDragging().catch(this._fail);

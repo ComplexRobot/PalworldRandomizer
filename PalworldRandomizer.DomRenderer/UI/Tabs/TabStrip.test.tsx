@@ -18,14 +18,14 @@ const _entryWidth = 100;
 type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | readonly unknown[]>;
 
 /** Draws the strip of a window with the tabs 1, 2 and 3, of which 3 is selected, and calls onDraw at each drawing. */
-function DrawThreeTabs(onEmptySpaceDoubleClick = mock.fn(), onDraw: ProfilerOnRenderCallback = mock.fn()): TabCommands {
+function DrawThreeTabs(onEmptySpacePress = mock.fn(), onDraw: ProfilerOnRenderCallback = mock.fn()): TabCommands {
     const tabs = NewThreeTabs();
     const texts = {
         NewTabPageName: "New Tab", CloseTabButtonName: "Close tab", NewTabButtonName: "New tab",
         TabListName: "Open tabs", UndoClosedTab: "Undo", SettingsPageName: "Settings",
     };
     render(<Profiler id="Strip" onRender={onDraw}>
-        <TabStrip Tabs={tabs} Texts={texts} OnEmptySpaceDoubleClick={onEmptySpaceDoubleClick} />
+        <TabStrip Tabs={tabs} Texts={texts} OnEmptySpacePress={onEmptySpacePress} />
     </Profiler>);
     return tabs;
 }
@@ -184,13 +184,13 @@ await test("the press of the left button on the X closes its tab, and the releas
 
 await test("a double click on an X closes its tab and leaves alone what then lies under the pointer", async () => {
     for (const below of [() => TabAt(1), () => CloseAt(1), Plus, () => screen.getByRole("tablist")]) {
-        const onDoubleClick = mock.fn();
-        const tabs = DrawThreeTabs(onDoubleClick);
+        const onEmptySpacePress = mock.fn();
+        const tabs = DrawThreeTabs(onEmptySpacePress);
         await userEvent.pointer([
             { keys: "[MouseLeft]", target: CloseAt(0) }, { keys: "[MouseLeft]", target: below() },
         ]);
         Assert.deepEqual(OpenAndSelected(tabs), [[2, 3], 3]);
-        Assert.equal(onDoubleClick.mock.callCount(), 0);
+        Assert.equal(onEmptySpacePress.mock.callCount(), 0);
         act(() => {
             tabs.Restore();
         });
@@ -203,25 +203,25 @@ await test("a double click on the plus adds one tab and leaves what then lies un
     LayOutEntries();
 
     for (const below of [() => screen.getByRole("tablist"), () => CloseAt(2), () => inPage]) {
-        const onDoubleClick = mock.fn();
-        const tabs = DrawThreeTabs(onDoubleClick);
+        const onEmptySpacePress = mock.fn();
+        const tabs = DrawThreeTabs(onEmptySpacePress);
         const onClick = mock.fn();
         inPage.addEventListener("click", onClick);
         await userEvent.pointer([{ keys: "[MouseLeft]", target: Plus() }, { keys: "[MouseLeft]", target: below() }]);
         Assert.deepEqual(OpenAndSelected(tabs), [[1, 2, 3, 4], 4]);
-        Assert.deepEqual([onDoubleClick.mock.callCount(), onClick.mock.callCount()], [0, 0]);
+        Assert.deepEqual([onEmptySpacePress.mock.callCount(), onClick.mock.callCount()], [0, 0]);
         cleanup();
     }
 });
 
-await test("a quick second click beside a tab that stays acts on its own, and is no double click", async () => {
-    const onDoubleClick = mock.fn();
-    const tabs = DrawThreeTabs(onDoubleClick);
+await test("a quick second click beside a tab that stays acts on its own", async () => {
+    const onEmptySpacePress = mock.fn();
+    const tabs = DrawThreeTabs(onEmptySpacePress);
     LayOutEntries();
     await userEvent.pointer([
         { keys: "[MouseLeft]", target: TabAt(1) }, { keys: "[MouseLeft]", target: screen.getByRole("tablist") },
     ]);
-    Assert.equal(onDoubleClick.mock.callCount(), 0);
+    Assert.equal(onEmptySpacePress.mock.callCount(), 1);
     await userEvent.pointer([
         { keys: "[MouseLeft]", target: TabAt(0) }, { keys: "[MouseLeft]", target: CloseAt(0) },
         { keys: "[MouseLeft]", target: CloseAt(1) },
@@ -439,21 +439,21 @@ await test("a focused X keeps the focus while tabs are added, moved and closed a
     });
 });
 
-await test("a double-click counts on the empty space of the strip and not on a tab or the app icon", async () => {
-    const onDoubleClick = mock.fn();
-    DrawThreeTabs(onDoubleClick);
-    await userEvent.dblClick(TabAt(0));
-    Assert.equal(onDoubleClick.mock.callCount(), 0);
-    const list = screen.getByRole("tablist");
-    const strip = list.parentElement;
-    const [icon] = document.getElementsByClassName("app-icon");
-    Assert.ok(strip);
-    Assert.ok(icon);
-    await userEvent.dblClick(icon);
-    Assert.equal(onDoubleClick.mock.callCount(), 0);
-    await userEvent.dblClick(list);
-    await userEvent.dblClick(strip);
-    Assert.equal(onDoubleClick.mock.callCount(), 2);
+await test("a press on the empty space or the app icon goes to the window, and one on a control does not", async () => {
+    const onEmptySpacePress = mock.fn();
+    const tabs = DrawThreeTabs(onEmptySpacePress);
+    act(() => {
+        tabs.Close(2);
+    });
+    const controls = [TabAt(0), Plus(), screen.getByRole("button", { name: "Undo" })];
+    const counts: number[] = [];
+
+    for (const target of [...controls, ...document.querySelectorAll(".tab-strip, .app-icon, .tab-list")]) {
+        await userEvent.pointer({ keys: "[MouseRight][MouseLeft]", target });
+        counts.push(onEmptySpacePress.mock.callCount());
+    }
+
+    Assert.deepEqual(counts, [0, 0, 0, 1, 2, 3]);
 });
 
 await test("a dragged tab moves with the button down, keeps its element and stays after the release", async () => {
