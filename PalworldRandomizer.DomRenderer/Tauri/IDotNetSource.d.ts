@@ -11,6 +11,9 @@ export interface IDotNetSource {
     /** Notes that the program runs on the last one of them. */
     Fits(): void;
 
+    /** Notes that the start of the program failed. */
+    Fails(): void;
+
     /**
      * Whether the app installed the .NET and a file of it is missing or changed since. Gives a damaged one to no later
      * caller.

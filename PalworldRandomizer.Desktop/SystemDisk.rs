@@ -75,11 +75,8 @@ impl IDisk for SystemDisk {
     }
 
     /// Reads the folder through the system.
-    fn FoldersIn(&self, path: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-        let paths = read_dir(path)?
-            .map(|entry| Ok(entry?.path()))
-            .collect::<io::Result<Vec<_>>>()?;
-        Ok(paths.into_iter().filter(|path| path.is_dir()).collect())
+    fn PathsIn(&self, path: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+        read_dir(path)?.map(|entry| Ok(entry?.path())).collect()
     }
 
     /// Writes the file through the system, which lets others read it meanwhile.

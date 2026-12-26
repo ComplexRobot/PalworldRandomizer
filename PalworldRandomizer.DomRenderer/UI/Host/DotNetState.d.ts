@@ -16,4 +16,7 @@ export type DotNetState = {
 
     /** Why it failed. */
     readonly Reason: DotNetFailure;
+} | {
+    /** The app's program did not start after the installation, as another toast tells the user. */
+    readonly Kind: "StartFailed";
 };

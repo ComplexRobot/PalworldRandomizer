@@ -7,10 +7,10 @@ from unittest import mock
 
 from driver.driver_error import DriverError
 from driver.launched_process import LaunchedProcess
+from fakes.sleeping_program import SLEEP
 from macos.text_checks import TEXT_CHECKS_OFF
 
 PRINT_ARGUMENTS = "import sys; print(sys.argv[1:])"
-SLEEP = "import time; time.sleep(600)"
 LIMIT_SECONDS = 60
 
 

@@ -41,8 +41,8 @@ function WaysOut(setup: IDotNetSetup): readonly IToastAction[] {
     }];
 }
 
-/** What the toast says about the state of the installation. */
-function ContentOf(state: DotNetState, setup: IDotNetSetup): IToastContent {
+/** What the toast says about the state of the installation, or null when none shows. */
+function ContentOf(state: DotNetState, setup: IDotNetSetup): IToastContent | null {
     switch (state.Kind) {
         case "Installing":
             return {
@@ -65,6 +65,8 @@ function ContentOf(state: DotNetState, setup: IDotNetSetup): IToastContent {
                 StaysOpen: true,
                 Actions: WaysOut(setup),
             };
+        case "StartFailed":
+            return null;
     }
 }
 
@@ -82,7 +84,7 @@ export function ShowDotNetSetup(setup: IDotNetSetup | DotNetObstacle, toasts: IT
     setup.Watch(state => {
         const content = ContentOf(state, setup);
 
-        if (shown?.Kind === state.Kind) {
+        if (shown?.Kind === state.Kind && content !== null) {
             toasts.Replace(shown.Id, content);
             return;
         }
@@ -91,6 +93,6 @@ export function ShowDotNetSetup(setup: IDotNetSetup | DotNetObstacle, toasts: IT
             toasts.Close(shown.Id);
         }
 
-        shown = { Id: toasts.Show(content), Kind: state.Kind };
+        shown = content === null ? null : { Id: toasts.Show(content), Kind: state.Kind };
     });
 }

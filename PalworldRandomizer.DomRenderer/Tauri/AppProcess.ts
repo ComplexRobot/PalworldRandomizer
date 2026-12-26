@@ -1,9 +1,9 @@
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
-import { EarlyEndError } from "./EarlyEndError.ts";
 import type { IAppProcess } from "./IAppProcess.js";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
 import type { IProgramFile } from "./IProgramFile.js";
+import { ProgramEndError } from "./ProgramEndError.ts";
 import type { ProgramStart } from "./ProgramStart.js";
 import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 
@@ -70,6 +70,7 @@ export class AppProcess implements IAppProcess {
         try {
             return await this.StartOnAny(await this._file.Provide());
         } catch (error: unknown) {
+            this._dotNet.Fails();
             await this._file.Remove();
             throw error;
         }
@@ -91,7 +92,7 @@ export class AppProcess implements IAppProcess {
                 }
 
                 if (!await this._dotNet.IsDamaged(dotNet)) {
-                    throw new EarlyEndError(await program.Ended);
+                    throw new ProgramEndError(await program.Ended);
                 }
             } catch (error: unknown) {
                 if (!(error instanceof UnfitDotNetError)) {

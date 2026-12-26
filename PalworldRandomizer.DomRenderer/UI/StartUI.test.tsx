@@ -143,7 +143,7 @@ async function TestReports(context: TestContext, errors: readonly string[]): Pro
     await context.test("the host gets the text of an error that no code handles, and a toast shows its message", () => {
         Assert.ok(screen.queryByRole("alert") === null);
         act(() => {
-            window.dispatchEvent(new ErrorEvent("error", { error: new Error("planted"), message: "planted" }));
+            window.dispatchEvent(new window.ErrorEvent("error", { error: new Error("planted"), message: "planted" }));
         });
         Assert.equal(errors.length, 1);
         Assert.match(errors[0] ?? "", /^Error: planted/);
@@ -183,7 +183,7 @@ await test("the host gets an error that the page meets before the settings are r
         Settings: { ...MemoryStorage(), Read: () => saved },
         ReportError: text => errors.push(text),
     }));
-    window.dispatchEvent(new ErrorEvent("error", { error: new Error("early"), message: "early" }));
+    window.dispatchEvent(new window.ErrorEvent("error", { error: new Error("early"), message: "early" }));
     read(null);
     await Assert.rejects(started, /#app/);
     Assert.equal(errors.length, 1);

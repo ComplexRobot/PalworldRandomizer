@@ -11,7 +11,8 @@ from cases.supplies import Supplies
 from cases.window_button import WindowButton
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import WAIT_SECONDS
-from desktop.window_steps import TITLE, controls, window_button
+from desktop.window_steps import controls, window_button
+from driver.app_data import APP_TITLE
 from driver.control import Control
 from driver.role import Role
 from driver.session import Session
@@ -100,7 +101,7 @@ class PageTests(DesktopTestCase):
                 lambda: [tab.name for tab in controls(session, Role.TAB)], lambda names: names == [FOUND_PAGE],
                 WAIT_SECONDS)
             self.assertEqual([], controls(session, Role.TEXT_BOX))
-            self.assertEqual(TITLE, session.read_window().title)
+            self.assertEqual(APP_TITLE, session.read_window().title)
 
     # The Settings page shows the licenses, those of the crates of the host among them, once the user opens their
     # section.

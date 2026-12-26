@@ -9,9 +9,6 @@ from driver.session import Session
 from driver.show_state import ShowState
 from driver.window_state import WindowState
 
-# The title of the app's window.
-TITLE = "Palworld Randomizer"
-
 # The left, top, width and height of a window in whole points.
 type Place = tuple[int, int, int, int]
 

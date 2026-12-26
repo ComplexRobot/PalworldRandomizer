@@ -1,4 +1,5 @@
 import re
+import subprocess
 from pathlib import Path
 
 from PIL import ImageGrab
@@ -23,7 +24,7 @@ class PillowCamera(ScreenCamera):
         try:
             self._folder.mkdir(parents=True, exist_ok=True)
             ImageGrab.grab().save(path)
-        except OSError as error:
+        except (OSError, subprocess.CalledProcessError) as error:
             raise DriverError(f"the picture {path} could not be saved: {error}") from error
 
         return str(path)

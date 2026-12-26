@@ -1,5 +1,6 @@
 //! The desktop host of Palworld Randomizer. It opens the window that tauri.conf.json describes, shows a splash in it
-//! and then opens the page, which does the rest, in PalworldRandomizer.DomRenderer/Tauri.
+//! and then opens the page of PalworldRandomizer.DomRenderer/Tauri. It writes the file of the app's program, which the
+//! page starts, and removes it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod HostLog;
@@ -31,6 +32,7 @@ use crate::SurfaceSplash::SurfaceSplash as Splash;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::async_runtime::spawn_blocking;
 use tauri::image::Image;
 use tauri::ipc::InvokeError;
 use tauri::utils::config::WindowConfig;
@@ -124,10 +126,14 @@ fn StartOrTell(app: &App) {
 }
 
 /// Writes the file of the app's program when it is missing. Returns the path that the file of each other version of
-/// the app has or had, which the app no longer needs. The page calls this, and it runs beside the main thread.
-#[tauri::command(async)]
-fn ProvideProgram(app: AppHandle) -> Result<Vec<PathBuf>, InvokeError> {
-    ProgramFile::Provide(&app, &SystemDisk::SystemDisk).map_err(|failure| failure.to_string().into())
+/// the app has or had, which the app no longer needs. The page calls this. It runs on a thread that is meant for
+/// waiting, because a virus scanner can hold the file for some seconds.
+#[tauri::command]
+async fn ProvideProgram(app: AppHandle) -> Result<Vec<PathBuf>, InvokeError> {
+    let provided = spawn_blocking(move || {
+        ProgramFile::Provide(&app, &SystemDisk::SystemDisk).map_err(|failure| failure.to_string())
+    });
+    Ok(provided.await??)
 }
 
 /// Removes that file, so that the next start writes it again. Logs why when that fails. The page calls this too.

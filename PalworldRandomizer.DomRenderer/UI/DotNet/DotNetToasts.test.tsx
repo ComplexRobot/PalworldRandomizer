@@ -131,6 +131,14 @@ await test("the end of the installation takes the place of its progress and then
     Assert.deepEqual(Titles(), []);
 });
 
+await test("a failed start of the program takes the toast of the installation away", () => {
+    const setup = DrawSetup();
+    setup.Change({ Kind: "Installing", Percent: null });
+    Assert.deepEqual(Titles(), ["Installing .NET"]);
+    setup.Change({ Kind: "StartFailed" });
+    Assert.deepEqual(Titles(), []);
+});
+
 await test("each failure has a text of its own", () => {
     const setup = DrawSetup();
     const shown = _reasons.map(reason => {

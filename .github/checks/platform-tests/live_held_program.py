@@ -35,9 +35,7 @@ class HeldProgramTests(DesktopTestCase):
     # A start of the app without its program, in which the test holds the new file.
     @contextmanager
     def held_start(self) -> Iterator[tuple[Session, BinaryIO]]:
-        wait_until(self.clock, "remove the program", "no program",
-            lambda: self.remove_folder(program_folder()) or program_folder().exists(), lambda exists: not exists,
-            WAIT_SECONDS)
+        self.remove_program()
 
         with ThreadPoolExecutor() as finder:
             draft = finder.submit(self.open_draft)

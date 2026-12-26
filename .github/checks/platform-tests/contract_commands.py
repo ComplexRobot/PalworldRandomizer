@@ -8,10 +8,10 @@ from unittest import mock
 
 from driver.commands import run_command
 from driver.driver_error import DriverError
+from fakes.sleeping_program import SLEEP
 from macos.visible_area import read_visible_area
 
 LIMIT_SECONDS = 60
-SLEEP = "import time; time.sleep(600)"
 
 
 # The commands, run by the Python of the tests.

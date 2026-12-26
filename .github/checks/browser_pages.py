@@ -10,13 +10,13 @@ from browser_strip_layout import LAST_TAB
 from cases.geometry import point_in
 from cases.new_tab_page import FOUND_PAGE, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
 from cases.tab_cases import PAST_THE_MIDDLE
+from driver.app_data import APP_TITLE
 
 # A search that finds no page.
 UNKNOWN_SEARCH = "no such page"
 
-# The title of the window, and a script that gives each document another one before the app starts, so that only the app
-# can bring the title of the window back.
-WINDOW_TITLE = "Palworld Randomizer"
+# A script that gives each document another title before the app starts, so that only the app can bring the title of the
+# window back.
 CHANGE_TITLE = """new MutationObserver((_, observer) => {
     if (document.title !== '') {
         observer.disconnect();
@@ -156,7 +156,7 @@ def check_new_tab_page(page, results):
     page.emulate_focus()
     check_state(page, results, "Page buttons with the description below the title", tabs=[NEW_TAB], pages=PAGES,
         described=len(PAGES), no_match=False, history_buttons=0)
-    check_state(page, results, "Window title from the app", window_title=WINDOW_TITLE, pages=PAGES)
+    check_state(page, results, "Window title from the app", window_title=APP_TITLE, pages=PAGES)
     page.save_screenshot("New-Tab-page")
     check_place(page, results, "Focus in the search box right after the start", [0, "input"])
     check_focus_ring(page, results)
@@ -183,7 +183,7 @@ def check_opened_page(page, results):
     page.click_element(page_button(FOUND_PAGE))
     check_state(page, results, "Page opened in the same tab", tabs=[FOUND_PAGE], selected=0,
         page_name=FOUND_PAGE, page_text="", pages=[], history_buttons=0)
-    check_state(page, results, "Window title with an opened page", window_title=WINDOW_TITLE, page_name=FOUND_PAGE)
+    check_state(page, results, "Window title with an opened page", window_title=APP_TITLE, page_name=FOUND_PAGE)
     page.click_element(PLUS)
     check_state(page, results, "Page of a new tab", tabs=[FOUND_PAGE, NEW_TAB], selected=1, page_name=NEW_TAB,
         pages=PAGES, page_below_strip=True)

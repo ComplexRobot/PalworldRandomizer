@@ -98,6 +98,13 @@ export class DotNetSetup implements IDotNetSetup, IDotNetSource {
         }
     }
 
+    /** Notes that the start of the program failed. Tells it when the user saw an installation. */
+    public Fails(): void {
+        if (this._state !== null) {
+            this.Change({ Kind: "StartFailed" });
+        }
+    }
+
     /** Whether the app installed the .NET and a file of it is missing or changed since. Leaves a damaged one out. */
     public async IsDamaged(dotNet: IDotNetCandidate): Promise<boolean> {
         const installed = dotNet.Installed;

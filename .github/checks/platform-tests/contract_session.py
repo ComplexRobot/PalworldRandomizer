@@ -1,5 +1,8 @@
 # Contract tests of Session: the start, the cleanup and the evidence of one case on one target.
+import importlib
 import io
+import subprocess
+import sys
 import unittest
 from dataclasses import replace
 from unittest import mock
@@ -200,6 +203,21 @@ class SessionTests(unittest.TestCase):
 
         self.assertEqual(["start", "save picture", "read controls", "read window", "stop"], self.fake.events)
         self.assertIn("Picture of the screen:\nplus adds a tab.png\n", self.output.getvalue())
+
+    # A fault: the program with which Pillow, here a stand-in, takes the picture fails. The evidence names why, and the
+    # case's own failure reaches the caller.
+    def test_a_picture_that_cannot_be_taken_leaves_the_failure_of_the_case(self) -> None:
+        failure = subprocess.CalledProcessError(1, "screencapture")
+
+        with mock.patch.dict(sys.modules, PIL=mock.Mock(**{"ImageGrab.grab.side_effect": failure})):
+            camera = importlib.import_module("driver.pillow_camera").PillowCamera(mock.MagicMock())
+
+        self.fake.target = replace(self.fake.target, camera=camera)
+
+        with self.assertRaises(StepFailure), self.session():
+            raise StepFailure("add a tab", "2 tabs", "1")
+
+        self.assertRegex(self.output.getvalue(), "Picture of the screen could not be read: .*screencapture")
 
     # The evidence of a failed case starts with the signs of a frozen app when the target asks for them, or says why the
     # system gives none.

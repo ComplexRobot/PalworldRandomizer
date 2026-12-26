@@ -10,7 +10,7 @@ from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
 from browser_languages import BUTTON_FLAG
 from browser_page import AREA_IN_REACH
 from browser_pages import ERROR_TITLE, FIRST_TAB, LICENSES, SHOWS_LICENSES, check_state
-from browser_strip_layout import LAST_TAB
+from browser_strip_layout import LAST_TAB, SETTINGS_BUTTON
 from browser_text_size import CUT_TEXTS
 from cases.new_tab_page import FOUND_PAGE, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
 from driver.point import Point
@@ -33,8 +33,7 @@ APP = "#app"
 OPEN_LIST = ":popover-open"
 TOAST = ".toast"
 
-# The settings button, the X of the last tab and the text with the licenses.
-SETTINGS_BUTTON = "document.querySelector('.strip-end > button')"
+# The X of the last tab and the text with the licenses.
 CLOSE_LAST_TAB = f"{LAST_TAB}.parentElement.querySelector('.close-tab')"
 LICENSES_TEXT = f"{SHOWN_PAGE}.querySelector('.licenses-text')"
 

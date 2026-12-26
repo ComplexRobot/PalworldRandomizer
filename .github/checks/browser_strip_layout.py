@@ -22,9 +22,10 @@ BEFORE_THE_MIDDLE = 0.25
 # The property that names an entry of the strip on its element, so that a name also tells that the element stayed.
 NAME = "browserCheckName"
 
-# The strip, the area of the language button and the settings button over its end, and the last tab.
+# The strip, the area of the language button and the settings button over its end, that button, and the last tab.
 STRIP = "document.querySelector('.tab-strip')"
 STRIP_END = "document.querySelector('.strip-end')"
+SETTINGS_BUTTON = f"{STRIP_END}.lastElementChild"
 LAST_TAB = "[...document.querySelectorAll('[role=\"tab\"]')].at(-1)"
 
 # The list of the entries of the strip.

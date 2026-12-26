@@ -4,13 +4,13 @@ import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { AppProcess } from "./AppProcess.ts";
 import { DotNetSetup } from "./DotNetSetup.ts";
 import { DotNetSetupError } from "./DotNetSetupError.ts";
-import { EarlyEndError } from "./EarlyEndError.ts";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetCandidate } from "./IDotNetCandidate.js";
 import type { IDotNetFolders } from "./IDotNetFolders.js";
 import type { IDotNetServer } from "./IDotNetServer.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
 import type { IProgramFile } from "./IProgramFile.js";
+import { ProgramEndError } from "./ProgramEndError.ts";
 import type { ProgramStart } from "./ProgramStart.js";
 import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 
@@ -47,7 +47,8 @@ async function* Give(asked: Name[], names: readonly Name[]): AsyncGenerator<IDot
 
 /**
  * A source that gives each .NET of the names, and adds each to the list, and the word "fits" once the program runs on
- * one. Those among the damaged ones are damaged, and are given until the source is asked about them.
+ * one, or "fails" once its start failed. Those among the damaged ones are damaged, and are given until the source is
+ * asked about them.
  */
 function Source(asked: Name[], names: readonly Name[], damaged: readonly Name[] = []): IDotNetSource {
     const found = new Set<Name>();
@@ -57,6 +58,11 @@ function Source(asked: Name[], names: readonly Name[], damaged: readonly Name[] 
         /** Adds the word. */
         Fits() {
             asked.push("fits");
+        },
+
+        /** Adds the word. */
+        Fails() {
+            asked.push("fails");
         },
 
         /** Whether the .NET is among the damaged ones. */
@@ -130,8 +136,8 @@ await test("a crash of the program on a whole .NET tries no other one and is tol
         Assert.deepEqual(asked, [name, "fits"]);
         const early = new AppProcess(Source(asked, [name, "other"]), _file, dotNet =>
             Promise.resolve(EndedProgram(dotNet, _crash, false)));
-        await Assert.rejects(early.Start(), EarlyEndError);
-        Assert.deepEqual(asked, [name, "fits", name]);
+        await Assert.rejects(early.Start(), ProgramEndError);
+        Assert.deepEqual(asked, [name, "fits", name, "fails"]);
     }
 });
 
@@ -139,10 +145,10 @@ await test("the start fails when no .NET fits, and at once with any other error"
     const asked: Name[] = [];
     const unfit = new AppProcess(Source(asked, [null, "new"]), _file, StartOn("other"));
     await Assert.rejects(unfit.Start(), UnfitDotNetError);
-    Assert.deepEqual(asked, [null, "new"]);
+    Assert.deepEqual(asked, [null, "new", "fails"]);
     const broken = new AppProcess(Source(asked, [null, "new"]), _file, () => Promise.reject(new TypeError("planted")));
     await Assert.rejects(broken.Start(), TypeError);
-    Assert.deepEqual(asked, [null, "new", null]);
+    Assert.deepEqual(asked, [null, "new", "fails", null, "fails"]);
 });
 
 await test("the file of the program goes when it cannot be written or started, and only then", async context => {

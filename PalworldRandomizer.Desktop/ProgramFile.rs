@@ -14,35 +14,21 @@ const _carried: &str = "/Program/";
 /// The folder in the app's data folder with a folder for each version of the program.
 const _versions: &str = "Program";
 
-/// Where the program lies in the exe, and where its file goes.
-struct Place {
-    /// The path of the program among the files of the page.
-    _source: String,
-
-    /// The folder with a folder for each version.
-    _versions: PathBuf,
-
-    /// The folder of this version.
-    _folder: PathBuf,
-
-    /// The name of the file.
-    _name: String,
+/// Finds the program that the exe carries. Returns the name of the folder of its version and that of its file.
+fn FindProgram(app: &AppHandle) -> Result<(String, String), Box<dyn Error>> {
+    let assets = app.asset_resolver();
+    let program = assets.iter().find_map(|(path, _)| {
+        let (version, name) = path.strip_prefix(_carried)?.split_once('/')?;
+        Some((version.to_owned(), name.to_owned()))
+    });
+    program.ok_or_else(|| "The app carries no program.".into())
 }
 
-/// Finds the program that the exe carries.
-fn FindPlace(app: &AppHandle) -> Result<Place, Box<dyn Error>> {
+/// The folder with a folder for each version of the program, and the one of the version in it.
+fn Folders(app: &AppHandle, version: &str) -> Result<(PathBuf, PathBuf), Box<dyn Error>> {
     let versions = app.path().app_local_data_dir()?.join(_versions);
-    let assets = app.asset_resolver();
-    let place = assets.iter().find_map(|(source, _)| {
-        let (version, name) = source.strip_prefix(_carried)?.split_once('/')?;
-        Some(Place {
-            _source: source.to_string(),
-            _versions: versions.clone(),
-            _folder: versions.join(version),
-            _name: name.to_owned(),
-        })
-    });
-    place.ok_or_else(|| "The app carries no program.".into())
+    let folder = versions.join(version);
+    Ok((versions, folder))
 }
 
 /// Writes the program under another name and gives the file its own once it is complete. Windows refuses that when
@@ -67,26 +53,29 @@ fn Save(disk: &impl IDisk, program: &[u8], path: &Path) -> Result<(), Box<dyn Er
 
 /// Writes the file when it is missing. Returns the path that the file of each other version of the app has or had.
 pub(crate) fn Provide(app: &AppHandle, disk: &impl IDisk) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-    let place = FindPlace(app)?;
-    let path = place._folder.join(&place._name);
+    let (version, name) = FindProgram(app)?;
+    let (versions, folder) = Folders(app, &version)?;
+    let path = folder.join(&name);
 
     if !disk.Holds(&path) {
         let program = app
             .asset_resolver()
-            .get(place._source)
+            .get(format!("{_carried}{version}/{name}"))
             .ok_or("The app cannot unpack its program.")?;
-        disk.MakeFolder(&place._folder)?;
+        disk.MakeFolder(&folder)?;
         Save(disk, &program.bytes, &path)?;
     }
 
-    let folders = disk.FoldersIn(&place._versions)?.into_iter();
-    Ok(folders
-        .map(|folder| folder.join(&place._name))
+    let others = disk.PathsIn(&versions)?.into_iter();
+    Ok(others
+        .map(|other| other.join(&name))
         .filter(|other| *other != path)
         .collect())
 }
 
 /// Removes the folder of the file with everything in it, also what a failed write left there.
 pub(crate) fn Remove(app: &AppHandle, disk: &impl IDisk) -> Result<(), Box<dyn Error>> {
-    disk.RemoveFolder(&FindPlace(app)?._folder)
+    let (version, _) = FindProgram(app)?;
+    let (_, folder) = Folders(app, &version)?;
+    disk.RemoveFolder(&folder)
 }

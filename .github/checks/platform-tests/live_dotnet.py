@@ -214,6 +214,20 @@ class DotnetTests(DesktopTestCase):
                 self.wait_for_start(session, "start with the newest patch", WAIT_SECONDS)
                 self.wait_for_removal(session, "remove the older patch", older)
 
+    # A start with a program that the system cannot start removes its file. The next start writes it again.
+    def test_a_damaged_program_goes_and_the_next_start_writes_it_again(self) -> None:
+        program = self.started_program("start the whole program")
+        self.remove_program()
+        program.parent.mkdir(parents=True)
+        program.touch()
+
+        with self.session() as session:
+            session.waits.expect_error("os error")
+            session.waits.wait_for_expected_errors("start with an empty program", START_SECONDS)
+            self.assertFalse(program.exists())
+
+        self.assertEqual(program, self.started_program("write the program again"))
+
     # The one program in the folder for programs, which holds nothing else, after a start of the app.
     def started_program(self, step: str) -> Path:
         self.check_start(step, WAIT_SECONDS)
@@ -224,9 +238,7 @@ class DotnetTests(DesktopTestCase):
     # A start without the program writes it, and the next start leaves the file alone. The program of another version
     # keeps its file while it runs, which the error log tells, and a later start removes that.
     def test_a_start_writes_a_missing_program_and_removes_an_older_one(self) -> None:
-        wait_until(self.clock, "remove the program", "a program that no process uses",
-            lambda: self.remove_folder(program_folder()) or program_folder().exists(), lambda exists: not exists,
-            WAIT_SECONDS)
+        self.remove_program()
         program = self.started_program("write the program")
         written = program.stat().st_mtime_ns
         self.assertEqual(program, self.started_program("start the present program"))

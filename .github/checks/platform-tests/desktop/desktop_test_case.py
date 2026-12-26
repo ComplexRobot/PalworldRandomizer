@@ -12,6 +12,7 @@ from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.this_system import this_system
 from desktop.window_frame import ROW_HEIGHT
 from desktop.window_steps import controls
+from driver.app_data import program_folder
 from driver.clock import Clock
 from driver.control import Control
 from driver.desktop_executable import desktop_executable
@@ -19,6 +20,7 @@ from driver.desktop_target import DesktopTarget
 from driver.phases import UI_SHOWN
 from driver.role import Role
 from driver.session import Session
+from driver.synchronizer import wait_until
 from driver.window_state import WindowState
 
 
@@ -45,6 +47,12 @@ class DesktopTestCase(unittest.TestCase):
     def remove_folder(self, folder: Path) -> None:
         shutil.rmtree(folder, ignore_errors=True)
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+
+    # Removes the app's .NET program with its folder as soon as no process uses it.
+    def remove_program(self) -> None:
+        wait_until(self.clock, "remove the program", "a program that no process uses",
+            lambda: self.remove_folder(program_folder()) or program_folder().exists(), lambda exists: not exists,
+            WAIT_SECONDS)
 
     # The steps of the shared cases in the session with the supplies, once the whole UI shows.
     def shared_steps(self, session: Session, supplies: Supplies = Supplies()) -> CaseContext:

@@ -18,8 +18,8 @@ pub(crate) trait IDisk {
     /// Whether a file or a folder has the path.
     fn Holds(&self, path: &Path) -> bool;
 
-    /// The paths of the folders in the folder, which has to exist.
-    fn FoldersIn(&self, path: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>>;
+    /// The paths of the files and folders in the folder, which has to exist.
+    fn PathsIn(&self, path: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>>;
 
     /// Writes a new file that the system can start. The error names the file, and a part of it can be left then.
     fn WriteProgram(&self, path: &Path, program: &[u8]) -> Result<(), Box<dyn Error>>;

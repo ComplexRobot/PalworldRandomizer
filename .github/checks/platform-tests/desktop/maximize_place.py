@@ -23,6 +23,23 @@ def wait_for_maximize_place(session: Session, step: str, rounding: int = 0) -> N
         lambda: _wrong_places(session, rounding), lambda wrong: not any(wrong.values()), WAIT_SECONDS)
 
 
+# Waits until the window has the state, the page draws its maximize button under the point, and Windows finds its own
+# one between the same sides. Leaves the pointer where it is.
+def wait_for_click_place(session: Session, step: str, state: ShowState, point: Point, limit_seconds: float) -> None:
+    session.waits.wait_until(step, f"a {state.value} window with its maximize button at {point}",
+        lambda: _click_place(session, point), lambda found: found == (state, True, []), limit_seconds)
+
+
+# How the system shows the window, whether the page draws its maximize button under the point, and the pixels at the
+# sides of that button at which Windows finds its own one but the page does not draw it, or the other way round.
+def _click_place(session: Session, point: Point) -> tuple[ShowState, bool, list[tuple[int, int]]]:
+    state = session.read_window().show_state
+    button = window_button(session, WindowButton.MAXIMIZE).bounds
+    left, end = round(button.left), round(right(button))
+    sides = {place: Point(place, point.top) for place in (left - 1, left, end - 1, end)}
+    return state, left <= point.left < end, _wrong(sides, MAXIMIZE_BUTTON, left, end, 0)
+
+
 # Moves the pointer to the lower half of the window, away from the window buttons.
 def leave_buttons(session: Session) -> None:
     bounds = session.read_window().bounds

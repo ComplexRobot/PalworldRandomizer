@@ -121,6 +121,8 @@ await test("each .NET of the app comes first, then that of the computer, and the
     Assert.deepEqual(states, [{ Kind: "Installing", Percent: null }]);
     setup.Fits();
     Assert.deepEqual(states.at(-1), { Kind: "Installed" });
+    setup.Fails();
+    Assert.deepEqual(states.at(-1), { Kind: "StartFailed" });
 });
 
 await test("a start tells which .NET of the app is older or did not work, and none of the same patch", async () => {
@@ -157,6 +159,7 @@ await test("a start that finds .NET at once tells nothing", async () => {
     const states = StatesOf(setup);
     await setup.Candidates().next();
     setup.Fits();
+    setup.Fails();
     Assert.deepEqual(states, []);
 });
 

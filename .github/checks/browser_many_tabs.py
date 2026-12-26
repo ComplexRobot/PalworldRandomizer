@@ -11,8 +11,8 @@ from browser_app import (ALL_TOASTS, APP_WINDOW, AT_END, AT_TOP, CLOSE_TOAST, DO
 from browser_desktop_window import WINDOW_KINDS, show_window
 from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
 from browser_page import CONTROL, SHIFT, WHEEL_DISTANCE
-from browser_strip_layout import (BEFORE_THE_MIDDLE, KINDS, NAME_ENTRIES, NAMES, SELECTED, STRIP_END, STRIP_LIST,
-    add_tabs, check_names, close_button, halfway_down, layout_of)
+from browser_strip_layout import (BEFORE_THE_MIDDLE, KINDS, NAME_ENTRIES, NAMES, SELECTED, SETTINGS_BUTTON,
+    STRIP_LIST, add_tabs, check_names, close_button, halfway_down, layout_of)
 from cases.geometry import bottom, right, union
 from desktop.least_window import LEAST_SIZE
 from driver.point import Point
@@ -65,9 +65,6 @@ TOASTS_IN_CONTENT = """(([stack, content]) => [stack.top - content.top, content.
 SHORTCUTS = (("select the first tab", "Digit1", CONTROL, 0), ("select it again", "Digit1", CONTROL, 0),
     ("select the next tab", "Tab", CONTROL, 1), ("close it", "KeyW", CONTROL, 2),
     ("bring it back", "KeyT", CONTROL | SHIFT, 1))
-
-# The settings button.
-SETTINGS_BUTTON = f"{STRIP_END}.lastElementChild"
 
 
 # Whether a press at the point hits an entry of the strip.

@@ -11,8 +11,9 @@ from cases.window_button import WindowButton
 from cases.window_cases import TOLERANCE
 from desktop.app_processes import dotnet_programs, page_processes, started_processes
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from desktop.window_steps import TITLE, Place, click_window_button, place, wait_for_place
+from desktop.window_steps import Place, click_window_button, place, wait_for_place
 from desktop.window_test_case import LEAST_SIZE, ROUNDING, WindowTestCase
+from driver.app_data import APP_TITLE
 from driver.driver_error import DriverError
 from driver.key import Key
 from driver.phases import APP_ANSWERED, PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
@@ -103,7 +104,7 @@ class StartTests(WindowTestCase):
     def test_the_started_window_is_titled_and_in_the_foreground(self) -> None:
         with self.session() as session:
             window = self.wait_for_ui(session)
-            self.assertEqual((TITLE, True, True, ShowState.NORMAL),
+            self.assertEqual((APP_TITLE, True, True, ShowState.NORMAL),
                 (window.title, window.visible, window.foreground, window.show_state))
 
     # The window has its full size in the middle of the free area of the screen, as far as that has room.

@@ -1,11 +1,12 @@
 # The checks of a start in which a file of the UI does not load, for browser_subpath.py.
 from browser_app import START_SECONDS, check_logged
 from browser_servers import DOTNET_SCRIPT, HOST_SCRIPT
+from driver.app_data import APP_TITLE
 
 # The lines of text that the open splash shows, or nothing once it has closed.
 SPLASH_LINES = """document.querySelector('.splash:not(.splash-close)')?.innerText.split('\\n')
     .filter(line => line !== '')"""
-FAILED_START = ["Palworld Randomizer", "The app could not start. Reload the page."]
+FAILED_START = [APP_TITLE, "The app could not start. Reload the page."]
 
 # Whether the page has asked for the script that starts .NET, and the seconds in which the check watches for that.
 DOTNET_REQUESTED = f"performance.getEntriesByType('resource').some(entry => entry.name.endsWith('/{DOTNET_SCRIPT}'))"

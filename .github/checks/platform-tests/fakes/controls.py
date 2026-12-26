@@ -1,9 +1,9 @@
+from driver.app_data import APP_TITLE
 from driver.control import Control
 from driver.rectangle import Rectangle
 from driver.role import Role
 
-# The title of the app, which its window and its page have, and the place of its window on the fake screen.
-APP_TITLE = "Palworld Randomizer"
+# The place of the app's window on the fake screen.
 APP_WINDOW = Rectangle(40, 40, 900, 600)
 
 # An empty text box with the caret in it.

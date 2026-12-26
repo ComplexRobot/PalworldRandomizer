@@ -16,12 +16,13 @@ cd "$renderer"
 # Runs the test files after the first three arguments, the kind of the files and the two modules that Node.js loads
 # before them, with the test runner of Node.js. A file that runs for over a minute fails.
 # Node.js writes its own warnings with console.error. --disable-warning leaves out the one that the mock timers of
-# version 22 are experimental, so that it does not count as an error of a test.
+# version 22 are experimental and the one of version 26 about a function that jiti calls, so that they do not count as
+# errors of a test.
 run_tests() {
     local kind="$1" loaded="$2" guard="$3"
     shift 3
-    node --disable-warning=ExperimentalWarning --import "$loaded" --import "$guard" --test --test-timeout=60000 \
-        --test-reporter=tap "$@" | tee "$RUNNER_TEMP/$folder.$kind.tap"
+    node --disable-warning=ExperimentalWarning --disable-warning=DEP0205 --import "$loaded" --import "$guard" \
+        --test --test-timeout=60000 --test-reporter=tap "$@" | tee "$RUNNER_TEMP/$folder.$kind.tap"
 }
 
 mapfile -t modules < <(find "$folder" -name '*.test.ts' | sort)

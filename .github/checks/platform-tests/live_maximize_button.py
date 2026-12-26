@@ -4,7 +4,7 @@ from cases.geometry import right
 from cases.locators import Locators
 from cases.window_button import WindowButton
 from desktop.limits import WAIT_SECONDS
-from desktop.maximize_place import leave_buttons, wait_for_maximize_place
+from desktop.maximize_place import leave_buttons, wait_for_click_place, wait_for_maximize_place
 from desktop.window_steps import click_window_button, place, wait_for_place, wait_for_window, window_button
 from desktop.window_test_case import DRAG, EDGE_INSET, ROOM, ROUNDING, WindowTestCase
 from driver.point import Point
@@ -21,10 +21,13 @@ LARGE_TEXT = 150
 # The seconds for which a click must not change the window.
 UNCHANGED_SECONDS = 1
 
-# The seconds between two clicks of a fast series, about as fast as a hand clicks, and those after which the window
-# stands still again. After a click that changes the window, its page needs a moment to move the maximize button of the
-# system.
+# The seconds for which a fast series pauses after each click, about as long as a quick hand does.
 CLICK_PAUSE_SECONDS = 0.1
+
+# The seconds within which Windows takes two clicks for a double-click.
+DOUBLE_CLICK_SECONDS = 0.5
+
+# The seconds after the last click of a fast series until the window stands still again.
 SERIES_REST_SECONDS = 1
 
 # How far below the maximize button a test looks for the snap layouts.
@@ -133,11 +136,17 @@ class MaximizeButtonTests(WindowTestCase):
                 lambda: win32.window_class(win32.window_at(Point(button.left, button.top + LAYOUTS_DISTANCE))),
                 lambda found: found == SNAP_LAYOUTS_CLASS, WAIT_SECONDS)
 
-    # Clicks the point as often as told in a fast series, and lets the window come to rest.
-    def click_fast(self, session: Session, point: Point, count: int) -> None:
-        for _ in range(count):
-            session.actions.click(point)
+    # Clicks the point, and once more after each of the states that the window gets from the click before, in a fast
+    # series. Lets the window come to rest. After a click that changes the window, its page needs a moment to move the
+    # maximize button of the system, and a click in that time misses it.
+    def click_fast(self, session: Session, point: Point, *states: ShowState) -> None:
+        session.actions.click(point)
+
+        for state in states:
             self.clock.sleep(CLICK_PAUSE_SECONDS)
+            wait_for_click_place(session, "click the maximize button in a fast series", state, point,
+                DOUBLE_CLICK_SECONDS - CLICK_PAUSE_SECONDS)
+            session.actions.click(point)
 
         self.clock.sleep(SERIES_REST_SECONDS)
 
@@ -151,11 +160,11 @@ class MaximizeButtonTests(WindowTestCase):
             button = window_button(session, WindowButton.MAXIMIZE).bounds
             point = Point(button.left + button.width / 4, button.center.top)
             corner = place(session.read_window())
-            self.click_fast(session, point, 2)
+            self.click_fast(session, point, ShowState.MAXIMIZED)
             window = session.read_window()
             self.assertEqual((ShowState.NORMAL, corner), (window.show_state, place(window)))
             wait_for_maximize_place(session, "click the maximize button twice")
-            self.click_fast(session, point, 3)
+            self.click_fast(session, point, ShowState.MAXIMIZED, ShowState.NORMAL)
             self.assertEqual(ShowState.MAXIMIZED, session.read_window().show_state)
             wait_for_maximize_place(session, "click the maximize button three times")
 

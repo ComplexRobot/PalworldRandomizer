@@ -2,7 +2,7 @@ import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { EndText } from "./AppEnd.ts";
 
 /** The error of the app's program that ended by itself, which StartProgram logs. */
-export class EarlyEndError extends Error {
+export class ProgramEndError extends Error {
     /** How the program ended. */
     public readonly End: TerminatedPayload;
 

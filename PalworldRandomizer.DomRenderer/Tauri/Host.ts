@@ -5,7 +5,6 @@ import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
 import { ShowEnd, ShowFailedStart, ShowProgramFault } from "./AppEnd.ts";
 import { StartAppPage } from "./AppPage.ts";
 import { AppProcess } from "./AppProcess.ts";
-import { EarlyEndError } from "./EarlyEndError.ts";
 import { LogError, LogPhase } from "./HostLog.ts";
 import { AnswerHost, PageHidden } from "./HostWatch.ts";
 import { HostWindow } from "./HostWindow.ts";
@@ -15,6 +14,7 @@ import { AskForKeys } from "./PageKeys.ts";
 import { PageTexts } from "./PageTexts.ts";
 import { PageView } from "./PageView.ts";
 import { PageZoom } from "./PageZoom.ts";
+import { ProgramEndError } from "./ProgramEndError.ts";
 import { ProgramFile } from "./ProgramFile.ts";
 import { ShowSnapLayouts } from "./SnapLayouts.ts";
 import { StartProgram } from "./StartProgram.ts";
@@ -67,7 +67,7 @@ async function Run(): Promise<void> {
         if (toasts === null) {
             LogError(error);
             ShowFailedStart(message, error);
-        } else if (error instanceof EarlyEndError) {
+        } else if (error instanceof ProgramEndError) {
             ShowEnd(toasts, error.End);
         } else {
             LogError(error);
@@ -77,7 +77,7 @@ async function Run(): Promise<void> {
 
     LogPhase("PageOpened", 0);
     app.Ended.then(end => {
-        ShowFailure(new EarlyEndError(end));
+        ShowFailure(new ProgramEndError(end));
     }).catch(ShowFailure);
 
     try {

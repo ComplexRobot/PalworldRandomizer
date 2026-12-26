@@ -6,6 +6,9 @@ from driver.systems import MAC, WINDOWS
 
 APP_FOLDER = "Palworld-Randomizer"
 
+# The title of the app, which its window and its page have.
+APP_TITLE = "Palworld Randomizer"
+
 # The version of .NET that the app needs.
 DOTNET_VERSION = "11.0"
 
