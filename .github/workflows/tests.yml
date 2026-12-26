@@ -34,6 +34,11 @@ jobs:
         run: bash .github/checks/step_needed.sh "TypeScript rules"
       - name: Build
         run: bash .github/checks/build.sh
+      - name: Start the desktop app as Visual Studio does
+        shell: pwsh
+        run: python -B .github/checks/system_checks.py $env:RUNNER_OS built
+        env:
+          DESKTOP_PYTHON: python
       - name: Renderer tests
         if: ${{ !cancelled() }}
         run: bash .github/checks/typescript_tests.sh RendererTests
@@ -294,7 +299,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: C# tests
-        run: dotnet test "$TESTS" -p:PublishHost=false -- RunConfiguration.TreatNoTestsAsError=true
+        run: dotnet test "$TESTS" -p:WithHost=false -- RunConfiguration.TreatNoTestsAsError=true
         env:
           TESTS: .github/checks/csharp-tests/CSharpTests.csproj
   crates:

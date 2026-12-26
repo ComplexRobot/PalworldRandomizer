@@ -1,4 +1,4 @@
-//! The file of the app's program. The exe carries the program, and the system can start it only from a folder.
+//! The file of the app's program. The published exe carries it, and the system can start it only from a folder.
 
 use crate::IDisk::IDisk;
 use std::error::Error;
@@ -11,15 +11,15 @@ use tauri_plugin_log::log::error;
 /// after the content of the program, so that an old and a new version of the app run side by side.
 const _programFolder: &str = "Program";
 
-/// Finds the program that the exe carries. Returns the name of the folder of its version and that of its file.
-fn FindProgram(app: &AppHandle) -> Result<(String, String), Box<dyn Error>> {
+/// Finds the program that the exe carries. Returns the name of the folder of its version and that of its file. The exe
+/// that a build puts beside the program carries none, because its page starts the program there.
+fn FindProgram(app: &AppHandle) -> Option<(String, String)> {
     let assets = app.asset_resolver();
     let carried = format!("/{_programFolder}/");
-    let program = assets.iter().find_map(|(path, _)| {
+    assets.iter().find_map(|(path, _)| {
         let (version, name) = path.strip_prefix(&carried)?.split_once('/')?;
         Some((version.to_owned(), name.to_owned()))
-    });
-    program.ok_or_else(|| "The app carries no program.".into())
+    })
 }
 
 /// The folder with a folder for each version of the program, and the one of the version in it.
@@ -50,9 +50,13 @@ fn Save(disk: &impl IDisk, program: &[u8], path: &Path) -> Result<(), Box<dyn Er
     Ok(())
 }
 
-/// Writes the file when it is missing. Returns the path that the file of each other version of the app has or had.
+/// Writes the file when it is missing. Returns the path that the file of each other version of the app has or had. Does
+/// nothing when the exe carries no program.
 pub(crate) fn Provide(app: &AppHandle, disk: &impl IDisk) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-    let (version, name) = FindProgram(app)?;
+    let Some((version, name)) = FindProgram(app) else {
+        return Ok(Vec::new());
+    };
+
     let (versions, folder) = Folders(app, &version)?;
     let path = folder.join(&name);
 
@@ -72,9 +76,13 @@ pub(crate) fn Provide(app: &AppHandle, disk: &impl IDisk) -> Result<Vec<PathBuf>
         .collect())
 }
 
-/// Removes the folder of the file with everything in it, also what a failed write left there.
+/// Removes the folder of the file with everything in it, also what a failed write left there. Does nothing when the exe
+/// carries no program.
 pub(crate) fn Remove(app: &AppHandle, disk: &impl IDisk) -> Result<(), Box<dyn Error>> {
-    let (version, _) = FindProgram(app)?;
+    let Some((version, _)) = FindProgram(app) else {
+        return Ok(());
+    };
+
     let (_, folder) = Folders(app, &version)?;
     disk.RemoveFolder(&folder)
 }

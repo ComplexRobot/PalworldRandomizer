@@ -88,6 +88,10 @@ use_self = "warn"
 useless_let_if_seq = "warn"
 wildcard_enum_match_arm = "warn"
 
+# The host that a build in Debug makes. Without the symbols it links in less time and needs less space.
+[profile.dev]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true

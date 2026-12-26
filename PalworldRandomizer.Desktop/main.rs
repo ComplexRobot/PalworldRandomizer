@@ -1,7 +1,7 @@
 //! The desktop host of Palworld Randomizer. It opens the window that tauri.conf.json describes, shows a splash in it
 //! and then opens the page of PalworldRandomizer.DomRenderer/Tauri. It writes the file of the app's program, which the
 //! page starts, and removes it.
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![windows_subsystem = "windows"]
 
 mod HostLog;
 mod IDisk;
@@ -131,9 +131,9 @@ fn StartOrTell(app: &App) {
     }
 }
 
-/// Writes the file of the app's program when it is missing. Returns the path that the file of each other version of
-/// the app has or had, which the app no longer needs. The page calls this. It runs on a thread that is meant for
-/// waiting, because a virus scanner can hold the file for some seconds.
+/// Writes the file of the app's program when the exe carries one and the file is missing. Returns the path that the
+/// file of each other version of the app has or had, which the app no longer needs. The page calls this. It runs on a
+/// thread that is meant for waiting, because a virus scanner can hold the file for some seconds.
 #[tauri::command]
 async fn ProvideProgram(app: AppHandle) -> Result<Vec<PathBuf>, InvokeError> {
     let provided = spawn_blocking(move || {

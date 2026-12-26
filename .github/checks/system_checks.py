@@ -1,12 +1,13 @@
-# Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop or platform>
+# Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop, platform or built>
 # Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
 # app, drives it, on Linux under both window managers, and compares its start with that of an app of the base branch,
 # and platform runs the driver contract tests, the shared case tests and on macOS the shared cases on the browser
 # publication in .publish/Browser in Safari. tests.yml runs both parts on Windows and Linux, and mac-tests.yml on macOS.
-# A step that needs the ones before it runs only while none failed, one that needs a change of the app runs only after
-# such a change, and every other step runs in any case. Prints each step's output in a group of its own, notes the start
-# and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable, and exits 1 when a
-# step failed.
+# built starts the desktop app from the folder of a build in Debug, as Visual Studio does, in the job build of
+# tests.yml. A step that needs the ones before it runs only while none failed, one that needs a change of the app runs
+# only after such a change, and every other step runs in any case. Prints each step's output in a group of its own,
+# notes the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable,
+# and exits 1 when a step failed.
 # BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and DESKTOP_PYTHON the Python with
 # the packages of the system, by default python3.
 import os
@@ -28,6 +29,7 @@ MACOS = "macOS"
 SYSTEMS = (WINDOWS, LINUX, MACOS)
 DESKTOP = "desktop"
 PLATFORM = "platform"
+BUILT = "built"
 
 CHECKS = ".github/checks"
 PLATFORM_TESTS = f"{CHECKS}/platform-tests"
@@ -93,6 +95,18 @@ def mutter_steps(driver: dict[str, str]) -> list[Step]:
     ]
 
 
+# The steps that start the app from the folder of a build, with the variable of the Python packages.
+def built_steps(packages: dict[str, str]) -> list[Step]:
+    return [
+        Step("Install psutil and comtypes from PyPI",
+            [PYTHON, "-m", "pip", "install", "--target", packages["PYTHONPATH"], "--constraint",
+            f"{CHECKS}/PythonPackages.txt", "psutil", "comtypes"], BUILT, systems=(WINDOWS,), is_download=True),
+        Step("Start and end of the app that the build made", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_built_app.py"],
+            BUILT, systems=(WINDOWS,), environment={**packages,
+            "DESKTOP_APP": ".build/Debug/PalworldRandomizer.Desktop/PalworldRandomizer.AppProcess.exe"}),
+    ]
+
+
 # The steps of all systems in their order, for the system with the given name.
 def steps(system: str) -> list[Step]:
     app = f".publish/{system}/PalworldRandomizer{'.exe' if system == WINDOWS else ''}"
@@ -141,6 +155,7 @@ def steps(system: str) -> list[Step]:
             [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", "${BASE_COMMIT}", app], needs=PROVIDE_BASE,
             needs_app_change=True, session=XFWM4, environment={**speed, **runtime}),
         *mutter_steps(driver),
+        *built_steps(packages),
         Step("Install comtypes for the Windows driver from PyPI",
             [PYTHON, "-m", "pip", "install", "--target", packages["PYTHONPATH"], "--constraint",
             f"{CHECKS}/PythonPackages.txt", "comtypes"], PLATFORM, systems=(WINDOWS,), is_download=True),
