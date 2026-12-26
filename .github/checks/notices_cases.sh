@@ -14,7 +14,7 @@ copy="$RUNNER_TEMP/planted-notices.txt"
 log="$RUNNER_TEMP/planted-notices.log"
 
 if [[ "$app" == desktop ]]; then
-    page=".build/Release/PalworldRandomizer.AppProcess/obj/page"
+    page=".build/Release/PalworldRandomizer.Desktop/obj/page"
     names+=("tauri" "Rust standard library" "blake3 1.8.2" "arrayref 0.3.9")
 else
     names+=("Emscripten" "musl" "compiler-rt" "libc++" "libc++abi" "libunwind" "dlmalloc" "NetBSD bsearch"

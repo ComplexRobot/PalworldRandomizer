@@ -35,7 +35,7 @@ names:
         # MSBuild, and the project of each assembly, which has the name of the app and that of its part.
         .Build.props: regex:Directory
         .Packages.props: regex:Directory
-        .AppProcess.csproj: regex:PalworldRandomizer
+        .Desktop.csproj: regex:PalworldRandomizer
         .Browser.csproj: regex:PalworldRandomizer
         .Core.csproj: regex:PalworldRandomizer
         .DomRenderer.csproj: regex:PalworldRandomizer
@@ -81,10 +81,10 @@ ls:
     PalworldRandomizer.DomRenderer/Browser:
         <<: *files
         .dir: regex:(?:[A-Z][A-Za-z0-9]*|_framework)
-    PalworldRandomizer.Tauri:
+    PalworldRandomizer.Desktop:
         <<: *files
-        .dir: regex:(?:(?:PalworldRandomizer\.)?[A-Z][A-Za-z0-9]*|capabilities|src)
-    PalworldRandomizer.Tauri/.cargo:
+        .dir: regex:(?:(?:PalworldRandomizer\.)?[A-Z][A-Za-z0-9]*|capabilities)
+    PalworldRandomizer.Desktop/.cargo:
         <<: *files
         .dir: regex:\.cargo
         .toml: regex:config

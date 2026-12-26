@@ -10,7 +10,7 @@
 set -euo pipefail
 folder=$2
 compiled=$(< "$(dirname "$0")/CargoFolder.txt")
-manifests=$(git ls-tree HEAD PalworldRandomizer.Tauri/Cargo.toml PalworldRandomizer.Tauri/Cargo.lock)
+manifests=$(git ls-tree HEAD PalworldRandomizer.Desktop/Cargo.toml PalworldRandomizer.Desktop/Cargo.lock)
 name="desktop-crates-$ImageOS-$ImageVersion-$(git hash-object --stdin <<< "$manifests")"
 crates="$folder/$name"
 archive="$crates/crates.tar.zst"

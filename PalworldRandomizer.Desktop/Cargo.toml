@@ -7,7 +7,7 @@ publish = false
 
 [[bin]]
 name = "PalworldRandomizer"
-path = "src/main.rs"
+path = "main.rs"
 
 [dependencies]
 # The feature unstable lets the window open and show the splash before its web view exists.

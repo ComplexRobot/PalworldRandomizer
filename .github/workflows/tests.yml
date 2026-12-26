@@ -301,15 +301,15 @@ jobs:
           tool: cargo-shear@1.14.1,cargo-deny@0.22.3
           fallback: none
       - name: Unused crates
-        working-directory: PalworldRandomizer.Tauri
+        working-directory: PalworldRandomizer.Desktop
         run: cargo shear --locked --deny-warnings
       - name: Licenses of the crates
         if: ${{ !cancelled() }}
-        working-directory: PalworldRandomizer.Tauri
+        working-directory: PalworldRandomizer.Desktop
         run: cargo deny --locked check licenses
       - name: Known faults of the crates
         if: ${{ !cancelled() }}
-        working-directory: PalworldRandomizer.Tauri
+        working-directory: PalworldRandomizer.Desktop
         run: bash ../.github/checks/crate_faults.sh
       - name: Rust crates passing and failing cases
         if: ${{ !cancelled() && steps.cases.outputs.left-out != 'yes' }}

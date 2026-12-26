@@ -2,17 +2,13 @@
 //! and then opens the page, which does the rest, in PalworldRandomizer.DomRenderer/Tauri.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-#[cfg(target_os = "linux")]
-mod GtkEdges;
-#[cfg(target_os = "linux")]
-mod GtkQuestion;
-#[cfg(target_os = "linux")]
-mod GtkSplash;
 mod HostLog;
 mod IDisk;
 mod INotice;
 mod IQuestion;
 mod ISplash;
+#[cfg(target_os = "linux")]
+mod Linux;
 #[cfg(not(target_os = "linux"))]
 mod NativeQuestion;
 mod PageWatch;
@@ -22,12 +18,12 @@ mod SurfaceSplash;
 mod SystemDisk;
 mod WebViewFolder;
 
-#[cfg(target_os = "linux")]
-use crate::GtkQuestion::GtkQuestion as Question;
-#[cfg(target_os = "linux")]
-use crate::GtkSplash::GtkSplash as Splash;
 use crate::IDisk::IDisk as _;
 use crate::INotice::INotice as _;
+#[cfg(target_os = "linux")]
+use crate::Linux::GtkQuestion::GtkQuestion as Question;
+#[cfg(target_os = "linux")]
+use crate::Linux::GtkSplash::GtkSplash as Splash;
 #[cfg(not(target_os = "linux"))]
 use crate::NativeQuestion::NativeQuestion as Question;
 #[cfg(not(target_os = "linux"))]
@@ -80,7 +76,7 @@ fn OpenPage(window: &Window, config: &WindowConfig, folder: &Path) -> tauri::Res
     let outside = LogicalPosition::new(config.width, 0.0_f64);
     window.add_child(page, outside, LogicalSize::new(config.width, config.height))?;
     #[cfg(target_os = "linux")]
-    window.webviews().iter().try_for_each(GtkEdges::Watch)?;
+    window.webviews().iter().try_for_each(Linux::GtkEdges::Watch)?;
     Ok(())
 }
 

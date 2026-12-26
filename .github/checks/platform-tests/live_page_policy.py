@@ -19,8 +19,8 @@ from driver.launched_process import LaunchedProcess
 from driver.synchronizer import wait_until
 from driver.systems import WINDOWS
 
-HOST = Path("PalworldRandomizer.Tauri").resolve()
-BUILT = Path(".build/Release/PalworldRandomizer.AppProcess/obj").resolve()
+HOST = Path("PalworldRandomizer.Desktop").resolve()
+BUILT = Path(".build/Release/PalworldRandomizer.Desktop/obj").resolve()
 EXECUTABLE = BUILT / "cargo" / "release" / f"PalworldRandomizer{'.exe' if sys.platform == WINDOWS else ''}"
 RUN_SECONDS = 90
 
@@ -121,9 +121,10 @@ def build_planted_host() -> None:
 
     planted = text.replace(HEAD, f'{HEAD}<script src="{SCRIPT}"></script>\n')
     (PLANTED_PAGE / PAGE).write_text(planted, encoding="utf-8")
-    settings = json.dumps({"build": {"frontendDist": Path(os.path.relpath(PLANTED_PAGE, HOST)).as_posix()}})
+    settings = json.loads((BUILT / "HostSettings.json").read_text(encoding="utf-8"))
+    settings["build"] = {"frontendDist": Path(os.path.relpath(PLANTED_PAGE, HOST)).as_posix()}
     subprocess.run(["cargo", "build", "--release", "--locked", "--config", UNOPTIMIZED, "--target-dir",
-        str(BUILT / "cargo")], cwd=HOST, env={**os.environ, "TAURI_CONFIG": settings}, check=True)
+        str(BUILT / "cargo")], cwd=HOST, env={**os.environ, "TAURI_CONFIG": json.dumps(settings)}, check=True)
 
 
 # Runs the app until its script is done and the page has answered again, for at most RUN_SECONDS, prints its output and

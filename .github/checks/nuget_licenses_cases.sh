@@ -13,11 +13,11 @@ checked=nuget_licenses.sh
 source .github/checks/cases.sh
 source .github/checks/csharp_project_list.sh
 source .github/checks/nuget_cases.sh
-planted=("$core" "$app_process" "$versions")
+planted=("$core" "$desktop" "$versions")
 place="file=$versions,title=License of a NuGet package"
 check=(bash .github/checks/nuget_licenses.sh)
 license=https://raw.githubusercontent.com/haf/DotNetZip.Semverd/master/LICENSE
-list="which is not on the list in PalworldRandomizer.Tauri/deny.toml."
+list="which is not on the list in PalworldRandomizer.Desktop/deny.toml."
 
 # Has the next case restore from the package source in the argument, with no package on this computer yet.
 restore_from() {
@@ -28,7 +28,7 @@ check_command=("${check[@]}")
 add_package "$core" UTF.Unknown 2.8.0
 run_planted_case "Package under a license that is not on the list" fail planted \
     "::error $place::UTF.Unknown 2.8.0 has MPL-1.1, $list"
-add_package "$app_process" UTF.Unknown 2.8.0 ' PrivateAssets="all"'
+add_package "$desktop" UTF.Unknown 2.8.0 ' PrivateAssets="all"'
 run_planted_case "Tool that only builds the program" pass planted
 add_package "$core" DotNetZip 1.16.0
 run_planted_case "Package without a license in its metadata" fail planted \

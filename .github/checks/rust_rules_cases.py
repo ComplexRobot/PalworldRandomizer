@@ -9,10 +9,10 @@ from planted_cases import RUST_FILE, Case, clean_tree, planted_code, python_comm
 from report import at_line
 from text_files import read
 
-SYSTEM_DISK = f"{DESKTOP_HOST}/src/SystemDisk.rs"
-DISK = f"{DESKTOP_HOST}/src/IDisk.rs"
-SPLASH = f"{DESKTOP_HOST}/src/ISplash.rs"
-MAIN = f"{DESKTOP_HOST}/src/main.rs"
+SYSTEM_DISK = f"{DESKTOP_HOST}/SystemDisk.rs"
+DISK = f"{DESKTOP_HOST}/IDisk.rs"
+SPLASH = f"{DESKTOP_HOST}/ISplash.rs"
+MAIN = f"{DESKTOP_HOST}/main.rs"
 DISK_USE = "use crate::IDisk::IDisk;"
 STD_USE = "use std::error::Error;"
 

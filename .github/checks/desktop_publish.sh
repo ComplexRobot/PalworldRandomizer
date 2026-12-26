@@ -5,7 +5,7 @@
 # again without a change. Fails when the folder then does not hold the one file again, and when that compiles the Rust
 # host again or does not run Cargo once.
 set -euo pipefail
-publish=(dotnet publish PalworldRandomizer.AppProcess -p:PublishProfile="$1")
+publish=(dotnet publish PalworldRandomizer.Desktop -p:PublishProfile="$1")
 "${publish[@]}"
 ending=""
 
@@ -24,7 +24,7 @@ if [[ "$files" != "$expected" ]]; then
 fi
 
 if [[ "$1" == Windows ]]; then
-    version=$(dotnet msbuild PalworldRandomizer.AppProcess -getProperty:Version | tr -d '\r')
+    version=$(dotnet msbuild PalworldRandomizer.Desktop -getProperty:Version | tr -d '\r')
     properties="(Get-Item '.publish/$1/PalworldRandomizer$ending').VersionInfo"
     shown=$(powershell -NoProfile -Command "$properties.FileVersion, $properties.ProductVersion" | tr -d '\r')
     echo "The file properties of the host name the versions ${shown//$'\n'/ and }."

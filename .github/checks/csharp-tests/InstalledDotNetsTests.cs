@@ -1,6 +1,6 @@
 using System.Text.Json;
 using NUnit.Framework;
-using PalworldRandomizer.AppProcess;
+using PalworldRandomizer.Desktop;
 
 namespace CSharpTests;
 

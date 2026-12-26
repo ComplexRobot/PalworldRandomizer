@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/crates_cases.sh, after the steps of the job that run cargo-shear, cargo-deny and
 # crate_faults.sh on the clean tree. Runs each of them as its step does once for each of its cases below, in
-# PalworldRandomizer.Tauri with the case planted, undoes the case with git and keeps each run's log apart:
+# PalworldRandomizer.Desktop with the case planted, undoes the case with git and keeps each run's log apart:
 # - for cargo-shear, a crate that no Rust file names fails, and one that only code for another system names passes;
 # - for the licenses of cargo-deny, a crate under GPL-2.0-only fails, which the AGPL-3.0 of the project does not allow,
 #   and one under GPL-2.0-only or MIT passes;
@@ -11,12 +11,12 @@
 set -uo pipefail
 cases_folder="$RUNNER_TEMP/crates-cases"
 source .github/checks/cases.sh
-cd PalworldRandomizer.Tauri
-planted=(Cargo.toml Cargo.lock deny.toml src/SystemDisk.rs)
+cd PalworldRandomizer.Desktop
+planted=(Cargo.toml Cargo.lock deny.toml SystemDisk.rs)
 faulty=rustc-serialize
 faulty_version=0.3.24
 fault="Stack overflow in rustc_serialize when parsing deeply nested JSON"
-place="file=PalworldRandomizer.Tauri/Cargo.lock,title=Known fault in a crate"
+place="file=PalworldRandomizer.Desktop/Cargo.lock,title=Known fault in a crate"
 
 # Adds the crate that the arguments name to Cargo.toml, as cargo add takes them, and then to Cargo.lock. Records a
 # failure when Cargo cannot add it, because a case without its crate can still pass.
@@ -50,7 +50,7 @@ position="file=Cargo.toml,line=$(line_of Cargo.toml "$faulty"),col=1"
 run_planted_case "Crate that nothing uses" fail planted \
     "::error $position,title=shear/unused_dependency::unused dependency \`$faulty\` (remove this dependency)"
 add_crate "$faulty@=$faulty_version"
-printf '\n\n#[cfg(target_os = "android")]\nuse rustc_serialize as _;' >> src/SystemDisk.rs
+printf '\n\n#[cfg(target_os = "android")]\nuse rustc_serialize as _;' >> SystemDisk.rs
 run_planted_case "Crate that only code for another system uses" pass planted
 
 checked=cargo-deny

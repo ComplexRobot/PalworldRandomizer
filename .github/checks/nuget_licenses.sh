@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/nuget_licenses.sh
 # Fails on each NuGet package that a user gets under a license that is not on the list in
-# PalworldRandomizer.Tauri/deny.toml, and names it in an error annotation with its version and license.
+# PalworldRandomizer.Desktop/deny.toml, and names it in an error annotation with its version and license.
 #
 # A user gets the packages that NuGet resolves for the two programs, the app's process of the desktop app and the
 # browser app, themselves or through another package. A package that only builds a program, which PrivateAssets="all"
@@ -19,7 +19,7 @@ tools="$RUNNER_TEMP/nuget-license"
 report="$RUNNER_TEMP/nuget-licenses.json"
 programs="$RUNNER_TEMP/programs.json"
 
-for program in "$app_process" "$browser"; do
+for program in "$desktop" "$browser"; do
     fetch "the NuGet packages" dotnet restore "$program" "${quiet[@]}"
 done
 
@@ -29,7 +29,7 @@ if [[ ! -x "$tools/nuget-license" ]]; then
 fi
 
 rm -f "$report"
-jq -n '$ARGS.positional' --args "$app_process" "$browser" > "$programs"
+jq -n '$ARGS.positional' --args "$desktop" "$browser" > "$programs"
 "$tools/nuget-license" --json-input "$programs" --include-transitive --exclude-publish-false \
     --allowed-license-types "$(allowed_licenses | jq -r 'join(";")')" \
     --override-package-information .github/checks/NuGetLicenses.json --output Json --file-output "$report" || true

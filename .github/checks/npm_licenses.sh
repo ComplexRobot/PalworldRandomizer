@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/npm_licenses.sh
 # Fails on each npm package that a user gets under a license that is not on the list in
-# PalworldRandomizer.Tauri/deny.toml, and names it in an error annotation with its version and license.
+# PalworldRandomizer.Desktop/deny.toml, and names it in an error annotation with its version and license.
 #
 # A user gets the packages that the dependencies in PalworldRandomizer.DomRenderer/package.json need, themselves or
 # through another package. The devDependencies only build and test the app and are not judged.

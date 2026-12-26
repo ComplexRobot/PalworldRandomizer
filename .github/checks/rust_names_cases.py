@@ -9,8 +9,8 @@ from file_kinds import DESKTOP_HOST
 from planted_cases import RUST_FILE, Case, append, clean_tree, python_command, replace, run_cases
 from report import at_line
 
-RUST_TRAIT_FILE = f"{DESKTOP_HOST}/src/IDisk.rs"
-RUST_FUNCTION_FILE = f"{DESKTOP_HOST}/src/PageWatch.rs"
+RUST_TRAIT_FILE = f"{DESKTOP_HOST}/IDisk.rs"
+RUST_FUNCTION_FILE = f"{DESKTOP_HOST}/PageWatch.rs"
 
 # Rust code whose name breaks a rule, by the report that the check rust-names gives of it.
 WRONG_RUST_NAMES = {

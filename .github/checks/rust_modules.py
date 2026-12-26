@@ -6,16 +6,15 @@ import collections
 
 from rust_syntax import COMMENTS, USE, text_of
 
-SOURCE = "/src/"
 ROOTS = {("main",), ("lib",)}
 NAMES = {"crate", "self", "super", "identifier", "type_identifier"}
 SEPARATOR = "::"
 
 
-# The folder of the crate that holds the file at the path, and the names of the modules down to that of the file, which
-# are none for the root of the crate. A file outside of the source folder is a module without others.
+# The folder of the crate that holds the file at the path, which lies at the top of the repo, and the names of the
+# modules down to that of the file, which are none for the root of the crate.
 def place(path):
-    folder, _, inner = path.rpartition(SOURCE)
+    folder, _, inner = path.partition("/")
     names = tuple(inner.removesuffix(".rs").split("/"))
     return folder, () if names in ROOTS else names
 

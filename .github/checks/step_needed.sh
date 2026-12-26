@@ -9,14 +9,14 @@
 set -euo pipefail
 checks=.github/checks
 source .github/checks/npm_folder.sh
-tauri=PalworldRandomizer.Tauri
+desktop=PalworldRandomizer.Desktop
 core=PalworldRandomizer.Core
 projects=(.editorconfig global.json '*.csproj' '*.props' '*.pubxml' '*.slnx' '*.targets')
 packages=("$renderer/package.json" "$renderer/package-lock.json" "$renderer/.npmrc" "$checks/npm_folder.sh")
 abbreviations="$checks/Abbreviations.txt"
 typescript=("${packages[@]}" .editorconfig "$renderer/*tsconfig.json" "$renderer/eslint.config.ts" "$renderer/Lint/"
     "$abbreviations")
-libraries=("$checks/cases.sh" "$checks/library_*" "$tauri/deny.toml")
+libraries=("$checks/cases.sh" "$checks/library_*" "$desktop/deny.toml")
 # The checks in Python import each other, and none of them imports those of the running app.
 python=(.editorconfig .gitattributes "$checks/PythonPackages.txt" ":(glob)$checks/*.py" ":!$checks/browser_*"
     ":!$checks/desktop_*" ":!$checks/notices.py" ":!$checks/system_checks.py")
@@ -40,7 +40,7 @@ case "$1" in
         files=("${python[@]}" AGENTS.md global.json "$abbreviations" "$checks/spelling.sh" "$checks/Spelling.toml"
             "$checks/format.sh" "$checks/text_format.sh" "$checks/tool_download.sh" "$checks/run_cases.sh"
             "$checks/csharp-rules/BlankLines.cs" "$core/Metadata/Languages.yml" "$renderer/package-lock.json"
-            "$renderer/Lint/TypedRules.ts" "$tauri/*.rs" "$tauri/*.toml")
+            "$renderer/Lint/TypedRules.ts" "$desktop/*.rs" "$desktop/*.toml")
         ;;
     "File types" | "Inline scripts" | "One macOS job per run")
         files=("${python[@]}" "$checks/cases.sh" "$checks/run_cases.sh" "$checks/file_types_cases.sh"
@@ -54,8 +54,8 @@ case "$1" in
             "$checks/csharp_project_list.sh")
         ;;
     "Rust crates")
-        files=("$checks/cases.sh" "$checks/crate*" "$checks/library_faults.sh" "$tauri/Cargo.*" "$tauri/*.toml"
-            "$tauri/src/SystemDisk.rs")
+        files=("$checks/cases.sh" "$checks/crate*" "$checks/library_faults.sh" "$desktop/Cargo.*" "$desktop/*.toml"
+            "$desktop/SystemDisk.rs")
         ;;
     "Shared Mac")
         files=("$checks/shared-mac/" "$checks/system_checks.py" "$checks/file_kinds.py" "$checks/report.py"

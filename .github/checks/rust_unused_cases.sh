@@ -19,7 +19,7 @@ run_case() {
     shift 2
     package="$(case_path "$name")"
     mkdir -p "$package/src"
-    cp -r PalworldRandomizer.Tauri/.cargo "$package"
+    cp -r PalworldRandomizer.Desktop/.cargo "$package"
     cat > "$package/src/main.rs"
     cat > "$package/Cargo.toml" <<'MANIFEST'
 [package]

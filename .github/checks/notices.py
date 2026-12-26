@@ -27,7 +27,7 @@ BUILD = Path(".build/Release")
 # The project, the published page and the lists of the bundler for the scripts of each app.
 APPS = {
     "browser": ("PalworldRandomizer.Browser", Path(".publish/Browser/wwwroot"), ("UIBundle.json",)),
-    "desktop": ("PalworldRandomizer.AppProcess", BUILD / "PalworldRandomizer.AppProcess/obj/page",
+    "desktop": ("PalworldRandomizer.Desktop", BUILD / "PalworldRandomizer.Desktop/obj/page",
         ("UIBundle.json", "HostBundle.json")),
 }
 

@@ -16,42 +16,41 @@ const _nameHolders: readonly Holder[] = [
     ["PalworldRandomizer.Core/Metadata/Locales/en.yml", /^WindowTitle: (.+)$/m],
     ["PalworldRandomizer.DomRenderer/Page/index.html", /<title>(.+)<\/title>/],
     ["PalworldRandomizer.DomRenderer/Page/index.html", /<h2>(.+)<\/h2>/],
-    ["PalworldRandomizer.Tauri/src/IQuestion.rs", /_title: &str = "(.+)";/],
-    ["PalworldRandomizer.Tauri/tauri.conf.json", /"title": "(.+)"/],
+    ["PalworldRandomizer.Desktop/IQuestion.rs", /_title: &str = "(.+)";/],
+    ["PalworldRandomizer.Desktop/tauri.conf.json", /"title": "(.+)"/],
 ];
 
 /** Each value that two languages share, by what it is, with the two places that hold it. */
 const _sharedValues: readonly (readonly [string, Holder, Holder])[] = [
     ["the width of the edges that resize the window on Linux",
-        ["PalworldRandomizer.Tauri/src/GtkEdges.rs", /_edgeWidth: f64 = (\d+)\.0;/],
+        ["PalworldRandomizer.Desktop/Linux/GtkEdges.rs", /_edgeWidth: f64 = (\d+)\.0;/],
         ["PalworldRandomizer.DomRenderer/UI/Window/WindowControls.css", /--window-edge-width: calc\((\d+)px /]],
     ["the folder with the files of the page",
-        ["PalworldRandomizer.Tauri/tauri.conf.json", /"frontendDist": "(.+)"/],
-        ["PalworldRandomizer.Tauri/build.rs", /cargo:rerun-if-changed=(.+)"/]],
+        ["PalworldRandomizer.Desktop/tauri.conf.json", /"frontendDist": "(.+)"/],
+        ["PalworldRandomizer.Desktop/build.rs", /cargo:rerun-if-changed=(.+)"/]],
     ["the event with which the host asks the page",
-        ["PalworldRandomizer.Tauri/src/PageWatch.rs", /_question: &str = "(.+)";/],
+        ["PalworldRandomizer.Desktop/PageWatch.rs", /_question: &str = "(.+)";/],
         ["PalworldRandomizer.DomRenderer/Tauri/HostWatch.ts", /_question = "(.+)";/]],
     ["the event with which the page answers",
-        ["PalworldRandomizer.Tauri/src/PageWatch.rs", /_answer: &str = "(.+)";/],
+        ["PalworldRandomizer.Desktop/PageWatch.rs", /_answer: &str = "(.+)";/],
         ["PalworldRandomizer.DomRenderer/Tauri/HostWatch.ts", /_answer = "(.+)";/]],
     ["the name under which the page starts the app's program",
         ["PalworldRandomizer.DomRenderer/Tauri/StartProgram.ts", /_program = "(.+)";/],
-        ["PalworldRandomizer.AppProcess/PalworldRandomizer.AppProcess.csproj", /\{"name":"(.+?)","cmd"/]],
+        ["PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj", /\{"name":"(.+?)","cmd"/]],
     ["the variable that names each .NET that the app installed",
         ["PalworldRandomizer.DomRenderer/Tauri/StartProgram.ts", /_installedDotNets = "(.+)";/],
-        ["PalworldRandomizer.AppProcess/Program.cs", /_installedDotNets = "(.+)";/]],
+        ["PalworldRandomizer.Desktop/Program.cs", /_installedDotNets = "(.+)";/]],
 ];
 
 /** The folders with the files of the app that hold texts for the user. */
 const _shippedFolders: readonly string[] = [
-    "PalworldRandomizer.AppProcess",
     "PalworldRandomizer.Core/Metadata/Locales",
+    "PalworldRandomizer.Desktop",
     "PalworldRandomizer.DomRenderer/Browser",
     "PalworldRandomizer.DomRenderer/Page",
     "PalworldRandomizer.DomRenderer/Renderer",
     "PalworldRandomizer.DomRenderer/Tauri",
     "PalworldRandomizer.DomRenderer/UI",
-    "PalworldRandomizer.Tauri/src",
 ];
 
 /** The endings of the names of those files. */
@@ -86,7 +85,7 @@ await test("the page installs the version of .NET for which the app's program is
 });
 
 await test("each place that names the app, alone or in a sentence, has the name of its product", async () => {
-    const name = await ValueIn(["PalworldRandomizer.Tauri/tauri.conf.json", /"productName": "(.+)"/]);
+    const name = await ValueIn(["PalworldRandomizer.Desktop/tauri.conf.json", /"productName": "(.+)"/]);
     Assert.ok(name);
 
     for (const holder of _nameHolders) {

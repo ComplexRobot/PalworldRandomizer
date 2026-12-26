@@ -4,14 +4,14 @@
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
+        <AssemblyName>PalworldRandomizer.AppProcess</AssemblyName>
+        <DefaultItemExcludes>$(DefaultItemExcludes);gen\**</DefaultItemExcludes>
         <ApplicationIcon>$(DomRendererFolder)Pictures\Icon.ico</ApplicationIcon>
         <SelfContained>false</SelfContained>
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
         <PublishReadyToRun>true</PublishReadyToRun>
         <PublishDocumentationFiles>false</PublishDocumentationFiles>
-        <HostFolder>..\PalworldRandomizer.Tauri\</HostFolder>
-        <HostManifest>$(MSBuildProjectDirectory)\$(HostFolder)Cargo.toml</HostManifest>
-        <HostManifest>$([MSBuild]::NormalizePath('$(HostManifest)'))</HostManifest>
+        <HostManifest>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'Cargo.toml'))</HostManifest>
         <ShipsHostScript>true</ShipsHostScript>
         <OtherSystem>The desktop app is published with the publish profile of the present system,</OtherSystem>
         <CargoMissing>The desktop host is a Rust program, and Cargo is missing from the PATH. Install</CargoMissing>
@@ -49,9 +49,9 @@
         <ProjectReference Include="$(DomRendererProject)" ReferenceOutputAssembly="false"
             Condition=" '$(PublishHost)' != 'false' " />
         <ShippedAsset Include="DotNetHost\LICENSE.txt" License="MIT" Covers=".NET app host" />
-        <ShippedAsset Include="WebView2Loader\LICENSE.txt" License="BSD-3-Clause" Covers="WebView2 loader"
+        <ShippedAsset Include="Windows\WebView2LoaderLicense.txt" License="BSD-3-Clause" Covers="WebView2 loader"
             Condition=" $([MSBuild]::IsOSPlatform('Windows')) " />
-        <NoticeInput Include="$(HostFolder)Cargo.toml;$(HostFolder)Cargo.lock" />
+        <NoticeInput Include="Cargo.toml;Cargo.lock" />
     </ItemGroup>
 
     <!--
@@ -154,13 +154,16 @@
             <ProgramStart>{"name":"AppProcess","cmd":"$APPLOCALDATA/$(ProgramPath)"}</ProgramStart>
             <ProgramStart>{"identifier":"shell:allow-spawn","allow":[$(ProgramStart)]}</ProgramStart>
             <ProgramStart>{"identifier":"program","windows":["main"],"permissions":[$(ProgramStart)]}</ProgramStart>
-            <HostSettings>{"version":"$(Version)"}</HostSettings>
+            <HostSettings>{"capabilities":["dotnet","page","settings",$(ProgramStart)]}</HostSettings>
+            <HostSettings>{"version":"$(Version)","app":{"security":$(HostSettings)}}</HostSettings>
         </PropertyGroup>
-        <WriteLinesToFile File="$(HostFolder)capabilities\Program.json" Lines="$(ProgramStart)" Overwrite="true"
-            WriteOnlyWhenDifferent="true" />
-        <!-- Tauri adds the settings in TAURI_CONFIG to those of tauri.conf.json. -->
-        <Exec WorkingDirectory="$(HostFolder)" IgnoreStandardErrorWarningFormat="true"
-            EnvironmentVariables="TAURI_CONFIG=$(HostSettings)"
+        <WriteLinesToFile File="$(BaseIntermediateOutputPath)\HostSettings.json" Lines="$(HostSettings)"
+            Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <!--
+            Tauri adds the settings in TAURI_CONFIG to those of tauri.conf.json. It takes no file of the folder
+            capabilities that the list there leaves out.
+        -->
+        <Exec IgnoreStandardErrorWarningFormat="true" EnvironmentVariables="TAURI_CONFIG=$(HostSettings)"
             Command="cargo build --release --locked --target-dir &quot;$(HostBuild)&quot;" />
         <Copy SourceFiles="$(HostBuild)\release\PalworldRandomizer$(ExecutableEnding)"
             DestinationFolder="$(HostPublishDir)" SkipUnchangedFiles="true" />

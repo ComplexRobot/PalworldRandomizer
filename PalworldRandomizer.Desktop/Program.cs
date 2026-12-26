@@ -1,10 +1,10 @@
 using System.Text.Json;
 
-namespace PalworldRandomizer.AppProcess;
+namespace PalworldRandomizer.Desktop;
 
 /// <summary>
-/// The entry point of the app's process, which the page of the desktop host PalworldRandomizer.Tauri starts. The host
-/// adds what this process writes to the standard error to the error log once the process ended by itself.
+/// The entry point of the app's process, which the page of the desktop host starts. The host adds what this process
+/// writes to the standard error to the error log once the process ended by itself.
 /// </summary>
 internal static class Program {
     /// <summary>

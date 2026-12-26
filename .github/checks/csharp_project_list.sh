@@ -5,10 +5,10 @@
 solution=PalworldRandomizer.slnx
 core=PalworldRandomizer.Core/PalworldRandomizer.Core.csproj
 browser=PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj
-app_process=PalworldRandomizer.AppProcess/PalworldRandomizer.AppProcess.csproj
+desktop=PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj
 tool=.github/checks/csharp-rules/CSharpRules.csproj
 csharp_tests=.github/checks/csharp-tests/CSharpTests.csproj
-csharp_projects=("$core" "$browser" "$app_process" "$tool" "$csharp_tests")
+csharp_projects=("$core" "$browser" "$desktop" "$tool" "$csharp_tests")
 quiet=(-v:quiet -nologo)
 
 # Restores the solution, the csharp-rules tool and the C# tests in Debug.

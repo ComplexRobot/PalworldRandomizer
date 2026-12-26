@@ -3,7 +3,7 @@
     "mainBinaryName": "PalworldRandomizer",
     "identifier": "Palworld-Randomizer",
     "build": {
-        "frontendDist": "../.build/Release/PalworldRandomizer.AppProcess/obj/page"
+        "frontendDist": "../.build/Release/PalworldRandomizer.Desktop/obj/page"
     },
     "app": {
         "windows": [

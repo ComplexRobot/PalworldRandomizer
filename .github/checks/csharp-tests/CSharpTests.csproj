@@ -6,7 +6,7 @@
         <PackageReference Include="NUnit3TestAdapter" />
         <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
         <ProjectReference Include="..\..\..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj" />
-        <ProjectReference Include="..\..\..\PalworldRandomizer.AppProcess\PalworldRandomizer.AppProcess.csproj" />
+        <ProjectReference Include="..\..\..\PalworldRandomizer.Desktop\PalworldRandomizer.Desktop.csproj" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,1 +1,1 @@
-.build/Release/PalworldRandomizer.AppProcess/obj/cargo
+.build/Release/PalworldRandomizer.Desktop/obj/cargo

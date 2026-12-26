@@ -13,7 +13,7 @@ checked=npm_licenses.sh
 source .github/checks/cases.sh
 source .github/checks/npm_packages.sh
 place="file=$renderer/package.json,title=License of an npm package"
-list="which is not on the list in PalworldRandomizer.Tauri/deny.toml."
+list="which is not on the list in PalworldRandomizer.Desktop/deny.toml."
 check=(bash .github/checks/npm_licenses.sh)
 empty_cache="npm_config_cache=$cases_folder/cache"
 

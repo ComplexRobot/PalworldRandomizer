@@ -1,4 +1,4 @@
-# Usage: bash ../.github/checks/crate_faults.sh, in PalworldRandomizer.Tauri with cargo-deny and jq installed.
+# Usage: bash ../.github/checks/crate_faults.sh, in PalworldRandomizer.Desktop with cargo-deny and jq installed.
 # Has cargo-deny compare the crates that the desktop host needs with the RustSec list of known faults, under the
 # settings in deny.toml. Prints a warning annotation for each fault, with the crate, its version, the kind of fault and
 # its page in the list, and passes, because the options lower each kind of entry in the list to a warning.
@@ -16,7 +16,7 @@ if cargo deny --locked --format json check --warn vulnerability --warn unsound -
     jq -r -R 'fromjson? | .fields | select(.advisory) | .graphs[0].Krate as $crate
         | "\($crate.name) \($crate.version), \(.code): \(.advisory.title). "
         + "https://rustsec.org/advisories/\(.advisory.id)"' "$report" |
-        warn_of_faults "a crate" PalworldRandomizer.Tauri/Cargo.lock
+        warn_of_faults "a crate" PalworldRandomizer.Desktop/Cargo.lock
     echo "cargo-deny compared the crates with the list of known faults."
 elif grep -qE "failed to fetch advisory database.*($network_fault)" "$report"; then
     cat "$report"

@@ -1,4 +1,4 @@
-namespace PalworldRandomizer.AppProcess;
+namespace PalworldRandomizer.Desktop;
 
 /// <summary>
 /// What the page of the desktop app tells the app's process about each .NET that the app installed for itself. Each

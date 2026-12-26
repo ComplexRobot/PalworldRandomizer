@@ -1,6 +1,6 @@
 # The kinds of tracked files and the projects and files that several checks name.
 RENDERER = "PalworldRandomizer.DomRenderer"
-DESKTOP_HOST = "PalworldRandomizer.Tauri"
+DESKTOP_HOST = "PalworldRandomizer.Desktop"
 NPM_LOCKFILE = f"{RENDERER}/package-lock.json"
 LICENSE = "LICENSE"
 CSHARP = (".cs",)
