@@ -68,12 +68,15 @@ def close_button_closes_a_tab(context: CaseContext) -> None:
 
 
 # A right-click on the first tab opens its menu, which stays open after the release and leaves the last tab selected.
-# The row MOVE_RIGHT in it moves the first tab after the second, as a click on the tab that is first then shows.
+# The row MOVE_RIGHT in it moves the first tab after the second, as a click on the tab that is first then shows. The
+# strip holds three tabs before the move too, and a look at it during the move can find a tab beside its X. So the case
+# first waits for the menu to close, which it does together with the move.
 def menu_of_a_tab_moves_it(context: CaseContext) -> None:
     context.prepare_tabs()
     context.actions.click(context.strip().tab(FIRST_TAB).bounds.center, MouseButton.RIGHT)
     row, *_ = context.settle("right-click tab 1", "the menu of the tab open", lambda: _menu_rows(context), bool)
     context.actions.click(row.bounds.center)
+    _wait_menu_closed(context, f"click {MOVE_RIGHT!r}")
     context.wait_strip(f"click {MOVE_RIGHT!r}", "three tabs", THREE_TABS, LAST_TAB, TAB_WORDS[LAST_TAB])
     context.click_tab(FIRST_TAB)
     context.wait_selected("click tab 1 after the move", FIRST_TAB, TAB_WORDS[MIDDLE_TAB])
@@ -82,6 +85,11 @@ def menu_of_a_tab_moves_it(context: CaseContext) -> None:
 # The rows MOVE_RIGHT of the open menu of a tab, or none while it is closed.
 def _menu_rows(context: CaseContext) -> list[Control]:
     return context.locators().named(MOVE_RIGHT)
+
+
+# Waits until the step has closed the menu of a tab.
+def _wait_menu_closed(context: CaseContext, step: str) -> None:
+    context.wait(step, "the menu closed", lambda: _menu_rows(context), lambda rows: not rows)
 
 
 # On a Mac, where a click with Control held is a right click, such a click on the X of the tab at the place, counting
@@ -96,7 +104,7 @@ def control_click_leaves_the_tab_open(context: CaseContext, index: int) -> None:
     context.actions.control_click(before.tab(index).require_close_button().bounds.center)
     context.settle(step, "the menu of the tab open", lambda: _menu_rows(context), bool)
     context.actions.press_keys(Key.ESCAPE)
-    context.wait("press Escape", "the menu closed", lambda: _menu_rows(context), lambda rows: not rows)
+    _wait_menu_closed(context, "press Escape")
     _hold_strip(context, step, before)
 
 

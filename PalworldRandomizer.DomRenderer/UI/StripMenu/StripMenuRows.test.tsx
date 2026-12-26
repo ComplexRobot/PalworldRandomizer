@@ -34,6 +34,11 @@ function Names(rows: readonly IPopUpRow[]): readonly unknown[] {
     return rows.map(row => row.Content);
 }
 
+/** The names of the rows with a line above them. */
+function GroupStarts(rows: readonly IPopUpRow[]): readonly unknown[] {
+    return Names(rows.filter(row => row.StartsGroup));
+}
+
 /** The names of the dimmed rows on the tab of the number. */
 function Dimmed(tabs: TabCommands, id: number | null): readonly unknown[] {
     return Names(RowsOn(tabs, id).filter(row => row.IsDisabled));
@@ -46,18 +51,20 @@ function AfterPick(tabs: TabCommands, id: number | null, name: string): readonly
     return [all.map(tab => tab.Id), closed, selected];
 }
 
-await test("a tab has the rows that open, move and close, in three groups", context => {
+await test("a tab has the rows that move and close it, in two groups, and none for a new tab", context => {
     const rows = RowsOn(TabsWithout(context), 2);
-    Assert.deepEqual(Names(rows), ["New tab", ..._moveNames, ..._closeNames, "Reopen closed tab"]);
-    Assert.deepEqual(Names(rows.filter(row => row.StartsGroup)), ["Move left", "Close tab"]);
+    Assert.deepEqual(Names(rows), [..._moveNames, ..._closeNames, "Reopen closed tab"]);
+    Assert.deepEqual(GroupStarts(rows), ["Close tab"]);
 });
 
-await test("the plus and an Undo item have the rows that open a tab", context => {
+await test("the plus has the rows that open a tab, and an Undo item only the one that brings it back", context => {
     const tabs = TabsWithout(context, 1);
+    Assert.deepEqual(Names(RowsOn(tabs, null)), ["New tab", "Reopen closed tab"]);
+    Assert.deepEqual(Names(RowsOn(tabs, 1)), ["Reopen closed tab"]);
     [null, 1].forEach(id => {
-        Assert.deepEqual(Names(RowsOn(tabs, id)), ["New tab", "Reopen closed tab"]);
-        Assert.deepEqual(Dimmed(tabs, id), []);
+        Assert.deepEqual([GroupStarts(RowsOn(tabs, id)), Dimmed(tabs, id)], [[], []]);
     });
+    Assert.deepEqual(AfterPick(tabs, null, "New tab"), [[1, 2, 3, 4], [1], 4]);
 });
 
 await test("a row that can do nothing right now is dimmed", context => {
@@ -71,7 +78,6 @@ await test("a row that can do nothing right now is dimmed", context => {
 
 await test("each row acts on the tab of the menu", context => {
     const picks: readonly (readonly [string, readonly unknown[]])[] = [
-        ["New tab", [[1, 2, 3, 4], [], 4]],
         ["Move left", [[2, 1, 3], [], 3]],
         ["Move right", [[1, 3, 2], [], 3]],
         ["Move to start", [[2, 1, 3], [], 3]],
@@ -113,8 +119,9 @@ await test("the shortcuts are written as the system does, and a browser shows no
     Assert.deepEqual(HintsOf(null, false, EnglishTexts), {});
 });
 
-await test("the three rows whose keys act anywhere show them", context => {
-    const hinted = RowsOn(TabsWithout(context), 2).filter(row => row.Hint !== undefined);
-    Assert.deepEqual(Names(hinted), ["New tab", "Close tab", "Reopen closed tab"]);
-    Assert.deepEqual(hinted.map(row => row.Hint), ["add", "close", "restore"]);
+await test("the rows whose keys act anywhere show them on the plus and on a tab", context => {
+    const tabs = TabsWithout(context);
+    const hinted = [...RowsOn(tabs, null), ...RowsOn(tabs, 2)].filter(row => row.Hint !== undefined);
+    Assert.deepEqual(Names(hinted), ["New tab", "Reopen closed tab", "Close tab", "Reopen closed tab"]);
+    Assert.deepEqual(hinted.map(row => row.Hint), ["add", "restore", "close", "restore"]);
 });

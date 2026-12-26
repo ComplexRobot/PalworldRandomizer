@@ -217,7 +217,7 @@ await test("a right-click on a tab opens its menu without selecting it, also fro
     for (const target of [first, close]) {
         Assert.ok(target);
         await userEvent.pointer({ keys: "[MouseRight]", target });
-        Assert.equal(MenuTitles().length, 9);
+        Assert.equal(MenuTitles().length, 8);
         Assert.ok(target.closest(".strip-entry[data-menu-open]"));
         Assert.deepEqual(TabNames(), ["New Tab", "New Tab*"]);
     }
@@ -235,7 +235,7 @@ await test("the menu of a focused tab marks no row after a right-click, and the 
     await userEvent.keyboard("{Escape}");
     tab.focus();
     fireEvent.contextMenu(tab);
-    Assert.equal(document.activeElement.textContent, "New tab");
+    Assert.equal(document.activeElement.textContent, "Move left");
 });
 
 await test("the menu on the empty space also acts on the window, and that on the plus does not", async () => {
