@@ -1,6 +1,7 @@
 import ctypes
 from collections.abc import Sequence
 from ctypes import wintypes
+from pathlib import Path
 
 from driver.c_calls import declare
 from driver.driver_error import DriverError
@@ -27,6 +28,10 @@ KEY_DOWN_BIT = 0x8000
 WORK_AREA = 0x30
 PER_MONITOR_AWARE_V2 = -4
 ACCESS_DENIED = 5
+SHARING_VIOLATION = 32
+READ_AND_WRITE = 0xC0000000
+OPEN_EXISTING = 3
+INVALID_HANDLE = wintypes.HANDLE(-1).value
 CLASS_NAME_LENGTH = 256
 POP_UP = 0x80000000
 SHOWN = 0x10000000
@@ -104,6 +109,9 @@ _post_thread_message = declare(_user32.PostThreadMessageW, wintypes.BOOL, wintyp
     wintypes.WPARAM, wintypes.LPARAM)
 _get_module_handle = declare(_kernel32.GetModuleHandleW, wintypes.HMODULE, wintypes.LPCWSTR)
 _get_current_thread_id = declare(_kernel32.GetCurrentThreadId, wintypes.DWORD)
+_create_file = declare(_kernel32.CreateFileW, wintypes.HANDLE, wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+    ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+_close_handle = declare(_kernel32.CloseHandle, wintypes.BOOL, wintypes.HANDLE)
 
 
 # The DriverError for the failed call, with the system's last error.
@@ -339,6 +347,20 @@ def scan_code(virtual_key: int) -> int:
 # Whether the system holds the virtual key or mouse button down.
 def is_down(virtual_key: int) -> bool:
     return bool(_get_async_key_state(virtual_key) & KEY_DOWN_BIT)
+
+
+# Whether a process has the file open. Opens the file without sharing it, which the system refuses then.
+def is_open(path: Path) -> bool:
+    handle = _create_file(str(path), READ_AND_WRITE, 0, None, OPEN_EXISTING, 0, None)
+
+    if handle != INVALID_HANDLE:
+        _close_handle(handle)
+        return False
+
+    if ctypes.get_last_error() != SHARING_VIOLATION:
+        raise _fail("CreateFileW")
+
+    return True
 
 
 # Makes the process take and give every place on the screen in physical pixels, as UI Automation reports them. Does

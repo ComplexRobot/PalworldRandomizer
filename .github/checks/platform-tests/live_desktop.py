@@ -5,6 +5,7 @@
 import sys
 
 from desktop.live_run import run_live_tests
+from desktop.saving_result import SavingResult
 from driver.systems import MAC, WINDOWS
 
 # The seconds after which the run counts as stuck.
@@ -17,4 +18,5 @@ SYSTEM_MODULES = {WINDOWS: ("live_maximize_button", "live_held_program"), MAC: (
 
 if __name__ == "__main__":
     run_live_tests(RUN_SECONDS,
-        *(module for module in (*MODULES, *SYSTEM_MODULES.get(sys.platform, ())) if module not in sys.argv[1:]))
+        *(module for module in (*MODULES, *SYSTEM_MODULES.get(sys.platform, ())) if module not in sys.argv[1:]),
+        result_class=SavingResult)

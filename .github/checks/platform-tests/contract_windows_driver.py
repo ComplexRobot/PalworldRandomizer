@@ -1,11 +1,13 @@
 # Contract tests of the Windows driver on real windows of the test process: what it says about a window that does not
-# react, how it reads a window, and the other window of the cases when it shows too late.
+# react, how it reads a window, whether a file is open, and the other window of the cases when it shows too late.
 import ctypes
 import os
 import sys
+import tempfile
 import time
 import unittest
 from ctypes import wintypes
+from pathlib import Path
 from unittest import mock
 
 from driver.clock import Clock
@@ -45,6 +47,19 @@ class WindowsDriverTests(unittest.TestCase):
 
         wait_until(Clock(), "move the window", "a window that Windows moves", app.describe_freeze,
             lambda signs: "moving or sizing True, hung False" in signs, LIMIT_SECONDS)
+
+    # The driver tells a file that a process has open, also for reading alone, from one that none has.
+    def test_a_file_is_open_until_its_process_closes_it(self) -> None:
+        from windows import win32
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "held")
+            path.touch()
+
+            with path.open("rb"):
+                self.assertTrue(win32.is_open(path))
+
+            self.assertFalse(win32.is_open(path))
 
     # The reader reads a window through UI Automation, with its place on the screen.
     def test_the_reader_reads_a_window(self) -> None:
