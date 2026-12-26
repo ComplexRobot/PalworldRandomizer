@@ -26,6 +26,9 @@ interface IContextMenuProperties {
 /** The attribute that lights an element in the style sheets while its context menu is open. */
 const _litAttribute = "data-menu-open";
 
+/** The state of a popover that closes. */
+const _closedState = "closed";
+
 /** The key that closes the menu. */
 const _closeKey = "Escape";
 
@@ -58,10 +61,13 @@ function FocusBefore(): Element | null {
     return focused?.closest(".pop-up")?.previousElementSibling ?? focused;
 }
 
-/** Gives the focus back to the element that had it before the menu, unless it left the menu already. */
-function GiveFocusBack(menu: Element | null, last: Element | null): void {
+/**
+ * Gives the focus back to the element that had it before the menu, unless it left the menu already. The element shows
+ * it after a menu that the keyboard opened.
+ */
+function GiveFocusBack(menu: Element | null, last: Element | null, isByKeyboard: boolean): void {
     if (last instanceof HTMLElement && menu?.contains(document.activeElement) === true) {
-        last.focus({ preventScroll: true });
+        last.focus(isByKeyboard ? { preventScroll: true, focusVisible: true } : { preventScroll: true });
     }
 }
 
@@ -73,10 +79,10 @@ function DistanceInto(size: "100vw" | "100dvh", start: number): string {
 /**
  * A context menu, which is open as long as the page holds it. A popover that the browser closes by itself would close
  * at the release of the right button, because Linux and macOS open a context menu at the press. So the menu itself
- * closes on a press outside it, on Escape and before a pick acts, and gives the focus back. It also closes when the
- * focus goes elsewhere in the page, and leaves it there. It marks its first row only when its owner had the focus, as
- * after the menu key. No event tells the key from the mouse in every browser. Whoever opens the menu therefore has to
- * take the focus from the owner at a press of the mouse.
+ * closes on a press outside it, on Escape, before a pick acts and when a call hides its popover, and gives the focus
+ * back. It also closes when the focus goes elsewhere in the page, and leaves it there. It marks its first row only when
+ * its owner had the focus, as after the menu key. No event tells the key from the mouse in every browser. Whoever opens
+ * the menu therefore has to take the focus from the owner at a press of the mouse.
  */
 export function ContextMenu(properties: IContextMenuProperties): ReactNode {
     const { Point: point, Owner: owner, OnClose: onClose } = properties;
@@ -86,7 +92,7 @@ export function ContextMenu(properties: IContextMenuProperties): ReactNode {
 
     /** Gives the focus back and closes the menu. */
     function Close(): void {
-        GiveFocusBack(menu.current, lastFocused);
+        GiveFocusBack(menu.current, lastFocused, marksFirstRow);
         onClose();
     }
 
@@ -102,6 +108,11 @@ export function ContextMenu(properties: IContextMenuProperties): ReactNode {
             left: point.Left,
             top: point.Top,
             translate: `${DistanceInto("100vw", point.Left)} ${DistanceInto("100dvh", point.Top)}`,
+        }}
+        onBeforeToggle={event => {
+            if (event.newState === _closedState) {
+                Close();
+            }
         }}
         onMouseDown={KeepFocus}
         onContextMenu={event => {

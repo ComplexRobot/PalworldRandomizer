@@ -52,7 +52,7 @@ def check_mouse(page, results):
     page.value(f"{SEARCH_BOX}.focus()")
     open_menu(page, results, "The menu opens at the pointer", page.area_of(tab_at(0)).center, 0, size)
     page.press_key("ArrowDown")
-    results.check_value(page, "Down marks the first row", FRAMED, ["Move left"])
+    results.check_value(page, "Down marks the first row", FRAMED, ["New tab"])
     last = page.area_of(tab_at(TABS - 1)).center
     open_menu(page, results, "A right-click on another tab opens its menu", last, TABS - 1, size)
     page.press_key("ArrowUp")
@@ -70,7 +70,7 @@ def check_keyboard(page, results):
     page.value(f"{tab_at(0)}.focus({{ focusVisible: true }})")
     tab = page.area_of(tab_at(0))
     page.press_key("F10", SHIFT)
-    results.check_value(page, "Shift+F10 opens the menu with its first row marked", FRAMED, ["Move left"])
+    results.check_value(page, "Shift+F10 opens the menu with its first row marked", FRAMED, ["New tab"])
     menu = page.area_of(MENU)
     results.check("The keyboard opens the menu at the tab", contains(tab, Point(menu.left, menu.top)),
         f"the menu is at {menu}, and the tab at {tab}")

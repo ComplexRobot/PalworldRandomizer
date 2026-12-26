@@ -217,7 +217,7 @@ await test("a right-click on a tab opens its menu without selecting it, also fro
     for (const target of [first, close]) {
         Assert.ok(target);
         await userEvent.pointer({ keys: "[MouseRight]", target });
-        Assert.equal(MenuTitles().length, 8);
+        Assert.equal(MenuTitles().length, 9);
         Assert.ok(target.closest(".strip-entry[data-menu-open]"));
         Assert.deepEqual(TabNames(), ["New Tab", "New Tab*"]);
     }
@@ -235,7 +235,37 @@ await test("the menu of a focused tab marks no row after a right-click, and the 
     await userEvent.keyboard("{Escape}");
     tab.focus();
     fireEvent.contextMenu(tab);
-    Assert.equal(document.activeElement.textContent, "Move left");
+    Assert.equal(document.activeElement.textContent, "New tab");
+});
+
+await test("a menu goes with its Undo item or its tab, and the focus of the keyboard to a tab near it", context => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { Tabs: tabs } = DrawApp();
+    act(() => {
+        tabs.Add();
+        tabs.Add();
+        tabs.Close(1);
+    });
+    const undo = screen.getByRole("button", { name: "Undo" });
+    undo.focus();
+    fireEvent.contextMenu(undo);
+    Assert.deepEqual(MenuTitles(), ["Reopen closed tab"]);
+    act(() => {
+        context.mock.timers.tick(30_000);
+    });
+    const [second] = screen.getAllByRole("tab");
+    Assert.ok(second);
+    Assert.deepEqual(MenuTitles(), []);
+    Assert.ok(document.activeElement === second);
+    const box = screen.getByRole("textbox");
+    box.focus();
+    fireEvent.contextMenu(second);
+    Assert.equal(MenuTitles().length, 9);
+    act(() => {
+        tabs.Close(2);
+    });
+    Assert.deepEqual(MenuTitles(), []);
+    Assert.ok(document.activeElement === box);
 });
 
 await test("the menu on the empty space also acts on the window, and that on the plus does not", async () => {

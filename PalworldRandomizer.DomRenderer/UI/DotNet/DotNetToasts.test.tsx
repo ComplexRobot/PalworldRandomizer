@@ -131,11 +131,11 @@ await test("the end of the installation takes the place of its progress and then
     Assert.deepEqual(Titles(), []);
 });
 
-await test("a failed start of the program takes the toast of the installation away", () => {
+await test("a program that does not start or ends takes the toast of the installation away", () => {
     const setup = DrawSetup();
     setup.Change({ Kind: "Installing", Percent: null });
     Assert.deepEqual(Titles(), ["Installing .NET"]);
-    setup.Change({ Kind: "StartFailed" });
+    setup.Change({ Kind: "ProgramFailed" });
     Assert.deepEqual(Titles(), []);
 });
 

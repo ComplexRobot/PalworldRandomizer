@@ -95,6 +95,11 @@
     touch-action: none;
 }
 
+/* While a list or a menu is open, the page gets the press on the move area, which closes it. */
+.window:has(.pop-up:popover-open) > .move-area {
+    app-region: no-drag;
+}
+
 [data-window-buttons="System"] > .move-area {
     left: var(--window-buttons-width);
 }

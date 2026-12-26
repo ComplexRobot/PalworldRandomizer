@@ -65,7 +65,7 @@ function ContentOf(state: DotNetState, setup: IDotNetSetup): IToastContent | nul
                 StaysOpen: true,
                 Actions: WaysOut(setup),
             };
-        case "StartFailed":
+        case "ProgramFailed":
             return null;
     }
 }

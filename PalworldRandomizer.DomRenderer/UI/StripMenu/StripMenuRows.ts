@@ -36,7 +36,7 @@ function MoveRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts
     return [
         Row(texts, "MoveTabLeftRowName", () => {
             tabs.MoveBy(id, -1);
-        }, { IsDisabled: isFirst }),
+        }, { IsDisabled: isFirst, StartsGroup: true }),
         Row(texts, "MoveTabRightRowName", () => {
             tabs.MoveBy(id, 1);
         }, { IsDisabled: isLast }),
@@ -49,23 +49,23 @@ function MoveRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts
     ];
 }
 
-/** The rows that close the open tab of the number or the tabs beside it. */
+/** The rows that close the open tab of the number or the tabs beside it and leave the window where it is. */
 function CloseRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts,
     hints: RowHints): readonly IPopUpRow[] {
     const others = OtherIds(state, id);
     const after = IdsAfter(state, id);
     return [
         Row(texts, "CloseTabButtonName", () => {
-            tabs.Close(id);
+            tabs.Close(id, true);
         }, { StartsGroup: true, Hint: hints.Close }),
         Row(texts, "CloseOtherTabsRowName", () => {
             others.forEach(other => {
-                tabs.Close(other);
+                tabs.Close(other, true);
             });
         }, { IsDisabled: others.length === 0 }),
         Row(texts, "CloseTabsToTheRightRowName", () => {
             after.forEach(other => {
-                tabs.Close(other);
+                tabs.Close(other, true);
             });
         }, { IsDisabled: after.length === 0 }),
     ];
@@ -73,23 +73,24 @@ function CloseRows(tabs: ITabCommands, state: ITabState, id: number, texts: Text
 
 /**
  * The rows of the menu on the tab of the number, which is open or closed, or on the plus and the empty space without a
- * number. Only the plus and the empty space offer a new tab. The one row of a closed tab brings back this tab, and the
- * last row elsewhere the one closed last.
+ * number. Each but a closed tab offers a new tab first. The one row of a closed tab brings back this tab, and the last
+ * row elsewhere the one closed last. A tab that comes back leaves the window where it is.
  */
 export function TabRows(tabs: ITabCommands, state: ITabState, id: number | null, texts: Texts,
     hints: RowHints): readonly IPopUpRow[] {
     const openId = OpenTabs(state).find(tab => tab.Id === id)?.Id;
-    const closedId = openId === undefined && id !== null ? id : state.ClosedIds.at(-1);
+    const isClosed = openId === undefined && id !== null;
+    const closedId = isClosed ? id : state.ClosedIds.at(-1);
     return [
-        ...id === null ? [
+        ...isClosed ? [] : [
             Row(texts, "NewTabButtonName", () => {
                 tabs.Add();
             }, { Hint: hints.Add }),
-        ] : [],
+        ],
         ...openId === undefined
             ? [] : [...MoveRows(tabs, state, openId, texts), ...CloseRows(tabs, state, openId, texts, hints)],
         Row(texts, "ReopenClosedTabRowName", () => {
-            tabs.Restore(closedId);
+            tabs.Restore(closedId, true);
         }, { IsDisabled: closedId === undefined || !state.ClosedIds.includes(closedId), Hint: hints.Restore }),
     ];
 }

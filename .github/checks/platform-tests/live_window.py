@@ -5,6 +5,7 @@ import unittest
 from collections.abc import Callable
 
 from cases.language_cases import LANGUAGE, open_language_list
+from cases.tab_cases import open_first_tab_menu, wait_menu_closed
 from cases.window_button import RESTORE, WindowButton
 from desktop.limits import WAIT_SECONDS
 from desktop.window_steps import click_window_button, place, wait_for_place, wait_for_window, window_button
@@ -61,14 +62,17 @@ class WindowTests(WindowTestCase):
     def drag_window_to(self, session: Session, start: Point, end: Point) -> None:
         self.drag_by(session, start, end.left - start.left, end.top - start.top, rest=PREVIEW_SECONDS)
 
-    # A click on the maximize button maximizes the window, whose page then still has the keys, and a second click
-    # restores its place and size.
+    # A click on the maximize button closes an open menu and maximizes the window, whose page then still has the keys,
+    # and a second click restores its place and size.
     @unittest.skipIf(sys.platform == MAC, "The button of macOS enters full screen, which has a test of its own.")
     def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:
         with self.session() as session:
-            before = place(self.wait_for_ui(session))
+            steps = self.shared_steps(session)
+            before = place(session.read_window())
+            open_first_tab_menu(steps)
             click_window_button(session, WindowButton.MAXIMIZE)
             self.frame.wait_for_maximized(session, "click the maximize button")
+            wait_menu_closed(steps, "click the maximize button")
             self.wait_for_layout(session)
             self.add_tab(session)
             click_window_button(session, WindowButton.MAXIMIZE)
@@ -114,16 +118,18 @@ class WindowTests(WindowTestCase):
                 lambda window: window.show_state is ShowState.MINIMIZED, MINIMIZED_SECONDS)
 
     # Repeated drags of the move area and of each edge and corner that the system resizes exactly move and resize the
-    # window by their exact distance, back and forth.
+    # window by their exact distance, back and forth. A drag of the move area and one of an edge close an open menu.
     def test_repeated_drags_move_and_resize_the_window_exactly(self) -> None:
         with self.session() as session:
-            self.wait_for_ui(session)
+            steps = self.shared_steps(session)
             self.make_room(session)
             sides = self.frame.sides
 
             if sys.platform != MAC:
                 self.check_edge_drag(session, (-1, -1), ROOM)
+                open_first_tab_menu(steps)
                 self.check_window_drag(session, UP_AND_LEFT, UP_AND_LEFT)
+                wait_menu_closed(steps, "drag the move area")
 
             for _ in range(ROUNDS):
                 for distance in (DRAG, -DRAG):
@@ -132,6 +138,10 @@ class WindowTests(WindowTestCase):
                 for side in sides:
                     self.check_edge_drag(session, side, DRAG)
                     self.check_edge_drag(session, side, -DRAG)
+
+            open_first_tab_menu(steps)
+            self.check_edge_drag(session, sides[0], DRAG)
+            wait_menu_closed(steps, "drag an edge")
 
     # Presses the empty space of the strip, moves the pointer by the distance, releases the button at once and moves the
     # pointer away. The window goes the way and does not follow the pointer any further.

@@ -3,6 +3,7 @@ import { afterEach, mock, test } from "node:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { FocusedBox } from "../Shared/TestFocus.ts";
+import { ClosePopUps } from "./ClosePopUps.ts";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { PopUpList } from "./PopUpList.tsx";
 import { AddPopovers, IsOpen, List, Rows } from "./TestPopovers.ts";
@@ -67,6 +68,14 @@ await test("Escape and a press outside the menu close it and give the focus back
         Assert.ok(document.activeElement === box);
         cleanup();
     }
+});
+
+await test("the menu closes with each other pop-up of the page and gives the focus back", context => {
+    const box = FocusedBox(context);
+    const happened = DrawMenu();
+    ClosePopUps();
+    Assert.equal(happened[0], "Closed");
+    Assert.ok(document.activeElement === box);
 });
 
 await test("Escape gives the focus to the button of a list that was open, and does nothing else", () => {

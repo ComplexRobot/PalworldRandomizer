@@ -98,10 +98,10 @@ export class DotNetSetup implements IDotNetSetup, IDotNetSource {
         }
     }
 
-    /** Notes that the start of the program failed. Tells it when the user saw an installation. */
+    /** Notes that the program did not start or that it ended. Tells it when the user saw an installation. */
     public Fails(): void {
         if (this._state !== null) {
-            this.Change({ Kind: "StartFailed" });
+            this.Change({ Kind: "ProgramFailed" });
         }
     }
 

@@ -47,8 +47,8 @@ async function* Give(asked: Name[], names: readonly Name[]): AsyncGenerator<IDot
 
 /**
  * A source that gives each .NET of the names, and adds each to the list, and the word "fits" once the program runs on
- * one, or "fails" once its start failed. Those among the damaged ones are damaged, and are given until the source is
- * asked about them.
+ * one, or "fails" once it did not start or ended. Those among the damaged ones are damaged, and are given until the
+ * source is asked about them.
  */
 function Source(asked: Name[], names: readonly Name[], damaged: readonly Name[] = []): IDotNetSource {
     const found = new Set<Name>();
@@ -100,7 +100,7 @@ await test("the program starts with the first .NET that fits, and no further one
     const asked: Name[] = [];
     const app = new AppProcess(Source(asked, ["old", null, "new"]), _file, StartOn(null));
     Assert.deepEqual(await RunToEnd(app), _end);
-    Assert.deepEqual(asked, ["old", null, "fits"]);
+    Assert.deepEqual(asked, ["old", null, "fits", "fails"]);
 });
 
 await test("the process tells whether it runs on a .NET that the app installed", async () => {
@@ -117,7 +117,7 @@ await test("a program that ends on a damaged .NET, at once or later, starts with
             Promise.resolve(NameOf(dotNet) === null ? EndedProgram(dotNet, _end, true)
                 : EndedProgram(dotNet, _crash, hasAnswered)));
         Assert.deepEqual(await RunToEnd(app), _end);
-        Assert.deepEqual(asked, hasAnswered ? ["damaged", "fits", null, "fits"] : ["damaged", null, "fits"]);
+        Assert.deepEqual(asked, ["damaged", ...hasAnswered ? ["fits"] : [], null, "fits", "fails"]);
     }
 });
 
@@ -133,11 +133,11 @@ await test("a crash of the program on a whole .NET tries no other one and is tol
         const later = new AppProcess(Source(asked, [name, "other"]), _file, dotNet =>
             Promise.resolve(EndedProgram(dotNet, _crash, true)));
         Assert.deepEqual(await RunToEnd(later), _crash);
-        Assert.deepEqual(asked, [name, "fits"]);
+        Assert.deepEqual(asked, [name, "fits", "fails"]);
         const early = new AppProcess(Source(asked, [name, "other"]), _file, dotNet =>
             Promise.resolve(EndedProgram(dotNet, _crash, false)));
         await Assert.rejects(early.Start(), ProgramEndError);
-        Assert.deepEqual(asked, [name, "fits", name, "fails"]);
+        Assert.deepEqual(asked, [name, "fits", "fails", name, "fails"]);
     }
 });
 
@@ -194,5 +194,5 @@ await test("another try after a failed installation takes the .NET that the user
     const app = new AppProcess(setup, _file, dotNet => isInstalled ? StartOn(null)(dotNet)
         : Promise.reject(new UnfitDotNetError()));
     Assert.deepEqual(await RunToEnd(app), _end);
-    Assert.deepEqual(kinds, ["Installing", "Failed", "Installing", "Installed"]);
+    Assert.deepEqual(kinds, ["Installing", "Failed", "Installing", "Installed", "ProgramFailed"]);
 });

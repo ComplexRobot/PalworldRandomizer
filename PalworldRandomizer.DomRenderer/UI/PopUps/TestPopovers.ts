@@ -19,15 +19,16 @@ export function IsOpen(popover: Element): boolean {
 }
 
 /**
- * Opens or closes the popover and dispatches its toggle event, or does nothing when it is in that state. The style
- * shows the open popover, since the style sheet of jsdom hides each one and jsdom gives the focus to no hidden element.
+ * Opens or closes the popover between its two events, or does nothing when it is in that state. The style shows the
+ * open popover, since the style sheet of jsdom hides each one and jsdom gives the focus to no hidden element.
  */
 function SetOpen(popover: HTMLElement, open: boolean): void {
     if (IsOpen(popover) !== open) {
-        popover.toggleAttribute(_openAttribute, open);
-        popover.style.display = open ? "block" : "";
         const oldState = open ? "closed" : "open";
         const newState = open ? "open" : "closed";
+        popover.dispatchEvent(new ToggleEvent("beforetoggle", { oldState, newState }));
+        popover.toggleAttribute(_openAttribute, open);
+        popover.style.display = open ? "block" : "";
         popover.dispatchEvent(new ToggleEvent("toggle", { oldState, newState }));
     }
 }

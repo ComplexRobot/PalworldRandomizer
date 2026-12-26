@@ -51,10 +51,10 @@ function AfterPick(tabs: TabCommands, id: number | null, name: string): readonly
     return [all.map(tab => tab.Id), closed, selected];
 }
 
-await test("a tab has the rows that move and close it, in two groups, and none for a new tab", context => {
+await test("a tab has the rows that open, move and close, in three groups without a line above the first", context => {
     const rows = RowsOn(TabsWithout(context), 2);
-    Assert.deepEqual(Names(rows), [..._moveNames, ..._closeNames, "Reopen closed tab"]);
-    Assert.deepEqual(GroupStarts(rows), ["Close tab"]);
+    Assert.deepEqual(Names(rows), ["New tab", ..._moveNames, ..._closeNames, "Reopen closed tab"]);
+    Assert.deepEqual(GroupStarts(rows), ["Move left", "Close tab"]);
 });
 
 await test("the plus has the rows that open a tab, and an Undo item only the one that brings it back", context => {
@@ -78,6 +78,7 @@ await test("a row that can do nothing right now is dimmed", context => {
 
 await test("each row acts on the tab of the menu", context => {
     const picks: readonly (readonly [string, readonly unknown[]])[] = [
+        ["New tab", [[1, 2, 3, 4], [], 4]],
         ["Move left", [[2, 1, 3], [], 3]],
         ["Move right", [[1, 3, 2], [], 3]],
         ["Move to start", [[2, 1, 3], [], 3]],
@@ -88,6 +89,22 @@ await test("each row acts on the tab of the menu", context => {
     ];
     picks.forEach(([name, expected]) => {
         Assert.deepEqual(AfterPick(TabsWithout(context), 2, name), expected, name);
+    });
+});
+
+await test("each row that closes tabs or brings one back leaves the window in place", context => {
+    const picks: readonly (readonly [string, number | null, number])[] = [
+        ["Close tab", 3, 2],
+        ["Close other tabs", 2, 2],
+        ["Close tabs to the right", 2, 2],
+        ["Reopen closed tab", 1, 1],
+        ["Reopen closed tab", null, 1],
+    ];
+    picks.forEach(([name, id, selected]) => {
+        const tabs = TabsWithout(context, 1);
+        const before = tabs.State.getState().PageCalls;
+        Assert.equal(AfterPick(tabs, id, name).at(-1), selected, name);
+        Assert.equal(tabs.State.getState().PageCalls, before, name);
     });
 });
 
@@ -119,9 +136,8 @@ await test("the shortcuts are written as the system does, and a browser shows no
     Assert.deepEqual(HintsOf(null, false, EnglishTexts), {});
 });
 
-await test("the rows whose keys act anywhere show them on the plus and on a tab", context => {
-    const tabs = TabsWithout(context);
-    const hinted = [...RowsOn(tabs, null), ...RowsOn(tabs, 2)].filter(row => row.Hint !== undefined);
-    Assert.deepEqual(Names(hinted), ["New tab", "Reopen closed tab", "Close tab", "Reopen closed tab"]);
-    Assert.deepEqual(hinted.map(row => row.Hint), ["add", "restore", "close", "restore"]);
+await test("the three rows whose keys act anywhere show them", context => {
+    const hinted = RowsOn(TabsWithout(context), 2).filter(row => row.Hint !== undefined);
+    Assert.deepEqual(Names(hinted), ["New tab", "Close tab", "Reopen closed tab"]);
+    Assert.deepEqual(hinted.map(row => row.Hint), ["add", "close", "restore"]);
 });

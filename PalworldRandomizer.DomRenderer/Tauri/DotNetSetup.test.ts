@@ -122,7 +122,7 @@ await test("each .NET of the app comes first, then that of the computer, and the
     setup.Fits();
     Assert.deepEqual(states.at(-1), { Kind: "Installed" });
     setup.Fails();
-    Assert.deepEqual(states.at(-1), { Kind: "StartFailed" });
+    Assert.deepEqual(states.at(-1), { Kind: "ProgramFailed" });
 });
 
 await test("a start tells which .NET of the app is older or did not work, and none of the same patch", async () => {

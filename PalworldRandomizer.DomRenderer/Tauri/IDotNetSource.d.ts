@@ -11,7 +11,7 @@ export interface IDotNetSource {
     /** Notes that the program runs on the last one of them. */
     Fits(): void;
 
-    /** Notes that the start of the program failed. */
+    /** Notes that the program did not start or that it ended. */
     Fails(): void;
 
     /**

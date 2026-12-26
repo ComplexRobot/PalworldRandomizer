@@ -104,7 +104,7 @@ export class AppProcess implements IAppProcess {
         throw new UnfitDotNetError();
     }
 
-    /** Waits until the program ends. Starts it again when its .NET turns out to be damaged. */
+    /** Waits until the program ends. Starts it again when its .NET turns out to be damaged, else notes the end. */
     private async AwaitEnd(program: IAppProgram): Promise<void> {
         const end = await program.Ended;
 
@@ -112,6 +112,7 @@ export class AppProcess implements IAppProcess {
             this._program = this.Launch();
             await this._program;
         } else {
+            this._dotNet.Fails();
             this._ended.resolve(end);
         }
     }

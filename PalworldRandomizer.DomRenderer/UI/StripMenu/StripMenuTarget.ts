@@ -19,3 +19,9 @@ export function StripMenuTarget(event: Pick<MouseEvent, "target" | "clientX" | "
         TabId: state.Tabs[EntryPlace(entry)]?.Id ?? null,
     };
 }
+
+/** Whether the entry of the target leaves the strip between the states, as a tab that closes and an Undo item do. */
+export function LosesEntry(target: IStripMenuTarget, before: ITabState, after: ITabState): boolean {
+    const id = target.TabId;
+    return id !== null && before.ClosedIds.includes(id) !== after.ClosedIds.includes(id);
+}
