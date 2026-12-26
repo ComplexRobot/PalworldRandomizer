@@ -150,18 +150,19 @@ fn RemoveProgram(app: AppHandle) {
     }
 }
 
-/// Has the system move the window with the pointer while the left button is down. The page calls this. It runs on the
-/// main thread, so that the app handles no event between the look at the button and the start.
+/// Has the system move the window with the pointer if the left button is down, and returns whether it is. The pressed
+/// place, in shares of the width and the height of the window, then lies under the pointer. The page calls this. It
+/// runs on the main thread, so that the app handles no event between the look at the button and the start.
 #[cfg(not(target_os = "macos"))]
 #[tauri::command]
-fn StartDrag(window: Window) -> tauri::Result<()> {
-    WindowDrag::Start(&window)
+fn StartDrag(window: Window, across: f64, down: f64) -> tauri::Result<bool> {
+    WindowDrag::Start(&window, across, down)
 }
 
 /// Starts the app with the plugins through which its page starts the app's process and tells Windows 11 where it draws
 /// the maximize button.
 fn main() -> tauri::Result<()> {
-    // A window of Wayland cannot place itself, so the page could not move it to the pointer at the start of a drag. A
+    // A window of Wayland cannot place itself, so the host could not move it to the pointer at the start of a drag. A
     // Wayland session offers X11 too.
     #[cfg(target_os = "linux")]
     gtk::gdk::set_allowed_backends("x11,wayland");

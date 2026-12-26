@@ -1,10 +1,7 @@
 import type { DOMAttributes, PointerEvent } from "react";
 import { PointOf } from "../Shared/IPoint.ts";
-import { IsLeftPress } from "../Shared/MouseButtons.ts";
+import { IsLeftPress, LeftButtonBit } from "../Shared/MouseButtons.ts";
 import type { TabDrag } from "./TabDrag.ts";
-
-/** The bit in buttons of a pointer event that is set while the left button is down. */
-const _leftButtonBit = 1;
 
 /**
  * The handler of the tab of the number that hands the drag each press of the left button on the tab. It takes the moves
@@ -69,7 +66,7 @@ export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement
         /** Hands the drag the move, and captures the pointer when the drag starts with it. */
         onPointerMove(event) {
             const strip = event.currentTarget;
-            const isLeftButtonDown = (event.buttons & _leftButtonBit) !== 0;
+            const isLeftButtonDown = (event.buttons & LeftButtonBit) !== 0;
 
             if (drag.Move(PointOf(event), isLeftButtonDown)) {
                 strip.setPointerCapture(event.pointerId);

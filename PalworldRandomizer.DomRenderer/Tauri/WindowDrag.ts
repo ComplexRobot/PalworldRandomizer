@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { PhysicalPosition, type PhysicalSize } from "@tauri-apps/api/dpi";
+import { ClickReach } from "../UI/Shared/ClickReach.ts";
+import { LeftButtonBit } from "../UI/Shared/MouseButtons.ts";
 
 /** What a drag needs of Tauri's window. Tauri's own declaration loses the types of the place and the size. */
 declare interface IDraggedWindow {
@@ -16,19 +18,15 @@ declare interface IDraggedWindow {
     setPosition(place: PhysicalPosition): Promise<void>;
 }
 
-/** How far the pointer may go, across and down the screen, during a click or a double click. */
-const _clickReach = 4;
-
 /** Whether the pointer is near enough to the press for a click. */
 export function IsInClickReach(press: MouseEvent, pointer: MouseEvent): boolean {
-    return Math.abs(pointer.screenX - press.screenX) <= _clickReach
-        && Math.abs(pointer.screenY - press.screenY) <= _clickReach;
+    return Math.abs(pointer.screenX - press.screenX) <= ClickReach
+        && Math.abs(pointer.screenY - press.screenY) <= ClickReach;
 }
 
 /**
  * A drag of the window that Windows or the window manager of Linux takes over from the page once the pointer is too far
- * from the press for a click. The system counts the distance from where the pointer is when it takes over, so the page
- * first moves the window as far as the pointer went.
+ * from the press for a click. The pressed place of the window then lies under the pointer again.
  */
 export class WindowDrag {
     /** The window. */
@@ -39,6 +37,11 @@ export class WindowDrag {
 
     /** Ends the part of the page in the drag, at the release of the button or when the system takes over. */
     private readonly _end = new AbortController();
+
+    /** Settles at that end. */
+    private readonly _ended = new Promise(resolve => {
+        this._end.signal.addEventListener("abort", resolve);
+    });
 
     /** The last event of the pointer, or the press while the pointer is near enough to it for a click. */
     private _pointer: MouseEvent;
@@ -56,9 +59,14 @@ export class WindowDrag {
         }, { signal: this._end.signal });
     }
 
-    /** Notes where the pointer is, and hands the drag over once that is too far away for a click. */
+    /** Hands the drag over once the pointer is too far away for a click. A move without the left button ends it. */
     private Follow(move: MouseEvent, fail: (error: unknown) => void): void {
         const last = this._pointer;
+
+        if ((move.buttons & LeftButtonBit) === 0) {
+            this._end.abort();
+            return;
+        }
 
         if (last === this._press && IsInClickReach(last, move)) {
             return;
@@ -72,10 +80,25 @@ export class WindowDrag {
     }
 
     /**
-     * Moves the window to the pointer and has the host let the system go on from there, which it does not once the
-     * button is up. Leaves the place of a maximized window to the system.
+     * Has the host put the pressed place of the window under the pointer and let the system go on from there. When the
+     * button is up by then, the host does nothing, and the page moves the window as far as the pointer went.
      */
     private async HandOver(): Promise<void> {
+        const isMoving = await invoke<boolean>("StartDrag", {
+            across: this._press.clientX / window.innerWidth,
+            down: this._press.clientY / window.innerHeight,
+        });
+
+        if (isMoving) {
+            this._end.abort();
+        } else {
+            await this._ended;
+            await this.MoveToRelease();
+        }
+    }
+
+    /** Moves the window as far as the pointer went until the release. A maximized window keeps its place. */
+    private async MoveToRelease(): Promise<void> {
         const [isMaximized, start, size] = await Promise.all([this._window.isMaximized(),
             this._window.outerPosition(), this._window.innerSize()]);
 
@@ -86,8 +109,5 @@ export class WindowDrag {
                 Math.round(start.x + (this._pointer.screenX - this._press.screenX) * scale),
                 Math.round(start.y + (this._pointer.screenY - this._press.screenY) * scale)));
         }
-
-        this._end.abort();
-        await invoke("StartDrag");
     }
 }

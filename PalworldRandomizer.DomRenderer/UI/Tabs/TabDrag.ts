@@ -1,3 +1,4 @@
+import { ClickReach } from "../Shared/ClickReach.ts";
 import type { IPoint } from "../Shared/IPoint.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import { OpenTabs } from "./TabRules.ts";
@@ -17,8 +18,8 @@ interface ITabPress {
     readonly Area: Area;
 }
 
-/** How far the pointer moves, across or down, before a press on a tab becomes a drag, and before the order follows. */
-const _dragThreshold = 4;
+/** How far the pointer moves during a drag, across or down, before the order of the tabs follows it again. */
+const _orderStep = 4;
 
 /** The larger of the distances between the points across and down. */
 function Distance(first: IPoint, second: IPoint): number {
@@ -78,8 +79,9 @@ export class TabDrag {
         }
 
         this._pointer = point;
+        const distance = Distance(point, this._orderPoint);
 
-        if (Distance(point, this._orderPoint) >= _dragThreshold) {
+        if (this._isDragging ? distance >= _orderStep : distance > ClickReach) {
             this._isDragging = true;
             this._orderPoint = point;
         }

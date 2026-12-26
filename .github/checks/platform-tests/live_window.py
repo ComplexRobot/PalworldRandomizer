@@ -26,6 +26,9 @@ PREVIEW_SECONDS = 1.5
 # The seconds after a release in which a window that still follows the pointer would move.
 REST_SECONDS = 0.5
 
+# The seconds between the steps of a fast drag, during which the system takes it over.
+FAST_STEP_SECONDS = 0.004
+
 # How far the pointer goes, across and down, during each click on the strip, and in the quick drag after it. The window
 # stays so far from the edges of the screen that xfwm4 does not pull it there.
 QUICK_WAYS = ((0, 10), (1, -10), (4, 10))
@@ -143,8 +146,23 @@ class WindowTests(WindowTestCase):
         self.clock.sleep(REST_SECONDS)
         wait_for_place(session, f"drag the strip quickly by {distance}", (left + way, top + way, width, height))
 
+    # Drags the empty space of the strip by the distance in fast steps. The window goes exactly as far.
+    def check_fast_drag(self, session: Session, distance: int) -> None:
+        self.wait_for_layout(session)
+        left, top, width, height = place(session.read_window())
+        point = self.empty_strip_point(session)
+        session.actions.press(point)
+
+        for share in (0.25, 0.5, 0.75, 1):
+            self.clock.sleep(FAST_STEP_SECONDS)
+            session.actions.move(Point(point.left + distance * share, point.top + distance * share))
+
+        self.clock.sleep(REST_SECONDS)
+        session.actions.release()
+        wait_for_place(session, f"drag the strip fast by {distance}", (left + distance, top + distance, width, height))
+
     # A click on the empty space of the strip leaves the window in its place, also when the pointer moves a little. A
-    # quick drag there and two slow ones after it move the window by their exact distances and leave no language list
+    # quick drag there, a fast one and two slow ones move the window by their exact distances and leave no language list
     # open. macOS moves the window from the press on, so the pointer rests there during a click.
     def test_the_strip_moves_the_window_by_drags_and_not_by_clicks(self) -> None:
         with self.session() as session:
@@ -157,6 +175,8 @@ class WindowTests(WindowTestCase):
                 if sys.platform != MAC:
                     self.check_quick_press(session, distance, distance)
 
+                self.check_fast_drag(session, DRAG)
+                self.check_fast_drag(session, -DRAG)
                 open_language_list(steps)
                 self.check_strip_drag(session, DRAG)
                 self.check_strip_drag(session, -DRAG)

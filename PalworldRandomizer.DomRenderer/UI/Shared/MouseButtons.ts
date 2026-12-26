@@ -3,6 +3,9 @@ import { IsMac } from "./System.ts";
 /** The value of button of a mouse event for the left button. */
 export const LeftButton = 0;
 
+/** The bit in buttons of a mouse event that is set while the left button is down. */
+export const LeftButtonBit = 1;
+
 /** The value of button of a mouse event for the middle button. */
 export const MiddleButton = 1;
 

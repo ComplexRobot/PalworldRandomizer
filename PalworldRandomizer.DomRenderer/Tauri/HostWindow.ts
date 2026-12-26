@@ -99,10 +99,11 @@ export class HostWindow implements IHostWindow {
     }
 
     /**
-     * Has the system move the window with the pointer from the press of the left button until its release. The second
-     * press of a double click maximizes the window or brings it back instead. In WebView2 the style app-region of the
-     * move area does both, and the page gets no press there. Closes each open list, which the browser does only at the
-     * release, because the system can keep that from the page.
+     * Has the system move the window with the pointer until the release of the left button, on macOS from the press on
+     * and on the other systems once the pointer is too far from it for a click. The second press of a double click
+     * maximizes the window or brings it back instead. In WebView2 the style app-region of the move area does both, and
+     * the page gets no press there. Closes each open list, which the browser does only at the release, because the
+     * system can keep that from the page.
      */
     public StartMove(press: MouseEvent): void {
         const last = this._lastPress;

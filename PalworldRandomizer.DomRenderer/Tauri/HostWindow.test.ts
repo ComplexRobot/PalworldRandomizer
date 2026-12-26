@@ -1,6 +1,8 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as NextTurn } from "node:timers/promises";
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { NewWindow } from "../RendererTests/NewWindow.ts";
 import { RunOnMac } from "../UI/Shared/TestSystem.ts";
 import { HostWindow } from "./HostWindow.ts";
 
@@ -109,4 +111,17 @@ await test("a watch tells the state now, and ends with its listener and the answ
         await window.AnswerNewestFirst(false);
         Assert.deepEqual([told, window.ListenerCount], [[true], 0], watch);
     }
+});
+
+await test("a move without the left button, which came up over another window, ends the drag", () => {
+    const page = NewWindow();
+    const pageParts = ["window", "document", "AbortController"] as const;
+    pageParts.forEach(part => Object.defineProperty(globalThis, part, { value: page[part] }));
+    const commands: string[] = [];
+    mockIPC(command => commands.push(command));
+    [0, 1].forEach(buttons => {
+        new PlannedWindow().Host.StartMove(new page.MouseEvent("mousedown"));
+        page.document.dispatchEvent(new page.MouseEvent("mousemove", { buttons, screenX: 9 }));
+    });
+    Assert.deepEqual(commands, ["StartDrag"]);
 });
