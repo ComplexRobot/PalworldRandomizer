@@ -17,7 +17,7 @@ from driver.clock import Clock
 from driver.control import Control
 from driver.desktop_executable import desktop_executable
 from driver.desktop_target import DesktopTarget
-from driver.phases import UI_SHOWN
+from driver.phases import APP_ANSWERED, UI_SHOWN
 from driver.role import Role
 from driver.session import Session
 from driver.synchronizer import wait_until
@@ -76,6 +76,22 @@ class DesktopTestCase(unittest.TestCase):
         self.wait_for_search_box(session, "find the search box", "without text", lambda box: box.value == "")
         print(f"The driver found the search box {self.clock.now() - started:.2f} s after the UI showed.")
         return session.read_window()
+
+    # Waits until the app wrote that its .NET program answered, and prints how long that took.
+    def wait_for_answer(self, session: Session, step: str, limit_seconds: float) -> None:
+        started = self.clock.now()
+        self.wait_for_output(session, step, APP_ANSWERED, limit_seconds)
+        print(f"The .NET program answered after {self.clock.now() - started:.2f} s: {step}.")
+
+    # Waits until the started app shows its whole UI and its .NET program answered in the step.
+    def wait_for_start(self, session: Session, step: str, limit_seconds: float) -> None:
+        self.wait_for_ui(session)
+        self.wait_for_answer(session, step, limit_seconds)
+
+    # Starts the app, waits until its .NET program answered in the step and ends the app.
+    def check_start(self, step: str, limit_seconds: float) -> None:
+        with self.session() as session:
+            self.wait_for_start(session, step, limit_seconds)
 
     # Waits until the window holds exactly one text box that accept takes, and returns it.
     def wait_for_search_box(self, session: Session, step: str, expected: str,

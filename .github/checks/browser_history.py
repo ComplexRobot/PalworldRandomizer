@@ -4,7 +4,7 @@
 # page area, and change the history with the command that a page would use.
 import json
 
-from browser_app import LEAVE_OUT_POSITION_AREA, SET_HISTORY, TOLERANCE, wait_for_start
+from browser_app import LEAVE_OUT_POSITION_AREA, MENU, SET_HISTORY, TOLERANCE, wait_for_start
 from browser_page import RIGHT_BUTTON
 from cases.new_tab_page import NEW_TAB
 
@@ -47,13 +47,13 @@ def button_of(name):
 
 # The row at the place in the open list.
 def row_at(place):
-    return f"document.querySelectorAll('[role=\"menu\"]:popover-open [role=\"menuitem\"]')[{place}]"
+    return f"{MENU}.querySelectorAll('[role=\"menuitem\"]')[{place}]"
 
 
 # Whether the open list lies below the button of the name and starts at its left edge.
 def list_place(name):
     return f"""(() => {{
-        const [button, list] = [{button_of(name)}, document.querySelector('[role="menu"]:popover-open')]
+        const [button, list] = [{button_of(name)}, {MENU}]
             .map(element => element.getBoundingClientRect());
         return [list.top >= button.bottom, Math.abs(list.left - button.left) < {TOLERANCE}];
     }})()"""

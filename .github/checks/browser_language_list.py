@@ -1,8 +1,9 @@
 # The language button and its list as the checks of several files use them, for the checks of the browser app.
+from browser_app import MENU
 
-# The language button, and the second row of its open list, Español under English.
+# The language button, and the second row of its open list, Español under English, or undefined while no list is open.
 LANGUAGE_BUTTON = "document.querySelector('#app button[aria-label=\"Language\"]')"
-SECOND_LANGUAGE = "document.querySelectorAll('[role=\"menu\"]:popover-open [role=\"menuitemradio\"]')[1]"
+SECOND_LANGUAGE = f"{MENU}?.querySelectorAll('[role=\"menuitemradio\"]')[1]"
 
 # The parts of the language list that an expression names.
 LANGUAGE_LIST = f"""const button = {LANGUAGE_BUTTON};

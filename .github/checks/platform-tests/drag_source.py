@@ -125,11 +125,18 @@ app.run;
 # Mutter takes a drag over when it hears that the program owns the selection of the drag, which GTK claims right after
 # the signal drag-begin. The X server hands Mutter its events in their order, so when Mutter answers a later question
 # for WM_S0, the selection that each window manager owns, it has taken the drag over.
+# GTK holds each move of the pointer back until Mutter reports that it drew the last frame of the window. Mutter can
+# miss the first frame of a new window, because it reads the window's frame counter and only then asks for word of its
+# changes. That report never comes, and the drag does not begin. So no window of the program waits for the reports, not
+# even the one that GTK opens for the moves of a drag.
 LINUX_PROGRAM = r"""
 import os
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GLib, Gtk
+gi.require_version("GdkX11", "3.0")
+from gi.repository import Gdk, GdkX11, GLib, GObject, Gtk
+GObject.add_emission_hook(Gtk.Widget, "realize",
+    lambda widget: widget.get_window().set_frame_sync_enabled(False) is None)
 is_text = os.environ["DRAG_KIND"] == "text"
 value = os.environ["DRAG_VALUE"]
 window = Gtk.Window(type=Gtk.WindowType.POPUP)

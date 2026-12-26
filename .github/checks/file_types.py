@@ -4,11 +4,10 @@
 # .gitattributes files from that commit, so edits to the working tree play no part. Also fails when a .gitattributes has
 # a catch-all line, which git shows by giving a text attribute to a probe path that no line for a file type covers, in
 # each folder that holds a file; when the commit holds a JavaScript file anywhere, because the build compiles every
-# script from TypeScript; when it holds a TypeScript file (.ts, .d.ts, .mts, .cts or .tsx) outside
-# PalworldRandomizer.DomRenderer/; and when a publish profile lacks a value of PROFILE_SETTINGS or names a property.
+# script from TypeScript; and when it holds a TypeScript file (.ts, .d.ts, .mts, .cts or .tsx) outside
+# PalworldRandomizer.DomRenderer/.
 # Prints the number of files checked, how many are text and binary, and each file that breaks the rule.
 import posixpath
-from xml.etree import ElementTree
 
 from file_kinds import JAVASCRIPT, RENDERER, TYPESCRIPT, has_extension
 from git_command import git
@@ -25,10 +24,6 @@ EOL = "eol"
 SET = "set"
 UNSET = "unset"
 UNSPECIFIED = "unspecified"
-
-# What each publish profile sets in its own file. Visual Studio lists no profile without the first, and it tells the
-# build no more than the values in the file, in which it leaves a property of the project empty.
-PROFILE_SETTINGS = {"PublishProtocol": "FileSystem", "PublishSingleFile": "true"}
 
 # The names of the probe files: one with an extension that names no file type, and one without an extension.
 PROBES = ("catch-all-probe.no-file-type", "catch-all-probe")
@@ -73,15 +68,6 @@ def covered_probes(paths):
         for probe in probes if by_probe[probe][TEXT] != UNSPECIFIED]
 
 
-# What is wrong with the publish profile at the path.
-def profile_faults(path):
-    profile = ElementTree.parse(path)
-    values = {element.tag: element.text or "" for element in profile.iterfind("PropertyGroup/*")}
-    missing = [f"{path}: {name} is not {value}" for name, value in PROFILE_SETTINGS.items()
-        if values.get(name) != value]
-    return missing + [f"{path}: {name} names a property" for name, value in values.items() if "$(" in value]
-
-
 # The paths of the files in HEAD.
 def files_in_head():
     tree = git("ls-tree", "-r", "-z", "--name-only", "HEAD").decode(ENCODING)
@@ -101,11 +87,9 @@ def main():
     typescript = [f"{path}: TypeScript outside {RENDERER_FOLDER}, where TypeScript belongs" for path in other_files
         if has_extension(path, TYPESCRIPT)]
     print(f"{len(other_files)} files outside {RENDERER_FOLDER} checked for TypeScript.")
-    profiles = [fault for path in paths if path.endswith(".pubxml") for fault in profile_faults(path)]
     exit_if_any([
         report_any(javascript, "JavaScript files, where the build compiles every script from TypeScript"),
         report_any(typescript, f"TypeScript files outside {RENDERER_FOLDER}, the one project that compiles TypeScript"),
-        report_any(profiles, "values of publish profiles with which Visual Studio publishes wrongly"),
         report_any(covered_probes(paths), f"probe paths that a catch-all line covers. {ATTRIBUTES} must name each file "
             "type, with no catch-all line"),
         report_any(offenders, "files are not declared text eol=lf or binary", f"Add a line for that file type to "

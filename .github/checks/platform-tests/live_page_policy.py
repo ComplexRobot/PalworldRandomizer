@@ -20,8 +20,9 @@ from driver.synchronizer import wait_until
 from driver.systems import WINDOWS
 
 HOST = Path("PalworldRandomizer.Desktop").resolve()
-BUILT = Path(".build/Release/PalworldRandomizer.Desktop/obj").resolve()
-EXECUTABLE = BUILT / "cargo" / "release" / f"PalworldRandomizer{'.exe' if sys.platform == WINDOWS else ''}"
+CARGO = Path(Path(__file__).parents[1].joinpath("CargoFolder.txt").read_text(encoding="utf-8")).resolve()
+BUILT = CARGO.parent
+EXECUTABLE = CARGO / "release" / f"PalworldRandomizer{'.exe' if sys.platform == WINDOWS else ''}"
 RUN_SECONDS = 90
 
 # The seconds after which the build and the run count as stuck.
@@ -124,7 +125,7 @@ def build_planted_host() -> None:
     settings = json.loads((BUILT / "HostSettings.json").read_text(encoding="utf-8"))
     settings["build"] = {"frontendDist": Path(os.path.relpath(PLANTED_PAGE, HOST)).as_posix()}
     subprocess.run(["cargo", "build", "--release", "--locked", "--config", UNOPTIMIZED, "--target-dir",
-        str(BUILT / "cargo")], cwd=HOST, env={**os.environ, "TAURI_CONFIG": json.dumps(settings)}, check=True)
+        str(CARGO)], cwd=HOST, env={**os.environ, "TAURI_CONFIG": json.dumps(settings)}, check=True)
 
 
 # Runs the app until its script is done and the page has answered again, for at most RUN_SECONDS, prints its output and

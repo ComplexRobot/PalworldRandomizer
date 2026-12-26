@@ -336,6 +336,9 @@ jobs:
       - name: File types
         if: ${{ !cancelled() }}
         run: python -B .github/checks/file_types.py
+      - name: Publish profiles
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/publish_profiles.py
       - name: Names of files and folders
         if: ${{ !cancelled() }}
         run: bash .github/checks/file_names.sh
@@ -369,6 +372,9 @@ jobs:
       - name: File types passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/run_cases.sh "File types" bash .github/checks/file_types_cases.sh
+      - name: Publish profiles passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Publish profiles" bash .github/checks/publish_profiles_cases.sh
       - name: Spelling passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/run_cases.sh "Spelling" python -B .github/checks/spelling_cases.py

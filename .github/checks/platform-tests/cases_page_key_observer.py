@@ -3,8 +3,9 @@
 import itertools
 import unittest
 from collections.abc import Callable
+from unittest import mock
 
-from browsers.page_key_observer import PageKeyObserver
+from browsers.page_key_observer import FOCUS_SECONDS, PageKeyObserver
 from browsers.page_reports import PageReports
 from browsers.report_kind import ReportKind
 from case_fakes.deliveries import deliveries
@@ -37,6 +38,7 @@ class PageKeyObserverTests(unittest.TestCase):
     def setUp(self) -> None:
         self.reports = PageReports()
         self.messages = PageMessages()
+        self.clock = FakeClock()
         self.presses = 0
 
     # Sends the page's next report.
@@ -60,7 +62,7 @@ class PageKeyObserverTests(unittest.TestCase):
     def observe(self, press: Callable[[], None], unseen_chords: frozenset[Chord] = frozenset(),
         state_after: str = START_STATE) -> KeyObservation:
         states = itertools.chain([START_STATE], itertools.repeat(state_after))
-        return PageKeyObserver(self.reports, FakeClock(), lambda: next(states), unseen_chords).observe(NEW_TAB, press)
+        return PageKeyObserver(self.reports, self.clock, lambda: next(states), unseen_chords).observe(NEW_TAB, press)
 
     # Requires the delivery and the facts of the observation: received, handled and focused.
     def check(self, observation: KeyObservation, delivery: KeyDelivery, *facts: bool | None) -> None:
@@ -90,6 +92,21 @@ class PageKeyObserverTests(unittest.TestCase):
             self.send(ReportKind.FOCUS_LOST)
 
         self.check(self.observe(press), KeyDelivery.KEPT, False, True, False)
+
+    # The browser kept the key and took the focus only after FOCUS_SECONDS, as when a slow system opens a tab.
+    def test_a_key_the_browser_kept_can_take_the_focus_late(self) -> None:
+        # Moves the time on, and reports the lost focus in the first pause after FOCUS_SECONDS.
+        def sleep(seconds: float) -> None:
+            if self.clock.now() == FOCUS_SECONDS:
+                self.send(ReportKind.FOCUS_LOST)
+
+            self.clock.seconds += seconds
+
+        with mock.patch.object(self.clock, "sleep", sleep):
+            observation = self.observe(lambda: self.within_control(lambda: None), state_after="2 browser tabs")
+
+        self.check(observation, KeyDelivery.KEPT, False, True, False)
+        self.assertIn("focus lost, and then 2 browser tabs", observation.evidence)
 
     # The browser kept the key and closed the page, whose last report did not get out, as Safari does at times.
     def test_a_page_that_closed_without_its_last_report_kept_no_key(self) -> None:

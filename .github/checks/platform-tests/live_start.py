@@ -16,7 +16,7 @@ from desktop.window_test_case import LEAST_SIZE, ROUNDING, WindowTestCase
 from driver.app_data import APP_TITLE
 from driver.driver_error import DriverError
 from driver.key import Key
-from driver.phases import APP_ANSWERED, PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
+from driver.phases import PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
 from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
@@ -182,8 +182,7 @@ class StartTests(WindowTestCase):
     # processes that belonged to the app are gone in time after it.
     def check_nothing_stays(self, step: str, end: Callable[[Session, psutil.Process], None]) -> None:
         with self.session() as session:
-            self.wait_for_ui(session)
-            self.wait_for_output(session, "start the .NET program", APP_ANSWERED, START_SECONDS)
+            self.wait_for_start(session, "start the .NET program", START_SECONDS)
             app = psutil.Process(self.target.app.process_id)
             self.assertEqual(1, len(dotnet_programs(app)))
             self.assertNotEqual([], page_processes(app))

@@ -108,16 +108,19 @@ class Page:
 
     # Gives the page the size in CSS pixels and waits until it has it.
     def set_size(self, width=PAGE_WIDTH, height=PAGE_HEIGHT):
-        self.send("Emulation.setDeviceMetricsOverride",
-            {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
-        self.wait_for("[innerWidth, innerHeight]", [width, height])
+        self._set_screen(width, height, 1, False)
 
     # Gives the page the size in CSS pixels, the mobile mode and, from now on, the touch screen of a phone.
     def become_phone(self, width, height):
         self._is_phone = True
         self.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+        self._set_screen(width, height, PHONE_SCALE, True)
+
+    # Gives the page the size in CSS pixels, each drawn with as many pixels of the screen as the scale tells across and
+    # down, and the mobile mode or none, and waits until it has the size.
+    def _set_screen(self, width, height, scale, is_mobile):
         self.send("Emulation.setDeviceMetricsOverride",
-            {"width": width, "height": height, "deviceScaleFactor": PHONE_SCALE, "mobile": True})
+            {"width": width, "height": height, "deviceScaleFactor": scale, "mobile": is_mobile})
         self.wait_for("[innerWidth, innerHeight]", [width, height])
 
     # Sets the text size of the browser in CSS pixels, as its settings do, and waits until the page has it.

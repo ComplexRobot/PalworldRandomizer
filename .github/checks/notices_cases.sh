@@ -15,7 +15,7 @@ log="$RUNNER_TEMP/planted-notices.log"
 
 if [[ "$app" == desktop ]]; then
     page=".build/Release/PalworldRandomizer.Desktop/obj/page"
-    names+=("tauri" "Rust standard library" "blake3 1.8.2" "arrayref 0.3.9")
+    names+=("tauri" "Rust standard library" "arrayref" "gimli")
 else
     names+=("Emscripten" "musl" "compiler-rt" "libc++" "libc++abi" "libunwind" "dlmalloc" "NetBSD bsearch"
         "Boehm GC" "giconv of Mono" "JSIL" "wasm-feature-detect")
@@ -46,7 +46,7 @@ if [[ "$app" == desktop ]]; then
     sed -E 's/^Blake3 \S+ \(/Blake3 0.0.0 (/' "$notices" > "$copy"
 
     if "$python" -B .github/checks/notices.py "$app" "$copy" > "$log" 2>&1 \
-        || ! grep -q "^The desktop app now ships Blake3 0\.0\.0, .* BLAKE3 and UNIX_BLAKE3 " "$log"; then
+        || ! grep -q "^The desktop app now ships Blake3 0\.0\.0, .* the version in BLAKE3 " "$log"; then
         sed 's/^::/planted: /' "$log"
         echo "::error::notices.py passes a file with another version of Blake3 or does not say what to change."
         exit 1

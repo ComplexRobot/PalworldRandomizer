@@ -6,7 +6,8 @@
 # - a NuGet package with a file for the app, as the list that NuGet made for the app and its system says;
 # - an npm package with code in a script of the page, as the lists that the bundler wrote of its modules say;
 # - in the desktop app a crate that Cargo links into the host, the standard library of Rust, the part of .NET that
-#   starts the app's process, the Rust code in the package Blake3, and on Windows the part of WebView2 in a crate;
+#   starts the app's process, a part of each group of the Rust code in the package Blake3, and on Windows the part of
+#   WebView2 in a crate;
 # - in the browser app .NET itself and the parts of its runtime that the notices of .NET leave out.
 # Fails too when the page holds a license file of its own. Warns when the browser app ships another version of .NET than
 # the one whose parts somebody looked through. Prints how large the file is, and how large when compressed.
@@ -35,13 +36,10 @@ APPS = {
 BROWSER_RUNTIME = "Microsoft.NETCore.App.Runtime.Mono.multithread.browser-wasm"
 REVIEWED_RUNTIME = "11.0.1"
 
-# The version of the NuGet package Blake3 that somebody last looked through, with the Rust code in its library on every
-# system, and what that holds beside it outside Windows.
-BLAKE3 = ["Blake3 2.2.1", "blake3 1.8.2", "constant_time_eq 0.3.1", "arrayref 0.3.9", "arrayvec 0.7.6",
-    "crossbeam-deque 0.8.6", "crossbeam-epoch 0.9.18", "crossbeam-utils 0.8.21", "rayon-core 1.13.0", "libc 0.2.178",
-    "cfg-if 1.0.1", "cfg-if 1.0.4", "rustc-demangle 0.1.26", "hashbrown 0.15.5", "Rust 1.92.0 standard library"]
-UNIX_BLAKE3 = ["libc 0.2.177", "addr2line 0.25.0", "gimli 0.32.0", "object 0.37.3", "memchr 2.7.5", "adler2 2.0.1",
-    "miniz_oxide 0.8.9"]
+# The version of the NuGet package Blake3 that somebody last looked through, and one part of each group of the Rust code
+# in its library that the project of the desktop app lists: one on every system, and one outside Windows.
+BLAKE3 = ["Blake3 2.2.1", "arrayref"]
+UNIX_BLAKE3 = ["gimli"]
 OF_BLAKE3 = "parts of Blake3"
 
 # The parts of Rust and .NET that each app ships beside its crates and packages, and what only the desktop app for
@@ -131,8 +129,8 @@ def advice_on_blake3(text):
     if version is None or version.group() == BLAKE3[0]:
         return None
     return (f"The desktop app now ships {version.group()}, and the parts fit {BLAKE3[0]}. Look through the library of "
-        f"the new version, then change the parts of Blake3 in {APPS['desktop'][0]}.csproj and the lists BLAKE3 and "
-        "UNIX_BLAKE3 in notices.py.")
+        f"the new version, then change the parts of Blake3 in {APPS['desktop'][0]}.csproj and the version in "
+        "BLAKE3 in notices.py.")
 
 
 # Prints a warning annotation when the text names another version of the browser app's runtime than the reviewed one.

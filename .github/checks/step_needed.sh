@@ -42,9 +42,9 @@ case "$1" in
             "$checks/csharp-rules/BlankLines.cs" "$core/Metadata/Languages.yml" "$renderer/package-lock.json"
             "$renderer/Lint/TypedRules.ts" "$desktop/*.rs" "$desktop/*.toml")
         ;;
-    "File types" | "Inline scripts" | "One macOS job per run")
+    "File types" | "Publish profiles" | "Inline scripts" | "One macOS job per run")
         files=("${python[@]}" "$checks/cases.sh" "$checks/run_cases.sh" "$checks/file_types_cases.sh"
-            "$checks/inline_scripts_cases.sh" "$checks/macos_jobs_cases.sh")
+            "$checks/publish_profiles_cases.sh" "$checks/inline_scripts_cases.sh" "$checks/macos_jobs_cases.sh")
         ;;
     "Known faults of the npm packages" | "Licenses of the npm packages")
         files=("${libraries[@]}" "${packages[@]}" "$checks/npm_*" "$checks/NpmLicenses.json")

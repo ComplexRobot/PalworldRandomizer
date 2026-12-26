@@ -1,6 +1,6 @@
 # The checks of the context menu of the tab strip in a real browser, for browser_subpath.py, on a page with one tab: its
 # place, how the mouse and the keyboard open it, the frame of its rows, and that no menu of the browser shows with it.
-from browser_app import SEARCH_BOX, TOLERANCE, wait_for_start
+from browser_app import MENU, SEARCH_BOX, TOLERANCE, wait_for_start
 from browser_history import RIGHT_CLICKS, WATCH_RIGHT_CLICKS
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH, RIGHT_BUTTON, SHIFT
 from browser_strip_layout import STRIP_LIST, add_tabs, layout_of
@@ -14,8 +14,7 @@ TABS = 5
 # How much lower than the menu the lowest window is, in CSS pixels.
 MISSING_HEIGHT = 60
 
-# The open menu or null, the place of the entry that it lights, and whether it scrolls.
-MENU = "document.querySelector('[role=\"menu\"]:popover-open')"
+# The place of the entry that the open menu lights, and whether the menu scrolls.
 LIT = f"[...{STRIP_LIST}.children].findIndex(entry => entry.matches('[data-menu-open]'))"
 MENU_SCROLLS = f"(menu => menu.scrollHeight > menu.clientHeight)({MENU})"
 

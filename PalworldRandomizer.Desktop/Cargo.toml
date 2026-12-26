@@ -94,3 +94,11 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# Each build of the host compresses the .NET program of 33 MB with these two, and Cargo leaves the code that only a
+# build runs unoptimized. The functions of brotli are generic, so they compile in tauri-codegen, which calls them.
+[profile.release.package.brotli]
+opt-level = 3
+
+[profile.release.package.tauri-codegen]
+opt-level = 3

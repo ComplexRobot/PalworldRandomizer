@@ -49,6 +49,10 @@ class WindowTestCase(DesktopTestCase):
     def move_area(self, session: Session) -> Point:
         return self.frame.move_area(session, self.scale)
 
+    # The middle of the empty space in the first row of the strip.
+    def empty_strip_point(self, session: Session) -> Point:
+        return Locators(session.read_controls()).empty_strip_point()
+
     # Waits until the page is laid out for the size of the window, to within the pixels by which a place may be rounded.
     def wait_for_layout(self, session: Session, rounding: int = 0) -> None:
         self.frame.wait_for_layout(session, self.scale, rounding)
@@ -88,9 +92,8 @@ class WindowTestCase(DesktopTestCase):
     # Drags the empty space of the strip by the distance right and down, as check_window_drag does the move area.
     def check_strip_drag(self, session: Session, distance: int, rounding: int = 0) -> None:
         self.wait_for_layout(session, rounding)
-        start = Locators(session.read_controls()).empty_strip_point()
-        self.check_drag(session, "the empty strip", start, distance, distance, (distance, distance, 0, 0),
-            self.system.traits.edge_hold, rounding or self.system.traits.move_error)
+        self.check_drag(session, "the empty strip", self.empty_strip_point(session), distance, distance,
+            (distance, distance, 0, 0), self.system.traits.edge_hold, rounding or self.system.traits.move_error)
 
     # Drags the point, on the named part of the window, by the distances, and waits until the window's left, top, width
     # and height changed by those of the change, to within the rounding. The step tells which drag of the test it is.

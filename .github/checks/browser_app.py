@@ -65,6 +65,9 @@ IN_WINDOW = f"""(element => {{
 # The plus, the last button of the tab strip.
 PLUS = "[...document.querySelectorAll('[role=\"tablist\"] button')].at(-1)"
 
+# The open menu or list of a button, or null.
+MENU = "document.querySelector('[role=\"menu\"]:popover-open')"
+
 # The search box of the New Tab page that shows.
 SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getClientRects().length > 0)"
 

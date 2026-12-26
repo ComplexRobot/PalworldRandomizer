@@ -5,7 +5,6 @@ import unittest
 from collections.abc import Callable
 
 from cases.language_cases import LANGUAGE, open_language_list
-from cases.locators import Locators
 from cases.window_button import RESTORE, WindowButton
 from desktop.limits import WAIT_SECONDS
 from desktop.window_steps import click_window_button, place, wait_for_place, wait_for_window, window_button
@@ -43,10 +42,6 @@ class WindowTests(WindowTestCase):
     def wait_for_maximize_name(self, session: Session, step: str, name: str) -> None:
         session.waits.wait_until(step, f"a maximize button with the name {name!r}",
             lambda: window_button(session, WindowButton.MAXIMIZE).name, lambda found: found == name, WAIT_SECONDS)
-
-    # The middle of the empty space in the first row of the strip.
-    def empty_strip_point(self, session: Session) -> Point:
-        return Locators(session.read_controls()).empty_strip_point()
 
     # A double-click on the part of the window that find finds maximizes the window, and a second one restores its place
     # and size.
