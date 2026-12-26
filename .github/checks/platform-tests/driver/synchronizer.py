@@ -50,10 +50,6 @@ class Synchronizer:
         self._app = app
         self._expected: list[str] = []
 
-    # Lets seconds of real time pass without a look at the app.
-    def pause(self, seconds: float) -> None:
-        self._clock.sleep(seconds)
-
     # Lets the app report one error with the text. A second one with it still fails a step, and so does its absence at
     # the end of the case.
     def expect_error(self, text: str) -> None:

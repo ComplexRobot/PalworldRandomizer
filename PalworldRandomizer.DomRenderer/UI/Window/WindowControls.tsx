@@ -1,7 +1,7 @@
-import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import { type MouseEvent, type MouseEventHandler, type ReactNode, useEffect, useState } from "react";
 import type { IHostWindow } from "../Host/IHostWindow.js";
 import { KeepFocus } from "../Shared/KeepFocus.ts";
-import { LeftButton } from "../Shared/MouseButtons.ts";
+import { IsLeftPress } from "../Shared/MouseButtons.ts";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { MaximizeButtonId } from "./MaximizeButtonId.ts";
@@ -13,6 +13,9 @@ interface IWindowControlsProperties {
 
     /** The texts of the UI. */
     readonly Texts: Texts;
+
+    /** Opens the context menu of the strip on the move area and in the room behind it. */
+    readonly onContextMenu: MouseEventHandler<HTMLElement>;
 }
 
 /** What a window button shows and does. */
@@ -44,7 +47,7 @@ function MoveHandler(frame: IHostWindow): (event: MouseEvent) => void {
     return event => {
         KeepFocus(event);
 
-        if (event.button === LeftButton) {
+        if (IsLeftPress(event)) {
             frame.StartMove(event.nativeEvent);
         }
     };
@@ -73,7 +76,8 @@ export function WindowControls(properties: IWindowControlsProperties): ReactNode
     const [isMaximized, setIsMaximized] = useState(false);
     useEffect(() => frame.WatchMaximized(setIsMaximized), [frame]);
     return <>
-        <div className="window-button-room" role="presentation" onMouseDown={MoveHandler(frame)} />
+        <div className="window-button-room" role="presentation" onMouseDown={MoveHandler(frame)}
+            onContextMenu={properties.onContextMenu} />
         {frame.Buttons === "Drawn" && <div className="window-buttons">
             <WindowButton Name={TextOf(texts, "MinimizeButtonName")} Symbol="Subtract" OnClick={() => {
                 frame.Minimize();
@@ -87,7 +91,8 @@ export function WindowControls(properties: IWindowControlsProperties): ReactNode
                 frame.Close();
             }} />
         </div>}
-        <div className="move-area" role="presentation" onMouseDown={MoveHandler(frame)}>
+        <div className="move-area" role="presentation" onMouseDown={MoveHandler(frame)}
+            onContextMenu={properties.onContextMenu}>
             <SymbolText Name="ArrowMove" />
         </div>
         {frame.NeedsEdgeCursors && !isMaximized && <WindowEdges />}

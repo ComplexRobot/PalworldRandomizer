@@ -104,6 +104,17 @@ export function CloseTab(state: ITabState, id: number): ITabState {
     return next === undefined ? WithNewTabAt(closed, place + 1) : Select(closed, next);
 }
 
+/** The numbers of the open tabs but the one of the number, in the order of the strip. */
+export function OtherIds(state: ITabState, id: number): readonly number[] {
+    return OpenTabs(state).map(tab => tab.Id).filter(other => other !== id);
+}
+
+/** The numbers of the open tabs to the right of the tab of the number, in the order of the strip. */
+export function IdsAfter(state: ITabState, id: number): readonly number[] {
+    const ids = OpenTabs(state).map(tab => tab.Id);
+    return ids.slice(ids.indexOf(id) + 1);
+}
+
 /** Brings back the closed tab of the number to its place and selects it. */
 export function RestoreTab(state: ITabState, id: number): ITabState {
     return state.ClosedIds.includes(id)

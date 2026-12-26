@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { GoBack, Visit } from "./History/HistoryRules.ts";
@@ -76,6 +76,12 @@ async function ClickGear(): Promise<void> {
 function TabNames(): readonly string[] {
     return screen.getAllByRole("tab")
         .map(tab => `${tab.querySelector(".tab-title")?.textContent ?? ""}${tab.ariaSelected === "true" ? "*" : ""}`);
+}
+
+/** The texts of the rows of the open menu of the strip, or none while it is closed. */
+function MenuTitles(): readonly (string | null)[] {
+    return screen.queryAllByRole("menu", { name: "Tab strip menu" })
+        .flatMap(menu => within(menu).getAllByRole("menuitem").map(row => row.textContent));
 }
 
 /** The accessible name of the search box of the page. */
@@ -198,6 +204,55 @@ await test("each press on the empty space of the strip goes to the window once",
     DrawApp(TestWindow(asked));
     await userEvent.dblClick(screen.getByRole("tablist"));
     Assert.equal(asked.filter(name => name === "Move mousedown").length, 2);
+});
+
+await test("a right-click on a tab opens its menu without selecting it, also from its X, and lights it", async () => {
+    const { Tabs: tabs } = DrawApp(TestWindow([]));
+    act(() => {
+        tabs.Add();
+    });
+    const [first] = screen.getAllByRole("tab");
+    const [close] = document.getElementsByClassName("close-tab");
+
+    for (const target of [first, close]) {
+        Assert.ok(target);
+        await userEvent.pointer({ keys: "[MouseRight]", target });
+        Assert.equal(MenuTitles().length, 9);
+        Assert.ok(target.closest(".strip-entry[data-menu-open]"));
+        Assert.deepEqual(TabNames(), ["New Tab", "New Tab*"]);
+    }
+
+    await userEvent.click(screen.getByText("Close other tabs"));
+    Assert.deepEqual([MenuTitles(), TabNames()], [[], ["New Tab*"]]);
+});
+
+await test("the menu of a focused tab marks no row after a right-click, and the first after the menu key", async () => {
+    DrawApp();
+    const tab = screen.getByRole("tab");
+    tab.focus();
+    await userEvent.pointer({ keys: "[MouseRight]", target: tab });
+    Assert.equal(document.activeElement?.getAttribute("aria-label"), "Tab strip menu");
+    await userEvent.keyboard("{Escape}");
+    tab.focus();
+    fireEvent.contextMenu(tab);
+    Assert.equal(document.activeElement.textContent, "New tab");
+});
+
+await test("the menu on the empty space also acts on the window, and that on the plus does not", async () => {
+    const asked: string[] = [];
+    DrawApp(TestWindow(asked, {
+        /** Tells at once that the window is maximized. */
+        WatchMaximized(changed) {
+            changed(true);
+            return () => undefined;
+        },
+    }));
+    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: "New tab" }) });
+    Assert.deepEqual(MenuTitles(), ["New tabCtrl+T", "Reopen closed tabCtrl+Shift+T"]);
+    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("tablist") });
+    Assert.deepEqual(MenuTitles().slice(2), ["Minimize", "Restore", "Close window"]);
+    await userEvent.click(screen.getByText("Restore"));
+    Assert.equal(asked.at(-1), "ToggleMaximized");
 });
 
 await test("the window has buttons to minimize, maximize and close it alone, which act on the release", async () => {

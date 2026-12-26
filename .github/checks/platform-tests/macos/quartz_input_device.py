@@ -31,6 +31,7 @@ class _KeyCode(NamedTuple):
 BUTTON_EVENTS = {
     MouseButton.LEFT: _ButtonEvents(pressed=1, released=2, dragged=6, number=0),
     MouseButton.MIDDLE: _ButtonEvents(pressed=25, released=26, dragged=27, number=2),
+    MouseButton.RIGHT: _ButtonEvents(pressed=3, released=4, dragged=7, number=1),
 }
 KEY_CODES = {
     Key.CONTROL: _KeyCode(59, 1 << 18),

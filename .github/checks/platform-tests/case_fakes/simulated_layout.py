@@ -3,8 +3,10 @@ from case_fakes.fault import Fault
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
 from case_fakes.simulated_languages import LANGUAGE_NAMES, SimulatedLanguages
+from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_tab import SimulatedTab
 from cases.geometry import bottom, contains, right
+from cases.tab_cases import MOVE_RIGHT
 from cases.window_button import WindowButton
 from cases.window_cases import STRIP_END_NAMES, STRIP_END_SPACE
 from driver.control import Control
@@ -19,7 +21,7 @@ TAB_WIDTH = 120
 UNDO_ITEM_WIDTH = 80
 PLUS_WIDTH = 30
 TRAILING_BUTTON_WIDTH = 35
-LANGUAGE_ROW_WIDTH = 100
+LIST_ROW_WIDTH = 100
 WINDOW_BUTTON_WIDTH = 40
 CLOSE_BUTTON_SIZE = 16
 # The place of the X in its tab: how far its right edge lies from that of the tab, and how far it lies below the top.
@@ -30,14 +32,16 @@ SEARCH_BOX = Rectangle(100, 100, 300, 30)
 
 # The simulated app window's controls and the regions that its input lands on, for one state of the app: the strip's
 # entries in rows beside the room of the icon, two trailing buttons, the window buttons when the app draws them, the
-# rows of the open language list, and the search box of the selected tab's page. The rows of the list lie above all, and
-# the entries above the buttons, so that they take the input where they overlap.
+# rows of the open language list, the row MOVE_RIGHT of the open menu of a tab, and the search box of the selected tab's
+# page. The rows of the menu and of the list lie above all, and the entries above the buttons, so that they take the
+# input where they overlap.
 class SimulatedLayout:
     # Lays the entries out in the window's bounds. The first row ends before the trailing buttons. Of the faults, one
     # ends it at the window's right edge when the entries do not fit, and one moves the trailing buttons into the last
     # row.
     def __init__(self, window: Rectangle, entries: list[Entry], selected: SimulatedTab, search_focused: bool,
-        window_buttons: bool, languages: SimulatedLanguages, faults: frozenset[Fault]) -> None:
+        window_buttons: bool, languages: SimulatedLanguages, menu: SimulatedMenu | None,
+        faults: frozenset[Fault]) -> None:
         cover_buttons = Fault.WRAPPED_TABS_COVER_THE_WINDOW_BUTTONS in faults
         button_room = len(WindowButton) * WINDOW_BUTTON_WIDTH if window_buttons else 0
         trailing_left = right(window) - button_room - STRIP_END_SPACE - len(STRIP_END_NAMES) * TRAILING_BUTTON_WIDTH
@@ -49,10 +53,11 @@ class SimulatedLayout:
         strip_height = bottom(places[-1]) - window.top
         trailing_top = places[-1].top if Fault.STRIP_END_FOLLOWS_WRAPPED_TABS in faults else window.top
         self._regions: list[Region] = []
+        menu_rows = self._menu_rows(menu)
         language_rows = self._language_rows(trailing_left, trailing_top + ROW_HEIGHT, languages)
         entry_controls = self._entries(entries, places, selected)
         header = self._window_buttons(window, button_room) if window_buttons else []
-        header += self._trailing_buttons(trailing_left, trailing_top) + language_rows
+        header += self._trailing_buttons(trailing_left, trailing_top) + language_rows + menu_rows
         tabs = tuple(control for control in entry_controls if control.role == Role.TAB)
         tab_list = Control(Role.TAB_LIST, "Open tabs",
             Rectangle(start, window.top, right(window) - start, strip_height),
@@ -91,12 +96,21 @@ class SimulatedLayout:
         self._regions.extend(map(Region, (RegionKind.LANGUAGE_BUTTON, RegionKind.SETTINGS_BUTTON), areas))
         return [Control(Role.BUTTON, name, area) for name, area in zip(STRIP_END_NAMES, areas)]
 
+    # Adds the region of the row of the menu of a tab, none while no menu is open, and returns its control.
+    def _menu_rows(self, menu: SimulatedMenu | None) -> list[Control]:
+        if menu is None:
+            return []
+
+        area = Rectangle(menu.place.left, menu.place.top, LIST_ROW_WIDTH, ROW_HEIGHT)
+        self._regions.append(Region(RegionKind.MENU_ROW, area, menu.tab))
+        return [Control(Role.OTHER, MOVE_RIGHT, area)]
+
     # Adds the regions of the rows of the language list, none while it is closed, and returns their controls.
     def _language_rows(self, left: float, top: float, languages: SimulatedLanguages) -> list[Control]:
         if languages.focused_row is None:
             return []
 
-        areas = [Rectangle(left, top + place * ROW_HEIGHT, LANGUAGE_ROW_WIDTH, ROW_HEIGHT)
+        areas = [Rectangle(left, top + place * ROW_HEIGHT, LIST_ROW_WIDTH, ROW_HEIGHT)
             for place in range(len(LANGUAGE_NAMES))]
         self._regions.extend(Region(RegionKind.LANGUAGE_ROW, area, language=place) for place, area in enumerate(areas))
         return [Control(Role.OTHER, name, area, focused=place == languages.focused_row,

@@ -5,8 +5,8 @@ from case_fakes.region_kind import RegionKind
 from driver.rectangle import Rectangle
 
 
-# An area of the simulated app's window and what lies there: the tab or Undo item of an entry or a close button, or
-# None, and the place of the language of a row in the language list, or None.
+# An area of the simulated app's window and what lies there: the tab or Undo item of an entry, a close button or a
+# menu, or None, and the place of the language of a row in the language list, or None.
 @dataclass(frozen=True)
 class Region:
     kind: RegionKind

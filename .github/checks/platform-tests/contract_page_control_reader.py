@@ -26,7 +26,7 @@ def holder(role: Role, *children: Control) -> Control:
 def app_page(tab_count: int, text: str) -> Control:
     tabs = [SimulatedTab() for _ in range(tab_count)]
     tabs[-1].text = text
-    return SimulatedLayout(WINDOW, tabs, tabs[-1], False, False, SimulatedLanguages(), frozenset()).root
+    return SimulatedLayout(WINDOW, tabs, tabs[-1], False, False, SimulatedLanguages(), None, frozenset()).root
 
 
 # PageControlReader on browser windows that hold these controls.

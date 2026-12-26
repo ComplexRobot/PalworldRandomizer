@@ -10,8 +10,8 @@ from cases.search_cases import TYPED
 from cases.shortcut_cases import tab_keys_work_in_turn
 from cases.supplies import Supplies
 from cases.tab_cases import (control_click_leaves_the_tab_open, double_click_on_a_close_button_closes_one_tab,
-    drag_first_tab_after_second, dragging_a_tab_reorders_the_tabs, middle_click_on_the_selected_tab_pastes_nothing,
-    release_over_another_window_ends_the_drag, sweep_over_tabs)
+    drag_first_tab_after_second, dragging_a_tab_reorders_the_tabs, menu_of_a_tab_moves_it,
+    middle_click_on_the_selected_tab_pastes_nothing, release_over_another_window_ends_the_drag, sweep_over_tabs)
 from cases.window_cases import TOLERANCE, first_row_ends_with_the_buttons, strip_leaves_the_window_buttons_clear
 from desktop.window_steps import place
 from desktop.window_test_case import DRAG, LEAST_SIZE, WindowTestCase
@@ -85,6 +85,11 @@ class TabTests(WindowTestCase):
     def test_a_drag_reorders_the_tabs(self) -> None:
         with self.session() as session:
             dragging_a_tab_reorders_the_tabs(self.shared_steps(session))
+
+    # A right-click on a tab opens its menu, whose rows move the tab.
+    def test_the_menu_of_a_tab_moves_it(self) -> None:
+        with self.session() as session:
+            menu_of_a_tab_moves_it(self.shared_steps(session))
 
     # A release outside the window ends the drag of a tab: no later move across the strip moves a tab. The window first
     # moves right and down, so that the screen has a point outside it, where its corner was.

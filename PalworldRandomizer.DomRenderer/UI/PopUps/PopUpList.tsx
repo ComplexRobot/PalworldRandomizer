@@ -1,7 +1,7 @@
-import { type HTMLAttributes, type ReactNode, useRef } from "react";
-import { SymbolText } from "../Shared/SymbolText.tsx";
+import { type ReactNode, useRef } from "react";
 import type { IPopUpRow } from "./IPopUpRow.ts";
-import { OpeningPlace, RowAfterKey } from "./PopUpKeys.ts";
+import { OpeningPlace, RowButtons } from "./PopUpKeys.ts";
+import { PopUpRows } from "./PopUpRows.tsx";
 
 /** What a pop-up list shows. */
 interface IPopUpListProperties {
@@ -38,24 +38,12 @@ function MeasureButton(list: HTMLElement): void {
     }
 }
 
-/** Moves the focus to the row at the place in the list. */
-function FocusRow(list: Element, place: number): void {
-    list.querySelectorAll<HTMLElement>(":scope > button")[place]?.focus();
-}
-
-/** The role of the row, that of a choice in a list that marks one. */
-function RowRole(row: IPopUpRow): Pick<HTMLAttributes<HTMLElement>, "role" | "aria-checked"> {
-    return row.IsCurrent === undefined
-        ? { role: "menuitem" } : { role: "menuitemradio", "aria-checked": row.IsCurrent };
-}
-
 /**
- * A button and the list that it opens below itself, a menu in a popover of the browser. The browser shows the list
- * above the page, closes it on Escape and on a click outside it and gives the focus back to the button when the list
- * closes with the focus in it. The list opens with the focus on the current choice, or on its first row when it marks
- * none, and a pick closes it and then acts. An open list also closes when the focus goes elsewhere in the page, as a
- * shortcut to another tab moves it. The page holds no list without rows, so that an open list closes when it loses its
- * last row.
+ * A button and the list that it opens below itself. The browser closes the list on Escape and on a click outside it and
+ * gives the focus back to the button when the list closes with the focus in it. The list opens with the focus on the
+ * current choice, or on its first row when it marks none. An open list also closes when the focus goes elsewhere in the
+ * page, as a shortcut to another tab moves it. The page holds no list without rows, so that an open list closes when it
+ * loses its last row.
  */
 export function PopUpList(properties: IPopUpListProperties): ReactNode {
     const { Rows: rows } = properties;
@@ -67,32 +55,18 @@ export function PopUpList(properties: IPopUpListProperties): ReactNode {
         }
     }}>
         {properties.children}
-        {firstRow !== undefined && <div id={properties.Id} className="pop-up" popover="auto" role="menu"
-            aria-label={properties.Name} data-alignment={properties.Alignment} ref={list}
+        {firstRow !== undefined && <PopUpRows id={properties.Id} popover="auto"
+            aria-label={properties.Name} data-alignment={properties.Alignment} ref={list} Rows={rows}
+            OnClose={() => {
+                list.current?.hidePopover();
+            }}
             onBeforeToggle={event => {
                 MeasureButton(event.currentTarget);
             }}
             onToggle={event => {
                 if (event.newState === _openState) {
-                    FocusRow(event.currentTarget, OpeningPlace(rows));
+                    RowButtons(event.currentTarget)[OpeningPlace(rows)]?.focus();
                 }
-            }}>
-            {rows.map((row, place) => <button key={row.Key} type="button" className="pop-up-row" {...RowRole(row)}
-                onClick={() => {
-                    list.current?.hidePopover();
-                    row.OnPick();
-                }}
-                onKeyDown={event => {
-                    const next = RowAfterKey(event, place, rows.length);
-
-                    if (next !== null && list.current !== null) {
-                        event.preventDefault();
-                        FocusRow(list.current, next);
-                    }
-                }}>
-                {row.IsCurrent !== undefined && <span className="pop-up-mark"><SymbolText Name="Checkmark" /></span>}
-                {row.Content}
-            </button>)}
-        </div>}
+            }} />}
     </div>;
 }

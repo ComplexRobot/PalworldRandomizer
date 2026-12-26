@@ -5,6 +5,9 @@
 
     A web view without position-area places the list by the distances from the edges of the window to those of the
     button, which PopUpList.tsx measures. The list then moves away from an edge of the window that it would pass.
+
+    A context menu opens at the point that ContextMenu.tsx gives it, moves away from an edge of the window in the same
+    way and scrolls when it is higher than the window.
 */
 .pop-up-place {
     display: flex;
@@ -60,6 +63,13 @@
     }
 }
 
+.pop-up[popover="manual"] {
+    inset: auto;
+    max-height: 100dvh;
+    margin: 0;
+    outline: none;
+}
+
 .pop-up:popover-open {
     display: flex;
     flex-direction: column;
@@ -82,6 +92,25 @@
 
 .pop-up-row:hover {
     background: var(--color-hover);
+}
+
+.pop-up-row[aria-disabled="true"] {
+    background: none;
+    opacity: var(--disabled-opacity);
+}
+
+.pop-up-hint {
+    margin-inline-start: auto;
+    padding-inline-start: var(--space-2xl);
+    color: var(--color-text-dim);
+}
+
+/* A border, because a contrast theme draws no background. */
+.pop-up-line {
+    flex: none;
+    margin: var(--space-xs) 0;
+    border: 0 solid var(--color-line-strong);
+    border-top-width: var(--line-width);
 }
 
 /* The check mark keeps its place in a row that is not the current choice. */

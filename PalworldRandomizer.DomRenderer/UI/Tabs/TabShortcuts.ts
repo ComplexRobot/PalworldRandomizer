@@ -15,6 +15,16 @@ const _macNeighborChords = { Next: "Shift+Meta+BracketRight", Previous: "Shift+M
 export const RepeatedTabChords: ReadonlySet<string> =
     new Set([...Object.values(_neighborChords), ...Object.values(_macNeighborChords)]);
 
+/** The chords that add a tab, close the selected one and bring back the tab closed last. */
+export function TabChords(isMac: boolean): Readonly<Record<"Add" | "Close" | "Restore", string>> {
+    const modifier = ShortcutKey(isMac);
+    return {
+        Add: `${modifier}+KeyT`,
+        Close: `${modifier}+KeyW`,
+        Restore: `${isMac ? "Shift+Meta" : "Control+Shift"}+KeyT`,
+    };
+}
+
 /**
  * The shortcuts of the tabs. The Command key of a Mac and the Control key of every other system add, close and bring
  * back a tab and select one by its place. Control+Tab and Control+Shift+Tab go from tab to tab on every system. Firefox
@@ -23,7 +33,7 @@ export const RepeatedTabChords: ReadonlySet<string> =
  */
 export function TabShortcuts(tabs: ITabCommands, isMac: boolean, isFirefox: boolean): Shortcuts {
     const modifier = ShortcutKey(isMac);
-    const shiftModifier = isMac ? "Shift+Meta" : "Control+Shift";
+    const chords = TabChords(isMac);
 
     /** Selects the next tab. */
     function SelectNext(): void {
@@ -39,13 +49,13 @@ export function TabShortcuts(tabs: ITabCommands, isMac: boolean, isFirefox: bool
         tabs.SelectAt(place);
     }] as const);
     return new Map<string, () => void>([
-        [`${modifier}+KeyT`, () => {
+        [chords.Add, () => {
             tabs.Add();
         }],
-        [`${modifier}+KeyW`, () => {
+        [chords.Close, () => {
             tabs.Close();
         }],
-        [`${shiftModifier}+KeyT`, () => {
+        [chords.Restore, () => {
             tabs.Restore();
         }],
         ...digits,

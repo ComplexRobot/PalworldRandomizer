@@ -33,7 +33,8 @@ class _KeyCode(NamedTuple):
     is_extended: bool = False
 
 
-BUTTON_FLAGS = {MouseButton.LEFT: _ButtonFlags(0x0002, 0x0004), MouseButton.MIDDLE: _ButtonFlags(0x0020, 0x0040)}
+BUTTON_FLAGS = {MouseButton.LEFT: _ButtonFlags(0x0002, 0x0004), MouseButton.MIDDLE: _ButtonFlags(0x0020, 0x0040),
+    MouseButton.RIGHT: _ButtonFlags(0x0008, 0x0010)}
 KEYS = {Key.CONTROL: _KeyCode(0x11), Key.SHIFT: _KeyCode(0x10), Key.ALT: _KeyCode(0x12),
     Key.COMMAND: _KeyCode(0x5B, is_extended=True), Key.TAB: _KeyCode(0x09),
     Key.LEFT: _KeyCode(0x25, is_extended=True), Key.RIGHT: _KeyCode(0x27, is_extended=True),

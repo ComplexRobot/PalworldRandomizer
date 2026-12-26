@@ -9,6 +9,7 @@ from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
 from cases.target_profile import TargetProfile
 from cases.window_cases import require_no_window_buttons
+from driver.control import Control
 from driver.key import Key
 from driver.mouse_button import MouseButton
 from driver.point import Point
@@ -23,6 +24,9 @@ SECOND_TAB_CLOSED = (EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKin
 
 # The kinds of the strip of prepare_tabs.
 THREE_TABS = (EntryKind.TAB, EntryKind.TAB, EntryKind.TAB, EntryKind.PLUS)
+
+# The row in the menu of a tab that moves it to the right.
+MOVE_RIGHT = "Move right"
 
 
 # The plus adds one tab, after the others, selects it, and its page's search box is empty. No second tab follows. A
@@ -63,15 +67,37 @@ def close_button_closes_a_tab(context: CaseContext) -> None:
         TAB_WORDS[LAST_TAB])
 
 
+# A right-click on the first tab opens its menu, which stays open after the release and leaves the last tab selected.
+# The row MOVE_RIGHT in it moves the first tab after the second, as a click on the tab that is first then shows.
+def menu_of_a_tab_moves_it(context: CaseContext) -> None:
+    context.prepare_tabs()
+    context.actions.click(context.strip().tab(FIRST_TAB).bounds.center, MouseButton.RIGHT)
+    row, *_ = context.settle("right-click tab 1", "the menu of the tab open", lambda: _menu_rows(context), bool)
+    context.actions.click(row.bounds.center)
+    context.wait_strip(f"click {MOVE_RIGHT!r}", "three tabs", THREE_TABS, LAST_TAB, TAB_WORDS[LAST_TAB])
+    context.click_tab(FIRST_TAB)
+    context.wait_selected("click tab 1 after the move", FIRST_TAB, TAB_WORDS[MIDDLE_TAB])
+
+
+# The rows MOVE_RIGHT of the open menu of a tab, or none while it is closed.
+def _menu_rows(context: CaseContext) -> list[Control]:
+    return context.locators().named(MOVE_RIGHT)
+
+
 # On a Mac, where a click with Control held is a right click, such a click on the X of the tab at the place, counting
-# from 0, leaves the strip as it is. Does nothing on the other systems.
+# from 0, opens the menu of the tab, and the strip is as before once Escape closed it. Does nothing on the other
+# systems.
 def control_click_leaves_the_tab_open(context: CaseContext, index: int) -> None:
     if context.profile.operating_system != OperatingSystem.MACOS:
         return
 
     before = context.strip()
-    context.control_click(before.tab(index).require_close_button().bounds.center)
-    _hold_strip(context, f"click the X of tab {index + 1} with Control held", before)
+    step = f"click the X of tab {index + 1} with Control held"
+    context.actions.control_click(before.tab(index).require_close_button().bounds.center)
+    context.settle(step, "the menu of the tab open", lambda: _menu_rows(context), bool)
+    context.actions.press_keys(Key.ESCAPE)
+    context.wait("press Escape", "the menu closed", lambda: _menu_rows(context), lambda rows: not rows)
+    _hold_strip(context, step, before)
 
 
 # A double-click on the X of a tab leaves an Undo item in its place and the last tab selected, although the second tab
@@ -164,6 +190,7 @@ TAB_CASES = (
     Case("A double-click on the X of a tab closes it alone", double_click_on_a_close_button_closes_one_tab),
     Case("A middle click closes a tab into an Undo item, which brings it back", undo_item_brings_a_closed_tab_back),
     Case("Dragging a tab reorders the tabs", dragging_a_tab_reorders_the_tabs),
+    Case("The menu of a tab moves it", menu_of_a_tab_moves_it),
     Case("A release over another window ends a tab drag", release_over_another_window_ends_the_drag),
 )
 

@@ -7,6 +7,7 @@ from case_fakes.region_kind import RegionKind
 from case_fakes.simulated_keys import simulated_shortcuts
 from case_fakes.simulated_languages import SimulatedLanguages
 from case_fakes.simulated_layout import SimulatedLayout
+from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_tab import SimulatedTab
 from case_fakes.simulated_undo_item import SimulatedUndoItem
 from cases.drag_kind import DragKind
@@ -61,6 +62,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._search_focused = Fault.START_LEAVES_THE_KEYS_OUTSIDE not in self._faults
         self._marked_text = ""
         self._languages = SimulatedLanguages()
+        self._menu: SimulatedMenu | None = None
         self._opened_address: str | None = None
         self._foreground = True
         self._shown = True
@@ -170,13 +172,18 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._move_dragged_tab(point)
 
     # InputDevice: clicks count times where the pointer is. A click that closed a tab is the last one of a double click,
-    # and a right click does nothing.
+    # and a right click opens the menu of the tab under it. Each other click closes an open menu.
     def click(self, button: MouseButton, count: int) -> None:
-        if self._covered() or self._is_right_click(button):
+        if self._covered():
+            return
+
+        if self._is_right_click(button):
+            self._open_menu(self._region())
             return
 
         for _ in range(count):
             region = self._region()
+            self._menu = None
             self._click_once(button, region)
 
             if (region is not None and region.kind == RegionKind.CLOSE_BUTTON
@@ -227,6 +234,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
             if Fault.SHORTCUT_TYPES_ITS_CHARACTER in self._faults and isinstance(key, str):
                 self._insert(key)
+        elif key == Key.ESCAPE:
+            self._menu = None
         elif key == Key.TAB:
             self._leave_language_row(Key.SHIFT in modifiers)
         elif key == "a" and modifiers == {Key.CONTROL}:
@@ -254,7 +263,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # The layout of the current state.
     def _layout(self) -> SimulatedLayout:
         return SimulatedLayout(BOUNDS, self._entries, self._selected, self._search_focused, self._draws_window_buttons,
-            self._languages, self._faults)
+            self._languages, self._menu, self._faults)
 
     # The region under the pointer.
     def _region(self) -> Region | None:
@@ -264,11 +273,18 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     def _covered(self) -> bool:
         return self._cover is not None and contains(self._cover, self._pointer)
 
-    # Whether a click of the button is a right click: on a Mac, one of the left button is while Control is held, unless
-    # the matching fault is planted.
+    # Whether a click of the button is a right click: on a Mac, one of the left button is too while Control is held,
+    # unless the matching fault is planted.
     def _is_right_click(self, button: MouseButton) -> bool:
-        return (self._system == OperatingSystem.MACOS and button == MouseButton.LEFT and Key.CONTROL in self._held_keys
+        return button == MouseButton.RIGHT or (self._system == OperatingSystem.MACOS and button == MouseButton.LEFT
+            and Key.CONTROL in self._held_keys
             and Fault.MAC_TAKES_A_CONTROL_CLICK_FOR_A_LEFT_CLICK not in self._faults)
+
+    # Opens the menu of the tab that the region belongs to, at the pointer.
+    def _open_menu(self, region: Region | None) -> None:
+        if (region is not None and isinstance(region.item, SimulatedTab)
+            and Fault.MENU_CLOSES_AT_THE_RELEASE not in self._faults):
+            self._menu = SimulatedMenu(region.item, self._pointer)
 
     # Acts on one click of the button on the region.
     def _click_once(self, button: MouseButton, region: Region | None) -> None:
@@ -303,6 +319,10 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                     self._close(tab, False)
             case RegionKind.TAB, SimulatedTab() as tab:
                 self._click_tab(tab)
+            case RegionKind.MENU_ROW, SimulatedTab() as tab if Fault.MENU_MOVES_NOTHING not in self._faults:
+                place = self._entries.index(tab)
+                self._entries.remove(tab)
+                self._entries.insert(place + 1, tab)
             case RegionKind.UNDO_ITEM, SimulatedUndoItem() as undo_item:
                 self._restore(undo_item)
             case RegionKind.PLUS, _:

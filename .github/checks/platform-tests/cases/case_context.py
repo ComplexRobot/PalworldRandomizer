@@ -27,9 +27,6 @@ STEP_LIMIT_SECONDS = 10.0
 # The real seconds a state must stay, so that a reaction that comes twice or late is seen.
 SETTLE_SECONDS = 1.0
 
-# The real seconds in which the menu of a browser opens, and in which it closes.
-MENU_SECONDS = 1.0
-
 # The word that prepare_tabs types into the search box of each tab, in the tabs' order, which tells the tabs apart.
 TAB_WORDS = ("one", "two", "three")
 
@@ -137,18 +134,6 @@ class CaseContext:
         self.actions.click(self.strip().tab(index).bounds.center)
         self.wait(f"click tab {index + 1}", f"tab {index + 1} selected", self.strip,
             lambda strip: strip.selected_index == index)
-
-    # Clicks at the point with Control held. In a browser on a Mac, this opens a menu, which it closes again, without a
-    # look at the app while the menu shows. The desktop app shows no menu.
-    def control_click(self, point: Point) -> None:
-        self.actions.control_click(point)
-
-        if self._profile.is_desktop:
-            return
-
-        self._session.waits.pause(MENU_SECONDS)
-        self.actions.close_menu()
-        self._session.waits.pause(MENU_SECONDS)
 
     # Clicks into the search box unless it is focused, so that its caret stays, and requires it focused.
     def focus_search(self) -> None:

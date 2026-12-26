@@ -6,6 +6,7 @@ class RegionKind(Enum):
     LANGUAGE_BUTTON = auto()
     LANGUAGE_ROW = auto()
     SETTINGS_BUTTON = auto()
+    MENU_ROW = auto()
     CLOSE_BUTTON = auto()
     TAB = auto()
     UNDO_ITEM = auto()

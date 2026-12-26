@@ -128,6 +128,7 @@
     font-size: var(--small-text-size);
 }
 
+.strip-entry[data-menu-open] > :is(.tab, .strip-button),
 .strip-entry:hover > .tab,
 .strip-entry[style] > .tab,
 .strip-button:hover,
@@ -135,6 +136,7 @@
     background: var(--color-hover);
 }
 
+.strip-entry[data-menu-open] > .undo,
 .undo:hover,
 .close-tab:hover {
     color: var(--color-text);

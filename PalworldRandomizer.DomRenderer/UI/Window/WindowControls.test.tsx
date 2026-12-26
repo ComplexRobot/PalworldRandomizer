@@ -1,11 +1,12 @@
 import Assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
+import { afterEach, mock, test } from "node:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { IHostWindow } from "../Host/IHostWindow.js";
 import { TestWindow } from "../Host/TestHost.ts";
 import { TestWatch } from "../Host/TestWatch.ts";
 import { FocusedBox } from "../Shared/TestFocus.ts";
+import { RunOnMac } from "../Shared/TestSystem.ts";
 import { WindowControls } from "./WindowControls.tsx";
 
 /** Draws the controls of the test window with the changes, and returns what they ask the host for. */
@@ -15,7 +16,8 @@ function DrawControls(changes: Partial<IHostWindow> = {}): readonly string[] {
         MinimizeButtonName: "Minimize", MaximizeButtonName: "Maximize", RestoreButtonName: "Restore",
         CloseWindowButtonName: "Close",
     };
-    render(<WindowControls Window={TestWindow(asked, changes)} Texts={texts} />);
+    render(<WindowControls Window={TestWindow(asked, changes)} Texts={texts}
+        onContextMenu={mock.fn(() => asked.push("Menu"))} />);
     return asked;
 }
 
@@ -33,9 +35,10 @@ async function ClickEach(elements: readonly Element[], button: "[MouseLeft]" | "
 
 afterEach(cleanup);
 
-await test("each window button asks for its own action once", async () => {
+await test("each window button asks for its own action once, and a right-click on it opens no menu", async () => {
     const asked = DrawControls();
     await ClickEach(["Minimize", "Maximize", "Close"].map(name => screen.getByRole("button", { name })), "[MouseLeft]");
+    await ClickEach(OfClass("window-button"), "[MouseRight]");
     Assert.deepEqual(asked, ["Minimize", "ToggleMaximized", "Close"]);
 });
 
@@ -54,14 +57,28 @@ await test("neither the Tab key nor a click gives a window button the keyboard f
     Assert.ok(document.activeElement === document.body);
 });
 
-await test("the left button alone moves the window by the move area and by the room behind it", async context => {
+await test("the move area and the room behind it move the window by the left button alone", async context => {
     const asked = DrawControls({ NeedsEdgeCursors: true });
     const box = FocusedBox(context);
     const places = ["move-area", "window-button-room"].flatMap(OfClass);
     await ClickEach(places, "[MouseLeft]");
-    await ClickEach(places, "[MouseRight]");
     Assert.deepEqual(asked, ["Move mousedown", "Move mousedown"]);
+    await ClickEach(places, "[MouseRight]");
+    Assert.deepEqual(asked.slice(2), ["Menu", "Menu"]);
     Assert.ok(document.activeElement === box);
+});
+
+await test("a click with Control held moves no window on a Mac, where it is a right-click", async context => {
+    RunOnMac(context);
+    const asked = DrawControls();
+    const user = userEvent.setup();
+    await user.keyboard("{Control>}");
+
+    for (const target of ["move-area", "window-button-room"].flatMap(OfClass)) {
+        await user.pointer({ keys: "[MouseLeft]", target });
+    }
+
+    Assert.deepEqual(asked, []);
 });
 
 await test("each side and each corner has a cursor in a window that needs them", () => {

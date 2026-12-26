@@ -4,8 +4,8 @@ import { GoBack, Visit } from "../History/HistoryRules.ts";
 import type { ITabState } from "./ITabState.ts";
 import type { TabChange } from "./TabChange.ts";
 import {
-    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, MoveTab, MoveTabBy, OpenPage, RestoreTab, SearchIn,
-    SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt, TabNear, TabsByAge,
+    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, IdsAfter, MoveTab, MoveTabBy, OpenPage, OtherIds,
+    RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt, TabNear, TabsByAge,
 } from "./TabRules.ts";
 
 /** The change that applies the rule to the tab of the number or at the place. */
@@ -77,6 +77,12 @@ await test("closing the only open tab adds a tab with the New Tab page right aft
 await test("closing another tab keeps the selected one, and a closed tab does not close again", () => {
     Assert.equal(Strip(After(On(CloseTab, 1))), "(1) 2 3*");
     Assert.deepEqual(After(On(CloseTab, 1), On(CloseTab, 1)).ClosedIds, [1]);
+});
+
+await test("the other tabs and those to the right of a tab are the open ones in the order of the strip", () => {
+    const state = After(AddTab, On(CloseTab, 1), On(CloseTab, 3));
+    Assert.equal(Strip(state), "(1) 2 (3) 4*");
+    Assert.deepEqual([OtherIds(state, 4), IdsAfter(state, 2), IdsAfter(state, 4)], [[2], [4], []]);
 });
 
 await test("a closed tab comes back to its place with its search text, selected", () => {

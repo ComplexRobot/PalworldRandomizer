@@ -15,7 +15,7 @@ LIMIT_MILLISECONDS = 5000
 POINTER_LIMIT_SECONDS = 5
 SETTLE_SECONDS = 0.05
 # The buttons by the numbers that Linux gives them.
-BUTTONS = {MouseButton.LEFT: 0x110, MouseButton.MIDDLE: 0x112}
+BUTTONS = {MouseButton.LEFT: 0x110, MouseButton.RIGHT: 0x111, MouseButton.MIDDLE: 0x112}
 # A way that is longer than any screen.
 FAR = -10000.0
 

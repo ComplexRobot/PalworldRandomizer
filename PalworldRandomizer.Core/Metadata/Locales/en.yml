@@ -27,6 +27,17 @@ UndoClosedTab: Undo
 TabListName: Open tabs
 NewTabButtonName: New tab
 CloseTabButtonName: Close tab
+StripMenuName: Tab strip menu
+MoveTabLeftRowName: Move left
+MoveTabRightRowName: Move right
+MoveTabToStartRowName: Move to start
+MoveTabToEndRowName: Move to end
+CloseOtherTabsRowName: Close other tabs
+CloseTabsToTheRightRowName: Close tabs to the right
+ReopenClosedTabRowName: Reopen closed tab
+CloseWindowRowName: Close window
+ControlKeyName: Ctrl
+ShiftKeyName: Shift
 LanguageButtonName: Language
 BackButtonName: Back
 ForwardButtonName: Forward

@@ -1,0 +1,106 @@
+import type { IHostWindow } from "../Host/IHostWindow.js";
+import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
+import { ShortcutText } from "../Shortcuts/ShortcutText.ts";
+import type { ITabCommands } from "../Tabs/ITabCommands.ts";
+import type { ITabState } from "../Tabs/ITabState.ts";
+import { IdsAfter, OpenTabs, OtherIds } from "../Tabs/TabRules.ts";
+import { TabChords } from "../Tabs/TabShortcuts.ts";
+import { TextOf, type Texts } from "../Texts/Texts.ts";
+
+/** The shortcuts of the rows whose keys act anywhere, as the system writes them. */
+type RowHints = Partial<ReturnType<typeof TabChords>>;
+
+/** The row with the text of the name. */
+function Row(texts: Texts, name: string, act: () => void,
+    changes: Omit<Partial<IPopUpRow>, "Key" | "Content" | "OnPick"> = {}): IPopUpRow {
+    return { Key: name, Content: TextOf(texts, name), OnPick: act, ...changes };
+}
+
+/** The shortcuts of the rows in the desktop app, and none in a browser, which keeps these keys for itself. */
+export function HintsOf(frame: IHostWindow | null, isMac: boolean, texts: Texts): RowHints {
+    const { Add: add, Close: close, Restore: restore } = TabChords(isMac);
+    return frame === null ? {} : {
+        Add: ShortcutText(add, isMac, texts),
+        Close: ShortcutText(close, isMac, texts),
+        Restore: ShortcutText(restore, isMac, texts),
+    };
+}
+
+/** The rows that move the open tab of the number. */
+function MoveRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts): readonly IPopUpRow[] {
+    const place = state.Tabs.findIndex(tab => tab.Id === id);
+    const last = state.Tabs.length - 1;
+    const isFirst = { IsDisabled: place === 0 };
+    const isLast = { IsDisabled: place === last };
+    return [
+        Row(texts, "MoveTabLeftRowName", () => {
+            tabs.MoveBy(id, -1);
+        }, { ...isFirst, StartsGroup: true }),
+        Row(texts, "MoveTabRightRowName", () => {
+            tabs.MoveBy(id, 1);
+        }, isLast),
+        Row(texts, "MoveTabToStartRowName", () => {
+            tabs.Move(id, 0);
+        }, isFirst),
+        Row(texts, "MoveTabToEndRowName", () => {
+            tabs.Move(id, last);
+        }, isLast),
+    ];
+}
+
+/** The rows that close the open tab of the number or the tabs beside it. */
+function CloseRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts,
+    hints: RowHints): readonly IPopUpRow[] {
+    const others = OtherIds(state, id);
+    const after = IdsAfter(state, id);
+    return [
+        Row(texts, "CloseTabButtonName", () => {
+            tabs.Close(id);
+        }, { StartsGroup: true, Hint: hints.Close }),
+        Row(texts, "CloseOtherTabsRowName", () => {
+            others.forEach(other => {
+                tabs.Close(other);
+            });
+        }, { IsDisabled: others.length === 0 }),
+        Row(texts, "CloseTabsToTheRightRowName", () => {
+            after.forEach(other => {
+                tabs.Close(other);
+            });
+        }, { IsDisabled: after.length === 0 }),
+    ];
+}
+
+/**
+ * The rows of the menu on the tab of the number, which is open or closed, or on the plus and the empty space without a
+ * number. On a closed tab, the last row brings back this tab, and elsewhere the one closed last.
+ */
+export function TabRows(tabs: ITabCommands, state: ITabState, id: number | null, texts: Texts,
+    hints: RowHints): readonly IPopUpRow[] {
+    const openId = OpenTabs(state).find(tab => tab.Id === id)?.Id;
+    const closedId = openId === undefined && id !== null ? id : state.ClosedIds.at(-1);
+    return [
+        Row(texts, "NewTabButtonName", () => {
+            tabs.Add();
+        }, { Hint: hints.Add }),
+        ...openId === undefined
+            ? [] : [...MoveRows(tabs, state, openId, texts), ...CloseRows(tabs, state, openId, texts, hints)],
+        Row(texts, "ReopenClosedTabRowName", () => {
+            tabs.Restore(closedId);
+        }, { IsDisabled: closedId === undefined || !state.ClosedIds.includes(closedId), Hint: hints.Restore }),
+    ];
+}
+
+/** The rows that do what the buttons of the window do, where the UI draws these. */
+export function WindowRows(frame: IHostWindow | null, isMaximized: boolean, texts: Texts): readonly IPopUpRow[] {
+    return frame?.Buttons === "Drawn" ? [
+        Row(texts, "MinimizeButtonName", () => {
+            frame.Minimize();
+        }, { StartsGroup: true }),
+        Row(texts, isMaximized ? "RestoreButtonName" : "MaximizeButtonName", () => {
+            frame.ToggleMaximized();
+        }),
+        Row(texts, "CloseWindowRowName", () => {
+            frame.Close();
+        }),
+    ] : [];
+}

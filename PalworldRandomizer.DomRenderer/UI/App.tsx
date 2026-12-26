@@ -1,9 +1,12 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { HistoryButtons } from "./History/HistoryButtons.tsx";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { ILicensesCommands } from "./Licenses/ILicensesCommands.ts";
 import { PageArea } from "./Pages/PageArea.tsx";
 import { DrawingGuard } from "./Shared/DrawingGuard.tsx";
+import type { IStripMenuTarget } from "./StripMenu/IStripMenuTarget.ts";
+import { StripMenu } from "./StripMenu/StripMenu.tsx";
+import { StripMenuTarget } from "./StripMenu/StripMenuTarget.ts";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
 import { TabStrip } from "./Tabs/TabStrip.tsx";
 import { TextOf, type Texts } from "./Texts/Texts.ts";
@@ -44,15 +47,27 @@ export function App(properties: IAppProperties): ReactNode {
     const owner = useRef<HTMLDivElement>(null);
     const strip = useRef<HTMLDivElement>(null);
     const [isFullScreen, setIsFullScreen] = useState(false);
+    const [menuTarget, setMenuTarget] = useState<IStripMenuTarget | null>(null);
+
+    /** Opens the menu of what the strip shows there in the place of that of the browser. */
+    function OpenStripMenu(event: MouseEvent): void {
+        event.preventDefault();
+        setMenuTarget(StripMenuTarget(event, tabs.State.getState()));
+    }
+
     useEffect(() => frame?.WatchFullScreen(setIsFullScreen), [frame]);
     useEffect(() => owner.current === null || strip.current === null
         ? undefined : NoteScrolling(owner.current, strip.current), []);
     return <div className="window" data-window-buttons={frame?.Buttons} data-full-screen={isFullScreen} ref={owner}>
         <WindowTitle Title={TextOf(texts, "WindowTitle")} Window={frame} />
         <DrawingGuard Texts={texts} AdviceName="FailedWindowText" ErrorLog={host}>
-            <TabStrip Tabs={tabs} Texts={texts} ref={strip} OnEmptySpacePress={press => {
+            <TabStrip Tabs={tabs} Texts={texts} ref={strip} onContextMenu={OpenStripMenu} OnEmptySpacePress={press => {
                 frame?.StartMove(press);
             }} />
+            {menuTarget !== null && <StripMenu Target={menuTarget} Tabs={tabs} Window={frame} Texts={texts}
+                OnClose={() => {
+                    setMenuTarget(null);
+                }} />}
             {properties.children}
             <div className="content">
                 <HistoryButtons Tabs={tabs} Texts={texts} />
@@ -61,6 +76,6 @@ export function App(properties: IAppProperties): ReactNode {
             <ToastStack Toasts={properties.Toasts} Texts={texts} />
             <div className="status-bar" />
         </DrawingGuard>
-        {frame !== null && <WindowControls Window={frame} Texts={texts} />}
+        {frame !== null && <WindowControls Window={frame} Texts={texts} onContextMenu={OpenStripMenu} />}
     </div>;
 }

@@ -29,7 +29,7 @@ PHONE_SCALE = 2
 # The code and the text of each key that the cases press, and the modifier flags of the Control key and the Shift key.
 KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "Escape": (27, ""), "Space": (32, " "), "ArrowLeft": (37, ""),
     "ArrowRight": (39, ""), "ArrowDown": (40, ""), "Delete": (46, ""), "PageUp": (33, ""), "PageDown": (34, ""),
-    "Digit1": (49, ""), "KeyT": (84, ""), "KeyW": (87, "")}
+    "Digit1": (49, ""), "KeyT": (84, ""), "KeyW": (87, ""), "F10": (121, ""), "ArrowUp": (38, "")}
 CONTROL = 2
 SHIFT = 8
 
@@ -271,12 +271,13 @@ class Page:
         self.send("Input.dispatchMouseEvent", {"type": kind, "x": point.left, "y": point.top, "button": button,
             "buttons": down, "clickCount": clicks})
 
-    # Presses and releases the key of KEYS with the modifier flags.
+    # Presses and releases the key of KEYS with the modifier flags. Chromium opens a menu only on a raw key down, which
+    # it takes for each key without a text.
     def press_key(self, key, modifiers=0):
         code, text = KEYS[key]
         event = {"key": " " if key == "Space" else key, "code": key, "windowsVirtualKeyCode": code,
             "modifiers": modifiers}
-        self.send("Input.dispatchKeyEvent", {**event, "type": "keyDown", "text": text})
+        self.send("Input.dispatchKeyEvent", {**event, "type": "keyDown" if text else "rawKeyDown", "text": text})
         self.send("Input.dispatchKeyEvent", {**event, "type": "keyUp"})
 
     # Types the text into the element with the keyboard focus.
