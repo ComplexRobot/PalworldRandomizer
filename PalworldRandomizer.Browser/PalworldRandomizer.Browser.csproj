@@ -66,21 +66,21 @@
         </ItemGroup>
     </Target>
 
-    <Target Name="ResolveBrowserScripts">
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetBrowserScripts"
+    <Target Name="ResolveBrowserFiles">
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetBrowserFiles"
             Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="BrowserScriptOutput" />
+            <Output TaskParameter="TargetOutputs" ItemName="BrowserFileOutput" />
         </MSBuild>
         <PropertyGroup>
-            <BrowserScriptFolder>@(BrowserScriptOutput->'%(RootDir)%(Directory)'->Distinct())</BrowserScriptFolder>
+            <BrowserFileFolder>@(BrowserFileOutput->'%(RootDir)%(Directory)'->Distinct())</BrowserFileFolder>
         </PropertyGroup>
     </Target>
 
     <Target Name="RegisterWebFiles" Condition=" '$(DesignTimeBuild)' != 'true' "
-        DependsOnTargets="ResolveBrowserScripts;ResolveRendererFiles;MakeNotices">
+        DependsOnTargets="ResolveBrowserFiles;ResolveRendererFiles;MakeNotices">
         <ItemGroup>
-            <WebFileCandidate Include="@(BrowserScriptOutput)" RelativePath="%(Filename)%(Extension)"
-                ContentRoot="$(BrowserScriptFolder)" />
+            <WebFileCandidate Include="@(BrowserFileOutput)" RelativePath="%(Filename)%(Extension)"
+                ContentRoot="$(BrowserFileFolder)" />
             <WebFileCandidate Include="@(RendererFileOutput)"
                 RelativePath="$(RendererWebFolder)/%(RendererFileOutput.RendererPath)"
                 ContentRoot="%(RendererFileOutput.OutputFolder)" />
@@ -102,11 +102,11 @@
         </ItemGroup>
     </Target>
 
-    <Target Name="PublishBrowserScripts" AfterTargets="ComputeResolvedFilesToPublishList"
-        DependsOnTargets="ResolveBrowserScripts">
+    <Target Name="PublishBrowserFiles" AfterTargets="ComputeResolvedFilesToPublishList"
+        DependsOnTargets="ResolveBrowserFiles">
         <ItemGroup>
-            <ResolvedFileToPublish Include="@(BrowserScriptOutput)"
-                RelativePath="wwwroot\%(BrowserScriptOutput.Filename)%(BrowserScriptOutput.Extension)"
+            <ResolvedFileToPublish Include="@(BrowserFileOutput)"
+                RelativePath="wwwroot\%(BrowserFileOutput.Filename)%(BrowserFileOutput.Extension)"
                 CopyToPublishDirectory="PreserveNewest" />
         </ItemGroup>
     </Target>

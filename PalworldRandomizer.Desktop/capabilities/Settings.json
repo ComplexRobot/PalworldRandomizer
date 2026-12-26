@@ -1,5 +1,5 @@
 {
-    "identifier": "settings",
+    "identifier": "Settings",
     "description": "Lets the page read its settings from their file and save them.",
     "windows": ["main"],
     "permissions": [

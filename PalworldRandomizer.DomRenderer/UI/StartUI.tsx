@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import Languages from "../../PalworldRandomizer.Core/Metadata/Languages.yml";
 import LanguageTexts from "../../PalworldRandomizer.Core/Metadata/Locales";
+import { ErrorMessage } from "../Renderer/ErrorMessage.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { CloseSplash, SplashSelector } from "../Renderer/Splash.ts";
 import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
@@ -45,7 +46,7 @@ function ReportError(host: IUIHost, toasts: IToastCommands, error: unknown): voi
     host.ReportError(ErrorText(error));
     toasts.Show({
         Title: texts => TextOf(texts, "UnhandledErrorTitle"),
-        Text: () => error instanceof Error ? error.message : String(error),
+        Text: () => ErrorMessage(error),
         Important: true,
     });
 }

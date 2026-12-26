@@ -7,18 +7,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_log::log::error;
 
-/// The folder among the files of the page that holds the program. The build names a folder in it after the content of
-/// the program, so that an old and a new version of the app run side by side.
-const _carried: &str = "/Program/";
-
-/// The folder in the app's data folder with a folder for each version of the program.
-const _versions: &str = "Program";
+/// The folder of the program among the files of the page and in the app's data folder. The build names a folder in it
+/// after the content of the program, so that an old and a new version of the app run side by side.
+const _programFolder: &str = "Program";
 
 /// Finds the program that the exe carries. Returns the name of the folder of its version and that of its file.
 fn FindProgram(app: &AppHandle) -> Result<(String, String), Box<dyn Error>> {
     let assets = app.asset_resolver();
+    let carried = format!("/{_programFolder}/");
     let program = assets.iter().find_map(|(path, _)| {
-        let (version, name) = path.strip_prefix(_carried)?.split_once('/')?;
+        let (version, name) = path.strip_prefix(&carried)?.split_once('/')?;
         Some((version.to_owned(), name.to_owned()))
     });
     program.ok_or_else(|| "The app carries no program.".into())
@@ -26,13 +24,14 @@ fn FindProgram(app: &AppHandle) -> Result<(String, String), Box<dyn Error>> {
 
 /// The folder with a folder for each version of the program, and the one of the version in it.
 fn Folders(app: &AppHandle, version: &str) -> Result<(PathBuf, PathBuf), Box<dyn Error>> {
-    let versions = app.path().app_local_data_dir()?.join(_versions);
+    let versions = app.path().app_local_data_dir()?.join(_programFolder);
     let folder = versions.join(version);
     Ok((versions, folder))
 }
 
 /// Writes the program under another name and gives the file its own once it is complete. Windows refuses that when
-/// another copy of the app already runs the program from there, and then that file serves both.
+/// another copy of the app already runs the program from there, and then that file serves both. A draft that another
+/// program still holds then stays without an entry in the log, because the next version of the app removes its folder.
 fn Save(disk: &impl IDisk, program: &[u8], path: &Path) -> Result<(), Box<dyn Error>> {
     let time = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let draft = path.with_added_extension(time.to_string());
@@ -60,7 +59,7 @@ pub(crate) fn Provide(app: &AppHandle, disk: &impl IDisk) -> Result<Vec<PathBuf>
     if !disk.Holds(&path) {
         let program = app
             .asset_resolver()
-            .get(format!("{_carried}{version}/{name}"))
+            .get(format!("/{_programFolder}/{version}/{name}"))
             .ok_or("The app cannot unpack its program.")?;
         disk.MakeFolder(&folder)?;
         Save(disk, &program.bytes, &path)?;

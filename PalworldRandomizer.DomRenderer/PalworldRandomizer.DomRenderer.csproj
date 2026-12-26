@@ -13,8 +13,8 @@
         <ScriptListFile>$(ScriptCheckFolder)scripts.txt</ScriptListFile>
         <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
-        <BrowserScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserScriptOutputPath>
-        <BrowserPage>$(BrowserScriptOutputPath)index.html</BrowserPage>
+        <BrowserFileOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserFileOutputPath>
+        <BrowserPage>$(BrowserFileOutputPath)index.html</BrowserPage>
         <BundleOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'bundles'))</BundleOutputPath>
         <HostBundleList>$(ScriptCheckFolder)HostBundle.json</HostBundleList>
         <UIBundleList>$(ScriptCheckFolder)UIBundle.json</UIBundleList>
@@ -36,7 +36,7 @@
         <TypeScriptProject Include="tsconfig.json;Browser\**\tsconfig.json"
             CompileArguments="-p %(Identity) --outDir &quot;$(ScriptIntermediatePath)%(RelativeDir).&quot;" />
         <BrowserScript Include="Browser\Host.ts;Browser\ServiceWorker\IsolationWorker.ts"
-            ScriptOutput="$(BrowserScriptOutputPath)%(Filename).js" />
+            ScriptOutput="$(BrowserFileOutputPath)%(Filename).js" />
         <HostScript Include="Tauri\Host.ts" />
         <UIEntry Include="UI\StartUI.tsx" BundlePath="UI\StartUI.js" />
         <UIEntry Include="UI\UI.css" BundlePath="UI\UI.css" />
@@ -101,7 +101,7 @@
             @(UIEntry->'$(ScriptOutputPath)%(BundlePath)');$(HostBundleList);$(UIBundleList)">
         <Message Importance="high"
             Text="$(MSBuildProjectName): compiling @(TypeScriptSource->Count()) TypeScript files" />
-        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath)" />
+        <RemoveDir Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserFileOutputPath)" />
         <RemoveDir Directories="$(BundleOutputPath)" />
         <Exec Command="$(TypeScriptCompiler) --version" />
         <Exec Command="$(TypeScriptCompiler) --pretty false %(TypeScriptProject.CompileArguments)" />
@@ -155,10 +155,10 @@
     </Target>
 
     <!-- The scripts of the browser version and its page, which holds a script of its own. -->
-    <Target Name="GetBrowserScripts" Returns="@(BrowserScriptOutput)">
+    <Target Name="GetBrowserFiles" Returns="@(BrowserFileOutput)">
         <ItemGroup>
-            <BrowserScriptOutput Include="$(BrowserPage)" />
-            <BrowserScriptOutput Include="@(BrowserScript->'%(ScriptOutput)')" />
+            <BrowserFileOutput Include="$(BrowserPage)" />
+            <BrowserFileOutput Include="@(BrowserScript->'%(ScriptOutput)')" />
         </ItemGroup>
     </Target>
 
@@ -182,7 +182,7 @@
 
     <Target Name="CleanRendererOutput" AfterTargets="Clean">
         <RemoveDir
-            Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserScriptOutputPath);$(PageOutputPath)" />
+            Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserFileOutputPath);$(PageOutputPath)" />
         <RemoveDir Directories="$(BundleOutputPath)" />
         <Delete Files="$(ScriptListFile);$(ScriptCheckStamp);$(HostBundleList);$(UIBundleList)" />
     </Target>

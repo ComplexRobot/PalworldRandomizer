@@ -13,7 +13,8 @@
         <PublishDocumentationFiles>false</PublishDocumentationFiles>
         <HostManifest>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'Cargo.toml'))</HostManifest>
         <ShipsHostScript>true</ShipsHostScript>
-        <OtherSystem>The desktop app is published with the publish profile of the present system,</OtherSystem>
+        <ProfileMissing>Publish the desktop app with the publish profile of the present system, and</ProfileMissing>
+        <ProfileMissing>$(ProfileMissing) leave its settings as they are. It is the one for</ProfileMissing>
         <CargoMissing>The desktop host is a Rust program, and Cargo is missing from the PATH. Install</CargoMissing>
         <CargoMissing>$(CargoMissing) Rust from https://rustup.rs/, then restart Visual Studio or the</CargoMissing>
         <CargoMissing>$(CargoMissing) command prompt and publish again.</CargoMissing>
@@ -105,11 +106,14 @@
     </Target>
 
     <Target Name="StagePage" DependsOnTargets="ResolveProjectReferences;ResolveRendererFiles;MakeNotices">
-        <MSBuild Projects="$(DomRendererProject)" Targets="GetHostScript"
+        <MSBuild Projects="$(DomRendererProject)" Targets="GetRendererPage;GetHostScript"
             Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="HostScriptOutput" />
+            <Output TaskParameter="TargetOutputs" ItemName="HostFileOutput" />
         </MSBuild>
-        <GetFileHash Files="$(PublishDir)$(AssemblyName)$(ExecutableEnding)" Algorithm="SHA256">
+        <PropertyGroup>
+            <PublishedProgram>$(PublishDir)$(AssemblyName)$(ExecutableEnding)</PublishedProgram>
+        </PropertyGroup>
+        <GetFileHash Files="$(PublishedProgram)" Algorithm="SHA256">
             <Output TaskParameter="Hash" PropertyName="ProgramHash" />
         </GetFileHash>
         <!-- A part of the hash names the folder, because Windows limits the length of a path. -->
@@ -118,24 +122,22 @@
             <ProgramPath>Program/$(ProgramHash.Substring(0, 16))/$(AssemblyName)$(ExecutableEnding)</ProgramPath>
         </PropertyGroup>
         <ItemGroup>
-            <PageFile Include="@(HostScriptOutput)"
-                StagePath="$(PageStage)%(HostScriptOutput.Filename)%(HostScriptOutput.Extension)" />
-            <PageFile Include="@(RendererPageOutput)"
-                StagePath="$(PageStage)%(RendererPageOutput.Filename)%(RendererPageOutput.Extension)" />
+            <PageFile Include="@(HostFileOutput)"
+                StagePath="$(PageStage)%(HostFileOutput.Filename)%(HostFileOutput.Extension)" />
             <PageFile Include="@(RendererFileOutput)" Condition=" '%(RendererFileOutput.Extension)' != '.js' "
                 StagePath="$(PageStage)Assets\%(RendererFileOutput.RendererPath)" />
             <PageFile Include="$(NoticesFile)" StagePath="$(PageStage)Assets\$(NoticesFileName)" />
-            <PageFile Include="$(PublishDir)$(AssemblyName)$(ExecutableEnding)"
-                StagePath="$(PageStage)$(ProgramPath)" />
+            <PageFile Include="$(PublishedProgram)" StagePath="$(PageStage)$(ProgramPath)" />
             <StalePageFile Include="$(PageStage)**" Exclude="@(PageFile->'%(StagePath)')" />
         </ItemGroup>
         <Delete Files="@(StalePageFile)" />
         <Copy SourceFiles="@(PageFile)" DestinationFiles="@(PageFile->'%(StagePath)')" SkipUnchangedFiles="true" />
     </Target>
 
-    <Target Name="RequireCargo">
-        <Error Condition=" '$(RuntimeIdentifier)' != '$(PresentSystem)' "
-            Text="$(OtherSystem) $(PresentSystem), not for '$(RuntimeIdentifier)'." />
+    <!-- A publish with other settings than those of the profiles gives a host that cannot start its program. -->
+    <Target Name="RequireProfileAndCargo">
+        <Error Text="$(ProfileMissing) $(PresentSystem)." Condition=" '$(RuntimeIdentifier)' != '$(PresentSystem)' or
+            '$(PublishSingleFile)' != 'true' or '$(Configuration)' != 'Release' " />
         <Exec Command="cargo --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
             <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
         </Exec>
@@ -148,20 +150,25 @@
         leaves it and the build of the renderer out when false.
     -->
     <Target Name="PublishHost" AfterTargets="ComputeAndCopyFilesToPublishDirectory"
-        DependsOnTargets="RequireCargo;StagePage" Condition=" '$(PublishHost)' != 'false' ">
+        DependsOnTargets="RequireProfileAndCargo;StagePage" Condition=" '$(PublishHost)' != 'false' ">
+        <ItemGroup>
+            <HostCapability Include="capabilities\**\*.json" />
+        </ItemGroup>
         <PropertyGroup>
             <HostBuild>$([MSBuild]::NormalizePath('$(BaseIntermediateOutputPath)', 'cargo'))</HostBuild>
             <ProgramStart>{"name":"AppProcess","cmd":"$APPLOCALDATA/$(ProgramPath)"}</ProgramStart>
             <ProgramStart>{"identifier":"shell:allow-spawn","allow":[$(ProgramStart)]}</ProgramStart>
             <ProgramStart>{"identifier":"program","windows":["main"],"permissions":[$(ProgramStart)]}</ProgramStart>
-            <HostSettings>{"capabilities":["dotnet","page","settings",$(ProgramStart)]}</HostSettings>
+            <HostSettings>@(HostCapability->'"%(Filename)"', ','),$(ProgramStart)</HostSettings>
+            <HostSettings>{"capabilities":[$(HostSettings)]}</HostSettings>
             <HostSettings>{"version":"$(Version)","app":{"security":$(HostSettings)}}</HostSettings>
         </PropertyGroup>
         <WriteLinesToFile File="$(BaseIntermediateOutputPath)\HostSettings.json" Lines="$(HostSettings)"
             Overwrite="true" WriteOnlyWhenDifferent="true" />
         <!--
-            Tauri adds the settings in TAURI_CONFIG to those of tauri.conf.json. It takes no file of the folder
-            capabilities that the list there leaves out.
+            Tauri adds the settings in TAURI_CONFIG to those of tauri.conf.json. The list there names each file of the
+            folder capabilities, because Tauri takes no other one. It knows a file by the identifier in it, which so has
+            to equal the name of the file.
         -->
         <Exec IgnoreStandardErrorWarningFormat="true" EnvironmentVariables="TAURI_CONFIG=$(HostSettings)"
             Command="cargo build --release --locked --target-dir &quot;$(HostBuild)&quot;" />

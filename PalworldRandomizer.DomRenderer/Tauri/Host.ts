@@ -1,5 +1,6 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ErrorMessage } from "../Renderer/ErrorMessage.ts";
 import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
 import { ShowEnd, ShowFailedStart, ShowProgramFault } from "./AppEnd.ts";
@@ -71,7 +72,7 @@ async function Run(): Promise<void> {
             ShowEnd(toasts, error.End);
         } else {
             LogError(error);
-            ShowProgramFault(toasts, () => error instanceof Error ? error.message : String(error));
+            ShowProgramFault(toasts, () => ErrorMessage(error));
         }
     }
 

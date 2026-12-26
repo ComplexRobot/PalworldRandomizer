@@ -1,5 +1,5 @@
 {
-    "identifier": "dotnet",
+    "identifier": "DotNet",
     "description": "Lets the page load .NET from Microsoft into its own folder and open Microsoft's page for it.",
     "windows": ["main"],
     "permissions": [

@@ -74,21 +74,6 @@ class SplashPage {
     }
 }
 
-/** Tests that the splash closes although the page also holds an element whose file, from elsewhere, does not load. */
-async function TestForeignFile(...element: Parameters<SplashPage["Add"]>): Promise<void> {
-    const page = new SplashPage();
-    const added = page.Add(...element);
-    const closed = page.Close();
-
-    try {
-        await page.DrawFrames();
-        Assert.equal(page.IsShown(), true);
-    } finally {
-        added.remove();
-        await closed;
-    }
-}
-
 await test("the splash closes in a later frame of a loaded page, whose UI then takes input", async () => {
     const page = new SplashPage();
     const closed = page.Close();
@@ -141,5 +126,15 @@ await test("a style sheet of a browser extension does not keep the splash", asyn
 });
 
 await test("a picture of a browser extension does not keep the splash", async () => {
-    await TestForeignFile("img", [["src", "https://extension.test/picture.png"]]);
+    const page = new SplashPage();
+    const picture = page.Add("img", [["src", "https://extension.test/picture.png"]]);
+    const closed = page.Close();
+
+    try {
+        await page.DrawFrames();
+        Assert.equal(page.IsShown(), true);
+    } finally {
+        picture.remove();
+        await closed;
+    }
 });

@@ -1,5 +1,5 @@
 {
-    "identifier": "page",
+    "identifier": "Page",
     "description": "Lets the page end the app's process, log, use its window and answer the host.",
     "windows": ["main"],
     "permissions": [

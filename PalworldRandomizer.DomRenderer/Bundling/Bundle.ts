@@ -3,6 +3,7 @@ import { basename, extname, join, resolve } from "node:path";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import { build, type BuildOptions, type OnLoadResult, type Plugin, type PluginBuild } from "esbuild";
 import { parse } from "yaml";
+import { ScriptTarget } from "./ScriptTarget.ts";
 
 /** The ending of the names of the language files. */
 const _languageFileEnding = ".yml";
@@ -56,7 +57,7 @@ function LanguageFiles(): Plugin {
 
 /** The options for the scripts and style sheets that a page loads. */
 function PageOptions(): BuildOptions {
-    return { target: "es2024", minify: true, external: [..._publishedModules] };
+    return { target: ScriptTarget, minify: true, external: [..._publishedModules] };
 }
 
 /** The options for the tests, modules that Node.js runs and that take each package from node_modules. */
