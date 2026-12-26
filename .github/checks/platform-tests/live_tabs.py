@@ -98,6 +98,8 @@ class TabTests(WindowTestCase):
             steps.click_tab(0)
             drag_first_tab_after_second(steps)
             session.actions.move(Point(left + DRAG / 2, top + DRAG / 2))
+            steps.wait("move out of the window at its upper left corner", "the dragged tab first", steps.strip,
+                lambda strip: strip.selected_index == 0)
             session.actions.release()
             sweep_over_tabs(steps)
 

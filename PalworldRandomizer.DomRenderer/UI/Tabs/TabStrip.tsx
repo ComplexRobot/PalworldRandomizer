@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
-import { StripDragHandlers } from "./DragHandlers.ts";
+import { DrawDrag, StripDragHandlers, WatchDrag } from "./DragHandlers.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import { OpenTab } from "./OpenTab.tsx";
 import { DropStrayClicks } from "./StrayClicks.ts";
@@ -88,7 +88,12 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
             FocusNear(tabs, leftPlace.current);
             leftPlace.current = null;
         }
+
+        if (list.current !== null) {
+            DrawDrag(list.current, drag);
+        }
     });
+    useEffect(() => list.current === null ? undefined : WatchDrag(list.current, drag), [drag]);
     useEffect(() => list.current === null ? undefined : DropStrayClicks(list.current), []);
     return <div className="tab-strip" role="presentation" ref={strip} onMouseDown={LeaveFocusInPage}
         onDoubleClick={event => {

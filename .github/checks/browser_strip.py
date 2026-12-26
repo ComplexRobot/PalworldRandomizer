@@ -86,6 +86,7 @@ def check_strip(page, results):
     check_finger(page, results)
     check_drag_across_rows(page, results)
     check_lost_capture(page, results)
+    check_dragged_place(page, results)
     check_desktop_window(page, results)
     check_added_and_closed_tabs(page, results)
     check_focus_after_close(page, results)
@@ -243,6 +244,30 @@ def check_lost_capture(page, results):
     page.release(end)
     results.check("A lost capture ends the drag", captured and names == list(range(ADDED_TABS + 2)),
         f"the strip {'had' if captured else 'did not have'} the capture, and the entries are then {names}")
+
+
+# Checks that a dragged tab lies at the pointer beside its place and in the next row, and in the lower right corner of
+# the strip while the pointer is below that. After the release it lies in its place, which is the last one.
+def check_dragged_place(page, results):
+    layout = layout_of(page)
+    tab, step = layout.entries[1], layout.entries[1].height
+    start = halfway_down(tab, BEFORE_THE_MIDDLE)
+    end = Point(right(layout.page) - 1, bottom(layout.page) - 1)
+    places = ((Point(start.left + step, start.top), tab.left + step, tab.top),
+        (Point(start.left + step, start.top + step), tab.left + step, tab.top + step),
+        (end, right(layout.strip) - tab.width, bottom(layout.entries[-1]) - step))
+    page.press(start)
+    misses = []
+
+    for pointer, left, top in places:
+        page.drag(pointer)
+        area = page.area_of(f"{STRIP_LIST}.children[{NAMES}.indexOf(1)]")
+        misses.append(max(abs(area.left - left), abs(area.top - top)))
+
+    page.release(end)
+    is_last = check_names(page, [0, *range(2, ADDED_TABS + 1), 1, ADDED_TABS + 1])
+    results.check("A dragged tab moves with the pointer", max(misses) <= TOLERANCE and is_last
+        and layout_of(page).is_in_order, f"it lay {misses} pixels away from {places}, and is last: {is_last}")
 
 
 # Checks the strip of a desktop window with the buttons of the system at its left, as on macOS, and with those that the

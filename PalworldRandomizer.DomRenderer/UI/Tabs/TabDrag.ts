@@ -10,8 +10,8 @@ interface IPoint {
     readonly Top: number;
 }
 
-/** The sides of the area that an entry of the strip takes in the window. */
-type EntryArea = Readonly<Pick<DOMRect, "left" | "top" | "right" | "bottom">>;
+/** The sides of the area that the strip or a part of it takes in the window. */
+type Area = Readonly<Pick<DOMRect, "left" | "top" | "right" | "bottom">>;
 
 /** A press of the left button on a tab. */
 interface ITabPress {
@@ -20,9 +20,12 @@ interface ITabPress {
 
     /** Where the button went down. */
     readonly Point: IPoint;
+
+    /** The area that the tab took then, whose left side and bottom are those of its entry. */
+    readonly Area: Area;
 }
 
-/** How far the pointer moves from the press on a tab, across or down, before the press becomes a drag. */
+/** How far the pointer moves, across or down, before a press on a tab becomes a drag, and before the order follows. */
 const _dragThreshold = 4;
 
 /** The larger of the distances between the points across and down. */
@@ -30,14 +33,19 @@ function Distance(first: IPoint, second: IPoint): number {
     return Math.max(Math.abs(first.Left - second.Left), Math.abs(first.Top - second.Top));
 }
 
-/** Whether the area holds the point, with its left side and its top but without its right side and its bottom. */
-function Contains(area: EntryArea, point: IPoint): boolean {
-    return point.Left >= area.left && point.Left < area.right && point.Top >= area.top && point.Top < area.bottom;
+/** The number from the least to the most that is nearest to the value. */
+function Clamp(value: number, least: number, most: number): number {
+    return Math.min(Math.max(value, least), most);
+}
+
+/** Whether the point lies in a row below the entry, or in the row of the entry and not before its middle. */
+function IsPast(entry: Area, left: number, top: number): boolean {
+    return top >= entry.bottom || (top >= entry.top && left >= (entry.left + entry.right) / 2);
 }
 
 /**
- * The drag of a tab in the strip. The tab takes its new place while the button is still down: before or after the entry
- * under the pointer, by the half of the entry that the pointer is in, and the last place over the plus.
+ * The drag of a tab in the strip. The tab moves with the pointer up to the edges of the strip and takes its place after
+ * the entries that the pointer, or the point of the strip nearest to it, is past, but before the plus.
  */
 export class TabDrag {
     /** The tabs of the window. */
@@ -49,34 +57,39 @@ export class TabDrag {
     /** Whether the pointer has moved far enough for the press to be a drag. */
     private _isDragging = false;
 
+    /** Where the pointer is during a press on a tab. */
+    private _pointer: IPoint = { Left: 0, Top: 0 };
+
+    /** Where the pointer was when the order last followed it, in steps, so that no two tabs swap at each pixel. */
+    private _orderPoint = this._pointer;
+
     /** Drags the tabs of the window. */
     public constructor(tabs: ITabCommands) {
         this._tabs = tabs;
     }
 
-    /** Takes a press of the left button at the point on the tab of the number, which may become a drag. */
-    public Press(id: number, point: IPoint): void {
-        this._press = { TabId: id, Point: point };
+    /** Takes a press of the left button at the point on the tab of the number, which takes the area. */
+    public Press(id: number, point: IPoint, area: Area): void {
+        this._press = { TabId: id, Point: point, Area: area };
         this._isDragging = false;
+        this._orderPoint = point;
     }
 
     /**
-     * Takes a move of the pointer to the point and returns whether it drags a tab. A move with the left button up, or
-     * after the pressed tab closed, ends the drag. A move that drags calls measure for the areas of the entries: the
-     * tabs with the closed ones, in the order of the strip, and then the plus.
+     * Takes a move of the pointer to the point and returns whether it drags a tab. A move with the left button up ends
+     * the drag.
      */
-    public Move(point: IPoint, isLeftButtonDown: boolean, measure: () => readonly EntryArea[]): boolean {
-        const press = this._press;
-
-        if (press === null || !isLeftButtonDown || !this.IsOpen(press.TabId)) {
+    public Move(point: IPoint, isLeftButtonDown: boolean): boolean {
+        if (this._press === null || !isLeftButtonDown) {
             this.End();
             return false;
         }
 
-        this._isDragging ||= Distance(point, press.Point) >= _dragThreshold;
+        this._pointer = point;
 
-        if (this._isDragging) {
-            this.MoveTab(press.TabId, point, measure());
+        if (Distance(point, this._orderPoint) >= _dragThreshold) {
+            this._isDragging = true;
+            this._orderPoint = point;
         }
 
         return this._isDragging;
@@ -88,24 +101,32 @@ export class TabDrag {
         this._isDragging = false;
     }
 
-    /** Whether the tab of the number is open. */
-    private IsOpen(id: number): boolean {
-        return OpenTabs(this._tabs.State.getState()).some(tab => tab.Id === id);
-    }
+    /**
+     * Moves the dragged tab to the place that fits the pointer. Returns its place before and how far it lies from it,
+     * or null without a drag, which closing the tab ends. Measure gives the areas of the strip and of all its entries.
+     */
+    public Follow(measure: () => readonly Area[]) {
+        const state = this._tabs.State.getState();
+        const press = OpenTabs(state).some(tab => tab.Id === this._press?.TabId) ? this._press : null;
+        this._press = press;
+        const from = state.Tabs.findIndex(tab => tab.Id === press?.TabId);
+        const [strip, ...entries] = this._isDragging ? measure() : [];
+        const entry = entries[from];
 
-    /** Moves the tab of the number to the place that the entry under the point gives it, if the point is on one. */
-    private MoveTab(id: number, point: IPoint, entries: readonly EntryArea[]): void {
-        const tabs = this._tabs.State.getState().Tabs;
-        const from = tabs.findIndex(tab => tab.Id === id);
-        const target = entries.findIndex(entry => Contains(entry, point));
-        const area = entries[target];
-
-        if (area === undefined || target === from) {
-            return;
+        if (press === null || strip === undefined || entry === undefined) {
+            return null;
         }
 
-        const isPastMiddle = target < tabs.length && point.Left >= (area.left + area.right) / 2;
-        const slot = isPastMiddle ? target + 1 : target;
-        this._tabs.Move(id, slot > from ? slot - 1 : slot);
+        const left = Clamp(this._orderPoint.Left, strip.left, strip.right - 1);
+        const top = Clamp(this._orderPoint.Top, strip.top, strip.bottom - 1);
+        const passed = entries.slice(0, -1).filter(other => other !== entry && IsPast(other, left, top));
+        this._tabs.Move(press.TabId, passed.length);
+        const across = press.Area.left + this._pointer.Left - press.Point.Left - entry.left;
+        const down = press.Area.bottom + this._pointer.Top - press.Point.Top - entry.bottom;
+        return {
+            Place: from,
+            Left: Clamp(across, strip.left - entry.left, strip.right - entry.right),
+            Top: Clamp(down, strip.top - entry.top, strip.bottom - entry.bottom),
+        };
     }
 }

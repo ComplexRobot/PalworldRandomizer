@@ -70,7 +70,8 @@ function LayOutEntries(): void {
     mock.method(Element.prototype, "getBoundingClientRect", function (this: Element) {
         const entry = this.closest("[role=tablist] > *") ?? this;
         const place = Array.from(entry.parentElement?.children ?? []).indexOf(entry);
-        return new DOMRect(place * _entryWidth, 0, _entryWidth, _entryWidth);
+        return this.role === "tablist" ? new DOMRect(0, 0, this.children.length * _entryWidth, _entryWidth)
+            : new DOMRect(place * _entryWidth, 0, _entryWidth, _entryWidth);
     });
 }
 
@@ -463,7 +464,9 @@ await test("a dragged tab moves with the button down, keeps its element and stay
     await user.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.75)]);
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
     Assert.ok(TabAt(1) === dragged);
+    Assert.equal(dragged.parentElement?.style.transform, "translate(25px)");
     await user.pointer(["[/MouseLeft]", Over(2, 0.75)]);
+    Assert.equal(dragged.parentElement.hasAttribute("style"), false);
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
 });
 
@@ -490,6 +493,20 @@ await test("a drag goes on when the pressed tab loses the capture, and ends when
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
 });
 
+await test("a cancel, a lost capture and a window that loses the focus lay the dragged tab in its place", async () => {
+    LayOutEntries();
+
+    for (const end of ["pointerCancel", "lostPointerCapture", "blur"] as const) {
+        DrawThreeTabs();
+        await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.25)]);
+        const entry = TabAt(0).parentElement;
+        Assert.equal(entry?.style.transform, "translate(75px)");
+        fireEvent[end](end === "blur" ? window : screen.getByRole("tablist"));
+        Assert.equal(entry.hasAttribute("style"), false);
+        cleanup();
+    }
+});
+
 await test("closing the dragged tab ends the drag without an error", async () => {
     const tabs = DrawThreeTabs();
     const user = userEvent.setup();
@@ -500,6 +517,7 @@ await test("closing the dragged tab ends the drag without an error", async () =>
     act(() => {
         tabs.Close();
     });
+    Assert.equal(screen.getByRole("tablist").querySelector("[style]"), null);
     await user.pointer(Over(2, 0.75));
     window.removeEventListener("error", onError);
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 3], 3]);

@@ -137,7 +137,8 @@ def drag_first_tab_after_second(context: CaseContext) -> None:
 # Moves the pointer past the middle of each tab in order with no button held, where a drag would move its tab after that
 # tab, and requires the strip to stay as it was.
 def sweep_over_tabs(context: CaseContext) -> None:
-    before = context.strip()
+    before = context.wait("release the dragged tab", "it in its place", context.strip,
+        lambda strip: strip.kinds == THREE_TABS)
 
     for tab in before.tabs:
         context.actions.move(_past_the_middle(tab))

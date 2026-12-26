@@ -14,8 +14,35 @@ function PointOf(event: PointerEvent) {
 export function TabPressHandler(drag: TabDrag, id: number): (event: PointerEvent) => void {
     return event => {
         if (IsLeftPress(event)) {
-            drag.Press(id, PointOf(event));
+            drag.Press(id, PointOf(event), event.currentTarget.getBoundingClientRect());
         }
+    };
+}
+
+/** Draws the dragged tab at the pointer, by the only style that an entry has, and each other entry in its place. */
+export function DrawDrag(strip: Element, drag: TabDrag): void {
+    strip.querySelector("[style]")?.removeAttribute("style");
+    const entries = Array.from(strip.children);
+    const shift = drag.Follow(() => [strip, ...entries].map(element => element.getBoundingClientRect()));
+    const dragged = entries[shift?.Place ?? -1];
+
+    if (shift !== null && dragged instanceof HTMLElement) {
+        dragged.style.transform = `translate(${String(shift.Left)}px, ${String(shift.Top)}px)`;
+    }
+}
+
+/** Draws the drag again when the window scrolls, and ends it when that loses the focus, until the returned call. */
+export function WatchDrag(strip: Element, drag: TabDrag): () => void {
+    const watch = new window.AbortController();
+    window.addEventListener("scroll", () => {
+        DrawDrag(strip, drag);
+    }, { capture: true, signal: watch.signal });
+    window.addEventListener("blur", () => {
+        drag.End();
+        DrawDrag(strip, drag);
+    }, { signal: watch.signal });
+    return () => {
+        watch.abort();
     };
 }
 
@@ -27,8 +54,9 @@ export function TabPressHandler(drag: TabDrag, id: number): (event: PointerEvent
 export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement>,
     "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture"> {
     /** Ends the drag. */
-    function End(): void {
+    function End(event: PointerEvent): void {
         drag.End();
+        DrawDrag(event.currentTarget, drag);
     }
 
     return {
@@ -37,10 +65,11 @@ export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement
             const strip = event.currentTarget;
             const isLeftButtonDown = (event.buttons & _leftButtonBit) !== 0;
 
-            if (drag.Move(PointOf(event), isLeftButtonDown,
-                () => Array.from(strip.children, entry => entry.getBoundingClientRect()))) {
+            if (drag.Move(PointOf(event), isLeftButtonDown)) {
                 strip.setPointerCapture(event.pointerId);
             }
+
+            DrawDrag(strip, drag);
         },
         onPointerUp: End,
         onPointerCancel: End,
@@ -48,7 +77,7 @@ export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement
         /** Ends the drag when the element itself loses the pointer, not an element in it. */
         onLostPointerCapture(event) {
             if (event.target === event.currentTarget) {
-                End();
+                End(event);
             }
         },
     };

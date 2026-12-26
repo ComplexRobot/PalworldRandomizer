@@ -1,7 +1,7 @@
 /*
     The controls at the right end of the strip, in the room that it keeps for them beside that for the window buttons.
     The symbols and the flag in the two buttons grow with the text size and take 3.0625rem, and the spaces and the lines
-    around them keep their 64 pixels.
+    around them keep their 64 pixels. The color of the strip hides a tab that the user drags there.
 */
 .window > .tab-strip {
     --strip-end-width: calc(3.25rem + 64px);
@@ -16,4 +16,5 @@
     gap: var(--space-s);
     height: var(--strip-row-height);
     padding-inline: var(--space-m);
+    background: var(--color-chrome);
 }

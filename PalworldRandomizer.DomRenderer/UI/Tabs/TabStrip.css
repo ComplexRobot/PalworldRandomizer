@@ -10,6 +10,7 @@
     grid-area: 1 / 1;
     display: flow-root;
     border-bottom: var(--line-width) solid var(--color-line);
+    isolation: isolate;
     background: var(--color-chrome);
     color: var(--color-text-dim);
     -webkit-user-select: none;
@@ -54,6 +55,11 @@
     vertical-align: top;
 }
 
+/* The dragged tab, the only entry with a style of its own, lies above the rest of the strip, below what covers it. */
+.strip-entry[style] {
+    z-index: 1;
+}
+
 /* A press in the free space hits the tab or the button below it, so that both reach the top edge of the window. */
 .tab::before,
 .strip-button::before {
@@ -63,6 +69,7 @@
     height: var(--space-above);
 }
 
+/* With a background, all of a tab that moves is repainted, also what the LCD smoothing draws beside its symbol. */
 .tab,
 .strip-button {
     display: flex;
@@ -72,6 +79,7 @@
     height: var(--strip-tab-height);
     padding-inline: var(--space-l);
     border-radius: var(--radius-m) var(--radius-m) 0 0;
+    background: var(--color-chrome);
 }
 
 /*
@@ -121,6 +129,7 @@
 }
 
 .strip-entry:hover > .tab,
+.strip-entry[style] > .tab,
 .strip-button:hover,
 .close-tab:hover {
     background: var(--color-hover);
