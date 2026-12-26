@@ -6,6 +6,7 @@ import type { ITabState } from "../Tabs/ITabState.ts";
 import { IdsAfter, OpenTabs, OtherIds } from "../Tabs/TabRules.ts";
 import { TabChords } from "../Tabs/TabShortcuts.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
+import { MaximizeTextName } from "../Window/MaximizeTextName.ts";
 
 /** The shortcuts of the rows whose keys act anywhere, as the system writes them. */
 type RowHints = Partial<ReturnType<typeof TabChords>>;
@@ -30,21 +31,21 @@ export function HintsOf(frame: IHostWindow | null, isMac: boolean, texts: Texts)
 function MoveRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts): readonly IPopUpRow[] {
     const place = state.Tabs.findIndex(tab => tab.Id === id);
     const last = state.Tabs.length - 1;
-    const isFirst = { IsDisabled: place === 0 };
-    const isLast = { IsDisabled: place === last };
+    const isFirst = place === 0;
+    const isLast = place === last;
     return [
         Row(texts, "MoveTabLeftRowName", () => {
             tabs.MoveBy(id, -1);
-        }, { ...isFirst, StartsGroup: true }),
+        }, { IsDisabled: isFirst, StartsGroup: true }),
         Row(texts, "MoveTabRightRowName", () => {
             tabs.MoveBy(id, 1);
-        }, isLast),
+        }, { IsDisabled: isLast }),
         Row(texts, "MoveTabToStartRowName", () => {
             tabs.Move(id, 0);
-        }, isFirst),
+        }, { IsDisabled: isFirst }),
         Row(texts, "MoveTabToEndRowName", () => {
             tabs.Move(id, last);
-        }, isLast),
+        }, { IsDisabled: isLast }),
     ];
 }
 
@@ -96,7 +97,7 @@ export function WindowRows(frame: IHostWindow | null, isMaximized: boolean, text
         Row(texts, "MinimizeButtonName", () => {
             frame.Minimize();
         }, { StartsGroup: true }),
-        Row(texts, isMaximized ? "RestoreButtonName" : "MaximizeButtonName", () => {
+        Row(texts, MaximizeTextName(isMaximized), () => {
             frame.ToggleMaximized();
         }),
         Row(texts, "CloseWindowRowName", () => {

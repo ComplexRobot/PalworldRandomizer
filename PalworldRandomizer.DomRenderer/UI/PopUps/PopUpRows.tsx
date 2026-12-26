@@ -1,7 +1,7 @@
 import { type ComponentProps, Fragment, type HTMLAttributes, type ReactNode } from "react";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import type { IPopUpRow } from "./IPopUpRow.ts";
-import { RowAfterKey, RowButtons } from "./PopUpKeys.ts";
+import { RowAfterKey } from "./PopUpKeys.ts";
 
 /** What the popover of a pop-up list shows and does: the attributes of an element of HTML and its rows. */
 interface IPopUpRowsProperties extends Omit<ComponentProps<"div">, "children" | "className" | "role"> {
@@ -10,6 +10,11 @@ interface IPopUpRowsProperties extends Omit<ComponentProps<"div">, "children" | 
 
     /** Closes the list before a pick acts. */
     readonly OnClose: () => void;
+}
+
+/** The buttons of the rows of the list, in their order. */
+export function RowButtons(list: Element | null): readonly HTMLElement[] {
+    return Array.from(list?.querySelectorAll<HTMLElement>(":scope > button") ?? []);
 }
 
 /** The role of the row, that of a choice in a list that marks one. */
@@ -31,7 +36,7 @@ export function PopUpRows(properties: IPopUpRowsProperties): ReactNode {
 
         if (next !== null) {
             event.preventDefault();
-            buttons[next]?.focus();
+            buttons[next]?.focus({ focusVisible: true });
         }
     }}>
         {rows.map(row => <Fragment key={row.Key}>

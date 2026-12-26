@@ -37,7 +37,7 @@ export function OpenTab(properties: IOpenTabProperties): ReactNode {
     return <Tab ElementId={TabElementId(id)} Title={title} Symbol={PageSymbol(page)} CloseId={CloseElementId(id)}
         CloseName={`${TextOf(texts, "CloseTabButtonName")} ${title}`} IsSelected={isSelected}
         OnFocusedLeave={properties.OnFocusedLeave}
-        onPointerDown={TabPressHandler(properties.Drag, id)}
+        OnPointer={TabPressHandler(properties.Drag, id)}
         OnSelect={isByPointer => {
             tabs.Select(id, isByPointer);
         }}

@@ -37,8 +37,8 @@ interface ITabProperties {
     /** Moves the tab in the strip by the places to the right, below 0 for the left. */
     readonly OnMove: (places: number) => void;
 
-    /** Takes each press of a pointer on the tab, but not on its close button. */
-    readonly onPointerDown: PointerEventHandler<HTMLElement>;
+    /** Takes each press and each move of a pointer on the tab, but not on its close button. */
+    readonly OnPointer: PointerEventHandler<HTMLElement>;
 
     /** Takes the entry of the tab when it leaves the strip while one of its controls shows the keyboard focus. */
     readonly OnFocusedLeave: (entry: Element) => void;
@@ -101,7 +101,8 @@ export function Tab(properties: ITabProperties): ReactNode {
         <PressButton id={properties.ElementId} role="tab" className="tab" aria-controls={PageAreaId}
             aria-selected={properties.IsSelected} aria-keyshortcuts={MoveShortcuts(IsMac())} tabIndex={tabIndex}
             OnPress={properties.OnSelect}
-            onPointerDown={properties.onPointerDown}
+            onPointerDown={properties.OnPointer}
+            onPointerMove={properties.OnPointer}
             onKeyDown={event => {
                 OnTabKey(event, properties);
             }}>

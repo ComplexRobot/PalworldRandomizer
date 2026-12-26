@@ -1,14 +1,6 @@
+import type { IPoint } from "../Shared/IPoint.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import { OpenTabs } from "./TabRules.ts";
-
-/** A point in the window, in pixels from its top left corner. */
-interface IPoint {
-    /** The distance from the left side of the window. */
-    readonly Left: number;
-
-    /** The distance from the top of the window. */
-    readonly Top: number;
-}
 
 /** The sides of the area that the strip or a part of it takes in the window. */
 type Area = Readonly<Pick<DOMRect, "left" | "top" | "right" | "bottom">>;

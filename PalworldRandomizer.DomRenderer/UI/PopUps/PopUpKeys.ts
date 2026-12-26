@@ -2,11 +2,6 @@ import { PlaceAfter } from "../Shared/PlaceAfter.ts";
 import type { KeyPress } from "../Shortcuts/KeyPress.ts";
 import type { IPopUpRow } from "./IPopUpRow.ts";
 
-/** The buttons of the rows of the list, in their order. */
-export function RowButtons(list: Element | null): readonly HTMLElement[] {
-    return Array.from(list?.querySelectorAll<HTMLElement>(":scope > button") ?? []);
-}
-
 /** The place of the row that has the focus when the list opens: that of the current choice, or else the first one. */
 export function OpeningPlace(rows: readonly Pick<IPopUpRow, "IsCurrent">[]): number {
     return Math.max(rows.findIndex(row => row.IsCurrent ?? false), 0);

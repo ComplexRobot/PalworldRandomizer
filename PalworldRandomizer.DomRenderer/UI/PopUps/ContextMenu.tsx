@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { IPoint } from "../Shared/IPoint.ts";
 import { KeepFocus } from "../Shared/KeepFocus.ts";
+import { WatchWindow } from "../Shared/WatchWindow.ts";
 import type { IPopUpRow } from "./IPopUpRow.ts";
-import { RowButtons } from "./PopUpKeys.ts";
-import { PopUpRows } from "./PopUpRows.tsx";
+import { PopUpRows, RowButtons } from "./PopUpRows.tsx";
 
 /** What a context menu shows and does. */
 interface IContextMenuProperties {
@@ -10,7 +11,7 @@ interface IContextMenuProperties {
     readonly Name: string;
 
     /** The point of the window at which the menu opens. */
-    readonly Place: Readonly<Record<"Left" | "Top", number>>;
+    readonly Point: IPoint;
 
     /** The element that the menu belongs to, which stays lit while the menu is open, or null for none. */
     readonly Owner: Element | null;
@@ -41,21 +42,11 @@ function Light(owner: Element | null): () => void {
 
 /** Calls act when a mouse button is pressed or the focus arrives outside the element, until the returned call. */
 function WatchOutside(element: Element | null, act: () => void): () => void {
-    /** Acts on an event outside the element. */
-    function Take(event: Event): void {
+    return WatchWindow(_outsideEvents, event => {
         if (event.target instanceof Node && element?.contains(event.target) !== true) {
             act();
         }
-    }
-
-    _outsideEvents.forEach(name => {
-        window.addEventListener(name, Take, { capture: true });
     });
-    return () => {
-        _outsideEvents.forEach(name => {
-            window.removeEventListener(name, Take, { capture: true });
-        });
-    };
 }
 
 /**
@@ -84,10 +75,11 @@ function DistanceInto(size: "100vw" | "100dvh", start: number): string {
  * at the release of the right button, because Linux and macOS open a context menu at the press. So the menu itself
  * closes on a press outside it, on Escape and before a pick acts, and gives the focus back. It also closes when the
  * focus goes elsewhere in the page, and leaves it there. It marks its first row only when its owner had the focus, as
- * after the menu key. No event tells the key from the mouse in every browser, but a mouse press leaves the owner none.
+ * after the menu key. No event tells the key from the mouse in every browser. Whoever opens the menu therefore has to
+ * take the focus from the owner at a press of the mouse.
  */
 export function ContextMenu(properties: IContextMenuProperties): ReactNode {
-    const { Place: place, Owner: owner, OnClose: onClose } = properties;
+    const { Point: point, Owner: owner, OnClose: onClose } = properties;
     const menu = useRef<HTMLDivElement>(null);
     const [lastFocused] = useState(FocusBefore);
     const [marksFirstRow] = useState(owner?.contains(lastFocused) === true);
@@ -107,9 +99,9 @@ export function ContextMenu(properties: IContextMenuProperties): ReactNode {
     return <PopUpRows popover="manual" aria-label={properties.Name} ref={menu} Rows={properties.Rows} OnClose={Close}
         tabIndex={-1}
         style={{
-            left: place.Left,
-            top: place.Top,
-            translate: `${DistanceInto("100vw", place.Left)} ${DistanceInto("100dvh", place.Top)}`,
+            left: point.Left,
+            top: point.Top,
+            translate: `${DistanceInto("100vw", point.Left)} ${DistanceInto("100dvh", point.Top)}`,
         }}
         onMouseDown={KeepFocus}
         onContextMenu={event => {

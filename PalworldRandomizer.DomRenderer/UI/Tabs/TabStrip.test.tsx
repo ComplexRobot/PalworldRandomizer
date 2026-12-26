@@ -470,6 +470,18 @@ await test("a dragged tab moves with the button down, keeps its element and stay
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
 });
 
+await test("a press that arrives as a move of the pointer drags the tab too", async () => {
+    const tabs = DrawThreeTabs();
+    LayOutEntries();
+    window.addEventListener("pointerdown", press => {
+        const move: PointerEventInit = { button: 0, buttons: 1, clientX: press.clientX };
+        press.stopPropagation();
+        fireEvent.pointerMove(TabAt(0), move);
+    }, { capture: true, once: true });
+    await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.75)]);
+    Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
+});
+
 await test("a press with Control held on a Mac neither selects a tab nor drags it", async context => {
     RunOnMac(context);
     const tabs = DrawThreeTabs();
@@ -517,7 +529,7 @@ await test("closing the dragged tab ends the drag without an error", async () =>
     act(() => {
         tabs.Close();
     });
-    Assert.equal(screen.getByRole("tablist").querySelector("[style]"), null);
+    Assert.ok(screen.getByRole("tablist").querySelector("[style]") === null);
     await user.pointer(Over(2, 0.75));
     window.removeEventListener("error", onError);
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 3], 3]);

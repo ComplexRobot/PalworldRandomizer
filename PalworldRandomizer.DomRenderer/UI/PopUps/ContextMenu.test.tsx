@@ -17,7 +17,7 @@ function DrawMenu(owner: Element | null = document.body): readonly string[] {
         StartsGroup: name === "Three",
         OnPick: () => happened.push(name),
     }));
-    render(<ContextMenu Name="Numbers" Place={{ Left: 30, Top: 20 }} Owner={owner} Rows={rows}
+    render(<ContextMenu Name="Numbers" Point={{ Left: 30, Top: 20 }} Owner={owner} Rows={rows}
         OnClose={mock.fn(() => happened.push("Closed"))} />);
     return happened;
 }

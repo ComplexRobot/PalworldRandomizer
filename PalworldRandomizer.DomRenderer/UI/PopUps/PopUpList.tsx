@@ -1,7 +1,7 @@
 import { type ReactNode, useRef } from "react";
 import type { IPopUpRow } from "./IPopUpRow.ts";
-import { OpeningPlace, RowButtons } from "./PopUpKeys.ts";
-import { PopUpRows } from "./PopUpRows.tsx";
+import { OpeningPlace } from "./PopUpKeys.ts";
+import { PopUpRows, RowButtons } from "./PopUpRows.tsx";
 
 /** What a pop-up list shows. */
 interface IPopUpListProperties {

@@ -1,3 +1,5 @@
+import { WatchWindow } from "../Shared/WatchWindow.ts";
+
 /** The events of a press of a mouse button and of the click that it ends in. */
 const _clickEvents = ["mousedown", "click"] as const;
 
@@ -44,14 +46,10 @@ export function DropStrayClicks(strip: Element): () => void {
         pressed = null;
     }
 
-    _clickEvents.forEach(name => {
-        window.addEventListener(name, Take, { capture: true });
-    });
+    const endWatch = WatchWindow(_clickEvents, Take);
     window.addEventListener("blur", Forget);
     return () => {
-        _clickEvents.forEach(name => {
-            window.removeEventListener(name, Take, { capture: true });
-        });
+        endWatch();
         window.removeEventListener("blur", Forget);
     };
 }

@@ -34,6 +34,6 @@ export function StripMenu(properties: IStripMenuProperties): ReactNode {
     useEffect(() => frame?.WatchMaximized(setIsMaximized), [frame]);
     const tabRows = TabRows(tabs, state, target.TabId, texts, HintsOf(frame, IsMac(), texts));
     const windowRows = target.Entry === null ? WindowRows(frame, isMaximized, texts) : [];
-    return <ContextMenu Name={TextOf(texts, "StripMenuName")} Place={target.Place} Owner={target.Entry}
+    return <ContextMenu Name={TextOf(texts, "StripMenuName")} Point={target.Point} Owner={target.Entry}
         Rows={[...tabRows, ...windowRows]} OnClose={properties.OnClose} />;
 }

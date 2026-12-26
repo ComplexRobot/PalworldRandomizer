@@ -1,16 +1,16 @@
 import type { DOMAttributes, PointerEvent } from "react";
+import { PointOf } from "../Shared/IPoint.ts";
 import { IsLeftPress } from "../Shared/MouseButtons.ts";
 import type { TabDrag } from "./TabDrag.ts";
 
 /** The bit in buttons of a pointer event that is set while the left button is down. */
 const _leftButtonBit = 1;
 
-/** The point of the pointer event in the window. */
-function PointOf(event: PointerEvent) {
-    return { Left: event.clientX, Top: event.clientY };
-}
-
-/** The handler of the tab of the number that hands the drag each press of the left button on the tab. */
+/**
+ * The handler of the tab of the number that hands the drag each press of the left button on the tab. It takes the moves
+ * of the pointer too, because WebKitGTK sends a press as one when it missed the release before, as after a drag of the
+ * window under xfwm4.
+ */
 export function TabPressHandler(drag: TabDrag, id: number): (event: PointerEvent) => void {
     return event => {
         if (IsLeftPress(event)) {
@@ -19,8 +19,11 @@ export function TabPressHandler(drag: TabDrag, id: number): (event: PointerEvent
     };
 }
 
-/** Draws the dragged tab at the pointer, by the only style that an entry has, and each other entry in its place. */
-export function DrawDrag(strip: Element, drag: TabDrag): void {
+/**
+ * Moves the dragged tab to the place in the order that fits the pointer. Draws it at the pointer, by the only style
+ * that an entry has, and each other entry in its place.
+ */
+export function MoveDraggedTab(strip: Element, drag: TabDrag): void {
     strip.querySelector("[style]")?.removeAttribute("style");
     const entries = Array.from(strip.children);
     const shift = drag.Follow(() => [strip, ...entries].map(element => element.getBoundingClientRect()));
@@ -31,15 +34,18 @@ export function DrawDrag(strip: Element, drag: TabDrag): void {
     }
 }
 
-/** Draws the drag again when the window scrolls, and ends it when that loses the focus, until the returned call. */
+/**
+ * Moves the dragged tab when the window scrolls, and ends the drag when the window loses the focus, until the returned
+ * call.
+ */
 export function WatchDrag(strip: Element, drag: TabDrag): () => void {
     const watch = new window.AbortController();
     window.addEventListener("scroll", () => {
-        DrawDrag(strip, drag);
+        MoveDraggedTab(strip, drag);
     }, { capture: true, signal: watch.signal });
     window.addEventListener("blur", () => {
         drag.End();
-        DrawDrag(strip, drag);
+        MoveDraggedTab(strip, drag);
     }, { signal: watch.signal });
     return () => {
         watch.abort();
@@ -56,7 +62,7 @@ export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement
     /** Ends the drag. */
     function End(event: PointerEvent): void {
         drag.End();
-        DrawDrag(event.currentTarget, drag);
+        MoveDraggedTab(event.currentTarget, drag);
     }
 
     return {
@@ -69,7 +75,7 @@ export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement
                 strip.setPointerCapture(event.pointerId);
             }
 
-            DrawDrag(strip, drag);
+            MoveDraggedTab(strip, drag);
         },
         onPointerUp: End,
         onPointerCancel: End,

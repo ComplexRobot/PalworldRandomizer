@@ -7,7 +7,8 @@ import { IsLeftPress } from "../Shared/MouseButtons.ts";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
-import { DrawDrag, StripDragHandlers, WatchDrag } from "./DragHandlers.ts";
+import { MoveDraggedTab, StripDragHandlers, WatchDrag } from "./DragHandlers.ts";
+import { EntryPlace } from "./EntryPlace.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import { OpenTab } from "./OpenTab.tsx";
 import { DropStrayClicks } from "./StrayClicks.ts";
@@ -87,7 +88,7 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
     const list = useRef<HTMLDivElement>(null);
     const leftPlace = useRef<number | null>(null);
     const noteLeftPlace = useCallback((entry: Element) => {
-        leftPlace.current = Array.from(entry.parentElement?.children ?? []).indexOf(entry);
+        leftPlace.current = EntryPlace(entry);
     }, []);
     useLayoutEffect(() => {
         if (leftPlace.current !== null) {
@@ -96,7 +97,7 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
         }
 
         if (list.current !== null) {
-            DrawDrag(list.current, drag);
+            MoveDraggedTab(list.current, drag);
         }
     });
     useEffect(() => list.current === null ? undefined : WatchDrag(list.current, drag), [drag]);

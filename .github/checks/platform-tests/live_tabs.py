@@ -92,15 +92,17 @@ class TabTests(WindowTestCase):
             menu_of_a_tab_moves_it(self.shared_steps(session))
 
     # A release outside the window ends the drag of a tab: no later move across the strip moves a tab. The window first
-    # moves right and down, so that the screen has a point outside it, where its corner was.
+    # moves right and down, so that the screen has a point outside it, where its corner was. The drag of the tab follows
+    # at once: under xfwm4, WebKitGTK sends the first press after a drag of the window as a move of the pointer, which
+    # has to start the drag too. A click in between would take this press.
     def test_a_release_outside_the_window_ends_a_tab_drag(self) -> None:
         with self.session() as session:
             steps = self.shared_steps(session)
             self.make_room(session)
             left, top, _, _ = place(session.read_window())
-            self.check_window_drag(session, DRAG, DRAG)
             steps.prepare_tabs()
             steps.click_tab(0)
+            self.check_window_drag(session, DRAG, DRAG)
             drag_first_tab_after_second(steps)
             session.actions.move(Point(left + DRAG / 2, top + DRAG / 2))
             steps.wait("move out of the window at its upper left corner", "the dragged tab first", steps.strip,

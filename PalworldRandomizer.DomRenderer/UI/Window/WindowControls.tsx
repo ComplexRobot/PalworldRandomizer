@@ -5,6 +5,7 @@ import { IsLeftPress } from "../Shared/MouseButtons.ts";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { MaximizeButtonId } from "./MaximizeButtonId.ts";
+import { MaximizeTextName } from "./MaximizeTextName.ts";
 
 /** What the controls of the window act on. */
 interface IWindowControlsProperties {
@@ -40,8 +41,8 @@ const _edges: readonly string[] = [
 
 /**
  * The handler of the move area and the room behind it, which moves the window by the left button and keeps the keyboard
- * focus where it is. It takes the mouse event, because WebKitGTK sends no pointer event for the first press after a
- * drag of the window manager.
+ * focus where it is. It takes the mouse event, because WebKitGTK sends the first press after a drag of the window as a
+ * move of the pointer when it missed the release.
  */
 function MoveHandler(frame: IHostWindow): (event: MouseEvent) => void {
     return event => {
@@ -83,7 +84,7 @@ export function WindowControls(properties: IWindowControlsProperties): ReactNode
                 frame.Minimize();
             }} />
             <WindowButton Id={MaximizeButtonId} Symbol={isMaximized ? "Restore" : "Maximize"}
-                Name={TextOf(texts, isMaximized ? "RestoreButtonName" : "MaximizeButtonName")}
+                Name={TextOf(texts, MaximizeTextName(isMaximized))}
                 OnClick={() => {
                     frame.ToggleMaximized();
                 }} />
