@@ -5,13 +5,16 @@
         <NodePackagesStamp>node_modules\.package-lock.json</NodePackagesStamp>
         <TypeScriptCompiler>node node_modules/typescript-7/bin/tsc</TypeScriptCompiler>
         <ScriptLinter>node node_modules/eslint/bin/eslint.js</ScriptLinter>
-        <LintScripts Condition=" '$(LintScripts)' == '' ">true</LintScripts>
+        <!-- Visual Studio sets the property here when it builds for a start, which then needs no lint. -->
+        <LintScripts Condition=" '$(LintScripts)' == '' and
+            '$(IsImplicitlyTriggeredBuild)' != 'true' ">true</LintScripts>
         <ScriptBundler>node --import jiti/register Bundling/Bundle.ts</ScriptBundler>
         <PageMaker>node --import jiti/register Bundling/MakePage.ts</PageMaker>
         <ScriptCheckFolder>$([MSBuild]::NormalizeDirectory('$(BaseIntermediateOutputPath)'))</ScriptCheckFolder>
         <ScriptIntermediatePath>$(ScriptCheckFolder)scripts/</ScriptIntermediatePath>
         <ScriptListFile>$(ScriptCheckFolder)scripts.txt</ScriptListFile>
         <ScriptCheckStamp>$(ScriptCheckFolder)scripts.checked</ScriptCheckStamp>
+        <ScriptLintStamp>$(ScriptCheckFolder)scripts.linted</ScriptLintStamp>
         <ScriptOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'wwwroot'))</ScriptOutputPath>
         <BrowserFileOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)', 'browser'))</BrowserFileOutputPath>
         <BrowserPage>$(BrowserFileOutputPath)index.html</BrowserPage>
@@ -88,10 +91,7 @@
             WriteOnlyWhenDifferent="true" />
     </Target>
 
-    <!--
-        Compiles, lints and bundles the scripts. The publishes of the test workflows set LintScripts to false, because
-        the build of the solution in the same run lints the same files.
-    -->
+    <!-- Compiles and bundles the scripts. -->
     <Target Name="CheckScripts" Condition=" '$(DesignTimeBuild)' != 'true' " BeforeTargets="CoreCompile"
         DependsOnTargets="RequireTypeScript;RequireNode;InstallNodePackages;ListScripts"
         Inputs="@(TypeScriptSource);@(RendererPage);@(UIInput);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);
@@ -105,11 +105,6 @@
         <RemoveDir Directories="$(BundleOutputPath)" />
         <Exec Command="$(TypeScriptCompiler) --version" />
         <Exec Command="$(TypeScriptCompiler) --pretty false %(TypeScriptProject.CompileArguments)" />
-        <Message Condition=" '$(LintScripts)' == 'true' " Importance="high"
-            Text="$(MSBuildProjectName): linting the TypeScript files" />
-        <Exec Condition=" '$(LintScripts)' == 'true' " Command="$(ScriptLinter) --version" />
-        <Exec Condition=" '$(LintScripts)' == 'true' "
-            Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
         <Exec Command="$(ScriptBundler) $(BrowserBundleOptions) @(BrowserScript, ' ')" />
         <Copy SourceFiles="@(BrowserScript->'$(BundleOutputPath)%(RelativeDir)%(Filename).js')"
             DestinationFiles="@(BrowserScript->'%(ScriptOutput)')" />
@@ -117,6 +112,21 @@
         <Exec Command="$(ScriptBundler) $(HostBundleOptions) @(HostScript, ' ')" />
         <Exec Command="$(ScriptBundler) $(UIBundleOptions) @(UIEntry, ' ')" />
         <Touch Files="$(ScriptCheckStamp)" AlwaysCreate="true" />
+    </Target>
+
+    <!--
+        Lints the scripts. It has a stamp of its own, so that a build lints what a start of Visual Studio only compiled.
+        The publishes of the test workflows set LintScripts to false, because the build of the solution in the same run
+        lints the same files.
+    -->
+    <Target Name="LintScripts" Condition=" '$(DesignTimeBuild)' != 'true' and '$(LintScripts)' == 'true' "
+        BeforeTargets="CoreCompile" DependsOnTargets="CheckScripts"
+        Inputs="@(TypeScriptSource);@(ScriptSetting);$(ScriptListFile);$(NodePackagesStamp);$(MSBuildProjectFullPath)"
+        Outputs="$(ScriptLintStamp)">
+        <Message Importance="high" Text="$(MSBuildProjectName): linting the TypeScript files" />
+        <Exec Command="$(ScriptLinter) --version" />
+        <Exec Command="$(ScriptLinter) --max-warnings 0 --format visualstudio ." />
+        <Touch Files="$(ScriptLintStamp)" AlwaysCreate="true" />
     </Target>
 
     <Target Name="CollectRendererAssets" DependsOnTargets="InstallNodePackages">
@@ -184,7 +194,7 @@
         <RemoveDir
             Directories="$(ScriptIntermediatePath);$(ScriptOutputPath);$(BrowserFileOutputPath);$(PageOutputPath)" />
         <RemoveDir Directories="$(BundleOutputPath)" />
-        <Delete Files="$(ScriptListFile);$(ScriptCheckStamp);$(HostBundleList);$(UIBundleList)" />
+        <Delete Files="$(ScriptListFile);$(ScriptCheckStamp);$(ScriptLintStamp);$(HostBundleList);$(UIBundleList)" />
     </Target>
 
 </Project>
