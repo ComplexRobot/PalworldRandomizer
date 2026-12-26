@@ -134,6 +134,16 @@ jobs:
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
           DESKTOP_PYTHON: ${{ matrix.python }}
+      # The default time of 90 days stays, because the cause of a rare failure can be looked for long after it.
+      - name: Upload the state of the desktop app at the first failed test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-state-${{ runner.os }}
+          path: .build/app-state
+          if-no-files-found: ignore
+          include-hidden-files: true
       - name: Upload the desktop apps for later runs
         if: ${{ !cancelled() }}
         continue-on-error: true

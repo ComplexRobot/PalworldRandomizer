@@ -19,6 +19,7 @@ from desktop.app_processes import (BROWSER_LOCK, FOLDER_ARGUMENT, app_processes,
     page_folders, page_processes)
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
+from desktop.saving_result import SavingResult
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
 from driver.error_log import marked_error_log
@@ -298,4 +299,4 @@ class WebViewTests(StartedAppsTestCase):
 
 
 if __name__ == "__main__":
-    run_live_tests(RUN_SECONDS)
+    run_live_tests(RUN_SECONDS, result_class=SavingResult)

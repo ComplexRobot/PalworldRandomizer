@@ -13,6 +13,7 @@ ENCODING = text_files.ENCODING
 print_error = report.print_error
 print_warning = report.print_warning
 
+APP_STATE = step_notes.APP_STATE
 BASE_APP = step_notes.BASE_APP
 NOTES_FILE = step_notes.NOTES_FILE
 SCREENSHOTS_FOLDER = step_notes.SCREENSHOTS_FOLDER

@@ -13,7 +13,7 @@ PAGE_PROCESS = {WINDOWS: "msedgewebview2.exe", MAC: "com.apple.WebKit.WebContent
     "WebKitWebProcess")
 PAGE_ARGUMENT = "--type=renderer"
 
-# The start of the argument that the browser process of WebView2 alone lacks.
+# The start of the argument that the browser process of WebView2 alone lacks and that tells what another one does.
 KIND_ARGUMENT = "--type="
 
 # The argument of a process of WebView2 that names the folder of its page, and the file in that folder which the browser
@@ -67,6 +67,18 @@ def page_folders() -> set[str]:
 def app_processes(executable: Path) -> list[psutil.Process]:
     return _accepted(_running_processes(),
         lambda process: process.name() == PAGE_PROCESS or process.exe() == str(executable))
+
+
+# The processes of every running app of the executable, each app with those that belong to it.
+def whole_apps(executable: Path) -> list[psutil.Process]:
+    apps = _accepted(_running_processes(), lambda process: process.exe() == str(executable))
+    return list(dict.fromkeys(process for app in apps for process in (app, *started_processes(app))))
+
+
+# The name of the process, for most of WebView2 the kind of its work, and its id. The id alone when it ended.
+def process_label(process: psutil.Process) -> str:
+    return _read(process, lambda running: "-".join([running.name(), *(argument.removeprefix(KIND_ARGUMENT)
+        for argument in running.cmdline() if argument.startswith(KIND_ARGUMENT)), str(running.pid)]), str(process.pid))
 
 
 # Whether the process runs a page.

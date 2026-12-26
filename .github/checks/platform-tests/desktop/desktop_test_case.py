@@ -8,6 +8,7 @@ from pathlib import Path
 from cases.case_context import CaseContext
 from cases.locators import Locators
 from cases.supplies import Supplies
+from desktop.app_state import save_app_state
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.this_system import this_system
 from desktop.window_frame import ROW_HEIGHT
@@ -34,9 +35,9 @@ class DesktopTestCase(unittest.TestCase):
         self.system = this_system(self.clock)
         self.target = self.new_target()
 
-    # A driver for one more start of the app.
+    # A driver for one more start of the app, which saves the state of the app when a test fails.
     def new_target(self) -> DesktopTarget:
-        return self.system.new_target(desktop_executable())
+        return replace(self.system.new_target(desktop_executable()), save_state=save_app_state)
 
     # A session of the test on the target that prints its evidence to the output. It begins once the app is in the
     # foreground, or once start returned when the test gives its own way to start the app.

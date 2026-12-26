@@ -19,3 +19,5 @@ class Target:
     camera: ScreenCamera | None = None
     # Says what the system tells of the app when it does not react, or None when the driver asks for nothing.
     describe_freeze: Callable[[], str] | None = None
+    # Saves the state of the running app and returns the names of the files, or None when the driver saves none.
+    save_state: Callable[[], str] | None = None

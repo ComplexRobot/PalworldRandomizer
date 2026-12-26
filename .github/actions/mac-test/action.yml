@@ -1,10 +1,11 @@
 name: Test the next pull request on this Mac
 description: >-
   Looks whether a pull request waits, cleans the Mac, waits for the one that share-macs.yml hands it, runs the Mac tests
-  of its own checkout and uploads their log and result, from which share-macs.yml writes the status, the desktop apps
-  that it built, from which later tests take that of their base commit, and the compiled crates, which other Macs then
-  need not compile. Sets SHARED_MAC_DONE when none is left. Needs a new checkout of the default branch as the working
-  folder and removes the repo in it, so that the next checkout starts from nothing.
+  of its own checkout and uploads their log and result, from which share-macs.yml writes the status, the state of the
+  desktop app at the first failed test, the desktop apps that it built, from which later tests take that of their base
+  commit, and the compiled crates, which other Macs then need not compile. Sets SHARED_MAC_DONE when none is left. Needs
+  a new checkout of the default branch as the working folder and removes the repo in it, so that the next checkout
+  starts from nothing.
 runs:
   using: composite
   steps:
@@ -42,6 +43,16 @@ runs:
         path: ${{ steps.test.outputs.screenshots }}
         if-no-files-found: ignore
         retention-days: 7
+    # The default time of 90 days stays, because the cause of a rare failure can be looked for long after it.
+    - name: Upload the state of the desktop app at the first failed test
+      if: steps.test.outputs.name
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        name: app-state-${{ steps.test.outputs.name }}
+        path: ${{ steps.test.outputs.app-state }}
+        if-no-files-found: ignore
+        include-hidden-files: true
     - name: Hand the result over
       if: steps.test.outputs.name
       uses: actions/upload-artifact@v7

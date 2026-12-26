@@ -11,6 +11,7 @@
 #   result-name     the name of the artifact for the result
 #   checkout        the folder with the tested files
 #   screenshots     the folder with the screenshots of the failed cases in Safari
+#   app-state       the folder with the state of the desktop app at the first failed test
 #   app-folder      the folder with the app that the tests built
 #   base-folder     the folder with the app of the base commit
 #   crates-folder   the folder with the crates that stay on this Mac
@@ -26,7 +27,8 @@ import folders
 import publication
 from artifacts import log_name, result_name
 from checkout import Conflict, check_out
-from checks import BASE_APP, CHECKS_FOLDER, ENCODING, NOTES_FILE, SCREENSHOTS_FOLDER, Note, noted_steps, print_warning
+from checks import (APP_STATE, BASE_APP, CHECKS_FOLDER, ENCODING, NOTES_FILE, SCREENSHOTS_FOLDER, Note, noted_steps,
+    print_warning)
 from commands import FAULTS
 from github_hub import DOWNLOAD_SECONDS, GitHubHub
 from handover import end_work, set_output
@@ -213,6 +215,7 @@ def test(hub: MacHub, pull_request: PullRequest) -> None:
 
     for output, value in (("name", name), ("log", log), ("result", folders.RESULT), ("result-name", result_name(name)),
         ("checkout", folders.CHECKOUT), ("screenshots", folders.TEMP / SCREENSHOTS_FOLDER),
+        ("app-state", folders.CHECKOUT / APP_STATE),
         ("app-folder", folders.CHECKOUT / APP_FOLDER), ("base-folder", folders.CHECKOUT / BASE_APP),
         ("crates-folder", folders.CRATES)):
         set_output(output, value)

@@ -19,7 +19,7 @@ from string import Template
 
 from file_kinds import DESKTOP_HOST
 from report import fail, print_error
-from step_notes import BASE_APP, NOTES_FILE, SCREENSHOTS_FOLDER, Note, write_note
+from step_notes import APP_STATE, BASE_APP, NOTES_FILE, SCREENSHOTS_FOLDER, Note, write_note
 from text_files import ENCODING
 
 WINDOWS = "Windows"
@@ -97,7 +97,7 @@ def mutter_steps(driver: dict[str, str]) -> list[Step]:
 def steps(system: str) -> list[Step]:
     app = f".publish/{system}/PalworldRandomizer{'.exe' if system == WINDOWS else ''}"
     packages = {"PYTHONPATH": f"{BUILD}/python-packages"}
-    driver = {**packages, "DESKTOP_APP": app}
+    driver = {**packages, "DESKTOP_APP": app, "APP_STATE": APP_STATE}
     speed = {"PYTHONPATH": os.pathsep.join([packages["PYTHONPATH"], PLATFORM_TESTS])}
     # The folder in which the app finds .NET on a Mac of GitHub.
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}

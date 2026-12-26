@@ -12,6 +12,9 @@ SCREENSHOTS_FOLDER = "case-screenshots"
 # The folder in the checkout with the app that the start is compared with.
 BASE_APP = ".build/base-app"
 
+# The folder in the checkout with the state of the desktop app at the first failed test, and with that app.
+APP_STATE = ".build/app-state"
+
 
 # What happened to a step: it started, and then it passed, failed or could not download what the later ones need.
 class Note(enum.Enum):

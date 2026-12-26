@@ -20,6 +20,7 @@ from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
+from desktop.saving_result import SavingResult
 from driver.app_data import DOTNET_VERSION, app_data_folder, dotnet_folder, web_views_folder
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
@@ -240,4 +241,4 @@ class UnreadOutputTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    run_live_tests(RUN_SECONDS)
+    run_live_tests(RUN_SECONDS, result_class=SavingResult)

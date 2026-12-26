@@ -7,9 +7,10 @@ from driver.target import Target
 
 
 # Prints why a case failed and what the target reports at that moment: an error annotation for GitHub, what the system
-# tells of a frozen app when the target asks for it, the path of a picture of the screen when the target has a camera,
-# the app window's controls and state, the app's uncaught errors, and the output of every process the driver started. A
-# part that cannot be read prints the driver's error or failed step in its place.
+# tells of a frozen app when the target asks for it, the files with the state of the app when the target saves it, the
+# path of a picture of the screen when the target has a camera, the app window's controls and state, the app's uncaught
+# errors, and the output of every process the driver started. A part that cannot be read prints the driver's error or
+# failed step in its place.
 class EvidenceRecorder:
     # Reads from the target and prints to the output.
     def __init__(self, target: Target, output: TextIO) -> None:
@@ -20,11 +21,13 @@ class EvidenceRecorder:
     def report(self, case_name: str, failure: BaseException) -> None:
         title = _escape_property(case_name)
         self._print(f"::error title={title}::" + _escape_data(f"{type(failure).__name__}: {failure}"))
-        describe_freeze = self._target.describe_freeze
         camera = self._target.camera
 
-        if describe_freeze is not None:
-            self._print_part("Signs of a frozen app", describe_freeze)
+        # The state comes before the controls, because a read of those can wait for a frozen app.
+        for heading, read in (("Signs of a frozen app", self._target.describe_freeze),
+            ("Files with the state of the app", self._target.save_state)):
+            if read is not None:
+                self._print_part(heading, read)
 
         if camera is not None:
             self._print_part("Picture of the screen", lambda: camera.save_picture(case_name))
