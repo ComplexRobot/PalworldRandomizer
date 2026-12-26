@@ -56,3 +56,18 @@ class AppProcessesTests(unittest.TestCase):
         app = mock.Mock()
         app.children.return_value = [ending("name"), ending("cmdline"), browser, page]
         self.assertEqual([browser], app_processes.browser_processes(app))
+
+    # On macOS the web view of the app is found, and not that of another program which began after the app.
+    def test_the_web_view_of_another_program_is_left_out(self) -> None:
+        app, own, other = processes = [running(app_processes.PAGE_PROCESS) for _ in range(3)]
+
+        for process in processes:
+            process.create_time.return_value = 0
+
+        app.children.return_value = []
+        psutil.process_iter.return_value = [own, other]
+
+        with (mock.patch.object(sys, "platform", app_processes.MAC),
+            mock.patch.object(app_processes.ctypes, "CDLL") as load):
+            load.return_value.responsibility_get_pid_responsible_for_pid = {app.pid: 1, own.pid: 1, other.pid: 2}.get
+            self.assertEqual([own], app_processes.started_processes(app))

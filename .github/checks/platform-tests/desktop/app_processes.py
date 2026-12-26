@@ -1,3 +1,4 @@
+import ctypes
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -22,7 +23,9 @@ BROWSER_LOCK = "lockfile"
 
 
 # The processes that belong to the app: those that it started, and on macOS, which starts those of a web view itself,
-# also each one younger than the app whose name starts as that of the page does. None once the app ended.
+# also each one younger than the app whose name starts as that of the page does and for which the system names the same
+# responsible program as for the app. Other programs, such as the software update of macOS, open web views at any time
+# too, and theirs stay after the app. None once the app ended.
 def started_processes(app: psutil.Process) -> list[psutil.Process]:
     try:
         processes = app.children(recursive=True)
@@ -30,8 +33,13 @@ def started_processes(app: psutil.Process) -> list[psutil.Process]:
     except psutil.NoSuchProcess:
         return []
 
-    return processes if sys.platform != MAC else processes + _accepted(_running_processes(),
-        lambda process: process.name().startswith(PAGE_PROCESS.rpartition(".")[0]) and process.create_time() >= started)
+    if sys.platform != MAC:
+        return processes
+
+    responsible = ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid
+    return processes + _accepted(_running_processes(),
+        lambda process: process.name().startswith(PAGE_PROCESS.rpartition(".")[0]) and process.create_time() >= started
+        and responsible(process.pid) == responsible(app.pid))
 
 
 # The processes that run the pages of the app. None once the app ended.
