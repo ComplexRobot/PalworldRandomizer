@@ -15,11 +15,12 @@ internal static partial class GameDataCalls {
     private const string _mappingsName = "Mappings";
 
     /// <summary>Takes the requests of the page.</summary>
-    private static readonly GameDataRequests _requests = new(new GameFileLoader(new PageIconStore()));
+    private static readonly IGameDataRequests _requests
+        = new GameDataRequests(new GameFileLoader(new PageIconStore()));
 
     /// <summary>
     /// Hands each state of a request to <paramref name="tell"/> from now on, as the JSON text that
-    /// <see cref="GameDataRequests.StateChanged"/> describes. The function must not throw. The page calls this once,
+    /// <see cref="IGameDataRequests.StateChanged"/> describes. The function must not throw. The page calls this once,
     /// before its first request.
     /// </summary>
     [JSExport]

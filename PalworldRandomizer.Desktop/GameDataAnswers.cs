@@ -4,14 +4,14 @@ using PalworldRandomizer.Core.Serializer;
 namespace PalworldRandomizer.Desktop;
 
 /// <summary>
-/// Hands the requests of the page to <see cref="GameDataRequests"/> with the files at their paths, and writes each
+/// Hands the requests of the page to <see cref="IGameDataRequests"/> with the files at their paths, and writes each
 /// state to the page as one line.
 /// </summary>
 public sealed class GameDataAnswers {
     /// <summary>
     /// Does the work on the requests.
     /// </summary>
-    private readonly GameDataRequests _requests;
+    private readonly IGameDataRequests _requests;
 
     /// <summary>
     /// The states that are still to be written. An event handler that wrote them itself would hold up the next request,
@@ -23,7 +23,7 @@ public sealed class GameDataAnswers {
     /// Begins to write the states of <paramref name="requests"/> to <paramref name="toPage"/>, which other threads may
     /// use as well.
     /// </summary>
-    public GameDataAnswers(GameDataRequests requests, TextWriter toPage) {
+    public GameDataAnswers(IGameDataRequests requests, TextWriter toPage) {
         _requests = requests;
         _requests.StateChanged += state => _states.Writer.TryWrite(state);
         _ = Task.Run(() => WriteStates(toPage));
@@ -45,8 +45,8 @@ public sealed class GameDataAnswers {
     }
 
     /// <summary>
-    /// Opens the file at <paramref name="path"/> for reading. Other programs can read, write, replace and delete it
-    /// meanwhile, as Steam does during an update of the game.
+    /// Opens the file at <paramref name="path"/> for reading. Other programs can read, write, rename and delete it
+    /// meanwhile, but Windows refuses the plain rename of another file over it.
     /// </summary>
     private static FileStream OpenFile(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

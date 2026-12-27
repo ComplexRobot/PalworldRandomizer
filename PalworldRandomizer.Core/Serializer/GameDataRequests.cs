@@ -5,23 +5,22 @@ using PalworldRandomizer.Core.Randomizer;
 namespace PalworldRandomizer.Core.Serializer;
 
 /// <summary>
-/// Takes the requests of the page to test the two game files and load the game data from them, and tells each state of
-/// the newest request. The work runs in the background, one request after the other. A new request and
-/// <see cref="Stop"/> both end the work on the request before, which tells no state after that.
+/// Works on the requests of the page with <paramref name="loader"/> and keeps the game data of the last loading.
 /// </summary>
 /// <remarks>
 /// A host keeps one object for as long as it runs. It builds the object with a <see cref="GameFileLoader"/> that has
 /// the icon store of the host, subscribes to <see cref="StateChanged"/>, and then calls <see cref="Load"/> and
 /// <see cref="Stop"/> in the order in which the page sends its requests. For example, the desktop app opens each path
-/// with <c>FileShare.ReadWrite | FileShare.Delete</c>, so that Steam can replace the file meanwhile:
+/// with <c>FileShare.ReadWrite | FileShare.Delete</c>, which lets other programs read, write and delete the file
+/// meanwhile:
 /// <code>
-/// GameDataRequests requests = new(new GameFileLoader(new FileIconStore(UAssetData.ImagesPath())));
+/// IGameDataRequests requests = new GameDataRequests(new GameFileLoader(new FileIconStore(UAssetData.ImagesPath())));
 /// requests.StateChanged += WriteLine;
 /// requests.Load(request, gameVersion, () => OpenFile(archivePath), () => OpenFile(mappingsPath));
 /// </code>
 /// </remarks>
 /// <param name="loader">Tests the files and loads the game data.</param>
-public sealed class GameDataRequests(IGameFileLoader loader) {
+public sealed class GameDataRequests(IGameFileLoader loader) : IGameDataRequests {
     /// <summary>Held while a request begins or ends and while a state is told.</summary>
     private readonly Lock _lock = new();
 
@@ -31,11 +30,7 @@ public sealed class GameDataRequests(IGameFileLoader loader) {
     /// <summary>The work on the newest request, which waits for the work on every earlier one.</summary>
     private Task _work = Task.CompletedTask;
 
-    /// <summary>
-    /// Raised with each state of the newest request, as the JSON text of one object on one line. The states come one
-    /// at a time and in order, on a thread of the thread pool. <see cref="Load"/> and <see cref="Stop"/> wait while a
-    /// handler runs, so a handler must not wait for a thread that calls them. A handler throws nothing.
-    /// </summary>
+    /// <inheritdoc/>
     public event Action<string>? StateChanged;
 
     /// <summary>
@@ -43,14 +38,7 @@ public sealed class GameDataRequests(IGameFileLoader loader) {
     /// </summary>
     public Data? GameData { get; private set; }
 
-    /// <summary>
-    /// Ends the work on the request before and tests both files in the background, then loads the game data from them
-    /// when both pass. Returns at once, with a task that ends once the request reads neither file any more.
-    /// </summary>
-    /// <param name="request">The number of the request, which each of its states carries.</param>
-    /// <param name="savedGameVersion">The game version of the last loading, empty before the first.</param>
-    /// <param name="archive">Opens the archive, as <see cref="IGameFileLoader.Open"/> says.</param>
-    /// <param name="mappings">Opens the mapping file, as <see cref="IGameFileLoader.Open"/> says.</param>
+    /// <inheritdoc/>
     public Task Load(int request, string savedGameVersion, Func<Stream> archive, Func<Stream> mappings) {
         lock (_lock) {
             _newest?.Stop.Cancel();
@@ -60,10 +48,7 @@ public sealed class GameDataRequests(IGameFileLoader loader) {
         }
     }
 
-    /// <summary>
-    /// Ends the work on the request numbered <paramref name="request"/>. Does nothing when that request has ended
-    /// already.
-    /// </summary>
+    /// <inheritdoc/>
     public void Stop(int request) {
         lock (_lock) {
             if (_newest?.Number == request) {

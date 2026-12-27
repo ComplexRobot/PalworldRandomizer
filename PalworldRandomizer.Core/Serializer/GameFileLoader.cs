@@ -1,5 +1,4 @@
 using System.IO;
-using CUE4Parse;
 using CUE4Parse.UE4.Exceptions;
 using IniParser.Exceptions;
 using PalworldRandomizer.Core.PalworldDefinitions;
@@ -192,18 +191,11 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
 
     /// <summary>
     /// Builds a <see cref="CharacterData"/> from every row of the two character tables. Throws when a table cannot be
-    /// read to its end or has no rows, and when a column is missing, has no value or has another type. CUE4Parse
-    /// otherwise keeps the rows before an error and drops the error, and its switch for that is static.
+    /// read to its end or has no rows, and when a column is missing, has no value or has another type.
     /// </summary>
     private static void CheckCharacterTables(VfsFileProvider files) {
-        Globals.FatalObjectSerializationErrors = true;
-
-        try {
-            CheckCharacterTable(files, GameArchive.MonsterTable);
-            CheckCharacterTable(files, GameArchive.HumanTable);
-        } finally {
-            Globals.FatalObjectSerializationErrors = false;
-        }
+        CheckCharacterTable(files, GameArchive.MonsterTable);
+        CheckCharacterTable(files, GameArchive.HumanTable);
     }
 
     /// <summary>

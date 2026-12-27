@@ -12,7 +12,10 @@ internal sealed class AppProcess : IDisposable {
     /// <summary>The variable in which the page tells about .NET.</summary>
     public const string DotNetVariable = "PALWORLD_RANDOMIZER_DOTNET";
 
-    /// <summary>The time in which the process has to answer, to read and to end.</summary>
+    /// <summary>The time in which a process of the app has to end.</summary>
+    public static readonly TimeSpan EndLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary>The time in which the process has to answer and to read.</summary>
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(30);
 
     /// <summary>The process.</summary>
@@ -105,10 +108,10 @@ internal sealed class AppProcess : IDisposable {
 
     /// <summary>
     /// Waits for the end of the process and returns its exit code and what it wrote to its standard error. Fails when
-    /// it does not end in time.
+    /// it does not end within <see cref="EndLimit"/>.
     /// </summary>
     public (int ExitCode, string Error) WaitForEnd() {
-        Assert.That(_process.WaitForExit(_limit), "The process still runs.");
+        Assert.That(_process.WaitForExit(EndLimit), "The process still runs.");
         return (_process.ExitCode, _process.StandardError.ReadToEnd());
     }
 

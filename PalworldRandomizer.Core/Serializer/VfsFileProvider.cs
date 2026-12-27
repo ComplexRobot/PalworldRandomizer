@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using CUE4Parse;
 using CUE4Parse.FileProvider.Objects;
 using CUE4Parse.FileProvider.Vfs;
 using CUE4Parse.UE4.Assets;
@@ -8,6 +9,7 @@ using CUE4Parse.UE4.Assets.Exports.Engine;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Assets.Objects.Properties;
+using CUE4Parse.UE4.Exceptions;
 using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse.UE4.Versions;
 using IniParser.Model;
@@ -137,10 +139,15 @@ public class VfsFileProvider(IIconStore icons)
     }
 
     /// <summary>
-    /// Loads the package at <paramref name="path"/> and returns its exports. Throws
-    /// <see cref="InvalidDataException"/> when the package cannot be loaded.
+    /// Loads the package at <paramref name="path"/> and returns its exports, each of which CUE4Parse reads when the
+    /// caller takes it. Throws <see cref="InvalidDataException"/> when the package cannot be loaded. An export whose
+    /// content cannot be read throws a <see cref="ParserException"/> when the caller takes it.
     /// </summary>
     public IEnumerable<UObject> LoadAsset(string path) {
+        // Without this switch, CUE4Parse drops an error in an export and keeps what it read before, such as the first
+        // rows of a table. The switch is static and stays on, so no thread can turn it off while another one reads.
+        Globals.FatalObjectSerializationErrors = true;
+
         if (TryLoadPackage(path, out IPackage? package)) {
             return package.GetExports();
         }

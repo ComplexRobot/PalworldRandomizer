@@ -104,20 +104,36 @@ public sealed class GameDataRequestsTests {
     }
 
     /// <summary>
-    /// A loading that fails tells its error on one line, closes both files and leaves the game data of the loading
-    /// before it.
+    /// A mapping file that opens but whose bytes the system denies gives the state Unopened.
     /// </summary>
     [Test]
-    public void ALoadingThatFailsKeepsTheGameDataBefore() {
+    public void AMappingFileWhoseReadIsDeniedIsRefused() {
+        GameFileStream mappings = new(_files.Bytes(MadeUpGameFiles.Mappings)) {
+            BeforeRead = _ => Task.FromException(new UnauthorizedAccessException()),
+        };
+        _requests.Load(1, "", () => _files.Open(MadeUpGameFiles.Archive), () => mappings);
+        AssertTesting(1);
+        Assert.That(NextState(), Is.EqualTo(
+            """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"Unopened","GameVersion":"1.2.3.4"}"""));
+        Assert.That(mappings.IsClosed);
+    }
+
+    /// <summary>
+    /// A loading that meets a missing table or a table with a row that it cannot read tells its error on one line,
+    /// closes both files and leaves the game data of the loading before it.
+    /// </summary>
+    [TestCase("archive_without_cages.pak", "DT_CapturedCagePal")]
+    [TestCase("archive_updated_cages.pak", "MadeUpCage: Unknown property")]
+    public void ALoadingThatFailsKeepsTheGameDataBefore(string name, string cause) {
         LoadPassing(1);
         AssertReady(1);
         Data? before = _requests.GameData;
-        GameFileStream archive = _files.Open("archive_without_cages.pak");
+        GameFileStream archive = _files.Open(name);
         GameFileStream mappings = _files.Open(MadeUpGameFiles.Mappings);
         _requests.Load(2, MadeUpGameFiles.GameVersion, () => archive, () => mappings);
         AssertTesting(2);
         AssertLoading(2);
-        AssertLoadingFailed(2, "DT_CapturedCagePal");
+        AssertLoadingFailed(2, cause);
         Assert.That((archive.IsClosed, mappings.IsClosed), Is.EqualTo((true, true)));
         Assert.That(before, Is.Not.Null);
         Assert.That(_requests.GameData, Is.SameAs(before));

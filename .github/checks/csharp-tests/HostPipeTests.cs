@@ -11,11 +11,6 @@ namespace CSharpTests;
 /// </summary>
 public sealed class HostPipeTests {
     /// <summary>
-    /// The time in which a process has to end.
-    /// </summary>
-    private static readonly TimeSpan _limit = TimeSpan.FromSeconds(10);
-
-    /// <summary>
     /// The copy hands over what the page told about .NET, passes on what both sides write and ends with the pipe.
     /// </summary>
     [Test]
@@ -39,7 +34,7 @@ public sealed class HostPipeTests {
             copy.StandardInput.Flush();
             Assert.That(reader.ReadByte(), Is.EqualTo((byte)'?'));
             pipe.Disconnect();
-            Assert.That(copy.WaitForExit(_limit), "The copy still runs.");
+            Assert.That(copy.WaitForExit(AppProcess.EndLimit), "The copy still runs.");
         } finally {
             copy.Kill();
         }
@@ -69,7 +64,7 @@ public sealed class HostPipeTests {
                 Assert.That(AppProcess.ReadLine(program), Is.EqualTo("""{"Kind":"Testing","Request":1}"""));
                 Assert.That(AppProcess.ReadLine(program), Does.StartWith("""{"Kind":"Refused","Request":1,"""));
                 program.StandardInput.Close();
-                Assert.That(program.WaitForExit(_limit), "The process still runs.");
+                Assert.That(program.WaitForExit(AppProcess.EndLimit), "The process still runs.");
             } finally {
                 program.Kill();
             }

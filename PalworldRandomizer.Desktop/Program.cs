@@ -62,7 +62,7 @@ internal static class Program {
     private static GameDataAnswers StartAnswers(TextWriter toPage) {
         Console.SetOut(Console.Error);
         FileIconStore icons = new(UAssetData.ImagesPath());
-        return new(new(new GameFileLoader(icons)), toPage);
+        return new(new GameDataRequests(new GameFileLoader(icons)), toPage);
     }
 
     /// <summary>

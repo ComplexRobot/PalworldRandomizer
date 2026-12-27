@@ -98,6 +98,18 @@ def tested_files(version, columns, later_pals):
         **{path: table(types, object_name(path), CHARACTER_ROW, rows) for path, rows in tables.items()}}
 
 
+# The table of the cages. With the new column, a second cage uses that column.
+def cage_table(has_new_column=False):
+    types = structs({})
+    cages = {"First": {"FieldName": "MadeUpField", "PalId": PAL, "Weight": 1, "MinLevel": 3, "MaxLevel": 4}}
+
+    if has_new_column:
+        types[CAGE_ROW][NEW_COLUMN] = NUMBER
+        cages["Later"] = {**cages["First"], NEW_COLUMN: 1}
+
+    return table(types, object_name(ASSETS["CapturedCageTable"]), CAGE_ROW, cages)
+
+
 # The files that only the loading of the app reads: names, icons, a spawner, a cage and an egg.
 def loaded_files():
     types = structs({})
@@ -109,8 +121,6 @@ def loaded_files():
         "CharacterIconTable": (PATH_ROW, {PAL: {"Path": PAL_ICON}}),
         "SpawnerPlacementTable": (PATH_ROW, {"First": {"Path": spawner}}),
         "DungeonSpawnerTable": (PATH_ROW, {"First": {"Path": spawner}}),
-        "CapturedCageTable": (CAGE_ROW, {
-            "First": {"FieldName": "MadeUpField", "PalId": PAL, "Weight": 1, "MinLevel": 3, "MaxLevel": 4}}),
     }
     spawns = [{"PalId": {"Key": PAL}, "Level": 5, "Level_Max": 7, "Num": 1, "Num_Max": 2},
         {"PalId": {}, "NPCID": {"Key": HUMAN}, "Level": 5, "Level_Max": 7, "Num": 1, "Num_Max": 1}]
@@ -120,6 +130,7 @@ def loaded_files():
     textures = {path: texture(object_name(path), RED) for path in icons}
     return {
         **{ASSETS[name]: table(types, object_name(ASSETS[name]), *rows) for name, rows in tables.items()},
+        ASSETS["CapturedCageTable"]: cage_table(),
         f"Pal/Content{SPAWNER_FOLDER}{SPAWNER}.uasset":
             blueprint(types, f"{SPAWNER}_C", {"SpawnGroupList": [{"Weight": 10, "PalList": spawns}]}),
         f"Pal/Content/Pal/Blueprint/MapObject/Spawner/{EGG_SPAWNER}.uasset": blueprint(types, f"{EGG_SPAWNER}_C",
@@ -165,6 +176,9 @@ FILES = {
     "archive_damaged_settings.pak": lambda: changed_archive(ARCHIVE["ConfigPath"], settings("") + b"no setting\n"),
     # Passes the test, but the loading fails, because the table of the cages is missing.
     "archive_without_cages.pak": lambda: changed_archive(ASSETS["CapturedCageTable"]),
+    # As after an update of the game that changes only the table of the cages: passes the test, but the loading fails,
+    # because the row of a cage uses a column that the mapping file lacks.
+    "archive_updated_cages.pak": lambda: changed_archive(ASSETS["CapturedCageTable"], cage_table(has_new_column=True)),
     # Passes the test and the loading.
     "mappings.usmap": made_up_mappings,
     # As from before an update of the game: the last column is missing.

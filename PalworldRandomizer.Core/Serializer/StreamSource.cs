@@ -41,8 +41,9 @@ public sealed class StreamSource(Stream stream, CancellationToken stop = default
                 ReadFailure ??= failure;
                 throw;
             } catch (UnauthorizedAccessException failure) {
-                ReadFailure ??= new(failure.Message, failure);
-                throw;
+                IOException refusal = new(failure.Message, failure);
+                ReadFailure ??= refusal;
+                throw refusal;
             }
         }
     }
