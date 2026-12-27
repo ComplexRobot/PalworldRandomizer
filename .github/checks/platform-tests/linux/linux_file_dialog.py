@@ -4,6 +4,7 @@ from pathlib import Path
 from desktop.file_dialog import FileDialog
 from desktop.limits import WAIT_SECONDS
 from driver.clock import Clock
+from driver.control import Control
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.synchronizer import wait_until
@@ -29,6 +30,8 @@ class LinuxFileDialog(FileDialog):
         self._clock = clock
         self._windows = AccessibleWindows(Atspi.Role.FILE_CHOOSER)
         self._app = app
+        self._lists = AccessibleWindows(Atspi.Role.WINDOW)
+        self._list_reader = AtspiControlReader(self._lists, app)
         super().__init__(AtspiControlReader(self._windows, app), device)
 
     # FileDialog: whether the process has a dialog on the accessibility bus, and one of its windows belongs to another.
@@ -63,9 +66,19 @@ class LinuxFileDialog(FileDialog):
             lambda: [control.name for control in self.read_controls().walk() if control.focused],
             lambda names: expected in names, WAIT_SECONDS)
 
-    # FileDialog: opens the list of the types, which has the name of the present one, and takes the next row.
+    # FileDialog: opens the list of the types, which has the name of the present one, and clicks the row below that one.
+    # GTK loses a key that comes before the list is open.
     def show_all_files(self, type_name: str) -> None:
         types = next(control for control in self.read_controls().walk() if control.name == type_name)
         self.actions.click(types.bounds.center)
-        self.actions.press_keys(Key.DOWN)
-        self.actions.press_keys(Key.ENTER)
+        rows = wait_until(self._clock, "open the list of the types", f"a row below {type_name!r}", self._rows,
+            lambda rows: len(rows) > 1 and rows[0].name == type_name, WAIT_SECONDS)
+        self.actions.click(rows[1].bounds.center)
+
+    # The rows of the open list of the types, from the top, and none while it is closed. The list is a window of its
+    # own, which has no name.
+    def _rows(self) -> list[Control]:
+        if not self._lists.of_process(self._app.process_id):
+            return []
+
+        return [control for control in self._list_reader.read_controls().walk() if control.name]
