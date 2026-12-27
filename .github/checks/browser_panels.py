@@ -175,9 +175,12 @@ def check_finger_scroll(page, results, place, state):
     results.check_value(page, f"Part {place} scrolled by a finger {state}", f"{part_at(place)}.scrollTop > 0", True)
 
 
-# Hides and opens the panels on a tablet with room for all parts, and scrolls each part.
+# Scrolls each part on a tablet with room for all of them, and hides and opens the panel whose text box had the focus.
+# The box does not get it back, because that would bring up the on-screen keyboard.
 def check_tablet(page, results):
     room = room_of(page)
+    page.tap_element(box_in(ABOVE_PLACE))
+    page.wait_for(FOCUSED, f"Text {ABOVE_PLACE}")
 
     for place in (ABOVE_PLACE, MAIN_PLACE, RIGHT_PLACE):
         check_finger_scroll(page, results, place, "on a tablet")
