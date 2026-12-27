@@ -23,6 +23,9 @@
         <EmbeddedResource
             Include="..\..\..\PalworldRandomizer.DomRenderer\Pictures\Flags\*.png"
             LogicalName="Flags/%(Filename)%(Extension)" />
+        <AssemblyMetadata
+            Include="MadeUpGameFiles"
+            Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'made_up_game_files.py'))" />
         <EmbeddedResource
             Include="..\FileNameDates.json"
             LogicalName="FileNameDates.json" />

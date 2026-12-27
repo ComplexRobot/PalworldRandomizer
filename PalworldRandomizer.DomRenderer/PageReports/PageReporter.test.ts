@@ -2,6 +2,7 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type * as jsdom from "jsdom";
 import { NewWindow } from "../RendererTests/NewWindow.ts";
+import type { IContentsState } from "./IContentsState.ts";
 import { PageReporter } from "./PageReporter.ts";
 
 /** The code of the key that the tests press. */
@@ -120,6 +121,13 @@ await test("an uncaught error and an unhandled rejection are reported with their
         { Kind: "Error", Text: "TypeError: tab is undefined\nOnHover@strip.js:1:2" },
         { Kind: "Error", Text: "Unhandled rejection: no runtime" },
     ]);
+});
+
+await test("the state of the contents of the tests is reported with the number of the order that it answers", () => {
+    const page = new WatchedPage();
+    const state: IContentsState = { Shown: true, Text: "one", Selected: "", Right: 0, Down: 1.5, Focused: "body" };
+    page.Reporter.ReportContents(7, state);
+    Assert.deepEqual(page.Events(), [{ Kind: "Contents", Order: 7, ...state }]);
 });
 
 await test("the end of the loading of .NET is reported once", () => {

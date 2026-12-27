@@ -27,6 +27,7 @@ export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow,
     return StartUI({
         Window: frame,
         DotNet: dotNet,
+        DotNetStart: null,
         Settings: settings,
         GameFiles: new GameFiles(new SystemFiles(), new KeptPaths(settings), drags, PageTexts),
         GameData: null,

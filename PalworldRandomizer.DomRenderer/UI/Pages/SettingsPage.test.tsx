@@ -150,7 +150,7 @@ await test("a category from the list shows from its top, also the current one, a
 
 await test("the page takes the focus when the control that had it goes with its category", async () => {
     const { Tabs: tabs } = DrawPage("Settings");
-    await userEvent.click(screen.getByRole("combobox"));
+    await userEvent.click(screen.getByRole("combobox", { name: "Language" }));
     act(() => {
         tabs.ChangeHistory(1, history => ({ ...history, Current: { Text: null, Category: "Licenses" } }));
     });

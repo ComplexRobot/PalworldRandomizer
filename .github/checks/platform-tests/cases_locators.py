@@ -9,7 +9,7 @@ from driver.control import Control
 from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.step_failure import StepFailure
-from fakes.controls import button, content, tab
+from fakes.controls import SEARCH_BOX, button, content, tab
 
 
 # The distance between two controls of a strip, from the left of one to that of the next, and the area of each.
@@ -118,6 +118,18 @@ class LocatorsTests(unittest.TestCase):
 
         self.assertIn("last observed Maximize more than once", str(raised.exception))
 
+    # The text box of a name is found beside others. A fault: two text boxes have the name, or none. Finding it fails.
+    def test_a_text_box_is_found_by_its_name_alone(self) -> None:
+        other = replace(SEARCH_BOX, name="Other")
+        locators = Locators(content(other, SEARCH_BOX, button("Other")))
+        self.assertIs(other, locators.text_box("Other"))
+
+        for count, root in ((0, content(other)), (2, content(SEARCH_BOX, SEARCH_BOX))):
+            with self.subTest(count=count):
+                with self.assertRaisesRegex(StepFailure, "find the text box 'Search': expected exactly one text box "
+                    f"with the label; last observed {count}"):
+                    Locators(root).text_box("Search")
+
     # The dropdown is found beside a button with the same name. A fault: the tree holds only the button.
     def test_the_dropdown_is_found_by_its_label(self) -> None:
         dropdown = Control(Role.COMBO_BOX, "Language", AREA, "Deutsch")
@@ -127,6 +139,17 @@ class LocatorsTests(unittest.TestCase):
             Locators(content(button("Language"))).dropdown("Language")
 
         self.assertEqual("find the dropdown 'Language': expected exactly one dropdown with the label; last observed 0",
+            str(raised.exception))
+
+    # The text box is found beside a control with the same name. A fault: two text boxes have the label.
+    def test_the_text_box_is_found_by_its_label(self) -> None:
+        text_box = Control(Role.TEXT_BOX, "Example", AREA, "12/31/2026")
+        self.assertIs(text_box, Locators(content(button("Example"), text_box)).text_box("Example"))
+
+        with self.assertRaises(StepFailure) as raised:
+            Locators(content(text_box, text_box)).text_box("Example")
+
+        self.assertEqual("find the text box 'Example': expected exactly one text box with the label; last observed 2",
             str(raised.exception))
 
     # A fault: the tree holds no tab list. Finding it fails the step.

@@ -55,6 +55,11 @@ class Locators:
     def search_box(self) -> Control:
         return self._only(Role.TEXT_BOX, "the search box")
 
+    # The search boxes of all pages that show, from the left.
+    def search_boxes(self) -> list[Control]:
+        return sorted((control for control in self._root.walk() if control.role == Role.TEXT_BOX),
+            key=lambda box: box.bounds.left)
+
     # The first row of the strip, over the whole width of the page and down to the bottom of the first tab.
     def first_row(self) -> Rectangle:
         page = self._root.bounds
@@ -84,12 +89,11 @@ class Locators:
 
     # The dropdown with the label. Fails the step unless the tree holds exactly one.
     def dropdown(self, label: str) -> Control:
-        found = [control for control in self.named(label) if control.role is Role.COMBO_BOX]
+        return self._labeled(Role.COMBO_BOX, "dropdown", label)
 
-        if len(found) != 1:
-            raise StepFailure(f"find the dropdown {label!r}", "exactly one dropdown with the label", f"{len(found)}")
-
-        return found[0]
+    # The text box with the label. Fails the step unless the tree holds exactly one.
+    def text_box(self, label: str) -> Control:
+        return self._labeled(Role.TEXT_BOX, "text box", label)
 
     # Whether the row of a list that has the name, or holds a control with it, is the chosen one.
     def is_chosen(self, name: str) -> bool:
@@ -144,6 +148,16 @@ class Locators:
                 f"{end - start} wide")
 
         return Point((start + end) / 2, (row_top + row_bottom) / 2)
+
+    # The one control of the role, which kind puts into words, with the label. Fails the step unless the tree holds
+    # exactly one.
+    def _labeled(self, role: Role, kind: str, label: str) -> Control:
+        found = [control for control in self.named(label) if control.role is role]
+
+        if len(found) != 1:
+            raise StepFailure(f"find the {kind} {label!r}", f"exactly one {kind} with the label", f"{len(found)}")
+
+        return found[0]
 
     # The control that holds the buttons of the strip. Fails the step unless exactly one has the name of the tab strip.
     def _strip_buttons(self) -> Control:

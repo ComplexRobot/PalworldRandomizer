@@ -1,8 +1,8 @@
 # Serves the published browser app from .publish/Browser/wwwroot under the subpath /PalworldRandomizer/ of web servers
 # on 127.0.0.1, which browser_servers.py starts, and runs the cases of cases_of in headless Chromium, each in a browser
 # context of its own. The file of each case says at its top what the case checks. Then every request that reached a
-# server or left a page lies under the subpath, and no page but those of a file that does not load threw an uncaught
-# error.
+# server or left a page lies under the subpath, and no page but those of a file that does not load or of a .NET that
+# does not start threw an uncaught error.
 # A step of a case that does not come about, such as a click on a button that does not show, ends that case and fails it
 # by its name. The other cases still run.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose packages it imports.
@@ -14,24 +14,33 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
+from browser_borders import check_borders
 from browser_categories import check_categories
 from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
+from browser_docked_contents import check_docked_contents
+from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
 from browser_failed_ui import check_failed_ui
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
+from browser_game_files import (BLOCK_DATABASE, RECORD_MAIN, check_blocked_database, check_full_database,
+    check_game_files)
 from browser_history import check_history
+from browser_kept_contents import check_kept_contents
 from browser_languages import check_languages
 from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
+from browser_moved_borders import check_moved_borders
 from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
+from browser_panel_moves import check_panel_moves
 from browser_panels import check_panels, check_panels_by_finger
 from browser_phone import check_phone
 from browser_results import Results
-from browser_servers import UI_FILES, Servers
+from browser_servers import DOTNET_SCRIPT, UI_FILES, Servers
 from browser_small_text import check_small_text
-from browser_starts import (COUNT_REFUSED_WRITES, RECORD_LOADS, check_blocked_storage, check_failed_dotnet,
-    check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet)
+from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, HOLD_LONG_TIMERS, NO_MEMORY_TOAST, NOT_LOADED_TOAST,
+    RECORD_LOADS, REFUSED_MEMORY, check_blocked_storage, check_failed_dotnet, check_failed_registration,
+    check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet, refuse_memory)
 from browser_strip import check_strip
 from browser_text_size import check_text_size
 from browser_toast_scrolling import check_toast_scrolling
@@ -53,19 +62,34 @@ class Case:
 
 
 # The cases in their order, in Chromium, in the one whose pages meet the uncaught error of a file that does not load or
-# in the one that blocks the storage of every site.
+# of a .NET that does not start, or in the one that blocks the storage of every site.
 def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
         Case("Tab strip case", check_strip, chromium, servers.app),
         Case("Tab menu case", check_menu, chromium, servers.app),
+        Case("Docked tabs case", check_docked_tabs, chromium, servers.app),
+        Case("Docked tabs by finger case", check_docked_tabs_by_finger, chromium, servers.app),
+        Case("Docked contents case", partial(check_docked_contents, servers.page_contents), chromium,
+            servers.reported),
         Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
+        Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
+        Case("Panel moves case", check_panel_moves, chromium, servers.app),
+        Case("Moved borders case", check_moved_borders, chromium, servers.app),
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
-        Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
-        Case("Failed .NET case", check_failed_dotnet, failed_file_chromium, servers.refused_dotnet),
+        Case("Borders case", check_borders, chromium, servers.app),
+        Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet,
+            HOLD_LONG_TIMERS),
+        Case("Failed .NET case", partial(check_failed_dotnet, "a missing script of .NET", DOTNET_SCRIPT, 1,
+            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_dotnet),
+        Case("Failed assembly case", partial(check_failed_dotnet, "a missing assembly", FAILED_DOWNLOAD, 2,
+            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_assembly),
+        *(Case(f"Refused memory case of {browser}", partial(check_failed_dotnet, f"memory refused as in {browser}",
+            "memory", 1, NO_MEMORY_TOAST), failed_file_chromium, servers.app, refuse_memory(message))
+            for browser, message in REFUSED_MEMORY.items()),
         *(Case(f"Failed {name} case", partial(check_failed_ui, name), failed_file_chromium, servers.refused_ui[name])
             for name in UI_FILES),
         Case("Languages case", check_languages, chromium, servers.app),
@@ -75,6 +99,9 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Phone case", check_phone, chromium, servers.app),
         Case("History case", check_history, chromium, servers.app),
         Case("User reload case", check_user_reloads, chromium, servers.app, RECORD_LOADS),
+        Case("Game files case", check_game_files, chromium, servers.app, RECORD_MAIN),
+        Case("Blocked database case", check_blocked_database, chromium, servers.app, RECORD_MAIN + BLOCK_DATABASE),
+        Case("Full database case", check_full_database, chromium, servers.app, RECORD_MAIN),
         Case("Full storage case", check_full_storage, chromium, servers.app, COUNT_REFUSED_WRITES),
         Case("Reload limit case", check_reload_limit, chromium, servers.idle_worker, RECORD_LOADS),
         Case("Failed registration case", check_failed_registration, chromium, servers.without_worker),

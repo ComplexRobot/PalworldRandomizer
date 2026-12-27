@@ -1,11 +1,13 @@
+import { FirstDateSettings } from "../Dates/FirstDateSettings.ts";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
 import { English } from "../Languages/LanguageTexts.ts";
 import type { ISettings } from "./ISettings.ts";
+import { DateSettingsIn } from "./SavedDates.ts";
 import { SettingsName } from "./SettingsName.ts";
 
 /** The settings of a first start. */
-const _defaults: ISettings = { Language: English, GameVersion: "" };
+const _defaults: ISettings = { Language: English, GameVersion: "", ...FirstDateSettings };
 
 /** The number of spaces before each setting in the saved text. */
 const _indentation = 4;
@@ -60,7 +62,11 @@ function GameVersionIn(saved: object, report: (error: unknown) => void): string 
 export async function ReadSettings(storage: ISettingsStorage, languages: readonly ILanguage[],
     report: (error: unknown) => void): Promise<ISettings> {
     const saved = await ReadAll(storage, report);
-    return { Language: LanguageIn(saved, languages, report), GameVersion: GameVersionIn(saved, report) };
+    return {
+        Language: LanguageIn(saved, languages, report),
+        GameVersion: GameVersionIn(saved, report),
+        ...DateSettingsIn(saved, report),
+    };
 }
 
 /** The settings that a change of some keeps, none when the text cannot be read. */

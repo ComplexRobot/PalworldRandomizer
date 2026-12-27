@@ -29,9 +29,19 @@ public class VfsFileProvider(IIconStore icons)
     public bool GameVersionUpdated { get; private set; }
 
     /// <summary>
-    /// The project version in the archive's DefaultGame.ini, read by <see cref="ReadGameVersion"/>. Starts empty.
+    /// The project version in the archive's DefaultGame.ini, or null until <see cref="ReadGameVersion"/> has read it.
     /// </summary>
-    public string GameVersion { get; private set; } = "";
+    public string? GameVersion { get; private set; }
+
+    /// <summary>
+    /// The first failure of the system to give bytes of the archive, or null.
+    /// </summary>
+    public IOException? ReadFailure => _archive?.ReadFailure;
+
+    /// <summary>
+    /// The archive that <see cref="MountArchive"/> took, or null.
+    /// </summary>
+    private StreamArchive? _archive;
 
     /// <summary>
     /// Icon names <see cref="SaveTexturePng"/> has already handled, so each icon is saved at most once.
@@ -42,6 +52,27 @@ public class VfsFileProvider(IIconStore icons)
     /// Does nothing: implements the abstract base method with an empty body.
     /// </summary>
     public override void Initialize() { }
+
+    /// <summary>
+    /// Mounts <paramref name="archive"/> as the game's archive and keeps it until the provider is disposed, also when
+    /// it throws. Throws <see cref="InvalidDataException"/> when the archive holds nothing that can be mounted.
+    /// </summary>
+    public void MountArchive(StreamArchive archive) {
+        _archive = archive;
+        RegisterVfs(GameArchive.ArchiveName, [archive]);
+
+        if (Mount() == 0) {
+            throw new InvalidDataException("The archive holds nothing that can be mounted.");
+        }
+    }
+
+    /// <summary>
+    /// Disposes the provider and the archive. CUE4Parse leaves an archive open whose footer it could not read.
+    /// </summary>
+    public override void Dispose() {
+        base.Dispose();
+        _archive?.Dispose();
+    }
 
     /// <summary>
     /// Adds a file on disk to the provider's files, under <paramref name="mountPoint"/>.
@@ -114,19 +145,20 @@ public class VfsFileProvider(IIconStore icons)
             return package.GetExports();
         }
 
-        throw new InvalidDataException($"Failed to load package '{path}'.");
+        throw new InvalidDataException($"Failed to load package '{path}'.", ReadFailure);
     }
 
     /// <summary>
     /// Returns the rows of the data table at <paramref name="path"/>, keyed by row name. Throws
-    /// <see cref="InvalidDataException"/> when the asset has no first export or that export is not a data table.
+    /// <see cref="InvalidDataException"/> when the asset has no first export, when that export is not a data table and
+    /// when CUE4Parse did not get as far as its rows.
     /// </summary>
     public Dictionary<FName, FStructFallback> LoadDataTable(string path) {
-        if (LoadAsset(path).FirstOrDefault() is UDataTable dataTable) {
+        if (LoadAsset(path).FirstOrDefault() is UDataTable { RowMap: not null } dataTable) {
             return dataTable.RowMap;
         }
 
-        throw new InvalidDataException($"'{path}' is not a data table.");
+        throw new InvalidDataException($"'{path}' is not a data table with rows that can be read.");
     }
 
     /// <summary>

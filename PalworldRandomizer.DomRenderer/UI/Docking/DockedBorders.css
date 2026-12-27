@@ -1,0 +1,67 @@
+/* The borders of an arrangement cover the whole element around them, which needs a position, and let the pointer by. */
+.docked-borders {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+/* A border lies before the line that PlaceStyle.ts gives it. */
+.docked-border {
+    position: absolute;
+    outline: none;
+    pointer-events: auto;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.docked-border[aria-orientation="vertical"] {
+    min-width: var(--docked-border-width);
+    margin-left: calc(-1 * var(--docked-border-width));
+    cursor: col-resize;
+}
+
+.docked-border[aria-orientation="horizontal"] {
+    min-height: var(--docked-border-width);
+    margin-top: calc(-1 * var(--docked-border-width));
+    cursor: row-resize;
+}
+
+/* A short line in the middle of the border, which grows to its whole length while the user points at it or moves it. */
+.docked-border::before {
+    --line-length: min(2rem, 100%);
+
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    border-radius: var(--space-xs);
+    background: var(--color-line-strong);
+}
+
+.docked-border[aria-orientation="vertical"]::before {
+    width: var(--space-xs);
+    height: var(--line-length);
+}
+
+.docked-border[aria-orientation="horizontal"]::before {
+    width: var(--line-length);
+    height: var(--space-xs);
+}
+
+.docked-border:is(:hover, :focus-visible, [data-dragged="true"])::before {
+    --line-length: 100%;
+
+    background: var(--color-accent);
+}
+
+/* A contrast theme of the system draws no other background than one of its own colors. */
+@media (forced-colors: active) {
+    .docked-border::before {
+        background: CanvasText;
+    }
+
+    .docked-border:is(:hover, :focus-visible, [data-dragged="true"])::before {
+        background: Highlight;
+    }
+}

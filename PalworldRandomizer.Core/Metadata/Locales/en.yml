@@ -27,6 +27,16 @@ GenerationStatusPanelName: Generation status
 ResultsPanelName: Results
 SpawnAreasPanelName: Spawn areas
 HidePanelButtonName: "Hide {0}"
+MovePanelButtonName: "Move {0}"
+LeftEdgeRowName: Left edge
+RightEdgeRowName: Right edge
+TopEdgeRowName: Top edge
+BottomEdgeRowName: Bottom edge
+LeftSideRowName: "Left of {0}"
+RightSideRowName: "Right of {0}"
+TopSideRowName: "Above {0}"
+BottomSideRowName: "Below {0}"
+MainPartName: the main part
 SearchPagesHint: Search pages
 UndoClosedTab: Undo
 TabListName: Open tabs
@@ -37,6 +47,15 @@ MoveTabLeftRowName: Move left
 MoveTabRightRowName: Move right
 MoveTabToStartRowName: Move to start
 MoveTabToEndRowName: Move to end
+DockTabLeftRowName: Dock left
+DockTabRightRowName: Dock right
+DockTabTopRowName: Dock top
+DockTabBottomRowName: Dock bottom
+UndockTabRowName: Undock
+DockedTabLeftText: Docked at the left edge of the window
+DockedTabRightText: Docked at the right edge of the window
+DockedTabTopText: Docked at the top edge of the window
+DockedTabBottomText: Docked at the bottom edge of the window
 CloseOtherTabsRowName: Close other tabs
 CloseTabsToTheRightRowName: Close tabs to the right
 ReopenClosedTabRowName: Reopen closed tab
@@ -75,10 +94,15 @@ DotNetMissingTitle: A part of the app did not start
 DotNetWorkerLateText: The browser took too long to prepare the work on the game files. Reload the page to try again.
 DotNetWorkerFailedText: A file for the work on the game files did not load or start. Reload the page to try again.
 DotNetNotIsolatedText: The browser does not let this page work on the game files. Reload it, or try another browser.
+DotNetNotLoadedText: A file for the work on the game files did not load. Check the connection and reload the page.
+DotNetNoMemoryText: The browser refused the memory for the work on the game files. Open the app in a new browser tab.
+DotNetNotStartedText: The work on the game files cannot start. Open the app in a new browser tab or in another browser.
+DotNetLateTitle: A part of the app has not started yet
+DotNetLateText: To work on the game files, open the app in a new browser tab. On a slow connection, first wait longer.
 DotNetNotSavedText: The files of .NET could not be saved in the app's data folder. Try again.
 DotNetUnusableText: .NET was installed but does not work on this computer. Restart the computer and try again.
 GameFilesSectionName: Game files
-ArchiveDescription: The archive with the data of the game. It lies in the game's folder, in Pal/Content/Paks.
+ArchiveDescription: The archive with the data of the game.
 MappingsDescription: The mapping file, with which the app reads the archive. It has to fit the version of the game.
 TypeFileHint: Type a path, or drop the file here
 DropFileHint: Choose the file, or drop it here
@@ -125,3 +149,37 @@ GameDataFailedTitle: The game data could not be loaded
 GameDataFailedText: Both files passed the test, but the loading failed. Choose Test again on Setup to try once more.
 NewGameVersionTitle: The game has a new version
 NewGameVersionText: "The game now has the version {0}. A new version can need a new Mappings.usmap."
+DatesSectionName: Date and time
+DateOrderName: Order of dates
+DateOrderDescription: Follows the language of the app until you choose an order.
+MonthDayYearName: Month, day, year
+DayMonthYearName: Day, month, year
+YearMonthDayName: Year, month, day
+DateSeparatorName: Separator in dates
+DateSeparatorDescription: What stands between the day, the month and the year.
+SlashName: Slash (/)
+HyphenName: Hyphen (-)
+ClockName: Clock
+ClockDescription: Follows the language of the app until you choose a clock.
+TwelveHoursName: 12 hours
+TwentyFourHoursName: 24 hours
+DateExampleName: Example
+DateExampleDescription: A date and a time as the app shows them.
+FileDateFormatName: Date format for file names
+FileDateFormatDescription: The app names the files that it generates by their date and time in this format.
+FileDateFormatInUseText: "The app still uses the last good format: {0}"
+FileNameExampleName: Example of a file name
+FileNameExampleDescription: The letters below stand for parts of the date. Every other character stays as it is.
+YearLettersText: Year
+MonthLettersText: Month
+DayLettersText: Day
+LongHourLettersText: Hour from 0 to 23
+ShortHourLettersText: Hour from 1 to 12
+HalfDayLettersText: AM or PM
+MinuteLettersText: Minute
+SecondLettersText: Second
+EmptyFileDateFormatText: "The date format is empty. Type one, such as {0}."
+RefusedCharacterText: "Not every system allows the character {0} in a file name. Use another one, such as a hyphen."
+InvisibleCharacterText: The date format holds an invisible character, such as a tab. Remove it, or type the format anew.
+DeviceNameText: Windows keeps such a name for a device. Put a word or another part of the date in front of it.
+LongFileDateFormatText: The date format is too long for the name of a file. Shorten it.

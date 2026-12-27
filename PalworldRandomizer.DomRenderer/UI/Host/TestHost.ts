@@ -112,7 +112,7 @@ export function TestGameData(): ITestGameData {
  */
 export function TestHost(changes: Partial<IUIHost> = {}): IUIHost {
     return {
-        Window: null, DotNet: null, Settings: null, GameFiles: null, GameData: null, ReportError: Assert.fail,
-        ...changes,
+        Window: null, DotNet: null, DotNetStart: null, Settings: null, GameFiles: null, GameData: null,
+        ReportError: Assert.fail, ...changes,
     };
 }

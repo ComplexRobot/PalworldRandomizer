@@ -1,15 +1,17 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ArrangementChange } from "../Docking/ArrangementChange.ts";
+import type { Edge } from "../Docking/Edge.ts";
 import type { HistoryChange } from "../History/HistoryChange.ts";
 import type { PageName } from "../Pages/PageName.ts";
 import { Timers } from "../Shared/Timers.ts";
+import { DockTab, UndockTab } from "./DockRules.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
 import { OpenSettings } from "./OpenSettings.ts";
 import type { TabChange } from "./TabChange.ts";
 import {
     AddTab, ChangeArrangement, ChangeHistory, CloseTab, FirstTab, ForgetTab, InPlace, MoveTab, MoveTabBy, OpenPage,
-    RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt,
+    RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt, UseTab,
 } from "./TabRules.ts";
 
 /** The milliseconds for which a closed tab can come back. */
@@ -41,6 +43,11 @@ export class TabCommands implements ITabCommands {
     /** Selects the tab of the number. */
     public Select(id: number, staysInPlace = false): void {
         this.Change(state => SelectTab(state, id), staysInPlace);
+    }
+
+    /** Selects the tab whose page the user clicked in or moved the focus into. The window stays in place. */
+    public Use(id: number): void {
+        this._store.setState(state => UseTab(state, id));
     }
 
     /** Selects the open tab at the place, counted from 0, or does nothing when fewer are open. */
@@ -85,6 +92,22 @@ export class TabCommands implements ITabCommands {
      */
     public MoveBy(id: number, places: number): void {
         this._store.setState(state => MoveTabBy(state, id, places));
+    }
+
+    /**
+     * Docks the tab of the number at the edge of the window, outside the tabs that are docked there already. The page
+     * in use stays in use. A new tab opens in the middle when no other tab is left there.
+     */
+    public Dock(id: number, edge: Edge): void {
+        this._store.setState(state => DockTab(state, id, edge));
+    }
+
+    /**
+     * Brings the docked tab of the number back to the middle and selects it, so that its page shows there. The window
+     * stays in place.
+     */
+    public Undock(id: number): void {
+        this.Change(state => UndockTab(state, id), true);
     }
 
     /** Puts the text into the search box of the tab of the number. */

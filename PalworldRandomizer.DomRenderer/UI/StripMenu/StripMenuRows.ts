@@ -1,6 +1,8 @@
+import type { Edge } from "../Docking/Edge.ts";
 import type { IHostWindow } from "../Host/IHostWindow.js";
 import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
 import { ShortcutText } from "../Shortcuts/ShortcutText.ts";
+import { DockedEdge } from "../Tabs/DockedTabs.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import type { ITabState } from "../Tabs/ITabState.ts";
 import { IdsAfter, OpenTabs, OtherIds } from "../Tabs/TabRules.ts";
@@ -10,6 +12,9 @@ import { MaximizeTextName } from "../Window/MaximizeTextName.ts";
 
 /** The shortcuts of the rows whose keys act anywhere, as the system writes them. */
 type RowHints = Partial<ReturnType<typeof TabChords>>;
+
+/** The edges of the window in the order of their rows. */
+const _edges: readonly Edge[] = ["Left", "Right", "Top", "Bottom"];
 
 /** The row with the text of the name. */
 function Row(texts: Texts, name: string, act: () => void,
@@ -46,6 +51,19 @@ function MoveRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts
         Row(texts, "MoveTabToEndRowName", () => {
             tabs.Move(id, last);
         }, { IsDisabled: isLast }),
+    ];
+}
+
+/** The rows that dock the open tab of the number at an edge of the window and bring it back to the middle. */
+function DockRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts): readonly IPopUpRow[] {
+    const present = DockedEdge(state, id);
+    return [
+        ..._edges.map((edge, place) => Row(texts, `DockTab${edge}RowName`, () => {
+            tabs.Dock(id, edge);
+        }, { IsDisabled: edge === present, StartsGroup: place === 0 })),
+        Row(texts, "UndockTabRowName", () => {
+            tabs.Undock(id);
+        }, { IsDisabled: present === null }),
     ];
 }
 
@@ -87,8 +105,11 @@ export function TabRows(tabs: ITabCommands, state: ITabState, id: number | null,
                 tabs.Add();
             }, { Hint: hints.Add }),
         ],
-        ...openId === undefined
-            ? [] : [...MoveRows(tabs, state, openId, texts), ...CloseRows(tabs, state, openId, texts, hints)],
+        ...openId === undefined ? [] : [
+            ...MoveRows(tabs, state, openId, texts),
+            ...DockRows(tabs, state, openId, texts),
+            ...CloseRows(tabs, state, openId, texts, hints),
+        ],
         Row(texts, "ReopenClosedTabRowName", () => {
             tabs.Restore(closedId, true);
         }, { IsDisabled: closedId === undefined || !state.ClosedIds.includes(closedId), Hint: hints.Restore }),

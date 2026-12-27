@@ -1,7 +1,11 @@
+from collections.abc import Mapping
+
 from case_fakes.entry import Entry
 from case_fakes.fault import Fault
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
+from case_fakes.simulated_dates import SimulatedDates
+from case_fakes.simulated_docks import SimulatedDocks
 from case_fakes.simulated_languages import LANGUAGE_NAMES, SimulatedLanguages
 from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_tab import SimulatedTab
@@ -12,6 +16,7 @@ from cases.panel_cases import HIDE_PANEL
 from cases.tab_cases import MOVE_RIGHT
 from cases.window_button import WindowButton
 from cases.window_cases import STRIP_END_NAMES, STRIP_END_SPACE
+from cases.window_edge import DOCK_ROWS, UNDOCK
 from driver.control import Control
 from driver.point import Point
 from driver.rectangle import Rectangle
@@ -30,28 +35,37 @@ CLOSE_BUTTON_SIZE = 16
 # The place of the X in its tab: how far its right edge lies from that of the tab, and how far it lies below the top.
 CLOSE_BUTTON_RIGHT = 4
 CLOSE_BUTTON_TOP = 7
+# The names of the rows in the menu of a tab, from the top.
+MENU_ROWS = (MOVE_RIGHT, *DOCK_ROWS.values(), UNDOCK)
+# How far below the top of the window the pages start, whose parts below are measured from the top of the window.
+PAGES_TOP = 60
 SEARCH_BOX = Rectangle(100, 100, 300, 30)
+CONTENTS_TOP = 200
 PAGE_BUTTON = Rectangle(100, 150, 300, 30)
 DROPDOWN = Rectangle(300, 100, 150, 30)
+# The place of the dates in the window, below the dropdown of the language.
+DATES = Point(300, 150)
 # The top of the panel in the window, the size of its button and the height of its strip, which is as wide as that
 # button.
 PANEL_TOP = 100
 PANEL_BUTTON_SIZE = 30
 PANEL_STRIP_HEIGHT = 300
+# The most of its width that a page leaves free at each side of its search box and its button.
+NARROW_SIDE = 1 / 4
 
 
 # The simulated app window's controls and the regions that its input lands on, for one state of the app: the strip's
 # entries in rows beside the room of the icon, two trailing buttons, the window buttons when the app draws them, the
-# rows of the open language list, the row MOVE_RIGHT of the open menu of a tab, and the page of the selected tab. The
-# rows of the menu and of the list lie above all, and the entries above the buttons, so that they take the input where
-# they overlap.
+# rows of the open language list, MENU_ROWS of the open menu of a tab, and each page that shows with the text box of the
+# contents that a case brought into it. The rows of the menu and of the list lie above all, and the entries above the
+# buttons, so that they take the input where they overlap.
 class SimulatedLayout:
     # Lays the entries out in the window's bounds. The first row ends before the trailing buttons. Of the faults, one
     # ends it at the window's right edge when the entries do not fit, and one moves the trailing buttons into the last
-    # row.
+    # row. Without docks, no tab is docked, and the page of the selected tab shows alone.
     def __init__(self, window: Rectangle, entries: list[Entry], selected: SimulatedTab, search_focused: bool,
-        window_buttons: bool, languages: SimulatedLanguages, menu: SimulatedMenu | None,
-        faults: frozenset[Fault]) -> None:
+        window_buttons: bool, languages: SimulatedLanguages, dates: SimulatedDates, menu: SimulatedMenu | None,
+        faults: frozenset[Fault], docks: SimulatedDocks | None = None) -> None:
         cover_buttons = Fault.WRAPPED_TABS_COVER_THE_WINDOW_BUTTONS in faults
         button_room = len(WindowButton) * WINDOW_BUTTON_WIDTH if window_buttons else 0
         trailing_left = right(window) - button_room - STRIP_END_SPACE - len(STRIP_END_NAMES) * TRAILING_BUTTON_WIDTH
@@ -74,7 +88,8 @@ class SimulatedLayout:
             children=(Control(Role.OTHER, "", window, children=tabs),))
         strip_buttons = Control(Role.OTHER, tab_list.name, Rectangle(start, window.top + strip_height, 0, 0),
             children=tuple(control for control in entry_controls if control.role == Role.BUTTON))
-        page_controls = self._page(window, selected, search_focused, languages)
+        page_controls = self._pages(window, _shown_pages(window, entries, selected, docks), selected, search_focused,
+            languages, dates)
         self._regions.append(Region(RegionKind.PAGE, window))
         self.root = Control(Role.DOCUMENT, APP_TITLE, window, children=(
             Control(Role.OTHER, "", window, children=(tab_list, strip_buttons, *header)),
@@ -90,30 +105,47 @@ class SimulatedLayout:
         return region if region is not None and region.kind in (RegionKind.TAB, RegionKind.UNDO_ITEM,
             RegionKind.PLUS) else None
 
+    # Adds the regions of the pages at their places and returns the controls in them. The search box of the selected tab
+    # has the keys when search_focused is set.
+    def _pages(self, window: Rectangle, places: Mapping[SimulatedTab, Rectangle], selected: SimulatedTab,
+        search_focused: bool, languages: SimulatedLanguages, dates: SimulatedDates) -> tuple[Control, ...]:
+        controls: list[Control] = []
+
+        for tab, place in places.items():
+            page = Rectangle(place.left, place.top - PAGES_TOP, place.width, window.height)
+            controls += self._page(page, tab, search_focused and tab is selected, languages, dates)
+            controls += self._contents(_in_page(page, SEARCH_BOX), tab)
+            self._regions.append(Region(RegionKind.PAGE, place, tab))
+
+        return tuple(controls)
+
     # Adds the regions of the page of the tab and returns their controls: the search box and the button of FOUND_PAGE on
-    # the New Tab page, the dropdown of the language on the Settings page, and on another page the button that hides its
-    # panel or, while it is hidden, its strip.
+    # the New Tab page, the dropdown of the language and the dates on the Settings page, and on another page the button
+    # that hides its panel or, while it is hidden, its strip.
     def _page(self, window: Rectangle, tab: SimulatedTab, search_focused: bool,
-        languages: SimulatedLanguages) -> tuple[Control, ...]:
+        languages: SimulatedLanguages, dates: SimulatedDates) -> tuple[Control, ...]:
         panel = tab.panel
+        window = tab.panel_move.page_from_the_panel(window, panel)
 
         if tab.shows_settings:
-            dropdown = _inside(window, DROPDOWN)
-            self._regions.append(Region(RegionKind.DROPDOWN, dropdown))
+            dropdown = _in_page(window, DROPDOWN)
+            left, top = window.left + DATES.left, window.top + DATES.top
+            self._regions.append(Region(RegionKind.DROPDOWN, dropdown, tab))
+            self._regions.append(Region(RegionKind.DATE_DROPDOWN, dates.dropdown_area(left, top), tab))
             return (Control(Role.COMBO_BOX, LANGUAGE_LABEL, dropdown, LANGUAGE_NAMES[languages.in_dropdown],
-                focused=languages.marked_choice is not None),)
+                focused=languages.marked_choice is not None), *dates.controls(left, top))
 
         if panel is None:
-            search, button = _inside(window, SEARCH_BOX), _inside(window, PAGE_BUTTON)
-            self._regions.append(Region(RegionKind.SEARCH_BOX, search))
-            self._regions.append(Region(RegionKind.PAGE_BUTTON, button))
+            search, button = _in_page(window, SEARCH_BOX), _in_page(window, PAGE_BUTTON)
+            self._regions.append(Region(RegionKind.SEARCH_BOX, search, tab))
+            self._regions.append(Region(RegionKind.PAGE_BUTTON, button, tab))
             return (Control(Role.TEXT_BOX, "Search", search, tab.text, tab.caret, search_focused),
                 Control(Role.BUTTON, FOUND_PAGE, button))
 
         place = Rectangle(0, PANEL_TOP, PANEL_BUTTON_SIZE, PANEL_STRIP_HEIGHT) if panel.is_hidden \
             else Rectangle(panel.width - PANEL_BUTTON_SIZE, PANEL_TOP, PANEL_BUTTON_SIZE, PANEL_BUTTON_SIZE)
         area = _inside(window, place)
-        self._regions.append(Region(RegionKind.PANEL_BUTTON, area))
+        self._regions.append(Region(RegionKind.PANEL_BUTTON, area, tab))
         return (Control(Role.BUTTON, FOUND_PANEL if panel.is_hidden else HIDE_PANEL, area, focused=panel.has_keys),)
 
     # The controls of the three window buttons at the top right. The entries of the strip take the input over them.
@@ -129,14 +161,28 @@ class SimulatedLayout:
         self._regions.extend(map(Region, (RegionKind.LANGUAGE_BUTTON, RegionKind.SETTINGS_BUTTON), areas))
         return [Control(Role.BUTTON, name, area) for name, area in zip(STRIP_END_NAMES, areas)]
 
-    # Adds the region of the row of the menu of a tab, none while no menu is open, and returns its control.
+    # Adds the regions of the rows of the menu of a tab, none while no menu is open, and returns their controls.
     def _menu_rows(self, menu: SimulatedMenu | None) -> list[Control]:
         if menu is None:
             return []
 
-        area = Rectangle(menu.place.left, menu.place.top, LIST_ROW_WIDTH, ROW_HEIGHT)
-        self._regions.append(Region(RegionKind.MENU_ROW, area, menu.tab))
-        return [Control(Role.OTHER, MOVE_RIGHT, area)]
+        areas = [Rectangle(menu.place.left, menu.place.top + place * ROW_HEIGHT, LIST_ROW_WIDTH, ROW_HEIGHT)
+            for place in range(len(MENU_ROWS))]
+        self._regions.extend(Region(RegionKind.MENU_ROW, area, menu.tab, row=name)
+            for name, area in zip(MENU_ROWS, areas))
+        return [Control(Role.OTHER, name, area) for name, area in zip(MENU_ROWS, areas)]
+
+    # Adds the region of the contents in the page of the tab, none without such contents, and returns the control of
+    # their text box, which is as wide as the search box.
+    def _contents(self, search: Rectangle, tab: SimulatedTab) -> list[Control]:
+        contents = tab.contents
+
+        if contents is None:
+            return []
+
+        area = Rectangle(search.left, search.top + CONTENTS_TOP, search.width, search.height)
+        self._regions.append(Region(RegionKind.CONTENTS, area, tab))
+        return [Control(Role.TEXT_BOX, contents.name, area, contents.text, len(contents.text), contents.focused)]
 
     # Adds the regions of the rows of the language list, none while it is closed, and returns their controls.
     def _language_rows(self, left: float, top: float, languages: SimulatedLanguages) -> list[Control]:
@@ -170,6 +216,21 @@ class SimulatedLayout:
         self._regions.append(Region(RegionKind.PLUS, places[-1]))
         controls.append(Control(Role.BUTTON, "New tab", places[-1]))
         return controls
+
+
+# The places of the pages that show: with docks the page in the middle and those of the docked tabs, without docks the
+# page of the selected tab alone.
+def _shown_pages(window: Rectangle, entries: list[Entry], selected: SimulatedTab,
+    docks: SimulatedDocks | None) -> Mapping[SimulatedTab, Rectangle]:
+    area = Rectangle(window.left, window.top + PAGES_TOP, window.width, window.height - PAGES_TOP)
+    tabs = [entry for entry in entries if isinstance(entry, SimulatedTab)]
+    return {selected: area} if docks is None else docks.places(area, tabs)
+
+
+# The area that lies at the place in the page, whose sides a narrow page leaves nearer to it.
+def _in_page(page: Rectangle, place: Rectangle) -> Rectangle:
+    side = min(place.left, page.width * NARROW_SIDE)
+    return Rectangle(page.left + side, page.top + place.top, min(place.width, page.width - 2 * side), place.height)
 
 
 # The area that lies at the place in the window.

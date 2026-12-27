@@ -3,22 +3,26 @@ from pathlib import Path
 
 from browsers.browser_app import BrowserApp
 from browsers.browser_driver import BrowserDriver
+from browsers.ordered_page_contents import OrderedPageContents
 from browsers.page_control_reader import PageControlReader
 from browsers.page_key_observer import PageKeyObserver
+from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.publication_server import PUBLICATION
 from browsers.reporting_server import REPORT_SCRIPTS
 from cases.key_observer import KeyObserver
+from cases.page_contents import PageContents
 from driver.clock import Clock
 from driver.target import Target
 
 
-# The target and the key observer that CaseRunner takes for the app in one browser, the reports of its page and the
-# driver of the browser.
+# The target, the key observer and the contents of the page that CaseRunner takes for the app in one browser, the
+# reports of its page and the driver of the browser.
 @dataclass(frozen=True)
 class BrowserTarget:
     target: Target
     key_observer: KeyObserver
+    page_contents: PageContents
     reports: PageReports
     driver: BrowserDriver
 
@@ -28,7 +32,9 @@ class BrowserTarget:
 def browser_target(driver: BrowserDriver, clock: Clock, publication: Path = PUBLICATION,
     scripts: Path = REPORT_SCRIPTS, worker_seconds: float = 0) -> BrowserTarget:
     reports = PageReports()
+    orders = PageOrders()
     page_controls = PageControlReader(driver.window_controls)
-    app = BrowserApp(driver.launcher, page_controls, reports, clock, publication, scripts, worker_seconds)
+    app = BrowserApp(driver.launcher, page_controls, reports, orders, clock, publication, scripts, worker_seconds)
     return BrowserTarget(Target(driver.input_device, page_controls, driver.window_reader, app, driver.camera),
-        PageKeyObserver(reports, clock, driver.describe_state, driver.unseen_chords), reports, driver)
+        PageKeyObserver(reports, clock, driver.describe_state, driver.unseen_chords),
+        OrderedPageContents(orders, reports, clock), reports, driver)
