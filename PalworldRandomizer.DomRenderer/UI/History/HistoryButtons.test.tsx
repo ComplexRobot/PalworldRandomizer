@@ -25,7 +25,7 @@ function DrawButtons(...visited: readonly string[]): TabCommands {
 /** The name of each button that shows, with whether it is enabled. */
 function ButtonStates(): readonly (readonly [string | null, boolean])[] {
     return screen.queryAllByRole<HTMLButtonElement>("button")
-        .map(button => [button.getAttribute("aria-label"), !button.disabled]);
+        .map(button => [button.getAttribute("aria-label"), button.ariaDisabled === "false"]);
 }
 
 /** Clicks the button of the name. */
@@ -76,6 +76,19 @@ await test("a click on back and then on forward moves the current entry", async 
     await Click("Forward");
     Assert.equal(CurrentText(tabs), "Second");
     Assert.deepEqual(ButtonStates(), [["Back", true], ["Forward", false]]);
+});
+
+await test("a button that reached the end of the history keeps the focus and does nothing more", async () => {
+    const tabs = DrawButtons("Second");
+
+    for (const [name, text] of [["Back", null], ["Forward", "Second"]] as const) {
+        const button = screen.getByRole<HTMLButtonElement>("button", { name });
+        await Click(name);
+        Assert.ok(document.activeElement === button);
+        Assert.equal(button.disabled, false);
+        await userEvent.keyboard("{Enter}");
+        Assert.equal(CurrentText(tabs), text);
+    }
 });
 
 await test("each tab has a history of its own", async () => {

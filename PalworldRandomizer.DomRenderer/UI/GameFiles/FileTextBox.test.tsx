@@ -9,7 +9,7 @@ import { TypeAtOnce } from "./TypeAtOnce.ts";
 /** The page with the text box of the file, which adds each text that counts to the list. */
 function DrawnBox(texts: string[], file: IGameFile | null, mode: "visible" | "hidden" = "visible"): ReactNode {
     return <Activity mode={mode}>
-        <FileTextBox Id="box" DescriptionId="description" File={file} IsInvalid={false} Hint="planted"
+        <FileTextBox Id="box" DescriptionIds="description" File={file} IsInvalid={false} Hint="planted"
             OnType={text => texts.push(text)} />
     </Activity>;
 }

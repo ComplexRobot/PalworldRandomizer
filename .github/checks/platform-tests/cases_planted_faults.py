@@ -8,7 +8,7 @@ from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_
     LINUX_DESKTOP, MAC_DESKTOP, SAFARI_ON_MAC, WINDOWS_DESKTOP)
 from case_fakes.simulated_target import SimulatedTarget
 from cases.border_cases import PANEL_BORDER_CASE_NAME
-from cases.category_cases import CATEGORIES_CASE_NAME, DOCKED_HISTORY_CASE_NAME
+from cases.category_cases import CATEGORIES_CASE_NAME, DOCKED_HISTORY_CASE_NAME, HISTORY_KEYS_CASE_NAME
 from cases.contents_state import ContentsState
 from cases.contents_steps import CONTENTS, SELECTED_WORD, TYPED_WORDS
 from cases.docking_cases import DOCKED_CONTENTS_CASE_NAME, DOCKING_CASE_NAME
@@ -322,6 +322,11 @@ PLANTED = (
         "click 'Forward': expected the category 'Licenses' alone within 10.0 seconds; last observed ['Setup']"),
     (Fault.CATEGORY_STAYS_BESIDE_THE_NEXT, FIREFOX_ON_WINDOWS, CATEGORIES_CASE_NAME,
         "click 'Back': expected the category 'Setup' alone within 10.0 seconds; last observed ['Setup', 'Licenses']"),
+    (Fault.HISTORY_BUTTON_LOSES_THE_KEYS, CHROME_ON_WINDOWS, HISTORY_KEYS_CASE_NAME,
+        "click 'Back': expected the button 'Back' with the keys within 10.0 seconds; last observed []"),
+    (Fault.HISTORY_BUTTON_DROPS_THE_SHORTCUTS, FIREFOX_ON_LINUX, HISTORY_KEYS_CASE_NAME,
+        "press Alt+Left after a click on 'Forward': expected the category 'Setup' alone within 10.0 seconds; last "
+        "observed ['Licenses']"),
     (Fault.BORDER_DRAG_MOVES_NOTHING, CHROME_ON_LINUX, PAGE_BORDER_CASE_NAME,
         "drag the border to the right: expected the border at"),
     (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, WINDOWS_DESKTOP, PAGE_BORDER_CASE_NAME,

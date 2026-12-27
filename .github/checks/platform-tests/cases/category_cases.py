@@ -29,9 +29,10 @@ EMPTY_PLACE = (0.8, 0.8)
 BACK = "Back"
 FORWARD = "Forward"
 
-# The names of the cases of the categories and of a docked page with a history.
+# The names of the cases of the categories, of a docked page with a history and of the keys on the buttons.
 CATEGORIES_CASE_NAME = "The back and forward buttons go through the opened categories"
 DOCKED_HISTORY_CASE_NAME = "The shortcut for back acts on the docked page in use"
+HISTORY_KEYS_CASE_NAME = "The back and forward buttons keep the keys at both ends"
 
 
 # Goes back from Licenses to Setup, which the user opened before, and forward to Licenses again. Calls after_click
@@ -105,8 +106,29 @@ def back_shortcut_acts_on_the_docked_page_in_use(context: CaseContext) -> None:
     _wait_for_category(context, f"press {back.text} in the docked page", SETUP)
 
 
+# The buttons lead to the first and to the last category that the user opened. The clicked button has the keys there,
+# and the shortcut for back works at once.
+def buttons_keep_the_keys_at_both_ends(context: CaseContext) -> None:
+    back = shortcut_for(context.profile.operating_system, ShortcutAction.BACK)
+    _open_licenses(context)
+    _click_with_the_keys(context, BACK, SETUP)
+    _click_with_the_keys(context, FORWARD, LICENSES)
+    context.actions.press_keys(*back.chord)
+    _wait_for_category(context, f"press {back.text} after a click on {FORWARD!r}", SETUP)
+
+
+# Clicks the button, and waits until the category shows and the button has the keys.
+def _click_with_the_keys(context: CaseContext, button: str, category: str) -> None:
+    step = f"click {button!r}"
+    _click(context, button)
+    _wait_for_category(context, step, category)
+    context.wait(step, f"the button {button!r} with the keys",
+        lambda: [control.name for control in context.locators().focused()], lambda names: names == [button])
+
+
 # The cases of the categories, the same on every target.
 CATEGORY_CASES = (
     Case(CATEGORIES_CASE_NAME, buttons_go_through_the_categories),
     Case(DOCKED_HISTORY_CASE_NAME, back_shortcut_acts_on_the_docked_page_in_use),
+    Case(HISTORY_KEYS_CASE_NAME, buttons_keep_the_keys_at_both_ends),
 )

@@ -150,9 +150,13 @@ class DesktopTestCase(unittest.TestCase):
 
     # Types the path in the place of the one in the box of the game file on Setup, and presses Enter.
     def enter_path(self, session: Session, name: str, path: str) -> None:
+        self.write_path(session, name, path)
+        session.actions.press_keys(Key.ENTER)
+
+    # Types the path in the place of the one in the box of the game file on Setup.
+    def write_path(self, session: Session, name: str, path: str) -> None:
         session.actions.click(Locators(session.read_controls()).text_box(name).bounds.center)
         session.waits.wait_until(f"click the box of {name}", "the box with the keys",
             lambda: Locators(session.read_controls()).text_box(name).focused, bool, WAIT_SECONDS)
         session.actions.press_keys(self.system.traits.modifier, "a")
         session.actions.type_text(path)
-        session.actions.press_keys(Key.ENTER)

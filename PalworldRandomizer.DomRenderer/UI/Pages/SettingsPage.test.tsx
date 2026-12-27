@@ -109,7 +109,7 @@ await test("back and forward go through the opened categories of the tab", async
     await userEvent.click(CategoryButton("Licenses"));
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     Assert.deepEqual(Shown(), ["Setup*", "Licenses", ".setup"]);
-    Assert.equal(screen.getByRole<HTMLButtonElement>("button", { name: "Back" }).disabled, true);
+    Assert.equal(screen.getByRole("button", { name: "Back" }).ariaDisabled, "true");
     await userEvent.click(screen.getByRole("button", { name: "Forward" }));
     Assert.deepEqual(Shown(), ["Setup", "Licenses*", ".licenses"]);
     act(() => {

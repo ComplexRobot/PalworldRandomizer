@@ -13,15 +13,15 @@ from cases.category_cases import EMPTY_PLACE
 from cases.geometry import point_in
 from cases.new_tab_page import SETTINGS_PAGE
 
-# Which tabs are the selected one, and whether the back button is disabled.
+# Which tabs are the selected one, and whether the back button is dimmed.
 STATE = f"""[[...document.querySelectorAll('.tab')].map(tab => tab.ariaSelected === 'true'),
-    {button_of(BACK)}?.disabled]"""
+    {button_of(BACK)}?.ariaDisabled]"""
 
 
-# Checks under the name that the tab at the place is the selected one of the three, and that the back button is disabled
-# or not.
-def check_state(page, results, name, place, is_disabled):
-    results.check_value(page, name, STATE, [[tab == place for tab in range(TABS)], is_disabled])
+# Checks under the name that the tab at the place is the selected one of the three, and whether the back button is
+# dimmed.
+def check_state(page, results, name, place, is_dimmed):
+    results.check_value(page, name, STATE, [[tab == place for tab in range(TABS)], str(is_dimmed).lower()])
 
 
 # Runs the check on the page once the app runs.

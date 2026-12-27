@@ -60,7 +60,7 @@ await test("a start shows Setup for each kept file that the app cannot open, wit
         Assert.deepEqual(Marked("data-needed"), ["Archive"]);
         Assert.equal(ToastText("Pal-Windows.pak cannot be opened"), Warning("Archive"));
         Assert.equal(TextBox("Archive").value, "Kept.Archive");
-        Assert.equal(screen.queryByText(/again now/, { selector: ".file-note" }) !== null, reason === "Changed");
+        Assert.equal(screen.queryByText(/again now/, { selector: ".shown-note" }) !== null, reason === "Changed");
         Assert.deepEqual(errors, []);
         told.add(Warning("Archive"));
         cleanup();

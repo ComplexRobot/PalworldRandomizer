@@ -427,7 +427,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 if Fault.CATEGORY_OPENS_NOTHING not in self._faults:
                     tab.categories.open(region.row)
             case RegionKind.HISTORY_BUTTON, SimulatedTab() as tab:
-                tab.categories.go(region.row, self._faults)
+                tab.categories.click(region.row, self._faults)
             case RegionKind.DROPDOWN, _:
                 self._open_dropdown()
             case RegionKind.DATE_DROPDOWN, _:
@@ -697,7 +697,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if Fault.SHORTCUT_GOES_BACK_IN_THE_MIDDLE in self._faults:
             tab = self._docks.middle(open_tabs(self._entries)) or tab
 
-        tab.categories.go(button, self._faults)
+        tab.categories.press_shortcut(button, self._faults)
 
     # Selects the tab one step on from the selected one, after the last the first and before the first the last. The
     # matching faults step the other way or stop at both ends.

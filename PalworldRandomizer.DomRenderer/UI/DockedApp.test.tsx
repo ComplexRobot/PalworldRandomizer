@@ -198,12 +198,12 @@ await test("the back button acts on the page in use, and shows while another pag
     act(() => {
         VisitEach(tabs, ["Second"]);
     });
-    const back = screen.getByRole<HTMLButtonElement>("button", { name: "Back" });
-    Assert.equal(back.disabled, true);
+    const back = screen.getByRole("button", { name: "Back" });
+    Assert.equal(back.ariaDisabled, "true");
     await userEvent.click(BoxOf(1));
-    Assert.deepEqual([back.disabled, CurrentText(tabs)], [false, "Second"]);
+    Assert.deepEqual([back.ariaDisabled, CurrentText(tabs)], ["false", "Second"]);
     await userEvent.click(back);
-    Assert.deepEqual([back.disabled, CurrentText(tabs), tabs.State.getState().SelectedId], [true, null, 1]);
+    Assert.deepEqual([back.ariaDisabled, CurrentText(tabs), tabs.State.getState().SelectedId], ["true", null, 1]);
 });
 
 await test("an undocked tab gives its page the focus after a click, and keeps it after a key", async () => {

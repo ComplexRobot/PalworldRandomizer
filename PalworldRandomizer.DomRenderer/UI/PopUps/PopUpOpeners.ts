@@ -28,9 +28,10 @@ export function OpensOnRightClick(listId: string, act: () => void): PopUpOpener 
     return {
         popoverTarget: listId,
 
-        /** Acts, and keeps the browser from opening the list. */
+        /** Gives the button the focus and acts, and keeps the browser from opening the list. */
         onClick(event) {
             event.preventDefault();
+            event.currentTarget.focus();
             act();
         },
 

@@ -8,8 +8,8 @@ interface IFileTextBoxProperties {
     /** The id of the text box, by which its label names it. */
     readonly Id: string;
 
-    /** The id of the element that describes the file. */
-    readonly DescriptionId: string;
+    /** The ids of the elements that describe the file and tell what is wrong with it, with a space between them. */
+    readonly DescriptionIds: string;
 
     /** The file whose text shows, or null for none. */
     readonly File: IGameFile | null;
@@ -49,7 +49,7 @@ export function FileTextBox(properties: IFileTextBoxProperties): ReactNode {
         }
     });
     return <WrappedTextBox id={properties.Id} value={text} placeholder={hint} readOnly={onType === null}
-        aria-describedby={properties.DescriptionId} aria-invalid={properties.IsInvalid} onChange={event => {
+        aria-describedby={properties.DescriptionIds} aria-invalid={properties.IsInvalid} onChange={event => {
             setTyped({ File: file, Text: event.target.value.replaceAll("\n", "") });
         }} {...handlers} />;
 }

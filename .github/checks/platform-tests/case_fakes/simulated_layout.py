@@ -175,7 +175,8 @@ class SimulatedLayout:
 
         self._regions.extend(Region(kind, area, tab, row=name) for kind, name, area in buttons)
         section = [Control(Role.OTHER, LICENSES, _inside(page, LICENSES_SECTION))]
-        return [*(Control(Role.BUTTON, name, area) for _, name, area in buttons),
+        return [*(Control(Role.BUTTON, name, area, focused=name == tab.categories.focused)
+            for _, name, area in buttons),
             *(section if LICENSES in tab.categories.shown else [])]
 
     # Adds the regions of the dropdowns on the Settings page as far as they show, and returns the control of the page

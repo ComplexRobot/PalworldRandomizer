@@ -5,8 +5,9 @@
     padding: var(--space-s) var(--space-m);
 }
 
-/* A press on a disabled button goes to the row behind it, since browsers keep it from the listeners otherwise. */
-.history-button:disabled {
+/* A dimmed button shows no background under the pointer. */
+.history-button[aria-disabled="true"] {
+    background: none;
+    color: var(--color-text-dim);
     opacity: var(--disabled-opacity);
-    pointer-events: none;
 }

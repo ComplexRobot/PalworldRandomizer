@@ -203,14 +203,15 @@ export class GameFilesCommands implements IGameFilesCommands {
 
     /**
      * Puts the file into the box, or empties the box, and has the host keep the file. Looks at the file in the other
-     * box too, which can have changed since the last look, unless the app is still bringing it back.
+     * box too, which can have changed since the last look, unless the app is still bringing it back. The box keeps its
+     * warning until the look at the new file, because the Tab key that ends a typed path gives the warning the focus.
      */
     private Put(name: GameFileName, file: IGameFile | null): void {
         this.EndTest();
         this._unseen.delete(name);
         this._dueTest = "User";
         this._hasNewFile = this._hasNewFile || file !== null;
-        this.ChangeBox(name, { File: file, IsKept: true, Problem: null });
+        this.ChangeBox(name, { File: file, IsKept: true });
         this._kept.Keep(name, file).then(isKept => {
             if (file !== null && this.Box(name).File === file) {
                 this.ChangeBox(name, { IsKept: isKept });

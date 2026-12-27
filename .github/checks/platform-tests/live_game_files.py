@@ -21,6 +21,7 @@ from desktop.window_steps import controls, wait_for_window
 from desktop.window_test_case import WindowTestCase
 from driver.app_data import settings_path
 from driver.control import Control
+from driver.key import Key
 from driver.phases import UI_SHOWN
 from driver.point import Point
 from driver.rectangle import Rectangle
@@ -227,6 +228,21 @@ class GameFilesTests(WindowTestCase):
 
         with self.session() as session:
             self.open_setup(session)
+
+    # The Tab key after a typed path goes on to the button of the next box, although the warning that lay between them
+    # goes.
+    @unittest.skipIf(sys.platform == MAC, "The Tab key of macOS leaves out the buttons in its first settings.")
+    def test_the_tab_key_goes_on_from_a_typed_path(self) -> None:
+        archive, _ = self.files
+        step, next_button = "press Tab after a typed path", CHOOSE.format(NAMES[MAPPINGS])
+
+        with self.new_user_session() as session:
+            self.write_path(session, NAMES[ARCHIVE], archive)
+            session.actions.press_keys(Key.TAB)
+            self.wait_for_boxes(session, step, [archive, ""], [EMPTY.format(NAMES[MAPPINGS])])
+            session.waits.wait_until(step, f"the button {next_button!r} with the keys",
+                lambda: [control.name for control in Locators(session.read_controls()).focused()],
+                lambda names: names == [next_button], WAIT_SECONDS)
 
     # A new user chooses each file in the dialog.
     def test_the_dialog_chooses_each_file(self) -> None:

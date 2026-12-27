@@ -42,8 +42,20 @@
     }
 }
 
-.file-note:empty {
-    display: none;
+/* The empty note stays on the page, because a screen reader tells only what changes in a part that it knows. */
+.game-file > .file-note {
+    margin-top: calc(-1 * var(--space-s));
+}
+
+.shown-note {
+    display: block;
+    padding-top: var(--space-s);
+}
+
+/* A text for screen readers alone. */
+.spoken-reason {
+    position: absolute;
+    clip-path: inset(50%);
 }
 
 .all-files-switch {
