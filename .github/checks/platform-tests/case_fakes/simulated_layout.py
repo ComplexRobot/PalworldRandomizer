@@ -8,6 +8,7 @@ from case_fakes.simulated_docks import SimulatedDocks
 from case_fakes.simulated_languages import LANGUAGE_NAMES, SimulatedLanguages
 from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_tab import SimulatedTab
+from cases.category_cases import BACK, FORWARD, LICENSES, SETUP
 from cases.geometry import bottom, contains, right
 from cases.language_cases import LANGUAGE_LABEL
 from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL
@@ -47,6 +48,11 @@ DROPDOWN = Rectangle(300, 100, 150, 30)
 PANEL_TOP = 100
 PANEL_BUTTON_SIZE = 30
 PANEL_STRIP_HEIGHT = 300
+# The categories in the list of the Settings page, the section of the licenses at its right, and the buttons of back and
+# forward above both.
+CATEGORIES = {SETUP: Rectangle(0, 100, 100, 30), LICENSES: Rectangle(0, 130, 100, 30)}
+LICENSES_SECTION = Rectangle(300, 100, 150, 30)
+HISTORY_BUTTONS = {BACK: Rectangle(0, 60, 30, 30), FORWARD: Rectangle(30, 60, 30, 30)}
 # The most of its width that a page leaves free at each side of its search box and its button.
 NARROW_SIDE = 1 / 4
 
@@ -112,6 +118,7 @@ class SimulatedLayout:
             page = Rectangle(place.left, place.top - PAGES_TOP, place.width, window.height)
             controls += self._page(page, tab, search_focused and tab is selected, languages)
             controls += self._contents(_in_page(page, SEARCH_BOX), tab)
+            controls += self._categories(page, tab)
             self._regions.append(Region(RegionKind.PAGE, place, tab))
 
         return tuple(controls)
@@ -123,6 +130,9 @@ class SimulatedLayout:
         languages: SimulatedLanguages) -> tuple[Control, ...]:
         panel = tab.panel
         window = tab.panel_move.page_from_the_panel(window, panel)
+
+        if tab.shows_settings and SETUP not in tab.categories.shown:
+            return ()
 
         if tab.shows_settings:
             dropdown = _in_page(window, DROPDOWN)
@@ -142,6 +152,23 @@ class SimulatedLayout:
         area = _inside(window, place)
         self._regions.append(Region(RegionKind.PANEL_BUTTON, area, tab))
         return (Control(Role.BUTTON, FOUND_PANEL if panel.is_hidden else HIDE_PANEL, area, focused=panel.has_keys),)
+
+    # Adds the regions of the list of the categories on the Settings page of the tab, none on another page, and of the
+    # buttons of back and forward once they show. Returns their controls and the section of the licenses while it shows.
+    def _categories(self, page: Rectangle, tab: SimulatedTab) -> list[Control]:
+        if not tab.shows_settings:
+            return []
+
+        buttons = [(RegionKind.CATEGORY, name, _inside(page, place)) for name, place in CATEGORIES.items()]
+
+        if tab.categories.has_history:
+            buttons += [(RegionKind.HISTORY_BUTTON, name, _inside(page, place))
+                for name, place in HISTORY_BUTTONS.items()]
+
+        self._regions.extend(Region(kind, area, tab, row=name) for kind, name, area in buttons)
+        section = [Control(Role.OTHER, LICENSES, _inside(page, LICENSES_SECTION))]
+        return [*(Control(Role.BUTTON, name, area) for _, name, area in buttons),
+            *(section if LICENSES in tab.categories.shown else [])]
 
     # The controls of the three window buttons at the top right. The entries of the strip take the input over them.
     def _window_buttons(self, window: Rectangle, button_room: float) -> list[Control]:

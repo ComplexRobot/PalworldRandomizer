@@ -26,6 +26,9 @@ KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in 
 # The case of the contents of a moved panel.
 MOVED_CONTENTS = "A moved panel keeps its text, selection, scroll position and focus"
 
+# The case of the categories of the Settings page.
+CATEGORIES_CASE = "The back and forward buttons go through the opened categories"
+
 # Each planted fault, a target it is planted on, the case that must fail and a part of the failure's message.
 PLANTED = (
     (Fault.PLUS_ADDS_A_LATE_SECOND_TAB, WINDOWS_DESKTOP, "The plus adds one selected tab",
@@ -231,6 +234,14 @@ PLANTED = (
         "press Escape during the drag: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
     (Fault.BORDER_DRAG_SURVIVES_ESCAPE, CHROME_ON_WINDOWS, "Dragging a border changes the sizes of its neighbors",
         "move the pointer after Escape: expected the border at 376.0 for 1.0 seconds; last observed 316.0"),
+    (Fault.CATEGORY_OPENS_NOTHING, CHROME_ON_LINUX, CATEGORIES_CASE,
+        "click 'Licenses': expected the category 'Licenses' alone within 10.0 seconds; last observed ['Setup']"),
+    (Fault.BACK_LEAVES_THE_CATEGORY, WINDOWS_DESKTOP, CATEGORIES_CASE,
+        "click 'Back': expected the category 'Setup' alone within 10.0 seconds; last observed ['Licenses']"),
+    (Fault.FORWARD_LEAVES_THE_CATEGORY, SAFARI_ON_MAC, CATEGORIES_CASE,
+        "click 'Forward': expected the category 'Licenses' alone within 10.0 seconds; last observed ['Setup']"),
+    (Fault.CATEGORY_STAYS_BESIDE_THE_NEXT, FIREFOX_ON_WINDOWS, CATEGORIES_CASE,
+        "click 'Back': expected the category 'Setup' alone within 10.0 seconds; last observed ['Setup', 'Licenses']"),
     (Fault.BORDER_DRAG_MOVES_NOTHING, CHROME_ON_LINUX, PAGE_BORDER,
         "drag the border to the right: expected the border at"),
     (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, WINDOWS_DESKTOP, PAGE_BORDER,

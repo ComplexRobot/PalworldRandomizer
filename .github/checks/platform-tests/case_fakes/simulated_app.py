@@ -390,6 +390,11 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 self._press_panel_button(self._selected.panel, Fault.CLICK_LEAVES_THE_PANEL_HIDDEN)
             case RegionKind.SETTINGS_BUTTON, _:
                 self._add_tab(True, shows_settings=True)
+            case RegionKind.CATEGORY, SimulatedTab() as tab:
+                if Fault.CATEGORY_OPENS_NOTHING not in self._faults:
+                    tab.categories.open(region.row)
+            case RegionKind.HISTORY_BUTTON, SimulatedTab() as tab:
+                tab.categories.go(region.row, self._faults)
             case RegionKind.DROPDOWN, _:
                 self._open_dropdown()
             case RegionKind.LANGUAGE_BUTTON, _:
