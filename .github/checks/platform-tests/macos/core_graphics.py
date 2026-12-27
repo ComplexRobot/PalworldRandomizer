@@ -1,5 +1,5 @@
 import ctypes
-from ctypes import c_bool, c_double, c_int64, c_uint16, c_uint32, c_uint64, c_ulong, c_void_p
+from ctypes import c_bool, c_double, c_int32, c_int64, c_uint16, c_uint32, c_uint64, c_ulong, c_void_p
 
 from driver.c_calls import declare
 from driver.permission_refused import PermissionRefused
@@ -10,6 +10,9 @@ PATH = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
 POST_PERMISSION = "Accessibility (posting input events)"
 HID_EVENT_TAP = 0
 CLICK_STATE_FIELD = 1
+# The unit of a wheel that turns by lines, and the number of the wheels that turn.
+LINE_UNIT = 1
+ONE_WHEEL = 1
 ON_SCREEN_ONLY = 1
 EXCLUDE_DESKTOP_ELEMENTS = 16
 NULL_WINDOW = 0
@@ -37,6 +40,7 @@ class CoreGraphics:
         declare(library.CGEventGetLocation, CoreGraphics._Point, c_void_p)
         declare(library.CGEventCreateMouseEvent, c_void_p, c_void_p, c_uint32, CoreGraphics._Point, c_uint32)
         declare(library.CGEventCreateKeyboardEvent, c_void_p, c_void_p, c_uint16, c_bool)
+        declare(library.CGEventCreateScrollWheelEvent, c_void_p, c_void_p, c_uint32, c_uint32, c_int32)
         declare(library.CGEventSetType, None, c_void_p, c_uint32)
         declare(library.CGEventGetFlags, c_uint64, c_void_p)
         declare(library.CGEventSetFlags, None, c_void_p, c_uint64)
@@ -67,6 +71,12 @@ class CoreGraphics:
         event = self._library.CGEventCreateMouseEvent(None, kind, CoreGraphics._Point(point.left, point.top), button)
         self._library.CGEventSetIntegerValueField(event, CLICK_STATE_FIELD, click_count)
         self._post(event, flags)
+
+    # Posts a turn of the wheel by the lines where the pointer is, down for a number below 0, with the modifier flags of
+    # the keys held.
+    def post_wheel(self, lines: int, flags: int) -> None:
+        self._require_post()
+        self._post(self._library.CGEventCreateScrollWheelEvent(None, LINE_UNIT, ONE_WHEEL, lines), flags)
 
     # Posts a key event for the key code, of the kind when one is given, with the modifier flags, typing the text
     # when one is given.

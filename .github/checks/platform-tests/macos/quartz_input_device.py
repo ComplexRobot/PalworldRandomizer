@@ -11,6 +11,8 @@ from macos.core_graphics import CoreGraphics
 EVENT_GAP_SECONDS = 0.05
 FLAGS_CHANGED = 12
 MOUSE_MOVED = 5
+# The lines by which a notch of the wheel toward the user turns.
+WHEEL_NOTCH = -1
 CHARACTER_CODE = 0
 
 
@@ -98,6 +100,12 @@ class QuartzInputDevice(InputDevice):
 
         if button in self._held_buttons:
             self._held_buttons.remove(button)
+
+    # Turns the wheel by one notch after the other.
+    def turn_wheel(self, notches: int) -> None:
+        for _ in range(notches):
+            self._graphics.post_wheel(WHEEL_NOTCH, self._flags())
+            self._clock.sleep(self._event_gap_seconds)
 
     # Presses the key and holds it. A modifier key changes the flags of its own event and of those that follow, unless
     # its event could not be sent.

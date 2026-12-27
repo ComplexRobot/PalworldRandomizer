@@ -1,11 +1,13 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
+import { SetHidden } from "../Docking/ArrangementRules.ts";
 import { GoBack, Visit } from "../History/HistoryRules.ts";
+import { FirstArrangement } from "../Pages/PageArrangement.ts";
 import type { ITabState } from "./ITabState.ts";
 import type { TabChange } from "./TabChange.ts";
 import {
-    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, IdsAfter, MoveTab, MoveTabBy, OpenPage, OtherIds,
-    RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt, TabNear, TabsByAge,
+    AddTab, ChangeArrangement, ChangeHistory, CloseTab, FirstTab, ForgetTab, IdsAfter, MoveTab, MoveTabBy, OpenPage,
+    OtherIds, RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt, TabNear, TabsByAge,
 } from "./TabRules.ts";
 
 /** The change that applies the rule to the tab of the number or at the place. */
@@ -29,6 +31,11 @@ function Strip(state: ITabState): string {
 /** The names of the pages of the tabs, in the strip's order. */
 function PageNames(state: ITabState): readonly string[] {
     return state.Tabs.map(tab => tab.Page.Name);
+}
+
+/** Hides the panel of the Spawn Editor in the tab of the number. */
+function HidePanel(state: ITabState, tab: number): ITabState {
+    return ChangeArrangement(state, tab, arrangement => SetHidden(arrangement, "SpawnAreas", true));
 }
 
 await test("a new window holds one selected tab with an empty search box", () => {
@@ -97,6 +104,22 @@ await test("a page opens in its tab alone, in its place, with a new history", ()
     Assert.equal(Strip(state), "1 2 3*");
     Assert.deepEqual(PageNames(state), ["NewTab", "SpawnEditor", "NewTab"]);
     Assert.deepEqual(state.Tabs[1]?.Page.History.Behind, []);
+});
+
+await test("an arrangement changes in its tab alone, and its page then opens with it in any tab", () => {
+    const first = FirstArrangement("SpawnEditor");
+    const hidden = SetHidden(first, "SpawnAreas", true);
+    const state = After(before => OpenPage(before, 1, "SpawnEditor"), before => OpenPage(before, 2, "SpawnEditor"),
+        On(HidePanel, 1), before => OpenPage(before, 3, "SpawnEditor"));
+    Assert.deepEqual(state.Tabs.map(tab => tab.Page.Arrangement), [hidden, first, hidden]);
+    Assert.deepEqual(OpenPage(state, 3, "Settings").Tabs[2]?.Page.Arrangement, FirstArrangement("Settings"));
+});
+
+await test("an arrangement stays while the user goes back in the page, and a missing tab changes nothing", () => {
+    const state = After(before => OpenPage(before, 2, "SpawnEditor"), On(HidePanel, 2));
+    const back = ChangeHistory(state, 2, history => GoBack(Visit(history, { Text: "Second" })));
+    Assert.deepEqual(back.Tabs[1]?.Page.Arrangement, state.Tabs[1]?.Page.Arrangement);
+    Assert.equal(HidePanel(state, 9), state);
 });
 
 await test("a closed tab comes back with its page and its place in the history", () => {

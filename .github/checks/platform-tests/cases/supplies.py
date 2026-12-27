@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from cases.foreign_drag import ForeignDrag
 from cases.key_observer import KeyObserver
 from cases.other_window import OtherWindow
+from cases.page_contents import PageContents
 from driver.session import Session
 from driver.step_failure import StepFailure
 
@@ -16,6 +17,7 @@ class Supplies:
     foreign_drag: ForeignDrag | None = None
     # Has the browser load the page of the session again, and returns once the app shows.
     reload: Callable[[Session], None] | None = None
+    page_contents: PageContents | None = None
 
 
 # What the driver supplies. Fails the step when that is None, naming what is missing.

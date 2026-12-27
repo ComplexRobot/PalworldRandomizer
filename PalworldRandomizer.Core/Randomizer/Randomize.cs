@@ -17,9 +17,11 @@ namespace PalworldRandomizer.Core.Randomizer;
 /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
 /// <param name="settings">The randomizer options.</param>
 /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
-/// <param name="autoSaveGenerationData">Whether to write the area list as CSV and the form options as JSON to the
-/// app data <c>Log</c> folder.</param>
-public sealed class Randomize(Data data, SettingValues settings, bool outputLog, bool autoSaveGenerationData) {
+/// <param name="files">The store for the area list as CSV and the form options as JSON.</param>
+/// <param name="dateFormat">The format of the date in the names of these files.</param>
+/// <param name="autoSaveGenerationData">Whether to save these files.</param>
+public sealed class Randomize(Data data, SettingValues settings, bool outputLog, IGeneratedFileStore files,
+    string dateFormat, bool autoSaveGenerationData) {
     /// <summary>
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
@@ -3519,18 +3521,13 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     }
 
     /// <summary>
-    /// When <c>autoSaveGenerationData</c> is set, writes <see cref="_areaList"/> as CSV and the form's options as
-    /// indented JSON to the app data <c>Log</c> folder, in two files named by the current date and time. A file error
-    /// is logged, not thrown.
+    /// When <c>autoSaveGenerationData</c> is set, saves <see cref="_areaList"/> as CSV and the form's options as
+    /// indented JSON in the store. A file error is logged, not thrown.
     /// </summary>
     private void SaveGenerationData() {
         try {
             if (autoSaveGenerationData) {
-                string date = $"{DateTime.Now:MM-dd-yy-HH-mm-ss}";
-                Directory.CreateDirectory(UAssetData.AppDataPath("Log"));
-                File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.csv")),
-                    FileModify.GenerateCsv(data, _areaList), Encoding.UTF8);
-                File.WriteAllText(UAssetData.AppDataPath(Path.Combine("Log", $"{date}.json")),
+                files.SaveGeneration(dateFormat, FileModify.GenerateCsv(data, _areaList),
                     JsonConvert.SerializeObject(settings.Values, Formatting.Indented,
                         new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
             }
@@ -3547,12 +3544,13 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="settings">The randomizer options.</param>
     /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
-    /// <param name="autoSaveGenerationData">Whether to write the area list as CSV and the form options as JSON to the
-    /// app data <c>Log</c> folder.</param>
+    /// <param name="files">The store for the area list as CSV and the form options as JSON.</param>
+    /// <param name="dateFormat">The format of the date in the names of these files.</param>
+    /// <param name="autoSaveGenerationData">Whether to save these files.</param>
     /// <returns>The generated areas.</returns>
     public static List<AreaData> GeneratePalSpawns(Data data, SettingValues settings, bool outputLog,
-        bool autoSaveGenerationData = true) {
-        Randomize run = new(data, settings, outputLog, autoSaveGenerationData);
+        IGeneratedFileStore files, string dateFormat, bool autoSaveGenerationData = true) {
+        Randomize run = new(data, settings, outputLog, files, dateFormat, autoSaveGenerationData);
         run.GenerateSpawnLists();
         return run.RandomizeAndSaveAssets();
     }
@@ -3563,19 +3561,19 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
         new Random().Next(data.PalList.Count + data.TerrariaMonsters.Count)];
 
     /// <summary>
-    /// When <paramref name="autoSaveRestoreBackups"/> is set, writes <paramref name="areaList"/> as a timestamped CSV
-    /// to the app data <c>Backups</c> folder. A file error is logged, not thrown.
+    /// When <paramref name="autoSaveRestoreBackups"/> is set, saves <paramref name="areaList"/> as CSV in
+    /// <paramref name="files"/>. A file error is logged, not thrown.
     /// </summary>
     /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">The areas to back up.</param>
+    /// <param name="files">The store for the backup.</param>
+    /// <param name="dateFormat">The format of the date in the name of the backup.</param>
     /// <param name="autoSaveRestoreBackups">Whether to write the backup.</param>
-    public static void SaveBackup(Data data, List<AreaData> areaList, bool autoSaveRestoreBackups = true) {
+    public static void SaveBackup(Data data, List<AreaData> areaList, IGeneratedFileStore files, string dateFormat,
+        bool autoSaveRestoreBackups = true) {
         try {
             if (autoSaveRestoreBackups) {
-                Directory.CreateDirectory(UAssetData.AppDataPath("Backups"));
-                File.WriteAllText(UAssetData.AppDataPath(
-                    Path.Combine("Backups", $"{DateTime.Now:MM-dd-yy-HH-mm-ss}.csv")),
-                    FileModify.GenerateCsv(data, areaList), Encoding.UTF8);
+                files.SaveBackup(dateFormat, FileModify.GenerateCsv(data, areaList));
             }
         } catch (IOException exception) {
             UAssetData.LogException(exception);
@@ -3585,24 +3583,21 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     }
 
     /// <summary>
-    /// When <paramref name="autoSaveRestoreBackups"/> is set, loads the most recently written CSV from the app data
-    /// <c>Backups</c> and <c>Log</c> folders. A file error and an unknown character name are logged, not thrown.
+    /// When <paramref name="autoSaveRestoreBackups"/> is set, loads the most recently written CSV of
+    /// <paramref name="files"/>. A file error and an unknown character name are logged, not thrown.
     /// </summary>
     /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="areaList">The current areas, returned when no backup is loaded.</param>
+    /// <param name="files">The store that holds the backups and the generations.</param>
     /// <param name="autoSaveRestoreBackups">Whether to load a backup.</param>
     /// <returns>The areas read from the newest CSV, or <paramref name="areaList"/> when
     /// <paramref name="autoSaveRestoreBackups"/> is not set, no CSV exists or reading it failed with a logged
     /// error.</returns>
-    public static List<AreaData> RestoreBackup(Data data, List<AreaData> areaList, bool autoSaveRestoreBackups = true) {
+    public static List<AreaData> RestoreBackup(Data data, List<AreaData> areaList, IGeneratedFileStore files,
+        bool autoSaveRestoreBackups = true) {
         try {
             if (autoSaveRestoreBackups) {
-                DirectoryInfo backupDir = new(UAssetData.AppDataPath("Backups"));
-                DirectoryInfo logDir = new(UAssetData.AppDataPath("Log"));
-                string? backupPath = ((IEnumerable<FileInfo>)[
-                    .. (backupDir.Exists ? backupDir.GetFiles("*.csv") : []),
-                    .. (logDir.Exists ? logDir.GetFiles("*.csv") : [])])
-                    .MaxBy(x => x.LastWriteTime)?.FullName;
+                string? backupPath = files.NewestCsvPath();
 
                 if (backupPath != null) {
                     return FileModify.ConvertCsv(data, backupPath);

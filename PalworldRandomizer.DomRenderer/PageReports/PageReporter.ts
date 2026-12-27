@@ -1,4 +1,14 @@
 import { ErrorText } from "../Renderer/ErrorText.ts";
+import type { IContentsState } from "./IContentsState.ts";
+
+/** The answer to an order: the state of the contents that the tests brought into the page. */
+interface IContentsEvent extends IContentsState {
+    /** The kind of the answer. */
+    readonly Kind: "Contents";
+
+    /** The number of the order. */
+    readonly Order: number;
+}
 
 /** What happened in the page, with the kind of the event in the field Kind. */
 type PageEvent =
@@ -46,13 +56,14 @@ type PageEvent =
 
         /** The text of the error. */
         readonly Text: string;
-    };
+    }
+    | IContentsEvent;
 
 /**
  * Reports to the platform tests what a page of the app sees: each keydown, whether the page canceled it, each keyup,
- * the keyboard focus, that .NET has loaded, uncaught errors, unhandled rejections and the entries of the app's error
- * log. It only watches: it cancels no event, stops none and changes nothing in the page. The tests alone load it, and
- * no host publishes it.
+ * the keyboard focus, that .NET has loaded, uncaught errors, unhandled rejections, the entries of the app's error log
+ * and the state of the contents that the tests brought into the page. It only watches: it cancels no event, stops none
+ * and changes nothing in the page. The tests alone load it, and no host publishes it.
  */
 export class PageReporter {
     /** The window of the page. */
@@ -115,6 +126,11 @@ export class PageReporter {
         if (added !== "") {
             this.Report({ Kind: "Error", Text: added });
         }
+    }
+
+    /** Reports the state of the contents that the tests brought into the page, as the answer to the order. */
+    public ReportContents(order: number, state: IContentsState): void {
+        this.Report({ Kind: "Contents", Order: order, ...state });
     }
 
     /** Listens for keys on the window in the capture phase, before every listener of the page. */

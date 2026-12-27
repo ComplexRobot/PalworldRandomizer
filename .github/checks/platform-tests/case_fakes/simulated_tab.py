@@ -1,12 +1,17 @@
 from dataclasses import dataclass
 
+from case_fakes.simulated_contents import SimulatedContents
+from case_fakes.simulated_panel import SimulatedPanel
 from case_fakes.simulated_panel_move import SimulatedPanelMove
 
 
-# A tab of the simulated app: the text of its page's search box and the caret's place in it, and the place of
-# the panel of the page that the user opened in it, or None while it shows the New Tab page.
+# A tab of the simulated app: the text of its page's search box, the caret's place in it, the contents that a case
+# brought into the page, if any, and the panel of the page that the user opened in it with the place of this panel, both
+# None while it shows the New Tab page.
 @dataclass(eq=False)
 class SimulatedTab:
     text: str = ""
     caret: int = 0
+    contents: SimulatedContents | None = None
+    panel: SimulatedPanel | None = None
     panel_move: SimulatedPanelMove | None = None

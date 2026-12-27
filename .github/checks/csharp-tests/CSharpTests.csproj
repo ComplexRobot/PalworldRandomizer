@@ -22,6 +22,9 @@
         <EmbeddedResource
             Include="..\..\..\PalworldRandomizer.DomRenderer\Pictures\Flags\*.png"
             LogicalName="Flags/%(Filename)%(Extension)" />
+        <EmbeddedResource
+            Include="..\FileNameDates.json"
+            LogicalName="FileNameDates.json" />
     </ItemGroup>
 
 </Project>

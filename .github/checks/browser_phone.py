@@ -39,13 +39,15 @@ LICENSES_TEXT = f"{SHOWN_PAGE}.querySelector('.licenses-text')"
 
 # The function that gives what is wrong with each control of the part with the selector, once the page has scrolled to
 # it as far as it must: it leaves the screen, something else takes a press on it, or it is too small. The X of a tab
-# lies over the tab. A control can take the presses beside it too, so a small one passes when it takes them that far.
-# In the end each part that scrolls is back at its place.
+# lies over the tab. The strip of a panel can be higher than the screen, so its title has to lie inside. A control can
+# take the presses beside it too, so a small one passes when it takes them that far. In the end each part that scrolls
+# is back at its place.
 CONTROL_FAULTS = f"""(selector => {{
     const least = {LEAST_TARGET};
-    const places = [...document.querySelectorAll('.window, .page, .pop-up')].map(part => [part, part.scrollTop]);
+    const places = [...document.querySelectorAll('.window, .page, .docked-part, .panel-body, .pop-up')]
+        .map(part => [part, part.scrollTop]);
     const controls = [...document.querySelector(selector).querySelectorAll('button, input, textarea, summary')]
-        .filter(control => control.getClientRects().length > 0);
+        .filter(control => control.checkVisibility({{ visibilityProperty: true }}));
     const faults = controls.flatMap(control => {{
         control.scrollIntoView({{ block: 'nearest' }});
         const {{ left, top, right, bottom, width, height }} = control.getBoundingClientRect();
@@ -54,7 +56,9 @@ CONTROL_FAULTS = f"""(selector => {{
             const hit = document.elementFromPoint(x, y);
             return control.contains(hit) || hit?.closest('.close-tab')?.previousElementSibling === control;
         }};
-        const isInside = Math.min(left, top, innerWidth - right, innerHeight - bottom) > -{TOLERANCE};
+        const read = (control.querySelector('.panel-strip-title') ?? control).getBoundingClientRect();
+        const isInside = Math.min(read.left, read.top, innerWidth - read.right, innerHeight - read.bottom)
+            > -{TOLERANCE};
         const isFree = takes(middle, center) && [left + width / 4, right - width / 4]
             .every(x => [top + height / 4, bottom - height / 4].every(y => takes(x, y)));
         const isLarge = Math.min(width, height) >= least || [-least / 2, least / 2]
