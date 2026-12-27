@@ -1,7 +1,8 @@
 from dataclasses import replace
 
+from case_fakes.border_moving_app import BorderMovingApp
 from case_fakes.fault import Fault
-from case_fakes.simulated_app import BOUNDS, SimulatedApp
+from case_fakes.simulated_app import BOUNDS
 from case_fakes.simulated_panel import SimulatedPanel
 from cases.geometry import contains, right
 from cases.panel_cases import HIDE_PANEL
@@ -13,9 +14,10 @@ from driver.rectangle import Rectangle
 from driver.role import Role
 
 
-# The simulated app with what moves the panel of a page: the button for that, which lies in the header left of the one
-# that hides the panel, and the drag of the header.
-class PanelMovingApp(SimulatedApp):
+# The simulated app with all that changes the places and the sizes of the parts of a page: the border of
+# BorderMovingApp, the button that moves the panel, which lies in the header left of the one that hides it, and the
+# drag of the header.
+class DockingApp(BorderMovingApp):
     # ControlReader: the controls of the app, and the button that moves the panel while the panel is open.
     def read_controls(self) -> Control:
         root = super().read_controls()

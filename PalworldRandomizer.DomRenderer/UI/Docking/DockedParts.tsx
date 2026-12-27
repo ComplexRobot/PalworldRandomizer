@@ -8,7 +8,6 @@ import { PlaceBesideBorders } from "./BorderSpace.ts";
 import { DockedBorders } from "./DockedBorders.tsx";
 import { DockedPanel } from "./DockedPanel.tsx";
 import { DropArea } from "./DropArea.tsx";
-import { FittedArrangement } from "./FittedArrangement.ts";
 import type { IDockedPart } from "./IDockedPart.ts";
 import type { IPlace } from "./IPlace.ts";
 import { usePanelMoves } from "./PanelMoves.tsx";
@@ -46,7 +45,7 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     const [covering, setCovering] = useState<string | null>(null);
     const isSmall = size !== null && IsTooSmall(size, arrangement);
     const panels = parts.filter(part => part.Title !== null).map(part => part.Name);
-    const closed = FittedArrangement(FittedTo(size, arrangement, panels), size);
+    const closed = FittedTo(size, arrangement, panels);
     const shown = covering === null ? closed : InPlaceOfMain(closed, panels, covering);
     const main = parts.find(part => part.Title === null)?.Name;
     const { DropPlace: dropPlace, RowsFor: rowsFor, Press: press } = usePanelMoves({
@@ -61,7 +60,7 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     /** The place of the panel once it is open. */
     function OpenPlaceOf(panel: string): IPlace {
         const open = isSmall ? InPlaceOfMain(closed, panels, panel)
-            : FittedArrangement(SetHidden(arrangement, panel, false), size);
+            : FittedTo(size, SetHidden(arrangement, panel, false), panels);
         return PlaceBesideBorders(open, panel);
     }
 

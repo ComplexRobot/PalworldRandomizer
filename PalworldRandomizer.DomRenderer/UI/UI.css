@@ -14,6 +14,7 @@
 @import "./Docking/PanelMove.css";
 @import "./Docking/DockedParts.css";
 @import "./Docking/DockedBorders.css";
+@import "./Docking/DropArea.css";
 @import "./Pages/PageArea.css";
 @import "./Pages/NewTabPage.css";
 @import "./Pages/PageButton.css";

@@ -33,7 +33,7 @@ LEAST_TARGET = 24
 # and the buttons that hide the first panel and open it again.
 BORDER = f"{SHOWN_PAGE}.querySelector('.docked-border[aria-orientation=\"vertical\"]')"
 LOW_BORDER = f"{SHOWN_PAGE}.querySelector('.docked-border[aria-orientation=\"horizontal\"]')"
-HIDE_BUTTON = f"{SHOWN_PAGE}.querySelector('.panel-header button')"
+HIDE_BUTTON = f"{SHOWN_PAGE}.querySelector('.panel-header [aria-label^=\"Hide\"]')"
 STRIP = f"{SHOWN_PAGE}.querySelector('.panel-strip')"
 
 # How many borders the page shows, and whether its first panel is open.

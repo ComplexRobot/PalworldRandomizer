@@ -3,6 +3,7 @@ import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import type { ArrangementChange } from "./ArrangementChange.ts";
+import { PlaceBesideBorders } from "./BorderSpace.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
 import type { IDockedPart } from "./IDockedPart.ts";
 import type { IDockPlace } from "./IDockPlace.ts";
@@ -10,7 +11,6 @@ import type { IPlace } from "./IPlace.ts";
 import { MoveRows } from "./MoveRows.ts";
 import { MovePart } from "./MoveRules.ts";
 import { DragPanel } from "./PanelDrag.ts";
-import { PartPlace } from "./PartPlaces.ts";
 import { FittedTo } from "./SmallArea.ts";
 
 /** The area of docked parts whose panels the user moves. */
@@ -76,7 +76,7 @@ export function usePanelMoves(area: IPanelArea): IPanelMoves {
 
     /** The place of the panel, or of its strip, once it stands at the place where the user drags it. */
     function PlaceAfter({ Name: name, Place: place }: IDraggedPanel): IPlace {
-        return PartPlace(FittedTo(area.Size, MovePart(arrangement, name, place), area.Panels), name).Place;
+        return PlaceBesideBorders(FittedTo(area.Size, MovePart(arrangement, name, place), area.Panels), name);
     }
 
     return {

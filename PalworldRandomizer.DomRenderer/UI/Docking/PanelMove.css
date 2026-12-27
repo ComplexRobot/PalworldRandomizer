@@ -1,7 +1,4 @@
-/*
-    What moves a panel: its header, by which the user drags it, the menu of its places, and the area that shows during a
-    drag where it will stand.
-*/
+/* What moves a panel: its header, by which the user drags it, and the menu of its places. */
 .panel-header {
     touch-action: none;
     cursor: grab;
@@ -52,21 +49,5 @@
         position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
         max-height: calc(100% - var(--space-m));
         translate: none;
-    }
-}
-
-/* It lies above all parts. The element around the parts keeps this layer to itself. */
-.drop-area {
-    position: absolute;
-    z-index: 1;
-    border: var(--focus-width) solid var(--color-accent);
-    background: var(--color-drop-area);
-    pointer-events: none;
-}
-
-/* A contrast theme draws no shade of the accent. */
-@media (forced-colors: active) {
-    .drop-area {
-        border: calc(2 * var(--focus-width)) solid Highlight;
     }
 }

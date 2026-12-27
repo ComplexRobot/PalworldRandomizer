@@ -26,6 +26,7 @@ from browser_kept_contents import check_kept_contents
 from browser_languages import check_languages
 from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
+from browser_moved_borders import check_moved_borders
 from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
 from browser_panel_moves import check_panel_moves
@@ -67,6 +68,7 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
         Case("Panel moves case", check_panel_moves, chromium, servers.app),
+        Case("Moved borders case", check_moved_borders, chromium, servers.app),
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),

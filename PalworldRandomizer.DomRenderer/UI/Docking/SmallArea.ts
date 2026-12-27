@@ -1,6 +1,7 @@
 import { LeastPart } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { PartNames, SetHidden, TakeOut } from "./ArrangementRules.ts";
+import { FittedArrangement } from "./FittedArrangement.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
 
 /** The sum of the numbers. */
@@ -35,10 +36,12 @@ export function WithHiddenPanels(arrangement: Arrangement, panels: readonly stri
 
 /**
  * The arrangement as an area of the size shows it before the user opens a panel over the main part: with each of the
- * panels hidden when the area is too small, and else as it is. An area of an unknown size is never too small.
+ * panels hidden when the area is too small, and with no part below its least size when there is room for that. An area
+ * of an unknown size shows the arrangement as it is.
  */
 export function FittedTo(size: IAreaSize | null, arrangement: Arrangement, panels: readonly string[]): Arrangement {
-    return size !== null && IsTooSmall(size, arrangement) ? WithHiddenPanels(arrangement, panels) : arrangement;
+    const isSmall = size !== null && IsTooSmall(size, arrangement);
+    return FittedArrangement(isSmall ? WithHiddenPanels(arrangement, panels) : arrangement, size);
 }
 
 /** The arrangement with the name of the first part changed to that of the second. */

@@ -206,6 +206,20 @@ await test("the row of the present place changes nothing", async () => {
     Assert.equal(tabs.State.getState(), before);
 });
 
+await test("the shown place has the least size of a panel and leaves out the border beside it", async () => {
+    DrawGenerateIn(60, 40);
+    const user = userEvent.setup();
+    await user.pointer([
+        { keys: "[MouseLeft>]", target: Title(), coords: { clientX: 100, clientY: 140 } },
+        { coords: { clientX: 5, clientY: 400 } },
+    ]);
+    const shown = DropArea()?.getAttribute("style");
+    Assert.ok(shown);
+    await user.pointer("[/MouseLeft]");
+    Assert.equal(Results().getAttribute("style"), shown);
+    Assert.equal(screen.getByRole("separator", { name: "Results" }).getAttribute("aria-valuenow"), "33");
+});
+
 await test("in a small page a drag moves no strip, and an open panel goes to its strip as shown", async () => {
     const tabs = DrawGenerateIn(30, 40);
     const before = ArrangementOf(tabs);

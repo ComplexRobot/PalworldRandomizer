@@ -27,6 +27,9 @@ HANDLE = f"{PANEL}.querySelector('.panel-handle')"
 MOVE_BUTTON = f"{PANEL}.querySelector('[aria-label=\"Move {RIGHT}\"]')"
 DROP_AREA = "document.querySelector('.drop-area')"
 
+# The width of a border, which is larger while the page has a touch screen.
+BORDER_WIDTH = "getComputedStyle(document.documentElement).getPropertyValue('--docked-border-width')"
+
 # What each part keeps, and the control with the focus.
 STATE = f"[{KEPT}, {FOCUSED}]"
 
@@ -80,23 +83,24 @@ def is_same(first, second):
         abs(first.height - second.height)) <= TOLERANCE
 
 
-# Whether the area lies at the side of the neighbor, along its whole length, or inside it at this side when is_inside
-# is set.
-def stands_at(area, neighbor, side, is_inside):
+# Whether the area lies at the side of the neighbor, along its whole length and with the gap between them, or inside it
+# at this side when the gap is None.
+def stands_at(area, neighbor, side, gap):
     ends = {"Left": (area.left, right(area), neighbor.left), "Right": (right(area), area.left, right(neighbor)),
         "Top": (area.top, bottom(area), neighbor.top), "Bottom": (bottom(area), area.top, bottom(neighbor))}
     outer, inner, edge = ends[side]
     first, second = ((area.top, neighbor.top), (area.height, neighbor.height)) if side in ("Left", "Right") \
         else ((area.left, neighbor.left), (area.width, neighbor.width))
-    return max(abs((outer if is_inside else inner) - edge), abs(first[0] - first[1]),
-        abs(second[0] - second[1])) <= TOLERANCE
+    distance = abs(outer - edge) if gap is None else abs(abs(inner - edge) - gap)
+    return max(distance, abs(first[0] - first[1]), abs(second[0] - second[1])) <= TOLERANCE
 
 
 # Checks under the name that the results or their strip stand at the side of the part, or at this edge of the
-# whole area for None.
+# whole area for None. Between open neighbors lies a border, and beside a strip none.
 def check_stands(page, results, name, neighbor, side):
     area, other = page.area_of(part(RESULTS)), page.area_of(AREA if neighbor is None else part(neighbor))
-    results.check(name, stands_at(area, other, side, neighbor is None),
+    border = room_of(page).border if page.value(IS_OPEN) else 0
+    results.check(name, stands_at(area, other, side, None if neighbor is None else border),
         f"the results are at {area}, and {neighbor or 'the whole area'} at {other}, expected {side}")
 
 
@@ -210,14 +214,20 @@ def check_rows(page, results, name):
     results.check_value(page, name, f"{ROWS}.toSorted()", sorted([FIRST_ROW, *OTHER_ROWS]))
 
 
+# Drags the results with a finger to the point, and waits until the page is without the touch screen again.
+def drag_by_finger(page, point):
+    border = page.value(BORDER_WIDTH)
+    page.drag_by_finger(page.area_of(HANDLE).center, point)
+    page.wait_for(f"{DROP_AREA} === null", True)
+    page.wait_for(BORDER_WIDTH, border)
+
+
 # Drags the results with a finger to the left edge of the page, and back to the right of the main part.
 def check_finger(page, results):
     whole = page.area_of(AREA)
-    page.drag_by_finger(page.area_of(HANDLE).center, Point(whole.left + NEAR_EDGE, whole.center.top))
-    page.wait_for(f"{DROP_AREA} === null", True)
+    drag_by_finger(page, Point(whole.left + NEAR_EDGE, whole.center.top))
     check_stands(page, results, "Panel dragged to the left edge by a finger", None, "Left")
-    page.drag_by_finger(page.area_of(HANDLE).center, point_in(page.area_of(part(MAIN)), 0.8, 0.5))
-    page.wait_for(f"{DROP_AREA} === null", True)
+    drag_by_finger(page, point_in(page.area_of(part(MAIN)), 0.8, 0.5))
     check_stands(page, results, "Panel dragged beside the main part by a finger", MAIN, "Right")
 
 
