@@ -1,8 +1,8 @@
 namespace PalworldRandomizer.Core.Randomizer;
 
 /// <summary>
-/// The value of each randomizer setting by its internal name. The randomizer reads the values, replaces the value of
-/// <c>WeightCustom</c> and writes all of them as JSON to the output log and the generation data.
+/// The value of each randomizer setting by its internal name. The randomizer reads the values, and the output log and
+/// the generation data hold them as JSON with the weights of <see cref="WithRaisedWeights"/>.
 /// </summary>
 /// <param name="values">
 /// The value of each setting by internal name: a <see cref="bool"/>, an <see cref="int"/>, a <see cref="decimal"/>, a
@@ -29,6 +29,21 @@ public sealed class SettingValues(Dictionary<string, object> values) {
 
     /// <summary>Replaces the value of the setting <paramref name="name"/> with <paramref name="value"/>.</summary>
     public void Set(string name, object value) => values[name] = value;
+
+    /// <summary>
+    /// Returns a copy in which each weight in <c>WeightCustom</c> is at least 1. The copy keeps the weights when a
+    /// generation does not use them, which is when <c>WeightTypeCustom</c> is off or <c>MethodNone</c> is on.
+    /// </summary>
+    public SettingValues WithRaisedWeights() {
+        SettingValues copy = new(values.ToDictionary());
+
+        if (Bool(SettingNames.WeightTypeCustom) && !Bool(SettingNames.MethodNone)) {
+            copy.Set(SettingNames.WeightCustom,
+                IntList(SettingNames.WeightCustom).Select(x => Math.Max(1, x)).ToArray());
+        }
+
+        return copy;
+    }
 
     /// <summary>
     /// The egg respawn time in minutes: <c>EggRespawnHours</c> times 60 plus <c>EggRespawnMinutes</c> plus

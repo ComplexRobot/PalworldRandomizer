@@ -10,8 +10,9 @@ namespace PalworldRandomizer.Core.Serializer;
 /// </summary>
 public static class AreaFiles {
     /// <summary>
-    /// Saves the areas of a generation as CSV and its options as indented JSON in <paramref name="files"/>. A file
-    /// error is logged, not thrown.
+    /// Saves the areas of a generation as CSV and its options, with the weights of
+    /// <see cref="SettingValues.WithRaisedWeights"/>, as indented JSON in <paramref name="files"/>. A file error is
+    /// logged, not thrown.
     /// </summary>
     /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="settings">The randomizer options of the generation.</param>
@@ -22,7 +23,7 @@ public static class AreaFiles {
         IGeneratedFileStore files, string dateFormat) {
         try {
             files.SaveGeneration(dateFormat, FileModify.GenerateCsv(data, areaList),
-                JsonConvert.SerializeObject(settings.Values, Formatting.Indented,
+                JsonConvert.SerializeObject(settings.WithRaisedWeights().Values, Formatting.Indented,
                     new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
         } catch (IOException exception) {
             UAssetData.LogException(exception);

@@ -49,6 +49,19 @@ EGG_SPAWNER = "bp_palmapobjectspawner_palegg_madeup"
 PAL_ICON = "/Game/Pal/Texture/PalIcon/Normal/T_MadeUpPal.T_MadeUpPal"
 WEAPON_ICON = "Pal/Content/Others/InventoryItemIcon/Texture/T_itemicon_Weapon_Bat.uasset"
 RED = 0xF800
+
+# The names in the archive for the tests of the areas. The tower human has the ending of the humans of the tower bosses.
+BOSS_PAL = f"BOSS_{PAL}"
+NIGHT_PAL = "MadeUpNightPal"
+PLAIN_PAL = "MadeUpPlainPal"
+WHALE = "KingWhale"
+BOSS_HUMAN = f"BOSS_{HUMAN}"
+TOWER_HUMAN = "MadeUpTowerBoss"
+LONE_BOSS_SPAWNER = "BP_MonoNPCSpawnerBossBase_MadeUp"
+BOSS_SQUAD_SPAWNER = "BP_SquadNPCSpawnerBossBase_MadeUp"
+SQUAD_POINT = "MadeUpSquadPoint"
+SQUAD_POINTS = ("BP_NPCSpawnPointComponent", "BP_NPCSpawnPointComponent1", "BP_NPCSpawnPointComponent2")
+
 # The number of settings without a meaning, which make the settings file long enough for a compression.
 SETTING_COUNT = 200
 
@@ -119,6 +132,9 @@ def structs(columns):
             "SpawnPalEggLotteryDataArray": Type(PropertyKind.ARRAY, Type(PropertyKind.STRUCT, EGG_CHANCE)),
             "RespawnTimeMinutesObtained": DECIMAL,
         },
+        f"{LONE_BOSS_SPAWNER}_C": {"HumanName": KEY, "OtomoName": KEY, "Level": NUMBER},
+        SQUAD_POINT: {"NPCName": KEY, "OverrideLevel": NUMBER},
+        f"{BOSS_SQUAD_SPAWNER}_C": dict.fromkeys(SQUAD_POINTS, Type(PropertyKind.STRUCT, SQUAD_POINT)),
     }
 
 
@@ -207,6 +223,69 @@ def made_up_archive(version=GAME_VERSION, new_columns=None, later_pals=None):
     return archive(made_up_files(version, columns, later_pals or {}))
 
 
+# A spawn of the character, whose field is PalId for a Pal and NPCID for a human.
+def spawn(character, field="PalId", levels=(5, 7), most=1):
+    return {"PalId": {}, "NPCID": {}, field: {"Key": character}, "Level": levels[0], "Level_Max": levels[1], "Num": 1,
+        "Num_Max": most}
+
+
+# The spawn groups of a pal spawner, one for each weight and list of spawns.
+def groups(*weighted):
+    return {"SpawnGroupList": [{"Weight": weight, "PalList": spawns} for weight, spawns in weighted]}
+
+
+# The spawners of the archive for the tests of the areas: the class and the values of each by its folder and name. The
+# spawner of the boss comes first by its folder and last by its name. The names of two others hold the words for a boss
+# and a dungeon, and one starts with small letters. The last two are the spawners of human bosses.
+def spawners():
+    first, lone_night_pal = f"{SPAWNER}_C", (5, [spawn(NIGHT_PAL)])
+    nothing = {"PalId": {}, "NPCID": {}, "Level": 1, "Level_Max": 1, "Num": 1, "Num_Max": 1}
+    both = groups((10, [spawn(PAL)]), lone_night_pal)
+    squad = zip(SQUAD_POINTS, (BOSS_HUMAN, HUMAN, HUMAN), strict=True)
+    return {
+        "ABosses/BP_PalSpawner_Sheets_z_F": (first, groups((10, [spawn(BOSS_PAL, levels=(9, 11)), spawn(PAL)]))),
+        f"Spawner/{SPAWNER}": (first,
+            groups((10, [spawn(PAL, most=2), spawn(HUMAN, "NPCID")]), lone_night_pal, (3, [nothing]))),
+        "Spawner/BP_PalSpawner_Sheets_plain": (first,
+            groups((10, [spawn(PLAIN_PAL)]), (10, [spawn(TOWER_HUMAN, "NPCID")]))),
+        "Spawner/BP_PalSpawner_Sheets_MadeUpBoss": (first, both),
+        "Spawner/BP_PalSpawner_Sheets_dungeon": (first, both),
+        "Spawner/bp_palspawner_sheets_small": (first, both),
+        f"Spawner/{LONE_BOSS_SPAWNER}": (f"{LONE_BOSS_SPAWNER}_C",
+            {"HumanName": {"Key": BOSS_HUMAN}, "OtomoName": {}, "Level": 20}),
+        f"Spawner/{BOSS_SQUAD_SPAWNER}": (f"{BOSS_SQUAD_SPAWNER}_C",
+            {point: {"NPCName": {"Key": name}, "OverrideLevel": 20} for point, name in squad}),
+    }
+
+
+# The archive for the tests of the areas: more characters than the others have, the spawners of spawners(), and a cage
+# and an egg spawner with two Pals each. Only PLAIN_PAL has the rarity 2.
+def areas_archive():
+    columns = character_columns()
+    types = structs(columns)
+    pal, night, boss = {"IsPal": 1, "Rarity": 1}, {"Nocturnal": 1}, {"IsBoss": 1}
+    normal = {name: {**pal, "ZukanIndex": number} for number, name in enumerate((PAL, NIGHT_PAL, PLAIN_PAL, WHALE), 1)}
+    normal[NIGHT_PAL] |= night
+    normal[PLAIN_PAL]["Rarity"] = 2
+    bosses = {f"BOSS_{name}": normal[name] | boss | {"ZukanIndex": 0} for name in (PAL, NIGHT_PAL, WHALE)}
+    characters = {"MonsterTable": normal | bosses, "HumanTable": {HUMAN: {}, BOSS_HUMAN: boss, TOWER_HUMAN: {}}}
+    cage = {"FieldName": "MadeUpField", "Weight": 1, "MinLevel": 3, "MaxLevel": 4}
+    cages = {name: {**cage, "PalId": name} for name in (PAL, NIGHT_PAL)}
+    eggs = [{"PalEggData": {"PalMonsterId": {"Key": name}}, "Weight": 1} for name in (PAL, NIGHT_PAL)]
+    placed = {path: {"Path": f"/Game/Pal/Blueprint/{path}.{Path(path).name}_C"} for path in spawners()}
+    return archive({
+        **made_up_files(GAME_VERSION, columns, {}),
+        **{ARCHIVE[name]: table(types, object_name(ARCHIVE[name]), CHARACTER_ROW, rows)
+            for name, rows in characters.items()},
+        ASSETS["CapturedCageTable"]: table(types, object_name(ASSETS["CapturedCageTable"]), CAGE_ROW, cages),
+        ASSETS["SpawnerPlacementTable"]: table(types, object_name(ASSETS["SpawnerPlacementTable"]), PATH_ROW, placed),
+        **{f"Pal/Content/Pal/Blueprint/{path}.uasset": blueprint(types, *spawner)
+            for path, spawner in spawners().items()},
+        f"Pal/Content/Pal/Blueprint/MapObject/Spawner/{EGG_SPAWNER}.uasset": blueprint(types, f"{EGG_SPAWNER}_C",
+            {"SpawnPalEggLotteryDataArray": eggs, "RespawnTimeMinutesObtained": 60}),
+    })
+
+
 # An archive in which the file at the path has the content, or without that file when the content is none.
 def changed_archive(path, content=None):
     files = {**made_up_files(GAME_VERSION, character_columns(), {}), path: content}
@@ -230,6 +309,8 @@ FILES = {
     # As after an update of the game: another version, and a new column that only the row of the second Pal uses.
     UPDATED_ARCHIVE_FILE: lambda: made_up_archive(LATER_VERSION, {NEW_COLUMN: NUMBER},
         {"MadeUpLaterPal": {"IsPal": 1, NEW_COLUMN: 1}}),
+    # Passes the test and the loading, and has areas of every kind.
+    "archive_areas.pak": areas_archive,
     # Lacks its last byte.
     CUT_ARCHIVE_FILE: lambda: made_up_archive()[:-1],
     # The settings file is missing, has no version or holds a line that is no setting.
