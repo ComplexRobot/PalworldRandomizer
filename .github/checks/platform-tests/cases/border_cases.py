@@ -20,46 +20,60 @@ def dragging_a_border_changes_the_sizes(context: CaseContext) -> None:
     locators = context.locators()
     _, settings = locators.strip_end(locators.first_row())
     context.actions.click(settings.bounds.center)
-    start = context.wait("click the settings button", f"a border beside the panel {PANEL!r}", lambda: _border(context),
-        lambda border: border.bounds.width > 0).bounds.center
+    context.wait("click the settings button", f"a border beside the panel {PANEL!r}",
+        lambda: border_named(context, PANEL), lambda border: border.bounds.width > 0)
+    drag_border(context, PANEL)
+    bring_border_back(context, PANEL)
+
+
+# Drags the border of the name to the right by DISTANCE, and requires that it stays there after the release, wherever
+# the pointer goes.
+def drag_border(context: CaseContext, name: str) -> None:
+    start = border_named(context, name).bounds.center
     end = Point(start.left + DISTANCE, start.top)
     context.actions.press(start)
     context.actions.move(end)
-    _wait_border(context, "drag the border to the right", end)
+    wait_border(context, name, "drag the border to the right", end)
     context.actions.release()
     context.actions.move(start)
-    _hold_border(context, "move the pointer back after the release", end)
+    _hold_border(context, name, "move the pointer back after the release", end)
 
+
+# Drags the border of the name to the left by DISTANCE, and requires that Escape brings it back and that it stays there
+# while the button is still held.
+def bring_border_back(context: CaseContext, name: str) -> None:
+    end = border_named(context, name).bounds.center
+    start = Point(end.left - DISTANCE, end.top)
     context.actions.press(end)
     context.actions.move(start)
-    _wait_border(context, "drag the border back", start)
+    wait_border(context, name, "drag the border back", start)
     context.actions.press_keys(Key.ESCAPE)
-    _wait_border(context, "press Escape during the drag", end)
+    wait_border(context, name, "press Escape during the drag", end)
     context.actions.move(Point(start.left + DISTANCE / 2, start.top))
-    _hold_border(context, "move the pointer after Escape", end)
+    _hold_border(context, name, "move the pointer after Escape", end)
     context.actions.release()
 
 
-# The border beside the panel, the narrowest upright control with the name of the panel. Fails the step without one.
-def _border(context: CaseContext) -> Control:
-    upright = [control for control in context.locators().named(PANEL)
+# The border of the name, the narrowest upright control that has it. Fails the step without one.
+def border_named(context: CaseContext, name: str) -> Control:
+    upright = [control for control in context.locators().named(name)
         if control.bounds.width < control.bounds.height]
 
     if not upright:
-        raise StepFailure("find the border", f"an upright control {PANEL!r}", "none")
+        raise StepFailure("find the border", f"an upright control {name!r}", "none")
 
     return min(upright, key=lambda control: control.bounds.width)
 
 
-# Waits until the middle of the border is where the point is from left to right.
-def _wait_border(context: CaseContext, step: str, point: Point) -> None:
-    context.wait(step, f"the border at {point.left}", lambda: _border(context).bounds.center.left,
+# Waits until the middle of the border of the name is where the point is from left to right.
+def wait_border(context: CaseContext, name: str, step: str, point: Point) -> None:
+    context.wait(step, f"the border at {point.left}", lambda: border_named(context, name).bounds.center.left,
         lambda left: abs(left - point.left) <= ROUNDING)
 
 
-# Requires the middle of the border to stay where the point is from left to right.
-def _hold_border(context: CaseContext, step: str, point: Point) -> None:
-    context.hold(step, f"the border at {point.left}", lambda: _border(context).bounds.center.left,
+# Requires the middle of the border of the name to stay where the point is from left to right.
+def _hold_border(context: CaseContext, name: str, step: str, point: Point) -> None:
+    context.hold(step, f"the border at {point.left}", lambda: border_named(context, name).bounds.center.left,
         lambda left: abs(left - point.left) <= ROUNDING)
 
 

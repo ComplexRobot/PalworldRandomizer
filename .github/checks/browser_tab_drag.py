@@ -34,6 +34,9 @@ MOST_DEPTH = 96
 EDGE_SHARE = 1 / 3
 SIDEWAYS = 40
 
+# The least width and height of a page beside others, in rem.
+LEAST_PAGE = (20, 10)
+
 # The seconds after which a release that has to change nothing would have changed something.
 SETTLE_SECONDS = 0.5
 
@@ -160,25 +163,28 @@ def drop(page, hand, place, edge):
     page.wait_for(f"[{NO_AREA}, {DOCKED_EDGE}]", [True, edge])
 
 
-# The left, the top, the width and the height that the page of a tab gets at the edge, or in the middle without one and
-# in a window that shows the page alone, as shares of those of the pages.
-def expected_shares(edge, is_alone):
-    if is_alone:
-        return 0, 0, 1, 1
-
-    third = 1 / 3
-    return {"Left": (0, 0, third, 1), "Right": (1 - third, 0, third, 1), "Top": (0, 0, 1, third),
-        "Bottom": (0, 1 - third, 1, third)}.get(edge, (0, 0, 1, 1))
-
-
-# Whether the highlighted area lies at the place among the pages that a tab at the edge gets, as an expression.
+# Whether the highlighted area lies at the place among the pages that a tab at the edge gets, or in the middle without
+# one and in a window that shows the page alone, as an expression. A docked page gets a third of the pages, but at least
+# the least size of a part, and one at the left or at the top ends before the border.
 def is_at_edge(edge, is_alone):
-    left, top, width, height = expected_shares(edge, is_alone)
-    return f"""(([area, pages]) => area !== undefined && [
-        area.left - pages.left - {left} * pages.width, area.top - pages.top - {top} * pages.height,
-        area.width - {width} * pages.width, area.height - {height} * pages.height,
-    ].every(distance => Math.abs(distance) <= {TOLERANCE}))([{DROP_AREA}, {PAGE_AREA}]
-        .map(element => element?.getBoundingClientRect()))"""
+    place = "Middle" if edge is None or is_alone else edge
+    return f"""(([area, pages]) => {{
+        const probe = document.createElement('div');
+        probe.style.width = 'var(--docked-border-width)';
+        document.body.append(probe);
+        const border = probe.getBoundingClientRect().width;
+        probe.remove();
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const across = Math.max(pages.width / 3, {LEAST_PAGE[0]} * rem);
+        const down = Math.max(pages.height / 3, {LEAST_PAGE[1]} * rem);
+        const [left, top, width, height] = {{
+            Left: [0, 0, across - border, pages.height], Right: [pages.width - across, 0, across, pages.height],
+            Top: [0, 0, pages.width, down - border], Bottom: [0, pages.height - down, pages.width, down],
+            Middle: [0, 0, pages.width, pages.height],
+        }}.{place};
+        return area !== undefined && [area.left - pages.left - left, area.top - pages.top - top, area.width - width,
+            area.height - height].every(distance => Math.abs(distance) <= {TOLERANCE});
+    }})([{DROP_AREA}, {PAGE_AREA}].map(element => element?.getBoundingClientRect()))"""
 
 
 # Whether the window shows the whole area, or its middle when the pages are higher than the room below the buttons of
@@ -191,7 +197,8 @@ def is_shown(page, area, pages):
 
 # Drags the tab at the place to the edge, or to the middle without one, and checks under the name that the highlighted
 # area shows in the window at the place that the page of the tab has after the release, that nothing was docked before
-# it, and that the tabs keep their order. In a window that is too small for two pages, the page then shows alone.
+# it, and that the tabs keep their order. In a window that is too small for two pages, the page then shows alone. The
+# page is measured before a finger loses its touch screen, on which the borders are wider.
 def check_drop(page, results, hand, place, edge, name, is_alone=False):
     before, names = page.value(DOCKED_EDGE), page.value(NAMES)
 
@@ -202,11 +209,11 @@ def check_drop(page, results, hand, place, edge, name, is_alone=False):
         during = page.value(DOCKED_EDGE)
         page.save_screenshot(f"Tab-drag-{name.replace(' ', '-')}")
         hand.release()
+        page.wait_for(NO_AREA, True)
+        after = page.area_of(PAGE_IN_USE)
 
-    page.wait_for(NO_AREA, True)
     results.check_value(page, f"{name}: the edge and the place in the strip, and the pages that show",
         f"[{DOCKED_EDGE}, {SELECTED}, {SHOWN_PAGES}]", [edge, place, 1 if is_alone or edge is None else 2])
-    after = page.area_of(PAGE_IN_USE)
     results.check(f"{name}: the highlighted area shows the place", reached and during == before
         and is_shown(page, shown, pages) and is_same_place(page, shown, pages, after),
         f"the area was at {shown} among the pages at {pages}, the page is at {after}, and the tab was docked at "

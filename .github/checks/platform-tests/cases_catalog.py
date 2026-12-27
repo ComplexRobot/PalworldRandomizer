@@ -21,6 +21,8 @@ OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
         lambda profile: not profile.is_desktop,
     "A page keeps its contents while tabs dock, close and come back":
         lambda profile: not profile.is_desktop,
+    "Two pages keep their contents while the border between them moves":
+        lambda profile: not profile.is_desktop,
     "A page keeps its text, selection, scroll position and focus in another tab":
         lambda profile: not profile.is_desktop,
     "A moved panel keeps its text, selection, scroll position and focus": lambda profile: not profile.is_desktop,

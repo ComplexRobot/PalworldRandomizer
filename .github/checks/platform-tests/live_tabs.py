@@ -8,6 +8,7 @@ from cases.docking_cases import menu_docks_a_tab_and_brings_it_back
 from cases.drag_cases import dragging_a_tab_docks_it_and_brings_it_back
 from cases.entry_kind import EntryKind
 from cases.geometry import bottom
+from cases.page_border_cases import dragging_a_border_changes_the_sizes_of_the_pages
 from cases.search_cases import TYPED
 from cases.shortcut_cases import tab_keys_work_in_turn
 from cases.supplies import Supplies
@@ -102,6 +103,12 @@ class TabTests(WindowTestCase):
     def test_the_menu_of_a_tab_docks_it_and_brings_it_back(self) -> None:
         with self.session() as session:
             menu_docks_a_tab_and_brings_it_back(self.shared_steps(session))
+
+    # A drag of the border between a docked page and the page beside it changes the sizes of both, Escape brings them
+    # back, and the arrow keys move the border.
+    def test_dragging_a_border_changes_the_sizes_of_the_pages(self) -> None:
+        with self.session() as session:
+            dragging_a_border_changes_the_sizes_of_the_pages(self.shared_steps(session))
 
     # A release outside the window ends the drag of a tab: no later move across the strip moves a tab. The window first
     # moves right and down, so that the screen has a point outside it, where its corner was. The drag of the tab follows

@@ -51,6 +51,16 @@ class DockedTabsTests(unittest.TestCase):
         self.assertEqual({"two": Rectangle(0, 0, 300, 600), "one": Rectangle(300, 0, 200, 600),
             "three": Rectangle(500, 0, 400, 600)}, self.places())
 
+    # A docked tab has the share that a border gave it, also when it closed meanwhile, until it docks again.
+    def test_a_docked_tab_keeps_the_share_that_a_border_gave_it(self) -> None:
+        first, _, _ = self.tabs
+        self.docks.dock(first, WindowEdge.LEFT)
+        self.docks.set_share(first, 0.5)
+        self.assertEqual({"three": PAGES}, self.places(first))
+        self.assertEqual({"one": Rectangle(0, 0, 450, 600), "three": Rectangle(450, 0, 450, 600)}, self.places())
+        self.docks.dock(first, WindowEdge.LEFT)
+        self.assertEqual(Rectangle(0, 0, 300, 600), self.places()["one"])
+
     # The middle shows the tab that was in use last of those that are not docked, and none when every one is docked.
     def test_the_middle_shows_the_undocked_tab_last_in_use(self) -> None:
         first, second, third = self.tabs

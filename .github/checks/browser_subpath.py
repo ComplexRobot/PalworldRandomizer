@@ -19,6 +19,7 @@ from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
 from browser_docked_contents import check_docked_contents
 from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
+from browser_docking_together import check_docking_together
 from browser_drag_contents import check_dragged_contents
 from browser_failed_ui import check_failed_ui
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
@@ -31,6 +32,8 @@ from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
 from browser_moved_borders import check_moved_borders
 from browser_page import Page
+from browser_page_border_contents import check_page_border_contents
+from browser_page_borders import check_page_borders
 from browser_pages import CHANGE_TITLE, check_pages
 from browser_panel_moves import check_panel_moves
 from browser_panels import check_panels, check_panels_by_finger
@@ -83,6 +86,11 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
+        Case("Page borders case", check_page_borders, chromium, servers.app),
+        Case("Page border contents case", partial(check_page_border_contents, servers.page_contents), chromium,
+            servers.reported),
+        Case("Docking together case", partial(check_docking_together, servers.page_contents), chromium,
+            servers.reported),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
         Case("Failed .NET case", check_failed_dotnet, failed_file_chromium, servers.refused_dotnet),
         *(Case(f"Failed {name} case", partial(check_failed_ui, name), failed_file_chromium, servers.refused_ui[name])

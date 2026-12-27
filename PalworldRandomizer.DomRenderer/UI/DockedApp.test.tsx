@@ -163,7 +163,7 @@ await test("a window too small for all pages shows the one in use alone, and a l
         reportSize(40, 50);
     });
     Assert.deepEqual([ShownIds(), MarkedIds()], [[1, 3], [1]]);
-    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 33, 100], [33, 0, 67, 100]]);
+    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 50, 100], [50, 0, 50, 100]]);
     Assert.ok(document.activeElement === BoxOf(1));
     Assert.equal(tabs.State.getState().Arrangement, before);
 });

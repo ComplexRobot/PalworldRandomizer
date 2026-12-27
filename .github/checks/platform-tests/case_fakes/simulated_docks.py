@@ -9,12 +9,13 @@ from driver.rectangle import Rectangle
 DOCKED_SHARE = 1 / 3
 
 
-# Which tabs of the simulated app are docked and at which edge, and the order in which its tabs were last in use. A
-# docked tab that closed keeps its edge, so that it comes back to its place.
+# Which tabs of the simulated app are docked, at which edge and in which size, and the order in which its tabs were last
+# in use. A docked tab that closed keeps its edge and its size, so that it comes back to its place.
 class SimulatedDocks:
     # Starts with the first tab of the app in use and no docked tab.
     def __init__(self, first: SimulatedTab) -> None:
         self._edges: dict[SimulatedTab, WindowEdge] = {}
+        self._shares: dict[SimulatedTab, float] = {}
         self._used = [first]
 
     # Notes the new tab as the one that was in use before the tab in use.
@@ -37,6 +38,11 @@ class SimulatedDocks:
     # Brings the tab back to the middle.
     def undock(self, tab: SimulatedTab) -> None:
         self._edges.pop(tab, None)
+        self._shares.pop(tab, None)
+
+    # Gives the docked tab the share of the width or the height that the tabs docked after it leave.
+    def set_share(self, tab: SimulatedTab, share: float) -> None:
+        self._shares[tab] = share
 
     # The tab whose page the middle shows: of the open tabs that are not docked, the one last in use. None when every
     # open tab is docked.
@@ -54,15 +60,15 @@ class SimulatedDocks:
 
         for tab, edge in reversed(self._edges.items()):
             if tab in open_tabs:
-                places[tab], rest = _divided(rest, edge)
+                places[tab], rest = _divided(rest, edge, self._shares.get(tab, DOCKED_SHARE))
 
         middle = self.middle(open_tabs)
         return places if middle is None else {**places, middle: rest}
 
 
-# The place at the edge of the area that a docked tab takes, and the rest of the area.
-def _divided(area: Rectangle, edge: WindowEdge) -> tuple[Rectangle, Rectangle]:
-    width, height = area.width * DOCKED_SHARE, area.height * DOCKED_SHARE
+# The place at the edge of the area that a docked tab of the share takes, and the rest of the area.
+def _divided(area: Rectangle, edge: WindowEdge, share: float) -> tuple[Rectangle, Rectangle]:
+    width, height = area.width * share, area.height * share
     rest_width, rest_height = area.width - width, area.height - height
 
     match edge:

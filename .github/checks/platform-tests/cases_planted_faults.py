@@ -8,6 +8,10 @@ from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_
 from case_fakes.simulated_target import SimulatedTarget
 from driver.step_failure import StepFailure
 
+# The cases of the border between two pages.
+PAGE_BORDER = "Dragging a border changes the sizes of the pages beside it"
+BORDER_CONTENTS = "Two pages keep their contents while the border between them moves"
+
 # The cases of the docked tabs.
 DOCKING_CASE = "The menu of a tab docks it and brings it back"
 DOCKED_CONTENTS = "A page keeps its contents while tabs dock, close and come back"
@@ -215,6 +219,29 @@ PLANTED = (
         "press Escape during the drag: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
     (Fault.BORDER_DRAG_SURVIVES_ESCAPE, CHROME_ON_WINDOWS, "Dragging a border changes the sizes of its neighbors",
         "move the pointer after Escape: expected the border at 376.0 for 1.0 seconds; last observed 316.0"),
+    (Fault.BORDER_DRAG_MOVES_NOTHING, CHROME_ON_LINUX, PAGE_BORDER,
+        "drag the border to the right: expected the border at"),
+    (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, WINDOWS_DESKTOP, PAGE_BORDER,
+        "move the pointer back after the release: expected the border at"),
+    (Fault.ESCAPE_LEAVES_THE_BORDER_WHERE_IT_IS, FIREFOX_ON_WINDOWS, PAGE_BORDER,
+        "press Escape during the drag: expected the border at"),
+    (Fault.PAGES_LEAVE_THEIR_BORDER_ALONE, LINUX_DESKTOP, PAGE_BORDER,
+        "drag the border between the pages: expected a wider search box in the docked page, and that of the other "
+        "page further right within"),
+    (Fault.BORDER_BRINGS_ITS_PAGE_INTO_USE, SAFARI_ON_MAC, PAGE_BORDER,
+        "drag the border between the pages: expected tab, tab, tab*, plus; one | three within 10.0 seconds; last "
+        "observed 'tab*, tab, tab, plus; one | three'"),
+    (Fault.ARROW_KEYS_LEAVE_THE_BORDER_ALONE, MAC_DESKTOP, PAGE_BORDER,
+        "press Right: expected the border further right within"),
+    (Fault.RESIZED_PAGE_LOSES_THE_TYPED_TEXT, CHROME_ON_WINDOWS, BORDER_CONTENTS,
+        "drag the border between the pages: expected the contents of both pages unchanged within 10.0 seconds; last "
+        "observed (ContentsState(shown=True, text='', selected='', right=0, down=300, focused='New Tab')"),
+    (Fault.RESIZED_PAGE_LOSES_THE_SELECTED_TEXT, FIREFOX_ON_LINUX, BORDER_CONTENTS,
+        "drag the border between the pages: expected the contents of both pages unchanged within 10.0 seconds; last "
+        "observed (ContentsState(shown=True, text='one two', selected='', right=0, down=300, focused='New Tab')"),
+    (Fault.RESIZED_PAGE_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, BORDER_CONTENTS,
+        "focused='New Tab'), ContentsState(shown=True, text='one two', selected='two', right=0, down=0, "
+        "focused='New Tab'))"),
 )
 
 

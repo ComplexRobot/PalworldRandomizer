@@ -8,6 +8,7 @@ import { DockTab, UndockTab } from "./DockRules.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
 import { OpenSettings } from "./OpenSettings.ts";
+import { ChangePageSizes } from "./PageSizes.ts";
 import type { TabChange } from "./TabChange.ts";
 import {
     AddTab, ChangeArrangement, ChangeHistory, CloseTab, FirstTab, ForgetTab, InPlace, MoveTab, MoveTabBy, OpenPage,
@@ -108,6 +109,11 @@ export class TabCommands implements ITabCommands {
      */
     public Undock(id: number): void {
         this.Change(state => UndockTab(state, id), true);
+    }
+
+    /** Makes the change to the sizes in the arrangement of the pages that show, as OpenArrangement gives it. */
+    public ChangePageSizes(change: ArrangementChange): void {
+        this._store.setState(state => ChangePageSizes(state, change));
     }
 
     /** Puts the text into the search box of the tab of the number. */
