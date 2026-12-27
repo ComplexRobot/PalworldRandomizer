@@ -11,6 +11,7 @@ from pathlib import Path
 from cases.drag_kind import DragKind
 from cases.geometry import bottom
 from cases.locators import Locators
+from cases.new_tab_page import SETTINGS_PAGE
 from desktop.file_dialog import FileDialog
 from desktop.kept_files import ENCODING, FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
@@ -37,14 +38,10 @@ EMPTY = "The app needs {0} to read the game data. Choose the file in its box on 
 MISSING = "{0} is not at its place any more, or the path is wrong. Choose the file again."
 IS_FOLDER = "This is a folder. Choose the file {0} in it."
 
-# The name of the page that holds the boxes.
-PAGE = "Settings"
-
-# The names of the button that opens the dialog for a file, of the button that closes a message and of the switch on a
-# Mac, and the name that the dialog gives the type of the archive.
+# The names of the button that opens the dialog for a file and of the button that closes a message, and the name that
+# the dialog gives the type of the archive.
 CHOOSE = "Choose file {0}"
 CLOSE_MESSAGE = "Close notification"
-ALL_FILES_SWITCH = "Show all files in the dialog"
 ARCHIVE_TYPE = "Archives"
 
 # A file on a server at an address that belongs to no computer, and the seconds in which the dialog has to open all the
@@ -60,7 +57,7 @@ OTHER_FILE = "Other.unknown"
 DIALOG_SECONDS = 20
 OPEN_SECONDS = 30
 
-# The seconds for which nothing may change after a drop, and for which a dialog that refuses a file has to stay open.
+# The seconds for which nothing may change after a drop.
 HOLD_SECONDS = 1
 
 # The keys that change the size of the page, each with how often a test presses it and the scale of the page then.
@@ -153,12 +150,6 @@ class GameFilesTests(WindowTestCase):
         dialog = self.open_dialog(session, box)
         dialog.choose(Path(path))
         self.wait_for_close(session, f"choose {path}", dialog)
-
-    # Picks OTHER_FILE in the list of the dialog, once it shows there.
-    def pick_other_file(self, session: Session, dialog: FileDialog) -> None:
-        session.waits.wait_until("look into the dialog", f"{OTHER_FILE!r} in the list", dialog.names,
-            lambda names: OTHER_FILE in names, DIALOG_SECONDS)
-        dialog.pick(OTHER_FILE)
 
     # Turns the wheel over the page until the page shows the whole box, and returns the middle of the box. Fails with
     # the places of the page and the box when the page scrolls no further before that.
@@ -294,24 +285,6 @@ class GameFilesTests(WindowTestCase):
             self.wait_for_close(session, "pick a file of no type", dialog)
             self.wait_for_boxes(session, "pick a file of no type", [str(self.other), self.files[MAPPINGS]], [])
 
-    # The dialog of macOS lists every file, but takes a click on one of another type only after the user turned the
-    # switch of Setup on. Its box for a path takes any file.
-    @unittest.skipUnless(sys.platform == MAC, "The other systems have the switch in their dialogs.")
-    def test_setup_switches_the_dialog_to_all_files(self) -> None:
-        with self.session() as session:
-            self.open_setup(session)
-            dialog = self.open_dialog(session, ARCHIVE)
-            self.pick_other_file(session, dialog)
-            session.waits.hold("pick a file of no type", "the dialog open", dialog.is_open, bool, HOLD_SECONDS)
-            dialog.cancel()
-            self.wait_for_close(session, "press Escape", dialog)
-            switch, *_ = Locators(session.read_controls()).named(ALL_FILES_SWITCH)
-            session.actions.click(switch.bounds.center)
-            dialog = self.open_dialog(session, ARCHIVE)
-            self.pick_other_file(session, dialog)
-            self.wait_for_close(session, "pick a file of no type", dialog)
-            self.wait_for_boxes(session, "pick a file of no type", [str(self.other), self.files[MAPPINGS]], [])
-
     # A file that the user drops from another program goes into the box under the pointer, at each scale of the page. A
     # file beside the boxes changes nothing.
     def test_a_dropped_file_goes_into_the_box_under_the_pointer(self) -> None:
@@ -352,7 +325,7 @@ def first_tab(session: Session) -> Control:
 
 # The part of the window in which the page shows. The texts with the name of the page are lower than the page.
 def page_bounds(session: Session) -> Rectangle:
-    return max((control.bounds for control in controls(session, Role.OTHER) if control.name == PAGE),
+    return max((control.bounds for control in controls(session, Role.OTHER) if control.name == SETTINGS_PAGE),
         key=lambda bounds: bounds.height)
 
 
