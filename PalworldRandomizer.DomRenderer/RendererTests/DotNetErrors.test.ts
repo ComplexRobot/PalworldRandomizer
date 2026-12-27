@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { StartFailureOf, TakeDotNetErrors } from "../Browser/DotNetErrors.ts";
 import type { DotNetStartFailure } from "../UI/Host/DotNetStartFailure.js";
 import { NewWindow } from "./NewWindow.ts";
+import { UnreadableError } from "./UnreadableError.ts";
 
 /** The address of a page. */
 const _address = "https://example.com/";
@@ -41,6 +42,15 @@ await test("the message of the error that ended the start tells the reason", () 
     _messages.forEach(([message, reason]) => {
         Assert.equal(StartFailureOf(new Error(message)), reason, message);
     });
+});
+
+await test("a rejection of C#, whose stack .NET refuses, is taken as one of .NET", () => {
+    const page = NewWindow(_address);
+    const taken: unknown[] = [];
+    TakeDotNetErrors(page, error => taken.push(error));
+    const rejection: Partial<PromiseRejectionEvent> = { reason: UnreadableError("planted", ErrorFrom(_script)) };
+    page.dispatchEvent(Object.assign(new page.Event("unhandledrejection"), rejection));
+    Assert.deepEqual(taken.map(String), ["Error: planted"]);
 });
 
 await test("only errors of .NET are taken from the listeners that the page adds later, until the taking ends", () => {

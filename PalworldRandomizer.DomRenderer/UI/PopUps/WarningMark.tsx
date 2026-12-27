@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { WatchWindow } from "../Shared/WatchWindow.ts";
 import { MeasureButton } from "./MeasureButton.ts";
@@ -47,7 +47,9 @@ function WarningMessage(properties: IWarningMessageProperties): ReactNode {
             MeasureButton(shown);
         });
     }, []);
-    useEffect(() => WatchWindow(["keydown", "pointerdown"], event => {
+
+    // Listens before the browser shows the message, so that no early press of Escape gets lost.
+    useLayoutEffect(() => WatchWindow(["keydown", "pointerdown"], event => {
         if (Closes(event, message.current?.parentElement)) {
             onClose();
         }

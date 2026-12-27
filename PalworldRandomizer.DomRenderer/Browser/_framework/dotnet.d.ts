@@ -1,3 +1,5 @@
+import type { ICallableRuntime } from "../ICallableRuntime.js";
+
 /** The settings of the .NET runtime that the scripts set. */
 declare interface IMonoConfig {
     /** The number of Web Workers that the runtime starts for its threads before the app runs. */
@@ -16,17 +18,20 @@ declare interface IEmscriptenModule {
     readonly PThread: IThreadPool;
 }
 
-/** The settings of the Emscripten module that the scripts set. */
+/** The settings of the Emscripten module that the scripts set. The runtime can tell its end more than once. */
 declare interface IModuleConfig {
     /** Runs before the runtime starts and before it loads a worker. */
     preRun?: (module: IEmscriptenModule) => void;
+
+    /** Takes the reason of an end by a fault, which can be missing. */
+    onAbort(reason: unknown): void;
+
+    /** Takes the exit code of each end. */
+    onExit(code: number): void;
 }
 
 /** The .NET runtime once it is created. */
-declare interface IRuntimeApi {
-    /** Runs the entry point of the app's main assembly without arguments and gives its exit code. */
-    runMain(): Promise<number>;
-
+declare interface IRuntimeApi extends ICallableRuntime {
     /** Lets .NET import the functions under the name of the module. */
     setModuleImports(moduleName: string, moduleImports: object): void;
 }

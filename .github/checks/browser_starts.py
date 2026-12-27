@@ -4,7 +4,7 @@
 # of its own.
 import json
 
-from browser_app import (ERROR_LOG, ERROR_LOG_KEY, LOG_SECONDS, PAGE_ERROR, PLUS, SETTINGS_KEY, STRIP_STATE, TOASTS,
+from browser_app import (ERROR_LOG, ERROR_LOG_KEY, LOG_SECONDS, PAGE_ERROR, PLUS, STRIP_STATE, TOASTS,
     Reload, check_logged, meet_error, restarts, starts, starts_dotnet, wait_for_start)
 from browser_files import check_unkept_drop, missing_file_toast
 from browser_language_list import choose_second_language
@@ -13,6 +13,7 @@ from browser_servers import DOTNET_SCRIPT
 from browsers.browser_driver import BLOCKED_TITLE
 from browsers.page_toasts import LATE_TOAST, MISSING_TITLE
 from browsers.planted_files import PLANTED_FILES
+from browsers.settings_key import SETTINGS_KEY
 from browsers.start_limits import DOTNET_SECONDS
 from cases.damaged_settings import DAMAGED_FILE
 
@@ -32,9 +33,11 @@ FAILED_WORKER_TOAST = [MISSING_TITLE,
 RELOAD_LIMIT_TOAST = [MISSING_TITLE,
     "The browser does not let this page work on the game files. Reload it, or try another browser."]
 
-# The toast of a start of .NET that gets no memory.
+# The toasts of a start of .NET that gets no memory and of one that ends for any other reason.
 NO_MEMORY_TOAST = [MISSING_TITLE,
     "The browser refused the memory for the work on the game files. Open the app in a new browser tab."]
+NOT_STARTED_TOAST = [MISSING_TITLE,
+    "The work on the game files cannot start. Open the app in a new browser tab or in another browser."]
 
 # The start of the error of .NET about a file that did not load. One ends its start, and .NET leaves others to the page.
 FAILED_DOWNLOAD = "Error: download '"
@@ -149,9 +152,9 @@ def refuse_memory(message):
 # Checks on the page, whose server holds back the script that starts .NET until release_dotnet, that the page adds a tab
 # all the same, that the error log holds an error of the page before that, and that a toast tells of the late start. The
 # page ran HOLD_LONG_TIMERS.
-def check_without_dotnet(servers, page, results):
+def check_without_dotnet(server, page, results):
     wait_for_start(page)
-    held = servers.holds_dotnet(DOTNET_SECONDS)
+    held = server.holds_dotnet(DOTNET_SECONDS)
     page.click_element(PLUS)
     added = page.waits_for(f"{STRIP_STATE}[1]", 2)
     results.check("Usable before .NET has loaded", held and added,
@@ -159,12 +162,12 @@ def check_without_dotnet(servers, page, results):
         f"{page.described(STRIP_STATE)} after it")
     page.value(meet_error(PAGE_ERROR))
     check_logged(page, results, "Error log entry from an error before .NET has loaded", PAGE_ERROR)
-    check_late_dotnet(servers, page, results)
+    check_late_dotnet(server, page, results)
 
 
 # Checks that the page waits LIMIT_SECONDS for .NET, that it then shows LATE_TOAST below the toast of PAGE_ERROR, and
 # that LATE_TOAST alone goes once the server sends the script and .NET runs.
-def check_late_dotnet(servers, page, results):
+def check_late_dotnet(server, page, results):
     error_toast = [ERROR_TITLE, PAGE_ERROR]
     results.check_value(page, "Limit of the start of .NET", f"{LONG_TIMERS}.map(timer => timer.milliseconds)",
         [LIMIT_SECONDS * 1000])
@@ -172,7 +175,7 @@ def check_late_dotnet(servers, page, results):
     page.value(f"{LONG_TIMERS}[0].act()")
     results.check_value(page, "Toast of a late .NET", TOASTS, [error_toast, LATE_TOAST])
     page.save_screenshot("Late-.NET")
-    servers.release_dotnet()
+    server.release_dotnet()
     started = starts_dotnet(page)
     results.check(".NET after its limit", started, f".NET started: {started}")
     results.check_value(page, "Toast of a late .NET gone", TOASTS, [error_toast])

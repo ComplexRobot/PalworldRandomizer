@@ -23,5 +23,7 @@ class ReportKind(Enum):
     ERROR = "Error"
     # The page carried out an order about the contents of the tests, whose state the report tells.
     CONTENTS = "Contents"
+    # The page told which icons its database holds, after the app loaded the game data.
+    ICONS = "Icons"
     # The page carried out an order to tell its own state.
     STATE = "State"

@@ -1,4 +1,5 @@
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from browsers.report_kind import ReportKind
@@ -16,6 +17,7 @@ KIND_FIELDS: dict[ReportKind, dict[str, tuple[type, ...]]] = {
     ReportKind.ERROR: {"Text": (str,)},
     ReportKind.CONTENTS: {"Order": (int,), "Shown": (bool,), "Text": (str,), "Selected": (str,), "Right": (int, float),
         "Down": (int, float), "Focused": (str,)},
+    ReportKind.ICONS: {"Names": (list,)},
     ReportKind.STATE: {"Order": (int,), "Text": (str,)},
 }
 SHARED_FIELDS: dict[str, tuple[type, ...]] = {"Load": (int, float), "Sequence": (int,), "Kind": (str,)}
@@ -47,6 +49,8 @@ class PageReport:
     right: float = 0
     down: float = 0
     focused: str = ""
+    # The names of the icons in the database of the page.
+    names: Sequence[str] = ()
 
     # The report's place in the order in which the page sent its reports.
     @property
@@ -77,6 +81,8 @@ class PageReport:
             case ReportKind.CONTENTS:
                 return (f"order {self.order} answered: {'shown' if self.shown else 'hidden'}, text {self.text!r}, "
                     f"selected {self.selected!r}, scrolled to {self.right},{self.down}, focus on {self.focused!r}")
+            case ReportKind.ICONS:
+                return f"icons in the database: {self.names}"
             case ReportKind.STATE:
                 return f"order {self.order} answered with the state of the page"
 

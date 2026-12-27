@@ -2,10 +2,11 @@
 # run on a page with one tab, whose buttons they use by the real mouse and keyboard of the browser.
 import json
 
-from browser_app import LEAVE_OUT_POSITION_AREA, PAGE_AREA, SETTINGS_KEY, TOASTS, TOLERANCE, restarts, wait_for_start
+from browser_app import LEAVE_OUT_POSITION_AREA, PAGE_AREA, TOASTS, TOLERANCE, restarts, wait_for_start
 from browser_key_presses import check_key_presses
 from browser_language_list import LANGUAGE_BUTTON, LANGUAGE_LIST, LIST_IN_WINDOW
 from browser_page import SHIFT
+from browsers.settings_key import SETTINGS_KEY
 from cases.damaged_settings import DAMAGED_TEXT, DAMAGED_TITLE
 from cases.new_tab_page import SETTINGS_PAGE
 

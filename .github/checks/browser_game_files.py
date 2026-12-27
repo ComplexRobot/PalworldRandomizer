@@ -1,14 +1,17 @@
-# The checks of the work of .NET on the game files in a real browser, for browser_subpath.py. The page has no control
-# for these files yet, so a script of the check calls .NET, with the made-up files of made_up_game_files.py. A file
-# input that the page does not show gives them to the script as files on the disk.
+# The checks of the work of .NET on the game files that Setup cannot show, for browser_subpath.py: files that change or
+# go away during the work, files that the browser holds back, the end of a request, many loadings, the memory and a
+# database whose connection the browser ends. A script of the check calls .NET in the place of Setup, with the made-up
+# files of made_up_game_files.py. A file input that the page does not show gives them to the script as files on the
+# disk. browser_game_data.py checks the work through Setup.
 import json
 import os
 import tempfile
 from pathlib import Path
 
-from browser_app import ERROR_LOG, Reload, restarts, wait_for_start
+from browser_app import wait_for_start
 from browser_chromium import TEMP
-from browsers.planted_files import PLANTED_FILES
+from browser_game_data import ICONS
+from browsers.loaded_game_data import ICON_DATABASE
 from browsers.start_limits import DOTNET_SECONDS
 from made_up_game_files import GAME_VERSION, write_files
 
@@ -36,16 +39,6 @@ RECORD_MAIN = """{
     };
     globalThis.getDotnetRuntime = Object.assign(list.getRuntime, { __list: list });
 }
-"""
-
-# Run before every document: a browser that blocks the database, and how often the page asked for it.
-REFUSED_DATABASES = "globalThis.browserCheckRefusedDatabases"
-BLOCKED_ERROR = "The browser check blocks the database."
-BLOCK_DATABASE = f"""{REFUSED_DATABASES} = 0;
-Object.defineProperty(globalThis, 'indexedDB', {{ get() {{
-    {REFUSED_DATABASES}++;
-    throw new DOMException('{BLOCKED_ERROR}', 'SecurityError');
-}} }});
 """
 
 # The milliseconds between two looks at the clock by the script of the check, and the time between two looks at which
@@ -125,36 +118,6 @@ REMOVED_ARCHIVE = "removed.pak"
 REMOVED_MAPPINGS = "removed.usmap"
 LATER_SECONDS = 10
 
-# The database of the icons.
-ICON_DATABASE = "Palworld-Randomizer-Icons"
-
-# The icons in the database: the name, the type and the second to the fourth character of each. Puts OLD_ICON in the
-# place of each when told so.
-OLD_ICON = "(OLD)"
-ICONS = f"""(async replaces => {{
-    const resultOf = request => new Promise((resolve, reject) => {{
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-    }});
-    const database = await resultOf(indexedDB.open('{ICON_DATABASE}'));
-
-    try {{
-        const icons = database.transaction('Images', 'readwrite').objectStore('Images');
-        const names = await resultOf(icons.getAllKeys());
-        const files = await resultOf(icons.getAll());
-
-        if (replaces) {{
-            const old = new Blob(['{OLD_ICON}'], {{ type: 'image/png' }});
-            await Promise.all(names.map(name => resultOf(icons.put(old, name))));
-        }}
-
-        return await Promise.all(files.map(async (file, place) =>
-            [names[place], file.type, await file.slice(1, 4).text()]));
-    }} finally {{
-        database.close();
-    }}
-}})"""
-
 # Opens a connection of the check to the database of the icons and notes when the browser has ended it. The browser ends
 # every connection to a database whose data it clears, that of the app too.
 CONNECTION_ENDED = "globalThis.browserCheckConnectionEnded === true"
@@ -168,9 +131,6 @@ WATCH_CONNECTION = f"""new Promise((resolve, reject) => {{
         resolve(null);
     }};
 }})"""
-
-# The name of the error of a browser without space left.
-FULL_ERROR = "QuotaExceededError"
 
 
 # The state of a request with the further fields.
@@ -232,23 +192,6 @@ def game_files():
     return folder
 
 
-# Checks the states for files that pass, that have a fault and that fail only at the loading.
-def check_file_states(page, results):
-    archive, mappings = picked("archive.pak"), picked("mappings.usmap")
-    load(page, 1, archive, mappings)
-    check_states(page, results, "States of files that load", loaded(1))
-    load(page, 2, picked("archive_cut_short.pak"), mappings)
-    check_states(page, results, "States of an unreadable archive", refused(2, "Unreadable", "NotTested", None))
-    load(page, 3, archive, picked("mappings_damaged.usmap"))
-    check_states(page, results, "States of an unreadable mapping file", refused(3, "Passed", "Unreadable"))
-    load(page, 4, archive, picked("mappings_old.usmap"))
-    check_states(page, results, "States of a mapping file that is out of date", refused(4, "Passed", "OutOfDate"))
-    load(page, 5, picked("archive_without_cages.pak"), mappings)
-    check_states(page, results, "States of a loading that fails", [state("Testing", 5),
-        state("Loading", 5, GameVersion=GAME_VERSION),
-        state("LoadingFailed", 5, GameVersion=GAME_VERSION, Error=True)])
-
-
 # Checks that a file that changed or went away after the page had loaded it is no longer opened.
 def check_lost_files(page, results, folder):
     archive, mappings = picked("archive.pak"), picked("mappings.usmap")
@@ -308,74 +251,26 @@ def check_repeated_loadings(page, results):
         f"{held_files} of {page.value(f'{CHECK}.handed.length')} requests still hold their files")
 
 
-# Checks that the icons are PNG files in the database of the browser, and that the next visit finds them, so that it
-# writes none of them again.
-def check_kept_icons(page, results, folder):
-    icons = page.value(f"{ICONS}(true)")
-    results.check("Icons in the database", len(icons) > 0 and all(icon[1:] == ["image/png", "PNG"] for icon in icons),
-        f"the database holds {icons}")
-    results.check("App after a reload", restarts(page, Reload.BY_BROWSER), "the app started again")
-    connect(page, folder)
-    load(page, 1, picked("archive.pak"), picked("mappings.usmap"), GAME_VERSION)
-    check_states(page, results, "States after a reload", loaded(1))
-    kept = page.value(f"{ICONS}(false)")
-    results.check("Icons kept after a reload", kept == [[name, kind, OLD_ICON[1:4]] for name, kind, _ in icons],
-        f"the database holds {kept}, expected each icon as the check left it")
-
-
 # Checks that the app opens the database again after the browser has ended the connection, so that the next loading puts
-# the icons there. The app has used that connection in the loading before.
+# the icons there. The app has used that connection in the loadings before.
 def check_lost_connection(page, results):
     icons = [[name, kind, "PNG"] for name, kind, _ in page.value(f"{ICONS}(false)")]
     page.value(WATCH_CONNECTION)
     page.send("Storage.clearDataForOrigin", {"origin": page.value("location.origin"), "storageTypes": "indexeddb"})
     ended = page.waits_for(CONNECTION_ENDED, True)
     results.check("Connection ended by the browser", ended, f"the browser ended the connection of the check: {ended}")
-    load(page, 2, picked("archive.pak"), picked("mappings.usmap"), GAME_VERSION)
-    check_states(page, results, "States after a lost connection", loaded(2))
+    load(page, 201, picked("archive.pak"), picked("mappings.usmap"), GAME_VERSION)
+    check_states(page, results, "States after a lost connection", loaded(201))
     kept = page.described(f"{ICONS}(false)")
     results.check("Icons in the database after a lost connection", len(icons) > 0 and kept == str(icons),
         f"the database holds {kept}, expected {icons}")
 
 
-# Checks under the name that as many entries of the error log hold the text as the count says.
-def check_log_entries(page, results, name, text, count):
-    entries = page.value(f"({ERROR_LOG} ?? '').split('\\n\\n\\n')"
-        f".filter(entry => entry.includes({json.dumps(text)})).length")
-    results.check(name, entries == count,
-        f"{entries} entries of the error log hold {text!r}, expected {count}: {page.described(ERROR_LOG)}")
-
-
-# Checks the work on the game files. The page ran RECORD_MAIN.
+# Checks the work on the game files on a first visit, on which the page itself asks .NET for nothing.
 def check_game_files(page, results):
     folder = game_files()
     connect(page, folder)
-    check_file_states(page, results)
     check_lost_files(page, results, folder)
     check_ended_requests(page, results)
     check_repeated_loadings(page, results)
-    check_kept_icons(page, results, folder)
     check_lost_connection(page, results)
-
-
-# Checks that the game data loads in a browser that blocks the database, and that the error log tells so for each game
-# file, which the browser cannot remember, and once for all icons. The page ran RECORD_MAIN and BLOCK_DATABASE.
-def check_blocked_database(page, results):
-    connect(page, game_files())
-    load(page, 1, picked("archive.pak"), picked("mappings.usmap"))
-    check_states(page, results, "States without a database", loaded(1))
-    refusals = page.value(REFUSED_DATABASES)
-    results.check("Database blocked by the browser", refusals > 0, f"the browser refused the database {refusals} times")
-    check_log_entries(page, results, "Log entries of a blocked database", BLOCKED_ERROR, len(PLANTED_FILES) + 1)
-
-
-# Checks that the game data loads in a browser that has no space left for the icons, and that the error log tells so
-# once for all icons. The page ran RECORD_MAIN.
-def check_full_database(page, results):
-    connect(page, game_files())
-    page.send("Storage.overrideQuotaForOrigin", {"origin": page.value("location.origin"), "quotaSize": 1})
-    load(page, 1, picked("archive.pak"), picked("mappings.usmap"))
-    check_states(page, results, "States without space for the icons", loaded(1))
-    kept = page.value(f"{ICONS}(false)")
-    results.check("Icons refused by the browser", kept == [], f"the database holds {kept}")
-    check_log_entries(page, results, "One log entry for all refused icons", FULL_ERROR, 1)

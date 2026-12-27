@@ -1,19 +1,23 @@
 # Serves the published browser app from .publish/Browser/wwwroot under the subpath /PalworldRandomizer/ of web servers
 # on 127.0.0.1, which browser_servers.py starts, and runs the cases of cases_of in headless Chromium, each in a browser
-# context of its own. The file of each case says at its top what the case checks. Then every request that reached a
-# server or left a page lies under the subpath, and no page but those of a file that does not load or of a .NET that
-# does not start threw an uncaught error.
+# context of its own. The file of each case says at its top what the case checks. .NET runs on the page of each case at
+# its end, unless the case prevents that. Then every request that reached a server or left a page lies under the
+# subpath, and no page but those of a file that does not load or of a .NET that does not start threw an uncaught error.
 # A step of a case that does not come about, such as a click on a button that does not show, ends that case and fails it
 # by its name. The other cases still run.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose packages it imports.
 # Prints each check by name with what it found, saves the screenshots that the cases take and one of the page of each
 # failed case to $RUNNER_TEMP/browser-screenshots, and when a check failed, prints Chromium's logs and exits 1.
+import json
 import os
 import sys
+import time
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import dataclass
 from functools import partial
 
+from browser_app import ERROR_LOG, TOASTS
 from browser_borders import check_borders
 from browser_categories import check_categories
 from browser_chromium import TEMP, Chromium, user_data
@@ -25,8 +29,11 @@ from browser_drag_contents import check_dragged_contents
 from browser_failed_ui import check_failed_ui
 from browser_files import NAME_IPAD, WITHOUT_HANDLES, check_files, check_ipad_dialog, check_unkept_files
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
-from browser_game_files import (BLOCK_DATABASE, RECORD_MAIN, check_blocked_database, check_full_database,
-    check_game_files)
+from browser_game_data import (ASK_OFTEN, BLOCK_DATABASE, DOTNET_ENDS, END_START, HOLD_ICONS, RECORD_TOLD, WINDOW_SIZES,
+    check_blocked_database, check_ended_dotnet, check_ended_start, check_first_loading, check_full_database,
+    check_long_loading, check_newest_files, check_other_files, check_stopped_files, check_updated_game,
+    check_waiting_files)
+from browser_game_files import MAIN_ENDED, RECORD_MAIN, check_game_files
 from browser_history import check_history
 from browser_kept_contents import check_kept_contents
 from browser_languages import check_languages
@@ -45,24 +52,27 @@ from browser_phone import check_phone
 from browser_results import Results
 from browser_servers import DOTNET_SCRIPT, UI_FILES, Servers
 from browser_small_text import check_small_text
-from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, HOLD_LONG_TIMERS, NO_MEMORY_TOAST, RECORD_LOADS,
-    REFUSED_MEMORY, check_blocked_storage, check_failed_dotnet, check_failed_registration, check_full_storage,
-    check_reload_limit, check_user_reloads, check_without_dotnet, refuse_memory)
+from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, FAILED_WORKER_TOAST, HOLD_LONG_TIMERS,
+    NO_MEMORY_TOAST, RECORD_LOADS, REFUSED_MEMORY, check_blocked_storage, check_failed_dotnet,
+    check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet,
+    refuse_memory)
 from browser_strip import check_strip
 from browser_tab_drag import check_tab_drag
 from browser_text_size import check_text_size
 from browser_toast_scrolling import check_toast_scrolling
 from browsers.browser_programs import CHROME_BLOCKED_STORAGE
-from browsers.page_toasts import NOT_LOADED_TOAST
+from browsers.page_toasts import MISSING_TITLE, NOT_LOADED_TOAST
 from browsers.planted_files import PLANT_PATH
 from browsers.publication_handler import SUBPATH
 from browsers.publication_server import PublicationServer
+from browsers.start_limits import DOTNET_SECONDS
 from driver.step_failure import StepFailure
 
 
 # A case: its name, the function that checks its page and adds to the results, the browser and the server of the page,
 # the script that runs before every document of the page, if any, and the path below the address of the server at which
 # the visit begins. That is the page that has the browser remember both game files, unless the visit is a first one.
+# runs_dotnet tells whether .NET has to run on the page at the end of the case.
 @dataclass(frozen=True)
 class Case:
     name: str
@@ -71,6 +81,7 @@ class Case:
     server: PublicationServer
     script: str | None = None
     path: str = PLANT_PATH
+    runs_dotnet: bool = True
 
 
 # The cases in their order, in Chromium, in the one whose pages meet the uncaught error of a file that does not load or
@@ -102,18 +113,18 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
             servers.reported),
         Case("Docking together case", partial(check_docking_together, servers.page_contents), chromium,
             servers.reported),
-        Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet,
+        Case("Start without .NET", partial(check_without_dotnet, servers.held_dotnet), chromium, servers.held_dotnet,
             HOLD_LONG_TIMERS),
         Case("Late load message case", check_late_load, chromium, servers.app, HOLD_LOAD_MESSAGES),
         Case("Failed .NET case", partial(check_failed_dotnet, "a missing script of .NET", DOTNET_SCRIPT, 1,
-            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_dotnet),
+            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_dotnet, runs_dotnet=False),
         Case("Failed assembly case", partial(check_failed_dotnet, "a missing assembly", FAILED_DOWNLOAD, 2,
-            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_assembly),
+            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_assembly, runs_dotnet=False),
         *(Case(f"Refused memory case of {browser}", partial(check_failed_dotnet, f"memory refused as in {browser}",
-            "memory", 1, NO_MEMORY_TOAST), failed_file_chromium, servers.app, refuse_memory(message))
+            "memory", 1, NO_MEMORY_TOAST), failed_file_chromium, servers.app, refuse_memory(message), runs_dotnet=False)
             for browser, message in REFUSED_MEMORY.items()),
-        *(Case(f"Failed {name} case", partial(check_failed_ui, name), failed_file_chromium, servers.refused_ui[name])
-            for name in UI_FILES),
+        *(Case(f"Failed {name} case", partial(check_failed_ui, name), failed_file_chromium, servers.refused_ui[name],
+            runs_dotnet=False) for name in UI_FILES),
         Case("Languages case", check_languages, chromium, servers.app),
         Case("Text size case", check_text_size, chromium, servers.app),
         Case("Small text case", check_small_text, chromium, servers.app),
@@ -121,34 +132,68 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Phone case", check_phone, chromium, servers.app),
         Case("History case", check_history, chromium, servers.app),
         Case("User reload case", check_user_reloads, chromium, servers.app, RECORD_LOADS),
-        Case("Game files case", check_game_files, chromium, servers.app, RECORD_MAIN),
-        Case("Blocked database case", check_blocked_database, chromium, servers.app, RECORD_MAIN + BLOCK_DATABASE),
-        # For about 30 seconds after a write, Chromium goes by the free space that it read for the site before. The page
-        # that plants the files writes to the database, so after it the limit of this case would come too late.
-        Case("Full database case", check_full_database, chromium, servers.app, RECORD_MAIN, ""),
         Case("Full storage case", check_full_storage, chromium, servers.app, COUNT_REFUSED_WRITES),
-        Case("Reload limit case", check_reload_limit, chromium, servers.idle_worker, RECORD_LOADS),
-        Case("Failed registration case", check_failed_registration, chromium, servers.without_worker),
-        Case("Blocked storage case", check_blocked_storage, blocked_chromium, servers.app),
+        Case("Reload limit case", check_reload_limit, chromium, servers.idle_worker, RECORD_LOADS,
+            runs_dotnet=False),
+        Case("Failed registration case", check_failed_registration, chromium, servers.without_worker,
+            runs_dotnet=False),
+        Case("Blocked storage case", check_blocked_storage, blocked_chromium, servers.app, runs_dotnet=False),
         Case("Chosen game files case", check_files, chromium, servers.app, path=""),
         Case("Unkept game files case", check_unkept_files, chromium, servers.app, WITHOUT_HANDLES, ""),
         Case("iPad dialog case", check_ipad_dialog, chromium, servers.app, WITHOUT_HANDLES + NAME_IPAD, ""),
+        *game_data_cases(chromium, failed_file_chromium, servers),
     ]
 
 
+# The cases of the test and the loading of the game files, on a first visit each.
+def game_data_cases(chromium, failed_file_chromium, servers):
+    return [
+        Case("First loading case", check_first_loading, chromium, servers.app, RECORD_TOLD, ""),
+        *(Case(f"Newest files case, {window}", partial(check_newest_files, window), chromium, servers.app,
+            RECORD_TOLD + HOLD_ICONS, "") for window in WINDOW_SIZES),
+        Case("Other files case", check_other_files, chromium, servers.app, RECORD_TOLD, ""),
+        Case("Updated game case", check_updated_game, chromium, servers.app, RECORD_TOLD, ""),
+        Case("Waiting files case", partial(check_waiting_files, servers.held_files), chromium, servers.held_files,
+            RECORD_TOLD, ""),
+        Case("Stopped files case", partial(check_stopped_files, "a missing script of .NET", NOT_LOADED_TOAST),
+            failed_file_chromium, servers.refused_dotnet, path="", runs_dotnet=False),
+        Case("Stopped files without isolation case", partial(check_stopped_files, "a page that cannot run .NET",
+            FAILED_WORKER_TOAST), chromium, servers.without_worker, path="", runs_dotnet=False),
+        *(Case(f"Ended .NET case after {cause}", partial(check_ended_dotnet, cause, *end), failed_file_chromium,
+            servers.app, RECORD_TOLD + HOLD_ICONS, "") for cause, end in DOTNET_ENDS.items()),
+        Case("Ended start case", check_ended_start, failed_file_chromium, servers.app, END_START, "", False),
+        Case("Long loading case", check_long_loading, chromium, servers.app, RECORD_TOLD + HOLD_ICONS + ASK_OFTEN, ""),
+        Case("Blocked database case", check_blocked_database, chromium, servers.app, BLOCK_DATABASE, ""),
+        # For about 30 seconds after a write, Chromium goes by the free space that it read for the site before. The page
+        # that plants the files writes to the database, so after it the limit of this case would come too late.
+        Case("Full database case", check_full_database, chromium, servers.app, path=""),
+        Case("Calls of .NET case", check_game_files, chromium, servers.app, path=""),
+    ]
+
+
+# Whether .NET runs on the page that ran RECORD_MAIN, and whether it failed to start there.
+FAILED_START = f"{TOASTS}.some(([title]) => title === {json.dumps(MISSING_TITLE)})"
+DOTNET_STATE = f"[{MAIN_ENDED}, {FAILED_START}]"
+
+# The seconds that a page stays open after its case and the start of its .NET, so that an error of its end still counts.
+END_SECONDS = 0.5
+
+
 # Prints the name of the case, runs it on a page of its own and saves a screenshot of the page when one of its checks
-# failed. A Chromium that does not do what it is told fails the case.
+# failed. A Chromium that does not do what it is told fails the case. The page closes after the case, because the pages
+# of all cases, each with .NET and the game data, need more memory than the hosted machine has.
 def run_case(case, results):
     print(f"{case.name}:")
     failed_before = len(results.failed)
 
     try:
-        page = Page(case.chromium, case.script)
-        page.open(case.server.address, case.path)
-        run_checks(case, page, results)
+        with closing(Page(case.chromium, RECORD_MAIN + (case.script or ""))) as page:
+            page.open(case.server.address, case.path)
+            run_checks(case, page, results)
+            wait_for_end(case, page, results)
 
-        if len(results.failed) > failed_before:
-            page.save_screenshot(case.name.replace(" ", "-"))
+            if len(results.failed) > failed_before:
+                page.save_screenshot(case.name.replace(" ", "-"))
     except (DevToolsError, StepFailure, TimeoutError, EOFError) as error:
         results.check(case.name, False, f"the case could not run: {error!r}")
 
@@ -160,6 +205,23 @@ def run_checks(case, page, results):
         case.check(page, results)
     except (DevToolsError, StepFailure) as failure:
         results.check(case.name, False, f"the case ended at a step that failed: {failure}")
+
+
+# Waits until .NET runs on the page of the case or failed to start, then END_SECONDS more, and checks that it runs.
+# Waits for no .NET when the case keeps it from its start or has taken the page out of the app.
+def wait_for_end(case, page, results):
+    runs_dotnet = case.runs_dotnet and page.value("location.href").startswith(case.server.address)
+
+    if runs_dotnet:
+        page.waits_for(f"{DOTNET_STATE}.includes(true)", True, DOTNET_SECONDS)
+
+    time.sleep(END_SECONDS)
+
+    if runs_dotnet:
+        state = page.value(DOTNET_STATE)
+        results.check(f".NET at the end of the {case.name}", state == [True, False],
+            f"whether .NET runs and whether it failed to start: {state}, expected {[True, False]}, the error log holds "
+            f"{page.described(ERROR_LOG)}")
 
 
 # Checks that every request that reached a server or left a page lies under the subpath of its server.

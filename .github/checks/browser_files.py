@@ -14,7 +14,7 @@ from browser_category_parts import DROPDOWN
 from browser_chromium import TEMP
 from browser_page import AREA
 from browser_text_size import SHOWN_TOASTS, WINDOW
-from browsers.planted_files import KEPT_NAMES, PLANTED_FILES
+from browsers.planted_files import KEPT_NAMES, PLANTED_CONTENTS, PLANTED_FILES
 from cases.geometry import overlaps
 from driver.rectangle import Rectangle
 
@@ -108,14 +108,14 @@ def unkept(name):
     return [name, False, True]
 
 
-# A new folder in the folder that holds a file with the name of each game file, until the block ends.
+# A new folder in the folder that holds both game files, which pass the test of the app, until the block ends.
 @contextlib.contextmanager
 def game_folder(parent):
     parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(dir=parent) as folder:
-        for name in (ARCHIVE, MAPPINGS):
-            Path(folder, name).write_text(f"The browser checks choose this file as {name}.")
+        for key, name in PLANTED_FILES.items():
+            Path(folder, name).write_bytes(PLANTED_CONTENTS[key])
 
         yield Path(folder)
 

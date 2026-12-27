@@ -7,11 +7,12 @@
 # and uses each control of the tab strip.
 import json
 
-from browser_app import (ERROR_LOG, PAGE_ERROR, PAGE_STATE, PLUS, SETTINGS_FOLDER, SPLASH_IS_CLOSED, STRIP_STATE,
+from browser_app import (ERROR_LOG, PAGE_ERROR, PAGE_STATE, PLUS, SPLASH_IS_CLOSED, STRIP_STATE,
     check_logged, meet_error, restarts, starts_dotnet, wait_for_start)
 from browser_key_presses import check_key_presses
 from browser_language_list import choose_second_language
 from browser_page import CONTROL, SHIFT
+from browsers.settings_key import SETTINGS_FOLDER
 from cases.new_tab_page import NEW_TAB
 
 # The text of the error that the browser throws for a settings write.

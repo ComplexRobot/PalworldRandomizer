@@ -91,8 +91,8 @@ class Page:
         self._clock = Clock()
         self.address = "about:blank"
         self._is_phone = False
-        context = chromium.send("Target.createBrowserContext")["browserContextId"]
-        target = chromium.send("Target.createTarget", {"url": self.address, "browserContextId": context})
+        self._context = chromium.send("Target.createBrowserContext")["browserContextId"]
+        target = chromium.send("Target.createTarget", {"url": self.address, "browserContextId": self._context})
         attached = chromium.send("Target.attachToTarget", {"targetId": target["targetId"], "flatten": True})
         self._session = attached["sessionId"]
 
@@ -103,6 +103,10 @@ class Page:
 
         for source in filter(None, (LIST_EVERY_FILE, script)):
             self.send("Page.addScriptToEvaluateOnNewDocument", {"source": source})
+
+    # Closes the page and its browser context, which gives back their memory. Its events stay with Chromium.
+    def close(self):
+        self._chromium.send("Target.disposeBrowserContext", {"browserContextId": self._context})
 
     # Sends one command to the page as Chromium.send does.
     def send(self, method, params=None):

@@ -27,9 +27,15 @@ export class DotNetStart implements IDotNetStart {
         this.Change({ Kind: "Running" });
     }
 
-    /** Tells that .NET did not start for the reason, unless an earlier error told so already. */
+    /**
+     * Tells that .NET did not start for the reason, unless an earlier error told so already. The general reason
+     * NotStarted gives way to a better one, because .NET can tell its end before the error that caused it.
+     */
     public Fail(reason: DotNetStartFailure): void {
-        if (this._state.Kind === "Starting") {
+        const isBetter = this._state.Kind === "Failed" && this._state.Reason === "NotStarted"
+            && reason !== "NotStarted";
+
+        if (this._state.Kind === "Starting" || isBetter) {
             this.Change({ Kind: "Failed", Reason: reason });
         }
     }

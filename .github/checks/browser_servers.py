@@ -54,21 +54,36 @@ class IdleWorkerHandler(PublicationHandler):
         return self.send_content(IDLE_WORKER, "text/javascript")
 
 
+# A server, started, that holds back the script that starts .NET until release_dotnet.
+class HeldDotnetServer(PublicationServer):
+    # Starts the server.
+    def __init__(self):
+        self._requested = threading.Event()
+        self._released = threading.Event()
+        super().__init__(PUBLICATION, handler=functools.partial(HeldDotnetHandler, self._requested, self._released))
+
+    # Whether a page asks for the script that starts .NET within the seconds.
+    def holds_dotnet(self, seconds):
+        return self._requested.wait(seconds)
+
+    # Sends the script that starts .NET from now on.
+    def release_dotnet(self):
+        self._released.set()
+
+
 # The servers, started: app serves every file, without_worker answers 404 for the script of the service worker,
-# idle_worker sends IDLE_WORKER in its place, held_dotnet holds back the script that starts .NET, refused_dotnet answers
-# 404 for that script and refused_assembly for ASSEMBLY, and refused_ui holds a server for each of UI_FILES that does so
-# for that file. reported is a reporting_server, and page_contents brings contents into its page, of which only one may
-# be open.
+# idle_worker sends IDLE_WORKER in its place, held_dotnet and held_files hold back the script that starts .NET, each
+# for one case, refused_dotnet answers 404 for that script and refused_assembly for ASSEMBLY, and refused_ui holds a
+# server for each of UI_FILES that does so for that file. reported is a reporting_server, and page_contents brings
+# contents into its page, of which only one may be open.
 class Servers:
     # Starts the servers.
     def __init__(self):
-        self._dotnet_requested = threading.Event()
-        self._dotnet_released = threading.Event()
         self.app = PublicationServer(PUBLICATION)
         self.without_worker = PublicationServer(PUBLICATION, frozenset({os.path.basename(WORKER_PATH)}))
         self.idle_worker = PublicationServer(PUBLICATION, handler=IdleWorkerHandler)
-        self.held_dotnet = PublicationServer(PUBLICATION,
-            handler=functools.partial(HeldDotnetHandler, self._dotnet_requested, self._dotnet_released))
+        self.held_dotnet = HeldDotnetServer()
+        self.held_files = HeldDotnetServer()
         self.refused_dotnet = PublicationServer(PUBLICATION, frozenset({DOTNET_SCRIPT}))
         [assembly] = (PUBLICATION / "_framework").glob(f"{ASSEMBLY}.*.wasm")
         self.refused_assembly = PublicationServer(PUBLICATION, frozenset({assembly.name}))
@@ -77,16 +92,13 @@ class Servers:
         reports = PageReports()
         self.reported = reporting_server(PUBLICATION, REPORT_SCRIPTS, reports, orders)
         self.page_contents = OrderedPageContents(orders, reports, Clock())
-        self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet, self.refused_dotnet,
-            self.refused_assembly, self.reported, *self.refused_ui.values())
+        self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet, self.held_files,
+            self.refused_dotnet, self.refused_assembly, self.reported, *self.refused_ui.values())
 
-    # Whether a page asks held_dotnet for the script that it holds back within the seconds.
-    def holds_dotnet(self, seconds):
-        return self._dotnet_requested.wait(seconds)
-
-    # Lets held_dotnet send the script that starts .NET.
+    # Sends the script that starts .NET also from the servers that hold it back.
     def release_dotnet(self):
-        self._dotnet_released.set()
+        for server in (self.held_dotnet, self.held_files):
+            server.release_dotnet()
 
     # Stops every server.
     def stop(self):

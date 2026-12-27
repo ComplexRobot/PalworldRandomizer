@@ -1,11 +1,13 @@
 # Contract tests of the server of the published browser app, alone and with the report script, on a small publication.
 import io
+import json
 import time
 import unittest
 from contextlib import redirect_stderr
 from http.client import RemoteDisconnected
 from unittest import mock
 
+from browsers.icons_report import ICONS_TAG
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.planted_files import FILE_AS_HANDLE, PLANT_PAGE, PLANT_PATH
@@ -17,9 +19,9 @@ from driver.driver_error import DriverError
 from fakes.fake_publication import PAGE, FakePublication, request
 from fakes.page_messages import PageMessages
 
-# The page with the tag of the report script right after its head tag.
+# The page with the tags of the report script and of the report on the icons right after its head tag.
 REPORTED_PAGE = PAGE.replace(b"<head>",
-    b'<head><script type="module" src="page-reports/PageReports/ReportPage.js"></script>')
+    b'<head><script type="module" src="page-reports/PageReports/ReportPage.js"></script>' + ICONS_TAG)
 
 
 # The two servers on a small publication.
@@ -148,6 +150,14 @@ class PublicationServerTests(unittest.TestCase):
         self.assertEqual(b"", request(address)[2])
         self.assertEqual(2, self.orders.give("Text box", None))
         self.assertEqual(b'{"Number": 2, "Name": "Text box", "Place": null}', request(address)[2])
+
+    # The report on the icons holds their names, and comes before every report of the report script.
+    def test_the_report_on_the_icons_comes_first(self) -> None:
+        self.reports.receive(PageMessages().next(ReportKind.KEY_UP, Code="KeyT"))
+        self.reports.receive(json.dumps({"Load": 0, "Sequence": 0, "Kind": "Icons", "Names": ["Pal.png"]}))
+
+        self.assertEqual(["icons in the database: ['Pal.png']", "KeyT up"],
+            [str(report) for report in self.reports.all()])
 
     # A fault: messages that are no JSON, of an unknown kind, without a field and with a field of another type. The
     # server refuses each, and each counts as an error of the page.

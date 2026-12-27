@@ -1,10 +1,10 @@
 # Usage: python3 -B -W error .github/checks/platform-tests/browser_cases.py <Chrome, Firefox or Safari> <folder>
 # Runs every shared platform test case that applies to the browser on the published browser app, in the browser that is
-# installed on this system, with real keys and clicks, and then the checks of the app's start and of the choice of the
-# game files. Saves a picture of the screen at each failure in the folder. Run it from the repo's root with the browser
-# publication and the page report scripts in their places and the packages psutil and Pillow installed, on Linux also
-# PyGObject, Xlib and GTK 3, in the session that linux_session.sh starts with xfwm4. Exits 0 when at least one case ran
-# and every case and check passed, else 1.
+# installed on this system, with real keys and clicks, and then the checks of the app's start, of the choice of the game
+# files and of the loading of their data. Saves a picture of the screen at each failure in the folder. Run it from the
+# repo's root with the browser publication and the page report scripts in their places and the packages psutil and
+# Pillow installed, on Linux also PyGObject, Xlib and GTK 3, in the session that linux_session.sh starts with xfwm4.
+# Exits 0 when at least one case ran and every case and check passed, else 1.
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -13,6 +13,8 @@ from browsers.browser_system import BrowserSystem
 from browsers.browser_target import BrowserTarget, browser_target
 from browsers.dotnet_start_checks import DotnetStartChecks
 from browsers.file_checks import FileChecks
+from browsers.file_dialog import FileDialog
+from browsers.game_data_checks import GameDataChecks
 from browsers.page_loads import PageLoads
 from browsers.reporting_handler import ReportingHandler
 from browsers.start_checks import WORKER_SECONDS, StartChecks
@@ -52,7 +54,8 @@ def main(browser: Browser, pictures: Path) -> int:
         StartChecks(target_of(worker_seconds=WORKER_SECONDS), clock, sys.stdout).check_hard_reload(),
         StartChecks(target_of(blocks_storage=True), clock, sys.stdout).check_blocked_storage(),
         DotnetStartChecks(lambda handler: target_of(handler=handler), clock, sys.stdout).run(),
-        check_files(browser, system, target_of(plants_files=False), clock)]
+        check_files(browser, system, target_of(plants_files=False), clock),
+        check_game_data(browser, system, target_of(plants_files=False), clock)]
     return 0 if all(passed) else 1
 
 
@@ -69,10 +72,22 @@ def supplies_of(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> S
 # whether it passed.
 def check_files(browser: Browser, system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
     supplies = supplies_of(system, target, clock)
-    dialog = target.driver.file_dialog(system.free_input_device(target.driver, clock), target.reports,
-        target.driver.window_reader, clock)
-    checks = FileChecks(target, dialog, supplies.foreign_drag, supplies.reload, clock, sys.stdout)
+    checks = FileChecks(target, dialog_of(system, target, clock), supplies.foreign_drag, supplies.reload, clock,
+        sys.stdout)
     return checks.check_remembered_files() if browser == Browser.CHROME else checks.check_files_of_one_visit()
+
+
+# Runs the check of the loading of the game data on the target, which starts without remembered files. Returns whether
+# it passed.
+def check_game_data(browser: Browser, system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
+    return GameDataChecks(target, browser == Browser.CHROME, dialog_of(system, target, clock), clock,
+        sys.stdout).check_loading()
+
+
+# The dialog of the system in which the user of the browser chooses a file.
+def dialog_of(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> FileDialog:
+    return target.driver.file_dialog(system.free_input_device(target.driver, clock), target.reports,
+        target.driver.window_reader, clock)
 
 
 if __name__ == "__main__":

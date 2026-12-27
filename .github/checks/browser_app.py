@@ -33,12 +33,9 @@ PAGE_STATE = """({ isolated: crossOriginIsolated, controlled: navigator.serviceW
 # The mark set on the page before a reload, which the reloaded page no longer holds.
 RELOAD_MARK = "browserCheckBeforeReload"
 
-# The keys in local storage of the error log, which the script of the app names, and of the settings, whose folder
-# starts the key of every settings file.
+# The key in local storage of the error log, which the script of the app names.
 ERROR_LOG_SCRIPT = Path("PalworldRandomizer.DomRenderer/Renderer/ErrorLogKey.ts")
 ERROR_LOG_KEY = re.search('ErrorLogKey = "(.+)"', ERROR_LOG_SCRIPT.read_text(encoding="utf-8"))[1]
-SETTINGS_FOLDER = "Palworld-Randomizer/Config/"
-SETTINGS_KEY = f"{SETTINGS_FOLDER}Setup.json"
 
 # The error log, or null.
 ERROR_LOG = f"localStorage.getItem({json.dumps(ERROR_LOG_KEY)})"

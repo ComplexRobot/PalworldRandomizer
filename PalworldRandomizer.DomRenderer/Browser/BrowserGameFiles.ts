@@ -16,7 +16,7 @@ function IsPhoneOrPad(): boolean {
 }
 
 /** The file as this host made it. Throws for one that another host made. */
-function OwnFile(file: IGameFile): BrowserFile {
+export function OwnFile(file: IGameFile): BrowserFile {
     if (!(file instanceof BrowserFile)) {
         throw new Error(`The browser version did not make the file ${file.Text}.`);
     }

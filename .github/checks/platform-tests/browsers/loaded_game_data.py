@@ -1,0 +1,21 @@
+# What tells that the app loaded the game data of the made-up files: the text of Setup, and the icons in the database of
+# the page, whose names the script of the app holds.
+import json
+from pathlib import Path
+
+from browsers.planted_files import GAME_VERSION, constant
+
+ICONS_SCRIPT = Path("PalworldRandomizer.DomRenderer/Browser/IconStore.ts").read_text(encoding="utf-8")
+
+# The name of the database of the icons, and of its part that holds them.
+ICON_DATABASE = json.loads(constant("_databaseName", ICONS_SCRIPT))
+ICON_PART = json.loads(constant("_storeName", ICONS_SCRIPT))
+
+# The names of the icons that the made-up archive holds, as .NET saves them, in the order of the database.
+ICON_NAMES = ["InventoryItemIcon/T_itemicon_Weapon_Bat.png", "PalIcon/Human/T_CommonHuman_icon_normal.png",
+    "PalIcon/T_MadeUpPal.png", "PalIcon/T_icon_unknown.png"]
+
+
+# What Setup says once the data of the version is loaded.
+def ready(version: str = GAME_VERSION) -> str:
+    return f"Both files passed the test, and the game data is loaded. The game has the version {version}."
