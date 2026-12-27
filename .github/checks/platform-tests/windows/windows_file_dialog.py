@@ -27,10 +27,10 @@ class WindowsFileDialog(FileDialog):
         self.actions.type_text(str(path))
         self.actions.press_keys(Key.ENTER)
 
-    # FileDialog: goes to the list, opens it, takes the row after the first one and goes back to the box.
+    # FileDialog: goes to the list, opens it and takes the row after the first one.
     def show_all_files(self, type_name: str) -> None:
-        for keys in ((Key.TAB,), (Key.DOWN,), (Key.DOWN,), (Key.ENTER,), (Key.SHIFT, Key.TAB)):
-            self.actions.press_keys(*keys)
+        for key in (Key.TAB, Key.DOWN, Key.DOWN, Key.ENTER):
+            self.actions.press_keys(key)
 
     # The window of the dialog. Fails the step when none is open.
     def _handle(self) -> int:

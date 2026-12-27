@@ -136,6 +136,12 @@ class GameFilesTests(WindowTestCase):
         dialog.choose(Path(path))
         self.wait_for_close(session, f"choose {path}", dialog)
 
+    # Picks OTHER_FILE in the list of the dialog, once it shows there.
+    def pick_other_file(self, session: Session, dialog: FileDialog) -> None:
+        session.waits.wait_until("look into the dialog", f"{OTHER_FILE!r} in the list", dialog.names,
+            lambda names: OTHER_FILE in names, DIALOG_SECONDS)
+        dialog.pick(OTHER_FILE)
+
     # Drops a new file on each box and one on the tab strip, and checks that the box under the pointer alone takes it.
     def check_drops(self, session: Session, name: str) -> None:
         drag = SystemDrag(self.system.free_input_device(self.target), self.target.window_reader, self.clock)
@@ -222,24 +228,27 @@ class GameFilesTests(WindowTestCase):
             dialog.show_all_files(ARCHIVE_TYPE)
             session.waits.wait_until("switch to all files", f"{files}", lambda: files & dialog.names(),
                 lambda found: found == files, DIALOG_SECONDS)
-            dialog.choose(self.other)
-            self.wait_for_close(session, "choose a file of no type", dialog)
-            self.wait_for_boxes(session, "choose a file of no type", [str(self.other), self.files[MAPPINGS]], [])
+            dialog.pick(OTHER_FILE)
+            self.wait_for_close(session, "pick a file of no type", dialog)
+            self.wait_for_boxes(session, "pick a file of no type", [str(self.other), self.files[MAPPINGS]], [])
 
-    # The dialog of macOS takes a file of another type only after the user turned the switch of Setup on.
+    # The dialog of macOS lists every file, but takes a click on one of another type only after the user turned the
+    # switch of Setup on. Its box for a path takes any file.
     @unittest.skipUnless(sys.platform == MAC, "The other systems have the switch in their dialogs.")
     def test_setup_switches_the_dialog_to_all_files(self) -> None:
         with self.session() as session:
             self.open_setup(session)
             dialog = self.open_dialog(session, ARCHIVE)
-            dialog.choose(self.other)
-            session.waits.hold("choose a file of no type", "the dialog open", dialog.is_open, bool, HOLD_SECONDS)
+            self.pick_other_file(session, dialog)
+            session.waits.hold("pick a file of no type", "the dialog open", dialog.is_open, bool, HOLD_SECONDS)
             dialog.cancel()
             self.wait_for_close(session, "press Escape", dialog)
             switch, *_ = Locators(session.read_controls()).named(ALL_FILES_SWITCH)
             session.actions.click(switch.bounds.center)
-            self.choose(session, ARCHIVE, str(self.other))
-            self.wait_for_boxes(session, "choose a file of no type", [str(self.other), self.files[MAPPINGS]], [])
+            dialog = self.open_dialog(session, ARCHIVE)
+            self.pick_other_file(session, dialog)
+            self.wait_for_close(session, "pick a file of no type", dialog)
+            self.wait_for_boxes(session, "pick a file of no type", [str(self.other), self.files[MAPPINGS]], [])
 
     # A file that the user drops from another program goes into the box under the pointer, at each scale of the page. A
     # file beside the boxes changes nothing.
@@ -274,9 +283,9 @@ def from_the_top(session: Session, role: Role) -> list[Control]:
     return sorted(controls(session, role), key=lambda control: control.bounds.top)
 
 
-# The text boxes of Setup, which are those of the two files.
+# The text boxes of the two files, which carry their names. Setup can hold others.
 def text_boxes(session: Session) -> list[Control]:
-    return from_the_top(session, Role.TEXT_BOX)
+    return [control for control in from_the_top(session, Role.TEXT_BOX) if control.name in NAMES]
 
 
 # The value of each box and the texts of the warnings beside them. No other button has a sentence as its name.

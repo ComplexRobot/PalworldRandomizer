@@ -28,9 +28,9 @@ MESSAGES = 3
 
 # The settings.
 class SettingsTests(DesktopTestCase):
-    # The file in which the app keeps its settings, and which holds the paths of the two game files alone, as after a
-    # start in which the user chose nothing else. Removes it after the test too.
-    def new_settings(self) -> Path:
+    # The file in which the app keeps its settings, without any setting that the user changed. It holds the paths of the
+    # two game files alone, with which the app opens the New Tab page. Removes it after the test too.
+    def missing_settings(self) -> Path:
         settings = settings_path()
         self.remove_folder(settings.parent)
         keep_game_files()
@@ -46,7 +46,7 @@ class SettingsTests(DesktopTestCase):
 
     # A chosen language is there after the end of the app, also when the next start follows at once.
     def test_the_next_start_has_the_chosen_language(self) -> None:
-        settings = self.new_settings()
+        settings = self.missing_settings()
 
         with self.session() as session:
             self.choose_language(session, settings)
@@ -56,7 +56,7 @@ class SettingsTests(DesktopTestCase):
 
     # The dropdown on the Settings page and the language button change the same language and both show it.
     def test_the_dropdown_and_the_language_button_show_the_same_language(self) -> None:
-        self.new_settings()
+        self.missing_settings()
 
         with self.session() as session:
             dropdown_and_button_show_the_same_language(self.shared_steps(session))
@@ -64,7 +64,7 @@ class SettingsTests(DesktopTestCase):
     # An app that starts beside a running one has the language that the user chose there. The running one ends before
     # the test looks at the other, so that no window covers it.
     def test_an_app_beside_another_one_has_the_same_language(self) -> None:
-        settings = self.new_settings()
+        settings = self.missing_settings()
 
         with self.session() as session:
             self.choose_language(session, settings)
@@ -77,7 +77,7 @@ class SettingsTests(DesktopTestCase):
     # user changes a setting. The app then knows no game file either, so it opens Setup and has a message for each of
     # the two. WebKitGTK lists no text of a message, so on Linux only the number of their buttons tells of the third.
     def test_damaged_settings_show_a_message(self) -> None:
-        settings = self.new_settings()
+        settings = self.missing_settings()
         settings.write_text(DAMAGED_SETTINGS, ENCODING)
         texts = set() if sys.platform == LINUX else {DAMAGED_TITLE, DAMAGED_TEXT}
 

@@ -44,9 +44,16 @@ class FileDialog(WindowReader):
     def read_controls(self) -> Control:
         return self._reader.read_controls()
 
-    # The names of the controls of the dialog, among which are those of the files that it lists.
+    # The names and values of the controls of the dialog, among which are the names of the files that it lists. A list
+    # of macOS can hold a name as the value of a text box.
     def names(self) -> set[str]:
-        return {control.name for control in self.read_controls().walk()}
+        return {text for control in self.read_controls().walk() for text in (control.name, control.value)}
+
+    # Clicks the file of the name in the list of the dialog, which must show it, and presses Enter.
+    def pick(self, name: str) -> None:
+        file = next(control for control in self.read_controls().walk() if name in (control.name, control.value))
+        self.actions.click(file.bounds.center)
+        self.actions.press_keys(Key.ENTER)
 
     # Closes the dialog without a file.
     def cancel(self) -> None:
