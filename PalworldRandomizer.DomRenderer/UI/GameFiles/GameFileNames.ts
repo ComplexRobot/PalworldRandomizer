@@ -14,8 +14,13 @@ export function DiskName(name: GameFileName): string {
     return _diskNames[name];
 }
 
+/** The ending of the name of the file on the disk, with its period. */
+export function EndingOf(name: GameFileName): string {
+    const diskName = DiskName(name);
+    return diskName.slice(diskName.lastIndexOf("."));
+}
+
 /** Whether the text for the box of a file ends as the name of the file on the disk does, in any case. */
 export function HasEnding(text: string, name: GameFileName): boolean {
-    const diskName = DiskName(name);
-    return text.toLowerCase().endsWith(diskName.slice(diskName.lastIndexOf(".")).toLowerCase());
+    return text.toLowerCase().endsWith(EndingOf(name).toLowerCase());
 }

@@ -6,8 +6,9 @@ import os
 import tempfile
 from pathlib import Path
 
-from browser_app import Reload, restarts, wait_for_start
+from browser_app import ERROR_LOG, Reload, restarts, wait_for_start
 from browser_chromium import TEMP
+from browsers.planted_files import PLANTED_FILES
 from browsers.start_limits import DOTNET_SECONDS
 from made_up_game_files import GAME_VERSION, write_files
 
@@ -39,10 +40,11 @@ RECORD_MAIN = """{
 
 # Run before every document: a browser that blocks the database, and how often the page asked for it.
 REFUSED_DATABASES = "globalThis.browserCheckRefusedDatabases"
+BLOCKED_ERROR = "The browser check blocks the database."
 BLOCK_DATABASE = f"""{REFUSED_DATABASES} = 0;
 Object.defineProperty(globalThis, 'indexedDB', {{ get() {{
     {REFUSED_DATABASES}++;
-    throw new DOMException('The browser check blocks the database.', 'SecurityError');
+    throw new DOMException('{BLOCKED_ERROR}', 'SecurityError');
 }} }});
 """
 
@@ -123,6 +125,9 @@ REMOVED_ARCHIVE = "removed.pak"
 REMOVED_MAPPINGS = "removed.usmap"
 LATER_SECONDS = 10
 
+# The database of the icons.
+ICON_DATABASE = "Palworld-Randomizer-Icons"
+
 # The icons in the database: the name, the type and the second to the fourth character of each. Puts OLD_ICON in the
 # place of each when told so.
 OLD_ICON = "(OLD)"
@@ -131,7 +136,7 @@ ICONS = f"""(async replaces => {{
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
     }});
-    const database = await resultOf(indexedDB.open('Palworld-Randomizer-Icons'));
+    const database = await resultOf(indexedDB.open('{ICON_DATABASE}'));
 
     try {{
         const icons = database.transaction('Images', 'readwrite').objectStore('Images');
@@ -149,6 +154,23 @@ ICONS = f"""(async replaces => {{
         database.close();
     }}
 }})"""
+
+# Opens a connection of the check to the database of the icons and notes when the browser has ended it. The browser ends
+# every connection to a database whose data it clears, that of the app too.
+CONNECTION_ENDED = "globalThis.browserCheckConnectionEnded === true"
+WATCH_CONNECTION = f"""new Promise((resolve, reject) => {{
+    const request = indexedDB.open('{ICON_DATABASE}');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {{
+        request.result.onclose = () => {{
+            globalThis.browserCheckConnectionEnded = true;
+        }};
+        resolve(null);
+    }};
+}})"""
+
+# The name of the error of a browser without space left.
+FULL_ERROR = "QuotaExceededError"
 
 
 # The state of a request with the further fields.
@@ -301,6 +323,29 @@ def check_kept_icons(page, results, folder):
         f"the database holds {kept}, expected each icon as the check left it")
 
 
+# Checks that the app opens the database again after the browser has ended the connection, so that the next loading puts
+# the icons there. The app has used that connection in the loading before.
+def check_lost_connection(page, results):
+    icons = [[name, kind, "PNG"] for name, kind, _ in page.value(f"{ICONS}(false)")]
+    page.value(WATCH_CONNECTION)
+    page.send("Storage.clearDataForOrigin", {"origin": page.value("location.origin"), "storageTypes": "indexeddb"})
+    ended = page.waits_for(CONNECTION_ENDED, True)
+    results.check("Connection ended by the browser", ended, f"the browser ended the connection of the check: {ended}")
+    load(page, 2, picked("archive.pak"), picked("mappings.usmap"), GAME_VERSION)
+    check_states(page, results, "States after a lost connection", loaded(2))
+    kept = page.described(f"{ICONS}(false)")
+    results.check("Icons in the database after a lost connection", len(icons) > 0 and kept == str(icons),
+        f"the database holds {kept}, expected {icons}")
+
+
+# Checks under the name that as many entries of the error log hold the text as the count says.
+def check_log_entries(page, results, name, text, count):
+    entries = page.value(f"({ERROR_LOG} ?? '').split('\\n\\n\\n')"
+        f".filter(entry => entry.includes({json.dumps(text)})).length")
+    results.check(name, entries == count,
+        f"{entries} entries of the error log hold {text!r}, expected {count}: {page.described(ERROR_LOG)}")
+
+
 # Checks the work on the game files. The page ran RECORD_MAIN.
 def check_game_files(page, results):
     folder = game_files()
@@ -310,18 +355,22 @@ def check_game_files(page, results):
     check_ended_requests(page, results)
     check_repeated_loadings(page, results)
     check_kept_icons(page, results, folder)
+    check_lost_connection(page, results)
 
 
-# Checks that the game data loads in a browser that blocks the database. The page ran RECORD_MAIN and BLOCK_DATABASE.
+# Checks that the game data loads in a browser that blocks the database, and that the error log tells so for each game
+# file, which the browser cannot remember, and once for all icons. The page ran RECORD_MAIN and BLOCK_DATABASE.
 def check_blocked_database(page, results):
     connect(page, game_files())
     load(page, 1, picked("archive.pak"), picked("mappings.usmap"))
     check_states(page, results, "States without a database", loaded(1))
     refusals = page.value(REFUSED_DATABASES)
     results.check("Database blocked by the browser", refusals > 0, f"the browser refused the database {refusals} times")
+    check_log_entries(page, results, "Log entries of a blocked database", BLOCKED_ERROR, len(PLANTED_FILES) + 1)
 
 
-# Checks that the game data loads in a browser that has no space left for the icons. The page ran RECORD_MAIN.
+# Checks that the game data loads in a browser that has no space left for the icons, and that the error log tells so
+# once for all icons. The page ran RECORD_MAIN.
 def check_full_database(page, results):
     connect(page, game_files())
     page.send("Storage.overrideQuotaForOrigin", {"origin": page.value("location.origin"), "quotaSize": 1})
@@ -329,3 +378,4 @@ def check_full_database(page, results):
     check_states(page, results, "States without space for the icons", loaded(1))
     kept = page.value(f"{ICONS}(false)")
     results.check("Icons refused by the browser", kept == [], f"the database holds {kept}")
+    check_log_entries(page, results, "One log entry for all refused icons", FULL_ERROR, 1)

@@ -23,6 +23,7 @@ from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
 from browser_docking_together import check_docking_together
 from browser_drag_contents import check_dragged_contents
 from browser_failed_ui import check_failed_ui
+from browser_files import NAME_IPAD, WITHOUT_HANDLES, check_files, check_ipad_dialog, check_unkept_files
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
 from browser_game_files import (BLOCK_DATABASE, RECORD_MAIN, check_blocked_database, check_full_database,
     check_game_files)
@@ -52,13 +53,15 @@ from browser_text_size import check_text_size
 from browser_toast_scrolling import check_toast_scrolling
 from browsers.browser_programs import CHROME_BLOCKED_STORAGE
 from browsers.page_toasts import NOT_LOADED_TOAST
+from browsers.planted_files import PLANT_PATH
 from browsers.publication_handler import SUBPATH
 from browsers.publication_server import PublicationServer
 from driver.step_failure import StepFailure
 
 
 # A case: its name, the function that checks its page and adds to the results, the browser and the server of the page,
-# and the script that runs before every document of the page, if any.
+# the script that runs before every document of the page, if any, and the path below the address of the server at which
+# the visit begins. That is the page that has the browser remember both game files, unless the visit is a first one.
 @dataclass(frozen=True)
 class Case:
     name: str
@@ -66,6 +69,7 @@ class Case:
     chromium: Chromium
     server: PublicationServer
     script: str | None = None
+    path: str = PLANT_PATH
 
 
 # The cases in their order, in Chromium, in the one whose pages meet the uncaught error of a file that does not load or
@@ -117,11 +121,16 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("User reload case", check_user_reloads, chromium, servers.app, RECORD_LOADS),
         Case("Game files case", check_game_files, chromium, servers.app, RECORD_MAIN),
         Case("Blocked database case", check_blocked_database, chromium, servers.app, RECORD_MAIN + BLOCK_DATABASE),
-        Case("Full database case", check_full_database, chromium, servers.app, RECORD_MAIN),
+        # For about 30 seconds after a write, Chromium goes by the free space that it read for the site before. The page
+        # that plants the files writes to the database, so after it the limit of this case would come too late.
+        Case("Full database case", check_full_database, chromium, servers.app, RECORD_MAIN, ""),
         Case("Full storage case", check_full_storage, chromium, servers.app, COUNT_REFUSED_WRITES),
         Case("Reload limit case", check_reload_limit, chromium, servers.idle_worker, RECORD_LOADS),
         Case("Failed registration case", check_failed_registration, chromium, servers.without_worker),
         Case("Blocked storage case", check_blocked_storage, blocked_chromium, servers.app),
+        Case("Chosen game files case", check_files, chromium, servers.app, path=""),
+        Case("Unkept game files case", check_unkept_files, chromium, servers.app, WITHOUT_HANDLES, ""),
+        Case("iPad dialog case", check_ipad_dialog, chromium, servers.app, WITHOUT_HANDLES + NAME_IPAD, ""),
     ]
 
 
@@ -133,7 +142,7 @@ def run_case(case, results):
 
     try:
         page = Page(case.chromium, case.script)
-        page.open(case.server.address)
+        page.open(case.server.address, case.path)
         run_checks(case, page, results)
 
         if len(results.failed) > failed_before:

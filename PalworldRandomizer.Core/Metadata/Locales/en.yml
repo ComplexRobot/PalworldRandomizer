@@ -108,7 +108,7 @@ MappingsDescription: The mapping file, with which the app reads the archive. It 
 TypeFileHint: Type a path, or drop the file here
 DropFileHint: Choose the file, or drop it here
 ChooseFileButtonName: Choose file
-ChooseUnkeptFileButtonName: Choose in a blocked folder
+ChooseUnkeptFileButtonName: Choose from a blocked folder
 UnkeptFilesText: The browser blocks some folders. A file from one of them has to be chosen again on each visit.
 ShowAllFilesSwitchName: Show all files in the dialog
 ArchiveDialogTitle: Choose Pal-Windows.pak
@@ -119,12 +119,12 @@ AllFilesTypeName: All files
 FileEmptyTitle: "{0} is missing"
 FileNotOpenTitle: "{0} cannot be opened"
 FileEmptyText: "The app needs {0} to read the game data. Choose the file in its box on Setup."
-FileMissingText: "{0} is not at its place any more, or the path is wrong. Choose the file again."
-FileFolderText: "This is a folder. Choose the file {0} in it."
+FileMissingText: "{0} is not at its place anymore, or the path is wrong. Choose the file again."
+FileFolderText: "You chose a folder. Choose the file {0} in it."
 FileUnopenedText: "The app is not allowed to read {0}, or another program blocks it. Close the game, or choose a copy."
 FileNeedsPermissionText: "The browser asks for your permission before the app reads {0}. Choose Allow access."
 FileChangedText: "{0} has changed since you chose it. Choose the file again now."
-FileNotKeptText: "The app cannot keep {0}. Choose the file again on your next visit."
+FileNotKeptText: "The app cannot remember {0}. Choose the file again the next time you open the app."
 FilePermissionTitle: The browser needs your permission
 FilePermissionText: Allow the app to read the game files that you chose on an earlier visit.
 AskPermissionButtonName: Allow access
@@ -134,7 +134,7 @@ FilesNeedPermissionText: The test starts once you allow the app to read the file
 FilesNotOpenText: The test starts once the app can open both files.
 FilesTestAgainText: Choose Test again once both files can be opened.
 FilesWaitingText: Waiting for .NET, which tests the files.
-FilesStoppedText: The files cannot be tested, because .NET does not run.
+FilesStoppedText: The files cannot be tested, because .NET does not run. Close the app and open it again.
 FilesTestingText: Testing the files.
 FilesLoadingText: Both files passed the test. Loading the game data.
 FilesReadyText: "Both files passed the test, and the game data is loaded. The game has the version {0}."
@@ -149,7 +149,7 @@ MappingsUnreadableText: Mappings.usmap is damaged or no mapping file. Download i
 MappingsOutOfDateTitle: Mappings.usmap looks out of date
 MappingsOutOfDateText: Mappings.usmap does not fit the game. Get a newer one, or repair the game if that does not help.
 GameDataFailedTitle: The game data could not be loaded
-GameDataFailedText: Both files passed the test, but the loading failed. Choose Test again on Setup to try once more.
+GameDataFailedText: Both files passed, but the loading failed. Choose Test again on Setup or get a newer Mappings.usmap.
 NewGameVersionTitle: The game has a new version
 TestedGameVersionText: "The game now has the version {0}."
 NewGameVersionText: "The game now has the version {0}. A new version can need a new Mappings.usmap."

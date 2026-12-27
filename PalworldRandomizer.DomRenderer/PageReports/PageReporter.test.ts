@@ -145,6 +145,12 @@ await test("the end of the loading of .NET is reported once", () => {
     Assert.deepEqual(page.Events(), [{ Kind: "DotNetLoaded" }]);
 });
 
+await test("a game file that the browser has saved is reported by its name", () => {
+    const page = new WatchedPage();
+    page.Reporter.ReportKeptFile("Archive");
+    Assert.deepEqual(page.Events(), [{ Kind: "FileKept", Name: "Archive" }]);
+});
+
 await test("each addition to the app's error log is reported once, and what it held before the start is not", () => {
     const page = new WatchedPage();
     page.Reporter.ReportLoggedErrors();

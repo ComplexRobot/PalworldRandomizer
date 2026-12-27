@@ -51,6 +51,13 @@ type PageEvent =
         readonly Code: string;
     }
     | {
+        /** The kind of the end of a change by which the browser remembers a game file for the next visit. */
+        readonly Kind: "FileKept";
+
+        /** The name of the game file. */
+        readonly Name: string;
+    }
+    | {
         /** The kind of an error that the page met or the app logged. */
         readonly Kind: "Error";
 
@@ -71,9 +78,10 @@ type PageEvent =
 
 /**
  * Reports to the platform tests what a page of the app sees: each keydown, whether the page canceled it, each keyup,
- * the keyboard focus, that .NET has loaded, uncaught errors, unhandled rejections, the entries of the app's error log,
- * the state of the contents that the tests brought into the page and that of the page itself. It only watches: it
- * cancels no event, stops none and changes nothing in the page. The tests alone load it, and no host publishes it.
+ * the keyboard focus, that .NET has loaded, that the browser has saved a game file for the next visit, uncaught errors,
+ * unhandled rejections, the entries of the app's error log, the state of the contents that the tests brought into the
+ * page and that of the page itself. It only watches: it cancels no event, stops none and changes nothing in the page.
+ * The tests alone load it, and no host publishes it.
  */
 export class PageReporter {
     /** The window of the page. */
@@ -125,6 +133,11 @@ export class PageReporter {
             this._dotNetLoaded = true;
             this.Report({ Kind: "DotNetLoaded" });
         }
+    }
+
+    /** Reports that the browser has saved the game file of the name for the next visit. */
+    public ReportKeptFile(name: string): void {
+        this.Report({ Kind: "FileKept", Name: name });
     }
 
     /** Reports what the app added to its error log since the last call or the start. */

@@ -33,6 +33,9 @@ KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "Escape": (27, ""), "Space": (32, "
 CONTROL = 2
 SHIFT = 8
 
+# The flag of the operation with which another program lets a page take its files.
+COPY_OPERATION = 1
+
 # The buttons of the mouse, each with its name and its flag among the buttons that are down.
 LEFT_BUTTON = ("left", 1)
 RIGHT_BUTTON = ("right", 2)
@@ -105,10 +108,10 @@ class Page:
     def send(self, method, params=None):
         return self._chromium.send(method, params, self._session)
 
-    # Loads the address.
-    def open(self, address):
+    # Loads the page at the path below the address of the app.
+    def open(self, address, path=""):
         self.address = address
-        self.send("Page.navigate", {"url": address})
+        self.send("Page.navigate", {"url": address + path})
 
     # Gives the page the size in CSS pixels and waits until it has it.
     def set_size(self, width=PAGE_WIDTH, height=PAGE_HEIGHT):
@@ -242,6 +245,27 @@ class Page:
         self.press(start)
         self.drag(end)
         self.release(end)
+
+    # Drags the files to the point and drops them there, as from a window of another program.
+    def drop_files(self, point, *files):
+        self.drag_files(("dragEnter", "dragOver", "drop"), point, *files)
+
+    # Sends the events of a drag with the files at the point, each by the name of its kind in DevTools.
+    def drag_files(self, kinds, point, *files):
+        data = {"items": [], "files": [str(file) for file in files], "dragOperationsMask": COPY_OPERATION}
+
+        for kind in kinds:
+            self.send("Input.dispatchDragEvent", {"type": kind, "x": point.left, "y": point.top, "data": data})
+
+    # Has the browser hand each file dialog of the page to choose_file from now on. It shows none, and closes one whose
+    # files it could remember without a file.
+    def catch_file_dialogs(self):
+        self.send("Page.setInterceptFileChooserDialog", {"enabled": True})
+
+    # Chooses the file in the newest ordinary file dialog that the page opened.
+    def choose_file(self, file):
+        dialog = self._chromium.events_of("Page.fileChooserOpened", self._session)[-1]
+        self.send("DOM.setFileInputFiles", {"files": [str(file)], "backendNodeId": dialog["backendNodeId"]})
 
     # Turns the wheel at the point by the pixels.
     def turn_wheel(self, point, pixels):

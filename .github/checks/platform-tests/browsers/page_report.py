@@ -12,6 +12,7 @@ KIND_FIELDS: dict[ReportKind, dict[str, tuple[type, ...]]] = {
     ReportKind.FOCUS_GAINED: {},
     ReportKind.FOCUS_LOST: {},
     ReportKind.DOTNET_LOADED: {},
+    ReportKind.FILE_KEPT: {"Name": (str,)},
     ReportKind.ERROR: {"Text": (str,)},
     ReportKind.CONTENTS: {"Order": (int,), "Shown": (bool,), "Text": (str,), "Selected": (str,), "Right": (int, float),
         "Down": (int, float), "Focused": (str,)},
@@ -35,6 +36,8 @@ class PageReport:
     canceled: bool = False
     # The text of the error, the one in the text box of the contents or the state of the page in words.
     text: str = ""
+    # The name under which the app keeps the game file, such as Archive.
+    name: str = ""
     # Whether the page that started is cross-origin isolated.
     isolated: bool = False
     # The number of the order that the report answers, and the state of the contents as ContentsState has it.
@@ -67,6 +70,8 @@ class PageReport:
                 return "focus lost"
             case ReportKind.DOTNET_LOADED:
                 return ".NET loaded"
+            case ReportKind.FILE_KEPT:
+                return f"{self.name} saved for the next visit"
             case ReportKind.ERROR:
                 return f"error: {self.text}"
             case ReportKind.CONTENTS:

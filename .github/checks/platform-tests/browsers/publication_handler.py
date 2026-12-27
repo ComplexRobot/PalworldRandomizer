@@ -3,12 +3,14 @@ import io
 import os
 from typing import BinaryIO
 
+from browsers.planted_files import PLANT_PAGE, PLANT_PATH
+
 # The path that the publication is served under.
 SUBPATH = "/PalworldRandomizer/"
 
 
-# Answers a request for a file of the publication under SUBPATH, and with 404 for every other path and for the file
-# names it refuses. Keeps the path of every request in paths.
+# Answers a request for a file of the publication or for PLANT_PATH under SUBPATH, and with 404 for every other path and
+# for the file names it refuses. Keeps the path of every request in paths.
 class PublicationHandler(http.server.SimpleHTTPRequestHandler):
     # The types that a browser requires of these files, which the registry of Windows can name otherwise.
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".css": "text/css",
@@ -33,8 +35,12 @@ class PublicationHandler(http.server.SimpleHTTPRequestHandler):
         self.path = "/" + self.path[len(SUBPATH):]
         return self.send_file()
 
-    # Sends the headers of the file that the path names in the publication, and returns the file, None after an error.
+    # Sends the headers of the file that the path names in the publication or of PLANT_PAGE, and returns the file, None
+    # after an error.
     def send_file(self) -> BinaryIO | None:
+        if self.path == f"/{PLANT_PATH}":
+            return self.send_content(PLANT_PAGE, "text/html")
+
         return super().send_head()
 
     # Sends the headers of a file with the content and the type, and returns the content as that file.

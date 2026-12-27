@@ -35,8 +35,8 @@ ARCHIVE, MAPPINGS = range(len(NAMES))
 # What the warning beside a box says about a file that the user did not choose, about one that is not there and about a
 # folder.
 EMPTY = "The app needs {0} to read the game data. Choose the file in its box on Setup."
-MISSING = "{0} is not at its place any more, or the path is wrong. Choose the file again."
-IS_FOLDER = "This is a folder. Choose the file {0} in it."
+MISSING = "{0} is not at its place anymore, or the path is wrong. Choose the file again."
+IS_FOLDER = "You chose a folder. Choose the file {0} in it."
 
 # The names of the button that opens the dialog for a file, of the button that closes a message and of the switch on a
 # Mac, and the name that the dialog gives the type of the archive.

@@ -8,6 +8,7 @@ from unittest import mock
 
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
+from browsers.planted_files import FILE_AS_HANDLE, PLANT_PAGE, PLANT_PATH
 from browsers.publication_handler import PublicationHandler
 from browsers.publication_server import PublicationServer
 from browsers.report_kind import ReportKind
@@ -49,6 +50,22 @@ class PublicationServerTests(unittest.TestCase):
         self.assertEqual((200, "text/html", PAGE), request(server.address))
         self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "Host.js"))
         self.assertEqual(("/PalworldRandomizer/", "/PalworldRandomizer/Host.js"), server.paths)
+
+    # Both servers have the page that makes the browser remember the game files, with the names that the app reads.
+    def test_the_page_that_plants_the_game_files_is_served(self) -> None:
+        for server in (self.plain_server(), self.server_with_reports()):
+            self.assertEqual((200, "text/html", PLANT_PAGE), request(server.address + PLANT_PATH))
+
+        self.assertIn(b'indexedDB.open("Palworld-Randomizer", 1)', PLANT_PAGE)
+
+    # The page of a server that plants the files reads those of Safari, and no other page does.
+    def test_only_a_server_that_plants_files_lets_the_app_read_those_of_safari(self) -> None:
+        planting = reporting_server(self.files.publication, self.files.scripts, self.reports, self.orders,
+            plants_files=True)
+        self.addCleanup(planting.stop)
+
+        self.assertIn(FILE_AS_HANDLE, request(planting.address)[2])
+        self.assertNotIn(FILE_AS_HANDLE, request(self.server_with_reports().address)[2])
 
     # A path outside the subpath and a refused file name give 404 and are kept among the paths.
     def test_a_path_outside_the_subpath_and_a_refused_file_give_404(self) -> None:
@@ -110,12 +127,14 @@ class PublicationServerTests(unittest.TestCase):
         messages = PageMessages()
         first = messages.next(ReportKind.KEY_UP, Code="KeyT")
         second = messages.next(ReportKind.FOCUS_LOST)
+        third = messages.next(ReportKind.FILE_KEPT, Name="Archive")
         reloaded = PageMessages(2.5).next(ReportKind.STARTED, Isolated=False)
 
-        for message in (reloaded, second, first):
+        for message in (reloaded, third, second, first):
             self.assertEqual(200, request(server.address + "page-reports/reports", message)[0])
 
-        self.assertEqual(["KeyT up", "focus lost", "page loaded"], [str(report) for report in self.reports.all()])
+        self.assertEqual(["KeyT up", "focus lost", "Archive saved for the next visit", "page loaded"],
+            [str(report) for report in self.reports.all()])
         self.assertEqual((), self.reports.errors())
 
     # The server gives the present order, each with a higher number, and an empty text without one.

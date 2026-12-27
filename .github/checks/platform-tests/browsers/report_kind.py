@@ -17,6 +17,8 @@ class ReportKind(Enum):
     FOCUS_LOST = "FocusLost"
     # The .NET of the page has loaded, which goes on after the page shows its UI.
     DOTNET_LOADED = "DotNetLoaded"
+    # The browser has saved the handle of a game file, so that the next visit finds the file.
+    FILE_KEPT = "FileKept"
     # A script of the page threw an uncaught error or left a rejection unhandled, or the app added to its error log.
     ERROR = "Error"
     # The page carried out an order about the contents of the tests, whose state the report tells.

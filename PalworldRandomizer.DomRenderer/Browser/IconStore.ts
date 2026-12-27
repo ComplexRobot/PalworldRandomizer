@@ -1,3 +1,5 @@
+import { PageDatabase } from "./PageDatabase.ts";
+
 /** The name and the version of the database of the icons. */
 const _databaseName = "Palworld-Randomizer-Icons";
 const _databaseVersion = 1;
@@ -8,90 +10,82 @@ const _storeName = "Images";
 /** The media type of the icons. */
 const _pngType = "image/png";
 
-/** Opens the database and makes it when it is missing. */
-function OpenDatabase(factory: IDBFactory): Promise<IDBDatabase> {
-    return new Promise((resolve, reject) => {
-        const request = factory.open(_databaseName, _databaseVersion);
-        request.addEventListener("upgradeneeded", () => {
-            request.result.createObjectStore(_storeName);
-        });
-        request.addEventListener("success", () => {
-            resolve(request.result);
-        });
-        request.addEventListener("error", () => {
-            reject(request.error ?? new Error("The browser did not open the database of the icons."));
-        });
-    });
-}
-
-/** Makes a request in a transaction of its own, and gives its result once the database has saved every change. */
-function Complete<Result>(database: IDBDatabase, mode: IDBTransactionMode,
-    ask: (icons: IDBObjectStore) => IDBRequest<Result>): Promise<Result> {
-    return new Promise((resolve, reject) => {
-        const transaction = database.transaction(_storeName, mode);
-        const request = ask(transaction.objectStore(_storeName));
-        transaction.addEventListener("complete", () => {
-            resolve(request.result);
-        });
-        transaction.addEventListener("abort", () => {
-            reject(transaction.error ?? new Error("The database of the icons gave up a request."));
-        });
-    });
-}
-
 /**
  * The icons of the game, each a PNG file under its name. The database of the browser holds them, so that the next visit
- * finds them. An icon that the browser does not let the page keep there stays in memory until the page closes.
+ * finds them. An icon that the database does not take stays in memory until the page closes.
  */
 export class IconStore {
-    /** The window of the page. */
-    private readonly _page: Pick<Window, "indexedDB">;
+    /** Holds the icons. */
+    private readonly _database: PageDatabase;
+
+    /** Logs an error of the database. */
+    private readonly _log: (error: unknown) => void;
 
     /** The icons that the database does not hold. */
     private readonly _unkept = new Map<string, Blob>();
 
-    /** The open database, or the failure to open it. Null until the first use. */
-    private _database: Promise<IDBDatabase> | null = null;
+    /** The texts of the logged errors. */
+    private readonly _logged = new Set<string>();
 
-    /** Keeps the window of the page. */
-    public constructor(page: Pick<Window, "indexedDB">) {
-        this._page = page;
+    /** Keeps the icons in a database of the page, and keeps the log. */
+    public constructor(page: Pick<Window, "indexedDB">, log: (error: unknown) => void) {
+        this._database = new PageDatabase(page, _databaseName, _databaseVersion, _storeName);
+        this._log = log;
     }
 
-    /** Whether the store holds an icon with the name. */
+    /** Whether the store holds an icon with the name. An icon counts as missing while the database fails. */
     public async Has(name: string): Promise<boolean> {
-        return this._unkept.has(name) || (await this.Ask("readonly", icons => icons.count(name)) ?? 0) > 0;
+        if (this._unkept.has(name)) {
+            return true;
+        }
+
+        try {
+            return await this._database.Ask("readonly", icons => icons.count(name)) > 0;
+        } catch (error: unknown) {
+            this.LogOnce(error);
+            return false;
+        }
     }
 
     /** Stores the bytes of a PNG file as the icon with the name, in the place of the one before. */
     public async Write(name: string, png: Uint8Array<ArrayBuffer>): Promise<void> {
         const icon = new Blob([png], { type: _pngType });
 
-        if (await this.Ask("readwrite", icons => icons.put(icon, name)) === null) {
-            this._unkept.set(name, icon);
-        } else {
+        try {
+            await this._database.Ask("readwrite", icons => icons.put(icon, name));
             this._unkept.delete(name);
+        } catch (error: unknown) {
+            this.LogOnce(error);
+            this._unkept.set(name, icon);
         }
     }
 
-    /** The icon with the name, or null when the store holds none. */
+    /** The icon with the name, or null when the store holds none or the database fails. */
     public async Read(name: string): Promise<Blob | null> {
-        const icon = this._unkept.get(name) ?? await this.Ask<unknown>("readonly", icons => icons.get(name));
-        return icon instanceof Blob ? icon : null;
+        try {
+            const icon = this._unkept.get(name)
+                ?? await this._database.Ask<unknown>("readonly", icons => icons.get(name));
+            return icon instanceof Blob ? icon : null;
+        } catch (error: unknown) {
+            this.LogOnce(error);
+            return null;
+        }
     }
 
-    /** What the database answers to the request, or null when the browser does not let the page use the database. */
-    private async Ask<Result>(mode: IDBTransactionMode,
-        ask: (icons: IDBObjectStore) => IDBRequest<Result>): Promise<Result | null> {
-        try {
-            this._database ??= OpenDatabase(this._page.indexedDB);
-            return await Complete(await this._database, mode, ask);
-        } catch (error: unknown) {
-            if (error instanceof DOMException) {
-                return null;
-            }
-
+    /**
+     * Logs the error of the browser, unless the log has its text already, because one cause can fail the requests for
+     * hundreds of icons. Throws an error that does not come from the browser.
+     */
+    private LogOnce(error: unknown): void {
+        if (!(error instanceof DOMException)) {
             throw error;
+        }
+
+        const text = String(error);
+
+        if (!this._logged.has(text)) {
+            this._logged.add(text);
+            this._log(error);
         }
     }
 }

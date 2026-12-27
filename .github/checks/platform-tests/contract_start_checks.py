@@ -4,6 +4,7 @@ import unittest
 
 from browsers.browser_driver import BrowserDriver
 from browsers.browser_target import browser_target
+from browsers.planted_files import PLANT_PATH
 from browsers.report_kind import ReportKind
 from browsers.start_checks import StartChecks
 from browsers.start_limits import RELOAD_SECONDS
@@ -45,9 +46,9 @@ class StartChecksTests(unittest.TestCase):
     def show_page(self, *kinds: ReportKind, again: tuple[ReportKind, ...] = (), seconds: float = 0) -> None:
         press_key = self.fake.input_device.press_key
 
-        # Notes the address and loads the page.
+        # Notes the address of the app and loads the page.
         def show(address: str) -> None:
-            self.address = address
+            self.address = address.removesuffix(PLANT_PATH)
             self.load(1.5, *kinds)
 
         # Notes the press and has the page load again after the last key of the hard reload.

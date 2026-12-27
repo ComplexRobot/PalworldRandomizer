@@ -118,20 +118,21 @@ await test("Setup has a switch to all files only for a host whose dialog lacks o
     Assert.deepEqual(files.Asked, ["Choose Archive", "Choose Mappings among all files"]);
 });
 
-await test("a file that the host cannot keep works, and Setup says to choose it again on the next visit", async () => {
+await test("a file that the host cannot keep works, and Setup says to choose it again next time", async () => {
     await StartApp({
         Files: {
             Keep: (name, file) => Promise.resolve(file?.Text !== `${name}.unkept`),
             ChooseUnkept: name => Promise.resolve({ Text: `${name}.unkept` }),
         },
     });
-    await userEvent.click(DialogButton("Archive", "Choose in a blocked folder"));
+    await userEvent.click(DialogButton("Archive", "Choose from a blocked folder"));
     await Settle();
     Assert.equal(TextBox("Archive").value, "Archive.unkept");
     Assert.equal(Warning("Archive"), null);
-    Assert.ok(screen.getByText("The app cannot keep Pal-Windows.pak. Choose the file again on your next visit."));
+    const note = "The app cannot remember Pal-Windows.pak. Choose the file again the next time you open the app.";
+    Assert.ok(screen.getByText(note));
     await TypePath("Archive", "/a.pak");
-    Assert.ok(screen.queryByText(/on your next visit/) === null);
+    Assert.ok(screen.queryByText(/the next time you open the app/) === null);
 });
 
 await test("a host without typed paths and without a test has boxes to read, and no line about a test", async () => {

@@ -9,6 +9,7 @@ from browsers.browser_target import BrowserTarget, browser_target
 from browsers.dotnet_start_checks import DotnetStartChecks
 from browsers.faulty_dotnet_handler import FaultyDotnetHandler
 from browsers.page_toasts import LATE_TOAST, MISSING_TITLE, NOT_LOADED_TOAST
+from browsers.planted_files import PLANT_PATH
 from browsers.report_kind import ReportKind
 from driver.app_data import CLOSE_MESSAGE
 from driver.control import Control
@@ -70,9 +71,9 @@ class DotnetStartChecksTests(unittest.TestCase):
 
         self.fake.clock.sleep = sleep_and_change
 
-    # Loads the page at the address.
+    # Loads the page of the app, to which the page at the address goes.
     def load(self, address: str) -> None:
-        self.address = address
+        self.address = address.removesuffix(PLANT_PATH)
         self.send(ReportKind.STARTED, Isolated=True)
 
     # Sends the server the page's next message.

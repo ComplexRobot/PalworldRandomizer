@@ -6,11 +6,13 @@ import json
 
 from browser_app import (ERROR_LOG, ERROR_LOG_KEY, LOG_SECONDS, PAGE_ERROR, PLUS, SETTINGS_KEY, STRIP_STATE, TOASTS,
     Reload, check_logged, meet_error, restarts, starts, starts_dotnet, wait_for_start)
+from browser_files import check_unkept_drop, missing_file_toast
 from browser_language_list import choose_second_language
 from browser_pages import ERROR_TITLE
 from browser_servers import DOTNET_SCRIPT
 from browsers.browser_driver import BLOCKED_TITLE
 from browsers.page_toasts import LATE_TOAST, MISSING_TITLE
+from browsers.planted_files import PLANTED_FILES
 from browsers.start_limits import DOTNET_SECONDS
 from cases.damaged_settings import DAMAGED_FILE
 
@@ -208,26 +210,27 @@ def check_user_reloads(page, results):
     results.check(".NET after a hard reload", started, f".NET started: {started}")
 
 
-# Checks that the app runs on a page that cannot run .NET, that the toast is its only one and that a warning in the
-# console holds the reason.
-def check_without_isolation(page, results, name, toast, reason):
+# Checks that the app runs on a page that cannot run .NET, that the toast and the others are its only ones and that a
+# warning in the console holds the reason.
+def check_without_isolation(page, results, name, toast, reason, others=()):
     started = starts(page)
-    shown = page.waits_for(TOASTS, [toast])
+    shown = page.waits_for(f"{TOASTS}.sort()", sorted([toast, *others]))
     warnings = page.messages("warning")
     isolated = page.described("crossOriginIsolated")
     page.save_screenshot(name.replace(" ", "-"))
     results.check(name, started and shown and isolated == "False" and any(reason in text for text in warnings),
         f"the app runs: {started}, isolated: {isolated}, toasts: {page.described(TOASTS)}, the console warnings: "
-        f"{warnings}, expected the toast {toast} and a warning with {reason!r}")
+        f"{warnings}, expected the toasts {[toast, *others]} and a warning with {reason!r}")
 
 
 # Checks that the app starts without .NET once the page, whose service worker isolates no page, stopped its reloads at
-# RELOAD_LIMIT. The page ran RECORD_LOADS.
+# RELOAD_LIMIT. The page ran RECORD_LOADS, as did the page before it that has the browser remember the game files.
 def check_reload_limit(page, results):
     check_without_isolation(page, results, "Start at the reload limit", RELOAD_LIMIT_TOAST, RELOAD_LIMIT_REASON)
     loads = loads_of(page)
-    results.check("Reloads stop at the limit", loads == [False] * (RELOAD_LIMIT + 1),
-        f"whether each load was isolated: {loads}, expected one load and {RELOAD_LIMIT} reloads that were not")
+    results.check("Reloads stop at the limit", loads == [False] * (RELOAD_LIMIT + 2),
+        f"whether each load was isolated: {loads}, expected that of the page before the app, one load and "
+        f"{RELOAD_LIMIT} reloads that were not")
 
 
 # Checks that the app starts without .NET on a server that refuses the script of the service worker, and that the error
@@ -241,14 +244,17 @@ def check_failed_registration(page, results):
 
 
 # Checks that the app starts without .NET in a browser that blocks the storage, that this browser does block it, without
-# which that start would prove nothing, and that the console holds the error of the settings.
+# which that start would prove nothing, that the console holds the error of the settings, and that the app takes a
+# dropped file for this visit.
 def check_blocked_storage(page, results):
-    check_without_isolation(page, results, "Start with blocked storage", BLOCKED_TOAST, BLOCKED_STORAGE_REASON)
+    check_without_isolation(page, results, "Start with blocked storage", BLOCKED_TOAST, BLOCKED_STORAGE_REASON,
+        [missing_file_toast(name) for name in PLANTED_FILES.values()])
     answer = page.described(STORAGE_ACCESS)
     results.check("Storage blocked by the browser", BLOCKED_ERROR in answer, f"{STORAGE_ACCESS} gives {answer}")
     errors = page.messages("error")
     results.check("Blocked settings in the console", any(UNREAD_SETTINGS in text for text in errors),
         f"the console errors: {errors}, expected with {UNREAD_SETTINGS!r}")
+    check_unkept_drop(page, results)
 
 
 # Checks that the app starts again with an error log that fills the storage, that the next error cuts the log to its

@@ -190,9 +190,14 @@ def window_class(handle: int) -> str:
     return class_name.value
 
 
-# Whether another window owns the window, as a window owns its pop-ups.
+# The window that owns the window, as a window owns its pop-ups, 0 when none does.
+def owner_of(handle: int) -> int:
+    return _get_window(handle, OWNER) or 0
+
+
+# Whether another window owns the window.
 def is_owned(handle: int) -> bool:
-    return bool(_get_window(handle, OWNER))
+    return owner_of(handle) != 0
 
 
 # Whether the window is maximized.

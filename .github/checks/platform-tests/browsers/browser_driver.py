@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from browsers.browser_launcher import BrowserLauncher
+from browsers.file_dialog import FileDialog
 from cases.shortcut import Chord
 from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
@@ -36,3 +37,5 @@ class BrowserDriver:
     blocked_storage_title: str = BLOCKED_TITLE
     # Tells whether the screen sleeps, or None when the driver does not know it.
     describe_screen: Callable[[], str] | None = None
+    # Makes the dialog in which the user of the browser chooses a file, from the parts that FileDialog takes.
+    file_dialog: Callable[..., FileDialog] = FileDialog

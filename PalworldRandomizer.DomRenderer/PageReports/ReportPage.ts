@@ -21,6 +21,9 @@ const _runtimeFinder = "getDotnetRuntime";
 /** The number of the app's .NET runtime. */
 const _runtimeNumber = 0;
 
+/** The name of the function with which a page saves a value in a database. */
+const _saveName = "put";
+
 /** The milliseconds between two looks at .NET, the error log and the order of the test server. */
 const _lookMilliseconds = 200;
 
@@ -67,6 +70,30 @@ function IsDotNetLoaded(): boolean {
     return typeof finder === "function" && Reflect.apply(finder, globalThis, [_runtimeNumber]) !== undefined;
 }
 
+/** Calls the function with the name of each game file once the browser has saved its handle in the database. */
+function WatchKeptFiles(tell: (name: string) => void): void {
+    const save: unknown = Reflect.get(IDBObjectStore.prototype, _saveName);
+
+    if (typeof save !== "function") {
+        throw new Error("The browser has no database.");
+    }
+
+    Reflect.set(IDBObjectStore.prototype, _saveName, new Proxy(save, {
+        /** Saves the value under the key, and watches for the end of the change of a handle. */
+        apply(target, store: unknown, values: unknown[]): unknown {
+            const [value, key] = values;
+
+            if (store instanceof IDBObjectStore && value instanceof FileSystemFileHandle && typeof key === "string") {
+                store.transaction.addEventListener("complete", () => {
+                    tell(key);
+                });
+            }
+
+            return Reflect.apply(target, store, values);
+        },
+    }));
+}
+
 /** Reports the state of the page as the answer to the order, or why the page cannot read it. */
 async function TellState(state: PageState, reporter: PageReporter, order: number): Promise<void> {
     try {
@@ -79,6 +106,9 @@ async function TellState(state: PageState, reporter: PageReporter, order: number
 /** Reports what this page sees to the test server, and carries out its orders. One that fails counts as an error. */
 function Start(): void {
     const reporter = new PageReporter(document, ReadErrorLog, Send);
+    WatchKeptFiles(name => {
+        reporter.ReportKeptFile(name);
+    });
     const pageState = new PageState(document);
     const orders = new ContentsOrders(new PageContents(document), (order, state) => {
         reporter.ReportContents(order, state);

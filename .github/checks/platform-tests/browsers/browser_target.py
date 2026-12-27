@@ -31,15 +31,16 @@ class BrowserTarget:
 
 
 # The browser app of the publication in the browser of the driver, waiting on the clock. The test server holds the
-# script of the service worker back for worker_seconds and answers through the handler.
+# script of the service worker back for worker_seconds and answers through the handler. The browser remembers both game
+# files before the app starts, as on a later visit, unless plants_files is false.
 def browser_target(driver: BrowserDriver, clock: Clock, publication: Path = PUBLICATION,
-    scripts: Path = REPORT_SCRIPTS, worker_seconds: float = 0,
+    scripts: Path = REPORT_SCRIPTS, worker_seconds: float = 0, plants_files: bool = True,
     handler: Callable[..., ReportingHandler] = ReportingHandler) -> BrowserTarget:
     reports = PageReports()
     orders = PageOrders()
     page_controls = PageControlReader(driver.window_controls)
     app = BrowserApp(driver.launcher, page_controls, reports, orders, clock, publication, scripts, worker_seconds,
-        handler)
+        plants_files, handler)
     return BrowserTarget(Target(driver.input_device, page_controls, driver.window_reader, app, driver.camera,
         describe_page=PageStateReader(orders, reports, clock, driver.describe_screen).read),
         PageKeyObserver(reports, clock, driver.describe_state, driver.unseen_chords),

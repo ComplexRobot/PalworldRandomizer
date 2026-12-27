@@ -5,6 +5,7 @@ import unittest
 
 from browsers.browser_driver import BrowserDriver
 from browsers.browser_target import browser_target
+from browsers.planted_files import PLANT_PATH
 from browsers.report_kind import ReportKind
 from driver.driver_error import DriverError
 from driver.session import Session
@@ -32,14 +33,14 @@ class BrowserAppTests(unittest.TestCase):
         self.messages = PageMessages()
         self.launcher.show = self.load
         self.window_controls = LeavingControlReader(self.fake.control_reader, 0)
-        driver = BrowserDriver(self.launcher, self.fake.input_device, self.fake.window_reader,
+        self.driver = BrowserDriver(self.launcher, self.fake.input_device, self.fake.window_reader,
             self.window_controls, FakeCamera(self.fake.events), lambda: "1 browser tab", frozenset())
-        self.target = browser_target(driver, self.fake.clock, self.files.publication, self.files.scripts).target
+        self.target = browser_target(self.driver, self.fake.clock, self.files.publication, self.files.scripts).target
 
-    # Loads the page at the address, whose report script starts.
+    # Loads the page at the address and then the app, whose report script starts.
     def load(self, address: str) -> None:
-        self.address = address
         self.assertEqual(200, request(address)[0])
+        self.address = address.removesuffix(PLANT_PATH)
         self.send(ReportKind.STARTED, Isolated=True)
 
     # Sends the server the page's next message.
@@ -61,6 +62,26 @@ class BrowserAppTests(unittest.TestCase):
 
         with self.assertRaises(OSError):
             request(self.address)
+
+    # The browser opens the page that has it remember the game files, or the app itself when it shall remember none.
+    def test_the_browser_remembers_the_game_files_unless_told_otherwise(self) -> None:
+        opened = []
+
+        # Notes the address and loads the page.
+        def show(address: str) -> None:
+            opened.append(address)
+            self.load(address)
+
+        self.launcher.show = show
+
+        with self.session():
+            self.assertEqual([self.address + PLANT_PATH], opened)
+
+        self.target = browser_target(self.driver, self.fake.clock, self.files.publication, self.files.scripts,
+            plants_files=False).target
+
+        with self.session():
+            self.assertEqual(self.address, opened[-1])
 
     # A control leaves the window while the app's start, before the Session reads, looks for the text box. The start
     # reads again.

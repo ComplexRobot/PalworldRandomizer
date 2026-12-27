@@ -1,14 +1,12 @@
-/* The control goes below the texts when they would be narrower than 16rem beside it. */
+/* The control stands below the texts at the left, because the toasts of a first start lie over the right side. */
 .setting-row {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-m) var(--space-2xl);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-m);
 }
 
 .setting-texts {
-    flex: 1 1 16rem;
-    min-width: 0;
     overflow-wrap: anywhere;
 }
 

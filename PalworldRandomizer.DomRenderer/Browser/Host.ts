@@ -2,8 +2,11 @@ import { ErrorText } from "../Renderer/ErrorText.ts";
 import { FailStart } from "../Renderer/Splash.ts";
 import type { IUIHost } from "../UI/Host/IUIHost.js";
 import { BrowserErrorLog } from "./BrowserErrorLog.ts";
+import { BrowserGameFiles } from "./BrowserGameFiles.ts";
 import { StartFailureOf, TakeDotNetErrors } from "./DotNetErrors.ts";
 import { DotNetStart } from "./DotNetStart.ts";
+import { IconStore } from "./IconStore.ts";
+import { KeptHandles } from "./KeptHandles.ts";
 import { OfferPageFunctions } from "./PageFunctions.ts";
 import { ForgetReloads, ObstacleOf, ReloadIsolated } from "./PageIsolation.ts";
 
@@ -22,7 +25,7 @@ async function ShowUI(errors: BrowserErrorLog, dotNet: Pick<IUIHost, "DotNet" | 
             Window: null,
             ...dotNet,
             Settings: null,
-            GameFiles: null,
+            GameFiles: new BrowserGameFiles(window, new KeptHandles(window)),
             GameData: null,
 
             /** Adds the text to the error log. */
@@ -81,11 +84,14 @@ async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
         start.Fail(StartFailureOf(error));
     }
 
+    const icons = new IconStore(window, error => {
+        errors.Add(ErrorText(error));
+    });
     const endErrors = TakeDotNetErrors(window, Fail);
     await ShowUI(errors, { DotNet: null, DotNetStart: start });
     await StartRuntime().then(async runtime => {
         endErrors();
-        OfferPageFunctions(runtime, window);
+        OfferPageFunctions(runtime, icons);
         start.Run();
         await runtime.runMain();
     }, Fail);

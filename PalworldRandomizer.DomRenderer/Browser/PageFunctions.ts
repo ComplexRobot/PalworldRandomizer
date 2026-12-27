@@ -1,4 +1,4 @@
-import { IconStore } from "./IconStore.ts";
+import type { IconStore } from "./IconStore.ts";
 import type { IMemoryView } from "./IMemoryView.js";
 
 /** What the .NET runtime offers for the functions of the page. */
@@ -12,6 +12,9 @@ const _moduleName = "Page";
 
 /** Both game files that the user picked, by their names. */
 type PickedFiles = Readonly<Record<"Archive" | "Mappings", Blob>>;
+
+/** The store of the icons of the game, as the functions use it. */
+type Icons = Pick<IconStore, "Has" | "Write" | "Read">;
 
 /** The functions with which .NET reads the picked files. */
 function FileFunctions() {
@@ -43,7 +46,7 @@ function FileFunctions() {
 }
 
 /** The functions with which .NET keeps the icons of the game in the store. */
-function IconFunctions(icons: IconStore) {
+function IconFunctions(icons: Icons) {
     return {
         /** Whether an icon with the name is there. */
         HasIcon(name: string): Promise<boolean> {
@@ -68,6 +71,6 @@ function IconFunctions(icons: IconStore) {
 }
 
 /** Offers .NET the functions of the page, which PageFunctions.cs of the browser project describes. */
-export function OfferPageFunctions(runtime: IImportingRuntime, page: Pick<Window, "indexedDB">): void {
-    runtime.setModuleImports(_moduleName, { ...FileFunctions(), ...IconFunctions(new IconStore(page)) });
+export function OfferPageFunctions(runtime: IImportingRuntime, icons: Icons): void {
+    runtime.setModuleImports(_moduleName, { ...FileFunctions(), ...IconFunctions(icons) });
 }

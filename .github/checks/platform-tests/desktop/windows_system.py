@@ -33,9 +33,10 @@ class WindowsSystem(DesktopSystem[WindowsAppProcess]):
     def new_target(self, executable: Path) -> DesktopTarget[WindowsAppProcess]:
         return windows_target(executable, self._clock)
 
-    # DesktopSystem: the dialog of Windows.
+    # DesktopSystem: the dialog of Windows, which the process of the app opens.
     def file_dialog(self, target: DesktopTarget[WindowsAppProcess]) -> WindowsFileDialog:
-        return WindowsFileDialog(target.app, target.input_device)
+        return WindowsFileDialog(lambda handle: win32.window_process_id(handle) == target.app.process_id,
+            target.input_device, self._clock)
 
     # DesktopSystem: a pop-up window of the test process.
     def other_window(self) -> OtherWindow:

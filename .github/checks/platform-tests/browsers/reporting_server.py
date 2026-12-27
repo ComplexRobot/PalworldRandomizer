@@ -4,6 +4,7 @@ from pathlib import Path
 
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
+from browsers.planted_files import FILE_AS_HANDLE
 from browsers.publication_server import PublicationServer
 from browsers.reporting_handler import REPORT_FOLDER, ReportingHandler
 from driver.driver_error import DriverError
@@ -21,10 +22,11 @@ REPORT_TAG = f'<script type="module" src="{REPORT_FOLDER}{REPORT_SCRIPT}"></scri
 
 # Starts a server of the publication whose copy of the app's page loads the report script from the folder of scripts,
 # that hands the page's messages to the reports and that gives the page the orders. It holds the script of the service
-# worker back for worker_seconds and answers through the handler. The files of the publication stay as they are. Fails
-# when the page or the script is missing and when the page does not hold exactly one <head>.
+# worker back for worker_seconds and answers through the handler. With plants_files, the page also reads the files that
+# PLANT_PAGE left in Safari. The files of the publication stay as they are. Fails when the page or the script is missing
+# and when the page does not hold exactly one <head>.
 def reporting_server(publication: Path, scripts: Path, reports: PageReports, orders: PageOrders,
-    worker_seconds: float = 0,
+    worker_seconds: float = 0, plants_files: bool = False,
     handler: Callable[..., ReportingHandler] = ReportingHandler) -> PublicationServer:
     page_file = publication / "index.html"
 
@@ -37,6 +39,6 @@ def reporting_server(publication: Path, scripts: Path, reports: PageReports, ord
     if page.count(HEAD) != 1:
         raise DriverError(f"{page_file} holds {page.count(HEAD)} {HEAD.decode()} tags, and the report script needs one")
 
+    tags = HEAD + REPORT_TAG + (FILE_AS_HANDLE if plants_files else b"")
     return PublicationServer(publication,
-        handler=functools.partial(handler, page.replace(HEAD, HEAD + REPORT_TAG), scripts, reports,
-            orders, worker_seconds))
+        handler=functools.partial(handler, page.replace(HEAD, tags), scripts, reports, orders, worker_seconds))

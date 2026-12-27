@@ -15,7 +15,7 @@ interface ISettingRowProperties {
     readonly Description: string;
 }
 
-/** The row of a setting: its label over its description, and its control beside them, or below in a narrow page. */
+/** The row of a setting: its label, its description and its control, one below the other. */
 export function SettingRow(properties: ISettingRowProperties): ReactNode {
     const controlId = useId();
     const descriptionId = useId();

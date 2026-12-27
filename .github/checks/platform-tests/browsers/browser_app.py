@@ -6,6 +6,7 @@ from browsers.browser_launcher import BrowserLauncher
 from browsers.page_control_reader import shows_text_box
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
+from browsers.planted_files import PLANT_PATH
 from browsers.publication_server import PublicationServer
 from browsers.reporting_handler import ReportingHandler
 from browsers.reporting_server import reporting_server
@@ -21,10 +22,11 @@ from driver.synchronizer import Synchronizer
 class BrowserApp(AppProcess):
     # Serves the publication with the report scripts, the script of the service worker only after worker_seconds, opens
     # it with the launcher, reads the page's controls and reports, gives the page the orders and waits on the clock.
-    # The server answers through the handler.
+    # The server answers through the handler. With plants_files, the browser remembers both game files before the app
+    # starts.
     def __init__(self, launcher: BrowserLauncher, page_controls: ControlReader, reports: PageReports,
         orders: PageOrders, clock: Clock, publication: Path, scripts: Path, worker_seconds: float,
-        handler: Callable[..., ReportingHandler]) -> None:
+        plants_files: bool, handler: Callable[..., ReportingHandler]) -> None:
         self._launcher = launcher
         self._page_controls = page_controls
         self._reports = reports
@@ -33,6 +35,7 @@ class BrowserApp(AppProcess):
         self._publication = publication
         self._scripts = scripts
         self._worker_seconds = worker_seconds
+        self._plants_files = plants_files
         self._handler = handler
         self._server: PublicationServer | None = None
 
@@ -42,9 +45,9 @@ class BrowserApp(AppProcess):
     def start(self) -> None:
         self._reports.clear()
         self._server = reporting_server(self._publication, self._scripts, self._reports, self._orders,
-            self._worker_seconds, self._handler)
+            self._worker_seconds, self._plants_files, self._handler)
         begun = self._clock.now()
-        self._launcher.open(self._server.address)
+        self._launcher.open(self._server.address + (PLANT_PATH if self._plants_files else ""))
         opened = self._clock.now()
         Synchronizer(self._clock, self).wait_until("start the app in the browser",
             "a page that reports to the tests and shows a text box", self._start_state,
