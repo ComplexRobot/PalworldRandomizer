@@ -15,6 +15,9 @@ DOCKED_CONTENTS = "A page keeps its contents while tabs dock, close and come bac
 # The case of the contents of a page.
 KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in another tab"
 
+# The case of the contents of a moved panel.
+MOVED_CONTENTS = "A moved panel keeps its text, selection, scroll position and focus"
+
 # Each planted fault, a target it is planted on, the case that must fail and a part of the failure's message.
 PLANTED = (
     (Fault.PLUS_ADDS_A_LATE_SECOND_TAB, WINDOWS_DESKTOP, "The plus adds one selected tab",
@@ -152,6 +155,21 @@ PLANTED = (
     (Fault.SHOWN_PAGE_LOSES_THE_FOCUS, CHROME_ON_LINUX, KEPT_CONTENTS,
         "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
         "focused='Search')"),
+    (Fault.PANEL_DRAG_MOVES_NOTHING, FIREFOX_ON_WINDOWS,
+        "Dragging a panel by its header moves it, and Escape leaves it",
+        "release the panel at the right side: expected the panel there within"),
+    (Fault.ESCAPE_LEAVES_THE_DRAG_OF_A_PANEL, SAFARI_ON_MAC,
+        "Dragging a panel by its header moves it, and Escape leaves it",
+        "press Escape during a drag to the left side: expected the panel at the right side for"),
+    (Fault.MOVED_PANEL_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, MOVED_CONTENTS,
+        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=0, "
+        "focused='Text box of the tests')"),
+    (Fault.MOVED_PANEL_LOSES_THE_FOCUS, FIREFOX_ON_LINUX, MOVED_CONTENTS,
+        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
+        "focused='Search')"),
+    (Fault.REOPENED_PANEL_LOSES_THE_SCROLL_POSITION, CHROME_ON_WINDOWS, MOVED_CONTENTS,
+        "open the moved panel by its strip: expected ContentsState(shown=True, text='one two', selected='two', "
+        "right=0, down=300, focused='Text box of the tests') unchanged within"),
     (Fault.HIDE_BUTTON_DOES_NOTHING, LINUX_DESKTOP, "A panel hides to a strip, which opens it again",
         "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
     (Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, "A panel hides to a strip, which opens it again",

@@ -35,6 +35,19 @@ class SimulatedContents:
     def scroll(self, notches: int) -> None:
         self.down += notches * NOTCH_PIXELS
 
+    # Loses what the planted faults take from contents whose panel moved.
+    def move(self, faults: frozenset[Fault]) -> None:
+        if Fault.MOVED_PANEL_LOSES_THE_SCROLL_POSITION in faults:
+            self.down = 0
+
+        if Fault.MOVED_PANEL_LOSES_THE_FOCUS in faults:
+            self.focused = False
+
+    # Loses what the planted fault takes from contents whose hidden panel opens again.
+    def reopen(self, faults: frozenset[Fault]) -> None:
+        if Fault.REOPENED_PANEL_LOSES_THE_SCROLL_POSITION in faults:
+            self.down = 0
+
     # Loses what the planted faults take from contents whose tab is selected again.
     def come_back(self, faults: frozenset[Fault]) -> None:
         if Fault.SHOWN_PAGE_LOSES_THE_TYPED_TEXT in faults:

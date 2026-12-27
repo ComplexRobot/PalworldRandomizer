@@ -28,9 +28,14 @@ await test("a small area hides each panel and leaves the main part open", () => 
 
 await test("an area with room for all parts, or of an unknown size, shows the arrangement as it is", () => {
     const nested = NewNestedArrangement();
-    Assert.equal(FittedTo({ Width: 40, Height: 20 }, nested, _panels), nested);
+    Assert.deepEqual(FittedTo({ Width: 80, Height: 40 }, nested, _panels), nested);
     Assert.equal(FittedTo(null, nested, _panels), nested);
     Assert.deepEqual(FittedTo({ Width: 39, Height: 20 }, nested, _panels), WithHiddenPanels(nested, _panels));
+});
+
+await test("a panel that its share would make too small has its least size", () => {
+    const { Place: place } = PartPlace(FittedTo({ Width: 60, Height: 40 }, NewNestedArrangement(), _panels), "Right");
+    Assert.equal(Math.round(60 * place.Width.Share), 20);
 });
 
 await test("a panel takes the place of the main part, and the strips of the other panels stay", () => {

@@ -117,6 +117,7 @@ class SimulatedLayout:
     # the New Tab page, and on an opened page the button that hides its panel or, while it is hidden, its strip.
     def _page(self, window: Rectangle, tab: SimulatedTab, search_focused: bool) -> tuple[Control, ...]:
         panel = tab.panel
+        window = tab.panel_move.page_from_the_panel(window, panel)
 
         if panel is None:
             search, button = _in_page(window, SEARCH_BOX), _in_page(window, PAGE_BUTTON)

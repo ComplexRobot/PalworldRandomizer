@@ -84,11 +84,12 @@ def check_controls(page, results, state, part=APP):
 
 
 # Taps the control of the tab strip. A window too low for the strip and the page scrolls to the page that comes, so the
-# finger first scrolls it back up when the strip is out of sight.
+# finger first scrolls it back up when the strip is out of sight. It starts below the header of a panel, which it would
+# drag.
 def tap_in_strip(page, control):
     if page.value(f"{AREA_IN_REACH}({control}) === null"):
         area = page.area_of(PAGE_AREA)
-        start = Point(area.left + BESIDE_THE_TEXT, area.center.top - SCROLL_DISTANCE / 2)
+        start = Point(area.left + BESIDE_THE_TEXT, area.center.top)
         page.drag_by_finger(start, Point(start.left, start.top + SCROLL_DISTANCE))
 
     page.tap_element(control)
