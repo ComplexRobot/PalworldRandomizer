@@ -8,8 +8,9 @@
 # only after such a change, and every other step runs in any case. Prints each step's output in a group of its own,
 # notes the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable,
 # and exits 1 when a step failed.
-# BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and DESKTOP_PYTHON the Python with
-# the packages of the system, by default python3.
+# BROWSER_CHECKOUT is the checkout with the browser publication and the shared cases that run on it in Safari, by
+# default the working folder. BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and
+# DESKTOP_PYTHON the Python with the packages of the system, by default python3.
 import os
 import subprocess
 import sys
@@ -20,7 +21,7 @@ from string import Template
 
 from file_kinds import DESKTOP_HOST
 from report import fail, print_error
-from step_notes import APP_STATE, BASE_APP, NOTES_FILE, SCREENSHOTS_FOLDER, Note, write_note
+from step_notes import APP_STATE, BASE_APP, BROWSER_CHECKOUT, NOTES_FILE, SCREENSHOTS_FOLDER, Note, write_note
 from text_files import ENCODING
 
 WINDOWS = "Windows"
@@ -163,7 +164,7 @@ def steps(system: str) -> list[Step]:
             environment=packages),
         Step("Shared cases in Safari",
             [PYTHON, "-B", "-u", "-W", "error", f"{PLATFORM_TESTS}/browser_cases.py", "Safari", SCREENSHOTS],
-            PLATFORM, systems=(MACOS,), environment=packages),
+            PLATFORM, systems=(MACOS,), folder=os.environ.get(BROWSER_CHECKOUT, "."), environment=packages),
     ]
 
 

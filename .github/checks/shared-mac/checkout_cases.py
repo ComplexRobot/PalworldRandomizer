@@ -60,6 +60,19 @@ class MergeCases(unittest.TestCase):
         with self.assertRaises(checkout.Conflict):
             checkout.merge(head, base, self.folder)
 
+    # The head took a change back that landed meanwhile. GitHub keeps the change, and so does the merge for the browser
+    # app, while the one for the desktop app takes it back.
+    def test_the_merge_of_a_tests_run_is_the_one_that_github_made(self) -> None:
+        start = self.commit("1\n")
+        self.commit("2\n")
+        self.commit("one\n")
+        head = self.commit("1\n")
+        landed = self.commit("one\n", start)
+
+        for merge, expected in ((checkout.merge_plainly, "one\n"), (checkout.merge, "1\n")):
+            merge(head, landed, self.folder)
+            self.assertEqual(expected, (self.folder / "file.txt").read_text())
+
     # Stacks three heads, lands the first, merges that commit into the third, and lands the second. Returns the third
     # head and the commit that landed last.
     def land_below(self) -> tuple[str, str]:

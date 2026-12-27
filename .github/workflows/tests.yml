@@ -187,7 +187,7 @@ jobs:
     runs-on: ubuntu-latest
     name: Browser start in Chromium
     steps:
-      - uses: actions/checkout@v7
+      - *checkout-with-base
       - name: Install the WebAssembly build tools
         run: dotnet workload install wasm-tools --skip-manifest-update
       - name: Publish
@@ -199,6 +199,23 @@ jobs:
         run: python3 -B .github/checks/notices.py browser
       - name: Licenses of everything in the browser app, failing cases
         run: bash .github/checks/notices_cases.sh browser
+      # GitHub tells the Mac only the head, and not into which commit it was merged for this run.
+      - name: Name the commit of the base branch in the app for the cases on the Mac
+        run: git rev-parse HEAD^1 > "$SCRIPTS/BaseCommit.txt"
+        env:
+          SCRIPTS: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts
+      # Before the publication, because the Mac takes both once the publication is there.
+      - name: Upload the page report scripts and the name of the commit for the browser tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-report-scripts
+          path: |
+            .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/BaseCommit.txt
+            .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
+            .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/Renderer
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
       - name: Upload the browser publication
         uses: actions/upload-artifact@v7
         with:
@@ -207,16 +224,6 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
-      - name: Upload the page report scripts for the browser tests
-        uses: actions/upload-artifact@v7
-        with:
-          name: page-report-scripts
-          path: |
-            .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
-            .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/Renderer
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 1
       - name: Browser start under a subpath
         if: ${{ !cancelled() }}
         run: python3 -B -u .github/checks/browser_subpath.py

@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import checkout
-from checks import CHECKS_FOLDER
+from checks import BROWSER_CHECKOUT, CHECKS_FOLDER
 from git import git
 
 
@@ -63,6 +63,21 @@ class StepCases(unittest.TestCase):
                 ("xfwm4", 'test "$SESSION" = xfwm4', {"session": "xfwm4"}), ("None", 'test -z "$SESSION"', {}))
 
         self.assertEqual([], failed)
+
+    # The shared cases in Safari run in the checkout that BROWSER_CHECKOUT names, and else in the working folder. An
+    # empty script stands for them, which only that folder holds.
+    def test_the_cases_in_safari_run_in_the_checkout_of_the_browser_app(self) -> None:
+        for variables, expected in (({}, "."), ({BROWSER_CHECKOUT: "app"}, "app")):
+            with (self.subTest(expected=expected), tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder),
+                mock.patch.dict(os.environ, {"RUNNER_TEMP": folder, **variables})):
+                script = Path(expected, ".github/checks/platform-tests/browser_cases.py")
+                script.parent.mkdir(parents=True)
+                script.write_text("")
+                sys.modules.pop("system_checks", None)
+                import system_checks
+
+                safari = next(step for step in system_checks.steps("macOS") if step.name == "Shared cases in Safari")
+                self.assertEqual(0, system_checks.run(safari, "macOS"))
 
     # A step that needs a change of the app runs after one of a file that the app or the comparison may use, and is left
     # out after one of a workflow, a document, a test or the browser version.

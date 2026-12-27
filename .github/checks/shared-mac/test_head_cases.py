@@ -140,7 +140,7 @@ class HeadCases(unittest.TestCase):
                 self.hub.artifact.reset_mock()
                 self.hub.artifact.return_value = artifact
                 self.assertEqual((Mark.FAILED, f"Failed: {failed}"), self.result())
-                self.hub.artifact.assert_called_once()
+                self.assertEqual(1, self.hub.artifact.call_args_list.count(mock.call(7, PUBLICATION)))
 
     # Another test of the head is red. A publication that is there gets used, and one that is missing is not waited for.
     def test_a_head_that_failed_elsewhere_does_not_wait_for_the_publication(self) -> None:
@@ -148,7 +148,8 @@ class HeadCases(unittest.TestCase):
 
         for artifact, expected in ((None, Mark.LOST), (5, Mark.PASSED)):
             with self.subTest(artifact=artifact), mock.patch.object(test_head, "LOOK_SECONDS", 0):
-                self.hub.artifact.side_effect = [artifact]
+                # The second question is the one for the page report scripts, once the publication is there.
+                self.hub.artifact.side_effect = [artifact, None]
                 self.assertIs(expected, self.result()[0])
 
     # Git fails at the checkout, and then GitHub at a look at the Tests run. Neither counts as a failure of the head.
