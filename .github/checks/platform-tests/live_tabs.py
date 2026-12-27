@@ -5,6 +5,7 @@ import unittest
 
 from cases.case_context import TAB_WORDS
 from cases.docking_cases import menu_docks_a_tab_and_brings_it_back
+from cases.drag_cases import dragging_a_tab_docks_it_and_brings_it_back
 from cases.entry_kind import EntryKind
 from cases.geometry import bottom
 from cases.search_cases import TYPED
@@ -86,6 +87,11 @@ class TabTests(WindowTestCase):
     def test_a_drag_reorders_the_tabs(self) -> None:
         with self.session() as session:
             dragging_a_tab_reorders_the_tabs(self.shared_steps(session))
+
+    # A drag of a tab to the left edge of the window docks the tab there, and one to the middle brings it back.
+    def test_a_drag_docks_a_tab_and_brings_it_back(self) -> None:
+        with self.session() as session:
+            dragging_a_tab_docks_it_and_brings_it_back(self.shared_steps(session))
 
     # A right-click on a tab opens its menu, whose rows move the tab.
     def test_the_menu_of_a_tab_moves_it(self) -> None:

@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { HistoryButtons } from "./History/HistoryButtons.tsx";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { ILicensesCommands } from "./Licenses/ILicensesCommands.ts";
@@ -8,6 +8,8 @@ import type { IStripMenuTarget } from "./StripMenu/IStripMenuTarget.ts";
 import { StripMenu } from "./StripMenu/StripMenu.tsx";
 import { StripMenuTarget } from "./StripMenu/StripMenuTarget.ts";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
+import { TabDrag } from "./Tabs/TabDrag.ts";
+import { TabDropArea } from "./Tabs/TabDropArea.tsx";
 import { TabStrip } from "./Tabs/TabStrip.tsx";
 import { TextOf, type Texts } from "./Texts/Texts.ts";
 import type { IToastCommands } from "./Toasts/IToastCommands.ts";
@@ -46,6 +48,7 @@ export function App(properties: IAppProperties): ReactNode {
     const frame = host.Window;
     const owner = useRef<HTMLDivElement>(null);
     const strip = useRef<HTMLDivElement>(null);
+    const drag = useMemo(() => new TabDrag(tabs), [tabs]);
     const [isFullScreen, setIsFullScreen] = useState(false);
     const [menuTarget, setMenuTarget] = useState<IStripMenuTarget | null>(null);
 
@@ -61,9 +64,10 @@ export function App(properties: IAppProperties): ReactNode {
     return <div className="window" data-window-buttons={frame?.Buttons} data-full-screen={isFullScreen} ref={owner}>
         <WindowTitle Title={TextOf(texts, "WindowTitle")} Window={frame} />
         <DrawingGuard Texts={texts} AdviceName="FailedWindowText" ErrorLog={host}>
-            <TabStrip Tabs={tabs} Texts={texts} ref={strip} onContextMenu={OpenStripMenu} OnEmptySpacePress={press => {
-                frame?.StartMove(press);
-            }} />
+            <TabStrip Tabs={tabs} Drag={drag} Texts={texts} ref={strip} onContextMenu={OpenStripMenu}
+                OnEmptySpacePress={press => {
+                    frame?.StartMove(press);
+                }} />
             {menuTarget !== null && <StripMenu Target={menuTarget} Tabs={tabs} Window={frame} Texts={texts}
                 OnClose={() => {
                     setMenuTarget(null);
@@ -71,7 +75,9 @@ export function App(properties: IAppProperties): ReactNode {
             {properties.children}
             <div className="content">
                 <HistoryButtons Tabs={tabs} Texts={texts} />
-                <PageArea Tabs={tabs} Licenses={properties.Licenses} Texts={texts} ErrorLog={host} />
+                <PageArea Tabs={tabs} Licenses={properties.Licenses} Texts={texts} ErrorLog={host}>
+                    <TabDropArea Tabs={tabs} Drag={drag} />
+                </PageArea>
             </div>
             <ToastStack Toasts={properties.Toasts} Texts={texts} />
             <div className="status-bar" />

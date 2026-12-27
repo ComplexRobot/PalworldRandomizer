@@ -7,12 +7,11 @@ import { MiddleButton } from "../Shared/MouseButtons.ts";
 import { FocusedBox } from "../Shared/TestFocus.ts";
 import { RunOnMac } from "../Shared/TestSystem.ts";
 import type { TabCommands } from "./TabCommands.ts";
+import { TabDrag } from "./TabDrag.ts";
 import { OpenTabs } from "./TabRules.ts";
 import { TabStrip } from "./TabStrip.tsx";
+import { EntrySize, LayOutEntries } from "./TestDragLayout.ts";
 import { NewThreeTabs } from "./TestTabs.ts";
-
-/** The width of each entry of the strip, which jsdom does not lay out. */
-const _entryWidth = 100;
 
 /** A place of the pointer, as user-event takes it. */
 type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | readonly unknown[]>;
@@ -25,7 +24,8 @@ function DrawThreeTabs(onEmptySpacePress = mock.fn(), onDraw: ProfilerOnRenderCa
         TabListName: "Open tabs", UndoClosedTab: "Undo", SettingsPageName: "Settings",
     };
     render(<Profiler id="Strip" onRender={onDraw}>
-        <TabStrip Tabs={tabs} Texts={texts} OnEmptySpacePress={onEmptySpacePress} onContextMenu={mock.fn()} />
+        <TabStrip Tabs={tabs} Drag={new TabDrag(tabs)} Texts={texts} OnEmptySpacePress={onEmptySpacePress}
+            onContextMenu={mock.fn()} />
     </Profiler>);
     return tabs;
 }
@@ -65,21 +65,11 @@ function KeepsDefault(control: HTMLElement, press: KeyboardEventInit): boolean {
     return fireEvent.keyDown(control, press);
 }
 
-/** Puts the entries of the strip side by side in one row, each at its place among the others with its buttons. */
-function LayOutEntries(): void {
-    mock.method(Element.prototype, "getBoundingClientRect", function (this: Element) {
-        const entry = this.closest("[role=tablist] > *") ?? this;
-        const place = Array.from(entry.parentElement?.children ?? []).indexOf(entry);
-        return this.role === "tablist" ? new DOMRect(0, 0, this.children.length * _entryWidth, _entryWidth)
-            : new DOMRect(place * _entryWidth, 0, _entryWidth, _entryWidth);
-    });
-}
-
 /** The pointer on the entry at the place, at the fraction of its width. */
 function Over(place: number, across: number): PointerPlace {
     const target = screen.getByRole("tablist").children[place];
     Assert.ok(target);
-    return { target: target.querySelector("button") ?? target, coords: { clientX: (place + across) * _entryWidth } };
+    return { target: target.querySelector("button") ?? target, coords: { clientX: (place + across) * EntrySize } };
 }
 
 /** The tab at the place, counted from 0, once it has the focus. */

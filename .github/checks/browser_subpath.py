@@ -19,6 +19,7 @@ from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
 from browser_docked_contents import check_docked_contents
 from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
+from browser_drag_contents import check_dragged_contents
 from browser_failed_ui import check_failed_ui
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
 from browser_game_files import (BLOCK_DATABASE, RECORD_MAIN, check_blocked_database, check_full_database,
@@ -40,6 +41,7 @@ from browser_small_text import check_small_text
 from browser_starts import (COUNT_REFUSED_WRITES, RECORD_LOADS, check_blocked_storage, check_failed_dotnet,
     check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet)
 from browser_strip import check_strip
+from browser_tab_drag import check_tab_drag
 from browser_text_size import check_text_size
 from browser_toast_scrolling import check_toast_scrolling
 from browsers.browser_programs import CHROME_BLOCKED_STORAGE
@@ -65,6 +67,9 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
         Case("Tab strip case", check_strip, chromium, servers.app),
+        Case("Tab drag case", check_tab_drag, chromium, servers.app),
+        Case("Dragged contents case", partial(check_dragged_contents, servers.page_contents), chromium,
+            servers.reported),
         Case("Tab menu case", check_menu, chromium, servers.app),
         Case("Docked tabs case", check_docked_tabs, chromium, servers.app),
         Case("Docked tabs by finger case", check_docked_tabs_by_finger, chromium, servers.app),

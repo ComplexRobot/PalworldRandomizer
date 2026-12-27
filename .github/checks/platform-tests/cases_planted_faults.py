@@ -12,6 +12,10 @@ from driver.step_failure import StepFailure
 DOCKING_CASE = "The menu of a tab docks it and brings it back"
 DOCKED_CONTENTS = "A page keeps its contents while tabs dock, close and come back"
 
+# The cases of the drag that docks a tab.
+DRAG_CASE = "Dragging a tab docks it and brings it back"
+DRAGGED_CONTENTS = "A page keeps its contents while a drag docks its tab"
+
 # The case of the contents of a page.
 KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in another tab"
 
@@ -46,6 +50,27 @@ PLANTED = (
         "click the Undo item: expected tab 2 selected, its search box holding 'two' within"),
     (Fault.DRAG_MOVES_NOTHING, WINDOWS_DESKTOP, "Dragging a tab reorders the tabs",
         "drag tab 1 past the middle of tab 2: expected the dragged tab second within"),
+    (Fault.DRAG_OVER_THE_PAGES_LEAVES_THE_TAB_MOVED, LINUX_DESKTOP, DRAG_CASE,
+        "drag tab 1 to the left edge: expected tab*, tab, tab, plus; one* within 10.0 seconds; last observed "
+        "'tab, tab*, tab, plus; one*'"),
+    (Fault.RELEASE_AT_AN_EDGE_DOCKS_NOTHING, WINDOWS_DESKTOP, DRAG_CASE,
+        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; last "
+        "observed 'tab*, tab, tab, plus; one*'"),
+    (Fault.TAB_DOCKS_AT_THE_OTHER_EDGE, SAFARI_ON_MAC, DRAG_CASE,
+        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; last "
+        "observed 'tab*, tab, tab, plus; three | one*'"),
+    (Fault.DOCKED_PAGE_LOSES_THE_KEYS, FIREFOX_ON_LINUX, DRAG_CASE,
+        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; last "
+        "observed 'tab*, tab, tab, plus; one | three'"),
+    (Fault.RELEASE_OVER_THE_MIDDLE_LEAVES_THE_TAB_DOCKED, CHROME_ON_WINDOWS, DRAG_CASE,
+        "release tab 1 over the middle: expected tab*, tab, tab, plus; one* within 10.0 seconds; last observed "
+        "'tab*, tab, tab, plus; one* | three'"),
+    (Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION, FIREFOX_ON_WINDOWS, DRAGGED_CONTENTS,
+        "release tab 1 at the left edge: expected the contents unchanged within 10.0 seconds; last observed "
+        "ContentsState(shown=True, text='one two', selected='two', right=0, down=0, focused='Text box of the tests')"),
+    (Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT, CHROME_ON_LINUX, DRAGGED_CONTENTS,
+        "release tab 1 over the middle: expected the contents unchanged within 10.0 seconds; last observed "
+        "ContentsState(shown=True, text='one two', selected='', right=0, down=300, focused='Text box of the tests')"),
     (Fault.MENU_CLOSES_AT_THE_RELEASE, LINUX_DESKTOP, "The menu of a tab moves it",
         "right-click tab 1: expected the menu of the tab open within"),
     (Fault.MENU_MOVES_NOTHING, CHROME_ON_WINDOWS, "The menu of a tab moves it",

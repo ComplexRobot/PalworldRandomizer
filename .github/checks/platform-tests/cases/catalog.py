@@ -1,6 +1,7 @@
 from cases.border_cases import BORDER_CASES
 from cases.case import Case
 from cases.docking_cases import docking_cases
+from cases.drag_cases import drag_cases
 from cases.drop_cases import DROP_CASES
 from cases.language_cases import LANGUAGE_CASES
 from cases.page_cases import page_cases
@@ -23,6 +24,7 @@ def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
         *page_cases(profile),
         *search_cases(profile),
         *DROP_CASES,
+        *drag_cases(profile),
         *LANGUAGE_CASES,
         *panel_move_cases(profile),
         *PANEL_CASES,

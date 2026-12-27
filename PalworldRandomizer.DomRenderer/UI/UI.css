@@ -10,6 +10,7 @@
 @import "./Licenses/LicensesSection.css";
 @import "./StripEnd/StripEnd.css";
 @import "./Tabs/TabStrip.css";
+@import "./Tabs/TabDropArea.css";
 @import "./History/HistoryButtons.css";
 @import "./Docking/PanelMove.css";
 @import "./Docking/DockedParts.css";

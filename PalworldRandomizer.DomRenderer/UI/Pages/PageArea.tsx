@@ -3,11 +3,11 @@ import { useStore } from "zustand";
 import { useAreaSize } from "../Docking/AreaSize.tsx";
 import { PartPlace } from "../Docking/PartPlaces.ts";
 import { PlaceStyle } from "../Docking/PlaceStyle.ts";
-import { IsTooSmall } from "../Docking/SmallArea.ts";
 import type { ErrorLog } from "../Host/ErrorLog.js";
 import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
-import { MiddlePartName, OpenArrangement, ShownPart, WithPageInUseAlone } from "../Tabs/DockedTabs.ts";
+import { MiddlePartName, OpenArrangement, ShownPart } from "../Tabs/DockedTabs.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
+import { AsShown } from "../Tabs/ShownTabs.ts";
 import { TabsByAge } from "../Tabs/TabRules.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import { PageAreaId } from "./PageAreaId.ts";
@@ -15,6 +15,9 @@ import { TabPage } from "./TabPage.tsx";
 
 /** What the page area shows. */
 interface IPageAreaProperties {
+    /** What lies over the pages. */
+    readonly children?: ReactNode;
+
     /** The tabs of the window. */
     readonly Tabs: ITabCommands;
 
@@ -47,7 +50,7 @@ export function PageArea(properties: IPageAreaProperties): ReactNode {
             area.current?.scrollIntoView({ block: "nearest" });
         }
     }, [state.PageCalls]);
-    const shown = size !== null && IsTooSmall(size, OpenArrangement(state)) ? WithPageInUseAlone(state) : state;
+    const shown = AsShown(state, size);
     const arrangement = OpenArrangement(shown);
     return <div id={PageAreaId} className="page-area" data-is-divided={arrangement.Kind !== "Part"} ref={area}>
         {TabsByAge(state).map(tab => {
@@ -61,5 +64,6 @@ export function PageArea(properties: IPageAreaProperties): ReactNode {
                 </div>
             </Activity>;
         })}
+        {properties.children}
     </div>;
 }
