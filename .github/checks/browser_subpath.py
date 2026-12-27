@@ -27,7 +27,7 @@ from browser_docked_history import check_docked_history
 from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
 from browser_docking_sizes import check_docking_sizes
 from browser_docking_together import check_docking_together
-from browser_drag_contents import check_dragged_contents
+from browser_drag_contents import check_dragged_contents, check_dragged_parts
 from browser_drag_slips import check_panel_slips, check_swipe_from_tab
 from browser_failed_ui import check_failed_ui
 from browser_files import NAME_IPAD, WITHOUT_HANDLES, check_files, check_ipad_dialog, check_unkept_files
@@ -42,6 +42,7 @@ from browser_kept_contents import check_kept_contents
 from browser_kept_place import check_kept_place
 from browser_languages import check_languages
 from browser_late_load import HOLD_LOAD_MESSAGES, check_late_load
+from browser_least_panels import check_least_panels
 from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
 from browser_moved_borders import check_moved_borders
@@ -64,6 +65,7 @@ from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, FAILED_WORKER
     check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet,
     refuse_memory)
 from browser_strip import check_strip
+from browser_subpages import check_all_subpages
 from browser_tab_drag import check_tab_drag
 from browser_text_size import check_text_size
 from browser_toast_scrolling import check_toast_scrolling
@@ -99,6 +101,7 @@ def tab_and_panel_cases(chromium, servers):
         Case("Tab drag case", check_tab_drag, chromium, servers.app),
         Case("Dragged contents case", partial(check_dragged_contents, servers.page_contents), chromium,
             servers.reported),
+        Case("Dragged parts case", check_dragged_parts, chromium, servers.app),
         Case("Swipe from a tab case", check_swipe_from_tab, chromium, servers.app),
         Case("Tab menu case", check_menu, chromium, servers.app),
         Case("Docked tabs case", check_docked_tabs, chromium, servers.app),
@@ -115,6 +118,7 @@ def tab_and_panel_cases(chromium, servers):
         Case("Moved borders case", check_moved_borders, chromium, servers.app),
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
+        Case("Least panels case", check_least_panels, chromium, servers.app),
         Case("Panel menu place case", check_panel_menu_place, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
@@ -133,6 +137,7 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Docking sizes case", partial(check_docking_sizes, servers.page_contents), chromium, servers.reported),
         Case("Docked history case", check_docked_history, chromium, servers.app),
         Case("Settings panels case", check_settings_panels, chromium, servers.app),
+        Case("Subpages case", check_all_subpages, chromium, servers.app),
         Case("Docking together case", partial(check_docking_together, servers.page_contents), chromium,
             servers.reported),
         Case("Start without .NET", partial(check_without_dotnet, servers.held_dotnet), chromium, servers.held_dotnet,

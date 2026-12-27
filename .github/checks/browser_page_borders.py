@@ -6,8 +6,8 @@
 from browser_app import PAGE_AREA, TOLERANCE, page_button
 from browser_borders import DISTANCE, KEY_STEP, PAGE_SIZE, all_near, check_line, drag_border
 from browser_docked_contents import CLOSE_TAB, pick
-from browser_docked_tabs import (DOCK_BOTTOM, DOCK_LEFT, NEXT_DRAWN, PAGE_BORDERS, PAGE_OF, TABS, check_looks, prepare,
-    use_last_tab)
+from browser_docked_tabs import (DOCK_BOTTOM, DOCK_LEFT, NEXT_DRAWN, PAGE_BORDERS, PAGE_OF, TABS, check_looks,
+    is_focused, prepare, press_to_next, repeat_until, use_last_tab)
 from browser_menu import tab_at
 from browser_panel_parts import LEAST_HEIGHT, LEAST_WIDTH
 from browser_phone import LEAST_TARGET
@@ -138,9 +138,11 @@ def check_finger(page, results):
     results.check_value(page, "Page in use after a finger dragged a border", LAST_IN_USE, True)
 
 
-# Checks that the arrow keys move the border with the focus.
+# Checks that the Tab key goes from the selected tab to the border, and that the arrow keys then move it.
 def check_keys(page, results):
-    page.value(f"{BORDER}.focus()")
+    page.value(f"{tab_at(TABS - 1)}.focus()")
+    repeat_until(page, is_focused(BORDER), lambda: press_to_next(page, "Tab"))
+    results.check_value(page, "Border between pages reached by the Tab key", is_focused(BORDER), True)
     sides = page.value(SIDES)
     page.press_key("ArrowLeft")
     page.press_key("ArrowLeft")

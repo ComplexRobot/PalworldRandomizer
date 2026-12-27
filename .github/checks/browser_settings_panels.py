@@ -104,7 +104,8 @@ def check_back_and_forward(page, results, word, state):
         check_state(page, results, f"Panel that is {word} after {button}", state)
 
 
-# Opens the licenses and goes back and forward, first with the open panel and then with the hidden one.
+# Opens the licenses and goes back and forward, first with the open panel and then with the hidden one. Then drags the
+# panel and its border on the licenses. The panel stands at the right again in the end.
 def check_other_categories(page, results):
     state = page.value(STATE)
     page.click_element(category_button(LICENSES_CATEGORY))
@@ -113,6 +114,12 @@ def check_other_categories(page, results):
     check_back_and_forward(page, results, "open", state)
     check_back_and_forward(page, results, "hidden", hide_panel(page))
     open_panel(page)
+
+    for side in ("Left", "Right"):
+        drag_to_edge(page, side)
+        check_side(page, results, f"{side} edge after a drag of the panel beside {LICENSES_CATEGORY}", side)
+
+    widen_panel(page, results, f"Border of the panel beside {LICENSES_CATEGORY}", -DISTANCE)
 
 
 # Brings the tab at the place into use.

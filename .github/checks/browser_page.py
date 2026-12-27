@@ -26,10 +26,12 @@ PAGE_HEIGHT = 800
 # How many pixels of its screen a phone draws for one CSS pixel, across and down.
 PHONE_SCALE = 2
 
-# The code and the text of each key that the cases press, and the modifier flags of the Control key and the Shift key.
+# The code and the text of each key that the cases press, and the modifier flags of the Alt key, the Control key and the
+# Shift key.
 KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "Escape": (27, ""), "Space": (32, " "), "ArrowLeft": (37, ""),
     "ArrowRight": (39, ""), "ArrowDown": (40, ""), "Delete": (46, ""), "PageUp": (33, ""), "PageDown": (34, ""),
     "Digit1": (49, ""), "KeyT": (84, ""), "KeyW": (87, ""), "F10": (121, ""), "ArrowUp": (38, "")}
+ALT = 1
 CONTROL = 2
 SHIFT = 8
 

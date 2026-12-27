@@ -1,14 +1,15 @@
-# The check that the back button acts on a docked page while this one is in use, for browser_subpath.py, on a page with
-# three tabs. The first one shows the licenses in the Settings page and docks at the left, and the last one has no other
-# page in its history.
+# The check that the back and forward buttons and their shortcuts act on a docked page while this one is in use, for
+# browser_subpath.py, on a page with three tabs. The first one shows the licenses in the Settings page and docks at the
+# left, and the last one has no other page in its history.
 from browser_app import page_button
 from browser_borders import PAGE_SIZE
 from browser_categories import check_category
 from browser_category_parts import LICENSES_CATEGORY, SETUP, category_button
 from browser_docked_contents import pick
 from browser_docked_tabs import DOCK_LEFT, PAGE_OF, TABS, prepare, use_last_tab
-from browser_history import BACK, button_of
+from browser_history import BACK, FORWARD, button_of
 from browser_menu import tab_at
+from browser_page import ALT
 from cases.category_cases import EMPTY_PLACE
 from cases.geometry import point_in
 from cases.new_tab_page import SETTINGS_PAGE
@@ -41,3 +42,11 @@ def check_docked_history(page, results):
     check_category(page, results, "Docked page after a click on back", SETUP)
     check_state(page, results, "Tabs after a click on back in the docked page", 0, True)
     page.save_screenshot("Docked-page-after-back")
+    page.click_element(button_of(FORWARD))
+    check_category(page, results, "Docked page after a click on forward", LICENSES_CATEGORY)
+
+    for key, category in (("ArrowLeft", SETUP), ("ArrowRight", LICENSES_CATEGORY)):
+        page.press_key(key, ALT)
+        check_category(page, results, f"Docked page after Alt+{key}", category)
+
+    check_state(page, results, "Tabs after the shortcuts in the docked page", 0, False)
