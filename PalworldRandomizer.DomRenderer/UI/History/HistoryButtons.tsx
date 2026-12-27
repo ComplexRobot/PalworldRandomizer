@@ -4,12 +4,13 @@ import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
 import { PopUpList } from "../PopUps/PopUpList.tsx";
 import { OpensOnRightClick } from "../PopUps/PopUpOpeners.ts";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
+import { ShownPages } from "../Tabs/DockedTabs.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { EntryTitle } from "./EntryTitle.ts";
 import type { HistoryChange } from "./HistoryChange.ts";
-import { CanGoBack, CanGoForward, GoBack, GoForward, GoTo } from "./HistoryRules.ts";
+import { CanGoBack, CanGoForward, GoBack, GoForward, GoTo, HasOtherEntry } from "./HistoryRules.ts";
 import type { IHistoryEntry } from "./IHistoryEntry.ts";
 
 /** What the back and forward buttons act on. */
@@ -69,11 +70,15 @@ function HistoryButton(properties: IHistoryButtonProperties): ReactNode {
     </PopUpList>;
 }
 
-/** The back and forward buttons of the page of the selected tab, which show once its history holds a second entry. */
+/**
+ * The back and forward buttons of the page of the selected tab. They show once the history of a page on the screen
+ * holds a second entry, so that the pages stay where they are when a press brings another one into use.
+ */
 export function HistoryButtons(properties: IHistoryButtonsProperties): ReactNode {
     const { Tabs: tabs, Texts: texts } = properties;
     const id = useStore(tabs.State, state => state.SelectedId);
     const page = useStore(tabs.State, state => SelectedTab(state).Page);
+    const isShown = useStore(tabs.State, state => ShownPages(state).some(shown => HasOtherEntry(shown.History)));
     const canGoBack = CanGoBack(page.History);
     const canGoForward = CanGoForward(page.History);
     const shared: Pick<IHistoryButtonProperties, "TitleOf" | "OnChange"> = {
@@ -84,7 +89,7 @@ export function HistoryButtons(properties: IHistoryButtonsProperties): ReactNode
             tabs.ChangeHistory(id, change);
         },
     };
-    return (canGoBack || canGoForward) && <div className="history-buttons">
+    return isShown && <div className="history-buttons">
         <HistoryButton Name={TextOf(texts, "BackButtonName")} Symbol="ArrowLeft" IsEnabled={canGoBack}
             Entries={page.History.Behind} Step={GoBack} {...shared} />
         <HistoryButton Name={TextOf(texts, "ForwardButtonName")} Symbol="ArrowRight" IsEnabled={canGoForward}

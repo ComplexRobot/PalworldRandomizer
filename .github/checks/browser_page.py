@@ -46,6 +46,10 @@ FINGER_MOVES = 10
 MOVE_SECONDS = 0.03
 REST_SECONDS = 0.3
 
+# Lets performance.getEntriesByType('resource') list each file that a document loads. By default the list holds 250, and
+# the browser leaves out every later one. The number is the largest that the browser takes.
+LIST_EVERY_FILE = "performance.setResourceTimingBufferSize(0xFFFFFFFF)"
+
 # The font size of the root element, which is the text size of the browser.
 ROOT_SIZE = "getComputedStyle(document.documentElement).fontSize"
 
@@ -77,8 +81,8 @@ def is_message(event, text):
 
 # A page in a browser context of its own.
 class Page:
-    # Makes the page in the size of PAGE_WIDTH by PAGE_HEIGHT and runs the script before every document when one is
-    # given.
+    # Makes the page in the size of PAGE_WIDTH by PAGE_HEIGHT. Runs LIST_EVERY_FILE before every document, and then the
+    # script when one is given.
     def __init__(self, chromium, script=None):
         self._chromium = chromium
         self._clock = Clock()
@@ -94,8 +98,8 @@ class Page:
 
         self.set_size()
 
-        if script:
-            self.send("Page.addScriptToEvaluateOnNewDocument", {"source": script})
+        for source in filter(None, (LIST_EVERY_FILE, script)):
+            self.send("Page.addScriptToEvaluateOnNewDocument", {"source": source})
 
     # Sends one command to the page as Chromium.send does.
     def send(self, method, params=None):

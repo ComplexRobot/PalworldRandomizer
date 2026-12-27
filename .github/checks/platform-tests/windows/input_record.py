@@ -25,11 +25,11 @@ class InputRecord(ctypes.Structure):
     Event._fields_ = [("mouse", Mouse), ("keyboard", Keyboard)]
     _fields_ = [("type", wintypes.DWORD), ("event", Event)]
 
-    # A mouse event with the flags, at the place for an absolute move.
+    # A mouse event with the flags, at the place for an absolute move, or with the turn of the wheel.
     @classmethod
-    def mouse(cls, flags: int, left: int = 0, top: int = 0) -> Self:
+    def mouse(cls, flags: int, left: int = 0, top: int = 0, turn: int = 0) -> Self:
         record = cls(type=INPUT_MOUSE)
-        record.event.mouse = cls.Mouse(dx=left, dy=top, dwFlags=flags)
+        record.event.mouse = cls.Mouse(dx=left, dy=top, mouseData=turn, dwFlags=flags)
         return record
 
     # A keyboard event of the virtual key and scan code with the flags.

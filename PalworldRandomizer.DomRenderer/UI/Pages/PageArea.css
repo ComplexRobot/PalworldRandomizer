@@ -1,8 +1,31 @@
 /* The window that scrolls to the page area shows the status bar below it too. */
 .page-area {
+    position: relative;
     flex: 1;
     min-height: 0;
     scroll-margin-bottom: calc(var(--space-s) + var(--status-bar-height));
+}
+
+/* Each page lies at the place that PlaceStyle.ts gives it. The middle covers the whole area while no tab is docked. */
+.page-place {
+    position: absolute;
+}
+
+/* Beside a docked page, each page has a line around it. The one at the top marks the page in use, as in its tab. */
+[data-is-divided="true"] > .page-place {
+    border: var(--line-width) solid var(--color-line);
+    border-top-width: var(--focus-width);
+}
+
+[data-is-divided="true"] > .page-place[data-in-use="true"] {
+    border-top-color: var(--color-accent);
+}
+
+/* A contrast theme of the system gives every line the same color. */
+@media (forced-colors: active) {
+    [data-is-divided="true"] > .page-place[data-in-use="true"] {
+        border-top-color: Highlight;
+    }
 }
 
 /*

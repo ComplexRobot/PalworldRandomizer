@@ -40,24 +40,23 @@ public sealed class GameFileLoaderTests {
     /// Random bytes in both inputs make each file unreadable.
     /// </summary>
     [Test]
-    public void RandomBytesAreUnreadable() {
-        using StreamArchive archive = RandomArchive(_archiveLength);
-        using StreamArchive mappings = RandomArchive(_mappingsLength);
-        Assert.That(() => Loader().Open(archive, mappings, _savedGameVersion),
+    public void RandomBytesAreUnreadable() =>
+        Assert.That(
+            () => Loader().Open(() => RandomStream(_archiveLength), () => RandomStream(_mappingsLength),
+                _savedGameVersion, CancellationToken.None),
             Throws.TypeOf<GameFileException>()
                 .With.Property(nameof(GameFileException.Archive)).EqualTo(GameFileState.Unreadable)
                 .And.Property(nameof(GameFileException.Mappings)).EqualTo(GameFileState.Unreadable));
-    }
 
     /// <summary>
     /// A mapping file longer than the limit is unreadable, and nothing of it is read.
     /// </summary>
     [Test]
     public void OversizedMappingFileIsNotRead() {
-        using StreamArchive archive = RandomArchive(_archiveLength);
         OversizedStream oversized = new();
-        using StreamArchive mappings = new(oversized);
-        Assert.That(() => Loader().Open(archive, mappings, _savedGameVersion),
+        Assert.That(
+            () => Loader().Open(() => RandomStream(_archiveLength), () => oversized, _savedGameVersion,
+                CancellationToken.None),
             Throws.TypeOf<GameFileException>()
                 .With.Property(nameof(GameFileException.Mappings)).EqualTo(GameFileState.Unreadable));
         Assert.That(oversized.Reads, Is.Zero);
@@ -137,9 +136,9 @@ public sealed class GameFileLoaderTests {
     }
 
     /// <summary>
-    /// A stream archive over <paramref name="length"/> random bytes.
+    /// A stream of <paramref name="length"/> random bytes.
     /// </summary>
-    private static StreamArchive RandomArchive(int length) => new(new MemoryStream(RandomBytes(length)));
+    private static MemoryStream RandomStream(int length) => new(RandomBytes(length));
 
     /// <summary>
     /// Runs <paramref name="countMismatches"/> for each of <see cref="_readerCount"/> readers at once, each on a thread

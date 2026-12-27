@@ -26,6 +26,10 @@ class PassingInputDevice(InputDevice):
     def release_button(self, button: MouseButton) -> None:
         self._device.release_button(button)
 
+    # InputDevice: passes the turn of the wheel on.
+    def turn_wheel(self, notches: int) -> None:
+        self._device.turn_wheel(notches)
+
     # InputDevice: passes the press on.
     def press_key(self, key: Key | str) -> None:
         self._device.press_key(key)

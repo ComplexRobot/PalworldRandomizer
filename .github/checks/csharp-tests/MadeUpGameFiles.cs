@@ -1,0 +1,59 @@
+using System.Diagnostics;
+using System.Reflection;
+
+namespace CSharpTests;
+
+/// <summary>
+/// The made-up game files that made_up_game_files.py writes, in a temporary folder that goes with this object. FILES of
+/// that script says what each file is.
+/// </summary>
+internal sealed class MadeUpGameFiles : IDisposable {
+    /// <summary>The archive that passes the test and the loading.</summary>
+    public const string Archive = "archive.pak";
+
+    /// <summary>The mapping file that passes the test and the loading.</summary>
+    public const string Mappings = "mappings.usmap";
+
+    /// <summary>The game version in the archive.</summary>
+    public const string GameVersion = "1.2.3.4";
+
+    /// <summary>The game version in the archives of a later version.</summary>
+    public const string LaterVersion = "1.2.4.5";
+
+    /// <summary>The folder of the files.</summary>
+    private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
+
+    /// <summary>
+    /// Writes the files with Python.
+    /// </summary>
+    public MadeUpGameFiles() {
+        string script = typeof(MadeUpGameFiles).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(item => item.Key == nameof(MadeUpGameFiles)).Value!;
+        using var python = Process.Start("python3", ["-B", script, _folder]);
+        python.WaitForExit();
+
+        if (python.ExitCode != 0) {
+            throw new InvalidOperationException($"{script} exited with {python.ExitCode}.");
+        }
+    }
+
+    /// <summary>
+    /// The path of the file with that name.
+    /// </summary>
+    public string PathOf(string name) => Path.Combine(_folder, name);
+
+    /// <summary>
+    /// The bytes of the file with that name.
+    /// </summary>
+    public byte[] Bytes(string name) => File.ReadAllBytes(PathOf(name));
+
+    /// <summary>
+    /// A stream of the file with that name.
+    /// </summary>
+    public GameFileStream Open(string name) => new(Bytes(name));
+
+    /// <summary>
+    /// Deletes the folder.
+    /// </summary>
+    public void Dispose() => Directory.Delete(_folder, true);
+}

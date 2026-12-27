@@ -13,6 +13,8 @@ KIND_FIELDS: dict[ReportKind, dict[str, tuple[type, ...]]] = {
     ReportKind.FOCUS_LOST: {},
     ReportKind.DOTNET_LOADED: {},
     ReportKind.ERROR: {"Text": (str,)},
+    ReportKind.CONTENTS: {"Order": (int,), "Shown": (bool,), "Text": (str,), "Selected": (str,), "Right": (int, float),
+        "Down": (int, float), "Focused": (str,)},
 }
 SHARED_FIELDS: dict[str, tuple[type, ...]] = {"Load": (int, float), "Sequence": (int,), "Kind": (str,)}
 
@@ -30,10 +32,17 @@ class PageReport:
     code: str = ""
     # Whether the page canceled the keydown.
     canceled: bool = False
-    # The text of the error.
+    # The text of the error, or the one in the text box of the contents.
     text: str = ""
     # Whether the page that started is cross-origin isolated.
     isolated: bool = False
+    # The number of the order that the state of the contents answers, and that state as ContentsState has it.
+    order: int = 0
+    shown: bool = False
+    selected: str = ""
+    right: float = 0
+    down: float = 0
+    focused: str = ""
 
     # The report's place in the order in which the page sent its reports.
     @property
@@ -59,6 +68,9 @@ class PageReport:
                 return ".NET loaded"
             case ReportKind.ERROR:
                 return f"error: {self.text}"
+            case ReportKind.CONTENTS:
+                return (f"order {self.order} answered: {'shown' if self.shown else 'hidden'}, text {self.text!r}, "
+                    f"selected {self.selected!r}, scrolled to {self.right},{self.down}, focus on {self.focused!r}")
 
 
 # Reads the text of a message of the report script. Fails with ValueError unless it is a JSON object with exactly the

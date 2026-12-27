@@ -55,6 +55,11 @@ class Locators:
     def search_box(self) -> Control:
         return self._only(Role.TEXT_BOX, "the search box")
 
+    # The search boxes of all pages that show, from the left.
+    def search_boxes(self) -> list[Control]:
+        return sorted((control for control in self._root.walk() if control.role == Role.TEXT_BOX),
+            key=lambda box: box.bounds.left)
+
     # The first row of the strip, over the whole width of the page and down to the bottom of the first tab.
     def first_row(self) -> Rectangle:
         page = self._root.bounds

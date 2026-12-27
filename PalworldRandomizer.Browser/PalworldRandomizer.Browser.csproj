@@ -5,6 +5,8 @@
     <PropertyGroup>
         <TargetFramework>$(TargetFramework)-browser</TargetFramework>
         <OutputType>Exe</OutputType>
+        <!-- The code that .NET generates for each [JSImport] and [JSExport] method is unsafe. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <PublishDir>$(MSBuildProjectDirectory)\..\.publish\Browser</PublishDir>
         <PublishTrimmed>false</PublishTrimmed>
         <WasmEnableThreads>true</WasmEnableThreads>

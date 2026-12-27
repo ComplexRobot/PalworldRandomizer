@@ -102,6 +102,31 @@
     text-overflow: ellipsis;
 }
 
+/* The mark of a docked tab: a small window whose thick side is the edge at which the page of the tab shows. */
+.docked-mark {
+    flex: none;
+    width: var(--small-symbol-size);
+    height: var(--small-symbol-size);
+    border: var(--line-width) solid;
+    border-radius: var(--space-xs);
+}
+
+.docked-mark[data-edge="Left"] {
+    border-left-width: var(--docked-mark-side);
+}
+
+.docked-mark[data-edge="Right"] {
+    border-right-width: var(--docked-mark-side);
+}
+
+.docked-mark[data-edge="Top"] {
+    border-top-width: var(--docked-mark-side);
+}
+
+.docked-mark[data-edge="Bottom"] {
+    border-bottom-width: var(--docked-mark-side);
+}
+
 .close-tab {
     position: absolute;
     right: var(--space-l);
