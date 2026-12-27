@@ -1,7 +1,9 @@
 # Live tests of the page of the published desktop app: typed text, the keys that edit it, the New Tab page, a panel, the
-# licenses, the keys that a web view would act on itself and what a user drops on the page. live_desktop.py runs them.
+# licenses, the borders of a page, the keys that a web view would act on itself and what a user drops on the page.
+# live_desktop.py runs them.
 from collections.abc import Callable
 
+from cases.border_cases import dragging_a_border_changes_the_sizes
 from cases.drop_cases import drops_change_only_the_text_of_a_text_box
 from cases.geometry import bottom
 from cases.language_cases import language_list_keeps_the_keys
@@ -128,6 +130,11 @@ class PageTests(DesktopTestCase):
             session.actions.click(section.bounds.center)
             self.wait_for_control(session, "open the licenses", f"a text box holding {LICENSED_CRATE!r}",
                 lambda control: control.role is Role.TEXT_BOX and LICENSED_CRATE in control.value)
+
+    # A drag of the border beside a panel changes the sizes of the panel and the main part, and Escape brings them back.
+    def test_dragging_a_border_changes_the_sizes_of_its_neighbors(self) -> None:
+        with self.session() as session:
+            dragging_a_border_changes_the_sizes(self.shared_steps(session))
 
     # The first page and each tab that a shortcut shows take typed text without a click.
     def test_typed_text_reaches_each_page_without_a_click(self) -> None:

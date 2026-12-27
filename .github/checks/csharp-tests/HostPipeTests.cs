@@ -11,11 +11,6 @@ namespace CSharpTests;
 /// </summary>
 public sealed class HostPipeTests {
     /// <summary>
-    /// The variable in which the page tells about .NET.
-    /// </summary>
-    private const string _installedDotNets = "PALWORLD_RANDOMIZER_DOTNET";
-
-    /// <summary>
     /// The time in which a process has to end.
     /// </summary>
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(10);
@@ -28,7 +23,10 @@ public sealed class HostPipeTests {
         const string name = "PalworldRandomizerTest";
         using NamedPipeServerStream pipe = new(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        using Process copy = Start(new() { [_installedDotNets] = "installed", ["PALWORLD_RANDOMIZER_PIPE"] = name });
+        using Process copy = AppProcess.Start(new() {
+            [AppProcess.DotNetVariable] = "installed",
+            ["PALWORLD_RANDOMIZER_PIPE"] = name,
+        });
 
         try {
             pipe.WaitForConnection();
@@ -50,22 +48,26 @@ public sealed class HostPipeTests {
     }
 
     /// <summary>
-    /// A process without a page opens the host beside it, answers its page through the copy and ends with it. A script
-    /// stands for the host and starts the copy as the page does.
+    /// A process without a page opens the host beside it, answers the requests of its page through the copy and ends
+    /// with it. A script stands for the host and starts the copy as the page does.
     /// </summary>
     [Test]
     [SupportedOSPlatform("linux")]
     public void AProcessWithoutAPageOpensTheHost() {
         string host = HostPipe.HostStart("").FileName;
         const string installed = """{"Used":null,"Unneeded":[]}""";
-        File.WriteAllText(host, $"#!/bin/sh\n{_installedDotNets}='{installed}' exec dotnet '{ProgramPath()}'\n");
+        File.WriteAllText(host,
+            $"#!/bin/sh\n{AppProcess.DotNetVariable}='{installed}' exec dotnet '{AppProcess.ProgramPath()}'\n");
         File.SetUnixFileMode(host, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 
         try {
-            using Process program = Start([]);
+            using Process program = AppProcess.Start([]);
 
             try {
-                Assert.That(program.StandardOutput.ReadLine(), Is.EqualTo("Ready"));
+                Assert.That(AppProcess.ReadLine(program), Is.EqualTo("Ready"));
+                program.StandardInput.WriteLine(AppProcess.LoadLine(1, "missing", "missing"));
+                Assert.That(AppProcess.ReadLine(program), Is.EqualTo("""{"Kind":"Testing","Request":1}"""));
+                Assert.That(AppProcess.ReadLine(program), Does.StartWith("""{"Kind":"Refused","Request":1,"""));
                 program.StandardInput.Close();
                 Assert.That(program.WaitForExit(_limit), "The process still runs.");
             } finally {
@@ -91,26 +93,5 @@ public sealed class HostPipeTests {
         } finally {
             Environment.SetEnvironmentVariable(hooks, null);
         }
-    }
-
-    /// <summary>
-    /// The path of the app's program.
-    /// </summary>
-    private static string ProgramPath() => typeof(HostPipe).Assembly.Location;
-
-    /// <summary>
-    /// Starts the app's program with the variables.
-    /// </summary>
-    private static Process Start(Dictionary<string, string> variables) {
-        ProcessStartInfo start = new("dotnet", [ProgramPath()]) {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-        };
-
-        foreach ((string name, string value) in variables) {
-            start.Environment[name] = value;
-        }
-
-        return Process.Start(start) ?? throw new InvalidOperationException("The program did not start.");
     }
 }

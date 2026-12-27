@@ -2,6 +2,7 @@ import { ErrorText } from "../Renderer/ErrorText.ts";
 import { FailStart } from "../Renderer/Splash.ts";
 import type { IUIHost } from "../UI/Host/IUIHost.js";
 import { BrowserErrorLog } from "./BrowserErrorLog.ts";
+import { OfferPageFunctions } from "./PageFunctions.ts";
 import { ForgetReloads, ObstacleOf, ReloadIsolated } from "./PageIsolation.ts";
 
 /** The number of Web Workers that the .NET runtime starts for its threads before the app runs. */
@@ -38,6 +39,7 @@ async function RunDotnet(): Promise<void> {
         .withDiagnosticTracing(false)
         .withConfig({ pthreadPoolInitialSize: _threadPoolSize })
         .create();
+    OfferPageFunctions(runtime, window);
     await runtime.runMain();
 }
 

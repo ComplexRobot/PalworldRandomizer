@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PalworldRandomizer.Core.Serializer;
 
 namespace PalworldRandomizer.Desktop;
 
@@ -34,18 +35,34 @@ internal static class Program {
     /// Holds its own file and the .NET that the app installed, if the page's process runs on one, and writes one line
     /// to <paramref name="toPage"/>, which tells the host that .NET runs the program. Then removes each .NET and each
     /// program that the app no longer needs, and writes a line for each that stays, which the host adds to the error
-    /// log. Returns once <paramref name="fromPage"/> ends.
+    /// log. Takes the requests from <paramref name="fromPage"/> meanwhile and returns once that ends. The writer stays
+    /// open, because its end would wait for a thread that writes what the page does not read.
     /// </summary>
     private static void Work(string installedText, Stream fromPage, Stream toPage) {
         InstalledDotNets installed = ReadInstalled(installedText);
 
         using (Environment.ProcessPath is string program ? File.OpenRead(program) : null)
         using (installed.Hold()) {
-            using StreamWriter output = new(toPage) { AutoFlush = true };
+            var output = TextWriter.Synchronized(new StreamWriter(toPage) { AutoFlush = true });
             output.WriteLine("Ready");
             _ = Task.Run(() => installed.RemoveUnneeded(output));
-            fromPage.CopyTo(Stream.Null);
+            Lazy<GameDataAnswers> answers = new(() => StartAnswers(output));
+
+            foreach (string line in PageLines.Read(fromPage)) {
+                answers.Value.Take(PageRequest.Read(line));
+            }
         }
+    }
+
+    /// <summary>
+    /// Prepares the answers to the requests, which go to <paramref name="toPage"/>. This loads the libraries that read
+    /// the game files, so the program waits with it for the first request. What a library writes to the console goes to
+    /// the standard error from now on, because the page reads the standard output.
+    /// </summary>
+    private static GameDataAnswers StartAnswers(TextWriter toPage) {
+        Console.SetOut(Console.Error);
+        FileIconStore icons = new(UAssetData.ImagesPath());
+        return new(new(new GameFileLoader(icons)), toPage);
     }
 
     /// <summary>

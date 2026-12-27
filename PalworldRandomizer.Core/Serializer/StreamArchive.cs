@@ -19,7 +19,12 @@ public sealed class StreamArchive(StreamSource source) : RandomAccessStream {
     /// <param name="stream">
     /// The stream to read. It must take a seek and then an asynchronous read, as <see cref="StreamSource"/> says.
     /// </param>
-    public StreamArchive(Stream stream) : this(new StreamSource(stream)) => _ownsSource = true;
+    /// <param name="stop">Ends the reads of the source.</param>
+    public StreamArchive(Stream stream, CancellationToken stop = default) : this(new StreamSource(stream, stop)) =>
+        _ownsSource = true;
+
+    /// <summary>The first failure of the system to give bytes of the source, or null.</summary>
+    public IOException? ReadFailure => source.ReadFailure;
 
     /// <inheritdoc/>
     public override bool CanRead => true;

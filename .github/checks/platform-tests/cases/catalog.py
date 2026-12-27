@@ -1,3 +1,4 @@
+from cases.border_cases import BORDER_CASES
 from cases.case import Case
 from cases.drop_cases import DROP_CASES
 from cases.language_cases import LANGUAGE_CASES
@@ -23,6 +24,7 @@ def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
         *LANGUAGE_CASES,
         *panel_move_cases(profile),
         *PANEL_CASES,
+        *BORDER_CASES,
         *shortcut_cases(profile.operating_system),
         *window_cases(profile),
     )

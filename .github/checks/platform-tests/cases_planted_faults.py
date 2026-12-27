@@ -154,6 +154,16 @@ PLANTED = (
         "click the strip: expected the panel open in its former size, its button with the keys within"),
     (Fault.PANEL_OPENS_IN_ANOTHER_SIZE, FIREFOX_ON_LINUX, "A panel hides to a strip, which opens it again",
         "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
+    (Fault.BORDER_DRAG_MOVES_NOTHING, WINDOWS_DESKTOP, "Dragging a border changes the sizes of its neighbors",
+        "drag the border to the right: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
+    (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, FIREFOX_ON_LINUX,
+        "Dragging a border changes the sizes of its neighbors",
+        "move the pointer back after the release: expected the border at 376.0 for 1.0 seconds; last observed 256.0"),
+    (Fault.ESCAPE_LEAVES_THE_BORDER_WHERE_IT_IS, SAFARI_ON_MAC,
+        "Dragging a border changes the sizes of its neighbors",
+        "press Escape during the drag: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
+    (Fault.BORDER_DRAG_SURVIVES_ESCAPE, CHROME_ON_WINDOWS, "Dragging a border changes the sizes of its neighbors",
+        "move the pointer after Escape: expected the border at 376.0 for 1.0 seconds; last observed 316.0"),
 )
 
 
