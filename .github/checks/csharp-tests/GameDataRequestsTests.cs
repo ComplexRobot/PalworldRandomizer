@@ -9,12 +9,9 @@ namespace CSharpTests;
 /// <summary>
 /// Tests of the requests of the page to test and load the game files, on the made-up game files.
 /// </summary>
-public sealed class GameDataRequestsTests {
+public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     /// <summary>The time in which each state has to come and each file has to close.</summary>
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(10);
-
-    /// <summary>The made-up game files.</summary>
-    private readonly MadeUpGameFiles _files = new();
 
     /// <summary>The folder of the icons of the present test.</summary>
     private string _icons = "";
@@ -47,22 +44,16 @@ public sealed class GameDataRequestsTests {
     }
 
     /// <summary>
-    /// Deletes the made-up game files.
-    /// </summary>
-    [OneTimeTearDown]
-    public void DeleteFiles() => _files.Dispose();
-
-    /// <summary>
     /// A pair that passes gives the states up to Ready and then the game data, which can be used after both files are
     /// closed, and the icons.
     /// </summary>
     [Test]
     public void APairThatPassesGivesTheGameData() {
-        GameFileStream archive = _files.Open(MadeUpGameFiles.Archive);
-        GameFileStream mappings = _files.Open(MadeUpGameFiles.Mappings);
+        GameFileStream archive = Files.Open(MadeUpGameFiles.Archive);
+        GameFileStream mappings = Files.Open(MadeUpGameFiles.Mappings);
         _requests.Load(1, "", () => archive, () => mappings);
         AssertReady(1);
-        Assert.That((archive.IsClosed, mappings.IsClosed), Is.EqualTo((true, true)));
+        GameFileStream.AssertClosed(archive, mappings);
         Data data = _requests.GameData!;
         Assert.That(data.PalList, Is.EqualTo(["MadeUpPal"]));
         Assert.That((data.PalName["MadeUpPal"], data.PalName["MadeUpHuman"]),
@@ -72,25 +63,23 @@ public sealed class GameDataRequestsTests {
             Is.EquivalentTo([("BP_PalSpawner_Sheets_green_A.uasset", 5, 7), ("MadeUpField", 3, 4),
                 ("bp_palmapobjectspawner_palegg_madeup.uasset", 1, 1)]));
         Assert.That(data.AreaData[data.FirstEgg].SpawnEntries[0].SpawnList[0].Name, Is.EqualTo("MadeUpPal"));
-        Assert.That(Directory.GetFiles(_icons, "*", SearchOption.AllDirectories).Select(Path.GetFileName),
-            Is.EquivalentTo(["T_CommonHuman_icon_normal.png", "T_MadeUpPal.png", "T_icon_unknown.png",
-                "T_itemicon_Weapon_Bat.png"]));
+        Assert.That(IconNames(), Is.EquivalentTo(["T_CommonHuman_icon_normal.png", "T_MadeUpPal.png",
+            "T_icon_unknown.png", MadeUpGameFiles.WeaponIcon]));
     }
 
     /// <summary>
     /// A pair that does not pass gives the state of each file, the game version, or null for a version that the archive
     /// did not give, and the text of the exception with its cause.
     /// </summary>
-    [TestCase("archive_updated.pak", MadeUpGameFiles.Mappings,
-        """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"OutOfDate","GameVersion":"1.2.4.5",""",
-        " ---> ")]
-    [TestCase("archive_cut_short.pak", MadeUpGameFiles.Mappings,
-        """{"Kind":"Refused","Request":1,"Archive":"Unreadable","Mappings":"NotTested","GameVersion":null,""",
+    [TestCase(MadeUpGameFiles.UpdatedArchive, GameFileState.Passed, GameFileState.OutOfDate,
+        MadeUpGameFiles.LaterVersion, " ---> ")]
+    [TestCase(MadeUpGameFiles.CutShortArchive, GameFileState.Unreadable, GameFileState.NotTested, null,
         "The archive holds nothing that can be mounted.")]
-    public void APairThatDoesNotPassIsRefused(string archive, string mappings, string state, string cause) {
-        _requests.Load(1, "", () => _files.Open(archive), () => _files.Open(mappings));
+    public void APairThatDoesNotPassIsRefused(string name, GameFileState archive, GameFileState mappings,
+        string? version, string cause) {
+        _requests.Load(1, "", () => Files.Open(name), () => Files.Open(MadeUpGameFiles.Mappings));
         AssertTesting(1);
-        AssertRefused(state, cause);
+        AssertRefused(archive, mappings, version, cause);
         Assert.That(_requests.GameData, Is.Null);
     }
 
@@ -100,11 +89,9 @@ public sealed class GameDataRequestsTests {
     [Test]
     public void AFileThatDoesNotOpenIsRefused() {
         _requests.Load(1, "", () => throw new FileNotFoundException("A made-up gap."),
-            () => _files.Open(MadeUpGameFiles.Mappings));
+            () => Files.Open(MadeUpGameFiles.Mappings));
         AssertTesting(1);
-        AssertRefused(
-            """{"Kind":"Refused","Request":1,"Archive":"Unopened","Mappings":"NotTested","GameVersion":null,""",
-            "A made-up gap.");
+        AssertRefused(GameFileState.Unopened, GameFileState.NotTested, null, "A made-up gap.");
     }
 
     /// <summary>
@@ -115,8 +102,7 @@ public sealed class GameDataRequestsTests {
         _requests.Load(1, "", () => throw new IOException("A made-up failure of the archive."),
             () => throw new IOException("A made-up failure of the mapping file."));
         AssertTesting(1);
-        AssertRefused(
-            """{"Kind":"Refused","Request":1,"Archive":"Unopened","Mappings":"Unopened","GameVersion":null,""",
+        AssertRefused(GameFileState.Unopened, GameFileState.Unopened, null,
             "A made-up failure of the archive.", "A made-up failure of the mapping file.");
     }
 
@@ -125,13 +111,12 @@ public sealed class GameDataRequestsTests {
     /// </summary>
     [Test]
     public void AMappingFileWhoseReadIsDeniedIsRefused() {
-        GameFileStream mappings = new(_files.Bytes(MadeUpGameFiles.Mappings)) {
+        GameFileStream mappings = new(Files.Bytes(MadeUpGameFiles.Mappings)) {
             BeforeRead = _ => Task.FromException(new UnauthorizedAccessException("A made-up refusal.")),
         };
-        _requests.Load(1, "", () => _files.Open(MadeUpGameFiles.Archive), () => mappings);
+        _requests.Load(1, "", () => Files.Open(MadeUpGameFiles.Archive), () => mappings);
         AssertTesting(1);
-        AssertRefused(
-            """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"Unopened","GameVersion":"1.2.3.4",""",
+        AssertRefused(GameFileState.Passed, GameFileState.Unopened, MadeUpGameFiles.GameVersion,
             "A made-up refusal.");
         Assert.That(mappings.IsClosed);
     }
@@ -150,8 +135,7 @@ public sealed class GameDataRequestsTests {
         AssertReady(1);
         Assert.That(lost, Has.Count.EqualTo(1));
         Assert.That(lost[0].Message, Does.Contain(blocked));
-        Assert.That(Directory.GetFiles(_icons, "*", SearchOption.AllDirectories).Select(Path.GetFileName),
-            Is.EquivalentTo(["PalIcon", "T_itemicon_Weapon_Bat.png"]));
+        Assert.That(IconNames(), Is.EquivalentTo(["PalIcon", MadeUpGameFiles.WeaponIcon]));
         LoadPassing(2);
         AssertReady(2);
         Assert.That(lost, Has.Count.EqualTo(2));
@@ -161,19 +145,19 @@ public sealed class GameDataRequestsTests {
     /// A loading that meets a missing table or a table with a row that it cannot read tells its error on one line,
     /// closes both files and leaves the game data of the loading before it.
     /// </summary>
-    [TestCase("archive_without_cages.pak", "DT_CapturedCagePal")]
+    [TestCase(MadeUpGameFiles.ArchiveWithoutCages, "DT_CapturedCagePal")]
     [TestCase("archive_updated_cages.pak", "MadeUpCage: Unknown property")]
     public void ALoadingThatFailsKeepsTheGameDataBefore(string name, string cause) {
         LoadPassing(1);
         AssertReady(1);
         Data? before = _requests.GameData;
-        GameFileStream archive = _files.Open(name);
-        GameFileStream mappings = _files.Open(MadeUpGameFiles.Mappings);
+        GameFileStream archive = Files.Open(name);
+        GameFileStream mappings = Files.Open(MadeUpGameFiles.Mappings);
         _requests.Load(2, MadeUpGameFiles.GameVersion, () => archive, () => mappings);
         AssertTesting(2);
         AssertLoading(2);
         AssertLoadingFailed(2, cause);
-        Assert.That((archive.IsClosed, mappings.IsClosed), Is.EqualTo((true, true)));
+        GameFileStream.AssertClosed(archive, mappings);
         Assert.That(before, Is.Not.Null);
         Assert.That(_requests.GameData, Is.SameAs(before));
     }
@@ -189,16 +173,13 @@ public sealed class GameDataRequestsTests {
             reads = read;
             return Task.CompletedTask;
         });
-        _requests.Load(0, "", () => passing, () => _files.Open(MadeUpGameFiles.Mappings));
+        _requests.Load(0, "", () => passing, () => Files.Open(MadeUpGameFiles.Mappings));
         AssertReady(0);
         Assert.That(reads, Is.Positive);
 
         for (int i = 1; i <= reads; i++) {
-            int failing = i;
-            GameFileStream archive = OpenForLoading(read => read == failing
-                ? Task.FromException(new IOException("A made-up failure."))
-                : Task.CompletedTask);
-            _requests.Load(i, "", () => archive, () => _files.Open(MadeUpGameFiles.Mappings));
+            GameFileStream archive = OpenForLoading(GameFileStream.FailAt(i));
+            _requests.Load(i, "", () => archive, () => Files.Open(MadeUpGameFiles.Mappings));
             AssertTesting(i);
             AssertLoading(i);
             AssertLoadingFailed(i, "A made-up failure.");
@@ -214,11 +195,11 @@ public sealed class GameDataRequestsTests {
     [TestCase(false)]
     [TestCase(true)]
     public void ANewRequestSilencesTheEarlierOne(bool isLoading) {
-        GameFileStream earlier = LoadHanging(1, isLoading);
+        GameFileStream earlier = LoadHanging(isLoading);
         bool? wasClosed = null;
-        _requests.Load(2, "", () => _files.Open(MadeUpGameFiles.Archive), () => {
+        _requests.Load(2, "", () => Files.Open(MadeUpGameFiles.Archive), () => {
             wasClosed = earlier.IsClosed;
-            return _files.Open(MadeUpGameFiles.Mappings);
+            return Files.Open(MadeUpGameFiles.Mappings);
         });
         AssertReady(2);
         Assert.That(wasClosed, Is.True);
@@ -231,7 +212,7 @@ public sealed class GameDataRequestsTests {
     [TestCase(false)]
     [TestCase(true)]
     public void StopSilencesItsRequest(bool isLoading) {
-        GameFileStream stopped = LoadHanging(1, isLoading);
+        GameFileStream stopped = LoadHanging(isLoading);
         _requests.Stop(1);
         AssertCloses(stopped);
         Assert.That(_requests.GameData, Is.Null);
@@ -250,12 +231,12 @@ public sealed class GameDataRequestsTests {
         Assert.That(_requests.GameData, Is.Not.Null);
         TaskCompletionSource release = new();
         GameFileStream archive = OpenForLoading(_ => release.Task);
-        _requests.Load(2, "", () => archive, () => _files.Open(MadeUpGameFiles.Mappings));
+        _requests.Load(2, "", () => archive, () => Files.Open(MadeUpGameFiles.Mappings));
         AssertTesting(2);
         AssertLoading(2);
         _requests.Stop(1);
         release.SetResult();
-        Assert.That(NextState(), Is.EqualTo("""{"Kind":"Ready","Request":2,"GameVersion":"1.2.3.4"}"""));
+        Assert.That(NextState(), Is.EqualTo(StateLine.Ready(2)));
     }
 
     /// <summary>
@@ -266,12 +247,12 @@ public sealed class GameDataRequestsTests {
     public void ANewRequestDoesNotWaitForAFileToOpen() {
         using ManualResetEventSlim opening = new();
         using ManualResetEventSlim release = new();
-        GameFileStream late = _files.Open(MadeUpGameFiles.Archive);
+        GameFileStream late = Files.Open(MadeUpGameFiles.Archive);
         _requests.Load(1, "", () => {
             opening.Set();
             release.Wait();
             return late;
-        }, () => _files.Open(MadeUpGameFiles.Mappings));
+        }, () => Files.Open(MadeUpGameFiles.Mappings));
         AssertTesting(1);
         Assert.That(opening.Wait(_limit));
         LoadPassing(2);
@@ -285,13 +266,13 @@ public sealed class GameDataRequestsTests {
     /// Asks for the pair that passes.
     /// </summary>
     private void LoadPassing(int request) => _requests.Load(request, "",
-        () => _files.Open(MadeUpGameFiles.Archive), () => _files.Open(MadeUpGameFiles.Mappings));
+        () => Files.Open(MadeUpGameFiles.Archive), () => Files.Open(MadeUpGameFiles.Mappings));
 
     /// <summary>
-    /// Asks for a pair whose archive never ends a read, the first one of the test or of the loading, takes the states
-    /// before that read, waits for the read and returns the archive.
+    /// Asks with the number 1 for a pair whose archive never ends a read, the first one of the test or of the loading,
+    /// takes the states before that read, waits for the read and returns the archive.
     /// </summary>
-    private GameFileStream LoadHanging(int request, bool isLoading) {
+    private GameFileStream LoadHanging(bool isLoading) {
         using ManualResetEventSlim reading = new();
 
         Task Hang() {
@@ -301,12 +282,12 @@ public sealed class GameDataRequestsTests {
 
         GameFileStream archive = isLoading
             ? OpenForLoading(_ => Hang())
-            : new(_files.Bytes(MadeUpGameFiles.Archive)) { BeforeRead = _ => Hang() };
-        _requests.Load(request, "", () => archive, () => _files.Open(MadeUpGameFiles.Mappings));
-        AssertTesting(request);
+            : new(Files.Bytes(MadeUpGameFiles.Archive)) { BeforeRead = _ => Hang() };
+        _requests.Load(1, "", () => archive, () => Files.Open(MadeUpGameFiles.Mappings));
+        AssertTesting(1);
 
         if (isLoading) {
-            AssertLoading(request);
+            AssertLoading(1);
         }
 
         Assert.That(reading.Wait(_limit));
@@ -321,10 +302,16 @@ public sealed class GameDataRequestsTests {
         bool isLoading = false;
         int reads = 0;
         _requests.StateChanged += state => isLoading = Kind(state) == "Loading";
-        return new(_files.Bytes(MadeUpGameFiles.Archive)) {
+        return new(Files.Bytes(MadeUpGameFiles.Archive)) {
             BeforeRead = _ => isLoading ? duringLoading(++reads) : Task.CompletedTask,
         };
     }
+
+    /// <summary>
+    /// The names of all files in the folder of the icons.
+    /// </summary>
+    private IEnumerable<string?> IconNames() =>
+        Directory.GetFiles(_icons, "*", SearchOption.AllDirectories).Select(Path.GetFileName);
 
     /// <summary>
     /// Waits until <paramref name="file"/> is closed, or fails when that does not happen in time.
@@ -338,30 +325,32 @@ public sealed class GameDataRequestsTests {
     private void AssertReady(int request) {
         AssertTesting(request);
         AssertLoading(request);
-        Assert.That(NextState(), Is.EqualTo($$"""{"Kind":"Ready","Request":{{request}},"GameVersion":"1.2.3.4"}"""));
+        Assert.That(NextState(), Is.EqualTo(StateLine.Ready(request)));
     }
 
     /// <summary>
     /// Takes the state Testing.
     /// </summary>
     private void AssertTesting(int request) =>
-        Assert.That(NextState(), Is.EqualTo($$"""{"Kind":"Testing","Request":{{request}}}"""));
+        Assert.That(NextState(), Is.EqualTo(StateLine.Testing(request)));
 
     /// <summary>
     /// Takes the state Loading.
     /// </summary>
     private void AssertLoading(int request) =>
-        Assert.That(NextState(), Is.EqualTo($$"""{"Kind":"Loading","Request":{{request}},"GameVersion":"1.2.3.4"}"""));
+        Assert.That(NextState(), Is.EqualTo(StateLine.Loading(request)));
 
     /// <summary>
-    /// Takes the state Refused, which has to stand on one line, begin with <paramref name="start"/> and name each of
-    /// <paramref name="causes"/> in its error, its last field.
+    /// Takes the state Refused of the request 1, which has to stand on one line, give the states and the game version
+    /// and name each of <paramref name="causes"/> in its error, its last field.
     /// </summary>
-    private void AssertRefused(string start, params string[] causes) {
+    private void AssertRefused(GameFileState archive, GameFileState mappings, string? version,
+        params string[] causes) {
         string state = NextState();
         using var json = JsonDocument.Parse(state);
         string? error = json.RootElement.GetProperty("Error").GetString();
-        Assert.That(state, Does.StartWith($"{start}\"Error\":").And.Not.Contain('\n'));
+        Assert.That(state,
+            Does.StartWith(StateLine.RefusedStart(1, archive, mappings, version)).And.Not.Contain('\n'));
         Assert.That(causes.Where(cause => error?.Contains(cause, StringComparison.Ordinal) != true), Is.Empty,
             $"The error is {error}");
     }

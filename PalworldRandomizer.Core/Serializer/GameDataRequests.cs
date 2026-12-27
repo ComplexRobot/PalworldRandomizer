@@ -10,14 +10,7 @@ namespace PalworldRandomizer.Core.Serializer;
 /// <remarks>
 /// A host keeps one object for as long as it runs. It builds the object with a <see cref="GameFileLoader"/> that has
 /// the icon store of the host, subscribes to <see cref="StateChanged"/>, and then calls <see cref="Load"/> and
-/// <see cref="Stop"/> in the order in which the page sends its requests. For example, the desktop app opens each path
-/// with <c>FileShare.ReadWrite | FileShare.Delete</c>, which lets other programs read, write and delete the file
-/// meanwhile:
-/// <code>
-/// IGameDataRequests requests = new GameDataRequests(new GameFileLoader(new FileIconStore(UAssetData.ImagesPath())));
-/// requests.StateChanged += WriteLine;
-/// requests.Load(request, gameVersion, () => OpenFile(archivePath), () => OpenFile(mappingsPath));
-/// </code>
+/// <see cref="Stop"/> in the order in which the page sends its requests.
 /// </remarks>
 /// <param name="loader">Tests the files and loads the game data.</param>
 public sealed class GameDataRequests(IGameFileLoader loader) : IGameDataRequests {

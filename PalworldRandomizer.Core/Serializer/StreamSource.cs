@@ -14,7 +14,7 @@ namespace PalworldRandomizer.Core.Serializer;
 /// Ends the read that runs and refuses each later one with an <see cref="OperationCanceledException"/>. A read of the
 /// system that does not end is left alone.
 /// </param>
-public sealed class StreamSource(Stream stream, CancellationToken stop = default) : IDisposable {
+public sealed class StreamSource(Stream stream, CancellationToken stop) : IDisposable {
     /// <summary>Held from the seek of a read until the read has its bytes.</summary>
     private readonly Lock _readLock = new();
 

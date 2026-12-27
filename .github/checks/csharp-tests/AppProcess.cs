@@ -12,8 +12,20 @@ internal sealed class AppProcess : IDisposable {
     /// <summary>The variable in which the page tells about .NET.</summary>
     public const string DotNetVariable = "PALWORLD_RANDOMIZER_DOTNET";
 
+    /// <summary>
+    /// How often a process has to get the .NET on which it runs as one to remove, so that its lines about that fill an
+    /// output that nobody reads.
+    /// </summary>
+    public const int FillingCount = 3_000;
+
+    /// <summary>The name of the file that stands for the .NET on which the process runs.</summary>
+    private const string _markName = "mark";
+
+    /// <summary>The time that a test gives the process to get on with its work.</summary>
+    public static readonly TimeSpan WorkTime = TimeSpan.FromSeconds(1);
+
     /// <summary>The time in which a process of the app has to end.</summary>
-    public static readonly TimeSpan EndLimit = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _endLimit = TimeSpan.FromSeconds(10);
 
     /// <summary>The time in which the process has to answer and to read.</summary>
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(30);
@@ -24,6 +36,12 @@ internal sealed class AppProcess : IDisposable {
     /// <summary>The temporary folder in which the process keeps its data. It goes with this object.</summary>
     public string DataFolder { get; } = Directory.CreateTempSubdirectory().FullName;
 
+    /// <summary>The folder in which the process keeps the icons.</summary>
+    public string ImagesFolder => Path.Combine(DataFolder, "Palworld-Randomizer", "Images");
+
+    /// <summary>The path of the file that stands for the .NET on which the process runs.</summary>
+    public string MarkPath => Path.Combine(DataFolder, _markName);
+
     /// <summary>
     /// Starts the process and waits for its first line.
     /// </summary>
@@ -33,9 +51,9 @@ internal sealed class AppProcess : IDisposable {
     /// </param>
     /// <param name="variables">Further environment variables of the process.</param>
     public AppProcess(int keptCount = 0, Dictionary<string, string>? variables = null) {
-        const string mark = "mark";
-        File.WriteAllText(Path.Combine(DataFolder, mark), "");
-        InstalledDotNets installed = new() { Used = mark, Unneeded = [.. Enumerable.Repeat(mark, keptCount)] };
+        File.WriteAllText(MarkPath, "");
+        InstalledDotNets installed =
+            new() { Used = _markName, Unneeded = [.. Enumerable.Repeat(_markName, keptCount)] };
         _process = Start(new(variables ?? []) {
             [DotNetVariable] = JsonSerializer.Serialize(installed),
             ["XDG_DATA_HOME"] = DataFolder,
@@ -70,7 +88,7 @@ internal sealed class AppProcess : IDisposable {
     /// The line of a request to load the game files.
     /// </summary>
     public static string LoadLine(int request, string archive, string mappings) => JsonSerializer.Serialize(
-        new { Kind = "Load", Request = request, GameVersion = "", Archive = archive, Mappings = mappings });
+        new { Kind = "Load", Request = request, SavedGameVersion = "", Archive = archive, Mappings = mappings });
 
     /// <summary>
     /// The line of a request to end the work on another one.
@@ -108,12 +126,18 @@ internal sealed class AppProcess : IDisposable {
 
     /// <summary>
     /// Waits for the end of the process and returns its exit code and what it wrote to its standard error. Fails when
-    /// it does not end within <see cref="EndLimit"/>.
+    /// it does not end in time.
     /// </summary>
     public (int ExitCode, string Error) WaitForEnd() {
-        Assert.That(_process.WaitForExit(EndLimit), "The process still runs.");
+        AssertEnds(_process);
         return (_process.ExitCode, _process.StandardError.ReadToEnd());
     }
+
+    /// <summary>
+    /// Waits for the end of <paramref name="process"/>, and fails when it does not end in time.
+    /// </summary>
+    public static void AssertEnds(Process process) =>
+        Assert.That(process.WaitForExit(_endLimit), "The process still runs.");
 
     /// <summary>
     /// Ends the process and deletes its data.

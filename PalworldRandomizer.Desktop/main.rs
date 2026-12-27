@@ -193,7 +193,12 @@ async fn ChooseFile(
 ) -> Result<Option<PathBuf>, InvokeError> {
     let look = move || present.and_then(|path| DialogFolder::FindFolder(SystemDisk::SystemDisk, path));
     let folder = spawn_blocking(look).await?;
-    let (answer, mut chosen) = channel(1);
+    let (sender, mut chosen) = channel(1);
+    let answer = move |path: Option<PathBuf>| {
+        if let Err(failure) = sender.try_send(path) {
+            error!("{failure}");
+        }
+    };
     let owner = window.clone();
     window.run_on_main_thread(move || {
         if let Err(failure) = Chooser.Open(&owner, &title, &types, folder.as_deref(), answer) {

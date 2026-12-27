@@ -21,7 +21,8 @@ export class ProgramCalls implements IGameDataCalls<string> {
     /** Asks the program to test the files at the paths and to load the game data from them. */
     public Load(...[request, gameVersion, paths]: Parameters<IGameDataCalls<string>["Load"]>): Promise<void> {
         return this._program.Write(JSON.stringify({
-            Kind: "Load", Request: request, GameVersion: gameVersion, Archive: paths.Archive, Mappings: paths.Mappings,
+            Kind: "Load", Request: request, SavedGameVersion: gameVersion, Archive: paths.Archive,
+            Mappings: paths.Mappings,
         }));
     }
 

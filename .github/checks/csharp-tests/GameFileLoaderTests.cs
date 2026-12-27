@@ -68,7 +68,7 @@ public sealed class GameFileLoaderTests {
     [Test]
     public async Task ConcurrentReadsGetTheirBytes() {
         byte[] bytes = RandomBytes(_archiveLength);
-        using StreamArchive archive = new(new MemoryStream(bytes));
+        using StreamArchive archive = new(new MemoryStream(bytes), CancellationToken.None);
         int[] mismatches = await ReadAtOnce(reader => CountMismatches(archive, bytes, reader));
         Assert.That(mismatches, Is.All.EqualTo(0));
     }
@@ -80,7 +80,7 @@ public sealed class GameFileLoaderTests {
     [Test]
     public async Task ConcurrentArchivesOfOneSourceGetTheirBytes() {
         byte[] bytes = RandomBytes(_archiveLength);
-        using StreamSource source = new(new MemoryStream(bytes));
+        using StreamSource source = new(new MemoryStream(bytes), CancellationToken.None);
         int[] mismatches = await ReadAtOnce(reader => CountMismatches(source, bytes, reader));
         Assert.That(mismatches, Is.All.EqualTo(0));
     }
@@ -92,7 +92,7 @@ public sealed class GameFileLoaderTests {
     [Test]
     public void DisposingAnArchiveLeavesItsSourceOpen() {
         byte[] bytes = RandomBytes(_archiveLength);
-        using StreamSource source = new(new MemoryStream(bytes));
+        using StreamSource source = new(new MemoryStream(bytes), CancellationToken.None);
         StreamArchive disposed = new(source);
         using StreamArchive kept = new(source);
         disposed.Dispose();
@@ -107,7 +107,7 @@ public sealed class GameFileLoaderTests {
     [Test]
     public void DisposingASourceDisposesItsStream() {
         MemoryStream stream = new(RandomBytes(_mappingsLength));
-        new StreamSource(stream).Dispose();
+        new StreamSource(stream, CancellationToken.None).Dispose();
         Assert.That(stream.CanRead, Is.False);
     }
 
@@ -121,9 +121,10 @@ public sealed class GameFileLoaderTests {
             Throws.TypeOf<KeyNotFoundException>().With.Message.Contains(CharacterColumns.OverrideNameTextId));
 
     /// <summary>
-    /// A loader whose icon store is a folder in the temporary folder that nothing creates.
+    /// A loader whose icon store is a folder in the temporary folder that nothing creates, because opening writes
+    /// nothing.
     /// </summary>
-    private static GameFileLoader Loader() =>
+    internal static GameFileLoader Loader() =>
         new(new FileIconStore(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())));
 
     /// <summary>

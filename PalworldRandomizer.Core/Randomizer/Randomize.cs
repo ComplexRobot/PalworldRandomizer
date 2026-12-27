@@ -11,17 +11,12 @@ using PalworldRandomizer.Core.Serializer;
 namespace PalworldRandomizer.Core.Randomizer;
 
 /// <summary>
-/// Generates randomized spawn areas from the options in a <see cref="SettingValues"/> and returns them, saves CSV
-/// backups of an area list and reads the newest backup back.
+/// Generates randomized spawn areas from the options in a <see cref="SettingValues"/> and returns them.
 /// </summary>
 /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
 /// <param name="settings">The randomizer options.</param>
 /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
-/// <param name="files">The store for the area list as CSV and the form options as JSON.</param>
-/// <param name="dateFormat">The format of the date in the names of these files.</param>
-/// <param name="autoSaveGenerationData">Whether to save these files.</param>
-public sealed class Randomize(Data data, SettingValues settings, bool outputLog, IGeneratedFileStore files,
-    string dateFormat, bool autoSaveGenerationData) {
+public sealed class Randomize(Data data, SettingValues settings, bool outputLog) {
     /// <summary>
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
@@ -835,12 +830,11 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     /// <summary>
     /// Randomizes the spawn areas the form selects using the lists from <see cref="GenerateSpawnLists"/> and the
     /// form's seed, and applies the level, count and weight options. Marks changed areas as modified and returns the
-    /// sorted area list. Also writes the output log when <c>outputLog</c> is set and, if
-    /// <c>autoSaveGenerationData</c> is set, the generation data.
+    /// sorted area list. Also writes the output log when <c>outputLog</c> is set.
     /// </summary>
     /// <returns>A copy of all areas with the selected ones randomized, sorted with
     /// <see cref="AreaData.AreaSortFunc"/>.</returns>
-    private List<AreaData> RandomizeAndSaveAssets() {
+    private List<AreaData> RandomizeAreas() {
         _outputLogBuilder = outputLog ? new($"Random Seed: {settings.Int(SettingNames.RandomSeed)}\n\n") : null!;
         ReadOptions();
         _totalSpeciesCount = 0;
@@ -889,8 +883,6 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
         if (outputLog) {
             WriteOutputLog();
         }
-
-        SaveGenerationData();
 
         return _areaList;
     }
@@ -3521,98 +3513,22 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog,
     }
 
     /// <summary>
-    /// When <c>autoSaveGenerationData</c> is set, saves <see cref="_areaList"/> as CSV and the form's options as
-    /// indented JSON in the store. A file error is logged, not thrown.
-    /// </summary>
-    private void SaveGenerationData() {
-        try {
-            if (autoSaveGenerationData) {
-                files.SaveGeneration(dateFormat, FileModify.GenerateCsv(data, _areaList),
-                    JsonConvert.SerializeObject(settings.Values, Formatting.Indented,
-                        new JsonSerializerSettings { Converters = [new JsonWriterDecimal()] }));
-            }
-        } catch (IOException exception) {
-            UAssetData.LogException(exception);
-        } catch (UnauthorizedAccessException exception) {
-            UAssetData.LogException(exception);
-        }
-    }
-
-    /// <summary>
-    /// Runs a full generation: <see cref="GenerateSpawnLists"/>, then <see cref="RandomizeAndSaveAssets"/>.
+    /// Runs a full generation: <see cref="GenerateSpawnLists"/>, then <see cref="RandomizeAreas"/>.
     /// </summary>
     /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="settings">The randomizer options.</param>
     /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
-    /// <param name="files">The store for the area list as CSV and the form options as JSON.</param>
-    /// <param name="dateFormat">The format of the date in the names of these files.</param>
-    /// <param name="autoSaveGenerationData">Whether to save these files.</param>
     /// <returns>The generated areas.</returns>
-    public static List<AreaData> GeneratePalSpawns(Data data, SettingValues settings, bool outputLog,
-        IGeneratedFileStore files, string dateFormat, bool autoSaveGenerationData = true) {
-        Randomize run = new(data, settings, outputLog, files, dateFormat, autoSaveGenerationData);
+    public static List<AreaData> GeneratePalSpawns(Data data, SettingValues settings, bool outputLog) {
+        Randomize run = new(data, settings, outputLog);
         run.GenerateSpawnLists();
-        return run.RandomizeAndSaveAssets();
+        return run.RandomizeAreas();
     }
     /// <summary>
     /// Returns a random name from the pal list and the Terraria monsters, using an unseeded <see cref="Random"/>.
     /// </summary>
     public static string GetRandomPal(Data data) => ((string[])[.. data.PalList, .. data.TerrariaMonsters])[
         new Random().Next(data.PalList.Count + data.TerrariaMonsters.Count)];
-
-    /// <summary>
-    /// When <paramref name="autoSaveRestoreBackups"/> is set, saves <paramref name="areaList"/> as CSV in
-    /// <paramref name="files"/>. A file error is logged, not thrown.
-    /// </summary>
-    /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
-    /// <param name="areaList">The areas to back up.</param>
-    /// <param name="files">The store for the backup.</param>
-    /// <param name="dateFormat">The format of the date in the name of the backup.</param>
-    /// <param name="autoSaveRestoreBackups">Whether to write the backup.</param>
-    public static void SaveBackup(Data data, List<AreaData> areaList, IGeneratedFileStore files, string dateFormat,
-        bool autoSaveRestoreBackups = true) {
-        try {
-            if (autoSaveRestoreBackups) {
-                files.SaveBackup(dateFormat, FileModify.GenerateCsv(data, areaList));
-            }
-        } catch (IOException exception) {
-            UAssetData.LogException(exception);
-        } catch (UnauthorizedAccessException exception) {
-            UAssetData.LogException(exception);
-        }
-    }
-
-    /// <summary>
-    /// When <paramref name="autoSaveRestoreBackups"/> is set, loads the most recently written CSV of
-    /// <paramref name="files"/>. A file error and an unknown character name are logged, not thrown.
-    /// </summary>
-    /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
-    /// <param name="areaList">The current areas, returned when no backup is loaded.</param>
-    /// <param name="files">The store that holds the backups and the generations.</param>
-    /// <param name="autoSaveRestoreBackups">Whether to load a backup.</param>
-    /// <returns>The areas read from the newest CSV, or <paramref name="areaList"/> when
-    /// <paramref name="autoSaveRestoreBackups"/> is not set, no CSV exists or reading it failed with a logged
-    /// error.</returns>
-    public static List<AreaData> RestoreBackup(Data data, List<AreaData> areaList, IGeneratedFileStore files,
-        bool autoSaveRestoreBackups = true) {
-        try {
-            if (autoSaveRestoreBackups) {
-                string? backupPath = files.NewestCsvPath();
-
-                if (backupPath != null) {
-                    return FileModify.ConvertCsv(data, backupPath);
-                }
-            }
-        } catch (IOException exception) {
-            UAssetData.LogException(exception);
-        } catch (UnauthorizedAccessException exception) {
-            UAssetData.LogException(exception);
-        } catch (UnknownCharacterNameException exception) {
-            UAssetData.LogException(exception);
-        }
-
-        return areaList;
-    }
 
     /// <summary>
     /// Appends one line describing <paramref name="spawnData"/> to <paramref name="stringBuilder"/>:

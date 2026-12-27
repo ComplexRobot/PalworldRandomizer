@@ -17,10 +17,4 @@ public interface IIconStore {
     /// it keeps the new icon in another way.
     /// </summary>
     void Write(string name, byte[] png);
-
-    /// <summary>
-    /// Returns the bytes of the icon named <paramref name="name"/>. Throws
-    /// <see cref="System.IO.FileNotFoundException"/> when the store holds no icon of that name.
-    /// </summary>
-    Task<byte[]> ReadAsync(string name);
 }

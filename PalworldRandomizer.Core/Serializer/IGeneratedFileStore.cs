@@ -21,8 +21,8 @@ public interface IGeneratedFileStore {
     void SaveBackup(string dateFormat, string csv);
 
     /// <summary>
-    /// The path of the most recently written CSV file of all generations and backups, or null when the store holds
+    /// The lines of the most recently written CSV file of all generations and backups, or null when the store holds
     /// none.
     /// </summary>
-    string? NewestCsvPath();
+    string[]? ReadNewestCsv();
 }

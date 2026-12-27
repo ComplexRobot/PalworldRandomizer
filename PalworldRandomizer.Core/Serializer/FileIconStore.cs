@@ -35,14 +35,6 @@ public sealed class FileIconStore(string folder) : IIconStore {
         }
     }
 
-    /// <inheritdoc/>
-    public Task<byte[]> ReadAsync(string name) {
-        string path = FilePath(name);
-        return File.Exists(path)
-            ? File.ReadAllBytesAsync(path)
-            : throw new FileNotFoundException($"The icon store holds no icon '{name}'.", path);
-    }
-
     /// <summary>
     /// Writes <paramref name="png"/> to a draft and gives that the name <paramref name="path"/>.
     /// </summary>

@@ -14,6 +14,18 @@ internal sealed class MadeUpGameFiles : IDisposable {
     /// <summary>The mapping file that passes the test and the loading.</summary>
     public const string Mappings = "mappings.usmap";
 
+    /// <summary>The archive of a later version, which <see cref="Mappings"/> does not fit.</summary>
+    public const string UpdatedArchive = "archive_updated.pak";
+
+    /// <summary>The archive that lacks its end.</summary>
+    public const string CutShortArchive = "archive_cut_short.pak";
+
+    /// <summary>The archive that passes the test but fails the loading, because it has no table of cages.</summary>
+    public const string ArchiveWithoutCages = "archive_without_cages.pak";
+
+    /// <summary>The mapping file whose content is damaged.</summary>
+    public const string DamagedMappings = "mappings_damaged.usmap";
+
     /// <summary>The settings file that <see cref="Archive"/> holds compressed, before the compression.</summary>
     public const string Settings = "settings.ini";
 
@@ -22,6 +34,9 @@ internal sealed class MadeUpGameFiles : IDisposable {
 
     /// <summary>The game version in the archives of a later version.</summary>
     public const string LaterVersion = "1.2.4.5";
+
+    /// <summary>The file name of the only weapon icon that a loading saves.</summary>
+    public const string WeaponIcon = "T_itemicon_Weapon_Bat.png";
 
     /// <summary>The folder of the files.</summary>
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;

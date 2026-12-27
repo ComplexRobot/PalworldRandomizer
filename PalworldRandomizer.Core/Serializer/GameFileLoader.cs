@@ -113,17 +113,12 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
     /// Opens, reads and closes the mapping file and parses it as that of <paramref name="files"/>. A file longer than
     /// <see cref="MappingsLimit"/> and bytes that are no mapping file are unreadable.
     /// </summary>
-    private static FileCheck CheckMappings(VfsFileProvider files, Func<Stream> open, CancellationToken stop) {
-        try {
+    private static FileCheck CheckMappings(VfsFileProvider files, Func<Stream> open, CancellationToken stop) =>
+        CheckOpening(() => {
             byte[] bytes = ReadMappings(open, stop);
             return Check(() => files.MappingsContainer = new BytesUsmapTypeMappingsProvider(bytes),
                 GameFileState.Unreadable);
-        } catch (IOException failure) {
-            return new(GameFileState.Unopened, failure);
-        } catch (InvalidDataException failure) {
-            return new(GameFileState.Unreadable, failure);
-        }
-    }
+        });
 
     /// <summary>
     /// Returns every byte of the mapping file and closes it. Throws <see cref="InvalidDataException"/> without reading
@@ -147,11 +142,20 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
     /// mounts nothing or has no game version is unreadable.
     /// </summary>
     private static FileCheck CheckArchive(VfsFileProvider files, Func<Stream> open, string savedGameVersion,
-        CancellationToken stop) {
-        try {
+        CancellationToken stop) =>
+        CheckOpening(() => {
             files.MountArchive(OpenFile(open, stop));
             files.ReadGameVersion(savedGameVersion);
             return _passedCheck;
+        });
+
+    /// <summary>
+    /// Runs <paramref name="check"/>, which opens a file and returns its state. The file is unopened when the system
+    /// does not give it, and unreadable when the check finds its content wrong.
+    /// </summary>
+    private static FileCheck CheckOpening(Func<FileCheck> check) {
+        try {
+            return check();
         } catch (IOException failure) {
             return new(GameFileState.Unopened, failure);
         } catch (InvalidDataException failure) {

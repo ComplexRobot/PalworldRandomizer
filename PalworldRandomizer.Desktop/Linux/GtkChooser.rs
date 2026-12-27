@@ -7,8 +7,6 @@ use gtk::{FileChooserAction, FileChooserNative, FileFilter, ResponseType};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use tauri::Window;
-use tauri::async_runtime::Sender;
-use tauri_plugin_log::log::error;
 
 /// The ending of the type that holds every file, which is also the pattern of all names.
 const _anyEnding: &str = "*";
@@ -38,7 +36,7 @@ impl IFileChooser for GtkChooser {
         title: &str,
         types: &[FileType],
         folder: Option<&Path>,
-        answer: Sender<Option<PathBuf>>,
+        answer: impl Fn(Option<PathBuf>) + Send + 'static,
     ) -> Result<(), Box<dyn Error>> {
         let parent = window.gtk_window()?;
         let dialog = FileChooserNative::new(Some(title), Some(&parent), FileChooserAction::Open, None, None);
@@ -54,10 +52,7 @@ impl IFileChooser for GtkChooser {
             let isChosen = response == ResponseType::Accept;
             let chosen = isChosen.then(|| held.filename()).flatten();
             held.destroy();
-
-            if let Err(failure) = answer.try_send(chosen) {
-                error!("{failure}");
-            }
+            answer(chosen);
         });
         dialog.show();
         Ok(())

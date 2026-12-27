@@ -12,13 +12,12 @@ public sealed class ProgramTests {
     /// </summary>
     [Test]
     public void TheProcessEndsWithItsInputWhileItsWorkHangs() {
-        const int lineCount = 3_000;
-        using AppProcess app = new(lineCount, new() {
+        using AppProcess app = new(AppProcess.FillingCount, new() {
             ["DOTNET_ThreadPool_ForceMinWorkerThreads"] = "1",
             ["DOTNET_ThreadPool_ForceMaxWorkerThreads"] = "1",
         });
         // The work fills the output within this time and then hangs.
-        Thread.Sleep(TimeSpan.FromSeconds(1));
+        Thread.Sleep(AppProcess.WorkTime);
         app.EndInput();
         Assert.That(app.WaitForEnd().ExitCode, Is.Zero);
     }

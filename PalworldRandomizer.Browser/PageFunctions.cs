@@ -7,9 +7,6 @@ namespace PalworldRandomizer.Browser;
 /// run on the thread of the page.
 /// </summary>
 internal static partial class PageFunctions {
-    /// <summary>The name of the property that holds the bytes of the icon that <see cref="ReadIcon"/> gives.</summary>
-    public const string IconBytes = "Bytes";
-
     /// <summary>The name under which the page offers its functions.</summary>
     private const string _moduleName = "Page";
 
@@ -43,12 +40,4 @@ internal static partial class PageFunctions {
     /// </summary>
     [JSImport("WriteIcon", _moduleName)]
     public static partial Task WriteIcon(string name, [JSMarshalAs<JSType.MemoryView>] ArraySegment<byte> png);
-
-    /// <summary>
-    /// An object with the bytes of the icon named <paramref name="name"/> as <see cref="IconBytes"/>, or null when the
-    /// page holds no such icon.
-    /// </summary>
-    [JSImport("ReadIcon", _moduleName)]
-    [return: JSMarshalAs<JSType.Promise<JSType.Object>>]
-    public static partial Task<JSObject?> ReadIcon(string name);
 }

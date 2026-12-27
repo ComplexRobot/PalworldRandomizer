@@ -52,12 +52,8 @@ public sealed class PieceStream(IFileSource file) : Stream {
     /// <summary>
     /// Sets <see cref="Position"/> to <paramref name="offset"/> counted from <paramref name="origin"/> and returns it.
     /// </summary>
-    public override long Seek(long offset, SeekOrigin origin) => Position = origin switch {
-        SeekOrigin.Begin => offset,
-        SeekOrigin.Current => Position + offset,
-        SeekOrigin.End => Length + offset,
-        _ => throw new ArgumentOutOfRangeException(nameof(origin)),
-    };
+    public override long Seek(long offset, SeekOrigin origin) =>
+        Position = SeekTarget.Find(this, offset, origin);
 
     /// <summary>
     /// Does nothing: the stream is never written.

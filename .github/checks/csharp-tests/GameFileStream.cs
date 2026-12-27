@@ -1,3 +1,5 @@
+using NUnit.Framework;
+
 namespace CSharpTests;
 
 /// <summary>
@@ -20,6 +22,18 @@ internal sealed class GameFileStream(byte[] content) : MemoryStream(content) {
 
     /// <summary>Whether the stream was closed.</summary>
     public bool IsClosed => !CanRead;
+
+    /// <summary>
+    /// What <see cref="BeforeRead"/> does to fail the read with that number.
+    /// </summary>
+    public static Func<int, Task> FailAt(int number) =>
+        read => read == number ? Task.FromException(new IOException("A made-up failure.")) : Task.CompletedTask;
+
+    /// <summary>
+    /// Asserts that both files of a pair are closed.
+    /// </summary>
+    public static void AssertClosed(GameFileStream archive, GameFileStream mappings) =>
+        Assert.That((archive.IsClosed, mappings.IsClosed), Is.EqualTo((true, true)));
 
     /// <inheritdoc/>
     public override long Length => base.Length + MissingBytes;

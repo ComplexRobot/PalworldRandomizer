@@ -8,24 +8,7 @@ namespace CSharpTests;
 /// Tests of what the app's process does with each .NET that the desktop app installed for itself, on folders in a
 /// temporary folder.
 /// </summary>
-public sealed class InstalledDotNetsTests {
-    /// <summary>
-    /// The folder of the running test, which holds one folder for each .NET.
-    /// </summary>
-    private string _folder = "";
-
-    /// <summary>
-    /// Creates the folder of the test.
-    /// </summary>
-    [SetUp]
-    public void CreateFolder() => _folder = Directory.CreateTempSubdirectory().FullName;
-
-    /// <summary>
-    /// Deletes the folder of the test.
-    /// </summary>
-    [TearDown]
-    public void DeleteFolder() => Directory.Delete(_folder, true);
-
+public sealed class InstalledDotNetsTests : TemporaryFolderTests {
     /// <summary>
     /// Only the .NET that the app no longer needs goes, with everything in its folder.
     /// </summary>
@@ -52,7 +35,7 @@ public sealed class InstalledDotNetsTests {
         using (new InstalledDotNets { Used = mark, Unneeded = [] }.Hold()) {
             installed.RemoveUnneeded(TextWriter.Null);
             Assert.That(File.Exists(mark));
-            Assert.That(File.Exists(Path.Combine(_folder, "older", "library.dll")));
+            Assert.That(File.Exists(Path.Combine(Folder, "older", "library.dll")));
         }
 
         installed.RemoveUnneeded(TextWriter.Null);
@@ -113,7 +96,7 @@ public sealed class InstalledDotNetsTests {
     /// Puts a complete .NET into the folder <paramref name="name"/> and returns the path of its mark.
     /// </summary>
     private string Install(string name) {
-        string folder = Directory.CreateDirectory(Path.Combine(_folder, name)).FullName;
+        string folder = Directory.CreateDirectory(Path.Combine(Folder, name)).FullName;
         string mark = Path.Combine(folder, "mark");
         File.WriteAllText(Path.Combine(folder, "library.dll"), "");
         File.WriteAllText(mark, "");
@@ -123,7 +106,7 @@ public sealed class InstalledDotNetsTests {
     /// <summary>
     /// The names of the folders that are left, in alphabetical order.
     /// </summary>
-    private IEnumerable<string> FolderNames() => new DirectoryInfo(_folder).GetDirectories()
+    private IEnumerable<string> FolderNames() => new DirectoryInfo(Folder).GetDirectories()
         .Select(folder => folder.Name)
         .Order(StringComparer.Ordinal);
 }

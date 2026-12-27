@@ -43,10 +43,11 @@ public abstract record PageRequest(int Request) {
     /// Asks to test both files and to load the game data from them when both pass.
     /// </summary>
     /// <param name="Request">The number that the page gave the request.</param>
-    /// <param name="GameVersion">The game version of the last loading, empty before the first.</param>
+    /// <param name="SavedGameVersion">The game version of the last loading, empty before the first.</param>
     /// <param name="Archive">The path of the archive.</param>
     /// <param name="Mappings">The path of the mapping file.</param>
-    public sealed record Load(int Request, string GameVersion, string Archive, string Mappings) : PageRequest(Request);
+    public sealed record Load(int Request, string SavedGameVersion, string Archive, string Mappings)
+        : PageRequest(Request);
 
     /// <summary>
     /// Asks to end the work on a request.

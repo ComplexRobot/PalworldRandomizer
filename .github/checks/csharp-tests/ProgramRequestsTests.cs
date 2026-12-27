@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using NUnit.Framework;
+using PalworldRandomizer.Core.Serializer;
 
 namespace CSharpTests;
 
@@ -7,16 +8,7 @@ namespace CSharpTests;
 /// Tests of the requests that the app's process takes and the states that it answers, on a process that each test
 /// starts and on the made-up game files.
 /// </summary>
-public sealed class ProgramRequestsTests {
-    /// <summary>The made-up game files.</summary>
-    private readonly MadeUpGameFiles _files = new();
-
-    /// <summary>
-    /// Deletes the made-up game files.
-    /// </summary>
-    [OneTimeTearDown]
-    public void DeleteFiles() => _files.Dispose();
-
+public sealed class ProgramRequestsTests : MadeUpGameFileTests {
     /// <summary>
     /// A pair that passes gives each state up to Ready, and its icons lie in the folder Images of the app's data.
     /// </summary>
@@ -25,27 +17,28 @@ public sealed class ProgramRequestsTests {
         using AppProcess app = new();
         SendPassing(app, 1);
         AssertReady(app, 1);
-        string images = Path.Combine(app.DataFolder, "Palworld-Randomizer", "Images");
-        string[] icons = Directory.GetFiles(images, "*", SearchOption.AllDirectories);
-        Assert.That(icons.Select(icon => Path.GetRelativePath(images, icon)),
-            Is.SupersetOf([Path.Combine("InventoryItemIcon", "T_itemicon_Weapon_Bat.png")]));
+        string[] icons = Directory.GetFiles(app.ImagesFolder, "*", SearchOption.AllDirectories);
+        Assert.That(icons.Select(icon => Path.GetRelativePath(app.ImagesFolder, icon)),
+            Is.SupersetOf([Path.Combine("InventoryItemIcon", MadeUpGameFiles.WeaponIcon)]));
         Assert.That(icons.Select(Path.GetExtension), Is.All.EqualTo(".png"));
     }
 
     /// <summary>
     /// A pair that does not pass gives the state of each file, also when a path leads to nothing or to a folder.
     /// </summary>
-    [TestCase("archive_updated.pak", MadeUpGameFiles.Mappings,
-        """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"OutOfDate","GameVersion":"1.2.4.5","Error":""")]
+    [TestCase(MadeUpGameFiles.UpdatedArchive, MadeUpGameFiles.Mappings,
+        GameFileState.Passed, GameFileState.OutOfDate, MadeUpGameFiles.LaterVersion)]
     [TestCase("missing.pak", MadeUpGameFiles.Mappings,
-        """{"Kind":"Refused","Request":1,"Archive":"Unopened","Mappings":"NotTested","GameVersion":null,"Error":""")]
+        GameFileState.Unopened, GameFileState.NotTested, null)]
     [TestCase(MadeUpGameFiles.Archive, "",
-        """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"Unopened","GameVersion":"1.2.3.4","Error":""")]
-    public void APairThatDoesNotPassIsRefused(string archive, string mappings, string state) {
+        GameFileState.Passed, GameFileState.Unopened, MadeUpGameFiles.GameVersion)]
+    public void APairThatDoesNotPassIsRefused(string archive, string mappings, GameFileState archiveState,
+        GameFileState mappingsState, string? version) {
         using AppProcess app = new();
-        app.Send(AppProcess.LoadLine(1, _files.PathOf(archive), _files.PathOf(mappings)));
+        SendLoad(app, 1, archive, mappings);
         AssertTesting(app, 1);
-        Assert.That(app.ReadLine(), Does.StartWith(state));
+        Assert.That(app.ReadLine(),
+            Does.StartWith(StateLine.RefusedStart(1, archiveState, mappingsState, version)));
     }
 
     /// <summary>
@@ -54,14 +47,13 @@ public sealed class ProgramRequestsTests {
     [Test]
     public void IconsThatAreNotSavedGetOneLine() {
         using AppProcess app = new();
-        string images = Path.Combine(app.DataFolder, "Palworld-Randomizer", "Images");
-        _ = Directory.CreateDirectory(Path.GetDirectoryName(images)!);
-        File.WriteAllText(images, "");
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(app.ImagesFolder)!);
+        File.WriteAllText(app.ImagesFolder, "");
         SendPassing(app, 1);
         AssertTesting(app, 1);
         AssertLoading(app, 1);
-        Assert.That(app.ReadLine(), Does.StartWith($"The app could not save the icon {images}"));
-        Assert.That(app.ReadLine(), Is.EqualTo("""{"Kind":"Ready","Request":1,"GameVersion":"1.2.3.4"}"""));
+        Assert.That(app.ReadLine(), Does.StartWith($"The app could not save the icon {app.ImagesFolder}"));
+        Assert.That(app.ReadLine(), Is.EqualTo(StateLine.Ready(1)));
     }
 
     /// <summary>
@@ -70,12 +62,10 @@ public sealed class ProgramRequestsTests {
     [Test]
     public void ALoadingThatFailsTellsItsError() {
         using AppProcess app = new();
-        app.Send(AppProcess.LoadLine(1, _files.PathOf("archive_without_cages.pak"),
-            _files.PathOf(MadeUpGameFiles.Mappings)));
+        SendLoad(app, 1, MadeUpGameFiles.ArchiveWithoutCages, MadeUpGameFiles.Mappings);
         AssertTesting(app, 1);
         AssertLoading(app, 1);
-        Assert.That(app.ReadLine(),
-            Does.StartWith("""{"Kind":"LoadingFailed","Request":1,"GameVersion":"1.2.3.4","Error":"""));
+        Assert.That(app.ReadLine(), Does.StartWith(StateLine.LoadingFailedStart(1)));
     }
 
     /// <summary>
@@ -100,7 +90,7 @@ public sealed class ProgramRequestsTests {
         // A pipe that opens for both directions waits for no other program and lets a program that waits for it go on.
         using FileStream pipe = new(archive, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
         // A request that still runs refuses the pipe within this time.
-        Thread.Sleep(TimeSpan.FromSeconds(1));
+        Thread.Sleep(AppProcess.WorkTime);
         SendPassing(app, 2);
         AssertReady(app, 2);
     }
@@ -123,11 +113,10 @@ public sealed class ProgramRequestsTests {
     /// </summary>
     [Test]
     public void TheProcessReadsItsInputWhileNobodyReadsItsOutput() {
-        const int keptCount = 3_000;
         const int lineCount = 20_000;
-        using AppProcess app = new(keptCount);
+        using AppProcess app = new(AppProcess.FillingCount);
         // The lines fill the output within this time.
-        Thread.Sleep(TimeSpan.FromSeconds(1));
+        Thread.Sleep(AppProcess.WorkTime);
         SendPassing(app, 1);
         app.Send([.. Enumerable.Repeat(AppProcess.StopLine(2), lineCount)]);
     }
@@ -152,7 +141,7 @@ public sealed class ProgramRequestsTests {
         string[] libraries = ["PalworldRandomizer.Core", StartupHook.Library];
         using AppProcess app = new();
         // The process does all that it does without a request within this time.
-        Thread.Sleep(TimeSpan.FromSeconds(1));
+        Thread.Sleep(AppProcess.WorkTime);
         Assert.That(libraries.Where(app.HasLoaded), Is.Empty);
         SendPassing(app, 1);
         AssertReady(app, 1);
@@ -164,7 +153,7 @@ public sealed class ProgramRequestsTests {
     /// </summary>
     [Test]
     public void ALibraryWritesNothingBetweenTheStates() {
-        using AppProcess app = new(0, new() { ["DOTNET_STARTUP_HOOKS"] = typeof(StartupHook).Assembly.Location });
+        using AppProcess app = new(0, new() { [StartupHook.Variable] = typeof(StartupHook).Assembly.Location });
         SendPassing(app, 1);
         AssertReady(app, 1);
         app.EndInput();
@@ -183,14 +172,14 @@ public sealed class ProgramRequestsTests {
         using AppProcess app = new(keptCount);
         app.Send(AppProcess.StopLine(1));
         // The process prepares its answers within this time, while its full output holds the other lines back.
-        Thread.Sleep(TimeSpan.FromSeconds(1));
+        Thread.Sleep(AppProcess.WorkTime);
         List<List<string>> rounds =
             [.. Enumerable.Range(1, requestCount).Select(request => OtherLinesDuringRequest(app, request))];
         Assert.That(rounds.Skip(1).Any(lines => lines.Count > 0), "The process did not write both at the same time.");
         List<string> others = [.. rounds.SelectMany(lines => lines)];
         others.AddRange(Enumerable.Repeat(app, keptCount - others.Count).Select(process => process.ReadLine()!));
         Assert.That(others.Distinct().Count(), Is.EqualTo(1));
-        Assert.That(others[0], Does.Contain(Path.Combine(app.DataFolder, "mark")));
+        Assert.That(others[0], Does.Contain(app.MarkPath));
     }
 
     /// <summary>
@@ -198,11 +187,11 @@ public sealed class ProgramRequestsTests {
     /// no state.
     /// </summary>
     private static List<string> OtherLinesDuringRequest(AppProcess app, int request) {
-        const string unopened = ""","Archive":"Unopened","Mappings":"Unopened","GameVersion":null,"Error":""";
         app.Send(AppProcess.LoadLine(request, "missing", "missing"));
         return [
-            .. LinesBefore(app, $$"""{"Kind":"Testing","Request":{{request}}}"""),
-            .. LinesBefore(app, $$"""{"Kind":"Refused","Request":{{request}}""" + unopened),
+            .. LinesBefore(app, StateLine.Testing(request)),
+            .. LinesBefore(app,
+                StateLine.RefusedStart(request, GameFileState.Unopened, GameFileState.Unopened, null)),
         ];
     }
 
@@ -223,8 +212,14 @@ public sealed class ProgramRequestsTests {
     /// <summary>
     /// Asks for the pair that passes.
     /// </summary>
-    private void SendPassing(AppProcess app, int request) => app.Send(AppProcess.LoadLine(request,
-        _files.PathOf(MadeUpGameFiles.Archive), _files.PathOf(MadeUpGameFiles.Mappings)));
+    private void SendPassing(AppProcess app, int request) =>
+        SendLoad(app, request, MadeUpGameFiles.Archive, MadeUpGameFiles.Mappings);
+
+    /// <summary>
+    /// Asks for the pair of made-up files with these names.
+    /// </summary>
+    private void SendLoad(AppProcess app, int request, string archive, string mappings) =>
+        app.Send(AppProcess.LoadLine(request, Files.PathOf(archive), Files.PathOf(mappings)));
 
     /// <summary>
     /// Asks with the number 1 for an archive that does not open, takes the state Testing and returns the path of the
@@ -234,7 +229,7 @@ public sealed class ProgramRequestsTests {
         string archive = Path.Combine(app.DataFolder, "hanging.pak");
         using var makePipe = Process.Start("mkfifo", [archive]);
         makePipe.WaitForExit();
-        app.Send(AppProcess.LoadLine(1, archive, _files.PathOf(MadeUpGameFiles.Mappings)));
+        app.Send(AppProcess.LoadLine(1, archive, Files.PathOf(MadeUpGameFiles.Mappings)));
         AssertTesting(app, 1);
         return archive;
     }
@@ -245,19 +240,18 @@ public sealed class ProgramRequestsTests {
     private static void AssertReady(AppProcess app, int request) {
         AssertTesting(app, request);
         AssertLoading(app, request);
-        Assert.That(app.ReadLine(),
-            Is.EqualTo($$"""{"Kind":"Ready","Request":{{request}},"GameVersion":"1.2.3.4"}"""));
+        Assert.That(app.ReadLine(), Is.EqualTo(StateLine.Ready(request)));
     }
 
     /// <summary>
     /// Reads the state Testing.
     /// </summary>
     private static void AssertTesting(AppProcess app, int request) =>
-        Assert.That(app.ReadLine(), Is.EqualTo($$"""{"Kind":"Testing","Request":{{request}}}"""));
+        Assert.That(app.ReadLine(), Is.EqualTo(StateLine.Testing(request)));
 
     /// <summary>
     /// Reads the state Loading.
     /// </summary>
-    private static void AssertLoading(AppProcess app, int request) => Assert.That(app.ReadLine(),
-        Is.EqualTo($$"""{"Kind":"Loading","Request":{{request}},"GameVersion":"1.2.3.4"}"""));
+    private static void AssertLoading(AppProcess app, int request) =>
+        Assert.That(app.ReadLine(), Is.EqualTo(StateLine.Loading(request)));
 }

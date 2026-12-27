@@ -29,8 +29,8 @@ public sealed class PageRequestTests {
     [TestCase("""{"Kind":"Stop"}""")]
     [TestCase("""{"Kind":"Stop","Request":"1"}""")]
     [TestCase("""{"Kind":"Stop","Request":1,"Archive":"a.pak"}""")]
-    [TestCase("""{"Kind":"Load","Request":1,"GameVersion":"","Archive":"a.pak"}""")]
-    [TestCase("""{"Kind":"Load","Request":1,"GameVersion":"","Archive":"a.pak","Mappings":null}""")]
+    [TestCase("""{"Kind":"Load","Request":1,"SavedGameVersion":"","Archive":"a.pak"}""")]
+    [TestCase("""{"Kind":"Load","Request":1,"SavedGameVersion":"","Archive":"a.pak","Mappings":null}""")]
     public void ALineWithoutAWholeRequestIsRefused(string line) => Assert.That(() => PageRequest.Read(line),
         Throws.TypeOf<InvalidDataException>().With.Message.EndsWith($" is no request: {line}"));
 }

@@ -9,21 +9,12 @@ namespace CSharpTests;
 /// Tests of the state that the game file loader gives each file, whatever is wrong with it, of when it closes the files
 /// and of the unpacking of a compressed file.
 /// </summary>
-public sealed class GameFileStateTests {
+public sealed class GameFileStateTests : MadeUpGameFileTests {
     /// <summary>The seed of the changed bytes, so that every run gets the same bytes.</summary>
     private const int _seed = 19;
 
     /// <summary>The distance in bytes between the places where the mapping file is cut, a prime.</summary>
     private const int _cutDistance = 7;
-
-    /// <summary>The made-up game files.</summary>
-    private readonly MadeUpGameFiles _files = new();
-
-    /// <summary>
-    /// Deletes the made-up game files.
-    /// </summary>
-    [OneTimeTearDown]
-    public void DeleteFiles() => _files.Dispose();
 
     /// <summary>
     /// Both files pass, the game version comes from the archive and counts as changed when the saved one is another.
@@ -32,8 +23,8 @@ public sealed class GameFileStateTests {
     [TestCase(MadeUpGameFiles.Archive, MadeUpGameFiles.GameVersion, false)]
     [TestCase("archive_later_version.pak", MadeUpGameFiles.LaterVersion, true)]
     public void ThePairPasses(string name, string version, bool isChanged) {
-        GameFileStream archive = _files.Open(name);
-        GameFileStream mappings = _files.Open(MadeUpGameFiles.Mappings);
+        GameFileStream archive = Files.Open(name);
+        GameFileStream mappings = Files.Open(MadeUpGameFiles.Mappings);
 
         using (VfsFileProvider files = Open(archive, mappings)) {
             Assert.That((files.GameVersion, files.GameVersionUpdated), Is.EqualTo((version, isChanged)));
@@ -49,10 +40,10 @@ public sealed class GameFileStateTests {
     /// </summary>
     [Test]
     public void ACompressedFileIsUnpackedByteForByte() {
-        using VfsFileProvider files = Open(_files.Open(MadeUpGameFiles.Archive), _files.Open(MadeUpGameFiles.Mappings));
+        using VfsFileProvider files = Open(Files.Open(MadeUpGameFiles.Archive), Files.Open(MadeUpGameFiles.Mappings));
         Assert.That(files[GameArchive.ConfigPath].CompressionMethod, Is.EqualTo(CompressionMethod.Oodle));
         Assert.That(files.TrySaveAsset(GameArchive.ConfigPath, out byte[]? settings));
-        Assert.That(settings, Is.EqualTo(_files.Bytes(MadeUpGameFiles.Settings)));
+        Assert.That(settings, Is.EqualTo(Files.Bytes(MadeUpGameFiles.Settings)));
     }
 
     /// <summary>
@@ -61,13 +52,13 @@ public sealed class GameFileStateTests {
     /// </summary>
     [TestCase(MadeUpGameFiles.Archive, "mappings_old.usmap",
         GameFileState.Passed, GameFileState.OutOfDate, MadeUpGameFiles.GameVersion)]
-    [TestCase("archive_updated.pak", MadeUpGameFiles.Mappings,
+    [TestCase(MadeUpGameFiles.UpdatedArchive, MadeUpGameFiles.Mappings,
         GameFileState.Passed, GameFileState.OutOfDate, MadeUpGameFiles.LaterVersion)]
     [TestCase(MadeUpGameFiles.Archive, "mappings_cut_short.usmap",
         GameFileState.Passed, GameFileState.Unreadable, MadeUpGameFiles.GameVersion)]
-    [TestCase(MadeUpGameFiles.Archive, "mappings_damaged.usmap",
+    [TestCase(MadeUpGameFiles.Archive, MadeUpGameFiles.DamagedMappings,
         GameFileState.Passed, GameFileState.Unreadable, MadeUpGameFiles.GameVersion)]
-    [TestCase("archive_cut_short.pak", MadeUpGameFiles.Mappings,
+    [TestCase(MadeUpGameFiles.CutShortArchive, MadeUpGameFiles.Mappings,
         GameFileState.Unreadable, GameFileState.NotTested, null)]
     [TestCase("archive_without_settings.pak", MadeUpGameFiles.Mappings,
         GameFileState.Unreadable, GameFileState.NotTested, null)]
@@ -75,13 +66,13 @@ public sealed class GameFileStateTests {
         GameFileState.Unreadable, GameFileState.NotTested, null)]
     [TestCase("archive_damaged_settings.pak", MadeUpGameFiles.Mappings,
         GameFileState.Unreadable, GameFileState.NotTested, null)]
-    [TestCase("archive_cut_short.pak", "mappings_damaged.usmap",
+    [TestCase(MadeUpGameFiles.CutShortArchive, MadeUpGameFiles.DamagedMappings,
         GameFileState.Unreadable, GameFileState.Unreadable, null)]
     [TestCase(MadeUpGameFiles.Mappings, MadeUpGameFiles.Archive,
         GameFileState.Unreadable, GameFileState.Unreadable, null)]
     public void AFaultGivesEachFileItsState(string archiveName, string mappingsName, GameFileState archiveState,
         GameFileState mappingsState, string? version) =>
-        AssertRefused(_files.Open(archiveName), _files.Open(mappingsName), archiveState, mappingsState, version);
+        AssertRefused(Files.Open(archiveName), Files.Open(mappingsName), archiveState, mappingsState, version);
 
     /// <summary>
     /// A file that the system does not open is unopened, whichever exception the system gives.
@@ -91,14 +82,14 @@ public sealed class GameFileStateTests {
     [TestCase(typeof(ArgumentException))]
     [TestCase(typeof(NotSupportedException))]
     public void AFileThatTheSystemDoesNotOpenIsUnopened(Type failure) {
-        GameFileStream archive = _files.Open(MadeUpGameFiles.Archive);
-        GameFileStream mappings = _files.Open(MadeUpGameFiles.Mappings);
+        GameFileStream archive = Files.Open(MadeUpGameFiles.Archive);
+        GameFileStream mappings = Files.Open(MadeUpGameFiles.Mappings);
         GameFileException refusedArchive = Refusal(Fail, () => mappings);
         GameFileException refusedMappings = Refusal(() => archive, Fail);
         Assert.That(States(refusedArchive), Is.EqualTo((GameFileState.Unopened, GameFileState.NotTested, "")));
         Assert.That(States(refusedMappings),
             Is.EqualTo((GameFileState.Passed, GameFileState.Unopened, MadeUpGameFiles.GameVersion)));
-        Assert.That((archive.IsClosed, mappings.IsClosed), Is.EqualTo((true, true)));
+        GameFileStream.AssertClosed(archive, mappings);
 
         Stream Fail() => throw (Exception)Activator.CreateInstance(failure)!;
     }
@@ -113,8 +104,10 @@ public sealed class GameFileStateTests {
         List<string?> versions = [];
 
         for (int i = 1; i <= reads; i++) {
-            GameFileStream archive = new(_files.Bytes(MadeUpGameFiles.Archive)) { BeforeRead = FailAt(i) };
-            GameFileException refusal = Refusal(() => archive, () => _files.Open(MadeUpGameFiles.Mappings));
+            GameFileStream archive = new(Files.Bytes(MadeUpGameFiles.Archive)) {
+                BeforeRead = GameFileStream.FailAt(i),
+            };
+            GameFileException refusal = Refusal(() => archive, () => Files.Open(MadeUpGameFiles.Mappings));
             Assert.That((refusal.Archive, refusal.Mappings),
                 Is.EqualTo((GameFileState.Unopened, GameFileState.NotTested)), $"Read {i} of {reads} failed.");
             Assert.That(archive.IsClosed);
@@ -129,8 +122,10 @@ public sealed class GameFileStateTests {
     /// </summary>
     [Test]
     public void AMappingFileThatTheSystemStopsGivingIsUnopened() {
-        GameFileStream mappings = new(_files.Bytes(MadeUpGameFiles.Mappings)) { BeforeRead = FailAt(1) };
-        AssertRefused(_files.Open(MadeUpGameFiles.Archive), mappings, GameFileState.Passed, GameFileState.Unopened,
+        GameFileStream mappings = new(Files.Bytes(MadeUpGameFiles.Mappings)) {
+            BeforeRead = GameFileStream.FailAt(1),
+        };
+        AssertRefused(Files.Open(MadeUpGameFiles.Archive), mappings, GameFileState.Passed, GameFileState.Unopened,
             MadeUpGameFiles.GameVersion);
     }
 
@@ -139,8 +134,8 @@ public sealed class GameFileStateTests {
     /// </summary>
     [Test]
     public void AFileThatEndsBeforeItsLengthIsUnopened() {
-        GameFileStream archive = new(_files.Bytes(MadeUpGameFiles.Archive)) { MissingBytes = 1 };
-        GameFileStream mappings = new(_files.Bytes(MadeUpGameFiles.Mappings)) { MissingBytes = 1 };
+        GameFileStream archive = new(Files.Bytes(MadeUpGameFiles.Archive)) { MissingBytes = 1 };
+        GameFileStream mappings = new(Files.Bytes(MadeUpGameFiles.Mappings)) { MissingBytes = 1 };
         AssertRefused(archive, mappings, GameFileState.Unopened, GameFileState.Unopened, null);
     }
 
@@ -149,10 +144,10 @@ public sealed class GameFileStateTests {
     /// </summary>
     [Test]
     public void AMappingFileCutAnywhereIsUnreadable() {
-        byte[] bytes = _files.Bytes(MadeUpGameFiles.Mappings);
+        byte[] bytes = Files.Bytes(MadeUpGameFiles.Mappings);
 
         for (int i = 0; i < bytes.Length; i += _cutDistance) {
-            GameFileException refusal = Refusal(() => _files.Open(MadeUpGameFiles.Archive),
+            GameFileException refusal = Refusal(() => Files.Open(MadeUpGameFiles.Archive),
                 () => new GameFileStream(bytes[..i]));
             Assert.That(States(refusal),
                 Is.EqualTo((GameFileState.Passed, GameFileState.Unreadable, MadeUpGameFiles.GameVersion)),
@@ -166,7 +161,7 @@ public sealed class GameFileStateTests {
     /// </summary>
     [Test]
     public void AChangedByteOfTheMappingFileGivesAState() {
-        byte[] bytes = _files.Bytes(MadeUpGameFiles.Mappings);
+        byte[] bytes = Files.Bytes(MadeUpGameFiles.Mappings);
         Random random = new(_seed);
         IEnumerable<GameFileState> found = bytes.Select((_, place) => MappingsState(Changed(place), place)).Distinct();
         Assert.That(found, Is.EquivalentTo(
@@ -189,19 +184,13 @@ public sealed class GameFileStateTests {
 
         for (int i = 1; i <= reads; i++) {
             using CancellationTokenSource stop = new();
-            GameFileStream archive = new(_files.Bytes(MadeUpGameFiles.Archive)) { BeforeRead = StopAt(i, stop) };
-            GameFileStream mappings = _files.Open(MadeUpGameFiles.Mappings);
-            Assert.That(() => Loader().Open(() => archive, () => mappings, "", stop.Token),
+            GameFileStream archive = new(Files.Bytes(MadeUpGameFiles.Archive)) { BeforeRead = StopAt(i, stop) };
+            GameFileStream mappings = Files.Open(MadeUpGameFiles.Mappings);
+            Assert.That(() => GameFileLoaderTests.Loader().Open(() => archive, () => mappings, "", stop.Token),
                 Throws.InstanceOf<OperationCanceledException>(), $"The stop came at read {i} of {reads}.");
-            Assert.That((archive.IsClosed, mappings.IsClosed), Is.EqualTo((true, true)));
+            GameFileStream.AssertClosed(archive, mappings);
         }
     }
-
-    /// <summary>
-    /// What <see cref="GameFileStream.BeforeRead"/> does to fail the read with that number.
-    /// </summary>
-    private static Func<int, Task> FailAt(int number) =>
-        read => read == number ? Task.FromException(new IOException("A made-up failure.")) : Task.CompletedTask;
 
     /// <summary>
     /// What <see cref="GameFileStream.BeforeRead"/> does to signal <paramref name="stop"/> at the read with that number
@@ -220,8 +209,8 @@ public sealed class GameFileStateTests {
     /// The number of reads of the archive in the test of the pair that passes.
     /// </summary>
     private int ReadsOfTheTest() {
-        GameFileStream archive = _files.Open(MadeUpGameFiles.Archive);
-        Open(archive, _files.Open(MadeUpGameFiles.Mappings)).Dispose();
+        GameFileStream archive = Files.Open(MadeUpGameFiles.Archive);
+        Open(archive, Files.Open(MadeUpGameFiles.Mappings)).Dispose();
         return archive.Reads;
     }
 
@@ -230,7 +219,7 @@ public sealed class GameFileStateTests {
     /// </summary>
     private GameFileState MappingsState(byte[] mappings, int place) {
         try {
-            Open(_files.Open(MadeUpGameFiles.Archive), new(mappings)).Dispose();
+            Open(Files.Open(MadeUpGameFiles.Archive), new(mappings)).Dispose();
             return GameFileState.Passed;
         } catch (GameFileException refusal) {
             Assert.That(refusal.Archive, Is.EqualTo(GameFileState.Passed), $"The byte at {place} was changed.");
@@ -245,7 +234,7 @@ public sealed class GameFileStateTests {
         GameFileState mappingsState, string? version) {
         GameFileException refusal = Refusal(() => archive, () => mappings);
         Assert.That(States(refusal), Is.EqualTo((archiveState, mappingsState, version ?? "")));
-        Assert.That((archive.IsClosed, mappings.IsClosed), Is.EqualTo((true, true)));
+        GameFileStream.AssertClosed(archive, mappings);
     }
 
     /// <summary>
@@ -258,17 +247,13 @@ public sealed class GameFileStateTests {
     /// The exception with which the loader refuses the pair.
     /// </summary>
     private static GameFileException Refusal(Func<Stream> archive, Func<Stream> mappings) =>
-        Assert.Throws<GameFileException>(() => Loader().Open(archive, mappings, "", CancellationToken.None))!;
+        Assert.Throws<GameFileException>(
+            () => GameFileLoaderTests.Loader().Open(archive, mappings, "", CancellationToken.None))!;
 
     /// <summary>
     /// Opens the pair with the game version of the archive as the saved one.
     /// </summary>
     private static VfsFileProvider Open(GameFileStream archive, GameFileStream mappings) =>
-        Loader().Open(() => archive, () => mappings, MadeUpGameFiles.GameVersion, CancellationToken.None);
-
-    /// <summary>
-    /// A loader whose icon store is a folder that nothing creates, because opening writes nothing.
-    /// </summary>
-    private static GameFileLoader Loader() =>
-        new(new FileIconStore(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())));
+        GameFileLoaderTests.Loader().Open(() => archive, () => mappings, MadeUpGameFiles.GameVersion,
+            CancellationToken.None);
 }

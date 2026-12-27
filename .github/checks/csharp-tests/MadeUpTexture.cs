@@ -17,7 +17,7 @@ internal sealed class MadeUpTexture : UTexture2D {
     /// <summary>
     /// The pixels that the texture shows, row by row, each as the bytes of its red, green, blue and alpha.
     /// </summary>
-    public byte[] Pixels { get; }
+    public IReadOnlyList<byte> Pixels { get; }
 
     /// <summary>
     /// Makes a texture with one mip of the width and height given in pixels. The mip ends within its last blocks when
@@ -75,15 +75,18 @@ internal sealed class MadeUpTexture : UTexture2D {
         public byte[] Pixel(int row, int column) {
             int choice = Choice(row * _side + column);
             int color = _colors[choice];
-            return [Widen(color >> 11, 0x1F), Widen(color >> 5 & 0x3F, 0x3F), Widen(color & 0x1F, 0x1F),
-                _alphas[choice]];
+            return [Widen(color, 11, 5), Widen(color, 5, 6), Widen(color, 0, 5), _alphas[choice]];
         }
 
         /// <summary>
-        /// The channel with a highest value of <paramref name="highest"/> as a channel of 8 bits.
+        /// The channel of <paramref name="color"/> that has <paramref name="bitCount"/> bits from
+        /// <paramref name="lowestBit"/> on, as a channel of 8 bits.
         /// </summary>
-        private static byte Widen(int channel, int highest) =>
-            (byte)Math.Round((double)channel * byte.MaxValue / highest);
+        private static byte Widen(int color, int lowestBit, int bitCount) {
+            int highest = (1 << bitCount) - 1;
+            int channel = color >> lowestBit & highest;
+            return (byte)Math.Round((double)channel * byte.MaxValue / highest);
+        }
 
         /// <summary>
         /// 1 when the pixel has the second color, and otherwise 0.

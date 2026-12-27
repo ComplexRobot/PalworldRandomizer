@@ -29,11 +29,14 @@ public sealed class GeneratedFileStore(string folder) : IGeneratedFileStore {
     public void SaveBackup(string dateFormat, string csv) => SaveCsv(_backupFolder, dateFormat, csv);
 
     /// <inheritdoc/>
-    public string? NewestCsvPath() => ((IEnumerable<string>)[_backupFolder, _generationFolder])
-        .Select(name => new DirectoryInfo(Path.Combine(folder, name)))
-        .Where(directory => directory.Exists)
-        .SelectMany(directory => directory.GetFiles($"*{_csvExtension}"))
-        .MaxBy(file => file.LastWriteTime)?.FullName;
+    public string[]? ReadNewestCsv() {
+        FileInfo? newest = ((IEnumerable<string>)[_backupFolder, _generationFolder])
+            .Select(name => new DirectoryInfo(Path.Combine(folder, name)))
+            .Where(directory => directory.Exists)
+            .SelectMany(directory => directory.GetFiles($"*{_csvExtension}"))
+            .MaxBy(file => file.LastWriteTime);
+        return newest == null ? null : File.ReadAllLines(newest.FullName, Encoding.UTF8);
+    }
 
     /// <summary>
     /// Saves <paramref name="csv"/> in the folder <paramref name="name"/> and returns the path of the file without its

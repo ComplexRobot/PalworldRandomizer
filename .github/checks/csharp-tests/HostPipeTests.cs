@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.Versioning;
 using NUnit.Framework;
+using PalworldRandomizer.Core.Serializer;
 using PalworldRandomizer.Desktop;
 
 namespace CSharpTests;
@@ -34,7 +35,7 @@ public sealed class HostPipeTests {
             copy.StandardInput.Flush();
             Assert.That(reader.ReadByte(), Is.EqualTo((byte)'?'));
             pipe.Disconnect();
-            Assert.That(copy.WaitForExit(AppProcess.EndLimit), "The copy still runs.");
+            AppProcess.AssertEnds(copy);
         } finally {
             copy.Kill();
         }
@@ -61,10 +62,11 @@ public sealed class HostPipeTests {
             try {
                 Assert.That(AppProcess.ReadLine(program), Is.EqualTo("Ready"));
                 program.StandardInput.WriteLine(AppProcess.LoadLine(1, "missing", "missing"));
-                Assert.That(AppProcess.ReadLine(program), Is.EqualTo("""{"Kind":"Testing","Request":1}"""));
-                Assert.That(AppProcess.ReadLine(program), Does.StartWith("""{"Kind":"Refused","Request":1,"""));
+                Assert.That(AppProcess.ReadLine(program), Is.EqualTo(StateLine.Testing(1)));
+                Assert.That(AppProcess.ReadLine(program), Does.StartWith(
+                    StateLine.RefusedStart(1, GameFileState.Unopened, GameFileState.Unopened, null)));
                 program.StandardInput.Close();
-                Assert.That(program.WaitForExit(AppProcess.EndLimit), "The process still runs.");
+                AppProcess.AssertEnds(program);
             } finally {
                 program.Kill();
             }
@@ -80,13 +82,12 @@ public sealed class HostPipeTests {
     /// </summary>
     [Test]
     public void TheHostGetsNoCodeForHotReload() {
-        const string hooks = "DOTNET_STARTUP_HOOKS";
-        Environment.SetEnvironmentVariable(hooks, "hook.dll");
+        Environment.SetEnvironmentVariable(StartupHook.Variable, "hook.dll");
 
         try {
-            Assert.That(HostPipe.HostStart("name").Environment.Keys, Does.Not.Contain(hooks));
+            Assert.That(HostPipe.HostStart("name").Environment.Keys, Does.Not.Contain(StartupHook.Variable));
         } finally {
-            Environment.SetEnvironmentVariable(hooks, null);
+            Environment.SetEnvironmentVariable(StartupHook.Variable, null);
         }
     }
 }

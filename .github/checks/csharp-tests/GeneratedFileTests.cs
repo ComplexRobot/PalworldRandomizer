@@ -10,7 +10,7 @@ namespace CSharpTests;
 /// Tests of the files that a generation and a backup save, in a temporary folder. Each generation and each backup has a
 /// number, which is the name of its only area and the random seed of the generation, so that a file tells whose it is.
 /// </summary>
-public sealed class GeneratedFileTests {
+public sealed class GeneratedFileTests : TemporaryFolderTests {
     /// <summary>The folder of the generations.</summary>
     private const string _generations = "Log";
 
@@ -20,6 +20,9 @@ public sealed class GeneratedFileTests {
     /// <summary>A format without a part of the date, which gives every file the same name.</summary>
     private const string _sameName = "File";
 
+    /// <summary>The name of the first CSV file with that format.</summary>
+    private const string _sameCsvName = $"{_sameName}.csv";
+
     /// <summary>The text of a file that the test puts there first.</summary>
     private const string _olderText = "older";
 
@@ -28,21 +31,6 @@ public sealed class GeneratedFileTests {
 
     /// <summary>The number of times that each copy saves.</summary>
     private const int _savesPerCopy = 25;
-
-    /// <summary>The folder of the running test, which stands for the data folder of the app.</summary>
-    private string _folder = "";
-
-    /// <summary>
-    /// Creates the folder of the test.
-    /// </summary>
-    [SetUp]
-    public void CreateFolder() => _folder = Directory.CreateTempSubdirectory().FullName;
-
-    /// <summary>
-    /// Deletes the folder of the test.
-    /// </summary>
-    [TearDown]
-    public void DeleteFolder() => Directory.Delete(_folder, true);
 
     /// <summary>
     /// The files of a generation and of a backup have the current time in the format as their name.
@@ -63,7 +51,7 @@ public sealed class GeneratedFileTests {
     /// A generation whose name an older CSV or JSON file has leaves that file as it is, and both of its own files get
     /// the same number.
     /// </summary>
-    [TestCase("File.csv")]
+    [TestCase(_sameCsvName)]
     [TestCase("File.json")]
     public void AGenerationKeepsAnOlderFile(string name) {
         string older = WriteOlderFile(_generations, name);
@@ -77,10 +65,10 @@ public sealed class GeneratedFileTests {
     /// </summary>
     [Test]
     public void ABackupKeepsAnOlderFile() {
-        string older = WriteOlderFile(_backups, "File.csv");
+        string older = WriteOlderFile(_backups, _sameCsvName);
         BackUp(1, _sameName);
         Assert.That(File.ReadAllText(older), Is.EqualTo(_olderText));
-        Assert.That(FileNames(_backups), Is.EqualTo(["File (2).csv", "File.csv"]));
+        Assert.That(FileNames(_backups), Is.EqualTo(["File (2).csv", _sameCsvName]));
     }
 
     /// <summary>
@@ -91,7 +79,7 @@ public sealed class GeneratedFileTests {
     public async Task GenerationsAtTheSameTimeKeepAllFiles() {
         await SaveAtOnce(number => Generate(number, _sameName));
         string[] paths = CsvPaths(_generations);
-        Assert.That(paths.Select(AreaNumber).Order(), Is.EqualTo(Enumerable.Range(0, _copyCount * _savesPerCopy)));
+        AssertNoneLost(paths);
         Assert.That(paths.Select(path => Seed(Path.ChangeExtension(path, ".json"))),
             Is.EqualTo(paths.Select(AreaNumber)));
     }
@@ -102,8 +90,7 @@ public sealed class GeneratedFileTests {
     [Test]
     public async Task BackupsAtTheSameTimeKeepAllFiles() {
         await SaveAtOnce(number => BackUp(number, _sameName));
-        Assert.That(CsvPaths(_backups).Select(AreaNumber).Order(),
-            Is.EqualTo(Enumerable.Range(0, _copyCount * _savesPerCopy)));
+        AssertNoneLost(CsvPaths(_backups));
     }
 
     /// <summary>
@@ -114,8 +101,8 @@ public sealed class GeneratedFileTests {
     public void TheNewestFileIsRestored(string newest, int number) {
         Generate(1, _sameName);
         BackUp(2, _sameName);
-        File.SetLastWriteTime(Path.Combine(_folder, newest, "File.csv"), DateTime.Now.AddDays(1));
-        Assert.That(Randomize.RestoreBackup(GameData(number), [], Store()).Select(area => area.Filename),
+        File.SetLastWriteTime(Path.Combine(Folder, newest, _sameCsvName), DateTime.Now.AddDays(1));
+        Assert.That(AreaFiles.RestoreNewest(GameData(number), [], Store()).Select(area => area.Filename),
             Is.EqualTo([$"{number}"]));
     }
 
@@ -131,7 +118,9 @@ public sealed class GeneratedFileTests {
         }
 
         settings.Set(SettingNames.RandomSeed, number);
-        _ = Randomize.GeneratePalSpawns(GameData(number), settings, false, Store(), dateFormat);
+        Data data = GameData(number);
+        AreaFiles.SaveGeneration(data, settings, Randomize.GeneratePalSpawns(data, settings, false), Store(),
+            dateFormat);
     }
 
     /// <summary>
@@ -139,7 +128,7 @@ public sealed class GeneratedFileTests {
     /// </summary>
     private void BackUp(int number, string dateFormat) {
         Data data = GameData(number);
-        Randomize.SaveBackup(data, data.AreaDataCopy(), Store(), dateFormat);
+        AreaFiles.SaveBackup(data, data.AreaDataCopy(), Store(), dateFormat);
     }
 
     /// <summary>
@@ -156,7 +145,7 @@ public sealed class GeneratedFileTests {
     /// <summary>
     /// A new store in the folder of the test, as each copy of the app has one.
     /// </summary>
-    private GeneratedFileStore Store() => new(_folder);
+    private GeneratedFileStore Store() => new(Folder);
 
     /// <summary>
     /// Calls <paramref name="save"/> with each number from 0 on, on one thread for each copy of the app, which all
@@ -175,10 +164,17 @@ public sealed class GeneratedFileTests {
     }
 
     /// <summary>
+    /// Asserts that the CSV files at <paramref name="paths"/> hold each number that <see cref="SaveAtOnce"/> gives
+    /// once.
+    /// </summary>
+    private static void AssertNoneLost(IEnumerable<string> paths) => Assert.That(paths.Select(AreaNumber).Order(),
+        Is.EqualTo(Enumerable.Range(0, _copyCount * _savesPerCopy)));
+
+    /// <summary>
     /// Writes a file with <see cref="_olderText"/> and returns its path.
     /// </summary>
     private string WriteOlderFile(string folder, string name) {
-        string path = Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, folder)).FullName, name);
+        string path = Path.Combine(Directory.CreateDirectory(Path.Combine(Folder, folder)).FullName, name);
         File.WriteAllText(path, _olderText);
         return path;
     }
@@ -186,14 +182,14 @@ public sealed class GeneratedFileTests {
     /// <summary>
     /// The names of all files in the folder <paramref name="folder"/>, in the order of their characters.
     /// </summary>
-    private IEnumerable<string> FileNames(string folder) => new DirectoryInfo(Path.Combine(_folder, folder)).GetFiles()
+    private IEnumerable<string> FileNames(string folder) => new DirectoryInfo(Path.Combine(Folder, folder)).GetFiles()
         .Select(file => file.Name)
         .Order(StringComparer.Ordinal);
 
     /// <summary>
     /// The paths of the CSV files in the folder <paramref name="folder"/>.
     /// </summary>
-    private string[] CsvPaths(string folder) => Directory.GetFiles(Path.Combine(_folder, folder), "*.csv");
+    private string[] CsvPaths(string folder) => Directory.GetFiles(Path.Combine(Folder, folder), "*.csv");
 
     /// <summary>
     /// The number in the CSV file at <paramref name="path"/>, whose second line names the cage.

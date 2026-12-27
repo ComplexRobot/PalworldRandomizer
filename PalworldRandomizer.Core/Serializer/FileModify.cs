@@ -61,16 +61,14 @@ public static class FileModify {
     }
 
     /// <summary>
-    /// Reads a CSV file in the format of <see cref="GenerateCsv"/>, skipping its header row, and returns a copy of all
-    /// game areas in which each area named in the file has its spawn groups replaced by the file's rows. Groups left
-    /// without spawns are then removed from every area, areas that differ from the game data are marked modified, and
-    /// the list is sorted with <see cref="AreaData.AreaSortFunc"/>.
+    /// Reads the lines of a CSV file in the format of <see cref="GenerateCsv"/>, skipping its header row, and returns a
+    /// copy of all game areas in which each area named in the file has its spawn groups replaced by the file's rows.
+    /// Groups left without spawns are then removed from every area, areas that differ from the game data are marked
+    /// modified, and the list is sorted with <see cref="AreaData.AreaSortFunc"/>.
     /// </summary>
-    public static List<AreaData> ConvertCsv(Data data, string filename) {
-        string[] fileLines = File.ReadAllLines(filename, Encoding.UTF8)[1..];
-
+    public static List<AreaData> ConvertCsv(Data data, string[] lines) {
         List<string[]> csvData =
-            [.. fileLines.Select(x => x.Split(',').Select(x => x.Trim()).ToArray())/*.Where(x => x.Length > 1)*/];
+            [.. lines[1..].Select(x => x.Split(',').Select(x => x.Trim()).ToArray())/*.Where(x => x.Length > 1)*/];
         var areaDict = data.AreaDataCopy().ToDictionary(x => x.SimpleName, x => x);
         HashSet<string> addedNames = [];
 

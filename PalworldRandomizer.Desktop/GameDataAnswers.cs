@@ -36,7 +36,7 @@ public sealed class GameDataAnswers {
     public void Take(PageRequest request) {
         switch (request) {
             case PageRequest.Load load:
-                _requests.Load(load.Request, load.GameVersion, () => OpenFile(load.Archive),
+                _requests.Load(load.Request, load.SavedGameVersion, () => OpenFile(load.Archive),
                     () => OpenFile(load.Mappings));
                 break;
             case PageRequest.Stop stop:

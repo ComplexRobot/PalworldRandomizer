@@ -135,7 +135,7 @@ public sealed class PieceStreamTests {
     /// </summary>
     private static byte[] Read(PieceStream stream, long position, int count) {
         byte[] buffer = new byte[count];
-        int read = new StreamSource(stream).ReadAt(position, buffer, 0, count);
+        int read = new StreamSource(stream, CancellationToken.None).ReadAt(position, buffer, 0, count);
         return buffer[..read];
     }
 

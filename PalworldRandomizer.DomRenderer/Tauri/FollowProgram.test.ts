@@ -72,7 +72,7 @@ await test("a request waits for the program, hears of its end and goes to the ne
     Assert.equal(lines.length, 2);
     lines.forEach(line => {
         Assert.deepEqual(line, {
-            Kind: "Load", Request: RequestIn(line), GameVersion: "1.2.3.4", Archive: _files.Archive.Text,
+            Kind: "Load", Request: RequestIn(line), SavedGameVersion: "1.2.3.4", Archive: _files.Archive.Text,
             Mappings: _files.Mappings.Text,
         });
     });

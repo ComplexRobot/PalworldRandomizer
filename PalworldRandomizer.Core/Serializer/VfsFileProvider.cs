@@ -190,16 +190,13 @@ public class VfsFileProvider(IIconStore icons)
     /// i.e., name to asset path mappings.
     /// </summary>
     public Dictionary<string, string?> LoadDataTableSoftObject(string path) {
-        if (LoadAsset(path).FirstOrDefault() is not UDataTable dataTable) {
-            throw new InvalidDataException($"'{path}' is not a data table.");
-        }
+        Dictionary<FName, FStructFallback> rows = LoadDataTable(path);
 
-        if (!dataTable.RowMap.First().Value.Properties
-            .Exists(x => x.PropertyType.Text == GameArchive.SoftObjectValueType)) {
+        if (!rows.First().Value.Properties.Exists(x => x.PropertyType.Text == GameArchive.SoftObjectValueType)) {
             throw new InvalidDataException($"'{path}' is not a SoftObject data table.");
         }
 
-        return dataTable.RowMap.ToDictionary(kvp => kvp.Key.Text,
+        return rows.ToDictionary(kvp => kvp.Key.Text,
             kvp => NoneCheck(((SoftObjectProperty)kvp.Value.Properties
                 .First(x => x.PropertyType.Text == GameArchive.SoftObjectValueType)
                 .Tag!).Value.AssetPathName),
@@ -212,15 +209,13 @@ public class VfsFileProvider(IIconStore icons)
     /// Loads a data table asset containing text data.
     /// </summary>
     public Dictionary<string, string?> LoadDataTableText(string path) {
-        if (LoadAsset(path).FirstOrDefault() is not UDataTable dataTable) {
-            throw new InvalidDataException($"'{path}' is not a data table.");
-        }
+        Dictionary<FName, FStructFallback> rows = LoadDataTable(path);
 
-        if (dataTable.RowMap.First().Value.Properties[0].PropertyType.Text != GameArchive.TextValueType) {
+        if (rows.First().Value.Properties[0].PropertyType.Text != GameArchive.TextValueType) {
             throw new InvalidDataException($"'{path}' is not a Text data table.");
         }
 
-        return dataTable.RowMap.ToDictionary(kvp => kvp.Key.Text,
+        return rows.ToDictionary(kvp => kvp.Key.Text,
             kvp => ((TextProperty)kvp.Value.Properties[0].Tag!).Value?.Text,
             StringComparer.OrdinalIgnoreCase);
     }

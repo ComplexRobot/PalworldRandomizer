@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices.JavaScript;
 using PalworldRandomizer.Core.Serializer;
 
 namespace PalworldRandomizer.Browser;
@@ -13,11 +12,4 @@ internal sealed class PageIconStore : IIconStore {
 
     /// <inheritdoc/>
     public void Write(string name, byte[] png) => PageFunctions.WriteIcon(name, png).GetAwaiter().GetResult();
-
-    /// <inheritdoc/>
-    public async Task<byte[]> ReadAsync(string name) {
-        using JSObject icon = await PageFunctions.ReadIcon(name)
-            ?? throw new FileNotFoundException($"The icon store holds no icon '{name}'.", name);
-        return icon.GetPropertyAsByteArray(PageFunctions.IconBytes)!;
-    }
 }

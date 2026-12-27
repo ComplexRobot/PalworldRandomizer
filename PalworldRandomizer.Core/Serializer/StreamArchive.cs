@@ -20,7 +20,7 @@ public sealed class StreamArchive(StreamSource source) : RandomAccessStream {
     /// The stream to read. It must take a seek and then an asynchronous read, as <see cref="StreamSource"/> says.
     /// </param>
     /// <param name="stop">Ends the reads of the source.</param>
-    public StreamArchive(Stream stream, CancellationToken stop = default) : this(new StreamSource(stream, stop)) =>
+    public StreamArchive(Stream stream, CancellationToken stop) : this(new StreamSource(stream, stop)) =>
         _ownsSource = true;
 
     /// <summary>The first failure of the system to give bytes of the source, or null.</summary>
@@ -68,12 +68,8 @@ public sealed class StreamArchive(StreamSource source) : RandomAccessStream {
     /// <summary>
     /// Sets <see cref="Position"/> to <paramref name="offset"/> counted from <paramref name="origin"/> and returns it.
     /// </summary>
-    public override long Seek(long offset, SeekOrigin origin) => Position = origin switch {
-        SeekOrigin.Begin => offset,
-        SeekOrigin.Current => Position + offset,
-        SeekOrigin.End => Length + offset,
-        _ => throw new ArgumentOutOfRangeException(nameof(origin)),
-    };
+    public override long Seek(long offset, SeekOrigin origin) =>
+        Position = SeekTarget.Find(this, offset, origin);
 
     /// <summary>
     /// Does nothing: the archive is never written.
