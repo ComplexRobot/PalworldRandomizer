@@ -38,9 +38,14 @@ internal sealed class MadeUpGameFiles : IDisposable {
     }
 
     /// <summary>
+    /// The path of the file with that name.
+    /// </summary>
+    public string PathOf(string name) => Path.Combine(_folder, name);
+
+    /// <summary>
     /// The bytes of the file with that name.
     /// </summary>
-    public byte[] Bytes(string name) => File.ReadAllBytes(Path.Combine(_folder, name));
+    public byte[] Bytes(string name) => File.ReadAllBytes(PathOf(name));
 
     /// <summary>
     /// A stream of the file with that name.

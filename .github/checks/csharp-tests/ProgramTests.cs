@@ -1,7 +1,4 @@
-using System.Diagnostics;
-using System.Text.Json;
 using NUnit.Framework;
-using PalworldRandomizer.Desktop;
 
 namespace CSharpTests;
 
@@ -15,36 +12,14 @@ public sealed class ProgramTests {
     /// </summary>
     [Test]
     public void TheProcessEndsWithItsInputWhileItsWorkHangs() {
-        const string mark = "mark";
         const int lineCount = 3_000;
-        string folder = Directory.CreateTempSubdirectory().FullName;
-        File.WriteAllText(Path.Combine(folder, mark), "");
-        InstalledDotNets installed = new() { Used = mark, Unneeded = [.. Enumerable.Repeat(mark, lineCount)] };
-        using Process process = new();
-        process.StartInfo = new("dotnet", [typeof(InstalledDotNets).Assembly.Location]) {
-            WorkingDirectory = folder,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            Environment = {
-                ["PALWORLD_RANDOMIZER_DOTNET"] = JsonSerializer.Serialize(installed),
-                ["DOTNET_ThreadPool_ForceMinWorkerThreads"] = "1",
-                ["DOTNET_ThreadPool_ForceMaxWorkerThreads"] = "1",
-            },
-        };
-        _ = process.Start();
-
-        try {
-            Assert.That(process.StandardOutput.ReadLine(), Is.EqualTo("Ready"));
-            // The work fills the output within this time and then hangs.
-            Thread.Sleep(TimeSpan.FromSeconds(1));
-            process.StandardInput.Close();
-            Assert.That(process.WaitForExit(TimeSpan.FromSeconds(10)), "The process still runs.");
-        } finally {
-            process.Kill();
-            process.WaitForExit();
-            Directory.Delete(folder, true);
-        }
-
-        Assert.That(process.ExitCode, Is.Zero);
+        using AppProcess app = new(lineCount, new() {
+            ["DOTNET_ThreadPool_ForceMinWorkerThreads"] = "1",
+            ["DOTNET_ThreadPool_ForceMaxWorkerThreads"] = "1",
+        });
+        // The work fills the output within this time and then hangs.
+        Thread.Sleep(TimeSpan.FromSeconds(1));
+        app.EndInput();
+        Assert.That(app.WaitForEnd().ExitCode, Is.Zero);
     }
 }
