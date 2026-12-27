@@ -29,7 +29,7 @@ LOAD_SECONDS = DOTNET_SECONDS + 60
 # What Setup says about the files.
 STATUS = f"{SHOWN_PAGE}?.querySelector('.files-status [role=\"status\"]')?.textContent"
 WAITING = "Waiting for .NET, which tests the files."
-STOPPED = "The files cannot be tested, because .NET does not run. Close the app and open it again."
+STOPPED = "The files cannot be tested, because .NET does not run."
 TESTING = "Testing the files."
 LOADING = "Both files passed the test. Loading the game data."
 BROKEN_ARCHIVE = f"{ARCHIVE} is damaged or not the game's archive. Repair the game, or choose another file."

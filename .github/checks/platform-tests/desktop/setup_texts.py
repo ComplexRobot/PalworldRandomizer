@@ -11,7 +11,7 @@ GAME_FILES_SECTION = "Game files"
 # What the section says while .NET is still to come, once it did not start or ended, and once the data of a game of the
 # version is loaded.
 WAITING = "Waiting for .NET, which tests the files."
-STOPPED = "The files cannot be tested, because .NET does not run. Close the app and open it again."
+STOPPED = "The files cannot be tested, because .NET does not run."
 READY = "Both files passed the test, and the game data is loaded. The game has the version {0}."
 
 

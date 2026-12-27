@@ -138,7 +138,7 @@ await test("Setup no longer waits for .NET once .NET failed, and goes on when it
         return Status();
     });
     const waiting = "Waiting for .NET, which tests the files.";
-    const stopped = "The files cannot be tested, because .NET does not run. Close the app and open it again.";
+    const stopped = "The files cannot be tested, because .NET does not run.";
     Assert.deepEqual(lines, [waiting, stopped, waiting, "Testing the files."]);
     Assert.deepEqual(ToastTitles(), []);
 });

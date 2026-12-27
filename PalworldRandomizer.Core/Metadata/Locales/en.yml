@@ -135,7 +135,7 @@ FilesNeedPermissionText: The test starts once you allow the app to read the file
 FilesNotOpenText: The test starts once the app can open both files.
 FilesTestAgainText: Choose Test again once both files can be opened.
 FilesWaitingText: Waiting for .NET, which tests the files.
-FilesStoppedText: The files cannot be tested, because .NET does not run. Close the app and open it again.
+FilesStoppedText: The files cannot be tested, because .NET does not run.
 FilesTestingText: Testing the files.
 FilesLoadingText: Both files passed the test. Loading the game data.
 FilesReadyText: "Both files passed the test, and the game data is loaded. The game has the version {0}."
