@@ -255,6 +255,21 @@ await test("a watcher that comes late gets the present state", async () => {
     Assert.deepEqual(StatesOf(setup), [{ Kind: "Installing", Percent: null }]);
 });
 
+await test("each watcher gets every state until its watch ends", async () => {
+    const setup = new DotNetSetup(Folders([]), FailingServer(), OpenNothing, Assert.ifError);
+    const ended: DotNetState[] = [];
+    const first = StatesOf(setup);
+    const second = StatesOf(setup);
+    const endWatch = setup.Watch(state => {
+        ended.push(state);
+    });
+    await Given(setup, 2);
+    endWatch();
+    setup.Fits();
+    const states: readonly DotNetState[] = [{ Kind: "Installing", Percent: null }, { Kind: "Installed" }];
+    Assert.deepEqual([first, second, ended], [states, states, states.slice(0, 1)]);
+});
+
 await test("an error that no other try can cure ends the installation", async () => {
     const setup = new DotNetSetup(Folders([]), FailingServer(new TypeError("planted")), OpenNothing, Assert.ifError);
     await Assert.rejects(Given(setup, 2), TypeError);

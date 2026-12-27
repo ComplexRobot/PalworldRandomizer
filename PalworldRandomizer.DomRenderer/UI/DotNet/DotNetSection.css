@@ -1,0 +1,8 @@
+.dotnet-title {
+    font-weight: var(--strong-weight);
+}
+
+.dotnet-text {
+    color: var(--color-text-dim);
+    white-space: pre-line;
+}

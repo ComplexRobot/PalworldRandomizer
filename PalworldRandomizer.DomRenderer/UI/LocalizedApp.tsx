@@ -45,17 +45,18 @@ interface ILocalizedAppProperties {
  */
 export function LocalizedApp(properties: ILocalizedAppProperties): ReactNode {
     const { Tabs: tabs, Licenses: licenses, Settings: settings, Languages: languages } = properties;
-    const { GameFiles: gameFiles, LanguageTexts: languageTexts } = properties;
+    const { Host: host, GameFiles: gameFiles, LanguageTexts: languageTexts } = properties;
+    const dotNet = typeof host.DotNet === "string" ? null : host.DotNet;
     const { Language: code } = useStore(settings.State);
     const texts = useMemo(() => TextsIn(languageTexts, code), [languageTexts, code]);
     const services = useMemo((): IPageServices => ({
-        Licenses: licenses, Settings: settings, Languages: languages, GameFiles: gameFiles,
-    }), [licenses, settings, languages, gameFiles]);
+        Licenses: licenses, Settings: settings, Languages: languages, GameFiles: gameFiles, DotNet: dotNet,
+    }), [licenses, settings, languages, gameFiles, dotNet]);
     const language = TextsLanguage(languageTexts, code);
     useLayoutEffect(() => {
         document.documentElement.lang = language;
     }, [language]);
-    return <App Host={properties.Host} Tabs={tabs} Services={services} Toasts={properties.Toasts} Texts={texts}>
+    return <App Host={host} Tabs={tabs} Services={services} Toasts={properties.Toasts} Texts={texts}>
         <StripEnd Tabs={tabs} Settings={settings} Languages={languages} Texts={texts} />
     </App>;
 }

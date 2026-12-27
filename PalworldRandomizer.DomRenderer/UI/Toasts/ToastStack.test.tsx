@@ -64,12 +64,12 @@ await test("a screen reader follows the stack before a toast comes, and only an 
     Assert.deepEqual(ToastTexts(), []);
 });
 
-await test("a toast that stays open has no X", () => {
+await test("a toast that newer ones do not push out has an X too", () => {
     const toasts = DrawToasts("Other");
     act(() => {
         toasts.Show({ Title: () => "Needed", Text: () => "Text", Important: true, StaysOpen: true });
     });
-    Assert.deepEqual(ToastTexts(), [["Other", "Other text", _closeSymbol], ["Needed", "Text"]]);
+    Assert.deepEqual(ToastTexts(), [["Other", "Other text", _closeSymbol], ["Needed", "Text", _closeSymbol]]);
 });
 
 await test("a toast that shows follows the language", () => {
@@ -108,7 +108,7 @@ await test("a click on a button of a toast that then closes leaves the focus whe
         },
     };
     act(() => {
-        toasts.Show({ Title: () => "Second", Text: () => "Text", Important: true, StaysOpen: true, Actions: [action] });
+        toasts.Show({ Title: () => "Second", Text: () => "Text", Important: true, Actions: [action] });
     });
     const box = FocusedBox(context);
 

@@ -14,8 +14,10 @@
 @import "./Settings/CategoryList.css";
 @import "./Settings/SettingRow.css";
 @import "./Setup/SetupCategory.css";
+@import "./Setup/SetupSection.css";
 @import "./GameFiles/GameFiles.css";
 @import "./Dates/DatesSection.css";
+@import "./DotNet/DotNetSection.css";
 @import "./StripEnd/StripEnd.css";
 @import "./Tabs/TabStrip.css";
 @import "./Tabs/TabDropArea.css";

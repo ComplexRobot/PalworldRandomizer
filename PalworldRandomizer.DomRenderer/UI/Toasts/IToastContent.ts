@@ -13,8 +13,8 @@ export interface IToastContent {
     readonly Important: boolean;
 
     /**
-     * Whether the user needs the toast until the app closes it. It then has no X, and newer toasts do not push it out.
-     * Absent when the user can do without.
+     * Whether newer toasts leave the toast on the screen until the app or the user closes it. Absent when they can push
+     * it out.
      */
     readonly StaysOpen?: true;
 

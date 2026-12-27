@@ -1,4 +1,5 @@
 import type { IGameFilesCommands } from "../GameFiles/IGameFilesCommands.ts";
+import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
 import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
@@ -16,4 +17,7 @@ export interface IPageServices {
 
     /** The game files, or null when the host offers none. */
     readonly GameFiles: IGameFilesCommands | null;
+
+    /** The installation of .NET, or null where the host brings .NET along. */
+    readonly DotNet: IDotNetSetup | null;
 }

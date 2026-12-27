@@ -31,7 +31,7 @@ export function DatesSection(properties: IDatesSectionProperties): ReactNode {
         return TextOf(texts, `${choice}Name`);
     }
 
-    return <section className="dates" aria-labelledby={titleId}>
+    return <section className="setup-section dates" aria-labelledby={titleId}>
         <h2 id={titleId}>{TextOf(texts, "DatesSectionName")}</h2>
         <ChoiceRow Label={TextOf(texts, "DateOrderName")} Description={TextOf(texts, "DateOrderDescription")}
             Choices={DateOrders} Current={DateOrderOf(state, state.Language)} NameOf={NameOf} OnChoose={order => {

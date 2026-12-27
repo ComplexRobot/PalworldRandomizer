@@ -1,16 +1,3 @@
-.dates {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xl);
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.dates > h2 {
-    margin: 0;
-    font-size: var(--heading-size);
-}
-
 /* The place of a format or an example, and of the warning beside it. */
 .date-text {
     display: flex;

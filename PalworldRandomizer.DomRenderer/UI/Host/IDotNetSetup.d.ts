@@ -5,8 +5,11 @@ export interface IDotNetSetup {
     /** The address of Microsoft's page for downloading .NET. */
     readonly DownloadPage: string;
 
-    /** Hands the callback each state of the installation from now on, and the present one when it started before. */
-    Watch(changed: (state: DotNetState) => void): void;
+    /**
+     * Hands the callback each state of the installation until the returned call, and the present one now when the
+     * installation started before. Any number of callbacks can watch at once.
+     */
+    Watch(changed: (state: DotNetState) => void): () => void;
 
     /** Looks for .NET again after the installation failed, and installs it when it finds none. */
     Retry(): void;

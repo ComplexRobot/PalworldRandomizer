@@ -75,7 +75,7 @@ export function GameFilesSection(properties: IGameFilesSectionProperties): React
     const { AllFilesSwitch: hasSwitch, UnkeptFiles: hasUnkept } = files.Offers;
     const [showsAllFiles, setShowsAllFiles] = useState(false);
     const titleId = useId();
-    return <section className="game-files" aria-labelledby={titleId}>
+    return <section className="setup-section" aria-labelledby={titleId}>
         <h2 id={titleId}>{TextOf(texts, "GameFilesSectionName")}</h2>
         {GameFileNames.map(name => <GameFileBox key={name} Name={name} Files={files} ShowsAllFiles={showsAllFiles}
             Texts={texts} />)}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { DatesSection } from "../Dates/DatesSection.tsx";
+import { DotNetSection } from "../DotNet/DotNetSection.tsx";
 import { GameFilesSection } from "../GameFiles/GameFilesSection.tsx";
 import { LanguageSection } from "../Languages/LanguageSection.tsx";
 import type { IPageServices } from "../Pages/IPageServices.ts";
@@ -21,5 +22,6 @@ export function SetupCategory(properties: ISetupCategoryProperties): ReactNode {
         <LanguageSection Languages={services.Languages} Settings={services.Settings} Texts={texts} />
         {services.GameFiles !== null && <GameFilesSection Files={services.GameFiles} Texts={texts} />}
         <DatesSection Settings={services.Settings} Texts={texts} />
+        {services.DotNet !== null && <DotNetSection Setup={services.DotNet} Texts={texts} />}
     </div>;
 }

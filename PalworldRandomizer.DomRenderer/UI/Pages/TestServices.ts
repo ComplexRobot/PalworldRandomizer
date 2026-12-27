@@ -11,6 +11,7 @@ export function NewServices(changes: Partial<IPageServices> = {}): IPageServices
         Settings: NewSettings("en"),
         Languages: LanguagesOf("en", "fr", "de"),
         GameFiles: null,
+        DotNet: null,
         ...changes,
     };
 }

@@ -1,13 +1,12 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import type { DotNetFailure } from "../Host/DotNetFailure.js";
 import type { DotNetState } from "../Host/DotNetState.js";
-import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
 import { type LanguageTexts, TextsIn } from "../Languages/LanguageTexts.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
@@ -15,6 +14,7 @@ import type { Texts } from "../Texts/Texts.ts";
 import { MostToasts, ToastCommands } from "../Toasts/ToastCommands.ts";
 import { ToastStack } from "../Toasts/ToastStack.tsx";
 import { ShowDotNetSetup } from "./DotNetToasts.ts";
+import { TestDotNetSetup } from "./TestDotNetSetup.ts";
 
 /** Every reason for a failure. */
 const _reasons: readonly DotNetFailure[] = [
@@ -26,43 +26,6 @@ const _languageTexts: LanguageTexts = Object.fromEntries<Texts>([
     ["en", EnglishTexts],
     ["de", { DotNetInstallingTitle: ".NET wird installiert", DotNetRetryButtonName: "Erneut versuchen" }],
 ]);
-
-/** An installation whose states a test sets, and which counts what the user asked for. */
-class PlannedSetup implements IDotNetSetup {
-    /** Takes each state. */
-    private _changed: ((state: DotNetState) => void) | null = null;
-
-    /** The number of tries that the user asked for. */
-    public Retries = 0;
-
-    /** The number of times that the user asked for the page. */
-    public PagesOpened = 0;
-
-    /** The address of a page. */
-    public readonly DownloadPage = "https://example.com/dotnet";
-
-    /** Hands the callback each state. */
-    public Watch(changed: (state: DotNetState) => void): void {
-        this._changed = changed;
-    }
-
-    /** Counts the try. */
-    public Retry(): void {
-        this.Retries += 1;
-    }
-
-    /** Counts the page. */
-    public OpenDownloadPage(): void {
-        this.PagesOpened += 1;
-    }
-
-    /** Tells the state. */
-    public Change(state: DotNetState): void {
-        act(() => {
-            this._changed?.(state);
-        });
-    }
-}
 
 /** The toasts and the settings with their language. */
 interface ILocalizedStackProperties {
@@ -80,8 +43,8 @@ function LocalizedStack(properties: ILocalizedStackProperties): ReactNode {
 }
 
 /** Draws the toasts of an installation in the language of the settings, below those that show already. */
-function DrawSetup(settings = NewSettings("en"), toasts = new ToastCommands()): PlannedSetup {
-    const setup = new PlannedSetup();
+function DrawSetup(settings = NewSettings("en"), toasts = new ToastCommands()): TestDotNetSetup {
+    const setup = new TestDotNetSetup();
     ShowDotNetSetup(setup, toasts);
     render(<LocalizedStack Toasts={toasts} Settings={settings} />);
     return setup;
@@ -94,6 +57,11 @@ function ShowManyToasts(toasts: ToastCommands): void {
             toasts.Show({ Title: () => `Error ${String(place)}`, Text: () => "", Important: true });
         });
     });
+}
+
+/** Closes the only toast with its X. */
+async function CloseToast(): Promise<void> {
+    await userEvent.click(screen.getByRole("button", { name: "Close notification" }));
 }
 
 /** The titles of the toasts that show, from the top. */
@@ -153,7 +121,7 @@ await test("each failure has a text of its own", () => {
 await test("a failure shows also after the user closed the progress, and its button tries again", async () => {
     const setup = DrawSetup();
     setup.Change({ Kind: "Installing", Percent: 10 });
-    await userEvent.click(screen.getByRole("button", { name: "Close notification" }));
+    await CloseToast();
     setup.Change({ Kind: "Installing", Percent: 11 });
     Assert.deepEqual(Titles(), []);
     setup.Change({ Kind: "Failed", Reason: "NoConnection" });
@@ -163,7 +131,7 @@ await test("a failure shows also after the user closed the progress, and its but
     Assert.deepEqual(Titles(), ["Installing .NET"]);
 });
 
-await test("a failure stays with its ways out until the app installs again or .NET works", context => {
+await test("newer toasts leave a failure with its ways out until the app installs again or .NET works", context => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const states: readonly DotNetState[] = [{ Kind: "Installing", Percent: null }, { Kind: "Installed" }];
     states.forEach(state => {
@@ -173,12 +141,24 @@ await test("a failure stays with its ways out until the app installs again or .N
         ShowManyToasts(toasts);
         const failure = screen.getAllByRole("alert").find(toast => toast.textContent.startsWith(".NET"));
         Assert.ok(failure);
-        Assert.deepEqual(Array.from(failure.querySelectorAll("button"), button => button.textContent),
-            ["Try again", "Open download page"]);
+        const names = within(failure).getAllByRole("button")
+            .map(button => button.getAttribute("aria-label") ?? button.textContent);
+        Assert.deepEqual(names, ["Try again", "Open download page", "Close notification"]);
         setup.Change(state);
         Assert.equal(Titles().includes(".NET could not be installed"), false);
         cleanup();
     });
+});
+
+await test("the X closes a failure, and the failure of the next try shows again", async () => {
+    const setup = DrawSetup();
+    setup.Change({ Kind: "Failed", Reason: "NoConnection" });
+    await CloseToast();
+    Assert.deepEqual(Titles(), []);
+    setup.Change({ Kind: "Installing", Percent: null });
+    Assert.deepEqual(Titles(), ["Installing .NET"]);
+    setup.Change({ Kind: "Failed", Reason: "NoConnection" });
+    Assert.deepEqual(Titles(), [".NET could not be installed"]);
 });
 
 await test("a failure offers Microsoft's page for a download by hand, also as text", async () => {
@@ -212,7 +192,7 @@ await test("the toast takes the chosen language, also when it changes while the 
 await test("a closed toast stays closed when the language changes", async () => {
     const settings = NewSettings("en");
     DrawSetup(settings).Change({ Kind: "Installing", Percent: null });
-    await userEvent.click(screen.getByRole("button", { name: "Close notification" }));
+    await CloseToast();
     act(() => {
         settings.ChooseLanguage("de");
     });

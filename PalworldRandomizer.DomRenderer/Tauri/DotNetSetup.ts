@@ -35,8 +35,8 @@ export class DotNetSetup implements IDotNetSetup, IDotNetSource {
     /** The present state of the installation, or null before it starts. */
     private _state: DotNetState | null = null;
 
-    /** Takes each state of the installation, or null when nothing does. */
-    private _changed: ((state: DotNetState) => void) | null = null;
+    /** What takes each state of the installation. */
+    private readonly _watchers = new Set<(state: DotNetState) => void>();
 
     /** Ends the wait for another try, or null before the first one. */
     private _retry: (() => void) | null = null;
@@ -53,13 +53,20 @@ export class DotNetSetup implements IDotNetSetup, IDotNetSource {
         this._logError = logError;
     }
 
-    /** Hands the callback each state of the installation from now on, and the present one when it started before. */
-    public Watch(changed: (state: DotNetState) => void): void {
-        this._changed = changed;
+    /**
+     * Hands the callback each state of the installation until the returned call, and the present one now when the
+     * installation started before.
+     */
+    public Watch(changed: (state: DotNetState) => void): () => void {
+        this._watchers.add(changed);
 
         if (this._state !== null) {
             changed(this._state);
         }
+
+        return () => {
+            this._watchers.delete(changed);
+        };
     }
 
     /** Looks for .NET again after the installation failed, and installs it when it finds none. */
@@ -216,6 +223,8 @@ export class DotNetSetup implements IDotNetSetup, IDotNetSource {
     /** Keeps the state and tells it. */
     private Change(state: DotNetState): void {
         this._state = state;
-        this._changed?.(state);
+        this._watchers.forEach(changed => {
+            changed(state);
+        });
     }
 }

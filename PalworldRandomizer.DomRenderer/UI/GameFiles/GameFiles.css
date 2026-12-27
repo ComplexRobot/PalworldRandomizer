@@ -1,17 +1,5 @@
-.game-files {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xl);
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.game-files > h2 {
-    margin: 0;
-    font-size: var(--heading-size);
-}
-
-.game-files p {
+.game-file > p,
+.files-status > p {
     margin: 0;
 }
 
