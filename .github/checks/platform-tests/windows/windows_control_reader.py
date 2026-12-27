@@ -13,7 +13,9 @@ CACHED_PROPERTIES = (INTERFACES.UIA_BoundingRectanglePropertyId, INTERFACES.UIA_
     INTERFACES.UIA_SelectionItemIsSelectedPropertyId)
 ROLES = {INTERFACES.UIA_DocumentControlTypeId: Role.DOCUMENT, INTERFACES.UIA_ButtonControlTypeId: Role.BUTTON,
     INTERFACES.UIA_TabControlTypeId: Role.TAB_LIST, INTERFACES.UIA_TabItemControlTypeId: Role.TAB,
-    INTERFACES.UIA_EditControlTypeId: Role.TEXT_BOX}
+    INTERFACES.UIA_EditControlTypeId: Role.TEXT_BOX, INTERFACES.UIA_ComboBoxControlTypeId: Role.COMBO_BOX}
+# The roles of the controls with a value.
+VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX)
 WHOLE_TEXT = -1
 
 
@@ -51,11 +53,11 @@ class WindowsControlReader(RepeatingControlReader):
         return request
 
 
-# The control of the element of the role, with the controls of the elements below it.
+# The control of the element of the role, with the controls of the elements below it but the choices of a dropdown.
 def _control(element: INTERFACES.IUIAutomationElement, role: Role) -> Control:
     text_box = role is Role.TEXT_BOX
     has_text = text_box and element.GetCachedPropertyValue(INTERFACES.UIA_IsTextPatternAvailablePropertyId)
-    text = element.GetCachedPropertyValue(INTERFACES.UIA_ValueValuePropertyId) if text_box else ""
+    text = element.GetCachedPropertyValue(INTERFACES.UIA_ValueValuePropertyId) if role in VALUE_ROLES else ""
     bounds = element.CachedBoundingRectangle
     return Control(role,
         element.CachedName or "",
@@ -64,7 +66,7 @@ def _control(element: INTERFACES.IUIAutomationElement, role: Role) -> Control:
         _caret(element) if has_text else None,
         bool(element.CachedHasKeyboardFocus),
         element.GetCachedPropertyValue(INTERFACES.UIA_SelectionItemIsSelectedPropertyId) is True,
-        _children(element))
+        () if role is Role.COMBO_BOX else _children(element))
 
 
 # The role of the element.

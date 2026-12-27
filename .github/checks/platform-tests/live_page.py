@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from cases.drop_cases import drops_change_only_the_text_of_a_text_box
-from cases.geometry import bottom
+from cases.geometry import bottom, right
 from cases.language_cases import language_list_keeps_the_keys
 from cases.new_tab_page import FOUND_PAGE, PAGES, SEARCH
 from cases.panel_cases import hidden_panel_opens_again
@@ -19,7 +19,8 @@ from driver.role import Role
 from driver.session import Session
 from system_drag import SystemDrag
 
-# The name of the section with the licenses on the Settings page, and the start of the line of a crate in them.
+# The name of the category of the Settings page with the licenses and of the section in it, and the start of the line of
+# a crate in them.
 LICENSES = "Licenses"
 LICENSED_CRATE = "\ntauri 2."
 
@@ -110,14 +111,17 @@ class PageTests(DesktopTestCase):
             hidden_panel_opens_again(self.shared_steps(session))
 
     # The Settings page shows the licenses, those of the crates of the host among them, once the user opens their
-    # section.
+    # category and the section in it, which lies at the right of the list of the categories.
     def test_the_settings_page_shows_the_licenses(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)
             _, settings = self.strip_end(session)
             session.actions.click(settings.bounds.center)
-            section = self.wait_for_control(session, "click the settings button", f"a section {LICENSES!r}",
-                lambda control: control.name == LICENSES)
+            category = self.wait_for_control(session, "click the settings button", f"a category {LICENSES!r}",
+                lambda control: control.role is Role.BUTTON and control.name == LICENSES)
+            session.actions.click(category.bounds.center)
+            section = self.wait_for_control(session, "click the category", f"a section {LICENSES!r}",
+                lambda control: control.name == LICENSES and control.bounds.left >= right(category.bounds))
             session.actions.click(section.bounds.center)
             self.wait_for_control(session, "open the licenses", f"a text box holding {LICENSED_CRATE!r}",
                 lambda control: control.role is Role.TEXT_BOX and LICENSED_CRATE in control.value)

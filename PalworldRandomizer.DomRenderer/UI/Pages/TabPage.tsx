@@ -1,10 +1,12 @@
 import { memo, type ReactNode } from "react";
 import type { ErrorLog } from "../Host/ErrorLog.js";
-import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
+import { CategoryList } from "../Settings/CategoryList.tsx";
+import { CurrentCategory, OpenCategory } from "../Settings/CategoryRules.ts";
 import { DrawingGuard } from "../Shared/DrawingGuard.tsx";
 import type { ITab } from "../Tabs/ITab.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
+import type { IPageServices } from "./IPageServices.ts";
 import { NewTabPage } from "./NewTabPage.tsx";
 import { PagePanel } from "./PagePanel.tsx";
 import { PageParts } from "./PageParts.tsx";
@@ -16,10 +18,10 @@ interface ITabPageProperties {
     readonly Tab: ITab;
 
     /** The tabs of the window. */
-    readonly Tabs: Pick<ITabCommands, "SearchIn" | "OpenPage" | "ChangeArrangement">;
+    readonly Tabs: Pick<ITabCommands, "SearchIn" | "OpenPage" | "ChangeHistory" | "ChangeArrangement">;
 
-    /** The licenses of everything of others that the app ships. */
-    readonly Licenses: ILicensesCommands;
+    /** What the pages of all tabs show and change together. */
+    readonly Services: IPageServices;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -33,7 +35,8 @@ function PageContent(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
 
     if (tab.Page.Name === "Settings") {
-        return <SettingsPage Texts={texts} Licenses={properties.Licenses} />;
+        return <SettingsPage Category={CurrentCategory(tab.Page.History)} Services={properties.Services}
+            Texts={texts} />;
     }
 
     if (tab.Page.Name !== "NewTab") {
@@ -49,6 +52,17 @@ function PageContent(properties: ITabPageProperties): ReactNode {
         }} />;
 }
 
+/** What the panels of the page in the tab hold, by their names. A panel that is not built yet is not among them. */
+function PanelContents(properties: ITabPageProperties): Readonly<Record<string, ReactNode>> {
+    const { Tab: tab, Tabs: tabs } = properties;
+    return tab.Page.Name !== "Settings" ? {} : {
+        Categories: <CategoryList Current={CurrentCategory(tab.Page.History)} Texts={properties.Texts}
+            OnOpen={category => {
+                tabs.ChangeHistory(tab.Id, OpenCategory(category));
+            }} />,
+    };
+}
+
 /** The page that is open in the tab: the New Tab page, which has no panels, or the parts of a page of the app. */
 function WholePage(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
@@ -58,7 +72,7 @@ function WholePage(properties: ITabPageProperties): ReactNode {
         return content;
     }
 
-    return <PageParts Page={tab.Page} Texts={texts} OnChange={change => {
+    return <PageParts Page={tab.Page} Panels={PanelContents(properties)} Texts={texts} OnChange={change => {
         tabs.ChangeArrangement(tab.Id, change);
     }}>
         {content}

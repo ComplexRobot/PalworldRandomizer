@@ -9,9 +9,9 @@ from cases.target_profile import TargetProfile
 from cases.window_cases import window_cases
 
 
-# Every case that applies to the target, in the order they run: tabs, search box, drops, language list, panels,
-# shortcuts, window. The desktop app has them on the simulated app alone, where every key reaches the app. Two cases
-# with one name are refused.
+# Every case that applies to the target, in the order they run: tabs, search box, drops, language, panels, shortcuts,
+# window. The desktop app has them on the simulated app alone, where every key reaches the app. Two cases with one name
+# are refused.
 def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
     cases = (*tab_cases(profile), *search_cases(profile), *DROP_CASES, *LANGUAGE_CASES,
         *PANEL_CASES, *shortcut_cases(profile.operating_system), *window_cases(profile))

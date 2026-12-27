@@ -5,6 +5,7 @@
 import json
 
 from browser_app import CLOSE_TOAST, PLUS, SEARCH_BOX, SHOWN_PAGE, TOASTS, meet_error, page_button, wait_for_start
+from browser_category_parts import LICENSES_CATEGORY, category_button
 from browser_page import CONTROL, SHIFT
 from browser_strip_layout import LAST_TAB
 from cases.geometry import point_in
@@ -237,10 +238,12 @@ def check_symbols(page, results):
         f"the family and whether the page brings the font, for each symbol: {fonts}")
 
 
-# Checks that the page loads the licenses only when the user opens their section on the Settings page, the page of the
-# selected tab. The browser may list a request only after the page has its answer, so the times of the requests tell
-# which of them came before the click.
+# Opens the category of the licenses on the Settings page, the page of the selected tab, and checks that the page loads
+# them only when the user opens the section in it. The browser may list a request only after the page has its answer, so
+# the times of the requests tell which of them came before the click.
 def check_licenses(page, results):
+    page.click_element(category_button(LICENSES_CATEGORY))
+    page.wait_for(f"{LICENSES} !== null", True)
     clicked = page.value("performance.now()")
     page.click_element(LICENSES)
     shown = page.waits_for(SHOWS_LICENSES, True)

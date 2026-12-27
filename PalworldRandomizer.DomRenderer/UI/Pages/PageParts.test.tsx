@@ -3,11 +3,11 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import { PageArea } from "./PageArea.tsx";
 import type { PageName } from "./PageName.ts";
+import { NewServices } from "./TestServices.ts";
 
 /** Draws the page area of a window with one tab for each of the pages, of which the last one is selected. */
 function DrawPages(...pages: readonly PageName[]): TabCommands {
@@ -19,7 +19,7 @@ function DrawPages(...pages: readonly PageName[]): TabCommands {
 
         tabs.OpenPage(place + 1, page);
     });
-    render(<PageArea Tabs={tabs} Licenses={NewLicenses()} Texts={EnglishTexts}
+    render(<PageArea Tabs={tabs} Services={NewServices()} Texts={EnglishTexts}
         ErrorLog={{ ReportError: Assert.fail }} />);
     return tabs;
 }

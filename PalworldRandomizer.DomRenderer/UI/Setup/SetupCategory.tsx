@@ -1,0 +1,21 @@
+import type { ReactNode } from "react";
+import { LanguageSection } from "../Languages/LanguageSection.tsx";
+import type { IPageServices } from "../Pages/IPageServices.ts";
+import type { Texts } from "../Texts/Texts.ts";
+
+/** What the category Setup shows. */
+interface ISetupCategoryProperties {
+    /** What the sections of the category act on. */
+    readonly Services: IPageServices;
+
+    /** The texts of the UI. */
+    readonly Texts: Texts;
+}
+
+/** The category Setup of the Settings page: its sections, one below the other. */
+export function SetupCategory(properties: ISetupCategoryProperties): ReactNode {
+    const { Services: services, Texts: texts } = properties;
+    return <div className="setup">
+        <LanguageSection Languages={services.Languages} Settings={services.Settings} Texts={texts} />
+    </div>;
+}

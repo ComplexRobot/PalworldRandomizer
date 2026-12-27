@@ -10,6 +10,7 @@ KEY_CODES = {
     Key.LEFT: ("ArrowLeft",),
     Key.RIGHT: ("ArrowRight",),
     Key.ESCAPE: ("Escape",),
+    Key.ENTER: ("Enter",),
 }
 
 # The codes of the brackets on a US keyboard, which the runners have.

@@ -24,7 +24,10 @@ ROLES = {
     "AXRadioButton": Role.TAB,
     "AXTextField": Role.TEXT_BOX,
     "AXTextArea": Role.TEXT_BOX,
+    "AXPopUpButton": Role.COMBO_BOX,
 }
+# The roles of the controls with a value.
+VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX)
 # The accessibility roles of what gives the value 1 while it is chosen: a tab, and a row of a menu with a check mark.
 CHOICES = ("AXRadioButton", "AXMenuItem")
 # The name that the driver gives each button of the window by its subrole. The green button is one for full screen, or
@@ -95,8 +98,8 @@ def _control(values: dict[str, object], focused: bool, held: tuple[Control, ...]
 
     text_range = values[TEXT_RANGE]
     caret = int(text_range[0]) if role == Role.TEXT_BOX and isinstance(text_range, tuple) else None
-    return (Control(role, name, area_of(values), text if role == Role.TEXT_BOX else "", caret, focused, selected,
-        held),)
+    return (Control(role, name, area_of(values), text if role in VALUE_ROLES else "", caret, focused, selected,
+        () if role == Role.COMBO_BOX else held),)
 
 
 # The driver's name for a button of the window; for others the element's title or description; for a static text its

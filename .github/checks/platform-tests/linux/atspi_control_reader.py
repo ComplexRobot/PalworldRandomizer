@@ -16,18 +16,24 @@ ROLES = {
     Atspi.Role.PAGE_TAB_LIST: Role.TAB_LIST,
     Atspi.Role.PAGE_TAB: Role.TAB,
     Atspi.Role.ENTRY: Role.TEXT_BOX,
+    Atspi.Role.COMBO_BOX: Role.COMBO_BOX,
 }
 WHOLE_TEXT = (0, -1)
+
+# The attribute in which Firefox gives the name of the choice that a dropdown shows, whose choices it does not list
+# while the dropdown is closed.
+VALUE_TEXT = "valuetext"
 
 # The offset that a text box reports in place of a caret's.
 NO_CARET = -1
 
 
 # Reads the app window's live controls from the AT-SPI accessibility bus: the frame of the app's process with every
-# control it holds, each with its role, name, place on the screen, focus and selection, and for a text box its text
-# and caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected. A document is one that
-# the window shows, since Firefox also lists the pages of its other tabs. A control without a name that holds no other
-# is named by its text, because Firefox lists a text only as that of the control around it.
+# control it holds, each with its role, name, place on the screen, focus and selection, and for a text box its text and
+# caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected. A document is one that the
+# window shows, since Firefox also lists the pages of its other tabs. A control without a name that holds no other is
+# named by its text, because Firefox lists a text only as that of the control around it. The value of a dropdown is the
+# name of its selected choice.
 class AtspiControlReader(RepeatingControlReader):
     # Reads the one window of the app's process among the windows.
     def __init__(self, windows: AccessibleWindows, app: WindowOwner) -> None:
@@ -83,9 +89,16 @@ def _control(accessible: Atspi.Accessible) -> Control:
         value = Atspi.Text.get_text(accessible, *WHOLE_TEXT) if text_box else ""
         caret = _caret(accessible, value) if text_box else None
         held = children(accessible)
+        shown_choice = accessible.get_attributes().get(VALUE_TEXT, "") if role is Role.COMBO_BOX else ""
         name = accessible.get_name() or ("" if held or text_box else _text(accessible))
+
+    controls = tuple(_control(child) for child in held)
+
+    if role is Role.COMBO_BOX:
+        value = shown_choice or next((choice.name for child in controls for choice in child.walk() if choice.selected),
+            "")
+        controls = ()
 
     return Control(role, name, Rectangle(extents.x, extents.y, extents.width, extents.height), value, caret,
         states.contains(Atspi.StateType.FOCUSED),
-        states.contains(Atspi.StateType.SELECTED) or states.contains(Atspi.StateType.CHECKED),
-        tuple(_control(child) for child in held))
+        states.contains(Atspi.StateType.SELECTED) or states.contains(Atspi.StateType.CHECKED), controls)

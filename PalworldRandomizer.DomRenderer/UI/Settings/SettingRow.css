@@ -1,0 +1,27 @@
+/* The control goes below the texts when they would be narrower than 16rem beside it. */
+.setting-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-m) var(--space-2xl);
+}
+
+.setting-texts {
+    flex: 1 1 16rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.setting-label {
+    font-weight: var(--strong-weight);
+}
+
+.setting-description {
+    margin: var(--space-xs) 0 0;
+    color: var(--color-text-dim);
+    font-size: var(--small-text-size);
+}
+
+.setting-control {
+    max-width: 100%;
+}

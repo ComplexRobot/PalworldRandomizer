@@ -6,6 +6,7 @@ from case_fakes.simulated_languages import LANGUAGE_NAMES, SimulatedLanguages
 from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_tab import SimulatedTab
 from cases.geometry import bottom, contains, right
+from cases.language_cases import LANGUAGE_LABEL
 from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL
 from cases.panel_cases import HIDE_PANEL
 from cases.tab_cases import MOVE_RIGHT
@@ -31,6 +32,7 @@ CLOSE_BUTTON_RIGHT = 4
 CLOSE_BUTTON_TOP = 7
 SEARCH_BOX = Rectangle(100, 100, 300, 30)
 PAGE_BUTTON = Rectangle(100, 150, 300, 30)
+DROPDOWN = Rectangle(300, 100, 150, 30)
 # The top of the panel in the window, the size of its button and the height of its strip, which is as wide as that
 # button.
 PANEL_TOP = 100
@@ -72,7 +74,7 @@ class SimulatedLayout:
             children=(Control(Role.OTHER, "", window, children=tabs),))
         strip_buttons = Control(Role.OTHER, tab_list.name, Rectangle(start, window.top + strip_height, 0, 0),
             children=tuple(control for control in entry_controls if control.role == Role.BUTTON))
-        page_controls = self._page(window, selected, search_focused)
+        page_controls = self._page(window, selected, search_focused, languages)
         self._regions.append(Region(RegionKind.PAGE, window))
         self.root = Control(Role.DOCUMENT, APP_TITLE, window, children=(
             Control(Role.OTHER, "", window, children=(tab_list, strip_buttons, *header)),
@@ -89,9 +91,17 @@ class SimulatedLayout:
             RegionKind.PLUS) else None
 
     # Adds the regions of the page of the tab and returns their controls: the search box and the button of FOUND_PAGE on
-    # the New Tab page, and on an opened page the button that hides its panel or, while it is hidden, its strip.
-    def _page(self, window: Rectangle, tab: SimulatedTab, search_focused: bool) -> tuple[Control, ...]:
+    # the New Tab page, the dropdown of the language on the Settings page, and on another page the button that hides its
+    # panel or, while it is hidden, its strip.
+    def _page(self, window: Rectangle, tab: SimulatedTab, search_focused: bool,
+        languages: SimulatedLanguages) -> tuple[Control, ...]:
         panel = tab.panel
+
+        if tab.shows_settings:
+            dropdown = _inside(window, DROPDOWN)
+            self._regions.append(Region(RegionKind.DROPDOWN, dropdown))
+            return (Control(Role.COMBO_BOX, LANGUAGE_LABEL, dropdown, LANGUAGE_NAMES[languages.in_dropdown],
+                focused=languages.marked_choice is not None),)
 
         if panel is None:
             search, button = _inside(window, SEARCH_BOX), _inside(window, PAGE_BUTTON)

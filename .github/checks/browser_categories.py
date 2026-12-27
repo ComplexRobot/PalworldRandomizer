@@ -1,0 +1,128 @@
+# The checks of the categories of the Settings page and of the dropdown of the language in a real browser, for
+# browser_subpath.py. They run on a page with one tab, use the list by the real mouse and keyboard of the browser, and
+# visit both categories in the least window of the desktop app with a text size of 200 percent and in a contrast theme.
+from browser_app import wait_for_start
+from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, DROPDOWN, LICENSES_CATEGORY, PANEL, SETUP,
+    categories_with, category_button)
+from browser_desktop_window import DRAWN_BUTTONS, show_window
+from browser_history import BACK, FORWARD, button_of, check_open, right_click
+from browser_language_list import LANGUAGE_BUTTON
+from browser_languages import BUTTON_FLAG
+from browser_page import SHIFT
+from browser_pages import LICENSES, LOW_PAGE, SCROLLED, SCROLLER, SHOWS_LICENSES
+from browser_panel_parts import strip_of
+from browser_panels import check_reach, click_in_view
+from browser_phone import LICENSES_TEXT
+from browser_strip_layout import SETTINGS_BUTTON
+from browser_text_size import LARGE, STANDARD
+from desktop.least_window import LEAST_SIZE
+
+# The class and the text of the control with the focus, and the style of its ring: that of the app, or that of the
+# browser on the name of the licenses.
+FOCUS = """(focused => [focused.className, focused.textContent, getComputedStyle(focused).outlineStyle])(
+    document.activeElement)"""
+APP_RING = "solid"
+BROWSER_RING = "auto"
+
+# The language in the dropdown with the flag on the language button, for the first and the second language.
+LANGUAGES = f"[{DROPDOWN}.value, {BUTTON_FLAG}]"
+FIRST_LANGUAGE = ["en", "US.png"]
+SECOND_LANGUAGE = ["es-ES", "ES.png"]
+FIRST_ROW = "document.querySelector(':popover-open button')"
+
+# Whether each category has a line at its start, by which a contrast theme tells the current one.
+START_LINES = """[...document.querySelectorAll('.category')]
+    .map(category => Number.parseFloat(getComputedStyle(category).borderInlineStartWidth) > 0)"""
+
+
+# Checks under the name that the list marks the category with the title and that the main part shows it.
+def check_category(page, results, name, title):
+    results.check_value(page, name, CATEGORIES, categories_with(title))
+
+
+# Opens the Settings page, goes to the licenses by the list, and back and forward by the buttons of the history.
+def check_mouse(page, results):
+    page.click_element(SETTINGS_BUTTON)
+    check_category(page, results, "Settings page opened with Setup", SETUP)
+    page.save_screenshot("Setup")
+    page.click_element(category_button(LICENSES_CATEGORY))
+    check_category(page, results, "Category opened by a click", LICENSES_CATEGORY)
+    page.click_element(button_of(BACK))
+    check_category(page, results, "Category before after a click on back", SETUP)
+    page.click_element(button_of(FORWARD))
+    check_category(page, results, "Category after a click on forward", LICENSES_CATEGORY)
+    right_click(page, BACK)
+    check_open(page, results, "Category named in the back list", BACK, [SETUP])
+    page.press_key("Escape")
+
+
+# Scrolls the open licenses down, and checks that a click on their category in the list shows them from the top.
+def check_top(page, results):
+    page.click_element(LICENSES)
+    page.wait_for(SHOWS_LICENSES, True)
+    page.set_size(height=LOW_PAGE)
+    page.value(f"{SCROLLER}.scrollTop = {SCROLLED}")
+    page.wait_for(f"{SCROLLER}.scrollTop", SCROLLED)
+    page.click_element(category_button(LICENSES_CATEGORY))
+    results.check_value(page, "Category shown from its top", f"{SCROLLER}.scrollTop", 0)
+    page.set_size()
+
+
+# Goes from a text box, which the mouse gave the focus, to the list with the keyboard alone, opens Setup there and
+# changes the language in the dropdown. Each control on the way shows a ring.
+def check_keyboard(page, results):
+    page.click_element(LICENSES_TEXT)
+
+    for expected in (["", LICENSES_CATEGORY, BROWSER_RING], ["category", LICENSES_CATEGORY, APP_RING],
+        ["category", SETUP, APP_RING]):
+        page.press_key("Tab", SHIFT)
+        results.check_value(page, f"Focus on {expected[0] or 'section'} {expected[1]} by Shift+Tab", FOCUS, expected)
+
+    page.press_key("Enter")
+    check_category(page, results, "Category opened by Enter", SETUP)
+    results.check_value(page, "Focus kept in the list", FOCUS, ["category", SETUP, APP_RING])
+    page.press_key("Tab")
+    page.press_key("Tab")
+    results.check_value(page, "Dropdown reached by Tab", f"[document.activeElement === {DROPDOWN}, {FOCUS}[2]]",
+        [True, APP_RING])
+    results.check_value(page, "First language in the dropdown and on the button", LANGUAGES, FIRST_LANGUAGE)
+    page.press_key("ArrowDown")
+    results.check_value(page, "Language chosen in the dropdown", LANGUAGES, SECOND_LANGUAGE)
+    page.click_element(LANGUAGE_BUTTON)
+    page.click_element(FIRST_ROW)
+    results.check_value(page, "Language chosen by the button", LANGUAGES, FIRST_LANGUAGE)
+
+
+# Checks both categories and their list in the least window of the desktop app at the large text size.
+def check_least_window(page, results):
+    show_window(page, DRAWN_BUTTONS)
+    page.set_text_size(LARGE)
+    page.set_size(*LEAST_SIZE)
+    check_reach(page, results, "of Setup in the least window")
+    results.check_value(page, "Dropdowns whole in the least window", CUT_DROPDOWNS, [])
+    click_in_view(page, strip_of(PANEL))
+    check_reach(page, results, "of the categories in the least window")
+    check_contrast_theme(page, results)
+    click_in_view(page, category_button(LICENSES_CATEGORY))
+    check_category(page, results, "Category opened in the least window", LICENSES_CATEGORY)
+    check_reach(page, results, "of the licenses in the least window")
+
+
+# Checks that a contrast theme gives the current category alone a line.
+def check_contrast_theme(page, results):
+    page.emulate_contrast_theme(True)
+    page.save_screenshot("Categories-in-contrast-theme")
+    results.check_value(page, "Current category in a contrast theme", START_LINES, [True, False])
+    page.emulate_contrast_theme(False)
+
+
+# Runs every check of this file on the page once the app runs.
+def check_categories(page, results):
+    wait_for_start(page)
+    page.emulate_focus()
+    check_mouse(page, results)
+    check_top(page, results)
+    check_keyboard(page, results)
+    check_least_window(page, results)
+    page.set_text_size(STANDARD)
+    page.set_size()

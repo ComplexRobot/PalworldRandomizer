@@ -1,0 +1,7 @@
+.setup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3xl);
+    max-width: var(--page-column-width);
+    margin: 0 var(--space-3xl) var(--space-3xl);
+}

@@ -1,7 +1,7 @@
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { HistoryButtons } from "./History/HistoryButtons.tsx";
 import type { IUIHost } from "./Host/IUIHost.js";
-import type { ILicensesCommands } from "./Licenses/ILicensesCommands.ts";
+import type { IPageServices } from "./Pages/IPageServices.ts";
 import { PageArea } from "./Pages/PageArea.tsx";
 import { DrawingGuard } from "./Shared/DrawingGuard.tsx";
 import type { IStripMenuTarget } from "./StripMenu/IStripMenuTarget.ts";
@@ -27,8 +27,8 @@ interface IAppProperties {
     /** The tabs of the window. */
     readonly Tabs: ITabCommands;
 
-    /** The licenses of everything of others that the app ships. */
-    readonly Licenses: ILicensesCommands;
+    /** What the pages of all tabs show and change together. */
+    readonly Services: IPageServices;
 
     /** The toasts of the window. */
     readonly Toasts: IToastCommands;
@@ -71,7 +71,7 @@ export function App(properties: IAppProperties): ReactNode {
             {properties.children}
             <div className="content">
                 <HistoryButtons Tabs={tabs} Texts={texts} />
-                <PageArea Tabs={tabs} Licenses={properties.Licenses} Texts={texts} ErrorLog={host} />
+                <PageArea Tabs={tabs} Services={properties.Services} Texts={texts} ErrorLog={host} />
             </div>
             <ToastStack Toasts={properties.Toasts} Texts={texts} />
             <div className="status-bar" />

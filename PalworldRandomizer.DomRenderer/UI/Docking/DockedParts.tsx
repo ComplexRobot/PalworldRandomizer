@@ -18,6 +18,9 @@ interface IDockedPartsProperties {
     /** The parts in the order in which the keyboard and a screen reader reach them. */
     readonly Parts: readonly IDockedPart[];
 
+    /** What the main part shows. Once it is another object, the main part comes back from under a panel. */
+    readonly MainSubject?: object;
+
     /** The texts of the UI. */
     readonly Texts: Texts;
 
@@ -29,19 +32,26 @@ interface IDockedPartsProperties {
  * Parts that fill the element around them as their arrangement says. All parts lie side by side in the document, in an
  * order that no change of the arrangement touches, because a part whose element moves in the document loses its scroll
  * position. While the area is too small for all parts, it shows the panels as strips and leaves the arrangement as it
- * is. A panel that the user opens then covers the main part until the user hides it or the area grows.
+ * is. A panel that the user opens then covers the main part until the user hides it, the area grows or the main part
+ * shows something else.
  */
 export function DockedParts(properties: IDockedPartsProperties): ReactNode {
-    const { Arrangement: arrangement, Parts: parts, OnChange: onChange } = properties;
+    const { Arrangement: arrangement, Parts: parts, MainSubject: mainSubject, OnChange: onChange } = properties;
     const area = useRef<HTMLDivElement>(null);
     const size = useAreaSize(area);
     const [covering, setCovering] = useState<string | null>(null);
+    const [subject, setSubject] = useState(mainSubject);
     const isSmall = size !== null && IsTooSmall(size, arrangement);
     const panels = parts.filter(part => part.Title !== null).map(part => part.Name);
     const closed = isSmall ? WithHiddenPanels(arrangement, panels) : arrangement;
     const shown = covering === null ? closed : InPlaceOfMain(closed, panels, covering);
 
     if (!isSmall && covering !== null) {
+        setCovering(null);
+    }
+
+    if (subject !== mainSubject) {
+        setSubject(mainSubject);
         setCovering(null);
     }
 

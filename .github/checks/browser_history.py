@@ -1,6 +1,6 @@
 # The checks of the back and forward buttons and their lists in a real browser, for browser_subpath.py. They run on a
-# page with one tab and use the buttons by the real mouse and keyboard of the browser. No page of the app adds
-# an entry to its history yet, so the checks take the tabs of the window from the properties that React keeps on the
+# page with one tab and use the buttons by the real mouse and keyboard of the browser. The New Tab page adds
+# no entry to its history, so the checks take the tabs of the window from the properties that React keeps on the
 # page area, and change the history with the command that a page would use.
 import json
 

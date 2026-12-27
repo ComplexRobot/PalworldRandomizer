@@ -103,6 +103,7 @@ addEventListener("load", async () => {
         log("refused eval");
     }
     (await find("button[aria-label=Settings]")).click();
+    (await find("li:last-child > .category")).click();
     (await find("details.licenses summary")).click();
     await find(".licenses-text", box => box.value.includes("\\ntauri 2."));
     setTimeout(() => log("done"), lateReports);
