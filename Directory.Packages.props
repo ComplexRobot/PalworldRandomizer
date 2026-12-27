@@ -16,6 +16,7 @@
         <PackageVersion Include="SharpYaml" Version="3.18.0" />
         <PackageVersion Include="SkiaSharp" Version="3.119.4" />
         <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+        <PackageVersion Include="System.IO.Hashing" Version="10.0.8" />
         <PackageVersion Include="ZstdSharp.Port" Version="0.8.8" />
     </ItemGroup>
 
