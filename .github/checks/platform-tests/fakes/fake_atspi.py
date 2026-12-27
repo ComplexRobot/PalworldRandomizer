@@ -5,7 +5,7 @@ from fakes.fake_accessible import DEFUNCT, FakeAccessible
 from fakes.fake_bus_error import FakeBusError
 
 
-# The roles that the Linux driver names, and SECTION, which it does not.
+# The roles that the Linux driver names, and SECTION, MENU and MENU_ITEM, which it does not.
 class Role(enum.Enum):
     FRAME = enum.auto()
     DOCUMENT_FRAME = enum.auto()
@@ -16,6 +16,9 @@ class Role(enum.Enum):
     PAGE_TAB_LIST = enum.auto()
     PAGE_TAB = enum.auto()
     ENTRY = enum.auto()
+    COMBO_BOX = enum.auto()
+    MENU = enum.auto()
+    MENU_ITEM = enum.auto()
 
 
 # The modules by name that stand in for PyGObject, so that the Linux driver loads without it. The accessibility bus

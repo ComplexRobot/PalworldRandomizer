@@ -27,6 +27,16 @@ GenerationStatusPanelName: Generation status
 ResultsPanelName: Results
 SpawnAreasPanelName: Spawn areas
 HidePanelButtonName: "Hide {0}"
+MovePanelButtonName: "Move {0}"
+LeftEdgeRowName: Left edge
+RightEdgeRowName: Right edge
+TopEdgeRowName: Top edge
+BottomEdgeRowName: Bottom edge
+LeftSideRowName: "Left of {0}"
+RightSideRowName: "Right of {0}"
+TopSideRowName: "Above {0}"
+BottomSideRowName: "Below {0}"
+MainPartName: the main part
 SearchPagesHint: Search pages
 UndoClosedTab: Undo
 TabListName: Open tabs
@@ -37,6 +47,15 @@ MoveTabLeftRowName: Move left
 MoveTabRightRowName: Move right
 MoveTabToStartRowName: Move to start
 MoveTabToEndRowName: Move to end
+DockTabLeftRowName: Dock left
+DockTabRightRowName: Dock right
+DockTabTopRowName: Dock top
+DockTabBottomRowName: Dock bottom
+UndockTabRowName: Undock
+DockedTabLeftText: Docked at the left edge of the window
+DockedTabRightText: Docked at the right edge of the window
+DockedTabTopText: Docked at the top edge of the window
+DockedTabBottomText: Docked at the bottom edge of the window
 CloseOtherTabsRowName: Close other tabs
 CloseTabsToTheRightRowName: Close tabs to the right
 ReopenClosedTabRowName: Reopen closed tab
@@ -52,7 +71,9 @@ RandomizerGeneratePageDescription: Order templates, resolve overlaps and generat
 SpawnEditorPageDescription: Inspect and edit spawn tables as YAML or JSON.
 SettingsPageDescription: Set up game files, language, appearance and the text editor.
 NoMatchingPages: No page matches the search.
-LicensesSectionName: Licenses
+SetupCategoryName: Setup
+LanguageDescription: The language of the app. The button at the top right chooses it too.
+LicensesCategoryName: Licenses
 LicensesLoadingText: Loading the licenses.
 LicensesFailedText: The licenses could not be loaded. Close this section and open it again to try once more.
 DotNetInstallingTitle: Installing .NET

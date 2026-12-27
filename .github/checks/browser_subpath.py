@@ -14,8 +14,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
+from browser_borders import check_borders
+from browser_categories import check_categories
 from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
+from browser_docked_contents import check_docked_contents
+from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
 from browser_failed_ui import check_failed_ui
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
 from browser_game_files import (BLOCK_DATABASE, RECORD_MAIN, check_blocked_database, check_full_database,
@@ -25,8 +29,10 @@ from browser_kept_contents import check_kept_contents
 from browser_languages import check_languages
 from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
+from browser_moved_borders import check_moved_borders
 from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
+from browser_panel_moves import check_panel_moves
 from browser_panels import check_panels, check_panels_by_finger
 from browser_phone import check_phone
 from browser_results import Results
@@ -62,11 +68,19 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
         Case("Tab strip case", check_strip, chromium, servers.app),
         Case("Tab menu case", check_menu, chromium, servers.app),
+        Case("Docked tabs case", check_docked_tabs, chromium, servers.app),
+        Case("Docked tabs by finger case", check_docked_tabs_by_finger, chromium, servers.app),
+        Case("Docked contents case", partial(check_docked_contents, servers.page_contents), chromium,
+            servers.reported),
         Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
+        Case("Panel moves case", check_panel_moves, chromium, servers.app),
+        Case("Moved borders case", check_moved_borders, chromium, servers.app),
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
+        Case("Categories case", check_categories, chromium, servers.app),
+        Case("Borders case", check_borders, chromium, servers.app),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet,
             HOLD_LONG_TIMERS),
         Case("Failed .NET case", partial(check_failed_dotnet, "a missing script of .NET", DOTNET_SCRIPT, 1,

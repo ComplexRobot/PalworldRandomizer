@@ -3,10 +3,22 @@ using System.IO;
 namespace PalworldRandomizer.Core.Serializer;
 
 /// <summary>
-/// Keeps each icon as a PNG file at its name below <paramref name="folder"/>.
+/// Keeps each icon as a PNG file at its name below <paramref name="folder"/>. Several processes can write the same icon
+/// at once, and a file with the name of an icon is always whole. A process that ends during a write leaves its draft
+/// behind, which has a name of its own and which nothing reads.
 /// </summary>
 /// <param name="folder">The folder that holds the icon files.</param>
 public sealed class FileIconStore(string folder) : IIconStore {
+    /// <summary>
+    /// How often a write tries to give a finished draft the name of its icon.
+    /// </summary>
+    private const int _attemptCount = 100;
+
+    /// <summary>
+    /// The time between two of these attempts.
+    /// </summary>
+    private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(10);
+
     /// <inheritdoc/>
     public bool Exists(string name) => File.Exists(FilePath(name));
 
@@ -14,7 +26,14 @@ public sealed class FileIconStore(string folder) : IIconStore {
     public void Write(string name, byte[] png) {
         string path = FilePath(name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path, png);
+        string draft = $"{path}.{Path.GetRandomFileName()}";
+
+        try {
+            File.WriteAllBytes(draft, png);
+            PutInPlace(draft, path);
+        } finally {
+            File.Delete(draft);
+        }
     }
 
     /// <inheritdoc/>
@@ -23,6 +42,31 @@ public sealed class FileIconStore(string folder) : IIconStore {
         return File.Exists(path)
             ? File.ReadAllBytesAsync(path)
             : throw new FileNotFoundException($"The icon store holds no icon '{name}'.", path);
+    }
+
+    /// <summary>
+    /// Renames the file <paramref name="draft"/> to <paramref name="path"/> and replaces a file there. Windows refuses
+    /// that while another process reads or replaces the same file, so it tries again until its attempts are used up.
+    /// </summary>
+    private static void PutInPlace(string draft, string path) {
+        for (int attempt = 1; !TryMove(draft, path, attempt == _attemptCount); attempt++) {
+            Thread.Sleep(_pause);
+        }
+    }
+
+    /// <summary>
+    /// Renames the file <paramref name="draft"/> to <paramref name="path"/>. Returns false when the system refuses it,
+    /// and throws its reason instead when <paramref name="isLast"/> is true.
+    /// </summary>
+    private static bool TryMove(string draft, string path, bool isLast) {
+        try {
+            File.Move(draft, path, true);
+            return true;
+        } catch (IOException) when (!isLast) {
+            return false;
+        } catch (UnauthorizedAccessException) when (!isLast) {
+            return false;
+        }
     }
 
     /// <summary>

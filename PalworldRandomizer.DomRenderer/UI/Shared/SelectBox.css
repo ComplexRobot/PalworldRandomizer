@@ -1,0 +1,20 @@
+/* A dropdown of the browser, as wide as its longest choice where the page has room, and high enough for a finger. */
+.select-box {
+    max-width: 100%;
+    min-height: var(--least-target-size);
+    margin: 0;
+    padding: var(--list-row-padding);
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-input);
+    color: inherit;
+    font: inherit;
+    text-overflow: ellipsis;
+}
+
+/* Safari on an iPhone zooms in on a dropdown whose text is smaller than 16 pixels. */
+@media (pointer: coarse) {
+    .select-box {
+        font-size: max(16px, 1em);
+    }
+}

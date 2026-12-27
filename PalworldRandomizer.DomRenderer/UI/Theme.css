@@ -23,6 +23,7 @@
     --color-accent: #86b4df;
     --color-accent-text: #a7c8e4;
     --color-accent-surface: #273849;
+    --color-drop-area: rgb(134 180 223 / 25%);
     --color-close-window: #c42b1c;
     --color-close-window-text: #ffffff;
     --shadow: 0 8px 24px rgb(0 0 0 / 45%);
@@ -62,8 +63,9 @@
     --window-control-max-width: 46px;
     --pop-up-min-width: min(15rem, 100vw);
     --close-tab-size: 1.125rem;
+    --docked-mark-side: 0.3125rem;
     --status-bar-height: 1.625rem;
-    --panel-strip-width: 2rem;
+    --docked-border-width: 8px;
     --page-column-width: 64rem;
     --toast-width: 21.875rem;
     --licenses-height: 26.25rem;
@@ -74,4 +76,11 @@
     /* The splash of the page, in index.html, has the layer 2 between these. */
     --layer-window-buttons: 1;
     --layer-window-edges: 3;
+}
+
+/* A finger needs more room to hit a border than the mouse. */
+@media (any-pointer: coarse) {
+    :root {
+        --docked-border-width: var(--least-target-size);
+    }
 }

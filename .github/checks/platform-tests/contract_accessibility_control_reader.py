@@ -39,6 +39,13 @@ MENU_ELEMENTS = {
     OTHER_ROW: {ROLE: "AXMenuItem", TITLE: "English", VALUE: 0},
 }
 
+# A window with a dropdown, whose value is the name of its choice.
+DROPDOWN = 8
+DROPDOWN_ELEMENTS = {
+    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [DROPDOWN]},
+    DROPDOWN: {ROLE: "AXPopUpButton", TITLE: "Language", VALUE: "Deutsch"},
+}
+
 # A browser window with a page that has no title.
 PAGE = 7
 PAGE_ELEMENTS = {
@@ -99,6 +106,13 @@ class AccessibilityControlReaderTests(unittest.TestCase):
             page = self.reader.read_controls().children
 
         self.assertEqual([(Role.DOCUMENT, "")], [(control.role, control.name) for control in page])
+
+    # The driver gives a dropdown the name of its choice as its value.
+    def test_the_value_of_a_dropdown_is_its_choice(self) -> None:
+        with mock.patch.dict(ELEMENTS, DROPDOWN_ELEMENTS):
+            dropdown, = self.reader.read_controls().children
+
+        self.assertEqual((Role.COMBO_BOX, "Language", "Deutsch"), (dropdown.role, dropdown.name, dropdown.value))
 
     # The driver takes the row of a menu that has the check mark as selected.
     def test_the_checked_row_of_a_menu_is_selected(self) -> None:

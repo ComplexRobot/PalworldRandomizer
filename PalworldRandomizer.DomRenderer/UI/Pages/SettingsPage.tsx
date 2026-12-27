@@ -1,18 +1,26 @@
 import type { ReactNode } from "react";
-import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
 import { LicensesSection } from "../Licenses/LicensesSection.tsx";
+import type { SettingsCategory } from "../Settings/SettingsCategory.ts";
+import { SetupCategory } from "../Setup/SetupCategory.tsx";
 import type { Texts } from "../Texts/Texts.ts";
+import type { IPageServices } from "./IPageServices.ts";
 
 /** What the Settings page shows. */
 interface ISettingsPageProperties {
+    /** The category that shows. */
+    readonly Category: SettingsCategory;
+
+    /** What the categories act on. */
+    readonly Services: IPageServices;
+
     /** The texts of the UI. */
     readonly Texts: Texts;
-
-    /** The licenses of everything of others that the app ships. */
-    readonly Licenses: ILicensesCommands;
 }
 
-/** The Settings page, which shows the licenses of everything of others that the app ships. */
+/** The main part of the Settings page, which shows one category at a time. */
 export function SettingsPage(properties: ISettingsPageProperties): ReactNode {
-    return <LicensesSection Texts={properties.Texts} Licenses={properties.Licenses} />;
+    const { Services: services, Texts: texts } = properties;
+    return properties.Category === "Licenses"
+        ? <LicensesSection Texts={texts} Licenses={services.Licenses} />
+        : <SetupCategory Services={services} Texts={texts} />;
 }

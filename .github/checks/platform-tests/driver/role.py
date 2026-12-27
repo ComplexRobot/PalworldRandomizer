@@ -8,4 +8,5 @@ class Role(Enum):
     TAB_LIST = "tablist"
     TAB = "tab"
     TEXT_BOX = "textbox"
+    COMBO_BOX = "combobox"
     OTHER = "other"

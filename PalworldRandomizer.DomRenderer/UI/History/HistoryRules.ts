@@ -1,9 +1,9 @@
 import type { IHistory } from "./IHistory.ts";
 import type { IHistoryEntry } from "./IHistoryEntry.ts";
 
-/** The history of a page that opens: one entry, which goes by the name of the page. */
-export function NewHistory(): IHistory {
-    return { Behind: [], Current: { Text: null }, Ahead: [] };
+/** The history of a page that opens: the one entry, which by default goes by the title of the page. */
+export function NewHistory(entry: IHistoryEntry = { Text: null }): IHistory {
+    return { Behind: [], Current: entry, Ahead: [] };
 }
 
 /** Whether an entry lies before the current one. */
@@ -14,6 +14,11 @@ export function CanGoBack(history: IHistory): boolean {
 /** Whether an entry lies after the current one. */
 export function CanGoForward(history: IHistory): boolean {
     return history.Ahead.length > 0;
+}
+
+/** Whether the history holds an entry beside the current one. */
+export function HasOtherEntry(history: IHistory): boolean {
+    return CanGoBack(history) || CanGoForward(history);
 }
 
 /** Puts the new entry after the current one and makes it current. The entries that were ahead leave the history. */

@@ -33,7 +33,7 @@ class AtspiControlReaderTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tab = FakeAccessible(Role.PAGE_TAB, "New Tab")
         self.button = FakeAccessible(Role.PUSH_BUTTON, "New tab")
-        self.frame = FakeAccessible(Role.FRAME, "", self.tab, self.button)
+        self.frame = FakeAccessible(Role.FRAME, "App", self.tab, self.button)
         self.app = FakeAccessible(None, "", self.frame, process_id=PROCESS)
         desktop = FakeAccessible(None, "", self.app)
 
@@ -82,6 +82,41 @@ class AtspiControlReaderTests(unittest.TestCase):
                 self.setUp()
                 self.tab.states.add(state)
                 self.assertEqual([True, False], [control.selected for control in self.reader.read_controls().children])
+
+    # The value of a dropdown is the name of its selected choice, which the bus lists in a menu. The driver lists no
+    # choices as controls.
+    def test_a_dropdown_has_the_name_of_its_selected_choice_as_its_value(self) -> None:
+        choices = [FakeAccessible(Role.MENU_ITEM, name) for name in ("English", "Deutsch")]
+        choices[1].states.add("selected")
+        self.frame.add_child(FakeAccessible(Role.COMBO_BOX, "Language", FakeAccessible(Role.MENU, "", *choices)))
+
+        dropdown = self.reader.read_controls().children[-1]
+
+        self.assertEqual((ControlRole.COMBO_BOX, "Language", "Deutsch", ()),
+            (dropdown.role, dropdown.name, dropdown.value, dropdown.children))
+
+    # Firefox lists no choices of a closed dropdown and gives the name of the selected one as an attribute.
+    def test_a_dropdown_without_listed_choices_has_its_attribute_as_its_value(self) -> None:
+        dropdown = FakeAccessible(Role.COMBO_BOX, "Language")
+        dropdown.attributes = {"valuetext": "Deutsch"}
+        self.frame.add_child(dropdown)
+        self.assertEqual("Deutsch", self.reader.read_controls().children[-1].value)
+
+    # When the page changes a closed dropdown by itself, Chrome marks no choice as selected. The dropdown then tells the
+    # place of the choice that it shows.
+    def test_a_dropdown_without_a_selected_choice_has_the_one_at_its_place_as_its_value(self) -> None:
+        choices = [FakeAccessible(Role.MENU_ITEM, name) for name in ("English", "Deutsch", "Français")]
+        dropdown = FakeAccessible(Role.COMBO_BOX, "Language", FakeAccessible(Role.MENU, "", *choices))
+        dropdown.attributes = {"posinset": "2"}
+        self.frame.add_child(dropdown)
+        self.assertEqual("Deutsch", self.reader.read_controls().children[-1].value)
+
+    # While the choices of a dropdown are open, Chrome lists them as a second frame, which has no name. The window is
+    # still the one of the app.
+    def test_the_frame_of_open_choices_is_no_window(self) -> None:
+        self.app.add_child(FakeAccessible(Role.FRAME))
+        self.assertTrue(self.windows.has_one(PROCESS))
+        self.assertEqual(["New Tab", "New tab"], self.names())
 
     # Chrome lists what its frame holds only once it was asked for the frame's attributes. The reader asks for them.
     def test_a_frame_that_lists_its_controls_only_when_asked_is_read_whole(self) -> None:

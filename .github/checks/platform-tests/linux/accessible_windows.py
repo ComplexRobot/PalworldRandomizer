@@ -18,11 +18,12 @@ class AccessibleWindows:
     def __init__(self, role: Atspi.Role = Atspi.Role.FRAME) -> None:
         self._role = role
 
-    # The windows of the process, in the order the process lists them. Empty while it has none on the bus.
+    # The windows of the process, in the order the process lists them, without the frame in which Chrome lists the open
+    # choices of a dropdown. Empty while it has none on the bus.
     def of_process(self, process_id: int) -> list[Atspi.Accessible]:
         with bus_call(f"list the windows of process {process_id} on the accessibility bus"):
             return [window for application in self._applications(process_id)
-                for window in children(application) if window.get_role() == self._role]
+                for window in children(application) if window.get_role() == self._role and not _holds_choices(window)]
 
     # The one window of the process. Fails with a NoWindowError when it has none on the bus, and with a DriverError when
     # it has more than one.
@@ -59,6 +60,11 @@ class AccessibleWindows:
 
             if belongs:
                 yield application
+
+
+# Whether the window is the frame that Chrome lists while the choices of a dropdown are open. It alone has no name.
+def _holds_choices(window: Atspi.Accessible) -> bool:
+    return window.get_role() == Atspi.Role.FRAME and not window.get_name()
 
 
 # The children of the accessible in their order, without any that left the bus during the read. Fails when the

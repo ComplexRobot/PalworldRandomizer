@@ -6,9 +6,12 @@ import json
 
 from browser_app import (CLOSE_TOAST, PAGE_AREA, PAGE_ERROR, PLUS, SEARCH_BOX, SHOWN_PAGE, TOLERANCE, meet_error,
     page_button, wait_for_start)
+from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, LICENSES_CATEGORY, PANEL, SETUP, categories_with,
+    category_button)
 from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
 from browser_languages import BUTTON_FLAG
 from browser_page import AREA_IN_REACH
+from browser_panel_parts import strip_of
 from browser_pages import ERROR_TITLE, FIRST_TAB, LICENSES, SHOWS_LICENSES, check_state
 from browser_strip_layout import LAST_TAB, SETTINGS_BUTTON
 from browser_text_size import CUT_TEXTS
@@ -39,14 +42,14 @@ LICENSES_TEXT = f"{SHOWN_PAGE}.querySelector('.licenses-text')"
 
 # The function that gives what is wrong with each control of the part with the selector, once the page has scrolled to
 # it as far as it must: it leaves the screen, something else takes a press on it, or it is too small. The X of a tab
-# lies over the tab. The strip of a panel can be higher than the screen, so its title has to lie inside. A control can
-# take the presses beside it too, so a small one passes when it takes them that far. In the end each part that scrolls
-# is back at its place.
+# lies over the tab. A disabled control takes no press. The strip of a panel can be higher than the screen, so its title
+# has to lie inside. A control can take the presses beside it too, so a small one passes when it takes them that far. In
+# the end each part that scrolls is back at its place.
 CONTROL_FAULTS = f"""(selector => {{
     const least = {LEAST_TARGET};
     const places = [...document.querySelectorAll('.window, .page, .docked-part, .panel-body, .pop-up')]
         .map(part => [part, part.scrollTop]);
-    const controls = [...document.querySelector(selector).querySelectorAll('button, input, textarea, summary')]
+    const controls = [...document.querySelector(selector).querySelectorAll('button, input, textarea, select, summary')]
         .filter(control => control.checkVisibility({{ visibilityProperty: true }}));
     const faults = controls.flatMap(control => {{
         control.scrollIntoView({{ block: 'nearest' }});
@@ -59,13 +62,13 @@ CONTROL_FAULTS = f"""(selector => {{
         const read = (control.querySelector('.panel-strip-title') ?? control).getBoundingClientRect();
         const isInside = Math.min(read.left, read.top, innerWidth - read.right, innerHeight - read.bottom)
             > -{TOLERANCE};
-        const isFree = takes(middle, center) && [left + width / 4, right - width / 4]
+        const isFree = control.disabled || takes(middle, center) && [left + width / 4, right - width / 4]
             .every(x => [top + height / 4, bottom - height / 4].every(y => takes(x, y)));
         const isLarge = Math.min(width, height) >= least || [-least / 2, least / 2]
             .every(distance => takes(middle + distance, center) && takes(middle, center + distance));
         const wrong = [[isInside, 'outside the screen'], [isFree, 'covered'], [isLarge, 'too small']]
             .filter(([isRight]) => !isRight).map(([, fault]) => fault);
-        const name = control.ariaLabel ?? control.textContent;
+        const name = control.ariaLabel ?? control.labels?.[0]?.textContent ?? control.textContent;
         return wrong.length === 0 ? [] : [`${{name}}, ${{wrong.join(' and ')}}: ${{[left, top, width, height]}}`];
     }});
     places.forEach(([part, top]) => {{
@@ -80,15 +83,17 @@ CONTROL_FAULTS = f"""(selector => {{
 def check_controls(page, results, state, part=APP):
     page.save_screenshot(f"Phone-{state.replace(' ', '-').replace(',', '')}")
     results.check_value(page, f"Controls of {state}", f"{CONTROL_FAULTS}({json.dumps(part)})", [])
-    results.check_value(page, f"Texts of {state}", f"[{CUT_TEXTS}, visualViewport.scale]", [[], 1])
+    results.check_value(page, f"Texts of {state}", f"[{CUT_TEXTS}, {CUT_DROPDOWNS}, visualViewport.scale]",
+        [[], [], 1])
 
 
 # Taps the control of the tab strip. A window too low for the strip and the page scrolls to the page that comes, so the
-# finger first scrolls it back up when the strip is out of sight.
+# finger first scrolls it back up when the strip is out of sight. It starts below the header of a panel, which it would
+# drag.
 def tap_in_strip(page, control):
     if page.value(f"{AREA_IN_REACH}({control}) === null"):
         area = page.area_of(PAGE_AREA)
-        start = Point(area.left + BESIDE_THE_TEXT, area.center.top - SCROLL_DISTANCE / 2)
+        start = Point(area.left + BESIDE_THE_TEXT, area.center.top)
         page.drag_by_finger(start, Point(start.left, start.top + SCROLL_DISTANCE))
 
     page.tap_element(control)
@@ -118,13 +123,26 @@ def check_language(page, results, hold, place, flag):
     results.check_value(page, f"Language chosen by a finger, {hold}", BUTTON_FLAG, flag)
 
 
-# Opens the Settings page and its licenses, scrolls these and closes the last tab, which shows them.
+# Opens the category with the title from the list, which first opens from its strip when the page is too small for it.
+def open_category(page, results, hold, title):
+    if page.value(f"{strip_of(PANEL)}.checkVisibility({{ visibilityProperty: true }})"):
+        page.tap_element(strip_of(PANEL))
+        check_controls(page, results, f"the categories, {hold}")
+
+    page.tap_element(category_button(title))
+    results.check_value(page, f"{title} opened by a finger, {hold}", CATEGORIES, categories_with(title))
+
+
+# Opens the Settings page with Setup and then the licenses, scrolls these and closes the last tab, which shows them.
 def check_settings(page, results, hold):
     tap_in_strip(page, SETTINGS_BUTTON)
     check_state(page, results, f"Settings page opened by a finger, {hold}", page_name=SETTINGS_PAGE)
+    results.check_value(page, f"Setup at first, {hold}", CATEGORIES, categories_with(SETUP))
+    check_controls(page, results, f"Setup, {hold}")
+    open_category(page, results, hold, LICENSES_CATEGORY)
     page.tap_element(LICENSES)
     results.check_value(page, f"Licenses opened by a finger, {hold}", SHOWS_LICENSES, True)
-    check_controls(page, results, f"the Settings page, {hold}")
+    check_controls(page, results, f"the licenses, {hold}")
     text = page.area_of(LICENSES_TEXT)
     start = Point(text.center.left, text.top + SCROLL_DISTANCE)
     page.drag_by_finger(start, Point(start.left, text.top))

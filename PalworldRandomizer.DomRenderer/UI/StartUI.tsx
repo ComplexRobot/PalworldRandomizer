@@ -18,6 +18,7 @@ import { StartSettings } from "./Settings/StartSettings.ts";
 import { IsFirefox } from "./Shared/Browser.ts";
 import { CancelDrops } from "./Shared/Drops.ts";
 import { ClickOncePerEnter } from "./Shared/HeldEnter.ts";
+import { OpenMenusByKey } from "./Shared/MenuKey.ts";
 import { IsMac } from "./Shared/System.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
@@ -77,8 +78,9 @@ function FocusSelectedPage(mount: HTMLElement, tabs: ITabCommands): void {
 
 /**
  * Draws the UI into the page, shows how an installation of .NET goes, does what the shortcuts ask, cancels drops that
- * no part of the UI takes and the repeats of a held Enter on a button, closes the splash once the UI is loaded and then
- * gives the page the focus. From then on tells the user when the start of .NET in the page fails or takes too long.
+ * no part of the UI takes and the repeats of a held Enter on a button, opens context menus by the keyboard of a Mac,
+ * closes the splash once the UI is loaded and then gives the page the focus. From then on tells the user when the start
+ * of .NET in the page fails or takes too long.
  */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
@@ -98,6 +100,11 @@ export const StartUI: UIStart = async host => {
     const isMac = IsMac();
     const tabShortcuts = TabShortcuts(tabs, isMac, IsFirefox());
     ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]), RepeatedTabChords);
+
+    if (isMac) {
+        OpenMenusByKey(document);
+    }
+
     flushSync(() => {
         createRoot(mount).render(<LocalizedApp Host={host} Tabs={tabs} Licenses={licenses} Toasts={toasts}
             Settings={settings} Languages={Languages} LanguageTexts={LanguageTexts} />);

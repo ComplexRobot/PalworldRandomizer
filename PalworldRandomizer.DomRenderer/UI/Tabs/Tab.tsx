@@ -1,4 +1,5 @@
-import type { KeyboardEvent, MouseEvent, PointerEventHandler, ReactNode } from "react";
+import { type KeyboardEvent, type MouseEvent, type PointerEventHandler, type ReactNode, useId } from "react";
+import type { Edge } from "../Docking/Edge.ts";
 import { PageAreaId } from "../Pages/PageAreaId.ts";
 import { MiddleButton } from "../Shared/MouseButtons.ts";
 import { PressButton } from "../Shared/PressButton.tsx";
@@ -7,6 +8,15 @@ import { IsMac } from "../Shared/System.ts";
 import { StripEntry } from "./StripEntry.tsx";
 import { TabSelector } from "./TabElementId.ts";
 import { ClosesTab, FocusedPlace, MovedPlaces, MoveShortcuts } from "./TabKeys.ts";
+
+/** Where a docked tab stands. */
+interface IDocked {
+    /** The edge of the window at which the page of the tab shows. */
+    readonly Edge: Edge;
+
+    /** The text that tells the edge. */
+    readonly Text: string;
+}
 
 /** What a tab shows and does. */
 interface ITabProperties {
@@ -27,6 +37,9 @@ interface ITabProperties {
 
     /** Whether the tab is the selected one. */
     readonly IsSelected: boolean;
+
+    /** Where the tab is docked, or null while it is not. */
+    readonly Docked: IDocked | null;
 
     /** Selects the tab, by a pointer or by the keyboard. */
     readonly OnSelect: (isByPointer: boolean) => void;
@@ -92,14 +105,17 @@ function MiddlePressHandler(close: (isByPointer: boolean) => void): (event: Mous
 /**
  * An open tab with its close button, which lies beside the tab, since ARIA allows a tab no controls inside it. The Tab
  * key reaches the close button of the selected tab alone, and the key Delete closes each tab. A screen reader tells the
- * keys that move the tab.
+ * keys that move the tab, and where a docked tab stands, which a mark shows.
  */
 export function Tab(properties: ITabProperties): ReactNode {
+    const { Docked: docked } = properties;
     const tabIndex = properties.IsSelected ? 0 : -1;
+    const dockedTextId = useId();
     return <StripEntry IsSelected={properties.IsSelected} OnFocusedLeave={properties.OnFocusedLeave}
         onMouseDown={MiddlePressHandler(properties.OnClose)}>
         <PressButton id={properties.ElementId} role="tab" className="tab" aria-controls={PageAreaId}
             aria-selected={properties.IsSelected} aria-keyshortcuts={MoveShortcuts(IsMac())} tabIndex={tabIndex}
+            aria-describedby={docked === null ? undefined : dockedTextId}
             OnPress={properties.OnSelect}
             onPointerDown={properties.OnPointer}
             onPointerMove={properties.OnPointer}
@@ -107,11 +123,13 @@ export function Tab(properties: ITabProperties): ReactNode {
                 OnTabKey(event, properties);
             }}>
             <SymbolText Name={properties.Symbol} />
+            {docked !== null && <span className="docked-mark" data-edge={docked.Edge} />}
             <span className="tab-title">{properties.Title}</span>
         </PressButton>
         <PressButton id={properties.CloseId} className="close-tab" aria-label={properties.CloseName} tabIndex={tabIndex}
             OnPress={properties.OnClose}>
             <SymbolText Name="Dismiss" IsSmall />
         </PressButton>
+        {docked !== null && <span id={dockedTextId} hidden>{docked.Text}</span>}
     </StripEntry>;
 }

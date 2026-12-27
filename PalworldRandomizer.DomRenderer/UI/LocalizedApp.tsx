@@ -5,6 +5,7 @@ import type { IUIHost } from "./Host/IUIHost.js";
 import type { ILanguage } from "./Languages/ILanguage.ts";
 import { type LanguageTexts, TextsIn, TextsLanguage } from "./Languages/LanguageTexts.ts";
 import type { ILicensesCommands } from "./Licenses/ILicensesCommands.ts";
+import type { IPageServices } from "./Pages/IPageServices.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { StripEnd } from "./StripEnd/StripEnd.tsx";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
@@ -39,15 +40,17 @@ interface ILocalizedAppProperties {
  * language of its texts.
  */
 export function LocalizedApp(properties: ILocalizedAppProperties): ReactNode {
-    const { Tabs: tabs, Settings: settings, LanguageTexts: languageTexts } = properties;
+    const { Tabs: tabs, Licenses: licenses, Settings: settings, Languages: languages } = properties;
+    const languageTexts = properties.LanguageTexts;
     const { Language: code } = useStore(settings.State);
     const texts = useMemo(() => TextsIn(languageTexts, code), [languageTexts, code]);
+    const services = useMemo((): IPageServices => ({ Licenses: licenses, Settings: settings, Languages: languages }),
+        [licenses, settings, languages]);
     const language = TextsLanguage(languageTexts, code);
     useLayoutEffect(() => {
         document.documentElement.lang = language;
     }, [language]);
-    return <App Host={properties.Host} Tabs={tabs} Licenses={properties.Licenses} Toasts={properties.Toasts}
-        Texts={texts}>
-        <StripEnd Tabs={tabs} Settings={settings} Languages={properties.Languages} Texts={texts} />
+    return <App Host={properties.Host} Tabs={tabs} Services={services} Toasts={properties.Toasts} Texts={texts}>
+        <StripEnd Tabs={tabs} Settings={settings} Languages={languages} Texts={texts} />
     </App>;
 }
