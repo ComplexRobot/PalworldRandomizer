@@ -209,7 +209,8 @@ async fn ChooseFile(
 #[tauri::command]
 async fn FindFileFault(path: PathBuf) -> Result<Option<&'static str>, InvokeError> {
     let tried = spawn_blocking(move || SystemDisk::SystemDisk.TryFile(&path)).await?;
-    Ok(tried.err().map(FileFault::FileFault::Name).transpose()?)
+    let name = tried.err().map(FileFault::FileFault::Name).transpose();
+    Ok(name.map_err(|failure| failure.to_string())?)
 }
 
 /// Starts the app with the plugins through which its page starts the app's process and tells Windows 11 where it draws
