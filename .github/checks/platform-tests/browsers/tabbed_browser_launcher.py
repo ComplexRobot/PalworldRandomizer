@@ -10,6 +10,7 @@ from driver.control import Control
 from driver.control_reader import ControlReader
 from driver.driver_error import DriverError
 from driver.input_actions import InputActions
+from driver.repeated_event import RepeatedEvent
 from driver.role import Role
 from driver.synchronizer import wait_until
 from driver.window_reader import WindowReader
@@ -21,6 +22,9 @@ CLOSED_PAGE = Path(__file__).resolve().with_name("ClosedPage.html")
 CLOSED_TITLE = "Closed tab"
 
 TAB_LIMIT_SECONDS = 60
+
+# The seconds after which the keys for the last tab go out again while another tab is selected.
+SELECT_REPEAT_SECONDS = 2
 
 
 # Starts a browser as a user has it and brings it into the state that BrowserLauncher names. One command opens every
@@ -44,12 +48,15 @@ class TabbedBrowserLauncher(BrowserLauncher):
         self._opened_tab = opened_tab
 
     # BrowserLauncher: opens the blank tab, the address and the tab to close, then closes the last one, whose neighbor
-    # the browser selects.
+    # the browser selects. Presses the keys for the last tab again when the browser took only a part of them, but never
+    # the keys that close a tab, which would close one more.
     def open(self, address: str) -> None:
         self._processes.start(BLANK_PAGE, address, CLOSED_PAGE.as_uri())
         self._wait_for_tabs("start the browser", 3, self._opened_tab)
-        self._actions.press_keys(*self._last_tab_chord)
-        self._wait_for_tabs("select the tab to close", 3, 2, CLOSED_TITLE)
+        selection = RepeatedEvent(self._clock, lambda: self._actions.press_keys(*self._last_tab_chord),
+            SELECT_REPEAT_SECONDS)
+        selection.send()
+        self._wait_for_tabs("select the tab to close", 3, 2, CLOSED_TITLE, selection.send)
         self._actions.press_keys(*self._close_chord)
         self._wait_for_tabs("close the tab", 2, 1)
 
@@ -70,10 +77,20 @@ class TabbedBrowserLauncher(BrowserLauncher):
         return f"{len(self._tabs())} browser tabs"
 
     # Waits until the browser is in the foreground and shows the number of tabs, the one at the index selected and its
-    # name holding the title. Fails the step when that takes longer than TAB_LIMIT_SECONDS or the browser exits.
-    def _wait_for_tabs(self, step: str, count: int, index: int, title: str = "") -> None:
-        wait_until(self._clock, step, f"{count} browser tabs, tab {index + 1} selected and named {title!r}",
-            self._tabs_in_foreground,
+    # name holding the title. Calls select after each read that shows another one of them selected. Fails the step when
+    # that takes longer than TAB_LIMIT_SECONDS or the browser exits.
+    def _wait_for_tabs(self, step: str, count: int, index: int, title: str = "",
+        select: Callable[[], None] = lambda: None) -> None:
+        # The tabs of the browser in the foreground. Calls select when another one than the awaited one is selected.
+        def read_tabs() -> tuple[Control, ...]:
+            tabs = self._tabs_in_foreground()
+
+            if len(tabs) == count and not tabs[index].selected and any(tab.selected for tab in tabs):
+                select()
+
+            return tabs
+
+        wait_until(self._clock, step, f"{count} browser tabs, tab {index + 1} selected and named {title!r}", read_tabs,
             lambda tabs: len(tabs) == count and tabs[index].selected and title in tabs[index].name, TAB_LIMIT_SECONDS,
             self._check_running)
 
