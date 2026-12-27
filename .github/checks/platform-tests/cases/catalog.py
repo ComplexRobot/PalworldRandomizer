@@ -1,4 +1,5 @@
 from cases.case import Case
+from cases.date_cases import DATE_CASES
 from cases.drop_cases import DROP_CASES
 from cases.language_cases import LANGUAGE_CASES
 from cases.panel_cases import PANEL_CASES
@@ -9,12 +10,12 @@ from cases.target_profile import TargetProfile
 from cases.window_cases import window_cases
 
 
-# Every case that applies to the target, in the order they run: tabs, search box, drops, language, panels, shortcuts,
-# window. The desktop app has them on the simulated app alone, where every key reaches the app. Two cases with one name
-# are refused.
+# Every case that applies to the target, in the order they run: tabs, search box, drops, language, dates, panels,
+# shortcuts, window. The desktop app has them on the simulated app alone, where every key reaches the app. Two cases
+# with one name are refused.
 def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
     cases = (*tab_cases(profile), *search_cases(profile), *DROP_CASES, *LANGUAGE_CASES,
-        *PANEL_CASES, *shortcut_cases(profile.operating_system), *window_cases(profile))
+        *DATE_CASES, *PANEL_CASES, *shortcut_cases(profile.operating_system), *window_cases(profile))
     names = [case.name for case in cases]
     duplicates = sorted({name for name in names if names.count(name) > 1})
 

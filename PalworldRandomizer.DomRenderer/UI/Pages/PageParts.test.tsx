@@ -26,7 +26,8 @@ function DrawPages(...pages: readonly PageName[]): TabCommands {
 
 /** The titles of the open panels of the page that shows. */
 function Panels(): readonly (string | undefined)[] {
-    return screen.queryAllByRole("region").map(panel => panel.querySelector("h2")?.textContent);
+    return screen.queryAllByRole("region").filter(region => region.classList.contains("docked-panel"))
+        .map(panel => panel.querySelector("h2")?.textContent);
 }
 
 /** Shows the tab at the place, counted from 0. */

@@ -8,6 +8,7 @@ from browser_app import (CLOSE_TOAST, PAGE_AREA, PAGE_ERROR, PLUS, SEARCH_BOX, S
     page_button, wait_for_start)
 from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, LICENSES_CATEGORY, PANEL, SETUP, categories_with,
     category_button)
+from browser_dates import check_bad_format
 from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
 from browser_languages import BUTTON_FLAG
 from browser_page import AREA_IN_REACH
@@ -132,12 +133,15 @@ def open_category(page, results, hold, title):
     results.check_value(page, f"{title} opened by a finger, {hold}", CATEGORIES, categories_with(title))
 
 
-# Opens the Settings page with Setup and then the licenses, scrolls these and closes the last tab, which shows them.
+# Opens the Settings page with Setup, types a bad date format there, opens the licenses, scrolls these and closes the
+# last tab, which shows them.
 def check_settings(page, results, hold):
     tap_in_strip(page, SETTINGS_BUTTON)
     check_state(page, results, f"Settings page opened by a finger, {hold}", page_name=SETTINGS_PAGE)
     results.check_value(page, f"Setup at first, {hold}", CATEGORIES, categories_with(SETUP))
     check_controls(page, results, f"Setup, {hold}")
+    check_bad_format(page, results, f"on a phone, {hold}", page.tap_element,
+        lambda: check_controls(page, results, f"Setup with a warning, {hold}"))
     open_category(page, results, hold, LICENSES_CATEGORY)
     page.tap_element(LICENSES)
     results.check_value(page, f"Licenses opened by a finger, {hold}", SHOWS_LICENSES, True)

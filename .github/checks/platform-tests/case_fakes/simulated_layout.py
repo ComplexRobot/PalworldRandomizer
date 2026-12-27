@@ -2,6 +2,7 @@ from case_fakes.entry import Entry
 from case_fakes.fault import Fault
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
+from case_fakes.simulated_dates import SimulatedDates
 from case_fakes.simulated_languages import LANGUAGE_NAMES, SimulatedLanguages
 from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_tab import SimulatedTab
@@ -33,6 +34,8 @@ CLOSE_BUTTON_TOP = 7
 SEARCH_BOX = Rectangle(100, 100, 300, 30)
 PAGE_BUTTON = Rectangle(100, 150, 300, 30)
 DROPDOWN = Rectangle(300, 100, 150, 30)
+# The place of the dates in the window, below the dropdown of the language.
+DATES = Point(300, 150)
 # The top of the panel in the window, the size of its button and the height of its strip, which is as wide as that
 # button.
 PANEL_TOP = 100
@@ -50,7 +53,7 @@ class SimulatedLayout:
     # ends it at the window's right edge when the entries do not fit, and one moves the trailing buttons into the last
     # row.
     def __init__(self, window: Rectangle, entries: list[Entry], selected: SimulatedTab, search_focused: bool,
-        window_buttons: bool, languages: SimulatedLanguages, menu: SimulatedMenu | None,
+        window_buttons: bool, languages: SimulatedLanguages, dates: SimulatedDates, menu: SimulatedMenu | None,
         faults: frozenset[Fault]) -> None:
         cover_buttons = Fault.WRAPPED_TABS_COVER_THE_WINDOW_BUTTONS in faults
         button_room = len(WindowButton) * WINDOW_BUTTON_WIDTH if window_buttons else 0
@@ -74,7 +77,7 @@ class SimulatedLayout:
             children=(Control(Role.OTHER, "", window, children=tabs),))
         strip_buttons = Control(Role.OTHER, tab_list.name, Rectangle(start, window.top + strip_height, 0, 0),
             children=tuple(control for control in entry_controls if control.role == Role.BUTTON))
-        page_controls = self._page(window, selected, search_focused, languages)
+        page_controls = self._page(window, selected, search_focused, languages, dates)
         self._regions.append(Region(RegionKind.PAGE, window))
         self.root = Control(Role.DOCUMENT, APP_TITLE, window, children=(
             Control(Role.OTHER, "", window, children=(tab_list, strip_buttons, *header)),
@@ -91,17 +94,19 @@ class SimulatedLayout:
             RegionKind.PLUS) else None
 
     # Adds the regions of the page of the tab and returns their controls: the search box and the button of FOUND_PAGE on
-    # the New Tab page, the dropdown of the language on the Settings page, and on another page the button that hides its
-    # panel or, while it is hidden, its strip.
+    # the New Tab page, the dropdown of the language and the dates on the Settings page, and on another page the button
+    # that hides its panel or, while it is hidden, its strip.
     def _page(self, window: Rectangle, tab: SimulatedTab, search_focused: bool,
-        languages: SimulatedLanguages) -> tuple[Control, ...]:
+        languages: SimulatedLanguages, dates: SimulatedDates) -> tuple[Control, ...]:
         panel = tab.panel
 
         if tab.shows_settings:
             dropdown = _inside(window, DROPDOWN)
+            left, top = window.left + DATES.left, window.top + DATES.top
             self._regions.append(Region(RegionKind.DROPDOWN, dropdown))
+            self._regions.append(Region(RegionKind.DATE_DROPDOWN, dates.dropdown_area(left, top)))
             return (Control(Role.COMBO_BOX, LANGUAGE_LABEL, dropdown, LANGUAGE_NAMES[languages.in_dropdown],
-                focused=languages.marked_choice is not None),)
+                focused=languages.marked_choice is not None), *dates.controls(left, top))
 
         if panel is None:
             search, button = _inside(window, SEARCH_BOX), _inside(window, PAGE_BUTTON)

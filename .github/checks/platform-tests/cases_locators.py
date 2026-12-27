@@ -129,6 +129,17 @@ class LocatorsTests(unittest.TestCase):
         self.assertEqual("find the dropdown 'Language': expected exactly one dropdown with the label; last observed 0",
             str(raised.exception))
 
+    # The text box is found beside a control with the same name. A fault: two text boxes have the label.
+    def test_the_text_box_is_found_by_its_label(self) -> None:
+        text_box = Control(Role.TEXT_BOX, "Example", AREA, "12/31/2026")
+        self.assertIs(text_box, Locators(content(button("Example"), text_box)).text_box("Example"))
+
+        with self.assertRaises(StepFailure) as raised:
+            Locators(content(text_box, text_box)).text_box("Example")
+
+        self.assertEqual("find the text box 'Example': expected exactly one text box with the label; last observed 2",
+            str(raised.exception))
+
     # A fault: the tree holds no tab list. Finding it fails the step.
     def test_a_tree_without_a_tab_list_fails(self) -> None:
         with self.assertRaises(StepFailure) as raised:

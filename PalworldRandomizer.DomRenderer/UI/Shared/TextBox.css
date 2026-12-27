@@ -6,3 +6,42 @@
     border-radius: var(--radius-m);
     background: var(--color-input);
 }
+
+/* A copy of the text, which does not show, makes the place as high as the lines that the text box needs for it. */
+.wrapped-text {
+    flex: 1 1 16rem;
+    display: grid;
+    min-width: 0;
+}
+
+.wrapped-text::after,
+.wrapped-text > .text-box {
+    grid-area: 1 / 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.wrapped-text::after {
+    content: attr(data-text) " ";
+    padding: var(--text-box-padding);
+    border: var(--line-width) solid transparent;
+    visibility: hidden;
+}
+
+.wrapped-text > .text-box {
+    overflow: hidden;
+    resize: none;
+}
+
+.wrapped-text > .text-box::placeholder {
+    color: var(--color-text-faint);
+    opacity: 1;
+}
+
+/* Safari on an iPhone zooms in on a text box whose text is smaller than 16 pixels. */
+@media (pointer: coarse) {
+    .wrapped-text {
+        font-size: max(16px, 1em);
+    }
+}

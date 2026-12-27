@@ -5,6 +5,7 @@ from cases.case import Case
 from cases.case_context import CaseContext
 from cases.dropdown import choose_in_dropdown
 from cases.geometry import bottom
+from cases.settings_page import open_settings_page
 from driver.control import Control
 from driver.key import Key
 from driver.role import Role
@@ -82,9 +83,7 @@ def chosen_language_survives_a_reload(context: CaseContext) -> None:
 # The user chooses LANGUAGE in the dropdown and FIRST_LANGUAGE in the list, so that a later start has the first one
 # again.
 def dropdown_and_button_show_the_same_language(context: CaseContext) -> None:
-    locators = context.locators()
-    _, settings_button = locators.strip_end(locators.first_row())
-    context.actions.click(settings_button.bounds.center)
+    open_settings_page(context)
     _wait_for_dropdown(context, "click the settings button", FIRST_LANGUAGE)
     choose_in_dropdown(context, LANGUAGE_LABEL, LANGUAGE)
     require_language(context)

@@ -54,45 +54,6 @@
     }
 }
 
-/* A copy of the text, which does not show, makes the place as high as the lines that the text box needs for it. */
-.file-text {
-    flex: 1 1 16rem;
-    display: grid;
-    min-width: 0;
-}
-
-.file-text::after,
-.file-text > .text-box {
-    grid-area: 1 / 1;
-    min-width: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.file-text::after {
-    content: attr(data-text) " ";
-    padding: var(--text-box-padding);
-    border: var(--line-width) solid transparent;
-    visibility: hidden;
-}
-
-.file-text > .text-box {
-    overflow: hidden;
-    resize: none;
-}
-
-.file-text > .text-box::placeholder {
-    color: var(--color-text-faint);
-    opacity: 1;
-}
-
-/* Safari on an iPhone zooms in on a text box whose text is smaller than 16 pixels. */
-@media (pointer: coarse) {
-    .file-text {
-        font-size: max(16px, 1em);
-    }
-}
-
 .file-note:empty {
     display: none;
 }

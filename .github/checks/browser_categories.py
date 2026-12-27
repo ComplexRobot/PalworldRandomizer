@@ -4,6 +4,7 @@
 from browser_app import wait_for_start
 from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, DROPDOWN, LICENSES_CATEGORY, PANEL, SETUP,
     categories_with, category_button)
+from browser_dates import check_bad_format
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_history import BACK, FORWARD, button_of, check_open, right_click
 from browser_language_list import LANGUAGE_BUTTON
@@ -93,13 +94,16 @@ def check_keyboard(page, results):
     results.check_value(page, "Language chosen by the button", LANGUAGES, FIRST_LANGUAGE)
 
 
-# Checks both categories and their list in the least window of the desktop app at the large text size.
+# Checks both categories, a warning in Setup and their list in the least window of the desktop app at the large text
+# size.
 def check_least_window(page, results):
     show_window(page, DRAWN_BUTTONS)
     page.set_text_size(LARGE)
     page.set_size(*LEAST_SIZE)
     check_reach(page, results, "of Setup in the least window")
     results.check_value(page, "Dropdowns whole in the least window", CUT_DROPDOWNS, [])
+    check_bad_format(page, results, "in the least window", page.click_element,
+        lambda: check_reach(page, results, "of Setup with a warning in the least window"))
     click_in_view(page, strip_of(PANEL))
     check_reach(page, results, "of the categories in the least window")
     check_contrast_theme(page, results)
