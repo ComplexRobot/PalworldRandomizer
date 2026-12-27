@@ -38,8 +38,7 @@ NOT_LOADED_TOAST = [MISSING_TITLE,
 NO_MEMORY_TOAST = [MISSING_TITLE,
     "The browser refused the memory for the work on the game files. Open the app in a new browser tab."]
 
-# The start of the error with which .NET logs a file that did not load. It logs one for its start and leaves another one
-# to the page.
+# The start of the error of .NET about a file that did not load. One ends its start, and .NET leaves others to the page.
 FAILED_DOWNLOAD = "Error: download '"
 
 # The seconds after which the page tells the user that .NET has not started.

@@ -107,6 +107,14 @@ await test("a start gets a toast once it takes 60 seconds, which leaves when .NE
     Assert.deepEqual(Titles(), []);
 });
 
+await test("the toast of a failure leaves when .NET runs after all", context => {
+    const start = DrawStart(context);
+    start.Change({ Kind: "Failed", Reason: "NotStarted" });
+    Assert.deepEqual(Titles(), [_failedTitle]);
+    start.Change({ Kind: "Running" });
+    Assert.deepEqual(Titles(), []);
+});
+
 await test("a start that ends in time gets no toast later", context => {
     const start = DrawStart(context);
     Pass(context, _limit - 1);

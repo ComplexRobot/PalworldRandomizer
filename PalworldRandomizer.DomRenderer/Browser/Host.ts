@@ -43,26 +43,26 @@ async function StartRuntime() {
 }
 
 /**
- * Starts the .NET runtime and runs the app's main assembly. When the runtime does not start, logs the error and hands
- * the UI the reason, so that the UI tells the user what to do in place of the error.
+ * Shows the UI and starts .NET once the splash has closed, so that no file of .NET loads before those of the UI. Then
+ * runs the app's main assembly. An error of .NET before that goes to the log, and the UI tells the user what to do in
+ * place of the error. Without memory, .NET leaves such an error to the page, and its start never ends.
  */
-async function RunDotnet(errors: BrowserErrorLog, start: DotNetStart): Promise<void> {
-    const endErrors = TakeDotNetErrors(window, errors);
-    await StartRuntime().then(async runtime => {
-        endErrors();
-        start.Change({ Kind: "Running" });
-        await runtime.runMain();
-    }, (error: unknown) => {
-        errors.Add(ErrorText(error));
-        start.Change({ Kind: "Failed", Reason: StartFailureOf(error) });
-    });
-}
-
-/** Shows the UI and starts .NET once the splash has closed, so that no file of .NET loads before those of the UI. */
 async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
     const start = new DotNetStart();
+
+    /** Logs the error and tells the UI why .NET did not start. */
+    function Fail(error: unknown): void {
+        errors.Add(ErrorText(error));
+        start.Fail(StartFailureOf(error));
+    }
+
+    const endErrors = TakeDotNetErrors(window, Fail);
     await ShowUI(errors, { DotNet: null, DotNetStart: start });
-    await RunDotnet(errors, start);
+    await StartRuntime().then(async runtime => {
+        endErrors();
+        start.Run();
+        await runtime.runMain();
+    }, Fail);
 }
 
 /** Shows the UI alone, and tells the user, the console and the log why .NET does not run. */

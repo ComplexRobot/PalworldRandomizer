@@ -1,7 +1,6 @@
 import { ErrorMessage } from "../Renderer/ErrorMessage.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { DotNetStartFailure } from "../UI/Host/DotNetStartFailure.js";
-import type { BrowserErrorLog } from "./BrowserErrorLog.ts";
 
 /** The parts of the window of a page that meet its errors. */
 type ErrorPage = Pick<Window, "addEventListener" | "removeEventListener">;
@@ -27,35 +26,34 @@ export function StartFailureOf(error: unknown): DotNetStartFailure {
 }
 
 /**
- * Logs each error of the scripts of .NET that no code handles, and keeps it from the other listeners of the page, which
- * would show it to the user. .NET leaves such errors behind when it does not start, beside the one that ends its start.
- * Returns a function that ends this.
+ * Hands take each error of the scripts of .NET that no code handles, and keeps it from the listeners that the page adds
+ * after this call, such as those of the UI, which would show it to the user. .NET leaves such errors behind when it
+ * does not start. Returns a function that ends this.
  */
-export function TakeDotNetErrors(page: ErrorPage, log: BrowserErrorLog): () => void {
+export function TakeDotNetErrors(page: ErrorPage, take: (error: unknown) => void): () => void {
     /** Takes the event when the place of its error, a file or a stack, lies in the folder of .NET. */
-    function Take(event: Event, place: string, text: string): void {
+    function Take(event: Event, place: string, error: unknown): void {
         if (place.includes(_dotNetFolder)) {
             event.stopImmediatePropagation();
-            log.Add(text);
+            take(error);
         }
     }
 
     /** Takes an error of .NET that no code caught. */
     function TakeError(event: ErrorEvent): void {
-        const text = ErrorText(event.error ?? event.message);
-        Take(event, `${event.filename}\n${text}`, text);
+        const error: unknown = event.error ?? event.message;
+        Take(event, `${event.filename}\n${ErrorText(error)}`, error);
     }
 
     /** Takes a rejection of .NET that no code handled. */
     function TakeRejection(event: PromiseRejectionEvent): void {
-        const text = ErrorText(event.reason);
-        Take(event, text, text);
+        Take(event, ErrorText(event.reason), event.reason);
     }
 
-    page.addEventListener("error", TakeError, { capture: true });
-    page.addEventListener("unhandledrejection", TakeRejection, { capture: true });
+    page.addEventListener("error", TakeError);
+    page.addEventListener("unhandledrejection", TakeRejection);
     return () => {
-        page.removeEventListener("error", TakeError, { capture: true });
-        page.removeEventListener("unhandledrejection", TakeRejection, { capture: true });
+        page.removeEventListener("error", TakeError);
+        page.removeEventListener("unhandledrejection", TakeRejection);
     };
 }

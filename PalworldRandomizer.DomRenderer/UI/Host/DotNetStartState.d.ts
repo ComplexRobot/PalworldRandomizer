@@ -8,7 +8,7 @@ export type DotNetStartState = {
     /** .NET runs. */
     readonly Kind: "Running";
 } | {
-    /** .NET did not start, and the page does not try again. */
+    /** .NET did not start. The page does not try again, but .NET can still run when the error did not end its start. */
     readonly Kind: "Failed";
 
     /** Why it did not start. */

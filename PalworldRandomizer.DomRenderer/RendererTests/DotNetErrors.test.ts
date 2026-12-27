@@ -1,12 +1,10 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
-import { BrowserErrorLog } from "../Browser/BrowserErrorLog.ts";
 import { StartFailureOf, TakeDotNetErrors } from "../Browser/DotNetErrors.ts";
-import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
 import type { DotNetStartFailure } from "../UI/Host/DotNetStartFailure.js";
 import { NewWindow } from "./NewWindow.ts";
 
-/** The address of a page that has a storage. */
+/** The address of a page. */
 const _address = "https://example.com/";
 
 /** The address of a script of .NET in the page. */
@@ -39,32 +37,31 @@ await test("the message of the error that ended the start tells the reason", () 
     });
 });
 
-await test("only errors of .NET go to the log and to no other listener, until the taking ends", () => {
+await test("only errors of .NET are taken from the listeners that the page adds later, until the taking ends", () => {
     const page = NewWindow(_address);
+    const taken: unknown[] = [];
     const shown: string[] = [];
+    const end = TakeDotNetErrors(page, error => taken.push(error));
     ["error", "unhandledrejection"].forEach(name => {
         page.addEventListener(name, () => shown.push(name));
     });
 
-    /** Has the page meet an error and a rejection from the script, and gives the names of those that it showed. */
-    function MeetErrors(address: string): readonly string[] {
+    /** Has the page meet two errors and a rejection from the script, and tells which it showed and how many it took. */
+    function MeetErrors(address: string): readonly [readonly string[], number] {
         const error = ErrorFrom(address);
         const rejection: Partial<PromiseRejectionEvent> = { reason: error };
+        taken.length = 0;
         shown.length = 0;
         page.dispatchEvent(new page.ErrorEvent("error", { error, message: "" }));
         page.dispatchEvent(new page.ErrorEvent("error", { filename: address, message: "planted" }));
         page.dispatchEvent(Object.assign(new page.Event("unhandledrejection"), rejection));
-        return [...shown];
+        return [[...shown], taken.length];
     }
 
     const all = ["error", "error", "unhandledrejection"];
-    const end = TakeDotNetErrors(page, new BrowserErrorLog(page));
-    Assert.deepEqual(MeetErrors(`${_address}Host.js`), all);
-    Assert.equal(page.localStorage.getItem(ErrorLogKey), null);
-    Assert.deepEqual(MeetErrors(_script), []);
-    const log = page.localStorage.getItem(ErrorLogKey);
-    Assert.equal(log?.match(/planted/g)?.length, all.length);
+    Assert.deepEqual(MeetErrors(`${_address}Host.js`), [all, 0]);
+    Assert.deepEqual(MeetErrors(_script), [[], all.length]);
+    Assert.equal(taken[1], "planted");
     end();
-    Assert.deepEqual(MeetErrors(_script), all);
-    Assert.equal(page.localStorage.getItem(ErrorLogKey), log);
+    Assert.deepEqual(MeetErrors(_script), [all, 0]);
 });
