@@ -7,6 +7,7 @@ import { PageArea } from "../Pages/PageArea.tsx";
 import { NewServices } from "../Pages/TestServices.ts";
 import { AddPopovers, IsOpen } from "../PopUps/TestPopovers.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
+import { ReleaseAtOnce } from "../Shared/TestReleases.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import type { Arrangement } from "./Arrangement.ts";
@@ -134,6 +135,15 @@ await test("a drag of the header shows the place that the panel gets, and the re
     await user.pointer("[/MouseLeft]");
     Assert.deepEqual(ArrangementOf(tabs), MovePart(before, "Results", { Neighbor: "Main", Edge: "Left" }));
     Assert.equal(Results().getAttribute("style"), shown);
+    Assert.equal(DropArea(), null);
+});
+
+await test("a release right after a move without the button moves the panel where the pointer came up", async () => {
+    const tabs = DrawGenerate();
+    const before = ArrangementOf(tabs);
+    await userEvent.pointer({ keys: "[MouseLeft>]", target: Title(), coords: { clientX: 900, clientY: 110 } });
+    ReleaseAtOnce(Title(), _leftOfMain);
+    Assert.deepEqual(ArrangementOf(tabs), MovePart(before, "Results", { Neighbor: "Main", Edge: "Left" }));
     Assert.equal(DropArea(), null);
 });
 

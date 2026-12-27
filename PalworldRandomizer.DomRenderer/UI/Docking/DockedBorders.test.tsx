@@ -3,6 +3,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
+import { ReleaseAtOnce } from "../Shared/TestReleases.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { SetHidden } from "./ArrangementRules.ts";
 import { DockedBorders } from "./DockedBorders.tsx";
@@ -98,6 +99,14 @@ await test("a border follows the mouse while the button is down, and stays after
     await user.pointer(At(600, 10));
     Assert.deepEqual(Positions(), [35, 50]);
     Assert.ok(Border() === border);
+});
+
+await test("a release right after a move without the button leaves the border where the pointer came up", async () => {
+    DrawArea();
+    await userEvent.pointer({ keys: "[MouseLeft>]", ...At(250, 10) });
+    ReleaseAtOnce(Border(), { clientX: 350, clientY: 10 });
+    Assert.deepEqual(Positions(), [35, 50]);
+    Assert.equal(Border().getAttribute("data-dragged"), "false");
 });
 
 await test("a border in a column follows the mouse up and down alone", async () => {

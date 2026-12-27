@@ -1,6 +1,8 @@
 import type { DOMAttributes, PointerEvent } from "react";
 import { PointOf } from "../Shared/IPoint.ts";
-import { IsLeftPress, LeftButtonBit } from "../Shared/MouseButtons.ts";
+import { IsPointerPress } from "../Shared/MouseButtons.ts";
+import { ReleaseWatch } from "../Shared/ReleaseWatch.ts";
+import { WatchWindow } from "../Shared/WatchWindow.ts";
 import type { Area } from "./Area.ts";
 import type { TabDrag } from "./TabDrag.ts";
 
@@ -8,13 +10,13 @@ import type { TabDrag } from "./TabDrag.ts";
 const _cancelKey = "Escape";
 
 /**
- * The handler of the tab of the number that hands the drag each press of the left button on the tab. It takes the moves
- * of the pointer too, because WebKitGTK sends a press as one when it missed the release before, as after a drag of the
- * window under xfwm4.
+ * The handler of the tab of the number that hands the drag each press of the left button on the tab, but none of a
+ * second finger. It takes the moves of the pointer too, because WebKitGTK sends a press as one when it missed the
+ * release before, as after a drag of the window under xfwm4.
  */
 export function TabPressHandler(drag: TabDrag, id: number): (event: PointerEvent) => void {
     return event => {
-        if (IsLeftPress(event)) {
+        if (event.isPrimary && IsPointerPress(event)) {
             drag.Press(id, PointOf(event), event.currentTarget.getBoundingClientRect());
         }
     };
@@ -41,30 +43,48 @@ export function MoveDraggedTab(strip: Element, drag: TabDrag): void {
     }
 }
 
-/** Hands the drag the move, and lets the strip capture the pointer when the drag starts with it. */
-function FollowPointer(strip: Element, drag: TabDrag,
-    event: Pick<PointerEvent, "buttons" | "clientX" | "clientY" | "pointerId">): void {
-    if (drag.Move(PointOf(event), (event.buttons & LeftButtonBit) !== 0)) {
+/**
+ * Moves the dragged tab while the button is down, and drops it where the pointer came up, also when no move told that
+ * point before. Ends the drag once the release is lost. The strip captures the pointer when a move starts the drag.
+ */
+function FollowPointer(strip: Element, drag: TabDrag, release: ReleaseWatch,
+    event: WindowEventMap["pointermove"]): void {
+    const state = release.Take(event);
+
+    if (state === "Unclear") {
+        return;
+    }
+
+    if (state === "Lost") {
+        drag.End();
+    } else if (drag.Move(PointOf(event)) && state === "Down") {
         strip.setPointerCapture(event.pointerId);
     }
 
     MoveDraggedTab(strip, drag);
+
+    if (state === "Released") {
+        drag.Drop();
+        MoveDraggedTab(strip, drag);
+    }
 }
 
 /**
- * Moves the dragged tab when the window scrolls, ends the drag when the window loses the focus, and puts the tab back
- * on Escape, which then does nothing else, until the returned call. Also hands the drag each move beside the strip,
- * because the first move after a press lies there when the pointer is fast, and the strip captures it only then.
+ * Hands the drag what the pointer does, moves the dragged tab when the window scrolls, ends the drag when the window
+ * loses the focus, and puts the tab back on Escape, which then does nothing else, until the returned call. The window
+ * takes the events of the pointer, because a fast one can leave the strip, and even come up, before the strip captures
+ * it. No second finger moves or drops the tab.
  */
 export function WatchDrag(strip: Element, drag: TabDrag): () => void {
     const watch = new window.AbortController();
+    const release = new ReleaseWatch();
+    const endPointer = WatchWindow(["pointerdown", "pointermove", "pointerup"], event => {
+        if (event.isPrimary) {
+            FollowPointer(strip, drag, release, event);
+        }
+    });
     window.addEventListener("scroll", () => {
         MoveDraggedTab(strip, drag);
-    }, { capture: true, signal: watch.signal });
-    window.addEventListener("pointermove", event => {
-        if (event.target instanceof Node && !strip.contains(event.target)) {
-            FollowPointer(strip, drag, event);
-        }
     }, { capture: true, signal: watch.signal });
     window.addEventListener("blur", () => {
         drag.End();
@@ -79,18 +99,19 @@ export function WatchDrag(strip: Element, drag: TabDrag): () => void {
         }
     }, { capture: true, signal: watch.signal });
     return () => {
+        endPointer();
         watch.abort();
     };
 }
 
 /**
- * The handlers of the element whose children are the entries of the strip, which hand the drag the moves of the pointer
- * and its end. The element, which stays in its place while the tabs move, captures the pointer of a drag, so that it
- * also gets the moves and the release outside the window, and the page below the pointer gets neither. The drag ends
- * when it loses the capture.
+ * The handlers of the element whose children are the entries of the strip, which end the drag when the pointer is
+ * canceled or the element loses its capture. The element, which stays in its place while the tabs move, captures the
+ * pointer of a drag, so that the window also gets the moves and the release outside of it, and the page below the
+ * pointer gets neither.
  */
 export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement>,
-    "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture"> {
+    "onPointerCancel" | "onLostPointerCapture"> {
     /** Ends the drag. */
     function End(event: PointerEvent): void {
         drag.End();
@@ -98,21 +119,6 @@ export function StripDragHandlers(drag: TabDrag): Pick<DOMAttributes<HTMLElement
     }
 
     return {
-        /** Hands the drag the move. */
-        onPointerMove(event) {
-            FollowPointer(event.currentTarget, drag, event);
-        },
-
-        /** Drops the dragged tab where the pointer came up, also when no move told that point before. */
-        onPointerUp(event) {
-            if (drag.IsDragging) {
-                drag.Move(PointOf(event), true);
-                MoveDraggedTab(event.currentTarget, drag);
-                drag.Drop();
-            }
-
-            End(event);
-        },
         onPointerCancel: End,
 
         /** Ends the drag when the element itself loses the pointer, not an element in it. */

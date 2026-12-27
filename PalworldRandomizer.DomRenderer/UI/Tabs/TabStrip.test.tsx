@@ -464,7 +464,7 @@ await test("a press that arrives as a move of the pointer drags the tab too", as
     const tabs = DrawThreeTabs();
     LayOutEntries();
     window.addEventListener("pointerdown", press => {
-        const move: PointerEventInit = { button: 0, buttons: 1, clientX: press.clientX };
+        const move: PointerEventInit = { isPrimary: true, button: 0, buttons: 1, clientX: press.clientX };
         press.stopPropagation();
         fireEvent.pointerMove(TabAt(0), move);
     }, { capture: true, once: true });

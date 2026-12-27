@@ -8,6 +8,7 @@ import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
 import { TestHost } from "../Host/TestHost.ts";
 import { NewServices } from "../Pages/TestServices.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
+import { MoveWithoutButton, ReleaseAtOnce } from "../Shared/TestReleases.ts";
 import { ToastCommands } from "../Toasts/ToastCommands.ts";
 import { DockedEdge } from "./DockedTabs.ts";
 import type { TabCommands } from "./TabCommands.ts";
@@ -24,6 +25,9 @@ const _middle: readonly [number, number] = [500, 400];
 const _edgePoints = {
     Left: [10, 400], Right: [1010, 400], Top: [500, 130], Bottom: [500, 760],
 } as const;
+
+/** The point near the left edge, as an event of the mouse takes it. */
+const _leftEdge: Readonly<Pick<MouseEventInit, "clientX" | "clientY">> = { clientX: 10, clientY: 400 };
 
 /** Draws the UI of a window with the tabs 1, 2 and 3, of which 3 is selected. */
 function DrawApp(): TabCommands {
@@ -174,6 +178,40 @@ await test("a drag whose first move already lies on the pages goes on from there
     Assert.equal(EdgeOf(tabs, 3), "Left");
     await user.pointer({ target: document.body, coords: { clientX: 500, clientY: top } });
     Assert.equal(AreaStyle(), undefined);
+});
+
+await test("a release right after a move without the button docks the tab where the pointer came up", async () => {
+    const tabs = DrawApp();
+
+    for (const moves of [[PressOn(2)], [PressOn(2), At(_middle)]]) {
+        await userEvent.pointer(moves);
+        ReleaseAtOnce(document.body, _leftEdge);
+        Assert.equal(EdgeOf(tabs, 3), "Left");
+        Assert.equal(AreaStyle(), undefined);
+        act(() => {
+            tabs.Undock(3);
+        });
+    }
+});
+
+await test("a drag whose release the page missed docks nothing once the moves without the button go on", async () => {
+    const tabs = DrawApp();
+    const strip = screen.getByRole("tablist");
+    await userEvent.pointer([PressOn(2), At(_edgePoints.Left)]);
+    MoveWithoutButton(strip, _leftEdge, 1000);
+    Assert.ok(AreaStyle());
+    MoveWithoutButton(strip, _leftEdge, 1101);
+    Assert.equal(AreaStyle(), undefined);
+    ReleaseAtOnce(strip, _leftEdge);
+    Assert.equal(EdgeOf(tabs, 3), null);
+});
+
+await test("the release of the left button docks the tab while the middle button is down", async () => {
+    const tabs = DrawApp();
+    const release: PointerEventInit = { ..._leftEdge, isPrimary: true, button: 0, buttons: 4 };
+    await userEvent.pointer([PressOn(2), At(_middle)]);
+    fireEvent.pointerMove(screen.getByRole("tablist"), release);
+    Assert.equal(EdgeOf(tabs, 3), "Left");
 });
 
 await test("in a window too small for all pages, the area shows that the page gets all of it", async () => {

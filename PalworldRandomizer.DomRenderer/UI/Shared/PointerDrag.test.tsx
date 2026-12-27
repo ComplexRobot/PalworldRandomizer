@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { MouseEventHandler } from "react";
 import { PointerDragHandlers } from "./PointerDrag.ts";
+import { MoveWithoutButton, ReleaseAtOnce } from "./TestReleases.ts";
 import { RunOnMac } from "./TestSystem.ts";
 
 /** How far the pointer goes in the tests before a drag starts. */
@@ -77,7 +78,7 @@ await test("a press becomes a drag once the pointer is past the reach, and the r
     await user.pointer([{ keys: "[MouseLeft>]", ...At(10) }, At(14)]);
     Assert.deepEqual(reports, ["press 10"]);
     await user.pointer([At(15), At(12), "[/MouseLeft]", At(40)]);
-    Assert.deepEqual(reports, ["press 10", "move 15", "move 12", "Released"]);
+    Assert.deepEqual(reports, ["press 10", "move 15", "move 12", "move 12", "Released"]);
 });
 
 await test("a click on a button in the element works, and the release after a drag clicks nothing", async () => {
@@ -122,13 +123,45 @@ await test("the release of the left button ends the drag while another button is
     Send("pointerMove", { button: 2, buttons: 3, clientX: 30 });
     Send("pointerMove", { button: 0, buttons: 2, clientX: 30 });
     Send("pointerMove", { button: -1, buttons: 2, clientX: 40 });
-    Assert.deepEqual(reports, ["press 10", "move 20", "move 30", "Released"]);
+    Assert.deepEqual(reports, ["press 10", "move 20", "move 30", "move 30", "Released"]);
 });
 
-await test("a move without the button, a cancel, the window without the focus and a lost capture lose it", async () => {
+await test("a release right after a move without the button ends the drag where the pointer came up", async () => {
+    const reports = DrawHandle();
+    await Drag();
+    ReleaseAtOnce(Handle(), { clientX: 40 });
+    await userEvent.pointer({ keys: "[MouseLeft>]", ...At(10) });
+    ReleaseAtOnce(Handle(), { clientX: 50 });
+    Assert.deepEqual(reports, ["press 10", "move 20", "move 40", "Released", "press 10", "move 50", "Released"]);
+});
+
+await test("a drag whose release the page missed is lost once the moves without the button go on", async () => {
+    const reports = DrawHandle();
+    await Drag();
+    MoveWithoutButton(Handle(), { clientX: 30 }, 1000);
+    MoveWithoutButton(Handle(), { clientX: 40 }, 1100);
+    Assert.deepEqual(reports, ["press 10", "move 20"]);
+    MoveWithoutButton(Handle(), { clientX: 50 }, 1101);
+    Assert.deepEqual(reports, ["press 10", "move 20", "Lost"]);
+});
+
+await test("a press after a release that the page missed loses the drag", async () => {
+    const reports = DrawHandle();
+    await Drag();
+    MoveWithoutButton(Handle(), { clientX: 30 }, 1000);
+    Send("pointerDown", { clientX: 40 });
+    Assert.deepEqual(reports, ["press 10", "move 20", "Lost", "press 40"]);
+});
+
+await test("a press that Safari tells after the button came up starts a drag too", () => {
+    const reports = DrawHandle();
+    Send("pointerDown", { buttons: 0, clientX: 10 });
+    ReleaseAtOnce(Handle(), { clientX: 40 });
+    Assert.deepEqual(reports, ["press 10", "move 40", "Released"]);
+});
+
+await test("a cancel, the window without the focus and a lost capture lose the drag", async () => {
     const ends = [() => {
-        Send("pointerMove", { button: -1, buttons: 0 });
-    }, () => {
         Send("pointerCancel");
     }, () => {
         fireEvent.blur(window);

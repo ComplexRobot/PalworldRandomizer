@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { PhysicalPosition, type PhysicalSize } from "@tauri-apps/api/dpi";
 import { ClickReach } from "../UI/Shared/ClickReach.ts";
-import { LeftButtonBit } from "../UI/Shared/MouseButtons.ts";
+import { IsLeftDown } from "../UI/Shared/MouseButtons.ts";
 
 /** What a drag needs of Tauri's window. Tauri's own declaration loses the types of the place and the size. */
 declare interface IDraggedWindow {
@@ -63,7 +63,7 @@ export class WindowDrag {
     private Follow(move: MouseEvent, fail: (error: unknown) => void): void {
         const last = this._pointer;
 
-        if ((move.buttons & LeftButtonBit) === 0) {
+        if (!IsLeftDown(move)) {
             this._end.abort();
             return;
         }

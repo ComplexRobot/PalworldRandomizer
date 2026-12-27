@@ -1,11 +1,9 @@
 import type { DOMAttributes, PointerEventHandler } from "react";
 import { IsByPointer } from "../../Renderer/PointerClicks.ts";
 import { type IPoint, PointOf } from "./IPoint.ts";
-import { IsLeftPress, LeftButton, LeftButtonBit } from "./MouseButtons.ts";
+import { IsPointerPress } from "./MouseButtons.ts";
+import { ReleaseWatch } from "./ReleaseWatch.ts";
 import { WatchWindow } from "./WatchWindow.ts";
-
-/** What a mouse or pointer event tells of the buttons. */
-type Buttons = Pick<MouseEvent, "button" | "buttons" | "ctrlKey">;
 
 /**
  * How a drag ended: with the release of the pointer, with the key Escape, or because the page lost the pointer or the
@@ -40,23 +38,10 @@ const _browserDragEvents = ["selectstart", "dragstart"] as const;
 /** The click of a mouse and the events of the presses before it. */
 const _clickEvents = ["pointerdown", "pointermove", "mousedown", "click"] as const;
 
-/** Whether the left button is down. A finger and the tip of a pen count as one. */
-function IsLeftDown(event: Buttons): boolean {
-    return (event.buttons & LeftButtonBit) !== 0;
-}
-
-/**
- * Whether the left button went down with the event. That can be a move of the pointer, because WebKitGTK sends a press
- * as one when it missed the release before, as after a drag of the window under xfwm4.
- */
-function IsPress(event: Buttons): boolean {
-    return IsLeftPress(event) && IsLeftDown(event);
-}
-
 /** Drops the click that the release after a drag makes, unless another press comes first. */
 function DropClick(): void {
     const endWatch = WatchWindow(_clickEvents, event => {
-        if (event.type === "pointermove" && !IsPress(event)) {
+        if (event.type === "pointermove" && !IsPointerPress(event)) {
             return;
         }
 
@@ -88,6 +73,9 @@ class PointerWay {
 
     /** The calls that end the watches of the window. */
     private readonly _endWatches: readonly (() => void)[];
+
+    /** Tells when the button came up. */
+    private readonly _release = new ReleaseWatch();
 
     /** Whether the pointer has moved far enough for the press to be a drag. */
     private _isDragging = false;
@@ -125,12 +113,25 @@ class PointerWay {
 
         if (event.type === "lostpointercapture") {
             this.TakeLostCapture(event);
-        } else if (event.type === "pointercancel" || !this._element.isConnected || IsPress(event)) {
+        } else if (event.type === "pointercancel" || !this._element.isConnected || IsPointerPress(event)) {
             this.End("Lost");
-        } else if (IsLeftDown(event)) {
-            this.Move(PointOf(event));
         } else {
-            this.End(event.button === LeftButton ? "Released" : "Lost");
+            this.TakeButton(event);
+        }
+    }
+
+    /** Moves the drag while the button is down, and ends it where the button came up or once its release is lost. */
+    private TakeButton(event: PointerEvent): void {
+        const state = this._release.Take(event);
+
+        if (state === "Down" || state === "Released") {
+            this.Move(PointOf(event));
+        }
+
+        if (state === "Released" || state === "Lost") {
+            this.End(state);
+        } else if (this._isDragging) {
+            this._element.setPointerCapture(this._pointerId);
         }
     }
 
@@ -173,9 +174,8 @@ class PointerWay {
     private Move(point: IPoint): void {
         const way = Math.max(Math.abs(point.Left - this._start.Left), Math.abs(point.Top - this._start.Top));
 
-        if (!this._isDragging && way > this._drag.Reach) {
+        if (way > this._drag.Reach) {
             this._isDragging = true;
-            this._element.setPointerCapture(this._pointerId);
         }
 
         if (this._isDragging) {
@@ -208,7 +208,7 @@ class PointerWay {
 export function PointerDragHandlers(begin: (start: IPoint) => IPointerDrag): DragHandlers {
     /** Follows the pointer of a press of the left button, and of no second finger. */
     const takePress: PointerEventHandler<HTMLElement> = event => {
-        if (event.isPrimary && IsPress(event)) {
+        if (event.isPrimary && IsPointerPress(event)) {
             const start = PointOf(event);
             new PointerWay(event.currentTarget, event.pointerId, start, begin(start));
         }

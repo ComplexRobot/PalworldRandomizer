@@ -105,13 +105,9 @@ export class TabDrag {
         this._triedPlaces.clear();
     }
 
-    /**
-     * Takes a move of the pointer to the point and returns whether it drags a tab. A move with the left button up ends
-     * the drag.
-     */
-    public Move(point: IPoint, isLeftButtonDown: boolean): boolean {
-        if (this._press === null || !isLeftButtonDown) {
-            this.End();
+    /** Takes the point to which the pointer moved, or where it came up, and returns whether it drags a tab. */
+    public Move(point: IPoint): boolean {
+        if (this._press === null) {
             return false;
         }
 

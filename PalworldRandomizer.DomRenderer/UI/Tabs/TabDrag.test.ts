@@ -87,13 +87,13 @@ class DraggedTabs {
     }
 
     /** Moves the pointer to the fraction of the width of the entry at the place, and returns whether it drags a tab. */
-    public MoveTo(place: number, across: number, isLeftButtonDown = true): boolean {
-        return this.MovePointer(this.PointAt(place, across), isLeftButtonDown) !== null;
+    public MoveTo(place: number, across: number): boolean {
+        return this.MovePointer(this.PointAt(place, across)) !== null;
     }
 
     /** Moves the pointer to the point, and returns the place of the tab 5 in the strip, counted from 1. */
     public PlaceAfter(left: number, top: number): number {
-        this.MovePointer({ Left: left, Top: top }, true);
+        this.MovePointer({ Left: left, Top: top });
         return this.Order.indexOf(5) + 1;
     }
 
@@ -105,8 +105,8 @@ class DraggedTabs {
     }
 
     /** Moves the pointer to the point and lets the tab follow it. */
-    private MovePointer(...move: Parameters<TabDrag["Move"]>): ReturnType<TabDrag["Follow"]> {
-        this.Drag.Move(...move);
+    private MovePointer(point: Parameters<TabDrag["Move"]>[0]): ReturnType<TabDrag["Follow"]> {
+        this.Drag.Move(point);
         return this.Follow();
     }
 
@@ -172,15 +172,6 @@ await test("a press becomes a drag once the pointer has moved more than 4 pixels
     Assert.equal(strip.MoveTo(0, 0.5), true);
 });
 
-await test("a move with the left button up ends the drag for good", context => {
-    const strip = new DraggedTabs(context);
-    strip.Press(1, 0);
-    Assert.equal(strip.MoveTo(1, 0.25), true);
-    Assert.equal(strip.MoveTo(2, 0.75, false), false);
-    Assert.equal(strip.MoveTo(2, 0.75), false);
-    Assert.deepEqual(strip.Order, [1, 2, 3, 4, 5]);
-});
-
 await test("no move moves a tab after the end of the drag or without a press on a tab", context => {
     const strip = new DraggedTabs(context);
     Assert.equal(strip.MoveTo(2, 0.75), false);
@@ -229,7 +220,7 @@ await test("a dragged tab comes to rest when only one of two orders shows the sc
     });
     const drag = new TabDrag(tabs);
     drag.Press(4, { Left: 0, Top: 0 }, { left: 0, top: 0, right: 232, bottom: 46 });
-    drag.Move({ Left: 84, Top: 184 }, true);
+    drag.Move({ Left: 84, Top: 184 });
     const rests = Array.from(Array(50), () => {
         const before = tabs.State.getState();
         const widths = before.Tabs.map(tab => _flipWidths[tab.Id - 1] ?? 0);
@@ -288,10 +279,7 @@ await test("a pointer a little below the strip still reorders, and one that come
 await test("a release outside the window and every other end of a drag dock nothing", context => {
     const ends: readonly ((drag: TabDrag) => void)[] = [
         drag => {
-            drag.Move({ Left: 450, Top: 710 }, true);
-        },
-        drag => {
-            drag.Move({ Left: 450, Top: 690 }, false);
+            drag.Move({ Left: 450, Top: 710 });
         },
         drag => {
             drag.End();
@@ -365,10 +353,10 @@ await test("a drag to the bottom of a window full of tabs leaves the strip", () 
         { left: 0, top: 80, right: 100, bottom: 500 },
     ];
     drag.Press(1, { Left: 50, Top: 20 }, { left: 0, top: 0, right: 100, bottom: 40 });
-    drag.Move({ Left: 50, Top: 270 }, true);
+    drag.Move({ Left: 50, Top: 270 });
     drag.Follow(() => areas);
     Assert.equal(drag.Target.getState(), null);
-    drag.Move({ Left: 200, Top: 299 }, true);
+    drag.Move({ Left: 200, Top: 299 });
     drag.Follow(() => areas);
     Assert.deepEqual(drag.Target.getState(), { TabId: 1, Spot: "Bottom" });
 });
