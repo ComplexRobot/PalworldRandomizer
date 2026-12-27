@@ -9,6 +9,8 @@ from driver.point import Point
 from linux.x_server import XServer
 
 BUTTONS = {MouseButton.LEFT: 1, MouseButton.MIDDLE: 2, MouseButton.RIGHT: 3}
+# The button that X11 takes for a notch of the wheel toward the user.
+WHEEL_BUTTON = 5
 KEYSYM_NAMES = {Key.CONTROL: "Control_L", Key.SHIFT: "Shift_L", Key.ALT: "Alt_L", Key.COMMAND: "Super_L",
     Key.TAB: "Tab", Key.LEFT: "Left", Key.RIGHT: "Right", Key.ESCAPE: "Escape"}
 LATIN_1 = (range(0x20, 0x7F), range(0xA0, 0x100))
@@ -47,6 +49,12 @@ class XTestInputDevice(InputDevice):
     # Releases the button.
     def release_button(self, button: MouseButton) -> None:
         self._server.fake_input(X.ButtonRelease, BUTTONS[button])
+
+    # Presses and releases the button of the wheel for each notch.
+    def turn_wheel(self, notches: int) -> None:
+        for _ in range(notches):
+            self._server.fake_input(X.ButtonPress, WHEEL_BUTTON)
+            self._server.fake_input(X.ButtonRelease, WHEEL_BUTTON)
 
     # Presses the key.
     def press_key(self, key: Key | str) -> None:

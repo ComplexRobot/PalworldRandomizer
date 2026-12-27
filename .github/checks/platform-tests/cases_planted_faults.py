@@ -8,6 +8,9 @@ from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_
 from case_fakes.simulated_target import SimulatedTarget
 from driver.step_failure import StepFailure
 
+# The case of the contents of a page.
+KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in another tab"
+
 # Each planted fault, a target it is planted on, the case that must fail and a part of the failure's message.
 PLANTED = (
     (Fault.PLUS_ADDS_A_LATE_SECOND_TAB, WINDOWS_DESKTOP, "The plus adds one selected tab",
@@ -111,6 +114,18 @@ PLANTED = (
         "Wrapped tabs leave the language and the settings button at the end of the first row",
         "read the strip with the tabs in two rows: expected the first row ending with the language button and the "
         "settings button within"),
+    (Fault.SHOWN_PAGE_LOSES_THE_TYPED_TEXT, CHROME_ON_WINDOWS, KEPT_CONTENTS,
+        "last observed ContentsState(shown=True, text='', selected='', right=0, down=300, "
+        "focused='Text box of the tests')"),
+    (Fault.SHOWN_PAGE_LOSES_THE_SELECTED_TEXT, FIREFOX_ON_LINUX, KEPT_CONTENTS,
+        "last observed ContentsState(shown=True, text='one two', selected='', right=0, down=300, "
+        "focused='Text box of the tests')"),
+    (Fault.SHOWN_PAGE_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, KEPT_CONTENTS,
+        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=0, "
+        "focused='Text box of the tests')"),
+    (Fault.SHOWN_PAGE_LOSES_THE_FOCUS, CHROME_ON_LINUX, KEPT_CONTENTS,
+        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
+        "focused='Search')"),
 )
 
 

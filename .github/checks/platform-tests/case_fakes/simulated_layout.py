@@ -28,13 +28,14 @@ CLOSE_BUTTON_SIZE = 16
 CLOSE_BUTTON_RIGHT = 4
 CLOSE_BUTTON_TOP = 7
 SEARCH_BOX = Rectangle(100, 100, 300, 30)
+CONTENTS_TOP = 200
 
 
 # The simulated app window's controls and the regions that its input lands on, for one state of the app: the strip's
 # entries in rows beside the room of the icon, two trailing buttons, the window buttons when the app draws them, the
 # rows of the open language list, the row MOVE_RIGHT of the open menu of a tab, and the search box of the selected tab's
-# page. The rows of the menu and of the list lie above all, and the entries above the buttons, so that they take the
-# input where they overlap.
+# page with the text box of the contents that a case brought into it. The rows of the menu and of the list lie above
+# all, and the entries above the buttons, so that they take the input where they overlap.
 class SimulatedLayout:
     # Lays the entries out in the window's bounds. The first row ends before the trailing buttons. Of the faults, one
     # ends it at the window's right edge when the entries do not fit, and one moves the trailing buttons into the last
@@ -67,11 +68,12 @@ class SimulatedLayout:
         search = Rectangle(window.left + SEARCH_BOX.left, window.top + SEARCH_BOX.top, SEARCH_BOX.width,
             SEARCH_BOX.height)
         self._regions.append(Region(RegionKind.SEARCH_BOX, search))
-        self._regions.append(Region(RegionKind.PAGE, window))
         search_control = Control(Role.TEXT_BOX, "Search", search, selected.text, selected.caret, search_focused)
+        contents = self._contents(search, selected)
+        self._regions.append(Region(RegionKind.PAGE, window))
         self.root = Control(Role.DOCUMENT, APP_TITLE, window, children=(
             Control(Role.OTHER, "", window, children=(tab_list, strip_buttons, *header)),
-            Control(Role.OTHER, "", window, children=(search_control,))))
+            Control(Role.OTHER, "", window, children=(search_control, *contents))))
 
     # The first region under the point, or None outside the window.
     def region_at(self, point: Point) -> Region | None:
@@ -104,6 +106,18 @@ class SimulatedLayout:
         area = Rectangle(menu.place.left, menu.place.top, LIST_ROW_WIDTH, ROW_HEIGHT)
         self._regions.append(Region(RegionKind.MENU_ROW, area, menu.tab))
         return [Control(Role.OTHER, MOVE_RIGHT, area)]
+
+    # Adds the region of the contents in the page of the selected tab, none without such contents, and returns the
+    # control of their text box, which is as wide as the search box.
+    def _contents(self, search: Rectangle, selected: SimulatedTab) -> list[Control]:
+        contents = selected.contents
+
+        if contents is None:
+            return []
+
+        area = Rectangle(search.left, search.top + CONTENTS_TOP, search.width, search.height)
+        self._regions.append(Region(RegionKind.CONTENTS, area))
+        return [Control(Role.TEXT_BOX, contents.name, area, contents.text, len(contents.text), contents.focused)]
 
     # Adds the regions of the rows of the language list, none while it is closed, and returns their controls.
     def _language_rows(self, left: float, top: float, languages: SimulatedLanguages) -> list[Control]:
