@@ -29,6 +29,7 @@ from browser_game_files import (BLOCK_DATABASE, RECORD_MAIN, check_blocked_datab
 from browser_history import check_history
 from browser_kept_contents import check_kept_contents
 from browser_languages import check_languages
+from browser_late_load import HOLD_LOAD_MESSAGES, check_late_load
 from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
 from browser_moved_borders import check_moved_borders
@@ -97,6 +98,7 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
             servers.reported),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet,
             HOLD_LONG_TIMERS),
+        Case("Late load message case", check_late_load, chromium, servers.app, HOLD_LOAD_MESSAGES),
         Case("Failed .NET case", partial(check_failed_dotnet, "a missing script of .NET", DOTNET_SCRIPT, 1,
             NOT_LOADED_TOAST), failed_file_chromium, servers.refused_dotnet),
         Case("Failed assembly case", partial(check_failed_dotnet, "a missing assembly", FAILED_DOWNLOAD, 2,

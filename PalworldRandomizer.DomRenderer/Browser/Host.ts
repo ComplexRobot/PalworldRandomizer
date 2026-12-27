@@ -36,12 +36,34 @@ async function ShowUI(errors: BrowserErrorLog, dotNet: Pick<IUIHost, "DotNet" | 
     }
 }
 
+/**
+ * Wraps the function that loads .NET in a new worker, so that the page does not post the load message of Emscripten.
+ * The worker loads the module that .NET sends on another port, and a load message after that makes it load again and
+ * fail.
+ */
+function WithoutLoadMessage(load: (worker: Worker) => Promise<Worker>): (worker: Worker) => Promise<Worker> {
+    return worker => {
+        worker.postMessage = () => {
+            // The only message that load posts is the load message.
+        };
+        const loaded = load(worker);
+        Reflect.deleteProperty(worker, "postMessage");
+        return loaded;
+    };
+}
+
 /** Loads and starts the .NET runtime. */
 async function StartRuntime() {
     const { dotnet } = await import("./_framework/dotnet.js");
     return dotnet
         .withDiagnosticTracing(false)
         .withConfig({ pthreadPoolInitialSize: _threadPoolSize })
+        .withModuleConfig({
+            /** Changes how .NET loads its workers before it loads the first one. */
+            preRun({ PThread: threads }) {
+                threads.loadWasmModuleToWorker = WithoutLoadMessage(threads.loadWasmModuleToWorker);
+            },
+        })
         .create();
 }
 

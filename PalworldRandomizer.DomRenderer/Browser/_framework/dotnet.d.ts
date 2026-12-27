@@ -4,6 +4,24 @@ declare interface IMonoConfig {
     pthreadPoolInitialSize?: number;
 }
 
+/** The part of Emscripten that manages the workers of the runtime's threads. */
+declare interface IThreadPool {
+    /** Loads the runtime in the worker, and gives the worker once it is ready. The runtime calls it for each worker. */
+    loadWasmModuleToWorker: (worker: Worker) => Promise<Worker>;
+}
+
+/** The Emscripten module of the .NET runtime. */
+declare interface IEmscriptenModule {
+    /** The part that manages the workers. */
+    readonly PThread: IThreadPool;
+}
+
+/** The settings of the Emscripten module that the scripts set. */
+declare interface IModuleConfig {
+    /** Runs before the runtime starts and before it loads a worker. */
+    preRun?: (module: IEmscriptenModule) => void;
+}
+
 /** The .NET runtime once it is created. */
 declare interface IRuntimeApi {
     /** Runs the entry point of the app's main assembly without arguments and gives its exit code. */
@@ -20,6 +38,9 @@ declare interface IDotnetHostBuilder {
 
     /** Merges the settings into those of the runtime. */
     withConfig(config: IMonoConfig): IDotnetHostBuilder;
+
+    /** Merges the settings into those of the runtime's Emscripten module. */
+    withModuleConfig(config: IModuleConfig): IDotnetHostBuilder;
 
     /** Creates the runtime. */
     create(): Promise<IRuntimeApi>;
