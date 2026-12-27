@@ -36,8 +36,8 @@ export function WithHiddenPanels(arrangement: Arrangement, panels: readonly stri
 
 /**
  * The arrangement as an area of the size shows it before the user opens a panel over the main part: with each of the
- * panels hidden when the area is too small, and with no part below its least size when there is room for that. An area
- * of an unknown size shows the arrangement as it is.
+ * panels hidden when the area is too small, and with no part below its least size when the area has room for that. An
+ * area of an unknown size shows the arrangement as it is.
  */
 export function FittedTo(size: IAreaSize | null, arrangement: Arrangement, panels: readonly string[]): Arrangement {
     const isSmall = size !== null && IsTooSmall(size, arrangement);
