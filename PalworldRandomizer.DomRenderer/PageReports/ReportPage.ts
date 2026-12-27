@@ -1,8 +1,10 @@
 import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
+import { ErrorText } from "../Renderer/ErrorText.ts";
 import { IsSecurityError } from "../Renderer/IsSecurityError.ts";
 import { ContentsOrders } from "./ContentsOrders.ts";
 import { PageContents } from "./PageContents.ts";
 import { PageReporter } from "./PageReporter.ts";
+import { PageState } from "./PageState.ts";
 
 /** The address of the test server that takes the messages, in the folder above that of this script. */
 const _messagesAddress = "../reports";
@@ -65,11 +67,23 @@ function IsDotNetLoaded(): boolean {
     return typeof finder === "function" && Reflect.apply(finder, globalThis, [_runtimeNumber]) !== undefined;
 }
 
+/** Reports the state of the page as the answer to the order, or why the page cannot read it. */
+async function TellState(state: PageState, reporter: PageReporter, order: number): Promise<void> {
+    try {
+        reporter.ReportState(order, await state.Read());
+    } catch (error: unknown) {
+        reporter.ReportState(order, `The page could not read its state: ${ErrorText(error)}`);
+    }
+}
+
 /** Reports what this page sees to the test server, and carries out its orders. One that fails counts as an error. */
 function Start(): void {
     const reporter = new PageReporter(document, ReadErrorLog, Send);
+    const pageState = new PageState(document);
     const orders = new ContentsOrders(new PageContents(document), (order, state) => {
         reporter.ReportContents(order, state);
+    }, order => {
+        TellState(pageState, reporter, order).catch(reportError);
     });
     setInterval(() => {
         reporter.ReportDotNet(IsDotNetLoaded());

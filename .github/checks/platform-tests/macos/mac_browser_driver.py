@@ -49,4 +49,5 @@ def mac_browser_driver(application: Path, blocks_storage: bool, clock: Clock, ca
         MacWindowReader(accessibility, window, graphics, processes),
         AppOnlyInputDevice(graphics, clock, accessibility, processes, SAFARI_EVENT_GAP_SECONDS),
         TAB_MODIFIERS[OperatingSystem.MACOS], window.activate, clock, camera, OPENED_TAB)
-    return replace(driver, unseen_chords=UNSEEN_CHORDS, hard_reload=HARD_RELOAD, blocked_storage_title=DAMAGED_TITLE)
+    return replace(driver, unseen_chords=UNSEEN_CHORDS, hard_reload=HARD_RELOAD, blocked_storage_title=DAMAGED_TITLE,
+        describe_screen=graphics.describe_screen)

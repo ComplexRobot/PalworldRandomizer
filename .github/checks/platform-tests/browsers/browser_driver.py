@@ -34,3 +34,5 @@ class BrowserDriver:
     # The title of the toast that the app shows when the browser blocks the storage of every site. Chrome and Firefox
     # then refuse service workers too, without which .NET does not run.
     blocked_storage_title: str = BLOCKED_TITLE
+    # Tells whether the screen sleeps, or None when the driver does not know it.
+    describe_screen: Callable[[], str] | None = None

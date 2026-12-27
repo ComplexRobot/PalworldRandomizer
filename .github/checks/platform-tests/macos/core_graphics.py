@@ -24,7 +24,7 @@ MODIFIER_FLAGS = 0x00FF20FF
 
 
 # The Quartz calls the driver needs: posting mouse and key events into the system's input path, where the pointer is,
-# the list of windows on the screen and the check of the permission to post.
+# the list of windows on the screen, whether the screen sleeps and the check of the permission to post.
 class CoreGraphics:
     # A point in the coordinates of Quartz events, measured from the top left corner of the main screen.
     class _Point(ctypes.Structure):
@@ -48,6 +48,8 @@ class CoreGraphics:
         declare(library.CGEventKeyboardSetUnicodeString, None, c_void_p, c_ulong, ctypes.POINTER(c_uint16))
         declare(library.CGEventPost, None, c_uint32, c_void_p)
         declare(library.CGWindowListCopyWindowInfo, c_void_p, c_uint32, c_uint32)
+        declare(library.CGMainDisplayID, c_uint32)
+        declare(library.CGDisplayIsAsleep, c_uint32, c_uint32)
 
     # Whether the system lets this process post input events.
     def may_post(self) -> bool:
@@ -104,6 +106,11 @@ class CoreGraphics:
             self._core.release(array)
 
         return windows if isinstance(windows, list) else []
+
+    # Whether the main screen sleeps, in words.
+    def describe_screen(self) -> str:
+        is_asleep = self._library.CGDisplayIsAsleep(self._library.CGMainDisplayID())
+        return "The screen sleeps." if is_asleep else "The screen is awake."
 
     # Sets the event's modifier flags to the flags, keeping its other flags, posts it into the system's input path and
     # releases it.

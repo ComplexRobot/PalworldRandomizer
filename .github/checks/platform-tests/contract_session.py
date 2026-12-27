@@ -8,6 +8,7 @@ from dataclasses import replace
 from unittest import mock
 
 from driver.driver_error import DriverError
+from driver.page_account import PageAccount
 from driver.permission_refused import PermissionRefused
 from driver.point import Point
 from driver.session import Session
@@ -233,6 +234,30 @@ class SessionTests(unittest.TestCase):
                     raise StepFailure("add a tab", "2 tabs", "1")
 
                 self.assertIn(printed, self.output.getvalue())
+
+    # The evidence of a case that fails in the middle of a drag holds what the page tells, between the controls before
+    # and after it, and what the case still holds. A fault: the page gives no answer, or its state cannot be read for
+    # any reason. The evidence says so and goes on without the second controls, and the case's own failure reaches the
+    # caller.
+    def test_a_failing_case_on_a_target_that_asks_the_page_prints_its_state_between_the_controls(self) -> None:
+        again = "Controls of the app window after that:\ndocument"
+
+        for state, printed, reads in (
+            ({"return_value": PageAccount("60 frames", True)}, f":\n60 frames\n{again}", 2),
+            ({"return_value": PageAccount("no answer", False)}, ":\nno answer\nState of the app window", 1),
+            ({"side_effect": TypeError("no len()")},
+                " could not be read: TypeError('no len()')\nState of the app window", 1)):
+            with self.subTest(state=state):
+                self.setUp()
+                self.fake.target = replace(self.fake.target, describe_page=mock.Mock(**state))
+
+                with self.assertRaises(StepFailure), self.session() as session:
+                    session.actions.press(Point(5, 5))
+                    raise StepFailure("add a tab", "2 tabs", "1")
+
+                self.assertEqual(["read controls"] * reads + ["read window"], self.fake.events[3:4 + reads])
+                self.assertIn("Input that the case still holds:\nleft\nState of the page by its own script"
+                    f"{printed}", self.output.getvalue())
 
     # A fault: the window holds no control. The read fails, so that an empty tree never passes a check.
     def test_a_window_with_no_control_fails_the_read(self) -> None:

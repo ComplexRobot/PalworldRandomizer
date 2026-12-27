@@ -9,6 +9,7 @@ from browsers.page_control_reader import PageControlReader
 from browsers.page_key_observer import PageKeyObserver
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
+from browsers.page_state_reader import PageStateReader
 from browsers.publication_server import PUBLICATION
 from browsers.reporting_handler import ReportingHandler
 from browsers.reporting_server import REPORT_SCRIPTS
@@ -39,6 +40,7 @@ def browser_target(driver: BrowserDriver, clock: Clock, publication: Path = PUBL
     page_controls = PageControlReader(driver.window_controls)
     app = BrowserApp(driver.launcher, page_controls, reports, orders, clock, publication, scripts, worker_seconds,
         handler)
-    return BrowserTarget(Target(driver.input_device, page_controls, driver.window_reader, app, driver.camera),
+    return BrowserTarget(Target(driver.input_device, page_controls, driver.window_reader, app, driver.camera,
+        describe_page=PageStateReader(orders, reports, clock, driver.describe_screen).read),
         PageKeyObserver(reports, clock, driver.describe_state, driver.unseen_chords),
         OrderedPageContents(orders, reports, clock), reports, driver)

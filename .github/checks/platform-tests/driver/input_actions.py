@@ -79,6 +79,10 @@ class InputActions:
         self.require_foreground(f"type {text!r}")
         self._device.type_text(text)
 
+    # The names of the buttons and keys still held.
+    def describe_held(self) -> str:
+        return ", ".join(held if isinstance(held, str) else held.value for held in self._held) or "None."
+
     # Releases every button and key still held, the last pressed first, also when the release of another one fails.
     def release_held(self) -> None:
         with ExitStack() as releases:

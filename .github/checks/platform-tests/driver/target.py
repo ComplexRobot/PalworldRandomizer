@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from driver.app_process import AppProcess
 from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
+from driver.page_account import PageAccount
 from driver.screen_camera import ScreenCamera
 from driver.window_reader import WindowReader
 
@@ -21,3 +22,5 @@ class Target:
     describe_freeze: Callable[[], str] | None = None
     # Saves the state of the running app and returns the names of the files, or None when the driver saves none.
     save_state: Callable[[], str] | None = None
+    # Asks the page of the app what it itself knows of its state, or None when the driver cannot ask it.
+    describe_page: Callable[[], PageAccount] | None = None

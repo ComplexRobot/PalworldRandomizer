@@ -15,6 +15,7 @@ KIND_FIELDS: dict[ReportKind, dict[str, tuple[type, ...]]] = {
     ReportKind.ERROR: {"Text": (str,)},
     ReportKind.CONTENTS: {"Order": (int,), "Shown": (bool,), "Text": (str,), "Selected": (str,), "Right": (int, float),
         "Down": (int, float), "Focused": (str,)},
+    ReportKind.STATE: {"Order": (int,), "Text": (str,)},
 }
 SHARED_FIELDS: dict[str, tuple[type, ...]] = {"Load": (int, float), "Sequence": (int,), "Kind": (str,)}
 
@@ -32,11 +33,11 @@ class PageReport:
     code: str = ""
     # Whether the page canceled the keydown.
     canceled: bool = False
-    # The text of the error, or the one in the text box of the contents.
+    # The text of the error, the one in the text box of the contents or the state of the page in words.
     text: str = ""
     # Whether the page that started is cross-origin isolated.
     isolated: bool = False
-    # The number of the order that the state of the contents answers, and that state as ContentsState has it.
+    # The number of the order that the report answers, and the state of the contents as ContentsState has it.
     order: int = 0
     shown: bool = False
     selected: str = ""
@@ -71,6 +72,8 @@ class PageReport:
             case ReportKind.CONTENTS:
                 return (f"order {self.order} answered: {'shown' if self.shown else 'hidden'}, text {self.text!r}, "
                     f"selected {self.selected!r}, scrolled to {self.right},{self.down}, focus on {self.focused!r}")
+            case ReportKind.STATE:
+                return f"order {self.order} answered with the state of the page"
 
 
 # Reads the text of a message of the report script. Fails with ValueError unless it is a JSON object with exactly the

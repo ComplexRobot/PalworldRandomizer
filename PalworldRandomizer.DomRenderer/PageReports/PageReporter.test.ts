@@ -130,6 +130,12 @@ await test("the state of the contents of the tests is reported with the number o
     Assert.deepEqual(page.Events(), [{ Kind: "Contents", Order: 7, ...state }]);
 });
 
+await test("the state of the page is reported with the number of the order that it answers", () => {
+    const page = new WatchedPage();
+    page.Reporter.ReportState(8, "The browser drew 60 frames.");
+    Assert.deepEqual(page.Events(), [{ Kind: "State", Order: 8, Text: "The browser drew 60 frames." }]);
+});
+
 await test("the end of the loading of .NET is reported once", () => {
     const page = new WatchedPage();
     page.Reporter.ReportDotNet(false);

@@ -27,9 +27,9 @@ class Session:
         self._case_name = case_name
         self._target = target
         self._start = target.app.start if start is None else start
-        self._recorder = EvidenceRecorder(target, output)
         self._cleanups = ExitStack()
         self._actions = InputActions(target.input_device, target.window_reader)
+        self._recorder = EvidenceRecorder(target, self._actions, output)
         self._waits = Synchronizer(clock, target.app)
         self._exit_expected = False
 

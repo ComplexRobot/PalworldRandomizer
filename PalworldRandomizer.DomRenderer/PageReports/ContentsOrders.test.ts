@@ -21,6 +21,9 @@ class OrderedPage {
     /** The number of each order that the page answered, with the state in its answer. */
     private readonly _answers: (readonly [number, IContentsState])[] = [];
 
+    /** The number of each order to tell the state of the page. */
+    public readonly StateOrders: number[] = [];
+
     /** Carries out the orders. */
     private readonly _orders: ContentsOrders;
 
@@ -40,6 +43,8 @@ class OrderedPage {
         document.body.append(document.createElement(_place), hidden);
         this._orders = new ContentsOrders(new PageContents(document), (order, state) => {
             this._answers.push([order, state]);
+        }, order => {
+            this.StateOrders.push(order);
         });
     }
 
@@ -49,7 +54,7 @@ class OrderedPage {
     }
 
     /** Gives the page the order. */
-    public Order(number: number, place: string | null = null, name = _name): void {
+    public Order(number: number, place: string | null = null, name: string | null = _name): void {
         this._orders.CarryOut(JSON.stringify({ Number: number, Name: name, Place: place }));
     }
 
@@ -113,6 +118,14 @@ await test("an order fails without an answer when no or more than one place show
     Assert.throws(() => {
         page.Order(3, null, "Other");
     }, /put no contents Other into the page/);
+    Assert.deepEqual(page.Answers(), []);
+});
+
+await test("an order without a name asks once for the state of the page and changes no contents", () => {
+    const page = new OrderedPage();
+    page.Order(1, null, null);
+    page.Order(1, null, null);
+    Assert.deepEqual(page.StateOrders, [1]);
     Assert.deepEqual(page.Answers(), []);
 });
 
