@@ -57,9 +57,9 @@ def use_contents(context: CaseContext, contents: PageContents, name: str) -> Con
     return at_rest
 
 
-# The cases of the pages on the target. The driver of the desktop app brings no contents into its page.
+# The cases of the pages on the target.
 def page_cases(profile: TargetProfile) -> tuple[Case, ...]:
-    if profile.is_desktop:
+    if not profile.brings_contents:
         return ()
 
     return (Case("A page keeps its text, selection, scroll position and focus in another tab",

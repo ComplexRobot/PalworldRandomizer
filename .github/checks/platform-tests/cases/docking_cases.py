@@ -103,9 +103,9 @@ def _pages(context: CaseContext) -> str:
     return text
 
 
-# The cases of the docked tabs on the target. The driver of the desktop app brings no contents into its page.
+# The cases of the docked tabs on the target.
 def docking_cases(profile: TargetProfile) -> tuple[Case, ...]:
     kept = Case("A page keeps its contents while tabs dock, close and come back",
         page_keeps_its_contents_around_docked_tabs)
     return (Case("The menu of a tab docks it and brings it back", menu_docks_a_tab_and_brings_it_back),
-        *(() if profile.is_desktop else (kept,)))
+        *((kept,) if profile.brings_contents else ()))

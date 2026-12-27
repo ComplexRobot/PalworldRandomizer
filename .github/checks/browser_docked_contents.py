@@ -1,11 +1,12 @@
 # The checks that a page keeps what the user did in it while tabs dock, move to another edge, close and come back, for
 # browser_subpath.py. The contents of the page are those of browser_kept_contents.py.
 from browser_app import MENU
-from browser_docked_tabs import (BOX_OF, DOCK_BOTTOM, DOCK_LEFT, PAGE_OF, TABS, UNDOCK, click_row, is_focused,
+from browser_docked_tabs import (BOX_OF, DOCK_BOTTOM, DOCK_LEFT, PAGE_OF, TABS, click_row, is_focused,
     open_by_mouse, prepare, shown)
 from browser_kept_contents import check_used, fill_page, leave_app
 from browser_menu import tab_at
 from cases.page_cases import CONTENTS
+from cases.window_edge import UNDOCK
 from desktop.least_window import LEAST_SIZE
 
 # The row that closes a tab.

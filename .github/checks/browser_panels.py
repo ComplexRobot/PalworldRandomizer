@@ -3,7 +3,7 @@
 # and in a contrast theme. In the second case a finger alone uses them on a tablet and on a phone. The checks put a text
 # box and a high space into each part, because the panels are empty so far.
 from browser_app import SHOWN_PAGE, page_button, wait_for_start
-from browser_contrast import contrast_of
+from browser_contrast import LINE_CONTRAST, contrast_of
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_page import SHIFT
 from browser_panel_parts import (ABOVE, ABOVE_PLACE, ALL_KEPT, CONTENT_HEIGHT, FILL_PARTS, FOCUSED, KEPT, MAIN_PLACE,
@@ -18,8 +18,7 @@ from driver.point import Point
 TABLET = (1024, 768)
 PHONE = (360, 640)
 
-# The least contrast of a line with what lies beside it and of a text with its background, by WCAG 2.2 at the level AA.
-LINE_CONTRAST = 3
+# The least contrast of a text with its background, by WCAG 2.2 at the level AA.
 TEXT_CONTRAST = 4.5
 
 # The colors of the line, the background and the text of each strip and open panel that shows, whether the line has a

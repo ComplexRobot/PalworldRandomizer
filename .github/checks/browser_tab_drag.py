@@ -11,6 +11,8 @@ from itertools import product
 from browser_app import APP_WINDOW, DOWN, PAGE_AREA, TOLERANCE, page_button, wait_for_start
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_menu import tab_at
+from browser_panel_moves import DROP_AREA, check_highlight
+from browser_panel_parts import LEAST_HEIGHT, LEAST_WIDTH
 from browser_strip_layout import (BEFORE_THE_MIDDLE, NAME_ENTRIES, NAMES, SELECTED, STRIP, STRIP_LIST, add_tabs,
     halfway_down)
 from browser_text_size import LARGE, STANDARD
@@ -34,14 +36,10 @@ MOST_DEPTH = 96
 EDGE_SHARE = 1 / 3
 SIDEWAYS = 40
 
-# The least width and height of a page beside others, in rem.
-LEAST_PAGE = (20, 10)
-
 # The seconds after which a release that has to change nothing would have changed something.
 SETTLE_SECONDS = 0.5
 
-# The highlighted area, the page in use with the frame around it, and the edge that the selected tab shows, or null.
-DROP_AREA = "document.querySelector('.drop-area')"
+# The page in use with the frame around it, and the edge that the selected tab shows, or null.
 PAGE_IN_USE = "document.querySelector('.page-place[data-in-use=\"true\"]')"
 DOCKED_EDGE = f"{STRIP_LIST}.querySelector('[aria-selected=\"true\"] .docked-mark')?.dataset.edge ?? null"
 
@@ -57,17 +55,6 @@ NO_AREA = f"{DROP_AREA} === null"
 # The titles of the tabs, and the marked text of the page.
 TITLES = "[...document.querySelectorAll('.tab-title')].map(title => title.textContent)"
 MARKED_TEXT = "String(getSelection())"
-
-# Whether the highlighted area has a line in the color that a contrast theme gives to what is marked.
-IS_HIGHLIGHTED = f"""(area => {{
-    const probe = document.createElement('div');
-    probe.style.color = 'Highlight';
-    document.body.append(probe);
-    const {{ color }} = getComputedStyle(probe);
-    probe.remove();
-    const {{ borderTopColor, borderTopStyle, borderTopWidth }} = getComputedStyle(area);
-    return [borderTopColor === color, borderTopStyle, Number.parseFloat(borderTopWidth) > 1];
-}})({DROP_AREA})"""
 
 
 # The mouse as what drags a tab.
@@ -175,8 +162,8 @@ def is_at_edge(edge, is_alone):
         const border = probe.getBoundingClientRect().width;
         probe.remove();
         const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-        const across = Math.max(pages.width / 3, {LEAST_PAGE[0]} * rem);
-        const down = Math.max(pages.height / 3, {LEAST_PAGE[1]} * rem);
+        const across = Math.max(pages.width / 3, {LEAST_WIDTH} * rem);
+        const down = Math.max(pages.height / 3, {LEAST_HEIGHT} * rem);
         const [left, top, width, height] = {{
             Left: [0, 0, across - border, pages.height], Right: [pages.width - across, 0, across, pages.height],
             Top: [0, 0, pages.width, down - border], Bottom: [0, pages.height - down, pages.width, down],
@@ -328,7 +315,7 @@ def check_least_window(page, results):
             True)
 
     drag_over_pages(page, mouse, 0, "Left")
-    results.check_value(page, "The highlighted area in a contrast theme", IS_HIGHLIGHTED, [True, "solid", True])
+    check_highlight(page, results, "The highlighted area in a contrast theme")
     page.press_key("Escape")
     mouse.release()
 

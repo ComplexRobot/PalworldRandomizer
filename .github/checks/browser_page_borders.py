@@ -3,21 +3,23 @@
 # The mouse, a finger and the keyboard move the border between the two, also at a text size of 200 percent, and the
 # checks read the places of both pages. They look at the border in a contrast theme, and at a small window, which shows
 # the page in use alone and no border. Other tabs dock, close and come back meanwhile.
-from browser_app import PAGE_AREA, PLUS, TOLERANCE, page_button
-from browser_borders import DISTANCE, KEY_STEP, LEAST_TARGET, PAGE_SIZE, WHOLE_LINE, all_near, drag_border
+from browser_app import PAGE_AREA, TOLERANCE, page_button
+from browser_borders import DISTANCE, KEY_STEP, PAGE_SIZE, all_near, check_line, drag_border
 from browser_docked_contents import CLOSE_TAB, pick
-from browser_docked_tabs import (DOCK_BOTTOM, DOCK_LEFT, NEXT_DRAWN, PAGE_BORDERS, PAGE_OF, TABS, UNDOCK, check_looks,
-    prepare, use_last_tab)
+from browser_docked_tabs import (DOCK_BOTTOM, DOCK_LEFT, NEXT_DRAWN, PAGE_BORDERS, PAGE_OF, TABS, check_looks, prepare,
+    use_last_tab)
 from browser_menu import tab_at
 from browser_panel_parts import LEAST_HEIGHT, LEAST_WIDTH
+from browser_phone import LEAST_TARGET
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
 from cases.geometry import bottom
 from cases.new_tab_page import NEW_TAB, SETTINGS_PAGE
+from cases.window_edge import DOCK_ROWS, UNDOCK, WindowEdge
 from desktop.least_window import LEAST_SIZE
 from driver.point import Point
 
 # The row of the menu that docks a tab at the right edge.
-DOCK_RIGHT = "Dock right"
+DOCK_RIGHT = DOCK_ROWS[WindowEdge.RIGHT]
 
 # The width of a window that has room for two pages of the least width and little more, in CSS pixels.
 NARROW_WIDTH = 2 * LEAST_WIDTH * STANDARD + 100
@@ -35,14 +37,6 @@ TOLD = f"""{PAGE_BORDERS}.map(border => [border.ariaLabel, border.ariaOrientatio
 
 # The roles by which Chromium lists a separator that takes the focus.
 SEPARATOR_ROLES = ("separator", "splitter")
-
-# The color of the line in the border, its length as a share of the border, and whether it has the color of the window
-# behind it.
-LINE_LOOKS = f"""(border => {{
-    const line = getComputedStyle(border, '::before');
-    return [line.backgroundColor, Number.parseFloat(line.height) / border.getBoundingClientRect().height,
-        line.backgroundColor === getComputedStyle(document.querySelector('.window')).backgroundColor];
-}})({BORDER})"""
 
 # How many pages that show lie under a border, which would cover their scroll bars or the mark of the page in use.
 COVERED_PAGES = f"""(borders => [...document.querySelectorAll('.page-place')].map(page => page.getBoundingClientRect())
@@ -158,19 +152,7 @@ def check_keys(page, results):
 
 # Checks that a contrast theme shows the border at rest, and with the focus in another color and at its whole length.
 def check_contrast_theme(page, results):
-    page.hover(page.area_of(PLUS).center)
-    page.emulate_contrast_theme(True)
-    page.value(f"{BORDER}.blur()")
-    color, length, is_hidden = page.value(LINE_LOOKS)
-    results.check("Border between pages in a contrast theme", not is_hidden and 0 < length < WHOLE_LINE,
-        f"the line is {color}, covers {length} of the border and has the color of the background: {is_hidden}")
-    page.value(f"{BORDER}.focus()")
-    page.press_key("ArrowRight")
-    focused_color, length, is_hidden = page.value(LINE_LOOKS)
-    page.save_screenshot("Page-border-in-contrast-theme")
-    results.check("Border between pages with the focus in a contrast theme",
-        not is_hidden and focused_color != color and length > WHOLE_LINE,
-        f"the line is {focused_color}, covers {length} of the border and has the color of the background: {is_hidden}")
+    check_line(page, results, "Border between pages", BORDER, "document.querySelector('.window')")
     check_looks(page, results, "beside a border in a contrast theme")
     page.emulate_contrast_theme(False)
 

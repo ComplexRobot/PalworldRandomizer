@@ -8,13 +8,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from browser_app import MENU, TOLERANCE, wait_for_start
-from browser_contrast import contrast_of
+from browser_contrast import LINE_CONTRAST, contrast_of
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_menu import tab_at
 from browser_page import AREA_IN_REACH, RIGHT_BUTTON, SHIFT, WHEEL_DISTANCE, Page
 from browser_phone import CONTROL_FAULTS, OPEN_LIST
 from browser_strip_layout import add_tabs
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
+from cases.window_edge import DOCK_ROWS, UNDOCK, WindowEdge
 from desktop.least_window import LEAST_SIZE
 from driver.point import Point
 
@@ -22,9 +23,8 @@ from driver.point import Point
 TABS = 3
 
 # The rows of the menu that the checks pick, and how many rows the menu has.
-DOCK_LEFT = "Dock left"
-DOCK_BOTTOM = "Dock bottom"
-UNDOCK = "Undock"
+DOCK_LEFT = DOCK_ROWS[WindowEdge.LEFT]
+DOCK_BOTTOM = DOCK_ROWS[WindowEdge.BOTTOM]
 ROWS = 14
 
 # The width and the height of the desktop app's window at its first start, in CSS pixels.
@@ -50,9 +50,6 @@ TAB_STRIP = ".tab-strip"
 # Ends once Chromium has drawn what the page shows now. Until then a press on a new menu also reaches a scrollbar below
 # it, faster than any user can press.
 NEXT_DRAWN = "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))"
-
-# The least contrast that WCAG 2.2 asks of a line that tells something.
-LINE_CONTRAST = 3
 
 # The page of the tab, and its search box.
 PAGE_OF = "(tab => document.querySelector(`[role=\"tabpanel\"][aria-labelledby=\"${tab.id}\"]`))"

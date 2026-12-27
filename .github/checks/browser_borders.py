@@ -5,6 +5,7 @@
 from browser_app import DOWN, PAGE_AREA, PLUS, SHOWN_PAGE, TOLERANCE, page_button, wait_for_start
 from browser_panel_parts import LEAST_HEIGHT, LEAST_WIDTH
 from browser_panels import click_in_view
+from browser_phone import LEAST_TARGET
 from browser_strip_layout import SETTINGS_BUTTON
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
 from cases.border_cases import PANEL
@@ -25,9 +26,6 @@ NARROW_WIDTH = 2 * LEAST_WIDTH * STANDARD
 # How far the checks drag a border and how far an arrow key moves it, in CSS pixels.
 DISTANCE = 100
 KEY_STEP = 16
-
-# The least width of what a finger hits, in CSS pixels, by success criterion 2.5.8 of WCAG 2.2.
-LEAST_TARGET = 24
 
 # The borders of the page that shows, those between parts beside each other and those between parts one below the other,
 # and the buttons that hide the first panel and open it again.
@@ -56,13 +54,13 @@ COVERED_PARTS = f"""(borders => [...{SHOWN_PAGE}.querySelectorAll('.docked-part,
 # What a drag must leave alone: the text that is selected and how far the window is scrolled down.
 SELECTED_AND_DOWN = f"[String(getSelection()), {DOWN}]"
 
-# The color of the line in the border, its length in the direction of the border as a share of it, and whether the color
-# is that of the panel beside it, which has the color of the background in a contrast theme.
-LINE_LOOKS = f"""(border => {{
+# The function that gives the color of the line in an upright border, its length as a share of the border, and whether
+# this color is that of the element, which has the color of the background in a contrast theme.
+LINE_LOOKS = """((border, element) => {
     const line = getComputedStyle(border, '::before');
     return [line.backgroundColor, Number.parseFloat(line.height) / border.getBoundingClientRect().height,
-        line.backgroundColor === getComputedStyle({SHOWN_PAGE}.querySelector('.docked-panel')).backgroundColor];
-}})({BORDER})"""
+        line.backgroundColor === getComputedStyle(element).backgroundColor];
+})"""
 
 # The share of the border from which its line counts as grown to the whole length.
 WHOLE_LINE = 0.99
@@ -160,22 +158,29 @@ def check_keys(page, results):
     check_widths(page, results, "Border moved back by an arrow key", panel + KEY_STEP, main - KEY_STEP)
 
 
-# Checks that a contrast theme shows the border at rest, and with the focus in another color and at its whole length.
-def check_contrast_theme(page, results):
+# Gives the page a contrast theme, which stays on, and checks that it shows the upright border of the name at rest, and
+# with the focus in another color and at its whole length. The element has the color of the background.
+def check_line(page, results, name, border, element):
+    looks = f"{LINE_LOOKS}({border}, {element})"
     page.hover(page.area_of(PLUS).center)
     page.emulate_contrast_theme(True)
-    page.value(f"{BORDER}.blur()")
-    color, length, is_hidden = page.value(LINE_LOOKS)
-    page.save_screenshot("Border-in-contrast-theme")
-    results.check("Border in a contrast theme", not is_hidden and 0 < length < WHOLE_LINE,
+    page.value(f"{border}.blur()")
+    color, length, is_hidden = page.value(looks)
+    page.save_screenshot(f"{name.replace(' ', '-')}-in-contrast-theme")
+    results.check(f"{name} in a contrast theme", not is_hidden and 0 < length < WHOLE_LINE,
         f"the line is {color}, covers {length} of the border and has the color of the background: {is_hidden}")
-    page.value(f"{BORDER}.focus()")
+    page.value(f"{border}.focus()")
     page.press_key("ArrowRight")
-    focused_color, length, is_hidden = page.value(LINE_LOOKS)
-    page.save_screenshot("Border-with-focus-in-contrast-theme")
-    results.check("Border with the focus in a contrast theme",
+    focused_color, length, is_hidden = page.value(looks)
+    page.save_screenshot(f"{name.replace(' ', '-')}-with-focus-in-contrast-theme")
+    results.check(f"{name} with the focus in a contrast theme",
         not is_hidden and focused_color != color and length > WHOLE_LINE,
         f"the line is {focused_color}, covers {length} of the border and has the color of the background: {is_hidden}")
+
+
+# Checks the look of the border beside the panel in a contrast theme.
+def check_contrast_theme(page, results):
+    check_line(page, results, "Border", BORDER, f"{SHOWN_PAGE}.querySelector('.docked-panel')")
     page.emulate_contrast_theme(False)
 
 

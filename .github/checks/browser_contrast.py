@@ -1,4 +1,7 @@
-# The contrast between two colors, as WCAG 2.2 defines it.
+# The contrast between two colors, as WCAG 2.2 defines it, and the least that it asks of a line.
+
+# The least contrast of a line that tells something with what lies beside it, by WCAG 2.2 at the level AA.
+LINE_CONTRAST = 3
 
 
 # The contrast between two opaque colors of red, green and blue from 0 to 255, as WCAG 2.2 defines it.

@@ -59,17 +59,17 @@ OTHER_ROWS = {
 # How far from an edge of the page the pointer goes for that edge, in CSS pixels.
 NEAR_EDGE = 8
 
-# Whether the highlighted area has a line in the color that the system gives the selection.
-HIGHLIGHTED = f"""(() => {{
+# Whether the line around the highlighted area has the color that the system gives the selection, how it is drawn, and
+# whether it is wide enough to see.
+HIGHLIGHT_LINE = f"""(area => {{
     const probe = document.createElement('i');
     probe.style.color = 'Highlight';
     document.body.append(probe);
-    const color = getComputedStyle(probe).color;
+    const {{ color }} = getComputedStyle(probe);
     probe.remove();
-    const style = getComputedStyle({DROP_AREA});
-    return style.borderTopStyle === 'solid' && Number.parseFloat(style.borderTopWidth) >= 2
-        && style.borderTopColor === color;
-}})()"""
+    const {{ borderTopColor, borderTopStyle, borderTopWidth }} = getComputedStyle(area);
+    return [borderTopColor === color, borderTopStyle, Number.parseFloat(borderTopWidth) >= 2];
+}})({DROP_AREA})"""
 
 
 # The element of the part of the name, or its strip.
@@ -231,12 +231,17 @@ def check_finger(page, results):
     check_stands(page, results, "Panel dragged beside the main part by a finger", MAIN, "Right")
 
 
-# Checks in a contrast theme that the highlighted area has a line in a color of the system.
+# Checks under the name that the highlighted area has a line in a color of the system, as a contrast theme needs.
+def check_highlight(page, results, name):
+    results.check_value(page, name, HIGHLIGHT_LINE, [True, "solid", True])
+
+
+# Checks the highlighted area during a drag of the results in a contrast theme.
 def check_contrast_theme(page, results):
     page.emulate_contrast_theme(True)
     target = point_in(page.area_of(part(MAIN)), 0.15, 0.5)
     drag_to(page, target)
-    results.check_value(page, "Highlighted area in a contrast theme", HIGHLIGHTED, True)
+    check_highlight(page, results, "Highlighted area in a contrast theme")
     page.save_screenshot("Panel-drag-in-contrast-theme")
     page.press_key("Escape")
     page.release(target)

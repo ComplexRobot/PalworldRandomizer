@@ -1,5 +1,7 @@
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
+from case_fakes.border_drag import BorderDrag
 from case_fakes.fault import Fault
 from case_fakes.simulated_app import BOUNDS, SimulatedApp
 from case_fakes.simulated_docks import DOCKED_SHARE
@@ -24,11 +26,10 @@ KEY_DISTANCES = {Key.LEFT: -16, Key.RIGHT: 16}
 
 
 # The border at the right of a page that is docked at the left edge: the share of the width that lies before its end,
-# where the pointer pressed it and which share it had then, or None while no drag lasts, and whether it has the keys.
+# and whether it has the keys.
 @dataclass(eq=False)
 class PageBorder:
     share: float = DOCKED_SHARE
-    drag: tuple[float, float] | None = None
     has_keys: bool = False
 
     # The area of the border, which lies over the end of the docked page.
@@ -39,12 +40,14 @@ class PageBorder:
 
 
 # The simulated app with the border between the page of a tab that is docked at the left edge and the page beside it.
-# The cases dock one tab there and no other one, so the border knows no other place.
+# The cases dock one tab there and no other one, so the border knows no other place. The app follows the drag of this
+# border and of any other one that a derived class takes hold of.
 class PageBorderApp(SimulatedApp):
-    # Starts with the border where it stands once a tab docks.
+    # Starts with the border where it stands once a tab docks, and with no drag of a border.
     def _reset(self) -> None:
         super()._reset()
         self._page_border = PageBorder()
+        self._border_drag = BorderDrag(self._faults)
 
     # ControlReader: the controls of the app, with the border while a page is docked at the left edge. The border goes
     # by the title of that page.
@@ -65,10 +68,7 @@ class PageBorderApp(SimulatedApp):
     # InputDevice: moves the pointer, and a dragged border as far as the pointer went since its press.
     def move_pointer(self, point: Point) -> None:
         super().move_pointer(point)
-
-        if self._page_border.drag is not None and Fault.BORDER_DRAG_MOVES_NOTHING not in self._faults:
-            start, share = self._page_border.drag
-            self._give_share(share + (point.left - start) / BOUNDS.width)
+        self._border_drag.follow(point.left)
 
     # InputDevice: clicks, which takes the keys from the border.
     def click(self, button: MouseButton, count: int) -> None:
@@ -80,15 +80,19 @@ class PageBorderApp(SimulatedApp):
     def press_button(self, button: MouseButton) -> None:
         super().press_button(button)
         border = self._page_border
+        share = border.share
         tab = self._left_tab()
 
-        if tab is None or button != MouseButton.LEFT or self._covered() or not contains(border.area, self._pointer):
+        # Moves the border by the distance from the share that it had at the press.
+        def move(distance: float) -> None:
+            self._give_share(share + distance / BOUNDS.width)
+
+        if tab is None or not self._take_hold(button, border.area, move):
             return
 
         if Fault.BORDER_BRINGS_ITS_PAGE_INTO_USE in self._faults:
             self._select(tab)
 
-        border.drag = (self._pointer.left, border.share)
         border.has_keys = True
         self._search_focused = False
 
@@ -98,9 +102,7 @@ class PageBorderApp(SimulatedApp):
     # InputDevice: releases the button, which ends the drag of the border.
     def release_button(self, button: MouseButton) -> None:
         super().release_button(button)
-
-        if Fault.BORDER_DRAG_SURVIVES_THE_RELEASE not in self._faults:
-            self._page_border.drag = None
+        self._border_drag.release()
 
     # InputDevice: presses the key. An arrow key moves the border with the keys, and Escape ends its drag and brings its
     # place back.
@@ -117,15 +119,19 @@ class PageBorderApp(SimulatedApp):
 
         super().press_key(key)
 
-        if key != Key.ESCAPE or border.drag is None or not self.has_focus:
-            return
+        if key == Key.ESCAPE and self.has_focus:
+            self._border_drag.escape()
 
-        if Fault.ESCAPE_LEAVES_THE_BORDER_WHERE_IT_IS not in self._faults:
-            _, share = border.drag
-            self._give_share(share)
+    # Takes hold of the border in the area, if any, when the left button went down on it, and returns whether it did.
+    # Move moves the border by a distance from where it is now.
+    def _take_hold(self, button: MouseButton, area: Rectangle | None, move: Callable[[float], None]) -> bool:
+        is_hit = (area is not None and button == MouseButton.LEFT and not self._covered()
+            and contains(area, self._pointer))
 
-        if Fault.BORDER_DRAG_SURVIVES_ESCAPE not in self._faults:
-            border.drag = None
+        if is_hit:
+            self._border_drag.press(self._pointer.left, move)
+
+        return is_hit
 
     # The open tab that is docked at the left edge, or None.
     def _left_tab(self) -> SimulatedTab | None:

@@ -24,6 +24,11 @@ class TargetProfile:
     def is_desktop(self) -> bool:
         return self.browser is None
 
+    # Whether the driver of the target brings contents into a page, which that of the desktop app does not.
+    @property
+    def brings_contents(self) -> bool:
+        return not self.is_desktop
+
     # The browser with its version and its system, such as "Chrome 159.0.7812.60 on Windows". Fails with ValueError for
     # the desktop app.
     @property

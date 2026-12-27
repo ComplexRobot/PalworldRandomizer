@@ -60,9 +60,9 @@ def _drag_first_tab(context: CaseContext, point: Point) -> None:
     context.actions.release()
 
 
-# The cases of the drag that docks a tab on the target. The driver of the desktop app brings no contents into its page.
+# The cases of the drag that docks a tab on the target.
 def drag_cases(profile: TargetProfile) -> tuple[Case, ...]:
     kept = Case("A page keeps its contents while a drag docks its tab",
         page_keeps_its_contents_while_a_drag_docks_its_tab)
     return (Case("Dragging a tab docks it and brings it back", dragging_a_tab_docks_it_and_brings_it_back),
-        *(() if profile.is_desktop else (kept,)))
+        *((kept,) if profile.brings_contents else ()))

@@ -90,10 +90,9 @@ def _with_keys_in_border(*states: ContentsState) -> tuple[ContentsState, ...]:
     return tuple(replace(state, focused=NEW_TAB) for state in states)
 
 
-# The cases of the border between two pages on the target. The driver of the desktop app brings no contents into its
-# page.
+# The cases of the border between two pages on the target.
 def page_border_cases(profile: TargetProfile) -> tuple[Case, ...]:
     kept = Case("Two pages keep their contents while the border between them moves",
         pages_keep_their_contents_beside_a_border)
     return (Case("Dragging a border changes the sizes of the pages beside it",
-        dragging_a_border_changes_the_sizes_of_the_pages), *(() if profile.is_desktop else (kept,)))
+        dragging_a_border_changes_the_sizes_of_the_pages), *((kept,) if profile.brings_contents else ()))

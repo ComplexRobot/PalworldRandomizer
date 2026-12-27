@@ -87,11 +87,11 @@ def moved_panel_keeps_its_contents(context: CaseContext) -> None:
         lambda state: state == before)
 
 
-# The cases of the moves of a panel on the target. The driver of the desktop app brings no contents into its page.
+# The cases of the moves of a panel on the target.
 def panel_move_cases(profile: TargetProfile) -> tuple[Case, ...]:
     drag = Case("Dragging a panel by its header moves it, and Escape leaves it", dragging_a_panel_moves_it)
 
-    if profile.is_desktop:
+    if not profile.brings_contents:
         return (drag,)
 
     return (drag, Case("A moved panel keeps its text, selection, scroll position and focus",
