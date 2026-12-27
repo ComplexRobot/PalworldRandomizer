@@ -11,6 +11,7 @@ import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { LocalizedApp } from "../LocalizedApp.tsx";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
@@ -109,11 +110,6 @@ function CheckSameState(): void {
 /** The button of the section that tries again. */
 function TryAgain(): HTMLElement {
     return within(Section()).getByRole("button", { name: "Try again" });
-}
-
-/** Whether the element has the focus. */
-function HasFocus(element: HTMLElement): boolean {
-    return document.activeElement === element;
 }
 
 AddLayout();

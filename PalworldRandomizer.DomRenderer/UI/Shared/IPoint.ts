@@ -1,9 +1,9 @@
-/** A point in the window, in pixels from its top left corner. */
+/** A point in the window, on the screen or in the content of an element, in pixels from the top left corner. */
 export interface IPoint {
-    /** The distance from the left side of the window. */
+    /** The distance from the left side. */
     readonly Left: number;
 
-    /** The distance from the top of the window. */
+    /** The distance from the top. */
     readonly Top: number;
 }
 

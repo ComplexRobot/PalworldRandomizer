@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import type { IHostWindow } from "../Host/IHostWindow.js";
 import { TestWindow } from "../Host/TestHost.ts";
 import { TestWatch } from "../Host/TestWatch.ts";
-import { FocusedBox } from "../Shared/TestFocus.ts";
+import { FocusedBox, HasFocus } from "../Shared/TestFocus.ts";
 import { RunOnMac } from "../Shared/TestSystem.ts";
 import { WindowControls } from "./WindowControls.tsx";
 
@@ -52,9 +52,9 @@ await test("a window with the buttons of the system gets a move area and no butt
 await test("neither the Tab key nor a click gives a window button the keyboard focus", async () => {
     DrawControls();
     await userEvent.tab();
-    Assert.ok(document.activeElement === document.body);
+    Assert.ok(HasFocus(document.body));
     await ClickEach(screen.getAllByRole("button"), "[MouseLeft]");
-    Assert.ok(document.activeElement === document.body);
+    Assert.ok(HasFocus(document.body));
 });
 
 await test("the move area and the room behind it move the window by the left button alone", async context => {
@@ -65,7 +65,7 @@ await test("the move area and the room behind it move the window by the left but
     Assert.deepEqual(asked, ["Move mousedown", "Move mousedown"]);
     await ClickEach(places, "[MouseRight]");
     Assert.deepEqual(asked.slice(2), ["Menu", "Menu"]);
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
 });
 
 await test("a click with Control held moves no window on a Mac, where it is a right-click", async context => {

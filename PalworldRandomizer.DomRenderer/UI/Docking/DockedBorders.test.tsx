@@ -4,13 +4,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
 import type { PointerPlace } from "../Shared/PointerPlace.ts";
-import { ReleaseAtOnce } from "../Shared/TestReleases.ts";
+import { LoseDrag, LostDrags, ReleaseAtOnce } from "../Shared/TestReleases.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { SetHidden } from "./ArrangementRules.ts";
 import { DockedBorders } from "./DockedBorders.tsx";
 import { FittedArrangement } from "./FittedArrangement.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
 import { Column, Part, Row } from "./TestArrangements.ts";
+import { SetRem } from "./TestRem.ts";
 
 /** The pixels of a rem in these tests. */
 const _rem = 10;
@@ -20,9 +21,6 @@ const _size: IAreaSize = { Width: 100, Height: 100 };
 
 /** A list beside a column of a status above the main part. */
 const _arrangement: Arrangement = Row(1, Part("List", 0.25), Column(0.75, Part("Status", 0.5), Part("Main", 0.5)));
-
-/** What tells the browser's events of the mouse from those of other pointers. */
-const _mouse: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary">> = { pointerId: 1, isPrimary: true };
 
 /** What an area with borders starts with. */
 interface IAreaProperties {
@@ -64,7 +62,7 @@ async function DragList(user = userEvent.setup()): Promise<typeof user> {
 }
 
 beforeEach(() => {
-    document.documentElement.style.fontSize = `${String(_rem)}px`;
+    SetRem(_rem);
 });
 afterEach(cleanup);
 
@@ -150,10 +148,10 @@ await test("Escape brings the sizes from before the drag back, and the mouse the
 });
 
 await test("a window that loses the focus and a lost pointer end the drag and keep the sizes", async () => {
-    for (const end of ["blur", "pointerCancel", "lostPointerCapture"] as const) {
+    for (const end of LostDrags) {
         DrawArea();
         const user = await DragList();
-        fireEvent[end](end === "blur" ? window : Border(), _mouse);
+        LoseDrag(end, Border());
         Assert.equal(Border().getAttribute("data-dragged"), "false", end);
         await user.pointer(At(600, 10));
         Assert.deepEqual(Positions(), [35, 50], end);

@@ -15,13 +15,13 @@ const _small: IAreaSize = { Width: 39, Height: 20 };
 await test("an area is too small once its parts have no room side by side or one below the other", () => {
     const nested = NewNestedArrangement();
     Assert.equal(IsTooSmall({ Width: 40, Height: 20 }, nested), false);
-    Assert.equal(IsTooSmall({ Width: 39, Height: 20 }, nested), true);
+    Assert.equal(IsTooSmall(_small, nested), true);
     Assert.equal(IsTooSmall({ Width: 40, Height: 19 }, nested), true);
 });
 
 await test("a hidden panel counts too, so that the size alone decides", () => {
     const nested = NewNestedArrangement();
-    Assert.equal(IsTooSmall({ Width: 39, Height: 20 }, SetHidden(nested, "Right", true)), true);
+    Assert.equal(IsTooSmall(_small, SetHidden(nested, "Right", true)), true);
 });
 
 await test("the least size adds up through rows and columns within each other", () => {

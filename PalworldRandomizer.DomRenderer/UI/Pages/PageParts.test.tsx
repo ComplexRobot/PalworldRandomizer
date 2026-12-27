@@ -2,14 +2,16 @@ import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import type { Arrangement } from "../Docking/Arrangement.ts";
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
-import { PageArea } from "./PageArea.tsx";
 import type { PageName } from "./PageName.ts";
-import { NewServices } from "./TestServices.ts";
+import { TestPageArea } from "./TestPageArea.tsx";
+
+/** The titles of the panel of the Spawn Editor and of that of both pages with settings. */
+const _spawnAreas = "Spawn areas";
+const _categories = "Categories";
 
 /** Draws the page area of a window with one tab for each of the pages, of which the last one is selected. */
 function DrawPages(...pages: readonly PageName[]): TabCommands {
@@ -21,8 +23,7 @@ function DrawPages(...pages: readonly PageName[]): TabCommands {
 
         tabs.OpenPage(place + 1, page);
     });
-    render(<PageArea Tabs={tabs} Services={NewServices()} Texts={EnglishTexts}
-        ErrorLog={{ ReportError: Assert.fail }} />);
+    render(TestPageArea(tabs));
     return tabs;
 }
 
@@ -46,9 +47,14 @@ function ArrangementAt(tabs: TabCommands, place: number): Arrangement {
     return tab.Page.Arrangement;
 }
 
+/** The border of the panel of the Spawn Editor that shows. */
+function Border(): HTMLElement {
+    return screen.getByRole("separator", { name: _spawnAreas });
+}
+
 /** Presses the keys on the border of the page that shows. */
 async function PressOnBorder(keys: string): Promise<void> {
-    screen.getByRole("separator", { name: "Spawn areas" }).focus();
+    Border().focus();
     await userEvent.keyboard(keys);
 }
 
@@ -63,9 +69,7 @@ async function DrawEditors(): Promise<TabCommands> {
     /** Shows the tab at the place. A page learns its size only while it is on the screen. */
     function Show(place: number): void {
         Select(tabs, place);
-        act(() => {
-            reportSize(100, 100);
-        });
+        reportSize(100, 100);
     }
 
     Show(1);
@@ -77,18 +81,23 @@ async function DrawEditors(): Promise<TabCommands> {
     return tabs;
 }
 
-/** Opens the Spawn Editor in a third tab and returns the arrangement that it has there. */
-function OpenedArrangement(tabs: TabCommands): Arrangement {
+/** Opens the Spawn Editor in a new tab, which gets the number. */
+function OpenEditor(tabs: TabCommands, id: number): void {
     act(() => {
         tabs.Add();
-        tabs.OpenPage(3, "SpawnEditor");
+        tabs.OpenPage(id, "SpawnEditor");
     });
+}
+
+/** Opens the Spawn Editor in a third tab and returns the arrangement that it has there. */
+function OpenedArrangement(tabs: TabCommands): Arrangement {
+    OpenEditor(tabs, 3);
     return ArrangementAt(tabs, 2);
 }
 
 /** Drags the border of the page that shows to the right, and leaves the button down. */
 async function DragBorder(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-    const target = screen.getByRole("separator", { name: "Spawn areas" });
+    const target = Border();
     await user.pointer([
         { keys: "[MouseLeft>]", target, coords: { clientX: 300, clientY: 10 } },
         { target, coords: { clientX: 500, clientY: 10 } },
@@ -105,23 +114,20 @@ await test("each page has its panels, and the New Tab page has none", () => {
         return Panels();
     });
     Assert.deepEqual(panels,
-        [["Categories"], ["Categories"], ["Generation status", "Results"], ["Spawn areas"], []]);
+        [[_categories], [_categories], ["Generation status", "Results"], [_spawnAreas], []]);
 });
 
 await test("a panel hides in its tab alone, and the page then opens like this in a new tab", async () => {
     const tabs = DrawPages("SpawnEditor", "Settings", "SpawnEditor");
-    await userEvent.click(screen.getByRole("button", { name: "Hide Spawn areas" }));
+    await userEvent.click(screen.getByRole("button", { name: `Hide ${_spawnAreas}` }));
     Assert.deepEqual(Panels(), []);
     Select(tabs, 0);
-    Assert.deepEqual(Panels(), ["Spawn areas"]);
+    Assert.deepEqual(Panels(), [_spawnAreas]);
     Select(tabs, 1);
-    Assert.deepEqual(Panels(), ["Categories"]);
-    act(() => {
-        tabs.Add();
-        tabs.OpenPage(4, "SpawnEditor");
-    });
+    Assert.deepEqual(Panels(), [_categories]);
+    OpenEditor(tabs, 4);
     Assert.deepEqual(Panels(), []);
-    Assert.ok(screen.getByRole("button", { name: "Spawn areas" }));
+    Assert.ok(screen.getByRole("button", { name: _spawnAreas }));
 });
 
 await test("a key on a border at the end of its way does not count as the last change of the page", async () => {

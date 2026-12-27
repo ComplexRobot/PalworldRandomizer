@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import type { MouseEventHandler } from "react";
 import { PointerDragHandlers } from "./PointerDrag.ts";
 import type { PointerPlace } from "./PointerPlace.ts";
+import { TestPointer } from "./TestPointer.ts";
 import { MoveWithoutButton, ReleaseAtOnce } from "./TestReleases.ts";
 import { RunOnMac } from "./TestSystem.ts";
 
@@ -13,7 +14,7 @@ const _reach = 4;
 
 /** What tells the events of the mouse with the left button down. */
 const _pressed: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary" | "button" | "buttons">> =
-    { pointerId: 1, isPrimary: true, button: 0, buttons: 1 };
+    { ...TestPointer, button: 0, buttons: 1 };
 
 /** Draws an element that the user drags, with a button in it, and returns the list of what the drag reports. */
 function DrawHandle(onClick: MouseEventHandler = mock.fn()): readonly string[] {

@@ -2,11 +2,12 @@ import type { Arrangement } from "../Docking/Arrangement.ts";
 import { PartAlone, PutAtEdge } from "../Docking/ArrangementRules.ts";
 import type { Edge } from "../Docking/Edge.ts";
 import type { PageName } from "./PageName.ts";
+import type { PanelName } from "./PanelName.ts";
 
 /** Where a panel of a page stands at first. */
 interface IPanelStart {
-    /** The name of the panel, which also names the text of its title. */
-    readonly Name: string;
+    /** The name of the panel. */
+    readonly Name: PanelName;
 
     /** The edge at which the panel stands, beside the main part and the panels before it in the list. */
     readonly Edge: Edge;

@@ -5,20 +5,20 @@ import { userEvent } from "@testing-library/user-event";
 import { Profiler, type ProfilerOnRenderCallback } from "react";
 import { MiddleButton } from "../Shared/MouseButtons.ts";
 import type { PointerPlace } from "../Shared/PointerPlace.ts";
-import { FocusedBox } from "../Shared/TestFocus.ts";
+import { FocusedBox, HasFocus } from "../Shared/TestFocus.ts";
+import { TestPointer } from "../Shared/TestPointer.ts";
+import { LoseDrag, LostDrags } from "../Shared/TestReleases.ts";
 import { RunOnMac } from "../Shared/TestSystem.ts";
 import type { TabCommands } from "./TabCommands.ts";
 import { TabDrag } from "./TabDrag.ts";
 import { OpenTabs } from "./TabRules.ts";
 import { TabStrip } from "./TabStrip.tsx";
 import { EntrySize, LayOutEntries } from "./TestDragLayout.ts";
-import { NewThreeTabs } from "./TestTabs.ts";
-
-/** What tells the events of the pointer that drags in these tests, which jsdom lets an element capture. */
-const _dragging: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary">> = { pointerId: 1, isPrimary: true };
+import { TabAt } from "./TestStrip.ts";
+import { Ids, NewThreeTabs } from "./TestTabs.ts";
 
 /** What tells the press of a finger and its moves, whose button is -1. */
-const _finger: Readonly<PointerEventInit> = { ..._dragging, pointerType: "touch", button: 0, buttons: 1 };
+const _finger: Readonly<PointerEventInit> = { ...TestPointer, pointerType: "touch", button: 0, buttons: 1 };
 
 /** Draws the strip of a window with the tabs 1, 2 and 3, of which 3 is selected, and calls onDraw at each drawing. */
 function DrawThreeTabs(onEmptySpacePress = mock.fn(), onDraw: ProfilerOnRenderCallback = mock.fn()): TabCommands {
@@ -32,13 +32,6 @@ function DrawThreeTabs(onEmptySpacePress = mock.fn(), onDraw: ProfilerOnRenderCa
             OnEmptySpacePress={onEmptySpacePress} onContextMenu={mock.fn()} />
     </Profiler>);
     return tabs;
-}
-
-/** The tab at the place, counted from 0. */
-function TabAt(place: number): HTMLElement {
-    const tab = screen.getAllByRole("tab")[place];
-    Assert.ok(tab);
-    return tab;
 }
 
 /** The X of the open tab at the place, counted from 0. */
@@ -61,7 +54,7 @@ function OpenAndSelected(tabs: TabCommands): readonly [readonly number[], number
 
 /** The place of the tab with the keyboard focus, or -1 when no tab has it. */
 function FocusedPlace(): number {
-    return screen.getAllByRole("tab").findIndex(tab => tab === document.activeElement);
+    return screen.getAllByRole("tab").findIndex(tab => HasFocus(tab));
 }
 
 /** Presses the key on the control and tells whether the browser would still do what it does on it. */
@@ -101,7 +94,7 @@ await test("the Tab key passes the selected tab, its X and the plus alone", asyn
 
     for (const [place, control] of [TabAt(2), CloseAt(2), Plus(), document.body].entries()) {
         await userEvent.tab();
-        Assert.ok(document.activeElement === control, `press ${String(place + 1)}`);
+        Assert.ok(HasFocus(control), `press ${String(place + 1)}`);
     }
 });
 
@@ -361,7 +354,7 @@ await test("Left, End and Delete on the X or the plus and an arrow with Alt on a
         ["ArrowLeft", "End", "Delete"].forEach(key => {
             Assert.equal(KeepsDefault(button, { key }), true, key);
         });
-        Assert.ok(document.activeElement === button);
+        Assert.ok(HasFocus(button));
     });
     TabAt(0).focus();
     Assert.equal(KeepsDefault(TabAt(0), { key: "ArrowRight", altKey: true }), true);
@@ -376,8 +369,8 @@ await test("Control with Left or Right moves the focused tab by one place up to 
 
     for (const key of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft"]) {
         await userEvent.keyboard(`{Control>}{${key}}{/Control}`);
-        orders.push(tabs.State.getState().Tabs.map(tab => tab.Id).join(""));
-        Assert.ok(document.activeElement === moved, key);
+        orders.push(Ids(tabs).join(""));
+        Assert.ok(HasFocus(moved), key);
     }
 
     Assert.deepEqual(orders, ["213", "231", "231", "213"]);
@@ -397,11 +390,11 @@ await test("clicks on the selected tab and on another X, and a drag, leave the f
     const box = FocusedBox(context);
     LayOutEntries();
     await userEvent.click(TabAt(2));
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
     await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(2, 0.5) }, Over(1, 0.25), "[/MouseLeft]"]);
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
     await userEvent.click(CloseAt(0));
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
 });
 
@@ -411,9 +404,9 @@ await test("a press of the mouse takes the focus out of the strip, and one by as
     const byTechnology: MouseEventInit = { detail: 0 };
     const byMouse: MouseEventInit = { detail: 1 };
     fireEvent.mouseDown(focused, byTechnology);
-    Assert.ok(document.activeElement === focused);
+    Assert.ok(HasFocus(focused));
     fireEvent.mouseDown(focused, byMouse);
-    Assert.ok(document.activeElement === document.body);
+    Assert.ok(HasFocus(document.body));
 });
 
 await test("a focused X keeps the focus while tabs are added, moved and closed around it", () => {
@@ -431,7 +424,7 @@ await test("a focused X keeps the focus while tabs are added, moved and closed a
     }];
     changes.forEach(change => {
         act(change);
-        Assert.ok(document.activeElement === close);
+        Assert.ok(HasFocus(close));
     });
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 3, 4], 4]);
     act(() => {
@@ -474,7 +467,7 @@ await test("a press that arrives as a move of the pointer drags the tab too", as
     const tabs = DrawThreeTabs();
     LayOutEntries();
     window.addEventListener("pointerdown", press => {
-        const move: PointerEventInit = { ..._dragging, button: 0, buttons: 1, clientX: press.clientX };
+        const move: PointerEventInit = { ...TestPointer, button: 0, buttons: 1, clientX: press.clientX };
         press.stopPropagation();
         fireEvent.pointerMove(TabAt(0), move);
     }, { capture: true, once: true });
@@ -497,10 +490,10 @@ await test("a drag goes on when the pressed tab loses the capture, and ends when
     const user = userEvent.setup();
     LayOutEntries();
     await user.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.25)]);
-    fireEvent.lostPointerCapture(TabAt(0), _dragging);
+    fireEvent.lostPointerCapture(TabAt(0), TestPointer);
     await user.pointer(Over(1, 0.75));
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
-    fireEvent.lostPointerCapture(screen.getByRole("tablist"), _dragging);
+    fireEvent.lostPointerCapture(screen.getByRole("tablist"), TestPointer);
     await user.pointer(Over(2, 0.75));
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
 });
@@ -508,12 +501,12 @@ await test("a drag goes on when the pressed tab loses the capture, and ends when
 await test("a cancel, a lost capture and a window that loses the focus lay the dragged tab in its place", async () => {
     LayOutEntries();
 
-    for (const end of ["pointerCancel", "lostPointerCapture", "blur"] as const) {
+    for (const end of LostDrags) {
         DrawThreeTabs();
         await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.25)]);
         const entry = TabAt(0).parentElement;
         Assert.equal(entry?.style.transform, "translate(75px)");
-        fireEvent[end](end === "blur" ? window : screen.getByRole("tablist"), _dragging);
+        LoseDrag(end, screen.getByRole("tablist"));
         Assert.equal(entry.hasAttribute("style"), false);
         cleanup();
     }
@@ -584,7 +577,7 @@ await test("closing the dragged tab ends the drag without an error", async () =>
     await user.pointer(Over(2, 0.75));
     window.removeEventListener("error", onError);
     Assert.deepEqual(OpenAndSelected(tabs), [[1, 3], 3]);
-    Assert.deepEqual(tabs.State.getState().Tabs.map(tab => tab.Id), [1, 2, 3]);
+    Assert.deepEqual(Ids(tabs), [1, 2, 3]);
     Assert.equal(onError.mock.callCount(), 0);
     act(() => {
         tabs.Restore();

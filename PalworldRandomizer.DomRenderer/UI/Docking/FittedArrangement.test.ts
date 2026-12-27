@@ -2,22 +2,22 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { LeastPart, StripSize } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import { SetHidden } from "./ArrangementRules.ts";
 import { FittedArrangement } from "./FittedArrangement.ts";
 import { PartPlace } from "./PartPlaces.ts";
-import { Column, Part, Row } from "./TestArrangements.ts";
+import { Column, Hiding, Part, Row } from "./TestArrangements.ts";
+import { LengthIn } from "./TestLengths.ts";
 
-/** The arrangement in an area of the width and the height in rem. */
-function Fitted(arrangement: Arrangement, width: number, height = 200): Arrangement {
-    return FittedArrangement(arrangement, { Width: width, Height: height });
+/** The height of the area of the tests in rem, which has room for the parts of a column. */
+const _height = 200;
+
+/** The arrangement in an area of the width in rem. */
+function Fitted(arrangement: Arrangement, width: number): Arrangement {
+    return FittedArrangement(arrangement, { Width: width, Height: _height });
 }
 
 /** The widths of the parts of the names in the arrangement, in an area of the width, in rem. */
 function Widths(arrangement: Arrangement, width: number, names: readonly string[]): readonly number[] {
-    return names.map(name => {
-        const { Share: share, Strips: strips } = PartPlace(arrangement, name).Place.Width;
-        return Math.round(share * width + strips * StripSize);
-    });
+    return names.map(name => Math.round(LengthIn(PartPlace(arrangement, name).Place.Width, width, StripSize)));
 }
 
 /** A small part beside two others. */
@@ -46,11 +46,11 @@ await test("an area without room for all parts keeps their shares", () => {
 });
 
 await test("a strip keeps its size and its share", () => {
-    const hidden = SetHidden(_row, "Second", true);
+    const hidden = Hiding(_row, "Second");
     const fitted = Fitted(hidden, 120);
     Assert.deepEqual(Widths(fitted, 120, _names), [20, 2, 98]);
     Assert.deepEqual(fitted.Kind === "Row" ? fitted.Areas[1] : undefined, { ...Part("Second", 0.2), IsHidden: true });
-    const allHidden = _names.reduce((arrangement, name) => SetHidden(arrangement, name, true), _row);
+    const allHidden = Hiding(_row, ..._names);
     Assert.deepEqual(Fitted(allHidden, 120), allHidden);
 });
 
@@ -59,12 +59,12 @@ await test("a row in a column in a row has room for its parts, and each directio
     const nested = Row(1, Part("First", 0.9), Column(0.1, Part("Top", 0.98), inner));
     const fitted = Fitted(nested, 200);
     Assert.deepEqual(Widths(fitted, 200, ["First", "Top", "Left", "Right"]), [160, 40, 20, 20]);
-    Assert.equal(Math.round(PartPlace(fitted, "Left").Place.Height.Share * 200), LeastPart.Height);
+    Assert.equal(Math.round(PartPlace(fitted, "Left").Place.Height.Share * _height), LeastPart.Height);
 });
 
 await test("the strips of a column whose parts are all hidden each take their width from the open parts", () => {
     const column = Column(0.4, Part("First", 0.5), Part("Second", 0.5));
-    const hidden = SetHidden(SetHidden(column, "First", true), "Second", true);
+    const hidden = Hiding(column, "First", "Second");
     const fitted = Fitted(Row(1, hidden, Part("Third", 0.1), Part("Fourth", 0.5)), 64);
     Assert.deepEqual(Widths(fitted, 64, ["First", "Second", "Third", "Fourth"]), [2, 2, 20, 40]);
     const nested = Row(1, Part("Beside", 0.9), Column(0.1, Part("Top", 0.5), Row(0.5, hidden, Part("Right", 0.6))));

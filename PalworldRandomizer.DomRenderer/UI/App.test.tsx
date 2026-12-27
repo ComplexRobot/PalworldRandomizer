@@ -2,18 +2,14 @@ import Assert from "node:assert/strict";
 import { afterEach, test, type TestContext } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import type { ReactNode } from "react";
 import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { App } from "./App.tsx";
 import { Visit } from "./History/HistoryRules.ts";
-import type { IUIHost } from "./Host/IUIHost.js";
 import { TestHost, TestWindow } from "./Host/TestHost.ts";
 import { TestWatch } from "./Host/TestWatch.ts";
-import { NewServices } from "./Pages/TestServices.ts";
 import { AddLayout } from "./Shared/TestLayout.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
+import { TestApp } from "./TestApp.tsx";
 import type { Texts } from "./Texts/Texts.ts";
-import { ToastCommands } from "./Toasts/ToastCommands.ts";
 
 /** The selector of every part of the window and of its content. */
 const _parts = ".window > *, .content > *";
@@ -34,11 +30,6 @@ function TextsWithout(name: string): Texts {
     return Object.fromEntries(Object.entries(EnglishTexts).filter(([key]) => key !== name));
 }
 
-/** The UI of the host with the tabs and the texts. */
-function DrawnApp(host: IUIHost, tabs: TabCommands, texts: Texts): ReactNode {
-    return <App Host={host} Tabs={tabs} Services={NewServices()} Toasts={new ToastCommands()} Texts={texts} />;
-}
-
 /** Each part of the window, before the parts in it, from the top. */
 function Parts(): readonly Element[] {
     return Array.from(document.querySelectorAll(_parts));
@@ -54,7 +45,7 @@ afterEach(cleanup);
 
 await test("only the history buttons of a history with two entries stand between the tabs and the page", () => {
     const tabs = new TabCommands();
-    render(DrawnApp(TestHost(), tabs, EnglishTexts));
+    render(TestApp(tabs));
     Assert.deepEqual(PartNames(), ["tab-strip", "content", "page-area", "toast-stack", "status-bar"]);
     act(() => {
         tabs.ChangeHistory(1, history => Visit(history, { Text: "Second" }));
@@ -67,14 +58,14 @@ await test("the page and the window have the title of the language file, whichev
     const asked: string[] = [];
     const tabs = new TabCommands();
     const host = TestHost({ Window: TestWindow(asked) });
-    const { rerender: drawAgain } = render(DrawnApp(host, tabs, EnglishTexts));
+    const { rerender: drawAgain } = render(TestApp(tabs, EnglishTexts, host));
     Assert.equal(document.title, _englishTitle);
     act(() => {
         tabs.OpenPage(1, "Settings");
     });
     Assert.equal(document.title, _englishTitle);
     Assert.deepEqual(asked, [`Title ${_englishTitle}`]);
-    drawAgain(DrawnApp(host, tabs, { ...EnglishTexts, WindowTitle: _otherTitle }));
+    drawAgain(TestApp(tabs, { ...EnglishTexts, WindowTitle: _otherTitle }, host));
     Assert.equal(document.title, _otherTitle);
     Assert.deepEqual(asked, [`Title ${_englishTitle}`, `Title ${_otherTitle}`]);
 });
@@ -82,9 +73,9 @@ await test("the page and the window have the title of the language file, whichev
 await test("the title of the page changes without a window of the host, and the parts stay", () => {
     const tabs = new TabCommands();
     const host = TestHost();
-    const { rerender: drawAgain } = render(DrawnApp(host, tabs, EnglishTexts));
+    const { rerender: drawAgain } = render(TestApp(tabs, EnglishTexts, host));
     const parts = Parts();
-    drawAgain(DrawnApp(host, tabs, { ...EnglishTexts, WindowTitle: _otherTitle }));
+    drawAgain(TestApp(tabs, { ...EnglishTexts, WindowTitle: _otherTitle }, host));
     Assert.equal(document.title, _otherTitle);
     Assert.equal(Parts().length, parts.length);
     Assert.ok(Parts().every((part, place) => part === parts[place]));
@@ -96,7 +87,7 @@ await test("a page that fails leaves the other parts and the other tabs, and its
     const tabs = new TabCommands();
     tabs.OpenPage(1, "SpawnEditor");
     const host = TestHost({ ReportError: text => errors.push(text) });
-    render(DrawnApp(host, tabs, TextsWithout("SearchPagesHint")));
+    render(TestApp(tabs, TextsWithout("SearchPagesHint"), host));
     const parts = PartNames();
     Assert.ok(screen.queryByRole("alert") === null);
     act(() => {
@@ -120,7 +111,7 @@ await test("a part outside the pages that fails leaves the window buttons, and a
     const errors: string[] = [];
     const asked: string[] = [];
     const host = TestHost({ Window: TestWindow(asked), ReportError: text => errors.push(text) });
-    render(DrawnApp(host, new TabCommands(), TextsWithout("TabListName")));
+    render(TestApp(new TabCommands(), TextsWithout("TabListName"), host));
     Assert.equal(screen.getByRole("alert").querySelector("p")?.textContent, EnglishTexts.FailedWindowText);
     Assert.ok(screen.queryByRole("tablist") === null);
     Assert.equal(errors.length, 1);
@@ -133,7 +124,7 @@ await test("a part outside the pages that fails leaves the window buttons, and a
 await test("the UI notes for its style whether its window is in full screen, and stops when it goes", () => {
     const fullScreen = new TestWatch();
     const frame = TestWindow([], { Buttons: "System", WatchFullScreen: fullScreen.Watch });
-    render(DrawnApp(TestHost({ Window: frame }), new TabCommands(), EnglishTexts));
+    render(TestApp(new TabCommands(), EnglishTexts, TestHost({ Window: frame })));
     Assert.equal(fullScreen.Count, 1);
     const noted = [true, false].map(isFullScreen => {
         fullScreen.Tell(isFullScreen);

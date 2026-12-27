@@ -9,24 +9,14 @@ import { DropPlace } from "./DropPlace.ts";
 import type { ITabState } from "./ITabState.ts";
 import type { TabChange } from "./TabChange.ts";
 import { CloseTab, ForgetTab, RestoreTab, SelectTab } from "./TabRules.ts";
-import { NewThreeTabs } from "./TestTabs.ts";
+import { After, NewThreeTabs, On } from "./TestTabs.ts";
 
 /** The share of the page area that a tab takes when it docks. */
 const _third = 1 / 3;
 
-/** The change that applies the rule to the tab of the number. */
-function On(rule: (state: ITabState, id: number) => ITabState, id: number): TabChange {
-    return state => rule(state, id);
-}
-
 /** The change that docks the tab of the number at the edge. */
 function Dock(id: number, edge: Edge): TabChange {
     return state => DockTab(state, id, edge);
-}
-
-/** The state after the changes, one after the other, of a window with the tabs 1, 2 and 3, of which 3 is selected. */
-function After(...changes: readonly TabChange[]): ITabState {
-    return changes.reduce((state, change) => change(state), NewThreeTabs().State.getState());
 }
 
 /** The names of the parts that show, from the left to the right and from the top to the bottom. */

@@ -7,6 +7,9 @@ import { OpenArrangement } from "./DockedTabs.ts";
 import type { TabCommands } from "./TabCommands.ts";
 import { NewThreeTabs } from "./TestTabs.ts";
 
+/** The sizes that a test gives the tab 1 at the left edge and the middle. */
+const _sizes: Arrangement = Row(1, Part("Tab 1", 0.6), Part("Middle", 0.4));
+
 /** The widths of the parts of the names, in percent of the page area. */
 function Widths(tabs: TabCommands, ...names: readonly string[]): readonly number[] {
     const arrangement = OpenArrangement(tabs.State.getState());
@@ -25,7 +28,7 @@ await test("the change gets the arrangement of the pages that show, and the othe
     const seen: Arrangement[] = [];
     tabs.ChangePageSizes(arrangement => {
         seen.push(arrangement);
-        return Row(1, Part("Tab 1", 0.6), Part("Middle", 0.4));
+        return _sizes;
     });
     Assert.deepEqual(seen, [OpenArrangement(before)]);
     Assert.deepEqual(Widths(tabs, "Tab 1", "Middle"), [60, 40]);
@@ -35,7 +38,7 @@ await test("the change gets the arrangement of the pages that show, and the othe
 await test("a page keeps its size while the user selects other tabs", () => {
     const tabs = NewThreeTabs();
     tabs.Dock(1, "Left");
-    SetSizes(tabs, Row(1, Part("Tab 1", 0.6), Part("Middle", 0.4)));
+    SetSizes(tabs, _sizes);
     [1, 2, 3].forEach(id => {
         tabs.Select(id);
     });

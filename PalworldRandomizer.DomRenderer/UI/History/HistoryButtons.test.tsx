@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import { NotedTexts } from "../Texts/TestTexts.ts";
@@ -130,9 +131,9 @@ await test("of two entries with the same text, the chosen one is current", async
 await test("the list of back opens with the focus on its first row, and Down moves it to the next", async () => {
     DrawButtons("Second", "Third");
     await RightClick("Back");
-    Assert.ok(document.activeElement === OpenRows()[0]);
+    Assert.ok(HasFocus(OpenRows()[0]));
     await userEvent.keyboard("{ArrowDown}");
-    Assert.ok(document.activeElement === OpenRows()[1]);
+    Assert.ok(HasFocus(OpenRows()[1]));
 });
 
 await test("the first entry goes by the title of its page in the chosen language", async () => {

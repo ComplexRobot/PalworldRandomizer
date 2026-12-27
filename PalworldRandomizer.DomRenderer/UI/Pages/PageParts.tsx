@@ -6,6 +6,7 @@ import type { IDockedPart } from "../Docking/IDockedPart.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { IPage } from "./IPage.ts";
 import { FirstArrangement, MainPartName } from "./PageArrangement.ts";
+import type { PanelContents } from "./PanelContents.ts";
 import { ShowFromTop } from "./ShowFromTop.ts";
 
 /** What the parts of a page show and do. */
@@ -16,8 +17,8 @@ interface IPagePartsProperties {
     /** The page. */
     readonly Page: IPage;
 
-    /** What the panels hold, by their names. A panel that is not among them is empty. */
-    readonly Panels: Readonly<Record<string, ReactNode>>;
+    /** What the panels hold. */
+    readonly Panels: PanelContents;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -41,9 +42,10 @@ export function PageParts(properties: IPagePartsProperties): ReactNode {
             ShowFromTop(main.current);
         }
     }, [entry]);
+    const contents: Readonly<Record<string, ReactNode>> = properties.Panels;
     const parts = PartNames(FirstArrangement(page.Name)).map((name): IDockedPart => name === MainPartName
         ? { Name: name, Title: null, Content: <div className="main-part" ref={main}>{properties.children}</div> }
-        : { Name: name, Title: TextOf(texts, `${name}PanelName`), Content: properties.Panels[name] ?? null });
+        : { Name: name, Title: TextOf(texts, `${name}PanelName`), Content: contents[name] ?? null });
     return <DockedParts Arrangement={page.Arrangement} Parts={parts} MainSubject={entry} Texts={texts}
         OnChange={properties.OnChange} />;
 }

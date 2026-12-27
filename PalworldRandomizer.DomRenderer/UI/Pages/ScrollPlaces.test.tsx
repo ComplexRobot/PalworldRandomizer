@@ -1,10 +1,8 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
+import { AddObserver } from "../Shared/TestObserver.ts";
 import { TellNewContent } from "./PageEvents.ts";
 import { ScrollPlaces } from "./ScrollPlaces.ts";
-
-/** The function that takes the elements whose size changed. */
-type SizeReport = (entries: readonly Pick<ResizeObserverEntry, "target">[]) => void;
 
 /** The width of the box, and its first height and that of its content, in CSS pixels. */
 const _width = 100;
@@ -28,30 +26,11 @@ class ScrolledPage {
     /** How far the box is scrolled down. */
     private _top = 0;
 
-    /** Hands the elements whose size changed to the observer of the page. */
-    private Report: SizeReport = () => undefined;
+    /** Reports the size to the observer of the page. */
+    private readonly _report = AddObserver();
 
     /** Adds the page to the document. Its box scrolls no further than its content reaches. */
     public constructor() {
-        /** Takes what the present observer reports to. */
-        const setReport = (report: SizeReport): void => {
-            this.Report = report;
-        };
-
-        /** An observer that reports the sizes of the test until it disconnects. */
-        function NewObserver(report: SizeReport): Pick<ResizeObserver, "observe" | "disconnect"> {
-            setReport(report);
-            return {
-                observe: () => undefined,
-
-                /** Reports no more sizes. */
-                disconnect() {
-                    setReport(() => undefined);
-                },
-            };
-        }
-
-        Object.defineProperty(globalThis, "ResizeObserver", { value: NewObserver, configurable: true });
         Object.defineProperties(this.Box, {
             clientWidth: { value: _width },
             scrollWidth: { value: _width },
@@ -78,7 +57,7 @@ class ScrolledPage {
     public Resize(height: number): void {
         this._boxHeight = height;
         this.Limit();
-        this.Report([{ target: this.Box }]);
+        this._report(new DOMRect(0, 0, _width, height));
     }
 
     /** Gives the box content of the height, for which the browser limits the position. */
@@ -148,6 +127,16 @@ await test("other content in a box takes the place of the position before", () =
     page.Resize(70);
     page.Resize(_height);
     Assert.equal(page.Box.scrollTop, 40);
+});
+
+await test("a box that left the page is forgotten", () => {
+    const page = NewPage();
+    page.Resize(70);
+    page.Box.remove();
+    page.Resize(80);
+    page.Page.append(page.Box);
+    page.Resize(_height);
+    Assert.equal(page.Box.scrollTop, 20);
 });
 
 await test("a page that comes back finds its box where it was, also after it grew meanwhile", () => {

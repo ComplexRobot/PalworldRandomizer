@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { GoBack, Visit } from "../History/HistoryRules.ts";
 import { ClosedTabMilliseconds, type TabCommands } from "./TabCommands.ts";
-import { NewThreeTabs } from "./TestTabs.ts";
+import { Ids, NewThreeTabs } from "./TestTabs.ts";
 
 /** Makes a window with the tabs 1, 2 and 3 whose time passes only when the test says so. */
 function ThreeTabs(context: TestContext): TabCommands {
@@ -13,11 +13,6 @@ function ThreeTabs(context: TestContext): TabCommands {
 /** The numbers of the tabs that closed and can still come back. */
 function ClosedIds(tabs: TabCommands): readonly number[] {
     return tabs.State.getState().ClosedIds;
-}
-
-/** The numbers of all tabs of the strip, in their order. */
-function Ids(tabs: TabCommands): readonly number[] {
-    return tabs.State.getState().Tabs.map(tab => tab.Id);
 }
 
 /** How often the action calls for the page of the selected tab. */

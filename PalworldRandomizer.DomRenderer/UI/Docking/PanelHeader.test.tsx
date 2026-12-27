@@ -2,28 +2,35 @@ import Assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { PageArea } from "../Pages/PageArea.tsx";
-import { NewServices } from "../Pages/TestServices.ts";
+import { TestPageArea } from "../Pages/TestPageArea.tsx";
 import { AddPopovers, IsOpen } from "../PopUps/TestPopovers.ts";
+import type { MousePoint } from "../Shared/MousePoint.ts";
+import type { PointerPlace } from "../Shared/PointerPlace.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { ReleaseAtOnce } from "../Shared/TestReleases.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import type { ILength } from "./ILength.ts";
 import { MovePart } from "./MoveRules.ts";
 import { PartPlace } from "./PartPlaces.ts";
 import { AddAreaSizes } from "./TestAreaSize.ts";
+import { PixelsOf } from "./TestLengths.ts";
 
 /** The top, the width and the height of the page in pixels, which jsdom does not lay out. Its left side is at 0. */
 const _page = { Top: 100, Width: 1000, Height: 600 } as const;
 
 /** Where the user takes hold of the title in the first arrangement, 10 pixels below the top edge of the page. */
-const _onTitle: Readonly<Pick<MouseEventInit, "clientX" | "clientY">> = { clientX: 900, clientY: 110 };
+const _onTitle: MousePoint = { clientX: 900, clientY: 110 };
 
 /** A point in the main part of the page, near its left end. */
-const _leftOfMain: Readonly<Pick<MouseEventInit, "clientX" | "clientY">> = { clientX: 100, clientY: 500 };
+const _leftOfMain: MousePoint = { clientX: 100, clientY: 500 };
+
+/** Where the user takes hold of the title of a panel that covers the main part of the small page. */
+const _onSmallTitle: MousePoint = { clientX: 100, clientY: 140 };
+
+/** A point at the left edge of the small page. */
+const _smallLeftEdge: MousePoint = { clientX: 5, clientY: 400 };
 
 /** The arrangement of the page in the selected tab. */
 function ArrangementOf(tabs: TabCommands): Arrangement {
@@ -32,11 +39,6 @@ function ArrangementOf(tabs: TabCommands): Arrangement {
 
 /** Puts the page and its parts, which all are open, at their places in the window. */
 function LayOutParts(tabs: TabCommands): void {
-    /** The pixels of the length in a page of the size. */
-    function Pixels(length: ILength, size: number): number {
-        return length.Share * size;
-    }
-
     mock.method(Element.prototype, "getBoundingClientRect", function (this: Element) {
         const name = this.getAttribute("data-part");
 
@@ -45,8 +47,8 @@ function LayOutParts(tabs: TabCommands): void {
         }
 
         const { Place: place } = PartPlace(ArrangementOf(tabs), name);
-        return new DOMRect(Pixels(place.Left, _page.Width), _page.Top + Pixels(place.Top, _page.Height),
-            Pixels(place.Width, _page.Width), Pixels(place.Height, _page.Height));
+        return new DOMRect(PixelsOf(place.Left, _page.Width), _page.Top + PixelsOf(place.Top, _page.Height),
+            PixelsOf(place.Width, _page.Width), PixelsOf(place.Height, _page.Height));
     });
 }
 
@@ -65,19 +67,19 @@ function LayOutSmallPage(): void {
 function DrawGenerate(layOut: (tabs: TabCommands) => void = LayOutParts): TabCommands {
     const tabs = new TabCommands();
     tabs.OpenPage(1, "RandomizerGenerate");
-    render(<PageArea Tabs={tabs} Services={NewServices()} Texts={EnglishTexts}
-        ErrorLog={{ ReportError: Assert.fail }} />);
+    render(TestPageArea(tabs));
     layOut(tabs);
     return tabs;
 }
 
-/** Draws the Generate page in the size in rem. */
+/**
+ * Draws the Generate page, which learns that it has the size in rem. Its elements lie as in the small page at each
+ * size.
+ */
 function DrawGenerateIn(width: number, height: number): TabCommands {
     const reportSize = AddAreaSizes();
     const tabs = DrawGenerate(LayOutSmallPage);
-    act(() => {
-        reportSize(width, height);
-    });
+    reportSize(width, height);
     return tabs;
 }
 
@@ -89,6 +91,11 @@ function Results(): HTMLElement {
 /** The title of the panel with the results, by which the user drags it. */
 function Title(): HTMLElement {
     return screen.getByRole("heading", { name: "Results" });
+}
+
+/** The press of the left button on the title of the results at the point, by which a drag of the panel starts. */
+function PressOnTitle(at = _onTitle): PointerPlace {
+    return { keys: "[MouseLeft>]", target: Title(), coords: at };
 }
 
 /** The button of the name. */
@@ -111,6 +118,11 @@ function OpenMenu(): readonly HTMLElement[] {
     return within(Menu()).getAllByRole("menuitemradio");
 }
 
+/** The mouse at the height of the press on the title, at the distance from the left side of the window. */
+function BesideTitle(left: number): PointerPlace {
+    return { coords: { ..._onTitle, clientX: left } };
+}
+
 /** The highlighted area, or null while none shows. */
 function DropArea(): HTMLElement | null {
     return document.querySelector<HTMLElement>(".drop-area");
@@ -129,9 +141,7 @@ await test("a drag of the header shows the place that the panel gets, and the re
     const before = ArrangementOf(tabs);
     const formerStyle = Results().getAttribute("style");
     const user = userEvent.setup();
-    await user.pointer([
-        { keys: "[MouseLeft>]", target: Title(), coords: _onTitle }, { coords: _leftOfMain },
-    ]);
+    await user.pointer([PressOnTitle(), { coords: _leftOfMain }]);
     const shown = DropArea()?.getAttribute("style");
     Assert.ok(shown);
     Assert.notEqual(shown, formerStyle);
@@ -145,7 +155,7 @@ await test("a drag of the header shows the place that the panel gets, and the re
 await test("a release right after a move without the button moves the panel where the pointer came up", async () => {
     const tabs = DrawGenerate();
     const before = ArrangementOf(tabs);
-    await userEvent.pointer({ keys: "[MouseLeft>]", target: Title(), coords: _onTitle });
+    await userEvent.pointer(PressOnTitle());
     ReleaseAtOnce(Title(), _leftOfMain);
     Assert.deepEqual(ArrangementOf(tabs), MovePart(before, "Results", { Neighbor: "Main", Edge: "Left" }));
     Assert.equal(DropArea(), null);
@@ -165,9 +175,7 @@ await test("Escape, a window that loses the focus and a release outside the page
     ];
 
     for (const end of ends) {
-        await user.pointer([
-            { keys: "[MouseLeft>]", target: Title(), coords: _onTitle }, { coords: _leftOfMain },
-        ]);
+        await user.pointer([PressOnTitle(), { coords: _leftOfMain }]);
         Assert.ok(DropArea());
         await end();
         Assert.equal(DropArea(), null);
@@ -182,20 +190,13 @@ await test("a panel stays after a release near the press, and goes to the top ed
     const user = userEvent.setup();
 
     for (const lefts of [[905], [924], [500, 895]]) {
-        await user.pointer({ keys: "[MouseLeft>]", target: Title(), coords: _onTitle });
-
-        for (const clientX of lefts) {
-            await user.pointer({ coords: { clientX, clientY: 110 } });
-        }
-
+        await user.pointer([PressOnTitle(), ...lefts.map(BesideTitle)]);
         Assert.ok(DropArea() === null);
         await user.pointer("[/MouseLeft]");
         Assert.equal(ArrangementOf(tabs), before);
     }
 
-    await user.pointer([
-        { keys: "[MouseLeft>]", target: Title(), coords: _onTitle }, { coords: { clientX: 875, clientY: 110 } },
-    ]);
+    await user.pointer([PressOnTitle(), BesideTitle(875)]);
     Assert.ok(DropArea());
     await user.pointer("[/MouseLeft]");
     Assert.deepEqual(ArrangementOf(tabs), MovePart(before, "Results", { Neighbor: null, Edge: "Top" }));
@@ -206,7 +207,7 @@ await test("a press on the header without a move changes nothing and leaves the 
     const before = tabs.State.getState();
     ButtonOf("Hide Results").focus();
     await userEvent.click(Title());
-    Assert.ok(document.activeElement === ButtonOf("Hide Results"));
+    Assert.ok(HasFocus(ButtonOf("Hide Results")));
     Assert.equal(tabs.State.getState(), before);
 });
 
@@ -230,7 +231,7 @@ await test("the menu names each place, marks the present one and moves the panel
     ]);
     Assert.equal(rows.filter(row => row.ariaChecked === "true").length, 1);
     Assert.equal(rows[1]?.ariaChecked, "true");
-    Assert.ok(document.activeElement === rows[1]);
+    Assert.ok(HasFocus(rows[1]));
     await userEvent.click(within(Menu()).getByText("Below Generation status"));
     Assert.equal(IsOpen(Menu()), false);
     Assert.deepEqual(ArrangementOf(tabs),
@@ -248,10 +249,7 @@ await test("the row of the present place changes nothing", async () => {
 await test("the shown place has the least size of a panel and leaves out the border beside it", async () => {
     DrawGenerateIn(60, 40);
     const user = userEvent.setup();
-    await user.pointer([
-        { keys: "[MouseLeft>]", target: Title(), coords: { clientX: 100, clientY: 140 } },
-        { coords: { clientX: 5, clientY: 400 } },
-    ]);
+    await user.pointer([PressOnTitle(_onSmallTitle), { coords: _smallLeftEdge }]);
     const shown = DropArea()?.getAttribute("style");
     Assert.ok(shown);
     await user.pointer("[/MouseLeft]");
@@ -265,16 +263,13 @@ await test("in a small page a drag moves no strip, and an open panel goes to its
     const user = userEvent.setup();
     await user.pointer([
         { keys: "[MouseLeft>]", target: ButtonOf("Results"), coords: { clientX: 470, clientY: 400 } },
-        { coords: { clientX: 5, clientY: 400 } },
+        { coords: _smallLeftEdge },
     ]);
     Assert.equal(DropArea(), null);
     await user.pointer({ keys: "[/MouseLeft]", target: document.body });
     Assert.equal(ArrangementOf(tabs), before);
     await user.click(ButtonOf("Results"));
-    await user.pointer([
-        { keys: "[MouseLeft>]", target: Title(), coords: { clientX: 100, clientY: 140 } },
-        { coords: { clientX: 5, clientY: 400 } },
-    ]);
+    await user.pointer([PressOnTitle(_onSmallTitle), { coords: _smallLeftEdge }]);
     const shown = DropArea()?.getAttribute("style");
     Assert.ok(shown);
     await user.pointer("[/MouseLeft]");

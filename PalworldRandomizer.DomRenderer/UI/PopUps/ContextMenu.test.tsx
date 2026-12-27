@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { FocusedBox } from "../Shared/TestFocus.ts";
+import { FocusedBox, HasFocus } from "../Shared/TestFocus.ts";
 import { ClosePopUps } from "./ClosePopUps.ts";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { PopUpList } from "./PopUpList.tsx";
@@ -30,7 +30,7 @@ await test("the menu opens at its point with the focus on its first row, and lig
     DrawMenu();
     Assert.ok(IsOpen(List()));
     Assert.deepEqual([List().style.left, List().style.top], ["30px", "20px"]);
-    Assert.ok(document.activeElement === Rows()[0]);
+    Assert.ok(HasFocus(Rows()[0]));
     Assert.equal(screen.getAllByRole("separator").length, 1);
     Assert.equal(document.body.hasAttribute("data-menu-open"), true);
     cleanup();
@@ -40,9 +40,9 @@ await test("the menu opens at its point with the focus on its first row, and lig
 await test("a menu whose owner lacks the focus takes it, and Down marks its first row and Up its last", async () => {
     for (const [key, place] of [["ArrowDown", 0], ["ArrowUp", 2]] as const) {
         DrawMenu(null);
-        Assert.ok(document.activeElement === List());
+        Assert.ok(HasFocus(List()));
         await userEvent.keyboard(`{${key}}`);
-        Assert.ok(document.activeElement === Rows()[place]);
+        Assert.ok(HasFocus(Rows()[place]));
         cleanup();
     }
 });
@@ -54,7 +54,7 @@ await test("a pick gives the focus back, closes the menu and acts, and a dimmed 
     Assert.deepEqual(happened, []);
     await userEvent.click(screen.getByText("Three"));
     Assert.deepEqual(happened.slice(-2), ["Closed", "Three"]);
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
 });
 
 await test("Escape and a press outside the menu close it and give the focus back", async context => {
@@ -62,10 +62,10 @@ await test("Escape and a press outside the menu close it and give the focus back
 
     for (const leave of [() => userEvent.keyboard("{Escape}"), () => userEvent.click(box)]) {
         const happened = DrawMenu();
-        Assert.ok(document.activeElement !== box);
+        Assert.ok(!HasFocus(box));
         await leave();
         Assert.equal(happened[0], "Closed");
-        Assert.ok(document.activeElement === box);
+        Assert.ok(HasFocus(box));
         cleanup();
     }
 });
@@ -75,7 +75,7 @@ await test("the menu closes with each other pop-up of the page and gives the foc
     const happened = DrawMenu();
     ClosePopUps();
     Assert.equal(happened[0], "Closed");
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
 });
 
 await test("Escape gives the focus to the button of a list that was open, and does nothing else", () => {
@@ -83,11 +83,11 @@ await test("Escape gives the focus to the button of a list that was open, and do
         <button type="button">Opener</button>
     </PopUpList>);
     List().togglePopover();
-    Assert.ok(document.activeElement === Rows()[0]);
+    Assert.ok(HasFocus(Rows()[0]));
     DrawMenu();
     const press = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     Assert.equal(screen.getByText("One").dispatchEvent(press), false);
-    Assert.ok(document.activeElement === screen.getByText("Opener"));
+    Assert.ok(HasFocus(screen.getByText("Opener")));
 });
 
 await test("a focus that goes elsewhere closes the menu, also after the focused row left the page", context => {
@@ -96,7 +96,7 @@ await test("a focus that goes elsewhere closes the menu, also after the focused 
     screen.getByText("One").remove();
     box.focus();
     Assert.equal(happened[0], "Closed");
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
 });
 
 await test("a right-click in the menu neither closes it nor opens the menu of the browser", async () => {

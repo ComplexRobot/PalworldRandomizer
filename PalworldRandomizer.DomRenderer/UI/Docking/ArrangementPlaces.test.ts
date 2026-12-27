@@ -1,21 +1,24 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Arrangement } from "./Arrangement.ts";
 import { PartAlone, PutAtEdge, PutBeside, SetHidden, TakeOut } from "./ArrangementRules.ts";
 import { Column, Part, Row } from "./TestArrangements.ts";
 
+/** A list beside the main part. */
+const _row: Arrangement = Row(1, Part("List", 0.25), Part("Main", 0.75));
+
 await test("a part at an edge of a part alone makes a row or a column of the two", () => {
     const main = PartAlone("Main");
-    Assert.deepEqual(PutAtEdge(main, "List", "Left", 0.25), Row(1, Part("List", 0.25), Part("Main", 0.75)));
+    Assert.deepEqual(PutAtEdge(main, "List", "Left", 0.25), _row);
     Assert.deepEqual(PutAtEdge(main, "List", "Right", 0.25), Row(1, Part("Main", 0.75), Part("List", 0.25)));
     Assert.deepEqual(PutAtEdge(main, "List", "Top", 0.25), Column(1, Part("List", 0.25), Part("Main", 0.75)));
     Assert.deepEqual(PutAtEdge(main, "List", "Bottom", 0.25), Column(1, Part("Main", 0.75), Part("List", 0.25)));
 });
 
 await test("a part at an end of a row or a column becomes a member, and the others keep their proportions", () => {
-    const row = Row(1, Part("List", 0.25), Part("Main", 0.75));
-    Assert.deepEqual(PutAtEdge(row, "New", "Left", 0.5),
+    Assert.deepEqual(PutAtEdge(_row, "New", "Left", 0.5),
         Row(1, Part("New", 0.5), Part("List", 0.125), Part("Main", 0.375)));
-    Assert.deepEqual(PutAtEdge(row, "New", "Right", 0.5),
+    Assert.deepEqual(PutAtEdge(_row, "New", "Right", 0.5),
         Row(1, Part("List", 0.125), Part("Main", 0.375), Part("New", 0.5)));
     const column = Column(1, Part("List", 0.25), Part("Main", 0.75));
     Assert.deepEqual(PutAtEdge(column, "New", "Top", 0.5),
@@ -25,8 +28,7 @@ await test("a part at an end of a row or a column becomes a member, and the othe
 });
 
 await test("a part at the long side of a row stands above or below the whole row", () => {
-    const row = Row(1, Part("List", 0.25), Part("Main", 0.75));
-    Assert.deepEqual(PutAtEdge(row, "New", "Top", 0.25),
+    Assert.deepEqual(PutAtEdge(_row, "New", "Top", 0.25),
         Column(1, Part("New", 0.25), Row(0.75, Part("List", 0.25), Part("Main", 0.75))));
 });
 
@@ -35,15 +37,13 @@ await test("a part takes at most half of the area that it divides", () => {
 });
 
 await test("a part beside a member of a row joins the row there", () => {
-    const row = Row(1, Part("List", 0.25), Part("Main", 0.75));
     const joined = Row(1, Part("List", 0.125), Part("New", 0.5), Part("Main", 0.375));
-    Assert.deepEqual(PutBeside(row, "New", "List", "Right", 0.5), joined);
-    Assert.deepEqual(PutBeside(row, "New", "Main", "Left", 0.5), joined);
+    Assert.deepEqual(PutBeside(_row, "New", "List", "Right", 0.5), joined);
+    Assert.deepEqual(PutBeside(_row, "New", "Main", "Left", 0.5), joined);
 });
 
 await test("a part above or below a member of a row divides the area of this member alone", () => {
-    const row = Row(1, Part("List", 0.25), Part("Main", 0.75));
-    Assert.deepEqual(PutBeside(row, "New", "List", "Bottom", 0.25),
+    Assert.deepEqual(PutBeside(_row, "New", "List", "Bottom", 0.25),
         Row(1, Column(0.25, Part("List", 0.75), Part("New", 0.25)), Part("Main", 0.75)));
 });
 
@@ -61,7 +61,7 @@ await test("the room of a part that is taken out goes to the others in the propo
 
 await test("a row or a column with one area left gives way to this area", () => {
     const row = Row(1, Column(0.25, Part("List", 0.5), Part("Status", 0.5)), Part("Main", 0.75));
-    Assert.deepEqual(TakeOut(row, "Status"), Row(1, Part("List", 0.25), Part("Main", 0.75)));
+    Assert.deepEqual(TakeOut(row, "Status"), _row);
     Assert.deepEqual(TakeOut(TakeOut(row, "Status"), "List"), Part("Main"));
 });
 

@@ -9,7 +9,9 @@ import type { Texts } from "../Texts/Texts.ts";
 import type { IPageServices } from "./IPageServices.ts";
 import { NewTabPage } from "./NewTabPage.tsx";
 import { PageFrame } from "./PageFrame.tsx";
+import type { PageName } from "./PageName.ts";
 import { PageParts } from "./PageParts.tsx";
+import type { PanelContents } from "./PanelContents.ts";
 import { SettingsPage } from "./SettingsPage.tsx";
 
 /** What the page of a tab shows and acts on. */
@@ -33,49 +35,62 @@ interface ITabPageProperties {
     readonly ErrorLog: ErrorLog;
 }
 
-/** The content of the main part of the page in the tab. That of a page of the app that is not built yet is empty. */
-function PageContent(properties: ITabPageProperties): ReactNode {
-    const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
+/** What a page draws. */
+interface IPageDrawing {
+    /** The content of the main part of the page in the tab. */
+    readonly Main: (properties: ITabPageProperties) => ReactNode;
 
-    if (tab.Page.Name === "Settings") {
-        return <SettingsPage Category={CurrentCategory(tab.Page.History)} Services={properties.Services}
-            Texts={texts} />;
-    }
+    /** What the panels of the page in the tab hold, or null for a page without panels. */
+    readonly Panels: ((properties: ITabPageProperties) => PanelContents) | null;
+}
 
-    if (tab.Page.Name !== "NewTab") {
-        return null;
-    }
-
-    return <NewTabPage SearchText={tab.SearchText} Texts={texts}
+/** The New Tab page. */
+const _newTab: IPageDrawing = {
+    Main: ({ Tab: tab, Tabs: tabs, Texts: texts }) => <NewTabPage SearchText={tab.SearchText} Texts={texts}
         OnSearch={text => {
             tabs.SearchIn(tab.Id, text);
         }}
         OnOpen={page => {
             tabs.OpenPage(tab.Id, page);
-        }} />;
-}
+        }} />,
+    Panels: null,
+};
 
-/** What the panels of the page in the tab hold, by their names. A panel that is not built yet is not among them. */
-function PanelContents(properties: ITabPageProperties): Readonly<Record<string, ReactNode>> {
-    const { Tab: tab, Tabs: tabs } = properties;
-    return tab.Page.Name !== "Settings" ? {} : {
-        Categories: <CategoryList Current={CurrentCategory(tab.Page.History)} Texts={properties.Texts}
+/** The Settings page. */
+const _settings: IPageDrawing = {
+    Main: ({ Tab: tab, Services: services, Texts: texts }) =>
+        <SettingsPage Category={CurrentCategory(tab.Page.History)} Services={services} Texts={texts} />,
+    Panels: ({ Tab: tab, Tabs: tabs, Texts: texts }) => ({
+        Categories: <CategoryList Current={CurrentCategory(tab.Page.History)} Texts={texts}
             OnOpen={category => {
                 tabs.ChangeHistory(tab.Id, OpenCategory(category));
             }} />,
-    };
-}
+    }),
+};
 
-/** The page that is open in the tab: the New Tab page, which has no panels, or the parts of a page of the app. */
+/** A page of the app that is not built yet, whose parts are empty. */
+const _unbuilt: IPageDrawing = { Main: () => null, Panels: () => ({}) };
+
+/** What each page draws. */
+const _pages: Readonly<Record<PageName, IPageDrawing>> = {
+    NewTab: _newTab,
+    RandomizerSettings: _unbuilt,
+    RandomizerGenerate: _unbuilt,
+    SpawnEditor: _unbuilt,
+    Settings: _settings,
+};
+
+/** The page that is open in the tab: its content alone when it has no panels, or else its main part and its panels. */
 function WholePage(properties: ITabPageProperties): ReactNode {
-    const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
-    const content = <PageContent {...properties} />;
+    const { Tab: tab, Tabs: tabs } = properties;
+    const { Main: drawMain, Panels: drawPanels } = _pages[tab.Page.Name];
+    const content = drawMain(properties);
 
-    if (tab.Page.Name === "NewTab") {
+    if (drawPanels === null) {
         return content;
     }
 
-    return <PageParts Page={tab.Page} Panels={PanelContents(properties)} Texts={texts}
+    return <PageParts Page={tab.Page} Panels={drawPanels(properties)} Texts={properties.Texts}
         OnChange={(change, isPassing) => {
             tabs.ChangeArrangement(tab.Id, change, isPassing);
         }}>

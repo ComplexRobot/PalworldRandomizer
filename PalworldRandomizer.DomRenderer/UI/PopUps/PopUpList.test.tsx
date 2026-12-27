@@ -2,6 +2,7 @@ import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import type { IPopUpRow } from "./IPopUpRow.ts";
 import { PopUpList } from "./PopUpList.tsx";
 import { OpensOnClick, OpensOnRightClick } from "./PopUpOpeners.ts";
@@ -17,7 +18,7 @@ function Opener(): HTMLElement {
 
 /** The place of the row with the focus, or -1 when no row has it. */
 function FocusedPlace(): number {
-    return Rows().findIndex(row => row === document.activeElement);
+    return Rows().findIndex(row => HasFocus(row));
 }
 
 /** Opens the closed list and closes the open one. */
@@ -120,7 +121,7 @@ await test("a button that opens the list on a click names it to the browser and 
     DrawList();
     Assert.equal(Opener().getAttribute("popovertarget"), List().id);
     Assert.equal(fireEvent.click(Opener()), true);
-    Assert.ok(document.activeElement === Opener());
+    Assert.ok(HasFocus(Opener()));
 });
 
 await test("a button that opens the list on a right-click acts on a plain click alone", async () => {

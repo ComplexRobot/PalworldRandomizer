@@ -1,20 +1,19 @@
 import Assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { App } from "../App.tsx";
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
-import { TestHost } from "../Host/TestHost.ts";
-import { NewServices } from "../Pages/TestServices.ts";
+import type { MousePoint } from "../Shared/MousePoint.ts";
 import type { PointerPlace } from "../Shared/PointerPlace.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
-import { MoveWithoutButton, ReleaseAtOnce } from "../Shared/TestReleases.ts";
-import { ToastCommands } from "../Toasts/ToastCommands.ts";
+import { TestPointer } from "../Shared/TestPointer.ts";
+import { LoseDrag, LostDrags, MoveWithoutButton, ReleaseAtOnce } from "../Shared/TestReleases.ts";
+import { DrawApp } from "../TestApp.tsx";
 import { DockedEdge } from "./DockedTabs.ts";
 import type { TabCommands } from "./TabCommands.ts";
 import { EntrySize, LayOutEntries } from "./TestDragLayout.ts";
-import { NewThreeTabs } from "./TestTabs.ts";
+import { TabAt } from "./TestStrip.ts";
+import { Ids } from "./TestTabs.ts";
 
 /** The middle of the page area below the strip, in the window of jsdom, which is 1024 pixels wide and 768 high. */
 const _middle: readonly [number, number] = [500, 400];
@@ -25,24 +24,11 @@ const _edgePoints = {
 } as const;
 
 /** The point near the left edge, as an event of the mouse takes it. */
-const _leftEdge: Readonly<Pick<MouseEventInit, "clientX" | "clientY">> = { clientX: 10, clientY: 400 };
-
-/** What tells the events of the mouse from those of other pointers. */
-const _mouse: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary">> = { pointerId: 1, isPrimary: true };
-
-/** Draws the UI of a window with the tabs 1, 2 and 3, of which 3 is selected. */
-function DrawApp(): TabCommands {
-    const tabs = NewThreeTabs();
-    LayOutEntries();
-    render(<App Host={TestHost()} Tabs={tabs} Services={NewServices()} Toasts={new ToastCommands()}
-        Texts={EnglishTexts} />);
-    return tabs;
-}
+const _leftEdge: MousePoint = { clientX: 10, clientY: 400 };
 
 /** The press of the left button on the tab at the place in the strip, counted from 0. */
 function PressOn(place: number): PointerPlace {
-    const target = screen.getAllByRole("tab")[place];
-    Assert.ok(target);
+    const target = TabAt(place);
     return { keys: "[MouseLeft>]", target, coords: { clientX: (place + 0.5) * EntrySize, clientY: EntrySize / 2 } };
 }
 
@@ -61,17 +47,15 @@ function PageStyle(): string | null | undefined {
     return document.querySelector(".page-place[data-in-use=true]")?.getAttribute("style");
 }
 
-/** The numbers of the tabs in the order of the strip. */
-function Order(tabs: TabCommands): readonly number[] {
-    return tabs.State.getState().Tabs.map(tab => tab.Id);
-}
-
 /** The edge at which the tab of the number is docked, or null while it is not. */
 function EdgeOf(tabs: TabCommands, id: number): string | null {
     return DockedEdge(tabs.State.getState(), id);
 }
 
-beforeEach(AddLayout);
+beforeEach(() => {
+    AddLayout();
+    LayOutEntries();
+});
 afterEach(() => {
     cleanup();
     mock.restoreAll();
@@ -95,7 +79,7 @@ await test("the highlighted area shows the place that the page then gets at each
 
     Assert.equal(places.size, Object.keys(_edgePoints).length + 1);
     Assert.equal(AreaStyle(), undefined);
-    Assert.deepEqual(Order(tabs), [1, 2, 3]);
+    Assert.deepEqual(Ids(tabs), [1, 2, 3]);
 });
 
 await test("Escape during a drag puts the tab back, docks nothing and reaches nothing else", async () => {
@@ -106,11 +90,11 @@ await test("Escape during a drag puts the tab back, docks nothing and reaches no
 
     for (const point of [[10, 50], _edgePoints.Left] as const) {
         await user.pointer([PressOn(2), At([10, 50])]);
-        Assert.deepEqual(Order(tabs), [3, 1, 2]);
+        Assert.deepEqual(Ids(tabs), [3, 1, 2]);
         await user.pointer(At(point));
         await user.keyboard("{Escape}");
         Assert.equal(AreaStyle(), undefined);
-        Assert.deepEqual(Order(tabs), [1, 2, 3]);
+        Assert.deepEqual(Ids(tabs), [1, 2, 3]);
         await user.pointer([At(_edgePoints.Right), "[/MouseLeft]"]);
         Assert.equal(EdgeOf(tabs, 3), null);
     }
@@ -127,16 +111,16 @@ await test("a cancel, a lost capture and a window that loses the focus end a dra
     const tabs = DrawApp();
     const user = userEvent.setup();
 
-    for (const end of ["pointerCancel", "lostPointerCapture", "blur"] as const) {
+    for (const end of LostDrags) {
         await user.pointer([PressOn(2), At(_edgePoints.Left)]);
         Assert.ok(AreaStyle());
-        fireEvent[end](end === "blur" ? window : screen.getByRole("tablist"), _mouse);
+        LoseDrag(end, screen.getByRole("tablist"));
         Assert.equal(AreaStyle(), undefined);
         await user.pointer("[/MouseLeft]");
         Assert.equal(EdgeOf(tabs, 3), null);
     }
 
-    Assert.deepEqual(Order(tabs), [1, 2, 3]);
+    Assert.deepEqual(Ids(tabs), [1, 2, 3]);
 });
 
 await test("a docked tab that closes while it is dragged over the pages takes the area away", async () => {
@@ -209,7 +193,7 @@ await test("a drag whose release the page missed docks nothing once the moves wi
 
 await test("the release of the left button docks the tab while the middle button is down", async () => {
     const tabs = DrawApp();
-    const release: PointerEventInit = { ..._leftEdge, ..._mouse, button: 0, buttons: 4 };
+    const release: PointerEventInit = { ..._leftEdge, ...TestPointer, button: 0, buttons: 4 };
     await userEvent.pointer([PressOn(2), At(_middle)]);
     fireEvent.pointerMove(screen.getByRole("tablist"), release);
     Assert.equal(EdgeOf(tabs, 3), "Left");
@@ -223,9 +207,7 @@ await test("in a window too small for all pages, the area shows that the page ge
     for (const [edge, point] of Object.entries(_edgePoints)) {
         await user.pointer([PressOn(2), At(point)]);
         const divided = AreaStyle();
-        act(() => {
-            reportSize(39, 19);
-        });
+        reportSize(39, 19);
         const shown = AreaStyle();
         await user.pointer("[/MouseLeft]");
         Assert.equal(EdgeOf(tabs, 3), edge);

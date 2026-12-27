@@ -1,7 +1,7 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Arrangement } from "./Arrangement.ts";
-import { IsHidden, PartAlone, PartNames, PutAtEdge, SetHidden } from "./ArrangementRules.ts";
+import { IsHidden, PartNames, SetHidden } from "./ArrangementRules.ts";
 import { NewNestedArrangement } from "./TestArrangements.ts";
 
 /** The arrangement in words, such as Row(List 0.2, Main 0.8), with a star at each hidden part. */
@@ -10,14 +10,6 @@ function Described(arrangement: Arrangement): string {
     return arrangement.Kind === "Part" ? `${arrangement.Part}${arrangement.IsHidden ? "*" : ""} ${share}`
         : `${arrangement.Kind}(${arrangement.Areas.map(Described).join(", ")}) ${share}`;
 }
-
-await test("a panel goes to each edge of an arrangement and leaves the rest of the room to the others", () => {
-    const main = PartAlone("Main");
-    Assert.equal(Described(PutAtEdge(main, "List", "Left", 0.25)), "Row(List 0.25, Main 0.75) 1");
-    Assert.equal(Described(PutAtEdge(main, "List", "Right", 0.25)), "Row(Main 0.75, List 0.25) 1");
-    Assert.equal(Described(PutAtEdge(main, "List", "Top", 0.25)), "Column(List 0.25, Main 0.75) 1");
-    Assert.equal(Described(PutAtEdge(main, "List", "Bottom", 0.25)), "Column(Main 0.75, List 0.25) 1");
-});
 
 await test("a panel at the edge of an arrangement with panels lies beside all of them", () => {
     const nested = NewNestedArrangement();

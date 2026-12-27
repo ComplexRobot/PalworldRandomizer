@@ -1,13 +1,21 @@
 import Assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import { HasFocus } from "../Shared/TestFocus.ts";
+import { RunOnTouchScreen } from "../Shared/TestSystem.ts";
 import { DockedParts } from "./DockedParts.tsx";
 import type { IDockedPart } from "./IDockedPart.ts";
 import { AddAreaSizes } from "./TestAreaSize.ts";
 import { NewNestedArrangement } from "./TestArrangements.ts";
+
+/** The width and the height in rem of an area with room for all parts. */
+const _wide: readonly [number, number] = [100, 50];
+
+/** Those of an area that is too narrow for all parts. */
+const _small: readonly [number, number] = [30, 50];
 
 /** The parts, whose panels go by their names, each with a text box. */
 function NewParts(): readonly IDockedPart[] {
@@ -39,19 +47,11 @@ function HeldParts({ OnChange: onChange }: IHeldPartsProperties): ReactNode {
 
 /** Draws the area in the size in rem, and returns what gives it another one and what notes its changes. */
 function DrawParts(width: number, height: number) {
-    const reportSize = AddAreaSizes();
+    const setSize = AddAreaSizes();
     const onChange = mock.fn();
-
-    /** Gives the drawn area the size in rem. */
-    function SetSize(newWidth: number, newHeight: number): void {
-        act(() => {
-            reportSize(newWidth, newHeight);
-        });
-    }
-
     render(<HeldParts OnChange={onChange} />);
-    SetSize(width, height);
-    return { SetSize, OnChange: onChange };
+    setSize(width, height);
+    return { SetSize: setSize, OnChange: onChange };
 }
 
 /** The names of the open panels, and those of the strips. */
@@ -78,63 +78,62 @@ function BoxOf(part: string): HTMLInputElement | null {
 afterEach(cleanup);
 
 await test("a button hides a panel to a strip, which opens it again, and the focus follows", async () => {
-    DrawParts(100, 50);
+    DrawParts(..._wide);
     Assert.deepEqual(Shown(), [["Above", "Right"], []]);
     await userEvent.click(HideButton("Right"));
     Assert.deepEqual(Shown(), [["Above"], ["Right"]]);
-    Assert.ok(document.activeElement === StripOf("Right"));
+    Assert.ok(HasFocus(StripOf("Right")));
     Assert.equal(StripOf("Right").dataset.strip, "Upright");
     await userEvent.click(StripOf("Right"));
     Assert.deepEqual(Shown(), [["Above", "Right"], []]);
-    Assert.ok(document.activeElement === HideButton("Right"));
+    Assert.ok(HasFocus(HideButton("Right")));
 });
 
 await test("the focus follows also in a browser that gives a clicked button none", () => {
-    DrawParts(100, 50);
+    DrawParts(..._wide);
     fireEvent.click(HideButton("Above"));
-    Assert.ok(document.activeElement === StripOf("Above"));
+    Assert.ok(HasFocus(StripOf("Above")));
     fireEvent.click(StripOf("Above"));
-    Assert.ok(document.activeElement === HideButton("Above"));
+    Assert.ok(HasFocus(HideButton("Above")));
 });
 
 await test("the keyboard hides a panel and opens it, and the text box in it gets the focus back", async () => {
-    DrawParts(100, 50);
+    DrawParts(..._wide);
     const box = BoxOf("Right");
     Assert.ok(box);
     await userEvent.type(box, "typed");
     await userEvent.tab({ shift: true });
-    Assert.ok(document.activeElement === HideButton("Right"));
+    Assert.ok(HasFocus(HideButton("Right")));
     await userEvent.keyboard("{Enter}");
-    Assert.ok(document.activeElement === StripOf("Right"));
+    Assert.ok(HasFocus(StripOf("Right")));
     Assert.equal(BoxOf("Right"), null);
     await userEvent.keyboard(" ");
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
     Assert.equal(box.value, "typed");
 });
 
 await test("the button of an opened panel gets the focus when the last control in it does not take it", async () => {
-    DrawParts(100, 50);
+    DrawParts(..._wide);
     const box = BoxOf("Right");
     Assert.ok(box);
     box.focus();
     await userEvent.click(HideButton("Right"));
     box.disabled = true;
     await userEvent.click(StripOf("Right"));
-    Assert.ok(document.activeElement === HideButton("Right"));
+    Assert.ok(HasFocus(HideButton("Right")));
 });
 
 await test("on a touch screen the button of an opened panel gets the focus and no text box", async context => {
-    const touchScreen: Partial<MediaQueryList> = { matches: true };
-    context.mock.method(window, "matchMedia", () => touchScreen);
-    DrawParts(100, 50);
+    RunOnTouchScreen(context);
+    DrawParts(..._wide);
     BoxOf("Right")?.focus();
     await userEvent.click(HideButton("Right"));
     await userEvent.click(StripOf("Right"));
-    Assert.ok(document.activeElement === HideButton("Right"));
+    Assert.ok(HasFocus(HideButton("Right")));
 });
 
 await test("a small area shows its panels as strips and changes no arrangement", async () => {
-    const { OnChange: onChange } = DrawParts(30, 50);
+    const { OnChange: onChange } = DrawParts(..._small);
     Assert.deepEqual(Shown(), [[], ["Above", "Right"]]);
     Assert.ok(BoxOf("Main"));
     await userEvent.click(StripOf("Right"));
@@ -144,13 +143,13 @@ await test("a small area shows its panels as strips and changes no arrangement",
     Assert.deepEqual(Shown(), [["Above"], ["Right"]]);
     await userEvent.click(HideButton("Above"));
     Assert.deepEqual(Shown(), [[], ["Above", "Right"]]);
-    Assert.ok(document.activeElement === StripOf("Above"));
+    Assert.ok(HasFocus(StripOf("Above")));
     Assert.ok(BoxOf("Main"));
     Assert.equal(onChange.mock.callCount(), 0);
 });
 
 await test("the borders of a wide area move by the keys, as far as each part keeps its least size", async () => {
-    const { OnChange: onChange } = DrawParts(100, 50);
+    const { OnChange: onChange } = DrawParts(..._wide);
     const [border, lowBorder] = screen.getAllByRole("separator");
     Assert.ok(border && lowBorder);
     Assert.deepEqual([border, lowBorder].map(each => each.getAttribute("aria-label")),
@@ -166,7 +165,7 @@ await test("the borders of a wide area move by the keys, as far as each part kee
 });
 
 await test("an area that shrinks gives each part its least size, and has no border once it is small", async () => {
-    const { SetSize: setSize } = DrawParts(100, 50);
+    const { SetSize: setSize } = DrawParts(..._wide);
     setSize(40, 50);
     Assert.deepEqual(Shown(), [["Above", "Right"], []]);
     const [border] = screen.getAllByRole("separator");
@@ -175,40 +174,40 @@ await test("an area that shrinks gives each part its least size, and has no bord
     border.focus();
     await userEvent.keyboard("{ArrowRight}{Home}");
     Assert.equal(border.getAttribute("aria-valuenow"), "50");
-    setSize(30, 50);
+    setSize(..._small);
     Assert.equal(screen.queryByRole("separator"), null);
     await userEvent.click(StripOf("Right"));
     Assert.equal(screen.queryByRole("separator"), null);
     setSize(0, 0);
     Assert.deepEqual(Shown(), [["Right"], ["Above"]]);
-    setSize(100, 50);
+    setSize(..._wide);
     Assert.equal(screen.getAllByRole("separator")[0]?.getAttribute("aria-valuenow"), "75");
 });
 
 await test("a larger area shows the arrangement again, and a small one then starts with the main part", async () => {
-    const { SetSize: setSize } = DrawParts(100, 50);
+    const { SetSize: setSize } = DrawParts(..._wide);
     await userEvent.click(HideButton("Above"));
-    setSize(30, 50);
+    setSize(..._small);
     await userEvent.click(StripOf("Above"));
     Assert.deepEqual(Shown(), [["Above"], ["Right"]]);
-    setSize(100, 50);
+    setSize(..._wide);
     Assert.deepEqual(Shown(), [["Right"], ["Above"]]);
     Assert.ok(BoxOf("Main"));
-    setSize(30, 50);
+    setSize(..._small);
     Assert.deepEqual(Shown(), [[], ["Above", "Right"]]);
 });
 
 await test("each part keeps its element, its typed text and its marked text in every change", async () => {
-    const { SetSize: setSize } = DrawParts(100, 50);
+    const { SetSize: setSize } = DrawParts(..._wide);
     const box = BoxOf("Above");
     Assert.ok(box);
     await userEvent.type(box, "typed");
     box.setSelectionRange(1, 3);
     const order = Array.from(document.querySelectorAll("input"));
     fireEvent.click(HideButton("Above"));
-    setSize(30, 50);
+    setSize(..._small);
     fireEvent.click(StripOf("Above"));
-    setSize(100, 50);
+    setSize(..._wide);
     fireEvent.click(StripOf("Above"));
     Assert.ok(BoxOf("Above") === box);
     Assert.deepEqual([box.value, box.selectionStart, box.selectionEnd], ["typed", 1, 3]);

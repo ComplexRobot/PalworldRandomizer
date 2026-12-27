@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { PhysicalPosition, type PhysicalSize } from "@tauri-apps/api/dpi";
 import { ClickReach } from "../UI/Shared/ClickReach.ts";
+import { Distance, type IPoint } from "../UI/Shared/IPoint.ts";
 import { IsLeftDown } from "../UI/Shared/MouseButtons.ts";
 
 /** What a drag needs of Tauri's window. Tauri's own declaration loses the types of the place and the size. */
@@ -18,10 +19,14 @@ declare interface IDraggedWindow {
     setPosition(place: PhysicalPosition): Promise<void>;
 }
 
+/** The point of the mouse event on the screen. */
+function ScreenPoint(event: MouseEvent): IPoint {
+    return { Left: event.screenX, Top: event.screenY };
+}
+
 /** Whether the pointer is near enough to the press for a click. */
 export function IsInClickReach(press: MouseEvent, pointer: MouseEvent): boolean {
-    return Math.abs(pointer.screenX - press.screenX) <= ClickReach
-        && Math.abs(pointer.screenY - press.screenY) <= ClickReach;
+    return Distance(ScreenPoint(press), ScreenPoint(pointer)) <= ClickReach;
 }
 
 /**

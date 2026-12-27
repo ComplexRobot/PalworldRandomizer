@@ -7,18 +7,18 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
 import { HistoryButtons } from "../History/HistoryButtons.tsx";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { AppPage } from "./AppPage.ts";
-import { PageArea } from "./PageArea.tsx";
-import { NewServices } from "./TestServices.ts";
+import { TestPageArea } from "./TestPageArea.tsx";
 
 /** The page area with the tabs under the history buttons. */
 function DrawnPages(tabs: TabCommands, texts: Texts): ReactNode {
     return <>
         <HistoryButtons Tabs={tabs} Texts={texts} />
-        <PageArea Tabs={tabs} Services={NewServices()} Texts={texts} ErrorLog={{ ReportError: Assert.fail }} />
+        {TestPageArea(tabs, texts)}
     </>;
 }
 
@@ -95,11 +95,11 @@ await test("the keyboard alone opens a category, whose button keeps the focus", 
     DrawPage("Settings");
     screen.getByRole("button", { name: "Hide Categories" }).focus();
     await userEvent.tab();
-    Assert.ok(document.activeElement === CategoryButton("Setup"));
+    Assert.ok(HasFocus(CategoryButton("Setup")));
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
     Assert.deepEqual(Shown(), ["Setup", "Licenses*", ".licenses"]);
-    Assert.ok(document.activeElement === CategoryButton("Licenses"));
+    Assert.ok(HasFocus(CategoryButton("Licenses")));
 });
 
 await test("back and forward go through the opened categories of the tab", async () => {
@@ -154,15 +154,13 @@ await test("the page takes the focus when the control that had it goes with its 
     act(() => {
         tabs.ChangeHistory(1, history => ({ ...history, Current: { Text: null, Category: "Licenses" } }));
     });
-    Assert.ok(document.activeElement === screen.getByRole("tabpanel"));
+    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
 });
 
 await test("in a small page a category from the list comes out from under it, also the current one", async () => {
     const reportSize = AddAreaSizes();
     DrawPage("Settings");
-    act(() => {
-        reportSize(30, 50);
-    });
+    reportSize(30, 50);
 
     for (const [title, content] of [["Setup", ".setup"], ["Licenses", ".licenses"]] as const) {
         await userEvent.click(screen.getByRole("button", { name: "Categories" }));
@@ -170,7 +168,7 @@ await test("in a small page a category from the list comes out from under it, al
         await userEvent.click(CategoryButton(title));
         Assert.equal(getComputedStyle(Scroller()).visibility, "visible");
         Assert.ok(Scroller().querySelector(content));
-        Assert.ok(document.activeElement === screen.getByRole("button", { name: "Categories" }));
+        Assert.ok(HasFocus(screen.getByRole("button", { name: "Categories" })));
     }
 
     AddLayout();

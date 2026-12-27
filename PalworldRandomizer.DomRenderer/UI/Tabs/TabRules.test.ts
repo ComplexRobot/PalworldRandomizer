@@ -4,21 +4,11 @@ import { SetHidden } from "../Docking/ArrangementRules.ts";
 import { GoBack, Visit } from "../History/HistoryRules.ts";
 import { FirstArrangement } from "../Pages/PageArrangement.ts";
 import type { ITabState } from "./ITabState.ts";
-import type { TabChange } from "./TabChange.ts";
 import {
     AddTab, ChangeArrangement, ChangeHistory, CloseTab, FirstTab, ForgetTab, IdsAfter, MoveTab, MoveTabBy, OpenPage,
     OtherIds, RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt, TabNear, TabsByAge,
 } from "./TabRules.ts";
-
-/** The change that applies the rule to the tab of the number or at the place. */
-function On(rule: (state: ITabState, tab: number) => ITabState, tab: number): TabChange {
-    return state => rule(state, tab);
-}
-
-/** The state after the changes, one after the other, of a window with the tabs 1, 2 and 3, of which 3 is selected. */
-function After(...changes: readonly TabChange[]): ITabState {
-    return [AddTab, AddTab, ...changes].reduce((state, change) => change(state), FirstTab());
-}
+import { After, On } from "./TestTabs.ts";
 
 /** The numbers of the tabs in the strip's order, with closed ones in parentheses and a star at the selected one. */
 function Strip(state: ITabState): string {

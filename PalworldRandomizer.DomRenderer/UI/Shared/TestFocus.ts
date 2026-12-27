@@ -10,3 +10,8 @@ export function FocusedBox(context: TestContext): HTMLElement {
     });
     return box;
 }
+
+/** Whether the element, and no other one, has the focus. */
+export function HasFocus(element: Element | undefined): boolean {
+    return document.activeElement === element;
+}

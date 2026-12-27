@@ -2,27 +2,25 @@ import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
+import { TestRem } from "../Docking/TestRem.ts";
 import type { PointerPlace } from "../Shared/PointerPlace.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
+import { TestPointer } from "../Shared/TestPointer.ts";
 import type { TabCommands } from "../Tabs/TabCommands.ts";
 import { NewThreeTabs } from "../Tabs/TestTabs.ts";
-import { PageArea } from "./PageArea.tsx";
+import { TestPageArea } from "./TestPageArea.tsx";
 import { PageOf, PercentsOf } from "./TestPages.ts";
-import { NewServices } from "./TestServices.ts";
 
 /** The titles of the pages of the tabs 1, 2 and 3. */
 const _first = "Settings";
 const _second = "Pal Spawn Editor";
 const _third = "New Tab";
 
-/** The pixels of a rem in these tests. */
-const _rem = 16;
-
 /** What tells the events of the mouse with the left button down. */
 const _pressed: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary" | "buttons">> =
-    { pointerId: 1, isPrimary: true, buttons: 1 };
+    { ...TestPointer, buttons: 1 };
 
 /** What a test does with the drawn page area. */
 interface IDrawnPages {
@@ -36,22 +34,18 @@ interface IDrawnPages {
 /** Draws the page area of a window with the tabs 1, 2 and 3 in 100 by 100 rem. */
 function DrawPages(): IDrawnPages {
     AddLayout();
-    const reportSize = AddAreaSizes();
+    const setSize = AddAreaSizes();
     const tabs = NewThreeTabs();
     tabs.OpenPage(1, "Settings");
     tabs.OpenPage(2, "SpawnEditor");
-    render(<PageArea Tabs={tabs} Services={NewServices()} Texts={EnglishTexts}
-        ErrorLog={{ ReportError: Assert.fail }} />);
+    render(TestPageArea(tabs));
+    setSize(100, 100);
+    return { Tabs: tabs, SetSize: setSize };
+}
 
-    /** Reports the size to the area. */
-    function SetSize(width: number, height: number): void {
-        act(() => {
-            reportSize(width, height);
-        });
-    }
-
-    SetSize(100, 100);
-    return { Tabs: tabs, SetSize };
+/** The search box of the one page that has one and shows. */
+function SearchBox(): HTMLInputElement {
+    return screen.getByRole("textbox", { name: "Search pages" });
 }
 
 /** The borders between the pages, without those in a page. */
@@ -75,7 +69,7 @@ function Border(): HTMLElement {
 
 /** The mouse on the border of tab 1, moved by the distance in percent of the width of the area. */
 function At(percent: number): PointerPlace {
-    return { target: Border(), coords: { clientX: (33 + percent) * _rem, clientY: 10 } };
+    return { target: Border(), coords: { clientX: (33 + percent) * TestRem, clientY: 10 } };
 }
 
 afterEach(cleanup);
@@ -132,7 +126,7 @@ await test("the keys move the border with the focus as far as each page keeps it
     Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 20, 100], [20, 0, 80, 100]]);
     await userEvent.keyboard("{End}");
     Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 80, 100], [80, 0, 20, 100]]);
-    Assert.ok(document.activeElement === Border());
+    Assert.ok(HasFocus(Border()));
     Assert.equal(tabs.State.getState().SelectedId, 3);
 });
 
@@ -154,21 +148,21 @@ await test("a smaller area keeps each page at its least size, one without room h
 await test("the page in use takes the focus of a border that goes", context => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const { Tabs: tabs, SetSize: setSize } = DrawPages();
-    const box = screen.getByRole("textbox", { name: "Search pages" });
+    const box = SearchBox();
     act(() => {
         tabs.Dock(1, "Left");
     });
     Border().focus();
     setSize(39, 50);
     Assert.equal(Borders().length, 0);
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
     setSize(100, 100);
     Border().focus();
     act(() => {
         tabs.Close(1);
     });
     Assert.equal(Borders().length, 0);
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
 });
 
 await test("a page that closes during a drag ends it, and Escape then brings no sizes back", context => {
@@ -202,7 +196,7 @@ await test("no page is drawn anew while a border moves, and each keeps its text 
         tabs.SearchIn(3, "pals");
     });
     const pages = [1, 3].map(PageOf);
-    const box = screen.getByRole<HTMLInputElement>("textbox", { name: "Search pages" });
+    const box = SearchBox();
     box.setSelectionRange(1, 3);
     Border().focus();
     await userEvent.keyboard("{ArrowRight>3/}");

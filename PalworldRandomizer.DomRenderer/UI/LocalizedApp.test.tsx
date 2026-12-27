@@ -13,6 +13,7 @@ import { AppPages } from "./Pages/AppPage.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { LanguagesOf, NewSettings } from "./Settings/TestSettings.ts";
+import { HasFocus } from "./Shared/TestFocus.ts";
 import { AddLayout } from "./Shared/TestLayout.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
 import type { Texts } from "./Texts/Texts.ts";
@@ -27,6 +28,9 @@ const _languageTexts: LanguageTexts = Object.fromEntries<Texts>([
         BackButtonName: "Vorige", ForwardButtonName: "Folgende", CloseTabButtonName: "Tab zu",
     }],
 ]);
+
+/** How many rows the menu of an open tab has. */
+const _openTabRows = 14;
 
 /** What the tests change in the drawn UI. */
 interface IDrawnApp {
@@ -133,12 +137,12 @@ await test("the settings button gives its page the focus, and a tab that Enter s
     EndButtons().at(-1)?.focus();
     await userEvent.keyboard("{Enter}");
     Assert.deepEqual(TabNames(), ["New Tab", "Settings*"]);
-    Assert.ok(document.activeElement === screen.getByRole("tabpanel", { name: "Settings" }));
+    Assert.ok(HasFocus(screen.getByRole("tabpanel", { name: "Settings" })));
     const [first] = screen.getAllByRole("tab");
     first?.focus();
     await userEvent.keyboard("{Enter}");
     Assert.deepEqual(TabNames(), ["New Tab*", "Settings"]);
-    Assert.ok(document.activeElement === first);
+    Assert.ok(HasFocus(first));
 });
 
 await test("the language button and the settings button follow the strip, in this order and outside its list", () => {
@@ -217,7 +221,7 @@ await test("a right-click on a tab opens its menu without selecting it, also fro
     for (const target of [first, close]) {
         Assert.ok(target);
         await userEvent.pointer({ keys: "[MouseRight]", target });
-        Assert.equal(MenuTitles().length, 14);
+        Assert.equal(MenuTitles().length, _openTabRows);
         Assert.ok(target.closest(".strip-entry[data-menu-open]"));
         Assert.deepEqual(TabNames(), ["New Tab", "New Tab*"]);
     }
@@ -256,16 +260,16 @@ await test("a menu goes with its Undo item or its tab, and the focus of the keyb
     const [second] = screen.getAllByRole("tab");
     Assert.ok(second);
     Assert.deepEqual(MenuTitles(), []);
-    Assert.ok(document.activeElement === second);
+    Assert.ok(HasFocus(second));
     const box = screen.getByRole("textbox");
     box.focus();
     fireEvent.contextMenu(second);
-    Assert.equal(MenuTitles().length, 14);
+    Assert.equal(MenuTitles().length, _openTabRows);
     act(() => {
         tabs.Close(2);
     });
     Assert.deepEqual(MenuTitles(), []);
-    Assert.ok(document.activeElement === box);
+    Assert.ok(HasFocus(box));
 });
 
 await test("the menu on the empty space also acts on the window, and that on the plus does not", async () => {

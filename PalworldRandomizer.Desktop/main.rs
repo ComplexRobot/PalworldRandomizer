@@ -82,7 +82,7 @@ const _hasSystemFrame: bool = cfg!(target_os = "macos");
 static _splashPicture: Image<'static> = tauri::include_image!("Pictures/Splash.png");
 
 /// Opens the window with the splash. Logs the time at which the splash shows, in milliseconds since 1970, as the page
-/// logs the phases after it.
+/// logs the phases after it. On macOS, keeps the title bar from dragging the window.
 fn OpenWindow(app: &App, config: &WindowConfig, splash: &impl ISplash::ISplash) -> Result<Window, Box<dyn Error>> {
     // The page is dark, and so are the buttons and the title bar of macOS with this theme.
     let theme = _hasSystemFrame.then_some(Theme::Dark);
@@ -90,10 +90,10 @@ fn OpenWindow(app: &App, config: &WindowConfig, splash: &impl ISplash::ISplash) 
     let window = builder.decorations(_hasSystemFrame).shadow(_hasSystemFrame).build()?;
     window.show()?;
     splash.Show(&window, &_splashPicture)?;
-    #[cfg(target_os = "macos")]
-    TitleBar::LeaveDragsToPage()?;
     let shown = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
     info!("Phase SplashShown {shown}");
+    #[cfg(target_os = "macos")]
+    TitleBar::LeaveDragsToPage()?;
     Ok(window)
 }
 

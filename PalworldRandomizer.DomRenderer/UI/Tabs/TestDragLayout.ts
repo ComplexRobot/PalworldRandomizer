@@ -1,17 +1,15 @@
 import { mock } from "node:test";
+import { SetRem } from "../Docking/TestRem.ts";
 
 /** The width and the height of each entry of the strip in the tests, since jsdom does not lay out the page. */
 export const EntrySize = 100;
-
-/** The pixels of a rem in the pages of these tests. */
-const _rem = 16;
 
 /**
  * Puts the entries of the strip side by side in one row, each at its place among the others with its buttons. The page
  * area and the layer over it take the room of the window below that row, which is large enough for docked pages.
  */
 export function LayOutEntries(): void {
-    document.documentElement.style.fontSize = `${String(_rem)}px`;
+    SetRem();
     mock.method(Element.prototype, "getBoundingClientRect", function (this: Element) {
         if (this.matches(".page-area, .tab-drop-layer")) {
             return new DOMRect(0, EntrySize, window.innerWidth, window.innerHeight - EntrySize);

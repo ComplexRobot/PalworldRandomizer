@@ -3,6 +3,7 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, screen } from "@testing-library/react";
 import type { GameFileName } from "../Host/GameFileName.js";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import type { TabCommands } from "../Tabs/TabCommands.ts";
 import { DiskName } from "./GameFileNames.ts";
@@ -15,11 +16,6 @@ function SetupButton(name: string): HTMLButtonElement {
         .find(shown => shown.closest(".files-status") !== null);
     Assert.ok(button);
     return button;
-}
-
-/** Whether the element has the focus. */
-function HasFocus(element: HTMLElement): boolean {
-    return document.activeElement === element;
 }
 
 /**

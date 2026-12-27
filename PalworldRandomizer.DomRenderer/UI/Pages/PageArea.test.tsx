@@ -2,17 +2,17 @@ import Assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { OpenCategory } from "../Settings/CategoryRules.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
+import { RunOnTouchScreen } from "../Shared/TestSystem.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import { NotedTexts } from "../Texts/TestTexts.ts";
-import type { Texts } from "../Texts/Texts.ts";
-import { PageArea } from "./PageArea.tsx";
+import { TestPageArea } from "./TestPageArea.tsx";
 import { NewServices } from "./TestServices.ts";
 
 /** The title of each page of the app in English, in the order of the New Tab page. */
@@ -39,21 +39,11 @@ function ButtonTitles(): readonly string[] {
     return TextsOf("page-button-title");
 }
 
-/** The page area with the tabs, the texts and what the pages act on, which fails the test on an error. */
-function DrawnPages(tabs: TabCommands, texts: Texts, services = NewServices()): ReactNode {
-    return <PageArea Tabs={tabs} Services={services} Texts={texts} ErrorLog={{ ReportError: Assert.fail }} />;
-}
-
 /** Draws the page area of a window with one tab. */
 function DrawPages(): TabCommands {
     const tabs = new TabCommands();
-    render(DrawnPages(tabs, EnglishTexts));
+    render(TestPageArea(tabs));
     return tabs;
-}
-
-/** Whether the element, and no other one, has the focus. */
-function HasFocus(element: Element): boolean {
-    return document.activeElement === element;
 }
 
 AddLayout();
@@ -126,10 +116,10 @@ await test("a search that no page matches shows no button but a text, whose elem
 
 await test("a change of the language searches the pages again by their titles in it", async () => {
     const tabs = new TabCommands();
-    const { rerender: drawAgain } = render(DrawnPages(tabs, EnglishTexts));
+    const { rerender: drawAgain } = render(TestPageArea(tabs));
     await userEvent.type(SearchBox(), "einstellungen");
     Assert.deepEqual(ButtonTitles(), []);
-    drawAgain(DrawnPages(tabs, { ...EnglishTexts, SettingsPageName: "Einstellungen" }));
+    drawAgain(TestPageArea(tabs, { ...EnglishTexts, SettingsPageName: "Einstellungen" }));
     Assert.deepEqual(ButtonTitles(), ["Einstellungen"]);
 });
 
@@ -176,8 +166,7 @@ await test("a page whose last control no longer takes the focus takes it itself"
 });
 
 await test("on a touch screen each page takes the focus itself and not in its search box", context => {
-    const touchScreen: Partial<MediaQueryList> = { matches: true };
-    const matchMedia = context.mock.method(window, "matchMedia", () => touchScreen);
+    const matchMedia = RunOnTouchScreen(context);
     const tabs = DrawPages();
     Assert.ok(HasFocus(screen.getByRole("tabpanel")));
     SearchBox().focus();
@@ -234,7 +223,7 @@ await test("a letter in a search box draws the page of no other tab", () => {
     const names: (string | symbol)[] = [];
     const tabs = new TabCommands();
     tabs.Add();
-    render(DrawnPages(tabs, NotedTexts(names)));
+    render(TestPageArea(tabs, NotedTexts(names)));
     Assert.equal(names.filter(name => name === _hintName).length, 2);
     act(() => {
         tabs.SearchIn(2, "p");
@@ -251,7 +240,7 @@ await test("the licenses load once for all tabs with the Settings page", async (
     [1, 2].forEach(id => {
         tabs.ChangeHistory(id, OpenCategory("Licenses"));
     });
-    render(DrawnPages(tabs, EnglishTexts, NewServices({ Licenses: NewLicenses(load) })));
+    render(TestPageArea(tabs, EnglishTexts, NewServices({ Licenses: NewLicenses(load) })));
 
     for (const id of [1, 2]) {
         act(() => {

@@ -2,16 +2,16 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Area } from "../Shared/Area.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import { PartNames, SetHidden, TakeOut } from "./ArrangementRules.ts";
+import { PartNames, TakeOut } from "./ArrangementRules.ts";
 import { DockPlaceAt } from "./DockPlaces.ts";
-import type { ILength } from "./ILength.ts";
+import type { IAreaSize } from "./IAreaSize.ts";
+import type { IDockPlace } from "./IDockPlace.ts";
 import { MovePart, PlacesFor } from "./MoveRules.ts";
 import { PartPlace } from "./PartPlaces.ts";
 import { FittedTo } from "./SmallArea.ts";
-import { Column, Part, Row } from "./TestArrangements.ts";
-
-/** The width of a strip in pixels. */
-const _stripWidth = 32;
+import { Column, Hiding, NewGenerateArrangement, Part, Row } from "./TestArrangements.ts";
+import { PixelsOf } from "./TestLengths.ts";
+import { TestRem } from "./TestRem.ts";
 
 /** The least width and height of what a finger hits in the tests, in pixels. */
 const _leastTarget = 24;
@@ -19,8 +19,17 @@ const _leastTarget = 24;
 /** The pixels between two points at which a test tries the pointer. */
 const _step = 8;
 
-/** How many of these points in a row lie in each area that is 24 pixels wide. */
-const _pointsOfFinger = 3;
+/** How many of these points in a row lie in each area that is as wide as the least target. */
+const _pointsOfFinger = _leastTarget / _step;
+
+/** The panels that the tests move. */
+const _panels: readonly string[] = ["Status", "Results"];
+
+/** The width and the height in pixels of a wide area and of a small one. */
+const _areas: readonly (readonly [number, number])[] = [[1000, 600], [480, 300]];
+
+/** The size in rem of a page without room for all parts. */
+const _smallPage: IAreaSize = { Width: 25, Height: 15 };
 
 /** The area with the left, the top, the width and the height. */
 function AreaOf(left: number, top: number, width: number, height: number): Area {
@@ -30,11 +39,6 @@ function AreaOf(left: number, top: number, width: number, height: number): Area 
 /** The numbers from 0 up, as many as the count tells. */
 function Counts(count: number): readonly number[] {
     return [...Array(count).keys()];
-}
-
-/** The pixels of the length in an area of the size. */
-function Pixels(length: ILength, size: number): number {
-    return length.Share * size + length.Strips * _stripWidth;
 }
 
 /**
@@ -47,8 +51,8 @@ function PlaceIn(whole: Area, arrangement: Arrangement, moved: string, left: num
         const { Place: place } = PartPlace(shown, name);
         return {
             Name: name,
-            Area: AreaOf(whole.left + Pixels(place.Left, width), whole.top + Pixels(place.Top, height),
-                Pixels(place.Width, width), Pixels(place.Height, height)),
+            Area: AreaOf(whole.left + PixelsOf(place.Left, width), whole.top + PixelsOf(place.Top, height),
+                PixelsOf(place.Width, width), PixelsOf(place.Height, height)),
         };
     });
     return DockPlaceAt({ Left: left, Top: top }, whole, parts, arrangement, moved, _leastTarget);
@@ -76,54 +80,49 @@ function IsInReach(releases: readonly (readonly string[])[], release: string): b
 }
 
 /** The places of the moved part that no finger reaches with the releases. */
-function MissedPlaces(arrangement: Arrangement, moved: string, releases: readonly (readonly string[])[]) {
+function MissedPlaces(arrangement: Arrangement, moved: string,
+    releases: readonly (readonly string[])[]): readonly IDockPlace[] {
     return PlacesFor(arrangement, moved).filter(place =>
         !IsInReach(releases, JSON.stringify(MovePart(arrangement, moved, place))));
 }
 
-/** A status above the main part, and results at the right of both. */
-function Generate(statusShare: number, resultsShare: number): Arrangement {
-    return Row(1, Column(1 - resultsShare, Part("Status", statusShare), Part("Main", 1 - statusShare)),
-        Part("Results", resultsShare));
+/** Each place of a panel that no finger reaches in the arrangement, with the panel and the width of the area. */
+function MissedInAreas(arrangement: Arrangement): readonly string[] {
+    return _areas.flatMap(([width, height]) => _panels.flatMap(moved =>
+        MissedPlaces(arrangement, moved, Releases(width, height, arrangement, moved))
+            .map(place => `${moved} at ${JSON.stringify(place)}, ${String(width)} wide`)));
 }
 
 await test("a finger reaches each place of a panel, also beside a narrow panel and a strip", () => {
-    const wide = Generate(0.25, 0.25);
+    const wide = NewGenerateArrangement();
     const three = Row(1, Column(0.5, Part("List", 0.5), Part("Status", 0.5)), Part("Main", 0.25),
         Part("Results", 0.25));
     const arrangements = [
-        wide, Generate(0.1, 0.05), SetHidden(wide, "Status", true), SetHidden(wide, "Results", true),
+        wide, NewGenerateArrangement(0.1, 0.05), Hiding(wide, "Status"), Hiding(wide, "Results"),
         Row(1, Column(0.1, Part("Status", 0.5), Part("Results", 0.5)), Part("Main", 0.9)),
-        SetHidden(SetHidden(three, "List", true), "Status", true),
+        Hiding(three, "List", "Status"),
     ];
-
-    for (const [index, arrangement] of arrangements.entries()) {
-        for (const [width, height] of [[1000, 600], [480, 300]] as const) {
-            for (const moved of ["Status", "Results"]) {
-                const releases = Releases(width, height, arrangement, moved);
-                Assert.deepEqual(MissedPlaces(arrangement, moved, releases), [],
-                    `${moved} in arrangement ${String(index)}, ${String(width)} wide`);
-            }
-        }
-    }
+    arrangements.forEach((arrangement, index) => {
+        Assert.deepEqual(MissedInAreas(arrangement), [], `arrangement ${String(index)}`);
+    });
 });
 
 await test("a finger reaches each place of a panel that covers the main part among the strips of a small page", () => {
-    const wide = Generate(0.25, 0.25);
-
-    for (const moved of ["Status", "Results"]) {
-        for (const place of PlacesFor(wide, moved)) {
+    const wide = NewGenerateArrangement();
+    const [width, height] = [_smallPage.Width * TestRem, _smallPage.Height * TestRem];
+    _panels.forEach(moved => {
+        PlacesFor(wide, moved).forEach(place => {
             const arrangement = MovePart(wide, moved, place);
-            const shown = TakeOut(FittedTo({ Width: 25, Height: 15 }, arrangement, ["Status", "Results"]), moved);
-            const releases = Releases(400, 240, arrangement, moved, shown);
+            const shown = TakeOut(FittedTo(_smallPage, arrangement, _panels), moved);
+            const releases = Releases(width, height, arrangement, moved, shown);
             Assert.deepEqual(MissedPlaces(arrangement, moved, releases), [], `${moved} at ${JSON.stringify(place)}`);
-        }
-    }
+        });
+    });
 });
 
 await test("a band along each edge of the whole stands for this edge, also over the moved panel", () => {
     const whole = AreaOf(100, 50, 1000, 600);
-    const generate = Generate(0.25, 0.25);
+    const generate = NewGenerateArrangement();
     Assert.deepEqual(PlaceIn(whole, generate, "Results", 101, 400), { Neighbor: null, Edge: "Left" });
     Assert.deepEqual(PlaceIn(whole, generate, "Results", 1099, 400), { Neighbor: null, Edge: "Right" });
     Assert.deepEqual(PlaceIn(whole, generate, "Results", 1000, 51), { Neighbor: null, Edge: "Top" });
@@ -132,7 +131,7 @@ await test("a band along each edge of the whole stands for this edge, also over 
 
 await test("the outer quarters of a part stand for its ends, and the middle for the nearer of its other sides", () => {
     const whole = AreaOf(0, 0, 1000, 600);
-    const generate = Generate(0.25, 0.25);
+    const generate = NewGenerateArrangement();
     const edges = [[100, 400], [700, 400], [375, 200], [375, 500]]
         .map(([left = 0, top = 0]) => PlaceIn(whole, generate, "Results", left, top));
     Assert.deepEqual(edges, [
@@ -145,7 +144,7 @@ await test("the outer quarters of a part stand for its ends, and the middle for 
 
 await test("the moved panel itself and the outside of the whole stand for no place", () => {
     const whole = AreaOf(100, 50, 1000, 600);
-    const generate = Generate(0.25, 0.25);
+    const generate = NewGenerateArrangement();
     [[1000, 400], [99, 400], [1100, 400], [500, 49], [500, 650]].forEach(([left = 0, top = 0]) => {
         Assert.equal(PlaceIn(whole, generate, "Results", left, top), null);
     });

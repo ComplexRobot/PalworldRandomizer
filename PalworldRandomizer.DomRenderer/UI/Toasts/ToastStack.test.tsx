@@ -3,7 +3,7 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { FocusedBox } from "../Shared/TestFocus.ts";
+import { FocusedBox, HasFocus } from "../Shared/TestFocus.ts";
 import { TextOf } from "../Texts/Texts.ts";
 import type { IToastAction } from "./IToastAction.ts";
 import { ToastCommands } from "./ToastCommands.ts";
@@ -91,10 +91,10 @@ await test("the stack takes the focus from a toast that goes with it, and leaves
     act(() => {
         toasts.Close(2);
     });
-    Assert.ok(document.activeElement === first);
+    Assert.ok(HasFocus(first));
     await userEvent.keyboard("{Enter}");
     Assert.deepEqual(ToastTexts(), [["Third", "Third text", _closeSymbol]]);
-    Assert.ok(document.activeElement === Stack());
+    Assert.ok(HasFocus(Stack()));
 });
 
 await test("a click on a button of a toast that then closes leaves the focus where it was", async context => {
@@ -114,7 +114,7 @@ await test("a click on a button of a toast that then closes leaves the focus whe
 
     for (const name of ["Close it", "Close notification"]) {
         await userEvent.click(screen.getByRole("button", { name }));
-        Assert.ok(document.activeElement === box, name);
+        Assert.ok(HasFocus(box), name);
     }
 
     Assert.deepEqual(ToastTexts(), []);
