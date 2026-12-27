@@ -100,7 +100,7 @@ class SystemButtonTests(WindowTestCase):
             self.check_system_buttons(session)
             self.maximize(session)
             self.check_system_buttons(session)
-            session.actions.click(self.move_area(session), count=2)
+            self.frame.double_click_move_area(session, self.scale)
             wait_for_window(session, "double-click the move area again", "a normal window",
                 lambda window: window.show_state is ShowState.NORMAL)
             self.add_tabs(session, MANY_TABS)

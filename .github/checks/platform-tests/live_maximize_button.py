@@ -7,6 +7,7 @@ from desktop.limits import WAIT_SECONDS
 from desktop.maximize_place import leave_buttons, wait_for_click_place, wait_for_maximize_place
 from desktop.window_steps import click_window_button, place, wait_for_place, wait_for_window, window_button
 from desktop.window_test_case import DRAG, EDGE_INSET, ROOM, ROUNDING, WindowTestCase
+from desktop.windows_frame import DOUBLE_CLICK_SECONDS
 from driver.point import Point
 from driver.session import Session
 from driver.show_state import ShowState
@@ -23,9 +24,6 @@ UNCHANGED_SECONDS = 1
 
 # The seconds for which a fast series pauses after each click, about as long as a quick hand does.
 CLICK_PAUSE_SECONDS = 0.1
-
-# The seconds within which Windows takes two clicks for a double-click.
-DOUBLE_CLICK_SECONDS = 0.5
 
 # The seconds after the last click of a fast series until the window stands still again.
 SERIES_REST_SECONDS = 1

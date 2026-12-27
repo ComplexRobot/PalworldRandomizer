@@ -27,6 +27,10 @@ class WindowFrame(ABC):
     def move_area(self, session: Session, scale: float) -> Point:
         pass
 
+    # Double-clicks the move area, which maximizes the window or restores the maximized one.
+    def double_click_move_area(self, session: Session, scale: float) -> None:
+        session.actions.click(self.move_area(session, scale), count=2)
+
     # The left and the right end of the room that the window buttons and the move area leave in the first row.
     @abstractmethod
     def row_ends(self, session: Session, scale: float) -> tuple[float, float]:

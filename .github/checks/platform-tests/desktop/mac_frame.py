@@ -75,7 +75,7 @@ class MacFrame(WindowFrame):
 
     # WindowFrame: double-clicks the move area, because the green button enters full screen.
     def toggle_maximized(self, session: Session, scale: float) -> None:
-        session.actions.click(self.move_area(session, scale), count=2)
+        self.double_click_move_area(session, scale)
 
     # WindowFrame: puts the window into the middle of the free area.
     def make_room(self, session: Session, size: tuple[int, int]) -> None:

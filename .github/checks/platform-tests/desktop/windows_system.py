@@ -5,6 +5,8 @@ from cases.operating_system import OperatingSystem
 from cases.other_window import OtherWindow
 from desktop.desktop_system import DesktopSystem
 from desktop.system_traits import SystemTraits
+from desktop.window_frame import WindowFrame
+from desktop.windows_frame import WindowsFrame
 from driver.desktop_target import DesktopTarget
 from driver.rectangle import Rectangle
 from windows import win32
@@ -21,6 +23,10 @@ class WindowsSystem(DesktopSystem[WindowsAppProcess]):
     @property
     def traits(self) -> SystemTraits:
         return SystemTraits(OperatingSystem.WINDOWS, "win-x64", edge_hold=0.05, top_inset=1)
+
+    # DesktopSystem: the frame on which WebView2 hands the presses on the move area to Windows.
+    def frame(self, target: DesktopTarget[WindowsAppProcess]) -> WindowFrame:
+        return WindowsFrame(self.free_area, target.app.window_handle)
 
     # DesktopSystem: the Windows driver.
     def new_target(self, executable: Path) -> DesktopTarget[WindowsAppProcess]:

@@ -47,15 +47,19 @@ class WindowTests(WindowTestCase):
         session.waits.wait_until(step, f"a maximize button with the name {name!r}",
             lambda: window_button(session, WindowButton.MAXIMIZE).name, lambda found: found == name, WAIT_SECONDS)
 
-    # A double-click on the part of the window that find finds maximizes the window, and a second one restores its place
-    # and size.
-    def check_double_click(self, part: str, find: Callable[[Session], Point]) -> None:
+    # Double-clicks the empty space of the strip.
+    def double_click_strip(self, session: Session) -> None:
+        session.actions.click(self.empty_strip_point(session), count=2)
+
+    # A double-click on the part of the window, which double_click sends, maximizes the window, and a second one
+    # restores its place and size.
+    def check_double_click(self, part: str, double_click: Callable[[Session], None]) -> None:
         with self.session() as session:
             before = place(self.wait_for_ui(session))
-            session.actions.click(find(session), count=2)
+            double_click(session)
             self.frame.wait_for_maximized(session, f"double-click {part}")
             self.wait_for_layout(session)
-            session.actions.click(find(session), count=2)
+            double_click(session)
             wait_for_place(session, f"double-click {part} again", before)
 
     # Drags the window from the start, a point of its strip, across the screen to the end.
@@ -80,7 +84,7 @@ class WindowTests(WindowTestCase):
 
     # A double-click on empty space of the strip maximizes the window, and a second one restores its place and size.
     def test_a_double_click_on_the_strip_maximizes_and_restores_the_window(self) -> None:
-        self.check_double_click("the strip", self.empty_strip_point)
+        self.check_double_click("the strip", self.double_click_strip)
 
     # The maximize button has the name Restore while the window is maximized and the name Maximize otherwise, whether a
     # click on it or a double-click on the strip changed the window.
@@ -91,11 +95,11 @@ class WindowTests(WindowTestCase):
             self.wait_for_maximize_name(session, "start the app", WindowButton.MAXIMIZE.value)
             self.maximize(session)
             self.wait_for_maximize_name(session, "click the maximize button", RESTORE)
-            session.actions.click(self.empty_strip_point(session), count=2)
+            self.double_click_strip(session)
             self.wait_for_maximize_name(session, "double-click the strip", WindowButton.MAXIMIZE.value)
             wait_for_place(session, "double-click the strip", before)
             self.wait_for_layout(session)
-            session.actions.click(self.empty_strip_point(session), count=2)
+            self.double_click_strip(session)
             self.wait_for_maximize_name(session, "double-click the strip again", RESTORE)
             self.frame.wait_for_maximized(session, "double-click the strip again")
             self.wait_for_layout(session)
@@ -104,7 +108,8 @@ class WindowTests(WindowTestCase):
 
     # A double click on the move area maximizes the window, and a second one restores its place and size.
     def test_a_double_click_on_the_move_area_maximizes_and_restores_the_window(self) -> None:
-        self.check_double_click("the move area", self.move_area)
+        self.check_double_click("the move area",
+            lambda session: self.frame.double_click_move_area(session, self.scale))
 
     # A click on the minimize button minimizes the window and takes the keys from it. Its page still answers the host
     # then, so that no message shows, which would be a second window.
