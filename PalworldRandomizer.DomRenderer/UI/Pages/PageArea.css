@@ -21,8 +21,12 @@
     border-top-color: var(--color-accent);
 }
 
-/* A contrast theme of the system gives every line the same color. */
+/* Two colors of a contrast theme can be too alike to tell lines apart. So only the page in use has one at its top. */
 @media (forced-colors: active) {
+    [data-is-divided="true"] > .page-place {
+        border-top-color: Canvas;
+    }
+
     [data-is-divided="true"] > .page-place[data-in-use="true"] {
         border-top-color: Highlight;
     }

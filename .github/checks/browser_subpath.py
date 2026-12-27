@@ -46,9 +46,11 @@ from browser_page import Page
 from browser_page_border_contents import check_page_border_contents
 from browser_page_borders import check_page_borders
 from browser_pages import CHANGE_TITLE, check_pages
+from browser_panel_menu_place import check_panel_menu_place
 from browser_panel_moves import check_panel_moves
 from browser_panels import check_panels, check_panels_by_finger
 from browser_phone import check_phone
+from browser_resting_borders import check_resting_borders
 from browser_results import Results
 from browser_servers import DOTNET_SCRIPT, UI_FILES, Servers
 from browser_small_text import check_small_text
@@ -106,9 +108,11 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Moved borders case", check_moved_borders, chromium, servers.app),
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
+        Case("Panel menu place case", check_panel_menu_place, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
         Case("Page borders case", check_page_borders, chromium, servers.app),
+        Case("Resting borders case", check_resting_borders, chromium, servers.app),
         Case("Page border contents case", partial(check_page_border_contents, servers.page_contents), chromium,
             servers.reported),
         Case("Docking together case", partial(check_docking_together, servers.page_contents), chromium,

@@ -62,18 +62,31 @@ function SizesOf(arrangement: Arrangement, border: IBorder, measures: IAreaMeasu
     return [SizeOf(before), SizeOf(after)];
 }
 
-/** The change that gives the areas of the row or the column to which the path leads the shares, in their order. */
+/** The area with the share, or the area itself when it has this share already. */
+function WithShare(area: Arrangement, share = area.Share): Arrangement {
+    return share === area.Share ? area : { ...area, Share: share };
+}
+
+/**
+ * The change that gives the areas of the row or the column to which the path leads the shares, in their order. It
+ * returns the given arrangement itself when they have these shares already.
+ */
 function ShareChange(path: readonly number[], shares: readonly number[]): ArrangementChange {
     const [next, ...rest] = path;
-    return arrangement => arrangement.Kind === "Part" ? arrangement : {
-        ...arrangement,
-        Areas: arrangement.Areas.map((area, place) => {
+    return arrangement => {
+        if (arrangement.Kind === "Part") {
+            return arrangement;
+        }
+
+        const areas = arrangement.Areas.map((area, place) => {
             if (next === undefined) {
-                return { ...area, Share: shares[place] ?? area.Share };
+                return WithShare(area, shares[place]);
             }
 
             return next === place ? ShareChange(rest, shares)(area) : area;
-        }),
+        });
+        return areas.every((area, place) => area === arrangement.Areas[place])
+            ? arrangement : { ...arrangement, Areas: areas };
     };
 }
 

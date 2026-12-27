@@ -3,6 +3,8 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import type { Arrangement } from "../Docking/Arrangement.ts";
+import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import { PageArea } from "./PageArea.tsx";
@@ -37,6 +39,62 @@ function Select(tabs: TabCommands, place: number): void {
     });
 }
 
+/** The arrangement of the page in the tab at the place, counted from 0. */
+function ArrangementAt(tabs: TabCommands, place: number): Arrangement {
+    const tab = tabs.State.getState().Tabs[place];
+    Assert.ok(tab);
+    return tab.Page.Arrangement;
+}
+
+/** Presses the keys on the border of the page that shows. */
+async function PressOnBorder(keys: string): Promise<void> {
+    screen.getByRole("separator", { name: "Spawn areas" }).focus();
+    await userEvent.keyboard(keys);
+}
+
+/**
+ * Draws two tabs with the Spawn Editor in an area of 100 by 100 rem. The second one shows, with its border at the start
+ * of its way. The user moved the border of the first one last, to the end of its way.
+ */
+async function DrawEditors(): Promise<TabCommands> {
+    const reportSize = AddAreaSizes();
+    const tabs = DrawPages("SpawnEditor", "SpawnEditor");
+
+    /** Shows the tab at the place. A page learns its size only while it is on the screen. */
+    function Show(place: number): void {
+        Select(tabs, place);
+        act(() => {
+            reportSize(100, 100);
+        });
+    }
+
+    Show(1);
+    await PressOnBorder("{Home}");
+    Show(0);
+    await PressOnBorder("{End}");
+    Show(1);
+    Assert.notDeepEqual(ArrangementAt(tabs, 0), ArrangementAt(tabs, 1));
+    return tabs;
+}
+
+/** Opens the Spawn Editor in a third tab and returns the arrangement that it has there. */
+function OpenedArrangement(tabs: TabCommands): Arrangement {
+    act(() => {
+        tabs.Add();
+        tabs.OpenPage(3, "SpawnEditor");
+    });
+    return ArrangementAt(tabs, 2);
+}
+
+/** Drags the border of the page that shows to the right, and leaves the button down. */
+async function DragBorder(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    const target = screen.getByRole("separator", { name: "Spawn areas" });
+    await user.pointer([
+        { keys: "[MouseLeft>]", target, coords: { clientX: 300, clientY: 10 } },
+        { target, coords: { clientX: 500, clientY: 10 } },
+    ]);
+}
+
 AddLayout();
 afterEach(cleanup);
 
@@ -64,4 +122,33 @@ await test("a panel hides in its tab alone, and the page then opens like this in
     });
     Assert.deepEqual(Panels(), []);
     Assert.ok(screen.getByRole("button", { name: "Spawn areas" }));
+});
+
+await test("a key on a border at the end of its way does not count as the last change of the page", async () => {
+    const tabs = await DrawEditors();
+    await PressOnBorder("{Home}{ArrowLeft}");
+    Assert.deepEqual(OpenedArrangement(tabs), ArrangementAt(tabs, 0));
+});
+
+await test("the drag of a border that Escape ends does not count as the last change of the page", async () => {
+    const tabs = await DrawEditors();
+    const before = ArrangementAt(tabs, 1);
+    const user = userEvent.setup();
+    await DragBorder(user);
+    Assert.notDeepEqual(ArrangementAt(tabs, 1), before);
+    await user.keyboard("{Escape}");
+    await user.pointer("[/MouseLeft]");
+    Assert.deepEqual(ArrangementAt(tabs, 1), before);
+    Assert.deepEqual(OpenedArrangement(tabs), ArrangementAt(tabs, 0));
+});
+
+await test("a page opens with the border where the last drag left it", async () => {
+    const tabs = await DrawEditors();
+    const before = ArrangementAt(tabs, 1);
+    const user = userEvent.setup();
+    await DragBorder(user);
+    await user.pointer("[/MouseLeft]");
+    const moved = ArrangementAt(tabs, 1);
+    Assert.notDeepEqual(moved, before);
+    Assert.deepEqual(OpenedArrangement(tabs), moved);
 });

@@ -9,9 +9,9 @@ import { VisitEach } from "./History/TestHistory.ts";
 import { TestHost } from "./Host/TestHost.ts";
 import { NewServices } from "./Pages/TestServices.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
-import { OpenMenusByKey } from "./Shared/MenuKey.ts";
 import { BackButton, ForwardButton } from "./Shared/MouseButtons.ts";
 import { AddLayout } from "./Shared/TestLayout.ts";
+import { OpenMenusByKey } from "./Shortcuts/MenuKey.ts";
 import type { TabCommands } from "./Tabs/TabCommands.ts";
 import { TabElementId } from "./Tabs/TabElementId.ts";
 import { NewThreeTabs } from "./Tabs/TestTabs.ts";
@@ -104,6 +104,21 @@ await test("the menu docks a tab at each edge and brings it back, and its page s
 
     await PickRow(1, "Undock");
     Assert.deepEqual([ShownIds(), MarkedIds(), PercentsOf(1)], [[1], [], [0, 0, 100, 100]]);
+});
+
+await test("a tab gets a third while a closed docked one can come back, which then has its former place", async () => {
+    const tabs = DrawApp();
+    await PickRow(1, "Dock left");
+    act(() => {
+        tabs.Close(1);
+    });
+    await PickRow(2, "Dock right");
+    const beside = [PercentsOf(2), PercentsOf(3)];
+    act(() => {
+        tabs.Restore(1);
+    });
+    Assert.deepEqual(beside, [[67, 0, 33, 100], [0, 0, 67, 100]]);
+    Assert.deepEqual([ShownIds(), PercentsOf(1)], [[1, 2, 3], [0, 0, 22, 100]]);
 });
 
 await test("no page moves in the document or is drawn anew, and each keeps its text and its selection", async () => {

@@ -73,6 +73,9 @@ export interface ITabCommands {
     /** Changes the history of the page in the tab of the number. */
     ChangeHistory(id: number, change: HistoryChange): void;
 
-    /** Changes the arrangement of the page in the tab of the number, with which the page then opens in other tabs. */
-    ChangeArrangement(id: number, change: ArrangementChange): void;
+    /**
+     * Changes the arrangement of the page in the tab of the number. The page then opens with it in other tabs, unless
+     * the change is a passing one of a drag that goes on.
+     */
+    ChangeArrangement(id: number, change: ArrangementChange, isPassing?: boolean): void;
 }

@@ -2,9 +2,9 @@ import { type ReactNode, useRef, useState } from "react";
 import type { Texts } from "../Texts/Texts.ts";
 import { useAreaSize } from "./AreaSize.tsx";
 import type { Arrangement } from "./Arrangement.ts";
-import type { ArrangementChange } from "./ArrangementChange.ts";
 import { SetHidden } from "./ArrangementRules.ts";
 import { PlaceBesideBorders } from "./BorderSpace.ts";
+import type { ChangeHandler } from "./ChangeHandler.ts";
 import { DockedBorders } from "./DockedBorders.tsx";
 import { DockedPanel } from "./DockedPanel.tsx";
 import { DropArea } from "./DropArea.tsx";
@@ -30,7 +30,7 @@ interface IDockedPartsProperties {
     readonly Texts: Texts;
 
     /** Makes the change to the arrangement. */
-    readonly OnChange: (change: ArrangementChange) => void;
+    readonly OnChange: ChangeHandler;
 }
 
 /**

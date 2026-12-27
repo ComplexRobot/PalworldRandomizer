@@ -115,6 +115,15 @@ await test("an arrangement changes in its tab alone, and its page then opens wit
     Assert.deepEqual(OpenPage(state, 3, "Settings").Tabs[2]?.Page.Arrangement, FirstArrangement("Settings"));
 });
 
+await test("a page opens without the passing changes of a drag that goes on", () => {
+    const first = FirstArrangement("SpawnEditor");
+    const hidden = SetHidden(first, "SpawnAreas", true);
+    const state = After(before => OpenPage(before, 1, "SpawnEditor"),
+        before => ChangeArrangement(before, 1, () => hidden, true), before => OpenPage(before, 2, "SpawnEditor"),
+        before => ChangeArrangement(before, 1, present => present), before => OpenPage(before, 3, "SpawnEditor"));
+    Assert.deepEqual(state.Tabs.map(tab => tab.Page.Arrangement), [hidden, first, hidden]);
+});
+
 await test("an arrangement stays while the user goes back in the page, and a missing tab changes nothing", () => {
     const state = After(before => OpenPage(before, 2, "SpawnEditor"), On(HidePanel, 2));
     const back = ChangeHistory(state, 2, history => GoBack(Visit(history, { Text: "Second" })));

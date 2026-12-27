@@ -5,6 +5,7 @@ import type { Edge } from "../Docking/Edge.ts";
 import { Part, Row } from "../Docking/TestArrangements.ts";
 import { DockedEdge, MiddleAlone, MiddleTabId, OpenArrangement, ShownPart } from "./DockedTabs.ts";
 import { DockTab, UndockTab } from "./DockRules.ts";
+import { DropPlace } from "./DropPlace.ts";
 import type { ITabState } from "./ITabState.ts";
 import type { TabChange } from "./TabChange.ts";
 import { CloseTab, ForgetTab, RestoreTab, SelectTab } from "./TabRules.ts";
@@ -90,6 +91,16 @@ await test("a closed docked tab comes back to its place and size, and a forgotte
     Assert.deepEqual(OpenArrangement(restored), After(...docked).Arrangement);
     Assert.equal(restored.SelectedId, 1);
     Assert.deepEqual(After(Dock(1, "Left"), On(CloseTab, 1), On(ForgetTab, 1)).Arrangement, MiddleAlone());
+});
+
+await test("a dragged tab shows and gets a third at each edge while closed docked tabs can still come back", () => {
+    const before = After(Dock(1, "Left"), On(CloseTab, 1), Dock(2, "Right"), On(CloseTab, 2));
+    const sizes = (["Left", "Right", "Top", "Bottom"] as const).map(edge => {
+        const { Width: width, Height: height } = DropPlace(before, { TabId: 3, Spot: edge }, null);
+        return [width, height].map(length => Math.round(100 * length.Share));
+    });
+    Assert.deepEqual(sizes, [[33, 100], [33, 100], [100, 33], [100, 33]]);
+    Assert.deepEqual([1, 2].map(id => DockedEdge(DockTab(before, 3, "Top"), id)), ["Left", "Right"]);
 });
 
 await test("a tab that comes back to the middle shows there and is selected, also beside another docked tab", () => {

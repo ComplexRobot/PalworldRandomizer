@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import type { ArrangementChange } from "../Docking/ArrangementChange.ts";
 import { PartNames } from "../Docking/ArrangementRules.ts";
+import type { ChangeHandler } from "../Docking/ChangeHandler.ts";
 import { DockedParts } from "../Docking/DockedParts.tsx";
 import type { IDockedPart } from "../Docking/IDockedPart.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
@@ -23,7 +23,7 @@ interface IPagePartsProperties {
     readonly Texts: Texts;
 
     /** Makes the change to the arrangement of the page. */
-    readonly OnChange: (change: ArrangementChange) => void;
+    readonly OnChange: ChangeHandler;
 }
 
 /**

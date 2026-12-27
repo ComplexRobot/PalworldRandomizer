@@ -280,8 +280,8 @@ def check_small_page(page, results):
     check_rows(page, results, "Rows of the menu of a panel over a small page")
     page.press_key("Escape")
     check_menu_place(page, results, "Menu of a panel in the least window")
-    taken = page.value(LEAVE_OUT_POSITION_AREA) + page.value(LEAVE_OUT_POSITION_AREA)
-    results.check("Rules of the menu for web views with position-area", taken == 2, f"the style sheets held {taken}")
+    taken = page.value(LEAVE_OUT_POSITION_AREA)
+    results.check("Rules of the menu for web views with position-area", taken == 1, f"the style sheets held {taken}")
     check_menu_place(page, results, "Menu of a panel without position-area")
     check_kept(page, results, "after the moves in a small page")
 

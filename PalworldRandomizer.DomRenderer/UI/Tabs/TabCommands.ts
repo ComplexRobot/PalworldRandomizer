@@ -131,9 +131,12 @@ export class TabCommands implements ITabCommands {
         this._store.setState(state => ChangeHistory(state, id, change));
     }
 
-    /** Changes the arrangement of the page in the tab of the number, with which the page then opens in other tabs. */
-    public ChangeArrangement(id: number, change: ArrangementChange): void {
-        this._store.setState(state => ChangeArrangement(state, id, change));
+    /**
+     * Changes the arrangement of the page in the tab of the number. The page then opens with it in other tabs, unless
+     * the change is a passing one of a drag that goes on.
+     */
+    public ChangeArrangement(id: number, change: ArrangementChange, isPassing = false): void {
+        this._store.setState(state => ChangeArrangement(state, id, change, isPassing));
     }
 
     /** Makes the change, which can select a tab, and leaves the window where it is when that stays in place. */

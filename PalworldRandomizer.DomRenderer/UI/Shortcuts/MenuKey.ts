@@ -1,4 +1,4 @@
-import { ChordOf } from "../Shortcuts/KeyPress.ts";
+import { ChordOf } from "./KeyPress.ts";
 
 /** The chord by which macOS opens the context menu of the control with the focus since version 15. */
 const _menuChord = "Control+Enter";

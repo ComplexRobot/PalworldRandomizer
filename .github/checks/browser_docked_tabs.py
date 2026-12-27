@@ -319,12 +319,12 @@ def check_alone(page, results, hand, state):
     results.check_value(page, f"Tab brought back {state}", DOCKS, FIRST_IN_MIDDLE)
 
 
-# Checks that the line of the page in use, the last one, has a color of its own, and that it and the mark of the docked
-# tab stand out.
+# Checks that the line of the page in use, the last one, stands out from that of the other page and from the background,
+# and the mark of the docked tab from its tab.
 def check_looks(page, results, state):
     page.save_screenshot(f"Docked-tab-{state.replace(' ', '-')}")
     other_line, used_line, mark, window, tab = page.value(LOOKS)
-    stands_out = used_line != other_line and contrast_of(used_line, window) >= LINE_CONTRAST
+    stands_out = min(contrast_of(used_line, color) for color in (other_line, window)) >= LINE_CONTRAST
     results.check(f"Line of the page in use {state}", stands_out,
         f"the line is {used_line}, that of the other page {other_line} and the background {window}")
     results.check(f"Mark of the docked tab {state}", contrast_of(mark, tab) >= LINE_CONTRAST,

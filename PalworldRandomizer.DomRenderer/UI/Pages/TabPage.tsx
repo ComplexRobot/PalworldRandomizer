@@ -75,9 +75,10 @@ function WholePage(properties: ITabPageProperties): ReactNode {
         return content;
     }
 
-    return <PageParts Page={tab.Page} Panels={PanelContents(properties)} Texts={texts} OnChange={change => {
-        tabs.ChangeArrangement(tab.Id, change);
-    }}>
+    return <PageParts Page={tab.Page} Panels={PanelContents(properties)} Texts={texts}
+        OnChange={(change, isPassing) => {
+            tabs.ChangeArrangement(tab.Id, change, isPassing);
+        }}>
         {content}
     </PageParts>;
 }

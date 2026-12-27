@@ -36,7 +36,7 @@
     inset: 0;
     margin: auto;
     border-radius: var(--space-xs);
-    background: var(--color-line-strong);
+    background: var(--color-text-faint);
 }
 
 .docked-border[aria-orientation="vertical"]::before {

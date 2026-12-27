@@ -2,9 +2,11 @@
     A pop-up list opens below its button, lined up with the edge that data-alignment names, and lines up with the other
     edge where the page has no room for it. It is as high as its rows. When the room below the button is less, it takes
     that room and scrolls. A row wraps when it is wider than the window. The button stays lit while the list is open.
+    A list with data-may-open-upward opens above its button where that side has more room.
 
     A web view without position-area places the list by the distances from the edges of the window to those of the
-    button, which MeasureButton.ts measures. The list then moves away from an edge of the window that it would pass.
+    button, which MeasureButton.ts measures. The list then moves away from an edge of the window that it would pass, but
+    at the lower edge only one that may open upward does, over its button.
 
     A context menu opens at the point that ContextMenu.tsx gives it, moves away from an edge of the window in the same
     way and scrolls when it is higher than the window.
@@ -38,14 +40,26 @@
     color: var(--color-text);
 }
 
+.pop-up[data-alignment] {
+    translate: var(--way-across) var(--way-up, 0px);
+}
+
 .pop-up[data-alignment="Left"] {
+    --way-across: min(0px, 100vw - var(--button-left) - 100%);
+
     inset: var(--button-bottom) auto auto var(--button-left);
-    translate: min(0px, 100vw - var(--button-left) - 100%);
 }
 
 .pop-up[data-alignment="Right"] {
+    --way-across: max(0px, 100% + var(--button-right) - 100vw);
+
     inset: var(--button-bottom) var(--button-right) auto auto;
-    translate: max(0px, 100% + var(--button-right) - 100vw);
+}
+
+.pop-up[data-may-open-upward="true"] {
+    --way-up: min(0px, 100dvh - var(--button-bottom) - var(--space-s) - 100%);
+
+    max-height: calc(100dvh - var(--space-m));
 }
 
 @supports (position-area: bottom) {
@@ -60,6 +74,11 @@
 
     .pop-up[data-alignment="Right"] {
         position-area: bottom span-left;
+    }
+
+    .pop-up[data-may-open-upward="true"] {
+        position-try-order: most-height;
+        position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
     }
 }
 

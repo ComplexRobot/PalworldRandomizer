@@ -182,11 +182,24 @@ await test("the arrow keys of its direction, Home and End move a border, and the
     Assert.deepEqual(Positions(), [80, 50]);
 });
 
+await test("the number pad moves a border while Num Lock is off, and types its numbers while it is on", () => {
+    DrawArea();
+    const presses: readonly (readonly [string, string, number])[] = [
+        ["ArrowRight", "Numpad6", 26], ["ArrowLeft", "Numpad4", 25], ["End", "Numpad1", 80], ["Home", "Numpad7", 20],
+        ["6", "Numpad6", 20],
+    ];
+    presses.forEach(([key, code, position]) => {
+        const press: KeyboardEventInit = { key, code };
+        fireEvent.keyDown(Border(), press);
+        Assert.deepEqual(Positions(), [position, 50], `${key} of ${code}`);
+    });
+});
+
 await test("a border cancels the keys that move it and leaves those of the browser and the app alone", () => {
     DrawArea();
     const presses: readonly (readonly [KeyboardEventInit, boolean])[] = [
-        [{ code: "ArrowLeft" }, false], [{ code: "ArrowUp" }, true], [{ code: "ArrowLeft", altKey: true }, true],
-        [{ code: "Tab" }, true],
+        [{ key: "ArrowLeft" }, false], [{ key: "ArrowUp" }, true], [{ key: "ArrowLeft", altKey: true }, true],
+        [{ key: "Tab" }, true],
     ];
     presses.forEach(([press, isLeft]) => {
         Assert.equal(fireEvent.keyDown(Border(), press), isLeft, JSON.stringify(press));

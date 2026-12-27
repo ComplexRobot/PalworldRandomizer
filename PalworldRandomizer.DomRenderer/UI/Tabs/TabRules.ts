@@ -218,10 +218,11 @@ export function ChangeHistory(state: ITabState, id: number, change: HistoryChang
 }
 
 /**
- * Changes the arrangement of the page in the tab of the number, with which the page then opens in other tabs. Changes
- * nothing for a missing tab.
+ * Changes the arrangement of the page in the tab of the number. The page then opens with it in other tabs, unless the
+ * change is a passing one of a drag that goes on. Changes nothing for a missing tab.
  */
-export function ChangeArrangement(state: ITabState, id: number, change: ArrangementChange): ITabState {
+export function ChangeArrangement(state: ITabState, id: number, change: ArrangementChange,
+    isPassing = false): ITabState {
     const page = state.Tabs.find(tab => tab.Id === id)?.Page;
 
     if (page === undefined) {
@@ -229,8 +230,7 @@ export function ChangeArrangement(state: ITabState, id: number, change: Arrangem
     }
 
     const arrangement = change(page.Arrangement);
-    return {
-        ...ChangeTab(state, id, tab => ({ ...tab, Page: { ...page, Arrangement: arrangement } })),
-        LastArrangements: { ...state.LastArrangements, [page.Name]: arrangement },
-    };
+    const changed = ChangeTab(state, id, tab => ({ ...tab, Page: { ...page, Arrangement: arrangement } }));
+    return isPassing
+        ? changed : { ...changed, LastArrangements: { ...state.LastArrangements, [page.Name]: arrangement } };
 }

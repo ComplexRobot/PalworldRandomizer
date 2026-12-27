@@ -1,6 +1,7 @@
 import Assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import type { Edge } from "../Docking/Edge.ts";
 import { TestWindow } from "../Host/TestHost.ts";
 import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
 import type { TabCommands } from "../Tabs/TabCommands.ts";
@@ -10,8 +11,12 @@ import { HintsOf, TabRows, WindowRows } from "./StripMenuRows.ts";
 /** The names of the rows that move a tab. */
 const _moveNames: readonly string[] = ["Move left", "Move right", "Move to start", "Move to end"];
 
-/** The names of the rows that dock a tab. */
-const _dockNames: readonly string[] = ["Dock left", "Dock right", "Dock top", "Dock bottom", "Undock"];
+/** The edges of the window, each with the name of the row that docks a tab there. */
+const _edgeRows: readonly (readonly [Edge, string])[] =
+    [["Left", "Dock left"], ["Right", "Dock right"], ["Top", "Dock top"], ["Bottom", "Dock bottom"]];
+
+/** The names of the rows that dock a tab and bring it back. */
+const _dockNames: readonly string[] = [..._edgeRows.map(([, name]) => name), "Undock"];
 
 /** The names of the rows that close tabs. */
 const _closeNames: readonly string[] = ["Close tab", "Close other tabs", "Close tabs to the right"];
@@ -78,6 +83,14 @@ await test("a row that can do nothing right now is dimmed", context => {
         ["Move right", "Move to end", "Undock", "Close tabs to the right", "Reopen closed tab"]);
     Assert.deepEqual(Dimmed(tabs, null), ["Reopen closed tab"]);
     Assert.deepEqual(Dimmed(TabsWithout(context, 1, 3), 2), ["Undock", "Close other tabs", "Close tabs to the right"]);
+});
+
+await test("the menu of a docked tab dims the row of its own edge, and offers the other edges and Undock", context => {
+    const tabs = TabsWithout(context);
+    _edgeRows.forEach(([edge, name]) => {
+        tabs.Dock(2, edge);
+        Assert.deepEqual(Dimmed(tabs, 2), [name, "Reopen closed tab"]);
+    });
 });
 
 await test("each row acts on the tab of the menu", context => {

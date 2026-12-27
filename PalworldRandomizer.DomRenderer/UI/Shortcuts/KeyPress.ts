@@ -12,6 +12,11 @@ export function ShortcutKey(isMac: boolean): "Meta" | "Control" {
     return isMac ? "Meta" : "Control";
 }
 
+/** Whether a modifier key is held with the key press. */
+export function HasModifier(press: KeyPress): boolean {
+    return _modifiers.some(([, flag]) => press[flag]);
+}
+
 /** A key value that is one Latin letter, the letter that the layout of the keyboard puts on the key. */
 const _latinLetter = /^[a-z]$/i;
 

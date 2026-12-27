@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from "react";
 import type { Arrangement } from "./Arrangement.ts";
-import type { ArrangementChange } from "./ArrangementChange.ts";
 import { BorderControl } from "./BorderControl.ts";
 import { BorderPosition } from "./BorderSizes.ts";
+import type { ChangeHandler } from "./ChangeHandler.ts";
 import type { IAreaMeasures } from "./IAreaMeasures.ts";
 import type { IBorder } from "./IBorder.ts";
 import { PlaceStyle } from "./PlaceStyle.ts";
@@ -25,7 +25,7 @@ interface IDockedBorderProperties {
     readonly Measures: IAreaMeasures;
 
     /** Makes the change to the arrangement. */
-    readonly OnChange: (change: ArrangementChange) => void;
+    readonly OnChange: ChangeHandler;
 }
 
 /**

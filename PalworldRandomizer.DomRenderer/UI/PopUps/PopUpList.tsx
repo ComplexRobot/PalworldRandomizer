@@ -18,6 +18,9 @@ interface IPopUpListProperties {
     /** The edge of the button that the list lines up with. */
     readonly Alignment: "Left" | "Right";
 
+    /** Whether the list opens above the button where that side has more room, instead of always below it. */
+    readonly MayOpenUpward?: boolean;
+
     /** The rows in their order. */
     readonly Rows: readonly IPopUpRow[];
 }
@@ -26,11 +29,11 @@ interface IPopUpListProperties {
 const _openState = "open";
 
 /**
- * A button and the list that it opens below itself. The browser closes the list on Escape and on a click outside it and
- * gives the focus back to the button when the list closes with the focus in it. The list opens with the focus on the
- * current choice, or on its first row when it marks none. An open list also closes when the focus goes elsewhere in the
- * page, as a shortcut to another tab moves it. The page holds no list without rows, so that an open list closes when it
- * loses its last row.
+ * A button and the list that it opens below itself, or above itself when that is allowed and has more room. The browser
+ * closes the list on Escape and on a click outside it and gives the focus back to the button when the list closes with
+ * the focus in it. The list opens with the focus on the current choice, or on its first row when it marks none. An open
+ * list also closes when the focus goes elsewhere in the page, as a shortcut to another tab moves it. The page holds no
+ * list without rows, so that an open list closes when it loses its last row.
  */
 export function PopUpList(properties: IPopUpListProperties): ReactNode {
     const { Rows: rows } = properties;
@@ -43,7 +46,8 @@ export function PopUpList(properties: IPopUpListProperties): ReactNode {
     }}>
         {properties.children}
         {firstRow !== undefined && <PopUpRows id={properties.Id} popover="auto"
-            aria-label={properties.Name} data-alignment={properties.Alignment} ref={list} Rows={rows}
+            aria-label={properties.Name} data-alignment={properties.Alignment}
+            data-may-open-upward={properties.MayOpenUpward} ref={list} Rows={rows}
             OnClose={() => {
                 list.current?.hidePopover();
             }}

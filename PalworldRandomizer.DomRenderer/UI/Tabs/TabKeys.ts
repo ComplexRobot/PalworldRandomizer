@@ -1,5 +1,5 @@
 import { PlaceAfter } from "../Shared/PlaceAfter.ts";
-import { ChordOf, type KeyPress, ShortcutKey } from "../Shortcuts/KeyPress.ts";
+import { ChordOf, HasModifier, type KeyPress, ShortcutKey } from "../Shortcuts/KeyPress.ts";
 
 /** The key that closes the tab with the focus. */
 const _closeKey = "Delete";
@@ -24,11 +24,6 @@ export function MoveShortcuts(isMac: boolean): string {
  */
 export function MovedPlaces(press: KeyPress, isMac: boolean): number | null {
     return MoveChords(isMac).get(ChordOf(press)) ?? null;
-}
-
-/** Whether a modifier key is held with the key press. */
-function HasModifier(press: KeyPress): boolean {
-    return press.ctrlKey || press.shiftKey || press.altKey || press.metaKey;
 }
 
 /**

@@ -71,8 +71,10 @@ function HistoryButton(properties: IHistoryButtonProperties): ReactNode {
 }
 
 /**
- * The back and forward buttons of the page of the selected tab. They show once the history of a page on the screen
- * holds a second entry, so that the pages stay where they are when a press brings another one into use.
+ * The back and forward buttons of the page of the selected tab. They show once the history of the page in the middle or
+ * of a docked one holds a second entry, so that the pages stay where they are when a press brings another one into use.
+ * A window too small for all these pages shows them for one without room too. If they went away there, their room could
+ * be enough for all pages, which would bring them back, and so on without end.
  */
 export function HistoryButtons(properties: IHistoryButtonsProperties): ReactNode {
     const { Tabs: tabs, Texts: texts } = properties;

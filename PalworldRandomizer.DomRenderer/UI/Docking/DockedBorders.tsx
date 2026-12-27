@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { MeasuresOf } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import type { ArrangementChange } from "./ArrangementChange.ts";
 import { BordersOf } from "./Borders.ts";
+import type { ChangeHandler } from "./ChangeHandler.ts";
 import { DockedBorder } from "./DockedBorder.tsx";
 import type { IAreaSize } from "./IAreaSize.ts";
 
@@ -21,7 +21,7 @@ interface IDockedBordersProperties {
     readonly NameOf: (part: string) => string;
 
     /** Makes the change to the arrangement. */
-    readonly OnChange: (change: ArrangementChange) => void;
+    readonly OnChange: ChangeHandler;
 }
 
 /**
