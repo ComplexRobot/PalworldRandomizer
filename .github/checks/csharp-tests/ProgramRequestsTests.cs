@@ -36,16 +36,32 @@ public sealed class ProgramRequestsTests {
     /// A pair that does not pass gives the state of each file, also when a path leads to nothing or to a folder.
     /// </summary>
     [TestCase("archive_updated.pak", MadeUpGameFiles.Mappings,
-        """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"OutOfDate","GameVersion":"1.2.4.5"}""")]
+        """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"OutOfDate","GameVersion":"1.2.4.5","Error":""")]
     [TestCase("missing.pak", MadeUpGameFiles.Mappings,
-        """{"Kind":"Refused","Request":1,"Archive":"Unopened","Mappings":"NotTested","GameVersion":null}""")]
+        """{"Kind":"Refused","Request":1,"Archive":"Unopened","Mappings":"NotTested","GameVersion":null,"Error":""")]
     [TestCase(MadeUpGameFiles.Archive, "",
-        """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"Unopened","GameVersion":"1.2.3.4"}""")]
+        """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"Unopened","GameVersion":"1.2.3.4","Error":""")]
     public void APairThatDoesNotPassIsRefused(string archive, string mappings, string state) {
         using AppProcess app = new();
         app.Send(AppProcess.LoadLine(1, _files.PathOf(archive), _files.PathOf(mappings)));
         AssertTesting(app, 1);
-        Assert.That(app.ReadLine(), Is.EqualTo(state));
+        Assert.That(app.ReadLine(), Does.StartWith(state));
+    }
+
+    /// <summary>
+    /// A loading that cannot save its icons tells so once, on a line that is no state, and goes on.
+    /// </summary>
+    [Test]
+    public void IconsThatAreNotSavedGetOneLine() {
+        using AppProcess app = new();
+        string images = Path.Combine(app.DataFolder, "Palworld-Randomizer", "Images");
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(images)!);
+        File.WriteAllText(images, "");
+        SendPassing(app, 1);
+        AssertTesting(app, 1);
+        AssertLoading(app, 1);
+        Assert.That(app.ReadLine(), Does.StartWith($"The app could not save the icon {images}"));
+        Assert.That(app.ReadLine(), Is.EqualTo("""{"Kind":"Ready","Request":1,"GameVersion":"1.2.3.4"}"""));
     }
 
     /// <summary>
@@ -182,7 +198,7 @@ public sealed class ProgramRequestsTests {
     /// no state.
     /// </summary>
     private static List<string> OtherLinesDuringRequest(AppProcess app, int request) {
-        const string unopened = ""","Archive":"Unopened","Mappings":"Unopened","GameVersion":null}""";
+        const string unopened = ""","Archive":"Unopened","Mappings":"Unopened","GameVersion":null,"Error":""";
         app.Send(AppProcess.LoadLine(request, "missing", "missing"));
         return [
             .. LinesBefore(app, $$"""{"Kind":"Testing","Request":{{request}}}"""),
@@ -191,12 +207,13 @@ public sealed class ProgramRequestsTests {
     }
 
     /// <summary>
-    /// Reads the lines of the process up to <paramref name="state"/> and returns those before it.
+    /// Reads the lines of the process up to the one that starts with <paramref name="state"/> and returns those before
+    /// it.
     /// </summary>
     private static List<string> LinesBefore(AppProcess app, string state) {
         List<string> lines = [];
 
-        while (app.ReadLine() is string line && line != state) {
+        while (app.ReadLine() is string line && !line.StartsWith(state, StringComparison.Ordinal)) {
             lines.Add(line);
         }
 

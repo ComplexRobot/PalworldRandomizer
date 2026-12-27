@@ -87,13 +87,13 @@ class GameDataChecks:
                     self._choose(session, file)
                     self._wait_for_box(session, file_name)
 
-                _wait_for_text(session, "load the game data", ready(), LOAD_SECONDS)
+                wait_for_text(session, "load the game data", ready(), LOAD_SECONDS)
                 session.waits.wait_until("save the icons", f"a report of the page with the icons {ICON_NAMES}",
                     self._told_icons, lambda told: told == [ICON_NAMES], STEP_SECONDS)
                 (folder / ARCHIVE).write_bytes(made_up_archive(CHANGED_VERSION))
                 answer = ready(CHANGED_VERSION) if self._keeps_files else CHANGED
                 _test_again(session)
-                _wait_for_text(session, "test the changed archive", answer, LOAD_SECONDS)
+                wait_for_text(session, "test the changed archive", answer, LOAD_SECONDS)
 
             return f"{ready()} The database holds {len(ICON_NAMES)} icons. After a change of the archive: {answer}"
 
@@ -133,7 +133,7 @@ def _names(session: Session) -> list[str]:
 
 
 # Waits until the page shows the text, for at most the seconds.
-def _wait_for_text(session: Session, step: str, text: str, seconds: float) -> None:
+def wait_for_text(session: Session, step: str, text: str, seconds: float) -> None:
     session.waits.wait_until(step, text, lambda: _names(session), lambda names: text in names, seconds)
 
 

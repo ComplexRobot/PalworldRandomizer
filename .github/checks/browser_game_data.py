@@ -21,6 +21,8 @@ from browsers.loaded_game_data import ICON_DATABASE, ICON_NAMES, ICON_PART, read
 from browsers.planted_files import PLANTED_FILES, constant
 from browsers.settings_key import SETTINGS_KEY
 from browsers.start_limits import DOTNET_SECONDS
+from desktop.setup_texts import LOADING_FAILED, LOADING_FAILED_TITLE, OLD_MAPPINGS, OLD_MAPPINGS_TITLE
+from driver.refused_files import refusal_of
 from made_up_game_files import GAME_VERSION, LATER_VERSION, write_files
 
 # The seconds to wait for the end of a loading, which can begin with the start of .NET. The limit only ends a hang.
@@ -34,8 +36,6 @@ TESTING = "Testing the files."
 LOADING = "Both files passed the test. Loading the game data."
 BROKEN_ARCHIVE = f"{ARCHIVE} is damaged or not the game's archive. Repair the game, or choose another file."
 BROKEN_MAPPINGS = f"{MAPPINGS} is damaged or no mapping file. Download it again, or choose another file."
-OLD_MAPPINGS = f"{MAPPINGS} does not fit the game. Get a newer one, or repair the game if that does not help."
-FAILED = "Both files passed, but the loading failed. Choose Test again on Setup or get a newer Mappings.usmap."
 UNOPENED = "The app is not allowed to read {}, or another program blocks it. Close the game, or choose a copy."
 UNTESTED = "{} could not be tested yet, because the test needs the other file."
 WORKS = "{} works."
@@ -43,8 +43,8 @@ WORKS = "{} works."
 # The title and the text of each toast about the files.
 PASSED_TOAST = ["The game files work", "Both files passed the test. Open a new tab to go on."]
 REFUSED_TITLE = "The game files did not pass the test"
-OLD_MAPPINGS_TOAST = ["Mappings.usmap looks out of date", OLD_MAPPINGS]
-FAILED_TOAST = ["The game data could not be loaded", FAILED]
+OLD_MAPPINGS_TOAST = [OLD_MAPPINGS_TITLE, OLD_MAPPINGS]
+FAILED_TOAST = [LOADING_FAILED_TITLE, LOADING_FAILED]
 VERSION_TITLE = "The game has a new version"
 MAPPINGS_ADVICE = " A new version can need a new Mappings.usmap."
 VERSION_TOAST = [VERSION_TITLE, f"The game now has the version {LATER_VERSION}."]
@@ -343,6 +343,7 @@ def check_other_files(page, results):
         broken = f"{BROKEN_ARCHIVE}\n{UNTESTED.format(MAPPINGS)}"
         check_drop(page, results, "a damaged archive", (ARCHIVE, folder / "archive_cut_short.pak"), broken,
             [[REFUSED_TITLE, broken]], False)
+        check_refusal_logged(page, results, "a damaged archive", "Unreadable", "NotTested")
         check_failed_loading(page, results, folder)
         check_drop(page, results, "an archive of a later version", (ARCHIVE, folder / "archive_later_version.pak"),
             ready(LATER_VERSION), [PASSED_TOAST, VERSION_TOAST], True, TOASTS_WITHOUT_ADVICE)
@@ -351,8 +352,15 @@ def check_other_files(page, results):
         broken = f"{WORKS.format(ARCHIVE)}\n{BROKEN_MAPPINGS}"
         check_drop(page, results, "a damaged mapping file", (MAPPINGS, folder / "mappings_damaged.usmap"), broken,
             [[REFUSED_TITLE, broken]], False)
+        check_refusal_logged(page, results, "a damaged mapping file", "Passed", "Unreadable")
         check_drop(page, results, "an old mapping file", (MAPPINGS, folder / "mappings_old.usmap"), OLD_MAPPINGS,
             [OLD_MAPPINGS_TOAST], False)
+        check_refusal_logged(page, results, "an old mapping file", "Passed", "OutOfDate")
+
+
+# Checks that one entry of the error log holds the exception with which .NET refused the files, by their states.
+def check_refusal_logged(page, results, name, archive, mappings):
+    check_log_entries(page, results, f"Log entry of {name}", refusal_of(archive, mappings), 1)
 
 
 # Checks that the toast about a later version of the game advises a new mapping file when the present one does not fit.
@@ -376,7 +384,7 @@ def check_updated_game(page, results):
 # goes at once, so that a slow page may never show it.
 def check_failed_loading(page, results, folder):
     drop_on(page, ARCHIVE, folder / "archive_without_cages.pak")
-    check_status(page, results, "Setup after a loading that fails", FAILED)
+    check_status(page, results, "Setup after a loading that fails", LOADING_FAILED)
     results.check_value(page, "Toast after a loading that fails", TOASTS, [FAILED_TOAST])
     results.check_value(page, "Plus after a loading that fails", IS_PLUS_NEXT, False)
     check_logged(page, results, "Error log entry from a loading that fails", "CapturedCage")

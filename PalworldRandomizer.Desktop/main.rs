@@ -203,12 +203,14 @@ async fn ChooseFile(
     Ok(chosen.recv().await.ok_or(_noDialog)?)
 }
 
-/// Tries to open and read the file, and returns the name of the reason when the app cannot. The page calls this. It
-/// runs on a thread that is meant for waiting, because a drive can take long to answer or never do so.
+/// Tries to open and read the file, and returns the name of the reason when the app cannot. Fails with the text for the
+/// error log when the system does not let the app read the file. The page calls this. It runs on a thread that is meant
+/// for waiting, because a drive can take long to answer or never do so.
 #[tauri::command]
 async fn FindFileFault(path: PathBuf) -> Result<Option<&'static str>, InvokeError> {
-    let tried = spawn_blocking(move || SystemDisk::SystemDisk.TryFile(&path).err().map(|fault| fault.Name()));
-    Ok(tried.await?)
+    let tried = spawn_blocking(move || SystemDisk::SystemDisk.TryFile(&path)).await?;
+    let name = tried.err().map(FileFault::FileFault::Name).transpose();
+    Ok(name.map_err(|failure| failure.to_string())?)
 }
 
 /// Starts the app with the plugins through which its page starts the app's process and tells Windows 11 where it draws

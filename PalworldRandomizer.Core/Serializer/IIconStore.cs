@@ -12,7 +12,9 @@ public interface IIconStore {
 
     /// <summary>
     /// Stores <paramref name="png"/> as the icon named <paramref name="name"/>, replacing any icon of that name.
-    /// Blocks, so it belongs on a background thread.
+    /// Blocks, so it belongs on a background thread. When the store cannot take the new icon, it deletes the older one
+    /// if it can, so that nobody takes that for the new one. It then throws <see cref="System.IO.IOException"/>, unless
+    /// it keeps the new icon in another way.
     /// </summary>
     void Write(string name, byte[] png);
 

@@ -4,6 +4,7 @@ use crate::FileFault::FileFault;
 use crate::IDisk::IDisk;
 use crate::IFileLook::IFileLook;
 use std::error::Error;
+use std::fmt::Display;
 use std::fs::{File, OpenOptions, create_dir_all, metadata, read_dir, remove_dir_all, remove_file, rename};
 use std::io::{self, ErrorKind, Read as _, Write as _, copy, sink};
 #[cfg(unix)]
@@ -56,14 +57,19 @@ fn NotRemoved(path: &Path, failure: &io::Error) -> String {
     format!("The app cannot remove {}: {failure}", path.display())
 }
 
-/// The fault that the system told when it did not open or read a file.
-fn FaultOf(failure: &io::Error) -> FileFault {
+/// What the error log says when the app cannot read what has the path.
+fn NotRead(path: &Path, reason: impl Display) -> FileFault {
+    FileFault::Unopened(format!("The app cannot read {}: {reason}", path.display()))
+}
+
+/// The fault that the system told when it did not open or read the file with the path.
+fn FaultOf(path: &Path, failure: &io::Error) -> FileFault {
     let kind = failure.kind();
 
     if _noFile.contains(&kind) || _outOfReach.contains(&kind) {
         FileFault::Missing
     } else {
-        FileFault::Unopened
+        NotRead(path, failure)
     }
 }
 
@@ -74,18 +80,18 @@ impl IFileLook for SystemDisk {
             return Err(FileFault::Missing);
         }
 
-        let found = metadata(path).map_err(|failure| FaultOf(&failure))?;
+        let found = metadata(path).map_err(|failure| FaultOf(path, &failure))?;
 
         if found.is_dir() {
             return Err(FileFault::Folder);
         }
 
         if !found.is_file() {
-            return Err(FileFault::Unopened);
+            return Err(NotRead(path, "it is neither a file nor a folder"));
         }
 
         let read = File::open(path).and_then(|file| copy(&mut file.take(1), &mut sink()));
-        read.map_err(|failure| FaultOf(&failure))?;
+        read.map_err(|failure| FaultOf(path, &failure))?;
         Ok(())
     }
 

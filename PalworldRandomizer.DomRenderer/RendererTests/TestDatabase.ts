@@ -4,6 +4,9 @@ import { NewWindow } from "./NewWindow.ts";
 interface IRefusal {
     /** The error of the transaction. Null as in Chromium when it ends the connection. */
     readonly Error: DOMException | null;
+
+    /** Whether the browser gives up only the next change and saves those after it. */
+    readonly IsOnce?: true;
 }
 
 /** A request that has its result. */
@@ -107,6 +110,11 @@ export class TestDatabase {
 
         const refusal = mode === "readwrite" ? this.Refusal : null;
         const entries = refusal === null ? this._entries : new Map(this._entries);
+
+        if (refusal?.IsOnce === true) {
+            this.Refusal = null;
+        }
+
         return TargetWith({
             error: { value: refusal?.Error ?? null },
             objectStore: { value: () => StoreWith(entries) },

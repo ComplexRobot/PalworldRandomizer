@@ -33,6 +33,9 @@ public sealed class GameDataRequests(IGameFileLoader loader) : IGameDataRequests
     /// <inheritdoc/>
     public event Action<string>? StateChanged;
 
+    /// <inheritdoc/>
+    public event Action<Exception>? IconLost;
+
     /// <summary>
     /// The game data of the last loading that ended with the state <c>Ready</c>, or null before the first.
     /// </summary>
@@ -70,19 +73,27 @@ public sealed class GameDataRequests(IGameFileLoader loader) : IGameDataRequests
     }
 
     /// <summary>
-    /// Tests both files and returns the game data from them. The archive is closed when the method ends.
+    /// Tests both files and returns the game data from them. Raises <see cref="IconLost"/> after a loading that could
+    /// not save an icon, also when it failed. The archive is closed when the method ends.
     /// </summary>
     private Data LoadData(Request request, Func<Stream> archive, Func<Stream> mappings) {
         using VfsFileProvider files = loader.Open(archive, mappings, request.SavedGameVersion, request.Stop.Token);
         request.GameVersion = files.GameVersion;
         Tell(request, new { Kind = nameof(StateKind.Loading), Request = request.Number, request.GameVersion });
-        return loader.Load(files);
+
+        try {
+            return loader.Load(files);
+        } finally {
+            if (files.IconFailure is Exception failure) {
+                IconLost?.Invoke(failure);
+            }
+        }
     }
 
     /// <summary>
     /// Keeps the game data that <paramref name="loading"/> gave and tells the last state of
-    /// <paramref name="request"/>, unless the request was stopped. Every exception reaches the page: the states of the
-    /// files, or the text of any other one for the error log.
+    /// <paramref name="request"/>, unless the request was stopped. The text of every exception reaches the page for the
+    /// error log, and that of a refusal comes with the states of the files.
     /// </summary>
     private void End(Request request, Task<Data> loading) {
         lock (_lock) {
@@ -98,6 +109,7 @@ public sealed class GameDataRequests(IGameFileLoader loader) : IGameDataRequests
                     Archive = refusal.Archive.ToString(),
                     Mappings = refusal.Mappings.ToString(),
                     refusal.GameVersion,
+                    Error = refusal.ToString(),
                 },
                 Exception failure => (object)new {
                     Kind = nameof(StateKind.LoadingFailed),

@@ -14,6 +14,13 @@ WAITING = "Waiting for .NET, which tests the files."
 STOPPED = "The files cannot be tested, because .NET does not run."
 READY = "Both files passed the test, and the game data is loaded. The game has the version {0}."
 
+# The title of the message about an outdated mapping file and of the one about a loading that failed, each with the text
+# that both the message and the section say.
+OLD_MAPPINGS_TITLE = "Mappings.usmap looks out of date"
+OLD_MAPPINGS = "Mappings.usmap does not fit the game. Get a newer one, or repair the game if that does not help."
+LOADING_FAILED_TITLE = "The game data could not be loaded"
+LOADING_FAILED = "Both files passed, but the loading failed. Choose Test again on Setup or get a newer Mappings.usmap."
+
 
 # The names of the controls in the section about the game files, among which is what the section says. None while the
 # window does not show Setup.

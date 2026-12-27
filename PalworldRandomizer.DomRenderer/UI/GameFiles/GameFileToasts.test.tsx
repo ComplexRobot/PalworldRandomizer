@@ -16,7 +16,9 @@ type StartedApp = Awaited<ReturnType<typeof StartApp>>;
 const _loading: GameDataState = { Kind: "Loading", GameVersion: "1.1" };
 
 /** The state of a test for which the mapping file is too old. */
-const _outOfDate: GameDataState = { Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.1" };
+const _outOfDate: GameDataState = {
+    Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.1", Error: "old",
+};
 
 /** Starts the app and types a path into each box, which causes a test. */
 async function StartTest(): Promise<StartedApp> {
@@ -71,7 +73,7 @@ await test("another test of files that passed highlights nothing, and a failure 
     tell(_loading);
     await TestAgain();
     Assert.deepEqual(requests.map(request => request.IsEnded), [true, false]);
-    tell({ Kind: "Refused", Archive: "Unreadable", Mappings: "NotTested", GameVersion: null });
+    tell({ Kind: "Refused", Archive: "Unreadable", Mappings: "NotTested", GameVersion: null, Error: "short" });
     Assert.equal(IsPlusNext(), false);
     tell(_loading);
     tell({ Kind: "Ready", GameVersion: "1.1" });
@@ -85,15 +87,17 @@ await test("another test of files that passed highlights nothing, and a failure 
     Assert.equal(ToastText("The game files work"), "Both files passed the test.");
 });
 
-await test("the toast of a failed test and Setup say which file passed, which failed and what to do", async () => {
-    const { Tell: tell } = await StartTest();
-    tell({ Kind: "Refused", Archive: "Passed", Mappings: "Unreadable", GameVersion: "1.1" });
+await test("the toast of a failed test and Setup say which file failed, and the log gets the error", async () => {
+    const { Tell: tell, Errors: errors } = await StartTest();
+    tell({ Kind: "Refused", Archive: "Passed", Mappings: "Unreadable", GameVersion: "1.1", Error: "damaged" });
     const text = "Pal-Windows.pak works.\n"
         + "Mappings.usmap is damaged or no mapping file. Download it again, or choose another file.";
     Assert.deepEqual(ToastTitles(), ["The game files did not pass the test"]);
     Assert.equal(ToastText("The game files did not pass the test"), text);
     Assert.equal(Status(), text);
-    tell({ Kind: "Refused", Archive: "Unopened", Mappings: "Passed", GameVersion: null });
+    Assert.deepEqual(errors, ["damaged"]);
+    tell({ Kind: "Refused", Archive: "Unopened", Mappings: "Passed", GameVersion: null, Error: null });
+    Assert.deepEqual(errors, ["damaged"]);
     Assert.match(Warning("Archive") ?? "", /not allowed to read Pal-Windows\.pak/);
     Assert.deepEqual(Marked("data-needed"), []);
 });
@@ -117,7 +121,7 @@ await test("a start tells of a new game version and an old mapping file at once,
 
 await test("a file that .NET cannot open at a start counts as one that the app needs", async () => {
     const { Tell: tell } = await StartWithKept("1.1");
-    tell({ Kind: "Refused", Archive: "Unopened", Mappings: "Passed", GameVersion: null });
+    tell({ Kind: "Refused", Archive: "Unopened", Mappings: "Passed", GameVersion: null, Error: "gone" });
     Assert.deepEqual([...TabTitles(), ...ToastTitles()], ["Settings*", "Pal-Windows.pak cannot be opened"]);
     Assert.deepEqual(Marked("data-needed"), ["Archive"]);
 });

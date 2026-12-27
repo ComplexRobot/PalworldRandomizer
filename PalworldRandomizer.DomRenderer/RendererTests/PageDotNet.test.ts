@@ -218,6 +218,6 @@ await test("a file that is none of the browser is not opened, and a browser with
     page.Load({ ..._files, Archive: { Text: "other" } });
     await page.Wait("Refused");
     Assert.deepEqual(page.States.at(-1),
-        { Kind: "Refused", Archive: "Unopened", Mappings: "NotTested", GameVersion: null });
+        { Kind: "Refused", Archive: "Unopened", Mappings: "NotTested", GameVersion: null, Error: null });
     Assert.match(page.Log.join(), /did not make the file other/);
 });

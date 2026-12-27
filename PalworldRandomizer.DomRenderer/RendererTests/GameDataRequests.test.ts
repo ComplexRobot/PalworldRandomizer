@@ -75,8 +75,8 @@ await test("a request waits for .NET, goes to it once it runs and gets each stat
     Assert.deepEqual(dotNet.Calls, [`Load ${String(dotNet.Request)} a.pak m.usmap ${_lastVersion}`]);
     const told: readonly GameDataState[] = [
         { Kind: "Testing" },
-        { Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.2.4.5" },
-        { Kind: "Refused", Archive: "Unreadable", Mappings: "NotTested", GameVersion: null },
+        { Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.2.4.5", Error: "old" },
+        { Kind: "Refused", Archive: "Unreadable", Mappings: "NotTested", GameVersion: null, Error: "short" },
         { Kind: "Loading", GameVersion: "1.2.4.5" },
         { Kind: "Ready", GameVersion: "1.2.4.5" },
         { Kind: "LoadingFailed", GameVersion: "1.2.4.5", Error: "planted" },
@@ -153,7 +153,8 @@ await test("a file that the page cannot open for .NET is told and logged", async
     requests.NoteDotNet(dotNet);
     const [states] = Ask(requests);
     await NextTurn();
-    Assert.deepEqual(states, [{ Kind: "Refused", Archive: "Unopened", Mappings: "NotTested", GameVersion: null }]);
+    Assert.deepEqual(states,
+        [{ Kind: "Refused", Archive: "Unopened", Mappings: "NotTested", GameVersion: null, Error: null }]);
     Assert.deepEqual(errors.Texts, ["Error: planted"]);
     Assert.deepEqual(dotNet.Calls, []);
 });
@@ -192,8 +193,9 @@ await test("a message that is no state is logged with its text and changes nothi
         `{"Kind":"Ready",${request}}`,
         `{"Kind":"Loading","GameVersion":null,${request}}`,
         `{"Kind":"LoadingFailed","GameVersion":"1",${request}}`,
-        `{"Kind":"Refused","Archive":"toString","Mappings":"Passed","GameVersion":null,${request}}`,
-        `{"Kind":"Refused","Archive":"Passed","Mappings":"Passed",${request}}`,
+        `{"Kind":"Refused","Archive":"toString","Mappings":"Passed","GameVersion":null,"Error":"",${request}}`,
+        `{"Kind":"Refused","Archive":"Passed","Mappings":"Passed","Error":"",${request}}`,
+        `{"Kind":"Refused","Archive":"Passed","Mappings":"Passed","GameVersion":null,"Error":null,${request}}`,
     ];
     messages.forEach(message => {
         requests.Take(message);

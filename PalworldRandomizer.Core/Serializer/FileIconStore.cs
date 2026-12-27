@@ -25,6 +25,28 @@ public sealed class FileIconStore(string folder) : IIconStore {
     /// <inheritdoc/>
     public void Write(string name, byte[] png) {
         string path = FilePath(name);
+
+        try {
+            WriteFile(path, png);
+        } catch (IOException failure) {
+            throw Loss(path, failure);
+        } catch (UnauthorizedAccessException failure) {
+            throw Loss(path, failure);
+        }
+    }
+
+    /// <inheritdoc/>
+    public Task<byte[]> ReadAsync(string name) {
+        string path = FilePath(name);
+        return File.Exists(path)
+            ? File.ReadAllBytesAsync(path)
+            : throw new FileNotFoundException($"The icon store holds no icon '{name}'.", path);
+    }
+
+    /// <summary>
+    /// Writes <paramref name="png"/> to a draft and gives that the name <paramref name="path"/>.
+    /// </summary>
+    private static void WriteFile(string path, byte[] png) {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string draft = $"{path}.{Path.GetRandomFileName()}";
 
@@ -36,12 +58,28 @@ public sealed class FileIconStore(string folder) : IIconStore {
         }
     }
 
-    /// <inheritdoc/>
-    public Task<byte[]> ReadAsync(string name) {
-        string path = FilePath(name);
-        return File.Exists(path)
-            ? File.ReadAllBytesAsync(path)
-            : throw new FileNotFoundException($"The icon store holds no icon '{name}'.", path);
+    /// <summary>
+    /// Deletes the older icon at <paramref name="path"/>, whose new one the system did not take, and returns the
+    /// exception for that, which also tells when the older one stays.
+    /// </summary>
+    private static IOException Loss(string path, Exception failure) {
+        bool stays = !TryDelete(path) && File.Exists(path);
+        return new($"The app could not save the icon {path}{(stays ? ", and an older one stays there" : "")}: "
+            + failure.Message, failure);
+    }
+
+    /// <summary>
+    /// Deletes the file at <paramref name="path"/>. Returns false when the system refuses it.
+    /// </summary>
+    private static bool TryDelete(string path) {
+        try {
+            File.Delete(path);
+            return true;
+        } catch (IOException) {
+            return false;
+        } catch (UnauthorizedAccessException) {
+            return false;
+        }
     }
 
     /// <summary>

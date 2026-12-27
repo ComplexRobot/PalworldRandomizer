@@ -16,6 +16,13 @@ public interface IGameDataRequests {
     event Action<string>? StateChanged;
 
     /// <summary>
+    /// Raised at most once for each loading, before its last state, with the first failure of the icon store to save an
+    /// icon. The loading goes on without the icon. The event comes on a thread of the thread pool, and a handler throws
+    /// nothing.
+    /// </summary>
+    event Action<Exception>? IconLost;
+
+    /// <summary>
     /// Ends the work on the request before and tests both files in the background, then loads the game data from them
     /// when both pass. Returns at once, with a task that ends once the request reads neither file any more.
     /// </summary>

@@ -15,9 +15,11 @@ from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.kept_files import FILE_NAMES, MADE_UP_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from desktop.setup_texts import CLOSE_MESSAGE, READY, STOPPED, holds_each, other_texts
+from desktop.setup_texts import (CLOSE_MESSAGE, LOADING_FAILED, LOADING_FAILED_TITLE, OLD_MAPPINGS, OLD_MAPPINGS_TITLE,
+    READY, STOPPED, holds_each, other_texts)
 from driver.app_data import images_folder, settings_path
 from driver.phases import UI_SHOWN
+from driver.refused_files import refusal_of
 from driver.session import Session
 from driver.systems import LINUX
 from made_up_game_files import ASSETS, FILES, GAME_VERSION, LATER_VERSION, PAL_ICON, WEAPON_ICON
@@ -40,6 +42,10 @@ MAPPINGS_DAMAGED = f"{MAPPINGS} is damaged or no mapping file."
 WORKS = "{0} works."
 
 TEST_AGAIN = "Test again"
+
+# The made-up archive that passes the test and fails at the loading, and the table that it lacks, which the error names.
+ARCHIVE_WITHOUT_TABLE = "archive_without_cages.pak"
+MISSING_TABLE = Path(ASSETS["CapturedCageTable"]).stem
 
 # The folder of the files at the first start, whose path the test types, and the one at the next start. The keyboards of
 # the systems do not have every letter of the second name.
@@ -130,10 +136,11 @@ class GameDataTests(DesktopTestCase):
                 icon.load()
 
     # A new user types the paths of both files. One message says that they work, Setup says that the data is loaded, the
-    # New tab button is highlighted until its click, and the icons are saved. The next start opens the New Tab page and
-    # loads the data without a message, from a folder with letters of other languages. While the app stays open, another
-    # program replaces the archive by that of a later version, and then each file by a damaged one. At last the .NET
-    # program ends.
+    # New tab button is highlighted, and the icons are saved. An archive whose loading fails ends the highlight, and the
+    # first one brings it back until the click on the button. The next start opens the New Tab page and loads the data
+    # without a message, from a folder with letters of other languages. While the app stays open, another program
+    # replaces the archive by that of a later version, the mapping file by a damaged and an old one, and the archive by
+    # a damaged one. At last the .NET program ends.
     def test_the_app_loads_the_files_and_follows_their_changes(self) -> None:
         typed_folder = self.prepare_new_user()
 
@@ -162,13 +169,32 @@ class GameDataTests(DesktopTestCase):
         self.wait_for_highlight(session, "start without files", False)
         self.enter_path(session, ARCHIVE, str(folder / ARCHIVE))
         self.enter_path(session, MAPPINGS, str(folder / MAPPINGS))
-        self.wait_for_messages(session, "type both paths", (PASSED_TITLE,))
-        self.wait_for_setup(session, "type both paths", START_SECONDS, READY.format(GAME_VERSION))
-        self.wait_for_highlight(session, "type both paths", True)
+        self.check_new_files(session, "type both paths")
         self.check_icons()
+        self.check_failed_loading(session, folder)
+        self.enter_path(session, ARCHIVE, str(folder / ARCHIVE))
+        self.check_new_files(session, "type the path of the first archive again")
         session.actions.click(Locators(session.read_controls()).strip().plus.bounds.center)
         self.wait_for_tab_count(session, "click the New tab button", 2)
         self.wait_for_highlight(session, "click the New tab button", False)
+
+    # Requires a message, Setup and the New tab button to tell that the files that the user chose work.
+    def check_new_files(self, session: Session, step: str) -> None:
+        self.wait_for_messages(session, step, (PASSED_TITLE,))
+        self.wait_for_setup(session, step, START_SECONDS, READY.format(GAME_VERSION))
+        self.wait_for_highlight(session, step, True)
+
+    # Replaces the archive in its box by one in the folder whose loading fails, while the New tab button is highlighted.
+    # Requires the app to tell of the failure and the button to lose the highlight, and closes the message.
+    def check_failed_loading(self, session: Session, folder: Path) -> None:
+        step = "replace the archive by one whose loading fails"
+        self.replace_file(folder / ARCHIVE_WITHOUT_TABLE, ARCHIVE_WITHOUT_TABLE)
+        self.close_messages(session)
+        session.waits.expect_error(MISSING_TABLE)
+        self.enter_path(session, ARCHIVE, str(folder / ARCHIVE_WITHOUT_TABLE))
+        self.check_failure(session, step, LOADING_FAILED_TITLE, LOADING_FAILED)
+        self.wait_for_highlight(session, step, False)
+        self.close_messages(session)
 
     # Replaces the files in the folder while the app shows Setup, and tests them again after each time.
     def check_changes(self, session: Session, folder: Path) -> None:
@@ -178,16 +204,28 @@ class GameDataTests(DesktopTestCase):
             VERSION_TEXT.format(LATER_VERSION))
         self.wait_for_setup(session, "replace the archive", START_SECONDS, READY.format(LATER_VERSION))
         self.replace_file(folder / MAPPINGS, "mappings_damaged.usmap")
-        self.check_refusal(session, "damage the mapping file", WORKS.format(ARCHIVE), MAPPINGS_DAMAGED)
+        self.check_refusal(session, "damage the mapping file", refusal_of("Passed", "Unreadable"),
+            REFUSED_TITLE, WORKS.format(ARCHIVE), MAPPINGS_DAMAGED)
+        self.replace_file(folder / MAPPINGS, "mappings_old.usmap")
+        self.check_refusal(session, "replace the mapping file by an old one", refusal_of("Passed", "OutOfDate"),
+            OLD_MAPPINGS_TITLE, OLD_MAPPINGS)
         self.replace_file(folder / MAPPINGS, MADE_UP_NAMES["Mappings"])
         self.replace_file(folder / ARCHIVE, "archive_cut_short.pak")
-        self.check_refusal(session, "damage the archive", ARCHIVE_DAMAGED)
+        self.check_refusal(session, "damage the archive", refusal_of("Unreadable", "NotTested"),
+            REFUSED_TITLE, ARCHIVE_DAMAGED)
 
-    # Tests the files again, and requires a message and Setup to say the texts about the file at fault.
-    def check_refusal(self, session: Session, step: str, *texts: str) -> None:
+    # Tests the files again, and requires the app to tell of the file at fault, with the error in the error log.
+    def check_refusal(self, session: Session, step: str, error: str, title: str, *texts: str) -> None:
+        session.waits.expect_error(error)
         self.try_again(session)
+        self.check_failure(session, step, title, *texts)
+
+    # Requires Setup and one message with the title to say the texts, and one entry of the error log to hold the error
+    # that the session expects.
+    def check_failure(self, session: Session, step: str, title: str, *texts: str) -> None:
         self.wait_for_setup(session, step, START_SECONDS, *texts)
-        self.wait_for_messages(session, step, (REFUSED_TITLE,), *texts)
+        self.wait_for_messages(session, step, (title,), *texts)
+        session.waits.wait_for_expected_errors(step, WAIT_SECONDS)
 
     # Ends the .NET program, and requires Setup to say that .NET has stopped.
     def check_program_end(self, session: Session) -> None:

@@ -76,8 +76,12 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
             mappingsCheck = _notTestedCheck;
         }
 
-        if ((mappingsCheck.Failure ?? archiveCheck.Failure) is Exception failure) {
-            throw new GameFileException(archiveCheck.State, mappingsCheck.State, files.GameVersion, failure);
+        Exception?[] found = [archiveCheck.Failure, mappingsCheck.Failure];
+        Exception[] failures = [.. found.OfType<Exception>()];
+
+        if (failures.Length > 0) {
+            throw new GameFileException(archiveCheck.State, mappingsCheck.State, files.GameVersion,
+                failures.Length == 1 ? failures[0] : new AggregateException(failures));
         }
     }
 

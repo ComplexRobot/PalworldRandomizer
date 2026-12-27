@@ -12,7 +12,8 @@ const _pngType = "image/png";
 
 /**
  * The icons of the game, each a PNG file under its name. The database of the browser holds them, so that the next visit
- * finds them. An icon that the database does not take stays in memory until the page closes.
+ * finds them. An icon that the database does not take stays in memory until the page closes, and an older one with its
+ * name leaves the database, so that the next visit does not take that for the new one.
  */
 export class IconStore {
     /** Holds the icons. */
@@ -24,13 +25,18 @@ export class IconStore {
     /** The icons that the database does not hold. */
     private readonly _unkept = new Map<string, Blob>();
 
-    /** The texts of the logged errors. */
+    /** The texts of the errors that the log got since the last loading of the game data began. */
     private readonly _logged = new Set<string>();
 
     /** Keeps the icons in a database of the page, and keeps the log. */
     public constructor(page: Pick<Window, "indexedDB">, log: (error: unknown) => void) {
         this._database = new PageDatabase(page, _databaseName, _databaseVersion, _storeName);
         this._log = log;
+    }
+
+    /** Notes that a loading of the game data begins, for which the log gets each error anew. */
+    public NoteLoading(): void {
+        this._logged.clear();
     }
 
     /** Whether the store holds an icon with the name. An icon counts as missing while the database fails. */
@@ -57,6 +63,7 @@ export class IconStore {
         } catch (error: unknown) {
             this.LogOnce(error);
             this._unkept.set(name, icon);
+            await this.Forget(name);
         }
     }
 
@@ -72,9 +79,18 @@ export class IconStore {
         }
     }
 
+    /** Deletes the icon with the name from the database. The log tells when the icon stays there. */
+    private async Forget(name: string): Promise<void> {
+        try {
+            await this._database.Ask("readwrite", icons => icons.delete(name));
+        } catch (error: unknown) {
+            this.LogOnce(error);
+        }
+    }
+
     /**
-     * Logs the error of the browser, unless the log has its text already, because one cause can fail the requests for
-     * hundreds of icons. Throws an error that does not come from the browser.
+     * Logs the error of the browser, unless the log has its text from the same loading already, because one cause can
+     * fail the requests for hundreds of icons. Throws an error that does not come from the browser.
      */
     private LogOnce(error: unknown): void {
         if (!(error instanceof DOMException)) {

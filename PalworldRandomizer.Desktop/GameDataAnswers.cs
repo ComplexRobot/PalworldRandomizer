@@ -5,7 +5,7 @@ namespace PalworldRandomizer.Desktop;
 
 /// <summary>
 /// Hands the requests of the page to <see cref="IGameDataRequests"/> with the files at their paths, and writes each
-/// state to the page as one line.
+/// state to the page as one line. The first icon of a loading that cannot be saved gets a line for the error log.
 /// </summary>
 public sealed class GameDataAnswers {
     /// <summary>
@@ -14,10 +14,10 @@ public sealed class GameDataAnswers {
     private readonly IGameDataRequests _requests;
 
     /// <summary>
-    /// The states that are still to be written. An event handler that wrote them itself would hold up the next request,
-    /// and with it the reading of the input, for as long as the page reads nothing.
+    /// The states and the other lines that are still to be written. An event handler that wrote them itself would hold
+    /// up the next request, and with it the reading of the input, for as long as the page reads nothing.
     /// </summary>
-    private readonly Channel<string> _states = Channel.CreateUnbounded<string>();
+    private readonly Channel<string> _lines = Channel.CreateUnbounded<string>();
 
     /// <summary>
     /// Begins to write the states of <paramref name="requests"/> to <paramref name="toPage"/>, which other threads may
@@ -25,8 +25,9 @@ public sealed class GameDataAnswers {
     /// </summary>
     public GameDataAnswers(IGameDataRequests requests, TextWriter toPage) {
         _requests = requests;
-        _requests.StateChanged += state => _states.Writer.TryWrite(state);
-        _ = Task.Run(() => WriteStates(toPage));
+        _requests.StateChanged += state => _lines.Writer.TryWrite(state);
+        _requests.IconLost += failure => _lines.Writer.TryWrite(failure.Message.ReplaceLineEndings(" "));
+        _ = Task.Run(() => WriteLines(toPage));
     }
 
     /// <summary>
@@ -52,11 +53,11 @@ public sealed class GameDataAnswers {
         new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
     /// <summary>
-    /// Writes each state to <paramref name="toPage"/> as one line, in their order.
+    /// Writes each line to <paramref name="toPage"/>, in their order.
     /// </summary>
-    private async Task WriteStates(TextWriter toPage) {
-        await foreach (string state in _states.Reader.ReadAllAsync()) {
-            await toPage.WriteLineAsync(state);
+    private async Task WriteLines(TextWriter toPage) {
+        await foreach (string line in _lines.Reader.ReadAllAsync()) {
+            await toPage.WriteLineAsync(line);
         }
     }
 }

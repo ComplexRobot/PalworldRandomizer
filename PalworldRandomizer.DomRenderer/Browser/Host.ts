@@ -1,5 +1,6 @@
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { FailStart } from "../Renderer/Splash.ts";
+import type { IGameData } from "../UI/Host/IGameData.js";
 import type { IUIHost } from "../UI/Host/IUIHost.js";
 import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
 import { BrowserErrorLog } from "./BrowserErrorLog.ts";
@@ -104,8 +105,15 @@ async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
     const icons = new IconStore(window, error => {
         errors.Add(ErrorText(error));
     });
+    const gameData: IGameData = {
+        /** Lets the store of the icons log its errors for the new loading. */
+        Load(files, gameVersion, changed) {
+            icons.NoteLoading();
+            return dotNet.GameData.Load(files, gameVersion, changed);
+        },
+    };
     const endErrors = TakeDotNetErrors(window, Fail);
-    const toasts = await ShowUI(errors, { DotNet: null, DotNetStart: dotNet.Start, GameData: dotNet.GameData });
+    const toasts = await ShowUI(errors, { DotNet: null, DotNetStart: dotNet.Start, GameData: gameData });
     await StartRuntime(error => {
         dotNet.End(error);
     }).then(async runtime => {

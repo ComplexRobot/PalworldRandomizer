@@ -41,6 +41,11 @@ public class VfsFileProvider(IIconStore icons)
     public IOException? ReadFailure => _archive?.ReadFailure;
 
     /// <summary>
+    /// The first failure of the icon store to save an icon, or null.
+    /// </summary>
+    public IOException? IconFailure { get; private set; }
+
+    /// <summary>
     /// The archive that <see cref="MountArchive"/> took, or null.
     /// </summary>
     private StreamArchive? _archive;
@@ -117,8 +122,9 @@ public class VfsFileProvider(IIconStore icons)
 
     /// <summary>
     /// Saves a uasset file containing texture data as a PNG file in the icon store, on the calling thread. An icon the
-    /// store holds is skipped unless <paramref name="forceOverwrite"/> is set. Throws
-    /// <see cref="InvalidDataException"/> when the package cannot be loaded or holds no texture.
+    /// store holds is skipped unless <paramref name="forceOverwrite"/> is set. One that the store cannot save is left
+    /// out, and <see cref="IconFailure"/> tells why. Throws <see cref="InvalidDataException"/> when the package cannot
+    /// be loaded or holds no texture.
     /// </summary>
     /// <param name="path">Path to the uasset data.</param>
     /// <param name="saveFolder">Folder below the images folder that the icon goes to.</param>
@@ -132,10 +138,21 @@ public class VfsFileProvider(IIconStore icons)
         if (_savedImagePaths.Add(name) && (forceOverwrite || !icons.Exists(name))) {
             UTexture texture = LoadAsset(path).OfType<UTexture>().FirstOrDefault()
                 ?? throw new InvalidDataException($"'{path}' does not contain texture data.");
-            icons.Write(name, TexturePng.Encode(texture));
+            WriteIcon(name, TexturePng.Encode(texture));
         }
 
         return name;
+    }
+
+    /// <summary>
+    /// Saves <paramref name="png"/> in the icon store, and keeps the first failure of the store.
+    /// </summary>
+    private void WriteIcon(string name, byte[] png) {
+        try {
+            icons.Write(name, png);
+        } catch (IOException failure) {
+            IconFailure ??= failure;
+        }
     }
 
     /// <summary>
