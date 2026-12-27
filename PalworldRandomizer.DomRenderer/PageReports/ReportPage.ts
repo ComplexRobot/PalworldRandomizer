@@ -1,5 +1,6 @@
 import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
+import { HasErrorName } from "../Renderer/HasErrorName.ts";
 import { IsSecurityError } from "../Renderer/IsSecurityError.ts";
 import { ContentsOrders } from "./ContentsOrders.ts";
 import { PageContents } from "./PageContents.ts";
@@ -48,7 +49,7 @@ async function ReadOrder(): Promise<string> {
 
 /** Whether the error is that of a request that failed, or that ended because the page closes. */
 function IsRequestError(error: unknown): boolean {
-    return error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError");
+    return error instanceof TypeError || HasErrorName(error, "AbortError");
 }
 
 /** Carries out the order that the test server gives. When the request fails, the next look asks again. */

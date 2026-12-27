@@ -31,15 +31,11 @@ await test("a dialog that the browser refuses before it knows of the click opens
 
 await test("the dialog whose files the browser can remember shows those with the ending of the game file", async () => {
     const asked: Parameters<FilePicker>[0][] = [];
-
-    for (const name of GameFileNames) {
-        const file = await PickFile(options => {
-            asked.push(options);
-            return Promise.resolve([]);
-        }, name, _typeName);
-        Assert.equal(file, null);
-    }
-
+    const files = await Promise.all(GameFileNames.map(name => PickFile(options => {
+        asked.push(options);
+        return Promise.resolve([]);
+    }, name, _typeName)));
+    Assert.deepEqual(files, [null, null]);
     Assert.deepEqual(asked.map(({ types }) => types.map(type => [type.description, ...Object.values(type.accept)])),
         [[[_typeName, [".pak"]]], [[_typeName, [".usmap"]]]]);
 });

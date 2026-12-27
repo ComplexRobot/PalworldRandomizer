@@ -3,9 +3,13 @@ import { test } from "node:test";
 import type * as jsdom from "jsdom";
 import { WatchFileDrags } from "../Browser/FileDrags.ts";
 import { NewWindow } from "./NewWindow.ts";
+import { RunOn } from "./RunOn.ts";
 
-/** The part of a user agent that names each system, and the one that names each browser. */
-const _agents = { Windows: "Windows NT", Linux: "Linux", Chrome: "Chrome/", Firefox: "Firefox/" } as const;
+/** The type that a drag with files lists. */
+const _fileType = "Files";
+
+/** The word that the user agent of Chrome holds. */
+const _chrome = "Chrome/";
 
 /**
  * Sends the element the event of a drag that holds what the type names. Gives what the pointer then shows, or null when
@@ -26,11 +30,11 @@ await test("a drag with files tells each place, and that it left only when it le
         kinds.push(drag.Kind === "Over" ? `${String(drag.Place.Left)} ${String(drag.Place.Top)}` : drag.Kind);
         return true;
     });
-    Drag(page, page.document.body, "dragenter", "Files");
-    Assert.equal(Drag(page, box, "dragenter", "Files"), "copy");
-    Drag(page, page.document.body, "dragleave", "Files");
-    Assert.equal(Drag(page, box, "dragover", "Files"), "copy");
-    Drag(page, box, "dragleave", "Files");
+    Drag(page, page.document.body, "dragenter", _fileType);
+    Assert.equal(Drag(page, box, "dragenter", _fileType), "copy");
+    Drag(page, page.document.body, "dragleave", _fileType);
+    Assert.equal(Drag(page, box, "dragover", _fileType), "copy");
+    Drag(page, box, "dragleave", _fileType);
     Assert.deepEqual(kinds, ["3 4", "3 4", "3 4", "Left"]);
 });
 
@@ -43,24 +47,23 @@ await test("a drag is left to the browser when it holds no file, and refused whe
     });
     Assert.equal(Drag(page, page.document.body, "dragenter", "text/plain"), null);
     Assert.equal(Drag(page, page.document.body, "dragover", "text/plain"), null);
-    Assert.equal(Drag(page, page.document.body, "dragenter", "Files"), "none");
-    Assert.equal(Drag(page, page.document.body, "dragover", "Files"), "none");
+    Assert.equal(Drag(page, page.document.body, "dragenter", _fileType), "none");
+    Assert.equal(Drag(page, page.document.body, "dragover", _fileType), "none");
     Assert.deepEqual(places, [3, 3]);
 });
 
 await test("Chromium on Linux gets no refusal beside the boxes, after which it would lose a drop", context => {
-    let present = "";
-    context.mock.getter(navigator, "userAgent", () => present);
-
-    /** What the pointer shows beside the boxes in the browser of the user agent. */
-    function EffectIn(agent: string): string | null {
-        present = agent;
+    /** What the pointer shows beside the boxes on the system in the browser of the word. */
+    function EffectIn(system: Parameters<typeof RunOn>[1], browser: string): string | null {
+        const { mock: agent } = RunOn(context, system, browser);
         const page = NewWindow();
         WatchFileDrags(page.document, () => false);
-        return Drag(page, page.document.body, "dragenter", "Files");
+        const effect = Drag(page, page.document.body, "dragenter", _fileType);
+        agent.restore();
+        return effect;
     }
 
-    Assert.equal(EffectIn(`${_agents.Linux} ${_agents.Chrome}`), "copy");
-    Assert.equal(EffectIn(`${_agents.Linux} ${_agents.Firefox}`), "none");
-    Assert.equal(EffectIn(`${_agents.Windows} ${_agents.Chrome}`), "none");
+    Assert.equal(EffectIn("Linux", _chrome), "copy");
+    Assert.equal(EffectIn("Linux", "Firefox/"), "none");
+    Assert.equal(EffectIn("Windows", _chrome), "none");
 });

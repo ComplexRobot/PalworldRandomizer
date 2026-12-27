@@ -1,4 +1,5 @@
 import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
+import { ErrorOfEvent } from "../Renderer/ErrorOfEvent.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 
 /** The most characters that the log holds, which leave room for the settings in the same storage. */
@@ -19,12 +20,12 @@ export class BrowserErrorLog {
 
     /** Logs an error that no code caught. */
     private readonly LogError = (event: ErrorEvent): void => {
-        this.Add(ErrorText(event.error ?? event.message));
+        this.AddError(ErrorOfEvent(event));
     };
 
     /** Logs the reason of a rejection that no code handled. */
     private readonly LogRejection = (event: PromiseRejectionEvent): void => {
-        this.Add(ErrorText(event.reason));
+        this.AddError(event.reason);
     };
 
     /** Keeps the window of the page. */
@@ -42,6 +43,11 @@ export class BrowserErrorLog {
     public EndWatch(): void {
         this._page.removeEventListener("error", this.LogError);
         this._page.removeEventListener("unhandledrejection", this.LogRejection);
+    }
+
+    /** Adds an entry with the text of the error and its stack to the log. */
+    public AddError(error: unknown): void {
+        this.Add(ErrorText(error));
     }
 
     /**

@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { MemoryStorage, SavedText } from "../UI/Settings/TestSettings.ts";
 import { RunOnMac } from "../UI/Shared/TestSystem.ts";
 import type { Texts } from "../UI/Texts/Texts.ts";
-import { FileDrags } from "./FileDrags.ts";
 import { GameFiles } from "./GameFiles.ts";
 import { GamePath } from "./GamePath.ts";
 import type { ISystemFiles } from "./ISystemFiles.js";
@@ -12,22 +11,40 @@ import { KeptPaths } from "./KeptPaths.ts";
 /** The path of a file. */
 const _path = "/games/Pal-Windows.pak";
 
+/** The path of a mapping file. */
+const _mappingsPath = "/games/Mappings.usmap";
+
 /** The texts of the dialogs, each the same as its name. */
 const _texts: Texts = Object.fromEntries(["ArchiveDialogTitle", "ArchiveTypeName", "MappingsDialogTitle",
     "MappingsTypeName", "AllFilesTypeName"].map(name => [name, name]));
 
+/** Chooses the path of the test. */
+function ChoosePath(): Promise<string | null> {
+    return Promise.resolve(_path);
+}
+
 /** The files of a computer, on which nothing can be opened and the user chooses the path of the test. */
 class PlannedFiles implements ISystemFiles {
-    /** What each dialog was opened with, in their order. */
-    public readonly Dialogs: unknown[][] = [];
+    /** What each dialog was opened with. */
+    private readonly _dialogs: (readonly unknown[])[] = [];
 
-    /** Answers the dialog that opens next. */
-    public Answer: () => Promise<string | null> = () => Promise.resolve(_path);
+    /** Answers each dialog. */
+    private _answer = ChoosePath;
+
+    /** What each dialog was opened with, in their order. */
+    public get Dialogs(): readonly (readonly unknown[])[] {
+        return this._dialogs;
+    }
+
+    /** Answers each dialog from now on by the function. */
+    public AnswerWith(answer: () => Promise<string | null>): void {
+        this._answer = answer;
+    }
 
     /** Adds the dialog to the list and gives the answer. */
     public Choose(...dialog: Parameters<ISystemFiles["Choose"]>): Promise<string | null> {
-        this.Dialogs.push(dialog);
-        return this.Answer();
+        this._dialogs.push(dialog);
+        return this._answer();
     }
 
     /** Finds nothing at the path of the test, and a folder at every other one. */
@@ -38,9 +55,7 @@ class PlannedFiles implements ISystemFiles {
 
 /** Game files on the computer that are kept in the storage. */
 function NewGameFiles(files: ISystemFiles, storage = MemoryStorage()): GameFiles {
-    const drags = new FileDrags({ onDragDropEvent: () => Assert.fail("The test expects no drag.") }, () => 1,
-        Assert.ifError);
-    return new GameFiles(files, new KeptPaths(storage), drags, () => _texts);
+    return new GameFiles(files, new KeptPaths(storage), () => _texts);
 }
 
 await test("the next start finds each kept file beside the other settings until the file is forgotten", async () => {
@@ -48,12 +63,12 @@ await test("the next start finds each kept file beside the other settings until 
     const files = NewGameFiles(new PlannedFiles(), MemoryStorage(texts));
     Assert.equal(await files.ReadKept("Archive"), null);
     Assert.equal(await files.Keep("Archive", files.FileAt(_path)), true);
-    Assert.equal(await files.Keep("Mappings", files.FileAt("/games/Mappings.usmap")), true);
+    Assert.equal(await files.Keep("Mappings", files.FileAt(_mappingsPath)), true);
     const next = NewGameFiles(new PlannedFiles(), MemoryStorage(texts));
     Assert.equal((await next.ReadKept("Archive"))?.Text, _path);
     await next.Keep("Archive", null);
     Assert.equal(await next.ReadKept("Archive"), null);
-    Assert.deepEqual(JSON.parse(texts.at(-1) ?? ""), { Language: "de", Mappings: "/games/Mappings.usmap" });
+    Assert.deepEqual(JSON.parse(texts.at(-1) ?? ""), { Language: "de", Mappings: _mappingsPath });
 });
 
 await test("settings that are damaged or hold no path hold no file", async () => {
@@ -94,9 +109,9 @@ await test("the dialog for an empty box starts at the other game file, and at no
     await files.Keep("Archive", files.FileAt(_path));
     await files.Choose("Mappings", false);
     await files.Keep("Archive", null);
-    await files.Keep("Mappings", files.FileAt("/games/Mappings.usmap"));
+    await files.Keep("Mappings", files.FileAt(_mappingsPath));
     await files.Choose("Archive", false);
-    Assert.deepEqual(computer.Dialogs.map(dialog => dialog.at(-1)), [null, _path, "/games/Mappings.usmap"]);
+    Assert.deepEqual(computer.Dialogs.map(dialog => dialog.at(-1)), [null, _path, _mappingsPath]);
 });
 
 await test("the dialog opens also when the system does not let the app read the settings", async () => {
@@ -111,12 +126,12 @@ await test("the dialog starts at the kept file and offers its type and all files
     const files = NewGameFiles(computer);
     Assert.equal(files.HasAllFilesChoice, true);
     Assert.equal((await files.Choose("Archive", false))?.Text, _path);
-    await files.Keep("Mappings", files.FileAt("/games/Mappings.usmap"));
-    computer.Answer = () => Promise.resolve(null);
+    await files.Keep("Mappings", files.FileAt(_mappingsPath));
+    computer.AnswerWith(() => Promise.resolve(null));
     Assert.equal(await files.Choose("Mappings", false), null);
     Assert.deepEqual(computer.Dialogs, [
         ["ArchiveDialogTitle", [["ArchiveTypeName", "pak"], ["AllFilesTypeName", "*"]], null],
-        ["MappingsDialogTitle", [["MappingsTypeName", "usmap"], ["AllFilesTypeName", "*"]], "/games/Mappings.usmap"],
+        ["MappingsDialogTitle", [["MappingsTypeName", "usmap"], ["AllFilesTypeName", "*"]], _mappingsPath],
     ]);
 });
 
@@ -134,11 +149,11 @@ await test("on a Mac, the dialog has the type of the file or none", async contex
 await test("a second dialog opens only after the first has closed, also after one that failed", async () => {
     const computer = new PlannedFiles();
     const files = NewGameFiles(computer);
-    computer.Answer = () => Promise.reject(new Error("planted"));
+    computer.AnswerWith(() => Promise.reject(new Error("planted")));
     const first = files.Choose("Archive", false);
     Assert.equal(await files.Choose("Mappings", false), null);
     await Assert.rejects(first, /planted/);
     Assert.equal(computer.Dialogs.length, 1);
-    computer.Answer = () => Promise.resolve(_path);
+    computer.AnswerWith(ChoosePath);
     Assert.equal((await files.Choose("Mappings", false))?.Text, _path);
 });

@@ -6,6 +6,7 @@ import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
 import { BrowserErrorLog } from "./BrowserErrorLog.ts";
 import { BrowserGameFiles } from "./BrowserGameFiles.ts";
 import { TakeDotNetErrors } from "./DotNetErrors.ts";
+import { WatchFileDrags } from "./FileDrags.ts";
 import { IconStore } from "./IconStore.ts";
 import { KeptHandles } from "./KeptHandles.ts";
 import { PageDotNet } from "./PageDotNet.ts";
@@ -34,6 +35,12 @@ async function ShowUI(errors: BrowserErrorLog, dotNet: DotNetParts): Promise<ITo
             ...dotNet,
             Settings: null,
             GameFiles: files,
+            FileDrags: {
+                /** Hands the listener each step of a drag over the page. */
+                Watch(changed) {
+                    WatchFileDrags(document, changed);
+                },
+            },
 
             /** Adds the text to the error log. */
             ReportError(text) {
@@ -103,13 +110,13 @@ async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
     }
 
     const icons = new IconStore(window, error => {
-        errors.Add(ErrorText(error));
+        errors.AddError(error);
     });
     const gameData: IGameData = {
         /** Lets the store of the icons log its errors for the new loading. */
-        Load(files, gameVersion, changed) {
+        Load(files, savedGameVersion, changed) {
             icons.NoteLoading();
-            return dotNet.GameData.Load(files, gameVersion, changed);
+            return dotNet.GameData.Load(files, savedGameVersion, changed);
         },
     };
     const endErrors = TakeDotNetErrors(window, Fail);
@@ -126,9 +133,9 @@ async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
 /** Shows the UI alone, and tells the user, the console and the log why .NET does not run. */
 async function StartWithoutDotNet(errors: BrowserErrorLog, reason: unknown): Promise<void> {
     console.warn(`The page is not cross-origin isolated, which .NET needs: ${String(reason)}`);
-    errors.Add(ErrorText(reason));
+    errors.AddError(reason);
     const dotNet = new PageDotNet(errors);
-    dotNet.Miss();
+    dotNet.NoteStopped();
     await ShowUI(errors, { DotNet: ObstacleOf(reason), DotNetStart: null, GameData: dotNet.GameData });
 }
 

@@ -1,3 +1,5 @@
+import { HasErrorName } from "../Renderer/HasErrorName.ts";
+
 /** The name of the error with which the browsers refuse a transaction on a connection that they have ended. */
 const _endedConnection = "InvalidStateError";
 
@@ -46,7 +48,7 @@ export class PageDatabase {
         try {
             return await this.Complete(await connection, mode, ask);
         } catch (error: unknown) {
-            if (!(error instanceof DOMException && error.name === _endedConnection)) {
+            if (!HasErrorName(error, _endedConnection)) {
                 throw error;
             }
         }

@@ -33,7 +33,7 @@ export function StartGameFiles(host: IUIHost, settings: ISettingsCommands, tabs:
     const files = new GameFilesCommands(host.GameFiles, host.GameData, settings, errors);
     ShowGameFileToasts(files, toasts);
     OpenSetupOnNeed(files, tabs);
-    host.GameFiles.WatchDrags(drag => files.TakeDrag(drag, drag.Kind === "Left" ? null : BoxAt(drag.Place)));
+    host.FileDrags?.Watch(drag => files.TakeDrag(drag, drag.Kind === "Left" ? null : BoxAt(drag.Place)));
     files.Start();
     return files;
 }

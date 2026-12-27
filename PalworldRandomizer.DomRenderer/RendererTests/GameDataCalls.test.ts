@@ -5,7 +5,25 @@ import { GameDataCalls } from "../Browser/GameDataCalls.ts";
 import { MostUnanswered, QuestionMilliseconds } from "../Browser/WatchAnswers.ts";
 
 /** The calls into a .NET whose loading and answers the test settles, and what the page asked and heard. */
-function NewCalls() {
+interface IPlannedCalls {
+    /** The loading. */
+    readonly Loading: PromiseWithResolvers<undefined>;
+
+    /** The text of each end of .NET that the page heard of. */
+    readonly Ends: readonly string[];
+
+    /** The questions of the page, in their order. */
+    readonly Questions: readonly PromiseWithResolvers<undefined>[];
+
+    /** How each loading ended. */
+    readonly Results: readonly string[];
+
+    /** Has .NET load two files, and keeps how that ends. */
+    Load(): void;
+}
+
+/** Plans the calls into a .NET that has got none yet. */
+function NewCalls(): IPlannedCalls {
     const loading = Promise.withResolvers<undefined>();
     const ends: string[] = [];
     const results: string[] = [];

@@ -2,13 +2,13 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as NextTurn } from "node:timers/promises";
 import { Channel } from "@tauri-apps/api/core";
-import { mockIPC } from "@tauri-apps/api/mocks";
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
 import { CollectErrors } from "../RendererTests/CollectErrors.ts";
 import { NewWindow } from "../RendererTests/NewWindow.ts";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetCandidate } from "./IDotNetCandidate.js";
 import { StartProgram } from "./StartProgram.ts";
+import { AnswerCommands } from "./TestCommands.ts";
 import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 
 /**
@@ -45,11 +45,10 @@ function Bytes(text: string): readonly number[] {
 function Start(dotNet: IDotNetCandidate, events: readonly ProcessEvent[], logError: (error: unknown) => void,
     takeState: (line: string) => void = Assert.fail,
     write: (text: string) => unknown = Assert.fail): Promise<IAppProgram> {
-    // The app's page has a window and a storage, which Node.js lacks.
-    Object.defineProperty(globalThis, "window", { value: globalThis });
+    // The app's page has a storage, which Node.js lacks.
     const { sessionStorage: storage } = NewWindow("https://localhost");
     Object.defineProperty(globalThis, "sessionStorage", { value: storage, configurable: true });
-    mockIPC((command, options) => {
+    AnswerCommands((command, options) => {
         if (command === "plugin:shell|stdin_write") {
             return write(String(Reflect.get(options ?? {}, "buffer")));
         }

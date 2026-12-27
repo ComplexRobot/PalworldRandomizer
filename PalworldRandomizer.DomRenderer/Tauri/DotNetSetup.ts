@@ -1,3 +1,4 @@
+import { Watchers } from "../Renderer/Watchers.ts";
 import type { DotNetState } from "../UI/Host/DotNetState.js";
 import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import { CompareVersions } from "./CompareVersions.ts";
@@ -36,7 +37,7 @@ export class DotNetSetup implements IDotNetSetup, IDotNetSource {
     private _state: DotNetState | null = null;
 
     /** What takes each state of the installation. */
-    private readonly _watchers = new Set<(state: DotNetState) => void>();
+    private readonly _watchers = new Watchers<DotNetState>();
 
     /** Ends the wait for another try, or null before the first one. */
     private _retry: (() => void) | null = null;
@@ -58,15 +59,13 @@ export class DotNetSetup implements IDotNetSetup, IDotNetSource {
      * installation started before.
      */
     public Watch(changed: (state: DotNetState) => void): () => void {
-        this._watchers.add(changed);
+        const endWatch = this._watchers.Add(changed);
 
         if (this._state !== null) {
             changed(this._state);
         }
 
-        return () => {
-            this._watchers.delete(changed);
-        };
+        return endWatch;
     }
 
     /** Looks for .NET again after the installation failed, and installs it when it finds none. */
@@ -223,8 +222,6 @@ export class DotNetSetup implements IDotNetSetup, IDotNetSource {
     /** Keeps the state and tells it. */
     private Change(state: DotNetState): void {
         this._state = state;
-        this._watchers.forEach(changed => {
-            changed(state);
-        });
+        this._watchers.Tell(state);
     }
 }

@@ -1,6 +1,6 @@
 import type { IGameDataCalls } from "../Renderer/IGameDataCalls.js";
 import type { IGameFile } from "../UI/Host/IGameFile.js";
-import { PathOf } from "./GameFiles.ts";
+import { PathOf } from "./GamePath.ts";
 import type { IAppProgram } from "./IAppProgram.js";
 
 /** The requests for the game data as lines to the app's program, which PageRequest.cs of the desktop project reads. */

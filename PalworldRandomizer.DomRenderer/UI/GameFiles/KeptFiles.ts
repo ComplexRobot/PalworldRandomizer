@@ -1,11 +1,11 @@
 import type { GameFileName } from "../Host/GameFileName.js";
 import type { IGameFile } from "../Host/IGameFile.js";
-import type { IGameFiles } from "../Host/IGameFiles.js";
+import type { IGameFileKeeper } from "../Host/IGameFileKeeper.js";
 
 /** The files that the host keeps from one session to the next. An error of the host counts as a file that it lacks. */
 export class KeptFiles {
     /** Keeps the files. */
-    private readonly _host: Pick<IGameFiles, "ReadKept" | "Keep">;
+    private readonly _host: IGameFileKeeper;
 
     /** Logs an error of the host. */
     private readonly _log: (error: unknown) => void;
@@ -17,7 +17,7 @@ export class KeptFiles {
     };
 
     /** Keeps the host and the log. */
-    public constructor(host: Pick<IGameFiles, "ReadKept" | "Keep">, log: (error: unknown) => void) {
+    public constructor(host: IGameFileKeeper, log: (error: unknown) => void) {
         this._host = host;
         this._log = log;
     }

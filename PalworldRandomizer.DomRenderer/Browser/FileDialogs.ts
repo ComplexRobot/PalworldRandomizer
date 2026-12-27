@@ -1,3 +1,4 @@
+import { HasErrorName } from "../Renderer/HasErrorName.ts";
 import { EndingOf } from "../UI/GameFiles/GameFileNames.ts";
 import type { GameFileName } from "../UI/Host/GameFileName.js";
 import { AskTwice } from "./AskTwice.ts";
@@ -12,17 +13,12 @@ const _refusal = "NotAllowedError";
 /** The name of the error of a dialog that ends without a file. */
 const _closing = "AbortError";
 
-/** Whether the error has the name and comes from the browser. */
-function HasName(error: unknown, name: string): boolean {
-    return error instanceof DOMException && error.name === name;
-}
-
 /**
  * Whether the error is that of a dialog that the browser does not let the page open. The settings of the browser can
  * forbid a page the files that the browser remembers, and the browser refuses such a dialog while another one is open.
  */
 export function IsRefusal(error: unknown): boolean {
-    return HasName(error, _refusal);
+    return HasErrorName(error, _refusal);
 }
 
 /**
@@ -39,7 +35,7 @@ export async function PickFile(pick: FilePicker, name: GameFileName,
         }), _refusal);
         return handle ?? null;
     } catch (error: unknown) {
-        if (HasName(error, _closing)) {
+        if (HasErrorName(error, _closing)) {
             return null;
         }
 

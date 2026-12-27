@@ -4,7 +4,7 @@
         "types": [],
         "noEmit": true,
         "skipLibCheck": false,
-        "paths": { "UIStart": ["../UI/Host/UIStart.d.ts"] }
+        "paths": { "Texts": ["../UI/Texts/Texts.ts"], "UIStart": ["../UI/Host/UIStart.d.ts"] }
     },
     "include": ["*.ts", "_framework/*.d.ts"],
     "exclude": []

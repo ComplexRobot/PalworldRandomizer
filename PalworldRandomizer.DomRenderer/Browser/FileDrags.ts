@@ -1,4 +1,4 @@
-import type { FileDrag } from "../UI/Host/FileDrag.js";
+import type { DragListener } from "../UI/Host/DragListener.js";
 import { IsFirefox } from "../UI/Shared/Browser.ts";
 import { PointOf } from "../UI/Shared/IPoint.ts";
 import { IsLinux } from "../UI/Shared/System.ts";
@@ -65,7 +65,7 @@ function EffectBesideBoxes(): "copy" | "none" {
  * Hands each step of a drag that holds files to changed, and answers the browser itself, so that it never opens or
  * downloads the files. Where changed takes the files, the pointer shows a copy.
  */
-export function WatchFileDrags(page: Document, changed: (drag: FileDrag) => boolean): void {
+export function WatchFileDrags(page: Document, changed: DragListener): void {
     const effectBeside = EffectBesideBoxes();
     let entered: EventTarget | null = null;
 

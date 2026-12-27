@@ -8,9 +8,15 @@ const _faults: readonly GameFileObstacle[] = ["Missing", "Folder"];
 
 /** The files of the computer, through the commands of the host. The page itself may open none of them. */
 export class SystemFiles implements ISystemFiles {
-    /** Has the host open the dialog over the window. */
-    public Choose(title: string, types: readonly FileType[], present: string | null): Promise<string | null> {
-        return invoke("ChooseFile", { title, types, present });
+    /** Has the host open the dialog over the window. Rejects when the host gives anything but a path or null. */
+    public async Choose(title: string, types: readonly FileType[], present: string | null): Promise<string | null> {
+        const told = await invoke<unknown>("ChooseFile", { title, types, present });
+
+        if (told !== null && typeof told !== "string") {
+            throw new TypeError(`The host gave no path of a file: ${JSON.stringify(told)}.`);
+        }
+
+        return told;
     }
 
     /**

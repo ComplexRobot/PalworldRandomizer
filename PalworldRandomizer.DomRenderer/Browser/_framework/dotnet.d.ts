@@ -1,4 +1,5 @@
 import type { ICallableRuntime } from "../ICallableRuntime.js";
+import type { IImportingRuntime } from "../IImportingRuntime.js";
 
 /** The settings of the .NET runtime that the scripts set. */
 declare interface IMonoConfig {
@@ -30,12 +31,6 @@ declare interface IModuleConfig {
     onExit(code: number): void;
 }
 
-/** The .NET runtime once it is created. */
-declare interface IRuntimeApi extends ICallableRuntime {
-    /** Lets .NET import the functions under the name of the module. */
-    setModuleImports(moduleName: string, moduleImports: object): void;
-}
-
 /** Configures and creates the .NET runtime. */
 declare interface IDotnetHostBuilder {
     /** Turns the runtime's diagnostic tracing on or off. */
@@ -48,7 +43,7 @@ declare interface IDotnetHostBuilder {
     withModuleConfig(config: IModuleConfig): IDotnetHostBuilder;
 
     /** Creates the runtime. */
-    create(): Promise<IRuntimeApi>;
+    create(): Promise<ICallableRuntime & IImportingRuntime>;
 }
 
 /** The builder of the .NET runtime, which the module _framework/dotnet.js of the published app exports. */

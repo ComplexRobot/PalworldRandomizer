@@ -6,6 +6,7 @@ import { BrowserFile } from "../Browser/BrowserFile.ts";
 import type { ICallableRuntime } from "../Browser/ICallableRuntime.js";
 import type { IGameDataExports } from "../Browser/IGameDataExports.js";
 import { PageDotNet } from "../Browser/PageDotNet.ts";
+import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { DotNetStartState } from "../UI/Host/DotNetStartState.js";
 import type { GameDataState } from "../UI/Host/GameDataState.js";
 import type { GameFilePair } from "../UI/Host/GameFilePair.js";
@@ -78,24 +79,46 @@ class Events {
     }
 }
 
-/** The .NET of a page, the runtime under it, and what each of them told. */
-function NewDotNet() {
-    const main = Promise.withResolvers<number>();
-    const [calls, came] = NewCalls();
-    const log: string[] = [];
-    const starts: DotNetStartState[] = [];
-    const states: GameDataState[] = [];
-    const events = new Events();
-    const dotNet = new PageDotNet({
-        /** Keeps the entry. */
-        Add(text) {
-            log.push(text);
-            events.Tell(_logged);
-        },
-    });
-    dotNet.Start.Watch(state => starts.push(state));
-    const runtime: ICallableRuntime = {
-        runMain: () => main.promise,
+/** The .NET of a page over a runtime of the test, and what each of them told. */
+interface ITestDotNet {
+    /** The .NET of the page. */
+    readonly DotNet: PageDotNet;
+
+    /** What came in at the program, in its order. */
+    readonly Calls: readonly string[];
+
+    /** The entries in the error log. */
+    readonly Log: readonly string[];
+
+    /** The states of the start. */
+    readonly Starts: readonly DotNetStartState[];
+
+    /** The states of all requests. */
+    readonly States: readonly GameDataState[];
+
+    /** The toasts of the page. */
+    readonly Toasts: ToastCommands;
+
+    /** Ends the entry point of .NET. */
+    readonly EndMain: () => void;
+
+    /** Connects the page to the runtime, which settles once the entry point has ended. */
+    readonly Connect: () => Promise<void>;
+
+    /** Ends the entry point of .NET and connects the page. */
+    readonly Run: () => Promise<void>;
+
+    /** Waits for an entry in the error log or for a state of a request by its kind. */
+    readonly Wait: (name: string) => Promise<void>;
+
+    /** Asks for the game data of the files, and returns what ends the request. */
+    readonly Load: (files?: GameFilePair) => () => void;
+}
+
+/** A runtime whose entry point ends with the promise, and which offers the calls and notes who asks for them. */
+function RuntimeWith(main: Promise<number>, calls: IGameDataExports, came: string[]): ICallableRuntime {
+    return {
+        runMain: () => main,
         getConfig: () => ({ mainAssemblyName: "Program" }),
 
         /** Offers the calls. */
@@ -104,14 +127,46 @@ function NewDotNet() {
             return Promise.resolve({ PalworldRandomizer: { Browser: { GameDataCalls: calls } } });
         },
     };
+}
+
+/** Makes the .NET of a page, whose entry point has not ended. */
+function NewDotNet(): ITestDotNet {
+    const main = Promise.withResolvers<number>();
+    const [calls, came] = NewCalls();
+    const log: string[] = [];
+    const starts: DotNetStartState[] = [];
+    const states: GameDataState[] = [];
+    const events = new Events();
+    const dotNet = new PageDotNet({
+        /** Keeps the text of the error. */
+        AddError(error) {
+            log.push(ErrorText(error));
+            events.Tell(_logged);
+        },
+    });
+    dotNet.Start.Watch(state => starts.push(state));
+    const runtime = RuntimeWith(main.promise, calls, came);
+    const toasts = new ToastCommands();
+
+    /** Ends the entry point. */
+    function EndMain(): void {
+        main.resolve(0);
+    }
+
+    /** Connects the page to the runtime. */
+    function Connect(): Promise<void> {
+        return dotNet.Connect(runtime, toasts);
+    }
+
     return {
-        DotNet: dotNet, Runtime: runtime, EndMain: main.resolve, Calls: came, Log: log, Starts: starts, States: states,
-        Toasts: new ToastCommands(),
+        DotNet: dotNet, Calls: came, Log: log, Starts: starts, States: states, Toasts: toasts, EndMain, Connect,
 
-        /** Waits for an entry in the error log or for a state of a request by its kind. */
-        Wait: (name: string) => events.Wait(name),
-
-        /** Asks for the game data of the files. */
+        /** Ends the entry point and connects the page. */
+        Run() {
+            EndMain();
+            return Connect();
+        },
+        Wait: name => events.Wait(name),
         Load: (files = _files) => dotNet.GameData.Load(files, "1.0", state => {
             states.push(state);
             events.Tell(state.Kind);
@@ -127,10 +182,10 @@ function ShownTexts(toasts: ToastCommands): readonly string[] {
 await test("the files wait until the entry point of .NET has ended, and then load with their contents", async () => {
     const page = NewDotNet();
     page.Load();
-    const connected = page.DotNet.Connect(page.Runtime, page.Toasts);
+    const connected = page.Connect();
     await NextTurn();
     Assert.deepEqual([page.Calls, page.States, page.Starts], [[], [{ Kind: "Waiting" }], [{ Kind: "Starting" }]]);
-    page.EndMain(0);
+    page.EndMain();
     await connected;
     await page.Wait("Ready");
     Assert.deepEqual(page.Calls, ["Program", "Listen", "Load archive mappings 1.0"]);
@@ -146,8 +201,7 @@ await test("a failed start stops the files, which go on when .NET runs after all
     Assert.deepEqual(page.States.at(-1), { Kind: "Stopped" });
     Assert.deepEqual(page.Starts.at(-1), { Kind: "Failed", Reason: "NoMemory" });
     Assert.match(page.Log.join(), /Out of memory/);
-    page.EndMain(0);
-    await page.DotNet.Connect(page.Runtime, page.Toasts);
+    await page.Run();
     await page.Wait("Ready");
     Assert.deepEqual(page.States.at(-1), { Kind: "Ready", GameVersion: _version });
 });
@@ -165,12 +219,12 @@ await test("an error of C# whose stack .NET refuses fails the start and stands i
 await test("an end of .NET before its entry point has ended fails the start", async () => {
     const page = NewDotNet();
     page.Load();
-    const connected = page.DotNet.Connect(page.Runtime, page.Toasts);
+    const connected = page.Connect();
     page.DotNet.End(new Error("planted"));
     Assert.deepEqual(page.States.at(-1), { Kind: "Stopped" });
     Assert.deepEqual(page.Starts.at(-1), { Kind: "Failed", Reason: "NotStarted" });
     Assert.deepEqual(ShownTexts(page.Toasts), []);
-    page.EndMain(0);
+    page.EndMain();
     await connected;
 });
 
@@ -187,8 +241,7 @@ await test("an end of .NET before it is created fails the start at once, and the
 
 await test("the end of a running .NET stops the files, and gets one toast and one entry in the log", async () => {
     const page = NewDotNet();
-    page.EndMain(0);
-    await page.DotNet.Connect(page.Runtime, page.Toasts);
+    await page.Run();
     page.Load();
     await page.Wait("Ready");
     page.DotNet.End(new Error("first"));
@@ -201,8 +254,7 @@ await test("the end of a running .NET stops the files, and gets one toast and on
 
 await test("a call that throws at once goes to the log", async () => {
     const page = NewDotNet();
-    page.EndMain(0);
-    await page.DotNet.Connect(page.Runtime, page.Toasts);
+    await page.Run();
     page.Load()();
     await page.Wait(_logged);
     Assert.match(page.Log.join(), /planted/);
@@ -210,11 +262,10 @@ await test("a call that throws at once goes to the log", async () => {
 
 await test("a file that is none of the browser is not opened, and a browser without .NET stops the files", async () => {
     const page = NewDotNet();
-    page.DotNet.Miss();
+    page.DotNet.NoteStopped();
     page.Load();
     Assert.deepEqual(page.States, [{ Kind: "Stopped" }]);
-    page.EndMain(0);
-    await page.DotNet.Connect(page.Runtime, page.Toasts);
+    await page.Run();
     page.Load({ ..._files, Archive: { Text: "other" } });
     await page.Wait("Refused");
     Assert.deepEqual(page.States.at(-1),

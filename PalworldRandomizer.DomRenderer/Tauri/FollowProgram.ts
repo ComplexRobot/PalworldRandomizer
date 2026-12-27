@@ -1,4 +1,4 @@
-import type { GameDataRequests } from "../Renderer/GameDataRequests.ts";
+import type { IDotNetListener } from "../Renderer/IDotNetListener.js";
 import type { IProgramStates } from "./IProgramStates.js";
 import { ProgramCalls } from "./ProgramCalls.ts";
 
@@ -7,7 +7,7 @@ import { ProgramCalls } from "./ProgramCalls.ts";
  * failed installation of .NET, until another try brings it. They hear that .NET has stopped when the program did not
  * start and once it ended.
  */
-export function FollowProgram(requests: GameDataRequests<string>, program: IProgramStates): void {
+export function FollowProgram(requests: IDotNetListener<string>, program: IProgramStates): void {
     program.Watch(state => {
         requests.NoteDotNet(typeof state === "string" ? state : new ProgramCalls(state));
     });

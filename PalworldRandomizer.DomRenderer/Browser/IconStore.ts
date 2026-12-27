@@ -67,18 +67,6 @@ export class IconStore {
         }
     }
 
-    /** The icon with the name, or null when the store holds none or the database fails. */
-    public async Read(name: string): Promise<Blob | null> {
-        try {
-            const icon = this._unkept.get(name)
-                ?? await this._database.Ask<unknown>("readonly", icons => icons.get(name));
-            return icon instanceof Blob ? icon : null;
-        } catch (error: unknown) {
-            this.LogOnce(error);
-            return null;
-        }
-    }
-
     /** Deletes the icon with the name from the database. The log tells when the icon stays there. */
     private async Forget(name: string): Promise<void> {
         try {

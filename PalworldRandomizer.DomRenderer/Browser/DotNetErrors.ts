@@ -1,4 +1,5 @@
 import { ErrorMessage } from "../Renderer/ErrorMessage.ts";
+import { ErrorOfEvent } from "../Renderer/ErrorOfEvent.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { DotNetStartFailure } from "../UI/Host/DotNetStartFailure.js";
 
@@ -44,7 +45,7 @@ export function TakeDotNetErrors(page: ErrorPage, take: (error: unknown) => void
 
     /** Takes an error of .NET that no code caught. */
     function TakeError(event: ErrorEvent): void {
-        const error: unknown = event.error ?? event.message;
+        const error = ErrorOfEvent(event);
         Take(event, `${event.filename}\n${ErrorText(error)}`, error);
     }
 

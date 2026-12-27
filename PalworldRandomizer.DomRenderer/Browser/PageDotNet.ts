@@ -1,4 +1,3 @@
-import { ErrorText } from "../Renderer/ErrorText.ts";
 import { GameDataRequests } from "../Renderer/GameDataRequests.ts";
 import type { IGameData } from "../UI/Host/IGameData.js";
 import type { IDotNetStart } from "../UI/Host/IDotNetStart.js";
@@ -28,16 +27,16 @@ export class PageDotNet {
     private readonly _requests: GameDataRequests<File>;
 
     /** The error log. */
-    private readonly _errors: Pick<BrowserErrorLog, "Add">;
+    private readonly _errors: Pick<BrowserErrorLog, "AddError">;
 
     /** Takes the end of .NET, which at first is one of its start. Null once .NET has ended. */
     private _takeEnd: ((error: unknown) => void) | null;
 
     /** Takes the error log. */
-    public constructor(errors: Pick<BrowserErrorLog, "Add">) {
+    public constructor(errors: Pick<BrowserErrorLog, "AddError">) {
         this._errors = errors;
         this._requests = new GameDataRequests(error => {
-            errors.Add(ErrorText(error));
+            errors.AddError(error);
         });
         this._takeEnd = error => {
             this.Fail(error);
@@ -54,8 +53,8 @@ export class PageDotNet {
         return this._requests;
     }
 
-    /** Notes that .NET cannot run in this browser. */
-    public Miss(): void {
+    /** Notes that .NET does not run, because it cannot, did not start or has ended. */
+    public NoteStopped(): void {
         this._requests.NoteDotNet("Stopped");
     }
 
@@ -63,9 +62,9 @@ export class PageDotNet {
      * Logs the error, and tells the UI why .NET did not start. It can still run after an error that did not end it.
      */
     public Fail(error: unknown): void {
-        this._errors.Add(ErrorText(error));
+        this._errors.AddError(error);
         this._start.Fail(StartFailureOf(error));
-        this.Miss();
+        this.NoteStopped();
     }
 
     /**
@@ -90,8 +89,8 @@ export class PageDotNet {
             this._requests.Take(state);
         });
         this._takeEnd = error => {
-            this._errors.Add(ErrorText(error));
-            this.Miss();
+            this._errors.AddError(error);
+            this.NoteStopped();
             ShowEnd(toasts);
         };
         this._start.Run();

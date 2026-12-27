@@ -2,7 +2,7 @@ import { ErrorMessage } from "../Renderer/ErrorMessage.ts";
 import type { IGameDataCalls } from "../Renderer/IGameDataCalls.js";
 import type { GameFileName } from "../UI/Host/GameFileName.js";
 import type { IGameFile } from "../UI/Host/IGameFile.js";
-import { OwnFile } from "./BrowserGameFiles.ts";
+import { OwnFile } from "./BrowserFile.ts";
 import type { IGameDataExports } from "./IGameDataExports.js";
 import { WatchAnswers } from "./WatchAnswers.ts";
 
@@ -38,14 +38,14 @@ export class GameDataCalls implements IGameDataCalls<File> {
      * Has .NET test the files and load the game data. Settles once .NET has let go of the files. A .NET without memory
      * can stop its work without a word, so the page asks it for an answer all the while.
      */
-    public async Load(request: number, gameVersion: string,
+    public async Load(request: number, savedGameVersion: string,
         files: Readonly<Record<GameFileName, File>>): Promise<void> {
         const endWatch = WatchAnswers(() => this.Stop(_noRequest), lastError => {
             this._end(new Error(SilenceText(lastError)));
         });
 
         try {
-            await this._exports.Load(request, gameVersion, files);
+            await this._exports.Load(request, savedGameVersion, files);
         } finally {
             endWatch();
         }

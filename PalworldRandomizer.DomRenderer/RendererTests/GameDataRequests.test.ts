@@ -16,8 +16,8 @@ const _files: GameFilePair = { Archive: { Text: "a.pak" }, Mappings: { Text: "m.
 
 /** A .NET that notes each call, as "Load 3 a.pak m.usmap 1.2.3.4" and "Stop 3", and opens a file as its text. */
 class PlannedDotNet implements IGameDataCalls<string> {
-    /** The calls in their order. */
-    public readonly Calls: string[] = [];
+    /** The calls. */
+    private readonly _calls: string[] = [];
 
     /** Opens a file. */
     private readonly _open: (file: IGameFile) => Promise<string>;
@@ -27,9 +27,14 @@ class PlannedDotNet implements IGameDataCalls<string> {
         this._open = open;
     }
 
+    /** The calls in their order. */
+    public get Calls(): readonly string[] {
+        return this._calls;
+    }
+
     /** The number of the last request. */
     public get Request(): number {
-        return Number(this.Calls.findLast(call => call.startsWith("Load"))?.split(" ")[1]);
+        return Number(this._calls.findLast(call => call.startsWith("Load"))?.split(" ")[1]);
     }
 
     /** Opens the file. */
@@ -38,14 +43,14 @@ class PlannedDotNet implements IGameDataCalls<string> {
     }
 
     /** Notes the request. */
-    public Load(...[request, gameVersion, files]: Parameters<IGameDataCalls<string>["Load"]>): Promise<void> {
-        this.Calls.push(`Load ${String(request)} ${files.Archive} ${files.Mappings} ${gameVersion}`);
+    public Load(...[request, savedGameVersion, files]: Parameters<IGameDataCalls<string>["Load"]>): Promise<void> {
+        this._calls.push(`Load ${String(request)} ${files.Archive} ${files.Mappings} ${savedGameVersion}`);
         return Promise.resolve();
     }
 
     /** Notes the end of the request. */
     public Stop(request: number): Promise<void> {
-        this.Calls.push(`Stop ${String(request)}`);
+        this._calls.push(`Stop ${String(request)}`);
         return Promise.resolve();
     }
 }

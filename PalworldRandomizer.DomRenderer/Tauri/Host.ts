@@ -2,6 +2,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ErrorMessage } from "../Renderer/ErrorMessage.ts";
 import { GameDataRequests } from "../Renderer/GameDataRequests.ts";
+import type { IDotNetListener } from "../Renderer/IDotNetListener.js";
 import { PageTexts } from "../UI/Languages/PageTexts.ts";
 import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
 import { ShowEnd, ShowFailedStart, ShowProgramFault } from "./AppEnd.ts";
@@ -50,7 +51,7 @@ async function ShowUI(view: PageView, draw: () => Promise<IToastCommands>): Prom
 }
 
 /** The app's process, which finds or installs its .NET with the setup and answers the requests for the game data. */
-function NewAppProcess(dotNet: DotNetSetup, gameData: GameDataRequests<string>): AppProcess {
+function NewAppProcess(dotNet: DotNetSetup, gameData: IDotNetListener<string>): AppProcess {
     const app = new AppProcess(dotNet, new ProgramFile(), candidate => StartProgram(candidate, LogError, () => {
         LogPhase("AppAnswered");
     }, line => {

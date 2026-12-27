@@ -1,7 +1,8 @@
 import Assert from "node:assert/strict";
-import type { FileDrag } from "./FileDrag.js";
+import type { DragListener } from "./DragListener.js";
 import type { GameDataState } from "./GameDataState.js";
 import type { GameFilePair } from "./GameFilePair.js";
+import type { IFileDrags } from "./IFileDrags.js";
 import type { IGameData } from "./IGameData.js";
 import type { IGameFiles } from "./IGameFiles.js";
 import type { IHostWindow } from "./IHostWindow.js";
@@ -31,8 +32,11 @@ interface ITestGameFiles extends IGameFiles {
     /** Each file to keep and each dialog that the UI asked for, in their order. */
     readonly Asked: readonly string[];
 
+    /** The drags that the host of these files offers. */
+    readonly Drags: IFileDrags;
+
     /** Tells the UI the step of a drag, and returns whether it has a box there. */
-    readonly Drag: (drag: FileDrag) => boolean;
+    readonly Drag: DragListener;
 }
 
 /**
@@ -41,9 +45,11 @@ interface ITestGameFiles extends IGameFiles {
  */
 export function TestGameFiles(changes: Partial<IGameFiles> = {}): ITestGameFiles {
     const asked: string[] = [];
-    const watchers: ((drag: FileDrag) => boolean)[] = [];
+    const listeners: DragListener[] = [];
     return {
         Asked: asked,
+        Drags: { Watch: changed => listeners.push(changed) },
+        Drag: drag => listeners.map(changed => changed(drag)).includes(true),
         HasAllFilesChoice: true,
         ReadKept: () => Promise.resolve(null),
 
@@ -62,8 +68,6 @@ export function TestGameFiles(changes: Partial<IGameFiles> = {}): ITestGameFiles
         ChooseUnkept: null,
         FileAt: path => ({ Text: path }),
         AskPermission: null,
-        WatchDrags: changed => watchers.push(changed),
-        Drag: drag => watchers.map(changed => changed(drag)).includes(true),
         ...changes,
     };
 }
@@ -96,8 +100,10 @@ export function TestGameData(): ITestGameData {
         Requests: requests,
 
         /** Notes the request. */
-        Load(files, gameVersion, changed) {
-            const request: ITestRequest = { Files: files, GameVersion: gameVersion, Tell: changed, IsEnded: false };
+        Load(files, savedGameVersion, changed) {
+            const request: ITestRequest = {
+                Files: files, GameVersion: savedGameVersion, Tell: changed, IsEnded: false,
+            };
             requests.push(request);
             return () => {
                 request.IsEnded = true;
@@ -106,13 +112,19 @@ export function TestGameData(): ITestGameData {
     };
 }
 
+/** What a test changes of the host. */
+interface IHostChanges extends Partial<IUIHost> {
+    /** The choice of the game files, whose drags the host offers too. */
+    readonly GameFiles?: ITestGameFiles;
+}
+
 /**
  * Makes the host of a browser that lets .NET run and offers no game files, which fails the test on an error. The
  * changes take the place of its own members.
  */
-export function TestHost(changes: Partial<IUIHost> = {}): IUIHost {
+export function TestHost(changes: IHostChanges = {}): IUIHost {
     return {
         Window: null, DotNet: null, DotNetStart: null, Settings: null, GameFiles: null, GameData: null,
-        ReportError: Assert.fail, ...changes,
+        FileDrags: changes.GameFiles?.Drags ?? null, ReportError: Assert.fail, ...changes,
     };
 }

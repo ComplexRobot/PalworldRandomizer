@@ -34,12 +34,9 @@ class PlannedStart implements IDotNetStart {
     private _changed: ((state: DotNetStartState) => void) | null = null;
 
     /** Hands the callback the state of a start that goes on, and each later one. */
-    public Watch(changed: (state: DotNetStartState) => void): () => void {
+    public Watch(changed: (state: DotNetStartState) => void): void {
         this._changed = changed;
         changed({ Kind: "Starting" });
-        return () => {
-            this._changed = null;
-        };
     }
 
     /** Tells the state. */

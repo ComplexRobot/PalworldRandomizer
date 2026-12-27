@@ -79,7 +79,7 @@ await test("an error that is none of the browser fails the check", async () => {
 });
 
 await test("a file without a handle has changed when it can no longer be read, whatever the error", async context => {
-    for (const [error, told] of _changes) {
+    await Promise.all(_changes.map(async ([error, told]) => {
         const source = new File(["first"], _name);
         const file = new BrowserFile(_name, source);
         Assert.equal(await file.Check(), null);
@@ -87,7 +87,7 @@ await test("a file without a handle has changed when it can no longer be read, w
             throw new DOMException("planted", error);
         });
         Assert.deepEqual(await LookAt(file), told);
-    }
+    }));
 });
 
 await test("a file without a handle that no look could read before is missing", async context => {
@@ -100,8 +100,8 @@ await test("a file without a handle that no look could read before is missing", 
 
 await test("a file without a handle has changed when the browser gives other bytes at its end", async context => {
     const first = "a".repeat(5000);
-
-    for (const changed of ["b".repeat(7000), "b".repeat(2000), `${"a".repeat(4999)}b`]) {
+    const contents = ["b".repeat(7000), "b".repeat(2000), `${"a".repeat(4999)}b`];
+    await Promise.all(contents.map(async changed => {
         const source = new File([first], _name);
         const file = new BrowserFile(_name, source);
         Assert.equal(await file.Check(), null);
@@ -113,7 +113,7 @@ await test("a file without a handle has changed when the browser gives other byt
         Assert.equal(await file.Check(), "Changed");
         slice.mock.restore();
         Assert.equal(await file.Check(), null);
-    }
+    }));
 });
 
 await test("a folder is no file", async () => {

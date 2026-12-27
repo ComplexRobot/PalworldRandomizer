@@ -1,6 +1,7 @@
 import type { DotNetObstacle } from "./DotNetObstacle.js";
 import type { IDotNetSetup } from "./IDotNetSetup.js";
 import type { IDotNetStart } from "./IDotNetStart.js";
+import type { IFileDrags } from "./IFileDrags.js";
 import type { IGameData } from "./IGameData.js";
 import type { IGameFiles } from "./IGameFiles.js";
 import type { IHostWindow } from "./IHostWindow.js";
@@ -25,6 +26,9 @@ export interface IUIHost {
 
     /** The choice of the game files, or null where the host does not offer it. */
     readonly GameFiles: IGameFiles | null;
+
+    /** The files that the user drags to the boxes of the game files, or null where the host does not offer that. */
+    readonly FileDrags: IFileDrags | null;
 
     /** The test and the loading of the game files, or null where the host does not offer them. */
     readonly GameData: IGameData | null;

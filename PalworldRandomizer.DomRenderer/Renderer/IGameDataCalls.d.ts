@@ -8,10 +8,10 @@ export interface IGameDataCalls<OpenFile> {
 
     /**
      * Has .NET end the work on the request before, test both files and load the game data from them when both pass. The
-     * game version is that of the last loading. Each state that .NET then tells holds the number of the request. Fails
-     * when the request does not reach .NET. Can settle at once or as late as the end of the work.
+     * saved game version is that of the last loading. Each state that .NET then tells holds the number of the request.
+     * Fails when the request does not reach .NET. Can settle at once or as late as the end of the work.
      */
-    Load(request: number, gameVersion: string, files: Readonly<Record<GameFileName, OpenFile>>): Promise<void>;
+    Load(request: number, savedGameVersion: string, files: Readonly<Record<GameFileName, OpenFile>>): Promise<void>;
 
     /** Has .NET end the work on the request. .NET ignores the number of a request that it did not get or that ended. */
     Stop(request: number): Promise<void>;

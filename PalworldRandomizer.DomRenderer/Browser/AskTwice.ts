@@ -1,3 +1,5 @@
+import { HasErrorName } from "../Renderer/HasErrorName.ts";
+
 /**
  * Makes a request that the browser grants only after a click, and makes it once more when it fails with the error of
  * the name. Chromium learns of a click and of the request that it causes on separate ways. So it refuses a request that
@@ -7,7 +9,7 @@ export async function AskTwice<Answer>(ask: () => Promise<Answer>, refusal: stri
     try {
         return await ask();
     } catch (error: unknown) {
-        if (error instanceof DOMException && error.name === refusal) {
+        if (HasErrorName(error, refusal)) {
             return ask();
         }
 

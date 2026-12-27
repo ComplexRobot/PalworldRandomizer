@@ -1,7 +1,9 @@
 import Assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import type { PhysicalPosition } from "@tauri-apps/api/dpi";
 import type * as jsdom from "jsdom";
 import { NewWindow } from "../RendererTests/NewWindow.ts";
+import { RunOn } from "../RendererTests/RunOn.ts";
 import type { FileDrag } from "../UI/Host/FileDrag.js";
 import { FileDrags } from "./FileDrags.ts";
 
@@ -9,10 +11,7 @@ import { FileDrags } from "./FileDrags.ts";
 type DropListener = Parameters<ConstructorParameters<typeof FileDrags>[0]["onDragDropEvent"]>[0];
 
 /** The systems of the desktop app. */
-type SystemName = "Windows" | "Mac" | "Linux";
-
-/** The word that the user agent of each system holds. */
-const _systems: Readonly<Record<SystemName, string>> = { Windows: "Windows NT", Mac: "Mac OS X", Linux: "Linux" };
+type SystemName = Parameters<typeof RunOn>[1];
 
 /** The scale of the page in the tests. */
 const _pageScale = 1.5;
@@ -23,13 +22,16 @@ const _path = "/games/Pal-Windows.pak";
 /** The address of a link. */
 const _link = "https://example.com/";
 
-/** The page of a system, over which the user drags. The web view tells the pointer 300 to the right and 150 down. */
+/** The place of the pointer that the web view tells at each step. */
+const _toldPlace: Readonly<Pick<PhysicalPosition, "x" | "y">> = { x: 300, y: 150 };
+
+/** The page of a system, over which the user drags. */
 class DraggedPage {
-    /** The steps that the listener got, in their order. A dropped file is its path. */
-    public readonly Steps: object[] = [];
+    /** The steps that the listener got. */
+    private readonly _steps: object[] = [];
 
     /** Whether the listener takes a drop at the place of each step. */
-    public Takes = true;
+    private _takesDrops = true;
 
     /** The window, whose document gets the moves on Linux. */
     private readonly _window: jsdom.DOMWindow = NewWindow();
@@ -39,7 +41,7 @@ class DraggedPage {
 
     /** Lets the page run on the system until the test ends, on a screen with the scale. */
     public constructor(context: TestContext, system: SystemName, screenScale = 1) {
-        context.mock.getter(navigator, "userAgent", () => _systems[system]);
+        RunOn(context, system);
         Object.defineProperty(globalThis, "document", { value: this._window.document, configurable: true });
         Object.defineProperty(globalThis, "devicePixelRatio", { value: screenScale * _pageScale, configurable: true });
         const drags = new FileDrags({
@@ -52,19 +54,29 @@ class DraggedPage {
         drags.Watch(drag => this.Note(drag));
     }
 
+    /** The steps that the listener got, in their order. A dropped file is its path. */
+    public get Steps(): readonly object[] {
+        return this._steps;
+    }
+
+    /** Lets the listener take no drop from now on. */
+    public RefuseDrops(): void {
+        this._takesDrops = false;
+    }
+
     /** Begins a drag of the paths over the page. */
     public Enter(...paths: readonly string[]): void {
-        this._listener?.({ payload: { type: "enter", paths, position: { x: 300, y: 150 } } });
+        this._listener?.({ payload: { type: "enter", paths, position: _toldPlace } });
     }
 
     /** Has the web view tell a move of the pointer. */
     public Move(): void {
-        this._listener?.({ payload: { type: "over", position: { x: 300, y: 150 } } });
+        this._listener?.({ payload: { type: "over", position: _toldPlace } });
     }
 
     /** Drops the paths. */
     public Drop(...paths: readonly string[]): void {
-        this._listener?.({ payload: { type: "drop", paths, position: { x: 300, y: 150 } } });
+        this._listener?.({ payload: { type: "drop", paths, position: _toldPlace } });
     }
 
     /** Ends the drag without a drop. */
@@ -83,8 +95,8 @@ class DraggedPage {
 
     /** Adds the step to the list. */
     private Note(drag: FileDrag): boolean {
-        this.Steps.push(drag.Kind === "Dropped" ? { ...drag, Files: drag.Files.map(file => file.Text) } : drag);
-        return this.Takes;
+        this._steps.push(drag.Kind === "Dropped" ? { ...drag, Files: drag.Files.map(file => file.Text) } : drag);
+        return this._takesDrops;
     }
 }
 
@@ -92,7 +104,7 @@ class DraggedPage {
 async function TestPlace(system: SystemName, screenScale: number, scale: number): Promise<void> {
     await test(`a drag of a file on ${system} tells its place in the pixels of the page`, context => {
         const page = new DraggedPage(context, system, screenScale);
-        const place = { Left: 300 / scale, Top: 150 / scale };
+        const place = { Left: _toldPlace.x / scale, Top: _toldPlace.y / scale };
         page.Enter(_path);
         page.Move();
         page.Drop(_path);
@@ -108,7 +120,7 @@ await test("on Linux, a drag is where the page gets it, and the page takes a dro
     const page = new DraggedPage(context, "Linux");
     page.Enter(_path);
     Assert.equal(page.MoveInPage(40, 30), "copy");
-    page.Takes = false;
+    page.RefuseDrops();
     Assert.equal(page.MoveInPage(50, 60), "refused");
     page.Move();
     page.Drop(_path);

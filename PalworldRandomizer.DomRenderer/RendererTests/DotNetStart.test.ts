@@ -3,22 +3,19 @@ import { test } from "node:test";
 import { DotNetStart } from "../Browser/DotNetStart.ts";
 import type { DotNetStartState } from "../UI/Host/DotNetStartState.js";
 
-await test("a watcher gets the present state and each change until it ends, and the first reason stays", () => {
+await test("a watcher gets the present state and each change, and the first reason stays", () => {
     const start = new DotNetStart();
     const states: DotNetStartState[] = [];
-    const end = start.Watch(state => states.push(state));
+    start.Watch(state => states.push(state));
     start.Fail("NoMemory");
     start.Fail("NotStarted");
     const failed: DotNetStartState = { Kind: "Failed", Reason: "NoMemory" };
     Assert.deepEqual(states, [{ Kind: "Starting" }, failed]);
-    start.Watch(state => {
-        Assert.deepEqual(state, failed);
-    })();
-    end();
+    const laterStates: DotNetStartState[] = [];
+    start.Watch(state => laterStates.push(state));
     start.Run();
-    Assert.equal(states.length, 2);
-    start.Watch(state => states.push(state));
-    Assert.deepEqual(states.at(-1), { Kind: "Running" });
+    Assert.deepEqual(states.slice(2), [{ Kind: "Running" }]);
+    Assert.deepEqual(laterStates, [failed, { Kind: "Running" }]);
 });
 
 await test("a better reason takes the place of the general one, and not of another", () => {

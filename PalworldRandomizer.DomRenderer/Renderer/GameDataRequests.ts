@@ -2,6 +2,8 @@ import type { GameDataState } from "../UI/Host/GameDataState.js";
 import type { GameFilePair } from "../UI/Host/GameFilePair.js";
 import type { GameFileState } from "../UI/Host/GameFileState.js";
 import type { IGameData } from "../UI/Host/IGameData.js";
+import type { DotNetAccess } from "./DotNetAccess.js";
+import type { IDotNetListener } from "./IDotNetListener.js";
 import type { IGameDataCalls } from "./IGameDataCalls.js";
 import { ReadGameDataMessage } from "./ReadGameDataMessage.ts";
 
@@ -11,7 +13,7 @@ interface IRequest {
     readonly Files: GameFilePair;
 
     /** The game version of the last loading. */
-    readonly GameVersion: string;
+    readonly SavedGameVersion: string;
 
     /** Takes each state. */
     readonly Changed: (state: GameDataState) => void;
@@ -41,12 +43,12 @@ function StateOf(opening: Opening<unknown>): GameFileState {
  * counts. The host tells whether .NET runs and hands over each message of .NET. The newest request waits for .NET, and
  * goes to it again each time that .NET runs again, also after its last state, because .NET has lost the game data.
  */
-export class GameDataRequests<OpenFile> implements IGameData {
+export class GameDataRequests<OpenFile> implements IGameData, IDotNetListener<OpenFile> {
     /** Takes each error for a developer. */
     private readonly _logError: (error: unknown) => void;
 
     /** The calls into .NET while it runs, or the state that tells why it takes none. */
-    private _dotNet: IGameDataCalls<OpenFile> | "Waiting" | "Stopped" = "Waiting";
+    private _dotNet: DotNetAccess<OpenFile> = "Waiting";
 
     /** The newest request, or null when the UI has none. */
     private _newest: IRequest | null = null;
@@ -66,9 +68,10 @@ export class GameDataRequests<OpenFile> implements IGameData {
      * Ends the request before and hands the new one to .NET, now or once .NET runs. The callback gets each state until
      * a new call or the returned function ends the request.
      */
-    public Load(files: GameFilePair, gameVersion: string, changed: (state: GameDataState) => void): () => void {
+    public Load(files: GameFilePair, savedGameVersion: string,
+        changed: (state: GameDataState) => void): () => void {
         this.End();
-        const request: IRequest = { Files: files, GameVersion: gameVersion, Changed: changed };
+        const request: IRequest = { Files: files, SavedGameVersion: savedGameVersion, Changed: changed };
         this._newest = request;
         this.Begin(request);
         return () => {
@@ -82,7 +85,7 @@ export class GameDataRequests<OpenFile> implements IGameData {
      * Notes that .NET runs and takes these calls, that it is still to come, or that it cannot run, did not start or
      * ended. Does nothing when the host noted the same before.
      */
-    public NoteDotNet(dotNet: IGameDataCalls<OpenFile> | "Waiting" | "Stopped"): void {
+    public NoteDotNet(dotNet: DotNetAccess<OpenFile>): void {
         if (dotNet === this._dotNet) {
             return;
         }
@@ -134,7 +137,7 @@ export class GameDataRequests<OpenFile> implements IGameData {
 
         if ("File" in archive && "File" in mappings) {
             const files = { Archive: archive.File, Mappings: mappings.File };
-            await dotNet.Load(number, request.GameVersion, files).catch((error: unknown) => {
+            await dotNet.Load(number, request.SavedGameVersion, files).catch((error: unknown) => {
                 this.Fail(number, error);
             });
             return;

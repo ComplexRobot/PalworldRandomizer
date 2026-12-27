@@ -4,69 +4,72 @@ import { IconStore } from "../Browser/IconStore.ts";
 import { CollectErrors } from "./CollectErrors.ts";
 import { TestDatabase } from "./TestDatabase.ts";
 
-/** The bytes of the icon that the store holds under the name, or null when it holds none. */
-async function BytesOf(store: IconStore, name: string): Promise<readonly number[] | null> {
-    const icon = await store.Read(name);
-    return icon && [...new Uint8Array(await icon.arrayBuffer())];
+/** The names of icons. */
+const _pal = "Pal.png";
+const _weapon = "Weapon.png";
+const _human = "Human.png";
+
+/** Makes a store of icons in the database of a new browser, and the list of the errors that it logs. */
+function NewStore() {
+    const browser = new TestDatabase();
+    const errors = CollectErrors();
+    return { Browser: browser, Errors: errors, Store: new IconStore(browser.Page, errors.Log) };
+}
+
+/** The bytes of the icon that the database of the browser holds under the name, or null when it holds none. */
+async function BytesIn(browser: TestDatabase, name: string): Promise<readonly number[] | null> {
+    const icon = browser.Entries.get(name);
+    return icon instanceof Blob ? [...new Uint8Array(await icon.arrayBuffer())] : null;
 }
 
 await test("the icons stay in memory when the browser blocks the database, with one log entry", async () => {
-    const browser = new TestDatabase();
+    const { Browser: browser, Errors: errors, Store: store } = NewStore();
     browser.OpeningError = new DOMException("planted", "SecurityError");
-    const errors = CollectErrors();
-    const store = new IconStore(browser.Page, errors.Log);
-    Assert.equal(await store.Has("Pal.png"), false);
-    Assert.equal(await BytesOf(store, "Pal.png"), null);
-    await store.Write("Pal.png", new Uint8Array([1, 2]));
-    await store.Write("Weapon.png", new Uint8Array([3]));
-    await store.Write("Pal.png", new Uint8Array([4, 5]));
-    Assert.equal(await store.Has("Pal.png"), true);
-    Assert.deepEqual(await BytesOf(store, "Pal.png"), [4, 5]);
-    Assert.deepEqual(await BytesOf(store, "Weapon.png"), [3]);
-    Assert.equal(await store.Has("Human.png"), false);
+    Assert.equal(await store.Has(_pal), false);
+    await store.Write(_pal, new Uint8Array([1, 2]));
+    await store.Write(_weapon, new Uint8Array([3]));
+    await store.Write(_pal, new Uint8Array([4, 5]));
+    Assert.equal(await store.Has(_pal), true);
+    Assert.equal(await store.Has(_weapon), true);
+    Assert.equal(await store.Has(_human), false);
     Assert.deepEqual(errors.Texts, ["SecurityError: planted"]);
 });
 
 await test("each cause for which the database refuses icons has one log entry for each loading", async () => {
-    const browser = new TestDatabase();
-    const errors = CollectErrors();
-    const store = new IconStore(browser.Page, errors.Log);
+    const { Browser: browser, Errors: errors, Store: store } = NewStore();
     browser.Refusal = { Error: new DOMException("full", "QuotaExceededError") };
-    await store.Write("Pal.png", new Uint8Array([1]));
-    Assert.equal(await store.Has("Weapon.png"), false);
-    await store.Write("Weapon.png", new Uint8Array([2]));
+    await store.Write(_pal, new Uint8Array([1]));
+    Assert.equal(await store.Has(_weapon), false);
+    await store.Write(_weapon, new Uint8Array([2]));
     browser.Refusal = { Error: new DOMException("damaged", "UnknownError") };
-    await store.Write("Human.png", new Uint8Array([3]));
+    await store.Write(_human, new Uint8Array([3]));
     Assert.deepEqual(errors.Texts, ["QuotaExceededError: full", "UnknownError: damaged"]);
-    Assert.deepEqual(await BytesOf(store, "Weapon.png"), [2]);
+    Assert.equal(await store.Has(_weapon), true);
     store.NoteLoading();
-    await store.Write("Pal.png", new Uint8Array([4]));
-    await store.Write("Human.png", new Uint8Array([5]));
+    await store.Write(_pal, new Uint8Array([4]));
+    await store.Write(_human, new Uint8Array([5]));
     Assert.deepEqual(errors.Texts.slice(2), ["UnknownError: damaged"]);
 });
 
 await test("the store keeps an icon in memory whose connection ends during the change", async () => {
-    const browser = new TestDatabase();
+    const { Browser: browser, Errors: errors, Store: store } = NewStore();
     browser.Refusal = { Error: null };
-    const errors = CollectErrors();
-    const store = new IconStore(browser.Page, errors.Log);
-    await store.Write("Pal.png", new Uint8Array([1]));
-    Assert.deepEqual(await BytesOf(store, "Pal.png"), [1]);
+    await store.Write(_pal, new Uint8Array([1]));
+    Assert.equal(await store.Has(_pal), true);
+    Assert.equal(browser.Entries.size, 0);
     Assert.equal(errors.Texts.length, 1);
 });
 
 await test("the next visit finds the icons from before and after a lost connection", async () => {
-    const browser = new TestDatabase();
-    const errors = CollectErrors();
-    const store = new IconStore(browser.Page, errors.Log);
-    await store.Write("Pal.png", new Uint8Array([1]));
+    const { Browser: browser, Errors: errors, Store: store } = NewStore();
+    await store.Write(_pal, new Uint8Array([1]));
     browser.EndConnection();
-    Assert.equal(await store.Has("Pal.png"), true);
+    Assert.equal(await store.Has(_pal), true);
     browser.EndConnection();
-    await store.Write("Weapon.png", new Uint8Array([2]));
+    await store.Write(_weapon, new Uint8Array([2]));
     const nextVisit = new IconStore(browser.Page, errors.Log);
-    Assert.deepEqual(await BytesOf(nextVisit, "Pal.png"), [1]);
-    Assert.deepEqual(await BytesOf(nextVisit, "Weapon.png"), [2]);
+    Assert.deepEqual([await nextVisit.Has(_pal), await nextVisit.Has(_weapon)], [true, true]);
+    Assert.deepEqual([await BytesIn(browser, _pal), await BytesIn(browser, _weapon)], [[1], [2]]);
     Assert.deepEqual(errors.Texts, []);
 });
 
@@ -78,21 +81,19 @@ await test("an error that does not come from the browser reaches the caller", as
         },
     };
     const errors = CollectErrors();
-    await Assert.rejects(new IconStore(page, errors.Log).Write("Pal.png", new Uint8Array([1])), TypeError);
+    await Assert.rejects(new IconStore(page, errors.Log).Write(_pal, new Uint8Array([1])), TypeError);
     Assert.deepEqual(errors.Texts, []);
 });
 
 await test("an icon that the database does not take leaves no older one for the next visit", async () => {
-    const browser = new TestDatabase();
-    const errors = CollectErrors();
-    const store = new IconStore(browser.Page, errors.Log);
-    await store.Write("Pal.png", new Uint8Array([1]));
-    await store.Write("Weapon.png", new Uint8Array([2]));
+    const { Browser: browser, Errors: errors, Store: store } = NewStore();
+    await store.Write(_pal, new Uint8Array([1]));
+    await store.Write(_weapon, new Uint8Array([2]));
     browser.Refusal = { Error: new DOMException("full", "QuotaExceededError"), IsOnce: true };
-    await store.Write("Pal.png", new Uint8Array([3]));
-    Assert.deepEqual(await BytesOf(store, "Pal.png"), [3]);
+    await store.Write(_pal, new Uint8Array([3]));
+    Assert.equal(await store.Has(_pal), true);
     const nextVisit = new IconStore(browser.Page, errors.Log);
-    Assert.equal(await nextVisit.Has("Pal.png"), false);
-    Assert.deepEqual(await BytesOf(nextVisit, "Weapon.png"), [2]);
+    Assert.equal(await nextVisit.Has(_pal), false);
+    Assert.deepEqual(await BytesIn(browser, _weapon), [2]);
     Assert.deepEqual(errors.Texts, ["QuotaExceededError: full"]);
 });

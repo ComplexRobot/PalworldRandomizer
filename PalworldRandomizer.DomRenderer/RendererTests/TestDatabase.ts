@@ -66,6 +66,11 @@ export class TestDatabase {
         this.Page = Object.defineProperty(NewWindow(), "indexedDB", { value: { open: () => this.Open() } });
     }
 
+    /** The entries of the store by their names, as a next visit finds them. */
+    public get Entries(): ReadonlyMap<string, unknown> {
+        return this._entries;
+    }
+
     /** Ends the connection of the page and does not tell the page. */
     public EndConnection(): void {
         this._connection = null;

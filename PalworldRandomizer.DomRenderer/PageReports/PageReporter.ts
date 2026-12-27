@@ -1,3 +1,4 @@
+import { ErrorOfEvent } from "../Renderer/ErrorOfEvent.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { IContentsState } from "./IContentsState.ts";
 
@@ -187,7 +188,7 @@ export class PageReporter {
     /** Listens for uncaught errors and unhandled rejections, which the browser still logs. */
     private WatchErrors(view: Window): void {
         view.addEventListener("error", event => {
-            this.Report({ Kind: "Error", Text: ErrorText(event.error ?? event.message) });
+            this.Report({ Kind: "Error", Text: ErrorText(ErrorOfEvent(event)) });
         });
         view.addEventListener("unhandledrejection", event => {
             this.Report({ Kind: "Error", Text: `Unhandled rejection: ${ErrorText(event.reason)}` });

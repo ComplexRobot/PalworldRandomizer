@@ -19,6 +19,9 @@ const _largeWindow: readonly [number, number] = [400, 300];
 /** Two windows over which Chromium 157 to 159 open no dialog, one too narrow and one too low. */
 const _smallWindows: readonly (readonly [number, number])[] = [[399, 800], [1280, 299]];
 
+/** The window of a phone, which is too narrow for a dialog of Chromium 157 to 159 on a computer. */
+const _phoneWindow: readonly [number, number] = [360, 700];
+
 /** The game files of a page in a window of the size, whose first dialog answers by pick and which remembers no file. */
 function NewGameFiles(pick: FilePicker, [width, height] = _largeWindow, texts = () => _texts) {
     const shown: Pick<Window, "outerHeight" | "outerWidth" | "showOpenFilePicker"> =
@@ -37,6 +40,13 @@ function NewGameFiles(pick: FilePicker, [width, height] = _largeWindow, texts = 
 /** Fails with the error of the name, as a dialog that gives no file. */
 function FailWith(name: string): () => Promise<never> {
     return () => Promise.reject(new DOMException("planted", name));
+}
+
+/** The toasts of an app that shows from now on when the browser refuses a dialog of the files. */
+function ShownRefusals(files: Parameters<typeof ShowRefusals>[0]): ToastCommands {
+    const toasts = new ToastCommands();
+    ShowRefusals(files, toasts);
+    return toasts;
 }
 
 /** Closes the ordinary dialog that the page has opened, as the user or the browser does. */
@@ -71,10 +81,9 @@ await test("the dialog whose files the browser can remember names each type in t
 });
 
 await test("a toast tells that the window is too small for each of the two dialogs", async () => {
-    for (const size of _smallWindows) {
+    await Promise.all(_smallWindows.map(async size => {
         const { Page: page, Files: files } = NewGameFiles(FailWith("AbortError"), size);
-        const toasts = new ToastCommands();
-        ShowRefusals(files, toasts);
+        const toasts = ShownRefusals(files);
         Assert.equal(await files.Choose("Archive"), null);
         const [first, ...others] = toasts.State.getState().Toasts;
         Assert.deepEqual([first?.Title(_texts), first?.Text(_texts)], ["SmallWindowTitle", "SmallWindowText"]);
@@ -83,29 +92,36 @@ await test("a toast tells that the window is too small for each of the two dialo
         await CloseOrdinary(page);
         Assert.equal(await choice, null);
         Assert.deepEqual(toasts.State.getState().Toasts.map(({ Id: id }) => id === first?.Id), [false]);
-    }
+    }));
 });
 
 await test("a dialog that the user closes brings no toast and ends the one before", async () => {
-    for (const isPhone of [false, true]) {
-        const { Page: page, Files: files } = NewGameFiles(FailWith("AbortError"), [360, 700]);
-        const toasts = new ToastCommands();
-        ShowRefusals(files, toasts);
+    await Promise.all([false, true].map(async isPhone => {
+        const { Page: page, Files: files } = NewGameFiles(FailWith("AbortError"), _phoneWindow);
+        const toasts = ShownRefusals(files);
         await files.Choose("Archive");
         Assert.equal(toasts.State.getState().Toasts.length, 1);
         const choice = files.Choose("Archive");
         (isPhone ? page.document : page).dispatchEvent(new page.Event(isPhone ? "visibilitychange" : "blur"));
         await choice;
         Assert.deepEqual(toasts.State.getState().Toasts, []);
-    }
+    }));
 });
 
 await test("a dialog without a file in a window that is large enough brings no toast", async () => {
     const { Files: files } = NewGameFiles(FailWith("AbortError"));
-    const toasts = new ToastCommands();
-    ShowRefusals(files, toasts);
+    const toasts = ShownRefusals(files);
     Assert.equal(await files.Choose("Archive"), null);
     Assert.deepEqual(toasts.State.getState().Toasts, []);
+});
+
+await test("a dialog leaves no listener on the page while nothing watches the refusals", async context => {
+    const { Page: page, Files: files } = NewGameFiles(FailWith("AbortError"));
+    const added = context.mock.method(page, "addEventListener");
+    const removed = context.mock.method(page, "removeEventListener");
+    await files.Choose("Archive");
+    Assert.equal(added.mock.callCount(), 1);
+    Assert.deepEqual(removed.mock.calls[0]?.arguments, added.mock.calls[0]?.arguments);
 });
 
 await test("the ordinary dialog opens when the browser does not let the page open the first one", async () => {

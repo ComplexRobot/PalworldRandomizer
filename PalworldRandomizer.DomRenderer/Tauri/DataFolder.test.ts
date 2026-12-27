@@ -1,8 +1,8 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
-import { mockIPC } from "@tauri-apps/api/mocks";
 import { DataFolder } from "./DataFolder.ts";
 import { FullDiskError } from "./FullDiskError.ts";
+import { AnswerCommands } from "./TestCommands.ts";
 
 /** What the functions of Tauri can say of a full disk. */
 const _fullDisk: readonly string[] = [
@@ -12,9 +12,7 @@ const _fullDisk: readonly string[] = [
 
 /** Has the function of Tauri fail with the text, and each other one succeed. */
 function FailIn(command: string, text: string): void {
-    // Tauri looks for its functions in the window of the page, which Node.js lacks.
-    Object.defineProperty(globalThis, "window", { value: globalThis });
-    mockIPC(called => called === `plugin:fs|${command}` ? Promise.reject(new Error(text)) : null);
+    AnswerCommands(called => called === `plugin:fs|${command}` ? Promise.reject(new Error(text)) : null);
 }
 
 /** Writes a file into a folder. */

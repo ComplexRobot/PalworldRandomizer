@@ -6,10 +6,9 @@ import type { IGameFile } from "../UI/Host/IGameFile.js";
 import type { IGameFiles } from "../UI/Host/IGameFiles.js";
 import { IsMac } from "../UI/Shared/System.ts";
 import { TextOf, type Texts } from "../UI/Texts/Texts.ts";
-import { BrowserFile } from "./BrowserFile.ts";
+import { BrowserFile, OwnFile } from "./BrowserFile.ts";
 import { WatchDialog } from "./DialogWatch.ts";
 import { ChooseFile, IsRefusal, PickFile } from "./FileDialogs.ts";
-import { WatchFileDrags } from "./FileDrags.ts";
 import type { FilePicker } from "./FilePicker.js";
 import type { KeptHandles } from "./KeptHandles.ts";
 
@@ -19,15 +18,6 @@ type FilePage = Parameters<typeof WatchDialog>[0] & Pick<Window, "showOpenFilePi
 /** Whether the page runs on an iPhone or an iPad, whose browser can name itself after a Mac, which has no touch. */
 function IsPhoneOrPad(): boolean {
     return IsMac() && navigator.maxTouchPoints > 0;
-}
-
-/** The file as this host made it. Throws for one that another host made. */
-export function OwnFile(file: IGameFile): BrowserFile {
-    if (!(file instanceof BrowserFile)) {
-        throw new Error(`The browser version did not make the file ${file.Text}.`);
-    }
-
-    return file;
 }
 
 /**
@@ -136,11 +126,6 @@ export class BrowserGameFiles implements IGameFiles {
         this._takeRefusal = changed;
     }
 
-    /** Hands each step of a drag with files to changed. */
-    public WatchDrags(changed: Parameters<IGameFiles["WatchDrags"]>[0]): void {
-        WatchFileDrags(document, changed);
-    }
-
     /** Lets the user choose a file and tells whether the window was too small for the dialog. */
     private async Watch(choose: () => Promise<BrowserFile | null>): Promise<BrowserFile | null> {
         const endWatch = WatchDialog(this._page);
@@ -148,7 +133,8 @@ export class BrowserGameFiles implements IGameFiles {
         try {
             return await choose();
         } finally {
-            this._takeRefusal?.(endWatch());
+            const isRefused = endWatch();
+            this._takeRefusal?.(isRefused);
         }
     }
 

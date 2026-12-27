@@ -1,20 +1,16 @@
+import type { GameFileName } from "../UI/Host/GameFileName.js";
 import type { IconStore } from "./IconStore.ts";
+import type { IImportingRuntime } from "./IImportingRuntime.js";
 import type { IMemoryView } from "./IMemoryView.js";
-
-/** What the .NET runtime offers for the functions of the page. */
-declare interface IImportingRuntime {
-    /** Lets .NET import the functions under the name of the module. */
-    setModuleImports(moduleName: string, moduleImports: object): void;
-}
 
 /** The name under which PageFunctions.cs of the browser project finds the functions of the page. */
 const _moduleName = "Page";
 
 /** Both game files that the user picked, by their names. */
-type PickedFiles = Readonly<Record<"Archive" | "Mappings", Blob>>;
+type PickedFiles = Readonly<Record<GameFileName, Blob>>;
 
 /** The store of the icons of the game, as the functions use it. */
-type Icons = Pick<IconStore, "Has" | "Write" | "Read">;
+type Icons = Pick<IconStore, "Has" | "Write">;
 
 /** The functions with which .NET reads the picked files. */
 function FileFunctions() {
@@ -23,7 +19,7 @@ function FileFunctions() {
          * The number of bytes of the file. The browser also gives 0 for a file that it no longer finds, and only a read
          * of that one fails.
          */
-        async FileLength(files: PickedFiles, name: keyof PickedFiles): Promise<number> {
+        async FileLength(files: PickedFiles, name: GameFileName): Promise<number> {
             const file = files[name];
             return file.size === 0 ? (await file.arrayBuffer()).byteLength : file.size;
         },
@@ -32,7 +28,7 @@ function FileFunctions() {
          * Fills the view of the memory of .NET with the bytes of the file that begin at the position, and gives how
          * many it read. Fails when the browser does not give the file, as after a change of it.
          */
-        async ReadFile(files: PickedFiles, name: keyof PickedFiles, position: number,
+        async ReadFile(files: PickedFiles, name: GameFileName, position: number,
             target: IMemoryView): Promise<number> {
             try {
                 const bytes = await files[name].slice(position, position + target.length).arrayBuffer();
@@ -60,12 +56,6 @@ function IconFunctions(icons: Icons) {
             } finally {
                 png.dispose();
             }
-        },
-
-        /** The bytes of the PNG file of the icon with the name, or null when no such icon is there. */
-        async ReadIcon(name: string): Promise<{ readonly Bytes: Uint8Array } | null> {
-            const icon = await icons.Read(name);
-            return icon && { Bytes: new Uint8Array(await icon.arrayBuffer()) };
         },
     };
 }

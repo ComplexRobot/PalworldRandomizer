@@ -1,4 +1,5 @@
 import type { TerminatedPayload } from "@tauri-apps/plugin-shell";
+import { Watchers } from "../Renderer/Watchers.ts";
 import type { IAppProcess } from "./IAppProcess.js";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
@@ -21,7 +22,7 @@ export class AppProcess implements IAppProcess, IProgramStates {
     private readonly _start: ProgramStart;
 
     /** Takes each state of the program. */
-    private readonly _watchers: ((state: ProgramState) => void)[] = [];
+    private readonly _watchers = new Watchers<ProgramState>();
 
     /** Settles with how the process ended, once it does and does not start again. */
     private readonly _ended = Promise.withResolvers<TerminatedPayload>();
@@ -46,7 +47,7 @@ export class AppProcess implements IAppProcess, IProgramStates {
 
     /** Hands the callback each state of the program from now on. */
     public Watch(changed: (state: ProgramState) => void): void {
-        this._watchers.push(changed);
+        this._watchers.Add(changed);
     }
 
     /**
@@ -77,13 +78,13 @@ export class AppProcess implements IAppProcess, IProgramStates {
      * it may be the cause, and the next start of the app writes it again.
      */
     private async Launch(): Promise<IAppProgram> {
-        this.Tell("Waiting");
+        this._watchers.Tell("Waiting");
 
         try {
             return await this.StartOnAny(await this._file.Provide());
         } catch (error: unknown) {
             this._dotNet.Fails();
-            this.Tell("Stopped");
+            this._watchers.Tell("Stopped");
             await this._file.Remove();
             throw error;
         }
@@ -100,7 +101,7 @@ export class AppProcess implements IAppProcess, IProgramStates {
 
                 if (program.HasAnswered) {
                     this._dotNet.Fits();
-                    this.Tell(program);
+                    this._watchers.Tell(program);
                     this.AwaitEnd(program).catch(this._ended.reject);
                     return program;
                 }
@@ -121,7 +122,7 @@ export class AppProcess implements IAppProcess, IProgramStates {
     /** Waits until the program ends. Starts it again when its .NET turns out to be damaged, else notes the end. */
     private async AwaitEnd(program: IAppProgram): Promise<void> {
         const end = await program.Ended;
-        this.Tell("Stopped");
+        this._watchers.Tell("Stopped");
 
         if (await this._dotNet.IsDamaged(program.DotNet)) {
             this._program = this.Launch();
@@ -130,12 +131,5 @@ export class AppProcess implements IAppProcess, IProgramStates {
             this._dotNet.Fails();
             this._ended.resolve(end);
         }
-    }
-
-    /** Tells the state of the program. */
-    private Tell(state: ProgramState): void {
-        this._watchers.forEach(changed => {
-            changed(state);
-        });
     }
 }

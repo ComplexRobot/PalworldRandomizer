@@ -1,48 +1,20 @@
-import { GameFileNames } from "../UI/GameFiles/GameFileNames.ts";
+import { EndingOf, GameFileNames } from "../UI/GameFiles/GameFileNames.ts";
 import type { GameFileName } from "../UI/Host/GameFileName.js";
 import type { GameFileObstacle } from "../UI/Host/GameFileObstacle.js";
 import type { IGameFile } from "../UI/Host/IGameFile.js";
 import type { IGameFiles } from "../UI/Host/IGameFiles.js";
 import { IsMac } from "../UI/Shared/System.ts";
 import { TextOf, type Texts } from "../UI/Texts/Texts.ts";
-import type { FileDrags } from "./FileDrags.ts";
 import type { FileType } from "./FileType.js";
-import { GamePath } from "./GamePath.ts";
+import { GamePath, PathOf } from "./GamePath.ts";
 import type { ISystemFiles } from "./ISystemFiles.js";
 import type { KeptPaths } from "./KeptPaths.ts";
-
-/** What the dialog for a game file says and shows. */
-interface IFileDialog {
-    /** The name of the text that is its title. */
-    readonly Title: string;
-
-    /** The name of the text that names the type of the file. */
-    readonly Type: string;
-
-    /** The ending of the file, without the dot. */
-    readonly Ending: string;
-}
-
-/** The dialog for each game file. */
-const _dialogs: Readonly<Record<GameFileName, IFileDialog>> = {
-    Archive: { Title: "ArchiveDialogTitle", Type: "ArchiveTypeName", Ending: "pak" },
-    Mappings: { Title: "MappingsDialogTitle", Type: "MappingsTypeName", Ending: "usmap" },
-};
 
 /** The ending that stands for every file. */
 const _anyEnding = "*";
 
 /** A path in quotation marks, as Windows copies it with "Copy as path". */
 const _quoted = /^"(.*)"$/;
-
-/** The path of a file that this host made. Throws for any other file. */
-export function PathOf(file: IGameFile): string {
-    if (!(file instanceof GamePath)) {
-        throw new TypeError("The file does not come from the desktop app.");
-    }
-
-    return file.Text;
-}
 
 /** The game files as paths on the computer. */
 export class GameFiles implements IGameFiles {
@@ -61,9 +33,6 @@ export class GameFiles implements IGameFiles {
     /** The paths for the next start. */
     private readonly _kept: KeptPaths;
 
-    /** The files that the user drags. */
-    private readonly _drags: FileDrags;
-
     /** Gives the texts of the app in the present language. */
     private readonly _texts: () => Texts;
 
@@ -73,11 +42,10 @@ export class GameFiles implements IGameFiles {
     /** Whether the dialog is open. */
     private _isChoosing = false;
 
-    /** Takes the files of the computer, the kept paths, the files that the user drags and the texts of the dialog. */
-    public constructor(files: ISystemFiles, kept: KeptPaths, drags: FileDrags, texts: () => Texts) {
+    /** Takes the files of the computer, the kept paths and the texts of the dialog. */
+    public constructor(files: ISystemFiles, kept: KeptPaths, texts: () => Texts) {
         this._files = files;
         this._kept = kept;
-        this._drags = drags;
         this._texts = texts;
     }
 
@@ -125,7 +93,7 @@ export class GameFiles implements IGameFiles {
         try {
             const present = [name, ...GameFileNames].map(file => this._present.get(file) ?? null);
             const nearest = present.find(path => path !== null) ?? null;
-            const title = TextOf(this._texts(), _dialogs[name].Title);
+            const title = TextOf(this._texts(), `${name}DialogTitle`);
             const path = await this._files.Choose(title, this.TypesOf(name, showsAllFiles), nearest);
             return path === null ? null : new GamePath(path);
         } finally {
@@ -133,16 +101,10 @@ export class GameFiles implements IGameFiles {
         }
     }
 
-    /** Hands each step of a drag of files on. */
-    public WatchDrags(changed: Parameters<IGameFiles["WatchDrags"]>[0]): void {
-        this._drags.Watch(changed);
-    }
-
     /** The types for the dialog, none when it shows every file and cannot switch. */
     private TypesOf(name: GameFileName, showsAllFiles: boolean): readonly FileType[] {
         const texts = this._texts();
-        const dialog = _dialogs[name];
-        const ownType: FileType = [TextOf(texts, dialog.Type), dialog.Ending];
+        const ownType: FileType = [TextOf(texts, `${name}TypeName`), EndingOf(name).slice(1)];
 
         if (this.HasAllFilesChoice) {
             return [ownType, [TextOf(texts, "AllFilesTypeName"), _anyEnding]];
