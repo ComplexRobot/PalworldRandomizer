@@ -11,3 +11,8 @@ export interface IPoint {
 export function PointOf(event: Pick<MouseEvent, "clientX" | "clientY">): IPoint {
     return { Left: event.clientX, Top: event.clientY };
 }
+
+/** The larger of the distances between the points across and down. */
+export function Distance(first: IPoint, second: IPoint): number {
+    return Math.max(Math.abs(first.Left - second.Left), Math.abs(first.Top - second.Top));
+}

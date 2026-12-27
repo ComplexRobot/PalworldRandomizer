@@ -7,6 +7,7 @@ import { App } from "../App.tsx";
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
 import { TestHost } from "../Host/TestHost.ts";
 import { NewServices } from "../Pages/TestServices.ts";
+import type { PointerPlace } from "../Shared/PointerPlace.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { MoveWithoutButton, ReleaseAtOnce } from "../Shared/TestReleases.ts";
 import { ToastCommands } from "../Toasts/ToastCommands.ts";
@@ -14,9 +15,6 @@ import { DockedEdge } from "./DockedTabs.ts";
 import type { TabCommands } from "./TabCommands.ts";
 import { EntrySize, LayOutEntries } from "./TestDragLayout.ts";
 import { NewThreeTabs } from "./TestTabs.ts";
-
-/** A place of the pointer, as user-event takes it. */
-type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | readonly unknown[]>;
 
 /** The middle of the page area below the strip, in the window of jsdom, which is 1024 pixels wide and 768 high. */
 const _middle: readonly [number, number] = [500, 400];
@@ -28,6 +26,9 @@ const _edgePoints = {
 
 /** The point near the left edge, as an event of the mouse takes it. */
 const _leftEdge: Readonly<Pick<MouseEventInit, "clientX" | "clientY">> = { clientX: 10, clientY: 400 };
+
+/** What tells the events of the mouse from those of other pointers. */
+const _mouse: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary">> = { pointerId: 1, isPrimary: true };
 
 /** Draws the UI of a window with the tabs 1, 2 and 3, of which 3 is selected. */
 function DrawApp(): TabCommands {
@@ -129,7 +130,7 @@ await test("a cancel, a lost capture and a window that loses the focus end a dra
     for (const end of ["pointerCancel", "lostPointerCapture", "blur"] as const) {
         await user.pointer([PressOn(2), At(_edgePoints.Left)]);
         Assert.ok(AreaStyle());
-        fireEvent[end](end === "blur" ? window : screen.getByRole("tablist"));
+        fireEvent[end](end === "blur" ? window : screen.getByRole("tablist"), _mouse);
         Assert.equal(AreaStyle(), undefined);
         await user.pointer("[/MouseLeft]");
         Assert.equal(EdgeOf(tabs, 3), null);
@@ -208,7 +209,7 @@ await test("a drag whose release the page missed docks nothing once the moves wi
 
 await test("the release of the left button docks the tab while the middle button is down", async () => {
     const tabs = DrawApp();
-    const release: PointerEventInit = { ..._leftEdge, isPrimary: true, button: 0, buttons: 4 };
+    const release: PointerEventInit = { ..._leftEdge, ..._mouse, button: 0, buttons: 4 };
     await userEvent.pointer([PressOn(2), At(_middle)]);
     fireEvent.pointerMove(screen.getByRole("tablist"), release);
     Assert.equal(EdgeOf(tabs, 3), "Left");

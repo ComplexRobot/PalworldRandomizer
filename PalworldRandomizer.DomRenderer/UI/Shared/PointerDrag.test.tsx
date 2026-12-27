@@ -4,14 +4,12 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { MouseEventHandler } from "react";
 import { PointerDragHandlers } from "./PointerDrag.ts";
+import type { PointerPlace } from "./PointerPlace.ts";
 import { MoveWithoutButton, ReleaseAtOnce } from "./TestReleases.ts";
 import { RunOnMac } from "./TestSystem.ts";
 
 /** How far the pointer goes in the tests before a drag starts. */
 const _reach = 4;
-
-/** A place of the pointer, as user-event takes it. */
-type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | readonly unknown[]>;
 
 /** What tells the events of the mouse with the left button down. */
 const _pressed: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary" | "button" | "buttons">> =
@@ -160,21 +158,21 @@ await test("a press that Safari tells after the button came up starts a drag too
     Assert.deepEqual(reports, ["press 10", "move 40", "Released"]);
 });
 
-await test("a cancel, the window without the focus and a lost capture lose the drag", async () => {
-    const ends = [() => {
+await test("a cancel ends the drag as canceled, and a lost focus or a lost capture loses it", async () => {
+    const ends = [["Canceled", () => {
         Send("pointerCancel");
-    }, () => {
+    }], ["Lost", () => {
         fireEvent.blur(window);
-    }, () => {
+    }], ["Lost", () => {
         fireEvent.lostPointerCapture(Handle(), _pressed);
-    }];
+    }]] as const;
 
-    for (const end of ends) {
+    for (const [ending, end] of ends) {
         const reports = DrawHandle();
         await Drag();
         end();
         Send("pointerMove", { button: -1, clientX: 50 });
-        Assert.deepEqual(reports, ["press 10", "move 20", "Lost"]);
+        Assert.deepEqual(reports, ["press 10", "move 20", ending]);
         cleanup();
     }
 });

@@ -1,6 +1,6 @@
 import type { Edge } from "../Docking/Edge.ts";
+import type { Area } from "../Shared/Area.ts";
 import type { IPoint } from "../Shared/IPoint.ts";
-import type { Area } from "./Area.ts";
 import type { DropSpot } from "./DropSpot.ts";
 
 /** The share of the width or height below the strip that belongs to each edge, so that the middle keeps as much. */

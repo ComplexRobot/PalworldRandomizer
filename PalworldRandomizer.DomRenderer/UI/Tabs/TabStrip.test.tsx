@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event";
 import { Profiler, type ProfilerOnRenderCallback } from "react";
 import { MiddleButton } from "../Shared/MouseButtons.ts";
+import type { PointerPlace } from "../Shared/PointerPlace.ts";
 import { FocusedBox } from "../Shared/TestFocus.ts";
 import { RunOnMac } from "../Shared/TestSystem.ts";
 import type { TabCommands } from "./TabCommands.ts";
@@ -13,8 +14,11 @@ import { TabStrip } from "./TabStrip.tsx";
 import { EntrySize, LayOutEntries } from "./TestDragLayout.ts";
 import { NewThreeTabs } from "./TestTabs.ts";
 
-/** A place of the pointer, as user-event takes it. */
-type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | readonly unknown[]>;
+/** What tells the events of the pointer that drags in these tests, which jsdom lets an element capture. */
+const _dragging: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary">> = { pointerId: 1, isPrimary: true };
+
+/** What tells the press of a finger and its moves, whose button is -1. */
+const _finger: Readonly<PointerEventInit> = { ..._dragging, pointerType: "touch", button: 0, buttons: 1 };
 
 /** Draws the strip of a window with the tabs 1, 2 and 3, of which 3 is selected, and calls onDraw at each drawing. */
 function DrawThreeTabs(onEmptySpacePress = mock.fn(), onDraw: ProfilerOnRenderCallback = mock.fn()): TabCommands {
@@ -63,6 +67,12 @@ function FocusedPlace(): number {
 /** Presses the key on the control and tells whether the browser would still do what it does on it. */
 function KeepsDefault(control: HTMLElement, press: KeyboardEventInit): boolean {
     return fireEvent.keyDown(control, press);
+}
+
+/** Sends the tab at the place an event of a pointer. */
+function Send(type: "pointerDown" | "pointerMove" | "pointerUp" | "pointerCancel", place: number,
+    details: PointerEventInit): void {
+    fireEvent[type](TabAt(place), details);
 }
 
 /** The pointer on the entry at the place, at the fraction of its width. */
@@ -464,7 +474,7 @@ await test("a press that arrives as a move of the pointer drags the tab too", as
     const tabs = DrawThreeTabs();
     LayOutEntries();
     window.addEventListener("pointerdown", press => {
-        const move: PointerEventInit = { isPrimary: true, button: 0, buttons: 1, clientX: press.clientX };
+        const move: PointerEventInit = { ..._dragging, button: 0, buttons: 1, clientX: press.clientX };
         press.stopPropagation();
         fireEvent.pointerMove(TabAt(0), move);
     }, { capture: true, once: true });
@@ -487,10 +497,10 @@ await test("a drag goes on when the pressed tab loses the capture, and ends when
     const user = userEvent.setup();
     LayOutEntries();
     await user.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.25)]);
-    fireEvent.lostPointerCapture(TabAt(0));
+    fireEvent.lostPointerCapture(TabAt(0), _dragging);
     await user.pointer(Over(1, 0.75));
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
-    fireEvent.lostPointerCapture(screen.getByRole("tablist"));
+    fireEvent.lostPointerCapture(screen.getByRole("tablist"), _dragging);
     await user.pointer(Over(2, 0.75));
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
 });
@@ -503,10 +513,61 @@ await test("a cancel, a lost capture and a window that loses the focus lay the d
         await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.25)]);
         const entry = TabAt(0).parentElement;
         Assert.equal(entry?.style.transform, "translate(75px)");
-        fireEvent[end](end === "blur" ? window : screen.getByRole("tablist"));
+        fireEvent[end](end === "blur" ? window : screen.getByRole("tablist"), _dragging);
         Assert.equal(entry.hasAttribute("style"), false);
         cleanup();
     }
+});
+
+await test("a press becomes a drag 5 pixels away, and stays one when the pointer comes back", async () => {
+    DrawThreeTabs();
+    const user = userEvent.setup();
+    const entry = TabAt(0).parentElement;
+    LayOutEntries();
+    await user.pointer({ keys: "[MouseLeft>]", ...Over(0, 0.5) });
+
+    for (const [clientX, shown] of [[54, ""], [55, "translate(5px)"], [52, "translate(2px)"]] as const) {
+        await user.pointer({ target: TabAt(0), coords: { clientX } });
+        Assert.equal(entry?.style.transform, shown);
+    }
+
+    await user.pointer("[/MouseLeft]");
+});
+
+await test("a finger that the browser takes over to scroll leaves the tab in its place before the drag", () => {
+    const tabs = DrawThreeTabs();
+    LayOutEntries();
+    Send("pointerDown", 2, { ..._finger, clientX: 250 });
+    Send("pointerMove", 2, { ..._finger, button: -1, clientX: 20 });
+    Assert.deepEqual(OpenAndSelected(tabs)[0], [3, 1, 2]);
+    Send("pointerCancel", 0, _finger);
+    Assert.deepEqual(OpenAndSelected(tabs)[0], [1, 2, 3]);
+    Assert.ok(screen.getByRole("tablist").querySelector("[style]") === null);
+});
+
+await test("a mouse and a second finger neither move nor drop the tab that a finger drags", () => {
+    const tabs = DrawThreeTabs();
+    const others: readonly PointerEventInit[] = [
+        { pointerId: 2, isPrimary: true, pointerType: "mouse" }, { ..._finger, pointerId: 3, isPrimary: false },
+    ];
+    LayOutEntries();
+    Send("pointerDown", 0, { ..._finger, clientX: 50 });
+    Send("pointerMove", 0, { ..._finger, button: -1, clientX: 175 });
+    const dragged = TabAt(1).parentElement;
+    Assert.equal(dragged?.style.transform, "translate(25px)");
+    others.forEach(other => {
+        Send("pointerMove", 2, { ...other, button: -1, buttons: 0, clientX: 280 });
+        Send("pointerDown", 2, { ...other, button: 0, buttons: 1, clientX: 280 });
+        Send("pointerMove", 2, { ...other, button: -1, buttons: 1, clientX: 10 });
+        Send("pointerUp", 2, { ...other, button: 0, buttons: 0, clientX: 10 });
+        Assert.deepEqual(OpenAndSelected(tabs)[0], [2, 1, 3]);
+        Assert.equal(dragged.style.transform, "translate(25px)");
+    });
+    Send("pointerMove", 1, { ..._finger, button: -1, clientX: 275 });
+    Assert.deepEqual(OpenAndSelected(tabs)[0], [2, 3, 1]);
+    Send("pointerUp", 2, { ..._finger, buttons: 0, clientX: 275 });
+    Assert.equal(dragged.hasAttribute("style"), false);
+    Assert.deepEqual(OpenAndSelected(tabs)[0], [2, 3, 1]);
 });
 
 await test("closing the dragged tab ends the drag without an error", async () => {

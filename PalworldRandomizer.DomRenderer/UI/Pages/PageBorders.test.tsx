@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
+import type { PointerPlace } from "../Shared/PointerPlace.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import type { TabCommands } from "../Tabs/TabCommands.ts";
 import { TabElementId } from "../Tabs/TabElementId.ts";
@@ -22,9 +23,6 @@ const _rem = 16;
 /** What tells the events of the mouse with the left button down. */
 const _pressed: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary" | "buttons">> =
     { pointerId: 1, isPrimary: true, buttons: 1 };
-
-/** A place of the pointer, as user-event takes it. */
-type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | readonly unknown[]>;
 
 /** What a test does with the drawn page area. */
 interface IDrawnPages {

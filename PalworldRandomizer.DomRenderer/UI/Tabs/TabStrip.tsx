@@ -8,7 +8,7 @@ import { IsLeftPress } from "../Shared/MouseButtons.ts";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
-import { MoveDraggedTab, StripDragHandlers, WatchDrag } from "./DragHandlers.ts";
+import { FollowScrolling, MoveDraggedTab } from "./DragHandlers.ts";
 import { EntryPlace } from "./EntryPlace.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import { OpenTab } from "./OpenTab.tsx";
@@ -107,7 +107,7 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
             MoveDraggedTab(list.current, drag);
         }
     });
-    useEffect(() => list.current === null ? undefined : WatchDrag(list.current, drag), [drag]);
+    useEffect(() => list.current === null ? undefined : FollowScrolling(list.current, drag), [drag]);
     useEffect(() => list.current === null ? undefined : DropStrayClicks(list.current), []);
     return <div className="tab-strip" role="presentation" ref={strip} onContextMenu={properties.onContextMenu}
         onMouseDown={event => {
@@ -118,8 +118,7 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
             }
         }}>
         <img className="app-icon" src={_iconAddress} alt="" draggable={false} />
-        <div role="tablist" className="tab-list" aria-label={TextOf(texts, "TabListName")} ref={list}
-            {...StripDragHandlers(drag)}>
+        <div role="tablist" className="tab-list" aria-label={TextOf(texts, "TabListName")} ref={list}>
             {ids.map(id => openIds.includes(id)
                 ? <OpenTab key={id} Id={id} Tabs={tabs} Drag={drag} Texts={texts} OnFocusedLeave={noteLeftPlace} />
                 : <UndoItem key={`Undo ${String(id)}`} ElementId={UndoElementId(id)}

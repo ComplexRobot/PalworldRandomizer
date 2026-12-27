@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Area } from "./Area.ts";
+import type { Area } from "../Shared/Area.ts";
 import type { DropSpot } from "./DropSpot.ts";
 import { DropSpotAt, IsOverStrip, ReorderArea } from "./DropSpots.ts";
 

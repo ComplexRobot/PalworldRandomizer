@@ -1,8 +1,7 @@
 import { createStore } from "zustand/vanilla";
-import { ClickReach } from "../Shared/ClickReach.ts";
+import type { Area } from "../Shared/Area.ts";
 import type { FollowedState } from "../Shared/FollowedState.ts";
-import type { IPoint } from "../Shared/IPoint.ts";
-import type { Area } from "./Area.ts";
+import { Distance, type IPoint } from "../Shared/IPoint.ts";
 import type { DropSpot } from "./DropSpot.ts";
 import { DropSpotAt, IsOverStrip, ReorderArea } from "./DropSpots.ts";
 import type { IDropTarget } from "./IDropTarget.ts";
@@ -28,11 +27,6 @@ interface ITabPress {
 /** How far the pointer moves during a drag, across or down, before the order of the tabs follows it again. */
 const _orderStep = 4;
 
-/** The larger of the distances between the points across and down. */
-function Distance(first: IPoint, second: IPoint): number {
-    return Math.max(Math.abs(first.Left - second.Left), Math.abs(first.Top - second.Top));
-}
-
 /** The number from the least to the most that is nearest to the value. */
 function Clamp(value: number, least: number, most: number): number {
     return Math.min(Math.max(value, least), most);
@@ -53,13 +47,13 @@ export class TabDrag {
     /** The tabs of the window. */
     private readonly _tabs: ITabCommands;
 
-    /** The press that is or may become a drag, or null while no button is down on a tab. */
+    /** The last press on a tab, which is or may become a drag, or null once its drag ended. */
     private _press: ITabPress | null = null;
 
-    /** Whether the pointer has moved far enough for the press to be a drag. */
+    /** Whether the press has become a drag. */
     private _isDragging = false;
 
-    /** Where the pointer is during a press on a tab. */
+    /** Where the pointer is during a drag. */
     private _pointer: IPoint = { Left: 0, Top: 0 };
 
     /** Where the pointer was when the order last followed it, in steps, so that no two tabs swap at each pixel. */
@@ -95,42 +89,40 @@ export class TabDrag {
         return this._isDragging;
     }
 
-    /** Takes a press of the left button at the point on the tab of the number, which takes the area. */
+    /**
+     * Takes a press of the left button at the point on the tab of the number, which takes the area. The next move makes
+     * it a drag.
+     */
     public Press(id: number, point: IPoint, area: Area): void {
         const ids = this._tabs.State.getState().Tabs.map(tab => tab.Id);
         this._press = { TabId: id, Point: point, Area: area, IdsBefore: ids.slice(0, ids.indexOf(id)) };
         this._isDragging = false;
         this._isOverStrip = true;
-        this._orderPoint = point;
-        this._triedPlaces.clear();
     }
 
-    /** Takes the point to which the pointer moved, or where it came up, and returns whether it drags a tab. */
-    public Move(point: IPoint): boolean {
+    /** Takes the point to which the pointer of the pressed tab moved, or where it came up. */
+    public Move(point: IPoint): void {
         if (this._press === null) {
-            return false;
+            return;
         }
 
         this._pointer = point;
-        const distance = Distance(point, this._orderPoint);
 
-        if (this._isDragging ? distance >= _orderStep : distance > ClickReach) {
+        if (!this._isDragging || Distance(point, this._orderPoint) >= _orderStep) {
             this._isDragging = true;
             this._orderPoint = point;
             this._triedPlaces.clear();
         }
-
-        return this._isDragging;
     }
 
-    /** Ends the drag, and the press that could still become one, so that no later move moves a tab. */
+    /** Ends the drag and leaves the tab in its place in the strip, so that no later move moves it. */
     public End(): void {
         this._press = null;
         this._isDragging = false;
         this.Aim(null);
     }
 
-    /** Ends the drag as End does, and puts the tab back to its place before the drag. */
+    /** Ends the drag and puts the tab back to its place before it. */
     public Cancel(): void {
         if (this._press !== null) {
             this.PutBack(this._press);

@@ -164,14 +164,6 @@ await test("a tab goes past the Undo item of a closed tab", context => {
     Assert.deepEqual(strip.Tabs.State.getState().ClosedIds, [2]);
 });
 
-await test("a press becomes a drag once the pointer has moved more than 4 pixels", context => {
-    const strip = new DraggedTabs(context);
-    strip.Press(1, 0);
-    Assert.equal(strip.MoveTo(0, 0.54), false);
-    Assert.equal(strip.MoveTo(0, 0.55), true);
-    Assert.equal(strip.MoveTo(0, 0.5), true);
-});
-
 await test("no move moves a tab after the end of the drag or without a press on a tab", context => {
     const strip = new DraggedTabs(context);
     Assert.equal(strip.MoveTo(2, 0.75), false);

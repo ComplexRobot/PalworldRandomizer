@@ -1,19 +1,20 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Area } from "../Shared/Area.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { PartNames, SetHidden, TakeOut } from "./ArrangementRules.ts";
-import { PlaceAt } from "./DropPlaces.ts";
+import { DockPlaceAt } from "./DockPlaces.ts";
 import type { ILength } from "./ILength.ts";
 import { MovePart, PlacesFor } from "./MoveRules.ts";
 import { PartPlace } from "./PartPlaces.ts";
 import { FittedTo } from "./SmallArea.ts";
 import { Column, Part, Row } from "./TestArrangements.ts";
 
-/** An area of the test, whose sides the rules read as those of a rectangle of the page. */
-type Area = Parameters<typeof PlaceAt>[1];
-
 /** The width of a strip in pixels. */
 const _stripWidth = 32;
+
+/** The least width and height of what a finger hits in the tests, in pixels. */
+const _leastTarget = 24;
 
 /** The pixels between two points at which a test tries the pointer. */
 const _step = 8;
@@ -23,7 +24,7 @@ const _pointsOfFinger = 3;
 
 /** The area with the left, the top, the width and the height. */
 function AreaOf(left: number, top: number, width: number, height: number): Area {
-    return { left, top, width, height, right: left + width, bottom: top + height };
+    return { left, top, right: left + width, bottom: top + height };
 }
 
 /** The numbers from 0 up, as many as the count tells. */
@@ -41,15 +42,16 @@ function Pixels(length: ILength, size: number): number {
  * says.
  */
 function PlaceIn(whole: Area, arrangement: Arrangement, moved: string, left: number, top: number, shown = arrangement) {
+    const [width, height] = [whole.right - whole.left, whole.bottom - whole.top];
     const parts = PartNames(shown).map(name => {
         const { Place: place } = PartPlace(shown, name);
         return {
             Name: name,
-            Area: AreaOf(whole.left + Pixels(place.Left, whole.width), whole.top + Pixels(place.Top, whole.height),
-                Pixels(place.Width, whole.width), Pixels(place.Height, whole.height)),
+            Area: AreaOf(whole.left + Pixels(place.Left, width), whole.top + Pixels(place.Top, height),
+                Pixels(place.Width, width), Pixels(place.Height, height)),
         };
     });
-    return PlaceAt({ Left: left, Top: top }, whole, parts, arrangement, moved);
+    return DockPlaceAt({ Left: left, Top: top }, whole, parts, arrangement, moved, _leastTarget);
 }
 
 /**

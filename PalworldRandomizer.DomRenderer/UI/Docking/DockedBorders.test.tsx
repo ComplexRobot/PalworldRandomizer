@@ -3,6 +3,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
+import type { PointerPlace } from "../Shared/PointerPlace.ts";
 import { ReleaseAtOnce } from "../Shared/TestReleases.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { SetHidden } from "./ArrangementRules.ts";
@@ -19,9 +20,6 @@ const _size: IAreaSize = { Width: 100, Height: 100 };
 
 /** A list beside a column of a status above the main part. */
 const _arrangement: Arrangement = Row(1, Part("List", 0.25), Column(0.75, Part("Status", 0.5), Part("Main", 0.5)));
-
-/** A place of the pointer, as user-event takes it. */
-type PointerPlace = Exclude<Parameters<typeof userEvent.pointer>[0], string | readonly unknown[]>;
 
 /** What tells the browser's events of the mouse from those of other pointers. */
 const _mouse: Readonly<Pick<PointerEventInit, "pointerId" | "isPrimary">> = { pointerId: 1, isPrimary: true };

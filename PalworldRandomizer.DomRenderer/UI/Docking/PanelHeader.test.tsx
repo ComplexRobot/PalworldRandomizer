@@ -19,6 +19,9 @@ import { AddAreaSizes } from "./TestAreaSize.ts";
 /** The top, the width and the height of the page in pixels, which jsdom does not lay out. Its left side is at 0. */
 const _page = { Top: 100, Width: 1000, Height: 600 } as const;
 
+/** Where the user takes hold of the title in the first arrangement, 10 pixels below the top edge of the page. */
+const _onTitle: Readonly<Pick<MouseEventInit, "clientX" | "clientY">> = { clientX: 900, clientY: 110 };
+
 /** A point in the main part of the page, near its left end. */
 const _leftOfMain: Readonly<Pick<MouseEventInit, "clientX" | "clientY">> = { clientX: 100, clientY: 500 };
 
@@ -115,6 +118,7 @@ function DropArea(): HTMLElement | null {
 
 AddLayout();
 AddPopovers();
+document.documentElement.style.setProperty("--least-target-size", "24px");
 afterEach(() => {
     cleanup();
     mock.restoreAll();
@@ -126,7 +130,7 @@ await test("a drag of the header shows the place that the panel gets, and the re
     const formerStyle = Results().getAttribute("style");
     const user = userEvent.setup();
     await user.pointer([
-        { keys: "[MouseLeft>]", target: Title(), coords: { clientX: 900, clientY: 110 } }, { coords: _leftOfMain },
+        { keys: "[MouseLeft>]", target: Title(), coords: _onTitle }, { coords: _leftOfMain },
     ]);
     const shown = DropArea()?.getAttribute("style");
     Assert.ok(shown);
@@ -141,7 +145,7 @@ await test("a drag of the header shows the place that the panel gets, and the re
 await test("a release right after a move without the button moves the panel where the pointer came up", async () => {
     const tabs = DrawGenerate();
     const before = ArrangementOf(tabs);
-    await userEvent.pointer({ keys: "[MouseLeft>]", target: Title(), coords: { clientX: 900, clientY: 110 } });
+    await userEvent.pointer({ keys: "[MouseLeft>]", target: Title(), coords: _onTitle });
     ReleaseAtOnce(Title(), _leftOfMain);
     Assert.deepEqual(ArrangementOf(tabs), MovePart(before, "Results", { Neighbor: "Main", Edge: "Left" }));
     Assert.equal(DropArea(), null);
@@ -162,7 +166,7 @@ await test("Escape, a window that loses the focus and a release outside the page
 
     for (const end of ends) {
         await user.pointer([
-            { keys: "[MouseLeft>]", target: Title(), coords: { clientX: 900, clientY: 110 } }, { coords: _leftOfMain },
+            { keys: "[MouseLeft>]", target: Title(), coords: _onTitle }, { coords: _leftOfMain },
         ]);
         Assert.ok(DropArea());
         await end();
@@ -170,6 +174,31 @@ await test("Escape, a window that loses the focus and a release outside the page
         await user.pointer("[/MouseLeft]");
         Assert.equal(ArrangementOf(tabs), before);
     }
+});
+
+await test("a panel stays after a release near the press, and goes to the top edge further away", async () => {
+    const tabs = DrawGenerate();
+    const before = ArrangementOf(tabs);
+    const user = userEvent.setup();
+
+    for (const lefts of [[905], [924], [500, 895]]) {
+        await user.pointer({ keys: "[MouseLeft>]", target: Title(), coords: _onTitle });
+
+        for (const clientX of lefts) {
+            await user.pointer({ coords: { clientX, clientY: 110 } });
+        }
+
+        Assert.ok(DropArea() === null);
+        await user.pointer("[/MouseLeft]");
+        Assert.equal(ArrangementOf(tabs), before);
+    }
+
+    await user.pointer([
+        { keys: "[MouseLeft>]", target: Title(), coords: _onTitle }, { coords: { clientX: 875, clientY: 110 } },
+    ]);
+    Assert.ok(DropArea());
+    await user.pointer("[/MouseLeft]");
+    Assert.deepEqual(ArrangementOf(tabs), MovePart(before, "Results", { Neighbor: null, Edge: "Top" }));
 });
 
 await test("a press on the header without a move changes nothing and leaves the focus", async () => {

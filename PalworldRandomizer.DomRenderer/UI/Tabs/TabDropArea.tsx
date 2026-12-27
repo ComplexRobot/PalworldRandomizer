@@ -13,8 +13,8 @@ interface ITabDropAreaProperties {
     /** The tabs of the window. */
     readonly Tabs: ITabCommands;
 
-    /** The drag of a tab. */
-    readonly Drag: TabDrag;
+    /** The drag of a tab, which tells what a release does with the tab. */
+    readonly Drag: Pick<TabDrag, "Target">;
 }
 
 /** What the layer over the pages shows. */

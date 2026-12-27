@@ -26,6 +26,7 @@ from browser_docked_contents import check_docked_contents
 from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
 from browser_docking_together import check_docking_together
 from browser_drag_contents import check_dragged_contents
+from browser_drag_slips import check_panel_slips, check_swipe_from_tab
 from browser_failed_ui import check_failed_ui
 from browser_files import NAME_IPAD, WITHOUT_HANDLES, check_files, check_ipad_dialog, check_unkept_files
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
@@ -86,15 +87,15 @@ class Case:
     runs_dotnet: bool = True
 
 
-# The cases in their order, in Chromium, in the one whose pages meet the uncaught error of a file that does not load or
-# of a .NET that does not start, or in the one that blocks the storage of every site.
-def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
+# The cases of the first start, of the tabs and of the panels in a page, in their order.
+def tab_and_panel_cases(chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
         Case("Tab strip case", check_strip, chromium, servers.app),
         Case("Tab drag case", check_tab_drag, chromium, servers.app),
         Case("Dragged contents case", partial(check_dragged_contents, servers.page_contents), chromium,
             servers.reported),
+        Case("Swipe from a tab case", check_swipe_from_tab, chromium, servers.app),
         Case("Tab menu case", check_menu, chromium, servers.app),
         Case("Docked tabs case", check_docked_tabs, chromium, servers.app),
         Case("Docked tabs by finger case", check_docked_tabs_by_finger, chromium, servers.app),
@@ -104,6 +105,7 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
         Case("Panel moves case", check_panel_moves, chromium, servers.app),
+        Case("Panel slips case", check_panel_slips, chromium, servers.app),
         Case("Own strips case", check_own_strips, chromium, servers.app),
         Case("Moved borders case", check_moved_borders, chromium, servers.app),
         Case("Panels case", check_panels, chromium, servers.app),
@@ -111,6 +113,14 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Panel menu place case", check_panel_menu_place, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
+    ]
+
+
+# The cases in their order, in Chromium, in the one whose pages meet the uncaught error of a file that does not load or
+# of a .NET that does not start, or in the one that blocks the storage of every site.
+def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
+    return [
+        *tab_and_panel_cases(chromium, servers),
         Case("Page borders case", check_page_borders, chromium, servers.app),
         Case("Resting borders case", check_resting_borders, chromium, servers.app),
         Case("Page border contents case", partial(check_page_border_contents, servers.page_contents), chromium,
