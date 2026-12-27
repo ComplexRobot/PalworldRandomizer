@@ -1,9 +1,9 @@
 from case_fakes.fault import Fault
 
 
-# The panel of an open page of the simulated app: whether it stands at the right side of the page, and the drag of its
-# header.
-class SimulatedPanel:
+# The place of the panel of an open page of the simulated app: whether it stands at the right side of the page, and the
+# drag of its header.
+class SimulatedPanelMove:
     # Starts at the left side, with no drag. The faults change what a drag does.
     def __init__(self, faults: frozenset[Fault]) -> None:
         self._faults = faults

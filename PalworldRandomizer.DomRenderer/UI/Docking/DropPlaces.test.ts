@@ -6,7 +6,7 @@ import { PlaceAt } from "./DropPlaces.ts";
 import type { ILength } from "./ILength.ts";
 import { MovePart, PlacesFor } from "./MoveRules.ts";
 import { PartPlace } from "./PartPlaces.ts";
-import { Column, Part, Row } from "./TestArrangements.ts";
+import { Column, Part, Row } from "./TestAreas.ts";
 
 /** An area of the test, whose sides the rules read as those of a rectangle of the page. */
 type Area = Parameters<typeof PlaceAt>[1];

@@ -1,7 +1,7 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { PartAlone, PutAtEdge, PutBeside, SetHidden, TakeOut } from "./ArrangementRules.ts";
-import { Column, Part, Row } from "./TestArrangements.ts";
+import { Column, Part, Row } from "./TestAreas.ts";
 
 await test("a part at an edge of a part alone makes a row or a column of the two", () => {
     const main = PartAlone("Main");

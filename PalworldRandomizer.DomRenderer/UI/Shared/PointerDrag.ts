@@ -25,6 +25,9 @@ interface IPointerDrag {
     readonly End: (ending: DragEnding) => void;
 }
 
+/** The handlers with which an element takes the press that may become a drag. */
+type DragHandlers = Pick<DOMAttributes<HTMLElement>, "onPointerDown" | "onPointerMove">;
+
 /** The key that ends a drag. */
 const _escapeKey = "Escape";
 
@@ -202,8 +205,7 @@ class PointerWay {
  * on the element at the point may become. During a press, the browser selects no text, and during a drag, the wheel
  * scrolls nothing. The style of the element has to keep a finger from scrolling, with touch-action.
  */
-export function PointerDragHandlers(begin: (start: IPoint) => IPointerDrag):
-    Pick<DOMAttributes<HTMLElement>, "onPointerDown" | "onPointerMove"> {
+export function PointerDragHandlers(begin: (start: IPoint) => IPointerDrag): DragHandlers {
     /** Follows the pointer of a press of the left button, and of no second finger. */
     const takePress: PointerEventHandler<HTMLElement> = event => {
         if (event.isPrimary && IsPress(event)) {

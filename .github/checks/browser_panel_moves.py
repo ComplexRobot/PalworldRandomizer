@@ -292,7 +292,7 @@ def shown_area(page):
 
 
 # Runs every check of this file on the page once the app runs.
-def check_panels(page, results):
+def check_panel_moves(page, results):
     wait_for_start(page)
     page.emulate_focus()
     page.click_element(page_button(PAGES[1]))

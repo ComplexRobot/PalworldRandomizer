@@ -55,19 +55,22 @@ function IsOnButtons(target: EventTarget): boolean {
  * it is.
  */
 export function PanelHeader(properties: IPanelHeaderProperties): ReactNode {
-    const { Name: name, Title: title, Arrangement: arrangement, Texts: texts } = properties;
+    const {
+        Name: name, Title: title, TitleId: titleId, HideButton: hideButton, Arrangement: arrangement, Parts: parts,
+        Texts: texts, OnAim: onAim, OnChange: onChange, OnHide: onHide,
+    } = properties;
 
     /** Moves the panel to the place, unless it stands there already. */
     function Move(place: IDockPlace): void {
         if (MovePart(arrangement, name, place) !== arrangement) {
-            properties.OnChange(before => MovePart(before, name, place));
+            onChange(before => MovePart(before, name, place));
         }
     }
 
     /** Lets a press beside the buttons become a drag of the panel. */
     function Press(event: PointerEvent<HTMLElement>): void {
         if (!IsOnButtons(event.target)) {
-            DragPanel(event, name, arrangement, properties.OnAim, Move);
+            DragPanel(event, name, arrangement, onAim, Move);
         }
     }
 
@@ -79,13 +82,13 @@ export function PanelHeader(properties: IPanelHeaderProperties): ReactNode {
         }}>
         <div className="panel-handle">
             <SymbolText Name="ReOrderDotsVertical" />
-            <h2 className="panel-title" id={properties.TitleId}>{title}</h2>
+            <h2 className="panel-title" id={titleId}>{title}</h2>
         </div>
         <div className="panel-buttons">
             <MoveMenu Name={TextWith(texts, "MovePanelButtonName", title)}
-                Rows={MoveRows(arrangement, name, properties.Parts, texts, Move)} />
-            <button type="button" className="flat-button" ref={properties.HideButton}
-                aria-label={TextWith(texts, "HidePanelButtonName", title)} onClick={properties.OnHide}>
+                Rows={MoveRows(arrangement, name, parts, texts, Move)} />
+            <button type="button" className="flat-button" ref={hideButton}
+                aria-label={TextWith(texts, "HidePanelButtonName", title)} onClick={onHide}>
                 <SymbolText Name="Subtract" />
             </button>
         </div>

@@ -46,6 +46,12 @@ function IsIn(area: Area, point: IPoint): boolean {
     return _edgesDown.every(edge => IsStart(edge) ? Depth(area, edge, point) >= 0 : Depth(area, edge, point) > 0);
 }
 
+/** Whether the point in the area lies in the band along its edge that stands for this edge. */
+function IsInBand(area: Area, edge: Edge, point: IPoint): boolean {
+    const depth = Depth(area, edge, point);
+    return IsStart(edge) ? depth < _leastTarget : depth <= _leastTarget;
+}
+
 /** How far the point lies from the area, across or down, or 0 for a point in it. */
 function Distance(area: Area, point: IPoint): number {
     return Math.max(0, ..._edgesDown.map(edge => -Depth(area, edge, point)));
@@ -136,7 +142,7 @@ export function PlaceAt(point: IPoint, whole: Area, parts: readonly IPartArea[],
         return PlaceAlong(point, part.Area, PlacesAlong(part, touched, arrangement, moved));
     }
 
-    const [edge] = _edgesDown.filter(near => Depth(whole, near, point) < _leastTarget)
+    const [edge] = _edgesDown.filter(near => IsInBand(whole, near, point))
         .toSorted((first, second) => Depth(whole, first, point) - Depth(whole, second, point));
 
     if (edge !== undefined) {

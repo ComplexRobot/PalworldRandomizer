@@ -74,5 +74,5 @@ def dragging_a_panel_moves_it(context: CaseContext) -> None:
         lambda place: place > middle)
 
 
-# The case of the panels, the same on every target.
-PANEL_CASES = (Case("Dragging a panel by its header moves it, and Escape leaves it", dragging_a_panel_moves_it),)
+# The case of the moves of a panel, the same on every target.
+PANEL_MOVE_CASES = (Case("Dragging a panel by its header moves it, and Escape leaves it", dragging_a_panel_moves_it),)

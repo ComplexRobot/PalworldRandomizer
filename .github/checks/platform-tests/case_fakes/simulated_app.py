@@ -8,7 +8,7 @@ from case_fakes.simulated_keys import simulated_shortcuts
 from case_fakes.simulated_languages import SimulatedLanguages
 from case_fakes.simulated_layout import SimulatedLayout
 from case_fakes.simulated_menu import SimulatedMenu
-from case_fakes.simulated_panel import SimulatedPanel
+from case_fakes.simulated_panel_move import SimulatedPanelMove
 from case_fakes.simulated_tab import SimulatedTab
 from case_fakes.simulated_undo_item import SimulatedUndoItem
 from cases.drag_kind import DragKind
@@ -163,8 +163,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     def move_pointer(self, point: Point) -> None:
         self._pointer = point
 
-        if self._selected.panel is not None:
-            self._selected.panel.move(point.left > BOUNDS.center.left)
+        if self._selected.panel_move is not None:
+            self._selected.panel_move.move(point.left > BOUNDS.center.left)
 
         if self._dragged is None:
             return
@@ -207,13 +207,13 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._dragged = region.item
             self._drag_start = self._pointer
             self._dragging = False
-        elif region.kind == RegionKind.PANEL_HEADER and self._selected.panel is not None:
-            self._selected.panel.press()
+        elif region.kind == RegionKind.PANEL_HEADER and self._selected.panel_move is not None:
+            self._selected.panel_move.press()
 
     # InputDevice: releases the button, which ends a drag.
     def release_button(self, button: MouseButton) -> None:
-        if self._selected.panel is not None:
-            self._selected.panel.release()
+        if self._selected.panel_move is not None:
+            self._selected.panel_move.release()
 
         if not (self._covered() and Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW in self._faults):
             self._dragged = None
@@ -268,8 +268,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     def _escape(self) -> None:
         self._menu = None
 
-        if self._selected.panel is not None:
-            self._selected.panel.escape()
+        if self._selected.panel_move is not None:
+            self._selected.panel_move.escape()
 
     # Adds the late second tab once its time came.
     def _catch_up(self) -> None:
@@ -351,7 +351,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 self._focus_search_box()
             case RegionKind.PAGE_BUTTON, _:
                 self._search_focused = False
-                self._selected.panel = SimulatedPanel(self._faults)
+                self._selected.panel_move = SimulatedPanelMove(self._faults)
             case RegionKind.LANGUAGE_BUTTON, _:
                 self._search_focused = False
                 self._languages.open()

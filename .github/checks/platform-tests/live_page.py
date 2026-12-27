@@ -6,7 +6,7 @@ from cases.drop_cases import drops_change_only_the_text_of_a_text_box
 from cases.geometry import bottom
 from cases.language_cases import language_list_keeps_the_keys
 from cases.new_tab_page import FOUND_PAGE, PAGES, SEARCH
-from cases.panel_cases import dragging_a_panel_moves_it
+from cases.panel_move_cases import dragging_a_panel_moves_it
 from cases.search_cases import TYPED, typing_needs_no_click
 from cases.supplies import Supplies
 from cases.window_button import WindowButton

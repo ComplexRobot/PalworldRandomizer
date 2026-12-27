@@ -18,7 +18,7 @@ import { PartPlace } from "./PartPlaces.ts";
 const _page = { Top: 100, Width: 1000, Height: 600 } as const;
 
 /** A point in the main part of the page, near its left end. */
-const _leftOfMain = { clientX: 100, clientY: 500 } as const;
+const _leftOfMain: Readonly<Pick<MouseEventInit, "clientX" | "clientY">> = { clientX: 100, clientY: 500 };
 
 /** The arrangement of the page in the selected tab. */
 function ArrangementOf(tabs: TabCommands): Arrangement {

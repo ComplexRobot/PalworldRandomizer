@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Arrangement } from "./Arrangement.ts";
 import { MovePart, PlacesFor } from "./MoveRules.ts";
-import { Column, Part, Row } from "./TestArrangements.ts";
+import { Column, Part, Row } from "./TestAreas.ts";
 
 /** A status above the main part, and results at the right of both. */
 function Generate(): Arrangement {
