@@ -3,6 +3,7 @@ from cases.case import Case
 from cases.category_cases import CATEGORY_CASES
 from cases.date_cases import DATE_CASES
 from cases.docking_cases import docking_cases
+from cases.docking_keys_cases import DOCKING_KEYS_CASES
 from cases.drag_cases import drag_cases
 from cases.drop_cases import DROP_CASES
 from cases.language_cases import LANGUAGE_CASES
@@ -36,6 +37,7 @@ def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
         *BORDER_CASES,
         *page_border_cases(profile),
         *shortcut_cases(profile.operating_system),
+        *DOCKING_KEYS_CASES,
         *window_cases(profile),
     )
     names = [case.name for case in cases]

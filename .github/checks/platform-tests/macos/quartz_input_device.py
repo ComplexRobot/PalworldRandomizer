@@ -40,9 +40,11 @@ KEY_CODES = {
     Key.SHIFT: _KeyCode(56, 1 << 17),
     Key.ALT: _KeyCode(58, 1 << 19),
     Key.COMMAND: _KeyCode(55, 1 << 20),
+    Key.F10: _KeyCode(109),
     Key.TAB: _KeyCode(48),
     Key.LEFT: _KeyCode(123),
     Key.RIGHT: _KeyCode(124),
+    Key.DOWN: _KeyCode(125),
     Key.ESCAPE: _KeyCode(53),
     Key.ENTER: _KeyCode(36),
 }

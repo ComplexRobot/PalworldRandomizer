@@ -1,10 +1,11 @@
 # Live tests of the page of the published desktop app: typed text, the keys that edit it, the New Tab page, a panel, the
-# licenses, the borders of a page, the keys that a web view would act on itself and what a user drops on the page.
-# live_desktop.py runs them.
+# licenses, the borders of a page, docking by the keys alone, the keys that a web view would act on itself and what a
+# user drops on the page. live_desktop.py runs them.
 from collections.abc import Callable
 
 from cases.border_cases import dragging_a_border_changes_the_sizes
 from cases.category_cases import LICENSES
+from cases.docking_keys_cases import keys_alone_dock
 from cases.drop_cases import drops_change_only_the_text_of_a_text_box
 from cases.geometry import bottom, right
 from cases.language_cases import language_list_keeps_the_keys
@@ -138,6 +139,11 @@ class PageTests(DesktopTestCase):
     def test_dragging_a_border_changes_the_sizes_of_its_neighbors(self) -> None:
         with self.session() as session:
             dragging_a_border_changes_the_sizes(self.shared_steps(session))
+
+    # The keys alone hide a panel, change its size and move it, and dock a tab and bring it back.
+    def test_the_keys_alone_dock(self) -> None:
+        with self.session() as session:
+            keys_alone_dock(self.shared_steps(session))
 
     # The first page and each tab that a shortcut shows take typed text without a click.
     def test_typed_text_reaches_each_page_without_a_click(self) -> None:

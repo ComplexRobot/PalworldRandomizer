@@ -23,6 +23,9 @@ DRAGGED_CONTENTS = "A page keeps its contents while a drag docks its tab"
 # The case of the contents of a page.
 KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in another tab"
 
+# The case of the keyboard.
+KEYBOARD_CASE = "The keys alone hide, resize and move a panel and dock a tab"
+
 # The case of the contents of a moved panel.
 MOVED_CONTENTS = "A moved panel keeps its text, selection, scroll position and focus"
 
@@ -251,6 +254,26 @@ PLANTED = (
         "click the strip: expected the panel open in its former size, its button with the keys within"),
     (Fault.PANEL_OPENS_IN_ANOTHER_SIZE, FIREFOX_ON_LINUX, "A panel hides to a strip, which opens it again",
         "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
+    (Fault.TAB_KEY_LEAVES_OUT_THE_HIDE_BUTTON, WINDOWS_DESKTOP, KEYBOARD_CASE,
+        "press Tab until Hide Spawn areas has the keys: expected one other control with the keys after each press "
+        "within"),
+    (Fault.RIGHT_KEY_LEAVES_THE_PANEL_ITS_SIZE, FIREFOX_ON_LINUX, KEYBOARD_CASE,
+        "press Right on the border of the panel: expected the border with the keys further right, and the end of the "
+        "panel as well within 10.0 seconds; last observed (0"),
+    (Fault.MOVED_BORDER_LOSES_THE_KEYS, CHROME_ON_WINDOWS, KEYBOARD_CASE,
+        "press Right on the border of the panel: expected the border with the keys further right, and the end of the "
+        "panel as well within 10.0 seconds; last observed None"),
+    (Fault.PICKED_EDGE_LEAVES_THE_PANEL, SAFARI_ON_MAC, KEYBOARD_CASE,
+        "press Enter on 'Right edge': expected the panel at the right side, with the keys on the button of its menu "
+        "within 10.0 seconds; last observed [(False, True)]"),
+    (Fault.MOVED_PANEL_LOSES_THE_KEYS, LINUX_DESKTOP, KEYBOARD_CASE,
+        "press Enter on 'Right edge': expected the panel at the right side, with the keys on the button of its menu "
+        "within 10.0 seconds; last observed [(True, False)]"),
+    (Fault.MENU_KEYS_OPEN_NO_MENU, MAC_DESKTOP, KEYBOARD_CASE,
+        "press Control+Enter on tab 1: expected a row of the menu with the keys within"),
+    (Fault.DOCKED_TAB_LOSES_THE_KEYS, CHROME_ON_LINUX, KEYBOARD_CASE,
+        "press Enter on 'Dock left': expected tab, tab*, plus; one at the left side; Pal Spawn Editor; the keys on "
+        "tab 1 within 10.0 seconds; last observed 'tab, tab*, plus; one at the left side; Pal Spawn Editor'"),
     (Fault.BORDER_DRAG_MOVES_NOTHING, WINDOWS_DESKTOP, "Dragging a border changes the sizes of its neighbors",
         "drag the border to the right: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
     (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, FIREFOX_ON_LINUX,
