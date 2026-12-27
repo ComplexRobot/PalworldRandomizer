@@ -5,6 +5,7 @@ from cases.case import Case
 from cases.case_context import CaseContext
 from cases.drag_kind import DragKind
 from cases.geometry import bottom
+from cases.operating_system import OperatingSystem
 from cases.search_cases import TYPED
 from driver.point import Point
 
@@ -16,11 +17,13 @@ PAGE_INSET = 60
 
 
 # A file, a link and a text that the user drops on the page change nothing, nor does a file on the search box. The
-# search box takes a text.
+# search box takes a text, but not in the desktop app on Windows and macOS. There the host takes each drop, because it
+# alone learns the paths of files, and the page gets none.
 def drops_change_only_the_text_of_a_text_box(context: CaseContext) -> None:
     window = context.window().bounds
     page = Point(window.center.left, bottom(window) - PAGE_INSET)
     search_box = context.locators().search_box().bounds.center
+    takes_text = not context.profile.is_desktop or context.profile.operating_system is OperatingSystem.LINUX
 
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder).resolve() / "Dropped.html"
@@ -29,7 +32,8 @@ def drops_change_only_the_text_of_a_text_box(context: CaseContext) -> None:
         _drop(context, "drop a file on the search box", DragKind.ADDRESS, file.as_uri(), search_box, "")
         _drop(context, "drop a link on the page", DragKind.ADDRESS, LINK, page, "")
         _drop(context, "drop a text on the page", DragKind.TEXT, LINK, page, "")
-        _drop(context, "drop a text on the search box", DragKind.TEXT, TYPED, search_box, TYPED)
+        _drop(context, "drop a text on the search box", DragKind.TEXT, TYPED, search_box,
+            TYPED if takes_text else "")
 
 
 # Drops the value of the kind at the point, and requires one tab whose search box holds the text.

@@ -12,6 +12,7 @@ from driver.rectangle import Rectangle
 from windows import win32
 from windows.display_scale import NEXT_SCALE, NEXT_SCALE_STEP, set_display_scale
 from windows.windows_app_process import WindowsAppProcess
+from windows.windows_file_dialog import WindowsFileDialog
 from windows.windows_other_window import WindowsOtherWindow
 from windows.windows_target import windows_target
 
@@ -31,6 +32,10 @@ class WindowsSystem(DesktopSystem[WindowsAppProcess]):
     # DesktopSystem: the Windows driver.
     def new_target(self, executable: Path) -> DesktopTarget[WindowsAppProcess]:
         return windows_target(executable, self._clock)
+
+    # DesktopSystem: the dialog of Windows.
+    def file_dialog(self, target: DesktopTarget[WindowsAppProcess]) -> WindowsFileDialog:
+        return WindowsFileDialog(target.app, target.input_device)
 
     # DesktopSystem: a pop-up window of the test process.
     def other_window(self) -> OtherWindow:

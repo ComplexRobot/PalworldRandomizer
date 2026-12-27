@@ -13,6 +13,7 @@ import sys
 import unittest
 from pathlib import Path
 
+from desktop.kept_files import keep_game_files
 from desktop.live_run import run_live_tests
 from driver.clock import Clock
 from driver.launched_process import LaunchedProcess
@@ -129,9 +130,10 @@ def build_planted_host() -> None:
         str(CARGO)], cwd=HOST, env={**os.environ, "TAURI_CONFIG": json.dumps(settings)}, check=True)
 
 
-# Runs the app until its script is done and the page has answered again, for at most RUN_SECONDS, prints its output and
-# returns the lines of the script without what they start with.
+# Runs the app, with two game files that the user chose before, until its script is done and the page has answered
+# again, for at most RUN_SECONDS, prints its output and returns the lines of the script without what they start with.
 def run_planted_host() -> list[str]:
+    keep_game_files()
     app = LaunchedProcess(EXECUTABLE)
     app.start()
 

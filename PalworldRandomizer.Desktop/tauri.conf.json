@@ -20,7 +20,6 @@
                 "titleBarStyle": "Overlay",
                 "hiddenTitle": true,
                 "trafficLightPosition": { "x": 16, "y": 25 },
-                "dragDropEnabled": false,
                 "browserAcceleratorKeys": false,
                 "backgroundColor": "#121212"
             }

@@ -3,13 +3,20 @@
 //! page starts, and removes it.
 #![windows_subsystem = "windows"]
 
+mod DialogFolder;
+mod FileFault;
+mod FileType;
 mod HostLog;
 mod IDisk;
+mod IFileChooser;
+mod IFileLook;
 mod INotice;
 mod IQuestion;
 mod ISplash;
 #[cfg(target_os = "linux")]
 mod Linux;
+#[cfg(not(target_os = "linux"))]
+mod NativeChooser;
 #[cfg(not(target_os = "linux"))]
 mod NativeQuestion;
 mod PageWatch;
@@ -22,13 +29,19 @@ mod WebViewFolder;
 mod Windows;
 
 use crate::IDisk::IDisk as _;
+use crate::IFileChooser::IFileChooser as _;
+use crate::IFileLook::IFileLook as _;
 use crate::INotice::INotice as _;
+#[cfg(target_os = "linux")]
+use crate::Linux::GtkChooser::GtkChooser as Chooser;
 #[cfg(target_os = "linux")]
 use crate::Linux::GtkQuestion::GtkQuestion as Question;
 #[cfg(target_os = "linux")]
 use crate::Linux::GtkSplash::GtkSplash as Splash;
 #[cfg(target_os = "linux")]
 use crate::Linux::WindowDrag;
+#[cfg(not(target_os = "linux"))]
+use crate::NativeChooser::NativeChooser as Chooser;
 #[cfg(not(target_os = "linux"))]
 use crate::NativeQuestion::NativeQuestion as Question;
 #[cfg(not(target_os = "linux"))]
@@ -38,7 +51,7 @@ use crate::Windows::WindowDrag;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::async_runtime::spawn_blocking;
+use tauri::async_runtime::{channel, spawn_blocking};
 use tauri::image::Image;
 use tauri::ipc::InvokeError;
 use tauri::utils::config::WindowConfig;
@@ -55,6 +68,9 @@ const _logs: &str = "Logs";
 
 /// What the user reads above the reason when the start fails.
 const _notStarted: &str = "Palworld Randomizer could not start.";
+
+/// What the page hears when the dialog for a file ended without an answer. The log holds the reason.
+const _noDialog: &str = "The dialog for the file did not open.";
 
 /// Whether the window has the frame of the system, with its buttons over the page and its shadow. On the other systems
 /// the page draws the buttons.
@@ -159,6 +175,38 @@ fn StartDrag(window: Window, across: f64, down: f64) -> tauri::Result<bool> {
     WindowDrag::Start(&window, across, down)
 }
 
+/// Has the user choose a file in a dialog over the window, and returns its path, or none when the user cancels. The
+/// dialog has the title and shows the files of the first type at first. It starts in the folder of the present file, or
+/// in the present path when that is a folder. When the drive does not answer soon, it starts where the system chooses,
+/// because the dialog of Windows shows only once its folder has answered. The page calls this. The main thread only
+/// opens the dialog, so that the page and the window go on meanwhile.
+#[tauri::command]
+async fn ChooseFile(
+    window: Window,
+    title: String,
+    types: Vec<FileType::FileType>,
+    present: Option<PathBuf>,
+) -> Result<Option<PathBuf>, InvokeError> {
+    let look = move || present.and_then(|path| DialogFolder::FindFolder(SystemDisk::SystemDisk, path));
+    let folder = spawn_blocking(look).await?;
+    let (answer, mut chosen) = channel(1);
+    let owner = window.clone();
+    window.run_on_main_thread(move || {
+        if let Err(failure) = Chooser.Open(&owner, &title, &types, folder.as_deref(), answer) {
+            error!("{failure}");
+        }
+    })?;
+    Ok(chosen.recv().await.ok_or(_noDialog)?)
+}
+
+/// Tries to open and read the file, and returns the name of the reason when the app cannot. The page calls this. It
+/// runs on a thread that is meant for waiting, because a drive can take long to answer or never do so.
+#[tauri::command]
+async fn FindFileFault(path: PathBuf) -> Result<Option<&'static str>, InvokeError> {
+    let tried = spawn_blocking(move || SystemDisk::SystemDisk.TryFile(&path).err().map(|fault| fault.Name()));
+    Ok(tried.await?)
+}
+
 /// Starts the app with the plugins through which its page starts the app's process and tells Windows 11 where it draws
 /// the maximize button.
 fn main() -> tauri::Result<()> {
@@ -176,6 +224,8 @@ fn main() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             ProvideProgram,
             RemoveProgram,
+            ChooseFile,
+            FindFileFault,
             #[cfg(not(target_os = "macos"))]
             StartDrag
         ])

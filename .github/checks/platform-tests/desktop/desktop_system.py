@@ -4,6 +4,7 @@ from pathlib import Path
 
 from cases.other_window import OtherWindow
 from desktop.drawn_frame import DrawnFrame
+from desktop.file_dialog import FileDialog
 from desktop.limits import WAIT_SECONDS
 from desktop.system_traits import SystemTraits
 from desktop.window_frame import WindowFrame
@@ -44,6 +45,11 @@ class DesktopSystem[App: DesktopApp](ABC):
     # unless the system overrides this.
     def free_input_device(self, target: DesktopTarget[App]) -> InputDevice:
         return target.input_device
+
+    # The dialog in which the user chooses a file for the app of the target.
+    @abstractmethod
+    def file_dialog(self, target: DesktopTarget[App]) -> FileDialog:
+        pass
 
     # A window of another app, not open yet.
     @abstractmethod

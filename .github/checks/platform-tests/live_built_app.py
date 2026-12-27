@@ -6,6 +6,7 @@ import unittest
 import psutil
 
 from desktop.app_processes import dotnet_programs, page_processes
+from desktop.kept_files import keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
 from driver.clock import Clock
@@ -27,9 +28,11 @@ RUN_SECONDS = 300
 
 # The app that starts with its .NET program.
 class BuiltAppTests(unittest.TestCase):
-    # Starts the program, and waits until the page of its window shows and got the answer of the program. The page then
-    # runs in a process of its own and started one copy of the program, and the error log has no new entry.
+    # Starts the program with two game files that the user chose before, and waits until the page of its window shows
+    # and got the answer of the program. The page then runs in a process of its own and started one copy of the
+    # program, and the error log has no new entry.
     def setUp(self) -> None:
+        keep_game_files()
         self.clock = Clock()
         self.log = marked_error_log()
         self.started: list[psutil.Process] = []

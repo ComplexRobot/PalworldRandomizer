@@ -12,6 +12,7 @@ from driver.rectangle import Rectangle
 from macos.core_foundation import CoreFoundation
 from macos.core_graphics import CoreGraphics
 from macos.mac_app_process import MacAppProcess
+from macos.mac_file_dialog import MacFileDialog
 from macos.mac_other_window import MacOtherWindow
 from macos.mac_target import mac_target
 from macos.quartz_input_device import QuartzInputDevice
@@ -39,6 +40,10 @@ class MacSystem(DesktopSystem[MacAppProcess]):
     # DesktopSystem: input without the check of the driver, which refuses a press on the window of another program.
     def free_input_device(self, target: DesktopTarget[MacAppProcess]) -> InputDevice:
         return QuartzInputDevice(CoreGraphics(CoreFoundation()), self._clock)
+
+    # DesktopSystem: the sheet of macOS.
+    def file_dialog(self, target: DesktopTarget[MacAppProcess]) -> MacFileDialog:
+        return MacFileDialog(target.app, self.free_input_device(target), self._clock)
 
     # DesktopSystem: a window of the script runner of macOS.
     def other_window(self) -> OtherWindow:

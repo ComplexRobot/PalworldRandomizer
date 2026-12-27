@@ -64,6 +64,9 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._clock = clock
         self._faults = faults
         self._draws_window_buttons = profile.is_desktop or Fault.BROWSER_DRAWS_WINDOW_BUTTONS in faults
+        self._refuses_text = Fault.SEARCH_BOX_REFUSES_A_DROPPED_TEXT in faults or (profile.is_desktop
+            and profile.operating_system is not OperatingSystem.LINUX
+            and Fault.HOST_LEAVES_A_DROPPED_TEXT_TO_THE_PAGE not in faults)
         self._shortcuts = simulated_shortcuts(profile.operating_system, faults)
         self._running = False
         self._errors: list[str] = []
@@ -167,13 +170,14 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._cover = None
         self._foreground = True
 
-    # Takes the value of the kind that a user drops at the point: the search box takes a text, and nothing else happens.
+    # Takes the value of the kind that a user drops at the point: the search box takes a text, unless the host keeps it
+    # from the page, and nothing else happens.
     def take_drop(self, kind: DragKind, value: str, point: Point) -> None:
         region = self._layout().region_at(point)
         on_search_box = region is not None and region.kind == RegionKind.SEARCH_BOX
 
         match kind:
-            case DragKind.TEXT if on_search_box and Fault.SEARCH_BOX_REFUSES_A_DROPPED_TEXT not in self._faults:
+            case DragKind.TEXT if on_search_box and not self._refuses_text:
                 self._insert(value)
             case DragKind.ADDRESS if on_search_box and Fault.DROPPED_ADDRESS_GOES_INTO_THE_SEARCH_BOX in self._faults:
                 self._insert(value)

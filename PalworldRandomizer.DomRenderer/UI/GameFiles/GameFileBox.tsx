@@ -26,22 +26,29 @@ interface IGameFileBoxProperties {
 
 /** What a button that opens a dialog for the file shows and does. */
 interface IDialogButtonProperties {
-    /** What the button shows. */
-    readonly children: ReactNode;
+    /** The symbol that the button shows before its text, if any. */
+    readonly children?: ReactNode;
 
-    /** The id of the label of the file, whose name follows that of the button. */
-    readonly LabelId: string;
+    /** What the button does, which it shows. */
+    readonly Text: string;
+
+    /** The name of the file. */
+    readonly File: GameFileName;
 
     /** Opens the dialog. */
     readonly OnClick: () => void;
 }
 
-/** A button that opens a dialog for the file. */
+/**
+ * A button that opens a dialog for the file. A screen reader tells its text and then the file. The button holds both as
+ * one text, because WebKitGTK can leave the file out of a name that refers to the button itself and to the label.
+ */
 function DialogButton(properties: IDialogButtonProperties): ReactNode {
-    const id = useId();
-    return <button type="button" id={id} className="flat-button framed-button"
-        aria-labelledby={`${id} ${properties.LabelId}`} onClick={properties.OnClick}>
+    const { Text: text } = properties;
+    return <button type="button" className="flat-button framed-button"
+        aria-label={`${text} ${DiskName(properties.File)}`} onClick={properties.OnClick}>
         {properties.children}
+        {text}
     </button>;
 }
 
@@ -55,10 +62,9 @@ export function GameFileBox(properties: IGameFileBoxProperties): ReactNode {
     const box = useStore(files.State, state => state.Boxes[name]);
     const isDraggedOver = useStore(files.State, state => state.DraggedOver === name);
     const id = useId();
-    const labelId = `${id}label`;
     const descriptionId = `${id}description`;
     return <div className="game-file">
-        <label className="setting-label" id={labelId} htmlFor={id}>{DiskName(name)}</label>
+        <label className="setting-label" htmlFor={id}>{DiskName(name)}</label>
         <p className="setting-description" id={descriptionId}>{TextOf(texts, `${name}Description`)}</p>
         <div className="file-box" data-game-file={name} data-needed={box.IsNeeded} data-dragged-over={isDraggedOver}>
             <FileTextBox Id={id} DescriptionId={descriptionId} File={box.File} IsInvalid={box.Problem !== null}
@@ -67,17 +73,14 @@ export function GameFileBox(properties: IGameFileBoxProperties): ReactNode {
                     files.Type(name, text);
                 } : null} />
             {box.Problem !== null && <WarningMark Text={ProblemText(box.Problem, name, texts)} />}
-            <DialogButton LabelId={labelId} OnClick={() => {
+            <DialogButton Text={TextOf(texts, "ChooseFileButtonName")} File={name} OnClick={() => {
                 files.Choose(name, properties.ShowsAllFiles);
             }}>
                 <SymbolText Name="Folder" />
-                {TextOf(texts, "ChooseFileButtonName")}
             </DialogButton>
-            {hasUnkept && <DialogButton LabelId={labelId} OnClick={() => {
+            {hasUnkept && <DialogButton Text={TextOf(texts, "ChooseUnkeptFileButtonName")} File={name} OnClick={() => {
                 files.ChooseUnkept(name);
-            }}>
-                {TextOf(texts, "ChooseUnkeptFileButtonName")}
-            </DialogButton>}
+            }} />}
         </div>
         <p className="file-note">{NoteText(box, name, texts)}</p>
     </div>;

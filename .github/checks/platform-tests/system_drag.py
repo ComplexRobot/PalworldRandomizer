@@ -1,6 +1,6 @@
 from cases.drag_kind import DragKind
 from cases.foreign_drag import ForeignDrag
-from cases.geometry import bottom
+from cases.geometry import bottom, contains, right
 from drag_source import SIZE, DragSource
 from driver.clock import Clock
 from driver.drag import drag
@@ -29,10 +29,9 @@ class SystemDrag(ForeignDrag):
 
     # ForeignDrag: fails also when the drag ends more than END_ERROR away from the point. Leaves no button held.
     def drop(self, kind: DragKind, value: str, app_window: Rectangle, end: Point) -> None:
-        corner = Point(app_window.left + INSET, bottom(app_window) - INSET - SIZE)
         actions = InputActions(self._device, self._window_reader)
 
-        with DragSource(kind, value, corner) as source:
+        with DragSource(kind, value, _corner(app_window, end), end) as source:
             start = source.start
 
             try:
@@ -45,3 +44,12 @@ class SystemDrag(ForeignDrag):
 
         if max(abs(found.left - end.left), abs(found.top - end.top)) > END_ERROR:
             raise StepFailure(f"drag {value!r} to {end}", "a drag that ends there", f"one that ended at {found}")
+
+
+# The upper left corner of the window of a drag that ends at the point: over the lower left corner of the app window, or
+# over its lower right corner when the window would cover the point.
+def _corner(app_window: Rectangle, end: Point) -> Point:
+    top = bottom(app_window) - INSET - SIZE
+    left = app_window.left + INSET
+    covers_end = contains(Rectangle(left, top, SIZE, SIZE), end)
+    return Point(right(app_window) - INSET - SIZE if covers_end else left, top)

@@ -8,15 +8,14 @@ from cases.date_cases import CHOSEN_ORDER, choose_date_order, require_date_order
 from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button_show_the_same_language,
     open_language_list, require_language)
 from desktop.desktop_test_case import DesktopTestCase
+from desktop.kept_files import keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from driver.app_data import CLOSE_MESSAGE, app_data_folder
+from driver.app_data import CLOSE_MESSAGE, settings_path
+from driver.phases import UI_SHOWN
 from driver.session import Session
 from driver.systems import LINUX
 
 ENCODING = "utf-8"
-
-# The name of the file in which the app keeps its settings.
-SETTINGS_FILE = "Setup.json"
 
 # The code of the language that the tests choose.
 LANGUAGE_CODE = '"de"'
@@ -27,15 +26,19 @@ ORDER_NAME = '"DayMonthYear"'
 # A text that holds no settings.
 DAMAGED_SETTINGS = "{"
 
+# The number of the messages of an app with damaged settings: the one about them and one about each game file.
+MESSAGES = 3
+
 
 # The settings.
 class SettingsTests(DesktopTestCase):
-    # The file in which the app keeps its settings, and which is missing as before a first start. Removes it after the
-    # test too.
+    # The file in which the app keeps its settings, without any setting that the user changed. It holds the paths of the
+    # two game files alone, with which the app opens the New Tab page. Removes it after the test too.
     def missing_settings(self) -> Path:
-        folder = app_data_folder() / "Config"
-        self.remove_folder(folder)
-        return folder / SETTINGS_FILE
+        settings = settings_path()
+        self.remove_folder(settings.parent)
+        keep_game_files()
+        return settings
 
     # Waits until the step left the file holding the saved value.
     def wait_until_saved(self, steps: CaseContext, step: str, settings: Path, saved: str) -> None:
@@ -93,17 +96,18 @@ class SettingsTests(DesktopTestCase):
         require_language(beside)
 
     # An app with a damaged file of settings starts, tells the user and logs the error. It keeps the file until the
-    # user changes a setting. WebKitGTK lists no text of the message, so on Linux only its button tells of it.
+    # user changes a setting. The app then knows no game file either, so it opens Setup and has a message for each of
+    # the two. WebKitGTK lists no text of a message, so on Linux only the number of their buttons tells of the third.
     def test_damaged_settings_show_a_message(self) -> None:
         settings = self.missing_settings()
-        settings.parent.mkdir(parents=True)
         settings.write_text(DAMAGED_SETTINGS, ENCODING)
-        expected = {CLOSE_MESSAGE, *([] if sys.platform == LINUX else [DAMAGED_TITLE, DAMAGED_TEXT])}
+        texts = set() if sys.platform == LINUX else {DAMAGED_TITLE, DAMAGED_TEXT}
 
         with self.session() as session:
             session.waits.expect_error(DAMAGED_FILE)
-            self.wait_for_ui(session)
-            session.waits.wait_until("start with damaged settings", f"the controls {expected}",
-                lambda: {control.name for control in session.read_controls().walk()}, expected.issubset, WAIT_SECONDS)
+            self.wait_for_output(session, "show the UI", UI_SHOWN, START_SECONDS)
+            session.waits.wait_until("start with damaged settings", f"{MESSAGES} messages and the texts {texts}",
+                lambda: [control.name for control in session.read_controls().walk()],
+                lambda names: names.count(CLOSE_MESSAGE) == MESSAGES and texts.issubset(names), WAIT_SECONDS)
             session.waits.wait_for_expected_errors("start with damaged settings", START_SECONDS)
             self.assertEqual(DAMAGED_SETTINGS, settings.read_text(ENCODING))

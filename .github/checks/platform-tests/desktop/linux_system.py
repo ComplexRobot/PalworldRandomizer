@@ -9,6 +9,7 @@ from desktop.system_traits import SystemTraits
 from driver.desktop_target import DesktopTarget
 from driver.rectangle import Rectangle
 from linux.linux_app_process import LinuxAppProcess
+from linux.linux_file_dialog import LinuxFileDialog
 from linux.linux_other_window import LinuxOtherWindow
 from linux.linux_target import linux_target
 from linux.panel import Panel
@@ -31,6 +32,10 @@ class LinuxSystem(DesktopSystem[LinuxAppProcess]):
     # DesktopSystem: the Linux driver.
     def new_target(self, executable: Path) -> DesktopTarget[LinuxAppProcess]:
         return linux_target(XServer(), executable, self._clock)
+
+    # DesktopSystem: the dialog of GTK.
+    def file_dialog(self, target: DesktopTarget[LinuxAppProcess]) -> LinuxFileDialog:
+        return LinuxFileDialog(XServer(), target.app, target.input_device, self._clock)
 
     # DesktopSystem: a plain window of the test process.
     def other_window(self) -> OtherWindow:

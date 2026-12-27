@@ -21,20 +21,6 @@ SCALED_SIZE = (900, 460)
 
 # The page at another scale than its own.
 class PageScaleTests(WindowTestCase):
-    # The width of the plus.
-    def plus_width(self, session: Session) -> float:
-        return Locators(session.read_controls()).strip().plus.bounds.width
-
-    # Presses the key with the modifier of the system as often as told, and waits until the page has the scale, at which
-    # the plus, whose width in a page that is not scaled is given, is as much wider.
-    def scale_page(self, session: Session, key: str, presses: int, scale: float, width: float) -> None:
-        for _ in range(presses):
-            session.actions.press_keys(self.system.traits.modifier, key)
-
-        self.scale = scale
-        session.waits.wait_until(f"press {key!r} {presses} times", f"a plus {width * scale} wide",
-            lambda: self.plus_width(session), lambda found: abs(found - width * scale) <= ROUNDING, WAIT_SECONDS)
-
     # Checks that the strip of a scaled page still works: no tab lies under a window button, the plus adds a tab, the
     # move area moves the window there and back, and the window is maximized and restored.
     def check_scaled_strip(self, session: Session) -> None:

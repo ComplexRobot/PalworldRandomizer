@@ -70,7 +70,7 @@ export async function ReadSettings(storage: ISettingsStorage, languages: readonl
 }
 
 /** The settings that a change of some keeps, none when the text cannot be read. */
-function KeptSettings(text: string | null): object {
+export function KeptSettings(text: string | null): object {
     try {
         return ParsedSettings(text);
     } catch {
@@ -79,6 +79,6 @@ function KeptSettings(text: string | null): object {
 }
 
 /** The saved text with the changed settings in it. It keeps the others, also what another copy of the app saved. */
-export function ChangedText(text: string | null, changed: Partial<ISettings>): string {
+export function ChangedText(text: string | null, changed: object): string {
     return JSON.stringify({ ...KeptSettings(text), ...changed }, null, _indentation);
 }

@@ -1,6 +1,7 @@
 from cases.locators import Locators
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.least_window import LEAST_SIZE
+from desktop.limits import WAIT_SECONDS
 from desktop.window_frame import Side, WindowFrame
 from desktop.window_steps import Place, place, wait_for_window
 from driver.drag import drag
@@ -56,6 +57,20 @@ class WindowTestCase(DesktopTestCase):
     # Waits until the page is laid out for the size of the window, to within the pixels by which a place may be rounded.
     def wait_for_layout(self, session: Session, rounding: int = 0) -> None:
         self.frame.wait_for_layout(session, self.scale, rounding)
+
+    # The width of the plus.
+    def plus_width(self, session: Session) -> float:
+        return Locators(session.read_controls()).strip().plus.bounds.width
+
+    # Presses the key with the modifier of the system as often as told, and waits until the page has the scale, at which
+    # the plus, whose width in a page that is not scaled is given, is as much wider.
+    def scale_page(self, session: Session, key: str, presses: int, scale: float, width: float) -> None:
+        for _ in range(presses):
+            session.actions.press_keys(self.system.traits.modifier, key)
+
+        self.scale = scale
+        session.waits.wait_until(f"press {key!r} {presses} times", f"a plus {width * scale} wide",
+            lambda: self.plus_width(session), lambda found: abs(found - width * scale) <= ROUNDING, WAIT_SECONDS)
 
     # Puts the window where a drag has an exact end, where the system needs that for the size.
     def make_room(self, session: Session, size: tuple[int, int] = DRAG_SIZE) -> None:
