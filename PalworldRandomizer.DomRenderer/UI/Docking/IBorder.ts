@@ -1,4 +1,4 @@
-import type { Arrangement } from "./Arrangement.ts";
+import type { Direction } from "./Direction.ts";
 import type { IPlace } from "./IPlace.ts";
 
 /** The border between two open neighbors of a row or a column, also when strips stand between them. */
@@ -7,7 +7,7 @@ export interface IBorder {
     readonly Path: readonly number[];
 
     /** Whether the neighbors stand side by side or one below the other. */
-    readonly Direction: Exclude<Arrangement["Kind"], "Part">;
+    readonly Direction: Direction;
 
     /** The place in the row or the column of the neighbor before the border, counted from 0. */
     readonly Before: number;

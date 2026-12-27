@@ -1,4 +1,4 @@
-import type { Edge } from "../Docking/Edge.ts";
+import { Edges } from "../Docking/Edge.ts";
 import type { IHostWindow } from "../Host/IHostWindow.js";
 import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
 import { ShortcutText } from "../Shortcuts/ShortcutText.ts";
@@ -12,9 +12,6 @@ import { MaximizeTextName } from "../Window/MaximizeTextName.ts";
 
 /** The shortcuts of the rows whose keys act anywhere, as the system writes them. */
 type RowHints = Partial<ReturnType<typeof TabChords>>;
-
-/** The edges of the window in the order of their rows. */
-const _edges: readonly Edge[] = ["Left", "Right", "Top", "Bottom"];
 
 /** The row with the text of the name. */
 function Row(texts: Texts, name: string, act: () => void,
@@ -58,7 +55,7 @@ function MoveRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts
 function DockRows(tabs: ITabCommands, state: ITabState, id: number, texts: Texts): readonly IPopUpRow[] {
     const present = DockedEdge(state, id);
     return [
-        ..._edges.map((edge, place) => Row(texts, `DockTab${edge}RowName`, () => {
+        ...Edges.map((edge, place) => Row(texts, `DockTab${edge}RowName`, () => {
             tabs.Dock(id, edge);
         }, { IsDisabled: edge === present, StartsGroup: place === 0 })),
         Row(texts, "UndockTabRowName", () => {

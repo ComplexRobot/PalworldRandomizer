@@ -29,6 +29,15 @@ await test("two open neighbors with strips between them have one border, and a s
     Assert.deepEqual(Outline(SetHidden(SetHidden(_nested, "Status", true), "Main", true)), ["List in Row [] 0|2"]);
 });
 
+await test("a border stands before the strips of a column whose parts are all hidden", () => {
+    const start = Row(1, Part("First", 0.5), Column(0.25, Part("Upper", 0.5), Part("Lower", 0.5)), Part("Last", 0.25));
+    const [border, ...others] = BordersOf(SetHidden(SetHidden(start, "Upper", true), "Lower", true));
+    Assert.ok(border);
+    Assert.equal(others.length, 0);
+    Assert.equal(border.Place.Left.Strips.toFixed(2), "-1.33");
+    Assert.equal(border.Place.Left.Share.toFixed(2), "0.67");
+});
+
 await test("a border stands at the end of the area before it and is as long as the area", () => {
     const [list, middle, status] = BordersOf(_nested).map(border => border.Place);
     Assert.deepEqual(list, {

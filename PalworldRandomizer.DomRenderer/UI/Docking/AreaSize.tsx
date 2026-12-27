@@ -5,8 +5,8 @@ import { ReadSize, SizeInRem } from "./Rem.ts";
 
 /**
  * The size of the element now, or null until the element is in the page. The component draws each new size before the
- * browser paints it. An element that does not show, as in the page of another tab, keeps the size that it had. The
- * element must not take its size from what it holds, or the browser reports an error.
+ * browser paints it. An element that does not show keeps the size that it had. The element must not take its size
+ * from what it holds, or the browser reports an error.
  */
 export function useAreaSize(element: RefObject<HTMLElement | null>): IAreaSize | null {
     const [size, setSize] = useState<IAreaSize | null>(null);

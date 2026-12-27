@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
-import { TextOf, type Texts } from "../Texts/Texts.ts";
+import type { Texts } from "../Texts/Texts.ts";
 import { useAreaSize } from "./AreaSize.tsx";
 import type { Arrangement } from "./Arrangement.ts";
 import type { ArrangementChange } from "./ArrangementChange.ts";
@@ -9,11 +9,11 @@ import { DockedBorders } from "./DockedBorders.tsx";
 import { DockedPanel } from "./DockedPanel.tsx";
 import { DropArea } from "./DropArea.tsx";
 import type { IDockedPart } from "./IDockedPart.ts";
-import type { IPlace } from "./IPlace.ts";
+import { NameOfPart } from "./NameOfPart.ts";
 import { usePanelMoves } from "./PanelMoves.tsx";
 import { PartPlace } from "./PartPlaces.ts";
 import { PlaceStyle } from "./PlaceStyle.ts";
-import { FittedTo, InPlaceOfMain, IsTooSmall } from "./SmallArea.ts";
+import { FittedTo, IsTooSmall, WithOpenPanel } from "./SmallArea.ts";
 
 /** What an area of docked parts shows and does. */
 interface IDockedPartsProperties {
@@ -24,7 +24,7 @@ interface IDockedPartsProperties {
     readonly Parts: readonly IDockedPart[];
 
     /** What the main part shows. Once it is another object, the main part comes back from under a panel. */
-    readonly MainSubject?: object;
+    readonly MainSubject: object;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -37,7 +37,7 @@ interface IDockedPartsProperties {
  * The panel that covers the main part of a small area, null while none does, and what changes it. The main part comes
  * back once the area is no longer small or the main part shows another object.
  */
-function useCovering(isSmall: boolean, mainSubject?: object): readonly [string | null, (panel: string | null) => void] {
+function useCovering(isSmall: boolean, mainSubject: object): readonly [string | null, (panel: string | null) => void] {
     const [covering, setCovering] = useState<string | null>(null);
     const [subject, setSubject] = useState(mainSubject);
 
@@ -70,19 +70,12 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     const [covering, setCovering] = useCovering(isSmall, mainSubject);
     const panels = parts.filter(part => part.Title !== null).map(part => part.Name);
     const closed = FittedTo(size, arrangement, panels);
-    const shown = covering === null ? closed : InPlaceOfMain(closed, panels, covering);
+    const shown = covering === null ? closed : WithOpenPanel(size, arrangement, panels, covering);
     const main = parts.find(part => part.Title === null)?.Name;
     const { DropPlace: dropPlace, RowsFor: rowsFor, Press: press } = usePanelMoves({
         Arrangement: arrangement, Parts: parts, Panels: panels, Size: size, Texts: texts, OnChange: onChange,
         OnCover: setCovering,
     });
-
-    /** The place of the panel once it is open. */
-    function OpenPlaceOf(panel: string): IPlace {
-        const open = isSmall ? InPlaceOfMain(closed, panels, panel)
-            : FittedTo(size, SetHidden(arrangement, panel, false), panels);
-        return PlaceBesideBorders(open, panel);
-    }
 
     /** Hides the panel or opens it again, in a small area only for as long as the area is small. */
     function Hide(panel: string, isHidden: boolean): void {
@@ -100,7 +93,8 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
                 {content}
             </div>
             : <DockedPanel key={name} Title={title} Place={PartPlace(shown, name)} Texts={texts}
-                StandsFor={covering === name ? main : name} Rows={rowsFor(name)} OpenPlace={OpenPlaceOf(name)}
+                StandsFor={covering === name ? main : name} Rows={rowsFor(name)}
+                OpenPlace={PlaceBesideBorders(WithOpenPanel(size, arrangement, panels, name), name)}
                 OnPress={event => {
                     press(name, event);
                 }}
@@ -111,6 +105,6 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
             </DockedPanel>)}
         {dropPlace !== null && <DropArea Place={dropPlace} />}
         {size !== null && <DockedBorders Arrangement={arrangement} Shown={shown} Size={size} OnChange={onChange}
-            NameOf={name => parts.find(part => part.Name === name)?.Title ?? TextOf(texts, "MainPartName")} />}
+            NameOf={name => NameOfPart(parts, name, texts)} />}
     </div>;
 }

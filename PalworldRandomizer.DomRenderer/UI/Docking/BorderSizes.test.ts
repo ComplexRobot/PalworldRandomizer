@@ -8,8 +8,8 @@ import type { IAreaMeasures } from "./IAreaMeasures.ts";
 import type { IBorder } from "./IBorder.ts";
 import { Column, Part, Row } from "./TestArrangements.ts";
 
-/** An area of 1000 rem with strips of 40 rem, in which a part needs 100. */
-const _measures: IAreaMeasures = { Area: 1000, LeastPart: 100, Strip: 40 };
+/** An area of 1000 rem, in which a part needs 100. */
+const _measures: IAreaMeasures = { Area: 1000, LeastPart: 100 };
 
 /** Three parts side by side. */
 const _row: Arrangement = Row(1, Part("First", 0.25), Part("Second", 0.25), Part("Third", 0.5));
@@ -53,7 +53,7 @@ await test("a neighbor in an area without room for all parts grows and gets no s
 
 await test("the neighbors of a strip change their sizes, and the strip keeps its share for when it opens", () => {
     const withStrip = SetHidden(_row, "Second", true);
-    const moved = Moved(withStrip, 0, 96);
+    const moved = Moved(withStrip, 0, 99.8);
     Assert.deepEqual(Shares(moved), [325, 250, 425]);
     Assert.deepEqual(Shares(SetHidden(moved, "Second", false)), [325, 250, 425]);
 });
@@ -64,7 +64,7 @@ await test("an area of several parts keeps room for each of them across and alon
     const along = Row(1, Column(0.5, Row(0.5, Part("Left", 0.25), Part("Right", 0.75)), Part("Bottom", 0.5)),
         Part("Main", 0.5));
     Assert.deepEqual(Shares(Moved(along, 0, -Infinity)), [200, 800]);
-    Assert.deepEqual(Shares(Moved(SetHidden(along, "Left", true), 0, -Infinity)), [140, 860]);
+    Assert.deepEqual(Shares(Moved(SetHidden(along, "Left", true), 0, -Infinity)), [102, 898]);
 });
 
 await test("a border in a row in a column finds its neighbors, and the rest stays the same", () => {

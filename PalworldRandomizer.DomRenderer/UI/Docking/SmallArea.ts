@@ -1,37 +1,26 @@
-import { LeastPart } from "./AreaMeasures.ts";
+import { MeasuresOf } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { PartNames, SetHidden, TakeOut } from "./ArrangementRules.ts";
+import type { Direction } from "./Direction.ts";
 import { FittedArrangement } from "./FittedArrangement.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
+import { LeastLength } from "./LeastLength.ts";
 
-/** The sum of the numbers. */
-function Sum(numbers: readonly number[]): number {
-    return numbers.reduce((sum, number) => sum + number, 0);
+/** The arrangement with each of the parts of the names hidden, or with each of them open. */
+function SetAllHidden(arrangement: Arrangement, parts: readonly string[], isHidden: boolean): Arrangement {
+    return parts.reduce((changed, part) => SetHidden(changed, part, isHidden), arrangement);
 }
 
-/** The least size at which the arrangement holds all its parts, each open, whatever their shares are. */
-function LeastSize(arrangement: Arrangement): IAreaSize {
-    if (arrangement.Kind === "Part") {
-        return LeastPart;
-    }
-
-    const sizes = arrangement.Areas.map(LeastSize);
-    const widths = sizes.map(size => size.Width);
-    const heights = sizes.map(size => size.Height);
-    return arrangement.Kind === "Row"
-        ? { Width: Sum(widths), Height: Math.max(...heights) }
-        : { Width: Math.max(...widths), Height: Sum(heights) };
+/** Whether an area of the size is too short in the direction for the open parts of the arrangement. */
+function IsTooShort(size: IAreaSize, arrangement: Arrangement, direction: Direction): boolean {
+    const measures = MeasuresOf(size, direction);
+    return measures.Area < LeastLength(arrangement, direction, measures);
 }
 
-/** Whether an area of the size is too small for all parts of the arrangement. */
+/** Whether an area of the size is too small for all parts of the arrangement, once each of them is open. */
 export function IsTooSmall(size: IAreaSize, arrangement: Arrangement): boolean {
-    const least = LeastSize(arrangement);
-    return size.Width < least.Width || size.Height < least.Height;
-}
-
-/** The arrangement with each of the panels hidden, as an area that is too small shows it. */
-export function WithHiddenPanels(arrangement: Arrangement, panels: readonly string[]): Arrangement {
-    return panels.reduce((changed, panel) => SetHidden(changed, panel, true), arrangement);
+    const open = SetAllHidden(arrangement, PartNames(arrangement), false);
+    return IsTooShort(size, open, "Row") || IsTooShort(size, open, "Column");
 }
 
 /**
@@ -41,7 +30,7 @@ export function WithHiddenPanels(arrangement: Arrangement, panels: readonly stri
  */
 export function FittedTo(size: IAreaSize | null, arrangement: Arrangement, panels: readonly string[]): Arrangement {
     const isSmall = size !== null && IsTooSmall(size, arrangement);
-    return FittedArrangement(isSmall ? WithHiddenPanels(arrangement, panels) : arrangement, size);
+    return FittedArrangement(isSmall ? SetAllHidden(arrangement, panels, true) : arrangement, size);
 }
 
 /** The arrangement with the name of the first part changed to that of the second. */
@@ -57,7 +46,18 @@ function Renamed(arrangement: Arrangement, from: string | undefined, to: string)
  * The arrangement, whose panels are all hidden, with the panel open in the place of the main part, the one that is no
  * panel. The main part is not in it, and neither is a strip for the panel.
  */
-export function InPlaceOfMain(arrangement: Arrangement, panels: readonly string[], panel: string): Arrangement {
+function InPlaceOfMain(arrangement: Arrangement, panels: readonly string[], panel: string): Arrangement {
     const main = PartNames(arrangement).find(part => !panels.includes(part));
     return Renamed(TakeOut(arrangement, panel), main, panel);
+}
+
+/**
+ * The arrangement as an area of the size shows it once the user opens the panel: in the place of the main part when the
+ * area is too small, and otherwise at the panel's own place.
+ */
+export function WithOpenPanel(size: IAreaSize | null, arrangement: Arrangement, panels: readonly string[],
+    panel: string): Arrangement {
+    return size !== null && IsTooSmall(size, arrangement)
+        ? InPlaceOfMain(FittedTo(size, arrangement, panels), panels, panel)
+        : FittedTo(size, SetHidden(arrangement, panel, false), panels);
 }

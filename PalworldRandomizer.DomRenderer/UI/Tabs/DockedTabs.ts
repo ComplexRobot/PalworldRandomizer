@@ -1,5 +1,6 @@
 import type { Arrangement } from "../Docking/Arrangement.ts";
 import { PartAlone, PartNames, TakeOut } from "../Docking/ArrangementRules.ts";
+import type { Direction } from "../Docking/Direction.ts";
 import type { Edge } from "../Docking/Edge.ts";
 import type { IPage } from "../Pages/IPage.ts";
 import type { ITabState } from "./ITabState.ts";
@@ -8,7 +9,7 @@ import type { ITabState } from "./ITabState.ts";
 export const MiddlePartName = "Middle";
 
 /** The edges at the two ends of a row and of a column, the one at the first area before that at the last. */
-const _edges: Readonly<Record<Exclude<Arrangement["Kind"], "Part">, readonly [Edge, Edge]>> = {
+const _edges: Readonly<Record<Direction, readonly [Edge, Edge]>> = {
     Row: ["Left", "Right"],
     Column: ["Top", "Bottom"],
 };

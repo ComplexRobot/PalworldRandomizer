@@ -79,7 +79,13 @@
 
 .panel-strip[data-strip="Upright"] {
     flex-direction: column;
-    padding: var(--space-m) 0;
+    padding: 0;
+}
+
+/* The space above the title of an upright strip. A short strip gives it to the title. */
+.panel-strip[data-strip="Upright"]::before {
+    flex: 0 1 var(--space-m);
+    content: "";
 }
 
 .panel-strip-title {
@@ -91,5 +97,6 @@
 }
 
 .panel-strip[data-strip="Upright"] > .panel-strip-title {
+    flex: none;
     writing-mode: vertical-rl;
 }

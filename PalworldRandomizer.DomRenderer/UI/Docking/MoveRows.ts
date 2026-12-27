@@ -4,16 +4,16 @@ import type { Arrangement } from "./Arrangement.ts";
 import type { IDockedPart } from "./IDockedPart.ts";
 import type { IDockPlace } from "./IDockPlace.ts";
 import { MovePart, PlacesFor } from "./MoveRules.ts";
+import { NameOfPart } from "./NameOfPart.ts";
 
-/** The text for the place, which names the part at whose side it is. A part without a title is the main one. */
+/** The text for the place, which names the part at whose side it is. */
 function PlaceText({ Neighbor: neighbor, Edge: edge }: IDockPlace, parts: readonly IDockedPart[],
     texts: Texts): string {
     if (neighbor === null) {
         return TextOf(texts, `${edge}EdgeRowName`);
     }
 
-    const title = parts.find(part => part.Name === neighbor)?.Title ?? TextOf(texts, "MainPartName");
-    return TextWith(texts, `${edge}SideRowName`, title);
+    return TextWith(texts, `${edge}SideRowName`, NameOfPart(parts, neighbor, texts));
 }
 
 /**

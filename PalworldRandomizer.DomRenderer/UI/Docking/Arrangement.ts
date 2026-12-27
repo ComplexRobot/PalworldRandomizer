@@ -1,3 +1,5 @@
+import type { Direction } from "./Direction.ts";
+
 /** A part of an arrangement. */
 interface IArrangedPart {
     /** Tells a part from a split. */
@@ -16,7 +18,7 @@ interface IArrangedPart {
 /** An area that a row or a column of smaller arrangements fills. */
 interface IArrangedSplit {
     /** Whether the smaller arrangements stand side by side, from the left, or one below the other, from the top. */
-    readonly Kind: "Row" | "Column";
+    readonly Kind: Direction;
 
     /** The share that the split takes of the row or column that holds it, or 1 when none does. */
     readonly Share: number;

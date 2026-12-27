@@ -56,6 +56,10 @@ OTHER_ROWS = {
     "Right of the main part": (MAIN, "Right"),
 }
 
+# Where the strip of the results stands beside that of the status, for a place of the open panel at a side of the
+# status. Two hidden panels that share a row above the main part have low strips, one below the other.
+STRIP_PLACES = {(STATUS, "Left"): (STATUS, "Top"), (STATUS, "Right"): (STATUS, "Bottom")}
+
 # How far from an edge of the page the pointer goes for that edge, in CSS pixels.
 NEAR_EDGE = 8
 
@@ -268,8 +272,8 @@ def check_small_page(page, results):
     check_strip_drag(page, results)
     check_small_drag(page, results)
 
-    for text, (neighbor, side) in {FIRST_ROW: (None, "Right"), **OTHER_ROWS}.items():
-        check_small_move(page, results, text, neighbor, side)
+    for text, place in {FIRST_ROW: (None, "Right"), **OTHER_ROWS}.items():
+        check_small_move(page, results, text, *STRIP_PLACES.get(place, place))
 
     open_strip(page)
     move_by_menu(page, results, FIRST_ROW)

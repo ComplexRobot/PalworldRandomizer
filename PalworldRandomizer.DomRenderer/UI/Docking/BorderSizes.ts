@@ -1,3 +1,4 @@
+import { StripSize } from "./AreaMeasures.ts";
 import { AreaPlace } from "./AreaPlace.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import type { ArrangementChange } from "./ArrangementChange.ts";
@@ -52,7 +53,7 @@ function SizesOf(arrangement: Arrangement, border: IBorder, measures: IAreaMeasu
     function SizeOf(area: Arrangement): INeighborSize {
         const place = AreaPlace(arrangement, area);
         const { Share: share, Strips: strips } = border.Direction === "Row" ? place.Width : place.Height;
-        const length = share * measures.Area + strips * measures.Strip;
+        const length = share * measures.Area + strips * StripSize;
         const least = LeastLength(area, border.Direction, measures);
         return { Share: area.Share, Length: length, LeastLength: Math.min(least, length) };
     }

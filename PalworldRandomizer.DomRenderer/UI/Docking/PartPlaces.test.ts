@@ -4,8 +4,8 @@ import type { Arrangement } from "./Arrangement.ts";
 import { PartAlone, PutAtEdge, SetHidden } from "./ArrangementRules.ts";
 import type { ILength } from "./ILength.ts";
 import type { IPlace } from "./IPlace.ts";
-import { OpenPlace, PartPlace } from "./PartPlaces.ts";
-import { NewNestedArrangement } from "./TestArrangements.ts";
+import { PartPlace } from "./PartPlaces.ts";
+import { Column, NewNestedArrangement, Part, Row } from "./TestArrangements.ts";
 
 /** The width and the height of the area of these tests, and the width of a strip in it. */
 const _width = 1000;
@@ -55,16 +55,28 @@ await test("a panel hidden above another part leaves a low strip", () => {
     Assert.deepEqual(Placed(hidden, "Main"), ["Open", [0, 40, 750, 760]]);
 });
 
-await test("a column whose panels are all hidden takes one strip of a row, which their strips share", () => {
-    const column = PutAtEdge(PartAlone("First"), "Second", "Bottom", 0.7);
-    const start: Arrangement = {
-        Kind: "Row", Share: 1, Areas: [{ ...column, Share: 0.4 }, { ...PartAlone("Main"), Share: 0.6 }],
-    };
+await test("each hidden panel of a column beside the main part has an upright strip of the full height", () => {
+    const start = Row(1, Column(0.4, Part("First", 0.3), Part("Second", 0.7)), Part("Main", 0.6));
     const hidden = Hiding(start, "First", "Second");
-    Assert.deepEqual(Placed(hidden, "First"), ["Upright", [0, 0, 40, 400]]);
-    Assert.deepEqual(Placed(hidden, "Second"), ["Upright", [0, 400, 40, 400]]);
-    Assert.deepEqual(Placed(hidden, "Main"), ["Open", [40, 0, 960, 800]]);
+    Assert.deepEqual(Placed(hidden, "First"), ["Upright", [0, 0, 40, 800]]);
+    Assert.deepEqual(Placed(hidden, "Second"), ["Upright", [40, 0, 40, 800]]);
+    Assert.deepEqual(Placed(hidden, "Main"), ["Open", [80, 0, 920, 800]]);
     Assert.deepEqual(Placed(Hiding(start, "First"), "First"), ["Low", [0, 0, 400, 40]]);
+});
+
+await test("each hidden panel of a row below the main part has a low strip of the full width", () => {
+    const start = Column(1, Part("Main", 0.6), Row(0.4, Part("First", 0.3), Part("Second", 0.7)));
+    const hidden = Hiding(start, "First", "Second");
+    Assert.deepEqual(Placed(hidden, "Main"), ["Open", [0, 0, 1000, 720]]);
+    Assert.deepEqual(Placed(hidden, "First"), ["Low", [0, 720, 1000, 40]]);
+    Assert.deepEqual(Placed(hidden, "Second"), ["Low", [0, 760, 1000, 40]]);
+});
+
+await test("the strips of a row in a column in a row stand side by side too", () => {
+    const inner = Column(0.5, Part("First", 0.5), Row(0.5, Part("Second", 0.5), Part("Third", 0.5)));
+    const hidden = Hiding(Row(1, Part("Main", 0.5), inner), "First", "Second", "Third");
+    Assert.deepEqual(["First", "Second", "Third"].map(part => Placed(hidden, part)),
+        [880, 920, 960].map(left => ["Upright", [left, 0, 40, 800]]));
 });
 
 await test("two open neighbors of a strip keep their shares of the rest", () => {
@@ -72,13 +84,6 @@ await test("two open neighbors of a strip keep their shares of the rest", () => 
     const hidden = Hiding(row, "Far");
     Assert.deepEqual(Placed(hidden, "Main"), ["Open", [40, 0, 480, 800]]);
     Assert.deepEqual(Placed(hidden, "Near"), ["Open", [520, 0, 480, 800]]);
-});
-
-await test("a hidden panel has the place at which it opens again", () => {
-    const nested = NewNestedArrangement();
-    const hidden = Hiding(nested, "Right");
-    Assert.deepEqual(AreaOf(OpenPlace(hidden, "Right")), [750, 0, 250, 800]);
-    Assert.deepEqual(AreaOf(OpenPlace(hidden, "Above")), [0, 0, 960, 200]);
 });
 
 await test("a part that the arrangement does not hold has no place", () => {

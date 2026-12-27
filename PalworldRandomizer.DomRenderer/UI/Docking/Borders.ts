@@ -1,6 +1,7 @@
 import { AreaPlace, EndOfPlace } from "./AreaPlace.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { IsHidden } from "./ArrangementRules.ts";
+import type { Direction } from "./Direction.ts";
 import type { IBorder } from "./IBorder.ts";
 
 /** The side of a part at which a border stands. */
@@ -32,7 +33,7 @@ function OpenPartNames(arrangement: Arrangement): readonly string[] {
 }
 
 /** The names of the open parts that end where the area ends in the direction. */
-function PartsAtEnd(area: Arrangement, direction: IBorder["Direction"]): readonly string[] {
+function PartsAtEnd(area: Arrangement, direction: Direction): readonly string[] {
     if (area.Kind === "Part") {
         return OpenPartNames(area);
     }
@@ -45,7 +46,7 @@ function PartsAtEnd(area: Arrangement, direction: IBorder["Direction"]): readonl
  * The border between the open neighbors, which stand next to each other or with strips between them in the row or the
  * column to which the path leads in the whole arrangement.
  */
-function BorderBetween(whole: Arrangement, path: readonly number[], direction: IBorder["Direction"], before: IOpenArea,
+function BorderBetween(whole: Arrangement, path: readonly number[], direction: Direction, before: IOpenArea,
     after: IOpenArea): IBorder {
     return {
         Path: path,

@@ -1,5 +1,7 @@
 import type { Arrangement } from "./Arrangement.ts";
+import type { Direction } from "./Direction.ts";
 import type { Edge } from "./Edge.ts";
+import { Total } from "./Lengths.ts";
 
 /** The most that a part takes of a row or column that it joins, so that the others keep at least half of it. */
 const _mostShare = 0.5;
@@ -10,7 +12,7 @@ export function PartAlone(part: string): Arrangement {
 }
 
 /** The direction in which an area at the edge and the rest follow each other. */
-export function DirectionOf(edge: Edge): "Row" | "Column" {
+export function DirectionOf(edge: Edge): Direction {
     return edge === "Left" || edge === "Right" ? "Row" : "Column";
 }
 
@@ -71,11 +73,11 @@ export function PutBeside(arrangement: Arrangement, part: string, neighbor: stri
  * The area of the share that the smaller areas fill in the direction, with the proportions of their sizes. One that
  * runs in the same direction gives way to those in it, and a single one fills the area alone.
  */
-function Filled(direction: "Row" | "Column", share: number, areas: readonly Arrangement[]): Arrangement {
+function Filled(direction: Direction, share: number, areas: readonly Arrangement[]): Arrangement {
     const members = areas.flatMap((area): readonly Arrangement[] => area.Kind === direction
         ? area.Areas.map(inner => ({ ...inner, Share: inner.Share * area.Share })) : [area]);
     const [first] = members;
-    const sum = members.reduce((total, member) => total + member.Share, 0);
+    const sum = Total(members.map(member => member.Share));
     return first !== undefined && members.length === 1
         ? { ...first, Share: share }
         : { Kind: direction, Share: share, Areas: members.map(member => ({ ...member, Share: member.Share / sum })) };
@@ -112,6 +114,13 @@ export function PartNames(arrangement: Arrangement): readonly string[] {
 /** Whether every part of the arrangement is hidden. */
 export function IsHidden(arrangement: Arrangement): boolean {
     return arrangement.Kind === "Part" ? arrangement.IsHidden : arrangement.Areas.every(IsHidden);
+}
+
+/**
+ * How many strips stand among the areas of a row or a column. Each part of an area whose parts are all hidden has one.
+ */
+export function StripCount(areas: readonly Arrangement[]): number {
+    return areas.filter(IsHidden).flatMap(PartNames).length;
 }
 
 /** Hides the part of the name or opens it again, and leaves the others as they are. */

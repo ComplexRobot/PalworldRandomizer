@@ -5,7 +5,4 @@ export interface IAreaMeasures {
 
     /** The least length of an open part, with the space for a border at its end. */
     readonly LeastPart: number;
-
-    /** The width of an upright strip, which is the height of a low one. */
-    readonly Strip: number;
 }

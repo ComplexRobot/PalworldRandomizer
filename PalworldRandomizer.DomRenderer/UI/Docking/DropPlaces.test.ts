@@ -6,8 +6,8 @@ import { PlaceAt } from "./DropPlaces.ts";
 import type { ILength } from "./ILength.ts";
 import { MovePart, PlacesFor } from "./MoveRules.ts";
 import { PartPlace } from "./PartPlaces.ts";
-import { WithHiddenPanels } from "./SmallArea.ts";
-import { Column, Part, Row } from "./TestAreas.ts";
+import { FittedTo } from "./SmallArea.ts";
+import { Column, Part, Row } from "./TestArrangements.ts";
 
 /** An area of the test, whose sides the rules read as those of a rectangle of the page. */
 type Area = Parameters<typeof PlaceAt>[1];
@@ -87,9 +87,12 @@ function Generate(statusShare: number, resultsShare: number): Arrangement {
 
 await test("a finger reaches each place of a panel, also beside a narrow panel and a strip", () => {
     const wide = Generate(0.25, 0.25);
+    const three = Row(1, Column(0.5, Part("List", 0.5), Part("Status", 0.5)), Part("Main", 0.25),
+        Part("Results", 0.25));
     const arrangements = [
         wide, Generate(0.1, 0.05), SetHidden(wide, "Status", true), SetHidden(wide, "Results", true),
         Row(1, Column(0.1, Part("Status", 0.5), Part("Results", 0.5)), Part("Main", 0.9)),
+        SetHidden(SetHidden(three, "List", true), "Status", true),
     ];
 
     for (const [index, arrangement] of arrangements.entries()) {
@@ -109,7 +112,7 @@ await test("a finger reaches each place of a panel that covers the main part amo
     for (const moved of ["Status", "Results"]) {
         for (const place of PlacesFor(wide, moved)) {
             const arrangement = MovePart(wide, moved, place);
-            const shown = TakeOut(WithHiddenPanels(arrangement, ["Status", "Results"]), moved);
+            const shown = TakeOut(FittedTo({ Width: 25, Height: 15 }, arrangement, ["Status", "Results"]), moved);
             const releases = Releases(400, 240, arrangement, moved, shown);
             Assert.deepEqual(MissedPlaces(arrangement, moved, releases), [], `${moved} at ${JSON.stringify(place)}`);
         }

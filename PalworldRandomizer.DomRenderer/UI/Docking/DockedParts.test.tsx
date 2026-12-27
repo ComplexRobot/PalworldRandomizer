@@ -24,13 +24,17 @@ interface IHeldPartsProperties {
     readonly OnChange: () => void;
 }
 
+/** What the main part shows in every test. */
+const _mainSubject: Readonly<Record<string, never>> = {};
+
 /** The parts with their arrangement, which it holds as a tab does. */
 function HeldParts({ OnChange: onChange }: IHeldPartsProperties): ReactNode {
     const [arrangement, setArrangement] = useState(NewNestedArrangement);
-    return <DockedParts Arrangement={arrangement} Parts={NewParts()} Texts={EnglishTexts} OnChange={change => {
-        onChange();
-        setArrangement(change);
-    }} />;
+    return <DockedParts Arrangement={arrangement} Parts={NewParts()} MainSubject={_mainSubject} Texts={EnglishTexts}
+        OnChange={change => {
+            onChange();
+            setArrangement(change);
+        }} />;
 }
 
 /** Draws the area in the size in rem, and returns what gives it another one and what notes its changes. */

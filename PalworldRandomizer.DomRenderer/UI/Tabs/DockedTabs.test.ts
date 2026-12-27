@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { PartNames } from "../Docking/ArrangementRules.ts";
 import type { Edge } from "../Docking/Edge.ts";
-import { Part, Row } from "../Docking/TestAreas.ts";
+import { Part, Row } from "../Docking/TestArrangements.ts";
 import { DockedEdge, MiddleAlone, MiddleTabId, OpenArrangement, ShownPart } from "./DockedTabs.ts";
 import { DockTab, UndockTab } from "./DockRules.ts";
 import type { ITabState } from "./ITabState.ts";
