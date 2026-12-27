@@ -10,7 +10,6 @@ from case_fakes.simulated_languages import SimulatedLanguages
 from case_fakes.simulated_layout import SimulatedLayout
 from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_panel import SimulatedPanel
-from case_fakes.simulated_panel_move import SimulatedPanelMove
 from case_fakes.simulated_tab import SimulatedTab
 from case_fakes.simulated_undo_item import SimulatedUndoItem
 from cases.contents_state import ContentsState
@@ -175,12 +174,9 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         return ContentsState(tab is self._selected, contents.text, contents.selected, 0, contents.down,
             "Search" if focused is None else focused.name)
 
-    # InputDevice: moves the pointer, which moves a dragged tab and aims a dragged panel.
+    # InputDevice: moves the pointer, which moves a dragged tab.
     def move_pointer(self, point: Point) -> None:
         self._pointer = point
-
-        if self._selected.panel_move is not None:
-            self._selected.panel_move.move(point.left > BOUNDS.center.left)
 
         if self._dragged is None:
             return
@@ -210,8 +206,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 and Fault.DOUBLE_CLICK_ON_AN_X_HITS_THE_NEXT_TAB not in self._faults):
                 return
 
-    # InputDevice: presses the button where the pointer is: on a tab it selects the tab and may start a drag, as it
-    # may on the header of a panel.
+    # InputDevice: presses the button where the pointer is: on a tab it selects the tab and may start a drag.
     def press_button(self, button: MouseButton) -> None:
         region = self._region()
 
@@ -223,16 +218,9 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._dragged = region.item
             self._drag_start = self._pointer
             self._dragging = False
-        elif region.kind == RegionKind.PANEL_HEADER and self._selected.panel_move is not None:
-            self._selected.panel_move.press()
 
     # InputDevice: releases the button, which ends a drag.
     def release_button(self, button: MouseButton) -> None:
-        move, contents = self._selected.panel_move, self._selected.contents
-
-        if move is not None and move.release() and contents is not None:
-            contents.move(self._faults)
-
         if not (self._covered() and Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW in self._faults):
             self._dragged = None
             self._dragging = False
@@ -270,7 +258,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             if Fault.SHORTCUT_TYPES_ITS_CHARACTER in self._faults and isinstance(key, str):
                 self._insert(key)
         elif key == Key.ESCAPE:
-            self._escape()
+            self._menu = None
         elif key == Key.TAB:
             self._leave_language_row(Key.SHIFT in modifiers)
         elif key == "a" and modifiers == {Key.CONTROL}:
@@ -290,13 +278,6 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     def type_text(self, text: str) -> None:
         if self.has_focus:
             self._insert(text)
-
-    # Closes the menu and ends the drag of a panel.
-    def _escape(self) -> None:
-        self._menu = None
-
-        if self._selected.panel_move is not None:
-            self._selected.panel_move.escape()
 
     # Adds the late second tab once its time came.
     def _catch_up(self) -> None:
@@ -382,7 +363,6 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             case RegionKind.PAGE_BUTTON, _:
                 self._search_focused = False
                 self._selected.panel = SimulatedPanel()
-                self._selected.panel_move = SimulatedPanelMove(self._faults)
             case RegionKind.PANEL_BUTTON, _ if self._selected.panel is not None:
                 self._press_panel_button(self._selected.panel, Fault.CLICK_LEAVES_THE_PANEL_HIDDEN)
             case RegionKind.LANGUAGE_BUTTON, _:

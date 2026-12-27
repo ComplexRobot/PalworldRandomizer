@@ -8,8 +8,10 @@ from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_
 from case_fakes.simulated_target import SimulatedTarget
 from driver.step_failure import StepFailure
 
-# The cases of the contents of a page and of a moved panel.
+# The case of the contents of a page.
 KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in another tab"
+
+# The case of the contents of a moved panel.
 MOVED_CONTENTS = "A moved panel keeps its text, selection, scroll position and focus"
 
 # Each planted fault, a target it is planted on, the case that must fail and a part of the failure's message.
@@ -127,16 +129,6 @@ PLANTED = (
     (Fault.SHOWN_PAGE_LOSES_THE_FOCUS, CHROME_ON_LINUX, KEPT_CONTENTS,
         "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
         "focused='Search')"),
-    (Fault.HIDE_BUTTON_DOES_NOTHING, LINUX_DESKTOP, "A panel hides to a strip, which opens it again",
-        "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
-    (Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, "A panel hides to a strip, which opens it again",
-        "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
-    (Fault.SPACE_LEAVES_THE_PANEL_HIDDEN, CHROME_ON_WINDOWS, "A panel hides to a strip, which opens it again",
-        "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
-    (Fault.CLICK_LEAVES_THE_PANEL_HIDDEN, MAC_DESKTOP, "A panel hides to a strip, which opens it again",
-        "click the strip: expected the panel open in its former size, its button with the keys within"),
-    (Fault.PANEL_OPENS_IN_ANOTHER_SIZE, FIREFOX_ON_LINUX, "A panel hides to a strip, which opens it again",
-        "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
     (Fault.PANEL_DRAG_MOVES_NOTHING, FIREFOX_ON_WINDOWS,
         "Dragging a panel by its header moves it, and Escape leaves it",
         "release the panel at the right side: expected the panel there within"),
@@ -149,6 +141,19 @@ PLANTED = (
     (Fault.MOVED_PANEL_LOSES_THE_FOCUS, FIREFOX_ON_LINUX, MOVED_CONTENTS,
         "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
         "focused='Search')"),
+    (Fault.REOPENED_PANEL_LOSES_THE_SCROLL_POSITION, CHROME_ON_WINDOWS, MOVED_CONTENTS,
+        "open the moved panel by its strip: expected ContentsState(shown=True, text='one two', selected='two', "
+        "right=0, down=300, focused='Text box of the tests') unchanged within"),
+    (Fault.HIDE_BUTTON_DOES_NOTHING, LINUX_DESKTOP, "A panel hides to a strip, which opens it again",
+        "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
+    (Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, "A panel hides to a strip, which opens it again",
+        "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
+    (Fault.SPACE_LEAVES_THE_PANEL_HIDDEN, CHROME_ON_WINDOWS, "A panel hides to a strip, which opens it again",
+        "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
+    (Fault.CLICK_LEAVES_THE_PANEL_HIDDEN, MAC_DESKTOP, "A panel hides to a strip, which opens it again",
+        "click the strip: expected the panel open in its former size, its button with the keys within"),
+    (Fault.PANEL_OPENS_IN_ANOTHER_SIZE, FIREFOX_ON_LINUX, "A panel hides to a strip, which opens it again",
+        "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
 )
 
 

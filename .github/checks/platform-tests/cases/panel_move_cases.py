@@ -3,6 +3,7 @@ from cases.case_context import CaseContext
 from cases.geometry import point_in
 from cases.new_tab_page import FOUND_PANEL
 from cases.page_cases import CONTENTS, use_contents
+from cases.panel_cases import HIDE_PANEL, hide_panel
 from cases.panel_page import buttons_named, open_page_with_a_panel
 from cases.target_profile import TargetProfile
 from driver.control import Control
@@ -68,7 +69,7 @@ def dragging_a_panel_moves_it(context: CaseContext) -> None:
 
 
 # A panel keeps the typed text, the selected text, the scroll position of a box inside it and the focus when a drag
-# moves it.
+# moves it, and has them again when its strip opens it after the button in its header hid it.
 def moved_panel_keeps_its_contents(context: CaseContext) -> None:
     open_page_with_a_panel(context)
     _move_button(context)
@@ -78,6 +79,11 @@ def moved_panel_keeps_its_contents(context: CaseContext) -> None:
     _drag(context, RIGHT_SIDE)
     _release_at_the_right(context)
     context.settle("move the panel", f"{before} unchanged", lambda: contents.read(CONTENTS),
+        lambda state: state == before)
+    hide_button, = buttons_named(context, HIDE_PANEL)
+    strip = hide_panel(context, hide_button)
+    context.actions.click(strip.bounds.center)
+    context.settle("open the moved panel by its strip", f"{before} unchanged", lambda: contents.read(CONTENTS),
         lambda state: state == before)
 
 

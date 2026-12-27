@@ -20,16 +20,16 @@ def hidden_panel_opens_again(context: CaseContext) -> None:
     open_page_with_a_panel(context)
     hide_button, = context.settle("click the page button", "the panel open", lambda: _panel_buttons(context),
         lambda buttons: [button.name for button in buttons] == [HIDE_PANEL])
-    _hide_panel(context, hide_button)
+    hide_panel(context, hide_button)
     context.actions.press_keys(SPACE)
     _wait_opened(context, "press Space on the strip", hide_button)
-    strip = _hide_panel(context, hide_button)
+    strip = hide_panel(context, hide_button)
     context.actions.click(strip.bounds.center)
     _wait_opened(context, "click the strip", hide_button)
 
 
 # Clicks the button that hides the panel, requires the strip with the keys in its place and returns the strip.
-def _hide_panel(context: CaseContext, hide_button: Control) -> Control:
+def hide_panel(context: CaseContext, hide_button: Control) -> Control:
     context.actions.click(hide_button.bounds.center)
     strip, = context.settle(f"click {HIDE_PANEL!r}", "the strip of the panel with the keys",
         lambda: _panel_buttons(context),

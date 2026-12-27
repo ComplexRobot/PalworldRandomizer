@@ -21,8 +21,8 @@ def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
         *search_cases(profile),
         *DROP_CASES,
         *LANGUAGE_CASES,
-        *PANEL_CASES,
         *panel_move_cases(profile),
+        *PANEL_CASES,
         *shortcut_cases(profile.operating_system),
         *window_cases(profile),
     )

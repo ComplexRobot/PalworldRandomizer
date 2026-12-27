@@ -6,6 +6,7 @@ from case_fakes.browser_reaction import BrowserReaction
 from case_fakes.desktop_steps import DESKTOP_STEPS
 from case_fakes.fault import Fault
 from case_fakes.key_press import KeyPress
+from case_fakes.panel_moving_app import PanelMovingApp
 from case_fakes.simulated_app import SimulatedApp
 from case_fakes.simulated_browser import SimulatedBrowser
 from case_fakes.simulated_drag import SimulatedDrag
@@ -48,7 +49,7 @@ class SimulatedTarget:
         observe: Observation = observed_by_the_browser) -> None:
         self.profile = profile
         self.clock = FakeClock()
-        self.app = SimulatedApp(profile, self.clock, faults)
+        self.app = PanelMovingApp(profile, self.clock, faults)
         device: InputDevice = self.app
         observer: KeyObserver | None = None
 
