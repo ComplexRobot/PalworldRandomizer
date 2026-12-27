@@ -1,12 +1,13 @@
 from cases.case_context import CaseContext
+from cases.settings_page import scroll_to_dropdown
 from driver.key import Key
 
 
-# Chooses the choice in the dropdown with the label, as a user does: opens the dropdown by a click, presses the first
-# letter of the choice, with which no other choice begins, and then Enter. Requires that the click alone changes
-# nothing, which also gives each system the time to open the choices.
+# Chooses the choice in the dropdown with the label on the Settings page, as a user does: scrolls to the dropdown,
+# opens it by a click, presses the first letter of the choice, with which no other choice begins, and then Enter.
+# Requires that the click alone changes nothing, which also gives each system the time to open the choices.
 def choose_in_dropdown(context: CaseContext, label: str, choice: str) -> None:
-    dropdown = context.locators().dropdown(label)
+    dropdown = scroll_to_dropdown(context, label)
     context.actions.click(dropdown.bounds.center)
     context.hold(f"click the dropdown {label!r}", f"{dropdown.value!r} still chosen",
         lambda: context.locators().dropdown(label).value, lambda value: value == dropdown.value)

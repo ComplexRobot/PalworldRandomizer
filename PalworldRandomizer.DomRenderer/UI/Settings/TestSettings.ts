@@ -1,3 +1,4 @@
+import { FirstDateSettings } from "../Dates/FirstDateSettings.ts";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
 import type { ISettingsCommands } from "./ISettingsCommands.ts";
@@ -37,6 +38,6 @@ export function LanguagesOf(...codes: readonly string[]): readonly ILanguage[] {
  * loaded the version of the game last, or none.
  */
 export function NewSettings(code: string, gameVersion = ""): ISettingsCommands {
-    return new SettingsCommands({ Language: code, GameVersion: gameVersion }, MemoryStorage(),
+    return new SettingsCommands({ Language: code, GameVersion: gameVersion, ...FirstDateSettings }, MemoryStorage(),
         LanguagesOf("en", "fr", "de"), Fail);
 }

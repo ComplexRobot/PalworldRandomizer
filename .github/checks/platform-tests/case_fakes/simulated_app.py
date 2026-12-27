@@ -4,7 +4,8 @@ from case_fakes.entry import Entry
 from case_fakes.fault import Fault
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
-from case_fakes.simulated_contents import SimulatedContents
+from case_fakes.simulated_contents import NOTCH_PIXELS, SimulatedContents
+from case_fakes.simulated_dates import SimulatedDates
 from case_fakes.simulated_docks import SimulatedDocks
 from case_fakes.simulated_keys import simulated_shortcuts
 from case_fakes.simulated_languages import SimulatedLanguages
@@ -19,6 +20,7 @@ from cases.geometry import bottom, contains, right
 from cases.operating_system import OperatingSystem
 from cases.panel_cases import SPACE
 from cases.shortcut_action import ShortcutAction
+from cases.shortcuts import TAB_MODIFIERS
 from cases.tab_cases import MOVE_RIGHT
 from cases.target_profile import TargetProfile
 from cases.window_edge import DOCK_ROWS, UNDOCK, WindowEdge
@@ -41,6 +43,8 @@ BOUNDS = Rectangle(100, 100, 800, 600)
 DRAG_THRESHOLD = 4
 # How far from an edge of the pages a release still docks the dragged tab there.
 EDGE_DEPTH = 96
+# How far down the matching fault opens the Settings page, which leaves the order of dates behind the strip.
+SETTINGS_DOWN = 600
 LATE_SECONDS = 0.5
 MODIFIERS = frozenset({Key.CONTROL, Key.SHIFT, Key.ALT, Key.COMMAND})
 
@@ -76,6 +80,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._search_focused = Fault.START_LEAVES_THE_KEYS_OUTSIDE not in self._faults
         self._marked_text = ""
         self._languages = SimulatedLanguages()
+        self._dates = SimulatedDates(self._faults)
         self._menu: SimulatedMenu | None = None
         self._opened_address: str | None = None
         self._foreground = True
@@ -103,10 +108,12 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         for callback in self._start_callbacks:
             callback()
 
-    # Loads the page again, as the reload key of its browser does: the app starts afresh with the chosen language.
+    # Loads the page again, as the reload key of its browser does: the app starts afresh with the chosen language and
+    # the settings about dates that it saved.
     def reload(self) -> None:
-        chosen = self._languages.chosen
+        chosen, dates = self._languages.chosen, self._dates.restarted()
         self._reset()
+        self._dates = dates
 
         if Fault.RELOAD_FORGETS_THE_LANGUAGE not in self._faults:
             self._languages.choose(chosen)
@@ -243,13 +250,21 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._dragged = None
             self._dragging = False
 
-    # InputDevice: turns the wheel where the pointer is, which scrolls the contents that a case brought into the page.
+    # InputDevice: turns the wheel where the pointer is, which scrolls the contents that a case brought into the page,
+    # or the Settings page unless the matching fault is planted.
     def turn_wheel(self, notches: int) -> None:
         region = self._region()
 
-        if (region is not None and region.kind == RegionKind.CONTENTS and isinstance(region.item, SimulatedTab)
-            and region.item.contents is not None):
-            region.item.contents.scroll(notches)
+        if region is None or not isinstance(region.item, SimulatedTab):
+            return
+
+        tab = region.item
+
+        if region.kind == RegionKind.CONTENTS and tab.contents is not None:
+            tab.contents.scroll(notches)
+        elif (region.kind == RegionKind.PAGE and tab.shows_settings
+            and Fault.WHEEL_LEAVES_THE_SETTINGS_PAGE not in self._faults):
+            tab.settings_down += notches * NOTCH_PIXELS
 
     # InputDevice: presses the key, which runs a shortcut, moves the keys in the open language list, marks the text of
     # the search box, moves the caret, selects in the contents of the page, presses the button of a panel, marks or
@@ -281,16 +296,20 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._menu = None
         elif key == Key.ENTER:
             self._choose_marked_language()
+            self._dates.press_enter()
         elif key == Key.TAB:
-            self._leave_language_row(Key.SHIFT in modifiers)
-        elif key == "a" and modifiers == {Key.CONTROL}:
+            self._press_tab(Key.SHIFT in modifiers)
+        elif key == "a" and modifiers == {TAB_MODIFIERS[self._system]}:
             self._mark_text()
+            self._dates.mark_all()
         elif key in (Key.LEFT, Key.RIGHT):
             self._move_caret(key, modifiers)
         elif key == SPACE and self._selected.panel is not None:
             self._press_space(self._selected.panel)
         elif isinstance(key, str) and self._languages.marked_choice is not None:
             self._languages.mark(key)
+        elif isinstance(key, str) and self._dates.marked_order is not None:
+            self._dates.mark(key)
         elif isinstance(key, str) and (not modifiers & {Key.CONTROL, Key.COMMAND} or Key.ALT in modifiers):
             self._insert(key.upper() if Key.SHIFT in modifiers else key)
 
@@ -302,6 +321,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     def type_text(self, text: str) -> None:
         if self.has_focus:
             self._insert(text)
+            self._dates.type_text(text)
 
     # Adds the late second tab once its time came.
     def _catch_up(self) -> None:
@@ -312,7 +332,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # The layout of the current state.
     def _layout(self) -> SimulatedLayout:
         return SimulatedLayout(BOUNDS, self._entries, self._selected, self._search_focused, self._draws_window_buttons,
-            self._languages, self._menu, self._faults, self._docks)
+            self._languages, self._dates, self._menu, self._faults, self._docks)
 
     # The region under the pointer.
     def _region(self) -> Region | None:
@@ -397,6 +417,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 tab.categories.go(region.row, self._faults)
             case RegionKind.DROPDOWN, _:
                 self._open_dropdown()
+            case RegionKind.DATE_DROPDOWN, _:
+                self._dates.open_dropdown()
             case RegionKind.LANGUAGE_BUTTON, _:
                 self._search_focused = False
                 self._languages.open()
@@ -545,7 +567,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # Adds a tab after the last entry, selected when select is set, with the Settings page when shows_settings is.
     def _add_tab(self, select: bool, shows_settings: bool = False) -> None:
-        tab = SimulatedTab(shows_settings=shows_settings)
+        is_down = shows_settings and Fault.SETTINGS_PAGE_OPENS_SCROLLED_DOWN in self._faults
+        tab = SimulatedTab(shows_settings=shows_settings, settings_down=SETTINGS_DOWN if is_down else 0)
         self._entries.append(tab)
         self._docks.add(tab)
 
@@ -638,6 +661,13 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
         if 0 <= place < len(tabs) or Fault.NEXT_TAB_STOPS_AT_THE_LAST not in self._faults:
             self._select(tabs[place % len(tabs)])
+
+    # Moves the keys as the Tab key does: in the open language list, else to the next text box of the Settings page.
+    def _press_tab(self, back: bool) -> None:
+        if self._languages.focused_row is None and self._selected.shows_settings:
+            self._dates.move_on()
+        else:
+            self._leave_language_row(back)
 
     # Moves the keys from their row in the open language list to the next one, or to the one before when back is set.
     # The matching fault moves them back out of the list, into the search box, and closes it.

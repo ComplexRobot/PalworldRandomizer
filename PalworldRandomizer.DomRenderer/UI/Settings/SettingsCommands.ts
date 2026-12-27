@@ -1,4 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { FileDateFormatFault } from "../Dates/FileDateFormat.ts";
+import type { IDateSettings } from "../Dates/IDateSettings.ts";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
 import type { ISettings } from "./ISettings.ts";
@@ -50,6 +52,20 @@ export class SettingsCommands implements ISettingsCommands {
         if (version !== this._store.getState().GameVersion) {
             this.Change({ GameVersion: version });
         }
+    }
+
+    /**
+     * Chooses the settings about dates and times. Throws for a date format for file names that is not good, and then
+     * changes nothing.
+     */
+    public ChooseDates(chosen: Partial<IDateSettings>): void {
+        const { FileDateFormat: format } = chosen;
+
+        if (format !== undefined && FileDateFormatFault(format) !== null) {
+            throw new Error(`The date format ${JSON.stringify(format)} gives names that not every system allows.`);
+        }
+
+        this.Change(chosen);
     }
 
     /** Changes the settings at once and saves them after the changes before. A change that is not saved stays. */

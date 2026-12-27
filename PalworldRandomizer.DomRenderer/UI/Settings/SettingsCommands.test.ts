@@ -1,5 +1,6 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
+import type { IDateSettings } from "../Dates/IDateSettings.ts";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import { ReadSettings } from "./SavedSettings.ts";
 import { SettingsCommands } from "./SettingsCommands.ts";
@@ -131,4 +132,38 @@ await test("a saved game version that is no text is reported and counts as none"
     const [settings, errors] = await Start(MemoryStorage([JSON.stringify({ GameVersion: 1 })]));
     Assert.equal(settings.State.getState().GameVersion, "");
     Assert.deepEqual(errors.map(String), [`Error: ${SettingsName} holds a game version that is no text: 1.`]);
+});
+
+await test("chosen settings about dates are saved, and the next start reads them", async () => {
+    const storage = MemoryStorage();
+    const [settings] = await Start(storage);
+    const chosen: IDateSettings =
+        { DateOrder: "DayMonthYear", Clock: "TwentyFourHours", DateSeparator: "Hyphen", FileDateFormat: "yyyy-MM-dd" };
+    settings.ChooseDates({ DateOrder: chosen.DateOrder });
+    settings.ChooseDates({ Clock: chosen.Clock, DateSeparator: chosen.DateSeparator });
+    settings.ChooseDates({ FileDateFormat: chosen.FileDateFormat });
+    await WaitForStorage();
+    const [restarted, errors] = await Start(storage);
+    Assert.deepEqual(restarted.State.getState(), { Language: "en", GameVersion: "", ...chosen });
+    Assert.deepEqual(errors, []);
+});
+
+await test("a date format that is not good cannot be chosen, and nothing changes", async () => {
+    const texts: string[] = [];
+    const [settings] = await Start(MemoryStorage(texts));
+    const before = settings.State.getState();
+    Assert.throws(() => {
+        settings.ChooseDates({ Clock: "TwelveHours", FileDateFormat: "HH:mm" });
+    }, /The date format "HH:mm" gives names that not every system allows/);
+    await WaitForStorage();
+    Assert.deepEqual(settings.State.getState(), before);
+    Assert.deepEqual(texts, []);
+});
+
+await test("an unknown saved setting about dates is reported once and has its first value", async () => {
+    const saved = JSON.stringify({ Clock: "Sundial", DateSeparator: "Hyphen" });
+    const [settings, errors] = await Start(MemoryStorage([saved]));
+    Assert.equal(settings.State.getState().Clock, null);
+    Assert.equal(settings.State.getState().DateSeparator, "Hyphen");
+    Assert.deepEqual(errors.map(String), [`Error: ${SettingsName} holds an unknown Clock: "Sundial".`]);
 });

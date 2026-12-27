@@ -19,6 +19,14 @@ def union(first: Rectangle, second: Rectangle) -> Rectangle:
     return Rectangle(left, top, max(right(first), right(second)) - left, max(bottom(first), bottom(second)) - top)
 
 
+# The area that both areas share, without a width or a height when they share none.
+def intersection(first: Rectangle, second: Rectangle) -> Rectangle:
+    left = max(first.left, second.left)
+    top = max(first.top, second.top)
+    return Rectangle(left, top, max(min(right(first), right(second)) - left, 0),
+        max(min(bottom(first), bottom(second)) - top, 0))
+
+
 # Whether the two areas share any point inside both, edges that only touch left out.
 def overlaps(first: Rectangle, second: Rectangle) -> bool:
     return (first.left < right(second) and second.left < right(first) and first.top < bottom(second)

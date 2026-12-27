@@ -147,3 +147,37 @@ GameDataFailedText: Both files passed the test, but the loading failed. Choose T
 NewGameVersionTitle: The game has a new version
 TestedGameVersionText: "The game now has the version {0}."
 NewGameVersionText: "The game now has the version {0}. A new version can need a new Mappings.usmap."
+DatesSectionName: Date and time
+DateOrderName: Order of day, month and year
+DateOrderDescription: Follows the language of the app until you choose an order.
+MonthDayYearName: Month, day, year
+DayMonthYearName: Day, month, year
+YearMonthDayName: Year, month, day
+DateSeparatorName: Separator in dates
+DateSeparatorDescription: What stands between the day, the month and the year.
+SlashName: Slash (/)
+HyphenName: Hyphen (-)
+ClockName: Clock
+ClockDescription: Follows the language of the app until you choose a clock.
+TwelveHoursName: 12 hours
+TwentyFourHoursName: 24 hours
+DateExampleName: Example
+DateExampleDescription: A date and a time as the app shows them.
+FileDateFormatName: Date format for file names
+FileDateFormatDescription: The app names the files that it generates by their date and time in this format.
+FileDateFormatInUseText: "The app still uses the last good format: {0}"
+FileNameExampleName: Example of a file name
+FileNameExampleDescription: The letters below stand for parts of the date. Every other character stays as it is.
+YearLettersText: Year
+MonthLettersText: Month
+DayLettersText: Day
+LongHourLettersText: Hour from 0 to 23
+ShortHourLettersText: Hour from 1 to 12
+HalfDayLettersText: AM or PM
+MinuteLettersText: Minute
+SecondLettersText: Second
+EmptyFileDateFormatText: "The date format is empty. Type one, such as {0}."
+RefusedCharacterText: "Not every system allows the character {0} in a file name. Use another one, such as a hyphen."
+InvisibleCharacterText: The date format holds an invisible character, such as a tab. Remove it, or type the format anew.
+DeviceNameText: Windows keeps such a name for a device. Put a word or another part of the date in front of it.
+LongFileDateFormatText: The date format is too long for the name of a file. Shorten it.

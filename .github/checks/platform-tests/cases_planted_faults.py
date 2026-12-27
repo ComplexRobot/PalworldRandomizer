@@ -183,6 +183,33 @@ PLANTED = (
     (Fault.DROPDOWN_IGNORES_THE_LANGUAGE_LIST, LINUX_DESKTOP,
         "The dropdown and the language button show the same language",
         "choose 'English' in the language list: expected the dropdown 'Language' with 'English' within"),
+    (Fault.WHEEL_LEAVES_THE_SETTINGS_PAGE, CHROME_ON_WINDOWS,
+        "A reload keeps the order of dates and drops a bad date format",
+        "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
+        "Rectangle(left=100, top=160, width=800, height=540), or further up than before within 10.0 seconds; last "
+        "observed Rectangle(left=400, top=720, width=200, height=30)"),
+    (Fault.SETTINGS_PAGE_OPENS_SCROLLED_DOWN, SAFARI_ON_MAC,
+        "A reload keeps the order of dates and drops a bad date format",
+        "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
+        "Rectangle(left=100, top=160, width=800, height=540); last observed Rectangle(left=400, top=120, width=200, "
+        "height=30)"),
+    (Fault.DATE_EXAMPLE_IGNORES_THE_ORDER, WINDOWS_DESKTOP,
+        "A reload keeps the order of dates and drops a bad date format",
+        "choose 'Day, month, year': expected the text box 'Example' with '31/12/2026 5:08 PM' within"),
+    (Fault.BAD_DATE_FORMAT_HAS_NO_WARNING, SAFARI_ON_MAC,
+        "A reload keeps the order of dates and drops a bad date format",
+        "type 'HH:mm' and press Enter: expected a button 'Not every system allows the character : in a file name."),
+    (Fault.BAD_DATE_FORMAT_NAMES_THE_FILES, FIREFOX_ON_LINUX,
+        "A reload keeps the order of dates and drops a bad date format",
+        "type 'HH:mm' and press Enter: expected the text box 'Example of a file name' with '12-31-26-17-08-09.csv' "
+        "within"),
+    (Fault.RELOAD_FORGETS_THE_DATE_ORDER, CHROME_ON_WINDOWS,
+        "A reload keeps the order of dates and drops a bad date format",
+        "click the settings button: expected the dropdown 'Order of day, month and year' with 'Day, month, year' "
+        "within"),
+    (Fault.RELOAD_KEEPS_A_BAD_DATE_FORMAT, LINUX_DESKTOP,
+        "A reload keeps the order of dates and drops a bad date format",
+        "open Setup again: expected the text box 'Date format for file names' with 'MM-dd-yy-HH-mm-ss' within"),
     (Fault.STRIP_END_FOLLOWS_WRAPPED_TABS, FIREFOX_ON_WINDOWS,
         "Wrapped tabs leave the language and the settings button at the end of the first row",
         "read the strip with the tabs in two rows: expected the first row ending with the language button and the "

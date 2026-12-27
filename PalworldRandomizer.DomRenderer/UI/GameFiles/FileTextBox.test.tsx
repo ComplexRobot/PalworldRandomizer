@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Activity, type ReactNode } from "react";
 import type { IGameFile } from "../Host/IGameFile.js";
 import { FileTextBox } from "./FileTextBox.tsx";
@@ -42,6 +42,20 @@ await test("another file in the box takes the place of a text that does not coun
     Assert.equal(BoxText(), "/dropped.pak");
     rerender(DrawnBox(texts, { Text: "/dropped.pak" }, "hidden"));
     Assert.deepEqual(texts, []);
+});
+
+await test("a typed text that counted does not come back when another tab empties the box", () => {
+    const texts: string[] = [];
+    const { rerender } = render(DrawnBox(texts, null));
+    TypeAtOnce(screen.getByRole("textbox"), "/typed.pak");
+    fireEvent.blur(screen.getByRole("textbox"));
+    Assert.deepEqual(texts, ["/typed.pak"]);
+    rerender(DrawnBox(texts, { Text: "/typed.pak" }));
+    Assert.equal(BoxText(), "/typed.pak");
+    rerender(DrawnBox(texts, null));
+    Assert.equal(BoxText(), "");
+    rerender(DrawnBox(texts, null, "hidden"));
+    Assert.deepEqual(texts, ["/typed.pak"]);
 });
 
 await test("a pasted path loses its line breaks, and the copy that gives the box its height has the text", () => {

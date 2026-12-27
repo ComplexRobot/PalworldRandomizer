@@ -126,8 +126,8 @@ class LocatorsTests(unittest.TestCase):
 
         for count, root in ((0, content(other)), (2, content(SEARCH_BOX, SEARCH_BOX))):
             with self.subTest(count=count):
-                with self.assertRaisesRegex(StepFailure, "find the text box 'Search': expected exactly one text box of "
-                    f"that name; last observed {count}"):
+                with self.assertRaisesRegex(StepFailure, "find the text box 'Search': expected exactly one text box "
+                    f"with the label; last observed {count}"):
                     Locators(root).text_box("Search")
 
     # The dropdown is found beside a button with the same name. A fault: the tree holds only the button.
@@ -140,6 +140,30 @@ class LocatorsTests(unittest.TestCase):
 
         self.assertEqual("find the dropdown 'Language': expected exactly one dropdown with the label; last observed 0",
             str(raised.exception))
+
+    # The text box is found beside a control with the same name. A fault: two text boxes have the label.
+    def test_the_text_box_is_found_by_its_label(self) -> None:
+        text_box = Control(Role.TEXT_BOX, "Example", AREA, "12/31/2026")
+        self.assertIs(text_box, Locators(content(button("Example"), text_box)).text_box("Example"))
+
+        with self.assertRaises(StepFailure) as raised:
+            Locators(content(text_box, text_box)).text_box("Example")
+
+        self.assertEqual("find the text box 'Example': expected exactly one text box with the label; last observed 2",
+            str(raised.exception))
+
+    # The page shows from the bottom of the strip to the bottom of the window's content, although it reaches further
+    # both ways, and the label of its tab is not taken for it. A fault: the tree holds that label alone. Finding the
+    # page fails the step.
+    def test_a_page_shows_between_the_strip_and_the_bottom_of_the_window(self) -> None:
+        strip = strip_of([tab("Settings", True), button("Close tab"), button("New tab")])
+        label = Control(Role.OTHER, "Settings", AREA)
+        page = Control(Role.OTHER, "Settings", Rectangle(40, 50, 900, 800))
+        self.assertEqual(Rectangle(40, 70, 900, 570), Locators(content(*strip, label, page)).page_area("Settings"))
+
+        with self.assertRaisesRegex(StepFailure, "find the page 'Settings': expected a page with the title below the "
+            "tab strip"):
+            Locators(content(*strip, label)).page_area("Settings")
 
     # A fault: the tree holds no tab list. Finding it fails the step.
     def test_a_tree_without_a_tab_list_fails(self) -> None:
