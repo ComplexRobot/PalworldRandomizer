@@ -8,27 +8,8 @@ import { SettingsKey } from "./Settings/PageStorage.ts";
 import { MemoryStorage, SavedText } from "./Settings/TestSettings.ts";
 import { BackButton } from "./Shared/MouseButtons.ts";
 import { AddLayout } from "./Shared/TestLayout.ts";
+import { AddPageElements } from "./Shared/TestPage.ts";
 import { StartUI } from "./StartUI.tsx";
-
-/**
- * Adds the splash and the element for the UI to the page, as the shared page holds them. Lets the fonts and each
- * picture count as loaded, since jsdom loads neither, but no picture that waits until it comes into view.
- */
-function AddPageElements(): void {
-    const splash = document.createElement("div");
-    const mount = document.createElement("div");
-    splash.className = "splash";
-    mount.id = "app";
-    mount.toggleAttribute("inert", true);
-    document.body.replaceChildren(splash, mount);
-    Object.defineProperty(document, "fonts", { value: { status: "loaded" } });
-    Object.defineProperty(HTMLImageElement.prototype, "complete", {
-        /** Whether the picture counts as loaded. */
-        get(this: HTMLImageElement): boolean {
-            return this.getAttribute("loading") !== "lazy";
-        },
-    });
-}
 
 /**
  * Starts the UI in the page as the browser's host does, with French as the saved language, and returns the list of the

@@ -41,7 +41,7 @@ interface IDrawnApp {
 function DrawApp(frame: IHostWindow | null = null): IDrawnApp {
     const tabs = new TabCommands();
     const settings = NewSettings("en");
-    render(<LocalizedApp Host={TestHost({ Window: frame })} Tabs={tabs} Licenses={NewLicenses()}
+    render(<LocalizedApp Host={TestHost({ Window: frame })} Tabs={tabs} Licenses={NewLicenses()} GameFiles={null}
         Toasts={new ToastCommands()} Settings={settings} Languages={LanguagesOf("en", "fr", "de")}
         LanguageTexts={_languageTexts} />);
     return { Tabs: tabs, Settings: settings };

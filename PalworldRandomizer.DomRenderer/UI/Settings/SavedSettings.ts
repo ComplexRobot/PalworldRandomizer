@@ -5,7 +5,7 @@ import type { ISettings } from "./ISettings.ts";
 import { SettingsName } from "./SettingsName.ts";
 
 /** The settings of a first start. */
-const _defaults: ISettings = { Language: English };
+const _defaults: ISettings = { Language: English, GameVersion: "" };
 
 /** The number of spaces before each setting in the saved text. */
 const _indentation = 4;
@@ -44,11 +44,23 @@ function LanguageIn(saved: object, languages: readonly ILanguage[], report: (err
     return language.code;
 }
 
+/** The saved version of the game, or an empty one when none is saved. Reports a saved one that is no text. */
+function GameVersionIn(saved: object, report: (error: unknown) => void): string {
+    const version = "GameVersion" in saved ? saved.GameVersion : _defaults.GameVersion;
+
+    if (typeof version !== "string") {
+        report(new Error(`${SettingsName} holds a game version that is no text: ${JSON.stringify(version)}.`));
+        return _defaults.GameVersion;
+    }
+
+    return version;
+}
+
 /** Reads the settings. Reports each error, and gives every setting that cannot be read its default value. */
 export async function ReadSettings(storage: ISettingsStorage, languages: readonly ILanguage[],
     report: (error: unknown) => void): Promise<ISettings> {
     const saved = await ReadAll(storage, report);
-    return { Language: LanguageIn(saved, languages, report) };
+    return { Language: LanguageIn(saved, languages, report), GameVersion: GameVersionIn(saved, report) };
 }
 
 /** The settings that a change of some keeps, none when the text cannot be read. */

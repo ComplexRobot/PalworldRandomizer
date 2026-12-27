@@ -15,6 +15,7 @@ const _characters = {
     Checkmark: "\uF294",
     ChevronDown: "\uF2A3",
     Dismiss: "\uF369",
+    Folder: "\uF418",
     Grid: "\uF462",
     Maximize: "\uE7EB",
     MoreHorizontal: "\uE824",
@@ -23,6 +24,7 @@ const _characters = {
     Restore: "\uEB96",
     Settings: "\uF6A9",
     Subtract: "\uEBD0",
+    Warning: "\uF869",
 } as const;
 
 /** The name of a symbol. */

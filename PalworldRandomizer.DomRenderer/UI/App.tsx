@@ -64,8 +64,8 @@ export function App(properties: IAppProperties): ReactNode {
     return <div className="window" data-window-buttons={frame?.Buttons} data-full-screen={isFullScreen} ref={owner}>
         <WindowTitle Title={TextOf(texts, "WindowTitle")} Window={frame} />
         <DrawingGuard Texts={texts} AdviceName="FailedWindowText" ErrorLog={host}>
-            <TabStrip Tabs={tabs} Drag={drag} Texts={texts} ref={strip} onContextMenu={OpenStripMenu}
-                OnEmptySpacePress={press => {
+            <TabStrip Tabs={tabs} GameFiles={properties.Services.GameFiles} Drag={drag} Texts={texts} ref={strip}
+                onContextMenu={OpenStripMenu} OnEmptySpacePress={press => {
                     frame?.StartMove(press);
                 }} />
             {menuTarget !== null && <StripMenu Target={menuTarget} Tabs={tabs} Window={frame} Texts={texts}

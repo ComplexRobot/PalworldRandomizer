@@ -4,7 +4,7 @@
     that room and scrolls. A row wraps when it is wider than the window. The button stays lit while the list is open.
 
     A web view without position-area places the list by the distances from the edges of the window to those of the
-    button, which PopUpList.tsx measures. The list then moves away from an edge of the window that it would pass.
+    button, which MeasureButton.ts measures. The list then moves away from an edge of the window that it would pass.
 
     A context menu opens at the point that ContextMenu.tsx gives it, moves away from an edge of the window in the same
     way and scrolls when it is higher than the window.

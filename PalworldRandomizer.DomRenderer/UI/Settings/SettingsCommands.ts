@@ -45,6 +45,13 @@ export class SettingsCommands implements ISettingsCommands {
         this.Change({ Language: code });
     }
 
+    /** Notes the version of the game from which the app loaded the game data. Does nothing for the noted one. */
+    public NoteGameVersion(version: string): void {
+        if (version !== this._store.getState().GameVersion) {
+            this.Change({ GameVersion: version });
+        }
+    }
+
     /** Changes the settings at once and saves them after the changes before. A change that is not saved stays. */
     private Change(changed: Partial<ISettings>): void {
         this._store.setState(changed);

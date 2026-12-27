@@ -7,6 +7,7 @@ import { ErrorText } from "../Renderer/ErrorText.ts";
 import { CloseSplash, SplashSelector } from "../Renderer/Splash.ts";
 import { ShowDotNetStart } from "./DotNet/DotNetStartToasts.ts";
 import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
+import { StartGameFiles } from "./GameFiles/StartGameFiles.ts";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
@@ -77,10 +78,10 @@ function FocusSelectedPage(mount: HTMLElement, tabs: ITabCommands): void {
 }
 
 /**
- * Draws the UI into the page, shows how an installation of .NET goes, does what the shortcuts ask, cancels drops that
- * no part of the UI takes and the repeats of a held Enter on a button, opens context menus by the keyboard of a Mac,
- * closes the splash once the UI is loaded and then gives the page the focus. From then on tells the user when the start
- * of .NET in the page fails or takes too long.
+ * Draws the UI into the page, shows how an installation of .NET goes, brings back the game files, does what the
+ * shortcuts ask, cancels drops that no part of the UI takes and the repeats of a held Enter on a button, opens context
+ * menus by the keyboard of a Mac, closes the splash once the UI is loaded, and then gives the page the focus and tests
+ * the game files. From then on tells the user when the start of .NET in the page fails or takes too long.
  */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
@@ -97,6 +98,17 @@ export const StartUI: UIStart = async host => {
     const splash = RequiredElement(SplashSelector);
     const tabs = new TabCommands();
     const licenses = new LicensesCommands(LoadNotices, host);
+    const gameFiles = StartGameFiles(host, settings, tabs, toasts, {
+        /** Hands the host the text of the error. */
+        Log(error) {
+            host.ReportError(ErrorText(error));
+        },
+
+        /** Reports the error to the host and the user. */
+        Show(error) {
+            ReportError(host, toasts, error);
+        },
+    });
     const isMac = IsMac();
     const tabShortcuts = TabShortcuts(tabs, isMac, IsFirefox());
     ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]), RepeatedTabChords);
@@ -107,10 +119,11 @@ export const StartUI: UIStart = async host => {
 
     flushSync(() => {
         createRoot(mount).render(<LocalizedApp Host={host} Tabs={tabs} Licenses={licenses} Toasts={toasts}
-            Settings={settings} Languages={Languages} LanguageTexts={LanguageTexts} />);
+            Settings={settings} GameFiles={gameFiles} Languages={Languages} LanguageTexts={LanguageTexts} />);
     });
     await CloseSplash(window, mount, splash);
     FocusSelectedPage(mount, tabs);
+    gameFiles?.ShowPage();
 
     if (host.DotNetStart !== null) {
         ShowDotNetStart(host.DotNetStart, toasts);

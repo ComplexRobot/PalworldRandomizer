@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { GameFilesSection } from "../GameFiles/GameFilesSection.tsx";
 import { LanguageSection } from "../Languages/LanguageSection.tsx";
 import type { IPageServices } from "../Pages/IPageServices.ts";
 import type { Texts } from "../Texts/Texts.ts";
@@ -17,5 +18,6 @@ export function SetupCategory(properties: ISetupCategoryProperties): ReactNode {
     const { Services: services, Texts: texts } = properties;
     return <div className="setup">
         <LanguageSection Languages={services.Languages} Settings={services.Settings} Texts={texts} />
+        {services.GameFiles !== null && <GameFilesSection Files={services.GameFiles} Texts={texts} />}
     </div>;
 }

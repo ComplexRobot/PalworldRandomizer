@@ -22,6 +22,8 @@ async function ShowUI(errors: BrowserErrorLog, dotNet: Pick<IUIHost, "DotNet" | 
             Window: null,
             ...dotNet,
             Settings: null,
+            GameFiles: null,
+            GameData: null,
 
             /** Adds the text to the error log. */
             ReportError(text) {

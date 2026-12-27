@@ -1,6 +1,8 @@
 import type { DotNetObstacle } from "./DotNetObstacle.js";
 import type { IDotNetSetup } from "./IDotNetSetup.js";
 import type { IDotNetStart } from "./IDotNetStart.js";
+import type { IGameData } from "./IGameData.js";
+import type { IGameFiles } from "./IGameFiles.js";
 import type { IHostWindow } from "./IHostWindow.js";
 import type { ISettingsStorage } from "./ISettingsStorage.js";
 
@@ -20,6 +22,12 @@ export interface IUIHost {
 
     /** The settings of the user, or null where the web page keeps them in its own storage. */
     readonly Settings: ISettingsStorage | null;
+
+    /** The choice of the game files, or null where the host does not offer it. */
+    readonly GameFiles: IGameFiles | null;
+
+    /** The test and the loading of the game files, or null where the host does not offer them. */
+    readonly GameData: IGameData | null;
 
     /** Logs the text of an error that the page met, whether code of the page handled it or not. */
     ReportError(text: string): void;

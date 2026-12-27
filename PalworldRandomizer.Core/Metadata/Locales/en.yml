@@ -101,3 +101,49 @@ DotNetLateTitle: A part of the app has not started yet
 DotNetLateText: To work on the game files, open the app in a new browser tab. On a slow connection, first wait longer.
 DotNetNotSavedText: The files of .NET could not be saved in the app's data folder. Try again.
 DotNetUnusableText: .NET was installed but does not work on this computer. Restart the computer and try again.
+GameFilesSectionName: Game files
+ArchiveDescription: The archive with the data of the game.
+MappingsDescription: The mapping file, with which the app reads the archive. It has to fit the version of the game.
+TypeFileHint: Type a path, or drop the file here
+DropFileHint: Choose the file, or drop it here
+ChooseFileButtonName: Choose file
+ChooseUnkeptFileButtonName: Choose in a blocked folder
+UnkeptFilesText: The browser blocks some folders. A file from one of them has to be chosen again on each visit.
+ShowAllFilesSwitchName: Show all files in the dialog
+FileEmptyTitle: "{0} is missing"
+FileNotOpenTitle: "{0} cannot be opened"
+FileEmptyText: "The app needs {0} to read the game data. Choose the file in its box on Setup."
+FileMissingText: "{0} is not at its place any more, or the path is wrong. Choose the file again."
+FileFolderText: "This is a folder. Choose the file {0} in it."
+FileUnopenedText: "The app is not allowed to read {0}, or another program blocks it. Close the game, or choose a copy."
+FileNeedsPermissionText: "The browser asks for your permission before the app reads {0}. Choose Allow access."
+FileChangedText: "{0} has changed since you chose it. Choose the file again now."
+FileNotKeptText: "The app cannot keep {0}. Choose the file again on your next visit."
+FilePermissionTitle: The browser needs your permission
+FilePermissionText: Allow the app to read the game files that you chose on an earlier visit.
+AskPermissionButtonName: Allow access
+TestFilesButtonName: Test again
+FilesLookingText: Checking whether the app can open the files.
+FilesNeedPermissionText: The test starts once you allow the app to read the files.
+FilesNotOpenText: The test starts once the app can open both files.
+FilesTestAgainText: Choose Test again once both files can be opened.
+FilesWaitingText: Waiting for .NET, which tests the files.
+FilesStoppedText: The files cannot be tested, because .NET does not run.
+FilesTestingText: Testing the files.
+FilesLoadingText: Both files passed the test. Loading the game data.
+FilesReadyText: "Both files passed the test, and the game data is loaded. The game has the version {0}."
+FilesPassedTitle: The game files work
+FilesPassedText: Both files passed the test.
+NewFilesPassedText: Both files passed the test. Open a new tab to go on.
+FilesRefusedTitle: The game files did not pass the test
+FilePassedText: "{0} works."
+FileNotTestedText: "{0} could not be tested yet, because the test needs the other file."
+ArchiveUnreadableText: Pal-Windows.pak is damaged or not the game's archive. Repair the game, or choose another file.
+MappingsUnreadableText: Mappings.usmap is damaged or no mapping file. Download it again, or choose another file.
+MappingsOutOfDateTitle: Mappings.usmap looks out of date
+MappingsOutOfDateText: Mappings.usmap does not fit the game. Get a newer one, or repair the game if that does not help.
+GameDataFailedTitle: The game data could not be loaded
+GameDataFailedText: Both files passed the test, but the loading failed. Choose Test again on Setup to try once more.
+NewGameVersionTitle: The game has a new version
+TestedGameVersionText: "The game now has the version {0}."
+NewGameVersionText: "The game now has the version {0}. A new version can need a new Mappings.usmap."
