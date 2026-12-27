@@ -25,6 +25,7 @@ from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
 from browser_page import Page
 from browser_pages import CHANGE_TITLE, check_pages
+from browser_panels import check_panels, check_panels_by_finger
 from browser_phone import check_phone
 from browser_results import Results
 from browser_servers import UI_FILES, Servers
@@ -61,6 +62,8 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
+        Case("Panels case", check_panels, chromium, servers.app),
+        Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
         Case("Failed .NET case", check_failed_dotnet, failed_file_chromium, servers.refused_dotnet),
         *(Case(f"Failed {name} case", partial(check_failed_ui, name), failed_file_chromium, servers.refused_ui[name])

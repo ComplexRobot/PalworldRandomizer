@@ -1,4 +1,4 @@
-# Live tests of the page of the published desktop app: typed text, the keys that edit it, the New Tab page, the
+# Live tests of the page of the published desktop app: typed text, the keys that edit it, the New Tab page, a panel, the
 # licenses, the keys that a web view would act on itself and what a user drops on the page. live_desktop.py runs them.
 from collections.abc import Callable
 
@@ -6,6 +6,7 @@ from cases.drop_cases import drops_change_only_the_text_of_a_text_box
 from cases.geometry import bottom
 from cases.language_cases import language_list_keeps_the_keys
 from cases.new_tab_page import FOUND_PAGE, PAGES, SEARCH
+from cases.panel_cases import hidden_panel_opens_again
 from cases.search_cases import TYPED, typing_needs_no_click
 from cases.supplies import Supplies
 from cases.window_button import WindowButton
@@ -102,6 +103,11 @@ class PageTests(DesktopTestCase):
                 WAIT_SECONDS)
             self.assertEqual([], controls(session, Role.TEXT_BOX))
             self.assertEqual(APP_TITLE, session.read_window().title)
+
+    # The button of a panel hides it to a strip. The key Space on the strip and a click on it open the panel again.
+    def test_a_hidden_panel_opens_again(self) -> None:
+        with self.session() as session:
+            hidden_panel_opens_again(self.shared_steps(session))
 
     # The Settings page shows the licenses, those of the crates of the host among them, once the user opens their
     # section.

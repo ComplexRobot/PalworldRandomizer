@@ -7,6 +7,7 @@ import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import { NewTabPage } from "./NewTabPage.tsx";
 import { PagePanel } from "./PagePanel.tsx";
+import { PageParts } from "./PageParts.tsx";
 import { SettingsPage } from "./SettingsPage.tsx";
 
 /** What the page of a tab shows and acts on. */
@@ -15,7 +16,7 @@ interface ITabPageProperties {
     readonly Tab: ITab;
 
     /** The tabs of the window. */
-    readonly Tabs: Pick<ITabCommands, "SearchIn" | "OpenPage">;
+    readonly Tabs: Pick<ITabCommands, "SearchIn" | "OpenPage" | "ChangeArrangement">;
 
     /** The licenses of everything of others that the app ships. */
     readonly Licenses: ILicensesCommands;
@@ -27,7 +28,7 @@ interface ITabPageProperties {
     readonly ErrorLog: ErrorLog;
 }
 
-/** The content of the page that is open in the tab. A page of the app that is not built yet is empty. */
+/** The content of the main part of the page in the tab. That of a page of the app that is not built yet is empty. */
 function PageContent(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
 
@@ -48,12 +49,28 @@ function PageContent(properties: ITabPageProperties): ReactNode {
         }} />;
 }
 
+/** The page that is open in the tab: the New Tab page, which has no panels, or the parts of a page of the app. */
+function WholePage(properties: ITabPageProperties): ReactNode {
+    const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
+    const content = <PageContent {...properties} />;
+
+    if (tab.Page.Name === "NewTab") {
+        return content;
+    }
+
+    return <PageParts Page={tab.Page} Texts={texts} OnChange={change => {
+        tabs.ChangeArrangement(tab.Id, change);
+    }}>
+        {content}
+    </PageParts>;
+}
+
 /** Draws the page that is open in the tab in a panel of its own, with a guard against errors of the page. */
 function DrawTabPage(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Texts: texts, ErrorLog: errorLog } = properties;
     return <PagePanel key={tab.Page.Name} TabId={tab.Id}>
         <DrawingGuard Texts={texts} AdviceName="FailedPageText" ErrorLog={errorLog}>
-            <PageContent {...properties} />
+            <WholePage {...properties} />
         </DrawingGuard>
     </PagePanel>;
 }

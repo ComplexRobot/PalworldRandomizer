@@ -1,0 +1,90 @@
+/* The parts cover the whole element around them, also its padding. That element needs a position. */
+.docked-parts {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+/* Each part lies at the place that PlaceStyle.ts gives it. */
+.docked-part,
+.docked-panel,
+.panel-strip {
+    position: absolute;
+}
+
+/* The area cuts what lies past its edges, so the ring of the focus lies inside. */
+.docked-part,
+.panel-body,
+.panel-strip {
+    outline-offset: calc(-1 * var(--focus-width));
+}
+
+/* The header of a panel lies outside what scrolls. Inside, the Tab key would scroll the panel to its top. */
+.docked-part,
+.panel-body {
+    overflow: hidden auto;
+}
+
+.docked-panel,
+.panel-strip {
+    border: var(--line-width) solid var(--color-line);
+    background: var(--color-chrome);
+}
+
+.docked-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-m);
+    padding: var(--space-s) var(--space-s) var(--space-s) var(--space-l);
+}
+
+.panel-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: inherit;
+    font-weight: var(--strong-weight);
+}
+
+.panel-body {
+    flex: 1;
+    min-height: 0;
+}
+
+/* The title of a strip starts at its left end, or at its top end when the strip is upright. */
+.panel-strip {
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-m);
+    overflow: hidden;
+    color: var(--color-text-dim);
+}
+
+.panel-strip:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+}
+
+.panel-strip[data-strip="Upright"] {
+    flex-direction: column;
+    padding: var(--space-m) 0;
+}
+
+.panel-strip-title {
+    max-width: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.panel-strip[data-strip="Upright"] > .panel-strip-title {
+    writing-mode: vertical-rl;
+}

@@ -5,5 +5,8 @@ FOUND_PAGE = "Pal Spawn Editor"
 SETTINGS_PAGE = "Settings"
 PAGES = ["Pal Spawn Randomizer Settings", "Pal Spawn Randomizer Generate", FOUND_PAGE, SETTINGS_PAGE]
 
+# The title of the one panel of FOUND_PAGE.
+FOUND_PANEL = "Spawn areas"
+
 # A search whose text the name of FOUND_PAGE alone holds.
 SEARCH = "edit"

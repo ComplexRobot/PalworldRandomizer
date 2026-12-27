@@ -22,6 +22,11 @@ RandomizerSettingsPageName: Pal Spawn Randomizer Settings
 RandomizerGeneratePageName: Pal Spawn Randomizer Generate
 SpawnEditorPageName: Pal Spawn Editor
 SettingsPageName: Settings
+CategoriesPanelName: Categories
+GenerationStatusPanelName: Generation status
+ResultsPanelName: Results
+SpawnAreasPanelName: Spawn areas
+HidePanelButtonName: "Hide {0}"
 SearchPagesHint: Search pages
 UndoClosedTab: Undo
 TabListName: Open tabs

@@ -9,12 +9,14 @@ from case_fakes.simulated_keys import simulated_shortcuts
 from case_fakes.simulated_languages import SimulatedLanguages
 from case_fakes.simulated_layout import SimulatedLayout
 from case_fakes.simulated_menu import SimulatedMenu
+from case_fakes.simulated_panel import SimulatedPanel
 from case_fakes.simulated_tab import SimulatedTab
 from case_fakes.simulated_undo_item import SimulatedUndoItem
 from cases.contents_state import ContentsState
 from cases.drag_kind import DragKind
 from cases.geometry import contains
 from cases.operating_system import OperatingSystem
+from cases.panel_cases import SPACE
 from cases.shortcut_action import ShortcutAction
 from cases.target_profile import TargetProfile
 from driver.app_process import AppProcess
@@ -231,9 +233,9 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._selected.contents.scroll(notches)
 
     # InputDevice: presses the key, which runs a shortcut, moves the keys in the open language list, marks the text of
-    # the search box, moves the caret, selects in the contents of the page or types into the focused text box. Notes in
-    # canceled_key whether the app canceled the key's default action: it does for each of its shortcuts but back and
-    # forward, since no page has a history.
+    # the search box, moves the caret, selects in the contents of the page, presses the button of a panel or types into
+    # the focused text box. Notes in canceled_key whether the app canceled the key's default action: it does for each of
+    # its shortcuts but back and forward, since no page has a history.
     def press_key(self, key: Key | str) -> None:
         self.canceled_key = False
 
@@ -263,6 +265,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._mark_text()
         elif key in (Key.LEFT, Key.RIGHT):
             self._move_caret(key, modifiers)
+        elif key == SPACE and self._selected.panel is not None:
+            self._press_space(self._selected.panel)
         elif isinstance(key, str) and (not modifiers & {Key.CONTROL, Key.COMMAND} or Key.ALT in modifiers):
             self._insert(key.upper() if Key.SHIFT in modifiers else key)
 
@@ -356,11 +360,34 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             case RegionKind.CONTENTS, _ if self._selected.contents is not None:
                 self._search_focused = False
                 self._selected.contents.focused = True
+            case RegionKind.PAGE_BUTTON, _:
+                self._search_focused = False
+                self._selected.panel = SimulatedPanel()
+            case RegionKind.PANEL_BUTTON, _ if self._selected.panel is not None:
+                self._press_panel_button(self._selected.panel, Fault.CLICK_LEAVES_THE_PANEL_HIDDEN)
             case RegionKind.LANGUAGE_BUTTON, _:
                 self._search_focused = False
                 self._languages.open()
             case RegionKind.LANGUAGE_ROW, _ if region.language is not None:
                 self._languages.choose(region.language)
+
+    # Presses the button or the strip of the panel when it has the keys.
+    def _press_space(self, panel: SimulatedPanel) -> None:
+        if panel.has_keys:
+            self._press_panel_button(panel, Fault.SPACE_LEAVES_THE_PANEL_HIDDEN)
+
+    # Hides the panel or opens it again, and gives the keys to what then stands in its place. The fault leaves a hidden
+    # panel hidden. Of the others, one leaves an open panel open, one gives the strip no keys and one opens the panel in
+    # half its width.
+    def _press_panel_button(self, panel: SimulatedPanel, fault: Fault) -> None:
+        if (fault if panel.is_hidden else Fault.HIDE_BUTTON_DOES_NOTHING) in self._faults:
+            return
+
+        panel.is_hidden = not panel.is_hidden
+        panel.has_keys = not panel.is_hidden or Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE not in self._faults
+
+        if not panel.is_hidden and Fault.PANEL_OPENS_IN_ANOTHER_SIZE in self._faults:
+            panel.width /= 2
 
     # Gives the search box the keys, with the caret after its text.
     def _focus_search_box(self) -> None:
@@ -380,14 +407,14 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if Fault.CLICK_SELECTS_NOTHING not in self._faults:
             self._select(tab)
 
-    # Selects the tab, whose contents have the keys if they had them last, else its search box with the caret where the
-    # user left it. The matching faults take from the contents of a tab that was not selected.
+    # Selects the tab, whose contents have the keys if they had them last, else the search box of a New Tab page with
+    # the caret where the user left it. The matching faults take from the contents of a tab that was not selected.
     def _select(self, tab: SimulatedTab) -> None:
         if tab is not self._selected and tab.contents is not None:
             tab.contents.come_back(self._faults)
 
         self._selected = tab
-        self._search_focused = (self._focused_contents() is None
+        self._search_focused = (tab.panel is None and self._focused_contents() is None
             and Fault.SHOWN_TAB_LEAVES_THE_KEYS_OUTSIDE not in self._faults)
 
     # Adds a tab after the last entry, selected when select is set.

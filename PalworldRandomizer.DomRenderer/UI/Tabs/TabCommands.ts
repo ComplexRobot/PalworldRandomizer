@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { ArrangementChange } from "../Docking/ArrangementChange.ts";
 import type { HistoryChange } from "../History/HistoryChange.ts";
 import type { PageName } from "../Pages/PageName.ts";
 import { Timers } from "../Shared/Timers.ts";
@@ -7,8 +8,8 @@ import type { ITabState } from "./ITabState.ts";
 import { OpenSettings } from "./OpenSettings.ts";
 import type { TabChange } from "./TabChange.ts";
 import {
-    AddTab, ChangeHistory, CloseTab, FirstTab, ForgetTab, InPlace, MoveTab, MoveTabBy, OpenPage, RestoreTab, SearchIn,
-    SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt,
+    AddTab, ChangeArrangement, ChangeHistory, CloseTab, FirstTab, ForgetTab, InPlace, MoveTab, MoveTabBy, OpenPage,
+    RestoreTab, SearchIn, SelectNextTab, SelectPreviousTab, SelectTab, SelectTabAt,
 } from "./TabRules.ts";
 
 /** The milliseconds for which a closed tab can come back. */
@@ -99,6 +100,11 @@ export class TabCommands implements ITabCommands {
     /** Changes the history of the page in the tab of the number. */
     public ChangeHistory(id: number, change: HistoryChange): void {
         this._store.setState(state => ChangeHistory(state, id, change));
+    }
+
+    /** Changes the arrangement of the page in the tab of the number, with which the page then opens in other tabs. */
+    public ChangeArrangement(id: number, change: ArrangementChange): void {
+        this._store.setState(state => ChangeArrangement(state, id, change));
     }
 
     /** Makes the change, which can select a tab, and leaves the window where it is when that stays in place. */

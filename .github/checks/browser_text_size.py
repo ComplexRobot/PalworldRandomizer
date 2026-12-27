@@ -74,7 +74,8 @@ CUT_TEXTS = """(() => {
         const range = document.createRange();
         range.selectNodeContents(text);
 
-        if (text.parentElement.checkVisibility() && text.parentElement.closest('.tab-title, textarea') === null
+        if (text.parentElement.checkVisibility({ visibilityProperty: true })
+            && text.parentElement.closest('.tab-title, textarea') === null
             && isCut(text.parentElement, range.getBoundingClientRect())) {
             cut.push(text.data);
         }

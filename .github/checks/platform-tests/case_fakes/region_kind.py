@@ -13,4 +13,6 @@ class RegionKind(Enum):
     PLUS = auto()
     SEARCH_BOX = auto()
     CONTENTS = auto()
+    PAGE_BUTTON = auto()
+    PANEL_BUTTON = auto()
     PAGE = auto()
