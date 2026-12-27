@@ -3,6 +3,7 @@ import {
 } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
+import type { IGameFilesCommands } from "../GameFiles/IGameFilesCommands.ts";
 import { IsLeftPress } from "../Shared/MouseButtons.ts";
 import { PressButton } from "../Shared/PressButton.tsx";
 import { SymbolText } from "../Shared/SymbolText.tsx";
@@ -11,6 +12,7 @@ import { MoveDraggedTab, StripDragHandlers, WatchDrag } from "./DragHandlers.ts"
 import { EntryPlace } from "./EntryPlace.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import { OpenTab } from "./OpenTab.tsx";
+import { PlusButton } from "./PlusButton.tsx";
 import { DropStrayClicks } from "./StrayClicks.ts";
 import { StripEntry } from "./StripEntry.tsx";
 import { LeaveFocusInPage } from "./StripFocus.ts";
@@ -22,6 +24,9 @@ import { OpenTabs, TabNear } from "./TabRules.ts";
 interface ITabStripProperties {
     /** The tabs of the window. */
     readonly Tabs: ITabCommands;
+
+    /** The game files of the window, which can highlight the plus, or null when the host offers none. */
+    readonly GameFiles: IGameFilesCommands | null;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -121,12 +126,7 @@ export function TabStrip(properties: ITabStripProperties): ReactNode {
                         tabs.Restore(id, isByPointer);
                     }} />)}
             <StripEntry IsSelected={false} OnFocusedLeave={noteLeftPlace}>
-                <PressButton id={PlusElementId} className="strip-button" aria-label={TextOf(texts, "NewTabButtonName")}
-                    OnPress={() => {
-                        tabs.Add();
-                    }}>
-                    <SymbolText Name="Add" />
-                </PressButton>
+                <PlusButton Tabs={tabs} GameFiles={properties.GameFiles} Texts={texts} />
             </StripEntry>
         </div>
         <div role="group" aria-label={TextOf(texts, "TabListName")}

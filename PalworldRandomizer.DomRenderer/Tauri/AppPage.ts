@@ -21,6 +21,8 @@ export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow): Pr
         Window: frame,
         DotNet: dotNet,
         Settings: new SettingsFile(new DraftedFile("Config", SettingsName), LogError),
+        GameFiles: null,
+        GameData: null,
         ReportError: LogError,
     });
 }

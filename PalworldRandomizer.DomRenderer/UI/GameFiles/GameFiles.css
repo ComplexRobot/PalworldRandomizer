@@ -1,0 +1,133 @@
+.game-files {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xl);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.game-files > h2 {
+    margin: 0;
+    font-size: var(--heading-size);
+}
+
+.game-files p {
+    margin: 0;
+}
+
+.game-file {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+}
+
+.file-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-m);
+    padding: var(--space-m);
+    border: var(--line-width) solid var(--color-line);
+    border-radius: var(--radius-m);
+}
+
+/* The box of a file that the app needs glows. */
+.file-box[data-needed="true"] {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 var(--space-l) var(--color-accent);
+}
+
+/* The box takes the files that the user holds over it. */
+.file-box[data-dragged-over="true"] {
+    outline: var(--focus-width) dashed var(--color-accent);
+    background: var(--color-accent-surface);
+}
+
+/* A contrast theme of the system draws no shadow and gives every box the same background and the same border. */
+@media (forced-colors: active) {
+    .file-box[data-needed="true"] {
+        outline: var(--focus-width) solid Highlight;
+    }
+
+    .file-box[data-dragged-over="true"] {
+        outline: var(--focus-width) dashed Highlight;
+    }
+}
+
+/* A copy of the text, which does not show, makes the place as high as the lines that the text box needs for it. */
+.file-text {
+    flex: 1 1 16rem;
+    display: grid;
+    min-width: 0;
+}
+
+.file-text::after,
+.file-text > .text-box {
+    grid-area: 1 / 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.file-text::after {
+    content: attr(data-text) " ";
+    padding: var(--text-box-padding);
+    border: var(--line-width) solid transparent;
+    visibility: hidden;
+}
+
+.file-text > .text-box {
+    overflow: hidden;
+    resize: none;
+}
+
+.file-text > .text-box::placeholder {
+    color: var(--color-text-faint);
+    opacity: 1;
+}
+
+/* Safari on an iPhone zooms in on a text box whose text is smaller than 16 pixels. */
+@media (pointer: coarse) {
+    .file-text {
+        font-size: max(16px, 1em);
+    }
+}
+
+.file-note:empty {
+    display: none;
+}
+
+.all-files-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-m);
+}
+
+.all-files-switch > input {
+    flex: none;
+    width: var(--least-target-size);
+    height: var(--least-target-size);
+    accent-color: var(--color-accent);
+}
+
+.files-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-m);
+}
+
+.files-status > p {
+    flex: 1 1 16rem;
+    min-width: 0;
+    white-space: pre-line;
+}
+
+.framed-button {
+    border-color: var(--color-line-strong);
+    color: var(--color-text);
+}
+
+.framed-button:disabled {
+    opacity: var(--disabled-opacity);
+}

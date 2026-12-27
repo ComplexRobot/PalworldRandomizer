@@ -1,0 +1,58 @@
+import { type ReactNode, useId, useState } from "react";
+import { useStore } from "zustand";
+import { TextOf, type Texts } from "../Texts/Texts.ts";
+import { HasBothFiles, NamesWithoutPermission } from "./FileRules.ts";
+import { GameFileBox } from "./GameFileBox.tsx";
+import { GameFileNames } from "./GameFileNames.ts";
+import { StatusText } from "./GameFileTexts.ts";
+import type { IGameFilesCommands } from "./IGameFilesCommands.ts";
+
+/** What the section with the game files shows and acts on. */
+interface IGameFilesSectionProperties {
+    /** The game files of the window. */
+    readonly Files: IGameFilesCommands;
+
+    /** The texts of the UI. */
+    readonly Texts: Texts;
+}
+
+/**
+ * How far the test of the files is, which a screen reader tells at each change, and the buttons that ask for the
+ * permission to read them and that test them again.
+ */
+function FilesStatus(properties: IGameFilesSectionProperties): ReactNode {
+    const { Files: files, Texts: texts } = properties;
+    const state = useStore(files.State);
+    const needsPermission = NamesWithoutPermission(state.Boxes).length !== 0;
+    return <div className="files-status">
+        {files.Offers.Tests && <p role="status">{StatusText(state, texts)}</p>}
+        {needsPermission && <button type="button" className="flat-button framed-button" onClick={() => {
+            files.AskPermission();
+        }}>{TextOf(texts, "AskPermissionButtonName")}</button>}
+        {files.Offers.Tests && <button type="button" className="flat-button framed-button"
+            disabled={!HasBothFiles(state.Boxes)} onClick={() => {
+                files.Test();
+            }}>{TextOf(texts, "TestFilesButtonName")}</button>}
+    </div>;
+}
+
+/** The section of Setup in which the user chooses the two game files and sees whether they work. */
+export function GameFilesSection(properties: IGameFilesSectionProperties): ReactNode {
+    const { Files: files, Texts: texts } = properties;
+    const { AllFilesSwitch: hasSwitch, UnkeptFiles: hasUnkept } = files.Offers;
+    const [showsAllFiles, setShowsAllFiles] = useState(false);
+    const titleId = useId();
+    return <section className="game-files" aria-labelledby={titleId}>
+        <h2 id={titleId}>{TextOf(texts, "GameFilesSectionName")}</h2>
+        {GameFileNames.map(name => <GameFileBox key={name} Name={name} Files={files} ShowsAllFiles={showsAllFiles}
+            Texts={texts} />)}
+        {hasUnkept && <p className="setting-description">{TextOf(texts, "UnkeptFilesText")}</p>}
+        {hasSwitch && <label className="all-files-switch">
+            <input type="checkbox" checked={showsAllFiles} onChange={event => {
+                setShowsAllFiles(event.target.checked);
+            }} />
+            {TextOf(texts, "ShowAllFilesSwitchName")}
+        </label>}
+        <FilesStatus {...properties} />
+    </section>;
+}

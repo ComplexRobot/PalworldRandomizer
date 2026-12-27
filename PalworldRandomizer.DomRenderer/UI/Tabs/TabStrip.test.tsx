@@ -25,7 +25,8 @@ function DrawThreeTabs(onEmptySpacePress = mock.fn(), onDraw: ProfilerOnRenderCa
         TabListName: "Open tabs", UndoClosedTab: "Undo", SettingsPageName: "Settings",
     };
     render(<Profiler id="Strip" onRender={onDraw}>
-        <TabStrip Tabs={tabs} Texts={texts} OnEmptySpacePress={onEmptySpacePress} onContextMenu={mock.fn()} />
+        <TabStrip Tabs={tabs} GameFiles={null} Texts={texts} OnEmptySpacePress={onEmptySpacePress}
+            onContextMenu={mock.fn()} />
     </Profiler>);
     return tabs;
 }

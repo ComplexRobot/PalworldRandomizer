@@ -2,4 +2,7 @@
 export interface ISettings {
     /** The code of the chosen language, as the language list gives it. */
     readonly Language: string;
+
+    /** The version of the game from which the app loaded the game data last, or empty when it never did. */
+    readonly GameVersion: string;
 }

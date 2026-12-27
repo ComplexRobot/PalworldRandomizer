@@ -1,0 +1,23 @@
+.warning-mark {
+    flex: none;
+}
+
+.warning-button {
+    color: var(--color-warning);
+}
+
+/* The message opens below its button and moves away from an edge of the window that it would pass. */
+.warning-message {
+    inset: var(--button-bottom) auto auto var(--button-left);
+    width: max-content;
+    max-width: min(var(--toast-width), 100vw);
+    margin: 0;
+    padding: var(--space-m) var(--space-l);
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-raised);
+    box-shadow: var(--shadow);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+    translate: min(0px, 100vw - var(--button-left) - 100%) min(0px, 100dvh - var(--button-bottom) - 100%);
+}

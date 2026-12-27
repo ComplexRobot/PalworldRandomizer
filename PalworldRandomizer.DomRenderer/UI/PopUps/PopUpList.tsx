@@ -1,5 +1,6 @@
 import { type ReactNode, useRef } from "react";
 import type { IPopUpRow } from "./IPopUpRow.ts";
+import { MeasureButton } from "./MeasureButton.ts";
 import { OpeningPlace } from "./PopUpKeys.ts";
 import { PopUpRows, RowButtons } from "./PopUpRows.tsx";
 
@@ -23,20 +24,6 @@ interface IPopUpListProperties {
 
 /** The state of a popover that opened. */
 const _openState = "open";
-
-/**
- * Gives the list the distances from the left, the top and the right edge of the window to the left, the bottom and the
- * right edge of the button before it, from which its style sheet places it in a web view without position-area.
- */
-function MeasureButton(list: HTMLElement): void {
-    const button = list.previousElementSibling?.getBoundingClientRect();
-
-    if (button !== undefined) {
-        list.style.setProperty("--button-left", `${String(button.left)}px`);
-        list.style.setProperty("--button-bottom", `${String(button.bottom)}px`);
-        list.style.setProperty("--button-right", `${String(window.innerWidth - button.right)}px`);
-    }
-}
 
 /**
  * A button and the list that it opens below itself. The browser closes the list on Escape and on a click outside it and

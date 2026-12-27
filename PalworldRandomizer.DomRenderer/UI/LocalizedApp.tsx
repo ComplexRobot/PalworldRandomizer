@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useMemo } from "react";
 import { useStore } from "zustand";
 import { App } from "./App.tsx";
+import type { IGameFilesCommands } from "./GameFiles/IGameFilesCommands.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { ILanguage } from "./Languages/ILanguage.ts";
 import { type LanguageTexts, TextsIn, TextsLanguage } from "./Languages/LanguageTexts.ts";
@@ -22,6 +23,9 @@ interface ILocalizedAppProperties {
     /** The licenses of everything of others that the app ships. */
     readonly Licenses: ILicensesCommands;
 
+    /** The game files, or null when the host offers none. */
+    readonly GameFiles: IGameFilesCommands | null;
+
     /** The toasts of the window. */
     readonly Toasts: IToastCommands;
 
@@ -41,11 +45,12 @@ interface ILocalizedAppProperties {
  */
 export function LocalizedApp(properties: ILocalizedAppProperties): ReactNode {
     const { Tabs: tabs, Licenses: licenses, Settings: settings, Languages: languages } = properties;
-    const languageTexts = properties.LanguageTexts;
+    const { GameFiles: gameFiles, LanguageTexts: languageTexts } = properties;
     const { Language: code } = useStore(settings.State);
     const texts = useMemo(() => TextsIn(languageTexts, code), [languageTexts, code]);
-    const services = useMemo((): IPageServices => ({ Licenses: licenses, Settings: settings, Languages: languages }),
-        [licenses, settings, languages]);
+    const services = useMemo((): IPageServices => ({
+        Licenses: licenses, Settings: settings, Languages: languages, GameFiles: gameFiles,
+    }), [licenses, settings, languages, gameFiles]);
     const language = TextsLanguage(languageTexts, code);
     useLayoutEffect(() => {
         document.documentElement.lang = language;

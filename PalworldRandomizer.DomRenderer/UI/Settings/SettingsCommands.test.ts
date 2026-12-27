@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import { ReadSettings } from "./SavedSettings.ts";
 import { SettingsCommands } from "./SettingsCommands.ts";
+import { SettingsName } from "./SettingsName.ts";
 import { LanguagesOf, MemoryStorage, NewSettings, SavedText } from "./TestSettings.ts";
 
 /** Starts the app with the storage, and returns its settings and the list of the errors it reports. */
@@ -111,4 +112,23 @@ await test("a refused read and a refused change are each reported, and the chose
     await WaitForStorage();
     Assert.equal(LanguageOf(settings), "fr");
     Assert.deepEqual(CausesOf(errors), ["TypeError", "None", "None"]);
+});
+
+await test("the version of the game is saved once, and the next start reads it", async () => {
+    const texts: string[] = [];
+    const [settings] = await Start(MemoryStorage(texts));
+    Assert.equal(settings.State.getState().GameVersion, "");
+    settings.NoteGameVersion("1.1");
+    settings.NoteGameVersion("1.1");
+    await WaitForStorage();
+    Assert.equal(texts.length, 1);
+    const [restarted, errors] = await Start(MemoryStorage(texts));
+    Assert.equal(restarted.State.getState().GameVersion, "1.1");
+    Assert.deepEqual(errors, []);
+});
+
+await test("a saved game version that is no text is reported and counts as none", async () => {
+    const [settings, errors] = await Start(MemoryStorage([JSON.stringify({ GameVersion: 1 })]));
+    Assert.equal(settings.State.getState().GameVersion, "");
+    Assert.deepEqual(errors.map(String), [`Error: ${SettingsName} holds a game version that is no text: 1.`]);
 });

@@ -1,0 +1,55 @@
+import Assert from "node:assert/strict";
+import { test } from "node:test";
+import { setImmediate as NextTurn } from "node:timers/promises";
+import { TestGameData, TestGameFiles } from "../Host/TestHost.ts";
+import { NewSettings } from "../Settings/TestSettings.ts";
+import { GameFilesCommands } from "./GameFilesCommands.ts";
+
+await test("no test begins before the user sees the page, and one begins then", async () => {
+    const data = TestGameData();
+    const host = TestGameFiles({ ReadKept: name => Promise.resolve({ Text: name }) });
+    const files = new GameFilesCommands(host, data, NewSettings("en"), { Log: Assert.fail, Show: Assert.fail });
+    files.Start();
+    await NextTurn();
+    Assert.equal(data.Requests.length, 0);
+    files.ShowPage();
+    Assert.equal(data.Requests.length, 1);
+    Assert.equal(files.State.getState().Test?.IsAsked, false);
+});
+
+await test("a start keeps no file anew, and for each name the host keeps one file after the other", async () => {
+    const order: string[] = [];
+    const answers = [Promise.withResolvers<boolean>(), Promise.withResolvers<boolean>()] as const;
+    const host = TestGameFiles({
+        /** Notes the file, and answers for the first and the second one when the test says so. */
+        Keep(name, file) {
+            order.push(`${name} ${file?.Text ?? "none"}`);
+            return answers[order.length - 1]?.promise ?? Promise.resolve(true);
+        },
+    });
+    const files = new GameFilesCommands(host, null, NewSettings("en"), { Log: Assert.fail, Show: Assert.fail });
+    files.Start();
+    await NextTurn();
+    Assert.deepEqual(order, []);
+    files.Type("Archive", "/first.pak");
+    files.Type("Archive", "/second.pak");
+    await NextTurn();
+    Assert.deepEqual(order, ["Archive /first.pak"]);
+    answers[0].resolve(false);
+    await NextTurn();
+    Assert.deepEqual(order, ["Archive /first.pak", "Archive /second.pak"]);
+    Assert.equal(files.State.getState().Boxes.Archive.IsKept, true);
+    answers[1].resolve(false);
+    await NextTurn();
+    Assert.equal(files.State.getState().Boxes.Archive.IsKept, false);
+});
+
+await test("a dialog that cannot open is an error that the user sees", async () => {
+    const shown: unknown[] = [];
+    const host = TestGameFiles({ Choose: () => Promise.reject(new Error("no dialog")) });
+    const files = new GameFilesCommands(host, null, NewSettings("en"),
+        { Log: Assert.fail, Show: error => shown.push(error) });
+    files.Choose("Archive", false);
+    await NextTurn();
+    Assert.deepEqual(shown.map(String), ["Error: no dialog"]);
+});

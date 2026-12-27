@@ -8,4 +8,7 @@ export interface ISettingsCommands {
 
     /** Chooses the language of the code. Throws for a language that is not listed, and then changes nothing. */
     ChooseLanguage(code: string): void;
+
+    /** Notes the version of the game from which the app loaded the game data. Does nothing for the noted one. */
+    NoteGameVersion(version: string): void;
 }

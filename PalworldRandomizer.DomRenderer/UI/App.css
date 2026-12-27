@@ -28,7 +28,7 @@
 }
 
 /* The native controls lose the look of the browser. */
-:where(button, input) {
+:where(button, input, textarea) {
     margin: 0;
     padding: 0;
     border: 0;
@@ -38,7 +38,7 @@
     text-align: start;
 }
 
-:where(button, input, select):focus-visible {
+:where(button, input, select, textarea):focus-visible {
     outline: var(--focus-width) solid var(--color-accent);
     outline-offset: calc(-1 * var(--focus-width));
 }

@@ -19,6 +19,8 @@ async function ShowUI(errors: BrowserErrorLog, dotNet: IUIHost["DotNet"]): Promi
             Window: null,
             DotNet: dotNet,
             Settings: null,
+            GameFiles: null,
+            GameData: null,
 
             /** Adds the text to the error log. */
             ReportError(text) {

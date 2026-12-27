@@ -32,7 +32,11 @@ export function LanguagesOf(...codes: readonly string[]): readonly ILanguage[] {
     return codes.map((code): ILanguage => ({ code, country: code.toUpperCase(), name: `Language ${code}` }));
 }
 
-/** Settings of an app that starts with the saved language of the code, which offers English, French and German. */
-export function NewSettings(code: string): ISettingsCommands {
-    return new SettingsCommands({ Language: code }, MemoryStorage(), LanguagesOf("en", "fr", "de"), Fail);
+/**
+ * Settings of an app that starts with the saved language of the code, which offers English, French and German, and that
+ * loaded the version of the game last, or none.
+ */
+export function NewSettings(code: string, gameVersion = ""): ISettingsCommands {
+    return new SettingsCommands({ Language: code, GameVersion: gameVersion }, MemoryStorage(),
+        LanguagesOf("en", "fr", "de"), Fail);
 }
