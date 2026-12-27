@@ -111,6 +111,12 @@ PLANTED = (
         "Wrapped tabs leave the language and the settings button at the end of the first row",
         "read the strip with the tabs in two rows: expected the first row ending with the language button and the "
         "settings button within"),
+    (Fault.PANEL_DRAG_MOVES_NOTHING, FIREFOX_ON_WINDOWS,
+        "Dragging a panel by its header moves it, and Escape leaves it",
+        "release the panel at the right side: expected the panel there within"),
+    (Fault.ESCAPE_LEAVES_THE_DRAG_OF_A_PANEL, SAFARI_ON_MAC,
+        "Dragging a panel by its header moves it, and Escape leaves it",
+        "press Escape during a drag to the left side: expected the panel at the right side for"),
 )
 
 

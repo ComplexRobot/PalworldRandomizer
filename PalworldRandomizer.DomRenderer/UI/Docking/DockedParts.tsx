@@ -31,11 +31,12 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     const { Arrangement: arrangement, Texts: texts, OnChange: onChange } = properties;
     return <div className="docked-parts">
         {properties.Parts.map(({ Name: name, Title: title, Content: content }) => title === null
-            ? <div key={name} className="docked-part" style={PlaceStyle(PartPlace(arrangement, name).Place, true)}>
+            ? <div key={name} className="docked-part" data-part={name}
+                style={PlaceStyle(PartPlace(arrangement, name).Place, true)}>
                 {content}
             </div>
-            : <DockedPanel key={name} Name={name} Title={title} Arrangement={arrangement} Texts={texts}
-                OnChange={onChange}>
+            : <DockedPanel key={name} Name={name} Title={title} Arrangement={arrangement} Parts={properties.Parts}
+                Texts={texts} OnChange={onChange}>
                 {content}
             </DockedPanel>)}
     </div>;

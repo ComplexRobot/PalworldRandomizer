@@ -1,9 +1,13 @@
-import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef } from "react";
-import { SymbolText } from "../Shared/SymbolText.tsx";
-import { TextWith, type Texts } from "../Texts/Texts.ts";
+import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import type { Texts } from "../Texts/Texts.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import type { ArrangementChange } from "./ArrangementChange.ts";
 import { SetHidden } from "./ArrangementRules.ts";
+import { DropArea } from "./DropArea.tsx";
+import type { IDockedPart } from "./IDockedPart.ts";
+import type { IDockPlace } from "./IDockPlace.ts";
+import { MovePart } from "./MoveRules.ts";
+import { PanelHeader } from "./PanelHeader.tsx";
 import { OpenPlace, PartPlace } from "./PartPlaces.ts";
 import { PlaceStyle } from "./PlaceStyle.ts";
 
@@ -21,6 +25,9 @@ interface IDockedPanelProperties {
     /** The arrangement that holds the panel. */
     readonly Arrangement: Arrangement;
 
+    /** All parts of the arrangement, whose titles name the places beside them. */
+    readonly Parts: readonly IDockedPart[];
+
     /** The texts of the UI. */
     readonly Texts: Texts;
 
@@ -31,6 +38,8 @@ interface IDockedPanelProperties {
 /**
  * A panel under a header with its title and a button that hides it, and the strip that stands in its place while it is
  * hidden. Both are always there, so that the panel keeps what it holds. The one that goes hands the focus to the other.
+ * The user moves the panel by a drag of its header or by the menu in it. During a drag, a highlighted area shows the
+ * place that the panel gets.
  */
 export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
     const { Name: name, Title: title, Arrangement: arrangement, OnChange: onChange } = properties;
@@ -39,6 +48,7 @@ export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
     const hideButton = useRef<HTMLButtonElement>(null);
     const strip = useRef<HTMLButtonElement>(null);
     const { Place: place, Strip: stripKind } = PartPlace(arrangement, name);
+    const [aimed, setAimed] = useState<IDockPlace | null>(null);
     const isHidden = stripKind !== null;
     useLayoutEffect(() => {
         const left = isHidden ? panel.current : strip.current;
@@ -57,23 +67,20 @@ export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
 
     return <>
         <button type="button" className="panel-strip" aria-expanded={false} data-strip={stripKind}
-            style={PlaceStyle(place, isHidden)} ref={strip} onClick={event => {
+            data-part={isHidden ? name : undefined} style={PlaceStyle(place, isHidden)} ref={strip} onClick={event => {
                 Change(event, false);
             }}>
             <span className="panel-strip-title">{title}</span>
         </button>
-        <section className="docked-panel" aria-labelledby={titleId} ref={panel}
+        <section className="docked-panel" aria-labelledby={titleId} data-part={isHidden ? undefined : name} ref={panel}
             style={PlaceStyle(OpenPlace(arrangement, name), !isHidden)}>
-            <div className="panel-header">
-                <h2 className="panel-title" id={titleId}>{title}</h2>
-                <button type="button" className="flat-button" ref={hideButton}
-                    aria-label={TextWith(properties.Texts, "HidePanelButtonName", title)} onClick={event => {
-                        Change(event, true);
-                    }}>
-                    <SymbolText Name="Subtract" />
-                </button>
-            </div>
+            <PanelHeader Name={name} Title={title} TitleId={titleId} HideButton={hideButton} Arrangement={arrangement}
+                Parts={properties.Parts} Texts={properties.Texts} OnAim={setAimed} OnChange={onChange}
+                OnHide={event => {
+                    Change(event, true);
+                }} />
             <div className="panel-body">{properties.children}</div>
         </section>
+        {aimed !== null && <DropArea Place={PartPlace(MovePart(arrangement, name, aimed), name).Place} />}
     </>;
 }

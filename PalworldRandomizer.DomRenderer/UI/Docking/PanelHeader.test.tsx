@@ -1,0 +1,185 @@
+import Assert from "node:assert/strict";
+import { afterEach, mock, test } from "node:test";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import { NewLicenses } from "../Licenses/TestLicenses.ts";
+import { PageArea } from "../Pages/PageArea.tsx";
+import { AddPopovers, IsOpen } from "../PopUps/TestPopovers.ts";
+import { AddLayout } from "../Shared/TestLayout.ts";
+import { SelectedTab } from "../Tabs/SelectedTab.ts";
+import { TabCommands } from "../Tabs/TabCommands.ts";
+import type { Arrangement } from "./Arrangement.ts";
+import type { ILength } from "./ILength.ts";
+import { MovePart } from "./MoveRules.ts";
+import { PartPlace } from "./PartPlaces.ts";
+
+/** The top, the width and the height of the page in pixels, which jsdom does not lay out. Its left side is at 0. */
+const _page = { Top: 100, Width: 1000, Height: 600 } as const;
+
+/** A point in the main part of the page, near its left end. */
+const _leftOfMain = { clientX: 100, clientY: 500 } as const;
+
+/** The arrangement of the page in the selected tab. */
+function ArrangementOf(tabs: TabCommands): Arrangement {
+    return SelectedTab(tabs.State.getState()).Page.Arrangement;
+}
+
+/** Puts the page and its parts, which all are open, at their places in the window. */
+function LayOutParts(tabs: TabCommands): void {
+    /** The pixels of the length in a page of the size. */
+    function Pixels(length: ILength, size: number): number {
+        return length.Share * size;
+    }
+
+    mock.method(Element.prototype, "getBoundingClientRect", function (this: Element) {
+        const name = this.getAttribute("data-part");
+
+        if (name === null) {
+            return new DOMRect(0, _page.Top, _page.Width, _page.Height);
+        }
+
+        const { Place: place } = PartPlace(ArrangementOf(tabs), name);
+        return new DOMRect(Pixels(place.Left, _page.Width), _page.Top + Pixels(place.Top, _page.Height),
+            Pixels(place.Width, _page.Width), Pixels(place.Height, _page.Height));
+    });
+}
+
+/** Draws the Generate page, with the status above the main part and the results at the right of both. */
+function DrawGenerate(): TabCommands {
+    const tabs = new TabCommands();
+    tabs.OpenPage(1, "RandomizerGenerate");
+    render(<PageArea Tabs={tabs} Licenses={NewLicenses()} Texts={EnglishTexts}
+        ErrorLog={{ ReportError: Assert.fail }} />);
+    LayOutParts(tabs);
+    return tabs;
+}
+
+/** The panel with the results. */
+function Results(): HTMLElement {
+    return screen.getByRole("region", { name: "Results" });
+}
+
+/** The title of the panel with the results, by which the user drags it. */
+function Title(): HTMLElement {
+    return screen.getByRole("heading", { name: "Results" });
+}
+
+/** The button of the name. */
+function ButtonOf(name: string): HTMLElement {
+    return screen.getByRole("button", { name });
+}
+
+/** The menu that the button for moving the results names. */
+function Menu(): HTMLElement {
+    const menu = document.getElementById(ButtonOf("Move Results").getAttribute("popovertarget") ?? "");
+    Assert.ok(menu);
+    return menu;
+}
+
+/** Opens the menu that moves the results and returns its rows. */
+function OpenMenu(): readonly HTMLElement[] {
+    act(() => {
+        Menu().togglePopover();
+    });
+    return within(Menu()).getAllByRole("menuitemradio");
+}
+
+/** The highlighted area, or null while none shows. */
+function DropArea(): HTMLElement | null {
+    return document.querySelector<HTMLElement>(".drop-area");
+}
+
+AddLayout();
+AddPopovers();
+afterEach(() => {
+    cleanup();
+    mock.restoreAll();
+});
+
+await test("a drag of the header shows the place that the panel gets, and the release moves it there", async () => {
+    const tabs = DrawGenerate();
+    const before = ArrangementOf(tabs);
+    const formerStyle = Results().getAttribute("style");
+    const user = userEvent.setup();
+    await user.pointer([
+        { keys: "[MouseLeft>]", target: Title(), coords: { clientX: 900, clientY: 110 } }, { coords: _leftOfMain },
+    ]);
+    const shown = DropArea()?.getAttribute("style");
+    Assert.ok(shown);
+    Assert.notEqual(shown, formerStyle);
+    Assert.equal(ArrangementOf(tabs), before);
+    await user.pointer("[/MouseLeft]");
+    Assert.deepEqual(ArrangementOf(tabs), MovePart(before, "Results", { Neighbor: "Main", Edge: "Left" }));
+    Assert.equal(Results().getAttribute("style"), shown);
+    Assert.equal(DropArea(), null);
+});
+
+await test("Escape, a window that loses the focus and a release outside the page leave the panel", async () => {
+    const tabs = DrawGenerate();
+    const before = ArrangementOf(tabs);
+    const user = userEvent.setup();
+    const ends: readonly (() => Promise<void>)[] = [
+        () => user.keyboard("{Escape}"),
+        () => {
+            fireEvent.blur(window);
+            return Promise.resolve();
+        },
+        () => user.pointer({ coords: { clientX: 500, clientY: 50 } }),
+    ];
+
+    for (const end of ends) {
+        await user.pointer([
+            { keys: "[MouseLeft>]", target: Title(), coords: { clientX: 900, clientY: 110 } }, { coords: _leftOfMain },
+        ]);
+        Assert.ok(DropArea());
+        await end();
+        Assert.equal(DropArea(), null);
+        await user.pointer("[/MouseLeft]");
+        Assert.equal(ArrangementOf(tabs), before);
+    }
+});
+
+await test("a press on the header without a move changes nothing and leaves the focus", async () => {
+    const tabs = DrawGenerate();
+    const before = tabs.State.getState();
+    ButtonOf("Hide Results").focus();
+    await userEvent.click(Title());
+    Assert.ok(document.activeElement === ButtonOf("Hide Results"));
+    Assert.equal(tabs.State.getState(), before);
+});
+
+await test("a press on a button in the header drags no panel", async () => {
+    DrawGenerate();
+    await userEvent.pointer([
+        { keys: "[MouseLeft>]", target: ButtonOf("Hide Results"), coords: { clientX: 980, clientY: 110 } },
+        { coords: _leftOfMain },
+    ]);
+    Assert.equal(DropArea(), null);
+});
+
+await test("the menu names each place, marks the present one and moves the panel", async () => {
+    const tabs = DrawGenerate();
+    const before = ArrangementOf(tabs);
+    const rows = OpenMenu();
+    Assert.equal(Menu().getAttribute("aria-label"), "Move Results");
+    Assert.deepEqual(rows.map(row => row.lastChild?.textContent), [
+        "Left edge", "Right edge", "Top edge", "Bottom edge", "Left of Generation status",
+        "Right of Generation status", "Below Generation status", "Left of the main part", "Right of the main part",
+    ]);
+    Assert.equal(rows.filter(row => row.ariaChecked === "true").length, 1);
+    Assert.equal(rows[1]?.ariaChecked, "true");
+    Assert.ok(document.activeElement === rows[1]);
+    await userEvent.click(within(Menu()).getByText("Below Generation status"));
+    Assert.equal(IsOpen(Menu()), false);
+    Assert.deepEqual(ArrangementOf(tabs),
+        MovePart(before, "Results", { Neighbor: "GenerationStatus", Edge: "Bottom" }));
+});
+
+await test("the row of the present place changes nothing", async () => {
+    const tabs = DrawGenerate();
+    const before = tabs.State.getState();
+    OpenMenu();
+    await userEvent.click(within(Menu()).getByText("Right edge"));
+    Assert.equal(tabs.State.getState(), before);
+});

@@ -3,6 +3,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
+    isolation: isolate;
 }
 
 /* Each part lies at the place that PlaceStyle.ts gives it. */
@@ -31,9 +32,9 @@
 .panel-header {
     flex: none;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-m);
-    padding: var(--space-s) var(--space-s) var(--space-s) var(--space-l);
+    padding-right: var(--space-s);
 }
 
 .panel-title {

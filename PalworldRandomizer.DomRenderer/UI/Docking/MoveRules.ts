@@ -48,15 +48,21 @@ export function MovePart(arrangement: Arrangement, part: string, place: IDockPla
 }
 
 /**
- * The places to which the part of the name can move, first the edges of the whole and then the sides of each other
- * part. Of places that come to the same, such as the right of one part and the left of the next, it holds the first.
+ * The places without those at which the part of the name comes to stand as at an earlier one, such as the left of a
+ * part after the right of the part before it.
+ */
+export function DistinctPlaces(arrangement: Arrangement, part: string,
+    places: readonly IDockPlace[]): readonly IDockPlace[] {
+    const orders = places.map(place => Order(MovePart(arrangement, part, place)));
+    return places.filter((place, index) => orders.indexOf(Order(MovePart(arrangement, part, place))) === index);
+}
+
+/**
+ * The places to which the part of the name can move, each once: first the edges of the whole and then the sides of
+ * each other part.
  */
 export function PlacesFor(arrangement: Arrangement, part: string): readonly IDockPlace[] {
     const neighbors = [null, ...PartNames(arrangement).filter(name => name !== part)];
-    const moves = neighbors.flatMap(neighbor => _edges.map(edge => {
-        const place: IDockPlace = { Neighbor: neighbor, Edge: edge };
-        return { Place: place, Order: Order(MovePart(arrangement, part, place)) };
-    }));
-    return moves.filter((move, index) => moves.findIndex(other => other.Order === move.Order) === index)
-        .map(move => move.Place);
+    return DistinctPlaces(arrangement, part, neighbors.flatMap(neighbor =>
+        _edges.map((edge): IDockPlace => ({ Neighbor: neighbor, Edge: edge }))));
 }

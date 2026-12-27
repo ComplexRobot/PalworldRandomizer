@@ -15,7 +15,7 @@ export function DirectionOf(edge: Edge): "Row" | "Column" {
 }
 
 /** Whether a row or a column begins at the edge. */
-function IsStart(edge: Edge): boolean {
+export function IsStart(edge: Edge): boolean {
     return edge === "Left" || edge === "Top";
 }
 
