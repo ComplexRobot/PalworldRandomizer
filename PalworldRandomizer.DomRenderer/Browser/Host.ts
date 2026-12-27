@@ -2,6 +2,8 @@ import { ErrorText } from "../Renderer/ErrorText.ts";
 import { FailStart } from "../Renderer/Splash.ts";
 import type { IUIHost } from "../UI/Host/IUIHost.js";
 import { BrowserErrorLog } from "./BrowserErrorLog.ts";
+import { StartFailureOf, TakeDotNetErrors } from "./DotNetErrors.ts";
+import { DotNetStart } from "./DotNetStart.ts";
 import { ForgetReloads, ObstacleOf, ReloadIsolated } from "./PageIsolation.ts";
 
 /** The number of Web Workers that the .NET runtime starts for its threads before the app runs. */
@@ -11,13 +13,13 @@ const _threadPoolSize = 16;
  * Shows the UI, which takes over the watch of the log for errors that no code of the page handles. When the UI does not
  * start, as without one of its files, the splash tells the user so, and the error is thrown.
  */
-async function ShowUI(errors: BrowserErrorLog, dotNet: IUIHost["DotNet"]): Promise<void> {
+async function ShowUI(errors: BrowserErrorLog, dotNet: Pick<IUIHost, "DotNet" | "DotNetStart">): Promise<void> {
     try {
         const { StartUI: start } = await import("./Assets/UI/StartUI.js");
         errors.EndWatch();
         await start({
             Window: null,
-            DotNet: dotNet,
+            ...dotNet,
             Settings: null,
 
             /** Adds the text to the error log. */
@@ -31,27 +33,43 @@ async function ShowUI(errors: BrowserErrorLog, dotNet: IUIHost["DotNet"]): Promi
     }
 }
 
-/** Starts the .NET runtime and runs the app's main assembly. */
-async function RunDotnet(): Promise<void> {
+/** Loads and starts the .NET runtime. */
+async function StartRuntime() {
     const { dotnet } = await import("./_framework/dotnet.js");
-    const runtime = await dotnet
+    return dotnet
         .withDiagnosticTracing(false)
         .withConfig({ pthreadPoolInitialSize: _threadPoolSize })
         .create();
-    await runtime.runMain();
+}
+
+/**
+ * Starts the .NET runtime and runs the app's main assembly. When the runtime does not start, logs the error and hands
+ * the UI the reason, so that the UI tells the user what to do in place of the error.
+ */
+async function RunDotnet(errors: BrowserErrorLog, start: DotNetStart): Promise<void> {
+    const endErrors = TakeDotNetErrors(window, errors);
+    await StartRuntime().then(async runtime => {
+        endErrors();
+        start.Change({ Kind: "Running" });
+        await runtime.runMain();
+    }, (error: unknown) => {
+        errors.Add(ErrorText(error));
+        start.Change({ Kind: "Failed", Reason: StartFailureOf(error) });
+    });
 }
 
 /** Shows the UI and starts .NET once the splash has closed, so that no file of .NET loads before those of the UI. */
 async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
-    await ShowUI(errors, null);
-    await RunDotnet();
+    const start = new DotNetStart();
+    await ShowUI(errors, { DotNet: null, DotNetStart: start });
+    await RunDotnet(errors, start);
 }
 
 /** Shows the UI alone, and tells the user, the console and the log why .NET does not run. */
 async function StartWithoutDotNet(errors: BrowserErrorLog, reason: unknown): Promise<void> {
     console.warn(`The page is not cross-origin isolated, which .NET needs: ${String(reason)}`);
     errors.Add(ErrorText(reason));
-    await ShowUI(errors, ObstacleOf(reason));
+    await ShowUI(errors, { DotNet: ObstacleOf(reason), DotNetStart: null });
 }
 
 /**

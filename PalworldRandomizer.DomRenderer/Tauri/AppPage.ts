@@ -20,6 +20,7 @@ export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow): Pr
     return StartUI({
         Window: frame,
         DotNet: dotNet,
+        DotNetStart: null,
         Settings: new SettingsFile(new DraftedFile("Config", SettingsName), LogError),
         ReportError: LogError,
     });

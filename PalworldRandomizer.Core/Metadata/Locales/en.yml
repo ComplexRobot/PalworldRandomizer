@@ -68,5 +68,10 @@ DotNetMissingTitle: A part of the app did not start
 DotNetWorkerLateText: The browser took too long to prepare the work on the game files. Reload the page to try again.
 DotNetWorkerFailedText: A file for the work on the game files did not load or start. Reload the page to try again.
 DotNetNotIsolatedText: The browser does not let this page work on the game files. Reload it, or try another browser.
+DotNetNotLoadedText: A file for the work on the game files did not load. Check the connection and reload the page.
+DotNetNoMemoryText: The browser refused the memory for the work on the game files. Open the app in a new browser tab.
+DotNetNotStartedText: The work on the game files cannot start. Open the app in a new browser tab or in another browser.
+DotNetLateTitle: A part of the app has not started yet
+DotNetLateText: To work on the game files, open the app in a new browser tab. On a slow connection, first wait longer.
 DotNetNotSavedText: The files of .NET could not be saved in the app's data folder. Try again.
 DotNetUnusableText: .NET was installed but does not work on this computer. Restart the computer and try again.

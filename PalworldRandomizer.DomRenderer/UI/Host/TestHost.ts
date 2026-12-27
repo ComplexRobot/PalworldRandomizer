@@ -26,5 +26,7 @@ export function TestWindow(asked: string[], changes: Partial<IHostWindow> = {}):
  * own members.
  */
 export function TestHost(changes: Partial<IUIHost> = {}): IUIHost {
-    return { Window: null, DotNet: null, Settings: null, ReportError: Assert.fail, ...changes };
+    return {
+        Window: null, DotNet: null, DotNetStart: null, Settings: null, ReportError: Assert.fail, ...changes,
+    };
 }

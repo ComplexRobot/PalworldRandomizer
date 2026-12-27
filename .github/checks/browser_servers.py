@@ -10,6 +10,9 @@ from browsers.reporting_handler import WORKER_PATH
 
 DOTNET_SCRIPT = "dotnet.js"
 
+# The assembly of .NET that every other one needs, whose file name holds the hash of its content.
+ASSEMBLY = "System.Private.CoreLib"
+
 # The files that the UI needs: the first script of the page, and the script and the style sheet of the UI.
 HOST_SCRIPT = "Host.js"
 UI_FILES = (HOST_SCRIPT, "StartUI.js", "UI.css")
@@ -48,7 +51,8 @@ class IdleWorkerHandler(PublicationHandler):
 
 # The servers, started: app serves every file, without_worker answers 404 for the script of the service worker,
 # idle_worker sends IDLE_WORKER in its place, held_dotnet holds back the script that starts .NET, refused_dotnet answers
-# 404 for that script, and refused_ui holds a server for each of UI_FILES that does so for that file.
+# 404 for that script and refused_assembly for ASSEMBLY, and refused_ui holds a server for each of UI_FILES that does so
+# for that file.
 class Servers:
     # Starts the servers.
     def __init__(self):
@@ -60,9 +64,11 @@ class Servers:
         self.held_dotnet = PublicationServer(PUBLICATION,
             handler=functools.partial(HeldDotnetHandler, self._dotnet_requested, self._dotnet_released))
         self.refused_dotnet = PublicationServer(PUBLICATION, frozenset({DOTNET_SCRIPT}))
+        [assembly] = (PUBLICATION / "_framework").glob(f"{ASSEMBLY}.*.wasm")
+        self.refused_assembly = PublicationServer(PUBLICATION, frozenset({assembly.name}))
         self.refused_ui = {name: PublicationServer(PUBLICATION, frozenset({name})) for name in UI_FILES}
         self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet, self.refused_dotnet,
-            *self.refused_ui.values())
+            self.refused_assembly, *self.refused_ui.values())
 
     # Whether a page asks held_dotnet for the script that it holds back within the seconds.
     def holds_dotnet(self, seconds):

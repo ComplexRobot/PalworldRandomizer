@@ -5,6 +5,7 @@ import LanguageTexts from "../../PalworldRandomizer.Core/Metadata/Locales";
 import { ErrorMessage } from "../Renderer/ErrorMessage.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { CloseSplash, SplashSelector } from "../Renderer/Splash.ts";
+import { ShowDotNetStart } from "./DotNet/DotNetStartToasts.ts";
 import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
@@ -77,7 +78,7 @@ function FocusSelectedPage(mount: HTMLElement, tabs: ITabCommands): void {
 /**
  * Draws the UI into the page, shows how an installation of .NET goes, does what the shortcuts ask, cancels drops that
  * no part of the UI takes and the repeats of a held Enter on a button, closes the splash once the UI is loaded and then
- * gives the page the focus.
+ * gives the page the focus. From then on tells the user when the start of .NET in the page fails or takes too long.
  */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
@@ -103,5 +104,10 @@ export const StartUI: UIStart = async host => {
     });
     await CloseSplash(window, mount, splash);
     FocusSelectedPage(mount, tabs);
+
+    if (host.DotNetStart !== null) {
+        ShowDotNetStart(host.DotNetStart, toasts);
+    }
+
     return toasts;
 };
