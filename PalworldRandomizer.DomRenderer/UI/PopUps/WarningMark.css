@@ -6,11 +6,14 @@
     color: var(--color-warning);
 }
 
-/* The message opens below its button and moves away from an edge of the window that it would pass. */
+/* The message opens below its button, and keeps the distance of the toasts from each edge of the window. */
 .warning-message {
-    inset: var(--button-bottom) auto auto var(--button-left);
+    --message-left: max(var(--button-left), var(--space-xl));
+    --message-top: max(var(--button-bottom), var(--space-xl));
+
+    inset: var(--message-top) auto auto var(--message-left);
     width: max-content;
-    max-width: min(var(--toast-width), 100vw);
+    max-width: min(var(--toast-width), 100vw - 2 * var(--space-xl));
     margin: 0;
     padding: var(--space-m) var(--space-l);
     border: var(--line-width) solid var(--color-line-strong);
@@ -19,5 +22,7 @@
     box-shadow: var(--shadow);
     color: var(--color-text);
     overflow-wrap: anywhere;
-    translate: min(0px, 100vw - var(--button-left) - 100%) min(0px, 100dvh - var(--button-bottom) - 100%);
+    translate:
+        min(0px, 100vw - var(--space-xl) - var(--message-left) - 100%)
+        min(0px, 100dvh - var(--space-xl) - var(--message-top) - 100%);
 }

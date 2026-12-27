@@ -78,7 +78,7 @@ DotNetNotIsolatedText: The browser does not let this page work on the game files
 DotNetNotSavedText: The files of .NET could not be saved in the app's data folder. Try again.
 DotNetUnusableText: .NET was installed but does not work on this computer. Restart the computer and try again.
 GameFilesSectionName: Game files
-ArchiveDescription: The archive with the data of the game. It lies in the game's folder, in Pal/Content/Paks.
+ArchiveDescription: The archive with the data of the game.
 MappingsDescription: The mapping file, with which the app reads the archive. It has to fit the version of the game.
 TypeFileHint: Type a path, or drop the file here
 DropFileHint: Choose the file, or drop it here
