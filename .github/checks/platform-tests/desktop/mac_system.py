@@ -23,11 +23,12 @@ from macos.visible_area import read_visible_area
 class MacSystem(DesktopSystem[MacAppProcess]):
     # DesktopSystem: the traits of macOS. A crash of the .NET program can lay a message over the app, so no test damages
     # a library with which that program crashes. A press keeps clear of the edge at the top that resizes the window, and
-    # the system misses each side of half of the screen by a point.
+    # the system misses each side of half of the screen by a point. The page asks the system at the press to move the
+    # window, and the window can miss the way that the pointer goes before the system begins with that.
     @property
     def traits(self) -> SystemTraits:
-        return SystemTraits(OperatingSystem.MACOS, "osx-arm64", edge_hold=0, top_inset=5, half_error=1,
-            damaged_libraries=(REMOVED_LIBRARY,))
+        return SystemTraits(OperatingSystem.MACOS, "osx-arm64", edge_hold=0, top_inset=5, move_hold=0.25,
+            half_error=1, damaged_libraries=(REMOVED_LIBRARY,))
 
     # DesktopSystem: the frame of the system.
     def frame(self, target: DesktopTarget[MacAppProcess]) -> MacFrame:

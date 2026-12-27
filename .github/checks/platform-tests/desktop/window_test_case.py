@@ -103,10 +103,12 @@ class WindowTestCase(DesktopTestCase):
         wait_for_window(session, "restore the window", "a normal window with the keys",
             lambda window: window.show_state is ShowState.NORMAL and window.foreground)
 
-    # Drags from the point by the distances with the input of the session, as drag does.
-    def drag_by(self, session: Session, start: Point, right: float, down: float, hold: float = 0,
+    # Drags from the point by the distances with the input of the session, as drag does. Without a hold, the pointer
+    # rests after the press as the system needs it to move the window.
+    def drag_by(self, session: Session, start: Point, right: float, down: float, hold: float | None = None,
         rest: float = 0) -> None:
-        drag(session.actions, self.clock, start, right, down, hold, rest)
+        drag(session.actions, self.clock, start, right, down, self.system.traits.move_hold if hold is None else hold,
+            rest)
 
     # Drags the move area by the distances once the page is laid out for the window, to within layout_rounding, and
     # waits until the window moved by them, to within the rounding.
@@ -119,13 +121,15 @@ class WindowTestCase(DesktopTestCase):
     # Drags the empty space of the strip by the distance right and down, as check_window_drag does the move area.
     def check_strip_drag(self, session: Session, distance: int, rounding: int = 0) -> None:
         self.wait_for_layout(session, rounding)
+        traits = self.system.traits
         self.check_drag(session, "the empty strip", self.empty_strip_point(session), distance, distance,
-            (distance, distance, 0, 0), self.system.traits.edge_hold, rounding or self.system.traits.move_error)
+            (distance, distance, 0, 0), max(traits.edge_hold, traits.move_hold), rounding or traits.move_error)
 
     # Drags the point, on the named part of the window, by the distances, and waits until the window's left, top, width
     # and height changed by those of the change, to within the rounding. The step tells which drag of the test it is.
+    # The hold is that of drag_by.
     def check_drag(self, session: Session, part: str, start: Point, right: float, down: float,
-        change: tuple[float, float, float, float], hold: float = 0, rounding: int = 0) -> None:
+        change: tuple[float, float, float, float], hold: float | None = None, rounding: int = 0) -> None:
         self.drags += 1
         step = f"drag {self.drags}, {part} by {right}, {down}"
         before = place(session.read_window())

@@ -25,6 +25,9 @@ class SystemTraits:
     # How far below the top of the maximized window a test presses above a tab.
     top_inset: int
 
+    # The seconds for which the pointer at least rests after the press on the move area or the empty strip.
+    move_hold: float = 0
+
     # The pixels by which a moved window may miss its place, and by which each side of a window that fills half of the
     # screen may.
     move_error: int = 0
