@@ -163,6 +163,7 @@ class GameFilesTests(WindowTestCase):
     # Turns the wheel over the page until the page shows the whole box, and returns the middle of the box. Fails with
     # the places of the page and the box when the page scrolls no further before that.
     def show_box(self, session: Session, box: int) -> Point:
+        # The places of the page and the box.
         def read() -> tuple[Rectangle, Rectangle]:
             return page_bounds(session), text_boxes(session)[box].bounds
 
