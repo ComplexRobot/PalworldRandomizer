@@ -5,11 +5,12 @@ import unittest
 from collections.abc import Callable
 
 from cases.language_cases import LANGUAGE, open_language_list
-from cases.tab_cases import open_first_tab_menu, wait_menu_closed
+from cases.tab_menu import open_first_tab_menu, wait_menu_closed
 from cases.window_button import RESTORE, WindowButton
 from desktop.limits import WAIT_SECONDS
 from desktop.window_steps import click_window_button, place, wait_for_place, wait_for_window, window_button
 from desktop.window_test_case import DRAG, ROOM, ROUNDS, WindowTestCase
+from driver.drag import point_on_way
 from driver.point import Point
 from driver.session import Session
 from driver.show_state import ShowState
@@ -170,7 +171,7 @@ class WindowTests(WindowTestCase):
 
         for share in (0.25, 0.5, 0.75, 1):
             self.clock.sleep(FAST_STEP_SECONDS)
-            session.actions.move(Point(point.left + distance * share, point.top + distance * share))
+            session.actions.move(point_on_way(point, distance, distance, share))
 
         self.clock.sleep(REST_SECONDS)
         session.actions.release()

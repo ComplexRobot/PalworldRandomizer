@@ -1,11 +1,11 @@
 from cases.case import Case
 from cases.case_context import CaseContext
 from cases.dropdown import choose_in_dropdown
-from cases.settings_page import open_settings_page
+from cases.focus_steps import go_to
+from cases.settings_page import CLICK_SETTINGS_BUTTON, open_settings_page
 from cases.shortcuts import TAB_MODIFIERS
 from driver.key import Key
 from driver.role import Role
-from driver.step_failure import StepFailure
 
 # The label of the dropdown for the order of dates on Setup, the order of English, in which the app starts, and another
 # one that a test chooses.
@@ -53,8 +53,7 @@ def type_bad_format(context: CaseContext) -> None:
     context.actions.type_text(BAD_FORMAT)
     _wait_for_text(context, f"type {BAD_FORMAT!r}", FORMAT_LABEL, BAD_FORMAT)
     context.actions.press_keys(Key.ENTER)
-    context.wait(step, f"a button {WARNING!r}", lambda: context.locators().named(WARNING),
-        lambda found: [control.role for control in found if control.role is Role.BUTTON] == [Role.BUTTON])
+    context.wait_button(step, WARNING)
     _wait_for_text(context, step, NAME_LABEL, FIRST_NAME)
 
 
@@ -77,7 +76,7 @@ def chosen_date_order_survives_a_reload(context: CaseContext) -> None:
 
 # Requires the dropdown for the order of dates with the order in it.
 def _wait_for_order(context: CaseContext, order: str) -> None:
-    context.wait("click the settings button", f"the dropdown {ORDER_LABEL!r} with {order!r}",
+    context.wait(CLICK_SETTINGS_BUTTON, f"the dropdown {ORDER_LABEL!r} with {order!r}",
         lambda: context.locators().dropdown(ORDER_LABEL).value, lambda value: value == order)
 
 
@@ -90,17 +89,8 @@ def _wait_for_text(context: CaseContext, step: str, label: str, text: str) -> No
 # Presses the Tab key until the text box with the label has the keys, for which the browser scrolls to it. Safari goes
 # from text box to text box, and the other browsers from control to control.
 def _go_to_text_box(context: CaseContext, label: str) -> None:
-    for _ in range(MOST_PRESSES):
-        before = context.locators().focused()
-
-        if [(control.role, control.name) for control in before] == [(Role.TEXT_BOX, label)]:
-            return
-
-        context.actions.press_keys(Key.TAB)
-        context.wait("press Tab", "the keys on another control", lambda: context.locators().focused(),
-            lambda focused: bool(focused) and focused != before)
-
-    raise StepFailure("press Tab", f"the keys in the text box {label!r}", f"{MOST_PRESSES} presses without it")
+    go_to(context, (Key.TAB,), f"the text box {label!r}",
+        lambda control: (control.role, control.name) == (Role.TEXT_BOX, label), MOST_PRESSES)
 
 
 # The case of the dates, the same in every browser. The live tests of the desktop app take its steps apart and start

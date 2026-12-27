@@ -121,6 +121,12 @@ class CaseContext:
         self.wait(step, expected, read, accept)
         return self.hold(step, expected, read, accept)
 
+    # Waits until the step left exactly one button of the name, and returns it.
+    def wait_button(self, step: str, name: str) -> Control:
+        button, = self.wait(step, f"one button {name!r}", lambda: self.locators().buttons(name),
+            lambda buttons: len(buttons) == 1)
+        return button
+
     # Requires the strip and the search box to stay as they were.
     def hold_unchanged(self, step: str, before: ShellSnapshot) -> None:
         self.hold(step, f"{before!r} unchanged", self.snapshot, lambda now: now == before)

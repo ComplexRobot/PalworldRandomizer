@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from cases.border_cases import dragging_a_border_changes_the_sizes
 from cases.case_context import FIRST_TAB, CaseContext
-from cases.category_cases import LICENSES, go_back_and_forward
+from cases.category_cases import LICENSES, SETTINGS_TAB, go_back_and_forward
 from cases.docking_keys_cases import keys_alone_dock
 from cases.drop_cases import drops_change_only_the_text_of_a_text_box
 from cases.geometry import bottom, right
@@ -14,7 +14,9 @@ from cases.language_cases import language_list_keeps_the_keys
 from cases.new_tab_page import FOUND_PAGE, PAGES, SEARCH
 from cases.panel_cases import hidden_panel_opens_again
 from cases.panel_move_cases import dragging_a_panel_moves_it
+from cases.panel_page import CLICK_PAGE_BUTTON
 from cases.search_cases import TYPED, typing_needs_no_click
+from cases.settings_page import CLICK_SETTINGS_BUTTON
 from cases.supplies import Supplies
 from cases.window_button import WindowButton
 from desktop.desktop_test_case import DesktopTestCase
@@ -29,9 +31,6 @@ from system_drag import SystemDrag
 
 # The start of the line of a crate in the licenses.
 LICENSED_CRATE = "\ntauri 2."
-
-# The place of the tab that the settings button opens beside the first one, counting from 0.
-SETTINGS_TAB = 1
 
 # The letters of the keys that reload, print and search the page in a browser, and a letter that a test types.
 BROWSER_KEYS = "rpf"
@@ -108,7 +107,7 @@ class PageTests(DesktopTestCase):
             session.actions.type_text(SEARCH)
             button, = self.wait_for_pages(session, f"type {SEARCH!r}", [FOUND_PAGE])
             session.actions.click(button.bounds.center)
-            session.waits.wait_until("click the page button", f"one tab named {FOUND_PAGE!r}",
+            session.waits.wait_until(CLICK_PAGE_BUTTON, f"one tab named {FOUND_PAGE!r}",
                 lambda: [tab.name for tab in controls(session, Role.TAB)], lambda names: names == [FOUND_PAGE],
                 WAIT_SECONDS)
             self.assertEqual([], controls(session, Role.TEXT_BOX))
@@ -140,7 +139,7 @@ class PageTests(DesktopTestCase):
             steps = self.shared_steps(session)
             _, settings = self.strip_end(session)
             session.actions.click(settings.bounds.center)
-            category = self.wait_for_control(session, "click the settings button", f"a category {LICENSES!r}",
+            category = self.wait_for_control(session, CLICK_SETTINGS_BUTTON, f"a category {LICENSES!r}",
                 lambda control: control.role is Role.BUTTON and control.name == LICENSES)
             session.actions.click(category.bounds.center)
             section = self.wait_for_control(session, "click the category", f"a section {LICENSES!r}",

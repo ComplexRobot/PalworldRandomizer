@@ -87,6 +87,10 @@ class Locators:
     def named(self, name: str) -> list[Control]:
         return [control for control in self._root.walk() if control.name == name]
 
+    # The buttons that have one of the names.
+    def buttons(self, *names: str) -> list[Control]:
+        return [control for name in names for control in self.named(name) if control.role is Role.BUTTON]
+
     # The dropdown with the label. Fails the step unless the tree holds exactly one.
     def dropdown(self, label: str) -> Control:
         return self._labeled(Role.COMBO_BOX, "dropdown", label)
@@ -94,6 +98,10 @@ class Locators:
     # The text box with the label. Fails the step unless the tree holds exactly one.
     def text_box(self, label: str) -> Control:
         return self._labeled(Role.TEXT_BOX, "text box", label)
+
+    # The border with the label. Fails the step unless the tree holds exactly one.
+    def border(self, label: str) -> Control:
+        return self._labeled(Role.SEPARATOR, "border", label)
 
     # The part of the page with the title that a user sees: inside the window's content and below the tab strip, which
     # covers what lies behind it. The label of the page's tab can have the title too, but not below the strip. Fails the

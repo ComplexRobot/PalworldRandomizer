@@ -1,49 +1,43 @@
 # Tests that each case fails on the simulated app with the fault planted that breaks the behavior it covers, and that
 # its failure names the step, the expected state and the state last read.
 import unittest
+from dataclasses import replace
 
 from case_fakes.fault import Fault
 from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, FIREFOX_ON_WINDOWS,
     LINUX_DESKTOP, MAC_DESKTOP, SAFARI_ON_MAC, WINDOWS_DESKTOP)
 from case_fakes.simulated_target import SimulatedTarget
+from cases.border_cases import PANEL_BORDER_CASE_NAME
+from cases.category_cases import CATEGORIES_CASE_NAME, DOCKED_HISTORY_CASE_NAME
+from cases.contents_state import ContentsState
+from cases.contents_steps import CONTENTS, SELECTED_WORD, TYPED_WORDS
+from cases.docking_cases import DOCKED_CONTENTS_CASE_NAME, DOCKING_CASE_NAME
+from cases.docking_keys_cases import KEYBOARD_CASE_NAME
+from cases.drag_cases import DRAG_CASE_NAME, DRAGGED_CONTENTS_CASE_NAME
+from cases.new_tab_page import NEW_TAB
+from cases.page_border_cases import BORDER_CONTENTS_CASE_NAME, PAGE_BORDER_CASE_NAME
+from cases.page_cases import KEPT_CONTENTS_CASE_NAME
+from cases.panel_cases import HIDDEN_PANEL_CASE_NAME
+from cases.panel_move_cases import MOVED_CONTENTS_CASE_NAME, PANEL_DRAG_CASE_NAME
+from cases.scroll_cases import GROWN_BOX_CASE_NAME
 from driver.step_failure import StepFailure
 
-# The cases of the border between two pages.
-PAGE_BORDER = "Dragging a border changes the sizes of the pages beside it"
-BORDER_CONTENTS = "Two pages keep their contents while the border between them moves"
+# The state of the contents of a page after a case used them, as they stay without a fault.
+USED_CONTENTS = ContentsState(shown=True, text=TYPED_WORDS, selected=SELECTED_WORD, right=0, down=300, focused=CONTENTS)
 
-# The case of the border beside a panel.
-PANEL_BORDER = "Dragging a border changes the sizes of its neighbors"
 
-# The cases of the docked tabs.
-DOCKING_CASE = "The menu of a tab docks it and brings it back"
-DOCKED_CONTENTS = "A page keeps its contents while tabs dock, close and come back"
-DOCKED_HISTORY = "The shortcut for back acts on the docked page in use"
+# How a message tells USED_CONTENTS with the values that a fault changes.
+def used_contents(**changes: str | int) -> str:
+    return repr(replace(USED_CONTENTS, **changes))
 
-# The cases of the drag that docks a tab.
-DRAG_CASE = "Dragging a tab docks it and brings it back"
-DRAGGED_CONTENTS = "A page keeps its contents while a drag docks its tab"
-
-# The case of the contents of a page.
-KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in another tab"
-
-# The case of the keyboard.
-KEYBOARD_CASE = "The keys alone hide, resize and move a panel and dock a tab"
-
-# The case of a scrolled box that grows, and that of the contents of a moved panel.
-GROWN_BOX = "A box that grew is back at its place in its former size"
-MOVED_CONTENTS = "A moved panel keeps its text, selection, scroll position and focus"
-
-# The case of the categories of the Settings page.
-CATEGORIES_CASE = "The back and forward buttons go through the opened categories"
 
 # Each planted fault, a target it is planted on, the case that must fail and a part of the failure's message.
 PLANTED = (
     (Fault.PLUS_ADDS_A_LATE_SECOND_TAB, WINDOWS_DESKTOP, "The plus adds one selected tab",
         "click the plus: expected 2 tabs, the last selected for 1.0 seconds; last observed tab, tab*, tab, plus"),
     (Fault.PLUS_LEAVES_THE_SELECTION, CHROME_ON_WINDOWS, "The plus adds one selected tab",
-        "click the plus: expected 2 tabs, the last selected with an empty search box within 10.0 seconds; last "
-        "observed tab*, tab, plus"),
+        "click the plus: expected 2 tabs, the last selected with an empty search box within 10.0 seconds; "
+        "last observed tab*, tab, plus"),
     (Fault.CLICK_SELECTS_NOTHING, WINDOWS_DESKTOP, "Dragging a tab reorders the tabs",
         "click tab 1: expected tab 1 selected within 10.0 seconds"),
     (Fault.MIDDLE_CLICK_LEAVES_NO_UNDO_ITEM, MAC_DESKTOP,
@@ -65,73 +59,72 @@ PLANTED = (
         "click the Undo item: expected tab 2 selected, its search box holding 'two' within"),
     (Fault.DRAG_MOVES_NOTHING, WINDOWS_DESKTOP, "Dragging a tab reorders the tabs",
         "drag tab 1 past the middle of tab 2: expected the dragged tab second within"),
-    (Fault.DRAG_OVER_THE_PAGES_LEAVES_THE_TAB_MOVED, LINUX_DESKTOP, DRAG_CASE,
+    (Fault.DRAG_OVER_THE_PAGES_LEAVES_THE_TAB_MOVED, LINUX_DESKTOP, DRAG_CASE_NAME,
         "drag tab 1 to the left edge: expected tab*, tab, tab, plus; one* within 10.0 seconds; last observed "
         "'tab, tab*, tab, plus; one*'"),
-    (Fault.RELEASE_AT_AN_EDGE_DOCKS_NOTHING, WINDOWS_DESKTOP, DRAG_CASE,
-        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; last "
-        "observed 'tab*, tab, tab, plus; one*'"),
-    (Fault.TAB_DOCKS_AT_THE_OTHER_EDGE, SAFARI_ON_MAC, DRAG_CASE,
-        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; last "
-        "observed 'tab*, tab, tab, plus; three | one*'"),
-    (Fault.DOCKED_PAGE_LOSES_THE_KEYS, FIREFOX_ON_LINUX, DRAG_CASE,
-        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; last "
-        "observed 'tab*, tab, tab, plus; one | three'"),
-    (Fault.RELEASE_OVER_THE_MIDDLE_LEAVES_THE_TAB_DOCKED, CHROME_ON_WINDOWS, DRAG_CASE,
+    (Fault.RELEASE_AT_AN_EDGE_DOCKS_NOTHING, WINDOWS_DESKTOP, DRAG_CASE_NAME,
+        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; "
+        "last observed 'tab*, tab, tab, plus; one*'"),
+    (Fault.TAB_DOCKS_AT_THE_OTHER_EDGE, SAFARI_ON_MAC, DRAG_CASE_NAME,
+        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; "
+        "last observed 'tab*, tab, tab, plus; three | one*'"),
+    (Fault.DOCKED_PAGE_LOSES_THE_KEYS, FIREFOX_ON_LINUX, DRAG_CASE_NAME,
+        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; "
+        "last observed 'tab*, tab, tab, plus; one | three'"),
+    (Fault.RELEASE_OVER_THE_MIDDLE_LEAVES_THE_TAB_DOCKED, CHROME_ON_WINDOWS, DRAG_CASE_NAME,
         "release tab 1 over the middle: expected tab*, tab, tab, plus; one* within 10.0 seconds; last observed "
         "'tab*, tab, tab, plus; one* | three'"),
-    (Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION, FIREFOX_ON_WINDOWS, DRAGGED_CONTENTS,
-        "release tab 1 at the left edge: expected the contents unchanged within 10.0 seconds; last observed "
-        "ContentsState(shown=True, text='one two', selected='two', right=0, down=0, focused='Text box of the tests')"),
-    (Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT, CHROME_ON_LINUX, DRAGGED_CONTENTS,
-        "release tab 1 over the middle: expected the contents unchanged within 10.0 seconds; last observed "
-        "ContentsState(shown=True, text='one two', selected='', right=0, down=300, focused='Text box of the tests')"),
+    (Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION, FIREFOX_ON_WINDOWS, DRAGGED_CONTENTS_CASE_NAME,
+        "release tab 1 at the left edge: expected the contents unchanged within 10.0 seconds; "
+        f"last observed {used_contents(down=0)}"),
+    (Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT, CHROME_ON_LINUX, DRAGGED_CONTENTS_CASE_NAME,
+        "release tab 1 over the middle: expected the contents unchanged within 10.0 seconds; "
+        f"last observed {used_contents(selected="")}"),
     (Fault.MENU_CLOSES_AT_THE_RELEASE, LINUX_DESKTOP, "The menu of a tab moves it",
         "right-click tab 1: expected the menu of the tab open within"),
     (Fault.MENU_MOVES_NOTHING, CHROME_ON_WINDOWS, "The menu of a tab moves it",
         "click tab 1 after the move: expected tab 1 selected, its search box holding 'two' within"),
-    (Fault.DOCK_ROW_DOES_NOTHING, WINDOWS_DESKTOP, DOCKING_CASE,
+    (Fault.DOCK_ROW_DOES_NOTHING, WINDOWS_DESKTOP, DOCKING_CASE_NAME,
         "click 'Dock left': expected tab, tab, tab*, plus; one | three* within 10.0 seconds; last observed "
         "'tab, tab, tab*, plus; three*'"),
-    (Fault.TAB_DOCKS_AT_THE_TOP, CHROME_ON_LINUX, DOCKING_CASE,
+    (Fault.TAB_DOCKS_AT_THE_TOP, CHROME_ON_LINUX, DOCKING_CASE_NAME,
         "click 'Dock left': expected tab, tab, tab*, plus; one | three* within 10.0 seconds; last observed "
         "'tab, tab, tab*, plus; one / three*'"),
-    (Fault.DOCKED_PAGE_LOSES_THE_TYPED_TEXT, FIREFOX_ON_WINDOWS, DOCKING_CASE,
+    (Fault.DOCKED_PAGE_LOSES_THE_TYPED_TEXT, FIREFOX_ON_WINDOWS, DOCKING_CASE_NAME,
         "click 'Dock left': expected tab, tab, tab*, plus; one | three* within 10.0 seconds; last observed "
         "'tab, tab, tab*, plus;  | three*'"),
-    (Fault.CLICK_IN_A_PAGE_LEAVES_THE_OTHER_IN_USE, SAFARI_ON_MAC, DOCKING_CASE,
+    (Fault.CLICK_IN_A_PAGE_LEAVES_THE_OTHER_IN_USE, SAFARI_ON_MAC, DOCKING_CASE_NAME,
         "click into the page of tab 1: expected tab*, tab, tab, plus; one* | three within"),
-    (Fault.UNDOCKED_TAB_STAYS_BEHIND, MAC_DESKTOP, DOCKING_CASE,
+    (Fault.UNDOCKED_TAB_STAYS_BEHIND, MAC_DESKTOP, DOCKING_CASE_NAME,
         "click 'Undock': expected tab*, tab, tab, plus; onepal* within"),
-    (Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION, CHROME_ON_WINDOWS, DOCKED_CONTENTS,
-        "click 'Dock left': expected the contents unchanged within 10.0 seconds; last observed "
-        "ContentsState(shown=True, text='one two', selected='two', right=0, down=0, focused='Text box of the tests')"),
-    (Fault.CLOSED_TAB_MOVES_THE_FOCUS, FIREFOX_ON_LINUX, DOCKED_CONTENTS,
-        "close tab 3: expected the contents unchanged within 10.0 seconds; last observed "
-        "ContentsState(shown=True, text='one two', selected='two', right=0, down=300, focused='Search')"),
-    (Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT, SAFARI_ON_MAC, DOCKED_CONTENTS,
-        "click 'Undock': expected the contents unchanged within 10.0 seconds; last observed "
-        "ContentsState(shown=True, text='one two', selected='', right=0, down=300, focused='Text box of the tests')"),
-    (Fault.DOCK_ROW_DOES_NOTHING, CHROME_ON_LINUX, DOCKED_CONTENTS,
+    (Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION, CHROME_ON_WINDOWS, DOCKED_CONTENTS_CASE_NAME,
+        "click 'Dock left': expected the contents unchanged within 10.0 seconds; "
+        f"last observed {used_contents(down=0)}"),
+    (Fault.CLOSED_TAB_MOVES_THE_FOCUS, FIREFOX_ON_LINUX, DOCKED_CONTENTS_CASE_NAME,
+        "close tab 3: expected the contents unchanged within 10.0 seconds; "
+        f"last observed {used_contents(focused="Search")}"),
+    (Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT, SAFARI_ON_MAC, DOCKED_CONTENTS_CASE_NAME,
+        "click 'Undock': expected the contents unchanged within 10.0 seconds; "
+        f"last observed {used_contents(selected="")}"),
+    (Fault.DOCK_ROW_DOES_NOTHING, CHROME_ON_LINUX, DOCKED_CONTENTS_CASE_NAME,
         "click 'Dock left': expected the pages in the rows (('one', 'three'),) within 10.0 seconds; last observed "
         "{'one': "),
-    (Fault.SHORTCUT_GOES_BACK_IN_THE_MIDDLE, SAFARI_ON_MAC, DOCKED_HISTORY,
+    (Fault.SHORTCUT_GOES_BACK_IN_THE_MIDDLE, SAFARI_ON_MAC, DOCKED_HISTORY_CASE_NAME,
         "press Command+[ in the docked page: expected the category 'Setup' alone within 10.0 seconds; last observed "
         "['Licenses']"),
-    (Fault.SHORTCUT_GOES_BACK_IN_THE_MIDDLE, WINDOWS_DESKTOP, DOCKED_HISTORY,
+    (Fault.SHORTCUT_GOES_BACK_IN_THE_MIDDLE, WINDOWS_DESKTOP, DOCKED_HISTORY_CASE_NAME,
         "press Alt+Left in the docked page: expected the category 'Setup' alone within 10.0 seconds; last observed "
         "['Licenses']"),
-    (Fault.BORDER_LEAVES_ITS_NEIGHBORS_ALONE, WINDOWS_DESKTOP, PANEL_BORDER,
+    (Fault.BORDER_LEAVES_ITS_NEIGHBORS_ALONE, WINDOWS_DESKTOP, PANEL_BORDER_CASE_NAME,
         "drag the border beside the panel: expected the neighbors of the border [272, 520] wide within 10.0 seconds; "
-        "last observed [0, 0]"),
-    (Fault.BORDER_LEAVES_ITS_NEIGHBORS_ALONE, SAFARI_ON_MAC, PANEL_BORDER,
-        "drag the border beside the panel: expected the neighbors of the border [272] wide within 10.0 seconds; last "
-        "observed [0]"),
-    (Fault.SETTINGS_PAGE_HAS_NO_BORDER, FIREFOX_ON_WINDOWS, PANEL_BORDER,
-        "click the settings button: expected a border beside the panel 'Categories' within 10.0 seconds; last "
-        "observed 0"),
-    (Fault.MOVED_PANEL_IGNORES_A_DRAG, CHROME_ON_WINDOWS,
-        "Dragging a panel by its header moves it, and Escape leaves it",
+        "last observed no panel 'Categories' that ends at the border"),
+    (Fault.BORDER_LEAVES_ITS_NEIGHBORS_ALONE, SAFARI_ON_MAC, PANEL_BORDER_CASE_NAME,
+        "drag the border beside the panel: expected the neighbors of the border [272] wide within 10.0 seconds; "
+        "last observed no panel 'Categories' that ends at the border"),
+    (Fault.SETTINGS_PAGE_HAS_NO_BORDER, FIREFOX_ON_WINDOWS, PANEL_BORDER_CASE_NAME,
+        "click the settings button: expected a border beside the panel 'Categories' within 10.0 seconds; "
+        "last observed 0"),
+    (Fault.MOVED_PANEL_IGNORES_A_DRAG, CHROME_ON_WINDOWS, PANEL_DRAG_CASE_NAME,
         "release the panel at the left side: expected the panel there within"),
     (Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW, WINDOWS_DESKTOP,
         "A release over another window ends a tab drag",
@@ -218,8 +211,8 @@ PLANTED = (
     (Fault.WHEEL_LEAVES_THE_SETTINGS_PAGE, CHROME_ON_WINDOWS,
         "A reload keeps the order of dates and drops a bad date format",
         "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
-        "Rectangle(left=100, top=160, width=800, height=540), or further up than before within 10.0 seconds; last "
-        "observed Rectangle(left=400, top=720, width=200, height=30)"),
+        "Rectangle(left=100, top=160, width=800, height=540), or further up than before within 10.0 seconds; "
+        "last observed Rectangle(left=400, top=720, width=200, height=30)"),
     (Fault.SETTINGS_PAGE_OPENS_SCROLLED_DOWN, SAFARI_ON_MAC,
         "A reload keeps the order of dates and drops a bad date format",
         "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
@@ -230,7 +223,7 @@ PLANTED = (
         "choose 'Day, month, year': expected the text box 'Example' with '31/12/2026 5:08 PM' within"),
     (Fault.BAD_DATE_FORMAT_HAS_NO_WARNING, SAFARI_ON_MAC,
         "A reload keeps the order of dates and drops a bad date format",
-        "type 'HH:mm' and press Enter: expected a button 'Not every system allows the character : in a file name."),
+        "type 'HH:mm' and press Enter: expected one button 'Not every system allows the character : in a file name."),
     (Fault.BAD_DATE_FORMAT_NAMES_THE_FILES, FIREFOX_ON_LINUX,
         "A reload keeps the order of dates and drops a bad date format",
         "type 'HH:mm' and press Enter: expected the text box 'Example of a file name' with '12-31-26-17-08-09.csv' "
@@ -246,108 +239,97 @@ PLANTED = (
         "Wrapped tabs leave the language and the settings button at the end of the first row",
         "read the strip with the tabs in two rows: expected the first row ending with the language button and the "
         "settings button within"),
-    (Fault.SHOWN_PAGE_LOSES_THE_TYPED_TEXT, CHROME_ON_WINDOWS, KEPT_CONTENTS,
-        "last observed ContentsState(shown=True, text='', selected='', right=0, down=300, "
-        "focused='Text box of the tests')"),
-    (Fault.SHOWN_PAGE_LOSES_THE_SELECTED_TEXT, FIREFOX_ON_LINUX, KEPT_CONTENTS,
-        "last observed ContentsState(shown=True, text='one two', selected='', right=0, down=300, "
-        "focused='Text box of the tests')"),
-    (Fault.SHOWN_PAGE_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, KEPT_CONTENTS,
-        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=0, "
-        "focused='Text box of the tests')"),
-    (Fault.SHOWN_PAGE_LOSES_THE_FOCUS, CHROME_ON_LINUX, KEPT_CONTENTS,
-        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
-        "focused='Search')"),
-    (Fault.PANEL_DRAG_MOVES_NOTHING, FIREFOX_ON_WINDOWS,
-        "Dragging a panel by its header moves it, and Escape leaves it",
+    (Fault.SHOWN_PAGE_LOSES_THE_TYPED_TEXT, CHROME_ON_WINDOWS, KEPT_CONTENTS_CASE_NAME,
+        f"last observed {used_contents(text="", selected="")}"),
+    (Fault.SHOWN_PAGE_LOSES_THE_SELECTED_TEXT, FIREFOX_ON_LINUX, KEPT_CONTENTS_CASE_NAME,
+        f"last observed {used_contents(selected="")}"),
+    (Fault.SHOWN_PAGE_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, KEPT_CONTENTS_CASE_NAME,
+        f"last observed {used_contents(down=0)}"),
+    (Fault.SHOWN_PAGE_LOSES_THE_FOCUS, CHROME_ON_LINUX, KEPT_CONTENTS_CASE_NAME,
+        f"last observed {used_contents(focused="Search")}"),
+    (Fault.PANEL_DRAG_MOVES_NOTHING, FIREFOX_ON_WINDOWS, PANEL_DRAG_CASE_NAME,
         "release the panel at the right side: expected the panel there within"),
-    (Fault.ESCAPE_LEAVES_THE_DRAG_OF_A_PANEL, SAFARI_ON_MAC,
-        "Dragging a panel by its header moves it, and Escape leaves it",
+    (Fault.ESCAPE_LEAVES_THE_DRAG_OF_A_PANEL, SAFARI_ON_MAC, PANEL_DRAG_CASE_NAME,
         "press Escape during a drag to the left side: expected the panel at the right side for"),
-    (Fault.MOVED_PANEL_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, MOVED_CONTENTS,
-        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=0, "
-        "focused='Text box of the tests')"),
-    (Fault.MOVED_PANEL_LOSES_THE_FOCUS, FIREFOX_ON_LINUX, MOVED_CONTENTS,
-        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
-        "focused='Search')"),
-    (Fault.REOPENED_PANEL_LOSES_THE_SCROLL_POSITION, CHROME_ON_WINDOWS, MOVED_CONTENTS,
-        "open the moved panel by its strip: expected ContentsState(shown=True, text='one two', selected='two', "
-        "right=0, down=300, focused='Text box of the tests') unchanged within"),
-    (Fault.OPENED_PANEL_LEAVES_A_GROWN_BOX_ABOVE_ITS_PLACE, SAFARI_ON_MAC, GROWN_BOX,
+    (Fault.MOVED_PANEL_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, MOVED_CONTENTS_CASE_NAME,
+        f"last observed {used_contents(down=0)}"),
+    (Fault.MOVED_PANEL_LOSES_THE_FOCUS, FIREFOX_ON_LINUX, MOVED_CONTENTS_CASE_NAME,
+        f"last observed {used_contents(focused="Search")}"),
+    (Fault.REOPENED_PANEL_LOSES_THE_SCROLL_POSITION, CHROME_ON_WINDOWS, MOVED_CONTENTS_CASE_NAME,
+        "open the moved panel by its strip: expected the contents unchanged within"),
+    (Fault.OPENED_PANEL_LEAVES_A_GROWN_BOX_ABOVE_ITS_PLACE, SAFARI_ON_MAC, GROWN_BOX_CASE_NAME,
         "open the panel by its strip: expected the box 2800 pixels down within"),
-    (Fault.UNDOCKED_TAB_LEAVES_A_GROWN_BOX_ABOVE_ITS_PLACE, FIREFOX_ON_WINDOWS, GROWN_BOX,
+    (Fault.UNDOCKED_TAB_LEAVES_A_GROWN_BOX_ABOVE_ITS_PLACE, FIREFOX_ON_WINDOWS, GROWN_BOX_CASE_NAME,
         "click 'Undock': expected the box 2800 pixels down within"),
-    (Fault.HIDE_BUTTON_DOES_NOTHING, LINUX_DESKTOP, "A panel hides to a strip, which opens it again",
+    (Fault.HIDE_BUTTON_DOES_NOTHING, LINUX_DESKTOP, HIDDEN_PANEL_CASE_NAME,
         "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
-    (Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, "A panel hides to a strip, which opens it again",
+    (Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, HIDDEN_PANEL_CASE_NAME,
         "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
-    (Fault.SPACE_LEAVES_THE_PANEL_HIDDEN, CHROME_ON_WINDOWS, "A panel hides to a strip, which opens it again",
+    (Fault.SPACE_LEAVES_THE_PANEL_HIDDEN, CHROME_ON_WINDOWS, HIDDEN_PANEL_CASE_NAME,
         "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
-    (Fault.CLICK_LEAVES_THE_PANEL_HIDDEN, MAC_DESKTOP, "A panel hides to a strip, which opens it again",
+    (Fault.CLICK_LEAVES_THE_PANEL_HIDDEN, MAC_DESKTOP, HIDDEN_PANEL_CASE_NAME,
         "click the strip: expected the panel open in its former size, its button with the keys within"),
-    (Fault.PANEL_OPENS_IN_ANOTHER_SIZE, FIREFOX_ON_LINUX, "A panel hides to a strip, which opens it again",
+    (Fault.PANEL_OPENS_IN_ANOTHER_SIZE, FIREFOX_ON_LINUX, HIDDEN_PANEL_CASE_NAME,
         "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
-    (Fault.TAB_KEY_LEAVES_OUT_THE_HIDE_BUTTON, WINDOWS_DESKTOP, KEYBOARD_CASE,
+    (Fault.TAB_KEY_LEAVES_OUT_THE_HIDE_BUTTON, WINDOWS_DESKTOP, KEYBOARD_CASE_NAME,
         "press Tab until Hide Spawn areas has the keys: expected one other control with the keys after each press "
         "within"),
-    (Fault.RIGHT_KEY_LEAVES_THE_PANEL_ITS_SIZE, FIREFOX_ON_LINUX, KEYBOARD_CASE,
-        "press Right on the border of the panel: expected the border with the keys further right, and the end of the "
-        "panel as well within 10.0 seconds; last observed (0"),
-    (Fault.MOVED_BORDER_LOSES_THE_KEYS, CHROME_ON_WINDOWS, KEYBOARD_CASE,
-        "press Right on the border of the panel: expected the border with the keys further right, and the end of the "
-        "panel as well within 10.0 seconds; last observed None"),
-    (Fault.PICKED_EDGE_LEAVES_THE_PANEL, SAFARI_ON_MAC, KEYBOARD_CASE,
+    (Fault.RIGHT_KEY_LEAVES_THE_PANEL_ITS_SIZE, FIREFOX_ON_LINUX, KEYBOARD_CASE_NAME,
+        "press Right on the border of the panel: expected the border with the keys further right, "
+        "and the end of the panel as well within 10.0 seconds; last observed (0"),
+    (Fault.MOVED_BORDER_LOSES_THE_KEYS, CHROME_ON_WINDOWS, KEYBOARD_CASE_NAME,
+        "press Right on the border of the panel: expected the border with the keys further right, "
+        "and the end of the panel as well within 10.0 seconds; last observed no border with the keys"),
+    (Fault.PICKED_EDGE_LEAVES_THE_PANEL, SAFARI_ON_MAC, KEYBOARD_CASE_NAME,
         "press Enter on 'Right edge': expected the panel at the right side, with the keys on the button of its menu "
         "within 10.0 seconds; last observed [(False, True)]"),
-    (Fault.MOVED_PANEL_LOSES_THE_KEYS, LINUX_DESKTOP, KEYBOARD_CASE,
+    (Fault.MOVED_PANEL_LOSES_THE_KEYS, LINUX_DESKTOP, KEYBOARD_CASE_NAME,
         "press Enter on 'Right edge': expected the panel at the right side, with the keys on the button of its menu "
         "within 10.0 seconds; last observed [(True, False)]"),
-    (Fault.MENU_KEYS_OPEN_NO_MENU, MAC_DESKTOP, KEYBOARD_CASE,
+    (Fault.MENU_KEYS_OPEN_NO_MENU, MAC_DESKTOP, KEYBOARD_CASE_NAME,
         "press Control+Enter on tab 1: expected a row of the menu with the keys within"),
-    (Fault.DOCKED_TAB_LOSES_THE_KEYS, CHROME_ON_LINUX, KEYBOARD_CASE,
-        "press Enter on 'Dock left': expected tab, tab*, plus; one at the left side; Pal Spawn Editor; the keys on "
-        "tab 1 within 10.0 seconds; last observed 'tab, tab*, plus; one at the left side; Pal Spawn Editor'"),
-    (Fault.BORDER_DRAG_MOVES_NOTHING, WINDOWS_DESKTOP, "Dragging a border changes the sizes of its neighbors",
+    (Fault.DOCKED_TAB_LOSES_THE_KEYS, CHROME_ON_LINUX, KEYBOARD_CASE_NAME,
+        "press Enter on 'Dock left': expected tab, tab*, plus; one at the left side; Pal Spawn Editor; "
+        "the keys on tab 1 within 10.0 seconds; "
+        "last observed 'tab, tab*, plus; one at the left side; Pal Spawn Editor'"),
+    (Fault.BORDER_DRAG_MOVES_NOTHING, WINDOWS_DESKTOP, PANEL_BORDER_CASE_NAME,
         "drag the border to the right: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
-    (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, FIREFOX_ON_LINUX,
-        "Dragging a border changes the sizes of its neighbors",
+    (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, FIREFOX_ON_LINUX, PANEL_BORDER_CASE_NAME,
         "move the pointer back after the release: expected the border at 376.0 for 1.0 seconds; last observed 256.0"),
-    (Fault.ESCAPE_LEAVES_THE_BORDER_WHERE_IT_IS, SAFARI_ON_MAC,
-        "Dragging a border changes the sizes of its neighbors",
+    (Fault.ESCAPE_LEAVES_THE_BORDER_WHERE_IT_IS, SAFARI_ON_MAC, PANEL_BORDER_CASE_NAME,
         "press Escape during the drag: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
-    (Fault.BORDER_DRAG_SURVIVES_ESCAPE, CHROME_ON_WINDOWS, "Dragging a border changes the sizes of its neighbors",
+    (Fault.BORDER_DRAG_SURVIVES_ESCAPE, CHROME_ON_WINDOWS, PANEL_BORDER_CASE_NAME,
         "move the pointer after Escape: expected the border at 376.0 for 1.0 seconds; last observed 316.0"),
-    (Fault.CATEGORY_OPENS_NOTHING, CHROME_ON_LINUX, CATEGORIES_CASE,
+    (Fault.CATEGORY_OPENS_NOTHING, CHROME_ON_LINUX, CATEGORIES_CASE_NAME,
         "click 'Licenses': expected the category 'Licenses' alone within 10.0 seconds; last observed ['Setup']"),
-    (Fault.BACK_LEAVES_THE_CATEGORY, WINDOWS_DESKTOP, CATEGORIES_CASE,
+    (Fault.BACK_LEAVES_THE_CATEGORY, WINDOWS_DESKTOP, CATEGORIES_CASE_NAME,
         "click 'Back': expected the category 'Setup' alone within 10.0 seconds; last observed ['Licenses']"),
-    (Fault.FORWARD_LEAVES_THE_CATEGORY, SAFARI_ON_MAC, CATEGORIES_CASE,
+    (Fault.FORWARD_LEAVES_THE_CATEGORY, SAFARI_ON_MAC, CATEGORIES_CASE_NAME,
         "click 'Forward': expected the category 'Licenses' alone within 10.0 seconds; last observed ['Setup']"),
-    (Fault.CATEGORY_STAYS_BESIDE_THE_NEXT, FIREFOX_ON_WINDOWS, CATEGORIES_CASE,
+    (Fault.CATEGORY_STAYS_BESIDE_THE_NEXT, FIREFOX_ON_WINDOWS, CATEGORIES_CASE_NAME,
         "click 'Back': expected the category 'Setup' alone within 10.0 seconds; last observed ['Setup', 'Licenses']"),
-    (Fault.BORDER_DRAG_MOVES_NOTHING, CHROME_ON_LINUX, PAGE_BORDER,
+    (Fault.BORDER_DRAG_MOVES_NOTHING, CHROME_ON_LINUX, PAGE_BORDER_CASE_NAME,
         "drag the border to the right: expected the border at"),
-    (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, WINDOWS_DESKTOP, PAGE_BORDER,
+    (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, WINDOWS_DESKTOP, PAGE_BORDER_CASE_NAME,
         "move the pointer back after the release: expected the border at"),
-    (Fault.ESCAPE_LEAVES_THE_BORDER_WHERE_IT_IS, FIREFOX_ON_WINDOWS, PAGE_BORDER,
+    (Fault.ESCAPE_LEAVES_THE_BORDER_WHERE_IT_IS, FIREFOX_ON_WINDOWS, PAGE_BORDER_CASE_NAME,
         "press Escape during the drag: expected the border at"),
-    (Fault.PAGES_LEAVE_THEIR_BORDER_ALONE, LINUX_DESKTOP, PAGE_BORDER,
-        "drag the border between the pages: expected a wider search box in the docked page, and that of the other "
-        "page further right within"),
-    (Fault.BORDER_BRINGS_ITS_PAGE_INTO_USE, SAFARI_ON_MAC, PAGE_BORDER,
-        "drag the border between the pages: expected tab, tab, tab*, plus; one | three within 10.0 seconds; last "
-        "observed 'tab*, tab, tab, plus; one | three'"),
-    (Fault.ARROW_KEYS_LEAVE_THE_BORDER_ALONE, MAC_DESKTOP, PAGE_BORDER,
+    (Fault.PAGES_LEAVE_THEIR_BORDER_ALONE, LINUX_DESKTOP, PAGE_BORDER_CASE_NAME,
+        "drag the border between the pages: expected a wider search box in the docked page, "
+        "and that of the other page further right within"),
+    (Fault.BORDER_BRINGS_ITS_PAGE_INTO_USE, SAFARI_ON_MAC, PAGE_BORDER_CASE_NAME,
+        "drag the border between the pages: expected tab, tab, tab*, plus; one | three within 10.0 seconds; "
+        "last observed 'tab*, tab, tab, plus; one | three'"),
+    (Fault.ARROW_KEYS_LEAVE_THE_BORDER_ALONE, MAC_DESKTOP, PAGE_BORDER_CASE_NAME,
         "press Right: expected the border further right within"),
-    (Fault.RESIZED_PAGE_LOSES_THE_TYPED_TEXT, CHROME_ON_WINDOWS, BORDER_CONTENTS,
-        "drag the border between the pages: expected the contents of both pages unchanged within 10.0 seconds; last "
-        "observed (ContentsState(shown=True, text='', selected='', right=0, down=300, focused='New Tab')"),
-    (Fault.RESIZED_PAGE_LOSES_THE_SELECTED_TEXT, FIREFOX_ON_LINUX, BORDER_CONTENTS,
-        "drag the border between the pages: expected the contents of both pages unchanged within 10.0 seconds; last "
-        "observed (ContentsState(shown=True, text='one two', selected='', right=0, down=300, focused='New Tab')"),
-    (Fault.RESIZED_PAGE_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, BORDER_CONTENTS,
-        "focused='New Tab'), ContentsState(shown=True, text='one two', selected='two', right=0, down=0, "
-        "focused='New Tab'))"),
+    (Fault.RESIZED_PAGE_LOSES_THE_TYPED_TEXT, CHROME_ON_WINDOWS, BORDER_CONTENTS_CASE_NAME,
+        "drag the border between the pages: expected the contents of both pages unchanged within 10.0 seconds; "
+        f"last observed ({used_contents(text="", selected="", focused=NEW_TAB)}"),
+    (Fault.RESIZED_PAGE_LOSES_THE_SELECTED_TEXT, FIREFOX_ON_LINUX, BORDER_CONTENTS_CASE_NAME,
+        "drag the border between the pages: expected the contents of both pages unchanged within 10.0 seconds; "
+        f"last observed ({used_contents(selected="", focused=NEW_TAB)}"),
+    (Fault.RESIZED_PAGE_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, BORDER_CONTENTS_CASE_NAME,
+        f"focused={NEW_TAB!r}), {used_contents(down=0, focused=NEW_TAB)})"),
 )
 
 

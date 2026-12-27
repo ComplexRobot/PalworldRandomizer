@@ -9,6 +9,9 @@ from driver.step_failure import StepFailure
 # How far left of a dropdown the wheel turns. The page is empty there, so the wheel turns over no other control.
 WHEEL_DISTANCE = 16
 
+# The step of open_settings_page.
+CLICK_SETTINGS_BUTTON = "click the settings button"
+
 
 # Clicks the settings button, which shows the Settings page, with Setup as its first category.
 def open_settings_page(context: CaseContext) -> None:

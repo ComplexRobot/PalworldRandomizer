@@ -7,9 +7,9 @@ from cases.operating_system import OperatingSystem
 from cases.search_cases import TYPED
 from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
+from cases.tab_menu import MOVE_RIGHT, open_first_tab_menu, pick_row, require_menu_open, wait_menu_closed
 from cases.target_profile import TargetProfile
 from cases.window_cases import require_no_window_buttons
-from driver.control import Control
 from driver.key import Key
 from driver.mouse_button import MouseButton
 from driver.point import Point
@@ -24,9 +24,6 @@ SECOND_TAB_CLOSED = (EntryKind.TAB, EntryKind.UNDO_ITEM, EntryKind.TAB, EntryKin
 
 # The kinds of the strip of prepare_tabs.
 THREE_TABS = (EntryKind.TAB, EntryKind.TAB, EntryKind.TAB, EntryKind.PLUS)
-
-# The row in the menu of a tab that moves it to the right.
-MOVE_RIGHT = "Move right"
 
 
 # The plus adds one tab, after the others, selects it, and its page's search box is empty. No second tab follows. A
@@ -73,28 +70,10 @@ def close_button_closes_a_tab(context: CaseContext) -> None:
 # first waits for the menu to close, which it does together with the move.
 def menu_of_a_tab_moves_it(context: CaseContext) -> None:
     context.prepare_tabs()
-    context.actions.click(open_first_tab_menu(context).bounds.center)
-    wait_menu_closed(context, f"click {MOVE_RIGHT!r}")
+    pick_row(context, open_first_tab_menu(context))
     context.wait_strip(f"click {MOVE_RIGHT!r}", "three tabs", THREE_TABS, LAST_TAB, TAB_WORDS[LAST_TAB])
     context.click_tab(FIRST_TAB)
     context.wait_selected("click tab 1 after the move", FIRST_TAB, TAB_WORDS[MIDDLE_TAB])
-
-
-# Right-clicks the first tab, requires its menu open and returns the row MOVE_RIGHT of it.
-def open_first_tab_menu(context: CaseContext) -> Control:
-    context.actions.click(context.strip().tab(FIRST_TAB).bounds.center, MouseButton.RIGHT)
-    row, *_ = context.settle("right-click tab 1", "the menu of the tab open", lambda: _menu_rows(context), bool)
-    return row
-
-
-# The rows MOVE_RIGHT of the open menu of a tab, or none while it is closed.
-def _menu_rows(context: CaseContext) -> list[Control]:
-    return context.locators().named(MOVE_RIGHT)
-
-
-# Waits until the step has closed the menu of a tab.
-def wait_menu_closed(context: CaseContext, step: str) -> None:
-    context.wait(step, "the menu closed", lambda: _menu_rows(context), lambda rows: not rows)
 
 
 # On a Mac, where a click with Control held is a right click, such a click on the X of the tab at the place, counting
@@ -107,7 +86,7 @@ def control_click_leaves_the_tab_open(context: CaseContext, index: int) -> None:
     before = context.strip()
     step = f"click the X of tab {index + 1} with Control held"
     context.actions.control_click(before.tab(index).require_close_button().bounds.center)
-    context.settle(step, "the menu of the tab open", lambda: _menu_rows(context), bool)
+    require_menu_open(context, step, MOVE_RIGHT, context.settle)
     context.actions.press_keys(Key.ESCAPE)
     wait_menu_closed(context, "press Escape")
     _hold_strip(context, step, before)

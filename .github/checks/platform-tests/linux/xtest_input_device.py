@@ -13,7 +13,6 @@ BUTTONS = {MouseButton.LEFT: 1, MouseButton.MIDDLE: 2, MouseButton.RIGHT: 3}
 WHEEL_BUTTON = 5
 # The names of the keysyms. A key that is missing here has the name that Key gives it.
 KEYSYM_NAMES = {Key.CONTROL: "Control_L", Key.SHIFT: "Shift_L", Key.ALT: "Alt_L", Key.COMMAND: "Super_L",
-    Key.TAB: "Tab", Key.LEFT: "Left", Key.RIGHT: "Right", Key.ESCAPE: "Escape",
     Key.ENTER: "Return"}
 LATIN_1 = (range(0x20, 0x7F), range(0xA0, 0x100))
 UNICODE_KEYSYM = 0x01000000

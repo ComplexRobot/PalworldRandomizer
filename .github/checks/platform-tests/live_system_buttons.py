@@ -1,8 +1,8 @@
 # Live tests of the buttons and the title bar of macOS over the page of the published desktop app. live_desktop.py runs
 # them.
-from cases.case_context import FIRST_TAB, LAST_TAB, TAB_WORDS
-from cases.docking_cases import BESIDE, FIRST_SELECTED, FOCUSED_MARK, wait_pages
-from cases.drag_cases import NEAR_EDGE, RELEASE_AT_EDGE, RELEASE_OVER_MIDDLE
+from cases.case_context import FIRST_TAB
+from cases.docking_cases import first_page, first_page_docked, wait_pages
+from cases.drag_cases import RELEASE_AT_EDGE, RELEASE_OVER_MIDDLE, near_left_edge
 from cases.geometry import bottom, right
 from cases.locators import Locators
 from cases.window_button import WindowButton
@@ -13,6 +13,7 @@ from desktop.window_frame import ROW_HEIGHT
 from desktop.window_steps import click_window_button, controls, place, wait_for_window
 from desktop.window_test_case import DRAG, MANY_TABS, WindowTestCase
 from driver.desktop_target import DesktopTarget
+from driver.drag import point_on_way
 from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.role import Role
@@ -129,9 +130,7 @@ class SystemButtonTests(WindowTestCase):
         session.actions.press(start)
 
         for step in range(1, TAB_DRAG_STEPS + 1):
-            share = step / TAB_DRAG_STEPS
-            session.actions.move(Point(start.left + (end.left - start.left) * share,
-                start.top + (end.top - start.top) * share))
+            session.actions.move(point_on_way(start, end.left - start.left, end.top - start.top, step / TAB_DRAG_STEPS))
 
         self.hold_window(session, "hold tab 1 over the page", bounds)
         session.actions.release()
@@ -149,12 +148,10 @@ class SystemButtonTests(WindowTestCase):
             steps.prepare_tabs()
             window = session.read_window().bounds
             tab = steps.strip().tab(FIRST_TAB).bounds
-            first_page = f"{FIRST_SELECTED}; {TAB_WORDS[FIRST_TAB]}{FOCUSED_MARK}"
-            self.drag_tab(session, Point(tab.center.left, tab.top + TITLE_BAR_INSET),
-                Point(window.left + NEAR_EDGE, window.center.top), window)
-            wait_pages(steps, RELEASE_AT_EDGE, f"{first_page}{BESIDE}{TAB_WORDS[LAST_TAB]}")
+            self.drag_tab(session, title_bar_point(tab), near_left_edge(steps), window)
+            wait_pages(steps, RELEASE_AT_EDGE, first_page_docked())
             self.drag_tab(session, steps.strip().tab(FIRST_TAB).bounds.center, window.center, window)
-            wait_pages(steps, RELEASE_OVER_MIDDLE, first_page)
+            wait_pages(steps, RELEASE_OVER_MIDDLE, first_page())
 
     # The title bar over the page takes no press from the page: a drag from a tab and from the plus leaves the window in
     # its place, and the plus still adds a tab. A double click on the empty part of the row maximizes the window once.
@@ -165,7 +162,7 @@ class SystemButtonTests(WindowTestCase):
             tabs = len(strip.tabs)
 
             for entry in (strip.tab(0), strip.plus):
-                self.drag_by(session, Point(entry.bounds.center.left, entry.bounds.top + TITLE_BAR_INSET), DRAG, DRAG)
+                self.drag_by(session, title_bar_point(entry.bounds), DRAG, DRAG)
                 self.hold_window(session, f"drag {entry}", before.bounds)
 
             self.assertEqual(tabs + 1, self.tab_count(session))
@@ -174,3 +171,8 @@ class SystemButtonTests(WindowTestCase):
             self.frame.wait_for_maximized(session, "double-click the empty part of the row")
             session.waits.hold("double-click the empty part of the row", "the window maximized", session.read_window,
                 lambda window: window.show_state is ShowState.MAXIMIZED, UNCHANGED_SECONDS)
+
+
+# The point of the entry of the strip in the middle from left to right, over which the title bar of macOS lies.
+def title_bar_point(entry: Rectangle) -> Point:
+    return Point(entry.center.left, entry.top + TITLE_BAR_INSET)

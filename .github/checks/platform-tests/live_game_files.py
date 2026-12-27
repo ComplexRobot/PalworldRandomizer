@@ -12,6 +12,7 @@ from cases.drag_kind import DragKind
 from cases.geometry import bottom
 from cases.locators import Locators
 from cases.new_tab_page import SETTINGS_PAGE
+from cases.settings_page import CLICK_SETTINGS_BUTTON
 from desktop.file_dialog import FileDialog
 from desktop.kept_files import FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
@@ -114,7 +115,7 @@ class GameFilesTests(WindowTestCase):
     def open_setup(self, session: Session) -> None:
         self.wait_for_ui(session)
         super().open_setup(session)
-        self.wait_for_boxes(session, "click the settings button", self.files, [])
+        self.wait_for_boxes(session, CLICK_SETTINGS_BUTTON, self.files, [])
 
         for box in (ARCHIVE, MAPPINGS):
             self.dialog_button(session, box)

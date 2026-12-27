@@ -1,5 +1,6 @@
-# Contract tests of the input of the macOS driver when the system fails a call: the question which app is under the
-# pointer, and the sending of a key. They run the driver's own code on every system, on stand-ins for the system calls.
+# Contract tests of the input of the macOS driver: the turns of the wheel, and what the driver does when the system
+# fails the question which app is under the pointer or the sending of a key. They run the driver's own code on every
+# system, on stand-ins for the system calls.
 import unittest
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -25,7 +26,7 @@ NOT_FOUND = "failed to find the element with error -25208"
 FLAGS = 2
 
 
-# The clicks and the keys of the macOS driver.
+# The clicks, the wheel and the keys of the macOS driver.
 class MacInputTests(unittest.TestCase):
     # Builds the device over the app, whose element is under the pointer.
     def setUp(self) -> None:

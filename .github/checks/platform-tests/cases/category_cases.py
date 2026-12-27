@@ -4,14 +4,13 @@ from collections.abc import Callable
 from cases.border_cases import PANEL
 from cases.case import Case
 from cases.case_context import FIRST_TAB, CaseContext
-from cases.docking_cases import pick_in_tab_menu
 from cases.geometry import point_in, right
 from cases.language_cases import LANGUAGE_LABEL
 from cases.new_tab_page import SETTINGS_PAGE
-from cases.panel_page import buttons_named
-from cases.settings_page import open_settings_page
+from cases.settings_page import CLICK_SETTINGS_BUTTON, open_settings_page
 from cases.shortcut_action import ShortcutAction
 from cases.shortcuts import shortcut_for
+from cases.tab_menu import pick_in_tab_menu
 from cases.window_edge import DOCK_ROWS, WindowEdge
 from driver.role import Role
 
@@ -30,6 +29,10 @@ EMPTY_PLACE = (0.8, 0.8)
 BACK = "Back"
 FORWARD = "Forward"
 
+# The names of the cases of the categories and of a docked page with a history.
+CATEGORIES_CASE_NAME = "The back and forward buttons go through the opened categories"
+DOCKED_HISTORY_CASE_NAME = "The shortcut for back acts on the docked page in use"
+
 
 # Goes back from Licenses to Setup, which the user opened before, and forward to Licenses again. Calls after_click
 # between each click and the look at the page.
@@ -43,18 +46,21 @@ def go_back_and_forward(context: CaseContext, after_click: Callable[[], None] = 
 # The Settings page opens with Setup. Once the user opened Licenses in the list of the categories, the buttons of the
 # app go back and forward between the two.
 def buttons_go_through_the_categories(context: CaseContext) -> None:
+    _open_licenses(context)
+    go_back_and_forward(context)
+
+
+# Opens the Settings page, which shows Setup, and then Licenses in it.
+def _open_licenses(context: CaseContext) -> None:
     open_settings_page(context)
-    _wait_for_category(context, "click the settings button", SETUP)
+    _wait_for_category(context, CLICK_SETTINGS_BUTTON, SETUP)
     _click(context, LICENSES)
     _wait_for_category(context, f"click {LICENSES!r}", LICENSES)
-    go_back_and_forward(context)
 
 
 # Clicks the button of the name once it shows.
 def _click(context: CaseContext, name: str) -> None:
-    button, = context.wait(f"look for {name!r}", f"one button {name!r}", lambda: buttons_named(context, name),
-        lambda buttons: len(buttons) == 1)
-    context.actions.click(button.bounds.center)
+    context.actions.click(context.wait_button(f"look for {name!r}", name).bounds.center)
 
 
 # Requires that the step left the page with the category alone, and that it stays. The page moves down once the user
@@ -70,9 +76,9 @@ def _wait_for_category(context: CaseContext, step: str, category: str) -> None:
 def _shown_categories(context: CaseContext) -> list[str]:
     locators = context.locators()
     licenses = locators.named(LICENSES)
-    is_list_hidden = any(control.role is Role.BUTTON for control in locators.named(PANEL))
+    is_list_hidden = bool(locators.buttons(PANEL))
     list_end = -math.inf if is_list_hidden else min(
-        (right(control.bounds) for control in licenses if control.role is Role.BUTTON), default=math.inf)
+        (right(button.bounds) for button in locators.buttons(LICENSES)), default=math.inf)
     is_shown = {
         SETUP: any(control.role is Role.COMBO_BOX for control in locators.named(LANGUAGE_LABEL)),
         LICENSES: any(control.bounds.left >= list_end for control in licenses),
@@ -86,10 +92,7 @@ def _shown_categories(context: CaseContext) -> list[str]:
 def back_shortcut_acts_on_the_docked_page_in_use(context: CaseContext) -> None:
     back = shortcut_for(context.profile.operating_system, ShortcutAction.BACK)
     dock_bottom = DOCK_ROWS[WindowEdge.BOTTOM]
-    open_settings_page(context)
-    _wait_for_category(context, "click the settings button", SETUP)
-    _click(context, LICENSES)
-    _wait_for_category(context, f"click {LICENSES!r}", LICENSES)
+    _open_licenses(context)
     pick_in_tab_menu(context, SETTINGS_TAB, dock_bottom)
     context.click_tab(FIRST_TAB)
     _wait_for_category(context, f"click {dock_bottom!r} and then tab 1", LICENSES)
@@ -104,6 +107,6 @@ def back_shortcut_acts_on_the_docked_page_in_use(context: CaseContext) -> None:
 
 # The cases of the categories, the same on every target.
 CATEGORY_CASES = (
-    Case("The back and forward buttons go through the opened categories", buttons_go_through_the_categories),
-    Case("The shortcut for back acts on the docked page in use", back_shortcut_acts_on_the_docked_page_in_use),
+    Case(CATEGORIES_CASE_NAME, buttons_go_through_the_categories),
+    Case(DOCKED_HISTORY_CASE_NAME, back_shortcut_acts_on_the_docked_page_in_use),
 )

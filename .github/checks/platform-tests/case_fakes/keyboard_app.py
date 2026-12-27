@@ -12,7 +12,7 @@ from case_fakes.simulated_layout import MENU_ROWS, PAGES_TOP, list_rows
 from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_tab import SimulatedTab
 from cases.browser import Browser
-from cases.docking_keys_cases import LEFT_EDGE, MAC_MENU_KEYS, MENU_KEYS, RIGHT_EDGE
+from cases.docking_keys_cases import LEFT_EDGE, MENU_KEYS, RIGHT_EDGE
 from cases.geometry import bottom, right
 from cases.new_tab_page import FOUND_PANEL
 from cases.operating_system import OperatingSystem
@@ -97,7 +97,7 @@ class KeyboardApp(DockingApp):
     # The keys that open the menu of a tab, a modifier and a key.
     @property
     def _menu_keys(self) -> tuple[Key | str, ...]:
-        return MAC_MENU_KEYS if self._system == OperatingSystem.MACOS else MENU_KEYS
+        return MENU_KEYS[self._system]
 
     # Goes to the next stop in the order of the Tab key, or to the one before when back is set, and stays at the last
     # one. While none of the stops has the focus, the way starts between the strip and the page.

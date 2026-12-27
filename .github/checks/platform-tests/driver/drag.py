@@ -12,6 +12,11 @@ LONGEST_STEP = 40
 STEP_SECONDS = 0.05
 
 
+# The point at the share of the way that leads from the start by the distances.
+def point_on_way(start: Point, right: float, down: float, share: float) -> Point:
+    return Point(start.left + right * share, start.top + down * share)
+
+
 # Presses the left button of the actions at the point, holds it there for a time on the clock, moves the pointer by the
 # distances in steps, lets it rest and releases the button. Calls after_first_step, if given, before the second step.
 # The last step is one pixel long, because Chrome on Linux tells the program of the drag at each move what the page
@@ -25,7 +30,7 @@ def drag(actions: InputActions, clock: Clock, start: Point, right: float, down: 
     clock.sleep(hold)
 
     for number, share in enumerate((*(step / steps for step in range(1, steps)), 1 - 1 / length, 1)):
-        actions.move(Point(start.left + right * share, start.top + down * share))
+        actions.move(point_on_way(start, right, down, share))
         clock.sleep(STEP_SECONDS)
 
         if number == 0 and after_first_step is not None:

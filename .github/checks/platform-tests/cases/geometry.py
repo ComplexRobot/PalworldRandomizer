@@ -38,6 +38,12 @@ def contains(area: Rectangle, point: Point) -> bool:
     return area.left <= point.left < right(area) and area.top <= point.top < bottom(area)
 
 
+# Whether the inner area lies in the outer one, with no side further outside than the tolerance.
+def lies_in(inner: Rectangle, outer: Rectangle, tolerance: float) -> bool:
+    return (outer.left - inner.left <= tolerance and right(inner) - right(outer) <= tolerance
+        and outer.top - inner.top <= tolerance and bottom(inner) - bottom(outer) <= tolerance)
+
+
 # The point at the fractions of the area's width and height from its top left corner.
 def point_in(area: Rectangle, across: float, down: float) -> Point:
     return Point(area.left + area.width * across, area.top + area.height * down)

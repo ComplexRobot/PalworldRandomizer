@@ -15,8 +15,16 @@ from macos.no_answer import NoAnswer
 WINDOW = 1
 BUTTON = 2
 SILENCE = "the app gave no answer when asked to read the button, for 5.0 seconds"
+
+
+# The attributes of the window that holds the elements.
+def window_element(*children: int) -> dict[str, object]:
+    return {ROLE: "AXWindow", TITLE: "App", CHILDREN: list(children)}
+
+
+# The window with one button.
 ELEMENTS = {
-    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [BUTTON]},
+    WINDOW: window_element(BUTTON),
     BUTTON: {ROLE: "AXButton", TITLE: "New tab"},
 }
 
@@ -25,7 +33,7 @@ ELEMENTS = {
 SECTION = 3
 SECTION_NAME = 4
 SECTION_ELEMENTS = {
-    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [SECTION]},
+    WINDOW: window_element(SECTION),
     SECTION: {ROLE: "AXGroup", SUBROLE: "AXDetails", ROLE_DESCRIPTION: "details", CHILDREN: [SECTION_NAME]},
     SECTION_NAME: {ROLE: "AXDisclosureTriangle", SUBROLE: "AXSummary", TITLE: "Licenses"},
 }
@@ -34,7 +42,7 @@ SECTION_ELEMENTS = {
 CHECKED_ROW = 5
 OTHER_ROW = 6
 MENU_ELEMENTS = {
-    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [CHECKED_ROW, OTHER_ROW]},
+    WINDOW: window_element(CHECKED_ROW, OTHER_ROW),
     CHECKED_ROW: {ROLE: "AXMenuItem", TITLE: "Deutsch", VALUE: 1},
     OTHER_ROW: {ROLE: "AXMenuItem", TITLE: "English", VALUE: 0},
 }
@@ -42,31 +50,33 @@ MENU_ELEMENTS = {
 # A window with a dropdown, whose value is the name of its choice.
 DROPDOWN = 8
 DROPDOWN_ELEMENTS = {
-    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [DROPDOWN]},
+    WINDOW: window_element(DROPDOWN),
     DROPDOWN: {ROLE: "AXPopUpButton", TITLE: "Language", VALUE: "Deutsch"},
 }
 
 # A window with a part of a page and the border beside it, which has the name of the part.
 PART = 9
 BORDER = 10
+PART_NAME = "Categories"
 BORDER_ELEMENTS = {
-    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [PART, BORDER]},
-    PART: {ROLE: "AXGroup", TITLE: "Categories"},
-    BORDER: {ROLE: "AXSplitter", TITLE: "Categories"},
+    WINDOW: window_element(PART, BORDER),
+    PART: {ROLE: "AXGroup", TITLE: PART_NAME},
+    BORDER: {ROLE: "AXSplitter", TITLE: PART_NAME},
 }
 
 # A browser window with a page that has no title.
 PAGE = 7
 PAGE_ELEMENTS = {
-    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [PAGE]},
+    WINDOW: window_element(PAGE),
     PAGE: {ROLE: "AXWebArea"},
 }
 
 
-# The macOS driver's reads of a window with one button.
+# The macOS driver's reads of a window with the elements that each test gives it.
 class AccessibilityControlReaderTests(unittest.TestCase):
-    # Builds the reader of the window, whose button answers.
+    # Builds the reader of the window, which holds ELEMENTS and whose button answers.
     def setUp(self) -> None:
+        self.elements = ELEMENTS
         self.silent_reads = 0
         self.button_reads = 0
         window = mock.Mock()
@@ -84,7 +94,7 @@ class AccessibilityControlReaderTests(unittest.TestCase):
             if self.button_reads <= self.silent_reads:
                 raise NoAnswer(SILENCE)
 
-        yield dict.fromkeys(ATTRIBUTES) | ELEMENTS[element]
+        yield dict.fromkeys(ATTRIBUTES) | self.elements[element]
 
     # The button gives no answer to every read but the last one allowed. That one returns the button.
     def test_a_control_without_an_answer_is_read_again(self) -> None:
@@ -104,35 +114,35 @@ class AccessibilityControlReaderTests(unittest.TestCase):
 
     # The driver lists the name of a closed section as a control, which a test can click to open the section.
     def test_the_name_of_a_section_is_a_control(self) -> None:
-        with mock.patch.dict(ELEMENTS, SECTION_ELEMENTS):
-            names = [control.name for control in self.reader.read_controls().walk()]
+        self.elements = SECTION_ELEMENTS
+        names = [control.name for control in self.reader.read_controls().walk()]
 
         self.assertEqual(["App", "details", "Licenses"], names)
 
     # The driver lists the page of a browser window as a document, also one without a title.
     def test_a_page_is_a_document(self) -> None:
-        with mock.patch.dict(ELEMENTS, PAGE_ELEMENTS):
-            page = self.reader.read_controls().children
+        self.elements = PAGE_ELEMENTS
+        page = self.reader.read_controls().children
 
         self.assertEqual([(Role.DOCUMENT, "")], [(control.role, control.name) for control in page])
 
     # The driver lists the border between two parts of a page as a separator, which tells it from the part.
     def test_a_border_is_a_separator(self) -> None:
-        with mock.patch.dict(ELEMENTS, BORDER_ELEMENTS):
-            controls = self.reader.read_controls().children
+        self.elements = BORDER_ELEMENTS
+        controls = self.reader.read_controls().children
 
         self.assertEqual([Role.OTHER, Role.SEPARATOR], [control.role for control in controls])
 
     # The driver gives a dropdown the name of its choice as its value.
     def test_the_value_of_a_dropdown_is_its_choice(self) -> None:
-        with mock.patch.dict(ELEMENTS, DROPDOWN_ELEMENTS):
-            dropdown, = self.reader.read_controls().children
+        self.elements = DROPDOWN_ELEMENTS
+        dropdown, = self.reader.read_controls().children
 
         self.assertEqual((Role.COMBO_BOX, "Language", "Deutsch"), (dropdown.role, dropdown.name, dropdown.value))
 
     # The driver takes the row of a menu that has the check mark as selected.
     def test_the_checked_row_of_a_menu_is_selected(self) -> None:
-        with mock.patch.dict(ELEMENTS, MENU_ELEMENTS):
-            rows = self.reader.read_controls().children
+        self.elements = MENU_ELEMENTS
+        rows = self.reader.read_controls().children
 
         self.assertEqual([("Deutsch", True), ("English", False)], [(row.name, row.selected) for row in rows])

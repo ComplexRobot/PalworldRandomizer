@@ -1,13 +1,13 @@
 from dataclasses import replace
 
-from cases.border_cases import ROUNDING, border_named, bring_border_back, drag_border, wait_border
+from cases.border_cases import TOLERANCE, bring_border_back, drag_border, require_border
 from cases.case import Case
 from cases.case_context import FIRST_TAB, LAST_TAB, TAB_WORDS, CaseContext
 from cases.contents_state import ContentsState
-from cases.docking_cases import BESIDE, FOCUSED_MARK, LAST_SELECTED, pick_in_tab_menu, wait_pages
+from cases.contents_steps import CONTENTS, PAGE, use_new_contents
+from cases.docking_cases import BESIDE, LAST_SELECTED, dock_first_tab_left, wait_pages
 from cases.new_tab_page import NEW_TAB
-from cases.page_cases import CONTENTS, PAGE, use_contents
-from cases.target_profile import TargetProfile
+from cases.tab_menu import pick_in_tab_menu
 from cases.window_edge import DOCK_ROWS, WindowEdge
 from driver.control import Control
 from driver.key import Key
@@ -15,9 +15,12 @@ from driver.key import Key
 # The label of the text box that a case brings into the page beside the docked one.
 OTHER_CONTENTS = "Other text box of the tests"
 
-# The step of the cases that drags the border, and the row that docks the first tab before it.
+# The step of the cases that drags the border.
 DRAG = "drag the border between the pages"
-DOCK_LEFT = DOCK_ROWS[WindowEdge.LEFT]
+
+# The names of the cases of the border between two pages.
+PAGE_BORDER_CASE_NAME = "Dragging a border changes the sizes of the pages beside it"
+BORDER_CONTENTS_CASE_NAME = "Two pages keep their contents while the border between them moves"
 
 
 # The user docks the first tab at the left edge and drags the border between its page and that of the last tab. Both
@@ -25,9 +28,7 @@ DOCK_LEFT = DOCK_ROWS[WindowEdge.LEFT]
 # move it, because it has the keys.
 def dragging_a_border_changes_the_sizes_of_the_pages(context: CaseContext) -> None:
     first_word, _, last_word = TAB_WORDS
-    context.prepare_tabs()
-    pick_in_tab_menu(context, FIRST_TAB, DOCK_LEFT)
-    wait_pages(context, f"click {DOCK_LEFT!r}", f"{LAST_SELECTED}; {first_word}{BESIDE}{last_word}{FOCUSED_MARK}")
+    dock_first_tab_left(context)
     before = context.locators().search_boxes()
     drag_border(context, NEW_TAB)
     context.wait(DRAG, "a wider search box in the docked page, and that of the other page further right",
@@ -46,10 +47,9 @@ def pages_keep_their_contents_beside_a_border(context: CaseContext) -> None:
 
     for index, name in ((LAST_TAB, OTHER_CONTENTS), (FIRST_TAB, CONTENTS)):
         context.click_tab(index)
-        contents.put(PAGE, name)
-        before[name] = use_contents(context, contents, name)
+        before[name] = use_new_contents(context, contents, PAGE, name)
 
-    pick_in_tab_menu(context, FIRST_TAB, DOCK_LEFT)
+    pick_in_tab_menu(context, FIRST_TAB, DOCK_ROWS[WindowEdge.LEFT])
     kept = _with_keys_in_border(before[CONTENTS], before[OTHER_CONTENTS])
 
     # Requires that the step leaves both contents as they were, with the keys in the border.
@@ -67,12 +67,12 @@ def pages_keep_their_contents_beside_a_border(context: CaseContext) -> None:
 
 # Presses Right and then Left in the border with the keys, and requires that it moves to the right and back.
 def _move_border_by_keys(context: CaseContext) -> None:
-    start = border_named(context, NEW_TAB).bounds.center
+    start = context.locators().border(NEW_TAB).bounds.center
     context.actions.press_keys(Key.RIGHT)
-    context.wait("press Right", "the border further right", lambda: border_named(context, NEW_TAB).bounds.center.left,
-        lambda left: left > start.left + ROUNDING)
+    context.wait("press Right", "the border further right",
+        lambda: context.locators().border(NEW_TAB).bounds.center.left, lambda left: left > start.left + TOLERANCE)
     context.actions.press_keys(Key.LEFT)
-    wait_border(context, NEW_TAB, "press Left", start)
+    require_border(context, NEW_TAB, "press Left", start, context.wait)
 
 
 # Whether the search box of the docked page is wider than before, and that of the page beside it further right.
@@ -82,7 +82,7 @@ def _follow(before: list[Control], boxes: list[Control]) -> bool:
 
     docked, other = (box.bounds for box in boxes)
     docked_before, other_before = (box.bounds for box in before)
-    return docked.width > docked_before.width + ROUNDING and other.left > other_before.left + ROUNDING
+    return docked.width > docked_before.width + TOLERANCE and other.left > other_before.left + TOLERANCE
 
 
 # The states while the border between the pages has the keys.
@@ -90,9 +90,8 @@ def _with_keys_in_border(*states: ContentsState) -> tuple[ContentsState, ...]:
     return tuple(replace(state, focused=NEW_TAB) for state in states)
 
 
-# The cases of the border between two pages on the target.
-def page_border_cases(profile: TargetProfile) -> tuple[Case, ...]:
-    kept = Case("Two pages keep their contents while the border between them moves",
-        pages_keep_their_contents_beside_a_border)
-    return (Case("Dragging a border changes the sizes of the pages beside it",
-        dragging_a_border_changes_the_sizes_of_the_pages), *((kept,) if profile.brings_contents else ()))
+# The cases of the border between two pages.
+PAGE_BORDER_CASES = (
+    Case(PAGE_BORDER_CASE_NAME, dragging_a_border_changes_the_sizes_of_the_pages),
+    Case(BORDER_CONTENTS_CASE_NAME, pages_keep_their_contents_beside_a_border, needs_contents=True),
+)

@@ -29,6 +29,9 @@ MANY_TABS = 8
 # The size of the window for drags with an exact end.
 DRAG_SIZE = (LEAST_SIZE[0] + ROOM, LEAST_SIZE[1] + ROOM)
 
+# The step of shrink_window.
+SHRINK_WINDOW = "shrink the window"
+
 # The pixels by which the system may miss a side of a control in a page that is not drawn at 100 percent.
 ROUNDING = 2
 
@@ -75,6 +78,15 @@ class WindowTestCase(DesktopTestCase):
     # Puts the window where a drag has an exact end, where the system needs that for the size.
     def make_room(self, session: Session, size: tuple[int, int] = DRAG_SIZE) -> None:
         self.frame.make_room(session, size)
+        self.wait_for_layout(session)
+
+    # Gives the window its least size, by a drag of its lower right corner where the system does not place it so.
+    def shrink_window(self, session: Session) -> None:
+        self.make_room(session, LEAST_SIZE)
+
+        if place(session.read_window())[2:] != LEAST_SIZE:
+            self.check_least_size(session, (1, 1))
+
         self.wait_for_layout(session)
 
     # Has the user's way of maximizing the window do so, waits until the page is laid out for it, to within the

@@ -19,6 +19,9 @@ from fakes.fake_clock import FakeClock
 PROCESS = 7
 READ = "read the controls of the app's frame"
 
+# The name of a part of a page and of the border beside it.
+PART_NAME = "Categories"
+
 # The text of the message bus for an app that ended during a call, and those of libdbus and libatspi for one that gave
 # no answer in time.
 ENDED = "Message recipient disconnected from message bus without replying"
@@ -85,8 +88,8 @@ class AtspiControlReaderTests(unittest.TestCase):
 
     # The border between two parts of a page is a separator, which tells it from the part of the same name.
     def test_a_border_is_a_separator(self) -> None:
-        self.frame.add_child(FakeAccessible(Role.SECTION, "Categories"))
-        self.frame.add_child(FakeAccessible(Role.SEPARATOR, "Categories"))
+        self.frame.add_child(FakeAccessible(Role.SECTION, PART_NAME))
+        self.frame.add_child(FakeAccessible(Role.SEPARATOR, PART_NAME))
 
         self.assertEqual([ControlRole.OTHER, ControlRole.SEPARATOR],
             [control.role for control in self.reader.read_controls().children[-2:]])

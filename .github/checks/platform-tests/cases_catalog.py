@@ -8,8 +8,20 @@ import cases
 from case_fakes.profiles import PROFILES, WINDOWS_DESKTOP
 from cases.browser import Browser
 from cases.catalog import cases_for
+from cases.docking_cases import DOCKED_CONTENTS_CASE_NAME
+from cases.drag_cases import DRAGGED_CONTENTS_CASE_NAME
 from cases.operating_system import OperatingSystem
+from cases.page_border_cases import BORDER_CONTENTS_CASE_NAME
+from cases.page_cases import KEPT_CONTENTS_CASE_NAME
+from cases.panel_move_cases import MOVED_CONTENTS_CASE_NAME
+from cases.scroll_cases import GROWN_BOX_CASE_NAME
 from cases.target_profile import TargetProfile
+
+
+# Whether the target is a browser and not the desktop app.
+def in_a_browser(profile: TargetProfile) -> bool:
+    return not profile.is_desktop
+
 
 # The cases that belong to a system or a browser, each with whether a target gets it. Only Linux pastes on a middle
 # click, and Firefox only on one into a text box. The driver of the desktop app brings no contents into its page. Only
@@ -17,16 +29,12 @@ from cases.target_profile import TargetProfile
 OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
     "A middle click on the selected tab pastes nothing":
         lambda profile: profile.operating_system == OperatingSystem.LINUX and profile.browser != Browser.FIREFOX,
-    "A page keeps its contents while a drag docks its tab":
-        lambda profile: not profile.is_desktop,
-    "A page keeps its contents while tabs dock, close and come back":
-        lambda profile: not profile.is_desktop,
-    "Two pages keep their contents while the border between them moves":
-        lambda profile: not profile.is_desktop,
-    "A page keeps its text, selection, scroll position and focus in another tab":
-        lambda profile: not profile.is_desktop,
-    "A moved panel keeps its text, selection, scroll position and focus": lambda profile: not profile.is_desktop,
-    "A box that grew is back at its place in its former size": lambda profile: not profile.is_desktop,
+    DRAGGED_CONTENTS_CASE_NAME: in_a_browser,
+    DOCKED_CONTENTS_CASE_NAME: in_a_browser,
+    BORDER_CONTENTS_CASE_NAME: in_a_browser,
+    KEPT_CONTENTS_CASE_NAME: in_a_browser,
+    MOVED_CONTENTS_CASE_NAME: in_a_browser,
+    GROWN_BOX_CASE_NAME: in_a_browser,
     "Wrapped tabs leave the language and the settings button at the end of the first row":
         lambda profile: profile.browser == Browser.FIREFOX,
 }
