@@ -38,6 +38,11 @@ def settings_path() -> Path:
     return app_data_folder() / "Config" / "Setup.json"
 
 
+# The folder in which the app keeps the icons of the game as PNG files.
+def images_folder() -> Path:
+    return app_data_folder() / "Images"
+
+
 # The folder in which the app gives each web view a numbered folder of its own.
 def web_views_folder() -> Path:
     return app_data_folder() / "WebView"

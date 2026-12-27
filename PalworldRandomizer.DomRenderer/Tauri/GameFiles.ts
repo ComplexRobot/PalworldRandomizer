@@ -35,7 +35,7 @@ const _anyEnding = "*";
 const _quoted = /^"(.*)"$/;
 
 /** The path of a file that this host made. Throws for any other file. */
-function PathOf(file: IGameFile): string {
+export function PathOf(file: IGameFile): string {
     if (!(file instanceof GamePath)) {
         throw new TypeError("The file does not come from the desktop app.");
     }

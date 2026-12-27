@@ -21,6 +21,7 @@ from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
 from desktop.saving_result import SavingResult
+from desktop.setup_texts import CLOSE_MESSAGE
 from driver.app_data import DOTNET_VERSION, app_data_folder, dotnet_folder, web_views_folder
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
@@ -29,7 +30,6 @@ from driver.launched_process import LaunchedProcess
 from driver.phases import APP_ANSWERED, SPLASH_SHOWN
 from driver.synchronizer import wait_until
 from driver.systems import LINUX, MAC, WINDOWS
-from live_settings import CLOSE_MESSAGE
 
 # What the error log says when the page cannot read the folder with its .NET.
 NOT_READ = "failed to read directory"

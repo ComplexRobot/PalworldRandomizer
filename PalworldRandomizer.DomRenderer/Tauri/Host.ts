@@ -1,12 +1,14 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ErrorMessage } from "../Renderer/ErrorMessage.ts";
-import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
+import { GameDataRequests } from "../Renderer/GameDataRequests.ts";
 import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
 import { ShowEnd, ShowFailedStart, ShowProgramFault } from "./AppEnd.ts";
 import { StartAppPage } from "./AppPage.ts";
 import { AppProcess } from "./AppProcess.ts";
+import type { DotNetSetup } from "./DotNetSetup.ts";
 import { FileDrags } from "./FileDrags.ts";
+import { FollowProgram } from "./FollowProgram.ts";
 import { LogError, LogPhase } from "./HostLog.ts";
 import { AnswerHost, PageHidden } from "./HostWatch.ts";
 import { HostWindow } from "./HostWindow.ts";
@@ -23,21 +25,19 @@ import { StartProgram } from "./StartProgram.ts";
 import { UpdateDotNet } from "./UpdateDotNet.ts";
 import { SetUpWindow } from "./WindowSetup.ts";
 
-/** Draws the UI beside the splash of the host and then puts it over the splash. */
-async function CoverSplash(dotNet: IDotNetSetup, frame: HostWindow, view: PageView,
-    drags: FileDrags): Promise<IToastCommands> {
-    const [, toasts] = await Promise.all([view.StepAside(), StartAppPage(dotNet, frame, drags)]);
+/** Has draw draw the UI beside the splash of the host and then puts it over the splash. */
+async function CoverSplash(view: PageView, draw: () => Promise<IToastCommands>): Promise<IToastCommands> {
+    const [, toasts] = await Promise.all([view.StepAside(), draw()]);
     await view.Cover();
     return toasts;
 }
 
 /**
- * Shows the UI. From then on the page answers the host, also after an error, because the page can still show that. A
- * hidden page answers before its UI shows, which can take until the user restores the window.
+ * Has draw draw the UI and shows it. From then on the page answers the host, also after an error, because the page can
+ * still show that. A hidden page answers before its UI shows, which can take until the user restores the window.
  */
-async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView,
-    drags: FileDrags): Promise<IToastCommands> {
-    const shown = CoverSplash(dotNet, frame, view, drags);
+async function ShowUI(view: PageView, draw: () => Promise<IToastCommands>): Promise<IToastCommands> {
+    const shown = CoverSplash(view, draw);
 
     try {
         await Promise.race([shown, PageHidden()]);
@@ -49,6 +49,17 @@ async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView,
     return shown;
 }
 
+/** The app's process, which finds or installs its .NET with the setup and answers the requests for the game data. */
+function NewAppProcess(dotNet: DotNetSetup, gameData: GameDataRequests<string>): AppProcess {
+    const app = new AppProcess(dotNet, new ProgramFile(), candidate => StartProgram(candidate, LogError, () => {
+        LogPhase("AppAnswered");
+    }, line => {
+        gameData.Take(line);
+    }));
+    FollowProgram(gameData, app);
+    return app;
+}
+
 /**
  * Shows the UI. The app's process, which would take processor time from the UI, and what the window needs only once the
  * user can reach it follow. Logs an error of the start and shows it to the user, as it shows that the process ended by
@@ -56,9 +67,8 @@ async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView,
  */
 async function Run(): Promise<void> {
     const dotNet = NewDotNetSetup();
-    const app = new AppProcess(dotNet, new ProgramFile(), candidate => StartProgram(candidate, LogError, () => {
-        LogPhase("AppAnswered");
-    }));
+    const gameData = new GameDataRequests<string>(LogError);
+    const app = NewAppProcess(dotNet, gameData);
     const window = getCurrentWindow();
     const webView = getCurrentWebview();
     const view = new PageView(webView, window);
@@ -87,7 +97,7 @@ async function Run(): Promise<void> {
     }).catch(ShowFailure);
 
     try {
-        toasts = await ShowUI(dotNet, frame, view, drags);
+        toasts = await ShowUI(view, () => StartAppPage(dotNet, frame, drags, gameData));
         LogPhase("UIShown");
         zoom.Attach(LogError);
         AskForKeys(webView, window, LogError);

@@ -14,6 +14,7 @@ from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_archive import DOTNET_ARCHIVE, unpack_archive
 from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
+from desktop.setup_texts import CLOSE_MESSAGE, READY, WAITING
 from desktop.system_traits import EMPTIED_LIBRARY
 from driver.app_data import DOTNET_VERSION, dotnet_folder
 from driver.control import Control
@@ -24,6 +25,7 @@ from driver.role import Role
 from driver.session import Session
 from driver.synchronizer import wait_until
 from driver.systems import LINUX
+from made_up_game_files import GAME_VERSION
 
 # The environment variable that names the one folder in which the launcher of the .NET program looks for .NET.
 DOTNET_ROOT = "DOTNET_ROOT"
@@ -48,7 +50,6 @@ DAMAGED = " is damaged: "
 
 TRY_AGAIN = "Try again"
 OPEN_PAGE = "Open download page"
-CLOSE_TOAST = "Close notification"
 
 # The name of the section about .NET on Setup, the first category of the Settings page.
 SETUP_SECTION = ".NET"
@@ -158,22 +159,23 @@ class DotnetTests(DesktopTestCase):
         program.chmod(0o755)
         return {"PATH": f"{folder}{os.pathsep}{os.environ['PATH']}"}
 
-    # Closes the toast about the failed installation with its X, opens Setup and tries again there. The button on Setup
-    # is as high as the one of the toast and can lie below the edge of the window.
+    # Closes the toast about the failed installation with its X, opens Setup, which says that the game files wait for
+    # .NET, and tries again there. The button on Setup is as high as the one of the toast and can lie below the edge of
+    # the window.
     def try_again_on_setup(self, session: Session) -> None:
         in_toast, = _named(_toast_buttons(session.read_controls()), TRY_AGAIN)
-        self.click_in_toast(session, CLOSE_TOAST)
+        self.click_in_toast(session, CLOSE_MESSAGE)
         self.wait_for_try_again(session, "click the X of the toast", "in a toast", _toast_buttons, False, WAIT_SECONDS)
-        _, settings = self.strip_end(session)
-        session.actions.click(settings.bounds.center)
+        self.open_setup(session)
         self.wait_for_try_again(session, "open Setup", "on Setup", _setup_buttons, True, WAIT_SECONDS)
+        self.wait_for_setup(session, "open Setup", WAIT_SECONDS, WAITING)
         button = self.scroll_to_try_again(session, in_toast.bounds.height)
         session.actions.click(button.bounds.center)
 
     # Without .NET and the internet, the app offers another try and Microsoft's page in a toast, and its UI works. Once
     # the user closed the toast and installed .NET by hand, another try on Setup takes it without a new start, the app
-    # installs none, and Setup offers no more tries. Only Linux lets the test see which page the app opens. The error
-    # log says once why the installation failed, although no .NET program runs.
+    # installs none, Setup offers no more tries, and the app loads the game files by itself. Only Linux lets the test
+    # see which page the app opens. The error log says once why the installation failed, although no .NET program runs.
     def test_a_failed_installation_offers_dotnet_by_hand(self) -> None:
         self.remove_folder(dotnet_folder())
 
@@ -200,6 +202,8 @@ class DotnetTests(DesktopTestCase):
                 self.wait_for_answer(session, "try again with a .NET installed by hand", WAIT_SECONDS)
                 self.wait_for_try_again(session, "run on the .NET installed by hand", "on Setup", _setup_buttons, False,
                     WAIT_SECONDS)
+                self.wait_for_setup(session, "run on the .NET installed by hand", WAIT_SECONDS,
+                    READY.format(GAME_VERSION))
                 self.assertFalse(dotnet_folder().exists())
 
     # Whether the library of the .NET in the folder is damaged now: gone, or empty for EMPTIED_LIBRARY. Windows keeps a

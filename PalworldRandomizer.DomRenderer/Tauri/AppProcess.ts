@@ -3,12 +3,14 @@ import type { IAppProcess } from "./IAppProcess.js";
 import type { IAppProgram } from "./IAppProgram.js";
 import type { IDotNetSource } from "./IDotNetSource.js";
 import type { IProgramFile } from "./IProgramFile.js";
+import type { IProgramStates } from "./IProgramStates.js";
 import { ProgramEndError } from "./ProgramEndError.ts";
 import type { ProgramStart } from "./ProgramStart.js";
+import type { ProgramState } from "./ProgramState.js";
 import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 
 /** The app's .NET process, which ends with the host. */
-export class AppProcess implements IAppProcess {
+export class AppProcess implements IAppProcess, IProgramStates {
     /** Gives each .NET to try. */
     private readonly _dotNet: IDotNetSource;
 
@@ -17,6 +19,9 @@ export class AppProcess implements IAppProcess {
 
     /** Starts the program. */
     private readonly _start: ProgramStart;
+
+    /** Takes each state of the program. */
+    private readonly _watchers: ((state: ProgramState) => void)[] = [];
 
     /** Settles with how the process ended, once it does and does not start again. */
     private readonly _ended = Promise.withResolvers<TerminatedPayload>();
@@ -37,6 +42,11 @@ export class AppProcess implements IAppProcess {
      */
     public get Ended(): Promise<TerminatedPayload> {
         return this._ended.promise;
+    }
+
+    /** Hands the callback each state of the program from now on. */
+    public Watch(changed: (state: ProgramState) => void): void {
+        this._watchers.push(changed);
     }
 
     /**
@@ -67,10 +77,13 @@ export class AppProcess implements IAppProcess {
      * it may be the cause, and the next start of the app writes it again.
      */
     private async Launch(): Promise<IAppProgram> {
+        this.Tell("Waiting");
+
         try {
             return await this.StartOnAny(await this._file.Provide());
         } catch (error: unknown) {
             this._dotNet.Fails();
+            this.Tell("Stopped");
             await this._file.Remove();
             throw error;
         }
@@ -87,6 +100,7 @@ export class AppProcess implements IAppProcess {
 
                 if (program.HasAnswered) {
                     this._dotNet.Fits();
+                    this.Tell(program);
                     this.AwaitEnd(program).catch(this._ended.reject);
                     return program;
                 }
@@ -107,6 +121,7 @@ export class AppProcess implements IAppProcess {
     /** Waits until the program ends. Starts it again when its .NET turns out to be damaged, else notes the end. */
     private async AwaitEnd(program: IAppProgram): Promise<void> {
         const end = await program.Ended;
+        this.Tell("Stopped");
 
         if (await this._dotNet.IsDamaged(program.DotNet)) {
             this._program = this.Launch();
@@ -115,5 +130,12 @@ export class AppProcess implements IAppProcess {
             this._dotNet.Fails();
             this._ended.resolve(end);
         }
+    }
+
+    /** Tells the state of the program. */
+    private Tell(state: ProgramState): void {
+        this._watchers.forEach(changed => {
+            changed(state);
+        });
     }
 }

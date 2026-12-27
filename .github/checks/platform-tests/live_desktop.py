@@ -15,7 +15,7 @@ RUN_SECONDS = 1200
 
 # The files that every system runs, and those of one system alone.
 MODULES = ("live_start", "live_window", "live_tabs", "live_page", "live_page_scale", "live_settings",
-    "live_game_files", "live_dotnet", "live_program")
+    "live_game_files", "live_game_data", "live_dotnet", "live_program")
 SYSTEM_MODULES = {WINDOWS: ("live_maximize_button", "live_held_program"), MAC: ("live_system_buttons",)}
 
 if __name__ == "__main__":

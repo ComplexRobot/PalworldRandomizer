@@ -1,5 +1,6 @@
 import ctypes
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
 
@@ -366,6 +367,20 @@ def is_open(path: Path) -> bool:
         raise _fail("CreateFileW")
 
     return True
+
+
+# Holds the file open in the block and shares it with no other program.
+@contextmanager
+def held_file(path: Path) -> Iterator[None]:
+    handle = _create_file(str(path), READ_AND_WRITE, 0, None, OPEN_EXISTING, 0, None)
+
+    if handle == INVALID_HANDLE:
+        raise _fail("CreateFileW")
+
+    try:
+        yield
+    finally:
+        _close_handle(handle)
 
 
 # Makes the process take and give every place on the screen in physical pixels, as UI Automation reports them. Does

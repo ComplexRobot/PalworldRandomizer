@@ -1,4 +1,5 @@
 import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
+import type { IGameData } from "../UI/Host/IGameData.js";
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
 import { ClosePopUps } from "../UI/PopUps/ClosePopUps.ts";
 import { SettingsName } from "../UI/Settings/SettingsName.ts";
@@ -16,11 +17,12 @@ import { SystemFiles } from "./SystemFiles.ts";
 
 /**
  * Draws the UI, which controls the window, shows the installation of .NET, lets the user choose the game files, also
- * with a drag, and logs each error of the page. A change of the size of the window closes each open list and menu,
- * because the page gets no press on an edge of the window, and on Windows none on the maximize button.
+ * with a drag, has .NET test and load them, and logs each error of the page. A change of the size of the window closes
+ * each open list and menu, because the page gets no press on an edge of the window, and on Windows none on the maximize
+ * button.
  */
-export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow,
-    drags: FileDrags): Promise<IToastCommands> {
+export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow, drags: FileDrags,
+    gameData: IGameData): Promise<IToastCommands> {
     const settings = new SettingsFile(new DraftedFile("Config", SettingsName), LogError);
     CancelContextMenus(document);
     window.addEventListener("resize", ClosePopUps);
@@ -30,7 +32,7 @@ export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow,
         DotNetStart: null,
         Settings: settings,
         GameFiles: new GameFiles(new SystemFiles(), new KeptPaths(settings), drags, PageTexts),
-        GameData: null,
+        GameData: gameData,
         ReportError: LogError,
     });
 }

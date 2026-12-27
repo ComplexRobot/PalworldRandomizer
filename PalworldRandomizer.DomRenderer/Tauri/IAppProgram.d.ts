@@ -11,4 +11,10 @@ export interface IAppProgram {
 
     /** Settles with how the process ended. */
     readonly Ended: Promise<TerminatedPayload>;
+
+    /**
+     * Writes the line to the standard input of the program, after the lines before it. Settles once the system took it,
+     * also when the program ended, which Ended tells. Fails for any other reason.
+     */
+    readonly Write: (line: string) => Promise<void>;
 }

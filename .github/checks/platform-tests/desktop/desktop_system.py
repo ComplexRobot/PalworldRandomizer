@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from stat import S_IMODE
 
 from cases.other_window import OtherWindow
 from desktop.drawn_frame import DrawnFrame
@@ -55,6 +57,18 @@ class DesktopSystem[App: DesktopApp](ABC):
     @abstractmethod
     def other_window(self) -> OtherWindow:
         pass
+
+    # Keeps the app from reading the file in the block. Takes the permission to read it from everyone unless the system
+    # overrides this.
+    @contextmanager
+    def unreadable(self, file: Path) -> Iterator[None]:
+        mode = S_IMODE(file.stat().st_mode)
+        file.chmod(0)
+
+        try:
+            yield
+        finally:
+            file.chmod(mode)
 
     # The area of the screen that the system leaves to windows.
     @abstractmethod

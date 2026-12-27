@@ -11,6 +11,7 @@ from cases.supplies import Supplies
 from desktop.app_state import save_app_state
 from desktop.kept_files import keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
+from desktop.setup_texts import holds_each, setup_texts
 from desktop.this_system import this_system
 from desktop.window_frame import ROW_HEIGHT
 from desktop.window_steps import controls
@@ -19,6 +20,7 @@ from driver.clock import Clock
 from driver.control import Control
 from driver.desktop_executable import desktop_executable
 from driver.desktop_target import DesktopTarget
+from driver.key import Key
 from driver.phases import APP_ANSWERED, UI_SHOWN
 from driver.role import Role
 from driver.session import Session
@@ -135,3 +137,22 @@ class DesktopTestCase(unittest.TestCase):
     def strip_end(self, session: Session, scale: float = 1) -> tuple[Control, Control]:
         first_row = replace(session.read_window().bounds, height=ROW_HEIGHT * scale)
         return Locators(session.read_controls()).strip_end(first_row)
+
+    # Clicks the settings button, which opens Setup.
+    def open_setup(self, session: Session) -> None:
+        _, settings = self.strip_end(session)
+        session.actions.click(settings.bounds.center)
+
+    # Waits until Setup says each of the texts about the game files.
+    def wait_for_setup(self, session: Session, step: str, limit_seconds: float, *texts: str) -> None:
+        session.waits.wait_until(step, f"{texts} on Setup", lambda: setup_texts(session.read_controls()),
+            lambda names: holds_each(names, texts), limit_seconds)
+
+    # Types the path in the place of the one in the box of the game file on Setup, and presses Enter.
+    def enter_path(self, session: Session, name: str, path: str) -> None:
+        session.actions.click(Locators(session.read_controls()).text_box(name).bounds.center)
+        session.waits.wait_until(f"click the box of {name}", "the box with the keys",
+            lambda: Locators(session.read_controls()).text_box(name).focused, bool, WAIT_SECONDS)
+        session.actions.press_keys(self.system.traits.modifier, "a")
+        session.actions.type_text(path)
+        session.actions.press_keys(Key.ENTER)

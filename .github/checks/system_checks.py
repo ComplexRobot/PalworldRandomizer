@@ -46,7 +46,7 @@ XFWM4 = "xfwm4"
 MUTTER = "mutter"
 
 # The files of live_desktop.py that run under xfwm4 alone, because no window manager changes what they test.
-SAME_UNDER_MUTTER = ("live_dotnet", "live_program", "live_settings")
+SAME_UNDER_MUTTER = ("live_dotnet", "live_game_data", "live_program", "live_settings")
 
 # Turns the lint of the TypeScript files off, because the job build of tests.yml lints them for the whole run.
 NO_LINT = {"LintScripts": "false"}

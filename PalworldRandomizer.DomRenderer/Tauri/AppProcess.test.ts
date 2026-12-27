@@ -12,6 +12,7 @@ import type { IDotNetSource } from "./IDotNetSource.js";
 import type { IProgramFile } from "./IProgramFile.js";
 import { ProgramEndError } from "./ProgramEndError.ts";
 import type { ProgramStart } from "./ProgramStart.js";
+import type { ProgramState } from "./ProgramState.js";
 import { UnfitDotNetError } from "./UnfitDotNetError.ts";
 
 /** The name of a .NET that the app installed, or null for the one that the launcher finds by itself. */
@@ -87,13 +88,24 @@ async function RunToEnd(app: AppProcess): Promise<TerminatedPayload> {
 
 /** A program on the .NET that ended so, before or after its first line. */
 function EndedProgram(dotNet: IDotNetCandidate, end: TerminatedPayload, hasAnswered: boolean): IAppProgram {
-    return { DotNet: dotNet, HasAnswered: hasAnswered, Ended: Promise.resolve(end) };
+    return {
+        DotNet: dotNet, HasAnswered: hasAnswered, Ended: Promise.resolve(end), Write: () => Promise.resolve(),
+    };
 }
 
 /** Starts a program that runs on the one .NET alone and ends at once. */
 function StartOn(fitting: Name): ProgramStart {
     return dotNet => NameOf(dotNet) === fitting ? Promise.resolve(EndedProgram(dotNet, _end, true))
         : Promise.reject(new UnfitDotNetError());
+}
+
+/** The list of the states that the process tells from now on, with the name of the .NET for a running program. */
+function StatesOf(app: AppProcess): readonly Name[] {
+    const states: Name[] = [];
+    app.Watch((state: ProgramState) => {
+        states.push(typeof state === "string" ? state : NameOf(state.DotNet));
+    });
+    return states;
 }
 
 await test("the program starts with the first .NET that fits, and no further one is asked for", async () => {
@@ -119,6 +131,18 @@ await test("a program that ends on a damaged .NET, at once or later, starts with
         Assert.deepEqual(await RunToEnd(app), _end);
         Assert.deepEqual(asked, ["damaged", ...hasAnswered ? ["fits"] : [], null, "fits", "fails"]);
     }
+});
+
+await test("a watcher gets each state of the program, also those of another start and of one that fails", async () => {
+    const damaged = new AppProcess(Source([], ["damaged", "whole"], ["damaged"]), _file, dotNet =>
+        Promise.resolve(EndedProgram(dotNet, _end, true)));
+    const states = StatesOf(damaged);
+    await RunToEnd(damaged);
+    Assert.deepEqual(states, ["Waiting", "damaged", "Stopped", "Waiting", "whole", "Stopped"]);
+    const unfit = new AppProcess(Source([], [null]), _file, StartOn("other"));
+    const failed = StatesOf(unfit);
+    await Assert.rejects(unfit.Start(), UnfitDotNetError);
+    Assert.deepEqual(failed, ["Waiting", "Stopped"]);
 });
 
 await test("another start that fails after the program ended on a damaged .NET is told", async () => {
@@ -167,7 +191,7 @@ await test("the file of the program goes when it cannot be written or started, a
     }
 });
 
-await test("another try after a failed installation takes the .NET that the user installed meanwhile", async () => {
+await test("the program waits after a failed installation until another try finds a .NET", async () => {
     let isInstalled = false;
     const noFolder: IDotNetFolders = {
         Complete: () => Promise.resolve([]),
@@ -193,6 +217,8 @@ await test("another try after a failed installation takes the .NET that the user
     });
     const app = new AppProcess(setup, _file, dotNet => isInstalled ? StartOn(null)(dotNet)
         : Promise.reject(new UnfitDotNetError()));
+    const states = StatesOf(app);
     Assert.deepEqual(await RunToEnd(app), _end);
     Assert.deepEqual(kinds, ["Installing", "Failed", "Installing", "Installed", "ProgramFailed"]);
+    Assert.deepEqual(states, ["Waiting", null, "Stopped"]);
 });

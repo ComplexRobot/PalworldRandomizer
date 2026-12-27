@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 from cases.operating_system import OperatingSystem
@@ -41,6 +42,10 @@ class WindowsSystem(DesktopSystem[WindowsAppProcess]):
     # DesktopSystem: a pop-up window of the test process.
     def other_window(self) -> OtherWindow:
         return WindowsOtherWindow()
+
+    # DesktopSystem: holds the file open without sharing it, as another program can.
+    def unreadable(self, file: Path) -> AbstractContextManager[None]:
+        return win32.held_file(file)
 
     # DesktopSystem: all but the taskbar.
     def free_area(self) -> Rectangle:

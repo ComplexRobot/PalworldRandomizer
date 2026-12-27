@@ -13,13 +13,13 @@ from cases.geometry import bottom
 from cases.locators import Locators
 from cases.new_tab_page import SETTINGS_PAGE
 from desktop.file_dialog import FileDialog
-from desktop.kept_files import ENCODING, FILE_NAMES, keep_game_files
+from desktop.kept_files import FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
+from desktop.setup_texts import CLOSE_MESSAGE
 from desktop.window_steps import controls, wait_for_window
 from desktop.window_test_case import WindowTestCase
 from driver.app_data import settings_path
 from driver.control import Control
-from driver.key import Key
 from driver.phases import UI_SHOWN
 from driver.point import Point
 from driver.rectangle import Rectangle
@@ -27,21 +27,22 @@ from driver.role import Role
 from driver.session import Session
 from driver.systems import MAC, WINDOWS
 from system_drag import SystemDrag
+from text_files import ENCODING
 
 # The names of the two files on the disk, in the order of their boxes, and their places in that order.
 NAMES = tuple(FILE_NAMES.values())
 ARCHIVE, MAPPINGS = range(len(NAMES))
 
-# What the warning beside a box says about a file that the user did not choose, about one that is not there and about a
-# folder.
+# What the warning beside a box says about a file that the user did not choose, about one that is not there, about a
+# folder and about a file that the system does not let the app read.
 EMPTY = "The app needs {0} to read the game data. Choose the file in its box on Setup."
 MISSING = "{0} is not at its place anymore, or the path is wrong. Choose the file again."
 IS_FOLDER = "You chose a folder. Choose the file {0} in it."
+UNREADABLE = "The app is not allowed to read {0}, or another program blocks it. Close the game, or choose a copy."
 
-# The names of the button that opens the dialog for a file, of the button that closes a message and of the switch on a
-# Mac, and the name that the dialog gives the type of the archive.
+# The names of the button that opens the dialog for a file and of the switch on a Mac, and the name that the dialog
+# gives the type of the archive.
 CHOOSE = "Choose file {0}"
-CLOSE_MESSAGE = "Close notification"
 ALL_FILES_SWITCH = "Show all files in the dialog"
 ARCHIVE_TYPE = "Archives"
 
@@ -103,17 +104,16 @@ class GameFilesTests(WindowTestCase):
             self.wait_for_buttons(session, "close the messages", CLOSE_MESSAGE, 0)
             yield session
 
-    # A session of an app that starts as for a new user, who chose no file yet.
+    # A session of an app that starts as for a new user, who chose no file yet and has no folder of the settings.
     def new_user_session(self) -> AbstractContextManager[Session]:
-        settings_path().unlink()
+        self.remove_folder(settings_path().parent)
         return self.setup_session(["", ""], [EMPTY.format(name) for name in NAMES])
 
     # Opens Setup in an app that started with the New Tab page, and waits until its boxes hold the files and each of
     # them has its button for the dialog.
     def open_setup(self, session: Session) -> None:
         self.wait_for_ui(session)
-        _, settings = self.strip_end(session)
-        session.actions.click(settings.bounds.center)
+        super().open_setup(session)
         self.wait_for_boxes(session, "click the settings button", self.files, [])
 
         for box in (ARCHIVE, MAPPINGS):
@@ -126,12 +126,7 @@ class GameFilesTests(WindowTestCase):
 
     # Types the text in the place of the one in the box, and presses Enter.
     def type_path(self, session: Session, box: int, text: str) -> None:
-        session.actions.click(text_boxes(session)[box].bounds.center)
-        session.waits.wait_until("click the box", "the box with the keys", lambda: text_boxes(session)[box].focused,
-            bool, WAIT_SECONDS)
-        session.actions.press_keys(self.system.traits.modifier, "a")
-        session.actions.type_text(text)
-        session.actions.press_keys(Key.ENTER)
+        self.enter_path(session, NAMES[box], text)
 
     # Opens the dialog of the box, and waits until it has the keys.
     def open_dialog(self, session: Session, box: int) -> FileDialog:
@@ -336,6 +331,16 @@ class GameFilesTests(WindowTestCase):
 
         with self.session() as session:
             self.open_setup(session)
+
+    # A start with a file that the system does not let the app read opens Setup with a warning and a message about it.
+    def test_a_start_with_an_unreadable_file_opens_setup(self) -> None:
+        archive = Path(self.files[ARCHIVE])
+
+        with self.system.unreadable(archive):
+            self.assertRaises(PermissionError, archive.read_bytes)
+
+            with self.setup_session(self.files, [UNREADABLE.format(NAMES[ARCHIVE])]):
+                pass
 
 
 # The controls of the role in the window, from the top.

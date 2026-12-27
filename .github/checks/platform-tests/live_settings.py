@@ -10,12 +10,12 @@ from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.kept_files import keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from driver.app_data import CLOSE_MESSAGE, settings_path
+from desktop.setup_texts import CLOSE_MESSAGE
+from driver.app_data import settings_path
 from driver.phases import UI_SHOWN
 from driver.session import Session
 from driver.systems import LINUX
-
-ENCODING = "utf-8"
+from text_files import ENCODING
 
 # The code of the language that the tests choose.
 LANGUAGE_CODE = '"de"'

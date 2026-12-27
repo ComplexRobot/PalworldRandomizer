@@ -1,6 +1,6 @@
 {
     "identifier": "Page",
-    "description": "Lets the page end the app's process, log, use its window and answer the host.",
+    "description": "Lets the page write to the app's process and end it, log, use its window and answer the host.",
     "windows": ["main"],
     "permissions": [
         "core:event:allow-emit",
@@ -28,6 +28,7 @@
         "core:window:allow-toggle-maximize",
         "log:default",
         "shell:allow-kill",
+        "shell:allow-stdin-write",
         "snap-layout:default"
     ]
 }
