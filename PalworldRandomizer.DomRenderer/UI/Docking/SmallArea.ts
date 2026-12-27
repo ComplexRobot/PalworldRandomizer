@@ -1,6 +1,6 @@
 import { LeastPart } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import { PartNames, SetHidden, WithoutPart } from "./ArrangementRules.ts";
+import { PartNames, SetHidden, TakeOut } from "./ArrangementRules.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
 
 /** The sum of the numbers. */
@@ -33,6 +33,14 @@ export function WithHiddenPanels(arrangement: Arrangement, panels: readonly stri
     return panels.reduce((changed, panel) => SetHidden(changed, panel, true), arrangement);
 }
 
+/**
+ * The arrangement as an area of the size shows it before the user opens a panel over the main part: with each of the
+ * panels hidden when the area is too small, and else as it is. An area of an unknown size is never too small.
+ */
+export function FittedTo(size: IAreaSize | null, arrangement: Arrangement, panels: readonly string[]): Arrangement {
+    return size !== null && IsTooSmall(size, arrangement) ? WithHiddenPanels(arrangement, panels) : arrangement;
+}
+
 /** The arrangement with the name of the first part changed to that of the second. */
 function Renamed(arrangement: Arrangement, from: string | undefined, to: string): Arrangement {
     if (arrangement.Kind === "Part") {
@@ -48,5 +56,5 @@ function Renamed(arrangement: Arrangement, from: string | undefined, to: string)
  */
 export function InPlaceOfMain(arrangement: Arrangement, panels: readonly string[], panel: string): Arrangement {
     const main = PartNames(arrangement).find(part => !panels.includes(part));
-    return Renamed(WithoutPart(arrangement, panel) ?? arrangement, main, panel);
+    return Renamed(TakeOut(arrangement, panel), main, panel);
 }

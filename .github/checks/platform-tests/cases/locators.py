@@ -55,6 +55,11 @@ class Locators:
     def search_box(self) -> Control:
         return self._only(Role.TEXT_BOX, "the search box")
 
+    # The search boxes of all pages that show, from the left.
+    def search_boxes(self) -> list[Control]:
+        return sorted((control for control in self._root.walk() if control.role == Role.TEXT_BOX),
+            key=lambda box: box.bounds.left)
+
     # The one text box of the name. Fails the step unless the tree holds exactly one.
     def text_box(self, name: str) -> Control:
         found = [control for control in self.named(name) if control.role == Role.TEXT_BOX]

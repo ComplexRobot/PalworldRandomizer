@@ -28,7 +28,7 @@ export class PagePlace {
     private _focused: HTMLElement | null = null;
 
     /**
-     * Brings the page, which came on the screen, back to its place with the focus in it, and notes its place until the
+     * Scrolls the page, which came on the screen, back to its place, and notes its place and its focus until the
      * returned call.
      */
     public Keep(page: HTMLElement): () => void {
@@ -38,7 +38,6 @@ export class PagePlace {
         };
         page.scrollTop = this._scrollTop;
         page.addEventListener("focusin", noteFocused);
-        this.TakeFocus(page);
         return () => {
             this._scrollTop = page.scrollTop;
             page.removeEventListener("focusin", noteFocused);
@@ -46,10 +45,10 @@ export class PagePlace {
     }
 
     /**
-     * Gives the page the focus, at the element that had it last. Leaves it where it is when the page has it already or
-     * the user moves through the tab strip by keyboard.
+     * Gives the page, which came into use, the focus, at the element that had it last. Leaves the focus where it is
+     * when the page has it already or the user moves through the tab strip by keyboard.
      */
-    private TakeFocus(page: HTMLElement): void {
+    public TakeFocus(page: HTMLElement): void {
         const focused = document.activeElement;
 
         if (!page.contains(focused) && focused?.matches(_focusedInStrip) !== true) {

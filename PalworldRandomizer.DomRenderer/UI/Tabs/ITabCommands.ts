@@ -1,4 +1,5 @@
 import type { ArrangementChange } from "../Docking/ArrangementChange.ts";
+import type { Edge } from "../Docking/Edge.ts";
 import type { HistoryChange } from "../History/HistoryChange.ts";
 import type { PageName } from "../Pages/PageName.ts";
 import type { FollowedState } from "../Shared/FollowedState.ts";
@@ -20,6 +21,9 @@ export interface ITabCommands {
 
     /** Selects the tab of the number. */
     Select(id: number, staysInPlace?: boolean): void;
+
+    /** Selects the tab whose page the user clicked in or moved the focus into. The window stays in place. */
+    Use(id: number): void;
 
     /** Selects the open tab at the place, counted from 0, or does nothing when fewer are open. */
     SelectAt(place: number): void;
@@ -44,6 +48,18 @@ export interface ITabCommands {
      * the strip ends before.
      */
     MoveBy(id: number, places: number): void;
+
+    /**
+     * Docks the tab of the number at the edge of the window, outside the tabs that are docked there already. The page
+     * in use stays in use. A new tab opens in the middle when no other tab is left there.
+     */
+    Dock(id: number, edge: Edge): void;
+
+    /**
+     * Brings the docked tab of the number back to the middle and selects it, so that its page shows there. The window
+     * stays in place.
+     */
+    Undock(id: number): void;
 
     /** Puts the text into the search box of the tab of the number. */
     SearchIn(id: number, text: string): void;
