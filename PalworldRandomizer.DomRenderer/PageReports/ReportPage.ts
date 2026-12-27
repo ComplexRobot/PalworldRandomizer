@@ -1,5 +1,7 @@
 import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
 import { IsSecurityError } from "../Renderer/IsSecurityError.ts";
+import { ContentsOrders } from "./ContentsOrders.ts";
+import { PageContents } from "./PageContents.ts";
 import { PageReporter } from "./PageReporter.ts";
 
 /** The address of the test server that takes the messages, in the folder above that of this script. */
@@ -8,13 +10,16 @@ const _messagesAddress = "../reports";
 /** The method of a request that carries a message, which the test server takes for nothing else. */
 const _messageMethod = "report";
 
+/** The address at which the test server gives its order, in the same folder. */
+const _orderAddress = "../order";
+
 /** The name of the global function that gives the .NET runtime of a number, once that runtime has loaded. */
 const _runtimeFinder = "getDotnetRuntime";
 
 /** The number of the app's .NET runtime. */
 const _runtimeNumber = 0;
 
-/** The milliseconds between two looks at .NET and the error log. */
+/** The milliseconds between two looks at .NET, the error log and the order of the test server. */
 const _lookMilliseconds = 200;
 
 /** Sends the message to the test server, also from a page that closes. The tests see a gap for a lost message. */
@@ -23,6 +28,22 @@ function Send(message: string): void {
         .catch((error: unknown) => {
             console.warn(`The page could not send a report to the test server: ${String(error)}`);
         });
+}
+
+/** The text of the order that the test server gives, empty when it gives none or does not answer. */
+async function ReadOrder(): Promise<string> {
+    try {
+        const response = await fetch(new URL(_orderAddress, import.meta.url).href, { cache: "no-store" });
+        return await response.text();
+    } catch (error: unknown) {
+        console.warn(`The page could not read the order of the test server: ${String(error)}`);
+        return "";
+    }
+}
+
+/** Carries out the order that the test server gives. */
+async function FollowOrder(orders: ContentsOrders): Promise<void> {
+    orders.CarryOut(await ReadOrder());
 }
 
 /** The app's error log, empty when the app logged nothing or the browser blocks the storage. */
@@ -44,12 +65,16 @@ function IsDotNetLoaded(): boolean {
     return typeof finder === "function" && Reflect.apply(finder, globalThis, [_runtimeNumber]) !== undefined;
 }
 
-/** Reports what this page sees to the test server. */
+/** Reports what this page sees to the test server, and carries out its orders. One that fails counts as an error. */
 function Start(): void {
     const reporter = new PageReporter(document, ReadErrorLog, Send);
+    const orders = new ContentsOrders(new PageContents(document), (order, state) => {
+        reporter.ReportContents(order, state);
+    });
     setInterval(() => {
         reporter.ReportDotNet(IsDotNetLoaded());
         reporter.ReportLoggedErrors();
+        FollowOrder(orders).catch(reportError);
     }, _lookMilliseconds);
 }
 

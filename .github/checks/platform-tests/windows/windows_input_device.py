@@ -13,6 +13,9 @@ from windows.input_record import InputRecord
 MOVE = 0x0001
 ABSOLUTE = 0x8000
 WHOLE_SCREEN = 0x4000
+WHEEL = 0x0800
+# The turn of the wheel by one notch toward the user.
+WHEEL_NOTCH = -120
 EXTENDED_KEY = 0x0001
 KEY_UP = 0x0002
 UNICODE = 0x0004
@@ -69,6 +72,10 @@ class WindowsInputDevice(InputDevice):
     # Releases the button.
     def release_button(self, button: MouseButton) -> None:
         win32.send_input([InputRecord.mouse(BUTTON_FLAGS[button].released)])
+
+    # Turns the wheel by one notch after the other.
+    def turn_wheel(self, notches: int) -> None:
+        win32.send_input([InputRecord.mouse(WHEEL, turn=WHEEL_NOTCH) for _ in range(notches)])
 
     # Presses the key.
     def press_key(self, key: Key | str) -> None:

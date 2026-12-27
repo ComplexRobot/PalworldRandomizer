@@ -73,6 +73,19 @@ class MacInputTests(unittest.TestCase):
         self.assertEqual(2, self.accessibility.element_at.call_count)
         self.graphics.post_mouse.assert_not_called()
 
+    # Each notch of the wheel turns it by one line, which a number below 0 turns toward the user. A fault: another app
+    # is under the pointer. The step fails before the wheel turns.
+    def test_the_wheel_turns_over_the_app_alone(self) -> None:
+        self.device.turn_wheel(2)
+        self.assertEqual([mock.call(-1, 0)] * 2, self.graphics.post_wheel.call_args_list)
+
+        self.accessibility.process_id.return_value = OTHER_APP
+
+        with self.assertRaisesRegex(StepFailure, f"turn the wheel.*process {OTHER_APP}"):
+            self.device.turn_wheel(1)
+
+        self.assertEqual(2, self.graphics.post_wheel.call_count)
+
     # A held modifier key sets its flag on the keys that follow. A fault: the system refuses the permission as the
     # modifier goes down. The keys that follow carry no flag of it.
     def test_only_a_modifier_that_was_sent_changes_the_keys_that_follow(self) -> None:

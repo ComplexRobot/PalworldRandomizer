@@ -16,6 +16,8 @@ POINTER_LIMIT_SECONDS = 5
 SETTLE_SECONDS = 0.05
 # The buttons by the numbers that Linux gives them.
 BUTTONS = {MouseButton.LEFT: 0x110, MouseButton.RIGHT: 0x111, MouseButton.MIDDLE: 0x112}
+# The number that Mutter gives the axis of a wheel that scrolls down.
+WHEEL_AXIS = 0
 # A way that is longer than any screen.
 FAR = -10000.0
 
@@ -68,6 +70,10 @@ class MutterInputDevice(XTestInputDevice):
     def release_button(self, button: MouseButton) -> None:
         self._is_held = False
         self._send("NotifyPointerButton", GLib.Variant("(ib)", (BUTTONS[button], False)))
+
+    # Turns the wheel by the notches.
+    def turn_wheel(self, notches: int) -> None:
+        self._send("NotifyPointerAxisDiscrete", GLib.Variant("(ui)", (WHEEL_AXIS, notches)))
 
     # Moves the pointer through the corner of the screen to the point until the X server has it there.
     def _move_from_corner(self, target: Point) -> None:

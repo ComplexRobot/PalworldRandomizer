@@ -19,6 +19,7 @@ from browser_devtools_error import DevToolsError
 from browser_failed_ui import check_failed_ui
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
 from browser_history import check_history
+from browser_kept_contents import check_kept_contents
 from browser_languages import check_languages
 from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
@@ -60,6 +61,7 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Tab menu case", check_menu, chromium, servers.app),
         Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
+        Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),

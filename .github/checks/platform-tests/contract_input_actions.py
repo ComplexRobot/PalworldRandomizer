@@ -30,6 +30,12 @@ class InputActionsTests(unittest.TestCase):
 
         self.assertEqual(["move 10,20", "click middle 1"], self.fake.events)
 
+    # The wheel turns once the pointer is at the point.
+    def test_the_wheel_turns_at_the_point(self) -> None:
+        self.actions.turn_wheel(Point(10, 20), 3)
+
+        self.assertEqual(["move 10,20", "turn wheel 3"], self.fake.events)
+
     # Keys go down in order and come up in reverse order, after a check of the foreground.
     def test_keys_are_pressed_in_order_and_released_in_reverse(self) -> None:
         self.actions.press_keys(Key.SHIFT, Key.COMMAND, "]")
