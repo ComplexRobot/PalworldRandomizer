@@ -1,21 +1,24 @@
 # The checks of the two game files in a real browser, for browser_subpath.py: the messages of a first visit cover no
-# control that it needs on Setup, the user chooses and drops files there, and the browser remembers them for the next
-# visit where it can. Headless Chromium asks for no permission after a reload, as a browser that the user allowed to
-# read the files on every visit. DevTools can choose no file in the dialog whose files the browser can remember, so that
-# dialog ends here as after a cancel or in a folder that the browser refuses. browsers/file_checks.py uses the dialogs
-# and the question of the installed browsers.
+# control that it needs on Setup, the keyboard goes through the controls in the order in which they show, the user
+# chooses and drops files there, and the browser remembers them for the next visit where it can. Headless Chromium asks
+# for no permission after a reload, as a browser that the user allowed to read the files on every visit. DevTools can
+# choose no file in the dialog whose files the browser can remember, so that dialog ends here as after a cancel or in a
+# folder that the browser refuses. browsers/file_checks.py uses the dialogs and the question of the installed browsers.
 import contextlib
 import json
 import tempfile
+from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 
-from browser_app import ALL_TOASTS, SHOWN_PAGE, TOASTS, restarts, wait_for_start
+from browser_app import (ALL_TOASTS, LONG_ERROR, NEWEST_TOAST, SHOWN_PAGE, TOASTS, meet_error, restarts,
+    wait_for_start)
 from browser_category_parts import DROPDOWN
 from browser_chromium import TEMP
 from browser_page import AREA
 from browser_text_size import SHOWN_TOASTS, WINDOW
 from browsers.planted_files import KEPT_NAMES, PLANTED_CONTENTS, PLANTED_FILES
-from cases.geometry import overlaps
+from cases.geometry import bottom, overlaps, right
 from driver.rectangle import Rectangle
 
 ARCHIVE, MAPPINGS = PLANTED_FILES.values()
@@ -36,11 +39,15 @@ NAME_IPAD = """Object.defineProperties(Navigator.prototype, {
 OPEN_INPUT = "document.querySelector('input[type=\"file\"]')"
 SHOWN_ENDINGS = f"{OPEN_INPUT}?.accept"
 
-# The language dropdown and the controls in the boxes of the files, each by its name with its area, and their number on
-# a first visit: the dropdown, and in each box the text box, the warning and two buttons.
+# The language dropdown and the controls in the boxes of the files, in the order of the keyboard and of a screen reader,
+# each by its name with its area, and their number on a first visit: the dropdown, and in each box the first button, the
+# text box, the warning and the second button.
 CONTROLS = f"""[{DROPDOWN}, ...document.querySelectorAll('.file-box :is(textarea, button)')].map(control =>
     [control.ariaLabel ?? (control.labels[0] ?? control).textContent, {AREA}(control)])"""
 FIRST_CONTROLS = 9
+
+# The share of the width of a text box, from its left side, that three messages have to leave free.
+FREE_SHARE = 1 / 4
 
 
 # The box of the file with the name.
@@ -146,18 +153,48 @@ def check_next_visit(page, results):
 
 
 # Checks on a first visit, in a window as large as that of the desktop app at its start, that the messages about both
-# files show and that none lies over the language dropdown or a control in the boxes, not even over an edge.
+# files show, that none lies over the language dropdown or a control in the boxes, not even over an edge, and that a
+# third message leaves the way to each file free.
 def check_free_controls(page, results):
     page.set_size(*WINDOW)
     results.check_value(page, "Messages about both files on a first visit", f"[{TOASTS}, {SHOWN_TOASTS}]",
         [[missing_file_toast(ARCHIVE), missing_file_toast(MAPPINGS)], [True, True]])
     page.save_screenshot("Setup-on-a-first-visit")
-    toasts = [Rectangle(*area) for area in page.value(f"{ALL_TOASTS}.map({AREA})")]
-    controls = page.value(CONTROLS)
-    covered = [name for name, area in controls if any(overlaps(Rectangle(*area), toast) for toast in toasts)]
-    results.check("Controls of Setup beside the messages", len(controls) == FIRST_CONTROLS and not covered,
-        f"the messages {toasts} cover {covered} of the {len(controls)} controls {controls}")
+    controls = [(name, Rectangle(*area)) for name, area in page.value(CONTROLS)]
+    results.check("Number of controls on a first visit", len(controls) == FIRST_CONTROLS, f"the controls {controls}")
+    check_uncovered(page, results, "Controls of Setup beside the messages", controls)
+    check_order(results, controls)
+    check_third_message(page, results)
     page.set_size()
+
+
+# Checks under the name that no message lies over one of the areas, each of which comes with its name.
+def check_uncovered(page, results, name, areas):
+    toasts = [Rectangle(*area) for area in page.value(f"{ALL_TOASTS}.map({AREA})")]
+    covered = [part for part, area in areas if any(overlaps(area, toast) for toast in toasts)]
+    results.check(name, not covered, f"the messages {toasts} cover {covered} of {areas}")
+
+
+# Checks that each control, in the order of the keyboard, lies at the right of the one before it or below it.
+def check_order(results, controls):
+    wrong = [f"{name} after {before}" for (before, first), (name, second) in pairwise(controls)
+        if second.top < bottom(first) and (second.left < right(first) or bottom(second) <= first.top)]
+    results.check("Controls of Setup in the order in which they show", not wrong, f"{wrong} among {controls}")
+
+
+# Checks that a third message, which this closes again, leaves the first button of each box and the left part of each
+# text box free.
+def check_third_message(page, results):
+    page.value(meet_error(LONG_ERROR))
+    results.check_value(page, "Three messages on a first visit", SHOWN_TOASTS, [True] * 3)
+    page.save_screenshot("Setup-with-three-messages")
+    buttons = [(f"button of {name}", page.area_of(button_of(name, 0))) for name in (ARCHIVE, MAPPINGS)]
+    boxes = [(name, page.area_of(f"{box_of(name)}.querySelector('textarea')")) for name in (ARCHIVE, MAPPINGS)]
+    parts = [(f"left part of the text box of {name}", replace(area, width=area.width * FREE_SHARE))
+        for name, area in boxes]
+    check_uncovered(page, results, "Way to each file beside three messages", buttons + parts)
+    page.click_element(f"{NEWEST_TOAST}.querySelector('.close-toast')")
+    page.wait_for(f"{ALL_TOASTS}.length", 2)
 
 
 # Checks on a first visit each way to choose a file and what the next visits remember of it.
