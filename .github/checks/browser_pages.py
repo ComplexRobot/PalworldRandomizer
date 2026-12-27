@@ -8,7 +8,7 @@ from browser_app import CLOSE_TOAST, PLUS, SEARCH_BOX, SHOWN_PAGE, TOASTS, meet_
 from browser_page import CONTROL, SHIFT
 from browser_strip_layout import LAST_TAB
 from cases.geometry import point_in
-from cases.new_tab_page import FOUND_PAGE, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
+from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
 from cases.tab_cases import PAST_THE_MIDDLE
 from driver.app_data import APP_TITLE
 
@@ -54,6 +54,9 @@ SHOWS_LICENSES = f"""(box => box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.te
 SYMBOLS = dict(zip((NEW_TAB, *PAGES), ("\uF462", "\uF587", "\uEF36", "\uF2EF", "\uF6A9"), strict=True))
 SYMBOL_FONT = "FluentSystemIcons-Regular"
 
+# The lines of FOUND_PAGE, which holds only a panel so far: its title and the symbol of the button that hides it.
+FOUND_LINES = [FOUND_PANEL, "\uEBD0"]
+
 # The symbols of the strip and of the buttons at its end, without those of the closed language list.
 STRIP_SYMBOLS = ".tab-strip .symbol, .strip-end button > .symbol"
 
@@ -71,7 +74,7 @@ STATUS_BAR = """(() => {
 })()"""
 
 # What the page draws: the title of the window, the titles of the tabs and the place of the selected one, whether the
-# page area lies below the strip, the title of the tab that names it and the text that it shows, the titles of the page
+# page area lies below the strip, the title of the tab that names it and the lines that it shows, the titles of the page
 # buttons and how many have their description below the title, whether the text for a search without a match shows, how
 # many history buttons show, and the title and the text of each toast with how many of them lie over the page. Leaves
 # out what the pages of other tabs hold.
@@ -92,7 +95,7 @@ STATE = """(() => {
         page_below_strip: isBelow(pageArea, strip),
         page_name: document.getElementById(panel.getAttribute('aria-labelledby'))
             ?.querySelector('.tab-title').textContent ?? null,
-        page_text: pageArea.innerText.trim(),
+        page_lines: pageArea.innerText.split('\\n').filter(line => line.trim() !== ''),
         pages: textsOf('.page-button-title'),
         described: shown('.page-button').filter(button => isBelow(button.querySelector('.page-button-description'),
             button.querySelector('.page-button-title'))).length,
@@ -104,9 +107,12 @@ STATE = """(() => {
     };
 })()"""
 
-# The place of the page of the selected tab: the pixels by which it is scrolled down, and the name of the tag of its
-# element with the focus, which is div for the page itself, or null while the focus is elsewhere.
-PLACE = f"""(page => [page.scrollTop, page.contains(document.activeElement) ? document.activeElement.localName
+# The element that scrolls the main part of the page of the selected tab: the page itself when it has no panels.
+SCROLLER = f"(page => page.querySelector('.docked-part') ?? page)({SHOWN_PAGE})"
+
+# The place of the page of the selected tab: the pixels by which its main part is scrolled down, and the name of the tag
+# of its element with the focus, which is div for the page itself, or null while the focus is elsewhere.
+PLACE = f"""(page => [{SCROLLER}.scrollTop, page.contains(document.activeElement) ? document.activeElement.localName
     : null])({SHOWN_PAGE})"""
 
 # The height of the window at which the Settings page with its open licenses does not fit, and the pixels by which the
@@ -177,23 +183,23 @@ def check_focus_ring(page, results):
         f"the outline is {style} and {width} wide")
 
 
-# Checks that a click on the button of the found page, which is empty, opens the page in the same tab, and that the page
-# below the strip is that of the selected tab.
+# Checks that a click on the button of the found page, whose main part is empty, opens the page in the same tab, and that
+# the page below the strip is that of the selected tab.
 def check_opened_page(page, results):
     page.click_element(page_button(FOUND_PAGE))
     check_state(page, results, "Page opened in the same tab", tabs=[FOUND_PAGE], selected=0,
-        page_name=FOUND_PAGE, page_text="", pages=[], history_buttons=0)
+        page_name=FOUND_PAGE, page_lines=FOUND_LINES, pages=[], history_buttons=0)
     check_state(page, results, "Window title with an opened page", window_title=APP_TITLE, page_name=FOUND_PAGE)
     page.click_element(PLUS)
     check_state(page, results, "Page of a new tab", tabs=[FOUND_PAGE, NEW_TAB], selected=1, page_name=NEW_TAB,
         pages=PAGES, page_below_strip=True)
     page.click_element(FIRST_TAB)
     check_state(page, results, "Page of the clicked tab", tabs=[FOUND_PAGE, NEW_TAB], selected=0,
-        page_name=FOUND_PAGE, page_text="", pages=[], page_below_strip=True)
+        page_name=FOUND_PAGE, page_lines=FOUND_LINES, pages=[], page_below_strip=True)
 
 
-# Checks that each error of the page shows a toast over the page, that a selection of the whole page holds the texts of
-# the toasts and nothing of a button, and that the X of the first toast closes it alone.
+# Checks that each error of the page shows a toast over the page, that a selection of the whole page holds the title of
+# the panel, the texts of the toasts and nothing of a button, and that the X of the first toast closes it alone.
 def check_toasts(page, results):
     page.value(meet_error(FIRST_ERROR))
     page.value(meet_error(SECOND_ERROR))
@@ -201,7 +207,7 @@ def check_toasts(page, results):
         toasts=[[ERROR_TITLE, FIRST_ERROR], [ERROR_TITLE, SECOND_ERROR]], toasts_over_page=2)
     page.save_screenshot("Toasts")
     results.check_value(page, "Selection without the buttons", SELECTED_LINES,
-        [ERROR_TITLE, FIRST_ERROR, ERROR_TITLE, SECOND_ERROR])
+        [FOUND_PANEL, ERROR_TITLE, FIRST_ERROR, ERROR_TITLE, SECOND_ERROR])
     page.click_element(CLOSE_TOAST)
     check_state(page, results, "Toast closed by its X", toasts=[[ERROR_TITLE, SECOND_ERROR]], toasts_over_page=1)
 
@@ -254,14 +260,14 @@ def check_place(page, results, name, place):
 
 
 # Checks that the page of each tab has the focus once Control+Tab or a click shows it, without a click into the page,
-# and that it is at its own place. The last tab shows the Settings page with the licenses open, the first one an empty
-# page and the second one the New Tab page.
+# and that it is at its own place. The last tab shows the Settings page with the licenses open, the first one a page
+# without a text box and the second one the New Tab page.
 def check_places(page, results):
     page.set_size(height=LOW_PAGE)
-    page.value(f"{SHOWN_PAGE}.scrollTop = {SCROLLED}")
+    page.value(f"{SCROLLER}.scrollTop = {SCROLLED}")
     check_place(page, results, "Settings page scrolled down", [SCROLLED, "summary"])
     page.press_key("Tab", CONTROL)
-    check_place(page, results, "Focus on the empty page after Control+Tab", [0, "div"])
+    check_place(page, results, "Focus on the page without a text box after Control+Tab", [0, "div"])
     page.press_key("Tab", CONTROL)
     check_place(page, results, "Focus in the search box after Control+Tab", [0, "input"])
     page.type_text(SEARCH)

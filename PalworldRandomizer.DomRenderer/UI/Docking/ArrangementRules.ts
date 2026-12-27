@@ -35,3 +35,27 @@ export function SetHidden(arrangement: Arrangement, part: string, isHidden: bool
 
     return { ...arrangement, Areas: arrangement.Areas.map(area => SetHidden(area, part, isHidden)) };
 }
+
+/**
+ * The arrangement without the part of the name, whose neighbors take its room by their shares, or null when it holds no
+ * other part.
+ */
+export function WithoutPart(arrangement: Arrangement, part: string): Arrangement | null {
+    if (arrangement.Kind === "Part") {
+        return arrangement.Part === part ? null : arrangement;
+    }
+
+    const areas = arrangement.Areas.map(area => WithoutPart(area, part)).filter(area => area !== null);
+    const [first, second] = areas;
+
+    if (first === undefined) {
+        return null;
+    }
+
+    if (second === undefined) {
+        return { ...first, Share: arrangement.Share };
+    }
+
+    const whole = areas.reduce((sum, area) => sum + area.Share, 0);
+    return { ...arrangement, Areas: areas.map(area => ({ ...area, Share: area.Share / whole })) };
+}

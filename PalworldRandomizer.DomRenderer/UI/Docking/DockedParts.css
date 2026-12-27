@@ -12,8 +12,12 @@
     position: absolute;
 }
 
+/*
+    A panel scrolls with its header, which sticks to its top. So the keys that scroll work as soon as the button in the
+    header has the focus.
+*/
 .docked-part,
-.panel-body {
+.docked-panel {
     overflow: hidden auto;
 }
 
@@ -23,17 +27,24 @@
     background: var(--color-chrome);
 }
 
+/* The room above a control that scrolls into view keeps it clear of a header with a title of two lines. */
 .docked-panel {
     display: flex;
     flex-direction: column;
+    isolation: isolate;
+    scroll-padding-top: calc(2.5rem + 2 * var(--space-s));
 }
 
 .panel-header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
     flex: none;
     display: flex;
     align-items: center;
     gap: var(--space-m);
     padding: var(--space-s) var(--space-s) var(--space-s) var(--space-l);
+    background: var(--color-chrome);
 }
 
 .panel-title {
@@ -46,8 +57,7 @@
 }
 
 .panel-body {
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
 }
 
 /* The title of a strip starts at its left end, or at its top end when the strip is upright. */

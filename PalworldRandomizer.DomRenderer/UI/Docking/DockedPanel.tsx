@@ -1,10 +1,9 @@
-import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextWith, type Texts } from "../Texts/Texts.ts";
-import type { Arrangement } from "./Arrangement.ts";
-import type { ArrangementChange } from "./ArrangementChange.ts";
-import { SetHidden } from "./ArrangementRules.ts";
-import { OpenPlace, PartPlace } from "./PartPlaces.ts";
+import type { IPartPlace } from "./IPartPlace.ts";
+import type { IPlace } from "./IPlace.ts";
+import { PanelFocus } from "./PanelFocus.ts";
 import { PlaceStyle } from "./PlaceStyle.ts";
 
 /** What a docked panel shows and does. */
@@ -12,20 +11,20 @@ interface IDockedPanelProperties {
     /** What the panel holds. */
     readonly children: ReactNode;
 
-    /** The name of the panel in the arrangement. */
-    readonly Name: string;
-
     /** The title of the panel. */
     readonly Title: string;
 
-    /** The arrangement that holds the panel. */
-    readonly Arrangement: Arrangement;
+    /** Where the panel or its strip stands. */
+    readonly Place: IPartPlace;
+
+    /** The place that the panel has while it is open, which it keeps while it is hidden. */
+    readonly OpenPlace: IPlace;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
 
-    /** Makes the change to the arrangement. */
-    readonly OnChange: (change: ArrangementChange) => void;
+    /** Hides the panel or opens it again. */
+    readonly OnHide: (isHidden: boolean) => void;
 }
 
 /**
@@ -33,26 +32,28 @@ interface IDockedPanelProperties {
  * hidden. Both are always there, so that the panel keeps what it holds. The one that goes hands the focus to the other.
  */
 export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
-    const { Name: name, Title: title, Arrangement: arrangement, OnChange: onChange } = properties;
+    const { Title: title, OnHide: onHide } = properties;
     const titleId = useId();
     const panel = useRef<HTMLElement>(null);
     const hideButton = useRef<HTMLButtonElement>(null);
     const strip = useRef<HTMLButtonElement>(null);
-    const { Place: place, Strip: stripKind } = PartPlace(arrangement, name);
+    const body = useRef<HTMLDivElement>(null);
+    const [focus] = useState(() => new PanelFocus());
+    const { Place: place, Strip: stripKind } = properties.Place;
     const isHidden = stripKind !== null;
+    useLayoutEffect(() => body.current === null ? undefined : focus.Note(body.current), [focus]);
     useLayoutEffect(() => {
-        const left = isHidden ? panel.current : strip.current;
-        const entered = isHidden ? strip.current : hideButton.current;
-
-        if (left?.contains(document.activeElement)) {
-            entered?.focus({ preventScroll: true });
+        if (isHidden) {
+            focus.Leave(panel.current, strip.current);
+        } else {
+            focus.Enter(strip.current, hideButton.current);
         }
-    }, [isHidden]);
+    }, [focus, isHidden]);
 
     /** Hides or opens the panel. The clicked button first takes the focus, which WebKit does not give it. */
     function Change(event: MouseEvent<HTMLButtonElement>, hides: boolean): void {
         event.currentTarget.focus({ preventScroll: true });
-        onChange(before => SetHidden(before, name, hides));
+        onHide(hides);
     }
 
     return <>
@@ -63,7 +64,7 @@ export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
             <span className="panel-strip-title">{title}</span>
         </button>
         <section className="docked-panel" aria-labelledby={titleId} ref={panel}
-            style={PlaceStyle(OpenPlace(arrangement, name), !isHidden)}>
+            style={PlaceStyle(properties.OpenPlace, !isHidden)}>
             <div className="panel-header">
                 <h2 className="panel-title" id={titleId}>{title}</h2>
                 <button type="button" className="flat-button" ref={hideButton}
@@ -73,7 +74,7 @@ export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
                     <SymbolText Name="Subtract" />
                 </button>
             </div>
-            <div className="panel-body">{properties.children}</div>
+            <div className="panel-body" ref={body}>{properties.children}</div>
         </section>
     </>;
 }

@@ -43,9 +43,10 @@ LICENSES_TEXT = f"{SHOWN_PAGE}.querySelector('.licenses-text')"
 # In the end each part that scrolls is back at its place.
 CONTROL_FAULTS = f"""(selector => {{
     const least = {LEAST_TARGET};
-    const places = [...document.querySelectorAll('.window, .page, .pop-up')].map(part => [part, part.scrollTop]);
+    const places = [...document.querySelectorAll('.window, .page, .docked-part, .docked-panel, .pop-up')]
+        .map(part => [part, part.scrollTop]);
     const controls = [...document.querySelector(selector).querySelectorAll('button, input, textarea, summary')]
-        .filter(control => control.getClientRects().length > 0);
+        .filter(control => control.checkVisibility({{ visibilityProperty: true }}));
     const faults = controls.flatMap(control => {{
         control.scrollIntoView({{ block: 'nearest' }});
         const {{ left, top, right, bottom, width, height }} = control.getBoundingClientRect();
