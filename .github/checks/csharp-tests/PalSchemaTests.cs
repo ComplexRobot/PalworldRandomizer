@@ -22,6 +22,12 @@ public sealed class PalSchemaTests : GameAreaTests {
     /// <summary>The end of a file that starts with <see cref="_spawnStart"/>.</summary>
     private const string _spawnEnd = "}]}]}}";
 
+    /// <summary>The counts of a spawn and the weight of its group, up to the end of the file.</summary>
+    private const string _countsAndEnd = """, "Num": 1, "Num_Max": 1}], "Weight": 1}]}}""";
+
+    /// <summary>Every value of a spawn except its names, up to the end of the file.</summary>
+    private const string _valuesAndEnd = """, "Level": 1, "Level_Max": 1""" + _countsAndEnd;
+
     /// <summary>The field of a spawn that names <see cref="GameAreaTests.Pal"/>.</summary>
     private const string _palField = $$""" "PalId": {"Key": "{{Pal}}"}""";
 
@@ -69,7 +75,7 @@ public sealed class PalSchemaTests : GameAreaTests {
     /// </summary>
     [Test]
     public void LoadedAreasKeepTheirOrder() {
-        List<AreaData> areas = Load(_eggStart + _eggEnd);
+        List<AreaData> areas = Load(_eggStart + """, "Weight": 2.0""" + _eggEnd);
         Assert.That(Named(areas, Egg).Modified, Is.True);
         Assert.That(areas.Select(area => area.Filename),
             Is.EqualTo(Game.AreaData.Values.Select(area => area.Filename)));
@@ -96,7 +102,7 @@ public sealed class PalSchemaTests : GameAreaTests {
     [TestCase(_eggStart + """, "Weight": 2""" + _eggEnd, Egg, "palegg_madeup,0,80,False,Made-up Pal,False,1,1,1,1")]
     [TestCase(_cageStart + """, "Weight": 2""" + _cageEnd, Cage,
         "Cage:MadeUpField,0,20,False,Made-up Pal,False,1,1,1,1")]
-    [TestCase(_spawnStart + _palField + """, "Level": "2", "Level_Max": 2.6""" + _spawnEnd, FieldArea,
+    [TestCase(_spawnStart + _palField + """, "Level": "2", "Level_Max": 2.6""" + _countsAndEnd, FieldArea,
         "green_A,0,1,False,Made-up Pal,False,2,3,1,1")]
     public void NumbersAreConverted(string json, string filename, string rows) =>
         Assert.That(LoadedRows(json, filename), Is.EqualTo(rows));
@@ -107,12 +113,12 @@ public sealed class PalSchemaTests : GameAreaTests {
     [TestCase($$""" "PalId": {}, "NPCID": {"Key": "{{Human}}"}""", Human)]
     [TestCase(""" "PalId": {}, "NPCID": {}""", "RowName")]
     public void ANameFieldCanLackItsName(string fields, string character) =>
-        Assert.That(Characters(Named(Load(_spawnStart + fields + _spawnEnd), FieldArea)), Is.EqualTo([character]));
+        Assert.That(Characters(Named(Load(_spawnStart + fields + _valuesAndEnd), FieldArea)), Is.EqualTo([character]));
 
     /// <summary>
     /// A file that names an unknown character is refused.
     /// </summary>
-    [TestCase(_spawnStart + _palField + _spawnEnd)]
+    [TestCase(_spawnStart + _palField + _valuesAndEnd)]
     [TestCase(_eggStart + """, "Weight": 1.0""" + _eggEnd)]
     [TestCase(_cageStart + """, "Weight": 1.0, "MinLevel": 1, "MaxLevel": 1""" + _cageEnd)]
     public void AnUnknownCharacterIsRefused(string json) =>
