@@ -100,6 +100,12 @@ def check_keyboard(page, results):
     page.wait_for(FOCUSED, f"Text {ABOVE_PLACE}")
 
 
+# Clicks the element after the window has scrolled to it, because the least window shows only a part of the page.
+def click_in_view(page, element):
+    page.value(f"{element}.scrollIntoView({{ block: 'nearest' }})")
+    page.click_element(element)
+
+
 # Checks the page in the least window of the desktop app at the large text size: both panels are strips, each takes the
 # place of the main part once it is opened, and a larger page shows both open again.
 def check_small_page(page, results):
@@ -110,16 +116,16 @@ def check_small_page(page, results):
     check_parts(page, results, "Panels of a small page", room.all_hidden, ABOVE)
     check_reach(page, results, "of a small page")
     before = page.value(KEPT)
-    page.click_element(strip_of(ABOVE))
+    click_in_view(page, strip_of(ABOVE))
     check_parts(page, results, "Panel above over a small page", room.above_covers, f"Text {ABOVE_PLACE}")
     check_reach(page, results, "of a small page under the panel above")
     page.press_key("Tab", SHIFT)
     page.press_key("Enter")
     check_parts(page, results, "Small page after Enter on the button", room.all_hidden, ABOVE)
-    page.click_element(strip_of(RIGHT))
+    click_in_view(page, strip_of(RIGHT))
     check_parts(page, results, "Panel at the right over a small page", room.right_covers, f"Text {RIGHT_PLACE}")
     check_reach(page, results, "of a small page under the panel at the right")
-    page.click_element(hide_button(RIGHT))
+    click_in_view(page, hide_button(RIGHT))
     check_parts(page, results, "Small page after a click on the button", room.all_hidden, RIGHT)
     results.check_value(page, "Contents kept in a small page", KEPT, before)
 
@@ -136,7 +142,7 @@ def check_contrast_theme(page, results):
     style, is_inside = page.value(RING)
     results.check("Focus ring of a strip in a contrast theme", style != "none" and is_inside,
         f"the outline is {style} and lies {'inside' if is_inside else 'outside'}")
-    page.click_element(strip_of(ABOVE))
+    click_in_view(page, strip_of(ABOVE))
     page.wait_for(FOCUSED, f"Text {ABOVE_PLACE}")
     check_looks(page, results, "Open panel in a contrast theme")
     page.press_key("Tab", SHIFT)

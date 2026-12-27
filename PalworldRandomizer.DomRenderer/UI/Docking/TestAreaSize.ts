@@ -14,10 +14,13 @@ export function AddAreaSizes(): (width: number, height: number) => void {
     /** An observer that reports each size of the test. */
     function SizedObserver(report: SizeReport): Pick<ResizeObserver, "observe" | "disconnect"> {
         return {
-            observe: () => {
+            /** Reports the sizes from now on. */
+            observe() {
                 reports.add(report);
             },
-            disconnect: () => {
+
+            /** Reports no more sizes. */
+            disconnect() {
                 reports.delete(report);
             },
         };

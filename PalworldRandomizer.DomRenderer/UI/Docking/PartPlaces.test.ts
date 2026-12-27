@@ -17,12 +17,14 @@ function Hiding(arrangement: Arrangement, ...parts: readonly string[]): Arrangem
     return parts.reduce((changed, part) => SetHidden(changed, part, true), arrangement);
 }
 
+/** The length in an area of the size, without the error of a sum of fractions. */
+function PixelsOf(length: ILength, size: number): number {
+    return Math.round(length.Share * size + length.Strips * _strip);
+}
+
 /** The left, the top, the width and the height of the place in the area of these tests. */
 function AreaOf({ Left: left, Top: top, Width: width, Height: height }: IPlace): readonly number[] {
-    /** The length in an area of the size, without the error of a sum of fractions. */
-    const lengthIn = (length: ILength, size: number): number =>
-        Math.round(length.Share * size + length.Strips * _strip);
-    return [lengthIn(left, _width), lengthIn(top, _height), lengthIn(width, _width), lengthIn(height, _height)];
+    return [PixelsOf(left, _width), PixelsOf(top, _height), PixelsOf(width, _width), PixelsOf(height, _height)];
 }
 
 /** How the strip of the part stands, or that the part is open, and its area. */
