@@ -176,13 +176,13 @@ FileDateFormatInUseText: "The app still uses the last good format: {0}"
 FileNameExampleName: Example of a file name
 FileNameExampleDescription: The letters below stand for parts of the date. Every other character stays as it is.
 YearLettersText: Year
-MonthLettersText: Month
-DayLettersText: Day
-LongHourLettersText: Hour from 0 to 23
-ShortHourLettersText: Hour from 1 to 12
+MonthLettersText: Month, MM with a leading zero
+DayLettersText: Day, dd with a leading zero
+LongHourLettersText: Hour from 0 to 23, HH with a leading zero
+ShortHourLettersText: Hour from 1 to 12, hh with a leading zero
 HalfDayLettersText: AM or PM
-MinuteLettersText: Minute
-SecondLettersText: Second
+MinuteLettersText: Minute, mm with a leading zero
+SecondLettersText: Second, ss with a leading zero
 EmptyFileDateFormatText: "The date format is empty. Type one, such as {0}."
 RefusedCharacterText: "Not every system allows the character {0} in a file name. Use another one, such as a hyphen."
 InvisibleCharacterText: The date format holds an invisible character, such as a tab. Remove it, or type the format anew.

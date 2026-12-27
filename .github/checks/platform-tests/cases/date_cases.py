@@ -13,9 +13,22 @@ ORDER_LABEL = "Order of day, month and year"
 FIRST_ORDER = "Month, day, year"
 CHOSEN_ORDER = "Day, month, year"
 
-# The label of the example of a date, and the example in each of the two orders.
+# The label of the dropdown for the separator in dates, the first separator and another one that a test chooses.
+SEPARATOR_LABEL = "Separator in dates"
+FIRST_SEPARATOR = "Slash (/)"
+CHOSEN_SEPARATOR = "Hyphen (-)"
+
+# The label of the dropdown for the clock, the clock of English and the other one, which a test chooses.
+CLOCK_LABEL = "Clock"
+FIRST_CLOCK = "12 hours"
+CHOSEN_CLOCK = "24 hours"
+
+# The label of the example of a date, and the example in each of the two orders. Below them, the example in CHOSEN_ORDER
+# with CHOSEN_SEPARATOR, and the one with CHOSEN_CLOCK as well.
 EXAMPLE_LABEL = "Example"
 EXAMPLES = {FIRST_ORDER: "12/31/2026 5:08 PM", CHOSEN_ORDER: "31/12/2026 5:08 PM"}
+HYPHEN_EXAMPLE = "31-12-2026 5:08 PM"
+CHOSEN_EXAMPLE = "31-12-2026 17:08"
 
 # The label of the date format for file names and that of the example of a name, with their texts at a first start.
 FORMAT_LABEL = "Date format for file names"
@@ -34,13 +47,15 @@ MARK_ALL = "a"
 MOST_PRESSES = 40
 
 
-# Opens Setup and chooses CHOSEN_ORDER, which the example of a date shows at once.
-def choose_date_order(context: CaseContext) -> None:
+# Opens Setup and chooses CHOSEN_ORDER, CHOSEN_SEPARATOR and CHOSEN_CLOCK, from the top of the page to its bottom. The
+# example of a date shows each choice at once.
+def choose_date_form(context: CaseContext) -> None:
     open_settings_page(context)
     _wait_for_order(context, FIRST_ORDER)
     _wait_for_text(context, "open Setup", EXAMPLE_LABEL, EXAMPLES[FIRST_ORDER])
-    choose_in_dropdown(context, ORDER_LABEL, CHOSEN_ORDER)
-    _wait_for_text(context, f"choose {CHOSEN_ORDER!r}", EXAMPLE_LABEL, EXAMPLES[CHOSEN_ORDER])
+    _choose(context, ORDER_LABEL, CHOSEN_ORDER, EXAMPLES[CHOSEN_ORDER])
+    _choose(context, SEPARATOR_LABEL, CHOSEN_SEPARATOR, HYPHEN_EXAMPLE)
+    _choose(context, CLOCK_LABEL, CHOSEN_CLOCK, CHOSEN_EXAMPLE)
 
 
 # Types BAD_FORMAT in the place of the date format on Setup and presses Enter, at which a good one counts. Requires its
@@ -57,21 +72,32 @@ def type_bad_format(context: CaseContext) -> None:
     _wait_for_text(context, step, NAME_LABEL, FIRST_NAME)
 
 
-# Opens Setup in an app that started again, and requires CHOSEN_ORDER with its example and the last good date format.
-def require_date_order(context: CaseContext) -> None:
+# Opens Setup in an app that started again, and requires the choices of choose_date_form with their example and the last
+# good date format.
+def require_date_form(context: CaseContext) -> None:
     open_settings_page(context)
     _wait_for_order(context, CHOSEN_ORDER)
-    _wait_for_text(context, "open Setup again", EXAMPLE_LABEL, EXAMPLES[CHOSEN_ORDER])
+    context.wait("open Setup again", f"the separator {CHOSEN_SEPARATOR!r} and the clock {CHOSEN_CLOCK!r}",
+        lambda: tuple(context.locators().dropdown(label).value for label in (SEPARATOR_LABEL, CLOCK_LABEL)),
+        lambda values: values == (CHOSEN_SEPARATOR, CHOSEN_CLOCK))
+    _wait_for_text(context, "open Setup again", EXAMPLE_LABEL, CHOSEN_EXAMPLE)
     _wait_for_text(context, "open Setup again", FORMAT_LABEL, FIRST_FORMAT)
 
 
-# The user chooses an order of dates, which changes the example, and types a date format that is not good, which gets a
-# warning. The order is still chosen after the browser loaded the page again, and the format is not.
-def chosen_date_order_survives_a_reload(context: CaseContext) -> None:
-    choose_date_order(context)
+# The user chooses an order, a separator and a clock for dates, each of which changes the example, and types a date
+# format that is not good, which gets a warning. The three are still chosen after the browser loaded the page again, and
+# the format is not.
+def chosen_date_form_survives_a_reload(context: CaseContext) -> None:
+    choose_date_form(context)
     type_bad_format(context)
     context.reload("reload the page")
-    require_date_order(context)
+    require_date_form(context)
+
+
+# Chooses the choice in the dropdown with the label, and requires that the example of a date changes to the text.
+def _choose(context: CaseContext, label: str, choice: str, example: str) -> None:
+    choose_in_dropdown(context, label, choice)
+    _wait_for_text(context, f"choose {choice!r}", EXAMPLE_LABEL, example)
 
 
 # Requires the dropdown for the order of dates with the order in it.
@@ -96,5 +122,5 @@ def _go_to_text_box(context: CaseContext, label: str) -> None:
 # The case of the dates, the same in every browser. The live tests of the desktop app take its steps apart and start
 # the app again in the place of the reload.
 DATE_CASES = (
-    Case("A reload keeps the order of dates and drops a bad date format", chosen_date_order_survives_a_reload),
+    Case("A reload keeps the order of dates and drops a bad date format", chosen_date_form_survives_a_reload),
 )

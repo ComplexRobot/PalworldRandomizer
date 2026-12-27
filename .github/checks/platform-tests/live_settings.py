@@ -4,7 +4,7 @@ from pathlib import Path
 
 from cases.case_context import CaseContext
 from cases.damaged_settings import DAMAGED_FILE, DAMAGED_TEXT, DAMAGED_TITLE
-from cases.date_cases import CHOSEN_ORDER, choose_date_order, require_date_order, type_bad_format
+from cases.date_cases import CHOSEN_CLOCK, choose_date_form, require_date_form, type_bad_format
 from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button_show_the_same_language,
     open_language_list, require_language)
 from desktop.desktop_test_case import DesktopTestCase
@@ -20,8 +20,8 @@ from text_files import ENCODING
 # The code of the language that the tests choose.
 LANGUAGE_CODE = '"de"'
 
-# The name that the file gives the order of dates that the tests choose.
-ORDER_NAME = '"DayMonthYear"'
+# The names that the file gives the order, the separator and the clock that the tests choose for dates.
+DATE_FORM_NAMES = ('"DayMonthYear"', '"Hyphen"', '"TwentyFourHours"')
 
 # A text that holds no settings.
 DAMAGED_SETTINGS = "{"
@@ -62,19 +62,22 @@ class SettingsTests(DesktopTestCase):
         with self.session() as session:
             require_language(self.shared_steps(session))
 
-    # A chosen order of dates changes the example and is there at the next start. A date format for file names that is
-    # not good gets a warning, and the next start has the good one from before.
-    def test_the_next_start_has_the_chosen_order_of_dates(self) -> None:
+    # A chosen order, separator and clock each change the example of a date and are there at the next start. A date
+    # format for file names that is not good gets a warning, and the next start has the good one from before.
+    def test_the_next_start_has_the_chosen_form_of_dates(self) -> None:
         settings = self.missing_settings()
 
         with self.session() as session:
             steps = self.shared_steps(session)
-            choose_date_order(steps)
-            self.wait_until_saved(steps, f"choose {CHOSEN_ORDER!r}", settings, ORDER_NAME)
+            choose_date_form(steps)
+
+            for name in DATE_FORM_NAMES:
+                self.wait_until_saved(steps, f"choose {CHOSEN_CLOCK!r}", settings, name)
+
             type_bad_format(steps)
 
         with self.session() as session:
-            require_date_order(self.shared_steps(session))
+            require_date_form(self.shared_steps(session))
 
     # The dropdown on the Settings page and the language button change the same language and both show it.
     def test_the_dropdown_and_the_language_button_show_the_same_language(self) -> None:

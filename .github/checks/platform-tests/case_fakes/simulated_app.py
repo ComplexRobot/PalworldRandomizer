@@ -317,7 +317,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._press_space(self._selected.panel)
         elif isinstance(key, str) and self._languages.marked_choice is not None:
             self._languages.mark(key)
-        elif isinstance(key, str) and self._dates.marked_order is not None:
+        elif isinstance(key, str) and self._dates.marked is not None:
             self._dates.mark(key)
         elif isinstance(key, str) and (not modifiers & {Key.CONTROL, Key.COMMAND} or Key.ALT in modifiers):
             self._insert(key.upper() if Key.SHIFT in modifiers else key)
@@ -431,7 +431,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             case RegionKind.DROPDOWN, _:
                 self._open_dropdown()
             case RegionKind.DATE_DROPDOWN, _:
-                self._dates.open_dropdown()
+                self._dates.open_dropdown(self._pointer.left - region.area.left)
             case RegionKind.LANGUAGE_BUTTON, _:
                 self._give_focus(None)
                 self._languages.open()

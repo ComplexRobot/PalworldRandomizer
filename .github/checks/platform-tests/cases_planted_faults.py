@@ -221,6 +221,12 @@ PLANTED = (
     (Fault.DATE_EXAMPLE_IGNORES_THE_ORDER, WINDOWS_DESKTOP,
         "A reload keeps the order of dates and drops a bad date format",
         "choose 'Day, month, year': expected the text box 'Example' with '31/12/2026 5:08 PM' within"),
+    (Fault.DATE_EXAMPLE_IGNORES_THE_SEPARATOR, CHROME_ON_LINUX,
+        "A reload keeps the order of dates and drops a bad date format",
+        "choose 'Hyphen (-)': expected the text box 'Example' with '31-12-2026 5:08 PM' within"),
+    (Fault.DATE_EXAMPLE_IGNORES_THE_CLOCK, MAC_DESKTOP,
+        "A reload keeps the order of dates and drops a bad date format",
+        "choose '24 hours': expected the text box 'Example' with '31-12-2026 17:08' within"),
     (Fault.BAD_DATE_FORMAT_HAS_NO_WARNING, SAFARI_ON_MAC,
         "A reload keeps the order of dates and drops a bad date format",
         "type 'HH:mm' and press Enter: expected one button 'Not every system allows the character : in a file name."),
@@ -235,6 +241,14 @@ PLANTED = (
     (Fault.RELOAD_KEEPS_A_BAD_DATE_FORMAT, LINUX_DESKTOP,
         "A reload keeps the order of dates and drops a bad date format",
         "open Setup again: expected the text box 'Date format for file names' with 'MM-dd-yy-HH-mm-ss' within"),
+    (Fault.RELOAD_FORGETS_THE_DATE_SEPARATOR, FIREFOX_ON_WINDOWS,
+        "A reload keeps the order of dates and drops a bad date format",
+        "open Setup again: expected the separator 'Hyphen (-)' and the clock '24 hours' within 10.0 seconds; last "
+        "observed ('Slash (/)', '24 hours')"),
+    (Fault.RELOAD_FORGETS_THE_CLOCK, SAFARI_ON_MAC,
+        "A reload keeps the order of dates and drops a bad date format",
+        "open Setup again: expected the separator 'Hyphen (-)' and the clock '24 hours' within 10.0 seconds; last "
+        "observed ('Hyphen (-)', '12 hours')"),
     (Fault.STRIP_END_FOLLOWS_WRAPPED_TABS, FIREFOX_ON_WINDOWS,
         "Wrapped tabs leave the language and the settings button at the end of the first row",
         "read the strip with the tabs in two rows: expected the first row ending with the language button and the "

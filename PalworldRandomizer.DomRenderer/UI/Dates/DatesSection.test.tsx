@@ -62,9 +62,14 @@ function Warning(): string | null {
     return screen.queryByRole("button")?.getAttribute("aria-label") ?? null;
 }
 
-/** What the page says about the date format in use, empty while the text box holds it. */
+/** The live text about a date format that is not good. */
+function LiveText(): Element | null {
+    return document.querySelector(".format-in-use");
+}
+
+/** What the live text says, which is nothing while the date format in the text box is good. */
 function InUse(): string | null | undefined {
-    return document.querySelector(".format-in-use")?.textContent;
+    return LiveText()?.textContent;
 }
 
 AddLayout();
@@ -165,7 +170,7 @@ await test("a format that is not good has a warning, and the last good one stays
         Assert.match(Warning() ?? "", message);
         Assert.equal(FormatBox().value, format);
         Assert.equal(FormatBox().getAttribute("aria-invalid"), "true");
-        Assert.equal(InUse(), "The app still uses the last good format: yyyy-MM-dd");
+        Assert.equal(InUse(), `${Warning() ?? ""} The app still uses the last good format: yyyy-MM-dd`);
         Assert.equal(Box("Example of a file name").value, "2026-12-31.csv");
         Assert.equal(settings.State.getState().FileDateFormat, "yyyy-MM-dd");
     }
@@ -179,15 +184,27 @@ await test("an emptied box has a warning that names a format, and the last good 
     await userEvent.clear(FormatBox());
     await userEvent.tab();
     Assert.equal(Warning(), "The date format is empty. Type one, such as MM-dd-yy-HH-mm-ss.");
-    Assert.equal(InUse(), "The app still uses the last good format: MM-dd-yy-HH-mm-ss");
+    Assert.equal(InUse(), "The date format is empty. Type one, such as MM-dd-yy-HH-mm-ss. "
+    + "The app still uses the last good format: MM-dd-yy-HH-mm-ss");
     Assert.equal(settings.State.getState().FileDateFormat, "MM-dd-yy-HH-mm-ss");
 });
 
-await test("the page explains each group of letters and shows what it gives", () => {
+await test("a screen reader hears why a format is not good at the key that makes it so", async () => {
+    DrawSection();
+    const live = LiveText();
+    Assert.deepEqual([live?.getAttribute("aria-live"), live?.textContent], ["polite", ""]);
+    await userEvent.type(FormatBox(), ":");
+    Assert.equal(LiveText(), live);
+    Assert.equal(live?.textContent, "Not every system allows the character : in a file name. Use another one, such as "
+    + "a hyphen. The app still uses the last good format: MM-dd-yy-HH-mm-ss");
+});
+
+await test("the page explains each group of letters, names those with a leading zero and shows what each gives", () => {
     DrawSection();
     const rows = Array.from(document.querySelectorAll(".date-letters > div"),
         row => Array.from(row.children, part => part.textContent).join(": "));
-    Assert.deepEqual(rows, ["yyyy, yy: Year: 2026, 26", "MM, M: Month: 12, 12", "dd, d: Day: 31, 31",
-        "HH, H: Hour from 0 to 23: 17, 17", "hh, h: Hour from 1 to 12: 05, 5", "tt: AM or PM: PM",
-        "mm, m: Minute: 08, 8", "ss, s: Second: 09, 9"]);
+    Assert.deepEqual(rows, ["yyyy, yy: Year: 2026, 26", "MM, M: Month, MM with a leading zero: 12, 12",
+        "dd, d: Day, dd with a leading zero: 31, 31", "HH, H: Hour from 0 to 23, HH with a leading zero: 17, 17",
+        "hh, h: Hour from 1 to 12, hh with a leading zero: 05, 5", "tt: AM or PM: PM",
+        "mm, m: Minute, mm with a leading zero: 08, 8", "ss, s: Second, ss with a leading zero: 09, 9"]);
 });
