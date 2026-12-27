@@ -70,8 +70,8 @@ public class Data {
 
     /// <summary>
     /// Creates a <see cref="Data"/>, reads the character tables, names, icons and every vanilla spawn table (pal
-    /// spawners, cages and egg spawners) from the game files into its collections and returns it. Icon textures are
-    /// saved as PNG files when the file is missing or the game version changed.
+    /// spawners, human boss spawners, cages and egg spawners) from the game files into its collections and returns
+    /// it. Icon textures are saved as PNG files when the file is missing or the game version changed.
     /// </summary>
     public static Data Load(VfsFileProvider fileProvider) {
         Data data = new();
@@ -109,6 +109,7 @@ public class Data {
             data.ReadSpawner(path, fileProvider, palAreas);
         }
 
+        palAreas.Sort(PalSpawn.AreaData.AreaSortFunc);
         data.AreaData = palAreas.ToDictionary(x => x.Filename, x => x);
 
         string firstAreaName = AssetPaths.FirstFieldSpawner;
@@ -274,13 +275,14 @@ public class Data {
     }
 
     /// <summary>
-    /// For a pal that is not a boss, other than <c>WorldTreeDragon</c>, records the key of its <c>BOSS_</c> variant in
-    /// <see cref="BossName"/> when one exists. Every other key, a boss or <c>WorldTreeDragon</c>, goes to
-    /// <see cref="TowerBossNames"/> when it is a tower boss, else to <see cref="PredatorNames"/> when it is a
-    /// predator, else to <see cref="RaidBossNames"/>, each without the variants that its condition leaves out.
+    /// For a pal that is not a boss, other than <c>WorldTreeDragon</c> and <c>KingWhale</c>, records the key of its
+    /// <c>BOSS_</c> variant in <see cref="BossName"/> when one exists. Every other key, a boss or
+    /// <c>WorldTreeDragon</c> or <c>KingWhale</c>, goes to <see cref="TowerBossNames"/> when it is a tower boss, else
+    /// to <see cref="PredatorNames"/> when it is a predator, else to <see cref="RaidBossNames"/>, each without the
+    /// variants that its condition leaves out.
     /// </summary>
     private void AddToBossTables(string key, bool isBoss, bool isTowerBoss, bool isPredator) {
-        if (!isBoss && key != CharacterNames.WorldTreeDragon) {
+        if (!isBoss && key is not CharacterNames.WorldTreeDragon and not CharacterNames.KingWhale) {
             if (PalData.Keys.FirstOrDefault(
                 k => k.Equals($"{NameAffixes.BossPrefix}{key}", StringComparison.OrdinalIgnoreCase))
                 is string bossKey) {
@@ -384,8 +386,8 @@ public class Data {
     }
 
     /// <summary>
-    /// Reads the spawn entries of the spawner asset at <paramref name="path"/> when it is a pal spawner, and adds its
-    /// area by <see cref="AddArea"/>. Does nothing for a null path or another asset.
+    /// Reads the spawn entries of the spawner asset at <paramref name="path"/> when it is a pal spawner or a human
+    /// boss spawner, and adds its area by <see cref="AddArea"/>. Does nothing for a null path or another asset.
     /// </summary>
     private void ReadSpawner(string? path, VfsFileProvider fileProvider, List<AreaData> palAreas) {
         if (path is null) {
@@ -394,11 +396,21 @@ public class Data {
 
         string filename = Path.GetFileName(path);
 
-        if (!filename.StartsWith(NameAffixes.PalSpawnerPrefix, StringComparison.Ordinal)) {
+        var spawnEntries = filename switch {
+            var x when x.StartsWith(NameAffixes.PalSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
+                new GameStruct(fileProvider, path).PalSpawnsToSpawnEntries(),
+            var x when x.StartsWith(NameAffixes.MonoHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
+                new GameStruct(fileProvider, path).HumanBossMonoToSpawnEntries(),
+            var x when x.StartsWith(NameAffixes.SquadHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
+                new GameStruct(fileProvider, path).HumanBossSquadToSpawnEntries(),
+            _ => null,
+        };
+
+        if (spawnEntries is null) {
             return;
         }
 
-        AddArea(filename, new GameStruct(fileProvider, path).PalSpawnsToSpawnEntries(), palAreas);
+        AddArea(filename, spawnEntries, palAreas);
     }
 
     /// <summary>
@@ -491,19 +503,21 @@ public class Data {
     }
 
     /// <summary>
-    /// Sets the area type of <paramref name="area"/> to a pal spawner, its boss flag from its first spawn or a word in
-    /// <paramref name="filename"/>, its dungeon and all-area flags from words in <paramref name="filename"/>, the
-    /// flags of its kind from its boss and dungeon flags, and its only-humans and single-spawn flags from its entries.
+    /// Sets the boss flag of <paramref name="area"/> from its first spawn, its area type from the spawner name in
+    /// <paramref name="filename"/>, its dungeon and all-area flags from words in <paramref name="filename"/>, and its
+    /// only-humans and single-spawn flags from its entries. Throws for a spawner name of no known type.
     /// </summary>
     private void SetAreaFlags(AreaData area, string filename) {
-        area.AreaType = AreaType.Pal;
-        area.IsBoss = filename.Contains(NameAffixes.BossSpawnerWord, StringComparison.OrdinalIgnoreCase)
-            || IsBoss(area.SpawnEntries[0].SpawnList[0]);
+        area.IsBoss = IsBoss(area.SpawnEntries[0].SpawnList[0]);
+        area.AreaType = filename switch {
+            var x when x.StartsWith(NameAffixes.PalSpawnerPrefix, StringComparison.OrdinalIgnoreCase) => AreaType.Pal,
+            var x when x.StartsWith(NameAffixes.MonoHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
+                AreaType.HumanBossMono,
+            var x when x.StartsWith(NameAffixes.SquadHumanBossSpawnerPrefix, StringComparison.OrdinalIgnoreCase) =>
+                AreaType.HumanBossSquad,
+            var x => throw new Exception($"Unknown spawner type: '{x}'"),
+        };
         area.IsInDungeon = filename.Contains(NameAffixes.DungeonSpawnerWord, StringComparison.OrdinalIgnoreCase);
-        area.IsFieldBoss = area.IsBoss && !area.IsInDungeon;
-        area.IsDungeonBoss = area.IsBoss && area.IsInDungeon;
-        area.IsDungeon = !area.IsBoss && area.IsInDungeon;
-        area.IsField = !area.IsBoss && !area.IsInDungeon;
         area.IsAllArea = filename.Contains(NameAffixes.AllAreaSpawnerWord, StringComparison.OrdinalIgnoreCase);
         area.IsOnlyHumans = !area.SpawnEntries
             .Exists(x => x.SpawnList.Exists(y => PalData[y.Name].IsPal && y.Name != UnrealNames.RowName));

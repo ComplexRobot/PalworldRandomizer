@@ -61,6 +61,18 @@
     type: bool
     default: true
     category: "Randomize"
+-   name: RandomizeHumanBosses
+    label: "Human Bosses"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
+-   name: RandomizeHumanBossesPals
+    label: "Human Boss Pals"
+    description: ""
+    type: bool
+    default: true
+    category: "Randomize"
 -   name: EqualizeAreaRarity
     label: "Equalize Global Rarity"
     description: ""
@@ -206,6 +218,70 @@
     type: bool
     default: false
     category: "Spawn Group Settings"
+-   name: HumanBossMin
+    label: "Total:"
+    description: ""
+    type: int
+    default: 3
+    min: 1
+    max: 3
+    category: "Spawn Group Settings"
+-   name: HumanBossMax
+    label: "Total:"
+    description: ""
+    type: int
+    default: 3
+    min: 1
+    max: 3
+    category: "Spawn Group Settings"
+-   name: HumanBossBossMin
+    label: "Bosses:"
+    description: ""
+    type: int
+    default: 1
+    min: 1
+    max: 99
+    category: "Spawn Group Settings"
+-   name: HumanBossBossMax
+    label: "Bosses:"
+    description: ""
+    type: int
+    default: 1
+    min: 1
+    max: 99
+    category: "Spawn Group Settings"
+-   name: HumanBossPalMin
+    label: "Pal Total:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 3
+    category: "Spawn Group Settings"
+-   name: HumanBossPalMax
+    label: "Pal Total:"
+    description: ""
+    type: int
+    default: 3
+    min: 0
+    max: 3
+    category: "Spawn Group Settings"
+-   name: HumanBossPalBossMin
+    label: "Pal Bosses:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 99
+    category: "Spawn Group Settings"
+-   name: HumanBossPalBossMax
+    label: "Pal Bosses:"
+    description: ""
+    type: int
+    default: 0
+    min: 0
+    max: 99
+    category: "Spawn Group Settings"
 -   name: RarityLevelBoost
     label: "Minimum Level For Rare Pals:"
     description: ""
@@ -317,6 +393,44 @@
     description: ""
     type: bool
     default: true
+    category: "Spawn Group Settings"
+-   name: MinOneCountSolo
+    label: "Min 1 Count Solo Pals"
+    description: ""
+    type: bool
+    default: false
+    category: "Spawn Group Settings"
+-   name: HumanDamageCap
+    label: "Humans:"
+    description: ""
+    type: decimal
+    default: 1
+    min: 0
+    max: 99999
+    category: "Spawn Group Settings"
+-   name: HumanBossDamageCap
+    label: "Human Bosses:"
+    description: ""
+    type: decimal
+    default: 2
+    min: 0
+    max: 99999
+    category: "Spawn Group Settings"
+-   name: PredatorDamageCap
+    label: "Predators:"
+    description: ""
+    type: decimal
+    default: 2
+    min: 0
+    max: 99999
+    category: "Spawn Group Settings"
+-   name: RaidDamageCap
+    label: "Raid Bosses:"
+    description: ""
+    type: decimal
+    default: 9999
+    min: 0
+    max: 99999
     category: "Spawn Group Settings"
 -   name: WeightTypeUniform
     label: "Random Weight Range:"

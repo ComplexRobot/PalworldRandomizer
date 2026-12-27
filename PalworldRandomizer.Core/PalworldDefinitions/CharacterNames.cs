@@ -225,6 +225,8 @@ public static class CharacterNames {
 
     /// <summary>The name of the pal <c>WorldTreeDragon</c>.</summary>
     public const string WorldTreeDragon = "WorldTreeDragon";
+    /// <summary>The name of the pal <c>KingWhale</c>.</summary>
+    public const string KingWhale = "KingWhale";
     /// <summary>The word that the names of the Terraria monsters contain.</summary>
     public const string TerrariaWord = "Yakushima";
     /// <summary>The start of the names of raid bosses that do not work.</summary>
@@ -262,8 +264,6 @@ public static class CharacterNames {
 
     /// <summary>The value of a spawn group's <c>OnlyTime</c> that limits it to the night.</summary>
     public const string Night = "Night";
-    /// <summary>The value of a spawn group's <c>OnlyTime</c> that sets no limit.</summary>
-    public const string AnyTime = "Undefined";
     /// <summary><see cref="Night"/> with the name of its enum <c>EPalOneDayTimeType</c>.</summary>
     public const string QualifiedNight = "EPalOneDayTimeType::Night";
 }

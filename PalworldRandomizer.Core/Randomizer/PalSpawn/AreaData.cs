@@ -6,8 +6,8 @@ using PalworldRandomizer.Core.PalworldDefinitions;
 namespace PalworldRandomizer.Core.Randomizer.PalSpawn;
 
 /// <summary>
-/// A spawn table: the spawn entries of one pal spawner, cage or egg spawner, with their average levels and flags that
-/// describe the kind of area.
+/// A spawn table: the spawn entries of one pal spawner, human boss spawner, cage or egg spawner, with their average
+/// levels and flags that describe the kind of area.
 /// </summary>
 /// <param name="spawnEntries">The initial <see cref="SpawnEntries"/>.</param>
 /// <param name="name">The initial <see cref="Filename"/>.</param>
@@ -32,13 +32,13 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     /// <summary>The type of area. Pal spawner, egg, cage, etc.</summary>
     public AreaType AreaType { get; set; } = AreaType.Undefined;
     /// <summary>The area is an overworld boss spawn.</summary>
-    public bool IsFieldBoss { get; set; } = false;
+    public bool IsFieldBoss => IsBoss && !IsInDungeon;
     /// <summary>The area is a dungeon boss spawn.</summary>
-    public bool IsDungeonBoss { get; set; } = false;
+    public bool IsDungeonBoss => IsBoss && IsInDungeon;
     /// <summary>The area is a dungeon non-boss spawn.</summary>
-    public bool IsDungeon { get; set; } = false;
+    public bool IsDungeon => !IsBoss && IsInDungeon;
     /// <summary>The area is an overworld non-boss spawn.</summary>
-    public bool IsField { get; set; } = false;
+    public bool IsField => !IsBoss && !IsInDungeon;
     /// <summary>The area is a boss spawn of any kind.</summary>
     public bool IsBoss { get; set; } = false;
     /// <summary>The area is a dungeon spawn of any kind.</summary>
@@ -49,6 +49,12 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     public bool IsCage => AreaType is AreaType.Cage;
     /// <summary>The area is an overworld egg spawn.</summary>
     public bool IsEgg => AreaType is AreaType.Egg;
+    /// <summary>The area is a human boss mono spawn.</summary>
+    public bool IsHumanBossMono => AreaType is AreaType.HumanBossMono;
+    /// <summary>The area is a human boss squad spawn.</summary>
+    public bool IsHumanBossSquad => AreaType is AreaType.HumanBossSquad;
+    /// <summary>The area is a human boss spawn of any kind.</summary>
+    public bool IsHumanBoss => IsHumanBossMono || IsHumanBossSquad;
     /// <summary>Named "allarea" - contains spawn points all over the map.</summary>
     public bool IsAllArea { get; set; } = false;
     /// <summary>The spawn list contains only humans.</summary>
@@ -73,10 +79,6 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
         MaxLevelNight = MaxLevelNight,
         Modified = Modified,
         AreaType = AreaType,
-        IsFieldBoss = IsFieldBoss,
-        IsDungeonBoss = IsDungeonBoss,
-        IsDungeon = IsDungeon,
-        IsField = IsField,
         IsBoss = IsBoss,
         IsInDungeon = IsInDungeon,
         IsAllArea = IsAllArea,
@@ -163,6 +165,10 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
         AreaType.Cage => $"Cage:{Filename}",
         AreaType.Egg => FileNameWithoutExtension[NameAffixes.EggSpawnerPrefix.Length..],
         AreaType.Pal => FileNameWithoutExtension[NameAffixes.PalSpawnerSheetsPrefix.Length..],
+        AreaType.HumanBossMono =>
+            $"BossMono:{FileNameWithoutExtension[NameAffixes.MonoHumanBossSpawnerPrefix.Length..]}",
+        AreaType.HumanBossSquad =>
+            $"BossSquad:{FileNameWithoutExtension[NameAffixes.SquadHumanBossSpawnerPrefix.Length..]}",
         var x => throw new Exception($"Unhandled area type '{x}'"),
     };
     /// <inheritdoc/>
@@ -170,8 +176,8 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
 
     /// <summary>
     /// Compares two areas for sorting. Modified areas come first. Among the rest, egg areas go after the others, then
-    /// cage areas, each rule applying only when the earlier ones tie. Remaining ties are ordered by
-    /// <see cref="AreaData.Filename"/>.
+    /// cage areas, then squad human boss areas, then mono human boss areas, each rule applying only when the earlier
+    /// ones tie. Remaining ties are ordered by <see cref="AreaData.Filename"/>.
     /// </summary>
     public static int AreaSortFunc(AreaData first, AreaData second) {
         if (first.Modified != second.Modified) {
@@ -184,6 +190,14 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
 
         if (first.IsCage != second.IsCage) {
             return (first.IsCage ? 1 : 0) - (second.IsCage ? 1 : 0);
+        }
+
+        if (first.IsHumanBossSquad != second.IsHumanBossSquad) {
+            return (first.IsHumanBossSquad ? 1 : 0) - (second.IsHumanBossSquad ? 1 : 0);
+        }
+
+        if (first.IsHumanBossMono != second.IsHumanBossMono) {
+            return (first.IsHumanBossMono ? 1 : 0) - (second.IsHumanBossMono ? 1 : 0);
         }
 
         return string.Compare(first.Filename, second.Filename);

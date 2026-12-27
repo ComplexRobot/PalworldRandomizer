@@ -40,4 +40,18 @@ public static class SpawnerProperties {
     public const string MinLevel = "MinLevel";
     /// <summary>The name of the property <c>MaxLevel</c>.</summary>
     public const string MaxLevel = "MaxLevel";
+    /// <summary>The name of the property <c>HumanName</c>.</summary>
+    public const string HumanName = "HumanName";
+    /// <summary>The name of the property <c>OtomoName</c>.</summary>
+    public const string OtomoName = "OtomoName";
+    /// <summary>The name of the property <c>BP_NPCSpawnPointComponent</c>.</summary>
+    public const string BP_NpcSpawnPointComponent = "BP_NPCSpawnPointComponent";
+    /// <summary>The name of the property <c>BP_NPCSpawnPointComponent1</c>.</summary>
+    public const string BP_NpcSpawnPointComponent1 = "BP_NPCSpawnPointComponent1";
+    /// <summary>The name of the property <c>BP_NPCSpawnPointComponent2</c>.</summary>
+    public const string BP_NpcSpawnPointComponent2 = "BP_NPCSpawnPointComponent2";
+    /// <summary>The name of the property <c>NPCName</c>.</summary>
+    public const string NpcName = "NPCName";
+    /// <summary>The name of the property <c>OverrideLevel</c>.</summary>
+    public const string OverrideLevel = "OverrideLevel";
 }

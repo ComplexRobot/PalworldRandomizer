@@ -12,4 +12,8 @@ public enum AreaType {
     Cage,
     /// <summary>Overworld egg spawner.</summary>
     Egg,
+    /// <summary>Overworld human boss spawn with solo human and optionally a pal.</summary>
+    HumanBossMono,
+    /// <summary>Overworld human boss spawn with 3 humans (boss + 2 adds).</summary>
+    HumanBossSquad,
 }

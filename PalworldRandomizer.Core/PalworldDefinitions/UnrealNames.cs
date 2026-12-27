@@ -12,6 +12,10 @@ public static class UnrealNames {
     public const string ClassSuffix = "_C";
     /// <summary>The prefix of the name of a class's default object.</summary>
     public const string DefaultObjectPrefix = "Default__";
+    /// <summary>The prefix of the name of a blueprint.</summary>
+    public const string BlueprintPrefix = "BP_";
+    /// <summary>The suffix of the name of a component template that a blueprint declares.</summary>
+    public const string GeneratedVariableSuffix = "_GEN_VARIABLE";
     /// <summary>The placeholder text that a text table holds in place of a translated text.</summary>
     public const string PlaceholderText = "en_text";
     /// <summary>The file extension of an Unreal package.</summary>

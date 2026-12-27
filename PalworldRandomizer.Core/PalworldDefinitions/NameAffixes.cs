@@ -50,10 +50,12 @@ public static class NameAffixes {
     public const string PalSpawnerPrefix = "BP_PalSpawner_";
     /// <summary>The prefix of the file name of a pal spawner sheet, which the simple name of its area omits.</summary>
     public const string PalSpawnerSheetsPrefix = "BP_PalSpawner_Sheets_";
+    /// <summary>The prefix of the file name of a spawner of one human boss.</summary>
+    public const string MonoHumanBossSpawnerPrefix = "BP_MonoNPCSpawnerBossBase_";
+    /// <summary>The prefix of the file name of a spawner of a squad of human bosses.</summary>
+    public const string SquadHumanBossSpawnerPrefix = "BP_SquadNPCSpawnerBossBase_";
     /// <summary>The prefix of the file name of an egg spawner.</summary>
     public const string EggSpawnerPrefix = "bp_palmapobjectspawner_";
-    /// <summary>The word that the file name of a spawner of a boss contains.</summary>
-    public const string BossSpawnerWord = "boss";
     /// <summary>The word that the file name of a spawner in a dungeon contains.</summary>
     public const string DungeonSpawnerWord = "dungeon";
     /// <summary>The word that the file name of a spawner with spawn points all over the map contains.</summary>

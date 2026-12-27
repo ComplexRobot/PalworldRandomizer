@@ -23,6 +23,10 @@ public static class SettingNames {
     public const string RandomizeAllArea = nameof(RandomizeAllArea);
     /// <summary>The internal name of the setting <c>RandomizeSingleSpawns</c>.</summary>
     public const string RandomizeSingleSpawns = nameof(RandomizeSingleSpawns);
+    /// <summary>The internal name of the setting <c>RandomizeHumanBosses</c>.</summary>
+    public const string RandomizeHumanBosses = nameof(RandomizeHumanBosses);
+    /// <summary>The internal name of the setting <c>RandomizeHumanBossesPals</c>.</summary>
+    public const string RandomizeHumanBossesPals = nameof(RandomizeHumanBossesPals);
     /// <summary>The internal name of the setting <c>EqualizeAreaRarity</c>.</summary>
     public const string EqualizeAreaRarity = nameof(EqualizeAreaRarity);
     /// <summary>The internal name of the setting <c>MethodFull</c>.</summary>
@@ -63,6 +67,22 @@ public static class SettingNames {
     public const string MultiBoss = nameof(MultiBoss);
     /// <summary>The internal name of the setting <c>VanillaRestrict</c>.</summary>
     public const string VanillaRestrict = nameof(VanillaRestrict);
+    /// <summary>The internal name of the setting <c>HumanBossMin</c>.</summary>
+    public const string HumanBossMin = nameof(HumanBossMin);
+    /// <summary>The internal name of the setting <c>HumanBossMax</c>.</summary>
+    public const string HumanBossMax = nameof(HumanBossMax);
+    /// <summary>The internal name of the setting <c>HumanBossBossMin</c>.</summary>
+    public const string HumanBossBossMin = nameof(HumanBossBossMin);
+    /// <summary>The internal name of the setting <c>HumanBossBossMax</c>.</summary>
+    public const string HumanBossBossMax = nameof(HumanBossBossMax);
+    /// <summary>The internal name of the setting <c>HumanBossPalMin</c>.</summary>
+    public const string HumanBossPalMin = nameof(HumanBossPalMin);
+    /// <summary>The internal name of the setting <c>HumanBossPalMax</c>.</summary>
+    public const string HumanBossPalMax = nameof(HumanBossPalMax);
+    /// <summary>The internal name of the setting <c>HumanBossPalBossMin</c>.</summary>
+    public const string HumanBossPalBossMin = nameof(HumanBossPalBossMin);
+    /// <summary>The internal name of the setting <c>HumanBossPalBossMax</c>.</summary>
+    public const string HumanBossPalBossMax = nameof(HumanBossPalBossMax);
     /// <summary>The internal name of the setting <c>RarityLevelBoost</c>.</summary>
     public const string RarityLevelBoost = nameof(RarityLevelBoost);
     /// <summary>The internal name of the setting <c>Rarity67MinLevel</c>.</summary>
@@ -97,6 +117,16 @@ public static class SettingNames {
     public const string AllowCagedHumans = nameof(AllowCagedHumans);
     /// <summary>The internal name of the setting <c>StartSheepBall</c>.</summary>
     public const string StartSheepBall = nameof(StartSheepBall);
+    /// <summary>The internal name of the setting <c>MinOneCountSolo</c>.</summary>
+    public const string MinOneCountSolo = nameof(MinOneCountSolo);
+    /// <summary>The internal name of the setting <c>HumanDamageCap</c>.</summary>
+    public const string HumanDamageCap = nameof(HumanDamageCap);
+    /// <summary>The internal name of the setting <c>HumanBossDamageCap</c>.</summary>
+    public const string HumanBossDamageCap = nameof(HumanBossDamageCap);
+    /// <summary>The internal name of the setting <c>PredatorDamageCap</c>.</summary>
+    public const string PredatorDamageCap = nameof(PredatorDamageCap);
+    /// <summary>The internal name of the setting <c>RaidDamageCap</c>.</summary>
+    public const string RaidDamageCap = nameof(RaidDamageCap);
     /// <summary>The internal name of the setting <c>WeightTypeUniform</c>.</summary>
     public const string WeightTypeUniform = nameof(WeightTypeUniform);
     /// <summary>The internal name of the setting <c>WeightTypeCustom</c>.</summary>
