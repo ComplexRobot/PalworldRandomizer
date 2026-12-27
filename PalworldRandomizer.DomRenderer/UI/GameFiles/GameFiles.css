@@ -19,6 +19,19 @@
     border-radius: var(--radius-m);
 }
 
+/*
+    The text box and the place beside it, which is as wide as the button of a warning. The place stays while the box has
+    no warning, so that nothing on the page moves when a warning comes or goes.
+*/
+.file-text {
+    flex: 1 1 16rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(var(--symbol-size) + 2 * (var(--space-m) + var(--line-width)));
+    align-items: center;
+    gap: var(--space-m);
+    min-width: 0;
+}
+
 /* The box of a file that the app needs glows. */
 .file-box[data-needed="true"] {
     border-color: var(--color-accent);

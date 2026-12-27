@@ -65,6 +65,7 @@ from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, FAILED_WORKER
     NO_MEMORY_TOAST, RECORD_LOADS, REFUSED_MEMORY, check_blocked_storage, check_failed_dotnet,
     check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet,
     refuse_memory)
+from browser_steady_boxes import check_steady_boxes
 from browser_strip import check_strip
 from browser_subpages import check_all_subpages
 from browser_tab_drag import check_tab_drag
@@ -160,6 +161,9 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Small text case", check_small_text, chromium, servers.app),
         Case("Toast scrolling case", check_toast_scrolling, chromium, servers.app),
         Case("Phone case", check_phone, chromium, servers.app),
+        Case("Steady boxes case, one button", partial(check_steady_boxes, "one button"), chromium, servers.app,
+            WITHOUT_HANDLES),
+        Case("Steady boxes case, two buttons", partial(check_steady_boxes, "two buttons"), chromium, servers.app),
         Case("History case", check_history, chromium, servers.app),
         Case("User reload case", check_user_reloads, chromium, servers.app, RECORD_LOADS),
         Case("Full storage case", check_full_storage, chromium, servers.app, COUNT_REFUSED_WRITES),

@@ -119,14 +119,16 @@ export function GameFileBox(properties: IGameFileBoxProperties): ReactNode {
             }}>
                 <SymbolText Name="Folder" />
             </DialogButton>
-            <FileTextBox Id={id} DescriptionIds={`${descriptionId} ${noteId}`} File={box.File}
-                IsInvalid={box.Problem !== null}
-                Hint={TextOf(texts, takesPaths ? "TypeFileHint" : "DropFileHint")}
-                OnType={takesPaths ? text => {
-                    files.Type(name, text);
-                } : null} />
-            {box.Problem !== null && <FileWarning Name={name} Files={files}
-                Text={ProblemText(box.Problem, name, texts)} />}
+            <div className="file-text">
+                <FileTextBox Id={id} DescriptionIds={`${descriptionId} ${noteId}`} File={box.File}
+                    IsInvalid={box.Problem !== null}
+                    Hint={TextOf(texts, takesPaths ? "TypeFileHint" : "DropFileHint")}
+                    OnType={takesPaths ? text => {
+                        files.Type(name, text);
+                    } : null} />
+                {box.Problem !== null && <FileWarning Name={name} Files={files}
+                    Text={ProblemText(box.Problem, name, texts)} />}
+            </div>
             {hasUnkept && <DialogButton Text={TextOf(texts, "ChooseUnkeptFileButtonName")} File={name} OnClick={() => {
                 files.ChooseUnkept(name);
             }} />}
