@@ -66,6 +66,9 @@ export class GameFiles implements IGameFiles {
     /** Gives the texts of the app in the present language. */
     private readonly _texts: () => Texts;
 
+    /** The path in the box of each file, or null for an empty box, as the UI last learned or told it. */
+    private readonly _present = new Map<GameFileName, string | null>();
+
     /** Whether the dialog is open. */
     private _isChoosing = false;
 
@@ -85,12 +88,20 @@ export class GameFiles implements IGameFiles {
     /** The file that was kept last, whether it is still there or not. */
     public async ReadKept(name: GameFileName): Promise<IGameFile | null> {
         const path = await this._kept.Read(name);
+
+        // The user can have put another file into the box meanwhile.
+        if (!this._present.has(name)) {
+            this._present.set(name, path);
+        }
+
         return path === null ? null : new GamePath(path);
     }
 
     /** Keeps the path of the file. Every path can be kept. */
     public async Keep(name: GameFileName, file: IGameFile | null): Promise<boolean> {
-        await this._kept.Keep(name, file === null ? null : PathOf(file));
+        const path = file === null ? null : PathOf(file);
+        this._present.set(name, path);
+        await this._kept.Keep(name, path);
         return true;
     }
 
@@ -99,7 +110,7 @@ export class GameFiles implements IGameFiles {
         return this._files.FindFault(PathOf(file));
     }
 
-    /** Opens the dialog in the folder of the kept file. Gives null at once while the dialog is open already. */
+    /** Opens the dialog at the file in the box. Gives null at once while the dialog is open already. */
     public async Choose(name: GameFileName, showsAllFiles: boolean): Promise<IGameFile | null> {
         if (this._isChoosing) {
             return null;
@@ -108,7 +119,7 @@ export class GameFiles implements IGameFiles {
         this._isChoosing = true;
 
         try {
-            const present = await this._kept.Read(name);
+            const present = this._present.get(name) ?? null;
             const title = TextOf(this._texts(), _dialogs[name].Title);
             const path = await this._files.Choose(title, this.TypesOf(name, showsAllFiles), present);
             return path === null ? null : new GamePath(path);

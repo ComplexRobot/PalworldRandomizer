@@ -3,11 +3,13 @@
 //! page starts, and removes it.
 #![windows_subsystem = "windows"]
 
+mod DialogFolder;
 mod FileFault;
 mod FileType;
 mod HostLog;
 mod IDisk;
 mod IFileChooser;
+mod IFileLook;
 mod INotice;
 mod IQuestion;
 mod ISplash;
@@ -28,6 +30,7 @@ mod Windows;
 
 use crate::IDisk::IDisk as _;
 use crate::IFileChooser::IFileChooser as _;
+use crate::IFileLook::IFileLook as _;
 use crate::INotice::INotice as _;
 #[cfg(target_os = "linux")]
 use crate::Linux::GtkChooser::GtkChooser as Chooser;
@@ -173,8 +176,10 @@ fn StartDrag(window: Window, across: f64, down: f64) -> tauri::Result<bool> {
 }
 
 /// Has the user choose a file in a dialog over the window, and returns its path, or none when the user cancels. The
-/// dialog has the title, starts in the folder of the present file and shows the files of the first type at first. The
-/// page calls this. The main thread only opens the dialog, so that the page and the window go on meanwhile.
+/// dialog has the title and shows the files of the first type at first. It starts in the folder of the present file, or
+/// in the present path when that is a folder. When the drive does not answer soon, it starts where the system chooses,
+/// because the dialog of Windows shows only once its folder has answered. The page calls this. The main thread only
+/// opens the dialog, so that the page and the window go on meanwhile.
 #[tauri::command]
 async fn ChooseFile(
     window: Window,
@@ -182,12 +187,12 @@ async fn ChooseFile(
     types: Vec<FileType::FileType>,
     present: Option<PathBuf>,
 ) -> Result<Option<PathBuf>, InvokeError> {
+    let look = move || present.and_then(|path| DialogFolder::FindFolder(SystemDisk::SystemDisk, path));
+    let folder = spawn_blocking(look).await?;
     let (answer, mut chosen) = channel(1);
     let owner = window.clone();
     window.run_on_main_thread(move || {
-        let folder = present.as_deref().and_then(Path::parent);
-
-        if let Err(failure) = Chooser.Open(&owner, &title, &types, folder, answer) {
+        if let Err(failure) = Chooser.Open(&owner, &title, &types, folder.as_deref(), answer) {
             error!("{failure}");
         }
     })?;
@@ -198,7 +203,7 @@ async fn ChooseFile(
 /// runs on a thread that is meant for waiting, because a drive can take long to answer or never do so.
 #[tauri::command]
 async fn FindFileFault(path: PathBuf) -> Result<Option<&'static str>, InvokeError> {
-    let tried = spawn_blocking(move || FileFault::TryFile(&path).err().map(|fault| fault.Name()));
+    let tried = spawn_blocking(move || SystemDisk::SystemDisk.TryFile(&path).err().map(|fault| fault.Name()));
     Ok(tried.await?)
 }
 

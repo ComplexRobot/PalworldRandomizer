@@ -16,8 +16,8 @@ export class KeptPaths {
     }
 
     /**
-     * The path that was kept last for the file, or null when none is. Settings that cannot be read hold none, and the
-     * UI tells the user about them.
+     * The path that was kept last for the file, or null when none is. Damaged settings hold none, and the UI tells the
+     * user about them. Rejects when the system does not let the app read the settings.
      */
     public async Read(name: GameFileName): Promise<string | null> {
         const saved: SavedPaths = KeptSettings(await this._storage.Read());

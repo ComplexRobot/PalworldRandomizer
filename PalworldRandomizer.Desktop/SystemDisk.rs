@@ -1,9 +1,11 @@
 //! The computer's files through the system.
 
+use crate::FileFault::FileFault;
 use crate::IDisk::IDisk;
+use crate::IFileLook::IFileLook;
 use std::error::Error;
-use std::fs::{OpenOptions, create_dir_all, read_dir, remove_dir_all, remove_file, rename};
-use std::io::{self, ErrorKind, Write as _};
+use std::fs::{File, OpenOptions, create_dir_all, metadata, read_dir, remove_dir_all, remove_file, rename};
+use std::io::{self, ErrorKind, Read as _, Write as _, copy, sink};
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
@@ -30,6 +32,17 @@ const _programMode: u32 = 0o755;
 /// file stands in the place of such a folder.
 const _noFile: [ErrorKind; 2] = [ErrorKind::NotFound, ErrorKind::NotADirectory];
 
+/// What else the system says of a path at which the app finds no file: that no file may have such a name, or that the
+/// network or the computer that holds the file is out of reach or does not answer in time.
+const _outOfReach: [ErrorKind; 6] = [
+    ErrorKind::InvalidFilename,
+    ErrorKind::InvalidInput,
+    ErrorKind::NetworkDown,
+    ErrorKind::NetworkUnreachable,
+    ErrorKind::HostUnreachable,
+    ErrorKind::TimedOut,
+];
+
 /// The files of the computer, which the system makes and removes.
 pub(crate) struct SystemDisk;
 
@@ -41,6 +54,45 @@ fn NotWritten(path: &Path, failure: &io::Error) -> String {
 /// What the error log says when the system does not let the app remove what has the path.
 fn NotRemoved(path: &Path, failure: &io::Error) -> String {
     format!("The app cannot remove {}: {failure}", path.display())
+}
+
+/// The fault that the system told when it did not open or read a file.
+fn FaultOf(failure: &io::Error) -> FileFault {
+    let kind = failure.kind();
+
+    if _noFile.contains(&kind) || _outOfReach.contains(&kind) {
+        FileFault::Missing
+    } else {
+        FileFault::Unopened
+    }
+}
+
+impl IFileLook for SystemDisk {
+    /// Opens nothing but a file, because the open of a pipe waits for its other end.
+    fn TryFile(&self, path: &Path) -> Result<(), FileFault> {
+        if !path.is_absolute() {
+            return Err(FileFault::Missing);
+        }
+
+        let found = metadata(path).map_err(|failure| FaultOf(&failure))?;
+
+        if found.is_dir() {
+            return Err(FileFault::Folder);
+        }
+
+        if !found.is_file() {
+            return Err(FileFault::Unopened);
+        }
+
+        let read = File::open(path).and_then(|file| copy(&mut file.take(1), &mut sink()));
+        read.map_err(|failure| FaultOf(&failure))?;
+        Ok(())
+    }
+
+    /// Asks the system for the path.
+    fn IsFolder(&self, path: &Path) -> bool {
+        path.is_dir()
+    }
 }
 
 impl IDisk for SystemDisk {

@@ -5,8 +5,9 @@ import type { FileType } from "./FileType.js";
 export interface ISystemFiles {
     /**
      * Opens the dialog of the system with the title and gives the path of the chosen file, or null when the user
-     * cancels. The dialog starts in the folder of the present file, unless that is null, and shows the files of the
-     * first type at first, or every file when no type is given.
+     * cancels. The dialog starts in the folder of the present file, or in the present path when that is a folder, and
+     * where the system chooses when it is null or out of reach. It shows the files of the first type at first, or every
+     * file when no type is given.
      */
     Choose(title: string, types: readonly FileType[], present: string | null): Promise<string | null>;
 

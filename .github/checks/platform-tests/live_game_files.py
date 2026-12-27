@@ -41,6 +41,11 @@ CLOSE_MESSAGE = "Close notification"
 ALL_FILES_SWITCH = "Show all files in the dialog"
 ARCHIVE_TYPE = "Archives"
 
+# A file on a server at an address that belongs to no computer, and the seconds in which the dialog has to open all the
+# same. Windows looks for such a server for about 21 seconds.
+UNANSWERED_FILE = r"\\192.0.2.1\share\Pal-Windows.pak"
+SOON_SECONDS = 10
+
 # A file with the ending of no game file, which no program of the system knows.
 OTHER_FILE = "Other.unknown"
 
@@ -210,6 +215,33 @@ class GameFilesTests(WindowTestCase):
             self.wait_for_boxes(session, "choose the archive", [archive, ""], [EMPTY.format(NAMES[MAPPINGS])])
             self.choose(session, MAPPINGS, self.files[MAPPINGS])
             self.wait_for_boxes(session, "choose the mapping file", self.files, [])
+
+    # After the user typed the path of a folder, the dialog opens in that folder and not in the one above it.
+    def test_the_dialog_opens_in_a_typed_folder(self) -> None:
+        with self.session() as session:
+            self.open_setup(session)
+            self.type_path(session, ARCHIVE, str(self.folder))
+            session.waits.wait_until("type the path of a folder", f"{str(self.folder)!r} in the first box",
+                lambda: text_boxes(session)[ARCHIVE].value, lambda value: value == str(self.folder), WAIT_SECONDS)
+            dialog = self.open_dialog(session, ARCHIVE)
+            session.waits.wait_until("open the dialog", f"{NAMES[ARCHIVE]!r} in its list", dialog.names,
+                lambda names: NAMES[ARCHIVE] in names, DIALOG_SECONDS)
+            dialog.cancel()
+            self.wait_for_close(session, "press Escape", dialog)
+
+    # The dialog opens soon although the server of the present file does not answer.
+    @unittest.skipUnless(sys.platform == WINDOWS, "Only Windows waits for the folder before it shows a dialog.")
+    def test_the_dialog_does_not_wait_for_a_server(self) -> None:
+        self.files[ARCHIVE] = UNANSWERED_FILE
+        settings_path().write_text(json.dumps(dict(zip(FILE_NAMES, self.files, strict=True))), ENCODING)
+
+        with self.session() as session:
+            self.open_setup(session)
+            started = self.clock.now()
+            dialog = self.open_dialog(session, ARCHIVE)
+            self.assertLess(self.clock.now() - started, SOON_SECONDS, "seconds until the dialog opened")
+            dialog.cancel()
+            self.wait_for_close(session, "press Escape", dialog)
 
     # A dialog that stays open for long brings up no question about a restart, which would add an entry to the error
     # log. Escape then closes it and leaves the files as they were.
