@@ -36,14 +36,6 @@ public class GameStruct {
                 && x.Name.StartsWith(UnrealNames.DefaultObjectPrefix))!.Properties;
 
             LoadFromAssetProperties(mainProperties);
-
-            var components = exports.Where(x => x.Name.StartsWith(UnrealNames.BlueprintPrefix)
-                && x.Name.EndsWith(UnrealNames.GeneratedVariableSuffix));
-
-            foreach (var component in components) {
-                Properties.Add(component.Name[..^UnrealNames.GeneratedVariableSuffix.Length],
-                    new GameStruct(component.Properties));
-            }
         }
     }
 
@@ -146,56 +138,6 @@ public class GameStruct {
             ]
         }
     );
-
-    /// <summary>
-    /// Converts mono human boss spawn data to an enumerable of <see cref="SpawnEntry"/>.
-    /// </summary>
-    public IEnumerable<SpawnEntry> HumanBossMonoToSpawnEntries() => [new SpawnEntry {
-        SpawnList = [..
-            ((IEnumerable<GameStruct>)[
-                .. (IEnumerable<GameStruct>)(PropertyExists(SpawnerProperties.HumanName, out GameStruct humanName)
-                    ? [humanName] : []),
-                .. (IEnumerable<GameStruct>)(PropertyExists(SpawnerProperties.OtomoName, out GameStruct otomoName)
-                    ? [otomoName] : []),
-            ])
-            .Where(x => x.Key is not null and not UnrealNames.None)
-            .Select(x => new SpawnData {
-                Name = x.Key!,
-                MinLevel = Level,
-                MaxLevel = Level,
-            })
-        ]
-    }];
-
-    /// <summary>
-    /// Converts squad human boss spawn data to an enumerable of <see cref="SpawnEntry"/>.
-    /// </summary>
-    public IEnumerable<SpawnEntry> HumanBossSquadToSpawnEntries() => [..
-        ((IEnumerable<GameStruct>)[
-                BP_NpcSpawnPointComponent,
-                BP_NpcSpawnPointComponent1,
-                BP_NpcSpawnPointComponent2,
-            ])
-        .Select(x =>
-            new SpawnEntry {
-                SpawnList = [..
-                    ((IEnumerable<GameStruct>)[
-                        .. (IEnumerable<GameStruct>)(x.PropertyExists(SpawnerProperties.NpcName, out GameStruct npcName)
-                            ? [npcName] : []),
-                        .. (IEnumerable<GameStruct>)(
-                            x.PropertyExists(SpawnerProperties.OtomoName, out GameStruct otomoName)
-                                ? [otomoName] : []),
-                    ])
-                    .Where(y => y.Key is not null and not UnrealNames.None)
-                    .Select(z => new SpawnData {
-                        Name = z.Key!,
-                        MinLevel = x.OverrideLevel,
-                        MaxLevel = x.OverrideLevel,
-                    })
-                ]
-            }
-        )
-    ];
 
     /// <summary>
     /// Dictionary containing all defined properties.<br/>
@@ -315,40 +257,5 @@ public class GameStruct {
     public int MaxLevel {
         get => (int)Properties[SpawnerProperties.MaxLevel]!;
         set => Properties[SpawnerProperties.MaxLevel] = value;
-    }
-    /// <summary>Properties: { Key }<br/>Character ID of a human.</summary>
-    public GameStruct HumanName {
-        get => (GameStruct)Properties[SpawnerProperties.HumanName]!;
-        set => Properties[SpawnerProperties.HumanName] = value;
-    }
-    /// <summary>Properties: { Key }<br/>Character ID of a pal.</summary>
-    public GameStruct OtomoName {
-        get => (GameStruct)Properties[SpawnerProperties.OtomoName]!;
-        set => Properties[SpawnerProperties.OtomoName] = value;
-    }
-    /// <summary>Main spawn component for human boss groups.</summary>
-    public GameStruct BP_NpcSpawnPointComponent {
-        get => (GameStruct)Properties[SpawnerProperties.BP_NpcSpawnPointComponent]!;
-        set => Properties[SpawnerProperties.BP_NpcSpawnPointComponent] = value;
-    }
-    /// <summary>Extra spawn component for human boss groups.</summary>
-    public GameStruct BP_NpcSpawnPointComponent1 {
-        get => (GameStruct)Properties[SpawnerProperties.BP_NpcSpawnPointComponent1]!;
-        set => Properties[SpawnerProperties.BP_NpcSpawnPointComponent1] = value;
-    }
-    /// <summary>Extra spawn component for human boss groups.</summary>
-    public GameStruct BP_NpcSpawnPointComponent2 {
-        get => (GameStruct)Properties[SpawnerProperties.BP_NpcSpawnPointComponent2]!;
-        set => Properties[SpawnerProperties.BP_NpcSpawnPointComponent2] = value;
-    }
-    /// <summary>Properties: { Key }<br/>Character ID.</summary>
-    public GameStruct NpcName {
-        get => (GameStruct)Properties[SpawnerProperties.NpcName]!;
-        set => Properties[SpawnerProperties.NpcName] = value;
-    }
-    /// <summary>Level of a character spawn.</summary>
-    public int OverrideLevel {
-        get => (int)Properties[SpawnerProperties.OverrideLevel]!;
-        set => Properties[SpawnerProperties.OverrideLevel] = value;
     }
 }

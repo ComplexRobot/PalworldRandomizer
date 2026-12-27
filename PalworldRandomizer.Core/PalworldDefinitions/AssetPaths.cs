@@ -32,10 +32,6 @@ public static class AssetPaths {
     public const string SheepBallSpawner = "BP_PalSpawner_Sheets_green_A_SheepBall.uasset";
     /// <summary>The name of the table of the pals in cages.</summary>
     public const string CapturedCageTableName = "DT_CapturedCagePal";
-    /// <summary>The name of the character table of the humans.</summary>
-    public const string HumanTableName = "DT_PalHumanParameter";
-    /// <summary>The name of the character table of the pals.</summary>
-    public const string MonsterTableName = "DT_PalMonsterParameter";
 
     /// <summary>
     /// The file names of the weapon icon PNG files, keyed by the weapon type in the character table's

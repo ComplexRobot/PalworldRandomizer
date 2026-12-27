@@ -863,19 +863,6 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
                 && BossesEverywhere(area))) {
                 MergeBossesEverywhere(area);
             }
-
-            if (settings.Bool(SettingNames.RandomizeHumanBosses)) {
-                RandomizeHumanBossNames();
-            }
-
-            if (settings.Bool(SettingNames.RandomizeHumanBossesPals)) {
-                RandomizeHumanBossPals();
-            }
-
-            if (settings.Bool(SettingNames.RandomizeHumanBosses)
-                || settings.Bool(SettingNames.RandomizeHumanBossesPals)) {
-                ApplyHumanBossLevels();
-            }
         }
 
         _areaList.Sort(AreaData.AreaSortFunc);
@@ -1013,10 +1000,11 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// <summary>
     /// Sets <see cref="_areaList"/> to a copy of all areas and <see cref="_subList"/> to those of them whose kind
     /// the form selects for randomization. An all-area area is selected by the form's all-area option alone, and
-    /// another single spawn area by its single spawn option alone. Human boss areas are never selected, and the sheep
-    /// ball spawner is not when the form's start sheep ball option is on. Unless the form's method is no
-    /// randomization, <see cref="_subList"/> then gets a clone of each selected area that is no boss and no cage and
-    /// passes <see cref="BossesEverywhere"/>, marked as a boss area and with a <c>~</c> in front of its file name.
+    /// another single spawn area by its single spawn option alone. The sheep ball spawner is not selected when the
+    /// form's start sheep ball option is on. Unless the form's method is no randomization, <see cref="_subList"/> then
+    /// gets a clone of each selected area that is no boss and no cage and passes <see cref="BossesEverywhere"/>, marked
+    /// as a boss area and with a <c>~</c> in front of its file name. The clone keeps the field or dungeon flag of its
+    /// area and gets no field boss or dungeon boss flag.
     /// </summary>
     private void SelectAreas() {
         _areaList = data.AreaDataCopy();
@@ -1036,8 +1024,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
                     || settings.Bool(SettingNames.RandomizeSingleSpawns) && area.IsSingleSpawn)
             )
             && (!settings.Bool(SettingNames.StartSheepBall)
-                || area.Filename != AssetPaths.SheepBallSpawner)
-            && !area.IsHumanBoss);
+                || area.Filename != AssetPaths.SheepBallSpawner));
 
         if (!settings.Bool(SettingNames.MethodNone)) {
             List<AreaData> addedBosses = _subList.FindAll(area => !area.IsBoss && !area.IsCage
@@ -1124,7 +1111,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
 
     /// <summary>
     /// Returns whether the form's night-only option for the kind of <paramref name="area"/> (field, dungeon,
-    /// dungeon boss or field boss) equals <paramref name="condition"/>.
+    /// dungeon boss or field boss) equals <paramref name="condition"/>. False for an egg and a cage, which have no
+    /// such option.
     /// </summary>
     private bool NightOnly(AreaData area, bool condition = true) =>
             (settings.Bool(SettingNames.NightOnly) == condition && area.IsField)
@@ -1942,8 +1930,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// then pals, then by falling <see cref="Rarity"/>. Then sets the counts of each species: the form's base count
     /// range unless the vanilla group option is on, times <see cref="CountMultiplier"/> for
     /// <paramref name="area"/>, clamped to the form's range for the first species or for the others, each with its
-    /// own range for bosses. Under the form's minimum one count solo option, the first minimum of an entry with one
-    /// species is at least 1.
+    /// own range for bosses.
     /// </summary>
     private void SortAndCountSpawns(SpawnEntry spawnEntry, AreaData area) {
         if (settings.Bool(SettingNames.GroupRandom)) {
@@ -1973,10 +1960,6 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
             int max = data.IsBoss(spawnData) ? _countClampBossMax : _countClampMax;
             int firstMin = data.IsBoss(spawnData) ? _countClampFirstBossMin : _countClampFirstMin;
             int firstMax = data.IsBoss(spawnData) ? _countClampFirstBossMax : _countClampFirstMax;
-
-            if (settings.Bool(SettingNames.MinOneCountSolo) && spawnEntry.SpawnList.Count == 1) {
-                firstMin = Math.Max(1, firstMin);
-            }
 
             if (i == 0) {
                 spawnData.MinCount =
@@ -2320,12 +2303,11 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// Fits the entries <paramref name="spawnEntries"/> of <paramref name="area"/> to the form's options. With the
-    /// form's no randomization method, removes every species whose name is not allowed. Removes every entry left
-    /// without species, sets the egg respawn time of an egg area to the form's, and clears the night-only flag of
-    /// each entry when the form's night-only option for the area is off. Then applies
-    /// <see cref="ApplyVanillaLevelsAndCounts"/> to each species of every entry whose first species is not
-    /// <c>RowName</c>.
+    /// Fits the entries <paramref name="spawnEntries"/> of <paramref name="area"/> to the form's options. Removes
+    /// every species whose name is not allowed and every entry left without species, sets the egg respawn time of an
+    /// egg area to the form's, and clears the night-only flag of each entry when the form's night-only option for the
+    /// area is off. Then applies <see cref="ApplyVanillaLevelsAndCounts"/> to each species of every entry whose first
+    /// species is not <c>RowName</c>.
     /// </summary>
     /// <returns>True when a species, an entry, the egg respawn time, a night-only flag, a level or a count
     /// changed.</returns>
@@ -2333,8 +2315,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         int changes = 0;
 
         foreach (SpawnEntry spawnEntry in spawnEntries) {
-            changes += spawnEntry.SpawnList.RemoveAll(spawnData => !_allowedNames.Contains(spawnData.Name)
-                && settings.Bool(SettingNames.MethodNone));
+            changes += spawnEntry.SpawnList.RemoveAll(spawnData => !_allowedNames.Contains(spawnData.Name));
         }
 
         changes += spawnEntries.RemoveAll(entry => entry.SpawnList.Count == 0);
@@ -3333,163 +3314,6 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         }
 
         WriteAreaAsset(area);
-    }
-
-    /// <summary>
-    /// Gives each human boss area of <see cref="_areaList"/> new human names. The first species of its first entry
-    /// gets a name from <see cref="RandomHumanBossName"/>. In a squad, <see cref="RandomizeSquadNames"/> names the
-    /// other members, with the member counts clamped from the form's human boss minimum and maximum and the boss
-    /// counts from its human boss boss minimum and maximum. The human names are the distinct species names of
-    /// <see cref="_humanSpawns"/>, and the boss names those of <see cref="Data.HumanBossNames"/>.
-    /// </summary>
-    private void RandomizeHumanBossNames() {
-        int minHumanBoss = Math.Clamp(settings.Int(SettingNames.HumanBossMin), 1, 3);
-        int maxHumanBoss = Math.Clamp(settings.Int(SettingNames.HumanBossMax), minHumanBoss, 3);
-        int minHumanBossBoss = Math.Clamp(settings.Int(SettingNames.HumanBossBossMin), 1, maxHumanBoss);
-        int maxHumanBossBoss = Math.Clamp(settings.Int(SettingNames.HumanBossBossMax), minHumanBossBoss, maxHumanBoss);
-
-        var humanNamesOriginal = _humanSpawns.SelectMany(x => x.SpawnList.Select(y => y.Name)).Distinct();
-        List<string> humanNames = [.. humanNamesOriginal];
-        List<string> humanBossNames = [.. data.HumanBossNames];
-
-        foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
-            area.SpawnEntries[0].SpawnList[0].Name = RandomHumanBossName(humanBossNames);
-
-            if (area.IsHumanBossSquad) {
-                RandomizeSquadNames(area, minHumanBoss, maxHumanBoss, minHumanBossBoss, maxHumanBossBoss, humanNames,
-                    humanNamesOriginal, humanBossNames);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Draws from <see cref="_random"/> a member count from <paramref name="minHumanBoss"/> to
-    /// <paramref name="maxHumanBoss"/>, then a boss count from <paramref name="minHumanBossBoss"/> to
-    /// <paramref name="maxHumanBossBoss"/>. The first entry of <paramref name="area"/> counts as one member and one
-    /// boss. Each following entry up to the member count gets a name for its first species, from
-    /// <see cref="RandomHumanBossName"/> until the boss count is reached and from <see cref="RandomHumanName"/> after
-    /// it. Then <paramref name="area"/> keeps only the first member count of entries.
-    /// </summary>
-    private void RandomizeSquadNames(AreaData area, int minHumanBoss, int maxHumanBoss, int minHumanBossBoss,
-        int maxHumanBossBoss, List<string> humanNames, IEnumerable<string> humanNamesOriginal,
-        List<string> humanBossNames) {
-        int count = _random.Next(minHumanBoss, maxHumanBoss + 1);
-        int bossCount = _random.Next(minHumanBossBoss, maxHumanBossBoss + 1);
-        (int namesAdded, int bossNamesAdded) = (1, 1);
-
-        while (namesAdded < count) {
-            if (bossNamesAdded < bossCount) {
-                area.SpawnEntries[namesAdded].SpawnList[0].Name = RandomHumanBossName(humanBossNames);
-                ++bossNamesAdded;
-            } else {
-                area.SpawnEntries[namesAdded].SpawnList[0].Name = RandomHumanName(humanNames, humanNamesOriginal);
-            }
-
-            ++namesAdded;
-        }
-
-        area.SpawnEntries = area.SpawnEntries[..count];
-    }
-
-    /// <summary>
-    /// Returns a name drawn with <see cref="RandomName"/> from <paramref name="humanNames"/>, which is refilled from
-    /// <paramref name="humanNamesOriginal"/> when it runs empty.
-    /// </summary>
-    private string RandomHumanName(List<string> humanNames, IEnumerable<string> humanNamesOriginal) =>
-        RandomName(humanNames, humanNamesOriginal);
-
-    /// <summary>
-    /// Returns a name drawn with <see cref="RandomName"/> from <paramref name="humanBossNames"/>, which is refilled
-    /// from <see cref="Data.HumanBossNames"/> when it runs empty.
-    /// </summary>
-    private string RandomHumanBossName(List<string> humanBossNames) =>
-        RandomName(humanBossNames, data.HumanBossNames);
-
-    /// <summary>
-    /// Gives the human bosses of each human boss area of <see cref="_areaList"/> new pals. For each area it draws from
-    /// <see cref="_random"/> a pal count within the form's human boss pal minimum and maximum, then a boss pal count
-    /// within its human boss pal boss minimum and maximum, each at most the area's entry count. Each entry keeps only
-    /// its first species. Then each entry up to the pal count gets one pal added: a boss pal until the boss pal count
-    /// is reached, a pal after it. The names are drawn with <see cref="RandomName"/> from the pals of
-    /// <see cref="_basicSpawnsOriginal"/> and from the boss pals of <see cref="_bossSpawnsOriginal"/>.
-    /// </summary>
-    private void RandomizeHumanBossPals() {
-        int minHumanBossPal = Math.Clamp(settings.Int(SettingNames.HumanBossPalMin), 0, 3);
-        int maxHumanBossPal = Math.Clamp(settings.Int(SettingNames.HumanBossPalMax), minHumanBossPal, 3);
-        int minHumanBossPalBoss = Math.Clamp(settings.Int(SettingNames.HumanBossPalBossMin), 0, maxHumanBossPal);
-        int maxHumanBossPalBoss = Math.Clamp(settings.Int(SettingNames.HumanBossPalBossMax), minHumanBossPalBoss,
-            maxHumanBossPal);
-
-        var palNamesOriginal = _basicSpawnsOriginal.SelectMany(x => x.SpawnList.Where(y => data.IsPal(y))
-            .Select(z => z.Name)).Distinct();
-        var palBossNamesOriginal = _bossSpawnsOriginal.SelectMany(x => x.SpawnList
-            .Where(y => data.IsBoss(y) && data.IsPal(y))
-            .Select(z => z.Name)).Distinct();
-        List<string> palNames = [.. palNamesOriginal];
-        List<string> palBossNames = [.. palBossNamesOriginal];
-
-        foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
-            int count = _random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPal),
-                Math.Min(area.SpawnEntries.Count, maxHumanBossPal) + 1);
-            int bossCount = _random.Next(Math.Min(area.SpawnEntries.Count, minHumanBossPalBoss),
-                Math.Min(area.SpawnEntries.Count, maxHumanBossPalBoss) + 1);
-            (int namesAdded, int bossNamesAdded) = (0, 0);
-
-            foreach (var entry in area.SpawnEntries) {
-                entry.SpawnList = entry.SpawnList[..1];
-            }
-
-            while (namesAdded < count) {
-                if (bossNamesAdded < bossCount) {
-                    area.SpawnEntries[namesAdded].SpawnList.Add(new() { Name = RandomPalBossName() });
-                    ++bossNamesAdded;
-                } else {
-                    area.SpawnEntries[namesAdded].SpawnList.Add(new() { Name = RandomPalName() });
-                }
-
-                ++namesAdded;
-            }
-        }
-
-        string RandomPalName() => RandomName(palNames, palNamesOriginal);
-        string RandomPalBossName() => RandomName(palBossNames, palBossNamesOriginal);
-    }
-
-    /// <summary>
-    /// For each human boss area of <see cref="_areaList"/>, sets the levels of every species of each entry with
-    /// <see cref="ApplyLevelRange"/>: the <see cref="LevelMultiplierEx"/> of an area outside a dungeon, cage and egg,
-    /// the minimum level that the entry's first species had before as the average, a range of 0 and no rarity check.
-    /// Then writes the area with <see cref="WriteAreaAsset"/>.
-    /// </summary>
-    private void ApplyHumanBossLevels() {
-        foreach (var area in _areaList.Where(x => x.IsHumanBoss)) {
-            foreach (var entry in area.SpawnEntries) {
-                int level = entry.SpawnList[0].MinLevel;
-
-                foreach (var spawnData in entry.SpawnList) {
-                    ApplyLevelRange(spawnData, LevelMultiplierEx(spawnData, false, false, false), level, 0,
-                        false);
-                }
-            }
-
-            WriteAreaAsset(area);
-        }
-    }
-
-    /// <summary>
-    /// Draws an index from <see cref="_random"/>, removes the name at that index from <paramref name="names"/> and
-    /// returns it. When <paramref name="names"/> is then empty, refills it from <paramref name="original"/>.
-    /// </summary>
-    private string RandomName(List<string> names, IEnumerable<string> original) {
-        int index = _random.Next(names.Count);
-        string name = names[index];
-        names.RemoveAt(index);
-
-        if (names.Count == 0) {
-            names.AddRange(original);
-        }
-
-        return name;
     }
 
     /// <summary>

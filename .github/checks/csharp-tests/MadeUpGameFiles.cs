@@ -23,6 +23,9 @@ internal sealed class MadeUpGameFiles : IDisposable {
     /// <summary>The archive that passes the test but fails the loading, because it has no table of cages.</summary>
     public const string ArchiveWithoutCages = "archive_without_cages.pak";
 
+    /// <summary>The archive that has areas of every kind.</summary>
+    public const string AreasArchive = "archive_areas.pak";
+
     /// <summary>The mapping file whose content is damaged.</summary>
     public const string DamagedMappings = "mappings_damaged.usmap";
 
