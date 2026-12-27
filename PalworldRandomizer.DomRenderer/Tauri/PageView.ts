@@ -7,6 +7,9 @@ declare interface ISizedWindow {
     /** The size of the window in the pixels of the screen. */
     innerSize(): Promise<PhysicalSize>;
 
+    /** The number of pixels along each side of a point, the unit in which GTK places the web view. */
+    scaleFactor(): Promise<number>;
+
     /** Whether the window is minimized. */
     isMinimized(): Promise<boolean>;
 }
@@ -42,11 +45,12 @@ export class PageView implements IPageView {
 
     /**
      * Puts the page beside the splash, with the size of the window. Its first column stays in the window, because
-     * WebKitGTK draws no frame of a page that lies wholly outside.
+     * WebKitGTK soon draws no more frames of a page that lies wholly outside. The column is a point wide, because GTK
+     * puts the page at a whole point.
      */
     public async StepAside(): Promise<void> {
-        const size = await this._window.innerSize();
-        await this.Place(size, size.width - 1);
+        const [size, scale] = await Promise.all([this._window.innerSize(), this._window.scaleFactor()]);
+        await this.Place(size, size.width - Math.ceil(scale));
     }
 
     /** Puts the page over the splash and the whole window. */

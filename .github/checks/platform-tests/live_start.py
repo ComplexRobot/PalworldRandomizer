@@ -1,9 +1,14 @@
 # Live tests of how the published desktop app starts and ends: the place of its window on the screen, a window that is
-# minimized during the splash, the close button and, on macOS, Command+Q. live_desktop.py runs them.
+# minimized during the splash, a display scale of 2 on Linux, the close button and, on macOS, Command+Q. live_desktop.py
+# runs them.
+import errno
+import os
 import sys
 import unittest
 from collections.abc import Callable
 from contextlib import closing
+from pathlib import Path
+from unittest import mock
 
 import psutil
 
@@ -13,7 +18,7 @@ from desktop.app_processes import dotnet_programs, page_processes, started_proce
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.window_steps import Place, click_window_button, place, wait_for_place
 from desktop.window_test_case import LEAST_SIZE, ROUNDING, WindowTestCase
-from driver.app_data import APP_TITLE
+from driver.app_data import APP_TITLE, app_data_folder
 from driver.driver_error import DriverError
 from driver.key import Key
 from driver.phases import PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
@@ -35,6 +40,26 @@ LEAST_SIZE_HINTS = slice(5, 7)
 # looks for the splash.
 SPLASH_STARTS = 5
 SPLASH_POLL_SECONDS = 0.01
+
+# The environment variable from which GTK takes the scale of the display on X, and the scale of the test.
+DISPLAY_SCALE = {"GDK_SCALE": "2"}
+
+# The text of a file without settings, and the seconds for which a test holds the settings back from the page. WebKitGTK
+# has drawn the few frames that a page outside of the window gets by then.
+NO_SETTINGS = "{}"
+HELD_SECONDS = 1
+ENCODING = "utf-8"
+
+
+# Opens the pipe for writing and returns its file descriptor, or None while no program reads the pipe.
+def writing_end(pipe: Path) -> int | None:
+    try:
+        return os.open(pipe, os.O_WRONLY | os.O_NONBLOCK)
+    except OSError as error:
+        if error.errno != errno.ENXIO:
+            raise
+
+        return None
 
 
 # The start and the end of the app.
@@ -134,6 +159,36 @@ class StartTests(WindowTestCase):
 
         with self.session() as session:
             self.check_start_place(session, scale)
+
+    # Puts a pipe in the place of the file with the settings of the app until the end of the test, and returns the pipe
+    # and what the file held.
+    def settings_pipe(self) -> tuple[Path, str]:
+        settings = app_data_folder() / "Config" / "Setup.json"
+        text = settings.read_text(ENCODING) if settings.exists() else NO_SETTINGS
+        self.addCleanup(settings.write_text, text, ENCODING)
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        settings.unlink(missing_ok=True)
+        os.mkfifo(settings)
+        self.addCleanup(settings.unlink)
+        return settings, text
+
+    # The UI also shows at a display scale of 2 when the page draws it late. GTK places the page at whole points, and
+    # WebKitGTK draws only a few frames of a page that lies wholly outside of the window, where it waits for its UI.
+    # Whether the UI came in time for these frames was up to chance, so the test holds back the settings, without which
+    # the page draws no UI.
+    @unittest.skipUnless(sys.platform == LINUX, "Only WebKitGTK stops drawing a page outside of the window.")
+    def test_a_late_ui_shows_at_a_display_scale_of_2(self) -> None:
+        pipe, text = self.settings_pipe()
+
+        with mock.patch.dict(os.environ, DISPLAY_SCALE), self.session() as session:
+            end = session.waits.wait_until("hold back the settings", "a page that reads its settings",
+                lambda: writing_end(pipe), lambda end: end is not None, START_SECONDS)
+
+            with os.fdopen(end, "w", encoding=ENCODING) as settings:
+                self.clock.sleep(HELD_SECONDS)
+                settings.write(text)
+
+            self.wait_for_ui(session)
 
     # The page of a window that the user minimizes during the splash answers the host, which would otherwise show a
     # message that the page does not respond. The window comes back complete: at its place, with the page all over it
