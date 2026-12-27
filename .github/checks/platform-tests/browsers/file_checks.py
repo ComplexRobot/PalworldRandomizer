@@ -8,6 +8,8 @@ from typing import TextIO
 from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
 from browsers.file_dialog import FileDialog
+from browsers.game_data_checks import LOAD_SECONDS, wait_for_text
+from browsers.loaded_game_data import ready
 from browsers.page_control_reader import controls_outside_page
 from browsers.planted_files import PLANTED_FILES
 from browsers.report_kind import ReportKind
@@ -49,6 +51,10 @@ DROPPED_PAGE = "Dropped.html"
 # with the start of .NET. The limit only ends a hang.
 PAGE_REFUSED = refusal_of("Passed", "Unreadable")
 REFUSAL_SECONDS = DOTNET_SECONDS + 60
+
+# The step before a check loads the page again, so that no reload ends a loading. Safari reported an error at a reload
+# right after the last drop.
+LOAD_STEP = "load the game data of both files"
 
 # The seconds for which nothing may change after a drop beside the boxes.
 HOLD_SECONDS = 2
@@ -102,6 +108,7 @@ class FileChecks:
                 self._use_refused_folder(session, files[ARCHIVE], write_files(refused)[ARCHIVE])
                 self._drop_after_jumps(session, folder, is_kept=True)
                 self._drop(session, MAPPINGS, files[MAPPINGS], is_kept=True)
+                wait_for_text(session, LOAD_STEP, ready(), LOAD_SECONDS)
                 self._allow_every_visit(session)
                 files[ARCHIVE].unlink()
                 self._reload(session)
@@ -111,8 +118,8 @@ class FileChecks:
 
         return self._passes("the browser remembers the game files", steps)
 
-    # Requires a browser that remembers no file to take one from its dialog and one from a drag for this visit, and to
-    # say so.
+    # Requires a browser that remembers no file to take one from its dialog and one from a drag for this visit, to say
+    # so, and to load their game data.
     def check_files_of_one_visit(self) -> bool:
         # Chooses, drops and loads the page again.
         def steps(session: Session) -> str:
@@ -122,11 +129,12 @@ class FileChecks:
                 self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=False)
                 self._drop_after_jumps(session, folder, is_kept=False)
                 self._drop(session, MAPPINGS, files[MAPPINGS], is_kept=False)
+                wait_for_text(session, LOAD_STEP, ready(), LOAD_SECONDS)
                 self._reload(session)
                 self._wait(session, "load the page again", "two empty boxes",
                     lambda: [_box(session, name).value for name in files], lambda values: values == ["", ""])
 
-            return "both files for one visit"
+            return "both files for one visit, with their game data"
 
         return self._passes("the game files work for one visit", steps)
 
